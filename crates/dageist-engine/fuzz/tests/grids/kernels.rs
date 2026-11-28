@@ -198,6 +198,51 @@ fn windowed_known() -> Vec<Known<Kind>> {
         )
         .saying("non-elementwise"),
         Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("keys", "a key")
+                .is("key", "n Expr.gather_every"),
+            "Polars reduces gather_every(1) at offset zero to the input column before it checks \
+             the window key. The walk uses the general count of gather_every (#278)",
+        )
+        .saying("non-elementwise"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("keys", "a key")
+                .is("key", "n Expr.sort_by"),
+            "Polars eliminates sort_by of a literal sort key before checking the window key. \
+             Sorting by another column still fails the elementwise check (#278)",
+        )
+        .saying("non-elementwise"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("key", "n Expr.replace_strict"),
+            "the replacement maps only 1 and has no default, so Polars refuses the key on the \
+             uncovered input value 2 when it runs the rows",
+        )
+        .saying("incomplete mapping specified for `replace_strict`"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("keys", "no key")
+                .is("part", "order_by")
+                .is("key", "n Expr.filter"),
+            "the filter used to order the window has a whole-number predicate. Polars requires \
+             a Boolean even when the aggregation uses one keyless group (#278)",
+        )
+        .saying("expected `Boolean`"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("keys", "a key")
+                .is("part", "partition_by")
+                .is("key", "literal Expr.shift"),
+            "Polars checks the shifted literal as a non-elementwise partition key in a keyed \
+             aggregation. The unshifted literal is a valid partition key (#278)",
+        )
+        .saying("non-elementwise"),
+        Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
                 .is("keys", "no key")

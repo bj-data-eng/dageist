@@ -22,6 +22,7 @@
 
 use dageist_engine::allowed::Representative;
 use dageist_engine::catalog::{Applies, Entry};
+use dageist_engine::document::Dtype;
 use dageist_engine_fuzz::axes;
 use dageist_engine_fuzz::doc::{call, column, column_then, many, named, then};
 use dageist_engine_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
@@ -57,6 +58,18 @@ fn question() -> Question {
 
 const NESTED: [&str; 3] = ["List(", "Array(", "Struct("];
 
+/// Match a call on its own or as part of the label of a chain or a pair of keys.
+fn methods(axis: &'static str, entries: &[&str]) -> Pattern {
+    if axis == "form" {
+        let labels = entries
+            .iter()
+            .flat_map(|entry| [(*entry).to_owned(), format!("{entry} and n, two keys")]);
+        Pattern::new().one_of(axis, labels)
+    } else {
+        Pattern::new().has_one_of(axis, entries.iter().copied())
+    }
+}
+
 /// A number typed without a dtype, which the grid gives a method's other arguments, beside a list,
 /// an array or a struct.
 fn known_a_number_beside_what_nests(axis: &'static str) -> Known<Kind> {
@@ -91,11 +104,160 @@ fn known_measured_in_a_select() -> Known<Kind> {
 fn known_elements_not_measured() -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
-        Pattern::new().contains_one_of("class", NESTED),
+        Pattern::new().contains_one_of("class", ["List(", "Array("]),
         "the tables do not measure the method on a list or an array of that element dtype, which \
          Polars may panic on, so the rule element-dtype-is-measured leaves it out",
     )
     .saying("rule element-dtype-is-measured")
+}
+
+fn known_reverse_of_non_numeric_arrays(axis: &'static str) -> Known<Kind> {
+    Known::new(
+        Kind::WalkRefusesOnly,
+        methods(axis, &["Expr.reverse"]).starts("class", "Array("),
+        "Polars reverses these arrays through streaming or group aggregation. The in-memory \
+         kernel for reversing a column panics on non-numeric arrays, so the walk keeps the \
+         refusal by design",
+    )
+    .saying("rule element-dtype-is-implemented")
+}
+
+fn known_cast_target_the_document_cannot_write(axis: &'static str) -> Known<Kind> {
+    let columns = classes();
+    let unwritable = columns
+        .iter()
+        .filter_map(|(label, column)| Dtype::new(column.dtype.clone()).is_err().then_some(label));
+    Known::new(
+        Kind::Unbuildable,
+        methods(axis, &["Expr.cast"]).one_of("class", unwritable),
+        "the grid uses the companion column's dtype as the cast target; this dtype cannot be \
+         written in a document, although a column can have it",
+    )
+    .saying("is not a dtype of a document")
+}
+
+/// Required arguments supplied by the common filler in the key, list and predicate grids.
+fn known_group_arguments(axis: &'static str) -> Vec<Known<Kind>> {
+    let filter = methods(axis, &["Expr.filter"]);
+    let filter = if axis == "predicate" {
+        filter.is("predicates", "one")
+    } else {
+        filter
+    };
+    vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            filter,
+            "the grid supplies a numeric literal to Expr.filter in these cells. Polars requires \
+             a Boolean there and the walk allows the literal's unresolved dtype (#252)",
+        )
+        .saying_one_of(&[
+            "filter predicate must be of type `Boolean`, got `",
+            "invalid series dtype: expected `Boolean`, got `",
+        ]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            methods(axis, &["Expr.is_in"]),
+            "the rule is-in-takes-a-list refuses the deprecated form with operands of equal \
+             nesting by design, which Polars still accepts for these operands",
+        )
+        .saying("rule is-in-takes-a-list"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods(axis, &["Expr.is_in"]).contains_one_of("class", ["List(", "Array("]),
+            "Polars refuses membership in an untyped number for a list or array receiver. \
+             The walk leaves the number's dtype unresolved and misses the nesting check (#237)",
+        )
+        .saying("must be nested"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods(axis, &["Expr.search_sorted"]),
+            "Polars cannot coerce the search value and the receiver to a common dtype allowed by \
+             search_sorted where the grid supplies an untyped number. The walk allows the pair \
+             (#227)",
+        )
+        .saying("in expression 'search_sorted'"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods(axis, &["Expr.is_close"]),
+            "Polars cannot coerce the temporal operand and the untyped number to a common dtype \
+             allowed by is_close. The walk allows the pair (#227)",
+        )
+        .saying("in expression 'is_close'"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods(axis, &["Expr.replace_strict"]),
+            "a strict replacement without a default must cover every non-null value it sees; \
+             the table has values beyond the grid's one mapping, which the data decide",
+        )
+        .saying("incomplete mapping specified for `replace_strict`"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods(axis, &["Expr.replace_strict"]),
+            "Polars refuses the untyped numeric replacement key where it cannot convert the key \
+             to the receiver's dtype. The walk allows the key (#227)",
+        )
+        .saying("cannot use values of type"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods(axis, &["Expr.search_sorted", "Expr.fill_null"]).starts("class", "Struct("),
+            "Polars coerces the struct and the untyped number to a struct whose fields are \
+             numeric, then refuses the input's text field values on conversion; the walk allows it",
+        )
+        .saying("conversion from `struct[2]` to `struct[2]` failed"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods(axis, &["Expr.lt", "Expr.le", "Expr.gt", "Expr.ge"]).starts("class", "Struct("),
+            "Polars refuses ordering a struct beside an untyped number, even after coercing the \
+             struct's fields; the walk allows the comparison (#227)",
+        )
+        .saying_one_of(&[
+            "could not evaluate '<' comparison",
+            "could not evaluate '<=' comparison",
+            "could not evaluate '>' comparison",
+            "could not evaluate '>=' comparison",
+        ]),
+    ]
+}
+
+fn known_numeric_arguments(axis: &'static str) -> Vec<Known<Kind>> {
+    vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods(axis, &["Expr.fill_null"]).contains_one_of("class", ["List(", "Array("]),
+            "Polars refuses the untyped number as a fill where it cannot coerce the receiver \
+             and the fill to a common dtype allowed by fill_null; the walk allows it",
+        )
+        .saying("in expression 'fill_null'"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods(
+                axis,
+                &["Expr.dt.offset_by", "Expr.dt.round", "Expr.dt.truncate"],
+            ),
+            "Polars needs a duration written as text for the offset or interval; the walk allows \
+             the untyped number these cells supply (#252)",
+        )
+        .saying("invalid series dtype: expected `String`, got `"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods(axis, &["Expr.gather"]),
+            "gather requires an integer dtype even for an index of 1.0; the walk allows the \
+             floating-point literal (#259)",
+        )
+        .saying_one_of(&["expected integers as index", "expected: integer type"]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods(axis, &["Expr.or_", "Expr.xor", "Expr.floordiv"]),
+            "the walk allows the untyped number beside Null where Polars refuses bitwise or, \
+             exclusive or and floor division on the Null dtype (#245, #252)",
+        )
+        .saying_one_of(&[
+            "`bitor` operation not supported for dtype `null`",
+            "`bitxor` operation not supported for dtype `null`",
+            "floor_div operation not supported for dtype `null`",
+        ]),
+    ]
 }
 
 /// A text read as a number where the tables were measured with the text `1d`.
@@ -225,9 +387,27 @@ fn keys_verdicts() -> Verdicts<Outcome> {
 }
 
 fn keys_known() -> Vec<Known<Kind>> {
-    vec![
+    let mut known = vec![
         known_a_number_beside_what_nests("class"),
         known_a_number_beside_flags_text_and_nulls(),
+        known_measured_in_a_select(),
+        known_elements_not_measured(),
+        known_reverse_of_non_numeric_arrays("form"),
+        known_cast_target_the_document_cannot_write("form"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            methods("form", &["Expr.kurtosis", "Expr.skew"]).is("class", "String"),
+            "the tables measured these statistics on text that does not parse as a number; \
+             Polars converts the numeric text in the world's column on the rows (#226)",
+        )
+        .saying("tables of Polars at Rows: conversion from `str` to `f64`"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods("form", &["Expr.dt.strftime"]).is("class", "Duration(us)"),
+            "the filler supplies the format a. Polars accepts only iso and polars as duration \
+             formats, which the walk does not enforce (#259)",
+        )
+        .saying("not supported for Duration type (expected one of 'iso' or 'polars')"),
         Known::new(
             Kind::BuildRefusesOnly,
             Pattern::new().contains_one_of("form", ["Expr.over"]),
@@ -252,7 +432,10 @@ fn keys_known() -> Vec<Known<Kind>> {
              value, which it broadcasts, or as many values as the rows",
         )
         .saying("kept-order-needs-keys-of-the-rows"),
-    ]
+    ];
+    known.extend(known_group_arguments("form"));
+    known.extend(known_numeric_arguments("form"));
+    known
 }
 
 #[test]
@@ -318,8 +501,8 @@ fn every_aggregate_over_every_class_is_what_polars_says_in_agg() {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("method", "Expr.gather"),
-            "Polars takes only whole numbers as the indices of gather and refuses a number with a \
-             fraction, which the walk allows (#259)",
+            "gather requires an integer dtype even for an index of 1.0; the walk allows the \
+             floating-point literal (#259)",
         )
         .saying("expected: integer type"),
     ];
@@ -391,10 +574,11 @@ fn listed_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn what_does_not_aggregate_in_agg_is_what_polars_says_and_gives_a_list_of_its_dtype() {
-    let known = vec![
+    let mut known = vec![
         known_elements_not_measured(),
         known_measured_in_a_select(),
         known_a_number_beside_what_nests("class"),
+        known_reverse_of_non_numeric_arrays("then"),
         Known::new(
             Kind::DtypeDiffers,
             Pattern::new().has_one_of("then", ["Expr.arg_unique"]),
@@ -402,7 +586,36 @@ fn what_does_not_aggregate_in_agg_is_what_polars_says_and_gives_a_list_of_its_dt
              which Polars gives as a list of them for each group (#244)",
         )
         .saying("Polars gives List("),
+        Known::new(
+            Kind::DtypeDiffers,
+            Pattern::new().one_of(
+                "then",
+                [
+                    "Expr.first, Expr.bottom_k",
+                    "Expr.first, Expr.gather_every",
+                    "Expr.first, Expr.head",
+                    "Expr.first, Expr.limit",
+                    "Expr.first, Expr.mode",
+                    "Expr.first, Expr.slice",
+                    "Expr.first, Expr.tail",
+                    "Expr.first, Expr.top_k",
+                    "Expr.first, Expr.unique",
+                    "Expr.first, Expr.unique_counts",
+                ],
+            ),
+            "these methods can return a series even when applied to the first value; Polars gives \
+             a list per group and the walk keeps a scalar dtype (#244)",
+        )
+        .saying("Polars gives List("),
+        Known::new(
+            Kind::DtypeDiffers,
+            methods("then", &["Expr.search_sorted"]),
+            "at the search_sorted link, Polars gives a list of insertion positions per group \
+             even for a single search value; the walk gives a scalar index (#244)",
+        )
+        .saying("Polars gives List(UInt"),
     ];
+    known.extend(known_group_arguments("then"));
     listed_verdicts().assert_agree(&known, 300);
 }
 
@@ -630,48 +843,252 @@ fn predicates_verdicts() -> Verdicts<Outcome> {
         .judge(|point| question.judge(predicate_case(point)))
 }
 
-#[test]
-fn a_having_predicate_of_every_class_is_what_polars_says() {
-    let known = vec![
+fn predicates_known() -> Vec<Known<Kind>> {
+    let one = Pattern::new().is("predicates", "one");
+    let mut known = vec![
         known_measured_in_a_select(),
         known_texts_measured_as_1d(),
         known_a_number_beside_what_nests("class"),
         known_a_number_beside_flags_text_and_nulls(),
+        known_elements_not_measured(),
+        known_cast_target_the_document_cannot_write("predicate"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().starts("predicate", "a null of"),
-            "a null kept through a fill is a null, which Polars casts to a Boolean whatever its \
-             dtype; the rule having-casts-to-boolean takes a null through the calls that keep one \
-             value and not through a fill (#257)",
+            "Polars can cast an all-null result to Boolean; the walk loses the known null \
+             through some calls, including fills (#257)",
+        )
+        .saying("rule having-casts-to-boolean"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            one.clone(),
+            "Polars can cast an all-null result to Boolean; the walk cannot infer an all-null \
+             result from the input values and the call (#257)",
         )
         .saying("rule having-casts-to-boolean"),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("predicates", "two"),
-            "two predicates of a having are met as flags, which Polars refuses for a value that is \
-             no flag, where it casts one predicate alone; the walk casts each as it casts one \
-             (#257)",
+            "Polars combines two predicates as Booleans and refuses non-Boolean results; the \
+             walk lets each through the checks for a single predicate (#257)",
         )
         .saying("filter predicate must be of type `Boolean`"),
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new().is("predicate", "the values, Expr.eq"),
-            "the values of a group of dates, moments, lengths of time or decimals compared with a \
-             number are a list of flags for each group, which Polars cannot cast to a flag, and the \
-             walk allows it (#257)",
+            one.clone().one_of(
+                "predicate",
+                [
+                    "the first, Expr.add",
+                    "the first, Expr.floordiv",
+                    "the first, Expr.gather",
+                    "the first, Expr.mod",
+                    "the first, Expr.mul",
+                    "the first, Expr.sort_by",
+                    "the first, Expr.sub",
+                    "the first, Expr.truediv",
+                    "the values, Expr.add",
+                    "the values, Expr.clip",
+                    "the values, Expr.dt.combine",
+                    "the values, Expr.eq",
+                    "the values, Expr.floordiv",
+                    "the values, Expr.gather",
+                    "the values, Expr.mod",
+                    "the values, Expr.mul",
+                    "the values, Expr.replace",
+                    "the values, Expr.sort_by",
+                    "the values, Expr.sub",
+                    "the values, Expr.truediv",
+                ],
+            ),
+            "Polars needs one flag per group. It refuses a series wrapped as a group list or a \
+             scalar that holds a list or an array. The walk lets these results through (#257)",
         )
-        .saying("cannot cast List type"),
+        .saying_one_of(&["cannot cast List type", "cannot cast Array type"]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            one.clone(),
+            "Polars cannot cast a non-null text or temporal result of a single predicate to a \
+             flag; the walk lets these results through (#257)",
+        )
+        .saying_one_of(&[
+            "casting from Utf8View to Boolean not supported",
+            "casting from Date to Boolean not supported",
+            "casting from Datetime('μs') to Boolean not supported",
+            "casting from Datetime('μs', 'UTC') to Boolean not supported",
+            "casting from Duration('μs') to Boolean not supported",
+            "casting from Time to Boolean not supported",
+        ]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods("predicate", &["Expr.gather"]).is("predicates", "one"),
+            "the grid gives gather an index of 1 where it has only one value to take from, \
+             whether from the literal, the first value, or a one-row group",
+        )
+        .saying("gather indices are out of bounds"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods(
+                "predicate",
+                &[
+                    "Expr.str.split",
+                    "Expr.str.split_exact",
+                    "Expr.str.splitn",
+                    "Expr.str.strip_prefix",
+                    "Expr.str.strip_suffix",
+                ],
+            )
+            .is("predicates", "one"),
+            "Polars needs text as the separator or the prefix or suffix to strip; the walk \
+             allows the untyped number the grid gives in these cells (#252)",
+        )
+        .saying("invalid series dtype: expected `String`, got `"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of(
+                "predicate",
+                [
+                    "a literal of String, Expr.add",
+                    "a null of String, Expr.add",
+                ],
+            ),
+            "Polars refuses adding an untyped number to a text literal, including a null of text; \
+             the walk allows it (#227)",
+        )
+        .saying_one_of(&[
+            "arithmetic on dtypes str and dyn int is not allowed",
+            "arithmetic on dtypes str and dyn float is not allowed",
+        ]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            one.clone().is("predicate", "a literal of Int128, Expr.neg"),
+            "Polars can negate the scalar Int128 literal in the predicate even though the neg \
+             kernel used by the tables for a column of Int128 rejects it (#252)",
+        )
+        .saying("tables of Polars at Rows: `neg` operation not supported for dtype `i128`"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("predicate", "a literal of Boolean, Expr.fill_nan"),
+            "Polars keeps the Boolean literal through fill_nan. The measurement on a Boolean \
+             column enters the unsupported is_not_nan kernel (#252)",
+        )
+        .saying("tables of Polars at Rows: `is_not_nan` operation not supported for dtype `bool`"),
         Known::new(
             Kind::Unbuildable,
             Pattern::new().one_of(
                 "predicate",
-                ["a null of Null, Expr.is_in", "a literal of Null, Expr.is_in"],
+                [
+                    "a null of Null, Expr.is_in",
+                    "a literal of Null, Expr.is_in",
+                ],
             ),
             "Polars never ends on a null of no dtype looked up in a value, so no cell can ask it",
         )
         .saying("Polars never ends"),
     ];
-    predicates_verdicts().assert_agree(&known, 3_000);
+    known.extend(known_null_predicates());
+    known.extend(known_group_arguments("predicate"));
+    known.extend(known_numeric_arguments("predicate"));
+    known
+}
+
+fn known_null_predicates() -> Vec<Known<Kind>> {
+    let null_cast = || methods("predicate", &["Expr.cast"]).starts("predicate", "a null of ");
+    vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            null_cast().one_of("class", ["List(Int64)", "List(String)"]),
+            "Polars casts a typed null to another typed null in these cells; the tables reflect \
+             the refusal to cast non-null values from the source dtype to a list (#228)",
+        )
+        .saying_one_of(&[
+            "to list type is not supported",
+            "to List(Int64) not supported",
+            "to List(String) not supported",
+        ]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            null_cast().is("class", "Null"),
+            "Polars casts a typed null to Null; the tables reflect the refusal to cast non-null \
+             values to Null (#228)",
+        )
+        .saying_one_of(&["to `null` failed in column", "to Null not supported"]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            null_cast().one_of(
+                "class",
+                [
+                    "Boolean",
+                    "Date",
+                    "Datetime(us)",
+                    "Datetime(us, UTC)",
+                    "Duration(us)",
+                    "Time",
+                ],
+            ),
+            "Polars converts the typed null without casting any value; the tables measure the \
+             corresponding unsupported conversion on non-null values (#228)",
+        )
+        .saying_one_of(&[
+            "to Boolean not supported",
+            "to Date not supported",
+            "to Datetime('μs') not supported",
+            "to Datetime('μs', 'UTC') not supported",
+            "to Duration('μs') not supported",
+            "to Time not supported",
+            "casting from string to date is not supported",
+            "casting from string to datetime is not supported",
+            "casting from string to time is not supported",
+        ]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            methods(
+                "predicate",
+                &[
+                    "Expr.cast",
+                    "Expr.eq",
+                    "Expr.eq_missing",
+                    "Expr.ge",
+                    "Expr.gt",
+                    "Expr.le",
+                    "Expr.lt",
+                    "Expr.ne",
+                    "Expr.ne_missing",
+                ],
+            )
+            .starts("predicate", "a null of Duration(us), ")
+            .is("class", "String"),
+            "Polars can cast a null duration to text explicitly or for a comparison to text; \
+             the table measures a non-null duration, for which the cast is refused (#228)",
+        )
+        .saying("casting from Duration('μs') to String not supported"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().one_of(
+                "predicate",
+                [
+                    "a null of String, Expr.dt.epoch",
+                    "a null of String, Expr.dt.timestamp",
+                ],
+            ),
+            "these time accessors on a typed null produce a null in Polars; the table measures \
+             the attempted conversion to datetime on non-null text (#228)",
+        )
+        .saying("casting from string to datetime is not supported"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("class", "String")
+                .is("predicate", "a null of Duration(us), Expr.is_between"),
+            "Polars yields a null with a null duration and text bounds; the table measures a \
+             comparison of a non-null duration to text and keeps that refusal (#228)",
+        )
+        .saying("could not evaluate '>=' comparison"),
+    ]
+}
+
+#[test]
+fn a_having_predicate_of_every_class_is_what_polars_says() {
+    predicates_verdicts().assert_agree(&predicates_known(), 3_000);
 }
 
 // ---------------------------------------------------------------------------

@@ -248,7 +248,7 @@ fn is_in_case(point: &Point) -> Result<Case, String> {
     }
 }
 
-/// What the grid of `is_in` names: the deprecated form, and the dtypes no class of the tables is.
+/// What the grid of `is_in` names: the deprecated form and operands the walk cannot type.
 fn known() -> Vec<Known<Kind>> {
     let mut known = Vec::new();
     // The deprecated form: what is looked up in is nested as the value is, which Polars accepts
@@ -283,6 +283,22 @@ fn known() -> Vec<Known<Kind>> {
             "the value is of a dtype with no class of the tables (a binary, a categorical, an \
              enum), so the walk cannot tell what it may be looked up in and leaves it to the \
              step's run (#237)",
+        )
+        .saying("cannot check for"),
+    );
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("place", "select").one_of(
+                "form",
+                [
+                    "1 a literal of Int64 then Expr.replace_strict, imploded",
+                    "1 a literal of Int64 then Expr.sort_by, imploded",
+                ],
+            ),
+            "the walk loses the dtype of the literal through replace_strict with an untyped \
+             replacement or sort_by with an untyped key. Polars resolves the imploded result to \
+             List(Int32) or List(Int64), respectively, and refuses incompatible membership (#237)",
         )
         .saying("cannot check for"),
     );

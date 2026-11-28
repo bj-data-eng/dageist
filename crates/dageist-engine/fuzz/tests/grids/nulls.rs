@@ -113,6 +113,48 @@ fn known() -> Vec<Known<Kind>> {
         )
         .saying("must be elementwise"),
         Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .starts("column", "Int")
+                .is("dtype", "UInt128")
+                .one_of(
+                    "method",
+                    [
+                        "Expr.eq(other)",
+                        "Expr.ne(other)",
+                        "Expr.gt(other)",
+                        "Expr.ge(other)",
+                        "Expr.lt(other)",
+                        "Expr.le(other)",
+                        "Expr.is_between(lower_bound)",
+                        "Expr.is_between(upper_bound)",
+                    ],
+                )
+                .one_of(
+                    "value",
+                    [
+                        r#""170141183460469231731687303715884105728""#,
+                        r#""340282366920938463463374607431768211455""#,
+                        "1.7014118346046923e38",
+                        "3.4028234663852886e38",
+                    ],
+                ),
+            "a UInt128 literal above the Int128 range becomes null when Polars coerces a \
+             comparison with a signed column. Polars folds the null comparison into a \
+             non-elementwise key, which the walk does not recognize (#279)",
+        )
+        .saying("must be elementwise"),
+        Known::new(
+            Kind::SetAside,
+            Pattern::new().is("dtype", "Date").one_of(
+                "value",
+                ["-2147483648", "-2147483648.0", "2147483647", "2147483647.0"],
+            ),
+            "Polars panics when it reads a Date literal whose day count falls outside the \
+             calendar range it supports (a Polars bug candidate)",
+        )
+        .saying("Polars panicked: out-of-range date"),
+        Known::new(
             Kind::SetAside,
             Pattern::new(),
             "Polars refuses to compare the two dtypes at all, a text or a date typed in with a \

@@ -657,16 +657,52 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("chain", "a struct of repeat of the number, Expr.arg_unique"),
-            "the walk cannot know how many values arg_unique gives of a repeat, which the data \
-             decide, and refuses it where the rows of the table are needed; here the repeat is as \
-             long as the table by chance, and Polars allows it (the limit of a count the data \
-             decide)",
+            Pattern::new().starts("place", "a filter,").one_of(
+                "chain",
+                [
+                    "a struct of repeat of the number, Expr.arg_unique",
+                    "a struct of repeat of the number, Expr.unique_counts",
+                ],
+            ),
+            "the repeated struct has one distinct value, so Polars broadcasts the single index \
+             or count across the filter's rows. The walk requires a compatible count before the \
+             rows run, which these data-dependent calls do not give",
         )
-        .saying_one_of(&[
-            "rule values-meet-in-count",
-            "may not end an expression in sort",
-        ]),
+        .saying("rule values-meet-in-count"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().starts("place", "a sort key,").one_of(
+                "chain",
+                [
+                    "a struct of repeat of the number, Expr.arg_unique",
+                    "a struct of repeat of the number, Expr.mode",
+                    "a struct of repeat of the number, Expr.unique",
+                    "a struct of repeat of the number, Expr.unique_counts",
+                    "a struct of repeat of the number, Expr.value_counts",
+                ],
+            ),
+            "the repeated struct has one distinct value, so Polars accepts the resulting \
+             single-value sort key. The walk requires a compatible count before the rows run, \
+             which these data-dependent calls do not give",
+        )
+        .saying("may not end an expression in sort"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().starts("place", "a sort key,").one_of(
+                "chain",
+                [
+                    "a struct of repeat of the number, Expr.bottom_k",
+                    "a struct of repeat of the number, Expr.head",
+                    "a struct of repeat of the number, Expr.limit",
+                    "a struct of repeat of the number, Expr.tail",
+                    "a struct of repeat of the number, Expr.top_k",
+                ],
+            ),
+            "the default cuts keep all three repeats, matching the table's rows, so Polars \
+             accepts the sort key. The walk refuses a counted sort key whose length is not \
+             known to match the table's rows",
+        )
+        .saying("may not end an expression in sort"),
         Known::new(
             Kind::DtypeDiffers,
             Pattern::new().has_one_of("chain", ["Expr.product", "Expr.cum_prod"]),
@@ -700,9 +736,15 @@ fn a_whole_number_stays_open_through_the_calls_only_whole_numbers_take() {
                     "chain",
                     ["Expr.bitwise_and", "Expr.bitwise_or", "Expr.bitwise_xor"],
                 )
-                .starts("number", "-"),
-            "Polars keeps a whole number below nothing typed without a dtype open through a \
-             bitwise aggregate of it, which the walk does not say is open (#227)",
+                .one_of(
+                    "place",
+                    [
+                        "a left key open, the right typed",
+                        "a right key open, the left typed",
+                    ],
+                ),
+            "Polars keeps a whole number typed without a dtype open through a bitwise \
+             aggregate of it, which the walk does not say is open (#227)",
         )
         .saying("datatypes of join keys"),
     );

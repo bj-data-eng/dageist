@@ -465,6 +465,19 @@ fn known_function_parts() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("part", "polars.from_epoch(column)")
+                .is("dtype", "Duration(us)")
+                .is("value", "null"),
+            "from_epoch of a typed null duration gives a null datetime and works as a join key. \
+             The table measured a column of durations, which fails the cast when the rows run \
+             (#228)",
+        )
+        .saying(
+            "tables of Polars at Rows: casting from Duration('μs') to Datetime('μs') not supported",
+        ),
+        Known::new(
+            Kind::WalkRefusesOnly,
             Pattern::new().starts("part", "polars.datetime("),
             "a part of a moment past what the calendar holds makes no moment, so Polars keeps \
              the call and does not fold it, which the document does not decide: the walk takes \
@@ -940,6 +953,35 @@ fn known_date_past_its_range() -> Known<Kind> {
     .saying("out-of-range date")
 }
 
+const BETWEEN_BOUNDS: [&str; 2] = [
+    "Expr.is_between(lower_bound)",
+    "Expr.is_between(upper_bound)",
+];
+const DATETIME_DTYPES: [&str; 2] = ["Datetime(us)", "Datetime(us, UTC)"];
+
+/// A duration and a datetime compared in an interval with one loose bound.
+fn known_interval_with_duration() -> [Known<Kind>; 2] {
+    [
+        Pattern::new()
+            .is("column", "Duration(us)")
+            .one_of("dtype", DATETIME_DTYPES),
+        Pattern::new()
+            .one_of("column", DATETIME_DTYPES)
+            .is("dtype", "Duration(us)"),
+    ]
+    .map(|pattern| {
+        Known::new(
+            Kind::WalkRefusesOnly,
+            pattern.one_of("parameter", BETWEEN_BOUNDS),
+            "with the other bound an untyped whole number, is_between leaves the duration and \
+             datetime to be compared at their common time unit on rows. The table measures the \
+             other bound as a column of the receiver's dtype, which can make the plan insert an \
+             unsupported cast from duration to datetime (#280)",
+        )
+        .saying("tables of Polars at Rows: casting from Duration('μs') to Datetime('μs'")
+    })
+}
+
 fn known_text_bounded_by_a_date() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
@@ -948,6 +990,184 @@ fn known_text_bounded_by_a_date() -> Known<Kind> {
          which the walk allows (#227)",
     )
     .saying("cannot compare 'date/datetime/time' to a string value")
+}
+
+fn known_text_bounded_by_other_temporal_literals() -> [Known<Kind>; 2] {
+    let text = Pattern::new()
+        .is("column", "String")
+        .is("order", "the column first")
+        .one_of("parameter", BETWEEN_BOUNDS);
+    [
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            text.clone().one_of("dtype", DATETIME_DTYPES),
+            "is_between of text with a datetime literal as either bound is refused during \
+             comparison type coercion, which does not compare text to a datetime (#280)",
+        )
+        .saying("cannot compare 'date/datetime/time' to a string value"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            text.is("dtype", "Duration(us)"),
+            "is_between of text with a duration literal as either bound tries to cast the \
+             duration to String in the plan, which Polars does not support (#280)",
+        )
+        .saying("casting from Duration('μs') to String not supported"),
+    ]
+}
+
+fn known_decimal_with_a_wide_integer() -> Known<Kind> {
+    Known::new(
+        Kind::PolarsRefusesOnly,
+        Pattern::new()
+            .is("column", "Decimal(10, 2)")
+            .one_of("dtype", ["Int128", "UInt128"])
+            .one_of(
+                "parameter",
+                [
+                    "Expr.add(other)",
+                    "Expr.eq(other)",
+                    "Expr.eq_missing(other)",
+                    "Expr.fill_nan(value)",
+                    "Expr.fill_null(value)",
+                    "Expr.floordiv(other)",
+                    "Expr.ge(other)",
+                    "Expr.gt(other)",
+                    "Expr.is_close(other)",
+                    "Expr.le(other)",
+                    "Expr.lt(other)",
+                    "Expr.mod(other)",
+                    "Expr.mul(other)",
+                    "Expr.ne(other)",
+                    "Expr.ne_missing(other)",
+                    "Expr.sub(other)",
+                    "Expr.truediv(other)",
+                ],
+            ),
+        "Polars casts the integer literal to a decimal when it plans arithmetic, comparisons \
+         or a fill beside a decimal. Some 128-bit integers exceed even 38 digits, which the \
+         walk does not check (#225)",
+    )
+    .saying_one_of(&[
+        "conversion from `i128` to `decimal[",
+        "conversion from `u128` to `decimal[",
+    ])
+}
+
+fn known_unsigned_literal_in_signed_fill_nan() -> [Known<Kind>; 2] {
+    [
+        (
+            Pattern::new()
+                .one_of(
+                    "column",
+                    ["Date", "Datetime(us)", "Datetime(us, UTC)", "Duration(us)"],
+                )
+                .is("order", "the column first")
+                .is("dtype", "UInt64"),
+            "conversion from `u64` to `i64` failed in column 'scalar'",
+        ),
+        (
+            Pattern::new()
+                .one_of("column", ["Int8", "Int16", "Int32", "Int64", "Int128"])
+                .is("dtype", "UInt128"),
+            "conversion from `u128` to `i128` failed in column 'scalar'",
+        ),
+    ]
+    .map(|(pattern, diagnostic)| {
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            pattern.is("parameter", "Expr.fill_nan(value)"),
+            "Polars plans fill_nan as a condition and strictly casts the unsigned literal to the \
+             signed integer supertype of its branches. A literal past the signed range fails \
+             this cast, which the walk does not check (#225)",
+        )
+        .saying(diagnostic)
+    })
+}
+
+fn known_datetime_out_of_range_in_text_fill() -> Known<Kind> {
+    Known::new(
+        Kind::PolarsRefusesOnly,
+        Pattern::new()
+            .is("column", "String")
+            .one_of("dtype", DATETIME_DTYPES)
+            .one_of(
+                "parameter",
+                ["Expr.fill_null(value)", "Expr.shift(fill_value)"],
+            ),
+        "Polars panics when the fill converts a datetime at the edge of the physical i64 \
+         range to String. The timestamp is outside the range Polars can format, even in a \
+         release build (a Polars bug candidate)",
+    )
+    .saying("Polars panicked: invalid or out-of-range datetime")
+}
+
+fn known_or_false_skips_bitwise() -> [Known<Kind>; 2] {
+    let bitwise = Pattern::new()
+        .one_of("column", ["Array(Int64, 2)", "List(Int64)", "List(String)"])
+        .is("parameter", "Expr.or_(others)")
+        .is("order", "the column first");
+    [
+        bitwise.clone().is("dtype", "none").is("value", "false"),
+        bitwise
+            .is("dtype", "Boolean")
+            .one_of("value", ["false", "0", "0.0", "-0.0"]),
+    ]
+    .map(|pattern| {
+        Known::new(
+            Kind::WalkRefusesOnly,
+            pattern,
+            "Polars removes or(false) entirely, including when zero is written as a Boolean. \
+             Or(true) still runs the bitwise kernel and refuses lists and arrays. The walk \
+             checks the call even where Polars skips it, which is stricter by design",
+        )
+        .saying_one_of(&[
+            "tables of Polars at Rows: `bitor` operation not supported for dtype `list[",
+            "tables of Polars at Rows: `bitor` operation not supported for dtype `array[",
+        ])
+    })
+}
+
+fn known_struct_met_by_other_temporal_literals() -> [Known<Kind>; 2] {
+    let temporal = Pattern::new()
+        .is("column", "Struct(x: Int64, y: String)")
+        .one_of(
+            "dtype",
+            ["Datetime(us)", "Datetime(us, UTC)", "Duration(us)", "Time"],
+        );
+    [
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            temporal.clone().one_of(
+                "parameter",
+                [
+                    "Expr.add(other)",
+                    "Expr.sub(other)",
+                    "Expr.mul(other)",
+                    "Expr.floordiv(other)",
+                    "Expr.mod(other)",
+                ],
+            ),
+            "Polars refuses these arithmetic operators between a struct and a typed datetime, \
+             duration or time on either side. Addition and subtraction reject the operand \
+             pair, as do multiplication, floor division and remainder for datetime and time. \
+             For duration those last three operators find no common dtype (#280)",
+        )
+        .saying_one_of(&["not allowed on ", "failed to determine supertype of "]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            temporal
+                .is("parameter", "Expr.truediv(other)")
+                .is("order", "the literal first"),
+            "Polars' true-division type rules refuse dividing a datetime or time, and allow \
+             dividing a duration only by a duration or a number. The walk allows true division \
+             when the typed temporal literal comes before the struct (#280)",
+        )
+        .saying_one_of(&[
+            "division of 'Datetime' datatype is not allowed",
+            "division of 'Time' datatype is not allowed",
+            "true division of duration[μs] with struct[2] is not allowed",
+        ]),
+    ]
 }
 
 fn known_flags_replaced_by_a_date() -> Known<Kind> {
@@ -959,6 +1179,27 @@ fn known_flags_replaced_by_a_date() -> Known<Kind> {
          (#227)",
     )
     .saying("failed to determine supertype of")
+}
+
+fn known_flags_replaced_by_other_temporal_literals() -> Known<Kind> {
+    Known::new(
+        Kind::PolarsRefusesOnly,
+        Pattern::new()
+            .is("column", "Boolean")
+            .is("order", "the column first")
+            .one_of(
+                "dtype",
+                ["Datetime(us)", "Datetime(us, UTC)", "Duration(us)", "Time"],
+            )
+            .one_of(
+                "parameter",
+                ["Expr.replace_strict(new)", "Expr.replace_strict(default)"],
+            ),
+        "the grid supplies a Boolean for the other branch of replace_strict. Polars needs a \
+         common result dtype for the new and default values, and finds none between Boolean \
+         and a datetime, duration or time (#280)",
+    )
+    .saying("failed to determine supertype of ")
 }
 
 fn known_strict_default_of_the_column() -> Known<Kind> {
@@ -1014,6 +1255,14 @@ fn known_literal_grid() -> Vec<Known<Kind>> {
     known.extend(known_shares());
     known.extend(known_numbers_beside_what_is_no_number());
     known.extend(known_moments().into_iter().map(Known::shared));
+    known.extend(known_interval_with_duration());
+    known.extend(known_text_bounded_by_other_temporal_literals());
+    known.push(known_decimal_with_a_wide_integer());
+    known.extend(known_unsigned_literal_in_signed_fill_nan());
+    known.push(known_datetime_out_of_range_in_text_fill());
+    known.extend(known_or_false_skips_bitwise());
+    known.extend(known_struct_met_by_other_temporal_literals());
+    known.push(known_flags_replaced_by_other_temporal_literals());
     // The grid asked the rows of every cell may judge these otherwise, so the lines are shared.
     known.push(known_date_past_its_range().shared());
     known.push(known_typed_null_folded().shared());
@@ -1027,6 +1276,7 @@ fn the_walk_takes_a_count_or_a_length_typed_in_as_polars_does_when_the_rows_run(
     known.extend(known_counts());
     known.extend(known_overflows());
     known.push(known_one_value_given_the_column());
+    known.push(known_date_past_its_range().shared());
     count_grid().assert_agree(&known, 1_000);
 }
 
@@ -1056,6 +1306,9 @@ fn known_comparison_grid() -> Vec<Known<Kind>> {
         known_date_past_its_range().shared(),
         known_typed_null_folded().shared(),
     ]);
+    known.extend(known_interval_with_duration());
+    known.extend(known_text_bounded_by_other_temporal_literals());
+    known.push(known_decimal_with_a_wide_integer());
     known
 }
 
