@@ -352,6 +352,67 @@ fn a_quick_run_keeps_the_first_choice_of_each_kind_and_a_full_one_keeps_them_all
 }
 
 #[test]
+fn a_thinned_grid_accepts_full_grid_expectations_and_reports_retained_differences() {
+    let grid_at = |scale| {
+        Grid::<Point>::new("quick-toy")
+            .axis(
+                numbers("left", &[1, 3, 4]).thin(scale, 2),
+                |point, value| {
+                    point.left = *value;
+                },
+            )
+            .axis(numbers("right", &[2]), |point, value| point.right = *value)
+    };
+    let known = [
+        Known::new(Toy::Differ, Pattern::new().is("left", "1"), "one differs"),
+        Known::new(Toy::Differ, Pattern::new().is("left", "3"), "three differs"),
+    ];
+
+    let full = grid_at(Scale::Full).judge(toy);
+    full.assert_agree(&known, 3);
+    let message = failure_of(|| full.assert_agree(&known, 4));
+    assert!(message.contains("only 3 cells were judged"), "{message}");
+
+    let quick = grid_at(Scale::Quick).judge(toy);
+    quick.assert_agree(&known, 3);
+    let tally = quick.tally(&known);
+    assert_eq!(tally.judged, 2);
+    assert_eq!(tally.known[0].cells, 1);
+    assert_eq!(tally.known[1].cells, 0);
+    assert!(tally.stale.is_empty(), "{:?}", tally.stale);
+
+    let message = failure_of(|| quick.assert_agree(&known[1..], 3));
+    assert!(message.contains("1 cells that no line names"), "{message}");
+    assert!(message.contains("the sum 3 is odd"), "{message}");
+}
+
+#[test]
+fn a_partial_grid_validates_the_axes_of_its_own_lines() {
+    let wrong_axis = Known::new(
+        Toy::Differ,
+        Pattern::new().is("lfet", "1"),
+        "a slip of the axis",
+    );
+    let quick = Grid::<Point>::new("quick-toy")
+        .axis(
+            numbers("left", &[2, 3]).thin(Scale::Quick, 2),
+            |point, value| {
+                point.left = *value;
+            },
+        )
+        .judge(toy);
+    let sample = grid(&[2, 4], &[2, 4]).sample(1).judge(toy);
+    for verdicts in [quick, sample] {
+        let message = failure_of(|| verdicts.assert_agree(std::slice::from_ref(&wrong_axis), 0));
+        assert!(
+            message.contains("axis lfet, which the grid does not have"),
+            "{message}"
+        );
+        verdicts.assert_agree(&[wrong_axis.clone().shared()], 0);
+    }
+}
+
+#[test]
 fn a_run_is_full_unless_it_asks_for_a_quick_one() {
     assert_eq!(Scale::from_words(None), Ok(Scale::Full));
     assert_eq!(Scale::from_words(Some("")), Ok(Scale::Full));
@@ -481,10 +542,10 @@ fn a_sample_fails_on_a_cell_no_line_names_and_not_on_a_line_it_does_not_meet() {
         "no such left",
     );
     // The line of no cell and a floor beyond the sample do not fail a sample.
-    grid(&values, &values)
-        .sample(400)
-        .judge(toy)
-        .assert_agree(&[odd, nine, never], 10_000);
+    let sampled = grid(&values, &values).sample(400).judge(toy);
+    let known = [odd, nine, never];
+    sampled.assert_agree(&known, 10_000);
+    assert!(sampled.tally(&known).stale.is_empty());
     // The cells no line names do.
     let failure = failure_of(|| {
         grid(&values, &values)
