@@ -103,7 +103,12 @@ impl<P: Default + 'static> Grid<P> {
     /// and projects how long every cell would take, as `DAGEIST_GRID_SAMPLE` asks of every grid of
     /// a run. A grid of no more cells is judged whole.
     #[must_use]
+    ///
+    /// # Panics
+    ///
+    /// Panics when `cells` is zero.
     pub const fn sample(mut self, cells: usize) -> Self {
+        assert!(cells > 0, "a grid sample must ask for at least one cell");
         self.sample = Some(cells);
         self
     }
