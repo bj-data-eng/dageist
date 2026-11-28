@@ -1061,7 +1061,7 @@ fn known_unsigned_literal_in_signed_fill_nan() -> [Known<Kind>; 2] {
                     "column",
                     ["Date", "Datetime(us)", "Datetime(us, UTC)", "Duration(us)"],
                 )
-                .is("order", "the column first")
+                .is("order", "the literal first")
                 .is("dtype", "UInt64"),
             "conversion from `u64` to `i64` failed in column 'scalar'",
         ),
