@@ -210,10 +210,13 @@ pub enum Limit {
     ANegativeExponent,
     /// Polars reads how many values `top_k` and `bottom_k` keep as an index of 32 bits, so it
     /// refuses a count below zero or beyond that when the rows run, in some of the places a
-    /// step puts them and not in others (a plain column of a `select` it allows, a literal or a
-    /// group it refuses), which the tables measured with the number 1. Polars refusing the rows
-    /// with a failed conversion to `u32`, which has no place, in a case that holds a `top_k` or
-    /// a `bottom_k` whose count is a whole number typed below zero or beyond 4294967295.
+    /// step puts them and not in others, which the tables measured with the number 1. Of a
+    /// plain column of a `select` it says a count below zero is an invalid value of `k`
+    /// (`invalid value of 'k' in top_k: Int32(-1)`, for `bottom_k` too) and allows one beyond;
+    /// in a group or after a literal it says the conversion of either to `u32` failed. Polars
+    /// refusing the rows, with no place, in one of those words, where the value it names is a
+    /// literal count below zero or beyond 4294967295 of a `top_k` or `bottom_k`, and makes no
+    /// such refusal with each matching count changed to 1.
     ACountNoIndexHolds,
     /// A literal is given a dtype that its value does not cast to: a whole number past the
     /// dtype's edges, a float that overflows it, a text that is no number of it, a text given
@@ -661,7 +664,7 @@ impl Limit {
                 "Polars takes the exponent of an integer as a UInt32, so a negative one fails when the rows run, which the tables measured with the number 1"
             }
             Self::ACountNoIndexHolds => {
-                "Polars reads the count of top_k and bottom_k as an index of 32 bits and refuses a number below zero or beyond it where the rows are run, in some places a step puts them and not in others, which the tables measured with the number 1"
+                "Polars reads the count of top_k and bottom_k as an index of 32 bits and refuses a number below zero or beyond it where the rows are run, saying of a plain column that a count below zero is an invalid value of k and elsewhere that its conversion to u32 failed, which the tables measured with the number 1"
             }
             Self::ALiteralThatDoesNotCast => {
                 "the step engine casts the value of a literal to its dtype strictly when it builds the step, and refuses one that does not fit, before the tables are asked, where they were measured with literals of a dtype that holds the number 1"
@@ -1216,29 +1219,74 @@ fn is_a_whole_number_below_zero(call: &Call) -> bool {
         .is_some_and(|number| number < 0.0)
 }
 
-/// Whether `call` is a literal that is a whole number beyond what an index of 32 bits holds, as
-/// written or as it casts to its dtype.
-fn is_a_whole_number_beyond_an_index(call: &Call) -> bool {
+/// The whole number a literal holds, as written or as it casts to its dtype.
+fn whole_number_of(call: &Call) -> Option<i64> {
     if !is(call, "polars.lit") {
-        return false;
+        return None;
     }
     if let Some(Value::Integer(number)) = call.argument("value") {
-        return *number > i64::from(u32::MAX);
+        return Some(*number);
     }
     cast_of_a_literal(call)
         .and_then(Result::ok)
-        .and_then(|cast| cast.get(0).ok()?.try_extract::<f64>().ok())
-        .is_some_and(|number| number > f64::from(u32::MAX))
+        .and_then(|cast| cast.get(0).ok()?.try_extract::<i64>().ok())
 }
 
-/// Whether `call` is a `top_k` or a `bottom_k` whose count holds a whole number typed below zero
-/// or beyond an index of 32 bits.
-fn is_a_count_no_index_holds(call: &Call) -> bool {
-    (is(call, "Expr.top_k") || is(call, "Expr.bottom_k"))
+/// What Polars says of a count below zero of `top_k` or `bottom_k` that follows a plain column.
+const AN_INVALID_COUNT: &str = "invalid value of 'k' in top_k: ";
+
+/// The value a refusal of a count names: in the brackets of a failed conversion to `u32`, or in
+/// the parentheses of an invalid value of `k`, which is below zero.
+fn count_named(reason: &str) -> Option<i64> {
+    let between = |open: char, close: char| -> Option<i64> {
+        let start = reason.rfind(open)? + 1;
+        let end = start + reason[start..].find(close)?;
+        reason[start..end].trim().parse().ok()
+    };
+    if reason.starts_with(AN_INVALID_COUNT) {
+        between('(', ')').filter(|count| *count < 0)
+    } else if reason.starts_with("conversion from `") && reason.contains("` to `u32` failed") {
+        between('[', ']')
+    } else {
+        None
+    }
+}
+
+/// Whether `call` is a `top_k` or a `bottom_k` whose count is the literal `named`, below zero or
+/// beyond an index of 32 bits.
+fn is_a_count_no_index_holds(call: &Call, named: i64) -> bool {
+    (named < 0 || named > i64::from(u32::MAX))
+        && (is(call, "Expr.top_k") || is(call, "Expr.bottom_k"))
         && matches!(call.argument("k"), Some(Value::Expression(count))
-        if any_call(count, &|inner| {
-            is_a_whole_number_below_zero(inner) || is_a_whole_number_beyond_an_index(inner)
-        }))
+        if count.links().is_empty()
+            && matches!(count.start(), Start::Call(literal) if whole_number_of(literal) == Some(named)))
+}
+
+/// Whether Polars still refuses the same value at the same stage after each matching count is 1.
+fn refused_with_valid_index_counts(case: &Case, named: i64, refusal: &Refusal) -> Option<bool> {
+    let control = case_changed(case, &|call| {
+        if !is_a_count_no_index_holds(call, named) {
+            return None;
+        }
+        Call::new(
+            call.entry(),
+            vec![("k", Value::Expression(the_number_one()?))],
+        )
+        .ok()
+    });
+    changed(control, case).map(|control| {
+        (0..RUNS).any(|_| {
+            observe(&control).refusal.is_some_and(|again| {
+                count_named(&again.reason) == Some(named)
+                    && is_the_same_objection(
+                        Some(&refusal.stage),
+                        &refusal.reason,
+                        Some(&again.stage),
+                        &again.reason,
+                    )
+            })
+        })
+    })
 }
 
 /// Whether `call` is a `pow` whose exponent holds a value that may be below zero: a whole number
@@ -4642,11 +4690,11 @@ fn applies(
         (Limit::ACountNoIndexHolds, Disagreement::PolarsRefuses(refusal)) => {
             unplaced(refusal)
                 && refusal.stage == Stage::Rows
-                && refusal.reason.starts_with("conversion from `")
-                && refusal.reason.contains("` to `u32` failed")
-                && held
-                    .iter()
-                    .any(|(_, held)| any_call(held, &is_a_count_no_index_holds))
+                && count_named(&refusal.reason).is_some_and(|named| {
+                    held.iter().any(|(_, held)| {
+                        any_call(held, &|call| is_a_count_no_index_holds(call, named))
+                    }) && refused_with_valid_index_counts(case, named, refusal) == Some(false)
+                })
         }
         (Limit::ALiteralThatDoesNotCast, Disagreement::PolarsRefuses(refusal)) => {
             // The refusal is of the schema, for the step is refused when it is built, and is a
@@ -7616,8 +7664,11 @@ mod tests {
         };
         for method in ["Expr.top_k", "Expr.bottom_k"] {
             for count in [4_294_967_296, i64::MAX, -1] {
+                let named = format!(
+                    "conversion from `i64` to `u32` failed in column 'literal' for 1 out of 1 values: [{count}]"
+                );
                 assert_eq!(
-                    polars_refuses(&top_k(count, method), None, Stage::Rows, BEYOND, Vec::new()),
+                    polars_refuses(&top_k(count, method), None, Stage::Rows, &named, Vec::new()),
                     vec![Limit::ACountNoIndexHolds],
                     "{method} {count}"
                 );
@@ -7662,6 +7713,139 @@ mod tests {
         assert_eq!(
             excused_by_kept("uncovered-a-count-no-index-holds.case"),
             vec![Limit::ACountNoIndexHolds]
+        );
+    }
+
+    #[test]
+    fn a_count_of_top_k_excuses_only_the_refusal_of_its_own_value() {
+        // What Polars 2.2.0 says of a count below zero: of a plain column, that the value of `k`
+        // is invalid; in a group or after a literal, that its conversion to `u32` failed.
+        const INVALID: &str = "invalid value of 'k' in top_k: Int32(-1)";
+        const CONVERTED: &str =
+            "conversion from `i32` to `u32` failed in column '' for 1 out of 1 values: [-1]";
+        const ANOTHER: &str = "conversion from `i64` to `u32` failed in column 'literal' for 1 out of 1 values: [4294967296]";
+        let top_k = |count: i64, method: &str| {
+            select(vec![chain_of(
+                column("a"),
+                vec![call(method, vec![("k", Value::Expression(whole(count)))])],
+            )])
+        };
+        for method in ["Expr.top_k", "Expr.bottom_k"] {
+            for reason in [INVALID, CONVERTED] {
+                assert_eq!(
+                    polars_refuses(&top_k(-1, method), None, Stage::Rows, reason, Vec::new()),
+                    vec![Limit::ACountNoIndexHolds],
+                    "{method} {reason}"
+                );
+            }
+            // The refusal of another value than the count, or of another count, is not its own.
+            for (count, reason) in [(-1, ANOTHER), (-2, INVALID), (-2, CONVERTED)] {
+                assert_eq!(
+                    polars_refuses(&top_k(count, method), None, Stage::Rows, reason, Vec::new()),
+                    Vec::<Limit>::new(),
+                    "{method} {count} {reason}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_positive_count_does_not_excuse_a_siblings_failed_conversion() {
+        let top_k = |count| {
+            chain_of(
+                column("a"),
+                vec![call("Expr.top_k", vec![("k", Value::Expression(count))])],
+            )
+        };
+        let counted = top_k(chain(
+            literal_of(Value::Integer(-1), polars::prelude::DataType::Int32),
+            &["Expr.abs"],
+        ));
+        assert!(observe(&select(vec![counted.clone()])).refusal.is_none());
+
+        // The smallest value of b is 1. Its negation fails to cast to UInt32 with either count.
+        let cast = chain_of(
+            column("b"),
+            vec![
+                plain("Expr.min"),
+                plain("Expr.neg"),
+                cast_to(Representative::UInt32, Vec::new()),
+            ],
+        );
+        let with_cast = |counted| Case {
+            argument: Representative::Int32,
+            ..select(vec![counted, cast.clone()])
+        };
+        let case = with_cast(counted);
+        let refusal = observe(&case).refusal.expect("the cast refuses -1");
+        assert_eq!(refusal.stage, Stage::Rows);
+        assert!(refusal.place.is_none());
+        assert_eq!(count_named(&refusal.reason), Some(-1));
+        assert_eq!(
+            observe(&with_cast(top_k(whole(1)))).refusal,
+            Some(refusal.clone())
+        );
+        assert_eq!(
+            refused_for_a_bound(&case, None, Stage::Rows, &refusal.reason),
+            vec![Limit::ACastOfAValueTheDtypeCannotHold]
+        );
+    }
+
+    #[cfg(target_pointer_width = "64")]
+    #[test]
+    fn an_oversized_count_that_polars_runs_does_not_excuse_a_siblings_failed_conversion() {
+        const BEYOND_INDEX: i64 = 4_294_967_296;
+        let top_k = |count| {
+            chain_of(
+                column("a"),
+                vec![call(
+                    "Expr.top_k",
+                    vec![("k", Value::Expression(whole(count)))],
+                )],
+            )
+        };
+        // Streaming top_k reads k as usize, so this count returns all the sample rows.
+        assert!(
+            observe(&select(vec![top_k(BEYOND_INDEX)]))
+                .refusal
+                .is_none()
+        );
+
+        // The minimum of b is 1, so its sum fails to cast to UInt32 with either count.
+        let cast = chain_of(
+            column("b"),
+            vec![
+                plain("Expr.min"),
+                compared_with("Expr.add", whole(BEYOND_INDEX - 1)),
+                cast_to(Representative::UInt32, Vec::new()),
+            ],
+        );
+        let row_refusal = |case: &Case| {
+            let refusal = observe(case).refusal.expect("the cast refuses 2^32");
+            assert_eq!(refusal.stage, Stage::Rows);
+            assert!(refusal.place.is_none());
+            assert!(
+                refusal
+                    .reason
+                    .starts_with("conversion from `i64` to `u32` failed")
+            );
+            assert!(
+                refusal
+                    .reason
+                    .ends_with("for 1 out of 1 values: [4294967296]")
+            );
+            refusal
+        };
+        let case = select(vec![top_k(BEYOND_INDEX), cast.clone()]);
+        let refusal = row_refusal(&case);
+        row_refusal(&select(vec![top_k(1), cast]));
+        assert_eq!(
+            refused_for_a_bound(&case, None, Stage::Rows, &refusal.reason),
+            vec![Limit::ACastOfAValueTheDtypeCannotHold]
+        );
+        assert_eq!(
+            refused_with_valid_index_counts(&case, BEYOND_INDEX, &refusal),
+            Some(true)
         );
     }
 

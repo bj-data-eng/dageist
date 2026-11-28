@@ -1,7 +1,10 @@
 //! The step document through its public interface: reading and writing it,
 //! and running it on a small documents table.
 
-#[path = "../ask_polars/mod.rs"]
+// The tests that still ask Polars here read the asker of the package that owns it, until they
+// move onto its grids; each uses a part of it.
+#[allow(dead_code)]
+#[path = "../../fuzz/src/ask.rs"]
 mod ask_polars;
 mod counted;
 mod counts;
@@ -12,25 +15,18 @@ mod dtypes;
 mod edits;
 mod floats;
 mod frames;
-mod grid;
-mod group_grid;
-mod group_kernels_grid;
 mod groupings;
 mod holes;
 mod inputs;
 mod join_keys;
 mod lists;
-mod literal_grid;
 mod membership;
-mod membership_grid;
-mod missing_start_grid;
 mod moments;
 mod moments_walked;
 mod nesting;
 mod not_run;
 mod nulls;
 mod omitted;
-mod open_grid;
 mod order;
 mod patterns;
 mod pivot_groups;
