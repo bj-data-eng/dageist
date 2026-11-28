@@ -562,3 +562,9 @@ fn a_grid_no_larger_than_the_sample_asked_is_judged_whole() {
     assert_eq!(verdicts.sampled(), None);
     assert_eq!(verdicts.projected(), verdicts.elapsed().0);
 }
+
+#[test]
+#[should_panic(expected = "a grid sample must ask for at least one cell")]
+fn a_zero_sample_is_refused_when_configured() {
+    let _grid = grid(&[1, 2], &[3]).sample(0);
+}
