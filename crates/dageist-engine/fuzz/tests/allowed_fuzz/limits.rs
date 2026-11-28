@@ -7791,6 +7791,64 @@ mod tests {
         );
     }
 
+    #[cfg(target_pointer_width = "64")]
+    #[test]
+    fn an_oversized_count_that_polars_runs_does_not_excuse_a_siblings_failed_conversion() {
+        const BEYOND_INDEX: i64 = 4_294_967_296;
+        let top_k = |count| {
+            chain_of(
+                column("a"),
+                vec![call(
+                    "Expr.top_k",
+                    vec![("k", Value::Expression(whole(count)))],
+                )],
+            )
+        };
+        // Streaming top_k reads k as usize, so this count returns all the sample rows.
+        assert!(
+            observe(&select(vec![top_k(BEYOND_INDEX)]))
+                .refusal
+                .is_none()
+        );
+
+        // The minimum of b is 1, so its sum fails to cast to UInt32 with either count.
+        let cast = chain_of(
+            column("b"),
+            vec![
+                plain("Expr.min"),
+                compared_with("Expr.add", whole(BEYOND_INDEX - 1)),
+                cast_to(Representative::UInt32, Vec::new()),
+            ],
+        );
+        let row_refusal = |case: &Case| {
+            let refusal = observe(case).refusal.expect("the cast refuses 2^32");
+            assert_eq!(refusal.stage, Stage::Rows);
+            assert!(refusal.place.is_none());
+            assert!(
+                refusal
+                    .reason
+                    .starts_with("conversion from `i64` to `u32` failed")
+            );
+            assert!(
+                refusal
+                    .reason
+                    .ends_with("for 1 out of 1 values: [4294967296]")
+            );
+            refusal
+        };
+        let case = select(vec![top_k(BEYOND_INDEX), cast.clone()]);
+        let refusal = row_refusal(&case);
+        row_refusal(&select(vec![top_k(1), cast]));
+        assert_eq!(
+            refused_for_a_bound(&case, None, Stage::Rows, &refusal.reason),
+            vec![Limit::ACastOfAValueTheDtypeCannotHold]
+        );
+        assert_eq!(
+            refused_with_valid_index_counts(&case, BEYOND_INDEX, &refusal),
+            Some(true)
+        );
+    }
+
     fn literal_of(value: Value, dtype: polars::prelude::DataType) -> Call {
         call(
             "polars.lit",
