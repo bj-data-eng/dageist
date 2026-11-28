@@ -37,13 +37,17 @@ use dageist_engine_fuzz::world::{Column, World};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use serde_json::{Value, json};
 
-/// The numbers a grid writes: whole numbers and numbers with a fraction at the edges of every class.
-/// A quick run keeps one of each kind: a whole number of `Int32`, one past it, a fraction a
-/// `Float32` holds and one past what it holds.
-fn numbers() -> Choices<Written> {
+/// The numbers a grid writes at the edges of every class, restricted to integers for the calls
+/// that only whole numbers take. A quick run keeps one of each kind present: an integer `Int32`
+/// holds, one past it, a float `Float32` holds and one past it.
+fn numbers(whole: bool) -> Choices<Written> {
     literals::edge_integers()
         .and(literals::edge_floats())
         .named("number")
+        .keep_unless(|_, written| {
+            (whole && !matches!(written, Written::Integer(_)))
+                .then(|| "a call only whole numbers take is crossed with whole numbers".to_owned())
+        })
         .one_of_each(
             Scale::of_run(),
             "kind of number",
@@ -241,6 +245,10 @@ fn calls() -> Vec<(String, Vec<Value>)> {
         (
             "Expr.abs, Expr.max, cast to Float64".to_owned(),
             vec![abs(), max(), cast()],
+        ),
+        (
+            "Expr.abs, Expr.sum, cast to Float64".to_owned(),
+            vec![abs(), call("Expr.sum", json!({})), cast()],
         ),
         (
             "cast to Float64, Expr.abs, Expr.max".to_owned(),
@@ -534,12 +542,8 @@ fn case_of(point: &Point) -> Result<Case, String> {
 }
 
 fn grid(name: &'static str, repeated: bool, whole: bool, places: Choices<Place>) -> Grid<Point> {
-    let numbers = numbers().keep_unless(|_, written| {
-        (whole && !matches!(written, Written::Integer(_)))
-            .then(|| "a call only whole numbers take is crossed with whole numbers".to_owned())
-    });
     Grid::<Point>::new(name)
-        .axis(numbers, |point, written| {
+        .axis(numbers(whole), |point, written| {
             point.number = Some(written.clone());
         })
         .axis(chains(repeated, whole), |point, chain| {

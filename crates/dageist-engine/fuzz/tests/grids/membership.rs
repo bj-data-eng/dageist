@@ -24,7 +24,7 @@ use dageist_engine_fuzz::literals;
 use dageist_engine_fuzz::places;
 use dageist_engine_fuzz::world::{Column, World};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
-use polars::prelude::{DataType, Series};
+use polars::prelude::{DataFrame, DataType, Series, df};
 use serde_json::{Value, json};
 
 /// The label of a value or a form that gives `dtype`: how deeply it nests, and a question mark
@@ -179,6 +179,37 @@ fn forms() -> Choices<Form> {
     axes::calls_of_run(axis, |form| form.literal_call.map(|entry| ((), entry)))
 }
 
+/// The original operand chains and empty-list column, exercised with the original right key.
+fn original_forms() -> Choices<Form> {
+    let whole = literals::one_of(Representative::Int64).expect("a whole number typed in");
+    let cast = || call("Expr.cast", json!({ "dtype": { "dtype": "Int64" } }));
+    let empty = World::get().column("empty lists");
+    let forms = [
+        ("empty lists", column(&empty.name)),
+        (
+            "a literal cast twice, imploded",
+            chain(whole.call(), vec![cast(), cast(), implode()]),
+        ),
+        (
+            "a literal added to a literal, imploded",
+            chain(
+                whole.call(),
+                vec![
+                    call("Expr.add", json!({ "other": whole.expression() })),
+                    implode(),
+                ],
+            ),
+        ),
+    ];
+    let list = gathered(&DataType::Int64);
+    Choices::of(
+        "form",
+        forms
+            .into_iter()
+            .map(|(what, other)| (labelled(&list, what), Form::of(other))),
+    )
+}
+
 /// The values, each a column of the world, labelled by how deeply it nests.
 fn receivers(name: &'static str) -> Choices<Column> {
     World::get()
@@ -219,7 +250,7 @@ struct Point {
     place: Option<Context>,
 }
 
-fn is_in_case(point: &Point) -> Result<Case, String> {
+fn is_in_case(point: &Point, right: &DataFrame) -> Result<Case, String> {
     let receiver = point.receiver.as_ref().ok_or("no receiver")?;
     let form = point.form.as_ref().ok_or("no form")?;
     let looked_up = column_then(
@@ -250,7 +281,7 @@ fn is_in_case(point: &Point) -> Result<Case, String> {
                 "right_on": many(vec![column("rf")]),
             }),
             world.frame().clone(),
-            connections.table("other", world.other().clone()),
+            connections.table("other", right.clone()),
         ),
     }
 }
@@ -331,20 +362,34 @@ fn known() -> Vec<Known<Kind>> {
     known
 }
 
-#[test]
-fn is_in_given_each_form_of_other_is_what_polars_says_as_a_value_and_as_a_key() {
-    let grid = Grid::<Point>::new("is-in")
+fn is_in_grid(name: &'static str, forms: Choices<Form>) -> Grid<Point> {
+    Grid::<Point>::new(name)
         .axis(receivers("receiver"), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
-        .axis(forms(), |point, form| point.form = Some(form.clone()))
+        .axis(forms, |point, form| point.form = Some(form.clone()))
         .axis(flags("nulls_equal"), |point, equal| {
             point.nulls_equal = *equal
         })
-        .axis(value_or_key(), |point, place| point.place = Some(*place));
+        .axis(value_or_key(), |point, place| point.place = Some(*place))
+}
+
+#[test]
+fn is_in_given_each_form_of_other_is_what_polars_says_as_a_value_and_as_a_key() {
     let question = Question::any_refusal().at(Depth::Rows);
-    grid.judge(|point| question.judge(is_in_case(point)))
+    is_in_grid("is-in", forms())
+        .judge(|point| question.judge(is_in_case(point, World::get().other())))
         .assert_agree(&known(), 10_000);
+}
+
+#[test]
+fn is_in_given_empty_lists_or_a_cast_or_summed_literal_agrees_with_polars() {
+    let right = df!("rf" => [true, false, true]).expect("the other table");
+    let question = Question::any_refusal().at(Depth::Rows);
+    let known: Vec<_> = known().into_iter().map(Known::shared).collect();
+    is_in_grid("is-in-original-operands", original_forms())
+        .judge(|point| question.judge(is_in_case(point, &right)))
+        .assert_agree(&known, 936);
 }
 
 /// The column `implode` follows, how many times, and what `maintain_order` is given.

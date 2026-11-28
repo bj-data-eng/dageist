@@ -16,7 +16,7 @@
 use dageist_engine::allowed::Representative;
 use dageist_engine::catalog::{self, Applies, Entry};
 use dageist_engine_fuzz::axes::{self, Param};
-use dageist_engine_fuzz::doc::{call, chain, column, column_then, many, named, then, whole};
+use dageist_engine_fuzz::doc::{call, chain, column, column_then, dtype, many, named, then, whole};
 use dageist_engine_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_engine_fuzz::literals::{self, Written};
 use dageist_engine_fuzz::world::World;
@@ -100,6 +100,73 @@ enum Key {
     LiteralThen(&'static Entry),
     AggregateAndN,
     Called(&'static Entry),
+    Explicit(Value),
+}
+
+/// Window keys whose receiver or arguments differ from the catalogue's generated call.
+fn explicit_window_keys() -> [(&'static str, Key); 10] {
+    let on =
+        |name, entry, arguments| Key::Explicit(column_then(name, vec![call(entry, arguments)]));
+    let gt_one = column_then("n", vec![call("Expr.gt", json!({ "other": whole(1) }))]);
+    [
+        ("n shift 1", on("n", "Expr.shift", json!({ "n": whole(1) }))),
+        ("n head 1", on("n", "Expr.head", json!({ "n": whole(1) }))),
+        (
+            "n replace n by n",
+            on(
+                "n",
+                "Expr.replace",
+                json!({ "old": column("n"), "new": column("n") }),
+            ),
+        ),
+        (
+            "n replace 1 by 2",
+            on(
+                "n",
+                "Expr.replace",
+                json!({ "old": whole(1), "new": whole(2) }),
+            ),
+        ),
+        (
+            "n filter",
+            on(
+                "n",
+                "Expr.filter",
+                json!({ "predicates": many(vec![gt_one]) }),
+            ),
+        ),
+        (
+            "n over n",
+            on(
+                "n",
+                "Expr.over",
+                json!({ "partition_by": many(vec![column("n")]) }),
+            ),
+        ),
+        (
+            "n eq null",
+            on(
+                "n",
+                "Expr.eq",
+                json!({ "other": Written::Null.expression(None) }),
+            ),
+        ),
+        (
+            "n cast",
+            on("n", "Expr.cast", json!({ "dtype": dtype("Float64") })),
+        ),
+        (
+            "literal head 1",
+            Key::Explicit(then(
+                whole(1),
+                [call("Expr.head", json!({ "n": whole(1) }))],
+            )),
+        ),
+        (
+            "k str.to_uppercase",
+            on("k", "Expr.str.to_uppercase", json!({})),
+        ),
+    ]
 }
 
 fn window_keys() -> Choices<Key> {
@@ -121,6 +188,9 @@ fn window_keys() -> Choices<Key> {
     for (label, entry) in axes::calls_that_do("key", axes::Does::Keeps, &literals::FALLBACKS).iter()
     {
         axis = axis.with(format!("literal {label}"), Key::LiteralThen(entry));
+    }
+    for (label, key) in explicit_window_keys() {
+        axis = axis.with(label, key);
     }
     axes::calls_of_run(axis, |key| match key {
         Key::Called(entry) => Some(("column", *entry)),
@@ -150,6 +220,7 @@ fn keys_of(key: &Key) -> Result<Vec<Value>, String> {
             column("n"),
         ],
         Key::Called(entry) => vec![column_then("n", vec![axes::call_of(entry, Some(n))?])],
+        Key::Explicit(expression) => vec![expression.clone()],
     })
 }
 
@@ -162,7 +233,8 @@ struct Windowed {
 }
 
 fn windowed_case(point: &Windowed) -> Result<Case, String> {
-    let keys = many(keys_of(point.key.as_ref().ok_or("no key")?)?);
+    let key = point.key.as_ref().ok_or("no key")?;
+    let keys = many(keys_of(key)?);
     let over = if point.order {
         call(
             "Expr.over",
@@ -175,7 +247,13 @@ fn windowed_case(point: &Windowed) -> Result<Case, String> {
     let context = point.context.ok_or("no context")?;
     // A predicate is one value for each group, which the sum of the window is.
     let value = if context == Context::Having {
-        then(windowed, [call("Expr.sum", json!({}))])
+        let sum = then(windowed, [call("Expr.sum", json!({}))]);
+        if matches!(key, Key::Explicit(_)) {
+            // Keep the comparison used by the explicit window-key cases.
+            then(sum, [call("Expr.gt", json!({ "other": whole(0) }))])
+        } else {
+            sum
+        }
     } else {
         windowed
     };
@@ -252,6 +330,14 @@ fn windowed_known() -> Vec<Known<Kind>> {
              refuses it",
         )
         .saying("order by expression evaluated to a length"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("keys", "no key")
+                .is("key", "n replace n by n"),
+            "the values of n repeat, so Polars refuses the duplicate replacement keys even +             when the aggregation uses one keyless group",
+        )
+        .saying("must not contain duplicates"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("keys", "no key"),

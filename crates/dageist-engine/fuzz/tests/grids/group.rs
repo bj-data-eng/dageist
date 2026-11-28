@@ -13,7 +13,9 @@
 //! - every finishing call of a group by with every setting of its options ([`axes::settings`]),
 //!   over every class, grouped by a column of whole numbers and by the column itself;
 //! - a `having` predicate of every class: the column, its first value and a null and a literal of
-//!   every class, followed by every call, given once and twice;
+//!   every class, followed by every call, and fixed expressions with explicit arguments,
+//!   conditional branches and longer chains. Each is given once and twice, with a separate
+//!   control for an empty having;
 //! - no key or no aggregate, and chains that do not end in one finishing call.
 //!
 //! A run judges every choice of every axis; what one leaves out it names, with why. A quick run
@@ -24,7 +26,9 @@ use dageist_engine::allowed::Representative;
 use dageist_engine::catalog::{Applies, Entry};
 use dageist_engine::document::Dtype;
 use dageist_engine_fuzz::axes;
-use dageist_engine_fuzz::doc::{call, column, column_then, many, named, then};
+use dageist_engine_fuzz::doc::{
+    call, chain, column, column_then, fraction, integer, many, named, text, then, whole,
+};
 use dageist_engine_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_engine_fuzz::literals::{self, Written};
 use dageist_engine_fuzz::world::{Column, World};
@@ -302,6 +306,10 @@ enum KeyForm {
     Literal,
     TheColumnAndN,
     TheColumnTwice,
+    Head(i64),
+    HeadTwoAndN,
+    FilterByN,
+    WindowByN,
     Called(&'static Entry),
     CalledAndN(&'static Entry),
 }
@@ -317,6 +325,11 @@ fn key_forms() -> Choices<KeyForm> {
             ("literal", KeyForm::Literal),
             ("the column and n", KeyForm::TheColumnAndN),
             ("the column twice", KeyForm::TheColumnTwice),
+            ("head(1)", KeyForm::Head(1)),
+            ("head(2)", KeyForm::Head(2)),
+            ("head(2) and n, two keys", KeyForm::HeadTwoAndN),
+            ("filter(n > 1)", KeyForm::FilterByN),
+            ("over(partition_by=n)", KeyForm::WindowByN),
         ],
     );
     for (label, entry) in calls.iter() {
@@ -351,6 +364,25 @@ fn key_case(point: &Key) -> Result<Case, String> {
         KeyForm::Literal => by(vec![Written::Integer(1).expression(None)]),
         KeyForm::TheColumnAndN => by(vec![column(name), column("n")]),
         KeyForm::TheColumnTwice => by(vec![column(name), column(name)]),
+        KeyForm::Head(count) => by(vec![column_then(name, vec![head(*count)])]),
+        KeyForm::HeadTwoAndN => by(vec![column_then(name, vec![head(2)]), column("n")]),
+        KeyForm::FilterByN => {
+            let predicate = column_then("n", vec![call("Expr.gt", json!({ "other": whole(1) }))]);
+            by(vec![column_then(
+                name,
+                vec![call(
+                    "Expr.filter",
+                    json!({ "predicates": many(vec![predicate]) }),
+                )],
+            )])
+        }
+        KeyForm::WindowByN => by(vec![column_then(
+            name,
+            vec![call(
+                "Expr.over",
+                json!({ "partition_by": many(vec![column("n")]) }),
+            )],
+        )]),
         KeyForm::Called(entry) => by(vec![column_then(name, vec![called(entry, held)?])]),
         KeyForm::CalledAndN(entry) => by(vec![
             column_then(name, vec![called(entry, held)?]),
@@ -427,6 +459,15 @@ fn keys_known() -> Vec<Known<Kind>> {
              this table (the limit of a count the data decide)",
         )
         .saying("rule values-meet-in-count"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("form", "filter(n > 1)")
+                .is("maintain_order", "true"),
+            "Polars groups the one value retained by this filter. The walk refuses a \
+             data-dependent key count where the order is kept",
+        )
+        .saying("kept-order-needs-keys-of-the-rows"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("maintain_order", "true"),
@@ -524,11 +565,26 @@ enum Listed {
     Alone(&'static Entry),
     FirstThen(&'static Entry),
     ThenFirst(&'static Entry),
+    HeadOne,
+    ShiftOne,
+    FirstThenHeadOne,
+    SortHeadFirst,
+    CountNonNull,
 }
 
 fn listed_forms() -> Choices<Listed> {
     let calls = axes::not_aggregating("then", Representative::Int64);
-    let mut axis = Choices::of("then", [("the column", Listed::TheColumn)]);
+    let mut axis = Choices::of(
+        "then",
+        [
+            ("the column", Listed::TheColumn),
+            ("head(1)", Listed::HeadOne),
+            ("shift(1)", Listed::ShiftOne),
+            ("first, head(1)", Listed::FirstThenHeadOne),
+            ("sort, head(1), first", Listed::SortHeadFirst),
+            ("is_null, not_, sum", Listed::CountNonNull),
+        ],
+    );
     for (label, entry) in calls.iter() {
         axis = axis
             .with(label, Listed::Alone(entry))
@@ -539,7 +595,12 @@ fn listed_forms() -> Choices<Listed> {
         Listed::Alone(entry) => Some(("call alone", *entry)),
         Listed::FirstThen(entry) => Some(("first then call", *entry)),
         Listed::ThenFirst(entry) => Some(("call then first", *entry)),
-        Listed::TheColumn => None,
+        Listed::TheColumn
+        | Listed::HeadOne
+        | Listed::ShiftOne
+        | Listed::FirstThenHeadOne
+        | Listed::SortHeadFirst
+        | Listed::CountNonNull => None,
     })
 }
 
@@ -557,6 +618,15 @@ fn listed_case(point: &Listing) -> Result<Case, String> {
         Listed::Alone(entry) => vec![called(entry, held)?],
         Listed::FirstThen(entry) => vec![first(), called(entry, held)?],
         Listed::ThenFirst(entry) => vec![called(entry, held)?, first()],
+        Listed::HeadOne => vec![head(1)],
+        Listed::ShiftOne => vec![call("Expr.shift", json!({ "n": whole(1) }))],
+        Listed::FirstThenHeadOne => vec![first(), head(1)],
+        Listed::SortHeadFirst => vec![no_args("Expr.sort"), head(1), first()],
+        Listed::CountNonNull => vec![
+            no_args("Expr.is_null"),
+            no_args("Expr.not_"),
+            no_args("Expr.sum"),
+        ],
     };
     Case::of_grouping(
         by(vec![column("n")]),
@@ -603,6 +673,7 @@ fn what_does_not_aggregate_in_agg_is_what_polars_says_and_gives_a_list_of_its_dt
                     "Expr.first, Expr.bottom_k",
                     "Expr.first, Expr.gather_every",
                     "Expr.first, Expr.head",
+                    "first, head(1)",
                     "Expr.first, Expr.limit",
                     "Expr.first, Expr.mode",
                     "Expr.first, Expr.slice",
@@ -746,12 +817,20 @@ enum Start {
 }
 
 #[derive(Clone)]
-struct Predicate {
+struct DerivedPredicate {
     start: Start,
     then: Option<&'static Entry>,
 }
 
-fn predicates() -> Choices<Predicate> {
+type PredicateBuilder = fn(&Column) -> Value;
+
+#[derive(Clone)]
+enum Predicate {
+    Derived(DerivedPredicate),
+    Named(PredicateBuilder),
+}
+
+fn derived_predicates() -> Choices<DerivedPredicate> {
     let calls = axes::entries("predicate", Applies::Expression);
     let mut starts = vec![
         ("the values".to_owned(), Start::TheColumn),
@@ -772,7 +851,7 @@ fn predicates() -> Choices<Predicate> {
     for (start_label, start) in starts {
         axis = axis.with(
             start_label.clone(),
-            Predicate {
+            DerivedPredicate {
                 start: start.clone(),
                 then: None,
             },
@@ -780,24 +859,156 @@ fn predicates() -> Choices<Predicate> {
         for (label, entry) in calls.iter() {
             axis = axis.with(
                 format!("{start_label}, {label}"),
-                Predicate {
+                DerivedPredicate {
                     start: start.clone(),
                     then: Some(entry),
                 },
             );
         }
     }
+    axis
+}
+
+fn condition(predicate: Value, statement: Value, otherwise: Option<Value>) -> Value {
+    let mut links = vec![call("When.then", json!({ "statement": statement }))];
+    if let Some(statement) = otherwise {
+        links.push(call("Then.otherwise", json!({ "statement": statement })));
+    }
+    chain(
+        call(
+            "polars.when",
+            json!({ "predicates": many(vec![predicate]) }),
+        ),
+        links,
+    )
+}
+
+fn no_args(entry: &str) -> Value {
+    call(entry, json!({}))
+}
+
+fn head(count: i64) -> Value {
+    call("Expr.head", json!({ "n": whole(count) }))
+}
+
+fn null_list() -> Value {
+    Written::Null.expression(Some("List(Int64)"))
+}
+
+fn predicates() -> Choices<Predicate> {
+    // These controls fix optional values, literal spellings and expression shapes the
+    // derived axis does not supply. Keep them at both scales.
+    let named: &[(&str, PredicateBuilder)] = &[
+        ("all null", |held| {
+            column_then(
+                &held.name,
+                vec![no_args("Expr.is_null"), no_args("Expr.all")],
+            )
+        }),
+        ("head 1", |held| column_then(&held.name, vec![head(1)])),
+        ("len above 1", |held| {
+            column_then(
+                &held.name,
+                vec![
+                    no_args("Expr.len"),
+                    call("Expr.gt", json!({ "other": whole(1) })),
+                ],
+            )
+        }),
+        ("literal 1", |_| whole(1)),
+        ("literal text", |_| text("a")),
+        ("sorted, then is null", |held| {
+            column_then(
+                &held.name,
+                vec![no_args("Expr.sort"), no_args("Expr.is_null")],
+            )
+        }),
+        ("first then drop_nulls", |held| {
+            column_then(
+                &held.name,
+                vec![no_args("Expr.first"), no_args("Expr.drop_nulls")],
+            )
+        }),
+        ("first then head 1", |held| {
+            column_then(&held.name, vec![no_args("Expr.first"), head(1)])
+        }),
+        ("literal null then drop_nulls", |_| {
+            then(Written::Null.expression(None), [no_args("Expr.drop_nulls")])
+        }),
+        ("a condition of one value twice", |held| {
+            let flag = || Written::Flag(true).expression(None);
+            let predicate = column_then(&held.name, vec![no_args("Expr.is_null")]);
+            condition(predicate, flag(), Some(flag()))
+        }),
+        ("a condition that gives the first", |held| {
+            let first = || column_then(&held.name, vec![no_args("Expr.first")]);
+            let predicate = then(first(), [no_args("Expr.is_not_null")]);
+            condition(predicate, first(), None)
+        }),
+        ("a condition that gives a null of dates", |held| {
+            let predicate = column_then(
+                &held.name,
+                vec![no_args("Expr.first"), no_args("Expr.is_null")],
+            );
+            condition(predicate, Written::Null.expression(Some("Date")), None)
+        }),
+        ("a null of lists", |_| null_list()),
+        ("a null of lists, Expr.last", |_| {
+            then(null_list(), [no_args("Expr.last")])
+        }),
+        ("a null of lists, Expr.reverse", |_| {
+            then(null_list(), [no_args("Expr.reverse")])
+        }),
+        ("a null of dates, head 1", |_| {
+            then(Written::Null.expression(Some("Date")), [head(1)])
+        }),
+        ("a null of lists, Expr.approx_quantile", |_| {
+            then(
+                null_list(),
+                [call(
+                    "Expr.approx_quantile",
+                    json!({ "quantile": fraction(0.5) }),
+                )],
+            )
+        }),
+        ("a condition of nulls of lists, with an otherwise", |held| {
+            let predicate = column_then(
+                &held.name,
+                vec![no_args("Expr.first"), no_args("Expr.is_not_null")],
+            );
+            condition(predicate, null_list(), Some(null_list()))
+        }),
+        ("a date made with a null day, Expr.max", |_| {
+            chain(
+                call(
+                    "polars.date",
+                    json!({ "year": whole(2000), "month": whole(1), "day": Written::Null.expression(None) }),
+                ),
+                vec![no_args("Expr.max")],
+            )
+        }),
+        ("a null of lists, Expr.nan_max", |_| {
+            then(null_list(), [no_args("Expr.nan_max")])
+        }),
+    ];
+    let axis = named.iter().fold(
+        derived_predicates().map(Predicate::Derived),
+        |axis, &(label, build)| axis.with(label, Predicate::Named(build)),
+    );
     axis.one_of_each(
         Scale::of_run(),
-        "start form and class kind, and call family and table behaviour",
-        |_, predicate| {
-            let start = match predicate.start {
-                Start::TheColumn => ("the values", ""),
-                Start::TheFirst => ("the first", ""),
-                Start::Null(class) => ("null", axes::kind_of_class(class)),
-                Start::Literal(class) => ("literal", axes::kind_of_class(class)),
-            };
-            (start, predicate.then.map(axes::behaviour))
+        "start form and class kind, and call family and table behaviour (all named forms kept)",
+        |label, predicate| match predicate {
+            Predicate::Named(_) => Err(label.to_owned()),
+            Predicate::Derived(predicate) => {
+                let start = match predicate.start {
+                    Start::TheColumn => ("the values", ""),
+                    Start::TheFirst => ("the first", ""),
+                    Start::Null(class) => ("null", axes::kind_of_class(class)),
+                    Start::Literal(class) => ("literal", axes::kind_of_class(class)),
+                };
+                Ok((start, predicate.then.map(axes::behaviour)))
+            }
         },
     )
 }
@@ -809,7 +1020,7 @@ struct Predicated {
     count: usize,
 }
 
-fn predicate_value(held: &Column, predicate: &Predicate) -> Result<Value, String> {
+fn derived_predicate_value(held: &Column, predicate: &DerivedPredicate) -> Result<Value, String> {
     // Polars looks a null of no dtype up in what it is given for ever.
     if matches!(
         predicate.start,
@@ -834,19 +1045,34 @@ fn predicate_value(held: &Column, predicate: &Predicate) -> Result<Value, String
 
 fn predicate_case(point: &Predicated) -> Result<Case, String> {
     let held = point.column.as_ref().ok_or("no column")?;
-    let value = predicate_value(held, point.predicate.as_ref().ok_or("no predicate")?)?;
+    let value = match point.predicate.as_ref().ok_or("no predicate")? {
+        Predicate::Derived(predicate) => derived_predicate_value(held, predicate)?,
+        Predicate::Named(build) => build(held),
+    };
+    having_case(vec![value; point.count])
+}
+
+fn having_case(predicates: Vec<Value>) -> Result<Case, String> {
     Case::of_grouping(
         by(vec![column("n")]),
         vec![
             call(
                 "LazyGroupBy.having",
-                json!({ "predicates": many(vec![value; point.count]) }),
+                json!({ "predicates": many(predicates) }),
             ),
             len(),
         ],
         World::get().frame().clone(),
         Connections::new(),
     )
+}
+
+#[test]
+fn a_having_without_predicates_is_what_polars_says() {
+    let question = question();
+    Grid::<()>::new("group-empty-having")
+        .judge(|_| question.judge(having_case(Vec::new())))
+        .assert_agree(&[], 1);
 }
 
 fn predicates_verdicts() -> Verdicts<Outcome> {
@@ -1144,6 +1370,10 @@ struct Bare {
 fn a_group_by_with_no_key_or_no_aggregate_is_what_polars_says() {
     let mut finishes = Choices::new("finish")
         .with("an empty agg", call("LazyGroupBy.agg", json!({})))
+        .with(
+            "head(1)",
+            call("LazyGroupBy.head", json!({ "n": integer(1) })),
+        )
         .with(
             "an agg of a count",
             call(

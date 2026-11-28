@@ -14,9 +14,9 @@
 //! with every dtype a literal is given ([`literals::dtype_words`]); a quick run keeps one value in
 //! several of each kind and one dtype of each kind of class. The grids of the literals by
 //! their role and of the comparisons ask Polars of the schema, and of the rows where the walk
-//! refuses; two more grids ask the rows of every cell, where a count or a length is read and where
-//! a number meets a moment. The grids of the literals by their role and of the comparisons are
-//! asked the rows of every cell too, on request:
+//! refuses. Focused grids cover one-bound clips and shifts and slices with their default
+//! arguments. The grids of literals by their role, comparisons, clips and shifts are asked the
+//! rows of every cell too, on request:
 //!
 //! ```sh
 //! cargo test --offline --locked -p dageist-engine-fuzz --test grids literal::at_the_rows \
@@ -30,7 +30,9 @@
 use dageist_engine::allowed::{Context, Nested, Outer, Representative};
 use dageist_engine::catalog::{self, Applies, Family, Kind as ParameterKind, ValueType};
 use dageist_engine_fuzz::axes::{self, Param};
-use dageist_engine_fuzz::doc::{call, chain, column_then, many};
+use dageist_engine_fuzz::doc::{
+    call, chain, column, column_call, column_then, integer, many, whole,
+};
 use dageist_engine_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_engine_fuzz::literals::{self, Literal, Written};
 use dageist_engine_fuzz::places;
@@ -80,25 +82,48 @@ fn given_item(point: &Given) -> Result<Value, String> {
 
 fn given_case(point: &Given) -> Result<Case, String> {
     let column = point.column.as_ref().expect("a column");
+    select_case(column, given_item(point)?)
+}
+
+fn select_case(column: &Column, item: Value) -> Result<Case, String> {
     Case::of_step(
         "LazyFrame.select",
-        json!({ "exprs": many(vec![given_item(point)?]) }),
+        json!({ "exprs": many(vec![item]) }),
         World::get().of(&[&column.label]),
         Connections::new(),
     )
+}
+
+/// Select a call whose companion arguments are supplied by the grid, including an empty map to
+/// exercise the defaults.
+fn given_case_with(point: &Given, mut arguments: Map<String, Value>) -> Result<Case, String> {
+    let frame_column = point.column.as_ref().expect("a column");
+    let param = point.param.as_ref().expect("a parameter");
+    let (receiver, varied) = if point.first {
+        (point.literal.call(), column(&frame_column.name))
+    } else {
+        (column_call(&frame_column.name), point.literal.expression())
+    };
+    arguments.insert(param.name().to_owned(), varied);
+    let item = chain(
+        receiver,
+        vec![call(param.method(), Value::Object(arguments))],
+    );
+    select_case(frame_column, item)
 }
 
 fn given_grid(
     name: &'static str,
     columns: Choices<Column>,
     parameters: Choices<Param>,
+    orders: Choices<bool>,
     values: Choices<Written>,
     words: Choices<Option<String>>,
 ) -> Grid<Given> {
     Grid::<Given>::new(name)
         .axis(columns, |point, column| point.column = Some(column.clone()))
         .axis(parameters, |point, param| point.param = Some(*param))
-        .axis(axes::orders("order"), |point, first| point.first = *first)
+        .axis(orders, |point, first| point.first = *first)
         .axis(values, |point, value| {
             point.literal.value = Some(value.clone());
         })
@@ -115,11 +140,123 @@ fn literal_grid(depth: Depth) -> Verdicts<dageist_engine_fuzz::judge::Outcome> {
         },
         columns(),
         axes::literal_parameters("parameter"),
+        axes::orders("order"),
         literals::values_of_run(8),
         literals::dtype_words_of_run(),
     );
     let question = Question::any_refusal().at(depth);
     grid.judge(|point| question.judge(given_case(point)))
+}
+
+/// The scalar column dtypes in the original clip and shift grids.
+fn default_argument_columns() -> Choices<Column> {
+    columns().keep_unless(|_, column| {
+        matches!(
+            column.class.expect("a column of a class"),
+            Representative::DatetimeZoned
+                | Representative::Decimal
+                | Representative::Null
+                | Representative::Struct
+                | Representative::List(_)
+                | Representative::Array(_)
+        )
+        .then(|| "the original single-argument grid crossed the other scalar dtypes".to_owned())
+    })
+}
+
+/// The dtype spellings crossed with defaulted arguments in the original grids.
+fn default_argument_words() -> Choices<Option<String>> {
+    literals::dtype_words().keep_unless(|label, word| {
+        let was_crossed = word.is_none()
+            || Representative::from_name(label).is_some_and(|class| {
+                literals::whole_bounds(class).is_some()
+                    || literals::float_bounds(class).is_some()
+                    || class == Representative::Boolean
+            });
+        (!was_crossed)
+            .then(|| "the defaulted arguments were crossed with numbers and flags".to_owned())
+    })
+}
+
+/// The focused grids also keep the float values from the earlier literal axes, including the
+/// halfway-to-infinity Float16 value and the floats two above the exact integer limits.
+fn default_argument_values() -> Choices<Written> {
+    [
+        65_520.0,
+        16_777_218.0,
+        9_007_199_254_740_994.0,
+        1e18,
+        2e38,
+        3.5e38,
+    ]
+    .into_iter()
+    .map(Written::Float)
+    .fold(literals::every_value(), |values, value| {
+        let label = value.label();
+        if values.get(&label).is_some() {
+            values
+        } else {
+            values.with(label, value)
+        }
+    })
+}
+
+/// Only vary the literal argument, keeping the receiver a column as in the shift and slice grids.
+fn column_first() -> Choices<bool> {
+    axes::orders("order").keep_unless(|_, first| {
+        first.then(|| "this grid crosses literals supplied as arguments to a column".to_owned())
+    })
+}
+
+fn one_argument_grid(
+    name: &'static str,
+    method: &str,
+    orders: Choices<bool>,
+    depth: Depth,
+) -> Verdicts<dageist_engine_fuzz::judge::Outcome> {
+    let parameters = axes::literal_parameters("parameter").keep_unless(|_, param| {
+        (param.method() != method).then(|| format!("this grid exercises only {method} defaults"))
+    });
+    let grid = given_grid(
+        name,
+        default_argument_columns(),
+        parameters,
+        orders,
+        default_argument_values(),
+        default_argument_words(),
+    );
+    let question = Question::any_refusal().at(depth);
+    grid.judge(|point| question.judge(given_case_with(point, Map::new())))
+}
+
+/// A slice with an omitted length, or with a varied length and the original offset of one.
+fn slice_with_default_length_or_offset_one() -> Verdicts<dageist_engine_fuzz::judge::Outcome> {
+    let columns = columns().keep_unless(|label, _| {
+        (label != "Int64").then(|| "the original slice grid cuts an Int64 column".to_owned())
+    });
+    let parameters = axes::literal_parameters("parameter").keep_unless(|_, param| {
+        (param.method() != "Expr.slice").then(|| "this grid exercises only slices".to_owned())
+    });
+    let values = default_argument_values().keep_unless(|_, value| {
+        matches!(value, Written::Flag(_) | Written::Null)
+            .then(|| "the original slice grid crossed numbers and text".to_owned())
+    });
+    let grid = given_grid(
+        "literal-slice-to-end-or-from-one",
+        columns,
+        parameters,
+        column_first(),
+        values,
+        default_argument_words(),
+    );
+    let question = Question::any_refusal().at(Depth::Rows);
+    grid.judge(|point| {
+        let mut arguments = Map::new();
+        if point.param.as_ref().expect("a parameter").name() == "length" {
+            arguments.insert("offset".to_owned(), whole(1));
+        }
+        question.judge(given_case_with(point, arguments))
+    })
 }
 
 /// The parameters that are a count or a length, which Polars reads when the rows run.
@@ -141,6 +278,7 @@ fn count_grid() -> Verdicts<dageist_engine_fuzz::judge::Outcome> {
         "literal-counts",
         columns,
         counts(),
+        axes::orders("order"),
         literals::values_of_run(4),
         literals::dtype_words_of_run(),
     );
@@ -165,6 +303,7 @@ fn moment_grid() -> Verdicts<dageist_engine_fuzz::judge::Outcome> {
         "literal-moments",
         columns,
         axes::literal_parameters("parameter"),
+        axes::orders("order"),
         literals::edge_integers()
             .and(literals::edge_floats())
             .thin(Scale::of_run(), 8),
@@ -1237,6 +1376,145 @@ fn known_numbers_beside_what_is_no_number() -> Vec<Known<Kind>> {
 // The tests
 
 #[test]
+fn the_walk_takes_clip_with_one_bound_as_polars_does() {
+    one_argument_grid(
+        "literal-clip-one-bound",
+        "Expr.clip",
+        axes::orders("order"),
+        Depth::Plan,
+    )
+    .assert_agree(&known_one_bound_clip(), 9_000);
+}
+
+#[test]
+#[ignore = "asks the rows of every cell, run on request"]
+fn at_the_rows_of_every_cell_the_walk_takes_clip_with_one_bound_as_polars_does() {
+    let mut known = known_one_bound_clip();
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("order", "the column first"),
+            "Polars casts the literal bound to the column's dtype strictly on rows and refuses \
+             a value that dtype cannot hold, which the walk does not read (#225)",
+        )
+        .saying("failed in column 'literal'"),
+    );
+    one_argument_grid(
+        "literal-clip-one-bound-at-the-rows",
+        "Expr.clip",
+        axes::orders("order"),
+        Depth::Rows,
+    )
+    .assert_agree(&known, 30_000);
+}
+
+fn known_one_bound_clip() -> Vec<Known<Kind>> {
+    let mut known = known_casts();
+    known.push(known_texts_measured_as_1d());
+    known
+}
+
+#[test]
+fn the_walk_takes_shift_with_one_argument_as_polars_does() {
+    one_argument_grid(
+        "literal-shift-one-argument",
+        "Expr.shift",
+        column_first(),
+        Depth::Plan,
+    )
+    .assert_agree(&known_shift_with_one_argument(), 5_000);
+}
+
+#[test]
+#[ignore = "asks the rows of every cell, run on request"]
+fn at_the_rows_of_every_cell_the_walk_takes_shift_with_one_argument_as_polars_does() {
+    one_argument_grid(
+        "literal-shift-one-argument-at-the-rows",
+        "Expr.shift",
+        column_first(),
+        Depth::Rows,
+    )
+    .assert_agree(&known_shift_with_one_argument(), 15_000);
+}
+
+fn known_shift_with_one_argument() -> Vec<Known<Kind>> {
+    let mut known = known_casts();
+    known.extend([
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("parameter", "Expr.shift(n)"),
+            "Polars reads a shift count on rows as a whole scalar it can represent. The walk \
+             does not read the value of a count (#229)",
+        )
+        .saying_one_of(&["invalid value of 'n' in shift", "must not be null"])
+        .shared(),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("parameter", "Expr.shift(n)")
+                .is("value", "null")
+                .is("dtype", "none"),
+            "the table refuses a cast to Null at the schema for a shift with an untyped null \
+             count. Polars plans that shift and rejects the null count when it runs the rows \
+             (#229)",
+        )
+        .saying("tables of Polars at Schema: conversion from `i64` to `null` failed")
+        .shared(),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("parameter", "Expr.shift(fill_value)")
+                .is("value", "null"),
+            "the table of the schema refuses a conversion of a whole number to the dtype Null, \
+             where Polars folds the literal null used as a shift fill (#228)",
+        )
+        .saying("to `null` failed")
+        .shared(),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("parameter", "Expr.shift(fill_value)")
+                .one_of("column", ["Date", "Datetime(us)", "Duration(us)", "Time"])
+                .is("dtype", "none"),
+            "Polars panics on rows when a temporal column shifts by the default of one and \
+             fills with a number typed without a dtype (a Polars bug candidate)",
+        )
+        .saying("should not fail: SchemaMismatch")
+        .shared(),
+    ]);
+    known
+}
+
+#[test]
+fn the_walk_takes_slice_to_the_end_or_from_one_as_polars_does() {
+    let mut known = known_casts();
+    known.extend([
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("parameter", "Expr.slice(offset)")
+                .one_of("dtype", ["Int128", "UInt64", "UInt128"]),
+            "Polars cannot extract an offset from a UInt64 or 128-bit integer outside the \
+             signed 64-bit range, which the walk does not read (#230)",
+        )
+        .saying("unable to extract offset from"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("parameter", "Expr.slice(length)")
+                .one_of("dtype", ["Int128", "UInt128"]),
+            "Polars cannot extract a slice length from an Int128 or UInt128 above the largest \
+             length it can represent, which the walk does not read (#230)",
+        )
+        .saying_one_of(&[
+            "unable to extract length from Int128(",
+            "unable to extract length from UInt128(",
+        ]),
+    ]);
+    slice_with_default_length_or_offset_one().assert_agree(&known, 1_000);
+}
+
+#[test]
 fn the_walk_takes_a_literal_by_the_role_of_its_parameter_as_polars_does() {
     literal_grid(Depth::Plan).assert_agree(&known_literal_grid(), 100_000);
 }
@@ -1315,6 +1593,41 @@ fn known_comparison_grid() -> Vec<Known<Kind>> {
 #[test]
 fn a_step_or_a_method_given_a_whole_number_typed_in_is_taken_as_polars_takes_it() {
     counted_grid().assert_agree(&known_integers(), 600);
+}
+
+#[test]
+fn a_frame_slice_of_one_row_is_taken_as_polars_takes_it() {
+    let parameters = integer_parameters().keep_unless(|label, _| {
+        (label != "LazyFrame.slice(offset)")
+            .then(|| "this grid varies the starting row of a one-row slice".to_owned())
+    });
+    // The former grid also tried these offsets near the last row Polars counts. The other
+    // boundaries it added, u32::MAX and the next integer, are already in edge_integers().
+    let near_the_end = i64::MAX - i64::from(u32::MAX);
+    let numbers = literals::edge_integers()
+        .and(Choices::of(
+            "value",
+            [near_the_end, near_the_end + 1]
+                .into_iter()
+                .map(Written::Integer)
+                .map(|number| (number.label(), number)),
+        ))
+        .named("number");
+    let grid = Grid::<Counted>::new("literal-frame-slice-length-one")
+        .axis(parameters, |point, param| point.param = Some(*param))
+        .axis(numbers, |point, number| point.number = Some(number.clone()));
+    let question = Question::any_refusal().at(Depth::Rows);
+    grid.judge(|point| {
+        let param = point.param.as_ref().expect("a parameter");
+        let offset = point.number.as_ref().expect("an offset");
+        question.judge(Case::of_step(
+            param.method(),
+            json!({ param.name(): offset.json(), "length": integer(1) }),
+            World::get().of(&["Int64"]),
+            Connections::new(),
+        ))
+    })
+    .assert_agree(&[], 40);
 }
 
 #[test]
