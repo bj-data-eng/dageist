@@ -112,7 +112,7 @@ impl grid::Kind for Kind {
 #[derive(Clone)]
 enum Claim {
     Matches,
-    NoClaim,
+    Unknown,
     Differs(String),
     Unbuildable(String),
 }
@@ -123,7 +123,7 @@ impl grid::Outcome for Claim {
     fn kind(&self) -> Kind {
         match self {
             Self::Matches => Kind::Matches,
-            Self::NoClaim => Kind::NoClaim,
+            Self::Unknown => Kind::NoClaim,
             Self::Differs(_) => Kind::Differs,
             Self::Unbuildable(_) => Kind::Unbuildable,
         }
@@ -131,7 +131,7 @@ impl grid::Outcome for Claim {
 
     fn said(&self) -> String {
         match self {
-            Self::Matches | Self::NoClaim => String::new(),
+            Self::Matches | Self::Unknown => String::new(),
             Self::Differs(words) | Self::Unbuildable(words) => words.clone(),
         }
     }
@@ -195,7 +195,7 @@ fn judge(point: &Point, working: &DataFrame) -> Claim {
             Representative::of(dtype)
         });
     match walked {
-        None => Claim::NoClaim,
+        None => Claim::Unknown,
         Some(class) if Some(class) == polars => Claim::Matches,
         Some(class) => Claim::Differs(format!(
             "the walk gives {}, Polars gives {polars:?}",

@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use dageist_engine::allowed::{Count, RefusalSource};
-use dageist_engine::catalog::{self, Applies};
+use dageist_engine::catalog;
 use dageist_engine::document::{
     Document, Inputs, ListOrigin, Report, Segment, StepRows, WalkedExpression,
 };
@@ -1511,8 +1511,7 @@ fn forms(column: &str) -> Vec<(&'static str, Value)> {
     ]
 }
 
-/// The places that hold a start, each a step of a document that is built from the start, with
-
+/// Builds and runs one document placement for a range expression.
 type RangePlace = fn(&Value) -> Ran;
 
 fn places() -> Choices<RangePlace> {
