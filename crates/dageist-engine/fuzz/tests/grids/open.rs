@@ -29,7 +29,7 @@
 //! column of every whole number class, at every place.
 
 use dageist_engine::allowed::{Representative, Unknown};
-use dageist_engine::catalog::{self, Entry};
+use dageist_engine::catalog::{self, Entry, Family};
 use dageist_engine_fuzz::axes::{self, Does, Param};
 use dageist_engine_fuzz::doc::{call, chain, column, column_then, many, then, whole};
 use dageist_engine_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
@@ -298,40 +298,41 @@ fn calls() -> Vec<(String, Vec<Value>)> {
     calls
 }
 
-/// The calls that follow a struct of a number: every call given nothing that the tables allow
-/// after a struct, and the field of the number
-/// read and followed by its absolute value or by the counts of it.
-fn struct_calls() -> Vec<(String, Vec<Value>)> {
-    let reads: Vec<(String, Vec<Value>)> = axes::calls_on("call", Representative::Struct)
-        .keep_unless(|_, (entry, effect)| {
-            (entry
-                .parameters()
-                .iter()
-                .any(|parameter| parameter.is_needed())
-                || matches!(effect, axes::Effect::Refused | axes::Effect::NotKnown))
-            .then(|| "the tables allow it after no struct, or it needs a parameter".to_owned())
-        })
-        .one_of_each(Scale::of_run(), "family", |_, (entry, _)| entry.family())
-        .iter()
-        .map(|(_, (entry, _))| (entry.id().as_str().to_owned(), vec![named(entry)]))
-        .collect();
-    let mut calls = vec![("no call".to_owned(), Vec::new())];
-    calls.extend(reads);
-    calls.extend([
-        ("field literal".to_owned(), vec![the_literal_field()]),
+/// The calls that follow a struct of a number. Catalogue calls carry their family for thinning.
+/// Each named chain is retained in every run.
+fn struct_calls() -> Vec<(String, Vec<Value>, Option<Family>)> {
+    let reads = axes::calls_on("call", Representative::Struct).keep_unless(|_, (entry, effect)| {
+        (entry
+            .parameters()
+            .iter()
+            .any(|parameter| parameter.is_needed())
+            || matches!(effect, axes::Effect::Refused | axes::Effect::NotKnown))
+        .then(|| "the tables allow it after no struct, or it needs a parameter".to_owned())
+    });
+    let named_case = |label: &str, calls| (label.to_owned(), calls, None);
+    let mut calls = vec![named_case("no call", Vec::new())];
+    calls.extend(reads.iter().map(|(_, (entry, _))| {
         (
-            "field literal, abs".to_owned(),
+            entry.id().as_str().to_owned(),
+            vec![named(entry)],
+            Some(entry.family()),
+        )
+    }));
+    calls.extend([
+        named_case("field literal", vec![the_literal_field()]),
+        named_case(
+            "field literal, abs",
             vec![the_literal_field(), call("Expr.abs", json!({}))],
         ),
-        (
-            "value_counts, max".to_owned(),
+        named_case(
+            "value_counts, max",
             vec![
                 call("Expr.value_counts", json!({})),
                 call("Expr.max", json!({})),
             ],
         ),
-        (
-            "value_counts, field literal, max".to_owned(),
+        named_case(
+            "value_counts, field literal, max",
             vec![
                 call("Expr.value_counts", json!({})),
                 the_literal_field(),
@@ -375,19 +376,21 @@ fn whole_calls() -> Vec<(String, Vec<Value>)> {
 /// in a key only: Polars takes its length for the rows of the other table, which the walk cannot.
 fn chains(repeated: bool, whole: bool) -> Choices<Chain> {
     let mut axis = Choices::new("chain");
-    let mut add = |form: Form, label: &str, calls: Vec<Value>| {
-        axis = std::mem::replace(&mut axis, Choices::new("chain"))
-            .with(format!("{}, {label}", form.label()), Chain { form, calls });
+    let mut add = |form: Form, label: &str, calls: Vec<Value>, family: Option<Family>| {
+        axis = std::mem::replace(&mut axis, Choices::new("chain")).with(
+            format!("{}, {label}", form.label()),
+            (Chain { form, calls }, family),
+        );
     };
     if whole {
         // What only whole numbers take, which a number with a fraction makes both refuse, so it
         // is crossed with whole numbers alone.
         for form in [Form::Alone, Form::BothValues, Form::OneValue] {
             for (label, calls) in whole_calls() {
-                add(form, &label, calls);
+                add(form, &label, calls, None);
             }
         }
-        return axis;
+        return axis.map(|(chain, _)| chain);
     }
     for form in [
         Form::Alone,
@@ -399,7 +402,7 @@ fn chains(repeated: bool, whole: bool) -> Choices<Chain> {
             continue;
         }
         for (label, calls) in calls() {
-            add(form, &label, calls);
+            add(form, &label, calls, None);
         }
     }
     for form in [
@@ -410,11 +413,19 @@ fn chains(repeated: bool, whole: bool) -> Choices<Chain> {
         Form::CountedValues,
     ] {
         debug_assert!(form.is_a_struct());
-        for (label, calls) in struct_calls() {
-            add(form, &label, calls);
+        for (label, calls, family) in struct_calls() {
+            add(form, &label, calls, family);
         }
     }
-    axis
+    axis.one_of_each(
+        Scale::of_run(),
+        "call family within each struct form, with other chains kept",
+        |label, (chain, family)| match family {
+            Some(family) => Ok((chain.form.label(), *family)),
+            None => Err(label.to_owned()),
+        },
+    )
+    .map(|(chain, _)| chain)
 }
 
 /// Where the chain stands, and which of it is open.
