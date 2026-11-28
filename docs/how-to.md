@@ -999,8 +999,10 @@ A run can be smaller where a full one is not needed. `DAGEIST_GRID_SCALE=quick` 
 choices its rule keeps, one value in several of each kind, one dtype of each kind of class, one call of each family
 and behaviour the tables measure, and the tally says how each axis was thinned. `DAGEIST_GRID_SAMPLE=<cells>`
 judges about that many cells of each grid, spread over every axis, and says how long the whole grid would take
-on the same threads, so a grid's cost is known before it is run whole; a sample fails only on a cell no line
-names. To project every grid on a build:
+on the same threads. Sampled and thinned runs still check for differences no line names and for lines specific
+to the grid that name axes it lacks. Full runs also check for stale lines and too few judged cells.
+
+To project every grid on a build:
 
 ```sh
 DAGEIST_GRID_SAMPLE=20000 cargo test --offline --locked -p dageist-engine-fuzz --test grids \

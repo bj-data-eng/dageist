@@ -17,8 +17,8 @@
 //!   all, which counts towards the least number of cells a grid must judge.
 //! - [`Known`] lines name, by a [`Pattern`] of the cells' labels and the words said of them, the
 //!   cells that are expected not to be agreed on, each with its reason.
-//!   [`Verdicts::assert_agree`] fails on a cell no line names, on a line that names no cell, and
-//!   on a grid that judged fewer cells than it must.
+//!   [`Verdicts::assert_agree`] fails on a cell no line names or a line specific to the grid that
+//!   names an axis it lacks. A full run also checks for stale lines and too few judged cells.
 //! - The [`Tally`] says what became of every cell, by kind, by line, by what decided it, and what
 //!   each axis left out and thinned. It is printed, and written as JSON to the folder named by
 //!   `DAGEIST_GRID_TALLY_DIR` where that is set, which is how a grid is shown to keep or widen

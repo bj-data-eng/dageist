@@ -119,17 +119,19 @@ where one passes `DAGEIST_GRID_DEADLINE_SECS`.
 The judge returns a `Judged` outcome whose `Kind` the consumer defines: which
 kinds are agreement, counted and not kept, and which count as judged.
 `Verdicts::assert_agree` takes `Known` lines, each a kind, a `Pattern` of the
-cells' labels, the words said of them and a reason, and fails on a cell no line
-names, on a line that names no cell or an axis the grid lacks, and on fewer
-judged cells than the grid must judge. `Verdicts::tally` gives what became of
-every cell, by kind, line, what decided it, what each axis left out and how a
-quick run thinned it, and how long the run took; `assert_agree` prints it and writes it as JSON where
-`DAGEIST_GRID_TALLY_DIR` is set. `Grid::sample(cells)`, or
-`DAGEIST_GRID_SAMPLE=<cells>` for every grid of a run, judges about that many
-cells spread over every axis and projects how long the whole grid takes on the
-same threads; a sample fails only on a cell no line names, since it need not
-meet every line's cells. `Grid::draw` picks a cell from `Entropy`, so a
-campaign can sample the space a grid enumerates.
+cells' labels, the words said of them and a reason. Every run checks for a
+cell no line names or a line specific to the grid that names an axis it lacks.
+A full run also checks for stale lines and too few judged cells. A sample or
+an axis with choices removed can skip the cells that would satisfy those two
+checks.
+
+`Verdicts::tally` records outcomes by kind, line and what decided them, what
+each axis left out or thinned, and how long the run took. `assert_agree`
+prints the tally and writes it as JSON where `DAGEIST_GRID_TALLY_DIR` is set.
+`Grid::sample(cells)`, or `DAGEIST_GRID_SAMPLE=<cells>` for every grid of a run,
+judges about that many cells spread over every axis and projects how long the
+whole grid takes on the same threads. `Grid::draw` picks a cell from `Entropy`,
+so a campaign can sample the space a grid enumerates.
 
 The engine's grids are in `crates/dageist-engine/fuzz/`, whose judge, axes and
 world are the consumer's side of this contract.

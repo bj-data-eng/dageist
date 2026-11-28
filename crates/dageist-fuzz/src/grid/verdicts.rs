@@ -72,7 +72,7 @@ pub struct Tally {
     pub known: Vec<KnownTally>,
     /// The cells no line names.
     pub unnamed: usize,
-    /// The lines that name no cell and are not shared.
+    /// The lines that name no cell and are not shared, when the run covers the full grid.
     pub stale: Vec<&'static str>,
     pub axes: Vec<AxisRecord>,
     /// How long the run took, in seconds, on how many threads.
@@ -303,21 +303,23 @@ impl<O: Outcome> Verdicts<O> {
         text
     }
 
-    /// Asserts that every cell is agreed on or named by a line of `known`, that each line that is
-    /// not shared names a cell and names only axes of the grid, and that at least
-    /// `judged_at_least` cells were judged, so that a grid that has come to build nothing is no
-    /// pass. A cell named by several lines is counted by the most specific.
+    /// Asserts that each cell visited agrees or is named by a line of `known`, and that each
+    /// line that is not shared names only axes of the grid. A cell named by several lines is
+    /// counted by the most specific.
+    ///
+    /// A full run also requires each line that is not shared to name a cell and at least
+    /// `judged_at_least` cells to be judged. Sampling or removing choices from an axis can
+    /// skip the cells that would satisfy either requirement.
     ///
     /// The tally and every line are printed, and written as JSON where `DAGEIST_GRID_TALLY_DIR`
-    /// is set. A failure lists every cell no line names at once, grouped by what was said. Of a
-    /// sample only the cells no line names fail: a sample need not meet every line's cells, nor
-    /// judge as many cells as the whole grid must.
+    /// is set. A failure lists every cell no line names at once, grouped by what was said.
     ///
     /// # Panics
     ///
     /// On a cell no line names, a stale line, a line that names an axis the grid lacks, or too few
     /// judged cells.
     pub fn assert_agree(&self, known: &[Known<O::Kind>], judged_at_least: usize) {
+        let full = self.covers_full_grid();
         let (used, unnamed) = self.reckon(known);
         let mut report = self.tally_lines();
         for (line, count) in known.iter().zip(&used) {
@@ -338,10 +340,6 @@ impl<O: Outcome> Verdicts<O> {
             if line.is_shared() {
                 continue;
             }
-            // A sample need not meet the cells of a line, so it holds no line stale.
-            if self.sampled.is_some() && *count == 0 {
-                continue;
-            }
             if let Some(axis) = line.pattern().axes().find(|axis| !axes.contains(axis)) {
                 let _ = write!(
                     failures,
@@ -349,7 +347,7 @@ impl<O: Outcome> Verdicts<O> {
                     line.reason()
                 );
             }
-            if *count == 0 {
+            if full && *count == 0 {
                 let _ = write!(
                     failures,
                     "\na line that names {} matches no such cell, so it is stale: {}",
@@ -359,7 +357,7 @@ impl<O: Outcome> Verdicts<O> {
             }
         }
         let judged = self.judged();
-        if self.sampled.is_none() && judged < judged_at_least {
+        if full && judged < judged_at_least {
             let _ = write!(
                 failures,
                 "\nonly {judged} cells were judged, fewer than {judged_at_least}"
@@ -387,6 +385,15 @@ impl<O: Outcome> Verdicts<O> {
         self.tally_of(known, &used, unnamed.len())
     }
 
+    fn covers_full_grid(&self) -> bool {
+        self.sampled.is_none()
+            && self.axes.iter().all(|axis| {
+                axis.thinned
+                    .as_ref()
+                    .is_none_or(|thin| thin.kept == thin.of)
+            })
+    }
+
     /// How many cells each line names, each cell counted by the most specific line that names
     /// it, and the cells no line names.
     fn reckon(&self, known: &[Known<O::Kind>]) -> (Vec<usize>, Vec<Cell<O>>) {
@@ -408,6 +415,7 @@ impl<O: Outcome> Verdicts<O> {
     }
 
     fn tally_of(&self, known: &[Known<O::Kind>], used: &[usize], unnamed: usize) -> Tally {
+        let full = self.covers_full_grid();
         Tally {
             grid: self.grid,
             cells: self.size,
@@ -435,7 +443,7 @@ impl<O: Outcome> Verdicts<O> {
             stale: known
                 .iter()
                 .zip(used)
-                .filter(|(line, cells)| **cells == 0 && !line.is_shared())
+                .filter(|(line, cells)| full && **cells == 0 && !line.is_shared())
                 .map(|(line, _)| line.reason())
                 .collect(),
             axes: self
