@@ -214,9 +214,9 @@ pub enum Limit {
     /// plain column of a `select` it says a count below zero is an invalid value of `k`
     /// (`invalid value of 'k' in top_k: Int32(-1)`, for `bottom_k` too) and allows one beyond;
     /// in a group or after a literal it says the conversion of either to `u32` failed. Polars
-    /// refusing the rows, with no place, in one of those words, where the value it names is the
-    /// count, a whole number typed below zero or beyond 4294967295, of a `top_k` or a
-    /// `bottom_k` the case holds.
+    /// refusing the rows, with no place, in one of those words, where the value it names is a
+    /// literal count below zero or beyond 4294967295 of a `top_k` or `bottom_k`, and makes no
+    /// such refusal with each matching count changed to 1.
     ACountNoIndexHolds,
     /// A literal is given a dtype that its value does not cast to: a whole number past the
     /// dtype's edges, a float that overflows it, a text that is no number of it, a text given
@@ -1252,13 +1252,41 @@ fn count_named(reason: &str) -> Option<i64> {
     }
 }
 
-/// Whether `call` is a `top_k` or a `bottom_k` whose count holds `named`, a whole number typed
-/// below zero or beyond an index of 32 bits.
+/// Whether `call` is a `top_k` or a `bottom_k` whose count is the literal `named`, below zero or
+/// beyond an index of 32 bits.
 fn is_a_count_no_index_holds(call: &Call, named: i64) -> bool {
     (named < 0 || named > i64::from(u32::MAX))
         && (is(call, "Expr.top_k") || is(call, "Expr.bottom_k"))
         && matches!(call.argument("k"), Some(Value::Expression(count))
-        if any_call(count, &|inner| whole_number_of(inner) == Some(named)))
+        if count.links().is_empty()
+            && matches!(count.start(), Start::Call(literal) if whole_number_of(literal) == Some(named)))
+}
+
+/// Whether Polars still refuses the same value at the same stage after each matching count is 1.
+fn refused_with_valid_index_counts(case: &Case, named: i64, refusal: &Refusal) -> Option<bool> {
+    let control = case_changed(case, &|call| {
+        if !is_a_count_no_index_holds(call, named) {
+            return None;
+        }
+        Call::new(
+            call.entry(),
+            vec![("k", Value::Expression(the_number_one()?))],
+        )
+        .ok()
+    });
+    changed(control, case).map(|control| {
+        (0..RUNS).any(|_| {
+            observe(&control).refusal.is_some_and(|again| {
+                count_named(&again.reason) == Some(named)
+                    && is_the_same_objection(
+                        Some(&refusal.stage),
+                        &refusal.reason,
+                        Some(&again.stage),
+                        &again.reason,
+                    )
+            })
+        })
+    })
 }
 
 /// Whether `call` is a `pow` whose exponent holds a value that may be below zero: a whole number
@@ -4665,7 +4693,7 @@ fn applies(
                 && count_named(&refusal.reason).is_some_and(|named| {
                     held.iter().any(|(_, held)| {
                         any_call(held, &|call| is_a_count_no_index_holds(call, named))
-                    })
+                    }) && refused_with_valid_index_counts(case, named, refusal) == Some(false)
                 })
         }
         (Limit::ALiteralThatDoesNotCast, Disagreement::PolarsRefuses(refusal)) => {
