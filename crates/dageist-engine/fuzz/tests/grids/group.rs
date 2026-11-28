@@ -890,10 +890,21 @@ fn predicates_known() -> Vec<Known<Kind>> {
                     "the values, Expr.clip",
                     "the values, Expr.dt.combine",
                     "the values, Expr.eq",
+                    "the values, Expr.eq_missing",
+                    "the values, Expr.fill_nan",
+                    "the values, Expr.fill_null",
                     "the values, Expr.floordiv",
                     "the values, Expr.gather",
+                    "the values, Expr.ge",
+                    "the values, Expr.gt",
+                    "the values, Expr.is_between",
+                    "the values, Expr.is_close",
+                    "the values, Expr.le",
+                    "the values, Expr.lt",
                     "the values, Expr.mod",
                     "the values, Expr.mul",
+                    "the values, Expr.ne",
+                    "the values, Expr.ne_missing",
                     "the values, Expr.replace",
                     "the values, Expr.sort_by",
                     "the values, Expr.sub",
@@ -904,6 +915,13 @@ fn predicates_known() -> Vec<Known<Kind>> {
              scalar that holds a list or an array. The walk lets these results through (#257)",
         )
         .saying_one_of(&["cannot cast List type", "cannot cast Array type"]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods("predicate", &["Expr.search_sorted"]).is("predicates", "one"),
+            "search_sorted produces a list of unsigned index values for each group. Polars \
+             cannot cast that list to the Boolean that having needs (#257)",
+        )
+        .saying("cannot cast List type (inner: 'UInt32', to: 'Boolean')"),
         Known::new(
             Kind::PolarsRefusesOnly,
             one.clone(),
