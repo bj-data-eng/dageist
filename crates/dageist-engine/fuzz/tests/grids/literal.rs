@@ -201,6 +201,14 @@ fn default_argument_values() -> Choices<Written> {
     })
 }
 
+/// The earlier cut and temporal join grids crossed only numbers and text.
+fn numeric_and_text_values() -> Choices<Written> {
+    default_argument_values().keep_unless(|_, value| {
+        matches!(value, Written::Flag(_) | Written::Null)
+            .then(|| "the original grid crossed numbers and text".to_owned())
+    })
+}
+
 /// Only vary the literal argument, keeping the receiver a column as in the shift and slice grids.
 fn column_first() -> Choices<bool> {
     axes::orders("order").keep_unless(|_, first| {
@@ -237,16 +245,12 @@ fn slice_with_default_length_or_offset_one() -> Verdicts<dageist_engine_fuzz::ju
     let parameters = axes::literal_parameters("parameter").keep_unless(|_, param| {
         (param.method() != "Expr.slice").then(|| "this grid exercises only slices".to_owned())
     });
-    let values = default_argument_values().keep_unless(|_, value| {
-        matches!(value, Written::Flag(_) | Written::Null)
-            .then(|| "the original slice grid crossed numbers and text".to_owned())
-    });
     let grid = given_grid(
         "literal-slice-to-end-or-from-one",
         columns,
         parameters,
         column_first(),
-        values,
+        numeric_and_text_values(),
         default_argument_words(),
     );
     let question = Question::any_refusal().at(Depth::Rows);
@@ -381,6 +385,51 @@ fn comparison_grid(depth: Depth) -> Verdicts<dageist_engine_fuzz::judge::Outcome
     })
 }
 
+/// The original condition with two equal scalar branches. Polars may simplify the predicate
+/// only where dropping it preserves errors and the expression's length.
+fn same_branch_comparison_grid(depth: Depth) -> Verdicts<dageist_engine_fuzz::judge::Outcome> {
+    let parameters = comparisons().keep_unless(|_, param| {
+        let included = matches!(param.method(), "Expr.eq" | "Expr.eq_missing" | "Expr.gt")
+            || (depth == Depth::Rows
+                && matches!(
+                    param.method(),
+                    "Expr.ne" | "Expr.ne_missing" | "Expr.ge" | "Expr.lt" | "Expr.le"
+                ));
+        (!included).then(|| {
+            "the original condition did not cross this comparison at this depth".to_owned()
+        })
+    });
+    let grid = given_grid(
+        if depth == Depth::Rows {
+            "literal-comparisons-equal-branches-at-the-rows"
+        } else {
+            "literal-comparisons-equal-branches"
+        },
+        default_argument_columns(),
+        parameters,
+        axes::orders("order"),
+        default_argument_values(),
+        default_argument_words(),
+    );
+    let question = Question::any_refusal().at(depth);
+    grid.judge(|point| {
+        let column = point.column.as_ref().expect("a column");
+        question.judge(given_item(point).and_then(|predicate| {
+            let item = chain(
+                call(
+                    "polars.when",
+                    json!({ "predicates": many(vec![predicate]) }),
+                ),
+                vec![
+                    call("When.then", json!({ "statement": whole(1) })),
+                    call("Then.otherwise", json!({ "statement": whole(1) })),
+                ],
+            );
+            select_case(column, item)
+        }))
+    })
+}
+
 // ---------------------------------------------------------------------------
 // Whole numbers typed into a parameter that is no expression
 
@@ -389,6 +438,7 @@ fn comparison_grid(depth: Depth) -> Verdicts<dageist_engine_fuzz::judge::Outcome
 struct Counted {
     param: Option<Param>,
     number: Option<Written>,
+    length_one: bool,
 }
 
 /// Every parameter of a step of the list or of a method of an expression that takes a whole
@@ -498,7 +548,7 @@ fn function_parts() -> Choices<Param> {
     axis
 }
 
-fn made_case(point: &Made) -> Result<Case, String> {
+fn made_expression(point: &Made) -> Result<Value, String> {
     let param = point.param.as_ref().expect("a part");
     let mut arguments = Map::new();
     for parameter in param.entry.parameters() {
@@ -513,8 +563,18 @@ fn made_case(point: &Made) -> Result<Case, String> {
             arguments.insert(parameter.name().to_owned(), axes::filler(parameter, None)?);
         }
     }
-    let made = chain(call(param.method(), Value::Object(arguments)), Vec::new());
-    places::at(Context::step(Outer::JoinLeft), made, World::get().of(&[]))
+    Ok(chain(
+        call(param.method(), Value::Object(arguments)),
+        Vec::new(),
+    ))
+}
+
+fn made_case(point: &Made) -> Result<Case, String> {
+    places::at(
+        Context::step(Outer::JoinLeft),
+        made_expression(point)?,
+        World::get().of(&[]),
+    )
 }
 
 fn function_parts_grid() -> Verdicts<dageist_engine_fuzz::judge::Outcome> {
@@ -528,6 +588,44 @@ fn function_parts_grid() -> Verdicts<dageist_engine_fuzz::judge::Outcome> {
         });
     let question = Question::any_refusal();
     grid.judge(|point| question.judge(made_case(point)))
+}
+
+fn temporal_function_against_column_grid() -> Verdicts<dageist_engine_fuzz::judge::Outcome> {
+    let parts = function_parts().keep_unless(|label, _| {
+        (!matches!(label, "polars.datetime(year)" | "polars.duration(weeks)")).then(|| {
+            "the original join paired datetime(year) and duration(weeks) with columns".to_owned()
+        })
+    });
+    let grid = Grid::<Made>::new("literal-temporal-function-against-column")
+        .axis(parts, |point, param| point.param = Some(*param))
+        .axis(numeric_and_text_values(), |point, value| {
+            point.literal.value = Some(value.clone());
+        })
+        .axis(default_argument_words(), |point, word| {
+            point.literal.word.clone_from(word);
+        });
+    let world = World::get();
+    let question = Question::any_refusal();
+    grid.judge(|point| {
+        let class = match point.param.as_ref().expect("a part").method() {
+            "polars.datetime" => Representative::Datetime,
+            "polars.duration" => Representative::Duration,
+            _ => unreachable!("only temporal functions cross a column key in this grid"),
+        };
+        let key = world.column(class.name());
+        question.judge(made_expression(point).and_then(|left| {
+            Case::of_step(
+                "LazyFrame.join",
+                json!({
+                    "other": { "table": "other" },
+                    "left_on": many(vec![left]),
+                    "right_on": many(vec![column(&key.name)]),
+                }),
+                world.of(&["Int64"]),
+                Connections::new().table("other", world.of(&[&key.label])),
+            )
+        }))
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -601,7 +699,7 @@ fn known_integers() -> Vec<Known<Kind>> {
 
 /// The cells of a function of numbers typed in, as a join's key, where the walk and Polars part.
 fn known_function_parts() -> Vec<Known<Kind>> {
-    vec![
+    let mut known = vec![
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
@@ -615,6 +713,24 @@ fn known_function_parts() -> Vec<Known<Kind>> {
         .saying(
             "tables of Polars at Rows: casting from Duration('μs') to Datetime('μs') not supported",
         ),
+        Known::new(
+            Kind::WalkPanicked,
+            Pattern::new().contains_one_of("part", ["_range("]),
+            "the walk panics in a debug build where it works out the count of a range of dates, \
+             moments or times whose bound is a number with a fraction past what a whole number of \
+             64 bits holds, which overflows its arithmetic (#260)",
+        )
+        .saying_one_of(&[
+            "attempt to subtract with overflow",
+            "attempt to negate with overflow",
+        ]),
+    ];
+    known.extend(known_datetime_function_parts());
+    known
+}
+
+fn known_datetime_function_parts() -> [Known<Kind>; 3] {
+    [
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().starts("part", "polars.datetime("),
@@ -631,17 +747,6 @@ fn known_function_parts() -> Vec<Known<Kind>> {
              typed in as a part that folds (#259)",
         )
         .saying("'alias' is not allowed in a join key"),
-        Known::new(
-            Kind::WalkPanicked,
-            Pattern::new().contains_one_of("part", ["_range("]),
-            "the walk panics in a debug build where it works out the count of a range of dates, \
-             moments or times whose bound is a number with a fraction past what a whole number of \
-             64 bits holds, which overflows its arithmetic (#260)",
-        )
-        .saying_one_of(&[
-            "attempt to subtract with overflow",
-            "attempt to negate with overflow",
-        ]),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().starts("part", "polars.datetime("),
@@ -1591,15 +1696,39 @@ fn known_comparison_grid() -> Vec<Known<Kind>> {
 }
 
 #[test]
+fn the_walk_takes_a_comparison_in_a_condition_with_equal_branches_as_polars_does() {
+    let mut known = known_casts();
+    known.push(known_typed_null_folded().shared());
+    same_branch_comparison_grid(Depth::Plan).assert_agree(&known, 40_000);
+}
+
+#[test]
+#[ignore = "asks the rows of every cell, run on request"]
+fn at_the_rows_of_every_cell_a_comparison_in_a_condition_with_equal_branches_agrees_with_polars() {
+    let mut known = known_casts();
+    known.push(known_typed_null_folded().shared());
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("column", "String").is("dtype", "none"),
+            "Polars refuses an untyped number compared with text where it evaluates the \
+             predicate on rows, which the walk allows (#227)",
+        )
+        .saying("cannot compare string with numeric"),
+    );
+    same_branch_comparison_grid(Depth::Rows).assert_agree(&known, 200_000);
+}
+
+#[test]
 fn a_step_or_a_method_given_a_whole_number_typed_in_is_taken_as_polars_takes_it() {
     counted_grid().assert_agree(&known_integers(), 600);
 }
 
 #[test]
-fn a_frame_slice_of_one_row_is_taken_as_polars_takes_it() {
+fn a_frame_slice_with_or_without_a_length_takes_an_offset_as_polars_does() {
     let parameters = integer_parameters().keep_unless(|label, _| {
         (label != "LazyFrame.slice(offset)")
-            .then(|| "this grid varies the starting row of a one-row slice".to_owned())
+            .then(|| "this grid varies the starting row of a frame slice".to_owned())
     });
     // The former grid also tried these offsets near the last row Polars counts. The other
     // boundaries it added, u32::MAX and the next integer, are already in edge_integers().
@@ -1613,21 +1742,29 @@ fn a_frame_slice_of_one_row_is_taken_as_polars_takes_it() {
                 .map(|number| (number.label(), number)),
         ))
         .named("number");
-    let grid = Grid::<Counted>::new("literal-frame-slice-length-one")
+    let grid = Grid::<Counted>::new("literal-frame-slice")
         .axis(parameters, |point, param| point.param = Some(*param))
-        .axis(numbers, |point, number| point.number = Some(number.clone()));
+        .axis(numbers, |point, number| point.number = Some(number.clone()))
+        .axis(
+            Choices::of("length", [("omitted", false), ("1", true)]),
+            |point, length_one| point.length_one = *length_one,
+        );
     let question = Question::any_refusal().at(Depth::Rows);
     grid.judge(|point| {
         let param = point.param.as_ref().expect("a parameter");
         let offset = point.number.as_ref().expect("an offset");
+        let mut arguments = Map::from_iter([(param.name().to_owned(), offset.json())]);
+        if point.length_one {
+            arguments.insert("length".to_owned(), integer(1));
+        }
         question.judge(Case::of_step(
             param.method(),
-            json!({ param.name(): offset.json(), "length": integer(1) }),
+            Value::Object(arguments),
             World::get().of(&["Int64"]),
             Connections::new(),
         ))
     })
-    .assert_agree(&[], 40);
+    .assert_agree(&[], 80);
 }
 
 #[test]
@@ -1635,6 +1772,13 @@ fn a_function_of_numbers_typed_in_is_a_join_key_as_polars_takes_it_however_they_
     let mut known = known_casts();
     known.extend(known_function_parts());
     function_parts_grid().assert_agree(&known, 2_000);
+}
+
+#[test]
+fn a_temporal_function_as_a_join_key_against_a_column_is_taken_as_polars_takes_it() {
+    let mut known = known_casts();
+    known.extend(known_datetime_function_parts().map(Known::shared));
+    temporal_function_against_column_grid().assert_agree(&known, 500);
 }
 
 #[test]

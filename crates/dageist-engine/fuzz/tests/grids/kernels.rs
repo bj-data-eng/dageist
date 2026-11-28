@@ -13,14 +13,19 @@
 //!   column, an aggregate, a literal, a null or a product of text the tables refuse.
 //! - **A condition** given a predicate the tables refuse, with values the same or different.
 
+use std::sync::LazyLock;
+
 use dageist_engine::allowed::Representative;
 use dageist_engine::catalog::{self, Applies, Entry};
 use dageist_engine_fuzz::axes::{self, Param};
-use dageist_engine_fuzz::doc::{call, chain, column, column_then, dtype, many, named, then, whole};
+use dageist_engine_fuzz::doc::{
+    call, chain, column, column_then, dtype, many, named, text, then, whole,
+};
 use dageist_engine_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_engine_fuzz::literals::{self, Written};
 use dageist_engine_fuzz::world::World;
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
+use polars::prelude::{DataFrame, DataType, NamedFrom, Series};
 use serde_json::{Value, json};
 
 /// Where a value is evaluated: the aggregates of a group, its `having`, or a select, the control.
@@ -50,13 +55,21 @@ fn keyed() -> Choices<bool> {
 /// The case of `value` evaluated in `context`, grouped by `n` where `keyed`, on the helpers of the
 /// world and the columns `labels`.
 fn grouped(context: Context, keyed: bool, value: Value, labels: &[&str]) -> Result<Case, String> {
-    let world = World::get();
+    grouped_in(context, keyed, value, World::get().of(labels))
+}
+
+fn grouped_in(
+    context: Context,
+    keyed: bool,
+    value: Value,
+    frame: DataFrame,
+) -> Result<Case, String> {
     let finish = match context {
         Context::Select => {
             return Case::of_step(
                 "LazyFrame.select",
                 json!({ "named_exprs": named(vec![("out", value)]) }),
-                world.of(labels),
+                frame,
                 Connections::new(),
             );
         }
@@ -83,7 +96,7 @@ fn grouped(context: Context, keyed: bool, value: Value, labels: &[&str]) -> Resu
             json!({})
         },
         finish,
-        world.of(labels),
+        frame,
         Connections::new(),
     )
 }
@@ -245,15 +258,15 @@ fn windowed_case(point: &Windowed) -> Result<Case, String> {
     };
     let windowed = column_then("m", vec![over]);
     let context = point.context.ok_or("no context")?;
-    // A predicate is one value for each group, which the sum of the window is.
+    // Test the sum of the window against zero to get one predicate value per group.
     let value = if context == Context::Having {
-        let sum = then(windowed, [call("Expr.sum", json!({}))]);
-        if matches!(key, Key::Explicit(_)) {
-            // Keep the comparison used by the explicit window-key cases.
-            then(sum, [call("Expr.gt", json!({ "other": whole(0) }))])
-        } else {
-            sum
-        }
+        then(
+            windowed,
+            [
+                call("Expr.sum", json!({})),
+                call("Expr.gt", json!({ "other": whole(0) })),
+            ],
+        )
     } else {
         windowed
     };
@@ -335,7 +348,8 @@ fn windowed_known() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("keys", "no key")
                 .is("key", "n replace n by n"),
-            "the values of n repeat, so Polars refuses the duplicate replacement keys even +             when the aggregation uses one keyless group",
+            "the values of n repeat, so Polars refuses the duplicate replacement keys even \
+             when the aggregation uses one keyless group",
         )
         .saying("must not contain duplicates"),
         Known::new(
@@ -410,6 +424,56 @@ fn operand(class: Representative, kind: Operand, receiver: bool) -> Result<Value
     })
 }
 
+#[derive(Clone, Copy)]
+enum LegacyFamily {
+    Number,
+    Text,
+    Date,
+}
+
+/// The original operands, with non-null text and date columns and untyped literals.
+fn legacy_operand(family: LegacyFamily, kind: Operand, receiver: bool) -> Value {
+    let (name, literal) = match (family, receiver) {
+        (LegacyFamily::Text, _) => ("t", text("x")),
+        (LegacyFamily::Date, true) => (
+            "d",
+            chain(
+                call(
+                    "polars.date",
+                    json!({ "year": whole(2000), "month": whole(1), "day": whole(1) }),
+                ),
+                vec![],
+            ),
+        ),
+        (_, true) => ("n", whole(5)),
+        (_, false) => ("m", whole(1)),
+    };
+    match kind {
+        Operand::Column => column(name),
+        Operand::Literal => literal,
+        Operand::Aggregate => column_then(name, vec![call("Expr.first", json!({}))]),
+        Operand::Null => Written::Null.expression(None),
+        Operand::TextTimesText => {
+            column_then("t", vec![call("Expr.mul", json!({ "other": column("t") }))])
+        }
+    }
+}
+
+static LEGACY_OPERANDS: LazyLock<DataFrame> = LazyLock::new(|| {
+    let mut frame = World::get().of(&[]);
+    frame
+        .with_column(Series::new("t".into(), ["x", "y", "x"]).into())
+        .expect("the legacy text column has three rows")
+        .with_column(
+            Series::new("d".into(), [1_i32, 2, 3])
+                .cast(&DataType::Date)
+                .expect("the legacy date column")
+                .into(),
+        )
+        .expect("the legacy date column has three rows");
+    frame
+});
+
 fn operands(name: &'static str, receiver: bool) -> Choices<Operand> {
     let axis = Choices::of(
         name,
@@ -454,16 +518,36 @@ fn given_case(point: &Given) -> Result<Case, String> {
     let receiver = point.receiver.ok_or("no receiver")?;
     let argument = point.argument.ok_or("no argument")?;
     let class = axes::accepted_class(method.entry);
-    // Polars looks one value up in another for ever where the first is a null literal.
-    if method.method() == "Expr.is_in" && receiver == Operand::Null && argument == Operand::Literal
+    let id = method.method();
+    let legacy = if !point.stands_as_an_operand {
+        None
+    } else if id.starts_with("Expr.str.") {
+        Some(LegacyFamily::Text)
+    } else if id.starts_with("Expr.dt.")
+        && !matches!(
+            id,
+            "Expr.dt.offset_by" | "Expr.dt.round" | "Expr.dt.truncate"
+        )
     {
+        Some(LegacyFamily::Date)
+    } else if class == Representative::Int64 && id != "Expr.filter" {
+        Some(LegacyFamily::Number)
+    } else {
+        None
+    };
+    let given_operand = |kind, receiver| match legacy {
+        Some(family) => Ok(legacy_operand(family, kind, receiver)),
+        None => operand(class, kind, receiver),
+    };
+    // Polars looks one value up in another for ever where the first is a null literal.
+    if id == "Expr.is_in" && receiver == Operand::Null && argument == Operand::Literal {
         return Err("Polars never ends".to_owned());
     }
     let column = World::get().column(class.name());
     let mut given = serde_json::Map::new();
     for parameter in method.entry.parameters() {
         let value = if parameter.name() == method.name() {
-            let value = operand(class, argument, false)?;
+            let value = given_operand(argument, false)?;
             if parameter.shape() == catalog::Shape::Many {
                 many(vec![value])
             } else {
@@ -477,8 +561,8 @@ fn given_case(point: &Given) -> Result<Case, String> {
         given.insert(parameter.name().to_owned(), value);
     }
     let mut made = then(
-        operand(class, receiver, true)?,
-        [call(method.method(), Value::Object(given))],
+        given_operand(receiver, true)?,
+        [call(id, Value::Object(given))],
     );
     // A call that the chain goes on from to an aggregate, which takes one value of what it is given.
     if point.goes_on {
@@ -486,25 +570,113 @@ fn given_case(point: &Given) -> Result<Case, String> {
     }
     // What stands beside an aggregate is met by it, as one operand is by another.
     let value = if point.stands_as_an_operand {
-        let first = column_then(
-            &column_of(class, false),
-            vec![call("Expr.first", json!({}))],
-        );
-        then(first, [call("Expr.eq", json!({ "other": made }))])
+        let (left, combine) = match legacy {
+            Some(LegacyFamily::Number) => ("m".to_owned(), "Expr.add"),
+            Some(LegacyFamily::Text) => ("t".to_owned(), "Expr.eq"),
+            Some(LegacyFamily::Date) => ("d".to_owned(), "Expr.eq"),
+            None => (column_of(class, false), "Expr.eq"),
+        };
+        let first = column_then(&left, vec![call("Expr.first", json!({}))]);
+        then(first, [call(combine, json!({ "other": made }))])
     } else {
         made
     };
-    let labels = [class.name(), "Int64", "String"];
-    grouped(
-        point.context.ok_or("no context")?,
-        point.keyed,
-        value,
-        &labels,
-    )
+    let context = point.context.ok_or("no context")?;
+    if legacy.is_some() {
+        grouped_in(context, point.keyed, value, LEGACY_OPERANDS.clone())
+    } else {
+        grouped(
+            context,
+            point.keyed,
+            value,
+            &[class.name(), "Int64", "String"],
+        )
+    }
 }
 
 fn given_known() -> Vec<Known<Kind>> {
+    let paired = || Pattern::new().is("stands", "as an operand");
     vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            paired()
+                .is("method", "Expr.is_in(other)")
+                .is("receiver", "literal")
+                .is("argument", "literal"),
+            "Polars tries to make a series of the scalar lookup value and panics when it \
+             converts the two untyped numeric literals for is_in",
+        )
+        .saying("called `Result::unwrap()`"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            paired()
+                .is("method", "Expr.floordiv(other)")
+                .is("receiver", "literal")
+                .is("argument", "null"),
+            "Polars' floor division kernel panics when it tries to borrow the null divisor \
+             as a numeric array",
+        )
+        .saying("implementation error, cannot get ref"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            paired()
+                .one_of(
+                    "method",
+                    ["Expr.and_(others)", "Expr.or_(others)", "Expr.xor(other)", "Expr.floordiv(other)"],
+                )
+                .is("receiver", "null")
+                .is("argument", "literal"),
+            "Polars' bitwise and floor division kernels refuse a null literal as the receiver \
+             beside the untyped numeric argument (#245)",
+        )
+        .saying("not supported for dtype `null`"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            paired()
+                .one_of("method", ["Expr.replace(new)", "Expr.replace_strict(new)"])
+                .is("receiver", "literal")
+                .is("argument", "column"),
+            "Polars requires the replacement column to have as many values as the scalar old \
+             value or a single value, which the walk does not check beside a literal receiver",
+        )
+        .saying("must have the same length as `old`"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            paired()
+                .is("method", "Expr.gather(indices)")
+                .is("receiver", "literal")
+                .is("argument", "null"),
+            "Polars requires an integer index or a typed series of integer indices, and the \
+             untyped null supplies neither",
+        )
+        .saying_one_of(&["expected integers", "not supported for dtype `null`"]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            paired()
+                .one_of(
+                    "method",
+                    [
+                        "Expr.approx_quantile(quantile)",
+                        "Expr.quantile(quantile)",
+                        "Expr.shift(n)",
+                        "Expr.shift(fill_value)",
+                    ],
+                )
+                .is("receiver", "literal")
+                .is("argument", "column"),
+            "Polars requires a scalar quantile, shift count or fill value. The walk does not \
+             reach the scalar check where the receiver is an untyped literal",
+        )
+        .saying("must be a scalar value"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            paired()
+                .is("method", "Expr.shift(n)")
+                .is("receiver", "literal")
+                .is("argument", "null"),
+            "Polars refuses a null shift count on the untyped literal",
+        )
+        .saying("must not be null"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("method", "Expr.is_in(other)"),

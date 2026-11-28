@@ -710,8 +710,37 @@ struct Shortcut {
     by_column: bool,
 }
 
+/// Exact pairs and explicit counts to retain at both scales.
+fn shortcut_controls(entry: &str) -> Vec<(String, Value)> {
+    match entry {
+        "LazyGroupBy.quantile" => [
+            (0.5, "nearest"),
+            (0.0, "linear"),
+            (1.0, "higher"),
+            (0.25, "lower"),
+            (0.75, "midpoint"),
+            (0.5, "equiprobable"),
+            (1.5, "nearest"),
+            (-0.5, "linear"),
+        ]
+        .into_iter()
+        .map(|(share, method)| {
+            (
+                format!("{share:?} {method}"),
+                json!({ "quantile": { "float": share }, "interpolation": { "choice": method } }),
+            )
+        })
+        .collect(),
+        "LazyGroupBy.head" | "LazyGroupBy.tail" => [0, 1, 5]
+            .into_iter()
+            .map(|rows| (format!("n {rows}"), json!({ "n": integer(rows) })))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
 /// Every call that finishes a group by but `agg` and `having`, which the other grids cross, with
-/// every setting of its options.
+/// the catalogue settings and the fixed quantile and count controls.
 fn shortcuts() -> Choices<(&'static Entry, Value)> {
     let mut axis = Choices::new("shortcut");
     for (label, entry) in axes::entries("shortcut", Applies::Grouped).iter() {
@@ -719,16 +748,30 @@ fn shortcuts() -> Choices<(&'static Entry, Value)> {
             axis = axis.leave_out(label, "the grids of aggregates and of predicates cross it");
             continue;
         }
+        let mut controls = shortcut_controls(label);
         match axes::settings(entry, None) {
             Ok(settings) => {
                 for setting in settings {
+                    let arrived = controls
+                        .iter()
+                        .position(|(_, arguments)| *arguments == setting.arguments);
+                    let edge_group = if let Some(index) = arrived {
+                        // Keep the catalogue label and keep this exact choice at quick scale.
+                        controls.remove(index);
+                        None
+                    } else {
+                        setting.edge_group
+                    };
                     axis = axis.with(
                         format!("{label} {}", setting.label),
-                        (*entry, setting.arguments, setting.edge_group),
+                        (*entry, setting.arguments, edge_group),
                     );
                 }
             }
             Err(why) => axis = axis.leave_out(label, why),
+        }
+        for (name, arguments) in controls {
+            axis = axis.with(format!("{label} {name}"), (*entry, arguments, None));
         }
     }
     axis.one_of_each(

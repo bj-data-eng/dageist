@@ -20,7 +20,8 @@
 //! The calls are the catalogue's, by what the tables say each does after every class a number falls
 //! back to ([`axes::does`]): every one that keeps it, aggregates it, changes it or keeps it for some,
 //! alone; every pair of those that keep or aggregate it; chains of three of one of each family of
-//! them. A struct of the number is followed by every call that reads a struct, and a whole number by
+//! them and the original chains of `abs`, `neg`, `max` and `sum`. A struct of the number is
+//! followed by every call that reads a struct, and a whole number by
 //! every call that only whole numbers take. How the number stands, and the few calls given an
 //! operand or a value, are named cases.
 //!
@@ -28,7 +29,7 @@
 //! column of every whole number class, at every place.
 
 use dageist_engine::allowed::{Representative, Unknown};
-use dageist_engine::catalog::Entry;
+use dageist_engine::catalog::{self, Entry};
 use dageist_engine_fuzz::axes::{self, Does, Param};
 use dageist_engine_fuzz::doc::{call, chain, column, column_then, many, then, whole};
 use dageist_engine_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
@@ -41,9 +42,24 @@ use serde_json::{Value, json};
 /// that only whole numbers take. A quick run keeps one of each kind present: an integer `Int32`
 /// holds, one past it, a float `Float32` holds and one past it.
 fn numbers(whole: bool) -> Choices<Written> {
-    literals::edge_integers()
+    let mut numbers = literals::edge_integers()
         .and(literals::edge_floats())
-        .named("number")
+        .named("number");
+    // The original grids also asked these values between the edges and beyond Float32.
+    for control in [
+        Written::Integer(5),
+        Written::Float(1e18),
+        Written::Float(9.3e18),
+        Written::Float(3.5e38),
+        Written::Float(1e40),
+        Written::Float(-1e40),
+    ] {
+        let label = control.label();
+        if !numbers.iter().any(|(held, _)| held == label) {
+            numbers = numbers.with(label, control);
+        }
+    }
+    numbers
         .keep_unless(|_, written| {
             (whole && !matches!(written, Written::Integer(_)))
                 .then(|| "a call only whole numbers take is crossed with whole numbers".to_owned())
@@ -164,9 +180,12 @@ fn kept() -> (Vec<&'static Entry>, Vec<&'static Entry>) {
 
 /// The calls a number is followed by, each chain with its label: every call that keeps, aggregates,
 /// changes or keeps for some what it follows, alone; every pair of the first two; the first of each
-/// family of them three deep; and a few given an operand or a value, which are named cases.
+/// family of them three deep; the original keeper and aggregate chains; and named operand cases.
 fn calls() -> Vec<(String, Vec<Value>)> {
     let (kept, few) = kept();
+    let [abs, neg, max, sum] = ["Expr.abs", "Expr.neg", "Expr.max", "Expr.sum"]
+        .map(|name| catalog::entry(name).expect("an original open-number call"));
+    let original = [abs, neg, max, sum];
     let of = |does| -> Vec<&Entry> {
         axes::calls_that_do("call", does, &literals::FALLBACKS)
             .iter()
@@ -183,7 +202,7 @@ fn calls() -> Vec<(String, Vec<Value>)> {
             .map(|entry| vec![*entry]),
     );
     for name in &some {
-        for kind in &few {
+        for kind in few.iter().copied().chain(original) {
             chains.push(vec![name, kind]);
             chains.push(vec![kind, name]);
         }
@@ -193,16 +212,25 @@ fn calls() -> Vec<(String, Vec<Value>)> {
             chains.push(vec![first, second]);
         }
     }
-    for kind in &few {
+    for kind in few.iter().copied().chain(original) {
         for changing in &changes {
             chains.push(vec![kind, changing]);
             chains.push(vec![changing, kind]);
         }
     }
-    for first in &few {
-        for second in &few {
-            for third in &few {
-                chains.push(vec![first, second, third]);
+    for choices in [few.as_slice(), original.as_slice()] {
+        for &first in choices {
+            for &second in choices {
+                for &third in choices {
+                    chains.push(vec![first, second, third]);
+                }
+            }
+        }
+    }
+    for keeper in [abs, neg] {
+        for aggregate in [max, sum] {
+            for &changing in &changes {
+                chains.push(vec![keeper, aggregate, changing]);
             }
         }
     }
@@ -218,8 +246,8 @@ fn calls() -> Vec<(String, Vec<Value>)> {
     let with = |entry: &str, name: &str, other: Value| call(entry, json!({ name: other }));
     let int64 = World::get().column("Int64").name.clone();
     let cast = || call("Expr.cast", json!({ "dtype": { "dtype": "Float64" } }));
-    let abs = || call("Expr.abs", json!({}));
-    let max = || call("Expr.max", json!({}));
+    let abs = || named(abs);
+    let max = || named(max);
     // The calls given an operand or a value, and through a cast, a named case each.
     calls.extend([
         (
@@ -248,7 +276,7 @@ fn calls() -> Vec<(String, Vec<Value>)> {
         ),
         (
             "Expr.abs, Expr.sum, cast to Float64".to_owned(),
-            vec![abs(), call("Expr.sum", json!({})), cast()],
+            vec![abs(), named(sum), cast()],
         ),
         (
             "cast to Float64, Expr.abs, Expr.max".to_owned(),
@@ -294,6 +322,13 @@ fn struct_calls() -> Vec<(String, Vec<Value>)> {
         (
             "field literal, abs".to_owned(),
             vec![the_literal_field(), call("Expr.abs", json!({}))],
+        ),
+        (
+            "value_counts, max".to_owned(),
+            vec![
+                call("Expr.value_counts", json!({})),
+                call("Expr.max", json!({})),
+            ],
         ),
         (
             "value_counts, field literal, max".to_owned(),
