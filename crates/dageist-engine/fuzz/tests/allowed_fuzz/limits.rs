@@ -7721,6 +7721,48 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_positive_count_does_not_excuse_a_siblings_failed_conversion() {
+        let top_k = |count| {
+            chain_of(
+                column("a"),
+                vec![call("Expr.top_k", vec![("k", Value::Expression(count))])],
+            )
+        };
+        let counted = top_k(chain(
+            literal_of(Value::Integer(-1), polars::prelude::DataType::Int32),
+            &["Expr.abs"],
+        ));
+        assert!(observe(&select(vec![counted.clone()])).refusal.is_none());
+
+        // The smallest value of b is 1. Its negation fails to cast to UInt32 with either count.
+        let cast = chain_of(
+            column("b"),
+            vec![
+                plain("Expr.min"),
+                plain("Expr.neg"),
+                cast_to(Representative::UInt32, Vec::new()),
+            ],
+        );
+        let with_cast = |counted| Case {
+            argument: Representative::Int32,
+            ..select(vec![counted, cast.clone()])
+        };
+        let case = with_cast(counted);
+        let refusal = observe(&case).refusal.expect("the cast refuses -1");
+        assert_eq!(refusal.stage, Stage::Rows);
+        assert!(refusal.place.is_none());
+        assert_eq!(count_named(&refusal.reason), Some(-1));
+        assert_eq!(
+            observe(&with_cast(top_k(whole(1)))).refusal,
+            Some(refusal.clone())
+        );
+        assert_eq!(
+            refused_for_a_bound(&case, None, Stage::Rows, &refusal.reason),
+            vec![Limit::ACastOfAValueTheDtypeCannotHold]
+        );
+    }
+
     fn literal_of(value: Value, dtype: polars::prelude::DataType) -> Call {
         call(
             "polars.lit",
