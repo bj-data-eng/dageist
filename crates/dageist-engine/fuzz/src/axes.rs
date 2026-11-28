@@ -91,7 +91,7 @@ pub fn literal_parameters(name: &'static str) -> Choices<Param> {
     })
 }
 
-/// The kind of a class a literal's dtype is grouped by where a grid of normal scale keeps one of
+/// The kind of a class a literal's dtype is grouped by where a quick grid keeps one of
 /// each: signed and unsigned whole numbers, floats, flags, text, moments and the rest.
 #[must_use]
 pub fn kind_of_class(class: Representative) -> &'static str {
@@ -298,13 +298,20 @@ pub fn behaviour(entry: &'static Entry) -> String {
     format!("{:?} {effects:?}", entry.family())
 }
 
-/// `calls` at the run's [`Scale`]: a quick run keeps one call of each [`behaviour`].
+/// Thins a composed axis in a quick run to one call of each behaviour within each form.
+/// Choices that do not stand for a call keep their own labels.
 #[must_use]
-pub fn calls_of_run(calls: Choices<&'static Entry>) -> Choices<&'static Entry> {
-    calls.one_of_each(
+pub fn calls_of_run<V, F: Ord>(
+    choices: Choices<V>,
+    call_in: impl Fn(&V) -> Option<(F, &'static Entry)>,
+) -> Choices<V> {
+    choices.one_of_each(
         Scale::of_run(),
-        "family and what the tables say it does after each class",
-        |_, entry| behaviour(entry),
+        "call family and table behaviour within each form",
+        |label, value| match call_in(value) {
+            Some((form, entry)) => Ok((form, behaviour(entry))),
+            None => Err(label.to_owned()),
+        },
     )
 }
 
@@ -519,15 +526,15 @@ pub fn not_aggregating(name: &'static str, class: Representative) -> Choices<&'s
 /// keeps one in four, and a name that is new and one a column of the world has. A parameter of
 /// another kind has none.
 #[must_use]
-pub fn option_values(parameter: &Parameter) -> Vec<(String, Value)> {
-    let edges = |values: Choices<Written>| -> Vec<(String, Value)> {
+fn option_values(parameter: &Parameter) -> Vec<(String, Value, Option<usize>)> {
+    let edges = |values: Choices<Written>, write: fn(&Written) -> Value| {
         values
-            .thin(Scale::of_run(), 4)
             .iter()
-            .map(|(label, written)| (label.to_owned(), written.json()))
+            .enumerate()
+            .map(|(index, (label, written))| (label.to_owned(), write(written), Some(index / 4)))
             .collect()
     };
-    match parameter.kind() {
+    let fixed = match parameter.kind() {
         Kind::Flag => vec![
             ("true".to_owned(), doc::flag(true)),
             ("false".to_owned(), doc::flag(false)),
@@ -536,32 +543,46 @@ pub fn option_values(parameter: &Parameter) -> Vec<(String, Value)> {
             .iter()
             .map(|word| ((*word).to_owned(), doc::choice(word)))
             .collect(),
-        Kind::Value(ValueType::Integer) => edges(crate::literals::edge_integers()),
-        Kind::Value(ValueType::Float) => edges(crate::literals::edge_floats()),
-        Kind::Expression(_) if parameter.role() == Role::Share => crate::literals::edge_floats()
-            .thin(Scale::of_run(), 4)
-            .iter()
-            .map(|(label, written)| (label.to_owned(), written.expression(None)))
-            .collect(),
+        Kind::Value(ValueType::Integer) => {
+            return edges(crate::literals::edge_integers(), Written::json);
+        }
+        Kind::Value(ValueType::Float) => {
+            return edges(crate::literals::edge_floats(), Written::json);
+        }
+        Kind::Expression(_) if parameter.role() == Role::Share => {
+            return edges(crate::literals::edge_floats(), |written| {
+                written.expression(None)
+            });
+        }
         Kind::Value(ValueType::String | ValueType::Any) => vec![
             ("a new name".to_owned(), doc::string("rows")),
             ("the name of a column".to_owned(), doc::string("n")),
         ],
         _ => Vec::new(),
-    }
+    };
+    fixed
+        .into_iter()
+        .map(|(label, value)| (label, value, None))
+        .collect()
+}
+
+/// One setting of a call's arguments.
+#[derive(Debug)]
+pub struct Setting {
+    pub label: String,
+    pub arguments: Value,
+    /// The parameter and consecutive group of four numeric edge values, when applicable.
+    pub edge_group: Option<(&'static str, usize)>,
 }
 
 /// Every setting of the options of `entry`: its needed parameters given what [`filler`] gives
-/// them, and each other parameter left to its default or given each of its [`option_values`], one
+/// them, and each other parameter left to its default or given each of its option values, one
 /// parameter at a time. Labelled by the options given.
 ///
 /// # Errors
 ///
 /// When a needed parameter is of a kind no grid gives a value of.
-pub fn settings(
-    entry: &'static Entry,
-    column: Option<&Column>,
-) -> Result<Vec<(String, Value)>, String> {
+pub fn settings(entry: &'static Entry, column: Option<&Column>) -> Result<Vec<Setting>, String> {
     let mut base = serde_json::Map::new();
     for parameter in entry
         .parameters()
@@ -570,15 +591,20 @@ pub fn settings(
     {
         base.insert(parameter.name().to_owned(), filler(parameter, column)?);
     }
-    let mut settings = vec![("defaults".to_owned(), Value::Object(base.clone()))];
+    let mut settings = vec![Setting {
+        label: "defaults".to_owned(),
+        arguments: Value::Object(base.clone()),
+        edge_group: None,
+    }];
     for parameter in entry.parameters() {
-        for (label, value) in option_values(parameter) {
+        for (label, value, edge_group) in option_values(parameter) {
             let mut given = base.clone();
             given.insert(parameter.name().to_owned(), value);
-            settings.push((
-                format!("{} {label}", parameter.name()),
-                Value::Object(given),
-            ));
+            settings.push(Setting {
+                label: format!("{} {label}", parameter.name()),
+                arguments: Value::Object(given),
+                edge_group: edge_group.map(|group| (parameter.name(), group)),
+            });
         }
     }
     Ok(settings)

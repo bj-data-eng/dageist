@@ -16,7 +16,7 @@
 //! each way, for where Polars refuses it and for the dtype it gives at each place.
 
 use dageist_engine::allowed::{Context, Outer, Representative};
-use dageist_engine::catalog::{self, Kind as ParameterKind};
+use dageist_engine::catalog::{self, Entry, Kind as ParameterKind};
 use dageist_engine_fuzz::axes::{self, Effect};
 use dageist_engine_fuzz::doc::{call, chain, column, column_then, flag, many, then};
 use dageist_engine_fuzz::judge::{Case, Connections, Depth, Kind, Question};
@@ -52,11 +52,16 @@ fn implode() -> Value {
 struct Form {
     other: Value,
     list: Option<(String, Series)>,
+    literal_call: Option<&'static Entry>,
 }
 
 impl Form {
     const fn of(other: Value) -> Self {
-        Self { other, list: None }
+        Self {
+            other,
+            list: None,
+            literal_call: None,
+        }
     }
 }
 
@@ -128,6 +133,7 @@ fn forms() -> Choices<Form> {
                     Form {
                         other: chain(json!({ "input": name }), Vec::new()),
                         list: Some((name, list)),
+                        literal_call: None,
                     },
                 );
             }
@@ -143,11 +149,7 @@ fn forms() -> Choices<Form> {
     // literal, which a join's key may hold, and not others.
     let whole = literals::one_of(Representative::Int64).expect("a whole number typed in");
     let int64 = world.column("Int64");
-    let calls = axes::calls_of_run(axes::calls_that(
-        "call",
-        Effect::Keeps,
-        &[Representative::Int64],
-    ));
+    let calls = axes::calls_that("call", Effect::Keeps, &[Representative::Int64]);
     for (label, entry) in calls.iter() {
         if let Ok(called) = axes::call_of(entry, Some(int64)) {
             axis = axis.with(
@@ -155,21 +157,26 @@ fn forms() -> Choices<Form> {
                     &gathered(&DataType::Int64),
                     &format!("a literal of Int64 then {label}, imploded"),
                 ),
-                Form::of(chain(whole.call(), vec![called, implode()])),
+                Form {
+                    literal_call: Some(entry),
+                    ..Form::of(chain(whole.call(), vec![called, implode()]))
+                },
             );
         }
     }
-    axis.with(
-        labelled(&DataType::Null, "a null"),
-        Form::of(chain(
-            call("polars.lit", json!({ "value": { "flag": null } })),
-            Vec::new(),
-        )),
-    )
-    .leave_out(
-        "a list typed in",
-        "the editor has no kind for a list typed in, fitting, unfitting or empty",
-    )
+    let axis = axis
+        .with(
+            labelled(&DataType::Null, "a null"),
+            Form::of(chain(
+                call("polars.lit", json!({ "value": { "flag": null } })),
+                Vec::new(),
+            )),
+        )
+        .leave_out(
+            "a list typed in",
+            "the editor has no kind for a list typed in, fitting, unfitting or empty",
+        );
+    axes::calls_of_run(axis, |form| form.literal_call.map(|entry| ((), entry)))
 }
 
 /// The values, each a column of the world, labelled by how deeply it nests.

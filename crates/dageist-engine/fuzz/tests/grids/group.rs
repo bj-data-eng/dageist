@@ -307,7 +307,7 @@ enum KeyForm {
 }
 
 fn key_forms() -> Choices<KeyForm> {
-    let calls = axes::calls_of_run(axes::entries("form", Applies::Expression));
+    let calls = axes::entries("form", Applies::Expression);
     let mut axis = Choices::of(
         "form",
         [
@@ -325,7 +325,11 @@ fn key_forms() -> Choices<KeyForm> {
             KeyForm::CalledAndN(entry),
         );
     }
-    axis
+    axes::calls_of_run(axis, |form| match form {
+        KeyForm::Called(entry) => Some(("call alone", *entry)),
+        KeyForm::CalledAndN(entry) => Some(("call and n", *entry)),
+        _ => None,
+    })
 }
 
 #[derive(Default)]
@@ -523,7 +527,7 @@ enum Listed {
 }
 
 fn listed_forms() -> Choices<Listed> {
-    let calls = axes::calls_of_run(axes::not_aggregating("then", Representative::Int64));
+    let calls = axes::not_aggregating("then", Representative::Int64);
     let mut axis = Choices::of("then", [("the column", Listed::TheColumn)]);
     for (label, entry) in calls.iter() {
         axis = axis
@@ -531,7 +535,12 @@ fn listed_forms() -> Choices<Listed> {
             .with(format!("Expr.first, {label}"), Listed::FirstThen(entry))
             .with(format!("{label}, Expr.first"), Listed::ThenFirst(entry));
     }
-    axis
+    axes::calls_of_run(axis, |form| match form {
+        Listed::Alone(entry) => Some(("call alone", *entry)),
+        Listed::FirstThen(entry) => Some(("first then call", *entry)),
+        Listed::ThenFirst(entry) => Some(("call then first", *entry)),
+        Listed::TheColumn => None,
+    })
 }
 
 #[derive(Default)]
@@ -641,14 +650,25 @@ fn shortcuts() -> Choices<(&'static Entry, Value)> {
         }
         match axes::settings(entry, None) {
             Ok(settings) => {
-                for (setting, arguments) in settings {
-                    axis = axis.with(format!("{label} {setting}"), (*entry, arguments));
+                for setting in settings {
+                    axis = axis.with(
+                        format!("{label} {}", setting.label),
+                        (*entry, setting.arguments, setting.edge_group),
+                    );
                 }
             }
             Err(why) => axis = axis.leave_out(label, why),
         }
     }
-    axis
+    axis.one_of_each(
+        Scale::of_run(),
+        "call and parameter, one numeric edge in four",
+        |label, (entry, _, edge_group)| match edge_group {
+            Some((parameter, group)) => Ok((entry.id().as_str(), *parameter, *group)),
+            None => Err(label.to_owned()),
+        },
+    )
+    .map(|(entry, arguments, _)| (entry, arguments))
 }
 
 fn shortcut_case(point: &Shortcut) -> Result<Case, String> {
@@ -732,30 +752,20 @@ struct Predicate {
 }
 
 fn predicates() -> Choices<Predicate> {
-    let calls: Vec<(String, &'static Entry)> =
-        axes::calls_of_run(axes::entries("predicate", Applies::Expression))
-            .iter()
-            .map(|(label, entry)| (label.to_owned(), *entry))
-            .collect();
+    let calls = axes::entries("predicate", Applies::Expression);
     let mut starts = vec![
         ("the values".to_owned(), Start::TheColumn),
         ("the first".to_owned(), Start::TheFirst),
     ];
-    let classes = Choices::of(
-        "class",
-        Representative::MEASURED
-            .iter()
-            .map(|class| (class.name(), *class)),
-    )
-    .one_of_each(Scale::of_run(), "kind of class", |_, class| {
-        axes::kind_of_class(*class)
-    });
-    for (label, class) in classes.iter() {
-        if literals::null_of(*class).is_some() {
-            starts.push((format!("a null of {label}"), Start::Null(*class)));
+    for class in Representative::MEASURED {
+        if literals::null_of(class).is_some() {
+            starts.push((format!("a null of {}", class.name()), Start::Null(class)));
         }
-        if literals::one_of(*class).is_some() {
-            starts.push((format!("a literal of {label}"), Start::Literal(*class)));
+        if literals::one_of(class).is_some() {
+            starts.push((
+                format!("a literal of {}", class.name()),
+                Start::Literal(class),
+            ));
         }
     }
     let mut axis = Choices::new("predicate");
@@ -767,7 +777,7 @@ fn predicates() -> Choices<Predicate> {
                 then: None,
             },
         );
-        for (label, entry) in &calls {
+        for (label, entry) in calls.iter() {
             axis = axis.with(
                 format!("{start_label}, {label}"),
                 Predicate {
@@ -777,7 +787,19 @@ fn predicates() -> Choices<Predicate> {
             );
         }
     }
-    axis
+    axis.one_of_each(
+        Scale::of_run(),
+        "start form and class kind, and call family and table behaviour",
+        |_, predicate| {
+            let start = match predicate.start {
+                Start::TheColumn => ("the values", ""),
+                Start::TheFirst => ("the first", ""),
+                Start::Null(class) => ("null", axes::kind_of_class(class)),
+                Start::Literal(class) => ("literal", axes::kind_of_class(class)),
+            };
+            (start, predicate.then.map(axes::behaviour))
+        },
+    )
 }
 
 #[derive(Default)]

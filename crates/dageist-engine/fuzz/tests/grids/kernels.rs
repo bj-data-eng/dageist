@@ -114,20 +114,19 @@ fn window_keys() -> Choices<Key> {
             ("n and an aggregate", Key::AggregateAndN),
         ],
     );
-    let calls = axes::calls_of_run(axes::entries("key", Applies::Expression));
+    let calls = axes::entries("key", Applies::Expression);
     for (label, entry) in calls.iter() {
         axis = axis.with(format!("n {label}"), Key::Called(entry));
     }
-    for (label, entry) in axes::calls_of_run(axes::calls_that_do(
-        "key",
-        axes::Does::Keeps,
-        &literals::FALLBACKS,
-    ))
-    .iter()
+    for (label, entry) in axes::calls_that_do("key", axes::Does::Keeps, &literals::FALLBACKS).iter()
     {
         axis = axis.with(format!("literal {label}"), Key::LiteralThen(entry));
     }
-    axis
+    axes::calls_of_run(axis, |key| match key {
+        Key::Called(entry) => Some(("column", *entry)),
+        Key::LiteralThen(entry) => Some(("literal", *entry)),
+        _ => None,
+    })
 }
 
 fn keys_of(key: &Key) -> Result<Vec<Value>, String> {
