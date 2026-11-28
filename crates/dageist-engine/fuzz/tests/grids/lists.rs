@@ -1,0 +1,1202 @@
+//! The list and array namespaces and mixed array widths, held to Polars through step documents.
+//!
+//! The namespace grids compare the walk with the populated run, the empty run and the rows the
+//! step gives. The mixed-width grid runs each catalogue call with a same-width control.
+
+use std::sync::LazyLock;
+
+use dageist_engine::allowed::{
+    After, Count, Inner, RefusalSource, Representative, Shape, dtype_name,
+};
+use dageist_engine::catalog;
+use dageist_engine::document::{
+    Document, Inputs, Outcome, Report, Resolution, RunCause, Segment, Step, StepId, StepRows,
+};
+use dageist_engine_fuzz::doc::{
+    call, chain, column as field, column_call as col_call, document, many, named, step, whole,
+};
+use dageist_engine_fuzz::{ask as direct, axes, world};
+use dageist_fuzz::grid::{self, Choices, Grid, Judged, Known, Pattern};
+use polars::prelude::*;
+use serde_json::{Value, json};
+
+/// The no-argument list and array methods, with the settings this sweep compares.
+fn namespace_calls() -> Choices<(&'static str, Value)> {
+    let mut choices = Choices::new("method");
+    let entries = axes::entries("entry", catalog::Applies::Expression);
+    for (id, &entry) in entries
+        .iter()
+        .filter(|(id, _)| id.starts_with("Expr.list.") || id.starts_with("Expr.arr."))
+    {
+        let short = id.strip_prefix("Expr.").expect("an expression method");
+        if id.ends_with(".to_struct") {
+            choices = choices.leave_out(
+                short,
+                "the struct conversions introduce field names, outside this sweep's method set",
+            );
+            continue;
+        }
+        for setting in axes::settings(entry, None).expect("a method with no required arguments") {
+            let selected = matches!(
+                setting.label.as_str(),
+                "defaults"
+                    | "ddof 0"
+                    | "ignore_nulls false"
+                    | "descending true"
+                    | "nulls_last true"
+                    | "maintain_order true"
+            );
+            let label = format!("{short} {}", setting.arguments);
+            choices = if selected {
+                choices.with(label, (entry.id().as_str(), setting.arguments))
+            } else {
+                choices.leave_out(
+                    label,
+                    "the sweep compares the default, the opposite flag and ddof zero",
+                )
+            };
+        }
+    }
+    choices
+}
+
+/// The name of the column that holds lists or arrays of `class`.
+fn column_of(class: Representative) -> String {
+    class.name().replace(['(', ')', ','], "_").replace(' ', "")
+}
+
+/// The column of arrays of three whole numbers.
+const WIDE: &str = "arr_wide";
+
+/// The columns that are no class of the tables: lists of lists, of arrays and of structs.
+const BEYOND: [&str; 3] = ["deep_list", "deep_array", "deep_struct"];
+
+fn nested(class: Representative, name: &str) -> Series {
+    world::values_of(class, name).unwrap_or_else(|| panic!("whole numbers cast to {class}"))
+}
+
+fn make_frame() -> DataFrame {
+    let mut columns: Vec<Column> = Vec::new();
+    for class in Representative::ALL
+        .into_iter()
+        .filter(|class| class.is_nested())
+    {
+        columns.push(nested(class, &column_of(class)).into());
+    }
+    let ints = |name: &str, rows: [Option<i64>; 3]| Series::new(name.into(), rows);
+    // A list of lists, of arrays and of structs: no class, and the methods are asked of them to
+    // see that the walk says nothing.
+    columns.push(
+        ListChunked::from_iter([
+            Some(ListChunked::from_iter([Some(Series::new("".into(), [1_i64, 3]))]).into_series()),
+            None,
+            Some(ListChunked::from_iter([Some(Series::new("".into(), [3_i64]))]).into_series()),
+        ])
+        .into_series()
+        .with_name("deep_list".into())
+        .into(),
+    );
+    // Lists of arrays and lists of structs: a row holds the one array, or the one struct.
+    let arrays = nested(Representative::Array(Inner::Int64), "");
+    columns.push(
+        ListChunked::from_iter([
+            Some(arrays.slice((0_usize, 1))),
+            None,
+            Some(arrays.slice((2_usize, 1))),
+        ])
+        .into_series()
+        .with_name("deep_array".into())
+        .into(),
+    );
+    let one_struct = |x: i64| {
+        StructChunked::from_series("".into(), 1, [Series::new("x".into(), [x])].iter())
+            .expect("a struct")
+            .into_series()
+    };
+    columns.push(
+        ListChunked::from_iter([Some(one_struct(1)), None, Some(one_struct(3))])
+            .into_series()
+            .with_name("deep_struct".into())
+            .into(),
+    );
+    // Lists with nothing in them.
+    columns.push(
+        ListChunked::from_iter([
+            Some(Series::new("".into(), Vec::<i64>::new())),
+            None,
+            Some(Series::new("".into(), Vec::<i64>::new())),
+        ])
+        .into_series()
+        .with_name("empty_lists".into())
+        .into(),
+    );
+    // Arrays of three, which are not the width the tables measured arrays at.
+    columns.push(
+        ListChunked::from_iter([
+            Some(Series::new("".into(), [1_i64, 3, 2])),
+            None,
+            Some(Series::new("".into(), [3_i64, 1, 2])),
+        ])
+        .into_series()
+        .with_name(WIDE.into())
+        .cast(&DataType::Array(Box::new(DataType::Int64), 3))
+        .expect("lists of three cast to arrays of three")
+        .into(),
+    );
+    columns.extend(depth_two_columns());
+    columns.push(ints("a", [Some(1), Some(2), Some(3)]).into());
+    // Receivers of a dtype with nothing in it and of dates, beside the whole numbers and the text.
+    columns.push(Series::new_null("n".into(), 3).into());
+    columns.push(
+        ints("d", [Some(1), Some(2), Some(3)])
+            .cast(&DataType::Date)
+            .expect("whole numbers cast to dates")
+            .into(),
+    );
+    // One group of all three rows, so that the first two values of it, which a window refuses where
+    // they are not as many as the group, are not by chance as many as the group has.
+    columns.push(ints("k", [Some(1), Some(1), Some(1)]).into());
+    columns.push(Series::new("g".into(), ["x", "y", "x"]).into());
+    columns.push(Series::new("f".into(), [true, false, true]).into());
+    DataFrame::new(3, columns).expect("columns of three rows")
+}
+
+/// The columns each place is asked of beside every class: lists and arrays of a whole number, a
+/// float, text, nothing, a date and a decimal, and lists with nothing in them.
+fn sampled() -> Vec<String> {
+    let mut columns: Vec<String> = [
+        Representative::List(Inner::Int64),
+        Representative::List(Inner::Float64),
+        Representative::List(Inner::String),
+        Representative::List(Inner::Null),
+        Representative::Array(Inner::Int64),
+        Representative::Array(Inner::Date),
+        Representative::Array(Inner::Decimal),
+    ]
+    .map(column_of)
+    .to_vec();
+    columns.push("empty_lists".to_owned());
+    columns.push(WIDE.to_owned());
+    columns
+}
+
+fn frame() -> &'static DataFrame {
+    static FRAME: LazyLock<DataFrame> = LazyLock::new(make_frame);
+    &FRAME
+}
+
+fn table(name: &str) -> Option<LazyFrame> {
+    match name {
+        "other" => Some(
+            df!("ra" => ["x", "y", "z"], "rk" => [1_i64, 2, 3])
+                .expect("the other table")
+                .lazy(),
+        ),
+        "on_g" => Some(df!("g" => ["x", "y"]).expect("the values").lazy()),
+        _ => None,
+    }
+}
+
+fn inputs() -> Inputs {
+    let mut inputs = Inputs::new();
+    for (name, label) in [("other", "Other"), ("on_g", "Values of g")] {
+        inputs
+            .add_table(name, label, table(name).expect("a connected table"))
+            .expect("an input");
+    }
+    inputs
+}
+
+/// The element dtypes under the second level.
+const DEPTH_TWO_ELEMENTS: [Inner; 4] = [Inner::Null, Inner::Date, Inner::String, Inner::Int64];
+
+/// The name of the column of two levels of `prefix` over the element `element`.
+fn depth_two_name(prefix: &str, element: Inner) -> String {
+    format!("{prefix}{element:?}")
+}
+
+/// The columns of lists of lists, of lists of arrays, of lists of structs and of arrays of lists of
+/// each element dtype, where Polars builds them: a row holds one inner list, array or struct.
+fn depth_two_columns() -> Vec<Column> {
+    let mut columns = Vec::new();
+    for element in DEPTH_TWO_ELEMENTS {
+        let rows = |inner: &Series| {
+            ListChunked::from_iter([
+                Some(inner.slice((0_usize, 1))),
+                None,
+                Some(inner.slice((2_usize, 1))),
+            ])
+            .into_series()
+        };
+        let lists = nested(Representative::List(element), "");
+        let arrays = nested(Representative::Array(element), "");
+        let value = if element == Inner::Null {
+            Series::new_null("x".into(), 1)
+        } else {
+            Series::new("x".into(), [1_i64])
+                .cast(&element.class().dtype())
+                .expect("a whole number casts to the element")
+        };
+        let one_struct = StructChunked::from_series("".into(), 1, [value].iter())
+            .expect("a struct")
+            .into_series();
+        let list_rows = rows(&lists);
+        let built = [
+            ("two_list_", Some(list_rows.clone())),
+            ("two_array_", Some(rows(&arrays))),
+            (
+                "two_struct_",
+                Some(
+                    ListChunked::from_iter([Some(one_struct.clone()), None, Some(one_struct)])
+                        .into_series(),
+                ),
+            ),
+            (
+                "two_alist_",
+                list_rows
+                    .cast(&DataType::Array(
+                        Box::new(DataType::List(Box::new(element.class().dtype()))),
+                        1,
+                    ))
+                    .ok(),
+            ),
+        ];
+        for (prefix, series) in built {
+            if let Some(series) = series {
+                columns.push(
+                    series
+                        .with_name(depth_two_name(prefix, element).into())
+                        .into(),
+                );
+            }
+        }
+    }
+    columns
+}
+
+/// What Polars and the walk say of a document.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Said {
+    /// Polars runs the step, or the walk finds nothing refused.
+    Accepts,
+    /// It is refused, with the words or the rule that refuse it.
+    Refuses(String),
+    /// The walk does not know.
+    NotKnown,
+}
+
+fn first_line(text: &impl ToString) -> String {
+    text.to_string()
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .to_owned()
+}
+
+fn polars_says(report: &Report) -> Said {
+    let step = &report.steps()[0];
+    match (step.outcome(), step.rows()) {
+        (Outcome::Valid { .. }, StepRows::Counted(_)) => Said::Accepts,
+        (Outcome::Valid { .. }, StepRows::Failed(error)) => Said::Refuses(first_line(error)),
+        (Outcome::Refused(refusal), _) => Said::Refuses(first_line(refusal)),
+        (other, _) => Said::Refuses(format!("{other:?}")),
+    }
+}
+
+/// The document can stop on an engine guard before Polars evaluates the step.
+fn stopped_before_polars(report: &Report) -> bool {
+    let step = &report.steps()[0];
+    match (step.outcome(), step.rows()) {
+        (Outcome::Refused(refusal), _) => matches!(refusal.cause(), RunCause::NotAllowed(_)),
+        (Outcome::Valid { .. }, StepRows::NotCounted) => true,
+        _ => false,
+    }
+}
+
+fn walk_says(report: &Report) -> Said {
+    let walk = report.steps()[0].walk();
+    match (walk.refusal(), walk.not_known()) {
+        (Some(refusal), _) => Said::Refuses(match refusal.refusal().source() {
+            RefusalSource::Rule(rule) => rule.name().to_owned(),
+            _ => first_line(&refusal.refusal().reason()),
+        }),
+        (None, Some(_)) => Said::NotKnown,
+        (None, None) => Said::Accepts,
+    }
+}
+
+/// What Polars says of the document on a table with no rows, as the tables count a combination.
+fn empty_says(document: &Document) -> Said {
+    let empty = frame().clear();
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let report = document.run_on(&inputs(), &empty)?;
+        if stopped_before_polars(&report) {
+            let step = &document.steps()[0];
+            let connected = direct::Connected::tables(&table);
+            let rows = direct::guarded(step, || {
+                direct::collect(step, 0, &empty, connected, usize::MAX)
+            });
+            return Ok::<_, PolarsError>(match rows {
+                Ok(_) => Said::Accepts,
+                Err(reason) => Said::Refuses(reason),
+            });
+        }
+        Ok(polars_says(&report))
+    })) {
+        Ok(Ok(answer)) => answer,
+        Ok(Err(error)) => Said::Refuses(first_line(&error)),
+        Err(_) => Said::Refuses("Polars panicked".to_owned()),
+    }
+}
+
+/// Polars' answer when the walk stops the document before Polars can see the step.
+fn direct_answer(
+    step: &Step,
+    path: &[Segment],
+    check_empty: bool,
+) -> Result<(Said, Option<DataType>), String> {
+    let connected = direct::Connected::tables(&table);
+    let asked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        direct::guarded(step, || {
+            let planned = direct::plan(step, 0, frame(), connected)
+                .ok_or("the direct Polars oracle could not build the step")?;
+            let schema = match planned.schema {
+                Ok(schema) => schema,
+                Err(refusal) => return Ok((Said::Refuses(refusal.reason), None)),
+            };
+            let rows = match direct::collect(step, 0, frame(), connected, usize::MAX) {
+                Ok(rows) => rows,
+                Err(reason) => return Ok((Said::Refuses(reason), None)),
+            };
+            if check_empty {
+                if direct::collect(step, 0, &frame().clear(), connected, usize::MAX).is_err() {
+                    return Ok((Said::Refuses("the table with no rows".to_owned()), None));
+                }
+                if schema_differs(&rows, &schema) {
+                    return Ok((
+                        Said::Refuses("the schema and the rows differ".to_owned()),
+                        None,
+                    ));
+                }
+            }
+            let dtype = planned
+                .traces
+                .iter()
+                .find(|trace| trace.place.path() == path)
+                .and_then(|trace| match trace.links.last()? {
+                    direct::Said::Dtype(dtype, _, _) => Some(dtype.clone()),
+                    _ => None,
+                });
+            Ok((Said::Accepts, dtype))
+        })
+    }));
+    match asked {
+        Ok(answer) => answer.map_err(str::to_owned),
+        Err(_) => Ok((Said::Refuses("Polars panicked".to_owned()), None)),
+    }
+}
+
+fn schema_differs(rows: &DataFrame, schema: &Schema) -> bool {
+    rows.schema().len() != schema.len()
+        || rows
+            .schema()
+            .iter()
+            .zip(schema.iter())
+            .any(|((_, ran), (_, planned))| {
+                ran != planned && Representative::of(ran) != Representative::of(planned)
+            })
+}
+
+// ---------------------------------------------------------------------------
+// The documents
+
+/// What a method follows: the column, one value of it or a count of it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Receiver {
+    #[default]
+    Column,
+    OneValue,
+    Count,
+}
+
+impl Receiver {
+    const ALL: [Self; 3] = [Self::Column, Self::OneValue, Self::Count];
+
+    fn links(self) -> Vec<Value> {
+        match self {
+            Self::Column => Vec::new(),
+            Self::OneValue => vec![call("Expr.first", json!({}))],
+            Self::Count => vec![call("Expr.head", json!({ "n": whole(2) }))],
+        }
+    }
+}
+
+/// Where the expression under test stands.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Place {
+    #[default]
+    Select,
+    WithColumns,
+    FilterContinued,
+    FilterEnds,
+    Sort,
+    JoinKey,
+    Window,
+    WindowThatJoins,
+    ShiftFill,
+    PivotAggregate,
+}
+
+impl Place {
+    const ALL: [Self; 10] = [
+        Self::Select,
+        Self::WithColumns,
+        Self::FilterContinued,
+        Self::FilterEnds,
+        Self::Sort,
+        Self::JoinKey,
+        Self::Window,
+        Self::WindowThatJoins,
+        Self::ShiftFill,
+        Self::PivotAggregate,
+    ];
+}
+
+/// The links of the expression: the receiver's, the method, and what the place needs after it.
+fn links_of(receiver: Receiver, entry: &str, arguments: &Value, place: Place) -> Vec<Value> {
+    let mut links = receiver.links();
+    links.push(call(entry, arguments.clone()));
+    match place {
+        Place::FilterContinued => links.push(call("Expr.is_not_null", json!({}))),
+        Place::JoinKey => links.push(call("Expr.cast", json!({ "dtype": { "dtype": "Int64" } }))),
+        Place::Window => links.push(call(
+            "Expr.over",
+            json!({ "partition_by": many(vec![field("k")]) }),
+        )),
+        Place::WindowThatJoins => links.push(call(
+            "Expr.over",
+            json!({
+                "partition_by": many(vec![field("k")]),
+                "mapping_strategy": { "choice": "join" },
+            }),
+        )),
+        Place::PivotAggregate => links.push(call("Expr.first", json!({}))),
+        _ => {}
+    }
+    links
+}
+
+/// The step that holds the expression, and the way from the step to the expression.
+fn step_of(place: Place, column: &str, links: Vec<Value>) -> (Value, Vec<Segment>) {
+    let held = || chain(col_call(column), links.clone());
+    let item = |parameter: &str| vec![Segment::Parameter(parameter.to_owned()), Segment::Item(0)];
+    match place {
+        Place::Select => (
+            step(
+                "s",
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![held()]) }),
+            ),
+            item("exprs"),
+        ),
+        Place::WithColumns => (
+            step(
+                "s",
+                "LazyFrame.with_columns",
+                json!({ "named_exprs": named(vec![("out", held())]) }),
+            ),
+            vec![
+                Segment::Parameter("named_exprs".to_owned()),
+                Segment::Item(0),
+            ],
+        ),
+        Place::FilterContinued | Place::FilterEnds => (
+            step(
+                "s",
+                "LazyFrame.filter",
+                json!({ "predicates": many(vec![held()]) }),
+            ),
+            item("predicates"),
+        ),
+        Place::Sort => (
+            step("s", "LazyFrame.sort", json!({ "by": many(vec![held()]) })),
+            item("by"),
+        ),
+        Place::JoinKey => (
+            step(
+                "s",
+                "LazyFrame.join",
+                json!({
+                    "other": { "table": "other" },
+                    "left_on": many(vec![held()]),
+                    "right_on": many(vec![field("rk")]),
+                }),
+            ),
+            item("left_on"),
+        ),
+        Place::Window | Place::WindowThatJoins => (
+            step(
+                "s",
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![held()]) }),
+            ),
+            item("exprs"),
+        ),
+        Place::ShiftFill => (
+            step(
+                "s",
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![chain(
+                    col_call("a"),
+                    vec![call("Expr.shift", json!({ "fill_value": held() }))],
+                )]) }),
+            ),
+            vec![
+                Segment::Parameter("exprs".to_owned()),
+                Segment::Item(0),
+                Segment::Link(0),
+                Segment::Parameter("fill_value".to_owned()),
+            ],
+        ),
+        Place::PivotAggregate => (
+            step(
+                "s",
+                "LazyFrame.pivot",
+                json!({
+                    "on": { "columns": ["g"] },
+                    "on_columns": { "table": "on_g" },
+                    "index": { "columns": ["k"] },
+                    "values": { "columns": [column] },
+                    "aggregate_function": chain(
+                        call("polars.element", json!({})),
+                        links,
+                    ),
+                }),
+            ),
+            vec![Segment::Parameter("aggregate_function".to_owned())],
+        ),
+    }
+}
+
+/// One document of the sweep: where it stands, what it holds, and the text to say so.
+#[derive(Default)]
+struct Case {
+    place: Place,
+    column: String,
+    receiver: Receiver,
+    entry: &'static str,
+    arguments: Value,
+}
+
+impl Case {
+    fn document(&self) -> (Value, Vec<Segment>) {
+        let links = links_of(self.receiver, self.entry, &self.arguments, self.place);
+        step_of(self.place, &self.column, links)
+    }
+}
+
+/// What Polars and the walk say of one case, and the dtype and the number of values each gives
+/// at the end of the expression, in a `select`.
+struct Found {
+    polars: Said,
+    walk: Said,
+    polars_dtype: Option<DataType>,
+    polars_values: Option<usize>,
+    walked: Option<After>,
+    /// The dtype the walk writes for the result of the last call.
+    walked_name: Option<String>,
+    /// How many values the walk says the expression gives, where it says.
+    walked_count: Option<Count>,
+}
+
+fn ask(case: &Case) -> Result<Found, String> {
+    let (value, path) = case.document();
+    let document =
+        Document::read(&document(vec![value])).map_err(|error| format!("unreadable: {error}"))?;
+    // A panic of Polars' is a refusal where the rows run, as the tables count it.
+    let (report, panicked) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        document.run_on(&inputs(), frame())
+    })) {
+        Ok(report) => (
+            report.map_err(|error| format!("no schema: {error}"))?,
+            false,
+        ),
+        Err(_) => (
+            document
+                .run(&inputs(), frame().clone().lazy())
+                .map_err(|error| format!("no schema: {error}"))?,
+            true,
+        ),
+    };
+    let walk = walk_says(&report);
+    if !panicked && stopped_before_polars(&report) {
+        let (polars, polars_dtype) = direct_answer(&document.steps()[0], &path, true)?;
+        return Ok(Found {
+            polars,
+            walk,
+            polars_dtype,
+            polars_values: None,
+            walked: None,
+            walked_name: None,
+            walked_count: None,
+        });
+    }
+    let mut polars = if panicked {
+        Said::Refuses("Polars panicked".to_owned())
+    } else {
+        polars_says(&report)
+    };
+    if polars == Said::Accepts && empty_says(&document) != Said::Accepts {
+        polars = Said::Refuses("the table with no rows".to_owned());
+    }
+    // What the rows give, which the tables count as the dtype when the schema and the rows agree
+    // in class, as Polars gives `std` of a list of text the schema of the text and a float.
+    let rows = (polars == Said::Accepts)
+        .then(|| {
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                document.rows(
+                    &inputs(),
+                    frame(),
+                    &StepId::new("s").expect("an identifier"),
+                    10,
+                )
+            }))
+            .ok()
+            .and_then(Result::ok)
+        })
+        .flatten();
+    if let (Some(rows), Some(schema)) = (&rows, report.steps()[0].schema())
+        && schema_differs(rows, schema)
+    {
+        polars = Said::Refuses("the schema and the rows differ".to_owned());
+    }
+    let expression = report.steps()[0]
+        .expressions()
+        .iter()
+        .find(|expression| expression.place().path() == path);
+    let polars_dtype = expression.and_then(|expression| match expression.links().last()? {
+        Resolution::Dtype(dtype) => Some(dtype.clone()),
+        _ => None,
+    });
+    let walked = report.steps()[0]
+        .walk()
+        .expressions()
+        .iter()
+        .find(|expression| expression.place().path() == path)
+        .and_then(|expression| expression.places().last().copied().flatten())
+        .map(|place| place.after());
+    let walked_count = report.steps()[0]
+        .walk()
+        .expressions()
+        .iter()
+        .find(|expression| expression.place().path() == path)
+        .and_then(|expression| expression.count());
+    let walked_name = report.steps()[0]
+        .walk()
+        .expressions()
+        .iter()
+        .find(|expression| expression.place().path() == path)
+        .and_then(|expression| expression.calls().last()?.verdict()?.allowance())
+        .and_then(|allowance| allowance.result().map(|result| result.name().to_owned()));
+    let polars_values = (case.place == Place::Select)
+        .then(|| rows.as_ref().map(|rows| rows.height()))
+        .flatten();
+    Ok(Found {
+        polars,
+        walk,
+        polars_dtype,
+        polars_values,
+        walked,
+        walked_name,
+        walked_count,
+    })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Kind {
+    Agrees,
+    Unreadable,
+    Panics,
+    WalkRefusesOnly,
+    PolarsRefusesOnly,
+    Unknown,
+    Width,
+    Dtype,
+    Count,
+    Shape,
+}
+
+impl grid::Kind for Kind {
+    const ALL: &'static [Self] = &[
+        Self::Agrees,
+        Self::Unreadable,
+        Self::Panics,
+        Self::WalkRefusesOnly,
+        Self::PolarsRefusesOnly,
+        Self::Unknown,
+        Self::Width,
+        Self::Dtype,
+        Self::Count,
+        Self::Shape,
+    ];
+
+    fn words(self) -> &'static str {
+        match self {
+            Self::Agrees => "agrees",
+            Self::Unreadable => "unreadable",
+            Self::Panics => "panicked",
+            Self::WalkRefusesOnly => "only the walk refuses",
+            Self::PolarsRefusesOnly => "only Polars refuses",
+            Self::Unknown => "the walk does not know",
+            Self::Width => "array widths differ",
+            Self::Dtype => "dtypes differ",
+            Self::Count => "counts differ",
+            Self::Shape => "shapes differ",
+        }
+    }
+
+    fn is_agreed(self) -> bool {
+        self == Self::Agrees
+    }
+
+    fn is_judged(self) -> bool {
+        self != Self::Unreadable
+    }
+}
+
+#[derive(Clone)]
+struct Verdict(Kind, String);
+
+impl Verdict {
+    fn agrees() -> Self {
+        Self(Kind::Agrees, String::new())
+    }
+}
+
+impl grid::Outcome for Verdict {
+    type Kind = Kind;
+
+    fn kind(&self) -> Kind {
+        self.0
+    }
+
+    fn said(&self) -> String {
+        self.1.clone()
+    }
+}
+
+fn judge_namespace(case: &Case) -> Judged<Verdict> {
+    let verdict = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ask(case))) {
+        Ok(Ok(found)) => compare_namespace(case, &found),
+        Ok(Err(error)) => Verdict(Kind::Unreadable, error),
+        Err(_) => Verdict(Kind::Panics, "the namespace judge panicked".to_owned()),
+    };
+    Judged::new(verdict)
+}
+
+fn compare_namespace(case: &Case, said: &Found) -> Verdict {
+    match (&said.polars, &said.walk) {
+        (_, Said::NotKnown) => return Verdict(Kind::Unknown, format!("Polars {:?}", said.polars)),
+        (Said::Accepts, Said::Refuses(reason)) => {
+            return Verdict(Kind::WalkRefusesOnly, reason.clone());
+        }
+        (Said::Refuses(reason), Said::Accepts) => {
+            return Verdict(Kind::PolarsRefusesOnly, reason.clone());
+        }
+        _ => {}
+    }
+    if said.polars != Said::Accepts
+        || !matches!(
+            case.place,
+            Place::Select | Place::Window | Place::WindowThatJoins
+        )
+    {
+        return Verdict::agrees();
+    }
+    let dtype = said.polars_dtype.as_ref().and_then(Representative::of);
+    let (walked_class, walked_shape) = match said.walked {
+        Some(After::Value { dtype, shape }) => (Some(dtype), Some(shape)),
+        _ => (None, None),
+    };
+    let polars_shape = said.polars_values.map(|height| match height {
+        1 => Shape::One,
+        3 => Shape::Many,
+        _ => Shape::Counted,
+    });
+    // An array is written with its own width, which may differ from the width measured.
+    if matches!(said.polars_dtype, Some(DataType::Array(..)))
+        && said.walked_name.is_some()
+        && said.walked_name.as_deref() != said.polars_dtype.as_ref().map(dtype_name).as_deref()
+    {
+        return Verdict(
+            Kind::Width,
+            format!(
+                "Polars gives {:?}, the walk writes {:?}",
+                said.polars_dtype, said.walked_name
+            ),
+        );
+    }
+    // What the walk does not know after a window of one value that joins is no claim.
+    let silent = case.place != Place::Select && walked_class.is_none() && dtype.is_some();
+    if !silent && walked_class != dtype {
+        return Verdict(
+            Kind::Dtype,
+            format!(
+                "Polars gives {:?}, the walk {walked_class:?}",
+                said.polars_dtype
+            ),
+        );
+    }
+    if case.place == Place::Select {
+        if case.receiver == Receiver::Count && said.walked_count != Some(Count::AtMost(2)) {
+            return Verdict(
+                Kind::Count,
+                format!(
+                    "the first two values give at most two, the walk says {:?}",
+                    said.walked_count
+                ),
+            );
+        }
+        if let (Some(polars), Some(walked)) = (polars_shape, walked_shape)
+            && polars != walked
+        {
+            return Verdict(
+                Kind::Shape,
+                format!("Polars gives {polars:?}, the walk {walked:?}"),
+            );
+        }
+    }
+    Verdict::agrees()
+}
+
+fn namespace_grid(name: &'static str, places: &[Place], columns: Vec<String>) -> Grid<Case> {
+    Grid::<Case>::new(name)
+        .axis(
+            Choices::of(
+                "place",
+                places.iter().map(|place| (format!("{place:?}"), *place)),
+            ),
+            |case, place| case.place = *place,
+        )
+        .axis(
+            Choices::of(
+                "column",
+                columns.into_iter().map(|column| (column.clone(), column)),
+            ),
+            |case, column| case.column.clone_from(column),
+        )
+        .axis(
+            Choices::of(
+                "receiver",
+                Receiver::ALL.map(|receiver| (format!("{receiver:?}"), receiver)),
+            ),
+            |case, receiver| case.receiver = *receiver,
+        )
+        .axis(namespace_calls(), |case, (entry, arguments)| {
+            case.entry = entry;
+            case.arguments.clone_from(arguments);
+        })
+}
+
+#[test]
+fn each_method_on_each_class_is_what_polars_says_in_a_select() {
+    let mut columns: Vec<String> = Representative::ALL
+        .into_iter()
+        .filter(|class| class.is_nested())
+        .map(column_of)
+        .collect();
+    columns.extend(["empty_lists", WIDE, "a", "g"].map(str::to_owned));
+    columns.extend(BEYOND.map(str::to_owned));
+    let known = [Known::new(
+        Kind::Unknown,
+        Pattern::new().one_of("column", BEYOND),
+        "the walk has no measured class for a list of lists, arrays or structs",
+    )];
+    namespace_grid(
+        "list-and-array-methods-in-select",
+        &[Place::Select],
+        columns,
+    )
+    .judge(judge_namespace)
+    .assert_agree(&known, 7_803);
+}
+
+fn known_outside_select() -> Vec<Known<Kind>> {
+    const EXTREMES: [&str; 4] = [
+        "list.first {}",
+        "list.last {}",
+        "list.min {}",
+        "list.max {}",
+    ];
+    let mut known =
+        vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("place", "Sort").is("receiver", "OneValue"),
+            "Polars drops a scalar sort key without evaluating it, and the walk checks the key",
+        )
+        .saying_one_of(&[
+            "expected Array datatype for array operation",
+            "expected List data type for list operation",
+            "invalid series dtype: expected `List`",
+            "summing array with dtype:",
+            "element-dtype-is-implemented",
+            "View to Boolean not supported",
+            "`sum` operation not supported for dtype `str`",
+        ]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("place", "JoinKey")
+                .is("column", column_of(Representative::List(Inner::String)))
+                .one_of("receiver", ["Column", "OneValue"])
+                .one_of("method", EXTREMES),
+            "the sampled numeric strings cast to the join key's integer dtype; the duration text \
+             used to measure the table does not",
+        )
+        .saying("conversion from `str`"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("place", "ShiftFill")
+                .is("column", column_of(Representative::List(Inner::Null)))
+                .is("receiver", "OneValue")
+                .one_of("method", EXTREMES.into_iter().chain(["list.sum {}"])),
+            "the sampled scalar fill is already null, while the integer stand-in for a Null value \
+             used to measure the table cannot cast to Null",
+        )
+        .saying("conversion from `i64` to `null`"),
+    ];
+    let list_statistics = ["list.std ", "list.var "];
+    let places = ["FilterContinued", "JoinKey", "ShiftFill", "Sort"];
+    for (class, methods, places, refusal) in [
+        (
+            Representative::List(Inner::String),
+            &list_statistics[..],
+            &["FilterContinued", "JoinKey", "Sort"][..],
+            "the schema says String and the rows give Float64",
+        ),
+        (
+            Representative::List(Inner::Null),
+            &list_statistics[..],
+            &places[..],
+            "the schema says Null and the rows give Float64",
+        ),
+        (
+            Representative::Array(Inner::Date),
+            &["arr.mean ", "arr.median ", "arr.std ", "arr.var "][..],
+            &places[..],
+            "the schema says Datetime(us) and the rows give Float64",
+        ),
+    ] {
+        known.push(
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new()
+                    .one_of("place", places)
+                    .is("column", column_of(class))
+                    .one_of("receiver", ["Column", "OneValue"])
+                    .contains_one_of("method", methods),
+                "the aggregate's schema dtype differs from its row dtype; the enclosing step \
+                 hides the difference, and the walk keeps the table's refusal",
+            )
+            .saying(refusal),
+        );
+    }
+    known
+}
+
+#[test]
+fn each_method_is_what_polars_says_in_each_place() {
+    let places: Vec<_> = Place::ALL
+        .into_iter()
+        .filter(|place| *place != Place::Select)
+        .collect();
+    namespace_grid("list-and-array-methods-outside-select", &places, sampled())
+        .judge(judge_namespace)
+        .assert_agree(&known_outside_select(), 12_393);
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+enum Width {
+    #[default]
+    Two,
+    Three,
+}
+
+impl Width {
+    fn column(self) -> String {
+        match self {
+            Self::Two => column_of(Representative::Array(Inner::Int64)),
+            Self::Three => WIDE.to_owned(),
+        }
+    }
+
+    fn other(self) -> Self {
+        match self {
+            Self::Two => Self::Three,
+            Self::Three => Self::Two,
+        }
+    }
+}
+
+#[derive(Clone)]
+struct WidthCall {
+    entry: &'static catalog::Entry,
+    expressions: Vec<&'static catalog::Parameter>,
+}
+
+impl WidthCall {
+    fn links(&self, other: &str) -> Vec<Value> {
+        let mut arguments = serde_json::Map::new();
+        for parameter in self.entry.parameters().iter().filter(|parameter| {
+            parameter.is_needed() && matches!(parameter.kind(), catalog::Kind::Dtype)
+        }) {
+            arguments.insert(parameter.name().to_owned(), json!({ "dtype": "Int64" }));
+        }
+        for parameter in &self.expressions {
+            let value = if parameter.shape() == catalog::Shape::Many {
+                many(vec![field(other)])
+            } else {
+                field(other)
+            };
+            arguments.insert(parameter.name().to_owned(), value);
+        }
+        vec![call(self.entry.id().as_str(), Value::Object(arguments))]
+    }
+}
+
+fn width_calls() -> Choices<WidthCall> {
+    let entries = axes::entries("entry", catalog::Applies::Expression);
+    let mut choices = Choices::new("call");
+    for (id, &entry) in entries.iter() {
+        let expressions: Vec<_> = entry
+            .parameters()
+            .iter()
+            .filter(|parameter| matches!(parameter.kind(), catalog::Kind::Expression(_)))
+            .collect();
+        let needs_more = entry.parameters().iter().any(|parameter| {
+            parameter.is_needed()
+                && !matches!(
+                    parameter.kind(),
+                    catalog::Kind::Expression(_) | catalog::Kind::Dtype
+                )
+        });
+        if expressions.is_empty() {
+            choices =
+                choices.leave_out(id, "the call has no expression argument for another array");
+            continue;
+        }
+        if needs_more {
+            choices = choices.leave_out(id, "the call needs more than expressions and dtypes");
+            continue;
+        }
+
+        // Give all required expressions together, or each optional expression on its own.
+        let needed: Vec<_> = expressions
+            .iter()
+            .copied()
+            .filter(|parameter| parameter.is_needed())
+            .collect();
+        let sets = if needed.is_empty() {
+            expressions
+                .into_iter()
+                .map(|parameter| vec![parameter])
+                .collect()
+        } else {
+            vec![needed]
+        };
+        for expressions in sets {
+            let arguments = expressions
+                .iter()
+                .map(|parameter| parameter.name())
+                .collect::<Vec<_>>()
+                .join(", ");
+            choices = choices.with(
+                format!("{id} {arguments}"),
+                WidthCall { entry, expressions },
+            );
+        }
+    }
+    choices
+}
+
+#[derive(Default)]
+struct WidthPoint {
+    receiver: Width,
+    call: Option<WidthCall>,
+}
+
+fn polars_and_walk_say(
+    column: &str,
+    links: Vec<Value>,
+) -> Result<(Said, Said, Option<DataType>), String> {
+    let (value, path) = step_of(Place::Select, column, links);
+    let document = Document::read(&document(vec![value])).map_err(|error| error.to_string())?;
+    let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        document.run_on(&inputs(), frame())
+    }));
+    let Ok(Ok(report)) = ran else {
+        return Ok((
+            Said::Refuses("Polars panicked".to_owned()),
+            Said::NotKnown,
+            None,
+        ));
+    };
+    let walk = walk_says(&report);
+    if stopped_before_polars(&report) {
+        let (polars, dtype) = direct_answer(&document.steps()[0], &path, false)?;
+        return Ok((polars, walk, dtype));
+    }
+    let given = report.steps()[0]
+        .expressions()
+        .iter()
+        .find(|traced| traced.place().path() == path)
+        .and_then(|traced| match traced.links().last()? {
+            Resolution::Dtype(dtype) => Some(dtype.clone()),
+            _ => None,
+        });
+    Ok((polars_says(&report), walk, given))
+}
+
+fn judge_width(point: &WidthPoint) -> Judged<Verdict> {
+    let call = point.call.as_ref().expect("a catalogue call");
+    let receiver = point.receiver.column();
+    let other = point.receiver.other().column();
+    let same = polars_and_walk_say(&receiver, call.links(&receiver));
+    let mixed = polars_and_walk_say(&receiver, call.links(&other));
+    let ((alike, _, _), (met, walked, given)) = match (same, mixed) {
+        (Ok(same), Ok(mixed)) => (same, mixed),
+        (Err(error), _) | (_, Err(error)) => {
+            return Judged::new(Verdict(Kind::Unreadable, error));
+        }
+    };
+    let verdict = match (&alike, &met, &walked) {
+        (Said::Accepts, Said::Refuses(reason), Said::Accepts | Said::NotKnown) => {
+            Verdict(Kind::PolarsRefusesOnly, reason.clone())
+        }
+        (_, Said::Accepts, Said::Refuses(reason)) if matches!(given, Some(DataType::Array(..))) => {
+            Verdict(
+                Kind::WalkRefusesOnly,
+                format!("the walk refuses {reason}, Polars gives {given:?}"),
+            )
+        }
+        _ => Verdict::agrees(),
+    };
+    Judged::new(verdict)
+}
+
+#[test]
+fn every_call_that_meets_arrays_of_two_widths_is_what_polars_says() {
+    Grid::<WidthPoint>::new("mixed-array-widths")
+        .axis(width_calls(), |point, call| point.call = Some(call.clone()))
+        .axis(
+            Choices::of(
+                "receiver-width",
+                [("two", Width::Two), ("three", Width::Three)],
+            ),
+            |point, receiver| point.receiver = *receiver,
+        )
+        .judge(judge_width)
+        .assert_agree(&[], 142);
+}

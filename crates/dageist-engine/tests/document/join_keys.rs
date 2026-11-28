@@ -1,18 +1,11 @@
-//! What the walk says of a join's keys: which pairs of output names they give,
-//! and the tables `on` is judged against.
-//!
-//! Every expectation is what Polars does with the same join, which each test asks
-//! by running the step. Polars names a key by the column it reads (the receiver of
-//! a chain, and the value a condition gives first), or `literal`, and refuses a
-//! join that pairs the same two names twice. A name repeated on one side only is
-//! not refused.
+//! What the walk reports of a join's keys, including refusal paths and what it cannot tell.
+//! The independent Polars plan for these cases is in the engine-fuzz join-key grid.
 
 use dageist_engine::allowed::{Context, Ending, Outer, RefusalSource, Rule};
 use dageist_engine::document::{Document, Inputs, Report, Segment, Walk};
 use polars::prelude::*;
 use serde_json::{Value, json};
 
-use crate::ask_polars::{self, Connected};
 use crate::support::{call, chain, document, field, field_then, many, step, whole};
 
 /// The table a join starts from: `k` and `a` are whole numbers, `g` text, `f` Booleans.
@@ -45,51 +38,18 @@ fn inputs_of(other: DataFrame) -> Inputs {
     inputs
 }
 
-/// What Polars says of a join: it works out the schema, or refuses.
-#[derive(Debug)]
-enum Polars {
-    Allows,
-    Refuses(String),
-}
-
-/// What running a join reports, and what Polars said of it when asked apart from the step engine,
-/// which does not run a join the walk refuses.
-struct Joined {
-    report: Report,
-    polars: Polars,
-}
-
-/// What running a join of `left` and `other` given `arguments` reports: Polars' answer, and what
-/// the walk says of it.
-fn join_of(left: DataFrame, other: DataFrame, arguments: Value) -> Joined {
-    let mut given = arguments;
-    given["other"] = json!({ "table": "other" });
-    let document =
-        Document::read(&document(vec![step("s", "LazyFrame.join", given)])).expect("a document");
-    let tables = |name: &str| (name == "other").then(|| other.clone().lazy());
-    let step = &document.steps()[0];
-    let planned = ask_polars::guarded(step, || {
-        ask_polars::plan(step, 0, &left, Connected::tables(&tables))
-    });
-    let polars = match planned {
-        Some(planned) => match planned.schema {
-            Ok(_) => Polars::Allows,
-            Err(refused) => Polars::Refuses(refused.reason),
-        },
-        None => Polars::Refuses("the join cannot be asked".to_owned()),
-    };
-    let report = document
+/// What running the join reports. Its independent Polars plan lives in the join-key grid.
+fn join_of(left: DataFrame, other: DataFrame, mut arguments: Value) -> Report {
+    arguments["other"] = json!({ "table": "other" });
+    let document = Document::read(&document(vec![step("s", "LazyFrame.join", arguments)]))
+        .expect("a document");
+    document
         .run(&inputs_of(other), left.lazy())
-        .expect("the left table has a schema");
-    Joined { report, polars }
+        .expect("the left table has a schema")
 }
 
-fn walk(joined: &Joined) -> &Walk {
-    joined.report.steps()[0].walk()
-}
-
-fn outcome(joined: &Joined) -> &Polars {
-    &joined.polars
+fn walk(report: &Report) -> &Walk {
+    report.steps()[0].walk()
 }
 
 fn keys(left_on: Vec<Value>, right_on: Vec<Value>) -> Value {
@@ -98,17 +58,6 @@ fn keys(left_on: Vec<Value>, right_on: Vec<Value>) -> Value {
 
 fn first(name: &str) -> Value {
     field_then(name, vec![call("Expr.first", json!({}))])
-}
-
-fn polars_refuses(outcome: &Polars) -> bool {
-    matches!(outcome, Polars::Refuses(_))
-}
-
-fn polars_reason(outcome: &Polars) -> String {
-    match outcome {
-        Polars::Refuses(reason) => reason.clone(),
-        Polars::Allows => panic!("Polars allows it"),
-    }
 }
 
 fn item(parameter: &str, at: usize) -> Vec<Segment> {
@@ -130,12 +79,6 @@ fn a_join_that_pairs_the_same_two_names_twice_is_refused_at_the_key_that_repeats
         right(),
         keys(vec![field("k"), first("k")], vec![field("rk"), first("rk")]),
     );
-    assert!(polars_refuses(outcome(&report)), "{:?}", outcome(&report));
-    assert!(
-        polars_reason(outcome(&report)).contains("repeated key names"),
-        "{}",
-        polars_reason(outcome(&report))
-    );
     let (place, source) = refused(walk(&report)).expect("the tables refuse it");
     assert_eq!(place, item("left_on", 1));
     assert!(
@@ -155,11 +98,6 @@ fn a_name_repeated_on_one_side_only_is_not_refused() {
         (vec![field("k"), field("k")], vec![field("rk"), field("ra")]),
     ] {
         let report = join_of(left(), right(), keys(left_on, right_on));
-        assert!(
-            matches!(outcome(&report), Polars::Allows),
-            "Polars allows it: {:?}",
-            outcome(&report)
-        );
         assert_eq!(refused(walk(&report)), None);
     }
 }
@@ -179,11 +117,6 @@ fn a_key_is_named_by_the_column_its_chain_starts_from_whatever_follows_it() {
             left(),
             right(),
             keys(vec![field("k"), chained], vec![field("rk"), right_chained]),
-        );
-        assert!(
-            polars_refuses(outcome(&report)),
-            "chain {at}: {:?}",
-            outcome(&report)
         );
         let (place, source) =
             refused(walk(&report)).unwrap_or_else(|| panic!("chain {at} is refused"));
@@ -213,7 +146,6 @@ fn a_literal_is_named_literal_and_a_condition_by_its_first_value() {
         right(),
         keys(vec![whole(1), whole(2)], vec![whole(1), whole(2)]),
     );
-    assert!(polars_refuses(outcome(&report)), "{:?}", outcome(&report));
     assert_eq!(
         refused(walk(&report)).map(|found| found.0),
         Some(item("left_on", 1))
@@ -241,7 +173,6 @@ fn a_literal_is_named_literal_and_a_condition_by_its_first_value() {
             vec![field("rk"), field("rk")],
         ),
     );
-    assert!(polars_refuses(outcome(&report)), "{:?}", outcome(&report));
     assert_eq!(
         refused(walk(&report)).map(|found| found.0),
         Some(item("left_on", 1))
@@ -255,11 +186,6 @@ fn a_literal_is_named_literal_and_a_condition_by_its_first_value() {
             vec![field("rk"), field("rk")],
         ),
     );
-    assert!(
-        matches!(outcome(&report), Polars::Allows),
-        "{:?}",
-        outcome(&report)
-    );
     assert_eq!(refused(walk(&report)), None);
 }
 
@@ -271,7 +197,6 @@ fn keys_given_as_on_are_paired_with_themselves() {
         shared.clone(),
         json!({ "on": many(vec![field("k"), first("k")]) }),
     );
-    assert!(polars_refuses(outcome(&report)), "{:?}", outcome(&report));
     assert_eq!(
         refused(walk(&report)).map(|found| found.0),
         Some(item("on", 1))
@@ -280,11 +205,6 @@ fn keys_given_as_on_are_paired_with_themselves() {
         shared.clone(),
         shared,
         json!({ "on": many(vec![field("k"), field("a")]) }),
-    );
-    assert!(
-        matches!(outcome(&report), Polars::Allows),
-        "{:?}",
-        outcome(&report)
     );
     assert_eq!(refused(walk(&report)), None);
 }
@@ -300,7 +220,6 @@ fn on_is_judged_against_the_other_table_too() {
         other,
         json!({ "on": many(vec![field_then("x", vec![call("Expr.sum", json!({}))])]) }),
     );
-    assert!(polars_refuses(outcome(&report)), "{:?}", outcome(&report));
     let (place, source) =
         refused(walk(&report)).expect("the tables refuse it against the other table");
     assert_eq!(
@@ -319,7 +238,6 @@ fn on_a_column_the_other_table_lacks_is_not_known_to_the_tables() {
     // `k` is the left's only. Polars cannot find it on the right; the tables
     // cannot say what a column that is not there is, so they do not call it allowed.
     let report = join_of(left(), right(), json!({ "on": many(vec![field("k")]) }));
-    assert!(polars_refuses(outcome(&report)), "{:?}", outcome(&report));
     assert_eq!(refused(walk(&report)), None);
     assert!(
         walk(&report).not_known().is_some(),
@@ -335,11 +253,6 @@ fn on_a_column_both_tables_have_is_known_and_allowed() {
         shared.clone(),
         shared,
         json!({ "on": many(vec![field("k")]) }),
-    );
-    assert!(
-        matches!(outcome(&report), Polars::Allows),
-        "{:?}",
-        outcome(&report)
     );
     assert_eq!(refused(walk(&report)), None);
     assert_eq!(walk(&report).not_known(), None);
@@ -406,11 +319,6 @@ fn a_key_that_expands_to_several_shifts_the_pairs_after_it_so_none_is_judged() {
                 vec![field("p"), field("z"), field("z"), field("w")],
             ),
         );
-        assert!(
-            matches!(outcome(&report), Polars::Allows),
-            "Polars allows it: {:?}",
-            outcome(&report)
-        );
         assert_eq!(refused(walk(&report)), None);
     }
 }
@@ -427,7 +335,6 @@ fn the_pairs_before_a_key_that_expands_are_judged() {
             vec![field("rk"), first("rk"), field("p"), field("z")],
         ),
     );
-    assert!(polars_refuses(outcome(&report)), "{:?}", outcome(&report));
     assert_eq!(
         refused(walk(&report)).map(|found| found.0),
         Some(item("left_on", 1))
@@ -490,7 +397,6 @@ fn a_key_refused_for_another_reason_keeps_its_refusal_when_it_repeats_a_pair() {
             ],
         ),
     );
-    assert!(polars_refuses(outcome(&report)), "{:?}", outcome(&report));
     let key = walk(&report)
         .expressions()
         .iter()
@@ -535,7 +441,7 @@ fn is_in(receiver: &str, other: Value) -> Value {
 fn a_key_that_tests_membership_in_a_list_is_elementwise_as_polars_takes_it() {
     // Python Polars 2.2.0: `a.is_in(l)` of a column of lists or of arrays is met row by row, so
     // a join may key on it and on what follows it, where a plain column, which is a set, and one
-    // list that an aggregate gives, are no key. Each case is asked of Polars by running the join.
+    // list that an aggregate gives, are no key.
     let keyed = |left_on: Value| keys(vec![left_on], vec![field("rf")]);
     let cases = [
         ("a list column", keyed(is_in("a", field("l"))), true),
@@ -604,29 +510,10 @@ fn a_key_that_tests_membership_in_a_list_is_elementwise_as_polars_takes_it() {
             false,
         ),
     ];
-    let mut disagreements = Vec::new();
     for (name, arguments, allowed) in cases {
         let report = join_of(with_lists(), right(), arguments);
-        let polars_allows = matches!(outcome(&report), Polars::Allows);
-        let walk_allows = refused(walk(&report)).is_none();
-        if polars_allows != allowed {
-            disagreements.push(format!(
-                "{name}: Polars does {polars_allows}, the case says {allowed}"
-            ));
-        }
-        if walk_allows != polars_allows {
-            disagreements.push(format!(
-                "{name}: Polars allows it: {polars_allows}, the walk allows it: {walk_allows}, {:?}",
-                refused(walk(&report))
-            ));
-        }
+        assert_eq!(refused(walk(&report)).is_none(), allowed, "{name}");
     }
-    assert!(
-        disagreements.is_empty(),
-        "{} cases disagree:\n{}",
-        disagreements.len(),
-        disagreements.join("\n")
-    );
 }
 
 #[test]
@@ -635,11 +522,6 @@ fn a_right_key_that_tests_membership_in_a_list_is_elementwise_as_polars_takes_it
         right(),
         with_lists(),
         keys(vec![field("rf")], vec![is_in("a", field("l"))]),
-    );
-    assert!(
-        matches!(outcome(&report), Polars::Allows),
-        "Polars allows it: {:?}",
-        outcome(&report)
     );
     assert_eq!(refused(walk(&report)), None);
 }
@@ -670,8 +552,6 @@ fn a_literal_imploded_twice_beside_a_column_is_no_aggregate_of_a_key_as_polars_t
         vec![call("When.then", json!({ "statement": literal }))],
     );
     let report = join_of(with_lists(), right(), keys(vec![key], vec![field("rf")]));
-    let said = polars_reason(outcome(&report));
-    assert!(!said.contains("elementwise"), "{said}");
     let source = refused(walk(&report)).map(|found| found.1);
     assert_ne!(
         source,

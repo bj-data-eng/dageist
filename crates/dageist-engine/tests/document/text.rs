@@ -4,9 +4,9 @@
 
 use dageist_engine::allowed::{After, RefusalSource, Representative, Stage};
 use dageist_engine::document::{Document, Outcome, RunCause, Segment, StepId, StepRows};
+use polars::prelude::{Engine, IntoLazy, col};
 use serde_json::{Value, json};
 
-use crate::ask_polars::{self, Connected};
 use crate::documents::{documents, inputs};
 use crate::support::{call, document, field, field_then, named, step, text, whole};
 
@@ -115,7 +115,7 @@ fn a_chain_of_text_methods_runs_and_previews_what_is_left_of_each_owner() {
 #[test]
 fn a_method_of_text_after_whole_numbers_is_refused_at_its_link_as_polars_refuses_it() {
     let upper = field_then("row_days", vec![call("Expr.str.to_uppercase", json!({}))]);
-    let report = report_of(&selecting(upper.clone()));
+    let report = report_of(&selecting(upper));
     let step = &report.steps()[0];
     let refusal = step.walk().refusal().expect("the walk refuses it");
     assert_eq!(
@@ -131,19 +131,11 @@ fn a_method_of_text_after_whole_numbers_is_refused_at_its_link_as_polars_refuses
     // from the step engine: the step is refused and its rows are not collected.
     assert!(matches!(step.outcome(), Outcome::Refused(_)));
     assert!(matches!(step.rows(), StepRows::NotCounted));
-    let document = Document::read(&selecting(upper)).expect("a document");
-    let nothing = |_: &str| None;
-    let step = &document.steps()[0];
-    assert!(
-        ask_polars::guarded(step, || ask_polars::collect(
-            step,
-            0,
-            &documents(),
-            Connected::tables(&nothing),
-            100
-        ))
-        .is_err()
-    );
+    let mut polars = documents()
+        .lazy()
+        .select([col("row_days").str().to_uppercase().alias("out")]);
+    assert!(polars.collect_schema().is_ok());
+    assert!(polars.limit(100).collect_with_engine(Engine::Auto).is_err());
 }
 
 #[test]
