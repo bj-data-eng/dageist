@@ -2,8 +2,7 @@
 //! return. Every expected value is written out by hand from the document-timing
 //! sample's seven rows and its steps.
 
-use dageist_engine::document::EngineContext;
-use dageist_engine::questions::InProcessEngine;
+use dageist_engine_contract::EngineContext;
 use dageist_engine_contract::RequestContext;
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
@@ -11,7 +10,7 @@ use tauri::test::{INVOKE_KEY, MockRuntime, mock_builder, mock_context, noop_asse
 use tauri::webview::InvokeRequest;
 use tauri::{WebviewWindow, WebviewWindowBuilder};
 
-use dageist_engine::document::Document;
+use dageist_editor::document::Document;
 
 use super::{node_view, rows_view, run_view};
 use crate::document::document_state_view;
@@ -807,7 +806,10 @@ fn a_refused_step_is_rejected_as_refused_and_the_step_after_it_as_not_run() {
 #[test]
 fn a_run_reports_the_summary_of_each_step() {
     let editor_request = RequestContext::local();
-    let context = EngineContext::new(&InProcessEngine, &editor_request);
+    let context = EngineContext::new(
+        crate::test_support::fixture_engine().as_ref(),
+        &editor_request,
+    );
     let run = json(&run_view(&read(steps_text()), &sample_bindings(), context).expect("a report"));
     let steps = run["steps"].as_array().expect("steps");
     let said = |id: &str| {
@@ -829,7 +831,10 @@ fn a_run_reports_the_summary_of_each_step() {
 #[test]
 fn a_run_reports_the_arguments_of_each_step_that_are_at_their_default() {
     let editor_request = RequestContext::local();
-    let context = EngineContext::new(&InProcessEngine, &editor_request);
+    let context = EngineContext::new(
+        crate::test_support::fixture_engine().as_ref(),
+        &editor_request,
+    );
     let run = json(&run_view(&read(steps_text()), &sample_bindings(), context).expect("a report"));
     let steps = run["steps"].as_array().expect("steps");
     // The sample gives `shift` its default of 1 as its first argument, which is the only
@@ -856,7 +861,10 @@ fn a_run_reports_the_arguments_of_each_step_that_are_at_their_default() {
 #[test]
 fn the_snapshots_are_what_the_commands_return() {
     let editor_request = RequestContext::local();
-    let context = EngineContext::new(&InProcessEngine, &editor_request);
+    let context = EngineContext::new(
+        crate::test_support::fixture_engine().as_ref(),
+        &editor_request,
+    );
     let snapshots: [(&str, Value); 8] = [
         (
             "node-inputs.json",

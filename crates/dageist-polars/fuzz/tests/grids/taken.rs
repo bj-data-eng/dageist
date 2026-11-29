@@ -1,0 +1,773 @@
+//! Whether a window refuses a value that a method took of one value, for every parameter of the
+//! catalogue that takes an expression, as Polars does.
+//!
+//! The value `k.first().head(1)` is one value that `head` took of one: no row of a group takes it as
+//! the value of the group, so Python Polars 2.2.0 refuses a window over a call that is given it,
+//! wherever the call meets it, with "expressions must have matching group lengths", and accepts the
+//! same call given `k.first()`. This builds, for each
+//! expression parameter of each method and each function that starts an expression, the call of one
+//! value given the taken value for that parameter and the one value `k.first()`-like for the rest,
+//! windows it over `k`, and asks Polars and the walk. They must agree. A parameter whose call cannot
+//! be built, or does not run in Polars even given one value, is listed with why and checked by name,
+//! and a case is never skipped without being said.
+
+use dageist_catalog::{Applies, Counting, Dtypes, Entry, Kind, Parameter};
+use dageist_editor::document::{Document, Step};
+use dageist_editor::document::{checked_call, checked_expression};
+use dageist_engine_contract::DocumentDtype;
+use dageist_engine_contract::{Call, Expression, Inputs, Start, StepId, Value};
+use dageist_engine_contract::{RefusalSource, Rule};
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
+use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema};
+use dageist_polars_fuzz::ask::{self, Connected};
+use dageist_polars_fuzz::axes::{self, Param};
+use dageist_polars_fuzz::with_engine;
+use polars::prelude::*;
+
+/// The sample: a column for each dtype a method takes, of three rows, and `k` to window by.
+fn sample() -> DataFrame {
+    let ints = |name: &str| Series::new(name.into(), [1_i64, 2, 3]);
+    let cast = |name: &str, dtype: DataType| {
+        ints(name)
+            .cast(&dtype)
+            .unwrap_or_else(|error| panic!("whole numbers cast to {dtype}: {error}"))
+    };
+    DataFrame::new(
+        3,
+        vec![
+            ints("a").into(),
+            // Shares, which a quantile takes.
+            Series::new("q".into(), [0.1_f64, 0.5, 0.9]).into(),
+            Series::new("s".into(), ["1d", "2d", "3d"]).into(),
+            Series::new("f".into(), [true, false, true]).into(),
+            // Two rows in a group of two and one in a group of one, so a value of one row is not the
+            // length of every group.
+            Series::new("k".into(), [1_i64, 1, 2]).into(),
+            cast("ts", DataType::Datetime(TimeUnit::Microseconds, None)).into(),
+            cast("d", DataType::Date).into(),
+            cast("tm", DataType::Time).into(),
+            cast("dur", DataType::Duration(TimeUnit::Microseconds)).into(),
+        ],
+    )
+    .expect("columns of three rows")
+}
+
+/// The columns a receiver is tried on, in order.
+const RECEIVERS: [&str; 8] = ["a", "s", "f", "ts", "d", "tm", "dur", "k"];
+
+fn function(id: &str) -> &'static Entry {
+    dageist_catalog::entry(id).unwrap_or_else(|| panic!("the catalogue has no {id}"))
+}
+
+fn call(id: &str, arguments: Vec<(&'static str, Value)>) -> Call {
+    checked_call(function(id), arguments).unwrap_or_else(|error| panic!("{id}: {error}"))
+}
+
+fn column(name: &str) -> Call {
+    call(
+        "polars.col",
+        vec![("name", Value::Columns(vec![name.to_owned()]))],
+    )
+}
+
+fn number(value: i64) -> Call {
+    call("polars.lit", vec![("value", Value::Integer(value))])
+}
+
+fn chain(start: Call, links: Vec<Call>) -> Expression {
+    checked_expression(Start::Call(start), links).expect("a chain")
+}
+
+/// One value that stands for a value of a dtype: the first value of a column, or a number.
+fn one_value(column_name: Option<&str>) -> Expression {
+    match column_name {
+        Some(name) => chain(column(name), vec![call("Expr.first", Vec::new())]),
+        None => chain(number(1), Vec::new()),
+    }
+}
+
+/// `expression` with one value taken of it: its first value, by `head(1)`.
+fn taken(expression: &Expression) -> Expression {
+    let Start::Call(start) = expression.start() else {
+        panic!("a start")
+    };
+    let mut links = expression.links().to_vec();
+    links.push(call(
+        "Expr.head",
+        vec![("n", Value::Expression(chain(number(1), Vec::new())))],
+    ));
+    checked_expression(Start::Call(start.clone()), links).expect("a chain")
+}
+
+/// The window over `k` that ends the expression.
+fn over() -> Call {
+    call(
+        "Expr.over",
+        vec![(
+            "partition_by",
+            Value::Many(vec![Value::Expression(chain(column("k"), Vec::new()))]),
+        )],
+    )
+}
+
+/// A value for a parameter that is not an expression and must be given, if one fits.
+fn plain(parameter: &Parameter, receiver_dtype: &DataType) -> Option<Value> {
+    Some(match parameter.kind() {
+        Kind::Value(dageist_catalog::ValueType::Integer) => Value::Integer(2),
+        Kind::Value(dageist_catalog::ValueType::Float) => Value::Float(0.5),
+        Kind::Value(dageist_catalog::ValueType::String) => Value::String("iso".to_owned()),
+        Kind::Flag => Value::Flag(Some(false)),
+        Kind::Choice(words) => Value::Choice((*words.first()?).to_owned()),
+        Kind::Dtype => Value::Dtype(DocumentDtype::new(from_polars_dtype(receiver_dtype)).ok()?),
+        Kind::Duration => Value::Duration("1d".to_owned()),
+        Kind::Pattern => Value::Pattern("(?<g>a)".to_owned()),
+        Kind::TimeZone => Value::TimeZone(Some("UTC".to_owned())),
+        _ => return None,
+    })
+}
+
+/// The arguments of a call of `entry` that give `given` for the expression parameter `tested`, one
+/// value for each other expression parameter that must be given, and what the others need.
+fn arguments(
+    entry: &'static Entry,
+    tested: &Parameter,
+    given: &Expression,
+    filler: &Expression,
+    receiver_dtype: &DataType,
+) -> Option<Vec<(&'static str, Value)>> {
+    let mut all = Vec::new();
+    for parameter in entry.parameters() {
+        let value = if parameter.name() == tested.name() {
+            Value::Expression(given.clone())
+        } else if !parameter.is_needed() {
+            continue;
+        } else if matches!(parameter.kind(), Kind::Expression(_)) {
+            Value::Expression(filler.clone())
+        } else {
+            plain(parameter, receiver_dtype)?
+        };
+        let value = if parameter.shape() == dageist_catalog::Shape::Many {
+            Value::Many(vec![value])
+        } else {
+            value
+        };
+        all.push((parameter.name(), value));
+    }
+    Some(all)
+}
+
+/// The document of one `select` of `expression`.
+fn document_of(expression: Expression) -> Document {
+    let select = call(
+        "LazyFrame.select",
+        vec![("exprs", Value::Many(vec![Value::Expression(expression)]))],
+    );
+    let step = Step::new(StepId::new("s").expect("an id"), select).expect("a step");
+    Document::new(vec![step]).expect("a document")
+}
+
+/// What Polars and the walk say of a document.
+#[derive(Debug, PartialEq, Eq)]
+enum Said {
+    /// Polars runs it, or the walk finds nothing refused.
+    Accepts,
+    /// Polars refuses the lengths of the group, or the walk refuses the window.
+    RefusesTheWindow,
+    /// Refused for another reason, with the words.
+    Other(String),
+}
+
+/// What Polars says of the document, asked apart from the step engine, which does not run a step
+/// the walk refuses.
+fn polars_says(document: &Document, frame: &DataFrame) -> Said {
+    let nothing = |_: &str| None;
+    let connected = Connected::tables(&nothing);
+    let step = &document.steps()[0];
+    ask::guarded(step, || {
+        let Some(planned) = ask::plan(step, 0, frame, connected) else {
+            return Said::Other("not run".to_owned());
+        };
+        if let Err(refused) = planned.schema {
+            return Said::Other(format!("while planning: {}", refused.reason));
+        }
+        match ask::collect(step, 0, frame, connected, 100) {
+            Ok(_) => Said::Accepts,
+            Err(text) if text.contains("matching group lengths") => Said::RefusesTheWindow,
+            Err(text) => Said::Other(format!("while collecting rows: {text}")),
+        }
+    })
+}
+
+fn walk_says(document: &Document, frame: &DataFrame) -> Said {
+    let walk = with_engine(|context| {
+        document.steps()[0].walk(
+            0,
+            &from_polars_schema(frame.schema()),
+            &Inputs::new().facts(context.engine, context.request),
+            context.questions(),
+        )
+    })
+    .expect("the in-process walk");
+    match walk.refusal() {
+        None => Said::Accepts,
+        Some(refusal)
+            if refusal.refusal().source() == RefusalSource::Rule(Rule::WindowInputIsNotCounted) =>
+        {
+            Said::RefusesTheWindow
+        }
+        // A rule is named, and Polars' words are given as they were, so what refused it is plain.
+        Some(refusal) => Said::Other(match refusal.refusal().source() {
+            RefusalSource::Rule(rule) => rule.name().to_owned(),
+            _ => refusal.refusal().reason().to_owned(),
+        }),
+    }
+}
+
+/// The groups of dtypes that a method of the catalogue accepts, as the columns that are tried for
+/// its receiver, the ones of that dtype first.
+fn receivers_of(entry: &Entry) -> Vec<&'static str> {
+    let first: &[&str] = match entry.accepts().first() {
+        Some(Dtypes::Boolean) => &["f"],
+        Some(Dtypes::String) => &["s"],
+        Some(Dtypes::Datetime) => &["ts"],
+        Some(Dtypes::Date) => &["d"],
+        Some(Dtypes::Time) => &["tm"],
+        Some(Dtypes::Duration) => &["dur"],
+        Some(Dtypes::Temporal) => &["ts", "d", "tm", "dur"],
+        _ => &[],
+    };
+    first
+        .iter()
+        .chain(RECEIVERS.iter())
+        .copied()
+        .fold(Vec::new(), |mut found, name| {
+            if !found.contains(&name) {
+                found.push(name);
+            }
+            found
+        })
+}
+
+/// What was found of one parameter.
+enum Found {
+    BothAllow,
+    BothRefuseTheWindow,
+    Disagrees(String),
+    /// The call of one value does not run in Polars with any receiver and filler tried, or cannot
+    /// be built, so the taken value was not asked.
+    Unbuildable(String),
+    /// The call of one value runs, and the taken value gives another refusal than the window's, in
+    /// Polars or in the walk.
+    TakenRefusedOtherwise {
+        walk: String,
+        polars: String,
+    },
+}
+
+/// What was found of one parameter in a window, and as the fill of a `shift`, which Polars reads as
+/// one value that it can tell is one before the rows run.
+struct Checked {
+    window: Found,
+    fill: Found,
+}
+
+fn check(entry: &'static Entry, tested: &Parameter, frame: &DataFrame) -> Checked {
+    // A form the catalogue omits is refused whatever it is given, so a value taken of one value
+    // cannot be asked of it: the call of one value is not one the walk allows. The test of the
+    // omitted forms asks the walk for it.
+    if dageist_catalog::omitted_forms()
+        .iter()
+        .any(|form| form.entry() == entry.id().as_str() && form.parameter() == tested.name())
+    {
+        let why = "its form for a value of one dtype is omitted: the walk refuses it".to_owned();
+        return Checked {
+            window: Found::Unbuildable(why.clone()),
+            fill: Found::Unbuildable(why),
+        };
+    }
+    let is_a_start = entry.applies() == Applies::Function;
+    let mut why = String::from("no receiver and filler gave a call that Polars runs");
+    let receivers: Vec<Option<&str>> = if is_a_start {
+        vec![None]
+    } else {
+        receivers_of(entry).into_iter().map(Some).collect()
+    };
+    for receiver in receivers {
+        let receiver_dtype = receiver
+            .and_then(|name| frame.schema().get(name).cloned())
+            .unwrap_or(DataType::Int64);
+        for filler_column in [
+            receiver,
+            Some("a"),
+            None,
+            Some("f"),
+            Some("s"),
+            Some("dur"),
+            Some("tm"),
+        ] {
+            let filler = one_value(filler_column);
+            // The call of one value given `given` for the parameter, windowed or not.
+            let make = |given: &Expression, windowed: bool| -> Option<Expression> {
+                let given_arguments = arguments(entry, tested, given, &filler, &receiver_dtype)?;
+                let called = checked_call(entry, given_arguments).ok()?;
+                let mut links = if is_a_start {
+                    Vec::new()
+                } else {
+                    vec![call("Expr.first", Vec::new())]
+                };
+                let start = if is_a_start {
+                    Start::Call(called)
+                } else {
+                    links.push(called);
+                    Start::Call(column(receiver?))
+                };
+                if windowed {
+                    links.push(over());
+                }
+                checked_expression(start, links).ok()
+            };
+            let build =
+                |given: &Expression| -> Option<Document> { make(given, true).map(document_of) };
+            // The call of one value, with the call given `given` as the fill of its own shift.
+            let as_a_fill = |given: &Expression| -> Option<Document> {
+                let control = make(&filler, false)?;
+                let mut links = control.links().to_vec();
+                links.push(
+                    checked_call(
+                        function("Expr.shift"),
+                        vec![
+                            ("n", Value::Expression(chain(number(1), Vec::new()))),
+                            ("fill_value", Value::Expression(make(given, false)?)),
+                        ],
+                    )
+                    .ok()?,
+                );
+                checked_expression(control.start().clone(), links)
+                    .ok()
+                    .map(document_of)
+            };
+            let Some(control) = build(&filler) else {
+                why = "the arguments of the call could not be built".to_owned();
+                continue;
+            };
+            let fill = scalar_found(&as_a_fill, &filler, &taken(&filler), frame);
+            match polars_says(&control, frame) {
+                Said::Accepts => {}
+                Said::Other(text) => {
+                    why = text;
+                    continue;
+                }
+                Said::RefusesTheWindow => {
+                    why = "Polars refuses the window of the call of one value".to_owned();
+                    continue;
+                }
+            }
+            if walk_says(&control, frame) != Said::Accepts {
+                return Checked {
+                    window: Found::Disagrees(format!(
+                        "the walk refuses the call of one value {receiver:?} {filler_column:?}: {:?}",
+                        walk_says(&control, frame)
+                    )),
+                    fill,
+                };
+            }
+            let Some(taken_document) = build(&taken(&filler)) else {
+                return Checked {
+                    window: Found::Unbuildable("the taken value could not be given".to_owned()),
+                    fill,
+                };
+            };
+            let (polars, walk) = (
+                polars_says(&taken_document, frame),
+                walk_says(&taken_document, frame),
+            );
+            let window = match (&polars, &walk) {
+                // Both refuse it, by another reason than the window's, which the walk names.
+                (Said::Other(polars), Said::Other(walk)) => Found::TakenRefusedOtherwise {
+                    walk: walk.clone(),
+                    polars: polars.clone(),
+                },
+                (Said::Accepts, Said::Accepts) => Found::BothAllow,
+                (Said::RefusesTheWindow, Said::RefusesTheWindow) => Found::BothRefuseTheWindow,
+                _ => Found::Disagrees(format!(
+                    "Polars {polars:?} and the walk {walk:?}, with {receiver:?} and {filler_column:?}"
+                )),
+            };
+            return Checked { window, fill };
+        }
+    }
+    Checked {
+        window: Found::Unbuildable(why.clone()),
+        fill: Found::Unbuildable(why),
+    }
+}
+
+/// The value of one `shift`'s fill: the call of one value given one that a method took of one value
+/// for its fill, which Polars refuses, as scalar or not; Polars and the walk must say the same.
+fn scalar_found(
+    as_a_fill: &dyn Fn(&Expression) -> Option<Document>,
+    filler: &Expression,
+    taken: &Expression,
+    frame: &DataFrame,
+) -> Found {
+    let Some(control) = as_a_fill(filler) else {
+        return Found::Unbuildable("the call could not be given as a fill".to_owned());
+    };
+    match polars_says(&control, frame) {
+        Said::Accepts => {}
+        Said::Other(text) => return Found::Unbuildable(text),
+        Said::RefusesTheWindow => return Found::Unbuildable("a window".to_owned()),
+    }
+    if walk_says(&control, frame) != Said::Accepts {
+        // The tables measure a fill by the number 1 of the dtype it fills, which a list is not.
+        return Found::Unbuildable(format!(
+            "the walk refuses the call of one value as a fill: {:?}",
+            walk_says(&control, frame)
+        ));
+    }
+    let Some(document) = as_a_fill(taken) else {
+        return Found::Unbuildable("the taken value could not be given".to_owned());
+    };
+    let (polars, walk) = (polars_says(&document, frame), walk_says(&document, frame));
+    match (&polars, &walk) {
+        (Said::Accepts, Said::Accepts) => Found::BothAllow,
+        (Said::Other(polars), Said::Other(walk)) => Found::TakenRefusedOtherwise {
+            walk: walk.clone(),
+            polars: polars.clone(),
+        },
+        _ => Found::Disagrees(format!("Polars {polars:?} and the walk {walk:?}")),
+    }
+}
+
+/// The original control experiment distinguishes a refusal caused by the window from another
+/// refusal that prevents the window from being evaluated.
+#[derive(Clone, Debug)]
+enum Verdict {
+    Allows,
+    Refuses,
+    OtherWindowRefusal(String),
+    Unavailable(String),
+    Disagrees(String),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum VerdictKind {
+    Allows,
+    Refuses,
+    OtherWindowRefusal,
+    Unavailable,
+    Disagrees,
+}
+
+impl dageist_fuzz::grid::Kind for VerdictKind {
+    const ALL: &'static [Self] = &[
+        Self::Allows,
+        Self::Refuses,
+        Self::OtherWindowRefusal,
+        Self::Unavailable,
+        Self::Disagrees,
+    ];
+
+    fn words(self) -> &'static str {
+        match self {
+            Self::Allows => "both allow",
+            Self::Refuses => "both refuse",
+            Self::OtherWindowRefusal => "both refuse before judging the window",
+            Self::Unavailable => "no compatible control",
+            Self::Disagrees => "the results differ from the contract",
+        }
+    }
+
+    fn is_agreed(self) -> bool {
+        matches!(self, Self::Allows | Self::Refuses)
+    }
+
+    fn is_judged(self) -> bool {
+        matches!(self, Self::Allows | Self::Refuses | Self::Disagrees)
+    }
+}
+
+impl dageist_fuzz::grid::Outcome for Verdict {
+    type Kind = VerdictKind;
+
+    fn kind(&self) -> Self::Kind {
+        match self {
+            Self::Allows => VerdictKind::Allows,
+            Self::Refuses => VerdictKind::Refuses,
+            Self::OtherWindowRefusal(_) => VerdictKind::OtherWindowRefusal,
+            Self::Unavailable(_) => VerdictKind::Unavailable,
+            Self::Disagrees(_) => VerdictKind::Disagrees,
+        }
+    }
+
+    fn said(&self) -> String {
+        match self {
+            Self::Allows | Self::Refuses => String::new(),
+            Self::OtherWindowRefusal(reason)
+            | Self::Unavailable(reason)
+            | Self::Disagrees(reason) => reason.clone(),
+        }
+    }
+}
+
+fn parameters() -> Choices<Param> {
+    let methods = axes::expression_parameters("parameter");
+    let functions = axes::entries("function", Applies::Function);
+    let starts = functions.iter().flat_map(|(_, &entry)| {
+        entry
+            .parameters()
+            .iter()
+            .filter(|parameter| matches!(parameter.kind(), Kind::Expression(_)))
+            .map(|parameter| Param { entry, parameter })
+            .map(|param| (param.label(), param))
+    });
+    methods.and(Choices::of("parameter", starts))
+}
+
+fn eligible_parameters() -> Choices<Param> {
+    let parameters = parameters().keep_unless(|_, param| {
+        (param.method() == "Expr.over")
+            .then(|| "the outer window holds the call under test".to_owned())
+    });
+    // The legacy count included methods whose own counting makes the argument's shape immaterial.
+    assert!(
+        parameters.len() > 90,
+        "only {} parameters",
+        parameters.len()
+    );
+    parameters.keep_unless(|_, param| {
+        Counting::of(param.entry, &[]).is_some().then(|| {
+            "the method itself takes a count, so its control already cannot be a window input"
+                .to_owned()
+        })
+    })
+}
+
+#[derive(Default)]
+struct ParameterPoint {
+    parameter: Option<Param>,
+}
+
+fn parameter_grid(name: &'static str, parameters: Choices<Param>) -> Grid<ParameterPoint> {
+    Grid::<ParameterPoint>::new(name).axis(parameters, |point, parameter| {
+        point.parameter = Some(*parameter);
+    })
+}
+
+fn omitted_membership() -> Known<VerdictKind> {
+    Known::new(
+        VerdictKind::Unavailable,
+        Pattern::new().is("parameter", "Expr.is_in(other)"),
+        "the catalogue omits the deprecated membership form with the same nesting on both sides",
+    )
+    .saying("its form for a value of one dtype is omitted")
+}
+
+/// These scalar parameters reject the taken value before the window determines the result.
+const OTHER_WINDOW_REFUSALS: [&str; 6] = [
+    "Expr.approx_quantile(quantile)",
+    "Expr.diff(n)",
+    "Expr.pct_change(n)",
+    "Expr.quantile(quantile)",
+    "Expr.shift(fill_value)",
+    "Expr.shift(n)",
+];
+
+fn window_known() -> Vec<Known<VerdictKind>> {
+    let mut known = vec![omitted_membership()];
+    known.extend(OTHER_WINDOW_REFUSALS.map(|parameter| {
+        Known::new(
+            VerdictKind::OtherWindowRefusal,
+            Pattern::new().is("parameter", parameter),
+            "the call itself needs a scalar and refuses head(1) before the window is evaluated",
+        )
+        .saying("walk: parameter-takes-one-value;")
+    }));
+    known
+}
+
+fn window_verdict(found: Found) -> Verdict {
+    match found {
+        Found::BothAllow => Verdict::Allows,
+        Found::BothRefuseTheWindow => Verdict::Refuses,
+        Found::TakenRefusedOtherwise { walk, polars } => {
+            Verdict::OtherWindowRefusal(format!("walk: {walk}; Polars: {polars}"))
+        }
+        Found::Unbuildable(reason) => Verdict::Unavailable(reason),
+        Found::Disagrees(reason) => Verdict::Disagrees(reason),
+    }
+}
+
+/// The four replacement parameters preserve the scalar that a shift fill requires.
+const SCALAR_EXCEPTIONS: [&str; 4] = [
+    "Expr.replace(old)",
+    "Expr.replace(new)",
+    "Expr.replace_strict(old)",
+    "Expr.replace_strict(new)",
+];
+
+fn fill_known() -> Vec<Known<VerdictKind>> {
+    let mut known = vec![omitted_membership()];
+    known.extend(
+        [
+            (
+                "Expr.str.split(by)",
+                "the call produces a list, and the control of filling a list with that list is refused by the walk",
+            ),
+            (
+                "Expr.str.split_exact(by)",
+                "the call produces a struct, and the walk refuses the control at the struct fill",
+            ),
+            (
+                "Expr.str.splitn(by)",
+                "the call produces a struct, and the walk refuses the control at the struct fill",
+            ),
+            (
+                "polars.struct(exprs)",
+                "the call produces a struct, and the walk refuses the control at the struct fill",
+            ),
+        ]
+        .map(|(parameter, reason)| {
+            Known::new(
+                VerdictKind::Unavailable,
+                Pattern::new().is("parameter", parameter),
+                reason,
+            )
+            .saying("the walk refuses the call of one value as a fill")
+        }),
+    );
+    known
+}
+
+fn fill_verdict(found: Found, parameter: &str) -> Verdict {
+    let scalar = SCALAR_EXCEPTIONS.contains(&parameter);
+    match found {
+        Found::BothAllow if scalar => Verdict::Allows,
+        Found::BothAllow => {
+            Verdict::Disagrees("both allow a fill whose value was taken".to_owned())
+        }
+        Found::TakenRefusedOtherwise { .. } if !scalar => Verdict::Refuses,
+        Found::TakenRefusedOtherwise { walk, polars } => Verdict::Disagrees(format!(
+            "both refuse a scalar fill: walk: {walk}; Polars: {polars}"
+        )),
+        Found::BothRefuseTheWindow => Verdict::Disagrees("the fill probe has no window".to_owned()),
+        Found::Unbuildable(reason) => Verdict::Unavailable(reason),
+        Found::Disagrees(reason) => Verdict::Disagrees(reason),
+    }
+}
+
+#[test]
+fn a_window_and_a_shift_fill_judge_taken_values_for_each_parameter_as_polars_does() {
+    let frame = sample();
+    let parameters = eligible_parameters();
+    parameter_grid("taken-window", parameters.clone())
+        .judge(|point| {
+            let param = point.parameter.expect("a parameter");
+            let checked = check(param.entry, param.parameter, &frame);
+            Judged::new(window_verdict(checked.window))
+        })
+        .assert_agree(&window_known(), 87);
+    parameter_grid("taken-shift-fill", parameters)
+        .judge(|point| {
+            let param = point.parameter.expect("a parameter");
+            let checked = check(param.entry, param.parameter, &frame);
+            Judged::new(fill_verdict(checked.fill, &param.label()))
+        })
+        .assert_agree(&fill_known(), 89);
+}
+
+/// How many values the argument gives, including one value whose shape is only known on rows.
+#[derive(Clone, Copy, Debug)]
+enum ArgumentForm {
+    One,
+    Taken,
+    Count,
+    Rows,
+}
+
+impl ArgumentForm {
+    fn expression(self, name: &str) -> Expression {
+        match self {
+            Self::One => one_value(Some(name)),
+            Self::Taken => taken(&one_value(Some(name))),
+            Self::Count => chain(
+                column(name),
+                vec![call(
+                    "Expr.head",
+                    vec![("n", Value::Expression(chain(number(2), Vec::new())))],
+                )],
+            ),
+            Self::Rows => chain(column(name), Vec::new()),
+        }
+    }
+}
+
+#[derive(Default)]
+struct ScalarPoint {
+    parameter: Option<Param>,
+    form: Option<ArgumentForm>,
+    windowed: bool,
+}
+
+fn scalar_verdict(point: &ScalarPoint, frame: &DataFrame) -> Verdict {
+    let param = point.parameter.expect("a parameter");
+    let form = point.form.expect("an argument form");
+    let name = if param.name() == "quantile" { "q" } else { "a" };
+    let given = form.expression(name);
+    let mut links = vec![call("Expr.first", Vec::new())];
+    let mut arguments = vec![(param.name(), Value::Expression(given))];
+    if param.method() == "Expr.slice" && param.name() == "length" {
+        arguments.push(("offset", Value::Expression(chain(number(0), Vec::new()))));
+    }
+    links.push(checked_call(param.entry, arguments).expect("the call"));
+    if point.windowed {
+        links.push(over());
+    }
+    let document = document_of(chain(column("a"), links));
+    let (polars, walk) = (polars_says(&document, frame), walk_says(&document, frame));
+    // These calls themselves take a count. A window refuses them even given a scalar.
+    let takes_a_count = matches!(
+        param.method(),
+        "Expr.top_k" | "Expr.bottom_k" | "Expr.slice"
+    );
+    let refused = !matches!(form, ArgumentForm::One) || (point.windowed && takes_a_count);
+    match (polars == Said::Accepts, walk == Said::Accepts, refused) {
+        (true, true, false) => Verdict::Allows,
+        (false, false, true) => Verdict::Refuses,
+        _ => Verdict::Disagrees(format!(
+            "Polars {polars:?}, the walk {walk:?}, expected {}",
+            if refused { "a refusal" } else { "no refusal" }
+        )),
+    }
+}
+
+#[test]
+fn a_parameter_that_polars_reads_as_one_value_is_given_one_as_polars_asks_in_a_select_and_a_window()
+{
+    let frame = sample();
+    let parameters = axes::expression_parameters("parameter").keep_unless(|_, param| {
+        param
+            .parameter
+            .one_value()
+            .is_none()
+            .then(|| "the parameter is not declared to take one scalar value".to_owned())
+    });
+    let forms = Choices::of(
+        "argument",
+        [
+            ("one value", ArgumentForm::One),
+            ("a value taken of one value", ArgumentForm::Taken),
+            ("a count", ArgumentForm::Count),
+            ("the rows", ArgumentForm::Rows),
+        ],
+    );
+    let places = Choices::of("place", [("select", false), ("window", true)]);
+    Grid::<ScalarPoint>::new("taken-scalar-parameters")
+        .axis(parameters, |point, parameter| {
+            point.parameter = Some(*parameter)
+        })
+        .axis(forms, |point, form| point.form = Some(*form))
+        .axis(places, |point, windowed| point.windowed = *windowed)
+        .judge(|point| Judged::new(scalar_verdict(point, &frame)))
+        .assert_agree(&[], 80);
+}

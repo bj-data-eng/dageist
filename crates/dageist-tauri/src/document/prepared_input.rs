@@ -7,10 +7,9 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use dageist::{Bindings, Session};
-use dageist_engine::WorkingRows;
-use dageist_engine::document::{
-    Document, EngineContext, Inputs, Preview, RowsError, Start, StepId, Value,
-};
+use dageist_editor::document::{Document, RowsError};
+use dageist_engine_contract::WorkingRows;
+use dageist_engine_contract::{EngineContext, Inputs, Preview, Start, StepId, Value};
 use dageist_graph::{Body, File, NodeId, Reference};
 
 use crate::report::RunView;
@@ -270,7 +269,7 @@ fn simple_column(value: &Value) -> bool {
         return false;
     };
     expression.links().is_empty()
-        && call.entry().id().as_str() == "polars.col"
+        && call.entry_id() == "polars.col"
         && call.arguments().len() == 1
         && matches!(call.argument("name"), Some(Value::Columns(names))
             if names.len() == 1 && ordinary_name(&names[0]))
@@ -283,7 +282,7 @@ fn supports(document: &Document) -> bool {
             return false;
         }
         let call = step.call();
-        match call.entry().id().as_str() {
+        match call.entry_id() {
             "LazyFrame.head" | "LazyFrame.tail" => {
                 call.arguments().is_empty()
                     || (call.arguments().len() == 1
@@ -383,7 +382,6 @@ pub(in crate::document) mod tests {
     use std::fs;
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
-    use dageist_engine::questions::InProcessEngine;
     use dageist_engine_contract::FileFormat;
     use dageist_engine_contract::RequestContext;
     use dageist_graph::{Edit, Format, InputKind, InputName, Kind};
@@ -613,7 +611,7 @@ pub(in crate::document) mod tests {
     #[test]
     fn report_and_selected_step_preview_share_the_original_capped_rows() {
         let request = RequestContext::local();
-        let context = EngineContext::new(&InProcessEngine, &request);
+        let context = EngineContext::new(crate::test_support::fixture_engine().as_ref(), &request);
         let files = Directory::new();
         let path = files.file("source.csv", "value\n1\n2\n3\n");
         let bindings = Bindings {
@@ -634,7 +632,10 @@ pub(in crate::document) mod tests {
             .run_on(&bindings.inputs, &working, context)
             .expect("the independent report");
         let preparation_request = RequestContext::local();
-        let preparation = EngineContext::new(&InProcessEngine, &preparation_request);
+        let preparation = EngineContext::new(
+            crate::test_support::fixture_engine().as_ref(),
+            &preparation_request,
+        );
         let prepared = PreparedInput::load(&bindings, 2, preparation).expect("a prepared input");
         preparation_request.cancel();
 
@@ -663,7 +664,7 @@ pub(in crate::document) mod tests {
     #[test]
     fn stopped_preparation_skips_collection_of_its_unreadable_source() {
         let request = RequestContext::local();
-        let context = EngineContext::new(&InProcessEngine, &request);
+        let context = EngineContext::new(crate::test_support::fixture_engine().as_ref(), &request);
         let files = Directory::new();
         let path = files.file("source.csv", "value\n1\n2\n3\n");
         let bindings = Bindings {

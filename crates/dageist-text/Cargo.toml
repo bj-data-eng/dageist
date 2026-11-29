@@ -14,10 +14,11 @@ workspace = true
 [dependencies]
 dageist-catalog = { path = "../dageist-catalog", version = "=0.1.0" }
 dageist-engine-contract = { path = "../dageist-engine-contract", version = "=0.1.0" }
-dageist-engine = { path = "../dageist-engine", version = "=0.1.0" }
+dageist-editor = { path = "../dageist-editor", version = "=0.1.0" }
 dageist-syntax = { path = "../dageist-syntax", version = "=0.1.0" }
 
 [dev-dependencies]
+dageist-polars = { path = "../dageist-polars", version = "=0.1.0" }
 # Builds the table a document is run on in the tests. The features are those the engine's build
 # of `polars` already turns on.
 polars = { path = "../../vendor/polars/crates/polars", default-features = false }

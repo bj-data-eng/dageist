@@ -2,128 +2,67 @@
 
 use std::fmt;
 
-use dageist_engine_contract::Dtype;
+use dageist_engine_contract::{Dtype, Refusal, RefusalSource, Rule};
 
-use crate::{self as catalog, DefaultValue, Entry};
+use crate::{self as catalog, DefaultValue, Entry, Kind};
 
 use super::context::Context;
-use super::dtype::{Representative, dtype_name};
-use super::rules::Rule;
+use super::dtype::{Representative, ResultDtype, dtype_name};
+use super::rules;
 use super::table::{
-    Looked, OptionValue, Outcome, Reason, SENSITIVE, Shape, Stage, Tables, has_a_subject,
-    is_of_nested_dtypes, read_as,
+    Looked, OptionValue, Outcome, Produces, Reason, SENSITIVE, Shape, Tables, has_a_subject,
+    is_of_nested_dtypes, measured_classes, read_as,
 };
-
-/// Who refused an entry.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RefusalSource {
-    /// Polars, as the tables recorded it, at this stage.
-    Polars(Stage),
-    /// A rule Polars does not hold.
-    Rule(Rule),
-    /// The shape of an expression: a step is not part of one, a method needs
-    /// a value before it, a link needs its condition.
-    Structure,
-}
 
 /// How the words of the refusal of a count of values begin, before the context it may not end.
 const COUNT_WORDS: &str = "a count of values that the data or the arguments decide, which is \
      neither one value nor the table's rows, may not end an expression in";
 
-/// Why an entry may not stand at a place.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Refusal {
-    source: RefusalSource,
-    reason: String,
+/// Reads a recorded refusal, recovering the rule identity where a rule wrote it.
+#[must_use]
+pub fn recorded_refusal(reason: &Reason) -> Refusal {
+    // A line of the tables that a rule wrote, because the tables never run what it refuses,
+    // is the rule's refusal: its name begins the text, and what follows says what is the matter.
+    if let Some((name, said)) = reason.text.split_once(": ")
+        && let Some(rule) = Rule::from_name(name)
+    {
+        return rule_refusal_because(rule, &said);
+    }
+    Refusal::backend(reason.stage, reason.text.clone())
 }
 
-impl Refusal {
-    /// Creates a refusal due to expression structure.
-    #[must_use]
-    pub fn structure(reason: impl Into<String>) -> Self {
-        Self {
-            source: RefusalSource::Structure,
-            reason: reason.into(),
-        }
-    }
-
-    /// Reads a recorded refusal, recovering the rule identity where a rule wrote it.
-    #[must_use]
-    pub fn polars(reason: &Reason) -> Self {
-        // A line of the tables that a rule wrote, because the tables never run what it refuses,
-        // is the rule's refusal: its name begins the text, and what follows says what is the matter.
-        if let Some((name, said)) = reason.text.split_once(": ")
-            && let Some(rule) = Rule::from_name(name)
-        {
-            return Self::rule_because(rule, &said);
-        }
-        Self::backend(reason.stage, reason.text.clone())
-    }
-
-    /// Creates a backend refusal from its stage and reason.
-    #[must_use]
-    pub const fn backend(stage: Stage, reason: String) -> Self {
-        Self {
-            source: RefusalSource::Polars(stage),
-            reason,
-        }
-    }
-
-    /// Creates a refusal carrying the statement of a rule.
-    #[must_use]
-    pub fn rule(rule: Rule) -> Self {
-        Self {
-            source: RefusalSource::Rule(rule),
-            reason: rule.statement().to_owned(),
-        }
-    }
-
-    /// A refusal by `rule` that adds what Polars says of the case, in its words.
-    pub fn rule_because(rule: Rule, said: &impl fmt::Display) -> Self {
-        Self {
-            source: RefusalSource::Rule(rule),
-            reason: format!("{}: {said}", rule.statement()),
-        }
-    }
-
-    /// The refusal of a chain that gives a count of values other than one or the table's rows
-    /// where `context` takes only those, in the words of the table of counts: what Polars says of
-    /// such a chain there, after the count it is.
-    pub fn count(context: Context, shape: Shape) -> Option<Self> {
-        if shape != Shape::Counted {
-            return None;
-        }
-        let Some(Outcome::Refused(reason)) = Tables::committed().counts.get(&(context, shape))
-        else {
-            return None;
-        };
-        Some(Self {
-            source: RefusalSource::Polars(reason.stage),
-            reason: format!("{COUNT_WORDS} {context}: {}", reason.text),
-        })
-    }
-
-    /// Who refused it.
-    #[must_use]
-    pub const fn source(&self) -> RefusalSource {
-        self.source
-    }
-
-    /// The reason: Polars' message when Polars refused, the rule's statement
-    /// when a rule did.
-    #[must_use]
-    pub fn reason(&self) -> &str {
-        &self.reason
-    }
+/// Creates a refusal carrying the statement of a rule.
+#[must_use]
+pub fn rule_refusal(rule: Rule) -> Refusal {
+    Refusal::new(
+        RefusalSource::Rule(rule),
+        rules::rule_statement(rule).to_owned(),
+    )
 }
 
-impl fmt::Display for Refusal {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.reason)
-    }
+/// A refusal by `rule` that adds what Polars says of the case, in its words.
+pub fn rule_refusal_because(rule: Rule, said: &impl fmt::Display) -> Refusal {
+    Refusal::new(
+        RefusalSource::Rule(rule),
+        format!("{}: {said}", rules::rule_statement(rule)),
+    )
 }
 
-impl std::error::Error for Refusal {}
+/// The refusal of a chain that gives a count of values other than one or the table's rows
+/// where `context` takes only those, in the words of the table of counts: what Polars says of
+/// such a chain there, after the count it is.
+pub fn count_refusal(context: Context, shape: Shape) -> Option<Refusal> {
+    if shape != Shape::Counted {
+        return None;
+    }
+    let Some(Outcome::Refused(reason)) = Tables::committed().counts.get(&(context, shape)) else {
+        return None;
+    };
+    Some(Refusal::backend(
+        reason.stage,
+        format!("{COUNT_WORDS} {context}: {}", reason.text),
+    ))
+}
 
 /// The class whose lines of the tables are read for `class` in the entry `id`: none for a call
 /// that follows no value, and the outer none where the tables do not judge the class.
@@ -151,7 +90,7 @@ pub fn default_word(parameter: &catalog::Parameter) -> Option<String> {
 /// # Errors
 /// Always: the caller asks it where it found arrays of other widths or of a width it does not know.
 pub fn rule_forbids_arrays_of_other_widths() -> Result<(), Refusal> {
-    Err(Refusal::rule(Rule::ArraysMeetAtOneWidth))
+    Err(rule_refusal(Rule::ArraysMeetAtOneWidth))
 }
 
 /// The refusal of a rule that forbids the method `entry` to follow a value of the dtype
@@ -161,8 +100,8 @@ pub fn rule_forbids_arrays_of_other_widths() -> Result<(), Refusal> {
 /// # Errors
 /// The rule that forbids it, with what the element lacks.
 pub fn rule_forbids_a_receiver(entry: &Entry, receiver: &Dtype) -> Result<(), Refusal> {
-    match Rule::forbids_receiver(entry.id().as_str(), receiver) {
-        Some((rule, said)) => Err(Refusal::rule_because(rule, &said)),
+    match rules::forbids_receiver(entry.id().as_str(), receiver) {
+        Some((rule, said)) => Err(rule_refusal_because(rule, &said)),
         None => Ok(()),
     }
 }
@@ -184,7 +123,7 @@ pub fn refuse_a_receiver_not_judged(
     let id = entry.id().as_str();
     let depends_on_the_element = SENSITIVE.contains(&id) || is_of_nested_dtypes(id);
     let not_measured = || {
-        Refusal::rule_because(
+        rule_refusal_because(
             Rule::ElementDtypeIsMeasured,
             &format!("{id} is not measured on {}", dtype_name(receiver)),
         )
@@ -225,7 +164,7 @@ pub fn refuse_an_argument_not_judged(
         Some(class) => read_as(id, class).is_none(),
     };
     if unjudged {
-        Err(Refusal::rule_because(
+        Err(rule_refusal_because(
             Rule::ElementDtypeIsMeasured,
             &format!("{id} is not measured on {}", dtype_name(argument)),
         ))
@@ -242,7 +181,7 @@ pub fn refuse_an_argument_not_judged(
 ///
 /// The rule, as a refusal that says it in its words.
 pub fn rule_forbids(entry: &Entry, context: Context) -> Result<(), Refusal> {
-    Rule::forbids(entry.id().as_str(), context).map_or(Ok(()), |rule| Err(Refusal::rule(rule)))
+    rules::forbids(entry.id().as_str(), context).map_or(Ok(()), |rule| Err(rule_refusal(rule)))
 }
 
 /// The refusal of a key that the caller has already found is not elementwise, as
@@ -257,7 +196,7 @@ pub fn rule_forbids(entry: &Entry, context: Context) -> Result<(), Refusal> {
 ///
 /// The rule, as a refusal that says it in its words.
 pub fn rule_forbids_a_key_known_not_elementwise(context: Context) -> Result<(), Refusal> {
-    Rule::forbids_non_elementwise_key(context).map_or(Ok(()), |rule| Err(Refusal::rule(rule)))
+    rules::forbids_non_elementwise_key(context).map_or(Ok(()), |rule| Err(rule_refusal(rule)))
 }
 
 /// The refusal of a replacement that the caller has found is given values in other numbers than
@@ -269,7 +208,7 @@ pub fn rule_forbids_a_key_known_not_elementwise(context: Context) -> Result<(), 
 ///
 /// The rule, as a refusal that says it in its words.
 pub fn rule_forbids_replacement_values_of_other_numbers() -> Result<(), Refusal> {
-    Err(Refusal::rule(Rule::ReplacementValuesMatchInNumber))
+    Err(rule_refusal(Rule::ReplacementValuesMatchInNumber))
 }
 
 /// The refusal of a literal that a method of a group maps or replaces the values of, given values
@@ -283,7 +222,7 @@ pub fn rule_forbids_a_literal_beside_values_in_a_group(
     parameter: &str,
     given: &str,
 ) -> Result<(), Refusal> {
-    Err(Refusal::rule_because(
+    Err(rule_refusal_because(
         Rule::LiteralBesideValuesInAGroup,
         &format!("{parameter} was given {given}"),
     ))
@@ -297,8 +236,8 @@ pub fn rule_forbids_a_literal_beside_values_in_a_group(
 ///
 /// The rule, as a refusal that says it in its words.
 pub fn rule_forbids_a_folded_function_in_a_join_key(context: Context) -> Result<(), Refusal> {
-    Rule::forbids_a_folded_function_in_a_key(context)
-        .map_or(Ok(()), |rule| Err(Refusal::rule(rule)))
+    rules::forbids_a_folded_function_in_a_key(context)
+        .map_or(Ok(()), |rule| Err(rule_refusal(rule)))
 }
 
 /// The refusal of a window given a value of one row that a part widens, which the caller has found.
@@ -307,7 +246,7 @@ pub fn rule_forbids_a_folded_function_in_a_join_key(context: Context) -> Result<
 ///
 /// The rule, as a refusal that says it in its words.
 pub fn rule_forbids_a_window_over_a_widened_value() -> Result<(), Refusal> {
-    Err(Refusal::rule(Rule::WindowInputIsNotWidened))
+    Err(rule_refusal(Rule::WindowInputIsNotWidened))
 }
 
 /// The refusal of a parameter that Polars reads as one value and is given another, which the caller
@@ -321,7 +260,7 @@ pub fn rule_forbids_a_parameter_given_more_than_one_value(
     parameter: &str,
     given: &str,
 ) -> Result<(), Refusal> {
-    Err(Refusal::rule_because(
+    Err(rule_refusal_because(
         Rule::ParameterTakesOneValue,
         &format!("{parameter} was given {given}"),
     ))
@@ -334,7 +273,7 @@ pub fn rule_forbids_a_parameter_given_more_than_one_value(
 ///
 /// The rule, as a refusal that says it in its words and what the range is refused for.
 pub fn rule_forbids_a_range_that_cannot_be_made(said: &str) -> Result<(), Refusal> {
-    Err(Refusal::rule_because(Rule::RangeIsValid, &said))
+    Err(rule_refusal_because(Rule::RangeIsValid, &said))
 }
 
 /// The refusal of a window given a count of values that the data or the arguments decide, which the
@@ -345,7 +284,7 @@ pub fn rule_forbids_a_range_that_cannot_be_made(said: &str) -> Result<(), Refusa
 ///
 /// The rule, as a refusal that says it in its words.
 pub fn rule_forbids_a_window_over_a_count() -> Result<(), Refusal> {
-    Err(Refusal::rule(Rule::WindowInputIsNotCounted))
+    Err(rule_refusal(Rule::WindowInputIsNotCounted))
 }
 
 /// Whether a key of a group by that gives some of the values of a column may stand where the order
@@ -355,7 +294,7 @@ pub fn rule_forbids_a_window_over_a_count() -> Result<(), Refusal> {
 ///
 /// The rule, as a refusal that says it in its words.
 pub fn rule_forbids_a_key_that_takes_some_values_in_order() -> Result<(), Refusal> {
-    Err(Refusal::rule(Rule::KeptOrderNeedsKeysOfTheRows))
+    Err(rule_refusal(Rule::KeptOrderNeedsKeysOfTheRows))
 }
 
 /// The refusal of a call that meets values of other counts than it takes, which the caller has
@@ -365,23 +304,21 @@ pub fn rule_forbids_a_key_that_takes_some_values_in_order() -> Result<(), Refusa
 ///
 /// The rule, as a refusal that says it in its words.
 pub fn rule_forbids_values_of_other_counts() -> Result<(), Refusal> {
-    Err(Refusal::rule(Rule::ValuesMeetInCount))
+    Err(rule_refusal(Rule::ValuesMeetInCount))
 }
 
-impl Refusal {
-    /// Whether the refusal is about how many values a chain gives: the table of counts refused it,
-    /// or a rule of counts did.
-    fn is_about_counts(&self) -> bool {
-        match self.source {
-            RefusalSource::Rule(rule) => matches!(
-                rule,
-                Rule::ValuesMeetInCount
-                    | Rule::PivotAggregateGivesOneValue
-                    | Rule::WindowInputIsNotCounted
-            ),
-            RefusalSource::Polars(_) => self.reason.starts_with(COUNT_WORDS),
-            RefusalSource::Structure => false,
-        }
+/// Whether the refusal is about how many values a chain gives: the table of counts refused it,
+/// or a rule of counts did.
+fn is_about_counts(refusal: &Refusal) -> bool {
+    match refusal.source() {
+        RefusalSource::Rule(rule) => matches!(
+            rule,
+            Rule::ValuesMeetInCount
+                | Rule::PivotAggregateGivesOneValue
+                | Rule::WindowInputIsNotCounted
+        ),
+        RefusalSource::Polars(_) => refusal.reason().starts_with(COUNT_WORDS),
+        RefusalSource::Structure => false,
     }
 }
 
@@ -390,16 +327,16 @@ impl Refusal {
 /// its own and not the rows of this one. A refusal of anything else, a dtype for one, is as it was.
 #[must_use]
 pub fn refusal_of_a_connected_list(refusal: &Refusal) -> Refusal {
-    if !refusal.is_about_counts() {
+    if !is_about_counts(refusal) {
         return refusal.clone();
     }
-    Refusal {
-        source: refusal.source,
-        reason: format!(
+    Refusal::new(
+        refusal.source(),
+        format!(
             "a connected list is the values of another table, a count of its own and not this table's rows: {}",
-            refusal.reason
+            refusal.reason()
         ),
-    }
+    )
 }
 
 /// The refusal of a chain that gives a count of values that the data or the arguments decide, which
@@ -410,7 +347,7 @@ pub fn refusal_of_a_connected_list(refusal: &Refusal) -> Refusal {
 ///
 /// The refusal, in the words of the table of counts.
 pub fn refuse_a_count_that_may_not_end(context: Context) -> Result<(), Refusal> {
-    Refusal::count(context, Shape::Counted).map_or(Ok(()), Err)
+    count_refusal(context, Shape::Counted).map_or(Ok(()), Err)
 }
 
 /// The refusal of a key that the caller has already found repeats a pair of
@@ -424,7 +361,7 @@ pub fn refuse_a_count_that_may_not_end(context: Context) -> Result<(), Refusal> 
 ///
 /// The rule, as a refusal that says it in its words.
 pub fn rule_forbids_a_repeated_pair_of_key_names(context: Context) -> Result<(), Refusal> {
-    Rule::forbids_repeated_key_names(context).map_or(Ok(()), |rule| Err(Refusal::rule(rule)))
+    rules::forbids_repeated_key_names(context).map_or(Ok(()), |rule| Err(rule_refusal(rule)))
 }
 
 /// The refusal of the rule that the columns that the items of a select, or of the columns a step
@@ -436,7 +373,7 @@ pub fn rule_forbids_a_repeated_pair_of_key_names(context: Context) -> Result<(),
 ///
 /// Always: the caller asks it where it found a name written twice.
 pub fn rule_forbids_a_name_written_twice(name: &str) -> Result<(), Refusal> {
-    Err(Refusal::rule_because(
+    Err(rule_refusal_because(
         Rule::WrittenNamesAreDistinct,
         &format!("two items write the name {name:?}"),
     ))
@@ -449,7 +386,7 @@ pub fn rule_forbids_a_name_written_twice(name: &str) -> Result<(), Refusal> {
 ///
 /// Always: the caller asks it where it found a name given twice.
 pub fn rule_forbids_a_grouped_name_given_twice(name: &str) -> Result<(), Refusal> {
-    Err(Refusal::rule_because(
+    Err(rule_refusal_because(
         Rule::GroupedNamesAreDistinct,
         &format!("two columns are named {name:?}"),
     ))
@@ -563,7 +500,7 @@ pub fn check_conversions(
             };
             let key = ("Expr.cast", Some(read_class), options);
             if let Some(Outcome::Refused(reason)) = tables.options.get(&key) {
-                return Err(Refusal::polars(reason));
+                return Err(recorded_refusal(reason));
             }
         }
     }
@@ -620,7 +557,7 @@ fn first_refusal(mut lines: Vec<(&Vec<OptionValue>, &Outcome)>) -> Result<(), Re
     lines
         .into_iter()
         .find_map(|(_, outcome)| match outcome {
-            Outcome::Refused(reason) => Some(Refusal::polars(reason)),
+            Outcome::Refused(reason) => Some(recorded_refusal(reason)),
             Outcome::Allowed(_) => None,
         })
         .map_or(Ok(()), Err)
@@ -666,7 +603,7 @@ pub fn check_options(
     let check =
         |key: Vec<(&'static str, String)>| match tables.options.get(&(id, receiver, key.clone())) {
             Some(Outcome::Refused(reason)) => {
-                let refusal = Refusal::polars(reason);
+                let refusal = recorded_refusal(reason);
                 // A line a rule wrote says the call the option was measured with is refused by the
                 // rule, as the call of a list looked up in nothing it fits is, and not the option:
                 // it was not measured.
@@ -721,8 +658,286 @@ pub fn check_options(
     }
 }
 
+/// The expression parameters of an entry that must be given.
+fn required_expressions(entry: &Entry) -> impl Iterator<Item = &'static str> {
+    entry
+        .parameters()
+        .iter()
+        .filter(|parameter| {
+            parameter.is_needed() && matches!(parameter.kind(), Kind::Expression(_))
+        })
+        .map(catalog::Parameter::name)
+}
+
+/// What a method gives on the receiver it follows.
+pub struct ReceiverFit {
+    /// The output dtype, where the measured arguments agree.
+    pub result: Option<ResultDtype>,
+    /// How many values the call gives.
+    pub shape: Shape,
+}
+
+impl ReceiverFit {
+    fn of(produces: Option<&Produces>) -> Self {
+        Self {
+            result: produces.map(|produces| produces.result.clone()),
+            shape: produces.map_or(Shape::Many, |produces| produces.shape),
+        }
+    }
+}
+
+/// What the dtype table says of a method on a receiver, with the arguments
+/// given: what it gives, or the first refusal. What the arguments given decide
+/// is what it gives, as a `fill_value` of text makes a shift give text; where
+/// two of them give different results, it is not known. A parameter that must
+/// be given and is not needs only some dtype of argument that fits.
+///
+/// # Errors
+///
+/// The first refusal of the receiver or given arguments.
+pub fn on_receiver(
+    entry: &'static Entry,
+    receiver: Option<Representative>,
+    arguments: &[(&str, Representative)],
+    unclassed: &[&str],
+    options: &[(&str, &str)],
+) -> Result<ReceiverFit, Refusal> {
+    let tables = Tables::committed();
+    let id = entry.id().as_str();
+    // A method that depends on the element is refused after a class it is not measured on, whether
+    // it is given an expression or an option in place of one, which no line of the dtype table says.
+    if let Some(class) = receiver
+        && read_as(id, class).is_none()
+    {
+        return Err(rule_refusal_because(
+            Rule::ElementDtypeIsMeasured,
+            &format!("{id} is not measured on {class}"),
+        ));
+    }
+    let stood_in_for = stood_in_for(entry, options);
+    let missing = || match receiver {
+        Some(receiver) => {
+            Refusal::structure(format!("the tables hold nothing for {id} on {receiver}"))
+        }
+        None => Refusal::structure(format!("the tables hold nothing for {id}")),
+    };
+    let line = |parameter: Option<&'static str>, argument: Option<Representative>| {
+        // What Polars deprecates is refused before it is asked, in the words of its rule.
+        if let (Some(receiver), Some(parameter), Some(argument)) = (receiver, parameter, argument)
+            && let Some((rule, said)) = rules::forbids_argument(
+                id,
+                parameter,
+                &receiver.example_dtype(),
+                &argument.example_dtype(),
+            )
+        {
+            return Err(rule_refusal_because(rule, &said));
+        }
+        // The line of the class that stands for one the tables hold none for. A method whose
+        // answer depends on the element is refused after a class it is not measured on: Polars is
+        // not asked of it, and may panic.
+        match tables.dtype(id, parameter, receiver, argument) {
+            Looked::NotJudged => {
+                let unmeasured = [receiver, argument]
+                    .into_iter()
+                    .flatten()
+                    .find(|class| read_as(id, *class).is_none())
+                    .map_or_else(String::new, |class| class.to_string());
+                Err(rule_refusal_because(
+                    Rule::ElementDtypeIsMeasured,
+                    &format!("{id} is not measured on {unmeasured}"),
+                ))
+            }
+            Looked::Missing => Err(missing()),
+            Looked::Line(Outcome::Refused(reason)) => Err(recorded_refusal(&reason)),
+            Looked::Line(Outcome::Allowed(produces)) => Ok(ReceiverFit::of(produces.as_ref())),
+        }
+    };
+    let mut fit = None;
+    // What a chosen option is given in place of is not given, so the lines of the dtype table
+    // that give it say nothing of the call: the option table does.
+    let required: Vec<&'static str> = required_expressions(entry)
+        .filter(|parameter| !stood_in_for.contains(parameter))
+        // What `is_in` is given and has no class is not judged by the tables, which say nothing of
+        // it: Polars judges it as it builds.
+        .filter(|parameter| !(id == "Expr.is_in" && unclassed.contains(parameter)))
+        .collect();
+    // What the method is refused for with none of its arguments, which it is measured with where
+    // it needs none. Where arguments are given, the lines of the calls that have them say what
+    // Polars does of the call, and which of two failures it meets first, as it converts a part it
+    // is given before it meets the value it follows, so the refusal of an argument is the one told.
+    // What `is_in` is given and the tables say nothing of is left to Polars, which no line of the
+    // call with none of its arguments says.
+    let left_to_polars = id == "Expr.is_in" && !unclassed.is_empty();
+    let alone = (required.is_empty() && stood_in_for.is_empty() && !left_to_polars)
+        .then(|| line(None, None));
+    // What the arguments given decide: each is measured on its own, so what
+    // the method gives is what they agree on, and not known where they do not.
+    let mut given_fits: Vec<ReceiverFit> = Vec::new();
+    for (name, dtype) in arguments {
+        let parameter = entry
+            .parameters()
+            .iter()
+            .map(catalog::Parameter::name)
+            .find(|parameter| parameter == name)
+            .ok_or_else(|| Refusal::structure(format!("{id} has no parameter {name}")))?;
+        given_fits.push(line(Some(parameter), Some(*dtype))?);
+    }
+    if let Some(alone) = alone {
+        fit = Some(alone?);
+    }
+    if let Some(first) = given_fits.first() {
+        let same_result = given_fits.iter().all(|found| found.result == first.result);
+        let same_shape = given_fits.iter().all(|found| found.shape == first.shape);
+        fit = Some(ReceiverFit {
+            result: if same_result {
+                first.result.clone()
+            } else {
+                None
+            },
+            shape: if same_shape { first.shape } else { Shape::Many },
+        });
+    }
+    for parameter in required {
+        if arguments.iter().any(|(name, _)| *name == parameter) {
+            continue;
+        }
+        let mut refusal: Option<Refusal> = None;
+        let mut fitting: Vec<ReceiverFit> = Vec::new();
+        // `is_in` looks a value up in a list of its own dtype, whose class is one of the core lists
+        // that it is measured on, besides the lists the other methods are given.
+        let tried: &[Representative] = if id == "Expr.is_in" {
+            measured_classes(id)
+        } else {
+            &Representative::MEASURED
+        };
+        for argument in tried.iter().copied() {
+            match line(Some(parameter), Some(argument)) {
+                Ok(found) => fitting.push(found),
+                // The first refusal is the one told, but not the rule that asks for a list, which
+                // refuses every argument nested as the value is and says nothing of the others.
+                Err(error) => {
+                    let held_is_the_rule = refusal.as_ref().is_some_and(|held| {
+                        held.source() == RefusalSource::Rule(Rule::IsInTakesAList)
+                    });
+                    if refusal.is_none() || held_is_the_rule {
+                        refusal = Some(error);
+                    }
+                }
+            }
+        }
+        let Some(first) = fitting.first() else {
+            // A list or an array is looked up in a list of lists, which no class of the tables is,
+            // so no class fits and the call is still one Polars accepts.
+            if id == "Expr.is_in" && receiver.is_some_and(Representative::is_nested) {
+                fit.get_or_insert(is_in_gives());
+                continue;
+            }
+            return Err(refusal.unwrap_or_else(missing));
+        };
+        // What the argument decides is known when every dtype that fits
+        // gives the same.
+        let same_result = fitting.iter().all(|found| found.result == first.result);
+        let same_shape = fitting.iter().all(|found| found.shape == first.shape);
+        fit.get_or_insert(ReceiverFit {
+            result: if same_result {
+                first.result.clone()
+            } else {
+                None
+            },
+            shape: if same_shape { first.shape } else { Shape::Many },
+        });
+    }
+    match fit {
+        Some(fit) => Ok(fit),
+        // The option table says what the call gives.
+        None if !stood_in_for.is_empty() => Ok(ReceiverFit::of(None)),
+        // What it is looked up in has no class, which Polars judges as it builds.
+        None if id == "Expr.is_in" && !unclassed.is_empty() => Ok(is_in_gives()),
+        None => Err(missing()),
+    }
+}
+
+/// What `is_in` gives where the tables do not judge what it looks up in: a `Boolean` for each value.
+fn is_in_gives() -> ReceiverFit {
+    ReceiverFit {
+        result: Some(ResultDtype::from_name("Boolean")),
+        shape: Shape::Many,
+    }
+}
+
+/// The parameters of `entry` that a chosen option is given in place of: they are not given.
+fn stood_in_for(entry: &Entry, options: &[(&str, &str)]) -> Vec<&'static str> {
+    entry
+        .parameters()
+        .iter()
+        .filter_map(|parameter| {
+            let instead = parameter.in_place_of()?;
+            let set = options.iter().any(|(name, word)| {
+                *name == parameter.name() && default_word(parameter).as_deref() != Some(*word)
+            });
+            set.then_some(instead)
+        })
+        .collect()
+}
+
+/// The refusal of a call that a rule or the tables refuse of the dtype `receiver` given `arguments`,
+/// the dtypes of the expressions it is given by the names of its parameters, where the walk lost the
+/// dtypes. A rule refuses an argument for the dtypes it is given, as `is_in` is refused a collection
+/// nested as the value it follows is, whether or not the dtypes have a class. The tables refuse a
+/// call after a list or an array, or a method of lists or arrays: Polars plans such a call
+/// nevertheless where it does not work it out, as where both branches of a condition share it, and
+/// panics on the plan. The walk refuses the same call where it knows the dtypes, whatever it is
+/// given; this is asked where it lost them. An argument of no class is left to
+/// [`refuse_an_argument_not_judged`], and the options the call is given are not asked.
+///
+/// # Errors
+/// The refusal of the rule or of the tables, as the walk would have given it.
+pub fn refuse_a_call_the_tables_refuse_after_lists(
+    entry: &'static Entry,
+    receiver: &Dtype,
+    arguments: &[(&str, Dtype)],
+) -> Result<(), Refusal> {
+    // What Polars deprecates, whatever the dtypes are: the nesting of a dtype with no class is known.
+    for (name, argument) in arguments {
+        if let Some((rule, said)) =
+            rules::forbids_argument(entry.id().as_str(), name, receiver, argument)
+        {
+            return Err(rule_refusal_because(rule, &said));
+        }
+    }
+    let Some(class) = Representative::of(receiver) else {
+        return Ok(());
+    };
+    if !(is_of_nested_dtypes(entry.id().as_str()) || class.is_nested()) {
+        return Ok(());
+    }
+    let classes: Vec<(&str, Representative)> = arguments
+        .iter()
+        .filter_map(|(name, dtype)| Some((*name, Representative::of(dtype)?)))
+        .collect();
+    let unclassed: Vec<&str> = arguments
+        .iter()
+        .map(|(name, _)| *name)
+        .filter(|name| !classes.iter().any(|(classed, _)| classed == name))
+        .collect();
+    match on_receiver(entry, Some(class), &classes, &unclassed, &[]) {
+        Err(refusal)
+            if matches!(
+                refusal.source(),
+                RefusalSource::Polars(_) | RefusalSource::Rule(_)
+            ) =>
+        {
+            Err(refusal)
+        }
+        _ => Ok(()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use dageist_engine_contract::Stage;
+
     use super::*;
 
     fn refused(text: &str) -> Outcome {
@@ -806,7 +1021,7 @@ mod tests {
                 "is-in-takes-a-list: Int64 is looked up in Int64, which is nested as the value is"
                     .to_owned(),
         };
-        let refusal = Refusal::polars(&written);
+        let refusal = recorded_refusal(&written);
         assert_eq!(refusal.source(), RefusalSource::Rule(Rule::IsInTakesAList));
         assert!(
             refusal.reason().contains("Int64 is looked up in Int64"),
@@ -819,7 +1034,7 @@ mod tests {
             "'is_in' cannot check for Int64 values in Int64 data",
             "not-a-rule: Int64 is looked up in Int64",
         ] {
-            let said = Refusal::polars(&Reason {
+            let said = recorded_refusal(&Reason {
                 stage: Stage::Schema,
                 text: text.to_owned(),
             });

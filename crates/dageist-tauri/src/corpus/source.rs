@@ -5,15 +5,14 @@
 //! places the engine allows an entry at. A column of every class puts every method at the places
 //! the tables have lines for.
 
-use dageist_engine::allowed::polars_example_dtype;
 use std::collections::BTreeSet;
 
 use dageist_catalog::allowed::Representative;
-use dageist_engine::document::{Call, Document, EngineContext, Inputs, ListOrigin, Start, Value};
-use dageist_engine::questions::InProcessEngine;
-use dageist_engine::{Frame, WorkingRows};
-use dageist_engine_contract::RequestContext;
-use polars::prelude::{AnyValue, Column, DataFrame, DataType, IntoLazy, NamedFrom, Scalar, Series};
+use dageist_editor::document::Document;
+use dageist_engine_contract::{Call, EngineContext, Inputs, ListOrigin, Start, Value};
+use dageist_engine_contract::{Dtype, RequestContext, Scalar, ScalarValue};
+use dageist_polars::polars_types::try_to_polars_dtype;
+use polars::prelude::{Column, DataFrame, IntoLazy, NamedFrom, Series};
 
 use crate::report::RunView;
 
@@ -62,7 +61,11 @@ fn table(classes: &BTreeSet<Representative>, name: fn(Representative) -> String)
     let columns: Vec<Column> = Representative::ALL
         .into_iter()
         .filter(|class| classes.contains(class))
-        .map(|class| Column::full_null(name(class).into(), ROWS, &polars_example_dtype(class)))
+        .map(|class| {
+            let dtype = try_to_polars_dtype(&class.example_dtype())
+                .expect("a measured dtype has an exact Polars representation");
+            Column::full_null(name(class).into(), ROWS, &dtype)
+        })
         .collect();
     DataFrame::new(ROWS, columns).expect("columns of one length")
 }
@@ -115,12 +118,13 @@ fn classes_named(document: &Document) -> (BTreeSet<Representative>, BTreeSet<Rep
 /// The tables and values connected to the node, with the columns of the other table that the
 /// document reads.
 pub(super) fn inputs(other: &BTreeSet<Representative>) -> Inputs {
+    let engine = crate::test_support::fixture_engine();
     let mut inputs = Inputs::new();
     inputs
         .add_frame(
             OTHER,
             "Other",
-            &Frame::of_lazy(table(other, right_column_of).lazy()),
+            &engine.frame_from_lazy(table(other, right_column_of).lazy()),
         )
         .expect("a name once");
     let on_columns = DataFrame::new(
@@ -132,17 +136,20 @@ pub(super) fn inputs(other: &BTreeSet<Representative>) -> Inputs {
         .add_frame(
             ON_COLUMNS,
             "Pivot columns",
-            &Frame::of_lazy(on_columns.lazy()),
+            &engine.frame_from_lazy(on_columns.lazy()),
         )
         .expect("a name once");
     inputs
-        .add_value(VALUE, Scalar::new(DataType::Int64, AnyValue::Int64(3)))
+        .add_parameter(
+            VALUE,
+            Scalar::new(Dtype::Int64, ScalarValue::Integer(3)).expect("a whole number"),
+        )
         .expect("a name once");
     inputs
         .add_list(
             LIST,
             ListOrigin::Parameter,
-            Series::new("names".into(), ["a", "b"]),
+            engine.connected_column_from_native(Series::new("names".into(), ["a", "b"])),
         )
         .expect("a name once");
     inputs
@@ -150,11 +157,12 @@ pub(super) fn inputs(other: &BTreeSet<Representative>) -> Inputs {
 
 /// What the engine says of `document` without running the rows: the walk of every step, and
 /// whether Polars accepts it.
-pub(super) fn report(document: &Document) -> dageist_engine::document::Report {
+pub(super) fn report(document: &Document) -> dageist_editor::document::Report {
     let editor_request = RequestContext::local();
-    let context = EngineContext::new(&InProcessEngine, &editor_request);
+    let engine = crate::test_support::fixture_engine();
+    let context = EngineContext::new(engine.as_ref(), &editor_request);
     let (left, right) = classes_named(document);
-    let frame = Frame::of_lazy(table(&left, column_of).lazy());
+    let frame = engine.frame_from_lazy(table(&left, column_of).lazy());
     document
         .run_frame(&inputs(&right), &frame, context)
         .expect("the schema of the corpus table is worked out")
@@ -165,9 +173,10 @@ pub(super) fn report(document: &Document) -> dageist_engine::document::Report {
 /// report as long as the set.
 pub(super) fn run(document: &Document) -> RunView {
     let editor_request = RequestContext::local();
-    let context = EngineContext::new(&InProcessEngine, &editor_request);
+    let engine = crate::test_support::fixture_engine();
+    let context = EngineContext::new(engine.as_ref(), &editor_request);
     let (left, right) = classes_named(document);
-    let working = WorkingRows::of_native(table(&left, column_of));
+    let working = engine.working_rows_from_native(table(&left, column_of));
     let report = document
         .run_on(&inputs(&right), &working, context)
         .expect("the schema of the corpus table is worked out");

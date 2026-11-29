@@ -8,10 +8,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use dageist::{Bindings, Session};
-use dageist_engine::Engine;
-use dageist_engine::document::EngineContext;
-#[cfg(test)]
-use dageist_engine::questions::InProcessEngine;
+use dageist_engine_contract::Engine;
+use dageist_engine_contract::EngineContext;
 use dageist_engine_contract::RequestContext;
 use dageist_graph::NodeId;
 
@@ -129,7 +127,7 @@ pub(crate) struct Preparations {
 #[cfg(test)]
 impl Default for Preparations {
     fn default() -> Self {
-        Self::new(Arc::new(InProcessEngine))
+        Self::new(crate::test_support::fixture_engine().clone())
     }
 }
 

@@ -1,6 +1,7 @@
 //! Measured dtype classes, table lookups, and shared eligibility rules.
 
 mod adapt;
+mod columns;
 mod context;
 mod count;
 mod dtype;
@@ -15,12 +16,14 @@ pub use adapt::{
     is_count, is_left_unresolved, is_refused_as_a_count, is_required, keeps_its_dtype,
     operand_adapts, receiver_beside,
 };
+pub use columns::describe_columns;
 pub use context::{Context, Nested, Outer, Position};
 pub use count::Count;
 pub use dtype::{Inner, Representative, ResultDtype, dtype_name, unit_name};
 pub use eligibility::{
-    Refusal, RefusalSource, argument_dtypes, check_conversions, check_options, default_word,
-    options, read_as_of, refusal_of_a_connected_list, refuse_a_count_that_may_not_end,
+    ReceiverFit, argument_dtypes, check_conversions, check_options, count_refusal, default_word,
+    on_receiver, options, read_as_of, recorded_refusal, refusal_of_a_connected_list,
+    refuse_a_call_the_tables_refuse_after_lists, refuse_a_count_that_may_not_end,
     refuse_a_receiver_not_judged, refuse_an_argument_not_judged, rule_forbids,
     rule_forbids_a_folded_function_in_a_join_key, rule_forbids_a_grouped_name_given_twice,
     rule_forbids_a_key_known_not_elementwise, rule_forbids_a_key_that_takes_some_values_in_order,
@@ -29,7 +32,11 @@ pub use eligibility::{
     rule_forbids_a_receiver, rule_forbids_a_repeated_pair_of_key_names,
     rule_forbids_a_window_over_a_count, rule_forbids_a_window_over_a_widened_value,
     rule_forbids_arrays_of_other_widths, rule_forbids_replacement_values_of_other_numbers,
-    rule_forbids_values_of_other_counts,
+    rule_forbids_values_of_other_counts, rule_refusal, rule_refusal_because,
 };
-pub use rules::Rule;
-pub use table::{Outcome, Produces, Reason, Shape, Stage};
+pub use rules::{
+    boolean_needed, forbids, forbids_a_folded_function_in_a_key, forbids_argument, forbids_end,
+    forbids_non_elementwise_key, forbids_receiver, forbids_repeated_key_names, governing,
+    is_a_having_predicate, rule_governs, rule_needs_boolean_end, rule_statement,
+};
+pub use table::{Outcome, Produces, Reason, Shape};

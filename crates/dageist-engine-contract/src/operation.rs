@@ -75,3 +75,66 @@ impl Block {
         self.ipc
     }
 }
+
+/// The name and displayed dtype of a column.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ColumnDescription {
+    name: String,
+    dtype: String,
+}
+
+impl ColumnDescription {
+    /// Holds a column name and the engine's dtype spelling for display.
+    #[must_use]
+    pub const fn new(name: String, dtype: String) -> Self {
+        Self { name, dtype }
+    }
+
+    /// The column's name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The column's displayed dtype.
+    #[must_use]
+    pub fn dtype(&self) -> &str {
+        &self.dtype
+    }
+}
+
+/// A limited result with displayed column names and cell values.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Preview {
+    columns: Vec<ColumnDescription>,
+    rows: Vec<Vec<Option<String>>>,
+}
+
+impl Preview {
+    /// Holds the displayed columns and already formatted rows of a result.
+    #[must_use]
+    pub const fn new(columns: Vec<ColumnDescription>, rows: Vec<Vec<Option<String>>>) -> Self {
+        Self { columns, rows }
+    }
+
+    /// The columns in their result order.
+    #[must_use]
+    pub fn columns(&self) -> &[ColumnDescription] {
+        &self.columns
+    }
+
+    /// The rows in order. A null value is a missing cell.
+    #[must_use]
+    pub fn rows(&self) -> &[Vec<Option<String>>] {
+        &self.rows
+    }
+}
+
+/// The size of a generated documents table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SampleSpec {
+    /// How many keys (`document_id` values) to generate.
+    pub keys: u32,
+    /// How many numeric columns to add after the document columns.
+    pub filler_columns: u16,
+}

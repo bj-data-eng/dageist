@@ -1,7 +1,8 @@
 //! Writing a step document as text that reads back as the same document.
 
 use dageist_catalog::{Entry, Parameter, Shape, Variadic};
-use dageist_engine::document::{Call, Document, Expression, Place, Segment, Start, Step, Value};
+use dageist_editor::document::{Document, Step};
+use dageist_engine_contract::{Call, Expression, Place, Segment, Start, Value};
 use dageist_syntax::{Argument, ArgumentKind, Comment, Expr, ExprKind, KEYWORDS, Link, print};
 
 use crate::error::WriteError;
@@ -33,7 +34,7 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
     let mut links = Vec::with_capacity(steps.len() * 2);
     for (at, (step, named)) in steps.iter().zip(named).enumerate() {
         let place = Place::of_step(at, Some(step.id().clone()));
-        let (_, attributes) = names::written(step.call().entry());
+        let (_, attributes) = names::written(names::entry_of(step.call()));
         let comments = if named {
             vec![Comment::new(format!(
                 " step: {}",
@@ -57,7 +58,7 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
         links.push(Link::call(arguments(step.call(), &place)?));
         // The calls on a group by that a step that groups holds follow it, each a call of its own.
         for (at, call) in step.links().iter().enumerate() {
-            let (_, attributes) = names::written(call.entry());
+            let (_, attributes) = names::written(names::entry_of(call));
             for name in attributes {
                 links.push(Link::Attribute {
                     dot: dageist_syntax::Span::default(),
@@ -81,7 +82,7 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
 fn named_steps(steps: &[Step]) -> Vec<bool> {
     let stems: Vec<&str> = steps
         .iter()
-        .map(|step| names::stem(step.call().entry()))
+        .map(|step| names::stem(names::entry_of(step.call())))
         .collect();
     let mut named = vec![false; steps.len()];
     loop {
@@ -108,14 +109,13 @@ fn step_name(name: &str) -> String {
     if names::is_bare_step_name(name) {
         name.to_owned()
     } else {
-        Value::String(name.to_owned()).python().unwrap_or_default()
+        dageist_editor::document::value_python(&Value::String(name.to_owned())).unwrap_or_default()
     }
 }
 
 /// The text of a scalar, as the engine writes it, read as a tree.
 fn python(value: &Value) -> Expr {
-    let text = value
-        .python()
+    let text = dageist_editor::document::value_python(value)
         .expect("a value that is no list, pairs or expression has Python's words");
     dageist_syntax::parse(&text)
         .expect("the engine writes a value as Python reads it")
@@ -134,7 +134,7 @@ fn under(place: &Place, segment: Segment) -> Place {
 /// an argument by name comes first, and by name where a parameter before it is not given, which
 /// Python could not bind. Any other argument is written by name.
 fn arguments(call: &Call, place: &Place) -> Result<Vec<Argument>, WriteError> {
-    let entry = call.entry();
+    let entry = names::entry_of(call);
     let parameters = entry.parameters();
     let mut slots = Vec::new();
     for parameter in parameters {
@@ -354,7 +354,7 @@ fn expression(expression: &Expression, place: &Place) -> Result<Expr, WriteError
         Start::Hole => Expr::new(ExprKind::Ellipsis),
         Start::Input(name) => free(name, &under(place, Segment::Start))?,
         Start::Call(call) => {
-            let (before, attributes) = names::written(call.entry());
+            let (before, attributes) = names::written(names::entry_of(call));
             let mut links: Vec<Link> = attributes.into_iter().map(Link::attribute).collect();
             links.push(Link::call(arguments(call, &under(place, Segment::Start))?));
             Expr::chain(Expr::name(before.unwrap_or(names::POLARS)), links)
@@ -362,7 +362,7 @@ fn expression(expression: &Expression, place: &Place) -> Result<Expr, WriteError
     };
     let mut links = Vec::new();
     for (index, link) in expression.links().iter().enumerate() {
-        let (_, attributes) = names::written(link.entry());
+        let (_, attributes) = names::written(names::entry_of(link));
         links.extend(attributes.into_iter().map(Link::attribute));
         links.push(Link::call(arguments(
             link,
@@ -378,7 +378,7 @@ fn bare_literal(expression: &Expression) -> Option<&Value> {
     let Start::Call(call) = expression.start() else {
         return None;
     };
-    if !expression.links().is_empty() || call.entry().id().as_str() != "polars.lit" {
+    if !expression.links().is_empty() || call.entry_id() != "polars.lit" {
         return None;
     }
     match call.arguments() {

@@ -17,17 +17,18 @@
 //! document holds, with the words the engine shows each number as, so that the view
 //! formats no value and never reads a number it cannot hold.
 
-use dageist_engine::document::EngineContext;
-use dageist_engine_contract::RequestContext;
-use dageist_engine_contract::polars::QuestionContext;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use dageist::{DocumentError, Stale};
-
-use dageist_engine::allowed::{Literal, Place as OfferPlace};
-use dageist_engine::catalog::StepFrame;
-use dageist_engine::document::{
-    Call, Document, EditError, EditProblem, Expression, Start, Thing, Value, ValueKind, Wanted,
+use dageist_editor::allowed::{Literal, Place as OfferPlace};
+use dageist_editor::catalog::StepFrame;
+use dageist_editor::document::{
+    Document, EditError, EditProblem, Thing, ValueKind, Wanted, field_expression, field_start,
+    literal_expression,
+};
+use dageist_engine_contract::polars::QuestionContext;
+use dageist_engine_contract::{
+    Call, EngineContext, Expression, Inputs, RequestContext, Start, Value,
 };
 use serde::{Deserialize, Serialize};
 
@@ -44,7 +45,7 @@ mod prepared_input;
 /// given, each by Python's name for its parameter, in the order they were given.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CallView {
-    entry: &'static str,
+    entry: String,
     arguments: Vec<GivenView>,
 }
 
@@ -133,7 +134,7 @@ pub struct DocumentView {
 
 fn call_view(call: &Call) -> CallView {
     CallView {
-        entry: call.entry().id().as_str(),
+        entry: call.entry_id().to_owned(),
         arguments: call
             .arguments()
             .iter()
@@ -262,9 +263,9 @@ impl ExpressionRequest {
     fn expression(&self) -> Result<Expression, ErrorView> {
         match self {
             Self::Hole => Ok(Expression::hole()),
-            Self::Field { name } => Expression::field(name.as_str()),
+            Self::Field { name } => field_expression(name.as_str()),
             Self::Input { name } => Ok(Expression::input(name.as_str())),
-            Self::Literal { literal } => Expression::literal(&literal.literal()),
+            Self::Literal { literal } => literal_expression(&literal.literal()),
         }
         .map_err(|refusal| ErrorView::of(ErrorKind::Failed, refusal.to_string()))
     }
@@ -292,9 +293,9 @@ impl StartRequest {
         match self {
             Self::Hole => Ok(Start::Hole),
             Self::Input { name } => Ok(Start::Input(name.clone())),
-            Self::Field { name } => Start::field(name.as_str())
+            Self::Field { name } => field_start(name.as_str())
                 .map_err(|refusal| ErrorView::of(ErrorKind::Failed, refusal.to_string())),
-            Self::Literal { literal } => Expression::literal(&literal.literal())
+            Self::Literal { literal } => literal_expression(&literal.literal())
                 .map(|made| made.start().clone())
                 .map_err(|refusal| ErrorView::of(ErrorKind::Failed, refusal.to_string())),
         }
@@ -919,10 +920,7 @@ fn state_of(
     engine: EngineContext<'_>,
 ) -> Result<(DocumentStateView, Option<preparations::Seed>), ErrorView> {
     let (run, seed) = if let Some(input) = request.ready(workspace, join) {
-        (
-            input.run(document, &dageist_engine::document::Inputs::new(), engine)?,
-            None,
-        )
+        (input.run(document, &Inputs::new(), engine)?, None)
     } else {
         let bindings = crate::node::bindings_of(session, request.target(), engine.engine)?;
         if let Some(seed) = request.seed(&bindings, engine)? {

@@ -4,7 +4,8 @@
 License](LICENSE). This notice records attribution for the direct Rust
 dependencies declared in
 [crates/dageist-tauri/Cargo.toml](crates/dageist-tauri/Cargo.toml),
-[crates/dageist-engine/Cargo.toml](crates/dageist-engine/Cargo.toml),
+[crates/dageist-polars/Cargo.toml](crates/dageist-polars/Cargo.toml),
+[crates/dageist-editor/Cargo.toml](crates/dageist-editor/Cargo.toml),
 [crates/dageist-engine-contract/Cargo.toml](crates/dageist-engine-contract/Cargo.toml),
 [crates/dageist-catalog/Cargo.toml](crates/dageist-catalog/Cargo.toml),
 [crates/dageist-graph/Cargo.toml](crates/dageist-graph/Cargo.toml),

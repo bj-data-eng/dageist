@@ -3,9 +3,9 @@
 
 use serde::Serialize;
 
-use dageist_catalog::allowed::{Context, Nested, Outer, Shape, Stage};
-use dageist_engine::allowed::{After, ConditionState};
-use dageist_engine::document::Change;
+use dageist_catalog::allowed::{Context, Nested, Outer, Shape};
+use dageist_editor::allowed::{After, ConditionState};
+use dageist_engine_contract::{Change, Rule, Stage};
 
 use super::*;
 
@@ -20,8 +20,6 @@ pub(crate) fn vocabulary() -> serde_json::Value {
             .map(|view| serde_json::to_value(view).expect("a view serializes"))
             .collect()
     }
-
-    use dageist_catalog::allowed::Rule;
 
     serde_json::json!({
         "outer": Outer::ALL.map(Outer::name),
@@ -39,8 +37,6 @@ pub(crate) fn vocabulary() -> serde_json::Value {
 /// together, so that the view's decoders are tested on each of them. It is not
 /// something the engine reports; it is what the host would send if it did.
 pub(crate) fn variants() -> RunView {
-    use dageist_catalog::allowed::Rule;
-
     let place = |path: Vec<SegmentView>| PlaceView {
         step_index: Some(0),
         step_id: Some("variants".to_owned()),

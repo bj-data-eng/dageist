@@ -2,9 +2,11 @@
 //! tables give a call at a place that a chain can be brought to.
 
 use dageist_catalog::Applies;
-use dageist_catalog::allowed::{Context, Outer, RefusalSource, Representative, Shape};
-use dageist_engine::allowed::{After, Literal, Place as OfferPlace};
-use dageist_engine::document::{Document, Expression, Place, Segment, Start, Value};
+use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_editor::allowed::{After, Literal, Place as OfferPlace};
+use dageist_editor::document::Document;
+use dageist_editor::document::{checked_expression, field_start, literal_expression};
+use dageist_engine_contract::{Place, RefusalSource, Segment, Start, Value};
 
 use super::Case;
 use super::chains::Planner;
@@ -33,8 +35,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
         vec![(
             "exprs",
             Value::Many(vec![Value::Expression(
-                dageist_engine::document::Expression::new(Start::Input(OTHER.to_owned()), vec![])
-                    .expect("a chain"),
+                checked_expression(Start::Input(OTHER.to_owned()), vec![]).expect("a chain"),
             )]),
         )],
     );
@@ -42,12 +43,12 @@ pub(super) fn cause_cases() -> Vec<Case> {
     // cannot run it on the rows, for it takes the exponent as an unsigned number: no table says so,
     // and the steps after it are not counted. A step that takes every 0th row is refused by a rule
     // and is no such step.
-    let below_nothing = Expression::new(
+    let below_nothing = checked_expression(
         Start::Call(call("polars.lit", vec![("value", Value::Integer(-1))])),
         vec![],
     )
     .expect("a literal");
-    let raised = Expression::new(
+    let raised = checked_expression(
         Start::Call(call(
             "polars.col",
             vec![("name", Value::Columns(vec![whole.clone()]))],
@@ -256,8 +257,8 @@ fn refused_the_same(document: &Document, index: usize, source: RefusalSource) ->
         .iter()
         .max_by_key(|walked| walked.calls().len())
         .and_then(|walked| walked.calls().get(index))
-        .and_then(dageist_engine::document::Standing::verdict)
-        .and_then(dageist_engine::allowed::Verdict::refusal)
+        .and_then(dageist_editor::document::Standing::verdict)
+        .and_then(dageist_editor::allowed::Verdict::refusal)
         .is_some_and(|refusal| refusal.source() == source)
 }
 
@@ -316,7 +317,7 @@ fn method_given(
 
 /// The expression of a number or text typed in.
 fn typed(literal: &Literal) -> Value {
-    Value::Expression(Expression::literal(literal).expect("a literal"))
+    Value::Expression(literal_expression(literal).expect("a literal"))
 }
 
 /// The documents refused by a rule that the walk applies to what a call is given or to the keys of a
@@ -458,13 +459,13 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
 
     // A key that holds an aggregate beside a column is not elementwise.
     let hosted = host_in(Context::step(Outer::JoinLeft), Representative::Int64);
-    let sum = Expression::new(
-        Start::field(whole.clone()).expect("a field"),
+    let sum = checked_expression(
+        field_start(whole.clone()).expect("a field"),
         vec![call("Expr.sum", vec![])],
     )
     .expect("a chain");
-    let key = Expression::new(
-        Start::field(whole.clone()).expect("a field"),
+    let key = checked_expression(
+        field_start(whole.clone()).expect("a field"),
         vec![call("Expr.add", vec![("other", Value::Expression(sum))])],
     )
     .expect("a chain");

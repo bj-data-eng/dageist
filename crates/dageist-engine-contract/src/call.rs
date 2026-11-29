@@ -1,0 +1,245 @@
+//! The ordered call data shared by document authoring and execution.
+
+use std::borrow::Cow;
+
+use crate::{DocumentDtype, LiteralValue};
+
+/// One use of a catalogue entry with its supplied arguments.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Call {
+    entry_id: Cow<'static, str>,
+    arguments: Vec<Given>,
+}
+
+impl Call {
+    /// Holds the entry's textual identifier and the arguments in their supplied order.
+    ///
+    /// Omitted arguments stay omitted. Catalogue admission checks the entry, arguments
+    /// and position before the call is executed.
+    #[must_use]
+    pub fn from_parts(entry_id: impl Into<Cow<'static, str>>, arguments: Vec<Given>) -> Self {
+        Self {
+            entry_id: entry_id.into(),
+            arguments,
+        }
+    }
+
+    /// The entry's textual identifier.
+    #[must_use]
+    pub fn entry_id(&self) -> &str {
+        &self.entry_id
+    }
+
+    /// The arguments in their supplied order.
+    #[must_use]
+    pub fn arguments(&self) -> &[Given] {
+        &self.arguments
+    }
+
+    /// The first supplied value of a named parameter.
+    #[must_use]
+    pub fn argument(&self, parameter: &str) -> Option<&Value> {
+        self.arguments
+            .iter()
+            .find(|given| given.parameter == parameter)
+            .map(Given::value)
+    }
+}
+
+/// A supplied argument of a call.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Given {
+    parameter: String,
+    value: Value,
+}
+
+impl Given {
+    /// Holds an argument with its exact parameter name.
+    #[must_use]
+    pub fn new(parameter: impl Into<String>, value: Value) -> Self {
+        Self {
+            parameter: parameter.into(),
+            value,
+        }
+    }
+
+    /// The parameter's textual name.
+    #[must_use]
+    pub fn parameter(&self) -> &str {
+        &self.parameter
+    }
+
+    /// The supplied value.
+    #[must_use]
+    pub const fn value(&self) -> &Value {
+        &self.value
+    }
+}
+
+/// The authored data of an argument.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Value {
+    /// A chain with a start and its links.
+    Expression(Expression),
+    /// Names of input columns.
+    Columns(Vec<String>),
+    /// The name of a field of a struct.
+    Field(String),
+    /// A whole number.
+    Integer(i64),
+    /// A floating-point number, whose finiteness is checked at admission.
+    Float(f64),
+    /// Text.
+    String(String),
+    /// True, false, or unset, which leaves the choice to the backend.
+    Flag(Option<bool>),
+    /// One word of a closed set.
+    Choice(String),
+    /// A dtype the document can write.
+    Dtype(DocumentDtype),
+    /// An authored duration string, such as `1mo`.
+    Duration(String),
+    /// A regular expression, as typed.
+    Pattern(String),
+    /// A time zone, as typed, or none.
+    TimeZone(Option<String>),
+    /// The name of a connected table.
+    Table(String),
+    /// A file, folder or cloud location.
+    Path(String),
+    /// Ordered key and value entries.
+    Pairs(Vec<(Value, Value)>),
+    /// An ordered list.
+    Many(Vec<Value>),
+}
+
+impl Value {
+    /// The authored value of a scalar literal, including an explicit null.
+    #[must_use]
+    pub fn literal_value(&self) -> Option<LiteralValue> {
+        match self {
+            Self::Integer(value) => Some(LiteralValue::Integer(*value)),
+            Self::Float(value) => LiteralValue::float(*value).ok(),
+            Self::String(value) => Some(LiteralValue::String(value.clone())),
+            Self::Flag(Some(value)) => Some(LiteralValue::Boolean(*value)),
+            Self::Flag(None) => Some(LiteralValue::Null),
+            _ => None,
+        }
+    }
+}
+
+/// The start of an expression or condition.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Start {
+    /// An entry that makes the starting value or condition.
+    Call(Call),
+    /// A connected single value or list, by name.
+    Input(String),
+    /// The editor has yet to choose a start.
+    Hole,
+}
+
+/// An expression's start and its ordered links.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Expression {
+    start: Start,
+    links: Vec<Call>,
+}
+
+impl Expression {
+    /// Holds a start and its links for the caller's stage validation.
+    #[must_use]
+    pub const fn from_parts(start: Start, links: Vec<Call>) -> Self {
+        Self { start, links }
+    }
+
+    /// An expression with a hole at its start and no links.
+    #[must_use]
+    pub const fn hole() -> Self {
+        Self::from_parts(Start::Hole, Vec::new())
+    }
+
+    /// An expression starting from one named input, with no links.
+    #[must_use]
+    pub fn input(name: impl Into<String>) -> Self {
+        Self::from_parts(Start::Input(name.into()), Vec::new())
+    }
+
+    /// Where the expression starts.
+    #[must_use]
+    pub const fn start(&self) -> &Start {
+        &self.start
+    }
+
+    /// What follows the start, in order.
+    #[must_use]
+    pub fn links(&self) -> &[Call] {
+        &self.links
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_call_keeps_givens_in_order_and_distinguishes_omission_from_null() {
+        let arguments = vec![
+            Given::new("allow_object", Value::Flag(Some(false))),
+            Given::new("value", Value::Flag(None)),
+        ];
+        let call = Call::from_parts("polars.lit", arguments.clone());
+        assert_eq!(call.entry_id(), "polars.lit");
+        assert_eq!(call.arguments(), arguments);
+        assert_eq!(call.argument("dtype"), None);
+        assert_eq!(
+            call.argument("value").and_then(Value::literal_value),
+            Some(LiteralValue::Null)
+        );
+        assert_eq!(
+            call,
+            Call::from_parts(String::from("polars.lit"), arguments)
+        );
+    }
+
+    #[test]
+    fn nested_arguments_keep_holes_inputs_and_link_order() {
+        let links = vec![
+            Call::from_parts("When.then", Vec::new()),
+            Call::from_parts("Then.otherwise", Vec::new()),
+        ];
+        let expression = Expression::from_parts(
+            Start::Call(Call::from_parts("polars.when", Vec::new())),
+            links.clone(),
+        );
+        let values = Value::Pairs(vec![
+            (Value::Field("a".to_owned()), Value::Expression(expression)),
+            (
+                Value::Field("b".to_owned()),
+                Value::Many(vec![
+                    Value::Expression(Expression::hole()),
+                    Value::Expression(Expression::input("other")),
+                ]),
+            ),
+        ]);
+        let call = Call::from_parts("polars.struct", vec![Given::new("named_exprs", values)]);
+        let Some(Value::Pairs(pairs)) = call.argument("named_exprs") else {
+            panic!("a list of pairs");
+        };
+        let Value::Expression(expression) = &pairs[0].1 else {
+            panic!("a condition");
+        };
+        assert_eq!(expression.links(), links);
+        assert!(
+            matches!(expression.start(), Start::Call(call) if call.entry_id() == "polars.when")
+        );
+        let Value::Many(items) = &pairs[1].1 else {
+            panic!("a list of expressions");
+        };
+        assert!(
+            matches!(&items[0], Value::Expression(hole) if matches!(hole.start(), Start::Hole))
+        );
+        assert!(matches!(&items[1], Value::Expression(input)
+            if matches!(input.start(), Start::Input(name) if name == "other")));
+    }
+}

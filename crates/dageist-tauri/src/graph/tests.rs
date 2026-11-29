@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use dageist::{Bindings, Session};
-use dageist_engine::document::Document;
+use dageist_editor::document::Document;
 use dageist_graph::NodeId;
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
@@ -81,11 +81,7 @@ fn corpus_in(root: &Path, first_revision: u64) -> (dageist::workspace::Workspace
 /// the workspace it opens, with every revision starting at `first_revision`.
 pub(crate) fn kept_corpus(folder: &Path, first_revision: u64) -> Workspace {
     let (kept, session) = corpus_in(&folder.join("workspace"), first_revision);
-    Workspace::kept(
-        session,
-        kept,
-        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
-    )
+    Workspace::kept(session, kept, crate::test_support::fixture_engine().clone())
 }
 
 /// What the corpus holds, made a workspace once in each run of the tests, in a folder the run's
@@ -116,10 +112,7 @@ pub(crate) fn sample_of(steps: Document) -> Workspace {
         .edit_document(&starting_transform(), 0, |_| Ok::<_, ()>(steps))
         .expect("the transform's document")
         .expect("set");
-    Workspace::of(
-        session,
-        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
-    )
+    Workspace::of(session, crate::test_support::fixture_engine().clone())
 }
 
 /// The corpus with its own steps.
@@ -132,7 +125,7 @@ pub(crate) fn sample_bindings() -> Bindings {
     crate::node::bindings_of(
         &sample().lock(),
         &starting_transform(),
-        &dageist_engine::questions::InProcessEngine,
+        crate::test_support::fixture_engine().as_ref(),
     )
     .expect("the bindings")
 }
@@ -981,12 +974,8 @@ fn names(view: &Value) -> Vec<String> {
 #[test]
 fn the_application_starts_on_the_sample_workspace_and_keeps_it_from_one_start_to_the_next() {
     let data = folder();
-    let first = Workspace::sample(
-        &data,
-        0,
-        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
-    )
-    .expect("the sample");
+    let first = Workspace::sample(&data, 0, crate::test_support::fixture_engine().clone())
+        .expect("the sample");
     let root = data.join("samples").join("orders");
     let view =
         serde_json::to_value(graph_view(&first).expect("the local graph view")).expect("a view");
@@ -1046,12 +1035,8 @@ fn the_application_starts_on_the_sample_workspace_and_keeps_it_from_one_start_to
     first.close().expect("closed");
 
     // The next start opens the sample as it was left, and makes no new one.
-    let second = Workspace::sample(
-        &data,
-        1,
-        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
-    )
-    .expect("the sample again");
+    let second = Workspace::sample(&data, 1, crate::test_support::fixture_engine().clone())
+        .expect("the sample again");
     let again = names(
         &serde_json::to_value(graph_view(&second).expect("the local graph view")).expect("a view"),
     );
@@ -1069,12 +1054,8 @@ fn a_sample_folder_with_files_but_no_workspace_is_not_overwritten() {
     let root = data.join("samples").join("orders");
     std::fs::create_dir_all(&root).expect("a folder");
     std::fs::write(root.join("notes.txt"), b"mine").expect("written");
-    Workspace::sample(
-        &data,
-        0,
-        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
-    )
-    .expect_err("not a workspace");
+    Workspace::sample(&data, 0, crate::test_support::fixture_engine().clone())
+        .expect_err("not a workspace");
     assert_eq!(
         std::fs::read(root.join("notes.txt")).expect("kept"),
         b"mine"
@@ -1102,12 +1083,8 @@ fn two_starts_that_unpack_the_sample_at_once_leave_one_whole_sample() {
     for start in starts {
         start.join().expect("the start ends").expect("unpacked");
     }
-    let sample = Workspace::sample(
-        &data,
-        0,
-        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
-    )
-    .expect("the sample opens");
+    let sample = Workspace::sample(&data, 0, crate::test_support::fixture_engine().clone())
+        .expect("the sample opens");
     assert_eq!(git(&root, &["log", "--format=%s"]), "Make the workspace\n");
     assert_eq!(git(&root, &["status", "--porcelain"]), "");
     let left: Vec<_> = std::fs::read_dir(data.join("samples"))
@@ -1122,18 +1099,10 @@ fn two_starts_that_unpack_the_sample_at_once_leave_one_whole_sample() {
 #[test]
 fn a_second_host_on_the_sample_is_refused_while_the_first_holds_it() {
     let data = folder();
-    let first = Workspace::sample(
-        &data,
-        0,
-        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
-    )
-    .expect("the sample");
-    let refused = Workspace::sample(
-        &data,
-        1,
-        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
-    )
-    .expect_err("held");
+    let first = Workspace::sample(&data, 0, crate::test_support::fixture_engine().clone())
+        .expect("the sample");
+    let refused = Workspace::sample(&data, 1, crate::test_support::fixture_engine().clone())
+        .expect_err("held");
     let message = serde_json::to_value(&refused).expect("a view")["message"]
         .as_str()
         .expect("a message")
@@ -1151,12 +1120,8 @@ fn a_second_host_on_the_sample_is_refused_while_the_first_holds_it() {
         before
     );
     first.close().expect("closed");
-    Workspace::sample(
-        &data,
-        2,
-        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
-    )
-    .expect("the sample once it is closed");
+    Workspace::sample(&data, 2, crate::test_support::fixture_engine().clone())
+        .expect("the sample once it is closed");
     let _ = std::fs::remove_dir_all(&data);
 }
 
@@ -1177,12 +1142,7 @@ fn what_a_start_that_stopped_left_beside_the_sample_is_removed_once_it_is_old() 
         .expect("the folder")
         .set_modified(two_hours_ago)
         .expect("aged");
-    Workspace::sample(
-        &data,
-        0,
-        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
-    )
-    .expect("the sample");
+    Workspace::sample(&data, 0, crate::test_support::fixture_engine().clone()).expect("the sample");
     assert!(!left.exists(), "the old folder is removed");
     assert!(recent.exists(), "a recent one may be another start's");
     let _ = std::fs::remove_dir_all(&data);

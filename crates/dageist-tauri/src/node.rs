@@ -9,11 +9,12 @@
 //! `RowsView` in `ui/packages/host/src/contract.ts`.
 
 use dageist::{Bindings, Session};
-use dageist_engine::document::EngineContext;
-use dageist_engine::document::{Document, InputKind, Inputs, Origin, RowsError, StepId};
-use dageist_engine::{Engine, Frame, WorkingRows};
+use dageist_editor::document::{Document, RowsError};
+use dageist_engine_contract::EngineContext;
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QueryError;
+use dageist_engine_contract::{Engine, Frame, WorkingRows};
+use dageist_engine_contract::{InputKind, Inputs, Origin, StepId};
 use dageist_graph::NodeId;
 use serde::Serialize;
 use tauri::State;
@@ -296,7 +297,7 @@ fn rows_of(
 }
 
 fn preview_view(
-    result: Result<dageist_engine::document::Preview, RowsError>,
+    result: Result<dageist_engine_contract::Preview, RowsError>,
     step: &StepId,
 ) -> Result<RowsView, ErrorView> {
     let preview = result.map_err(|error| {

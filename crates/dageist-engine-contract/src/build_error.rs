@@ -1,0 +1,135 @@
+//! Diagnostics from argument admission and building a document operation.
+
+use crate::polars::{DurationError, PatternError};
+use crate::{EngineError, TimeZoneError};
+
+/// Why an entry could not be built.
+#[derive(Debug)]
+pub enum BuildError {
+    /// A required argument was not given.
+    Missing {
+        /// The parameter's name.
+        parameter: &'static str,
+    },
+    /// An argument of another kind was given.
+    WrongKind {
+        /// The parameter's name.
+        parameter: &'static str,
+        /// What the parameter takes.
+        expected: &'static str,
+        /// What it was given.
+        found: &'static str,
+    },
+    /// A choice that is not one of the parameter's words.
+    UnknownChoice {
+        /// The parameter's name.
+        parameter: &'static str,
+        /// The word given.
+        word: String,
+    },
+    /// An argument for a name the entry has no parameter of.
+    UnknownParameter {
+        /// The name given.
+        parameter: String,
+    },
+    /// Two arguments for the same parameter.
+    Repeated {
+        /// The parameter's name.
+        parameter: &'static str,
+    },
+    /// A whole number outside the range its parameter takes, as Python's binding refuses it.
+    OutOfRange {
+        /// The parameter's name.
+        parameter: &'static str,
+        /// What the parameter takes.
+        expected: &'static str,
+    },
+    /// A link of a condition that cannot follow the state of the condition it
+    /// was given, such as a `then` after a `then`.
+    OutOfOrder {
+        /// The state the link needs, such as `then`.
+        expected: &'static str,
+        /// The state it was given.
+        found: &'static str,
+    },
+    /// A pattern that Polars cannot compile as a regular expression.
+    NotAPattern {
+        /// The parameter's name.
+        parameter: &'static str,
+        /// What Polars said of it.
+        error: PatternError,
+    },
+    /// A time zone that Polars does not read.
+    NotATimeZone {
+        /// The parameter's name.
+        parameter: &'static str,
+        /// What Polars said of it.
+        error: TimeZoneError,
+    },
+    /// A duration string that Polars does not read, or cannot hold.
+    NotADuration {
+        /// The parameter's name.
+        parameter: &'static str,
+        /// What Polars said of it.
+        error: DurationError,
+    },
+    /// Polars refused the arguments.
+    Polars(EngineError),
+}
+
+impl std::fmt::Display for BuildError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Missing { parameter } => write!(formatter, "{parameter} must be given"),
+            Self::WrongKind {
+                parameter,
+                expected,
+                found,
+            } => write!(formatter, "{parameter} takes {expected}, not {found}"),
+            Self::UnknownChoice { parameter, word } => {
+                write!(formatter, "{parameter} has no choice {word:?}")
+            }
+            Self::UnknownParameter { parameter } => {
+                write!(formatter, "there is no parameter {parameter}")
+            }
+            Self::Repeated { parameter } => {
+                write!(formatter, "{parameter} was given more than once")
+            }
+            Self::OutOfRange {
+                parameter,
+                expected,
+            } => write!(formatter, "{parameter} takes {expected}"),
+            Self::OutOfOrder { expected, found } => {
+                write!(
+                    formatter,
+                    "this needs a {expected} before it, not a {found}"
+                )
+            }
+            Self::NotAPattern { parameter, error } => {
+                write!(
+                    formatter,
+                    "{parameter} is not a valid regular expression: {error}"
+                )
+            }
+            Self::NotATimeZone { parameter, error } => {
+                write!(formatter, "{parameter} is not a time zone: {error}")
+            }
+            Self::NotADuration { parameter, error } => {
+                write!(formatter, "{parameter} is not a duration: {error}")
+            }
+            Self::Polars(error) => write!(formatter, "{error}"),
+        }
+    }
+}
+
+impl std::error::Error for BuildError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::NotAPattern { error, .. } => Some(error),
+            Self::NotADuration { error, .. } => Some(error),
+            Self::NotATimeZone { error, .. } => Some(error),
+            Self::Polars(error) => Some(error),
+            _ => None,
+        }
+    }
+}

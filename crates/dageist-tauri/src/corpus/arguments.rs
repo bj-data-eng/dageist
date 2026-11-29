@@ -4,9 +4,11 @@
 
 use dageist_catalog::allowed::{Outer, Representative};
 use dageist_catalog::{Kind, Parameter, ParameterDefault, Shape, ValueType};
-use dageist_engine::allowed::{self, Literal};
-use dageist_engine::document::{Call, Document, Expression, Place, Segment, Start, Value};
+use dageist_editor::allowed::{self, Literal};
+use dageist_editor::document::Document;
+use dageist_editor::document::{checked_call, checked_expression, field_start, literal_expression};
 use dageist_engine_contract::DocumentDtype;
+use dageist_engine_contract::{Call, Place, Segment, Start, Value};
 
 use super::documents::{call_at, entry, field, field_name, hole};
 use super::source::{OTHER, column_of, report};
@@ -76,7 +78,7 @@ fn must_be_given(parameter: &Parameter) -> bool {
 pub(super) fn with_required(document: &Document, place: &Place, outer: Outer) -> Document {
     let call = call_at(document, place);
     let mut document = document.clone();
-    for parameter in call.entry().parameters() {
+    for parameter in entry(call.entry_id()).parameters() {
         if !must_be_given(parameter) || call.argument(parameter.name()).is_some() {
             continue;
         }
@@ -93,7 +95,7 @@ pub(super) fn with_required(document: &Document, place: &Place, outer: Outer) ->
         document = give(&document, place, parameter.name(), value);
     }
     // A window needs at least one key: what to group by, or what to order by.
-    if call.entry().id().as_str() == "Expr.over"
+    if call.entry_id() == "Expr.over"
         && call.argument("partition_by").is_none()
         && call.argument("order_by").is_none()
     {
@@ -161,13 +163,16 @@ fn allowed_class(
     parameter: &Parameter,
     receiver: Representative,
 ) -> Option<Representative> {
-    let classes: Vec<Representative> =
-        dageist_catalog::allowed::argument_dtypes(call.entry(), parameter.name(), receiver)
-            .into_iter()
-            .filter(|(_, outcome)| matches!(outcome, dageist_catalog::allowed::Outcome::Allowed(_)))
-            .map(|(class, _)| class)
-            .collect();
-    if call.entry().id().as_str() == "Expr.is_in" {
+    let classes: Vec<Representative> = dageist_catalog::allowed::argument_dtypes(
+        entry(call.entry_id()),
+        parameter.name(),
+        receiver,
+    )
+    .into_iter()
+    .filter(|(_, outcome)| matches!(outcome, dageist_catalog::allowed::Outcome::Allowed(_)))
+    .map(|(class, _)| class)
+    .collect();
+    if call.entry_id() == "Expr.is_in" {
         let own = format!("List({})", receiver.name());
         return classes
             .iter()
@@ -199,13 +204,13 @@ fn value_of(
             field(&field_name(outer, class))
         }
         Fill::Literal(literal) => {
-            Value::Expression(Expression::literal(literal).expect("a literal"))
+            Value::Expression(literal_expression(literal).expect("a literal"))
         }
         Fill::Field(class) => field(&field_name(outer, class)),
         Fill::First(class) => {
-            let start = Start::field(field_name(outer, class)).expect("a field");
-            let first = Call::new(entry("Expr.first"), []).expect("a call of first");
-            Value::Expression(Expression::new(start, vec![first]).expect("a chain"))
+            let start = field_start(field_name(outer, class)).expect("a field");
+            let first = checked_call(entry("Expr.first"), []).expect("a call of first");
+            Value::Expression(checked_expression(start, vec![first]).expect("a chain"))
         }
     };
     if parameter.shape() == Shape::One {
@@ -218,7 +223,7 @@ fn value_of(
 /// The expression parameters of the call at `place` that nothing is picked for.
 fn unpicked(document: &Document, place: &Place) -> Vec<&'static Parameter> {
     let call = call_at(document, place);
-    call.entry()
+    entry(call.entry_id())
         .parameters()
         .iter()
         .filter(|parameter| matches!(parameter.kind(), Kind::Expression(_)))
@@ -243,7 +248,7 @@ fn is_allowed(document: &Document, expression: &Place, index: usize) -> bool {
             walked
                 .calls()
                 .get(index)
-                .and_then(dageist_engine::document::Standing::verdict)
+                .and_then(dageist_editor::document::Standing::verdict)
                 .map(allowed::Verdict::is_allowed)
         })
         .unwrap_or(false)
@@ -268,7 +273,7 @@ pub(super) fn settle(
     let mut first: Option<Document> = None;
     // A collection of the receiver's own dtype is the form of `is_in` that Polars has deprecated,
     // so the only argument tried is a list.
-    let is_in = call_at(document, place).entry().id().as_str() == "Expr.is_in";
+    let is_in = call_at(document, place).entry_id() == "Expr.is_in";
     let tried = if is_in { vec![Fill::Argument] } else { fills() };
     if is_in
         && receiver

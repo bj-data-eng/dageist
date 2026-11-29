@@ -406,7 +406,7 @@ into memory. `Whole result` leaves the table in its Parquet files and reads
 each block from disk as you scroll.
 
 To time the engine without the application, run
-`cargo run --release --offline --locked -p dageist-engine --example measure`.
+`cargo run --release --offline --locked -p dageist-polars --example measure`.
 It serves blocks of the size the grid asks for, 140 rows by 17 columns, from a
 table in the folder you name, and generates one there only when it has none.
 
@@ -459,7 +459,7 @@ limits either command to the core, the Polars audits or one audit.
 A Polars audit starts with the crate's version and, one per line, the features
 a build of `dageist-tauri` enables for it. Those are the features a release
 is built with, which can be more than
-[crates/dageist-engine/Cargo.toml](../crates/dageist-engine/Cargo.toml) names,
+[crates/dageist-polars/Cargo.toml](../crates/dageist-polars/Cargo.toml) names,
 because Polars' own crates turn features on for each other. The generator
 refuses to write a Polars audit when documenting the crate on its own would
 resolve other features than that build.
@@ -504,6 +504,21 @@ local cache, including crates for other platforms. If the check reports a
 crate it cannot download, fetch the locked crates once with
 `cargo fetch --locked`.
 
+### Check Native Allocator Selection
+
+Build the view so the host can embed it, then run the allocator check from
+the repository root.
+
+```sh
+npm --prefix ui run build
+python3 api/check-polars-allocators.py
+```
+
+The check resolves the native binary, test and example targets and runs the
+allocation accounting test by itself in each executable. It also checks the
+allocator declarations in the ordinary host and measurement entry points.
+The adapter's startup tests cover allocation and actual spilling separately.
+
 ### Refresh The Audits After A Change
 
 After a change to the public API of the core or a crate, or after a Polars
@@ -511,7 +526,7 @@ upgrade or a change to the Polars features, refresh the affected audits from
 the changed source:
 
 ```sh
-CARGO_NET_OFFLINE=true cargo run --offline --locked --manifest-path api/generator/Cargo.toml -- --crate dageist-engine
+CARGO_NET_OFFLINE=true cargo run --offline --locked --manifest-path api/generator/Cargo.toml -- --crate dageist-editor
 CARGO_NET_OFFLINE=true cargo run --offline --locked --manifest-path api/generator/Cargo.toml -- --polars
 ```
 
@@ -565,9 +580,9 @@ decides of what it gives, a moment in it or in none, is the walk's, as is whethe
 reads one is a duration Polars reads, which it asks of Polars with the dtype that the method follows.
 A method that takes some of the values it follows, so that the data or the arguments decide how many it
 gives, is named in `Counting::of` in `crates/dageist-catalog/src/counting.rs` with what decides it, and the
-walk works its count out of the arguments in `counted_by` in `crates/dageist-engine/src/document/walk.rs`. A function that
+walk works its count out of the arguments in `counted_by` in `crates/dageist-editor/src/document/walk.rs`. A function that
 starts an expression with a count its arguments decide, as the ranges and `repeat` do, is named there too, as
-`Counting::TheArguments`, and the walk asks `made_by` in `crates/dageist-engine/src/document/ranges.rs` how many values it
+`Counting::TheArguments`, and the walk asks `made_by` in `crates/dageist-editor/src/document/ranges.rs` how many values it
 gives and what no arguments make of it; its expression parameters that Polars reads as one value say so with
 `reading_one_value`, and the generator of the tables lists them in `SCALAR_ONLY`. The
 generator of the tables then writes `counted` for it in the dtype and option tables, whatever three rows give, and
@@ -592,16 +607,16 @@ running it. A method that Polars panics on for an element dtype says so in `Rule
 the tables, the offers and a run of a document read before they ask Polars, and `allowed::tests::panics`
 runs the combination in a process of its own to show it.
 A new step of a table also needs what a new step starts with, in `start_step` in
-`crates/dageist-engine/src/catalog/starting.rs`, and, where it has a flag or a choice, what the generator
-of the option table gives it to run on, in `option_step` under `crates/dageist-engine/src/allowed/tests/`.
+`crates/dageist-editor/src/catalog/starting.rs`, and, where it has a flag or a choice, what the generator
+of the option table gives it to run on, in `option_step` under `crates/dageist-editor/src/allowed/tests/`.
 A step that holds no expression is drawn for itself by the fuzz target, where it is listed among the
 `Plain` steps of `allowed_fuzz/generate.rs` with the arguments Polars takes of it.
 A call of a group by, which follows `group_by` in [a step that groups](explanation.md#the-step-that-groups),
 is built by `Build::GroupedStep`, which continues the group by, or `Build::GroupedEnd`, which finishes it in a
 table, and is in the family `Grouped`. What it starts with when the editor adds it is `start_link` in
-`crates/dageist-engine/src/catalog/starting.rs`. A shortcut that aggregates every column that is not a key is
+`crates/dageist-editor/src/catalog/starting.rs`. A shortcut that aggregates every column that is not a key is
 asked of the tables for the method it stands for in `shortcut_columns` of
-`crates/dageist-engine/src/document/walk.rs`, and `crates/dageist-engine/fuzz/tests/grids/group.rs` holds it to Polars.
+`crates/dageist-editor/src/document/walk.rs`, and `crates/dageist-polars/fuzz/tests/grids/group.rs` holds it to Polars.
 Last, run the fuzz target for more seeds than the engine's tests do,
 [as below](#check-the-tables-against-polars).
 
@@ -613,7 +628,7 @@ only where the form that replaces it is catalogued. Name a rule in `Rule` in
 form with it, as `Rule::forbids_argument` does for `is_in`: the offers, the tables' generator and a run of a document
 read it before they ask Polars. List the form in `crates/dageist-catalog/src/omitted.rs`, with the entry and the
 parameter, the Polars issue and warning, the bug that prompted the omission where there is one, and the rule, and
-teach `step_holding` in `crates/dageist-engine/tests/document/omitted.rs` to build a step that holds it: the test
+teach `step_holding` in `crates/dageist-editor/tests/document/omitted.rs` to build a step that holds it: the test
 there holds each listed form to the walk. Then refresh [the tables](#refresh-the-tables-of-allowed-combinations), the
 [snapshots the host writes](#refresh-the-offers-snapshots) and the public API audit of the engine, and name the rule
 in the view's `RULE_NAMES` in `ui/packages/host/src/contract.ts`.
@@ -626,11 +641,11 @@ combination of the catalogue, as
 [the explanation](explanation.md#which-combinations-polars-allows) describes.
 An engine test makes them again and compares: it fails, naming the file and
 some of the lines that differ, after a change to the catalogue, to the
-generator under `crates/dageist-engine/src/allowed/tests/`, or to Polars. To
+generator under `crates/dageist-editor/src/allowed/tests/`, or to Polars. To
 check them, with the rest of the engine:
 
 ```sh
-cargo test --offline --locked -p dageist-engine
+cargo test --offline --locked -p dageist-editor
 ```
 
 The tables are measured in the profile `measure`, which builds Polars as its release does,
@@ -641,8 +656,8 @@ To write them again, which takes a few seconds to twenty, run the test with the 
 that profile, then build and test again so that the engine embeds the new files:
 
 ```sh
-DAGEIST_REFRESH_TABLES=1 cargo test --offline --locked --profile measure -p dageist-engine allowed::tests::artifacts
-cargo test --offline --locked -p dageist-engine
+DAGEIST_REFRESH_TABLES=1 cargo test --offline --locked --profile measure -p dageist-editor allowed::tests::artifacts
+cargo test --offline --locked -p dageist-editor
 ```
 
 A table that a debug build measures otherwise than `measure` fails the engine's tests there: that
@@ -668,13 +683,13 @@ A rule of how a chain ends, which is about a dtype, also says in
 not refuse it, and `offer` then reports that whether the chain may end is not
 known. A rule about a whole expression, or about the keys of a whole join, such as
 `key-is-elementwise` and `join-key-names-are-not-repeated`, is asked by
-the walk in `crates/dageist-engine/src/document/walk.rs`, which finds what the
+the walk in `crates/dageist-editor/src/document/walk.rs`, which finds what the
 expression holds.
 
 ## Check The Tables Against Polars
 
 The tables are measured one combination at a time. A property target in
-`crates/dageist-engine/fuzz/tests/allowed_fuzz/` makes the combinations they were not
+`crates/dageist-polars/fuzz/tests/allowed_fuzz/` makes the combinations they were not
 measured as and checks them against Polars, as
 [the explanation](explanation.md#what-the-tables-are-checked-against) says. It runs
 with the engine's tests, from a fixed seed, on 1000 cases, with the replay of every kept case,
@@ -682,7 +697,7 @@ which takes seconds. Campaigns run in the profile `measure`, as Polars' release 
 fixed seed and the kept cases are run there too, in the build the tables are measured in:
 
 ```sh
-cargo test --offline --locked --profile measure -p dageist-engine-fuzz --test allowed_fuzz
+cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test allowed_fuzz
 ```
 
 The engine's ordinary tests run the same target in a debug build, a stricter pass: a debug build
@@ -714,7 +729,7 @@ alone, since a case that runs Polars is heavy:
 
 ```sh
 DAGEIST_FUZZ_SEED=7 DAGEIST_FUZZ_CASES=20000 cargo test --offline --locked --profile measure \
-  -p dageist-engine-fuzz --test allowed_fuzz a_campaign -- --ignored --nocapture --test-threads=1 --exact
+  -p dageist-polars-fuzz --test allowed_fuzz a_campaign -- --ignored --nocapture --test-threads=1 --exact
 ```
 
 A campaign draws its methods evenly, so the more methods the catalogue holds, the
@@ -744,7 +759,7 @@ makes a moment is refused, and the refusal names it. A campaign focused on the m
 
 ```sh
 DAGEIST_FUZZ_FOCUS=dt.,replace_strict DAGEIST_FUZZ_SEED=7 DAGEIST_FUZZ_CASES=8000 \
-  cargo test --offline --locked --profile measure -p dageist-engine-fuzz --test allowed_fuzz \
+  cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test allowed_fuzz \
   a_campaign -- --ignored --nocapture --test-threads=1 --exact
 ```
 
@@ -793,7 +808,7 @@ when it starts, so one that is there after a timed run is that run's. A campaign
 than a million cases again, as one focused on very few methods does, ends as insufficient coverage, which it says, and still tells
 what it found. A relative `DAGEIST_FUZZ_KEEP` is
 from the root of the repository, which is where these commands are run, and not from the
-package's directory, `crates/dageist-engine/fuzz`, that the tests run in.
+package's directory, `crates/dageist-polars/fuzz`, that the tests run in.
 
 A timeout that happens while a case that disagrees is being reduced is kept as
 `<seed>-<place>-reduction-timeout.case`, with the case that disagreed kept as it was,
@@ -817,7 +832,7 @@ no `timeout.env` and stops the loop, and is `current.case` in the directory:
       set -a; . "$keep/timeout.env"; set +a
       mv "$keep/timeout.env" "$keep/timeout.env.$(date +%s)"
     fi
-    cargo test --offline --locked --profile measure -p dageist-engine-fuzz --test allowed_fuzz \
+    cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test allowed_fuzz \
       a_campaign -- --ignored --nocapture --test-threads=1 --exact
     [ -f "$keep/timeout.env" ] || break
   done
@@ -835,7 +850,7 @@ status:
 
 ```sh
 DAGEIST_FUZZ_REPLAY=$PWD/target/tmp/allowed-fuzz/<file>.case cargo test --offline --locked \
-  --profile measure -p dageist-engine-fuzz --test allowed_fuzz replay_a_case -- --ignored --nocapture
+  --profile measure -p dageist-polars-fuzz --test allowed_fuzz replay_a_case -- --ignored --nocapture
 ```
 
 It prints the case, what the tables predicted of it and where, what Polars did and
@@ -848,10 +863,10 @@ A disagreement is a finding to settle, not to silence. Read it, run the case in
 Polars by hand, and decide which it is:
 
 - **A defect of the engine** (the offers, the rules, the generator of the
-  tables): write the test that fails for it in `crates/dageist-engine/src/allowed/tests/`
+  tables): write the test that fails for it in `crates/dageist-editor/src/allowed/tests/`
   first, then correct it, refreshing the tables as
   [above](#refresh-the-tables-of-allowed-combinations) if they change. Keep the
-  case as `crates/dageist-engine/fuzz/tests/allowed_fuzz/regressions/fixed-<what>.case`.
+  case as `crates/dageist-polars/fuzz/tests/allowed_fuzz/regressions/fixed-<what>.case`.
   The normal run replays it and expects it to check something.
 - **A part Polars does not evaluate**: the tables refuse a part, and Polars allows
   the step because it never evaluates the part. The target settles it by itself: it
@@ -942,7 +957,7 @@ Polars by hand, and decide which it is:
 - **The asker differing from the engine** (the finding `asker-differs-from-the-engine`
   of the property `asker-agrees-with-engine`, which is no disagreement between the
   tables and Polars): the target asks Polars about a step the walk refuses through
-  `crates/dageist-engine/fuzz/src/ask.rs`, a copy of what the step engine builds, and for a case whose
+  `crates/dageist-polars/fuzz/src/ask.rs`, a copy of what the step engine builds, and for a case whose
   step the walk allows it asks the engine and the asker both and compares whether and where
   Polars refuses it, in what words and the dtype of every expression. The words of a refusal
   of the rows are compared with the values they name left out, and of the schema exactly.
@@ -975,15 +990,15 @@ cell and not one review round later. The
 A grid is built from two layers. The framework's mechanics are `dageist_fuzz::grid`, in
 [`crates/dageist-fuzz/src/grid/`](../crates/dageist-fuzz/src/grid/mod.rs): axes of labelled choices, the
 product of them, the threads that judge every cell, the `Known` lines and the tally. The engine's half is the
-package `dageist-engine-fuzz`, in [`crates/dageist-engine/fuzz/`](../crates/dageist-engine/fuzz/src/lib.rs):
+package `dageist-polars-fuzz`, in [`crates/dageist-polars/fuzz/`](../crates/dageist-polars/fuzz/src/lib.rs):
 the judge of a cell (`judge`), the one table every grid runs on (`world`), the literals at the edges of every
 class (`literals`), every place an expression stands (`places`), and the axes the catalogue and the tables
-give (`axes`). The grids are in `crates/dageist-engine/fuzz/tests/grids/`. A run judges every cell of
+give (`axes`). The grids are in `crates/dageist-polars/fuzz/tests/grids/`. A run judges every cell of
 every grid:
 
 ```sh
-cargo test --offline --locked -p dageist-engine-fuzz --test grids
-cargo test --offline --locked -p dageist-engine-fuzz --test grids literal::
+cargo test --offline --locked -p dageist-polars-fuzz --test grids
+cargo test --offline --locked -p dageist-polars-fuzz --test grids literal::
 ```
 
 The grids of a literal by its role and of a comparison with a literal are asked the rows of every cell as
@@ -991,7 +1006,7 @@ well, where the normal run asks the schema and the rows only where the walk refu
 the normal run, as a campaign is; run them alone:
 
 ```sh
-cargo test --offline --locked -p dageist-engine-fuzz --test grids literal::at_the_rows \
+cargo test --offline --locked -p dageist-polars-fuzz --test grids literal::at_the_rows \
   -- --ignored --nocapture --test-threads 1
 ```
 
@@ -1005,7 +1020,7 @@ to the grid that name axes it lacks. Full runs also check for stale lines and to
 To project every grid on a build:
 
 ```sh
-DAGEIST_GRID_SAMPLE=20000 cargo test --offline --locked -p dageist-engine-fuzz --test grids \
+DAGEIST_GRID_SAMPLE=20000 cargo test --offline --locked -p dageist-polars-fuzz --test grids \
   -- --include-ignored --nocapture --test-threads 1
 ```
 
@@ -1140,7 +1155,7 @@ build into line with the new release:
    in `vendor/polars/Cargo.toml` into the root manifest, and add any new patch
    of a crate dageist builds.
 3. List the features the release builds the `polars` crate with, and set them
-   in [crates/dageist-engine/Cargo.toml](../crates/dageist-engine/Cargo.toml):
+   in [crates/dageist-polars/Cargo.toml](../crates/dageist-polars/Cargo.toml):
 
    ```sh
    cd vendor/polars
@@ -1157,11 +1172,11 @@ build into line with the new release:
    Python.
 5. Check the engine's start-up against the new release. Read
    `vendor/polars/crates/polars-python/src/on_startup.rs` beside the engine's
-   [start-up module](../crates/dageist-engine/src/startup.rs), which lists what it
+   [start-up module](../crates/dageist-polars/src/startup.rs), which lists what it
    does of the release's start-up and what it leaves out, each with its reason.
    A part the release added that does not only connect Polars to Python is done
    in the module, in the release's order, with a test in
-   [startup.rs](../crates/dageist-engine/tests/startup.rs); a part the release
+   [startup.rs](../crates/dageist-polars/tests/startup.rs); a part the release
    changed, moved or removed is changed the same way; and each part left out
    still has a reason in the module, whether it only connects Polars to Python
    or is one of the two that do not.

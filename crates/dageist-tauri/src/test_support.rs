@@ -27,3 +27,12 @@ pub(crate) fn split_block(bytes: &[u8]) -> (Value, &[u8]) {
     let header = serde_json::from_slice(header).expect("a frame's header is JSON");
     (header, &bytes[4 + length..])
 }
+
+/// The adapter that owns native handles shared by the host's fixtures.
+pub(crate) fn fixture_engine() -> &'static std::sync::Arc<dageist_polars::InProcessEngine> {
+    use std::sync::{Arc, LazyLock};
+
+    static ENGINE: LazyLock<Arc<dageist_polars::InProcessEngine>> =
+        LazyLock::new(|| Arc::new(dageist_polars::InProcessEngine::new()));
+    &ENGINE
+}

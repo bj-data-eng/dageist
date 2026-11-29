@@ -23,17 +23,18 @@
 //! `kind_word`, `value_type_word`, `shape_word`, `typed_word`, `literal_word`, `before_word` and
 //! `slot_json`.
 
+use dageist_editor::document::{checked_call, field_expression};
 use std::collections::BTreeSet;
 
-use dageist_catalog::allowed::{Representative, Rule, Shape, Stage};
+use dageist_catalog::allowed::{Representative, Shape};
 use dageist_catalog::{EntryKind, Kind, Shape as ShapeOf, ValueType};
-use dageist_engine::allowed::{After, ConditionState, Literal, Unknown};
-use dageist_engine::catalog::Setting;
-use dageist_engine::document::{Call, Change, Expression, Place, Start, Value as Held, ValueKind};
-use dageist_engine::questions::InProcessEngine;
+use dageist_editor::allowed::{After, ConditionState, Literal, Unknown};
+use dageist_editor::catalog::Setting;
+use dageist_editor::document::ValueKind;
 use dageist_engine_contract::EngineError;
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
+use dageist_engine_contract::{Change, Place, Rule, Stage, Start, Value as Held};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -356,7 +357,7 @@ const fn typed_word(value: &Held) -> Option<&'static str> {
 }
 
 fn held_values() -> Vec<Held> {
-    let field = Expression::field("a").expect("a field");
+    let field = field_expression("a").expect("a field");
     every_variant!(Held;
         Expression => [Held::Expression(field)],
         Columns => [Held::Columns(Vec::new())],
@@ -429,7 +430,7 @@ fn typed_values(questions: QuestionContext<'_>) -> Vec<Value> {
         .into_iter()
         .filter_map(|value| {
             let literal = typed_word(&value)?;
-            Call::new(lit, [("value", value.clone())]).ok()?;
+            checked_call(lit, [("value", value.clone())]).ok()?;
             let dtype = typed_class(&value, questions).expect("the engine classifies the literal");
             Some(json!({
                 "literal": literal,
@@ -842,7 +843,7 @@ fn starts(typed_values: &[Value]) -> Vec<Value> {
 /// Every variant the step editor has to handle, as the view's census test reads it.
 pub(crate) fn census() -> Value {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessEngine, &request);
+    let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let typed_values = typed_values(questions);
     json!({
         "starts": starts(&typed_values),
@@ -865,7 +866,7 @@ pub(crate) fn census() -> Value {
         "stages": plains(&Stage::ALL.map(stage_view)),
         "rules": Rule::ALL
             .iter()
-            .map(|rule| json!({ "name": rule.name(), "statement": rule.statement() }))
+            .map(|rule| json!({ "name": rule.name(), "statement": dageist_catalog::allowed::rule_statement(*rule) }))
             .collect::<Vec<_>>(),
         "notKnown": Unknown::ALL.map(|unknown| json!({ "name": unknown.name(), "because": unknown.to_string() })),
         "outcomes": words(&outcomes(), "status"),

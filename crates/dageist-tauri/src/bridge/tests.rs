@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use dageist_engine::SampleSpec;
+use dageist_engine_contract::SampleSpec;
 use serde_json::{Value, json};
 
 use super::{Bridge, Deadlines, Session, admits, bind, serve, serve_connection};
@@ -548,7 +548,7 @@ fn the_sample_commands_keep_the_open_table_between_requests() {
     let shape = opened.json();
     assert_eq!(
         shape["columns"].as_array().expect("columns").len(),
-        SampleSpec::DOCUMENT_COLUMNS.len() + 4
+        dageist_polars::DOCUMENT_COLUMNS.len() + 4
     );
     assert_eq!(
         shape["columns"][0],
@@ -1167,7 +1167,7 @@ fn serve_edit_latency() {
     let folder = |name| PathBuf::from(std::env::var_os(name).expect("a driver folder"));
     let fixture = folder("DAGEIST_EDIT_MEASURE_FIXTURE");
     let scratch = folder("DAGEIST_EDIT_MEASURE_SCRATCH");
-    let _polars = dageist_engine::PolarsSession::start();
+    let _polars = dageist_polars::PolarsSession::start();
     let (kept, saved) = dageist::workspace::Workspace::create_from_folder(
         &fixture,
         &scratch.join("workspace"),
@@ -1176,11 +1176,7 @@ fn serve_edit_latency() {
     )
     .expect("a disposable copy of the workspace");
     let session = dageist::Session::from_saved(saved, 0).expect("the workspace's documents");
-    let workspace = Workspace::kept(
-        session,
-        kept,
-        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
-    );
+    let workspace = Workspace::kept(session, kept, crate::test_support::fixture_engine().clone());
     let listener = bind(0).expect("an unused loopback port");
     let port = listener.local_addr().expect("the listening address").port();
     let bridge = Bridge::new(

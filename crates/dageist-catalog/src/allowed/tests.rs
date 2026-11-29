@@ -6,13 +6,12 @@ use std::collections::BTreeSet;
 use crate::allowed::context::{Context, Nested, Outer, Position};
 use crate::allowed::dtype::ResultDtype;
 use crate::allowed::dtype::{Representative, dtype_name};
-use crate::allowed::rules::Rule;
+use crate::allowed::rules::{forbids_end, governing, rule_needs_boolean_end, rule_statement};
 use crate::allowed::table::{
-    self, ContextLine, DtypeLine, OptionLine, Outcome, Shape, Stage, Tables, lines,
-    measured_classes,
+    self, ContextLine, DtypeLine, OptionLine, Outcome, Shape, Tables, lines, measured_classes,
 };
 use crate::{self as catalog, Applies, Kind, ParameterDefault};
-use dageist_engine_contract::DocumentDtype;
+use dageist_engine_contract::{DocumentDtype, Rule, Stage};
 
 /// Each line of a table, read and written again, is the line.
 fn round_trips(text: &'static str, name: &str, read: impl Fn(&str) -> Option<String>) {
@@ -210,7 +209,7 @@ fn the_context_table_has_a_line_for_every_entry_that_is_not_a_step_in_every_cont
             // The line names the rules that govern it, as the rules say.
             assert_eq!(
                 cell.rules,
-                Rule::governing(entry.id().as_str(), context),
+                governing(entry.id().as_str(), context),
                 "{} in {context}",
                 entry.id().as_str()
             );
@@ -365,7 +364,7 @@ fn a_method_that_reduces_gives_one_value_and_one_that_runs_gives_many() {
 fn the_named_rules_have_names_that_read_back() {
     for rule in Rule::ALL {
         assert_eq!(Rule::from_name(rule.name()), Some(rule));
-        assert!(!rule.statement().is_empty());
+        assert!(!rule_statement(rule).is_empty());
     }
     assert!(lines(table::OPTIONS, |_| Ok(())).is_ok());
 }
@@ -424,31 +423,28 @@ fn an_end_rule_about_a_dtype_does_not_refuse_what_it_does_not_know() {
     ] {
         let rule = Rule::ALL
             .into_iter()
-            .find(|rule| rule.needs_boolean_end(context))
+            .find(|rule| rule_needs_boolean_end(*rule, context))
             .expect("a rule about the Boolean");
         assert_eq!(
-            Rule::forbids_end(context, Some(&number), Shape::Many, 0),
+            forbids_end(context, Some(&number), Shape::Many, 0),
             Some(rule)
         );
         assert_eq!(
-            Rule::forbids_end(context, Some(&list), Shape::Many, 0),
+            forbids_end(context, Some(&list), Shape::Many, 0),
             Some(rule)
         );
-        assert_eq!(
-            Rule::forbids_end(context, Some(&boolean), Shape::Many, 0),
-            None
-        );
+        assert_eq!(forbids_end(context, Some(&boolean), Shape::Many, 0), None);
         // Not known: a start takes the dtype of a column, and an argument
         // decides what some methods give.
-        assert_eq!(Rule::forbids_end(context, None, Shape::Many, 0), None);
+        assert_eq!(forbids_end(context, None, Shape::Many, 0), None);
     }
     // The rule about how many values is not about a dtype.
     let aggregate = Context::step(Outer::PivotAggregate);
     assert_eq!(
-        Rule::forbids_end(aggregate, None, Shape::Many, 0),
+        forbids_end(aggregate, None, Shape::Many, 0),
         Some(Rule::PivotAggregateGivesOneValue)
     );
-    assert_eq!(Rule::forbids_end(aggregate, None, Shape::One, 0), None);
+    assert_eq!(forbids_end(aggregate, None, Shape::One, 0), None);
 }
 
 #[test]
@@ -465,7 +461,7 @@ fn a_having_predicate_gives_one_value_for_each_group_that_polars_casts_to_a_bool
         "Decimal(10, 2)",
     ] {
         assert_eq!(
-            Rule::forbids_end(having, Some(&value(kept)), Shape::One, 0),
+            forbids_end(having, Some(&value(kept)), Shape::One, 0),
             None,
             "{kept}"
         );
@@ -478,21 +474,21 @@ fn a_having_predicate_gives_one_value_for_each_group_that_polars_casts_to_a_bool
         "Struct(x: Int64, y: String)",
     ] {
         assert_eq!(
-            Rule::forbids_end(having, Some(&value(refused)), Shape::One, 0),
+            forbids_end(having, Some(&value(refused)), Shape::One, 0),
             Some(Rule::HavingCastsToBoolean),
             "{refused}"
         );
     }
     // What is not known is not refused, but the values of a group are a list whatever dtype they
     // have.
-    assert_eq!(Rule::forbids_end(having, None, Shape::One, 0), None);
+    assert_eq!(forbids_end(having, None, Shape::One, 0), None);
     for shape in [Shape::Many, Shape::Counted] {
         assert_eq!(
-            Rule::forbids_end(having, Some(&value("Boolean")), shape, 0),
+            forbids_end(having, Some(&value("Boolean")), shape, 0),
             Some(Rule::HavingGivesOneValue)
         );
         assert_eq!(
-            Rule::forbids_end(having, None, shape, 0),
+            forbids_end(having, None, shape, 0),
             Some(Rule::HavingGivesOneValue)
         );
     }
@@ -500,20 +496,20 @@ fn a_having_predicate_gives_one_value_for_each_group_that_polars_casts_to_a_bool
     // is kept.
     for refused in ["Int64", "Float64", "Null", "Decimal(10, 2)", "String"] {
         assert_eq!(
-            Rule::forbids_end(having, Some(&value(refused)), Shape::One, 1),
+            forbids_end(having, Some(&value(refused)), Shape::One, 1),
             Some(Rule::HavingCastsToBoolean),
             "{refused} beside another"
         );
     }
     assert_eq!(
-        Rule::forbids_end(having, Some(&value("Boolean")), Shape::One, 1),
+        forbids_end(having, Some(&value("Boolean")), Shape::One, 1),
         None
     );
     // An aggregate and a key stand in no such place: they end as a select's item does.
     for outer in [Outer::Aggregate, Outer::GroupKey] {
         let context = Context::step(outer);
         assert_eq!(
-            Rule::forbids_end(context, Some(&value("String")), Shape::Many, 0),
+            forbids_end(context, Some(&value("String")), Shape::Many, 0),
             None
         );
     }

@@ -5,7 +5,7 @@
 //! The documents are written out as the engine reads them, by hand, not made by the reader; the
 //! expected texts are written by hand from the form the crate documents.
 
-use dageist_engine::document::{Cause, Document};
+use dageist_editor::document::{Cause, Document};
 use dageist_text::{Problem, read, write};
 
 /// A call of `entry` given `arguments`, as a document's JSON holds it.

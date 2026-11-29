@@ -10,11 +10,12 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::LazyLock;
 
+use dageist_engine_contract::{Rule, Stage};
+
 use crate::{self as catalog, Applies};
 
 use super::context::Context;
 use super::dtype::{Inner, Representative, ResultDtype, diagnostic_dtype_name};
-use super::rules::Rule;
 
 /// The committed dtype table.
 pub const DTYPES: &str = include_str!("../../../../api/catalogue/dtypes.txt");
@@ -58,33 +59,6 @@ impl Shape {
     #[must_use]
     pub fn from_name(word: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|shape| shape.name() == word)
-    }
-}
-
-/// Where Polars refused a combination.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Stage {
-    /// When it built the plan or worked out its schema, before any data.
-    Schema,
-    /// When it ran on a few rows, though its schema was fine. This is a
-    /// mistake the schema alone does not show.
-    Rows,
-    /// When it ran on a table with no rows, though it ran on rows.
-    Empty,
-}
-
-impl Stage {
-    /// Every stage, in the order Polars meets them.
-    pub const ALL: [Self; 3] = [Self::Schema, Self::Rows, Self::Empty];
-
-    /// The word the tables use.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Schema => "schema",
-            Self::Rows => "rows",
-            Self::Empty => "empty",
-        }
     }
 }
 

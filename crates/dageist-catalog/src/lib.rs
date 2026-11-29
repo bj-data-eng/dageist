@@ -2,6 +2,7 @@
 
 pub mod allowed;
 mod arguments;
+pub mod call;
 pub mod choices;
 mod comparison;
 mod counting;
@@ -56,7 +57,7 @@ pub enum Applies {
     /// A function that makes an expression from its arguments, such as `col`.
     Function,
     /// A link of a `when-then-otherwise` expression: `when`, `then` or
-    /// `otherwise`. It starts, continues or ends a [`Conditional`], and only
+    /// `otherwise`. It starts, continues or ends the condition, and only
     /// `otherwise` gives an expression.
     Condition,
 }

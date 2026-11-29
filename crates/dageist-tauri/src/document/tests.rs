@@ -3,7 +3,7 @@
 //! Every expected value is written out by hand from the documents below and the engine's
 //! document format.
 
-use dageist_engine::document::{Place, Segment};
+use dageist_engine_contract::{Place, Segment};
 use serde_json::{Value, json};
 
 use super::{
@@ -79,7 +79,7 @@ fn place(index: usize, id: &str, path: Value) -> Value {
 fn documents_clone(documents: &Workspace) -> Workspace {
     Workspace::of(
         documents.lock().clone(),
-        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
+        crate::test_support::fixture_engine().clone(),
     )
 }
 
@@ -754,7 +754,7 @@ fn a_place_that_names_no_step_or_names_one_without_its_identifier_is_not_a_reque
 fn an_edit_whose_answer_cannot_be_given_is_not_made() {
     let editor_request = dageist_engine_contract::RequestContext::local();
     let questions = dageist_engine_contract::polars::QuestionContext::new(
-        &dageist_engine::questions::InProcessEngine,
+        crate::test_support::fixture_engine().as_ref(),
         &editor_request,
     );
     // The document is held only once the answer to it has been made, so an answer that fails
@@ -771,7 +771,7 @@ fn an_edit_whose_answer_cannot_be_given_is_not_made() {
             .lock()
             .edit_document(&crate::graph::tests::starting_transform(), 1, |document| {
                 let _edited = request.make(document, questions);
-                Err::<dageist_engine::document::Document, _>(ErrorView::of(
+                Err::<dageist_editor::document::Document, _>(ErrorView::of(
                     ErrorKind::Failed,
                     "the run failed",
                 ))

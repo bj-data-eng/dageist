@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use dageist::{Problem, Session, Workings};
-use dageist_engine::Engine;
+use dageist_engine_contract::Engine;
 use dageist_engine_contract::EngineError;
 use dageist_graph::{
     Body, Edit, File, Fit, Format, Frame, InputKind, InputName, Kind, Name, NodeId, Parameter,
@@ -770,7 +770,7 @@ fn graph_view_of(session: &Session, workings: &Workings) -> GraphView {
         revision: session.graph_revision(),
         layout_revision: session.layout_revision(),
         nodes,
-        parameter_dtypes: dageist_engine::PARAMETER_DTYPES.to_vec(),
+        parameter_dtypes: dageist_engine_contract::PARAMETER_DTYPES.to_vec(),
     }
 }
 

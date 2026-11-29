@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use dageist_engine::document::{Document, ReadError, Refusal};
+use dageist_editor::document::{Document, ReadError, Refusal};
 use dageist_graph::{Edit, EditError, Frame, Graph, Kind, Layout, NodeId, NotInGraph};
 use dageist_workspace::Saved;
 

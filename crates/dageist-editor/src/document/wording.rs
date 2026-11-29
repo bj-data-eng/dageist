@@ -1,0 +1,146 @@
+//! How the engine writes a typed value and the names in a step's summary: a
+//! number as Python writes it, so that a whole float keeps its fraction; text
+//! quoted and escaped; a flag as `True`, `False` or `None`; a dtype as the
+//! attribute of `pl` that Python Polars names it by.
+//!
+//! These are the words of [`Step::summary`](super::Step::summary), of
+//! [`value_python`] and, for a number, of
+//! [`Literal::shown`](crate::allowed::Literal::shown).
+
+use std::fmt::Write as _;
+
+use dageist_engine_contract::{Dtype, TimeUnit};
+
+use dageist_engine_contract::{Expression, Start, Value};
+
+/// `value` as Python writes it where it is not made of other values or an
+/// expression, or `None` where it is. A table is its own name.
+pub fn value_python(value: &Value) -> Option<String> {
+    Some(match value {
+        Value::Columns(names) => match names.as_slice() {
+            [only] => string(only),
+            _ => format!(
+                "[{}]",
+                names
+                    .iter()
+                    .map(|name| string(name))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        },
+        Value::Field(name) => string(name),
+        Value::Integer(number) => number.to_string(),
+        Value::Float(number) => dageist_engine_contract::format_float(*number),
+        Value::String(text)
+        | Value::Choice(text)
+        | Value::Duration(text)
+        | Value::Pattern(text)
+        | Value::Path(text) => string(text),
+        Value::Flag(Some(true)) => "True".to_owned(),
+        Value::Flag(Some(false)) => "False".to_owned(),
+        Value::Flag(None) => "None".to_owned(),
+        Value::TimeZone(Some(zone)) => string(zone),
+        Value::TimeZone(None) => "None".to_owned(),
+        // A dtype of a document is one `dtype_python` writes.
+        Value::Dtype(dtype) => dtype_python(dtype.as_dtype()).unwrap_or_default(),
+        Value::Table(name) => name.clone(),
+        Value::Expression(_) | Value::Pairs(_) | Value::Many(_) => return None,
+    })
+}
+
+/// The name of the column `expression` is, when it is a field and nothing more.
+pub(super) fn field_alone(expression: &Expression) -> Option<&str> {
+    let Start::Call(start) = expression.start() else {
+        return None;
+    };
+    if start.entry_id() != "polars.col" || !expression.links().is_empty() {
+        return None;
+    }
+    let Some(Value::Columns(names)) = start.argument("name") else {
+        return None;
+    };
+    // `more_names` makes it several columns.
+    match (names.as_slice(), start.argument("more_names")) {
+        ([only], None) => Some(only),
+        ([only], Some(Value::Many(more))) if more.is_empty() => Some(only),
+        _ => None,
+    }
+}
+
+/// `text` as a Python string literal in double quotes.
+fn string(text: &str) -> String {
+    let mut written = String::with_capacity(text.len() + 2);
+    written.push('"');
+    for character in text.chars() {
+        match character {
+            '"' => written.push_str("\\\""),
+            '\\' => written.push_str("\\\\"),
+            '\n' => written.push_str("\\n"),
+            '\r' => written.push_str("\\r"),
+            '\t' => written.push_str("\\t"),
+            control if control.is_control() => {
+                let _ = write!(written, "\\x{:02x}", u32::from(control));
+            }
+            other => written.push(other),
+        }
+    }
+    written.push('"');
+    written
+}
+
+/// `dtype` as Python Polars names it, written from its structure: each dtype is an
+/// attribute of `pl`, and a parameter is by name, as in
+/// `pl.Datetime(time_unit='us', time_zone=None)` and `pl.List(pl.Int64)`. It is
+/// `None` for a dtype Python Polars has no one name for, such as a decimal, a
+/// struct or binary.
+fn dtype_python(dtype: &Dtype) -> Option<String> {
+    let simple = match dtype {
+        Dtype::Boolean => "Boolean",
+        Dtype::Date => "Date",
+        Dtype::Time => "Time",
+        Dtype::Null => "Null",
+        Dtype::String => "String",
+        Dtype::Float16 => "Float16",
+        Dtype::Float32 => "Float32",
+        Dtype::Float64 => "Float64",
+        Dtype::Int8 => "Int8",
+        Dtype::Int16 => "Int16",
+        Dtype::Int32 => "Int32",
+        Dtype::Int64 => "Int64",
+        Dtype::Int128 => "Int128",
+        Dtype::UInt8 => "UInt8",
+        Dtype::UInt16 => "UInt16",
+        Dtype::UInt32 => "UInt32",
+        Dtype::UInt64 => "UInt64",
+        Dtype::UInt128 => "UInt128",
+        Dtype::Datetime(unit, zone) => {
+            let zone = zone.as_ref().map_or_else(
+                || "None".to_owned(),
+                |zone| {
+                    format!(
+                        "'{}'",
+                        zone.to_string().replace('\\', "\\\\").replace('\'', "\\'")
+                    )
+                },
+            );
+            return Some(format!(
+                "pl.Datetime(time_unit='{}', time_zone={zone})",
+                time_unit(*unit)
+            ));
+        }
+        Dtype::Duration(unit) => {
+            return Some(format!("pl.Duration(time_unit='{}')", time_unit(*unit)));
+        }
+        Dtype::List(inner) => return Some(format!("pl.List({})", dtype_python(inner)?)),
+        _ => return None,
+    };
+    Some(format!("pl.{simple}"))
+}
+
+const fn time_unit(unit: TimeUnit) -> &'static str {
+    match unit {
+        TimeUnit::Nanoseconds => "ns",
+        TimeUnit::Microseconds => "us",
+        TimeUnit::Milliseconds => "ms",
+    }
+}

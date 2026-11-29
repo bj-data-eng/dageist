@@ -13,10 +13,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::Path;
 
-use dageist_engine::document::{ColumnDescription, EngineContext, Inputs, Report, RunError};
-use dageist_engine::{Engine, Frame};
+use dageist_editor::document::{Report, RunError};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QueryError;
+use dageist_engine_contract::{ColumnDescription, Engine, EngineContext, Frame, Inputs};
 use dageist_engine_contract::{EngineError, FileFormat};
 use dageist_graph::{Body, Format, Gap, InputName, NodeId, ParameterName, Reference, Slot};
 

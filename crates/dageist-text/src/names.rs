@@ -8,8 +8,13 @@
 
 use std::collections::{HashMap, HashSet};
 
-use dageist_catalog::{Entry, LeftOut};
+use dageist_catalog::{Entry, LeftOut, entry};
+use dageist_engine_contract::Call;
 use dageist_syntax::KEYWORDS;
+
+pub(crate) fn entry_of(call: &Call) -> &'static Entry {
+    entry(call.entry_id()).expect("a validated document call has a catalogue entry")
+}
 
 /// The table the steps run on, which the text starts from.
 pub(crate) const FRAME: &str = "lf";

@@ -3,8 +3,9 @@
 
 use dageist_catalog::allowed::Outer;
 use dageist_catalog::{Applies, EntryKind};
-use dageist_engine::catalog::StepFrame;
-use dageist_engine::document::{Document, Place, Segment};
+use dageist_editor::catalog::StepFrame;
+use dageist_editor::document::Document;
+use dageist_engine_contract::{Place, Segment};
 
 use super::Case;
 use super::arguments::{give, sample_for, with_required};

@@ -1,12 +1,14 @@
 //! The documents of chains: each entry that stands in an expression, at each kind of place it
 //! stands at, and each kind of start.
 
+use dageist_editor::document::{checked_expression, field_start};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use dageist_catalog::Applies;
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_engine::allowed::{self, After, Place as OfferPlace};
-use dageist_engine::document::{Document, Expression, Place, Segment, Start, Value};
+use dageist_editor::allowed::{self, After, Place as OfferPlace};
+use dageist_editor::document::Document;
+use dageist_engine_contract::{Expression, Place, Segment, Start, Value};
 
 use super::Case;
 use super::documents::{StartPlan, call, field, filled, host_in, source_of, with_link, with_start};
@@ -351,7 +353,7 @@ fn fold_parameters(
     for (index, (id, _)) in made.links.iter().enumerate() {
         let link = at
             .clone()
-            .then(dageist_engine::document::Segment::Link(index));
+            .then(dageist_engine_contract::Segment::Link(index));
         let candidate = with_all_parameters(&document, &link, outer);
         if allowed_links(&candidate, made) == allowed_before && outcome_word(&candidate) == outcome
         {
@@ -371,14 +373,14 @@ pub(super) fn outcome_word(document: &Document) -> String {
     match reported
         .steps()
         .first()
-        .map(dageist_engine::document::StepReport::outcome)
+        .map(dageist_editor::document::StepReport::outcome)
     {
-        Some(dageist_engine::document::Outcome::Valid { .. }) => "valid".to_owned(),
-        Some(dageist_engine::document::Outcome::Refused(refusal)) => {
+        Some(dageist_editor::document::Outcome::Valid { .. }) => "valid".to_owned(),
+        Some(dageist_editor::document::Outcome::Refused(refusal)) => {
             format!("refused {:?}", std::mem::discriminant(refusal.cause()))
         }
-        Some(dageist_engine::document::Outcome::Incomplete { .. }) => "incomplete".to_owned(),
-        Some(dageist_engine::document::Outcome::NotRun { .. }) | None => "not run".to_owned(),
+        Some(dageist_editor::document::Outcome::Incomplete { .. }) => "incomplete".to_owned(),
+        Some(dageist_editor::document::Outcome::NotRun { .. }) | None => "not run".to_owned(),
     }
 }
 
@@ -400,10 +402,10 @@ fn standings(document: &Document, made: &Made) -> Vec<(Option<Shape>, bool)> {
             let standing = walked.and_then(|walked| walked.calls().get(at + 1));
             (
                 standing
-                    .and_then(dageist_engine::document::Standing::follows)
+                    .and_then(dageist_editor::document::Standing::follows)
                     .and_then(shape_of),
                 standing
-                    .and_then(dageist_engine::document::Standing::verdict)
+                    .and_then(dageist_editor::document::Standing::verdict)
                     .is_some_and(allowed::Verdict::is_allowed),
             )
         })
@@ -448,7 +450,7 @@ pub(super) fn start_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let starts: Vec<(&str, Start, After)> = vec![
         (
             "a field",
-            Start::field(super::source::column_of(Representative::Int64)).expect("a field"),
+            field_start(super::source::column_of(Representative::Int64)).expect("a field"),
             After::Value {
                 dtype: Representative::Int64,
                 shape: Shape::Many,
@@ -550,7 +552,7 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
     let tests = || Value::Many(vec![field(&boolean)]);
     let when = |id: &str| call(id, vec![("predicates", tests())]);
     let value = |id: &str| call(id, vec![("statement", field(&whole))]);
-    let long = Expression::new(
+    let long = checked_expression(
         Start::Call(when("polars.when")),
         vec![
             value("When.then"),
@@ -562,7 +564,7 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
         ],
     )
     .expect("a condition with every link");
-    let short = Expression::new(
+    let short = checked_expression(
         Start::Call(when("polars.when")),
         vec![value("When.then"), value("Then.otherwise")],
     )
@@ -581,7 +583,7 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
             Outer::Select,
         );
         for (at, link) in long.links().iter().enumerate() {
-            if link.entry().id().as_str().ends_with(".when") {
+            if link.entry_id().ends_with(".when") {
                 document = with_all_parameters(
                     &document,
                     &hosted.at.clone().then(Segment::Link(at)),
@@ -780,9 +782,7 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
             Applies::Function | Applies::Condition => {
                 let hosted = host_in(Context::step(Outer::Select), Representative::Int64);
                 let start = match id {
-                    "polars.col" => {
-                        Start::field(column_of(Representative::Int64)).expect("a field")
-                    }
+                    "polars.col" => field_start(column_of(Representative::Int64)).expect("a field"),
                     "polars.lit" => typed(Value::Integer(12)),
                     _ => {
                         let Some(context) = first_start(planner.grid, number) else {

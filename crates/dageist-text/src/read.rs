@@ -3,11 +3,11 @@
 use std::str::FromStr;
 
 use dageist_catalog::{Applies, Entry, EntryKind, Kind, Parameter, Shape, ValueType, Variadic};
-use dageist_engine::allowed::Literal as Typed;
-use dageist_engine::document::{
-    Call, Document, Expression, Refusal, Segment, Start, Step, StepId, Value,
+use dageist_editor::allowed::Literal as Typed;
+use dageist_editor::document::{
+    Document, Refusal, Step, checked_call, checked_expression, value_from_literal,
 };
-use dageist_engine_contract::DocumentDtype;
+use dageist_engine_contract::{Call, DocumentDtype, Expression, Segment, Start, StepId, Value};
 use dageist_syntax::{
     Argument, ArgumentKind, Chain, Comment, Expr, ExprKind, Link, LiteralValue, Span,
 };
@@ -93,7 +93,7 @@ pub fn read(text: &str) -> Result<Document, ReadError> {
     }
     let stems: Vec<&str> = made
         .iter()
-        .map(|(step, _, _)| names::stem(step.call().entry()))
+        .map(|(step, _, _)| names::stem(names::entry_of(step.call())))
         .collect();
     let given: Vec<Option<&str>> = made
         .iter()
@@ -406,7 +406,7 @@ fn bind(
                     gathered.span = gathered.span.to(argument.span);
                 } else {
                     // The catalogue's refusal of a parameter the entry does not have.
-                    let refusal = Call::new(entry, [(keyword.as_str(), Value::Flag(None))])
+                    let refusal = checked_call(entry, [(keyword.as_str(), Value::Flag(None))])
                         .err()
                         .map_or(
                             Problem::UnknownName(format!("{keyword}=")),
@@ -470,7 +470,7 @@ fn bind(
         name,
         parameters: parameter_spans,
     };
-    match Call::new(entry, given) {
+    match checked_call(entry, given) {
         Ok(call) => Ok((call, spans)),
         Err(refusal) => Err(refused(spans.locate(refusal.place().path()), refusal)),
     }
@@ -632,7 +632,7 @@ fn free(name: &str, span: Span) -> Result<String, ReadError> {
     }
 }
 
-/// The value a literal is, as a parameter of `kind` takes it: through [`Value::from_literal`],
+/// The value a literal is, as a parameter of `kind` takes it: through [`value_from_literal`],
 /// as the editor makes a typed value.
 fn literal_value(kind: Kind, value: &LiteralValue, written: &Expr) -> Result<Value, ReadError> {
     Ok(match value {
@@ -640,18 +640,18 @@ fn literal_value(kind: Kind, value: &LiteralValue, written: &Expr) -> Result<Val
             let number = i64::from_str(digits).map_err(|_| {
                 ReadError::new(written.span, Problem::NumberOutOfRange(digits.clone()))
             })?;
-            Value::from_literal(&Typed::Integer(number), kind)
+            value_from_literal(&Typed::Integer(number), kind)
         }
         LiteralValue::Float(digits) => {
             // The syntax gives a float's digits as Rust reads them; one too large is infinite,
             // which the catalogue refuses.
             let number = f64::from_str(digits).unwrap_or(f64::NAN);
-            Value::from_literal(&Typed::Float(number), kind)
+            value_from_literal(&Typed::Float(number), kind)
         }
         LiteralValue::String(text) => match kind {
             Kind::Column => Value::Columns(vec![text.clone()]),
             Kind::Choice(_) => Value::Choice(text.clone()),
-            _ => Value::from_literal(&Typed::String(text.clone()), kind),
+            _ => value_from_literal(&Typed::String(text.clone()), kind),
         },
         LiteralValue::True => Value::Flag(Some(true)),
         LiteralValue::False => Value::Flag(Some(false)),
@@ -698,9 +698,9 @@ fn literal_expression(
         ReadError::new(written.span, Problem::UnknownName(format!("{POLARS}.lit")))
     })?;
     let value = literal_value(Kind::Value(ValueType::Any), value, written)?;
-    let call =
-        Call::new(entry, [("value", value)]).map_err(|refusal| refused(written.span, refusal))?;
-    let expression = Expression::new(Start::Call(call), Vec::new())
+    let call = checked_call(entry, [("value", value)])
+        .map_err(|refusal| refused(written.span, refusal))?;
+    let expression = checked_expression(Start::Call(call), Vec::new())
         .map_err(|refusal| refused(written.span, refusal))?;
     Ok((
         expression,
@@ -766,7 +766,7 @@ fn chain_expression(chain: &Chain) -> Result<(Expression, ExpressionSpans), Read
         start: start_spans,
         links: link_spans,
     };
-    match Expression::new(start, links) {
+    match checked_expression(start, links) {
         Ok(expression) => Ok((expression, spans)),
         Err(refusal) => Err(refused(spans.locate(refusal.place().path()), refusal)),
     }
