@@ -11,11 +11,11 @@ use super::local::offer;
 
 use polars::prelude::{DataFrame, DataType, IntoLazy, NamedFrom, Series};
 
-use crate::allowed::{After, Chosen, Place};
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::table::Shape;
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_catalog::{Applies, Entry, Kind, Shape as ParameterShape};
+use dageist_editor::allowed::{After, Chosen, Place};
 use dageist_polars::catalog::Argument;
 
 use super::build::{

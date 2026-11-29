@@ -608,7 +608,7 @@ the tables, the offers and a run of a document read before they ask Polars, and 
 runs the combination in a process of its own to show it.
 A new step of a table also needs what a new step starts with, in `start_step` in
 `crates/dageist-editor/src/catalog/starting.rs`, and, where it has a flag or a choice, what the generator
-of the option table gives it to run on, in `option_step` under `crates/dageist-editor/src/allowed/tests/`.
+of the option table gives it to run on, in `option_step` under `crates/dageist-polars/fuzz/tests/tables/`.
 A step that holds no expression is drawn for itself by the fuzz target, where it is listed among the
 `Plain` steps of `allowed_fuzz/generate.rs` with the arguments Polars takes of it.
 A call of a group by, which follows `group_by` in [a step that groups](explanation.md#the-step-that-groups),
@@ -639,13 +639,12 @@ The files `counts.txt`, `dtypes.txt`, `contexts.txt` and `options.txt` in
 [api/catalogue/](../api/catalogue/dtypes.txt) hold what Polars does with every
 combination of the catalogue, as
 [the explanation](explanation.md#which-combinations-polars-allows) describes.
-An engine test makes them again and compares: it fails, naming the file and
-some of the lines that differ, after a change to the catalogue, to the
-generator under `crates/dageist-editor/src/allowed/tests/`, or to Polars. To
-check them, with the rest of the engine:
+The `tables` target makes them again. A comparison failure names the changed
+file and some of the differing lines. The generator lives under
+`crates/dageist-polars/fuzz/tests/tables/`.
 
 ```sh
-cargo test --offline --locked -p dageist-editor
+cargo test --offline --locked -p dageist-polars-fuzz --test tables
 ```
 
 The tables are measured in the profile `measure`, which builds Polars as its release does,
@@ -656,8 +655,8 @@ To write them again, which takes a few seconds to twenty, run the test with the 
 that profile, then build and test again so that the engine embeds the new files:
 
 ```sh
-DAGEIST_REFRESH_TABLES=1 cargo test --offline --locked --profile measure -p dageist-editor allowed::tests::artifacts
-cargo test --offline --locked -p dageist-editor
+DAGEIST_REFRESH_TABLES=1 cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test tables allowed::tests::artifacts
+cargo test --offline --locked -p dageist-polars-fuzz --test tables
 ```
 
 A table that a debug build measures otherwise than `measure` fails the engine's tests there: that
@@ -862,9 +861,9 @@ directory.
 A disagreement is a finding to settle, not to silence. Read it, run the case in
 Polars by hand, and decide which it is:
 
-- **A defect of the engine** (the offers, the rules, the generator of the
-  tables): write the test that fails for it in `crates/dageist-editor/src/allowed/tests/`
-  first, then correct it, refreshing the tables as
+- **A defect of the engine.** Write the failing test with the code it judges.
+  The editor owns offers, the catalogue owns rules, and the native harness
+  owns the table generator and Polars controls. Refresh the tables as
   [above](#refresh-the-tables-of-allowed-combinations) if they change. Keep the
   case as `crates/dageist-polars/fuzz/tests/allowed_fuzz/regressions/fixed-<what>.case`.
   The normal run replays it and expects it to check something.

@@ -5813,8 +5813,8 @@ fn holds_a_replacement_of_columns(expression: &Expression) -> bool {
 mod input_facts_tests {
     use std::cell::RefCell;
 
+    use crate::test_questions::FixtureQuestions;
     use dageist_engine_contract::{RequestContext, StepId};
-    use dageist_polars::InProcessEngine;
 
     use super::*;
 
@@ -5839,7 +5839,7 @@ mod input_facts_tests {
             requested: RefCell::new(Vec::new()),
         };
         let request = RequestContext::local();
-        let engine = InProcessEngine::new();
+        let engine = FixtureQuestions::default();
         let questions = QuestionContext::new(&engine, &request);
         let schema = Schema::default();
 

@@ -1,21 +1,124 @@
 //! Exercises the typed dispatchers with an argument map that audits each name they read.
 
-use dageist_polars::polars_types::polars_example_dtype;
-
 use std::collections::BTreeSet;
 
 use polars::lazy::frame::LazyGroupBy;
-use polars::prelude::{DataType, IntoLazy, TimeUnit, lit, when};
+use polars::prelude::{
+    DataFrame, DataType, Expr, IntoLazy, IntoSeries, LazyFrame, ListChunked, NamedFrom, Series,
+    StructChunked, TimeUnit, lit, when,
+};
 
+use crate::catalog::{Argument, Arguments, Build, Conditional};
+use crate::polars_types::polars_example_dtype;
 use dageist_catalog::allowed::{Inner, Representative};
 use dageist_catalog::{
     Dtypes, Entry, EntryId, Kind, Parameter, ParameterDefault, Role, Shape, ValueType,
 };
 use dageist_engine_contract::BuildError;
-use dageist_polars::catalog::{Argument, Arguments, Build, Conditional};
 
-use super::build::{PATTERN, builder_for, column, expression, expressions, flag, integer};
-use super::sample::{Frames, series};
+use super::build::{builder_for, expression_arg as expression, function, many};
+
+const PATTERN: &str = "(?<g>a)";
+
+/// The three-row builder specimens, with the same nulls and grouping/join keys as the census.
+struct Frames {
+    left: LazyFrame,
+    other: LazyFrame,
+    on_g: DataFrame,
+}
+
+impl Frames {
+    fn new() -> Self {
+        let side = |[a, b, f, k, g, h]: [&str; 6]| {
+            DataFrame::new(
+                3,
+                vec![
+                    ints(a).into(),
+                    ints(b).into(),
+                    Series::new(f.into(), [Some(true), Some(false), Some(true)]).into(),
+                    Series::new(k.into(), [1_i64, 1, 2]).into(),
+                    Series::new(g.into(), ["x", "y", "x"]).into(),
+                    Series::new(h.into(), ["x", "x", "y"]).into(),
+                    Series::full_null("key".into(), 3, &DataType::Int64).into(),
+                    Series::new("u".into(), [1_i64, 2, 3]).into(),
+                ],
+            )
+            .expect("columns of three rows")
+            .lazy()
+        };
+        Self {
+            left: side(["a", "b", "f", "k", "g", "h"]),
+            other: side(["ra", "rb", "rf", "rk", "rg", "rh"]),
+            on_g: DataFrame::new(2, vec![Series::new("g".into(), ["x", "y"]).into()])
+                .expect("a column of two rows"),
+        }
+    }
+}
+
+fn ints(name: &str) -> Series {
+    Series::new(name.into(), [Some(1_i64), None, Some(3)])
+}
+
+fn integer_list(name: &str, rows: [Option<&[i64]>; 3]) -> Series {
+    ListChunked::from_iter(
+        rows.into_iter()
+            .map(|row| row.map(|row| Series::new("".into(), row))),
+    )
+    .into_series()
+    .with_name(name.into())
+}
+
+fn series(dtype: Representative, name: &str) -> Series {
+    match dtype {
+        Representative::String => Series::new(name.into(), [Some("1d"), None, Some("2d")]),
+        Representative::Boolean => Series::new(name.into(), [Some(true), None, Some(false)]),
+        Representative::List(Inner::Int64) => integer_list(name, [Some(&[1, 2]), None, Some(&[3])]),
+        Representative::Array(Inner::Int64) => {
+            integer_list(name, [Some(&[1, 2]), None, Some(&[3, 4])])
+                .cast(&polars_example_dtype(dtype))
+                .expect("lists of two cast to an array of two")
+        }
+        Representative::Struct => StructChunked::from_series(
+            name.into(),
+            3,
+            [
+                ints("x"),
+                Series::new("y".into(), [Some("a"), None, Some("c")]),
+            ]
+            .iter(),
+        )
+        .expect("two columns of three rows make a struct")
+        .into_series(),
+        other => ints(name)
+            .cast(&polars_example_dtype(other))
+            .unwrap_or_else(|error| panic!("whole numbers cast to {other}: {error}")),
+    }
+}
+
+fn function_of(id: &str, given: impl IntoIterator<Item = (&'static str, Argument)>) -> Expr {
+    let entry = dageist_catalog::entry(id).expect("a function entry");
+    let args = Arguments::for_entry(entry, given).expect("valid function arguments");
+    function(id, &args).expect("the function builds")
+}
+
+fn column(name: &str) -> Expr {
+    function_of(
+        "polars.col",
+        [("name", Argument::Columns(vec![name.to_owned()]))],
+    )
+}
+
+fn integer(value: i64) -> Expr {
+    function_of("polars.lit", [("value", Argument::Integer(value))])
+}
+
+fn flag(value: bool) -> Expr {
+    function_of("polars.lit", [("value", Argument::Flag(Some(value)))])
+}
+
+fn expressions(exprs: Vec<Expr>) -> Argument {
+    many(exprs.into_iter().map(expression).collect())
+}
 
 type Given = Vec<(&'static str, Argument)>;
 
@@ -46,7 +149,7 @@ fn specimen(entry: &Entry, name: &str, kind: Kind, frames: &Frames) -> Argument 
             }
             (_, "year") => integer(2024),
             (_, "month" | "day") => integer(1),
-            ("LazyFrame.pivot", "aggregate_function") => super::build::element().sum(),
+            ("LazyFrame.pivot", "aggregate_function") => function_of("polars.element", []).sum(),
             ("polars.date_range", "start" | "end") => integer(1).cast(DataType::Date),
             ("polars.datetime_range", "start" | "end") => {
                 integer(1).cast(DataType::Datetime(TimeUnit::Microseconds, None))
@@ -96,7 +199,7 @@ fn specimen(entry: &Entry, name: &str, kind: Kind, frames: &Frames) -> Argument 
         Kind::Pattern => Argument::Pattern(PATTERN.to_owned()),
         Kind::TimeZone => Argument::TimeZone(Some("UTC".to_owned())),
         Kind::Table if name == "on_columns" => Argument::Table(frames.on_g.clone().lazy()),
-        Kind::Table => Argument::Table(frames.other(false)),
+        Kind::Table => Argument::Table(frames.other.clone()),
         Kind::Path => panic!("{id}.{name} needs a test path"),
         Kind::Pairs(key, value) => Argument::Pairs(vec![(
             specimen(entry, name, *key, frames),
@@ -187,7 +290,7 @@ fn with_option(
 }
 
 fn group(frames: &Frames) -> LazyGroupBy {
-    frames.left(false).group_by([column("k")])
+    frames.left.clone().group_by([column("k")])
 }
 
 fn condition_before(id: &str) -> Conditional {
@@ -218,8 +321,8 @@ fn invoke(
             let receiver = lit(series(representative(entry.accepts()), "receiver"));
             build(receiver, &arguments).map(drop)
         }
-        Build::Frame(build) => build(frames.left(false), &arguments).map(drop),
-        Build::Grouping(build) => build(frames.left(false), &arguments).map(drop),
+        Build::Frame(build) => build(frames.left.clone(), &arguments).map(drop),
+        Build::Grouping(build) => build(frames.left.clone(), &arguments).map(drop),
         Build::GroupedStep(build) => build(group(frames), &arguments).map(drop),
         Build::GroupedEnd(build) => build(group(frames), &arguments).map(drop),
         Build::Function(build) => build(&arguments).map(drop),
@@ -250,12 +353,8 @@ fn expect_option(entry: &Entry, name: &str, value: &Argument, result: Result<(),
 
 #[test]
 fn every_builder_reads_only_its_declared_arguments() {
-    let _session = dageist_polars::PolarsSession::start();
-    let frames = Frames::new(
-        Representative::Int64,
-        Representative::Int64,
-        &DataType::Int64,
-    );
+    let _session = crate::PolarsSession::start();
+    let frames = Frames::new();
     let mut invoked = BTreeSet::new();
     for entry in dageist_catalog::entries() {
         let build = builder_for(entry);

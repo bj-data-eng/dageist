@@ -4,7 +4,6 @@
 use dageist_catalog::{Applies, entry};
 use dageist_editor::document::{Cause, Document, ReadError, Refusal, SyntaxProblem, checked_call};
 use dageist_engine_contract::{BuildError, DtypeError, Expression, Segment, Value};
-use dageist_polars::catalog::{Argument, Arguments};
 use serde_json::{Value as Json, json};
 
 use crate::support::{call, chain, col_call, document, field, field_then, many, named, step, text};
@@ -819,10 +818,6 @@ fn structural_argument_errors_precede_nonfinite_values() {
         Cause::Arguments(BuildError::UnknownParameter { parameter }) if parameter == "extra"
     ));
     assert_eq!(refusal.place().path(), [parameter("extra")]);
-
-    let arguments =
-        Arguments::for_entry(lit, [("value", Argument::Float(f64::NAN))]).expect("native float");
-    assert!(matches!(arguments.get("value"), Some(Argument::Float(value)) if value.is_nan()));
 }
 
 #[test]

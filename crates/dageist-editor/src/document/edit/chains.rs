@@ -250,11 +250,11 @@ fn link_of(link: &Place) -> Result<(Place, usize), EditError> {
 mod tests {
     use super::super::super::model::{Step, checked_call, field_expression};
     use crate::allowed::After;
+    use crate::test_questions::FixtureQuestions;
     use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
     use dageist_catalog::entry;
     use dageist_engine_contract::RequestContext;
     use dageist_engine_contract::StepId;
-    use dageist_polars::InProcessEngine;
 
     use super::*;
 
@@ -287,7 +287,7 @@ mod tests {
         );
         let request = RequestContext::local();
         request.cancel();
-        let engine = InProcessEngine::new();
+        let engine = FixtureQuestions::default();
         let questions = QuestionContext::new(&engine, &request);
 
         let error = document

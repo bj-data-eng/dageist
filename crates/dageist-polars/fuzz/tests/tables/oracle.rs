@@ -2,16 +2,13 @@
 //! Polars itself does when the calls are made straight on its API, not
 //! through the catalogue or the generator's helpers.
 
-use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, LazyFrame};
+use polars::prelude::{DataFrame, DataType, IntoLazy, LazyFrame};
 
-use dageist_catalog::allowed::Representative;
 use dageist_engine_contract::Stage;
-
-use super::sample::Frames;
 
 /// What Polars did with a plan on the sample tables.
 #[derive(Debug, PartialEq)]
-pub(super) enum Seen {
+pub(crate) enum Seen {
     /// The schema resolved, the rows ran and so did an empty table: the
     /// dtype of the one column.
     Ran(DataType),
@@ -21,7 +18,7 @@ pub(super) enum Seen {
 
 /// Runs `plan` as Polars does: the schema, then three rows, then none. A
 /// panic of Polars is its refusing the rows.
-pub(super) fn see(
+pub(crate) fn see(
     rows: &DataFrame,
     empty: &DataFrame,
     plan: impl Fn(LazyFrame) -> LazyFrame,
@@ -49,13 +46,4 @@ fn seen(rows: &DataFrame, empty: &DataFrame, plan: &dyn Fn(LazyFrame) -> LazyFra
             .map(|(_, dtype)| dtype.clone())
             .expect("a column"),
     )
-}
-
-/// `expr` selected on a table whose column `a` has the dtype `receiver` and
-/// whose column `b` has the dtype `argument`.
-pub(super) fn selected(receiver: Representative, argument: Representative, expr: Expr) -> Seen {
-    let frames = Frames::new(receiver, argument, &DataType::Int64);
-    see(&frames.rows, &frames.empty, |frame| {
-        frame.select([expr.clone()])
-    })
 }

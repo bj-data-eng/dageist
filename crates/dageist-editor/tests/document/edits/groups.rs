@@ -226,9 +226,8 @@ fn a_step_that_does_not_group_takes_no_call_of_a_group_by() {
 
 #[test]
 fn every_call_of_a_group_by_is_put_in_and_reads_back_as_the_document_it_made() {
-    use dageist_catalog::Applies;
+    use dageist_catalog::{Applies, EntryKind};
     use dageist_editor::document::Document;
-    use dageist_polars::catalog::Build;
     let base = read(vec![grouping(
         "g",
         by_k(),
@@ -241,10 +240,8 @@ fn every_call_of_a_group_by_is_put_in_and_reads_back_as_the_document_it_made() {
         .filter(|entry| entry.applies() == Applies::Grouped)
     {
         let id = entry.id().as_str();
-        let edited = match dageist_polars::catalog::builder(&entry.id())
-            .expect("catalogue entry has a builder")
-        {
-            Build::GroupedStep(_) => base.insert_group_call(&step_at(0, "g"), 0, id),
+        let edited = match entry.kind() {
+            EntryKind::GroupedStep => base.insert_group_call(&step_at(0, "g"), 0, id),
             _ => base.swap_group_call(&finishing, id),
         }
         .unwrap_or_else(|error| panic!("{id}: {error}"));

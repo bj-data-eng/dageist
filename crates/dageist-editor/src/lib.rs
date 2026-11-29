@@ -5,4 +5,5 @@ pub mod catalog;
 pub mod document;
 
 #[cfg(test)]
-dageist_polars::declare_polars_allocator!();
+#[path = "../../../tests/support/editor_questions.rs"]
+mod test_questions;

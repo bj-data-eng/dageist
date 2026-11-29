@@ -19,10 +19,10 @@ const REFRESH: &str = "DAGEIST_REFRESH_TABLES";
 
 /// The command that writes the tables again, in the profile that builds Polars as its release does.
 const REFRESH_COMMAND: &str = "DAGEIST_REFRESH_TABLES=1 cargo test --offline --locked --profile measure \
-     -p dageist-editor allowed::tests::artifacts";
+     -p dageist-polars-fuzz --test tables allowed::tests::artifacts";
 
 fn root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
 /// The release `vendor/polars` is pinned to.

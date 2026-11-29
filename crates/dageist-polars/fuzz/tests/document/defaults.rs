@@ -1,0 +1,67 @@
+//! Default places carried by native step reports.
+
+use crate::support::{RequestContext, document, engine_context, field, fixture_engine, many, step};
+use dageist_editor::document::Document;
+use dageist_engine_contract::{Inputs, Place, Segment};
+use polars::prelude::*;
+use serde_json::{Value as Json, json};
+
+fn read(steps: Vec<Json>) -> Document {
+    Document::read(&document(steps)).expect("a document")
+}
+
+fn words(place: &Place) -> String {
+    place
+        .path()
+        .iter()
+        .map(|segment| match segment {
+            Segment::Parameter(name) => name.clone(),
+            Segment::Item(at) => format!("item {at}"),
+            Segment::Key(at) => format!("key {at}"),
+            Segment::Value(at) => format!("value {at}"),
+            Segment::Start => "start".to_owned(),
+            Segment::Link(at) => format!("link {at}"),
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+fn flag(value: bool) -> Json {
+    json!({ "flag": value })
+}
+
+#[test]
+fn a_step_report_carries_the_places_whether_or_not_the_step_ran() {
+    let sort = |id: &str, by: &str| {
+        step(
+            id,
+            "LazyFrame.sort",
+            json!({ "by": many(vec![field(by)]), "descending": flag(false) }),
+        )
+    };
+    let document = read(vec![sort("first", "a"), sort("second", "missing")]);
+    let source = df!("a" => [1_i64, 2]).expect("a table").lazy();
+    let report = document
+        .run_frame(
+            &Inputs::new(),
+            &fixture_engine().frame_from_lazy(source),
+            engine_context(&RequestContext::local()),
+        )
+        .expect("a report");
+    let [first, second] = report.steps() else {
+        panic!("two steps");
+    };
+    assert!(first.schema().is_some());
+    // Polars refuses the column the second step names, and its places are still given.
+    assert!(second.schema().is_none());
+    for (index, (reported, id)) in [(first, "first"), (second, "second")]
+        .into_iter()
+        .enumerate()
+    {
+        let places = reported.at_default();
+        assert_eq!(places.len(), 1);
+        assert_eq!(places[0].step_id().map(|step| step.as_str()), Some(id));
+        assert_eq!(places[0].step_index(), Some(index));
+        assert_eq!(words(&places[0]), "descending");
+    }
+}

@@ -9,7 +9,7 @@ use crate::questions::check_pattern;
 use dageist_catalog::{ArgumentValue, ArgumentView, Entry, validate_argument};
 use dageist_engine_contract::BuildError;
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 use dageist_catalog::Parameter;
 
 use super::timezone::check_time_zone;
@@ -90,14 +90,13 @@ impl ArgumentValue for Argument {
 #[derive(Clone, Default)]
 pub struct Arguments {
     given: BTreeMap<&'static str, Argument>,
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     declared: Option<(super::EntryId, &'static [Parameter])>,
 }
 
 impl Arguments {
-    #[cfg(any(test, feature = "test-support"))]
-    #[doc(hidden)]
-    pub fn audit_lookups(mut self, entry: &Entry) -> Self {
+    #[cfg(test)]
+    pub(super) fn audit_lookups(mut self, entry: &Entry) -> Self {
         self.declared = Some((entry.id(), entry.parameters()));
         self
     }
@@ -145,7 +144,7 @@ impl Arguments {
     /// The argument given for `parameter`, if any.
     #[must_use]
     pub fn get(&self, parameter: &str) -> Option<&Argument> {
-        #[cfg(any(test, feature = "test-support"))]
+        #[cfg(test)]
         if let Some((id, declared)) = self.declared {
             assert!(
                 declared.iter().any(|spec| spec.name() == parameter),
@@ -420,3 +419,16 @@ impl Arguments {
 
 // ---------------------------------------------------------------------------
 // Checking arguments against an entry
+
+#[cfg(test)]
+mod tests {
+    use super::{Argument, Arguments};
+
+    #[test]
+    fn native_arguments_keep_nonfinite_floats_as_native() {
+        let lit = dageist_catalog::entry("polars.lit").expect("an entry");
+        let arguments = Arguments::for_entry(lit, [("value", Argument::Float(f64::NAN))])
+            .expect("native float");
+        assert!(matches!(arguments.get("value"), Some(Argument::Float(value)) if value.is_nan()));
+    }
+}

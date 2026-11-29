@@ -11,9 +11,6 @@ publish = false
 [lints]
 workspace = true
 
-[features]
-test-support = []
-
 [dependencies]
 dageist-catalog = { path = "../dageist-catalog", version = "=0.1.0" }
 dageist-engine-contract = { path = "../dageist-engine-contract", version = "=0.1.0" }
@@ -183,7 +180,6 @@ recursive = "=0.1.1"
 toml = { version = "=1.2.1", default-features = false, features = ["parse", "serde", "std"] }
 
 [dev-dependencies]
-dageist-editor = { path = "../dageist-editor", version = "=0.1.0" }
 # The timezone oracle compares the authored resolver with the pinned database.
 chrono-tz = { version = "=0.10.4", default-features = false }
 # Builds and compares JSON in the step document's tests. The version Cargo.lock already

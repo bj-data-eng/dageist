@@ -17,10 +17,10 @@ use std::process::Command;
 
 use polars::prelude::{DataType, Expr, IntoLazy, col};
 
-use crate::allowed::offers::{After, Chosen, Place, Verdict};
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::table::{DtypeLine, Outcome, lines};
 use dageist_catalog::allowed::{Context, Outer, Shape};
+use dageist_editor::allowed::{After, Chosen, Place, Verdict};
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::Rule;
 

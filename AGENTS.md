@@ -192,7 +192,7 @@ Source remains authoritative; never hand-edit generated artifacts.
 | `ui/packages/host/fixtures/corpus-{starts,methods,parameters,steps,refused}.json` | the corpus of step documents the engine made by its own edits, each with the report the host gives it, written by the host's snapshot test; [refresh procedure](docs/how-to.md#refresh-the-corpus-snapshot) |
 | `crates/dageist-tauri/gen/` (ignored) | `tauri-build`, during any build of `dageist-tauri` |
 | `crates/dageist-fuzz/tests/fixtures/subject/Cargo.lock` | Cargo, from the standalone fixture workspace's manifests; refresh it with the fixture's own Cargo command, never through the root workspace |
-| `api/catalogue/*.txt` | The engine test that runs the catalogue in Polars; [refresh procedure](docs/how-to.md#refresh-the-tables-of-allowed-combinations) |
+| `api/catalogue/*.txt` | The `tables` test target in `dageist-polars-fuzz` runs the catalogue in Polars; [refresh procedure](docs/how-to.md#refresh-the-tables-of-allowed-combinations) |
 | `api/public-api.txt`, `api/crates/*.txt`, `api/polars/*.txt` | [api/generator/](api/generator/src/lib.rs); [audit procedures](docs/how-to.md#check-the-public-api-audits) |
 | `api/generator/Cargo.lock` | Cargo, from [api/generator/Cargo.toml](api/generator/Cargo.toml) |
 
@@ -329,21 +329,32 @@ cargo test --offline --locked -p dageist-engine-contract -p dageist-catalog
 cargo clippy --offline --locked -p dageist-engine-contract -p dageist-catalog --all-targets --no-deps -- -F unsafe-code -D warnings
 ```
 
-Editor and adapter checks from the repository root. Run the measured tables
-in the profile `measure`, which builds Polars as its release does.
+Editor checks from the repository root. Its tests use neutral schemas, values
+and scripted question replies without a Polars dependency.
 
 ```sh
-cargo test --offline --locked -p dageist-editor -p dageist-polars
-cargo clippy --offline --locked -p dageist-editor -p dageist-polars --all-targets --no-deps -- -F unsafe-code -D warnings
+cargo test --offline --locked -p dageist-editor
+cargo clippy --offline --locked -p dageist-editor --all-targets --no-deps -- -F unsafe-code -D warnings
+```
+
+Adapter checks from the repository root. Its tests exercise native Polars
+through the adapter's own contracts.
+
+```sh
+cargo test --offline --locked -p dageist-polars
+cargo clippy --offline --locked -p dageist-polars --all-targets --no-deps -- -F unsafe-code -D warnings
 ```
 
 [Check allocator selection](docs/how-to.md#check-native-allocator-selection)
 for each executable that runs Polars.
 
-The engine's grids and campaign, from the repository root. The package
+The engine's native test harness, from the repository root. The package
 `dageist-polars-fuzz` is a workspace member outside `default-members`, so name
-it; it builds Polars. Its tests are the framework's contracts (`framework`),
-the grids (`grids`, which run every choice of every axis and take the longest;
+it; it builds Polars. The editor, adapter and text integration targets are
+`adapter_clients`, `document`, `editor_queries` and `text_execution`. The
+`tables` target owns the measured artifacts. The other targets cover questions
+(`ask`), framework contracts (`framework`), the grids (`grids`, which run every
+choice of every axis and take the longest;
 `DAGEIST_GRID_SAMPLE` projects their time, `DAGEIST_GRID_SCALE=quick` thins them)
 and the campaign target's fixed seed and kept cases (`allowed_fuzz`); the
 grids that ask the rows of every cell and the campaigns are ignored and run on
@@ -355,6 +366,7 @@ says. The campaign target's fixed seed and kept cases run in the profile
 ```sh
 cargo test --offline --locked -p dageist-polars-fuzz
 cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test allowed_fuzz
+cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test tables the_committed_tables_are_what_polars_gives
 cargo clippy --offline --locked -p dageist-polars-fuzz --all-targets --no-deps -- -F unsafe-code -D warnings
 ```
 
