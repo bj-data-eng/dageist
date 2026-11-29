@@ -5,8 +5,10 @@
 //! the engine.
 
 use dageist_engine::allowed::{RefusalSource, Stage};
-use dageist_engine::document::{Document, Inputs, Outcome, Report, RowsError, StepId, StepRows};
-use polars::prelude::{DataFrame, DataType, NamedFrom, Series};
+use dageist_engine::document::{
+    Document, Inputs, Outcome, Report, RowsError, RunCause, StepId, StepRows,
+};
+use polars::prelude::{DataFrame, DataType, IntoLazy, NamedFrom, Series};
 use serde_json::{Value, json};
 
 use crate::support::{document, many, step};
@@ -322,6 +324,36 @@ fn fill_nan_puts_its_value_where_a_floating_point_column_holds_a_nan() {
     );
     // The value has no default.
     assert!(gives_no_table(&one("LazyFrame.fill_nan", json!({}))));
+}
+
+#[test]
+fn a_failed_schema_extension_keeps_the_ordinary_polars_refusal() {
+    let text = document(vec![
+        step("first", "LazyFrame.with_row_index", json!({})),
+        step(
+            "duplicate",
+            "LazyFrame.with_row_index",
+            json!({"name": {"string": "a"}}),
+        ),
+        step("after", "LazyFrame.head", json!({})),
+    ]);
+    let mut ordinary = table()
+        .lazy()
+        .with_row_index("index", Some(0))
+        .with_row_index("a", Some(0));
+    let expected = ordinary.collect_schema().unwrap_err();
+
+    let found = report(&text);
+    assert!(matches!(found.steps()[0].outcome(), Outcome::Valid { .. }));
+    let Outcome::Refused(refusal) = found.steps()[1].outcome() else {
+        panic!("expected the duplicate column to be refused");
+    };
+    let RunCause::Polars(error) = refusal.cause() else {
+        panic!("expected Polars to refuse the duplicate column");
+    };
+    assert_eq!(error.to_string(), expected.to_string());
+    assert!(matches!(found.steps()[2].outcome(), Outcome::NotRun { .. }));
+    assert!(found.output().is_none());
 }
 
 #[test]

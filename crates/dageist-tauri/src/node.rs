@@ -27,7 +27,7 @@ const MAX_PREVIEW_ROWS: usize = 1_000;
 
 /// The most rows of the table a transform's steps start from that its steps are counted and
 /// previewed on.
-const WORKING_ROWS: usize = 10_000;
+pub(crate) const WORKING_ROWS: usize = 10_000;
 
 /// What supplies an input to the node.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -221,7 +221,7 @@ pub fn rows_view(
         ));
     }
     let node = known_id(node)?;
-    let session = workspace.snapshot();
+    let (session, generation) = workspace.preparation_snapshot();
     let (document, current) = session
         .document(&node)
         .ok_or_else(|| document_error(dageist::DocumentError::NoSuchTransform(node.clone())))?;
@@ -232,6 +232,16 @@ pub fn rows_view(
                 current,
             },
         )));
+    }
+    let request = crate::document::preparations::Request::new(&session, generation, &node);
+    if let Ok(step) = StepId::new(step)
+        && document
+            .steps()
+            .iter()
+            .any(|candidate| candidate.id() == &step)
+        && let Some(input) = request.ready(workspace, false)
+    {
+        return preview_view(input.preview(document, &Inputs::new(), &step, limit), &step);
     }
     let bindings = bindings_of(&session, &node)?;
     rows_of(document, &bindings, step, limit)
@@ -251,23 +261,29 @@ fn rows_of(
         .start
         .working(WORKING_ROWS)
         .map_err(ErrorView::from)?;
-    let preview = document
-        .preview(&bindings.inputs, &working, &step, limit)
-        .map_err(|error| {
-            let kind = match &error {
-                RowsError::NoSuchStep(_) => ErrorKind::NoSuchStep,
-                RowsError::Refused(refusal) if refusal.place().step_id() == Some(&step) => {
-                    ErrorKind::Refused
-                }
-                RowsError::Refused(_) => ErrorKind::NotRun,
-                RowsError::Incomplete(place) if place.step_id() == Some(&step) => {
-                    ErrorKind::Refused
-                }
-                RowsError::Incomplete(_) => ErrorKind::NotRun,
-                RowsError::Polars(_) => ErrorKind::Failed,
-            };
-            ErrorView::of(kind, format!("previewing the rows: {error}"))
-        })?;
+    preview_view(
+        document.preview(&bindings.inputs, &working, &step, limit),
+        &step,
+    )
+}
+
+fn preview_view(
+    result: Result<dageist_engine::document::Preview, RowsError>,
+    step: &StepId,
+) -> Result<RowsView, ErrorView> {
+    let preview = result.map_err(|error| {
+        let kind = match &error {
+            RowsError::NoSuchStep(_) => ErrorKind::NoSuchStep,
+            RowsError::Refused(refusal) if refusal.place().step_id() == Some(step) => {
+                ErrorKind::Refused
+            }
+            RowsError::Refused(_) => ErrorKind::NotRun,
+            RowsError::Incomplete(place) if place.step_id() == Some(step) => ErrorKind::Refused,
+            RowsError::Incomplete(_) => ErrorKind::NotRun,
+            RowsError::Polars(_) => ErrorKind::Failed,
+        };
+        ErrorView::of(kind, format!("previewing the rows: {error}"))
+    })?;
     Ok(RowsView {
         columns: FieldView::of_columns(preview.columns()),
         rows: preview.rows().to_vec(),

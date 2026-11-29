@@ -19,7 +19,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use dageist::{Bindings, DocumentError, Stale};
+use dageist::{DocumentError, Stale};
 
 use dageist_engine::allowed::{Literal, Place as OfferPlace};
 use dageist_engine::catalog::StepFrame;
@@ -32,6 +32,10 @@ use crate::graph::{Workspace, known_id};
 use crate::offers::PlaceRequest;
 use crate::report::{EditPlace, PlaceView, RunView, place_view};
 use crate::sample_table::{ErrorKind, ErrorView};
+
+mod preparation_queue;
+pub(crate) mod preparations;
+mod prepared_input;
 
 /// One call of the document: the entry of the catalogue it uses and the arguments it was
 /// given, each by Python's name for its parameter, in the order they were given.
@@ -879,23 +883,36 @@ pub fn document_state_view(
     node: &str,
 ) -> Result<DocumentStateView, ErrorView> {
     let node = known_id(node)?;
-    let session = workspace.snapshot();
+    let (session, generation) = workspace.preparation_snapshot();
     let (document, revision) = session
         .document(&node)
         .ok_or_else(|| document_error(DocumentError::NoSuchTransform(node.clone())))?;
-    let bindings = crate::node::bindings_of(&session, &node)?;
-    state_of(document, revision, &bindings)
+    let request = preparations::Request::new(&session, generation, &node);
+    state_of(workspace, &session, request, document, revision, true)
 }
 
 fn state_of(
+    workspace: &Workspace,
+    session: &dageist::Session,
+    request: preparations::Request,
     document: &Document,
     revision: u64,
-    bindings: &Bindings,
+    join: bool,
 ) -> Result<DocumentStateView, ErrorView> {
+    let run = if let Some(input) = request.ready(workspace, join) {
+        input.run(document, &dageist_engine::document::Inputs::new())?
+    } else {
+        let bindings = crate::node::bindings_of(session, request.target())?;
+        if let Some(input) = request.seed(workspace, &bindings)? {
+            input.run(document, &bindings.inputs)?
+        } else {
+            crate::node::run_view(document, &bindings)?
+        }
+    };
     Ok(DocumentStateView {
         revision,
         document: document_view(document),
-        run: crate::node::run_view(document, bindings)?,
+        run,
     })
 }
 
@@ -919,7 +936,7 @@ pub fn edit_view(
     request: &EditRequest,
 ) -> Result<EditAnswerView, ErrorView> {
     let node = known_id(node)?;
-    let snapshot = workspace.snapshot();
+    let (snapshot, generation) = workspace.preparation_snapshot();
     // A stale edit is said to be stale before anything else about it.
     let (document, current) = snapshot
         .document(&node)
@@ -938,8 +955,8 @@ pub fn edit_view(
             });
         }
     };
-    let bindings = crate::node::bindings_of(&snapshot, &node)?;
-    let state = state_of(&edited, revision + 1, &bindings)?;
+    let request = preparations::Request::new(&snapshot, generation, &node);
+    let state = state_of(workspace, &snapshot, request, &edited, revision + 1, false)?;
     let mut session = workspace.lock();
     session
         .edit_document(&node, revision, |_| {
@@ -948,6 +965,9 @@ pub fn edit_view(
         .map_err(document_error)?
         .unwrap_or_else(|never| match never {});
     workspace.save(&session, &dageist::steps_message(session.graph(), &node))?;
+    workspace
+        .preparations()
+        .schedule_edit(workspace.preparation_session(), &session, &node);
     Ok(EditAnswerView::Edited(state))
 }
 

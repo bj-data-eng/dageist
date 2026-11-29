@@ -9,7 +9,7 @@
 //! it as a [`Problem`], and the nodes that read it report that it gives
 //! nothing.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::Path;
 
@@ -171,12 +171,74 @@ impl Session {
     /// reads.
     #[must_use]
     pub fn work_out(&self) -> Workings {
+        self.work_out_until(&|| false)
+            .expect("an uninterrupted walk has a result")
+    }
+
+    /// Works out the graph while the caller still needs it.
+    ///
+    /// Checks `stop` between nodes and between document steps. When it signals cancellation,
+    /// discards the partial walk. A Polars call already in progress runs to completion.
+    #[must_use]
+    pub fn work_out_until(&self, stop: &impl Fn() -> bool) -> Option<Workings> {
+        self.work_out_in_order(self.graph().order(), stop)
+    }
+
+    /// Works out `targets` and the nodes they read, in graph order.
+    ///
+    /// Follows start tables, named inputs and written outputs. Missing target IDs contribute
+    /// no work. Checks `stop` while tracing dependencies and while walking the resulting nodes,
+    /// discarding partial work on cancellation.
+    #[must_use]
+    pub fn work_out_targets_until(
+        &self,
+        targets: &[NodeId],
+        stop: &impl Fn() -> bool,
+    ) -> Option<Workings> {
+        let graph = self.graph();
+        let mut required = BTreeSet::new();
+        let mut pending: Vec<_> = targets.iter().collect();
+        while let Some(id) = pending.pop() {
+            if stop() {
+                return None;
+            }
+            if let Some(node) = graph.node(id)
+                && required.insert(id)
+            {
+                for reference in node.references() {
+                    if stop() {
+                        return None;
+                    }
+                    pending.push(reference.node());
+                }
+            }
+        }
+        if stop() {
+            return None;
+        }
+        if required.is_empty() {
+            return Some(Workings::default());
+        }
+        self.work_out_in_order(
+            graph.order().into_iter().filter(|id| required.contains(id)),
+            stop,
+        )
+    }
+
+    fn work_out_in_order<'a>(
+        &self,
+        order: impl IntoIterator<Item = &'a NodeId>,
+        stop: &impl Fn() -> bool,
+    ) -> Option<Workings> {
         let mut workings = Workings::default();
-        for id in self.graph().order() {
-            let worked = self.work_out_node(id, &workings);
+        for id in order {
+            if stop() {
+                return None;
+            }
+            let worked = self.work_out_node(id, &workings, stop)?;
             workings.nodes.insert(id.clone(), worked);
         }
-        workings
+        (!stop()).then_some(workings)
     }
 
     fn name_of(&self, node: &NodeId) -> String {
@@ -185,9 +247,14 @@ impl Session {
             .map_or_else(|| node.to_string(), |read| read.name().to_string())
     }
 
-    fn work_out_node(&self, id: &NodeId, workings: &Workings) -> Worked {
+    fn work_out_node(
+        &self,
+        id: &NodeId,
+        workings: &Workings,
+        stop: &impl Fn() -> bool,
+    ) -> Option<Worked> {
         let Some(node) = self.graph().node(id) else {
-            return Worked::default();
+            return Some(Worked::default());
         };
         let mut worked = Worked {
             problems: self
@@ -243,10 +310,10 @@ impl Session {
                 }
             }
             Body::Transform { start, inputs } => {
-                self.work_out_transform(id, start.as_ref(), inputs, workings, &mut worked);
+                self.work_out_transform(id, start.as_ref(), inputs, workings, &mut worked, stop)?;
             }
         }
-        worked
+        Some(worked)
     }
 
     fn work_out_transform(
@@ -256,7 +323,8 @@ impl Session {
         inputs: &BTreeMap<InputName, dageist_graph::Input>,
         workings: &Workings,
         worked: &mut Worked,
-    ) {
+        stop: &impl Fn() -> bool,
+    ) -> Option<()> {
         let mut bound = Inputs::new();
         for (name, input) in inputs {
             let Some(reference) = &input.from else {
@@ -268,20 +336,21 @@ impl Session {
             }
         }
         let Some(start) = start else {
-            return;
+            return Some(());
         };
         let Some(frame) = workings.frame(start.node()) else {
             worked.problems.push(Problem::NothingGiven {
                 slot: Slot::Start,
                 from: start.node().clone(),
             });
-            return;
+            return Some(());
         };
         let Some((document, _)) = self.document(id) else {
-            return;
+            return Some(());
         };
-        match document.run_frame(&bound, frame) {
-            Ok(report) => {
+        match document.run_frame_until(&bound, frame, stop) {
+            Ok(None) => return None,
+            Ok(Some(report)) => {
                 match report.output() {
                     Some(output) => match output.columns() {
                         Ok(columns) => {
@@ -301,6 +370,7 @@ impl Session {
             start: frame.clone(),
             inputs: bound,
         });
+        Some(())
     }
 
     /// Binds the input `name` of a transform to what `reference` names.

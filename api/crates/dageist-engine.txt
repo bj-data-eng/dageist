@@ -1199,6 +1199,7 @@ impl dageist_engine::document::Document
 pub fn dageist_engine::document::Document::rows(&self, inputs: &dageist_engine::document::Inputs, working: &polars_core::frame::dataframe::DataFrame, through: &dageist_engine::document::StepId, limit: usize) -> core::result::Result<polars_core::frame::dataframe::DataFrame, dageist_engine::document::RowsError>
 pub fn dageist_engine::document::Document::run(&self, inputs: &dageist_engine::document::Inputs, source: polars_lazy::frame::LazyFrame) -> core::result::Result<dageist_engine::document::Report, polars_error::PolarsError>
 pub fn dageist_engine::document::Document::run_frame(&self, inputs: &dageist_engine::document::Inputs, start: &dageist_engine::frame::Frame) -> core::result::Result<dageist_engine::document::Report, polars_error::PolarsError>
+pub fn dageist_engine::document::Document::run_frame_until(&self, inputs: &dageist_engine::document::Inputs, start: &dageist_engine::frame::Frame, stop: &impl core::ops::function::Fn() -> bool) -> core::result::Result<core::option::Option<dageist_engine::document::Report>, polars_error::PolarsError>
 pub fn dageist_engine::document::Document::run_on(&self, inputs: &dageist_engine::document::Inputs, working: &polars_core::frame::dataframe::DataFrame) -> core::result::Result<dageist_engine::document::Report, polars_error::PolarsError>
 impl dageist_engine::document::Document
 pub fn dageist_engine::document::Document::write(&self) -> alloc::string::String
@@ -1396,6 +1397,7 @@ impl dageist_engine::frame::Frame
 pub fn dageist_engine::frame::Frame::columns(&self) -> core::result::Result<alloc::vec::Vec<dageist_engine::document::ColumnDescription>, dageist_engine::EngineError>
 pub fn dageist_engine::frame::Frame::scan(path: &std::path::Path, format: dageist_engine::frame::FileFormat) -> core::result::Result<Self, dageist_engine::EngineError>
 pub fn dageist_engine::frame::Frame::working(&self, rows: usize) -> core::result::Result<polars_core::frame::dataframe::DataFrame, dageist_engine::EngineError>
+pub fn dageist_engine::frame::Frame::working_until(&self, rows: usize, stop: &impl core::ops::function::Fn() -> bool) -> core::result::Result<core::option::Option<polars_core::frame::dataframe::DataFrame>, dageist_engine::EngineError>
 impl core::fmt::Debug for dageist_engine::frame::Frame
 pub fn dageist_engine::frame::Frame::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub const dageist_engine::frame::PARAMETER_DTYPES: [&str; 5]
@@ -1432,6 +1434,7 @@ impl dageist_engine::frame::Frame
 pub fn dageist_engine::frame::Frame::columns(&self) -> core::result::Result<alloc::vec::Vec<dageist_engine::document::ColumnDescription>, dageist_engine::EngineError>
 pub fn dageist_engine::frame::Frame::scan(path: &std::path::Path, format: dageist_engine::frame::FileFormat) -> core::result::Result<Self, dageist_engine::EngineError>
 pub fn dageist_engine::frame::Frame::working(&self, rows: usize) -> core::result::Result<polars_core::frame::dataframe::DataFrame, dageist_engine::EngineError>
+pub fn dageist_engine::frame::Frame::working_until(&self, rows: usize, stop: &impl core::ops::function::Fn() -> bool) -> core::result::Result<core::option::Option<polars_core::frame::dataframe::DataFrame>, dageist_engine::EngineError>
 impl core::fmt::Debug for dageist_engine::frame::Frame
 pub fn dageist_engine::frame::Frame::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_engine::ParquetTable

@@ -358,13 +358,45 @@ impl Document {
     ///
     /// When Polars cannot work out the schema of `source` itself.
     pub fn run(&self, inputs: &Inputs, source: LazyFrame) -> Result<Report, PolarsError> {
+        self.run_until(inputs, source, &|| false)
+            .map(|report| report.expect("an uninterrupted run has a report"))
+    }
+
+    fn run_until(
+        &self,
+        inputs: &Inputs,
+        source: LazyFrame,
+        stop: &impl Fn() -> bool,
+    ) -> Result<Option<Report>, PolarsError> {
+        if stop() {
+            return Ok(None);
+        }
         crate::startup::ensure();
-        let mut frame = source;
-        let mut schema = frame.clone().collect_schema()?;
+
+        // Keep the schema plan of the last accepted prefix private to this run.
+        let mut arenas = Some((Default::default(), Default::default()));
+        let mut read_schema = |frame: &mut LazyFrame| {
+            if let Some((plans, expressions)) = &mut arenas {
+                if let Ok(schema) = frame.schema_with_arenas(plans, expressions) {
+                    return Ok(schema);
+                }
+                // A failed conversion can take both arenas. Retry with a fresh
+                // Polars plan so the refusal includes the ordinary error context.
+                arenas = None;
+                *frame = own_plan(frame.clone());
+            }
+            frame.clone().collect_schema()
+        };
+        let mut frame = own_plan(source);
+        let mut schema = read_schema(&mut frame)?;
         let source_schema = schema.clone();
+        let mut prefix = Some(frame);
         let mut blocked_by: Option<StepId> = None;
         let mut steps = Vec::with_capacity(self.steps().len());
         for (index, step) in self.steps().iter().enumerate() {
+            if stop() {
+                return Ok(None);
+            }
             let (id, laziness) = (step.id().clone(), step.call().entry().laziness());
             if let Some(blocked_by) = &blocked_by {
                 steps.push(StepReport {
@@ -381,11 +413,13 @@ impl Document {
                 });
                 continue;
             }
-            let run = run_step(index, step, inputs, frame.clone(), &schema, true);
+            let input = prefix.take().expect("an unblocked run has a prefix");
+            let run =
+                run_step_with_schema(index, step, inputs, input, &schema, true, &mut read_schema);
             let outcome = match run.result {
                 Ok((next, next_schema)) => {
                     let changes = ColumnChange::between(&schema, &next_schema, &run.written);
-                    frame = next;
+                    prefix = Some(next);
                     schema = next_schema.clone();
                     Outcome::Valid {
                         schema: next_schema,
@@ -412,11 +446,24 @@ impl Document {
                 rows: StepRows::NotCounted,
             });
         }
-        Ok(Report {
+        if stop() {
+            return Ok(None);
+        }
+        let output = prefix.map(|frame| {
+            if let Some((plans, expressions)) = arenas {
+                // This frame alone owns the arenas named by its root plan.
+                let frame = own_plan(frame);
+                frame.set_cached_arena(plans, expressions);
+                frame
+            } else {
+                frame
+            }
+        });
+        Ok(Some(Report {
             source: source_schema,
             steps,
-            output: blocked_by.is_none().then_some(frame),
-        })
+            output,
+        }))
     }
 
     /// Runs the document as [`run`](Self::run) does, the first step on the
@@ -431,6 +478,23 @@ impl Document {
         start: &crate::frame::Frame,
     ) -> Result<Report, PolarsError> {
         self.run(inputs, start.lazy())
+    }
+
+    /// Runs the document on `start`, reporting no result when `stop` signals cancellation.
+    ///
+    /// Checks `stop` before planning and between steps. A Polars call already in progress
+    /// runs to completion.
+    ///
+    /// # Errors
+    ///
+    /// When Polars cannot work out the schema of `start` itself.
+    pub fn run_frame_until(
+        &self,
+        inputs: &Inputs,
+        start: &crate::frame::Frame,
+        stop: &impl Fn() -> bool,
+    ) -> Result<Option<Report>, PolarsError> {
+        self.run_until(inputs, start.lazy(), stop)
     }
 
     /// Runs the document as [`run`](Self::run) does, on the rows of `working`,
@@ -552,6 +616,12 @@ enum Halt {
     Incomplete(Place),
 }
 
+// Start with a fresh Polars cache, leaving any sibling LazyFrames with their own arenas.
+fn own_plan(frame: LazyFrame) -> LazyFrame {
+    let optimizations = frame.get_current_optimizations();
+    LazyFrame::from_logical_plan(frame.logical_plan, optimizations)
+}
+
 fn run_step(
     index: usize,
     step: &Step,
@@ -559,6 +629,20 @@ fn run_step(
     input: LazyFrame,
     schema: &SchemaRef,
     trace: bool,
+) -> StepRun {
+    run_step_with_schema(index, step, inputs, input, schema, trace, |frame| {
+        frame.clone().collect_schema()
+    })
+}
+
+fn run_step_with_schema(
+    index: usize,
+    step: &Step,
+    inputs: &Inputs,
+    input: LazyFrame,
+    schema: &SchemaRef,
+    trace: bool,
+    read_schema: impl FnOnce(&mut LazyFrame) -> Result<SchemaRef, PolarsError>,
 ) -> StepRun {
     let base = Place::of_step(index, Some(step.id().clone()));
     // What the tables say of the step does not depend on Polars building it.
@@ -604,7 +688,7 @@ fn run_step(
             written: Vec::new(),
         };
     }
-    let frame = match builder.step(step, input) {
+    let mut frame = match builder.step(step, input) {
         Ok(frame) => frame,
         Err(stop) => {
             let place = stop.place(&base);
@@ -619,7 +703,7 @@ fn run_step(
             };
         }
     };
-    let result = match frame.clone().collect_schema() {
+    let result = match read_schema(&mut frame) {
         Ok(schema) => Ok((frame, schema)),
         Err(error) => Err(Halt::Refused(builder.polars_refusal(error))),
     };
