@@ -9,6 +9,7 @@ use crate::allowed::{
     After, Chosen, Context, Ending, Outer, Place, Shape, Stage, Verdict, offer, options,
 };
 use crate::catalog;
+use crate::document::polars_types::from_polars_dtype;
 
 use super::oracle::{Seen, selected};
 use super::sample::Frames;
@@ -98,7 +99,7 @@ fn a_fill_by_a_strategy_is_offered_for_the_dtypes_polars_runs_it_on_and_gives_wh
             Seen::Ran(dtype) => {
                 assert_eq!(
                     result_of(&verdict),
-                    Some(dtype_name(&dtype).as_str()),
+                    Some(dtype_name(&from_polars_dtype(&dtype)).as_str()),
                     "{receiver} {word}: {verdict:?}"
                 );
             }

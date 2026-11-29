@@ -1,8 +1,8 @@
 //! A column as the view is told of it.
 
-use polars::prelude::Schema;
-
 use crate::allowed::dtype_name;
+
+use super::Schema;
 
 /// A column of a table: its name and the short name of its dtype, as
 /// [`dtype_name`] writes it, such as `Datetime(us)`.
@@ -18,9 +18,9 @@ impl ColumnDescription {
     pub fn of_schema(schema: &Schema) -> Vec<Self> {
         schema
             .iter()
-            .map(|(name, dtype)| Self {
-                name: name.to_string(),
-                dtype: dtype_name(dtype),
+            .map(|field| Self {
+                name: field.name().to_owned(),
+                dtype: dtype_name(field.dtype()),
             })
             .collect()
     }

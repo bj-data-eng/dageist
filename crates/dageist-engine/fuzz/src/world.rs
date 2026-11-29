@@ -7,6 +7,7 @@
 use std::sync::LazyLock;
 
 use dageist_engine::allowed::{Inner, Representative};
+use dageist_engine::document::polars_types::from_polars_dtype;
 use dageist_fuzz::grid::{Choices, LeftOut};
 use polars::prelude::{
     Categories, Column as FrameColumn, DataFrame, DataType, FrozenCategories, IntoSeries,
@@ -113,7 +114,9 @@ pub fn dtypes_without_a_class() -> Vec<(String, DataType)> {
     ] {
         for zone in [None, Some(TimeZone::UTC)] {
             let dtype = DataType::Datetime(unit, zone.clone());
-            if Representative::of(&dtype).is_some_and(|class| class.dtype() == dtype) {
+            if Representative::of(&from_polars_dtype(&dtype))
+                .is_some_and(|class| class.dtype() == dtype)
+            {
                 continue;
             }
             let label = zone.map_or_else(
@@ -123,7 +126,9 @@ pub fn dtypes_without_a_class() -> Vec<(String, DataType)> {
             dtypes.push((label, dtype));
         }
         let duration = DataType::Duration(unit);
-        if Representative::of(&duration).is_none_or(|class| class.dtype() != duration) {
+        if Representative::of(&from_polars_dtype(&duration))
+            .is_none_or(|class| class.dtype() != duration)
+        {
             dtypes.push((format!("Duration({word})"), duration));
         }
     }
@@ -221,7 +226,7 @@ impl World {
                     columns.push(Column {
                         label,
                         name,
-                        class: Representative::of(values.dtype()),
+                        class: Representative::of(&from_polars_dtype(values.dtype())),
                         dtype: values.dtype().clone(),
                     });
                     series.push(values);
@@ -242,7 +247,7 @@ impl World {
         columns.push(Column {
             label: "empty lists".to_owned(),
             name: "c_empty_lists".to_owned(),
-            class: Representative::of(empty.dtype()),
+            class: Representative::of(&from_polars_dtype(empty.dtype())),
             dtype: empty.dtype().clone(),
         });
         series.push(empty);

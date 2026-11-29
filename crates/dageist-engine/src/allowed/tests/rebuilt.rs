@@ -5,6 +5,7 @@ use polars::prelude::{DataType, Expr, NamedFrom, PolarsError, Scalar, Series, co
 
 use crate::allowed::dtype::{Representative, dtype_name};
 use crate::allowed::table::{DtypeLine, Outcome, Stage, lines};
+use crate::document::polars_types::from_polars_dtype;
 
 use super::oracle::{Seen, see};
 use super::sample::Frames;
@@ -95,7 +96,11 @@ fn a_sample_of_the_dtype_table_is_what_polars_does_when_the_call_is_made_by_hand
         );
         match (&line.outcome, seen) {
             (Outcome::Allowed(Some(produces)), Seen::Ran(dtype)) => {
-                assert_eq!(produces.result.name(), dtype_name(&dtype), "{context}");
+                assert_eq!(
+                    produces.result.name(),
+                    dtype_name(&from_polars_dtype(&dtype)),
+                    "{context}"
+                );
             }
             (Outcome::Refused(reason), Seen::Refused(stage)) => {
                 assert_eq!(reason.stage, stage, "{context}: {}", reason.text);

@@ -1,7 +1,11 @@
 //! Dtypes as a document spells them: Python Polars' own text for each.
 
-use dageist_engine::document::{Dtype, DtypeError};
+use dageist_engine::document::polars_types::{from_polars_dtype, try_to_polars_dtype};
+use dageist_engine::document::{DocumentDtype, DtypeError};
 use polars::prelude::*;
+
+#[path = "../support/mod.rs"]
+mod process;
 
 /// Each spelling with the dtype it names. The spellings are the text Python
 /// Polars prints for the dtype, such as `Datetime(time_unit='us', time_zone=None)`.
@@ -67,14 +71,19 @@ fn spellings() -> Vec<(&'static str, DataType)> {
 #[test]
 fn every_spelling_reads_as_its_dtype_and_writes_back_as_itself() {
     for (spelling, dtype) in spellings() {
-        let read: Dtype = spelling
+        let read: DocumentDtype = spelling
             .parse()
             .unwrap_or_else(|error| panic!("{spelling}: {error}"));
-        assert_eq!(read.as_polars(), &dtype, "{spelling}");
+        let neutral = from_polars_dtype(&dtype);
+        assert_eq!(read.as_dtype(), &neutral, "{spelling}");
         assert_eq!(read.to_string(), spelling);
-        let made = Dtype::new(dtype.clone()).expect("a dtype of the document");
+        assert!(!read.has_unchecked_time_zone(), "{spelling}");
+        let made = DocumentDtype::new(neutral).expect("a dtype of the document");
         assert_eq!(made, read, "{spelling}");
-        assert_eq!(made.into_polars(), dtype);
+        assert_eq!(
+            try_to_polars_dtype(&made.into_dtype()).expect("a native dtype"),
+            dtype,
+        );
     }
 }
 
@@ -102,14 +111,17 @@ fn a_spelling_that_is_not_exactly_one_of_those_is_refused() {
         "List(Int64",
         "Struct",
     ] {
-        assert!(spelling.parse::<Dtype>().is_err(), "{spelling:?} was read");
+        assert!(
+            spelling.parse::<DocumentDtype>().is_err(),
+            "{spelling:?} was read"
+        );
     }
 }
 
 #[test]
 fn an_unknown_time_zone_is_refused_with_polars_reason() {
     let error = "Datetime(time_unit='us', time_zone='Nowhere/City')"
-        .parse::<Dtype>()
+        .parse::<DocumentDtype>()
         .expect_err("not a zone");
     let DtypeError::TimeZone { zone, source } = error else {
         panic!("not a time zone error: {error:?}");
@@ -120,14 +132,55 @@ fn an_unknown_time_zone_is_refused_with_polars_reason() {
 }
 
 #[test]
+fn authored_dtypes_retain_unchecked_timezones_with_bypass() {
+    use dageist_engine::document::{Dtype, TimeUnit as Unit};
+
+    process::in_fresh_process(
+        "dtypes::authored_dtypes_retain_unchecked_timezones_with_bypass",
+        || vec![("POLARS_IGNORE_TIMEZONE_PARSE_ERROR", "1".to_owned())],
+        || {
+            let written = "Datetime(time_unit='us', time_zone='Nowhere/City')";
+            for depth in [0, 1, 32] {
+                let spelling = nested_lists(depth, written);
+                let expected = (0..depth).fold(
+                    Dtype::Datetime(Unit::Microseconds, Some("Nowhere/City".to_owned())),
+                    |inner, _| Dtype::List(Box::new(inner)),
+                );
+                let read: DocumentDtype = spelling.parse().expect("bypass accepts the zone");
+                assert!(read.has_unchecked_time_zone(), "{spelling}");
+                assert_eq!(read.as_dtype(), &expected);
+                assert_eq!(read.to_string(), spelling);
+
+                let made = DocumentDtype::new(expected).expect("bypass accepts the dtype");
+                assert!(made.has_unchecked_time_zone(), "{spelling}");
+                assert_eq!(made, read);
+            }
+
+            for zone in ["None", "'Europe/Paris'", "'*'"] {
+                let spelling =
+                    nested_lists(2, &format!("Datetime(time_unit='us', time_zone={zone})"));
+                let read: DocumentDtype = spelling.parse().expect("recognized timezone");
+                assert!(!read.has_unchecked_time_zone(), "{spelling}");
+            }
+            let noncanonical = "Datetime(time_unit='us', time_zone='utc')";
+            assert!(matches!(
+                noncanonical.parse::<DocumentDtype>(),
+                Err(DtypeError::ZoneNotCanonical { canonical, .. }) if canonical == "UTC"
+            ));
+        },
+    );
+}
+
+#[test]
 fn a_dtype_the_document_cannot_hold_is_refused() {
     for dtype in [
         DataType::Binary,
         DataType::List(Box::new(DataType::Binary)),
         DataType::Struct(vec![Field::new("a".into(), DataType::Int64)]),
     ] {
+        let neutral = from_polars_dtype(&dtype);
         assert!(
-            matches!(Dtype::new(dtype.clone()), Err(DtypeError::Unsupported(refused)) if refused == dtype),
+            matches!(DocumentDtype::new(neutral.clone()), Err(DtypeError::Unsupported(refused)) if refused == neutral),
             "{dtype} was accepted"
         );
     }
@@ -140,12 +193,12 @@ fn nested_lists(depth: usize, inner: &str) -> String {
 #[test]
 fn lists_nest_up_to_thirty_two_deep_and_no_deeper() {
     let allowed = nested_lists(32, "Int64");
-    let dtype: Dtype = allowed.parse().expect("thirty-two lists");
+    let dtype: DocumentDtype = allowed.parse().expect("thirty-two lists");
     assert_eq!(dtype.to_string(), allowed);
 
     let beyond = nested_lists(33, "Int64");
     assert!(matches!(
-        beyond.parse::<Dtype>(),
+        beyond.parse::<DocumentDtype>(),
         Err(DtypeError::Unknown(_))
     ));
 }
@@ -154,7 +207,7 @@ fn lists_nest_up_to_thirty_two_deep_and_no_deeper() {
 fn a_hostile_dtype_text_is_refused_without_exhausting_the_stack() {
     let hostile = nested_lists(200_000, "Int64");
     assert!(matches!(
-        hostile.parse::<Dtype>(),
+        hostile.parse::<DocumentDtype>(),
         Err(DtypeError::Unknown(_))
     ));
 }
@@ -163,20 +216,26 @@ fn a_hostile_dtype_text_is_refused_without_exhausting_the_stack() {
 fn a_polars_dtype_of_lists_nests_up_to_the_same_limit() {
     let wrap =
         |depth: usize| (0..depth).fold(DataType::Int64, |inner, _| DataType::List(Box::new(inner)));
-    let allowed = Dtype::new(wrap(32)).expect("thirty-two lists");
+    let allowed = DocumentDtype::new(from_polars_dtype(&wrap(32))).expect("thirty-two lists");
     assert_eq!(
-        allowed.to_string().parse::<Dtype>().expect("reads back"),
+        allowed
+            .to_string()
+            .parse::<DocumentDtype>()
+            .expect("reads back"),
         allowed
     );
     assert!(matches!(
-        Dtype::new(wrap(33)),
+        DocumentDtype::new(from_polars_dtype(&wrap(33))),
         Err(DtypeError::Unsupported(_))
     ));
 }
 
 #[test]
 fn the_dtypes_a_list_offers_are_those_with_no_parameters_and_read_back_as_themselves() {
-    let listed: Vec<String> = Dtype::listed().iter().map(ToString::to_string).collect();
+    let listed: Vec<String> = DocumentDtype::listed()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
     assert_eq!(
         listed,
         [
@@ -188,6 +247,9 @@ fn the_dtypes_a_list_offers_are_those_with_no_parameters_and_read_back_as_themse
     let spelled: Vec<&str> = spellings().iter().map(|(text, _)| *text).collect();
     for name in &listed {
         assert!(spelled.contains(&name.as_str()), "{name}");
-        assert_eq!(name.parse::<Dtype>().expect("it reads").to_string(), *name);
+        assert_eq!(
+            name.parse::<DocumentDtype>().expect("it reads").to_string(),
+            *name
+        );
     }
 }

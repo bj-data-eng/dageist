@@ -14,6 +14,7 @@
 
 use dageist_engine::allowed::{Inner, Representative};
 use dageist_engine::document::Inputs;
+use dageist_engine::document::polars_types::from_polars_dtype;
 use polars::prelude::{
     DataFrame, DataType, IdxCa, IntoLazy, IntoSeries, LazyFrame, ListChunked, NamedFrom, Series,
     StructChunked,
@@ -475,9 +476,9 @@ mod tests {
                 &set.dtype()
             );
             // The walk reads the same fields from the schema as the case names.
-            let walked = dageist_engine::allowed::Fields::of_dtype(
+            let walked = dageist_engine::allowed::Fields::of_dtype(&from_polars_dtype(
                 frames.rows.schema().get("a").expect("a column"),
-            )
+            ))
             .expect("a struct");
             assert_eq!(walked.names().count(), set.len());
         }

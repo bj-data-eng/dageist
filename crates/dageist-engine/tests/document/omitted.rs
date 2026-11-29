@@ -4,6 +4,7 @@
 
 use dageist_engine::allowed::{RefusalSource, Rule};
 use dageist_engine::catalog::{self, OmittedForm, omitted_forms};
+use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{Document, Inputs, Walk};
 use polars::prelude::*;
 use serde_json::{Value, json};
@@ -37,7 +38,7 @@ fn walk_of(form: &OmittedForm) -> Walk {
     Document::read(&document(vec![step_holding(form)]))
         .expect("a document")
         .steps()[0]
-        .walk(0, table().schema(), &Inputs::new())
+        .walk(0, &from_polars_schema(table().schema()), &Inputs::new())
 }
 
 #[test]

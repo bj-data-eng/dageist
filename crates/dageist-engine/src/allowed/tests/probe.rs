@@ -7,6 +7,7 @@ use polars::prelude::{DataFrame, DataType, LazyFrame, PolarsError};
 use crate::allowed::dtype::{Representative, ResultDtype, dtype_name};
 use crate::allowed::table::{Outcome, Produces, Reason, Shape, Stage};
 use crate::catalog::BuildError;
+use crate::document::polars_types::from_polars_dtype;
 
 use super::sample::{Frames, SAMPLE_ROWS};
 
@@ -79,7 +80,7 @@ impl Measured {
             return None;
         };
         Some(Produces {
-            result: ResultDtype::from_name(&dtype_name(dtype)),
+            result: ResultDtype::from_name(&dtype_name(&from_polars_dtype(dtype))),
             // The sample's tables have three rows. Another number of values than one or those is
             // a count that the data or the arguments decide.
             shape: match self.rows.height() {
@@ -112,8 +113,8 @@ fn run(plan: Plan<'_>, frames: &Frames) -> Result<Measured, Reason> {
         .map_err(|error| polars_reason(Stage::Rows, &error))?;
     let same = |left: &DataType, right: &DataType| {
         left == right
-            || (Representative::of(left).is_some()
-                && Representative::of(left) == Representative::of(right))
+            || Representative::of(&from_polars_dtype(left))
+                .is_some_and(|class| Some(class) == Representative::of(&from_polars_dtype(right)))
     };
     if rows.schema().len() != schema.len()
         || rows
@@ -140,7 +141,7 @@ fn run(plan: Plan<'_>, frames: &Frames) -> Result<Measured, Reason> {
 fn dtypes_of(schema: &polars::prelude::Schema) -> String {
     schema
         .iter()
-        .map(|(_, dtype)| dtype_name(dtype))
+        .map(|(_, dtype)| dtype_name(&from_polars_dtype(dtype)))
         .collect::<Vec<_>>()
         .join(", ")
 }

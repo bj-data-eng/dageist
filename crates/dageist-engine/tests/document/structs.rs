@@ -7,6 +7,7 @@
 //! field, so a struct is written with the fields it holds.
 
 use dageist_engine::allowed::{RefusalSource, Representative, Unknown, dtype_name};
+use dageist_engine::document::polars_types::from_polars_dtype;
 use dageist_engine::document::{Document, Inputs, Outcome, Report, Resolution, Segment, StepRows};
 use polars::prelude::*;
 use serde_json::{Value, json};
@@ -270,7 +271,7 @@ fn assert_accepted_as_polars_has_it(found: &Found, what: &str) {
     let polars = found
         .polars_dtype
         .as_ref()
-        .map(dtype_name)
+        .map(|dtype| dtype_name(&from_polars_dtype(dtype)))
         .unwrap_or_else(|| panic!("Polars gave no dtype for {what}"));
     assert_eq!(
         found.walked_name.as_deref(),
@@ -975,7 +976,7 @@ fn the_class_a_struct_has_is_one_whatever_its_fields() {
             found.walk_refusal
         );
         assert_eq!(
-            Representative::of(&frame().column(column).unwrap().dtype().clone()),
+            Representative::of(&from_polars_dtype(frame().column(column).unwrap().dtype())),
             Some(Representative::Struct)
         );
     }

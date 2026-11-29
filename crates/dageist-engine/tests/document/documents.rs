@@ -6,6 +6,7 @@
 //! out by hand from its seven rows and from what Polars documents for each
 //! operation, not read from a run.
 
+use dageist_engine::document::polars_types::from_polars_schema;
 use std::path::PathBuf;
 
 use dageist_engine::catalog::Laziness;
@@ -276,7 +277,7 @@ fn the_corpus_runs_its_steps_on_its_own_rows_and_inputs() {
             .iter()
             .all(|step| matches!(step.outcome(), Outcome::Valid { .. }))
     );
-    let source: Vec<_> = ColumnDescription::of_schema(documents().schema())
+    let source: Vec<_> = ColumnDescription::of_schema(&from_polars_schema(documents().schema()))
         .iter()
         .map(|column| (column.name().to_owned(), column.dtype().to_owned()))
         .collect();

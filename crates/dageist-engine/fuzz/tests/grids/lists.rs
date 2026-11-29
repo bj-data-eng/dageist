@@ -9,6 +9,7 @@ use dageist_engine::allowed::{
     After, Count, Inner, RefusalSource, Representative, Shape, dtype_name,
 };
 use dageist_engine::catalog;
+use dageist_engine::document::polars_types::from_polars_dtype;
 use dageist_engine::document::{
     Document, Inputs, Outcome, Report, Resolution, RunCause, Segment, Step, StepId, StepRows,
 };
@@ -403,7 +404,9 @@ fn schema_differs(rows: &DataFrame, schema: &Schema) -> bool {
             .iter()
             .zip(schema.iter())
             .any(|((_, ran), (_, planned))| {
-                ran != planned && Representative::of(ran) != Representative::of(planned)
+                ran != planned
+                    && Representative::of(&from_polars_dtype(ran))
+                        != Representative::of(&from_polars_dtype(planned))
             })
 }
 
@@ -813,7 +816,8 @@ fn compare_namespace(case: &Case, said: &Found) -> Verdict {
     {
         return Verdict::agrees();
     }
-    let dtype = said.polars_dtype.as_ref().and_then(Representative::of);
+    let neutral_dtype = said.polars_dtype.as_ref().map(from_polars_dtype);
+    let dtype = neutral_dtype.as_ref().and_then(Representative::of);
     let (walked_class, walked_shape) = match said.walked {
         Some(After::Value { dtype, shape }) => (Some(dtype), Some(shape)),
         _ => (None, None),
@@ -826,7 +830,7 @@ fn compare_namespace(case: &Case, said: &Found) -> Verdict {
     // An array is written with its own width, which may differ from the width measured.
     if matches!(said.polars_dtype, Some(DataType::Array(..)))
         && said.walked_name.is_some()
-        && said.walked_name.as_deref() != said.polars_dtype.as_ref().map(dtype_name).as_deref()
+        && said.walked_name.as_deref() != neutral_dtype.as_ref().map(dtype_name).as_deref()
     {
         return Verdict(
             Kind::Width,

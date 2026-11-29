@@ -17,6 +17,7 @@
 
 use dageist_engine::allowed::{Context, Outer, Representative};
 use dageist_engine::catalog::{self, Entry, Kind as ParameterKind};
+use dageist_engine::document::polars_types::from_polars_dtype;
 use dageist_engine_fuzz::axes::{self, Effect};
 use dageist_engine_fuzz::doc::{call, chain, column, column_then, flag, many, then};
 use dageist_engine_fuzz::judge::{Case, Connections, Depth, Kind, Question};
@@ -31,7 +32,7 @@ use serde_json::{Value, json};
 /// before that where no class of the tables is the dtype.
 fn labelled(dtype: &DataType, what: &str) -> String {
     let level = dtype.nesting_level();
-    if Representative::of(dtype).is_some() {
+    if Representative::of(&from_polars_dtype(dtype)).is_some() {
         format!("{level} {what}")
     } else {
         format!("?{level} {what}")

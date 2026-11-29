@@ -13,8 +13,9 @@
 
 use dageist_engine::allowed::{RefusalSource, Rule};
 use dageist_engine::catalog::{self, Applies, Counting, Dtypes, Entry, Kind, Parameter};
+use dageist_engine::document::polars_types::{from_polars_dtype, from_polars_schema};
 use dageist_engine::document::{
-    Call, Document, Dtype, Expression, Inputs, Start, Step, StepId, Value,
+    Call, Document, DocumentDtype, Expression, Inputs, Start, Step, StepId, Value,
 };
 use dageist_engine_fuzz::ask::{self, Connected};
 use dageist_engine_fuzz::axes::{self, Param};
@@ -115,7 +116,7 @@ fn plain(parameter: &Parameter, receiver_dtype: &DataType) -> Option<Value> {
         Kind::Value(catalog::ValueType::String) => Value::String("iso".to_owned()),
         Kind::Flag => Value::Flag(Some(false)),
         Kind::Choice(words) => Value::Choice((*words.first()?).to_owned()),
-        Kind::Dtype => Value::Dtype(Dtype::new(receiver_dtype.clone()).ok()?),
+        Kind::Dtype => Value::Dtype(DocumentDtype::new(from_polars_dtype(receiver_dtype)).ok()?),
         Kind::Duration => Value::Duration("1d".to_owned()),
         Kind::Pattern => Value::Pattern("(?<g>a)".to_owned()),
         Kind::TimeZone => Value::TimeZone(Some("UTC".to_owned())),
@@ -196,7 +197,7 @@ fn polars_says(document: &Document, frame: &DataFrame) -> Said {
 }
 
 fn walk_says(document: &Document, frame: &DataFrame) -> Said {
-    let walk = document.steps()[0].walk(0, frame.schema(), &Inputs::new());
+    let walk = document.steps()[0].walk(0, &from_polars_schema(frame.schema()), &Inputs::new());
     match walk.refusal() {
         None => Said::Accepts,
         Some(refusal)

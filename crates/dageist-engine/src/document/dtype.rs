@@ -10,7 +10,8 @@
 use std::fmt;
 use std::str::FromStr;
 
-use polars::prelude::{DataType, PolarsError, TimeUnit, TimeZone};
+use super::types::{Dtype, TimeUnit};
+use crate::catalog::{ResolvedTimeZone, resolve_time_zone, time_zone_policy};
 
 /// How many `List` a dtype may nest, as in `List(List(Int64))`, which is two.
 /// A text with more is no dtype of the document.
@@ -21,7 +22,10 @@ const MAX_LIST_NESTING: usize = 32;
 /// Every value reads back, from its text, as itself: the dtype is one of those
 /// above, and a time zone is written as Polars spells it.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Dtype(DataType);
+pub struct DocumentDtype {
+    dtype: Dtype,
+    unchecked_time_zone: bool,
+}
 
 /// Why a dtype was refused.
 #[derive(Debug)]
@@ -33,7 +37,7 @@ pub enum DtypeError {
         /// The zone as written.
         zone: String,
         /// Polars' reason.
-        source: PolarsError,
+        source: TimeZoneDiagnostic,
     },
     /// Polars spells the time zone another way.
     ZoneNotCanonical {
@@ -43,8 +47,20 @@ pub enum DtypeError {
         canonical: String,
     },
     /// A Polars dtype the document cannot hold.
-    Unsupported(DataType),
+    Unsupported(Dtype),
 }
+
+/// The full diagnostic from timezone validation, retained as a document error source.
+#[derive(Debug)]
+pub struct TimeZoneDiagnostic(String);
+
+impl fmt::Display for TimeZoneDiagnostic {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for TimeZoneDiagnostic {}
 
 impl fmt::Display for DtypeError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -71,16 +87,16 @@ impl std::error::Error for DtypeError {
     }
 }
 
-impl Dtype {
+impl DocumentDtype {
     /// The dtype `dtype`.
     ///
     /// # Errors
     ///
     /// When the document cannot hold it, or when it would not read back as
     /// itself.
-    pub fn new(dtype: DataType) -> Result<Self, DtypeError> {
-        match text(&dtype, 0) {
-            Some(written) if parse(&written, 0).is_ok_and(|read| read == dtype) => Ok(Self(dtype)),
+    pub fn new(dtype: Dtype) -> Result<Self, DtypeError> {
+        match text(&dtype, 0).and_then(|written| written.parse::<Self>().ok()) {
+            Some(read) if read.dtype == dtype => Ok(Self { dtype, ..read }),
             _ => Err(DtypeError::Unsupported(dtype)),
         }
     }
@@ -92,35 +108,48 @@ impl Dtype {
     pub fn listed() -> Vec<Self> {
         SIMPLE
             .iter()
-            .map(|(_, dtype)| Self(dtype.clone()))
+            .map(|(_, dtype)| Self::without_unchecked_time_zone(dtype.clone()))
             .collect()
     }
 
-    /// The Polars dtype.
+    /// The structural dtype.
     #[must_use]
-    pub const fn as_polars(&self) -> &DataType {
-        &self.0
+    pub const fn as_dtype(&self) -> &Dtype {
+        &self.dtype
     }
 
-    /// The Polars dtype, by value.
+    /// Whether the time zone, including one inside a list, was accepted by the parse-error bypass.
     #[must_use]
-    pub fn into_polars(self) -> DataType {
-        self.0
+    pub const fn has_unchecked_time_zone(&self) -> bool {
+        self.unchecked_time_zone
+    }
+
+    /// The structural dtype, by value.
+    #[must_use]
+    pub fn into_dtype(self) -> Dtype {
+        self.dtype
+    }
+
+    const fn without_unchecked_time_zone(dtype: Dtype) -> Self {
+        Self {
+            dtype,
+            unchecked_time_zone: false,
+        }
     }
 }
 
-impl fmt::Display for Dtype {
+impl fmt::Display for DocumentDtype {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         // `new` and `FromStr` only make dtypes that have text.
-        formatter.write_str(&text(&self.0, 0).unwrap_or_default())
+        formatter.write_str(&text(&self.dtype, 0).unwrap_or_default())
     }
 }
 
-impl FromStr for Dtype {
+impl FromStr for DocumentDtype {
     type Err = DtypeError;
 
     fn from_str(written: &str) -> Result<Self, Self::Err> {
-        parse(written, 0).map(Self)
+        parse(written, 0)
     }
 }
 
@@ -143,29 +172,29 @@ fn unit_named(name: &str) -> Option<TimeUnit> {
 
 /// The dtypes with no parameters, each with its name, in the order a list of
 /// them is given. Reading a name and writing a dtype are both made from it.
-const SIMPLE: [(&str, DataType); 18] = [
-    ("Boolean", DataType::Boolean),
-    ("Date", DataType::Date),
-    ("Time", DataType::Time),
-    ("Null", DataType::Null),
-    ("String", DataType::String),
-    ("Float16", DataType::Float16),
-    ("Float32", DataType::Float32),
-    ("Float64", DataType::Float64),
-    ("Int8", DataType::Int8),
-    ("Int16", DataType::Int16),
-    ("Int32", DataType::Int32),
-    ("Int64", DataType::Int64),
-    ("Int128", DataType::Int128),
-    ("UInt8", DataType::UInt8),
-    ("UInt16", DataType::UInt16),
-    ("UInt32", DataType::UInt32),
-    ("UInt64", DataType::UInt64),
-    ("UInt128", DataType::UInt128),
+const SIMPLE: [(&str, Dtype); 18] = [
+    ("Boolean", Dtype::Boolean),
+    ("Date", Dtype::Date),
+    ("Time", Dtype::Time),
+    ("Null", Dtype::Null),
+    ("String", Dtype::String),
+    ("Float16", Dtype::Float16),
+    ("Float32", Dtype::Float32),
+    ("Float64", Dtype::Float64),
+    ("Int8", Dtype::Int8),
+    ("Int16", Dtype::Int16),
+    ("Int32", Dtype::Int32),
+    ("Int64", Dtype::Int64),
+    ("Int128", Dtype::Int128),
+    ("UInt8", Dtype::UInt8),
+    ("UInt16", Dtype::UInt16),
+    ("UInt32", Dtype::UInt32),
+    ("UInt64", Dtype::UInt64),
+    ("UInt128", Dtype::UInt128),
 ];
 
 /// The dtype with no parameters called `name`.
-fn simple(name: &str) -> Option<DataType> {
+fn simple(name: &str) -> Option<Dtype> {
     SIMPLE
         .iter()
         .find(|(known, _)| *known == name)
@@ -173,7 +202,7 @@ fn simple(name: &str) -> Option<DataType> {
 }
 
 /// The name of a dtype with no parameters.
-fn simple_name(dtype: &DataType) -> Option<&'static str> {
+fn simple_name(dtype: &Dtype) -> Option<&'static str> {
     SIMPLE
         .iter()
         .find(|(_, known)| known == dtype)
@@ -182,19 +211,19 @@ fn simple_name(dtype: &DataType) -> Option<&'static str> {
 
 /// The text of `dtype`, if the document can hold it. `lists` is how many
 /// `List` are open around it.
-fn text(dtype: &DataType, lists: usize) -> Option<String> {
+fn text(dtype: &Dtype, lists: usize) -> Option<String> {
     if let Some(name) = simple_name(dtype) {
         return Some(name.to_owned());
     }
     match dtype {
-        DataType::Datetime(unit, zone) => Some(format!(
+        Dtype::Datetime(unit, zone) => Some(format!(
             "Datetime(time_unit='{}', time_zone={})",
             unit_name(*unit),
             zone.as_ref()
                 .map_or_else(|| "None".to_owned(), |zone| format!("'{zone}'")),
         )),
-        DataType::Duration(unit) => Some(format!("Duration(time_unit='{}')", unit_name(*unit))),
-        DataType::List(inner) if lists < MAX_LIST_NESTING => {
+        Dtype::Duration(unit) => Some(format!("Duration(time_unit='{}')", unit_name(*unit))),
+        Dtype::List(inner) if lists < MAX_LIST_NESTING => {
             text(inner, lists + 1).map(|inner| format!("List({inner})"))
         }
         _ => None,
@@ -202,10 +231,10 @@ fn text(dtype: &DataType, lists: usize) -> Option<String> {
 }
 
 /// `lists` is how many `List` are open around `written`.
-fn parse(written: &str, lists: usize) -> Result<DataType, DtypeError> {
+fn parse(written: &str, lists: usize) -> Result<DocumentDtype, DtypeError> {
     let unknown = || DtypeError::Unknown(written.to_owned());
     if let Some(dtype) = simple(written) {
-        return Ok(dtype);
+        return Ok(DocumentDtype::without_unchecked_time_zone(dtype));
     }
     if let Some(inner) = written
         .strip_prefix("List(")
@@ -214,13 +243,23 @@ fn parse(written: &str, lists: usize) -> Result<DataType, DtypeError> {
         if lists >= MAX_LIST_NESTING {
             return Err(unknown());
         }
-        return Ok(DataType::List(Box::new(parse(inner, lists + 1)?)));
+        let DocumentDtype {
+            dtype,
+            unchecked_time_zone,
+        } = parse(inner, lists + 1)?;
+        return Ok(DocumentDtype {
+            dtype: Dtype::List(Box::new(dtype)),
+            unchecked_time_zone,
+        });
     }
     if let Some(unit) = written
         .strip_prefix("Duration(time_unit='")
         .and_then(|rest| rest.strip_suffix("')"))
     {
-        return unit_named(unit).map(DataType::Duration).ok_or_else(unknown);
+        let unit = unit_named(unit).ok_or_else(unknown)?;
+        return Ok(DocumentDtype::without_unchecked_time_zone(Dtype::Duration(
+            unit,
+        )));
     }
     if let Some((unit, zone)) = written
         .strip_prefix("Datetime(time_unit='")
@@ -228,13 +267,18 @@ fn parse(written: &str, lists: usize) -> Result<DataType, DtypeError> {
         .and_then(|rest| rest.split_once("', time_zone="))
     {
         let unit = unit_named(unit).ok_or_else(unknown)?;
-        return Ok(DataType::Datetime(unit, zone_named(zone, written)?));
+        let zone = zone_named(zone, written)?;
+        let unchecked_time_zone = zone.as_ref().is_some_and(ResolvedTimeZone::is_unchecked);
+        return Ok(DocumentDtype {
+            dtype: Dtype::Datetime(unit, zone.map(ResolvedTimeZone::into_name)),
+            unchecked_time_zone,
+        });
     }
     Err(unknown())
 }
 
 /// The zone of a `Datetime`: `None`, or a name between single quotes.
-fn zone_named(zone: &str, written: &str) -> Result<Option<TimeZone>, DtypeError> {
+fn zone_named(zone: &str, written: &str) -> Result<Option<ResolvedTimeZone>, DtypeError> {
     if zone == "None" {
         return Ok(None);
     }
@@ -243,15 +287,16 @@ fn zone_named(zone: &str, written: &str) -> Result<Option<TimeZone>, DtypeError>
         .and_then(|rest| rest.strip_suffix('\''))
         .filter(|name| !name.contains('\''))
         .ok_or_else(|| DtypeError::Unknown(written.to_owned()))?;
-    let canonical = TimeZone::opt_try_new(Some(name)).map_err(|source| DtypeError::TimeZone {
-        zone: name.to_owned(),
-        source,
-    })?;
+    let canonical =
+        resolve_time_zone(name, time_zone_policy()).map_err(|source| DtypeError::TimeZone {
+            zone: name.to_owned(),
+            source: TimeZoneDiagnostic(source.diagnostic().to_owned()),
+        })?;
     match canonical {
-        Some(zone) if zone.to_string() == name => Ok(Some(zone)),
+        Some(zone) if zone.as_str() == name => Ok(Some(zone)),
         Some(zone) => Err(DtypeError::ZoneNotCanonical {
             written: name.to_owned(),
-            canonical: zone.to_string(),
+            canonical: zone.into_name(),
         }),
         None => Err(DtypeError::Unknown(written.to_owned())),
     }

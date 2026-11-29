@@ -20,7 +20,10 @@ use dageist_engine::allowed::{
 use dageist_engine::catalog::{
     self, Applies, Counting, Entry, Kind, ParameterDefault, Shape as ParamShape, ValueType,
 };
-use dageist_engine::document::{Call, Document, Dtype, Expression, Start, Step, StepId, Value};
+use dageist_engine::document::polars_types::from_polars_dtype;
+use dageist_engine::document::{
+    Call, Document, DocumentDtype, Expression, Start, Step, StepId, Value,
+};
 use dageist_fuzz::generation::Entropy;
 
 use super::case::{Case, STEP};
@@ -327,7 +330,9 @@ fn column(name: &str) -> Call {
 }
 
 fn dtype_value(class: Representative) -> Option<Value> {
-    Dtype::new(class.dtype()).ok().map(Value::Dtype)
+    DocumentDtype::new(from_polars_dtype(&class.dtype()))
+        .ok()
+        .map(Value::Dtype)
 }
 
 /// The whole numbers at the edges of a numeric dtype that the document can write as a whole
@@ -373,7 +378,7 @@ fn past_the_edges(class: Representative) -> Vec<i64> {
 fn literal_classes() -> Vec<Representative> {
     Representative::MEASURED
         .into_iter()
-        .filter(|class| Dtype::new(class.dtype()).is_ok())
+        .filter(|class| DocumentDtype::new(from_polars_dtype(&class.dtype())).is_ok())
         .collect()
 }
 
@@ -3365,7 +3370,7 @@ fn option_words(call: &Call) -> Vec<(String, String)> {
                 Value::Flag(Some(false)) => "false".to_owned(),
                 Value::Flag(None) => "unset".to_owned(),
                 Value::Choice(word) => word.clone(),
-                Value::Dtype(dtype) => Representative::of(dtype.as_polars())?.name().to_owned(),
+                Value::Dtype(dtype) => Representative::of(dtype.as_dtype())?.name().to_owned(),
                 _ => return None,
             };
             Some((given.parameter().to_owned(), word))

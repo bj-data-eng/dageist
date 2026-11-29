@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use polars::prelude::{DataType, TimeUnit, TimeZone};
 
 use crate::allowed::dtype::{Inner, Representative, ResultDtype, dtype_name};
+use crate::document::polars_types::from_polars_dtype;
 
 /// The twenty-two scalar dtypes the tables cover, each as Polars writes it: every whole number,
 /// the floats, text, truth, the moments and lengths of time, the dtype of nothing and a decimal.
@@ -48,12 +49,16 @@ fn a_list_and_an_array_of_each_scalar_dtype_is_a_class_of_its_own() {
     let mut names = BTreeSet::new();
     for inner in scalars() {
         for nested in [list(&inner), array(&inner, 2)] {
-            let class = Representative::of(&nested)
-                .unwrap_or_else(|| panic!("{} is a class of the tables", dtype_name(&nested)));
+            let runtime = from_polars_dtype(&nested);
+            let class = Representative::of(&runtime)
+                .unwrap_or_else(|| panic!("{} is a class of the tables", dtype_name(&runtime)));
             // The class writes itself as Polars writes the dtype the tables measured it on.
-            assert_eq!(class.name(), dtype_name(&nested), "{nested:?}");
+            assert_eq!(class.name(), dtype_name(&runtime), "{nested:?}");
             assert_eq!(class.dtype(), nested, "{nested:?}");
-            assert_eq!(Representative::of(&class.dtype()), Some(class));
+            assert_eq!(
+                Representative::of(&from_polars_dtype(&class.dtype())),
+                Some(class),
+            );
             assert_eq!(Representative::from_name(class.name()), Some(class));
             assert_eq!(Representative::of_name(class.name()), Some(class));
             assert_eq!(
@@ -80,26 +85,28 @@ fn the_names_the_tables_already_hold_keep_their_classes() {
     }
     // A list of a whole number other than `Int64` is its own class, and not the list of `Int64`.
     assert_ne!(
-        Representative::of(&list(&DataType::Int8)),
-        Representative::of(&list(&DataType::Int64))
+        Representative::of(&from_polars_dtype(&list(&DataType::Int8))),
+        Representative::of(&from_polars_dtype(&list(&DataType::Int64)))
     );
 }
 
 #[test]
 fn an_array_is_one_class_whatever_its_width() {
     for inner in scalars() {
+        let wider = from_polars_dtype(&array(&inner, 5));
+        let measured = from_polars_dtype(&array(&inner, 2));
         assert_eq!(
-            Representative::of(&array(&inner, 5)),
-            Representative::of(&array(&inner, 2)),
+            Representative::of(&wider),
+            Representative::of(&measured),
             "{}",
-            dtype_name(&array(&inner, 5))
+            dtype_name(&wider)
         );
         assert_eq!(
-            Representative::of_name(&dtype_name(&array(&inner, 5))),
-            Representative::of(&array(&inner, 2))
+            Representative::of_name(&dtype_name(&wider)),
+            Representative::of(&measured)
         );
     }
-    assert!(Representative::of(&array(&DataType::Int64, 2)).is_some());
+    assert!(Representative::of(&from_polars_dtype(&array(&DataType::Int64, 2))).is_some());
 }
 
 #[test]
@@ -119,16 +126,18 @@ fn the_unit_and_the_zone_of_an_element_do_not_make_another_class() {
         ),
         (DataType::Decimal(20, 5), DataType::Decimal(10, 2)),
     ] {
-        assert!(Representative::of(&list(&same)).is_some());
+        let other = from_polars_dtype(&list(&other));
+        let same = from_polars_dtype(&list(&same));
+        assert!(Representative::of(&same).is_some());
         assert_eq!(
-            Representative::of(&list(&other)),
-            Representative::of(&list(&same)),
+            Representative::of(&other),
+            Representative::of(&same),
             "{}",
-            dtype_name(&list(&other))
+            dtype_name(&other)
         );
         assert_eq!(
-            Representative::of_name(&dtype_name(&list(&other))),
-            Representative::of(&list(&same))
+            Representative::of_name(&dtype_name(&other)),
+            Representative::of(&same)
         );
     }
 }
@@ -145,6 +154,7 @@ fn a_list_or_an_array_of_a_nested_dtype_has_no_class() {
         struct_of,
     ] {
         for nested in [list(&inner), array(&inner, 2)] {
+            let nested = from_polars_dtype(&nested);
             assert_eq!(
                 Representative::of(&nested),
                 None,

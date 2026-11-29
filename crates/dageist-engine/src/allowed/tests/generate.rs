@@ -513,10 +513,10 @@ fn refused_by_a_rule(
     receiver: Option<Representative>,
     arguments: &[(&str, Representative)],
 ) -> Option<Outcome> {
-    let receiver = receiver?;
-    let (rule, said) = Rule::forbids_receiver(entry, &receiver.dtype()).or_else(|| {
+    let receiver = receiver?.example_dtype();
+    let (rule, said) = Rule::forbids_receiver(entry, &receiver).or_else(|| {
         arguments.iter().find_map(|(parameter, argument)| {
-            Rule::forbids_argument(entry, parameter, &receiver.dtype(), &argument.dtype())
+            Rule::forbids_argument(entry, parameter, &receiver, &argument.example_dtype())
         })
     })?;
     Some(Outcome::Refused(Reason {
@@ -1609,7 +1609,7 @@ pub(super) struct OptionParameter {
 fn dtype_classes() -> Vec<Representative> {
     Representative::MEASURED
         .into_iter()
-        .filter(|class| crate::document::Dtype::new(class.dtype()).is_ok())
+        .filter(|class| crate::document::DocumentDtype::new(class.example_dtype()).is_ok())
         .collect()
 }
 

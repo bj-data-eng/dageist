@@ -124,13 +124,16 @@ mod error;
 mod inputs;
 mod json;
 mod model;
+pub mod polars_types;
 mod preview;
 mod ranges;
 mod read;
 mod run;
+mod scalar;
 mod summary;
 #[cfg(test)]
 mod tests;
+mod types;
 mod values;
 mod walk;
 mod wording;
@@ -139,7 +142,7 @@ mod write;
 pub use changes::{Change, ColumnChange};
 pub use columns::ColumnDescription;
 pub use counts::{ColumnValues, Counted, StepRows};
-pub use dtype::{Dtype, DtypeError};
+pub use dtype::{DocumentDtype, DtypeError, TimeZoneDiagnostic};
 pub use edit::{EditError, EditProblem, Thing, ValueKind, Wanted};
 pub use error::{Cause, Place, Position, ReadError, Refusal, Segment};
 pub use inputs::{DuplicateInput, InputDescription, InputKind, Inputs, ListOrigin, Origin};
@@ -150,6 +153,8 @@ pub use preview::Preview;
 pub use run::{
     ExpressionDtypes, Outcome, Report, Resolution, RowsError, RunCause, StepRefusal, StepReport,
 };
+pub use scalar::{FiniteFloat, LiteralValue, NonFiniteFloat, Scalar, ScalarError, ScalarValue};
+pub use types::{Dtype, DuplicateField, Field, Schema, TimeUnit};
 pub use values::{FIRST_VALUES, FirstValues};
 pub use walk::{Standing, Walk, WalkRefusal, WalkedExpression};
 pub(crate) use wording::float;

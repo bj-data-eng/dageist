@@ -25,6 +25,8 @@ use super::counts::{Counted, StepRows};
 use super::error::{Place, Segment};
 use super::inputs::Inputs;
 use super::model::{Call, Document, Expression, Start, Step, StepId, Value};
+use super::polars_types::{from_polars_dtype, from_polars_schema, try_to_polars_dtype};
+use super::types::Dtype;
 use super::walk::Walk;
 
 /// What an expression has, up to one of its links.
@@ -647,7 +649,7 @@ fn run_step_with_schema(
     let base = Place::of_step(index, Some(step.id().clone()));
     // What the tables say of the step does not depend on Polars building it.
     let walk = if trace {
-        step.walk(index, schema, inputs)
+        step.walk(index, &from_polars_schema(schema), inputs)
     } else {
         Walk::default()
     };
@@ -768,7 +770,7 @@ struct Builder<'a> {
     /// is evaluated against.
     elements: Vec<DataType>,
     /// The dtypes of the expressions the call built last was given, by the names of its parameters.
-    given: Vec<(String, DataType)>,
+    given: Vec<(String, Dtype)>,
     base: Place,
     path: Vec<Segment>,
     /// The named positions, of a step and of the expressions inside it, that
@@ -901,7 +903,7 @@ impl Builder<'_> {
     fn arguments(&mut self, call: &Call) -> Result<Arguments, Stop> {
         let entry = call.entry().id().as_str();
         let mut given: Vec<(&str, Argument)> = Vec::new();
-        let mut dtypes_given: Vec<(String, DataType)> = Vec::new();
+        let mut dtypes_given: Vec<(String, Dtype)> = Vec::new();
         for argument in call.arguments() {
             self.path
                 .push(Segment::Parameter(argument.parameter().to_owned()));
@@ -945,7 +947,11 @@ impl Builder<'_> {
             // What Polars panics on is not run: a value of a dtype the tables do not judge, given to
             // a method that depends on the element dtype, as a list of lists is.
             if !from_another_table {
-                let dtypes = self.argument_dtypes(&built);
+                let dtypes: Vec<_> = self
+                    .argument_dtypes(&built)
+                    .iter()
+                    .map(from_polars_dtype)
+                    .collect();
                 for dtype in &dtypes {
                     if let Err(refusal) =
                         allowed::refuse_an_argument_not_judged(call.entry(), dtype)
@@ -989,7 +995,12 @@ impl Builder<'_> {
             Value::String(text) => Argument::String(text.clone()),
             Value::Flag(flag) => Argument::Flag(*flag),
             Value::Choice(word) => Argument::Choice(word.clone()),
-            Value::Dtype(dtype) => Argument::Dtype(dtype.as_polars().clone()),
+            Value::Dtype(dtype) => {
+                Argument::Dtype(try_to_polars_dtype(dtype.as_dtype()).map_err(|error| Stop {
+                    path: Vec::new(),
+                    cause: Some(Box::new(RunCause::Polars(error))),
+                })?)
+            }
             Value::Duration(text) => Argument::Duration(text.clone()),
             Value::Pattern(text) => Argument::Pattern(text.clone()),
             Value::TimeZone(zone) => Argument::TimeZone(zone.clone()),
@@ -1090,8 +1101,11 @@ impl Builder<'_> {
             // the value before the call has: a panic of its own may not be recovered from. Where
             // the tables lost the dtype, as after a list of lists, they said nothing of the call,
             // so what they record of the dtype Polars gives is asked of it here.
-            let receivers = if self.probe.is_some() {
+            let receivers: Vec<_> = if self.probe.is_some() {
                 self.receivers(&state, from_element)
+                    .iter()
+                    .map(from_polars_dtype)
+                    .collect()
             } else {
                 Vec::new()
             };
@@ -1110,7 +1124,7 @@ impl Builder<'_> {
             }
             let arguments = self.arguments(link)?;
             if self.blind {
-                let given: Vec<(&str, DataType)> = self
+                let given: Vec<(&str, Dtype)> = self
                     .given
                     .iter()
                     .map(|(name, dtype)| (name.as_str(), dtype.clone()))

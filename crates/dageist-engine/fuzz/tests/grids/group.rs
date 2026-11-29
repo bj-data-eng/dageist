@@ -24,7 +24,8 @@
 
 use dageist_engine::allowed::Representative;
 use dageist_engine::catalog::{Applies, Entry};
-use dageist_engine::document::Dtype;
+use dageist_engine::document::DocumentDtype;
+use dageist_engine::document::polars_types::from_polars_dtype;
 use dageist_engine_fuzz::axes;
 use dageist_engine_fuzz::doc::{
     call, chain, column, column_then, fraction, integer, many, named, text, then, whole,
@@ -128,9 +129,11 @@ fn known_reverse_of_non_numeric_arrays(axis: &'static str) -> Known<Kind> {
 
 fn known_cast_target_the_document_cannot_write(axis: &'static str) -> Known<Kind> {
     let columns = classes();
-    let unwritable = columns
-        .iter()
-        .filter_map(|(label, column)| Dtype::new(column.dtype.clone()).is_err().then_some(label));
+    let unwritable = columns.iter().filter_map(|(label, column)| {
+        DocumentDtype::new(from_polars_dtype(&column.dtype))
+            .is_err()
+            .then_some(label)
+    });
     Known::new(
         Kind::Unbuildable,
         methods(axis, &["Expr.cast"]).one_of("class", unwritable),

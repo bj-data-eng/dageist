@@ -7,9 +7,8 @@
 //! known; a field whose dtype no class of the tables covers has no class. Where the walk lost the
 //! fields it carries none, and says so, as it does for any dtype it does not know.
 
-use polars::prelude::DataType;
-
 use crate::catalog::Entry;
+use crate::document::{Dtype, polars_types::from_polars_dtype};
 
 use super::dtype::{Representative, ResultDtype, dtype_name};
 use super::offers::Chosen;
@@ -38,9 +37,9 @@ pub struct Field {
 }
 
 impl Field {
-    /// The field `name` of the dtype `dtype`, which Polars gave: written as Polars names it.
+    /// The field `name` of the runtime dtype `dtype`, written as the tables name it.
     #[must_use]
-    pub fn of_dtype(name: impl Into<String>, dtype: &DataType) -> Self {
+    pub fn of_dtype(name: impl Into<String>, dtype: &Dtype) -> Self {
         Self {
             name: name.into(),
             written: Some(dtype_name(dtype)),
@@ -48,7 +47,7 @@ impl Field {
             fields: Fields::of_dtype(dtype),
             loose: false,
             width: match dtype {
-                DataType::Array(_, width) => Some(*width),
+                Dtype::Array(_, width) => Some(*width),
                 _ => None,
             },
         }
@@ -145,13 +144,13 @@ pub struct Fields(Vec<Field>);
 impl Fields {
     /// The fields of `dtype`, if it is a struct.
     #[must_use]
-    pub fn of_dtype(dtype: &DataType) -> Option<Self> {
-        let DataType::Struct(fields) = dtype else {
+    pub fn of_dtype(dtype: &Dtype) -> Option<Self> {
+        let Dtype::Struct(fields) = dtype else {
             return None;
         };
         let fields = fields
             .iter()
-            .map(|field| Field::of_dtype(field.name().as_str(), field.dtype()))
+            .map(|field| Field::of_dtype(field.name(), field.dtype()))
             .collect();
         Self::new(fields).ok()
     }
@@ -524,7 +523,7 @@ pub(super) fn gives(
                 Some(text) => Gives::Struct(
                     crate::catalog::groups_dtype(text)
                         .ok()
-                        .and_then(|dtype| Fields::of_dtype(&dtype)),
+                        .and_then(|dtype| Fields::of_dtype(&from_polars_dtype(&dtype))),
                 ),
                 None => Gives::Unknown,
             })
@@ -806,6 +805,39 @@ pub(super) fn kept(fields: Option<&Fields>) -> (ResultDtype, Option<Fields>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::document::Field as RuntimeField;
+
+    #[test]
+    fn runtime_fields_preserve_order_width_and_unclassified_names() {
+        let dtype = Dtype::Struct(vec![
+            RuntimeField::new("z", Dtype::Array(Box::new(Dtype::Int64), 7)),
+            RuntimeField::new(
+                "a",
+                Dtype::Struct(vec![RuntimeField::new(
+                    "value",
+                    Dtype::Unclassified {
+                        name: "BinaryOffset".to_owned(),
+                        display: "BinaryOffset".to_owned(),
+                    },
+                )]),
+            ),
+        ]);
+        let fields = Fields::of_dtype(&dtype).expect("a struct of uniquely named fields");
+
+        assert_eq!(fields.names().collect::<Vec<_>>(), ["z", "a"]);
+        assert_eq!(fields.get("z").and_then(Field::width), Some(7));
+        let nested = fields
+            .get("a")
+            .and_then(Field::fields)
+            .and_then(|fields| fields.get("value"))
+            .expect("the nested field");
+        assert_eq!(nested.written(), Some("BinaryOffset"));
+        assert_eq!(nested.class(), None);
+        assert_eq!(
+            fields.written(),
+            "Struct(z: Array(Int64, 7), a: Struct(value: BinaryOffset))",
+        );
+    }
 
     #[test]
     fn two_fields_of_one_name_are_refused_with_the_name() {

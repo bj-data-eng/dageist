@@ -9,7 +9,7 @@
 
 use std::fmt::Write as _;
 
-use polars::prelude::{DataType, TimeUnit};
+use super::types::{Dtype, TimeUnit};
 
 use super::model::{Expression, Start, Value};
 
@@ -57,7 +57,7 @@ pub(super) fn scalar(value: &Value) -> Option<String> {
         Value::TimeZone(Some(zone)) => string(zone),
         Value::TimeZone(None) => "None".to_owned(),
         // A dtype of a document is one `dtype_python` writes.
-        Value::Dtype(dtype) => dtype_python(dtype.as_polars()).unwrap_or_default(),
+        Value::Dtype(dtype) => dtype_python(dtype.as_dtype()).unwrap_or_default(),
         Value::Table(name) => name.clone(),
         Value::Expression(_) | Value::Pairs(_) | Value::Many(_) => return None,
     })
@@ -162,27 +162,27 @@ pub(crate) fn float(number: f64) -> String {
 /// `pl.Datetime(time_unit='us', time_zone=None)` and `pl.List(pl.Int64)`. It is
 /// `None` for a dtype Python Polars has no one name for, such as a decimal, a
 /// struct or binary.
-fn dtype_python(dtype: &DataType) -> Option<String> {
+fn dtype_python(dtype: &Dtype) -> Option<String> {
     let simple = match dtype {
-        DataType::Boolean => "Boolean",
-        DataType::Date => "Date",
-        DataType::Time => "Time",
-        DataType::Null => "Null",
-        DataType::String => "String",
-        DataType::Float16 => "Float16",
-        DataType::Float32 => "Float32",
-        DataType::Float64 => "Float64",
-        DataType::Int8 => "Int8",
-        DataType::Int16 => "Int16",
-        DataType::Int32 => "Int32",
-        DataType::Int64 => "Int64",
-        DataType::Int128 => "Int128",
-        DataType::UInt8 => "UInt8",
-        DataType::UInt16 => "UInt16",
-        DataType::UInt32 => "UInt32",
-        DataType::UInt64 => "UInt64",
-        DataType::UInt128 => "UInt128",
-        DataType::Datetime(unit, zone) => {
+        Dtype::Boolean => "Boolean",
+        Dtype::Date => "Date",
+        Dtype::Time => "Time",
+        Dtype::Null => "Null",
+        Dtype::String => "String",
+        Dtype::Float16 => "Float16",
+        Dtype::Float32 => "Float32",
+        Dtype::Float64 => "Float64",
+        Dtype::Int8 => "Int8",
+        Dtype::Int16 => "Int16",
+        Dtype::Int32 => "Int32",
+        Dtype::Int64 => "Int64",
+        Dtype::Int128 => "Int128",
+        Dtype::UInt8 => "UInt8",
+        Dtype::UInt16 => "UInt16",
+        Dtype::UInt32 => "UInt32",
+        Dtype::UInt64 => "UInt64",
+        Dtype::UInt128 => "UInt128",
+        Dtype::Datetime(unit, zone) => {
             let zone = zone.as_ref().map_or_else(
                 || "None".to_owned(),
                 |zone| {
@@ -197,10 +197,10 @@ fn dtype_python(dtype: &DataType) -> Option<String> {
                 time_unit(*unit)
             ));
         }
-        DataType::Duration(unit) => {
+        Dtype::Duration(unit) => {
             return Some(format!("pl.Duration(time_unit='{}')", time_unit(*unit)));
         }
-        DataType::List(inner) => return Some(format!("pl.List({})", dtype_python(inner)?)),
+        Dtype::List(inner) => return Some(format!("pl.List({})", dtype_python(inner)?)),
         _ => return None,
     };
     Some(format!("pl.{simple}"))

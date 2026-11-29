@@ -18,7 +18,7 @@
 //! whose dtype is not known where a method follows it is not asked from there
 //! on, and the walk says it cannot tell.
 
-use polars::prelude::{DataType, Schema, SchemaRef, TimeUnit};
+use std::borrow::Cow;
 
 use crate::allowed::{
     self, After, Chosen, ConditionState, Context, Count, Ending, Fields, Input, Literal, Nested,
@@ -34,7 +34,10 @@ use crate::catalog::{self, Applies, AsManyAs, Comparison, Counting, Entry, Kind,
 use super::error::{Place, Segment};
 use super::inputs::Inputs;
 use super::model::{Call, Expression, Start, Step, Value};
+use super::polars_types::{from_polars_scalar, from_polars_schema, try_to_polars_dtype};
 use super::ranges::{Made, made_by};
+use super::scalar::{Scalar, ScalarValue};
+use super::types::{Dtype, Schema, TimeUnit};
 
 /// A call of an expression: what it follows, and whether it may stand there.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -227,7 +230,8 @@ impl Step {
                 Value::Table(name) => inputs.table(name),
                 _ => None,
             })
-            .and_then(|mut table| table.collect_schema().ok());
+            .and_then(|mut table| table.collect_schema().ok())
+            .map(|schema| from_polars_schema(&schema));
         let mut walker = Walker {
             zones: Vec::new(),
             fieldsets: Vec::new(),
@@ -460,7 +464,7 @@ struct Walker<'a> {
     links: &'a [Call],
     source: &'a Schema,
     inputs: &'a Inputs,
-    other: Option<SchemaRef>,
+    other: Option<Schema>,
     base: Place,
     path: Vec<Segment>,
     slots: Vec<Slot>,
@@ -666,36 +670,38 @@ fn time_unit_word(call: &Call, parameter: &str) -> Option<String> {
 /// The dtype a function that makes a date, a time, a moment or a length of time gives, where its
 /// arguments decide it: the unit and the zone it is given, which Python reads as it builds it,
 /// and the unit a count since 1970 is read in.
-fn made_dtype(start: &Call) -> Option<DataType> {
+fn made_dtype(start: &Call) -> Option<Dtype> {
+    let time_zone = |text: &str| {
+        catalog::resolve_time_zone(text, catalog::time_zone_policy())
+            .map(|zone| zone.map(|zone| zone.as_str().to_owned()))
+    };
     let unit = |word: &str| match word {
         "ns" => TimeUnit::Nanoseconds,
         "ms" => TimeUnit::Milliseconds,
         _ => TimeUnit::Microseconds,
     };
     match start.entry().id().as_str() {
-        "polars.date" => Some(DataType::Date),
-        "polars.time" => Some(DataType::Time),
+        "polars.date" => Some(Dtype::Date),
+        "polars.time" => Some(Dtype::Time),
         "polars.datetime" => {
             let unit = unit(&time_unit_word(start, "time_unit").unwrap_or_else(|| "us".to_owned()));
             let zone = match start.argument("time_zone") {
-                Some(Value::TimeZone(Some(text))) => crate::catalog::check_time_zone(text).ok()?,
+                Some(Value::TimeZone(Some(text))) => time_zone(text).ok()?,
                 _ => None,
             };
-            Some(DataType::Datetime(unit, zone))
+            Some(Dtype::Datetime(unit, zone))
         }
-        "polars.duration" => Some(DataType::Duration(
-            match time_unit_word(start, "time_unit") {
-                Some(word) => unit(&word),
-                None if start.argument("nanoseconds").is_some() => TimeUnit::Nanoseconds,
-                None => TimeUnit::Microseconds,
-            },
-        )),
+        "polars.duration" => Some(Dtype::Duration(match time_unit_word(start, "time_unit") {
+            Some(word) => unit(&word),
+            None if start.argument("nanoseconds").is_some() => TimeUnit::Nanoseconds,
+            None => TimeUnit::Microseconds,
+        })),
         "polars.int_range" => Some(match start.argument("dtype") {
-            Some(Value::Dtype(dtype)) => dtype.as_polars().clone(),
-            _ => DataType::Int64,
+            Some(Value::Dtype(dtype)) => dtype.as_dtype().clone(),
+            _ => Dtype::Int64,
         }),
-        "polars.date_range" => Some(DataType::Date),
-        "polars.time_range" => Some(DataType::Time),
+        "polars.date_range" => Some(Dtype::Date),
+        "polars.time_range" => Some(Dtype::Time),
         // The unit and the zone of moments that a range makes are those of its bounds unless it
         // is told: they are known here where the call tells them, and by the bounds otherwise.
         "polars.datetime_range" => {
@@ -709,15 +715,15 @@ fn made_dtype(start: &Call) -> Option<DataType> {
                 None => return None,
             };
             let zone = match start.argument("time_zone") {
-                Some(Value::TimeZone(Some(text))) => crate::catalog::check_time_zone(text).ok()?,
+                Some(Value::TimeZone(Some(text))) => time_zone(text).ok()?,
                 _ => return None,
             };
-            Some(DataType::Datetime(unit, zone))
+            Some(Dtype::Datetime(unit, zone))
         }
         "polars.from_epoch" => Some(match time_unit_word(start, "time_unit").as_deref() {
-            Some("d") => DataType::Date,
-            Some("ns") => DataType::Datetime(TimeUnit::Nanoseconds, None),
-            _ => DataType::Datetime(TimeUnit::Microseconds, None),
+            Some("d") => Dtype::Date,
+            Some("ns") => Dtype::Datetime(TimeUnit::Nanoseconds, None),
+            _ => Dtype::Datetime(TimeUnit::Microseconds, None),
         }),
         _ => None,
     }
@@ -791,29 +797,35 @@ fn is_a_text_of_a_number(call: &Call) -> bool {
 /// cast strictly to the dtype, so a float or a text of a number given a dtype of whole numbers is
 /// the whole number it casts to, which Polars folds as it does a number typed in.
 fn is_a_number_of_a_dtype(call: &Call) -> bool {
-    use polars::prelude::DataType as D;
     let (Some(value), Some(Value::Dtype(dtype))) = (call.argument("value"), call.argument("dtype"))
     else {
         return false;
     };
+    let dtype = dtype.as_dtype();
     matches!(
-        dtype.as_polars(),
-        D::Int8
-            | D::Int16
-            | D::Int32
-            | D::Int64
-            | D::Int128
-            | D::UInt8
-            | D::UInt16
-            | D::UInt32
-            | D::UInt64
-            | D::UInt128
-            | D::Float16
-            | D::Float32
-            | D::Float64
-    ) && value.literal_argument().is_some_and(|argument| {
-        catalog::typed_literal(&argument, dtype.as_polars()).is_ok_and(|scalar| !scalar.is_null())
-    })
+        dtype,
+        Dtype::Int8
+            | Dtype::Int16
+            | Dtype::Int32
+            | Dtype::Int64
+            | Dtype::Int128
+            | Dtype::UInt8
+            | Dtype::UInt16
+            | Dtype::UInt32
+            | Dtype::UInt64
+            | Dtype::UInt128
+            | Dtype::Float16
+            | Dtype::Float32
+            | Dtype::Float64
+    ) && cast_literal(value, dtype).is_some_and(|scalar| !scalar.is_null())
+}
+
+/// Casts an authored literal with the execution builder and retains its neutral value.
+fn cast_literal(value: &Value, dtype: &Dtype) -> Option<Scalar> {
+    let argument = value.literal_argument()?;
+    let dtype = try_to_polars_dtype(dtype).ok()?;
+    let scalar = catalog::typed_literal(&argument, &dtype).ok()?;
+    from_polars_scalar(&scalar).ok()
 }
 
 /// Whether Polars folds the call into a literal, which it names by an alias: a moment, with no
@@ -935,7 +947,7 @@ fn range_class(start: &Call, arguments: &[(String, Operand)]) -> Option<Represen
     };
     match start.entry().id().as_str() {
         "polars.repeat" => match start.argument("dtype") {
-            Some(Value::Dtype(dtype)) => Representative::of(dtype.as_polars()),
+            Some(Value::Dtype(dtype)) => Representative::of(dtype.as_dtype()),
             _ => class_of("value"),
         },
         "polars.linear_space" => match (class_of("start"), class_of("end")) {
@@ -958,7 +970,7 @@ fn range_class(start: &Call, arguments: &[(String, Operand)]) -> Option<Represen
             let zone_given = matches!(
                 start.argument("time_zone"),
                 Some(Value::TimeZone(Some(text)))
-                    if matches!(crate::catalog::check_time_zone(text), Ok(Some(_)))
+                    if matches!(catalog::resolve_time_zone(text, catalog::time_zone_policy()), Ok(Some(_)))
             );
             match (class_of("start"), class_of("end")) {
                 _ if zone_given => Some(R::DatetimeZoned),
@@ -1001,7 +1013,7 @@ fn option_words(call: &Call) -> (Vec<(String, String)>, bool) {
         let word = match (parameter.kind(), given.value()) {
             (Kind::Flag | Kind::Choice(_), value) => option_word(value),
             (Kind::Dtype, Value::Dtype(dtype)) => {
-                let class = Representative::of(dtype.as_polars());
+                let class = Representative::of(dtype.as_dtype());
                 unknown |= class.is_none();
                 class.map(|class| class.name().to_owned())
             }
@@ -1040,9 +1052,9 @@ fn widens(
 }
 
 /// The unit a moment or a length of time of the dtype is counted in.
-const fn unit_of(dtype: &DataType) -> Option<TimeUnit> {
+const fn unit_of(dtype: &Dtype) -> Option<TimeUnit> {
     match dtype {
-        DataType::Datetime(unit, _) | DataType::Duration(unit) => Some(*unit),
+        Dtype::Datetime(unit, _) | Dtype::Duration(unit) => Some(*unit),
         _ => None,
     }
 }
@@ -1096,7 +1108,7 @@ fn width_after(before: Option<usize>, standing: &Standing) -> Option<usize> {
 /// one it was given, or text, a flag, or a null, which have one.
 fn literal_class(call: &Call) -> Option<Representative> {
     if let Some(Value::Dtype(dtype)) = call.argument("dtype") {
-        return Representative::of(dtype.as_polars());
+        return Representative::of(dtype.as_dtype());
     }
     match call.argument("value")? {
         Value::String(_) => Some(Representative::String),
@@ -1525,11 +1537,12 @@ impl Walker<'_> {
         } else {
             chosen
         };
-        for (name, dtype) in self.source.iter() {
-            if names.contains(&name.as_str()) {
+        for field in self.source.iter() {
+            let name = field.name();
+            if names.contains(&name) {
                 continue;
             }
-            let Some(class) = Representative::of(dtype) else {
+            let Some(class) = Representative::of(field.dtype()) else {
                 self.path = vec![Segment::Link(finish_at)];
                 self.blind(format!(
                     "the dtype of the column {name:?} is none the tables have a class of"
@@ -1997,7 +2010,7 @@ impl Walker<'_> {
     /// `None` where it is the other table and that is not known.
     fn read_against(&self) -> Option<&Schema> {
         if self.slots.first() == Some(&Slot::Outer(Outer::JoinRight)) {
-            self.other.as_deref()
+            self.other.as_ref()
         } else {
             Some(self.source)
         }
@@ -2047,7 +2060,7 @@ impl Walker<'_> {
 
     /// The dtype a start gives, where its arguments decide it: that of the column it reads, or of
     /// the dtype a literal is given.
-    fn start_dtype(&self, start: &Call) -> Option<DataType> {
+    fn start_dtype<'dtype>(&'dtype self, start: &'dtype Call) -> Option<Cow<'dtype, Dtype>> {
         match start.entry().id().as_str() {
             "polars.col" => {
                 let Some(Value::Columns(names)) = start.argument("name") else {
@@ -2056,10 +2069,10 @@ impl Walker<'_> {
                 if Self::names_several(start) {
                     return None;
                 }
-                self.read_against()?.get(names.first()?).cloned()
+                self.read_against()?.get(names.first()?).map(Cow::Borrowed)
             }
             "polars.lit" => match start.argument("dtype") {
-                Some(Value::Dtype(dtype)) => Some(dtype.as_polars().clone()),
+                Some(Value::Dtype(dtype)) => Some(Cow::Borrowed(dtype.as_dtype())),
                 _ => None,
             },
             "polars.element" => {
@@ -2069,9 +2082,9 @@ impl Walker<'_> {
                 let [name] = names.as_slice() else {
                     return None;
                 };
-                self.source.get(name).cloned()
+                self.source.get(name).map(Cow::Borrowed)
             }
-            _ => made_dtype(start),
+            _ => made_dtype(start).map(Cow::Owned),
         }
     }
 
@@ -2098,11 +2111,15 @@ impl Walker<'_> {
 
     /// The zone of the moment a start gives, where its arguments decide it.
     fn start_zone(&mut self, start: &Call) -> Option<Zone> {
-        match self.start_dtype(start)? {
-            DataType::Datetime(_, None) => Some(Zone::Naive),
-            DataType::Datetime(_, Some(zone)) => Some(self.zone_named(zone.as_str())),
-            _ => None,
-        }
+        let zone = match self.start_dtype(start)? {
+            Cow::Owned(Dtype::Datetime(_, zone)) => zone,
+            Cow::Borrowed(Dtype::Datetime(_, zone)) => zone.clone(),
+            _ => return None,
+        };
+        Some(match zone {
+            None => Zone::Naive,
+            Some(name) => self.zone_named(&name),
+        })
     }
 
     /// The names of the two zones of a moment a method follows and an operand it is given as one the
@@ -2308,13 +2325,13 @@ impl Walker<'_> {
     /// The unit the moment or the length of time a start gives is counted in, where its arguments
     /// decide it.
     fn start_unit(&self, start: &Call) -> Option<TimeUnit> {
-        unit_of(&self.start_dtype(start)?)
+        unit_of(self.start_dtype(start)?.as_ref())
     }
 
     /// The width of the array a start gives, where its arguments decide it.
     fn start_width(&self, start: &Call) -> Option<usize> {
-        match self.start_dtype(start)? {
-            DataType::Array(_, width) => Some(width),
+        match self.start_dtype(start)?.as_ref() {
+            Dtype::Array(_, width) => Some(*width),
             _ => None,
         }
     }
@@ -4359,8 +4376,7 @@ fn cut_number(link: &Call, parameter: &str) -> Option<CutNumber> {
         (None, Value::Integer(number)) => Some(CutNumber::Whole(i128::from(*number))),
         (None, Value::Float(_)) => Some(CutNumber::Fraction),
         (Some(Value::Dtype(dtype)), value) => {
-            let scalar =
-                catalog::typed_literal(&value.literal_argument()?, dtype.as_polars()).ok()?;
+            let scalar = cast_literal(value, dtype.as_dtype())?;
             whole_value(scalar.value()).map(CutNumber::Whole)
         }
         _ => None,
@@ -5290,7 +5306,7 @@ fn with_null_columns_as_literals(expression: &Expression, schema: &Schema) -> Op
             && let [name] = names.as_slice()
             && schema
                 .get(name)
-                .is_some_and(|dtype| matches!(dtype, polars::prelude::DataType::Null))
+                .is_some_and(|dtype| matches!(dtype, Dtype::Null))
         {
             *changed = true;
             return Call::new(
@@ -5415,7 +5431,6 @@ enum Typed {
 /// which is `typed_literal`: the value cast strictly to the dtype, so a float given a dtype of
 /// whole numbers is a whole number, and a text given a number's dtype is that number.
 fn literal_of(call: &Call) -> Option<Typed> {
-    use polars::prelude::{AnyValue, DataType as D};
     if call.entry().id().as_str() != "polars.lit" {
         return None;
     }
@@ -5427,22 +5442,21 @@ fn literal_of(call: &Call) -> Option<Typed> {
             _ => Typed::Other,
         }),
         Some(Value::Dtype(dtype)) => {
-            let Some(scalar) = value
-                .literal_argument()
-                .and_then(|argument| catalog::typed_literal(&argument, dtype.as_polars()).ok())
-            else {
+            let Some(scalar) = cast_literal(value, dtype.as_dtype()) else {
                 return Some(Typed::Other);
             };
             Some(match (scalar.dtype(), scalar.value()) {
-                (D::Float64, AnyValue::Float64(value)) => Typed::Float {
-                    value: *value,
+                (Dtype::Float64, ScalarValue::Float64(bits)) => Typed::Float {
+                    value: f64::from_bits(*bits),
                     narrow: false,
                 },
-                (D::Float32, AnyValue::Float32(value)) => Typed::Float {
-                    value: f64::from(*value),
+                (Dtype::Float32, ScalarValue::Float32(bits)) => Typed::Float {
+                    value: f64::from(f32::from_bits(*bits)),
                     narrow: true,
                 },
-                (D::UInt128, AnyValue::UInt128(value)) if i128::try_from(*value).is_err() => {
+                (Dtype::UInt128, ScalarValue::Unsigned(value))
+                    if i128::try_from(*value).is_err() =>
+                {
                     Typed::AboveSigned
                 }
                 (dtype, value) => match (Representative::of(dtype), whole_value(value)) {
@@ -5457,22 +5471,13 @@ fn literal_of(call: &Call) -> Option<Typed> {
     }
 }
 
-/// The whole number that a value of Polars is, where it is one.
-fn whole_value(value: &polars::prelude::AnyValue) -> Option<i128> {
-    use polars::prelude::AnyValue as V;
-    Some(match *value {
-        V::Int8(value) => i128::from(value),
-        V::Int16(value) => i128::from(value),
-        V::Int32(value) => i128::from(value),
-        V::Int64(value) => i128::from(value),
-        V::Int128(value) => value,
-        V::UInt8(value) => i128::from(value),
-        V::UInt16(value) => i128::from(value),
-        V::UInt32(value) => i128::from(value),
-        V::UInt64(value) => i128::from(value),
-        V::UInt128(value) => i128::try_from(value).ok()?,
-        _ => return None,
-    })
+/// The whole number a cast scalar holds, where it fits in a signed 128-bit integer.
+fn whole_value(value: &ScalarValue) -> Option<i128> {
+    match *value {
+        ScalarValue::Integer(value) => Some(value),
+        ScalarValue::Unsigned(value) => i128::try_from(value).ok(),
+        _ => None,
+    }
 }
 
 /// Whether Polars decides a comparison of missing values of a column of `column`, a dtype of whole

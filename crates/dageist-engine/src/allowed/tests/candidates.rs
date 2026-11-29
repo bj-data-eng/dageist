@@ -10,6 +10,7 @@ use crate::allowed::{
     Slot, default_argument, fit, option_offers,
 };
 use crate::catalog;
+use crate::document::polars_types::from_polars_dtype;
 
 fn entry(id: &str) -> &'static catalog::Entry {
     catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
@@ -53,7 +54,8 @@ fn a_typed_literal_has_the_dtype_polars_gives_it() {
         (Literal::String("x".to_owned()), lit("x")),
     ];
     for (literal, expression) in cases {
-        let expected = Representative::of(&polars_dtype(expression)).expect("a class");
+        let expected =
+            Representative::of(&from_polars_dtype(&polars_dtype(expression))).expect("a class");
         assert_eq!(literal.class(), Some(expected), "{literal:?}");
     }
     // By hand, from what Polars documents of a number typed without a dtype.
@@ -425,7 +427,7 @@ fn a_number_that_fits_the_receiver_gives_the_dtype_polars_gives_the_call() {
         assert_eq!(column, polars, "what Polars gives");
         assert_eq!(
             said,
-            Representative::of(&polars),
+            Representative::of(&from_polars_dtype(&polars)),
             "{literal:?} after {receiver}"
         );
     }

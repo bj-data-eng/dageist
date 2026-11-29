@@ -22,6 +22,7 @@ use dageist_engine::catalog::{
     Argument, Arguments, Build, BuildError, Conditional, DefaultValue, DurationUse, EntryKind,
     Kind, any_moment, builder, check_duration, check_pattern,
 };
+use dageist_engine::document::polars_types::{from_polars_dtype, try_to_polars_dtype};
 use dageist_engine::document::{
     Call, Expression, Place, Segment, Start, Step, Value, WalkedExpression,
 };
@@ -68,6 +69,17 @@ pub enum Said {
     Unsaid,
     /// Polars refuses the expression up to here, in these words.
     Refused(String),
+}
+
+impl Said {
+    fn of_dtype(dtype: &DataType) -> Self {
+        let neutral = from_polars_dtype(dtype);
+        Self::Dtype(
+            dtype.clone(),
+            allowed::dtype_name(&neutral),
+            Representative::of(&neutral),
+        )
+    }
 }
 
 /// What Polars said of an expression of the step: where it is, and what it had at its start and
@@ -591,7 +603,9 @@ impl<'a> Asking<'a> {
             Value::String(text) => Argument::String(text.clone()),
             Value::Flag(flag) => Argument::Flag(*flag),
             Value::Choice(word) => Argument::Choice(word.clone()),
-            Value::Dtype(dtype) => Argument::Dtype(dtype.as_polars().clone()),
+            Value::Dtype(dtype) => Argument::Dtype(
+                self.built(try_to_polars_dtype(dtype.as_dtype()).map_err(BuildError::from))?,
+            ),
             Value::Duration(text) => Argument::Duration(text.clone()),
             Value::Pattern(text) => Argument::Pattern(text.clone()),
             Value::TimeZone(zone) => Argument::TimeZone(zone.clone()),
@@ -755,11 +769,7 @@ impl<'a> Asking<'a> {
                 let dtypes: Vec<&DataType> =
                     schema.iter().skip(kept).map(|(_, dtype)| dtype).collect();
                 match dtypes.as_slice() {
-                    [dtype] => Said::Dtype(
-                        (*dtype).clone(),
-                        allowed::dtype_name(dtype),
-                        Representative::of(dtype),
-                    ),
+                    [dtype] => Said::of_dtype(dtype),
                     _ => Said::Unsaid,
                 }
             }
@@ -785,11 +795,7 @@ impl<'a> Asking<'a> {
             Ok(schema) => {
                 let dtypes: Vec<&DataType> = schema.iter().map(|(_, dtype)| dtype).collect();
                 match dtypes.as_slice() {
-                    [dtype] => Said::Dtype(
-                        (*dtype).clone(),
-                        allowed::dtype_name(dtype),
-                        Representative::of(dtype),
-                    ),
+                    [dtype] => Said::of_dtype(dtype),
                     _ => Said::Unsaid,
                 }
             }

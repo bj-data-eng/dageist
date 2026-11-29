@@ -10,6 +10,7 @@ use dageist_engine::allowed::{
     After, ConditionState, Context, Count, Ending, Inner, Nested, Outer, Place as OfferPlace,
     RefusalSource, Representative, Rule, Shape, Unknown,
 };
+use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{
     Document, Inputs, ListOrigin, Resolution, Segment, Walk, WalkedExpression,
 };
@@ -69,7 +70,7 @@ fn document_of(entry: &str, arguments: Value) -> Document {
 
 fn walk_of(entry: &str, arguments: Value) -> Walk {
     let document = document_of(entry, arguments);
-    document.steps()[0].walk(0, source().schema(), &inputs())
+    document.steps()[0].walk(0, &from_polars_schema(source().schema()), &inputs())
 }
 
 /// The expression of `walk` at the way `path` from the step.
@@ -1627,7 +1628,7 @@ fn the_report_gives_each_expression_its_context_and_what_each_link_follows() {
     let walk = step.walk();
     assert_eq!(
         walk,
-        &document.steps()[0].walk(0, source().schema(), &inputs())
+        &document.steps()[0].walk(0, &from_polars_schema(source().schema()), &inputs())
     );
     let select = Context::step(Outer::Select);
     let walked = expression_at(walk, &item("exprs", 0));
@@ -1954,7 +1955,7 @@ fn and_and_or_given_no_operand_are_refused_after_a_float_as_they_are_with_one() 
                 json!({ "exprs": many(vec![field_then(column, vec![call(id, json!({}))])]) }),
             );
             document.steps()[0]
-                .walk(0, table.schema(), &inputs())
+                .walk(0, &from_polars_schema(table.schema()), &inputs())
                 .refusal()
                 .is_some()
         };
