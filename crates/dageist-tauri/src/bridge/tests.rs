@@ -1137,3 +1137,39 @@ fn a_workspace_is_opened_and_a_folder_chosen_through_the_bridge() {
     assert_eq!(reply.status, 200);
     assert_eq!(reply.json(), Value::Null);
 }
+
+/// Serves the real edit routes on a disposable copy of a workspace for the edit latency driver.
+#[test]
+#[ignore = "run by tests/measure_edits.py"]
+fn serve_edit_latency() {
+    let folder = |name| PathBuf::from(std::env::var_os(name).expect("a driver folder"));
+    let fixture = folder("DAGEIST_EDIT_MEASURE_FIXTURE");
+    let scratch = folder("DAGEIST_EDIT_MEASURE_SCRATCH");
+    let _polars = dageist_engine::PolarsSession::start();
+    let (kept, saved) = dageist::workspace::Workspace::create_from_folder(
+        &fixture,
+        &scratch.join("workspace"),
+        dageist::unsigned_author(),
+        dageist::workspace::Options::default(),
+    )
+    .expect("a disposable copy of the workspace");
+    let session = dageist::Session::from_saved(saved, 0).expect("the workspace's documents");
+    let workspace = Workspace::kept(session, kept);
+    let listener = bind(0).expect("an unused loopback port");
+    let port = listener.local_addr().expect("the listening address").port();
+    let bridge = Bridge::new(
+        port,
+        Session::new(
+            Sample::in_cache(&scratch.join("cache")),
+            workspace,
+            Dialogs::none(),
+        ),
+    );
+    thread::spawn(move || serve(&listener, bridge).expect("the bridge serves edits"));
+    let pending = scratch.join("pending-port");
+    fs::write(&pending, port.to_string()).expect("the listening port is written");
+    fs::rename(pending, scratch.join("port")).expect("the listening port is ready");
+    std::io::stdin()
+        .read_line(&mut String::new())
+        .expect("the driver closes the test's input when it has finished");
+}

@@ -3520,3 +3520,481 @@ editor is drawn is tried out in several versions before one is built. It
 works on made-up samples of its own, shares no code with the view's
 packages and calls no host command. The workspace that is open is kept in the
 page's address, so reloading the page returns to it.
+
+## The proposed engine boundary
+
+The native Tauri host owns windows, dialogs and IPC with the view. The
+application owns the graph, workspace, revisions and document reports. The
+editor walks the document and decides what may be built. The Polars engine
+owns the tables and executes the operations the editor admits. Its allocator,
+Polars features and release configuration follow the pinned Polars release.
+
+The first implementation uses these boundaries inside one process. Tests
+compare that implementation with the current engine before the host starts
+using a child process. The engine binary then implements the same contract
+over a local pipe. A walk, document, offer or vocabulary change recompiles
+the editor and its users. The adapter and Polars build independently.
+
+Keep the checked-in Polars grids as an independent oracle throughout the
+move. The two implementations must agree on reports and on the rejection
+point before the host switches. Record each intentional difference where the
+grid judges it, including refusals for branches Polars skips.
+
+### Crates and dependencies
+
+The editor and the Polars adapter share the catalogue and the engine contract. The editor uses them to read a step, offer edits and walk the resulting document. The adapter uses the same catalogue to build and check the calls it receives. Both use Dageist types at the boundary. The core receives the engine interface from the Tauri host, which supplies it to the native commands and the bridge.
+
+| Package | Planned directory | Ownership and dependencies |
+| --- | --- | --- |
+| `dageist-engine-contract` | `crates/dageist-engine-contract` | Dageist types, handles, errors and neutral engine operations. Its `polars` module defines Polars-specific data and questions. |
+| `dageist-catalog` | `crates/dageist-catalog` | Entry data, argument validation, measured classes and tables, backend-independent eligibility rules. It depends on the contract. |
+| `dageist-editor` | `crates/dageist-editor` | Step documents, edits, the walk, reports and catalogue words. It depends on the catalogue and contract. |
+| `dageist-polars` | `crates/dageist-polars` | Builders, the Polars implementation of the interface, startup, scans, storage, samples, previews and blocks. It depends on the catalogue, contract and pinned Polars. |
+| `dageist-engine-client` | `crates/dageist-engine-client` | The process client and its implementation of the synchronous interface. It depends on the contract. |
+| `dageist-polars-fuzz` | `crates/dageist-polars/fuzz` | The independent Polars oracle, grids, campaigns and their fixtures. It depends on the adapter, editor, catalogue, contract, grid framework and pinned Polars for testing. |
+
+The split retires `dageist-engine` and switches callers directly to the owning packages. `dageist-text` uses the editor and catalogue to read and write the same text form. The core uses the editor and contract. The default host build uses the client, and its release feature adds the adapter entry point for the engine child. The view keeps the existing host contract, including the words and formatted values it displays. The table and block timing example moves to `dageist-polars/examples/`. Editing performance is measured separately through the bridge. [Current engine ownership](../crates/dageist-engine/src/lib.rs), [table timing example](../crates/dageist-engine/examples/measure.rs)
+
+Split the current `allowed/offers.rs` at the ownership boundary. Keep the
+shared, backend-independent eligibility helpers beside the measured tables
+in the catalogue package. Put editor position discovery, fit and offer
+enumeration, filtering, ranking and presentation in `dageist-editor`.
+The editor also owns the user-facing catalogue words. Adapter builders
+use stable entry identifiers, argument schemas and their own error codes.
+An editor walk, offer or wording edit therefore changes neither the
+worker's dependency graph nor its compatibility identity.
+
+### Catalogue data and builders
+
+An entry holds its identifier, family, accepted dtypes, ordered parameters, defaults, laziness and an `EntryKind`. The nine kinds are expression method, frame step, grouping start, grouping step, grouping end, function, condition start, condition step and condition end. The editor uses these kinds to check where a call may stand and when a chain ends. Semantic metadata such as column writes, comparison and counting rules, and panic-prevention rules stays with the catalogue. The adapter holds a private table of builder functions sorted by entry ID, with signatures for the matching stages. The contract carries the authored calls as data using textual IDs and ordered arguments. The adapter validates those arguments at request admission before it constructs Polars expressions or resolves table references. The catalogue works from the authored value itself, so argument validation can run before an engine starts. [Entry and builder model](../crates/dageist-engine/src/catalog/mod.rs), [document construction](../crates/dageist-engine/src/document/model.rs)
+
+The catalogue validates borrowed, ordered `CallArgument<E, T>` values. The type separates expression and table leaves from scalar arguments, column and field names, options, lists and pairs. The editor's leaves hold an authored expression or a symbolic table reference. One validator serves document reading, programmatic construction and edits, including calls with holes or missing required arguments. It checks kind, shape and choices before duplicate arguments, and structural faults before nonfinite numbers. Per-item parameters accept one value or a list. Column availability, contextual cardinality and readiness to execute are determined at their existing stages. Validation preserves argument order, omitted and explicitly unset values, and nested error places. `ArgumentError` carries the entry and parameter and any item, key or value indexes. A refused edit leaves the document and revision intact. [Argument validation](../crates/dageist-engine/src/catalog/arguments.rs), [document reading](../crates/dageist-engine/src/document/read.rs)
+
+A census compares the metadata and builder tables in both directions. It checks sorted, unique IDs, matching stages, and coverage of every entry, and it rejects a builder for a deliberately omitted operation. Separate tests exercise real builders, check entry or exclusion against the Python inventory, verify Python parameter order, defaults and variadic flags, and preserve the host's variant census. [Inventory tests](../crates/dageist-engine/src/catalog/tests/inventory.rs), [host census](../crates/dageist-tauri/src/report/census.rs)
+
+### Schemas, dtypes and scalars
+
+A runtime `Dtype` carries integer and float widths, Boolean, text, null, temporal units and zones, decimal precision and scale, list elements, fixed array widths, and ordered struct fields. `Schema::try_from_fields` preserves order and rejects duplicate field names. Lookup uses exact names. The adapter can supply display metadata for an unclassified dtype, such as a backend-specific type. The editor can carry and display that metadata while the walk reports an unknown type. The catalogue derives its measured `Representative` from the structural dtype. The measured class inventory and the rules for unclassed results remain the same. [Measured classes and dtype names](../crates/dageist-engine/src/allowed/dtype.rs), [column descriptions](../crates/dageist-engine/src/document/columns.rs)
+
+`DocumentDtype` validates the subset a document can write. It preserves the existing names, their offered order, canonical temporal spellings and the 32-level list limit. Runtime schemas and transport decoding have their own bounds. The dtype printed in a block, the catalogue's short dtype name and the dtype spelling in a document retain their existing forms. [Document dtype grammar](../crates/dageist-engine/src/document/dtype.rs), [block metadata](../crates/dageist-engine/src/block.rs)
+
+An authored `LiteralValue` holds a finite number, text, Boolean or untyped null. The text editor keeps its existing candidate order and authored number formatting. A resolved `Scalar` couples a dtype with its checked payload, including the dtype of a null. It preserves signed and unsigned widths through 128 bits and the exact bits of half, single and double precision floats, including negative zero and observed nonfinite values. Dates use days, times use nanoseconds, and datetimes and durations specify their tick units. Supported literal lists use checked recursive values. Other table values stay with the adapter, which supplies previews and opaque Arrow blocks. Constructors and decoders enforce the same dtype and payload invariants. On the wire, fixed-width values use checked conversions and scalar integers and float bits use lossless decimal or hexadecimal strings. Scalar equality has explicit bit semantics for floats. [Literal casting](../crates/dageist-engine/src/catalog/entries.rs), [typed text](../crates/dageist-engine/src/allowed/typed.rs)
+
+### Timezone validation
+
+The contract resolves time zones locally with `chrono-tz` 0.10.4, the version locked for Polars. Empty text resolves to no zone, and `+00:00`, `00:00` and `utc` resolve to `UTC`. The selector `*` remains a distinct spelling. Database names keep their accepted spelling, including aliases. If a name fails database lookup, the parser tries the pinned whole-hour offset syntax, with an optional sign and colon, an hour from 00 through 14, and minute 00. It reverses the sign in the `Etc/GMT` name and checks that the database contains it. Zero offsets follow the same lookup order. Errors preserve the pinned edit-distance calculation, the database iteration order that breaks suggestion ties, and the wording used by the dtype reader and catalogue. A document dtype requires the canonical spelling and writes a missing zone as `None`. A call's timezone argument retains the original spelling until it is resolved. [Pinned timezone implementation](../vendor/polars/crates/polars-core/src/datatypes/temporal/time_zone.rs), [catalogue timezone validation](../crates/dageist-engine/src/catalog/timezone.rs)
+
+Validation is the startup default. The host supplies one timezone policy to both the editor and the worker, including any explicitly enabled pinned bypass. Worker startup clears the inherited `POLARS_IGNORE_TIMEZONE_PARSE_ERROR` and sets it only for that shared bypass. The contract records bypassed names as unchecked so they remain distinguishable from database names. The editor can apply the policy while reading a document before the worker starts. The parity grid checks default validation against pinned Polars and exercises policy agreement for the bypass. [Current timezone behavior](#the-time-zone-kind)
+
+### Pure questions
+
+The answers to these questions depend on their inputs and the pinned backend. The editor uses the synchronous, object-safe `PolarsQuestions: Send + Sync` interface by reference, alongside the neutral engine operations. Each backend request has a `RequestContext` with its identity and deadline. Timezone parsing takes the shared startup policy and runs locally, including before the first engine request.
+
+| Operation | Inputs after the request context | Success and domain rejection |
+| --- | --- | --- |
+| `literal_dtype` | `&LiteralValue` | `Option<Dtype>`, `LiteralError` |
+| `typed_literal` | `&LiteralValue`, `&DocumentDtype` | `Scalar`, `LiteralError` |
+| `read_date` | `&str` | Canonical date text, `DateReadError` |
+| `check_pattern` | `&str` | `()`, `PatternError` |
+| `pattern_groups` | `&str` | Ordered `Vec<String>` group names, `PatternError` |
+| `check_duration` | `&str`, `DurationUse`, `&MomentDtype` | `()`, `DurationError` |
+| `range_count` | `&RangeRequest` | `RangeCount`, `RangeError` |
+| `parse_time_zone` | Local `&str` and `TimeZonePolicy` | `Option<TimeZone>`, `TimeZoneError` |
+
+The backend methods return `Result<T, QueryError<E>>`. `QueryError::Rejected(E)` preserves the semantic reason and existing wording, including Polars' text where that is its only diagnostic. `QueryError::Engine(EngineError)` covers transport, deadline, cancellation and epoch failures. The caller propagates those failures separately from an unknown dtype or count and from a refused edit. Cache entries distinguish engine builds. [Current walk](../crates/dageist-engine/src/document/walk.rs)
+
+The literal dtype comes from asking for the schema of the untyped literal alone. That answer and the openness of a number are separate facts. Typed literals use the existing strict cast of a one-row series, including typed nulls and large numbers written as text. The date reader uses the existing format-less Polars date parser and returns the canonical text. Number syntax and candidate ordering stay local. Pattern checking uses the existing builder probe. Group names come from the String fields of the output schema in order, including numeric names for unnamed groups. Literal modes bypass the check in the same places as today. [Literal dtype](../crates/dageist-engine/src/allowed/literal.rs), [typed text](../crates/dageist-engine/src/allowed/typed.rs), [patterns and groups](../crates/dageist-engine/src/catalog/pattern.rs)
+
+A duration is checked as Offset, Cut or Round against a Date or a Datetime with its specified unit and zone. The probe keeps the overflow check and defaults to a nanosecond Datetime when the receiver is unknown. It retains named zones, including UTC where the measured rules already choose it. The range request covers Integer, LinearSpace, Repeat, Date, Datetime and Time. Bounds distinguish omitted, dynamic and constant. The temporal constants are the currently recognized literals and date, datetime and time constructors, with their units, optional zones and closure or ambiguity choices where applicable. Counting preserves the one-bound integer rule, step and dtype-width checks, and the 32-bit row limit. It keeps the default intervals of one day for dates and datetimes and one hour for times, along with the existing default clock bounds, full-day and unit checks, and the one-million-value temporal probe cap. `RangeCount::Unknown` covers dynamic inputs and bounds beyond the probe cap. The Polars probe keeps calendar and daylight-saving semantics. [Duration checking](../crates/dageist-engine/src/catalog/duration.rs), [range counting](../crates/dageist-engine/src/document/ranges.rs)
+
+### Running a document
+
+The core and host call a synchronous, object-safe `Send + Sync` engine
+interface from `dageist-engine-contract`. They pass the engine explicitly.
+`dageist-editor` owns the walk and assembles the report. `dageist-catalog`
+owns the shared call data, argument validation and rules.
+`dageist-polars` builds the accepted calls and executes them.
+`dageist-engine-client` carries the same interface over the worker connection.
+
+A document run is one transaction with one request ID, deadline and final
+answer. The editor retains the document snapshot. The initial request gives the
+worker the source and named input bindings, the mode and the ordered step IDs.
+The worker asks the editor to walk the next step against its exact input schema.
+The editor also sees the typed facts of the connected inputs. If a step is
+refused or incomplete, the editor tells the worker to stop and retains the
+diagnostic. The worker receives executable calls only for steps the walk allows.
+The editor reports an incomplete step before a refusal at that same step and
+marks subsequent steps as blocked. [Current document execution](../crates/dageist-engine/src/document/run.rs)
+
+An allowed turn carries the step index and ID, the continuation ordinal, the
+normalized calls and whether the walk could judge them. Calls use catalogue
+entry IDs, tagged arguments, ordered links and pairs, and lossless contract
+scalar encodings. Omitted arguments retain their catalogue defaults. Each side
+checks the same argument contract. The worker checks the ordinal and builds link by link, applying rules that depend
+on the actual receiver and argument dtypes it resolves. It returns the output
+schema, changed columns, expression start and link resolutions and any
+diagnostic with its place. On a backend refusal the worker stops at that step.
+A successful output schema becomes the exact input to the next walk. The editor keeps the full walk, including the known shape and count
+facts a later planner could use, alongside the engine's resolved facts. The
+contract can carry a runtime dtype even where the walk cannot judge it.
+
+Planning preserves steps that collect as part of building. A counted run
+first plans, then collects each accepted step once on the working window with
+the existing untraced row pass. It preserves row counts, first values, row
+failures and the steps those failures leave unreached. A through-step preview
+traces its prefix and applies the row limit to the result. The current window
+and preview limits are 10,000 input rows and 1,000 output rows. The worker
+publishes a result handle after the transaction succeeds. An empty document
+retains the source. [Preview and working-window callers](../crates/dageist-tauri/src/node.rs)
+
+The editor's blocking caller performs walk turns. A suspended document retains
+its input pins and releases registry locks and its execution permit. A separate
+bounded lane answers pure questions while documents await decisions. This lets
+a walk ask a contextual question without waiting behind its own run. Batch
+independent questions, and reuse answers within the edit. The in-process
+adapter invokes the same gate directly. The worker round trips preserve
+application-side refusal and real schemas without making each step a separate
+document request. Editor changes leave the adapter and Polars fresh.
+
+An edit uses the current document revision and prepares its report from the
+same session snapshot outside the workspace lock. The host checks the revision
+again before it commits and saves. A refused or incomplete step belongs in a
+report. A worker failure before commit instead fails the command. Retry only
+read-only graph working-out on the same snapshot, at most once after restart.
+Never replay a committed edit. [Current edit transaction](../crates/dageist-tauri/src/document.rs)
+
+Transport pure questions as an ordered `AskBatch(Vec<PureQuery>)` frame.
+The answer has one typed result or query error for each item in the same
+order. A transport failure fails the batch. The single-query interface
+uses a one-item batch. The editor groups queries whose inputs are known
+from the same walk state and waits for any answer needed to form a later
+query. The worker services these batches on the read-only lane while a
+document run waits for the next editor decision. Pure calls never mutate a
+table or advance a run.
+
+### Tables and typed failures
+
+The contract gives lazy frames, materialized windows, connected column lists
+and stored tables distinct opaque handle types. A handle names its client
+session, worker epoch and token. A fresh worker has a fresh epoch. Releases
+from an old epoch are discarded, and old handles are reported stale. The
+client shares a lease among local clones and sends Release when the last drops.
+The supervisor records releases separately from work admission so a full work
+queue cannot discard one. An admitted request pins its dependencies until it
+has finished. The worker releases an entry when its lease and all pins are gone. A result dropped as
+superseded releases its handles.
+
+Scan opens a source at its location in the engine. Schema resolves the resulting
+lazy frame where the application currently asks for its schema. Local locations
+keep the format and lossless native path units. The protocol assumes no
+shared memory, file descriptors or shared filesystem. Table inputs use handles,
+while a connected column is read as a list with its origin, dtype and first
+display values. A working table window keeps whole keys in memory, up to
+50,000 keys. A stored table keeps a Parquet descriptor and reads only the row
+range and ordered columns needed by each block. A block has up to 10,000 rows.
+The worker sends the dimensions, its build duration and opaque Arrow IPC
+bytes. The host preserves the existing view envelope and the application
+needs no Arrow reader. [Current table window and block limits](../crates/dageist-tauri/src/sample_table.rs)
+
+Step results preserve the variant, place, phase and available rule, build or
+backend cause, with the existing display words. Request failures distinguish
+invalid arguments, unknown columns or bindings, unsupported operations and
+stale or wrong-kind handles. Supervision failures distinguish unavailable
+engine, interruption, deadline, cancellation, malformed transport and
+incompatible hello. They carry the affected epoch and request where known.
+Polars error values are translated in the adapter. An ordinary returned backend
+error leaves the worker available. A lost worker fails the whole graph attempt
+and invalidates the epoch.
+
+Across restart the host keeps the graph, authored documents, revisions and
+open table descriptors. It reports that the worker stopped and whether it
+recovered. Open windows and stored tables are unavailable while the worker is
+down. The host reopens their descriptors on demand and checks the current
+selection and epoch before publishing new blocks. Old preview replies are
+dropped. The release has no in-process recovery path for failed execution.
+
+### The wire and the worker
+
+The worker uses private stdin and stdout pipes. The same codec reads and writes
+bytes independently of the transport. Each frame starts with a 20-byte header.
+It contains the eight bytes `DAGEIST` followed by NUL, a kind byte, a reserved
+zero byte, a 16-bit framing version, a 32-bit payload length and a 32-bit CRC-32C
+of the payload. Integers are big-endian. JSON control frames carry the epoch,
+operation and correlation ID. ID zero marks connection-level control messages.
+Binary chunks carry the epoch, request and stream IDs and an ordinal. A
+control message specifies the expected stream size and metadata. One writer emits and flushes each whole frame. The reader
+checks its marker, version, kind, size and checksum before dispatch. Partial,
+stray, out-of-order or invalid bytes invalidate the generation. The reader
+does not seek past them.
+
+Start with an 8 MiB control-frame allowance and 1 MiB binary chunks, using the
+existing bridge's body and drain-byte bounds as size references. Check size
+before allocating. Reassemble streams in order with checked size arithmetic,
+bounded outstanding frames and backpressure. Publish a block after the checked
+stream is complete. The transport checks at #268 exercise the largest accepted
+documents and blocks, including large individual values, and adjust the control
+encoding or chunking wherever a valid existing workload would exceed a bound.
+[Bridge body limit](../crates/dageist-tauri/src/bridge/http.rs)
+
+The application sends the first Hello with its protocol version,
+generation and expected compatibility digest. The worker replies with
+its protocol version, capabilities, computed digest and build identity
+for that same generation. The SHA-256
+compatibility hash covers the versioned wire and contract, catalogue data,
+rules and measured tables. It hashes a sorted, domain-tagged, length-delimited
+manifest of those inputs. The build identity covers the Polars pin, adapter
+builders and effective features, profile and settings that can change answers.
+The client admits work after validating Hello. Compatible builds may have
+different identities. Pure cached answers include the build identity, while
+graph-derived cached results include the epoch, document content and input
+identity. The checks change each identity input independently. Use compatible
+checksum and digest implementations already locked by the workspace after the
+dependency edges are approved.
+
+A Tokio supervisor task owns the child, readiness and correlation IDs.
+Blocking callers use bounded plain channels. Tauri dispatches synchronous
+engine calls with `spawn_blocking`. Bridge connection threads use the same
+facade, and the harness can exercise either it or the in-process adapter.
+Independently runnable pipe tasks read stdout, write stdin and drain stderr.
+The worker accepts concurrent requests subject to bounded admission. Its single
+frame writer can interleave bounded block chunks with other replies. Workspace
+and table-selection mutexes are released before waiting on the engine.
+
+The application composition root and the Polars builder compute their
+compatibility digest from the same manifest defined above. The pinned
+Polars release and executable artifact identify the build separately. Pass the expected digest to the
+contract-only client constructor. Editor walk rules and user-facing
+catalogue words do not enter that digest. The supervisor allocates a new
+nonzero generation before it launches each child. It sends that generation
+in its Hello. The child's Hello reply echoes the generation. The child
+accepts only that generation for the lifetime of the pipe. A replacement receives a new
+generation.
+
+Encode the remaining deadline as unsigned milliseconds. The caller owns
+one absolute deadline on its own monotonic clock and checks it even when a
+frame is queued or the worker is silent. The worker starts a local deadline
+from the remaining budget when it accepts the first frame. Each
+continuation can shorten that deadline. Zero remaining budget or an
+expired local deadline returns the typed deadline failure and discards
+the unfinished operation. Once an operation has been sent, either
+deadline expiring retires that generation. Ignore late replies and
+supervise the replacement before dispatching another operation.
+
+### Deadlines, restart, and cleanup
+
+Start the engine on first need. The initial startup-to-Hello deadline is five
+seconds. A request has its own end-to-end monotonic deadline covering queueing,
+transport, execution and walk turns. Start with 30 seconds for interactive and
+metadata work, 60 seconds for window and block loads and 120 seconds for initial
+sample generation. The first two use the bridge's request and response budgets
+as references. Sample generation starts with twice the larger budget because it
+writes the cache. These are reliability bounds. The separate edit latency
+budget comes from the before-and-after measurements and does not govern when
+the worker is terminated. [Bridge time limits](../crates/dageist-tauri/src/bridge.rs)
+
+Expiry or cancellation of an unsent request removes it from the queue. Once
+a request starts going over the pipe, expiry or explicit cancellation ends the
+worker and all its outstanding operations. This preserves the executor used
+today. A superseded preview drops its answer on arrival or is skipped while
+still queued. Losing its reply receiver alone does not end the worker. The
+supervisor serializes admission and idle retirement. After 60 seconds with no
+requests, handles or dependency pins it closes stdin, allows up to five seconds
+for graceful exit and kills and reaps a child that remains.
+
+A worker-only panic hook terminates the process, including a panic on a Polars
+thread or one a collector would catch. Stdin EOF is detected independently of
+executing queries, so host exit also ends the worker during a job. The
+supervisor reaps the child before replacing it. A failed generation gets one
+automatic replacement attempt. An incompatible hello stops retries for that
+executable. A replacement that fails before completing a request stops the
+automatic loop and returns one typed supervision failure. An explicit retry
+starts a new attempt. Concurrent callers share the same replacement.
+
+Reserve stdout for frames and drain stderr continuously to a 64 KiB diagnostic
+tail per epoch. Engine-linked Dageist crates deny Clippy's `print_stdout`,
+`print_stderr` and `dbg_macro` lints. The launcher removes inherited Polars
+verbosity and metrics logging variables, including `POLARS_VERBOSE`, `POLARS_VERBOSE_SENSITIVE`,
+`POLARS_LOG_CONCURRENCY`, `POLARS_LOG_METRICS` and `POLARS_OOC_LOG_METRICS`.
+It sets the spill directory to a private app cache root and starts with Polars'
+release execution defaults, including generic handling of unknown extensions.
+The worker holds `PolarsSession` through graceful shutdown. On a crash the
+pinned cleaner removes dead-process spill directories at the next startup,
+skipping live siblings. Stored files stay available. Sample generation takes
+a per-cache file lock through readiness and publication, and recovers its own
+staging files after the old worker exits. The Windows pass covers pipe
+inheritance, no-window launch, locks and cleanup. [Polars startup and spill cleanup](../crates/dageist-engine/src/startup.rs)
+
+At #268, check framing and round trips, same answers in process and over
+pipes, large replies, stalled or invalid hello, and a flood on stderr. At
+#269, check a crash or kill during work, host exit, concurrent callers during
+restart, stale handles, cancellation, preview obsolescence and spill cleanup.
+Use cold starts and warmed runs to verify the initial bounds under the sample
+and larger edit workloads. At #271, repeat the bridge edit measurements with
+the same workloads and profiles. Record graph rebuilds, pure questions, wire
+turns, and time per edit to test the separate performance budget.
+
+### Development and release builds
+
+In development build the thin worker binary from the `dageist-polars` package
+using the existing `measure` profile. It has release assertion and overflow
+behavior and builds incrementally with line tables. The debug app and bridge
+launch that executable from the configured build output or an explicit path.
+The app checks Hello and reports the expected path when the worker is missing.
+Running the app does not build the worker or search PATH. Tests use a known
+executable built by their test driver. To diagnose a panic, build the worker
+in the ordinary debug profile. In-process checks use debug for the checked
+pass and `measure` for the release-like sweep. [Existing profiles](#how-dageist-is-built)
+
+The host's default-off `embedded-polars` feature links the adapter for release.
+The release client starts `current_exe()` as `dageist engine polars`. Early
+dispatch enters the same worker entry point before ordinary CLI, Tauri, window
+or workspace initialization. Windows keeps the console subsystem for pipes and
+the client launches the child with no window. The release uses the stripped,
+fat-LTO profile. The release check and API generator resolve the feature-on
+graph and audit the adapter's Polars build. The feature-off host audit checks
+that its normal dependencies contain no Polars. A deliberately feature-off
+release check must fail.
+
+Every executable that runs Polars declares the adapter-supplied
+`polars_ooc::Allocator` exactly once. This includes both worker builds, the
+in-process harness, and each host or core test binary that uses Polars. A
+process-only target keeps its ordinary allocator. Audit resolved binary, test
+and example targets under their actual features. Verify allocation accounting
+and forced spilling in representative binaries. The release gate exercises
+same-executable process parity. The development build check confirms that
+editor-only changes rebuild and relink neither the separate worker nor Polars.
+[Current allocator](../crates/dageist-engine/src/lib.rs)
+
+The worker executable target is `dageist-polars-engine` in the
+`dageist-polars` package. A development GUI or bridge looks first at the
+absolute executable path supplied by `DAGEIST_POLARS_ENGINE`, then in the `measure` directory beside the Cargo profile directory
+containing the host executable. Resolve the worker name there with the
+platform executable suffix. Build the worker in the same Cargo target directory with the `measure`
+profile. Tests pass their chosen executable explicitly to the client
+constructor, ahead of either development lookup. A missing or
+incompatible worker returns a typed startup failure. Release launch
+selects the embedded worker and checks its build identity.
+
+### Where the tests run
+
+Editor and catalogue tests construct Dageist schemas, fields, scalars and input descriptions. They use fixed query replies where the test exercises the consumer of a reply. Execution tests create tables through the engine interface, starting from the same fixture data, scans or stored tables as before. Only the Polars adapter and the independent harness need native Polars fixtures. The harness retains the direct plan and row oracle, including the engine selection, refusal wording, dtype and shape checks, fixtures and Known cases. Core and host tests inject the adapter through the interface. Their production code receives the same interface from the host. [Current engine suites](../crates/dageist-engine/tests/), [current oracle and campaigns](../crates/dageist-engine/fuzz/tests/)
+
+#### Catalogue, rules and adapter tests
+
+Paths in this table start at `crates/dageist-engine/src/`. The test module declarations move with the tests they register.
+
+| Current file or test group | Destination |
+| --- | --- |
+| `catalog/tests/{defaults,every_variant,inventory,patterns,roles,writes}.rs` | `dageist-catalog`. Keep the Python signature and omission inventory as data. `patterns.rs` checks parameter metadata, including literal-mode flags and groups. |
+| `catalog/tests/comparison.rs` | `dageist-catalog` for comparison identity and its operand parameter. `dageist-editor` for the tests of the English sign and its summary wording. |
+| `catalog/tests/language.rs` | `dageist-editor`, alongside the language file and vocabulary checks. |
+| `catalog/tests/accepts.rs` | `dageist-polars-fuzz` for all three tests. Keep the positive and negative Polars schema sweeps and the six individual date, time and cumulative-maximum controls in `the_dtypes_a_method_claims_are_those_the_documentation_names`. |
+| `catalog/tests/arguments.rs` | `dageist-catalog` for structural argument acceptance and error paths, including duplicate names, shapes, choices, pairs and literal kinds. `dageist-polars` for `arguments_that_fit_every_parameter_are_kept_for_building` and `arguments_that_fit_can_still_be_refused_by_building`. |
+| `catalog/tests/starting.rs` | `dageist-catalog` for parameter defaults and the distinction between adding an option and leaving it omitted. `dageist-editor` for step and link starts using entry kind and parameter data. The harness keeps the real-builder checks that fill each start slot, then omit one at a time, in `a_method_starts_with_a_slot_for_each_parameter_a_step_must_give_and_is_incomplete_for_those_only`. |
+| `catalog/tests/{condition,grouping}.rs` | `dageist-catalog` for `the_links_are_conditions_of_the_condition_family` and `the_calls_of_a_grouping_are_entries_of_their_own_kind_and_family`. `dageist-polars` for the other tests of condition and grouping builders and their execution. |
+| `catalog/tests/durations.rs`, `catalog/tests/timezones.rs` | `dageist-catalog` for the two tests beginning `only_the_duration_of_a_method` and `only_the_zone_of_a_call`. `dageist-polars` for the duration query's read, cut, round and receiver-unit cases. `dageist-engine-contract` for timezone parsing and reported errors. The harness compares the contract with pinned Polars in the timezone grid. |
+| `catalog/tests/{build,dates,maths,nulls,text}.rs` | `dageist-polars` for actual builds, schema, row values and refusals. `dageist-catalog` owns the structural wrong-kind and closed-choice arguments in `build.rs`. Missing required arguments remain covered where the builder demands them. The adapter also owns the two-way entry/builder census. |
+| `allowed/{candidates,count,fields,offers}.rs` inline tests and `allowed/tests/{every_variant,tables}.rs` | Keep neutral count, field and shared eligibility tests in the catalogue. Move fit, offer enumeration and editor-facing context assertions to `dageist-editor`. Keep real Polars controls with the adapter oracle. |
+| `allowed/tests/{artifacts,broadcast,build,generate,oracle,panics,probe,rebuilt,sample,siblings}.rs` | `dageist-polars-fuzz` for measurement, oracle fixture construction, rebuild and sibling checks, and comparison with raw Polars. In `panics.rs`, the rule's exact refusal and element wording can be tested in the catalogue with neutral values. The positive and negative panic probes stay with the harness. The tracked tables continue to be checked byte for byte by the measured oracle. |
+| `allowed/tests/nested.rs` | `dageist-catalog` for class, width, zone, refusal and measured sibling rules. `dageist-polars-fuzz` for `a_cast_is_allowed_as_polars_allows_it_and_gives_the_dtype_it_is_given_after_any_list_or_array`. |
+| `allowed/tests/candidates.rs` | Move the fit, ordered candidates and editor argument traversal tests to `dageist-editor`. Check shared eligibility by rule and stable entry ID in the catalogue. Keep the cases paired with native `polars_dtype` and `polars_dtype_after` in `dageist-polars-fuzz`. |
+| `allowed/tests/{offers,nulls,structs,text}.rs` | Move calls to editor `offers` or `fit`, including their null, struct and text controls, to `dageist-editor`. Keep shared eligibility assertions in the catalogue and paired Polars oracles in `dageist-polars-fuzz`. |
+| `allowed/tests/typed.rs` | `dageist-editor` for candidate order, local number and text reading, path/pattern handling and displayed unread reasons. The adapter keeps the date and duration probes, including overflow bounds. The two tests comparing date reading with raw string execution and duration reading with `offset_by` stay in the harness. |
+| `document/tests/aggregates.rs`, `document/tests/conditions.rs` | `dageist-editor` for the two comparisons of walk cardinality with measured tables. `dageist-polars-fuzz` for the condition-state transition census `the_table_of_links_matches_what_the_catalogue_builds`, which exercises both the editor's table and actual builders. |
+| Inline `frame.rs` and `startup.rs` tests | `dageist-polars`, together with the file-format and initialization behavior they exercise. |
+
+#### Document, table and campaign tests
+
+Paths in the first table start at `crates/dageist-engine/tests/document/`. `main.rs` and `support.rs` supply the destinations with the modules and fixture builders each needs. Common document JSON builders come from neutral test support. Production packages gain no dependency on a test harness.
+
+| Current file or test group | Destination |
+| --- | --- |
+| `reading.rs`, `writing.rs`, `nesting.rs`, `floats.rs`, `shown.rs`, `summary.rs`, `syntax.rs` | `dageist-editor` for source grammar, output words, authored bounds and round trips. The finite-number constructor check in `floats.rs` also holds the shared validator to the same refusal. |
+| `dtypes.rs` | `dageist-engine-contract` for accepted and rejected spellings, listed order, canonical zones, representation and nesting bounds. The native dtype construction control `a_polars_dtype_of_lists_nests_up_to_the_same_limit` exercises the adapter's checked conversion as well. |
+| `edits/{arguments,chains,groups,refusals,round_trip,steps,values}.rs` | `dageist-editor` for edits, revision-safe failures, grouping/default argument changes, and round trips. The grouping round trip uses entry kind for the same census. In `steps.rs`, keep the executed missing-table and unfinished-step reports in `dageist-polars-fuzz` and the authored start assertions in the editor. |
+| `defaults.rs`, `holes.rs`, `groupings.rs` | `dageist-editor` for authored defaults, read/write and position rules, holes and walk facts. The harness keeps `a_step_report_carries_the_places_whether_or_not_the_step_ran`, the two report/no-rows hole checks, and the five grouping tests from `a_chain_that_ends_in_one_finishing_call_is_a_step_that_gives_a_table` through `a_step_that_groups_runs_before_the_steps_after_it_and_gives_them_its_table`. |
+| `counted.rs`, `join_keys.rs`, `moments_walked.rs`, `walk.rs` | `dageist-editor` for count/shape, names and paths, unknown and refused states, contexts and placements, using neutral schemas and bindings. The harness keeps `counted.rs`'s `is_in_given_a_taken_array_is_refused_by_a_window_and_given_an_array_is_not` oracle. In `walk.rs` it keeps the direct Polars controls for the untyped integer predicate, condition dtype and connected list length, and the running-report tests `the_report_gives_each_expression_its_context_and_what_each_link_follows` and `an_expression_after_a_refused_one_is_walked_all_the_same`. The 30 join-key Polars plans already live in the harness's grid. |
+| `inputs.rs`, `omitted.rs`, `nulls.rs` | `dageist-editor` for input name/origin/shape, no inputs, omission refusal places, and the nulls tests for unknown types, counts, the exact replacement path and the cast place. The harness keeps `inputs.rs`'s table-schema error and rendered value/list descriptions, the valid executed report for the identical-branch condition in `nulls.rs`, and the actual Int32 cast result schema. `dageist-catalog` owns the declaration and ordering census in `omitted.rs`. Polars null one-offs already live in the grids. |
+| `lists.rs` | `dageist-catalog` for the 37-entry census. `dageist-editor` for walked classes and array widths. The harness keeps all direct Polars comparisons and no-panic sweeps, including the cases of two nested receiver or argument levels, the exact refusal place and wording in `a_refused_method_of_lists_is_reported_where_it_stands_with_the_words_of_the_walk`, and the checks that execution never reaches a refused call. |
+| `counts.rs`, `documents.rs`, `preview.rs` | `dageist-polars-fuzz`. Keep document runs, previews, counted rows, results, failures and skipped steps through the engine interface. The timing corpus stays with these tests, including its hand-computed dates, checked-in Parquet data and step document. |
+| `dates.rs`, `frames.rs`, `membership.rs`, `moments.rs`, `order.rs`, `patterns.rs`, `pivot_groups.rs`, `statistics.rs`, `text.rs` | `dageist-polars-fuzz` for report and row tests of the document with the real adapter. Keep the standalone walk checks from `dates.rs` for zone compatibility, from `frames.rs` for the refused `drop_nans` column, from `order.rs` for shape and count placement, and from `statistics.rs` for aggregate/running shapes in `dageist-editor`. Keep membership warning controls, actual text and pivot rows, and standalone native value controls in the harness. |
+| `not_run.rs`, `ranges.rs`, `refusals.rs`, `structs.rs`, `untyped.rs` | `dageist-polars-fuzz`. Keep paired walk, plan, row and refusal assertions together, including the raw Polars calls in the tests that have them. Preserve the empty/populated struct report fixtures, refusal positions and named rules, and the existing distinction between a known refusal, an unknown result and a skipped execution. |
+
+The adapter owns `crates/dageist-engine/tests/{allocator,block_text,frames,sample_generation,sample_window,startup,startup_entries,stored_table}.rs` and their `support/mod.rs` helpers. Move `examples/measure.rs` there too. The allocator check covers every executable linked against Polars, including the host/core tests that choose the in-process adapter. [Current adapter tests](../crates/dageist-engine/tests/), [table timing example](../crates/dageist-engine/examples/measure.rs)
+
+The entire engine fuzz package moves to `crates/dageist-polars/fuzz/`. Its `tests/ask.rs` stays with the raw oracle and `tests/framework/main.rs` stays with the adapter-facing case and axis checks. The `grids/` target carries `main.rs` and `{group,join_keys,kernels,lists,literal,membership,null_legacy,nulls,open,ranges,taken,untyped}.rs`. The `allowed_fuzz/` target carries `main.rs` and `{asked,campaign,case,counts,frames,generate,limits,literal,masks,observe,predict,probe,reduce,structs,target,timeout,watchdog}.rs` with `descriptor.toml`, `probes/`, `regressions/` and the fixed campaign seed. Keep these as the owners of Known scopes, retained cases, reduction and watchdog evidence. The notation target at `crates/dageist-syntax/tests/notation_fuzz/` and the framework's own `crates/dageist-fuzz/tests/` stay with their existing packages. [Oracle and grids](../crates/dageist-engine/fuzz/tests/), [notation target](../crates/dageist-syntax/tests/notation_fuzz/), [framework tests](../crates/dageist-fuzz/tests/)
+
+#### Core, host, text and tooling tests
+
+| Current sources | Destination |
+| --- | --- |
+| Root `tests/{session,sample}.rs` and `tests/corpus/` | The core keeps graph and workspace behavior, revision and layout checks, the orders sample's graph integration and expected totals. Tests that work the graph out or inspect its outputs receive an adapter through the interface. Import the checked-in corpus and sample fixtures through the same table source paths. |
+| `crates/dageist-tauri/src/{document/tests,graph/tests,node/tests,offers/tests,bridge/tests}.rs` | Tauri keeps command, bridge and serialized report checks, including refused/restarted engine state, limits, previews and rows. Tests needing engine answers use the interface. The HTTP parser and local transport tests remain at the host. |
+| `crates/dageist-tauri/src/{catalogue,report/census/tests,corpus/tests,sample_table}.rs` | Tauri keeps the catalogue and variant census, corpus generation and its Polars-style text round trips, plus every command and open-table check in `sample_table.rs`. Keep its sample creation, same-sample reuse and concurrent opening assertions, window/stored-block offsets and Arrow headers, figures and columns, command limits, error kinds and snapshots. The adapter suites exercise storage, window and block behavior through their own interfaces. Keep `corpus/{arguments,chains,documents,facts,grid,parameters,reach,refused,source,steps}.rs`, `catalogue/fixtures.rs` and `report/fixtures.rs` with their generating host tests. The host continues to own the checked-in UI fixtures and the decoder tests stay in `ui/packages/host/`. |
+| `crates/dageist-tauri/src/bridge/tests.rs::serve_edit_latency`, `crates/dageist-tauri/tests/measure_edits.py`, `crates/dageist-tauri/tests/corpus/edit-latency.json` and the timing corpus | Tauri owns the existing measurement route and test driver. Run the same fixtures and exact reply checks for the in-process host and the worker-backed host. Record call and rebuild timings alongside the edit timings. |
+| `crates/dageist-text/src/names.rs`, `crates/dageist-text/tests/{groups,text}.rs` | `dageist-text` keeps name, syntax, span and authored round-trip checks using neutral types. Move `text.rs::a_step_read_from_text_runs_and_reports_as_the_same_step_made_in_the_editor` and its table fixture to `dageist-polars-fuzz`, where both documents run through the same interface and retain their report, row and previous-order assertions. |
+| `api/generator/src/{lib,release,python}.rs` and `api/generator/python/inventory.py` | The standalone generator keeps its tests and fixtures. They cover package discovery and public API inventories, the pinned build and features, and the Python inventory. The builder census belongs to the adapter. The Python Polars execution comparison introduced by #272 belongs to the harness. |
+
+Tests for frames, client state and transport belong to `dageist-engine-client` and use controlled non-Polars workers for process failures and deadline/restart scenarios. Protocol and data shape checks belong to the contract. The host checks the user-visible state when an engine stops, and the real worker is exercised in an integration suite with the adapter. Across the move, preserve the original suites' acceptance direction, exact oracle depth, fixed seed, per-grid counts, measured table bytes and generated host fixture bytes. Each package must pass its owning checks. [Host test and fixture commands](how-to.md#refresh-the-catalogue-snapshot), [API and release checks](how-to.md#check-the-api-tool), [measurement method](#measuring-the-boundary)
+
+### Measuring the boundary
+
+Use the same [edit driver](../crates/dageist-tauri/tests/measure_edits.py)
+against the in-process host and the later worker-backed host. Build the
+host test executable in the `measure` profile with
+`cargo test --offline --locked --profile measure -p dageist-tauri --bin dageist --no-run`,
+then pass its executable path to the driver's `--binary` option. Build the
+embedded view beforehand. The ignored test starts the ordinary bridge
+handler on a loopback port with a disposable workspace. The driver owns
+the workspace and server and closes them after the run.
+
+The [workload recipe](../crates/dageist-tauri/tests/corpus/edit-latency.json)
+uses the checked-in orders workspace and a deterministic chain of ten
+transforms with five steps each. Open and prepare each workspace, prove
+the chain's connections, and read the edit revisions before timing. Toggle
+the same parameter values through the normal edit route. Require the
+accepted reply to carry the next revision, the same step identifiers, the
+requested parameter value and a complete run report. Measure through the
+complete response. Run ten warmups and a hundred measured edits per
+workload and report the median, 95th percentile and maximum separately.
+
+Count calls in a separate build with temporary instrumentation. Start at
+an accepted edit request and emit a summary at its end. Count entries to
+the session graph walk, expression and step builds, schema and expression
+resolution, and working-window, step and pivot collection. Keep the
+Polars-backed literal, pattern, duration, timezone and range questions
+separate. Record zero counts and distinguish the counted request from the
+driver's setup edits. Use an uninstrumented build for elapsed times.
+
+For rebuilds, warm the ordinary host build and the document-test build in
+the development profile. Dirty the same editor source for each
+incremental rebuild. Record the editor library's compiler time, the
+final executable's compiler time and its native linker time separately.
+Record the whole command's elapsed time as well. Instrument the compiler
+and linker invocations and keep that instrumentation outside shipped
+binaries. Repeat after the editor and adapter separate to show which units
+rebuilt and which linked Polars.
+
+Keep the measured values on the tracking issue. Run the same workload,
+profile and response checks against both implementations. Set the edit
+budget from the observed distributions and count the calls across the
+process boundary as well as the calls made inside the worker.
+
+### Implementation checkpoints
+
+1. **#263.** Separate entry data from builders inside the current package. Move editor position checks and argument validation onto entry data, and add the builder census.
+2. **#264 A.** Introduce neutral schemas, dtypes and scalars, preserve the authored dtype grammar, and add local timezone validation with its Polars grid. Convert the types used by the walk, reading, writing and edits.
+3. **#264 B.** Put the pure questions behind neutral inputs, outputs and errors in the in-process implementation. Hold each probe and error boundary to the old Polars behavior.
+4. **#265 A.** Inject the synchronous engine interface and route the pure questions through it. Keep the in-process implementation and carry the request context through the calls.
+5. **#265 B.** Switch schema and table operations, previews, blocks and whole-document execution to the interface. Split input descriptions from engine handles, and move the core and host to the new calls.
+6. **#266 A.** Extract the contract and catalogue with their model and metadata tests. Update dependency paths, API inventories, attribution and release checks.
+7. **#266 B.** Extract the editor and adapter, remove the old package and editor conversions, and move the harness and the table timing example. Check that the normal catalogue, contract, editor and text dependency trees are Polars-free and that an editor source edit leaves the adapter and Polars fresh. #267 completes the move of tests and removes the remaining Polars dev dependencies from the application-side libraries.
+
+Model, timezone parsing and wire-value tests belong to the contract. Catalogue tests own metadata, argument errors and table parsing and coverage. Editor tests own document, edit and walk behavior that uses Dageist schemas and values. Adapter tests own builder behavior, query probes, allocator and startup checks, scans, stored tables, samples and blocks. The harness keeps the independent Polars comparisons, measured table verification and campaigns. Core and host integration tests receive the adapter through the interface. Each checkpoint compares the existing grid tallies, measured table bytes and generated host fixtures, runs the touched suites, and records any intentional failure-mode changes. [Current catalogue tests](../crates/dageist-engine/src/catalog/tests/), [engine grids](../crates/dageist-engine/fuzz/tests/grids/), [API audits](how-to.md#check-the-public-api-audits)
+
+Check both normal and development dependency edges. At #267,
+`cargo tree --offline --locked -e normal,dev` for each of the catalogue,
+contract, editor and text packages must exclude Polars. Repeat the same
+check for `dageist-engine-client` when it is created in #268. After #269,
+verify the host's release executable leaves Polars and its allocator in
+the worker and the host's browser bridge uses the same client as Tauri.
