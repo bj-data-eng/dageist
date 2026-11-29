@@ -480,7 +480,7 @@ fn dtype_difference(case: &Case, prediction: &Prediction, observed: &Observed) -
             continue;
         };
         let compare = |what: String,
-                       predicted: Option<dageist_engine::allowed::Representative>,
+                       predicted: Option<dageist_catalog::allowed::Representative>,
                        found: &Seen| {
             let predicted = predicted?;
             match found {
@@ -1064,7 +1064,7 @@ mod tests {
             );
         }
     }
-    use dageist_engine::allowed::Representative;
+    use dageist_catalog::allowed::Representative;
     use dageist_engine::document::{Place, Segment};
 
     use super::super::observe::SeenExpression;

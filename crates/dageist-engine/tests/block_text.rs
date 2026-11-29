@@ -7,13 +7,15 @@
 //! same table, which the step document writes, and the common dtypes with the
 //! text worked out by hand from how Polars writes a value.
 
-use dageist_engine::questions::{InProcessEngine, RequestContext};
+use dageist_engine::questions::InProcessEngine;
+use dageist_engine_contract::RequestContext;
 use std::fs;
 use std::io::Cursor;
 use std::path::PathBuf;
 
 use dageist_engine::document::{Document, EngineContext, Inputs, StepId};
-use dageist_engine::{Block, ParquetTable, Table, WorkingRows};
+use dageist_engine::{ParquetTable, Table, WorkingRows};
+use dageist_engine_contract::Block;
 use polars::prelude::*;
 
 /// The directory a test's Parquet file is written in, removed afterwards.

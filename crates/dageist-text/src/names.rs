@@ -8,7 +8,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use dageist_engine::catalog::{self, Entry, LeftOut};
+use dageist_catalog::{Entry, LeftOut};
 use dageist_syntax::KEYWORDS;
 
 /// The table the steps run on, which the text starts from.
@@ -80,10 +80,10 @@ fn candidates(owner: Owner<'_>, path: &str) -> Vec<String> {
 /// The entry `path` names after `owner`, or the left-out item it names, or neither.
 pub(crate) fn resolve(owner: Owner<'_>, path: &str) -> Result<&'static Entry, Option<LeftOut>> {
     let names = candidates(owner, path);
-    if let Some(entry) = names.iter().find_map(|name| catalog::entry(name)) {
+    if let Some(entry) = names.iter().find_map(|name| dageist_catalog::entry(name)) {
         return Ok(entry);
     }
-    let left_out = catalog::left_out();
+    let left_out = dageist_catalog::left_out();
     let found = names.iter().find_map(|name| {
         left_out
             .binary_search_by(|item| item.id().cmp(name.as_str()))

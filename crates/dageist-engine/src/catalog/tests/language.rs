@@ -3,9 +3,8 @@
 
 use std::collections::BTreeSet;
 
-use crate::catalog::{
-    Applies, Dtypes, Family, Kind, SummaryPhrase, SummaryWord, Words, WordsError, english, entries,
-};
+use crate::catalog::{SummaryPhrase, SummaryWord, Words, WordsError, english};
+use dageist_catalog::{Applies, Dtypes, Family, Kind, entries};
 
 const ENGLISH: &str = include_str!("../en.toml");
 
@@ -232,7 +231,7 @@ fn a_name_that_differs_from_polars_is_caught_unless_it_is_listed_as_changed() {
 #[test]
 fn english_steps_are_headed_as_the_storyboard_settled() {
     let words = english();
-    let id = |text: &str| crate::catalog::entry(text).expect("an entry").id();
+    let id = |text: &str| dageist_catalog::entry(text).expect("an entry").id();
     // docs/explanation.md, "What The Step Editor Storyboard Has Settled": a step is
     // named for what it does to the table.
     let heads = [
@@ -258,7 +257,7 @@ fn english_steps_are_headed_as_the_storyboard_settled() {
 #[test]
 fn a_word_the_file_lacks_is_none() {
     let words = english();
-    let shift = crate::catalog::entry("Expr.shift").expect("an entry").id();
+    let shift = dageist_catalog::entry("Expr.shift").expect("an entry").id();
     assert_eq!(words.parameter_name(shift, "nope"), None);
     assert_eq!(words.choice_word(shift, "n", "word"), None);
     assert_eq!(words.entry_head(shift), None);
@@ -436,7 +435,7 @@ fn a_language_file_with_a_summary_word_missing_or_in_the_wrong_place_is_refused(
 fn the_shown_names_of_and_or_and_not_are_those_without_pythons_underscore() {
     let words = english();
     let shown = |id: &str| {
-        let entry = crate::catalog::entry(id).expect("an entry");
+        let entry = dageist_catalog::entry(id).expect("an entry");
         words.entry_name(entry.id())
     };
     assert_eq!(shown("Expr.and_"), Some("and"));
@@ -461,7 +460,7 @@ fn the_abbreviations_of_the_maths_are_shown_as_polars_names_them_and_the_hint_sa
         ),
     ];
     for (id, name, hint) in cases {
-        let entry = crate::catalog::entry(id).expect("an entry");
+        let entry = dageist_catalog::entry(id).expect("an entry");
         assert_eq!(words.entry_name(entry.id()), Some(name), "{id}");
         assert_eq!(words.entry_hint(entry.id()), Some(hint), "{id}");
         assert!(
@@ -478,7 +477,7 @@ fn every_name_listed_as_changed_is_shown_differently_from_polars() {
     for name in words.changed() {
         let mut parts = name.split('#');
         let id = parts.next().expect("an entry");
-        let entry = crate::catalog::entry(id).unwrap_or_else(|| panic!("{name} names no entry"));
+        let entry = dageist_catalog::entry(id).unwrap_or_else(|| panic!("{name} names no entry"));
         let polars_name = id.split_once('.').expect("an owner").1;
         match (parts.next(), parts.next()) {
             (None, _) => assert_ne!(

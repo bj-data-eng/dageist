@@ -3,10 +3,7 @@
 
 use std::fmt;
 
-use polars::prelude::DataType;
-
-use crate::document::polars_types::try_to_polars_dtype;
-use crate::document::{Dtype, Field, TimeUnit};
+use dageist_engine_contract::{Dtype, Field, TimeUnit};
 
 /// A scalar dtype that a list or an array holds: the element of a nested class.
 ///
@@ -433,13 +430,6 @@ impl Representative {
         }
     }
 
-    /// The native fixture the tables were measured on for this class.
-    #[must_use]
-    pub fn dtype(self) -> DataType {
-        try_to_polars_dtype(&self.example_dtype())
-            .expect("a measured dtype has an exact Polars representation")
-    }
-
     /// The scalar dtype a list or an array of this class holds, if it is one.
     #[must_use]
     pub const fn element(self) -> Option<Inner> {
@@ -476,7 +466,7 @@ impl fmt::Display for Representative {
     }
 }
 
-pub(super) const fn unit_name(unit: TimeUnit) -> &'static str {
+pub const fn unit_name(unit: TimeUnit) -> &'static str {
     match unit {
         TimeUnit::Nanoseconds => "ns",
         TimeUnit::Microseconds => "us",
@@ -513,6 +503,41 @@ pub fn dtype_name(dtype: &Dtype) -> String {
     }
 }
 
+/// The display spelling used in diagnostics by the pinned Polars release.
+/// Only measured representatives are needed when restoring a substituted table line.
+pub(super) fn diagnostic_dtype_name(class: Representative) -> String {
+    let scalar = |inner| match inner {
+        Inner::Int8 => "i8",
+        Inner::Int16 => "i16",
+        Inner::Int32 => "i32",
+        Inner::Int64 => "i64",
+        Inner::Int128 => "i128",
+        Inner::UInt8 => "u8",
+        Inner::UInt16 => "u16",
+        Inner::UInt32 => "u32",
+        Inner::UInt64 => "u64",
+        Inner::UInt128 => "u128",
+        Inner::Float16 => "f16",
+        Inner::Float32 => "f32",
+        Inner::Float64 => "f64",
+        Inner::String => "str",
+        Inner::Boolean => "bool",
+        Inner::Date => "date",
+        Inner::Time => "time",
+        Inner::Datetime => "datetime[μs]",
+        Inner::DatetimeZoned => "datetime[μs, UTC]",
+        Inner::Duration => "duration[μs]",
+        Inner::Null => "null",
+        Inner::Decimal => "decimal[10,2]",
+    };
+    match class {
+        Representative::List(inner) => format!("list[{}]", scalar(inner)),
+        Representative::Array(inner) => format!("array[{}, {MEASURED_WIDTH}]", scalar(inner)),
+        Representative::Struct => "struct[2]".to_owned(),
+        class => scalar(Inner::of_class(class).expect("a representative scalar")).to_owned(),
+    }
+}
+
 /// The dtype a result is written as, and its class if it has one.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ResultDtype {
@@ -523,12 +548,12 @@ pub struct ResultDtype {
 impl ResultDtype {
     /// The result dtype written `name`, of the class `class`: a struct written with the fields the
     /// walk carries, which no table holds.
-    pub(super) const fn new(name: String, class: Option<Representative>) -> Self {
+    pub const fn new(name: String, class: Option<Representative>) -> Self {
         Self { name, class }
     }
 
     /// The result dtype written `name` in a table.
-    pub(super) fn from_name(name: &str) -> Self {
+    pub fn from_name(name: &str) -> Self {
         Self {
             name: name.to_owned(),
             class: class_of_name(name),
@@ -553,7 +578,7 @@ impl ResultDtype {
     /// The dtype written for an array of `width`, where this is an array as the tables measured
     /// it, at the width they measured arrays at; any other dtype as it is.
     #[must_use]
-    pub(super) fn of_width(&self, width: usize) -> Self {
+    pub fn of_width(&self, width: usize) -> Self {
         match self.name.strip_suffix(&format!(", {MEASURED_WIDTH})")) {
             Some(inside) if matches!(self.class, Some(Representative::Array(_))) => Self {
                 name: format!("{inside}, {width})"),
@@ -614,7 +639,7 @@ fn class_of_name(name: &str) -> Option<Representative> {
 #[cfg(test)]
 mod tests {
     use super::{Representative, dtype_name};
-    use crate::document::{Dtype, Field, TimeUnit};
+    use dageist_engine_contract::{Dtype, Field, TimeUnit};
 
     #[test]
     fn display_spelling_does_not_classify_unclassified_dtypes() {

@@ -12,7 +12,8 @@
 //! `rb`, `rf`, `rk`, `rg`, `rh`, so that an expression evaluated against the
 //! wrong table finds no column.
 
-use dageist_engine::allowed::{Inner, Representative};
+use dageist_catalog::allowed::{Inner, Representative};
+use dageist_engine::allowed::polars_example_dtype;
 use dageist_engine::document::Inputs;
 use dageist_engine::document::polars_types::from_polars_dtype;
 use polars::prelude::{
@@ -103,15 +104,15 @@ fn column(dtype: Representative, name: &str) -> Series {
         .into_series(),
         Representative::Array(Inner::Int64) => {
             integer_list([Some(&[1, 2][..]), None, Some(&[3, 4][..])], name)
-                .cast(&dtype.dtype())
+                .cast(&polars_example_dtype(dtype))
                 .expect("lists of two cast to an array of two")
         }
         Representative::List(inner) => list_of(inner, name, false),
         Representative::Array(inner) => list_of(inner, name, true)
-            .cast(&dtype.dtype())
+            .cast(&polars_example_dtype(dtype))
             .unwrap_or_else(|error| panic!("lists of two cast to {dtype}: {error}")),
         other => ints(name)
-            .cast(&other.dtype())
+            .cast(&polars_example_dtype(other))
             .unwrap_or_else(|error| panic!("whole numbers cast to {other}: {error}")),
     }
 }
@@ -491,7 +492,7 @@ mod tests {
         );
         assert_eq!(
             measured.dtype_of("a"),
-            Some(&Representative::Struct.dtype())
+            Some(&polars_example_dtype(Representative::Struct))
         );
     }
 
@@ -533,7 +534,7 @@ mod tests {
         let k = frames.rows.column("k").expect("a column");
         assert_eq!(k.n_unique().expect("the values that differ"), 2);
         let a = frames.rows.column("a").expect("a column");
-        assert_eq!(a.dtype(), &Representative::Date.dtype());
+        assert_eq!(a.dtype(), &polars_example_dtype(Representative::Date));
         assert_eq!(a.null_count(), 4);
         let tied = Frames::new(
             Representative::Date,

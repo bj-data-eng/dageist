@@ -26,7 +26,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use dageist_engine::allowed::{RefusalSource, Rule};
+use dageist_catalog::allowed::{RefusalSource, Rule};
 use dageist_engine::document::Document;
 use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine_fuzz::with_engine;

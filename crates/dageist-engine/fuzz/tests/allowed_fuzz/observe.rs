@@ -8,15 +8,16 @@
 use std::cell::OnceCell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use dageist_engine::allowed::Representative;
+use dageist_catalog::allowed::Representative;
 use dageist_engine::document::polars_types::{
     from_polars_dtype, from_polars_schema, try_to_polars_dtype,
 };
 use dageist_engine::document::{
-    Document, Dtype, Expression, Outcome, Place, Resolution, RowsError, RunCause, RunError,
-    Schema as EditorSchema, Segment, Start, Value,
+    Document, Expression, Outcome, Place, Resolution, RowsError, RunCause, RunError, Segment,
+    Start, Value,
 };
 use dageist_engine::{Frame, WorkingRows};
+use dageist_engine_contract::{Dtype, Schema as EditorSchema};
 use dageist_engine_fuzz::with_engine;
 use polars::prelude::{DataType, Engine, IntoLazy};
 
@@ -170,7 +171,7 @@ fn seen(resolution: &Resolution) -> Seen {
     match resolution {
         Resolution::Dtype(dtype) => Seen::Dtype(
             SeenDtype::of_report(dtype),
-            dageist_engine::allowed::dtype_name(dtype),
+            dageist_catalog::allowed::dtype_name(dtype),
             Representative::of(dtype),
         ),
         Resolution::Several(_) | Resolution::Unfinished | Resolution::NoContext => Seen::Unsaid,
@@ -438,7 +439,7 @@ pub fn schema_disagrees(
     let names = |schema: &polars::prelude::Schema| {
         schema
             .iter()
-            .map(|(_, dtype)| dageist_engine::allowed::dtype_name(&from_polars_dtype(dtype)))
+            .map(|(_, dtype)| dageist_catalog::allowed::dtype_name(&from_polars_dtype(dtype)))
             .collect::<Vec<_>>()
             .join(", ")
     };
@@ -467,7 +468,7 @@ fn reported_schema_disagrees(
     let names = |schema: &EditorSchema| {
         schema
             .iter()
-            .map(|field| dageist_engine::allowed::dtype_name(field.dtype()))
+            .map(|field| dageist_catalog::allowed::dtype_name(field.dtype()))
             .collect::<Vec<_>>()
             .join(", ")
     };
@@ -777,7 +778,7 @@ mod tests {
     //! it keeps the checks of a pattern, a duration and a time zone that the engine makes before
     //! it asks Polars, which a step the walk refuses never meets in the engine.
 
-    use dageist_engine::allowed::Representative;
+    use dageist_catalog::allowed::Representative;
     use dageist_engine::document::Segment;
 
     use super::super::predict::{Source, Verdict, predict};

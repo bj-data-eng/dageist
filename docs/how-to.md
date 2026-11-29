@@ -545,7 +545,7 @@ env -u CARGO_TARGET_DIR CARGO_NET_OFFLINE=true cargo test --offline --locked --m
 
 ## Add Entries To The Catalogue
 
-A new entry is data in `crates/dageist-engine/src/catalog/entries.rs` and its words in
+A new entry is data in `crates/dageist-catalog/src/entries.rs` and its words in
 `en.toml`, with each parameter as the signature in `api/polars/python.txt` has it. Refresh
 [the tables](#refresh-the-tables-of-allowed-combinations) and the
 [snapshots the host writes](#refresh-the-offers-snapshots), then run the engine's tests, which check
@@ -564,7 +564,7 @@ format `iso`, which every dtype takes, wherever the generator builds the call; w
 decides of what it gives, a moment in it or in none, is the walk's, as is whether a duration typed into a method that
 reads one is a duration Polars reads, which it asks of Polars with the dtype that the method follows.
 A method that takes some of the values it follows, so that the data or the arguments decide how many it
-gives, is named in `Counting::of` in `crates/dageist-engine/src/catalog/counting.rs` with what decides it, and the
+gives, is named in `Counting::of` in `crates/dageist-catalog/src/counting.rs` with what decides it, and the
 walk works its count out of the arguments in `counted_by` in `crates/dageist-engine/src/document/walk.rs`. A function that
 starts an expression with a count its arguments decide, as the ranges and `repeat` do, is named there too, as
 `Counting::TheArguments`, and the walk asks `made_by` in `crates/dageist-engine/src/document/ranges.rs` how many values it
@@ -582,7 +582,7 @@ and `b_struct`, so that Polars is given the same schema the walk reads. A new ca
 numbers and options in `struct_arguments` of the same file, with the names that are fields and names that are not,
 and it is focused on as `struct.,value_counts,str.split_exact,str.splitn,list.to_struct,arr.to_struct,struct` is.
 A method that follows a list or an array is measured on the classes `measured_classes` in
-`crates/dageist-engine/src/allowed/table.rs` names: the 26 of `Representative::MEASURED`, which a list or an
+`crates/dageist-catalog/src/allowed/table.rs` names: the 26 of `Representative::MEASURED`, which a list or an
 array of another element dtype is read as by `Representative::sibling`; those and the lists and arrays of
 the core element dtypes, for a method `SENSITIVE` names, whose answer depends on the element dtype; and every
 class, for a method of the `list` or the `arr` namespace. The test
@@ -609,9 +609,9 @@ Last, run the fuzz target for more seeds than the engine's tests do,
 
 A form of a parameter that Polars deprecates is [omitted](explanation.md#the-omitted-forms), not catalogued, and
 only where the form that replaces it is catalogued. Name a rule in `Rule` in
-`crates/dageist-engine/src/allowed/rules.rs` whose words say what to give instead, and make the offers refuse the
+`crates/dageist-catalog/src/allowed/rules.rs` whose words say what to give instead, and make the offers refuse the
 form with it, as `Rule::forbids_argument` does for `is_in`: the offers, the tables' generator and a run of a document
-read it before they ask Polars. List the form in `crates/dageist-engine/src/catalog/omitted.rs`, with the entry and the
+read it before they ask Polars. List the form in `crates/dageist-catalog/src/omitted.rs`, with the entry and the
 parameter, the Polars issue and warning, the bug that prompted the omission where there is one, and the rule, and
 teach `step_holding` in `crates/dageist-engine/tests/document/omitted.rs` to build a step that holds it: the test
 there holds each listed form to the walk. Then refresh [the tables](#refresh-the-tables-of-allowed-combinations), the
@@ -661,7 +661,7 @@ of the Python Polars release that `vendor/polars` is at, as `git describe`
 gives it there, and its commit, and the counts of allowed and refused
 combinations by stage. A refresh is reviewed with the change that caused it.
 
-A named rule is in `crates/dageist-engine/src/allowed/rules.rs`. Adding one
+A named rule is in `crates/dageist-catalog/src/allowed/rules.rs`. Adding one
 changes the `rules` column of the context table, so refresh the tables with it.
 A rule of how a chain ends, which is about a dtype, also says in
 `Rule::forbids_end` what it makes of a result whose dtype is not known: it does

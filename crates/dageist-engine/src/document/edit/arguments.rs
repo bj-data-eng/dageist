@@ -5,7 +5,8 @@
 //! item of a list, or the key or value of an entry of pairs, then the start or
 //! a link of an expression, and the parameter of that call, as far as it goes.
 
-use crate::catalog::{BuildError, Shape};
+use crate::catalog::BuildError;
+use dageist_catalog::Shape;
 
 use super::super::error::{Cause, Place, Segment};
 use super::super::model::{Call, Document, Value};

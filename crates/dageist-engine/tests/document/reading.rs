@@ -1,11 +1,12 @@
 //! Reading is strict: each thing the reader does not accept is refused, with
 //! the place of it in the document and the reason.
 
-use dageist_engine::catalog::{Applies, Argument, Arguments, BuildError, entry};
+use dageist_catalog::{Applies, entry};
+use dageist_engine::catalog::{Argument, Arguments, BuildError};
 use dageist_engine::document::{
-    Call, Cause, Document, DtypeError, Expression, ReadError, Refusal, Segment, SyntaxProblem,
-    Value,
+    Call, Cause, Document, Expression, ReadError, Refusal, Segment, SyntaxProblem, Value,
 };
+use dageist_engine_contract::DtypeError;
 use serde_json::{Value as Json, json};
 
 use crate::support::{call, chain, col_call, document, field, field_then, many, named, step, text};

@@ -5,18 +5,15 @@ use super::local::{fit, offer};
 
 use polars::prelude::{DataType, JoinType, col, lit};
 
-use crate::allowed::dtype::{Inner, Representative};
-use crate::allowed::offers::RefusalSource;
-use crate::allowed::{
-    After, ArgumentSlot, Candidate, Chosen, Context, Literal, Outer, Place, Shape, Slot, Stage,
-    Verdict, options,
-};
-use crate::catalog;
+use crate::allowed::{After, ArgumentSlot, Candidate, Chosen, Literal, Place, Slot, Verdict};
+use dageist_catalog::allowed::RefusalSource;
+use dageist_catalog::allowed::{Context, Outer, Shape, Stage, options};
+use dageist_catalog::allowed::{Inner, Representative};
 
 use super::oracle::{Seen, selected};
 
-fn entry(id: &str) -> &'static catalog::Entry {
-    catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
+fn entry(id: &str) -> &'static dageist_catalog::Entry {
+    dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
 }
 
 fn at(context: Context, dtype: Representative, shape: Shape) -> Place {
@@ -554,7 +551,7 @@ fn a_pattern_polars_cannot_compile_is_refused_by_a_rule_in_polars_words_and_befo
             .unwrap_or_else(|| panic!("{id}: {verdict:?}"));
         assert_eq!(
             refusal.source(),
-            RefusalSource::Rule(crate::allowed::Rule::PatternIsValid),
+            RefusalSource::Rule(dageist_catalog::allowed::Rule::PatternIsValid),
             "{id}"
         );
         assert!(
@@ -573,7 +570,9 @@ fn a_pattern_polars_cannot_compile_is_refused_by_a_rule_in_polars_words_and_befo
     );
     assert_eq!(
         after_a_number.refusal().map(|refusal| refusal.source()),
-        Some(RefusalSource::Rule(crate::allowed::Rule::PatternIsValid))
+        Some(RefusalSource::Rule(
+            dageist_catalog::allowed::Rule::PatternIsValid
+        ))
     );
     // A valid one is judged by the tables as it was.
     let valid = offer(

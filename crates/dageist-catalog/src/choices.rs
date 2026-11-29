@@ -1,0 +1,57 @@
+//! Choice words shared by the metadata and backend argument readers.
+
+pub const HOW: &[&str] = &["inner", "left", "right", "full", "semi", "anti", "cross"];
+pub const VALIDATE: &[&str] = &["m:m", "m:1", "1:m", "1:1"];
+pub const MAINTAIN_ORDER: &[&str] = &["none", "left", "right", "left_right", "right_left"];
+pub const BUILD_SIDE: &[&str] = &[
+    "auto",
+    "prefer_left",
+    "prefer_right",
+    "force_left",
+    "force_right",
+];
+/// The words Python's `TimeUnit` takes: the unit a `Datetime` or a `Duration` counts in.
+pub const TIME_UNIT: &[&str] = &["ns", "us", "ms"];
+/// The words Python's `epoch` takes for `time_unit`: the three units of a `TimeUnit`, and seconds
+/// and days, which `epoch` works out of them.
+pub const EPOCH_UNIT: &[&str] = &["ns", "us", "ms", "s", "d"];
+/// The words Python's `Ambiguous` takes: which of the two times a clock that is read twice, as it is
+/// where the clocks go back, stands for, and what to do where no word is given.
+pub const AMBIGUOUS: &[&str] = &["earliest", "latest", "raise", "null"];
+/// The words Python's `replace_time_zone` takes for `non_existent`: what a clock that is never read,
+/// as where the clocks go forward, gives.
+pub const NON_EXISTENT: &[&str] = &["raise", "null"];
+pub const COLUMN_NAMING: &[&str] = &["auto", "combine"];
+pub const MAPPING_STRATEGY: &[&str] = &["group_to_rows", "join", "explode"];
+/// The words Python's binding takes for `mode`. Polars' enum also has `to_zero`, which the
+/// documentation lists and the binding refuses, as `truncate` does it.
+pub const ROUND_MODE: &[&str] = &["half_to_even", "half_away_from_zero"];
+/// The words Python's `is_between` takes for `closed`, which sides of the interval hold their bound.
+pub const CLOSED: &[&str] = &["both", "left", "right", "none"];
+/// The words Python's `fill_null` takes for `strategy`, which `parse_fill_null_strategy` in the
+/// binding reads. `forward` and `backward` are the strategies `limit` bounds.
+pub const FILL_STRATEGY: &[&str] = &["forward", "backward", "min", "max", "mean", "zero", "one"];
+/// The words Python's `rank` takes for `method`, which the binding reads.
+pub const RANK_METHOD: &[&str] = &["average", "min", "max", "dense", "ordinal", "random"];
+/// The words Python's `quantile` takes for `interpolation`, which the binding reads, in the order
+/// Python's `QuantileMethod` lists them.
+pub const QUANTILE_METHOD: &[&str] = &[
+    "nearest",
+    "higher",
+    "lower",
+    "midpoint",
+    "linear",
+    "equiprobable",
+];
+/// The words Python's `approx_quantile` takes for `method`, which Python checks and Polars reads.
+pub const APPROX_QUANTILE_METHOD: &[&str] = &["auto", "kll", "req_lo", "req_hi", "req_both"];
+/// The words Python's `approx_quantile` takes for `error_tightness`: `formal` is Polars'
+/// `use_formal_bound`.
+pub const ERROR_TIGHTNESS: &[&str] = &["empirical", "formal"];
+/// The words Python's `search_sorted` takes for `side`: which place among values that are equal to the one
+/// looked for, the first, the last or any.
+pub const SEARCH_SIDE: &[&str] = &["any", "left", "right"];
+/// Python's `diff` takes `ignore` and `drop` for `null_behavior`. `drop` leaves out the values that
+/// have none before them, as many as `n` says, so it gives as many values as the rows less `n`, a
+/// count the data decide.
+pub const NULL_BEHAVIOR: &[&str] = &["ignore", "drop"];

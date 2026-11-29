@@ -6,7 +6,7 @@
 //! numbers 2 and 3 is connected as `wanted`. Every expected value is worked out by hand from what
 //! Python Polars 2.2.0 gives for the same call.
 
-use dageist_engine::allowed::RefusalSource;
+use dageist_catalog::allowed::RefusalSource;
 use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{Document, Inputs, ListOrigin, Outcome, RunCause, StepId, Walk};
 use polars::prelude::*;

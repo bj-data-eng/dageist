@@ -3,7 +3,7 @@
 //! These cases keep the original tables and expected answers. The Polars oracle plans
 //! the step with expression tracing and, when the plan succeeds, collects its first 100 rows.
 
-use dageist_engine::allowed::{RefusalSource, Rule};
+use dageist_catalog::allowed::{RefusalSource, Rule};
 use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{Document, Inputs};
 use dageist_engine_fuzz::ask::{self, Connected};

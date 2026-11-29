@@ -6,11 +6,11 @@
 //! is asked. The dtype the walk writes after the last call is the dtype Polars gives, field by
 //! field, so a struct is written with the fields it holds.
 
-use dageist_engine::allowed::{RefusalSource, Representative, Unknown, dtype_name};
+use dageist_catalog::allowed::{RefusalSource, Representative, dtype_name};
+use dageist_engine::allowed::Unknown;
 use dageist_engine::document::polars_types::from_polars_dtype;
-use dageist_engine::document::{
-    Document, Dtype, Inputs, Outcome, Report, Resolution, Segment, StepRows,
-};
+use dageist_engine::document::{Document, Inputs, Outcome, Report, Resolution, Segment, StepRows};
+use dageist_engine_contract::Dtype;
 use polars::prelude::*;
 use serde_json::{Value, json};
 

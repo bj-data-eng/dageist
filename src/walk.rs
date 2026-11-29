@@ -14,8 +14,10 @@ use std::fmt;
 use std::path::Path;
 
 use dageist_engine::document::{ColumnDescription, EngineContext, Inputs, Report, RunError};
-use dageist_engine::questions::{QueryError, RequestContext};
-use dageist_engine::{Engine, EngineError, FileFormat, Frame};
+use dageist_engine::{Engine, Frame};
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QueryError;
+use dageist_engine_contract::{EngineError, FileFormat};
 use dageist_graph::{Body, Format, Gap, InputName, NodeId, ParameterName, Reference, Slot};
 
 use crate::session::Session;

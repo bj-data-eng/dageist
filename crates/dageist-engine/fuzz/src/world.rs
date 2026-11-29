@@ -4,9 +4,10 @@
 //!
 //! A class or dtype that no column can be made of is left out of the axis of columns, with why.
 
+use dageist_engine::allowed::polars_example_dtype;
 use std::sync::LazyLock;
 
-use dageist_engine::allowed::{Inner, Representative};
+use dageist_catalog::allowed::{Inner, Representative};
 use dageist_engine::document::polars_types::from_polars_dtype;
 use dageist_fuzz::grid::{Choices, LeftOut};
 use polars::prelude::{
@@ -80,7 +81,7 @@ pub fn values_of(class: Representative, name: &str) -> Option<Series> {
         return lists
             .into_series()
             .with_name(name.into())
-            .cast(&class.dtype())
+            .cast(&polars_example_dtype(class))
             .ok();
     }
     match class {
@@ -95,7 +96,7 @@ pub fn values_of(class: Representative, name: &str) -> Option<Series> {
         }
         Representative::Null => Some(Series::new_null(name.into(), 3)),
         _ => Series::new(name.into(), [Some(1_i64), None, Some(3)])
-            .cast(&class.dtype())
+            .cast(&polars_example_dtype(class))
             .ok(),
     }
 }
@@ -115,7 +116,7 @@ pub fn dtypes_without_a_class() -> Vec<(String, DataType)> {
         for zone in [None, Some(TimeZone::UTC)] {
             let dtype = DataType::Datetime(unit, zone.clone());
             if Representative::of(&from_polars_dtype(&dtype))
-                .is_some_and(|class| class.dtype() == dtype)
+                .is_some_and(|class| polars_example_dtype(class) == dtype)
             {
                 continue;
             }
@@ -127,7 +128,7 @@ pub fn dtypes_without_a_class() -> Vec<(String, DataType)> {
         }
         let duration = DataType::Duration(unit);
         if Representative::of(&from_polars_dtype(&duration))
-            .is_none_or(|class| class.dtype() != duration)
+            .is_none_or(|class| polars_example_dtype(class) != duration)
         {
             dtypes.push((format!("Duration({word})"), duration));
         }
@@ -188,7 +189,7 @@ impl World {
             let label = class.name().to_owned();
             let name = name_of(&label);
             match values_of(class, &name) {
-                Some(values) if values.dtype() == &class.dtype() => {
+                Some(values) if values.dtype() == &polars_example_dtype(class) => {
                     columns.push(Column {
                         label,
                         name,
@@ -202,7 +203,7 @@ impl World {
                     reason: format!(
                         "its values made of whole numbers are {}, not {}",
                         values.dtype(),
-                        class.dtype()
+                        polars_example_dtype(class)
                     ),
                 }),
                 None => left_out.push(LeftOut {
@@ -344,7 +345,7 @@ impl World {
             return None;
         }
         let values = values_of(class, "list")?;
-        (values.dtype() == &class.dtype())
+        (values.dtype() == &polars_example_dtype(class))
             .then(|| (format!("list_of_{}", name_of(class.name())), values))
     }
 
@@ -354,7 +355,11 @@ impl World {
     pub fn classes(&self, name: &'static str) -> Choices<Column> {
         self.columns(name)
             .keep_unless(|label, column| match column.class {
-                Some(class) if class.name() == label && class.dtype() == column.dtype => None,
+                Some(class)
+                    if class.name() == label && polars_example_dtype(class) == column.dtype =>
+                {
+                    None
+                }
                 Some(class) => Some(format!(
                     "the tables read it as {class}, which has its own column"
                 )),

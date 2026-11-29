@@ -6,13 +6,13 @@
 //! refuses and a condition whose links are out of order. Each refusal names
 //! its place down to the link of an expression.
 
-use crate::catalog::entry;
+use dageist_catalog::entry;
 
 use super::VERSION;
-use super::dtype::DocumentDtype;
 use super::error::{Cause, Position, ReadError, Refusal, Segment};
 use super::json::{Json, Number};
 use super::model::{Call, Document, Expression, Start, Step, StepId, Value};
+use dageist_engine_contract::DocumentDtype;
 
 impl Document {
     /// Reads a document from JSON text.

@@ -1,4 +1,5 @@
-use crate::catalog::{Arguments, builder, builders::BUILDERS, entries, entry};
+use crate::catalog::{Arguments, builder, builders::BUILDERS};
+use dageist_catalog::{entries, entry};
 
 #[test]
 fn metadata_and_builders_are_a_sorted_bijection() {
@@ -8,7 +9,7 @@ fn metadata_and_builders_are_a_sorted_bijection() {
         .collect();
     let registered: Vec<_> = BUILDERS
         .iter()
-        .map(|(id, native)| (id.as_str(), native.kind()))
+        .map(|(id, native)| (*id, native.kind()))
         .collect();
 
     assert!(declared.windows(2).all(|pair| pair[0].0 < pair[1].0));

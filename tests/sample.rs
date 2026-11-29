@@ -124,7 +124,7 @@ fn every_node_of_the_sample_works_out_with_two_sources_of_each_format() {
 
 #[test]
 fn the_chain_of_transforms_gives_each_regions_totals_by_category() {
-    let editor_request = dageist_engine::questions::RequestContext::local();
+    let editor_request = dageist_engine_contract::RequestContext::local();
     let context = dageist_engine::document::EngineContext::new(
         &dageist_engine::questions::InProcessEngine,
         &editor_request,

@@ -11,16 +11,19 @@
 //! a rule or a stage, is the word the engine's tables use. Dtypes are the
 //! engine's short names, such as `Datetime(us)`.
 
+use dageist_catalog::Laziness;
+use dageist_catalog::allowed::{
+    Context, Nested, Outer, Refusal, RefusalSource, Representative, Shape, Stage, dtype_name,
+};
 use dageist_engine::allowed::{
-    After, ConditionState, Context, Ending, Fields, Nested, Outer, Place as OfferPlace, Refusal,
-    RefusalSource, Representative, Shape, Stage, Verdict, dtype_name,
+    After, ConditionState, Ending, Fields, Place as OfferPlace, Verdict,
 };
-use dageist_engine::catalog::Laziness;
 use dageist_engine::document::{
-    Change, ColumnChange, ColumnDescription, ColumnValues, EmptyStepId, ExpressionDtypes,
-    FirstValues, Outcome, Place, Report, Resolution, RunCause, Segment, StepId, StepReport,
-    StepRows, Walk, WalkRefusal, WalkedExpression,
+    Change, ColumnChange, ColumnDescription, ColumnValues, EmptyStepId, ExpressionDtypes, Outcome,
+    Place, Report, Resolution, RunCause, Segment, StepId, StepReport, StepRows, Walk, WalkRefusal,
+    WalkedExpression,
 };
+use dageist_engine_contract::FirstValues;
 use serde::{Deserialize, Serialize};
 
 /// A column and the short name of its dtype.

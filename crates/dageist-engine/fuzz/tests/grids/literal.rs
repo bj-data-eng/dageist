@@ -27,8 +27,8 @@
 //! an issue is a difference this repository has not settled, and one that names a Polars bug
 //! candidate is Polars' own.
 
-use dageist_engine::allowed::{Context, Nested, Outer, Representative};
-use dageist_engine::catalog::{self, Applies, Family, Kind as ParameterKind, ValueType};
+use dageist_catalog::allowed::{Context, Nested, Outer, Representative};
+use dageist_catalog::{Applies, Family, Kind as ParameterKind, ValueType};
 use dageist_engine_fuzz::axes::{self, Param};
 use dageist_engine_fuzz::doc::{
     call, chain, column, column_call, column_then, integer, many, whole,
@@ -445,7 +445,7 @@ struct Counted {
 /// number typed in, and no expression.
 fn integer_parameters() -> Choices<Param> {
     let mut axis = Choices::new("parameter");
-    for entry in catalog::entries() {
+    for entry in dageist_catalog::entries() {
         for parameter in entry.parameters() {
             if parameter.kind() != ParameterKind::Value(ValueType::Integer) {
                 continue;
@@ -534,7 +534,7 @@ struct Made {
 /// Every expression parameter of a function that starts an expression.
 fn function_parts() -> Choices<Param> {
     let mut axis = Choices::new("part");
-    for entry in catalog::entries()
+    for entry in dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == Applies::Function)
     {
@@ -555,7 +555,7 @@ fn made_expression(point: &Made) -> Result<Value, String> {
         if parameter.name() == param.name() {
             let literal = point.literal.expression();
             let literal = match parameter.shape() {
-                catalog::Shape::Many => many(vec![literal]),
+                dageist_catalog::Shape::Many => many(vec![literal]),
                 _ => literal,
             };
             arguments.insert(parameter.name().to_owned(), literal);

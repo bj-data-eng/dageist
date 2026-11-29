@@ -14,8 +14,8 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::process::Command;
 
-use crate::allowed::dtype::Representative;
-use crate::allowed::table::{
+use dageist_catalog::allowed::Representative;
+use dageist_catalog::allowed::table::{
     Looked, Outcome, Produces, SENSITIVE, Tables, measured_classes, restored,
 };
 
@@ -23,8 +23,8 @@ use super::generate::{
     DtypeIndex, dtype_jobs_over, dtype_line, in_parallel, option_candidate, option_line,
     option_parameters, option_sets,
 };
-use crate::allowed::table::DtypeLine;
-use crate::catalog::{self, Applies, Kind};
+use dageist_catalog::allowed::table::DtypeLine;
+use dageist_catalog::{Applies, Kind};
 
 /// Set in the process that measures, to the file it writes what differs to.
 const OUT: &str = "DAGEIST_SIBLINGS_OUT";
@@ -144,7 +144,7 @@ fn measure_the_siblings() {
         .collect();
     let index = DtypeIndex::new(&dtype_lines);
     let mut option_jobs = Vec::new();
-    for entry in catalog::entries()
+    for entry in dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == Applies::Expression)
     {
@@ -239,9 +239,9 @@ fn only_the_methods_that_depend_on_the_element_dtype_judge_a_list_or_an_array_un
 #[test]
 fn a_method_that_does_not_depend_on_the_element_dtype_is_judged_for_every_list_and_array() {
     let tables = Tables::committed();
-    for entry in crate::catalog::entries()
+    for entry in dageist_catalog::entries()
         .iter()
-        .filter(|entry| entry.applies() == crate::catalog::Applies::Expression)
+        .filter(|entry| entry.applies() == dageist_catalog::Applies::Expression)
         .filter(|entry| !SENSITIVE.contains(&entry.id().as_str()))
     {
         let id = entry.id().as_str();

@@ -32,7 +32,7 @@
 //! being one value, and a part it folds, are allowed with any rows, which the probes ask about
 //! apart from the case.
 
-use dageist_engine::catalog::{self, Counting};
+use dageist_catalog::Counting;
 use dageist_engine::document::{Call, Document, Expression, Segment, Start, Step, Value};
 
 use super::case::Case;
@@ -92,7 +92,7 @@ fn a_whole_number(call: &Call, name: &str, whole: i64) -> Option<Value> {
         .collect();
     let literal = || {
         let lit = Call::new(
-            catalog::entry("polars.lit")?,
+            dageist_catalog::entry("polars.lit")?,
             vec![("value", Value::Integer(whole))],
         )
         .ok()?;
@@ -106,7 +106,7 @@ fn a_whole_number(call: &Call, name: &str, whole: i64) -> Option<Value> {
         .find(|value| {
             let mut asked = given.clone();
             asked.push((name, value.clone()));
-            catalog::entry(call.entry().id().as_str())
+            dageist_catalog::entry(call.entry().id().as_str())
                 .is_some_and(|entry| Call::new(entry, asked).is_ok())
         })
 }
@@ -115,7 +115,7 @@ fn a_whole_number(call: &Call, name: &str, whole: i64) -> Option<Value> {
 /// place, with the number that decides the count made one that is neither one value nor three
 /// rows: 2 values, from the first row.
 fn with_another_count(call: &Call) -> Option<Call> {
-    let entry = catalog::entry(call.entry().id().as_str())?;
+    let entry = dageist_catalog::entry(call.entry().id().as_str())?;
     let made: Vec<(&str, i64)> = match Counting::of(entry, &[])? {
         Counting::AtMost(name) => vec![(name, 2)],
         Counting::EveryNth => vec![("n", 2), ("offset", 0)],
@@ -266,7 +266,7 @@ fn only_the_item(case: &Case, refused: &Refused) -> Option<Case> {
             (given.parameter(), value)
         })
         .collect();
-    let rebuilt = Call::new(catalog::entry(call.entry().id().as_str())?, given).ok()?;
+    let rebuilt = Call::new(dageist_catalog::entry(call.entry().id().as_str())?, given).ok()?;
     Some(Case {
         receiver: case.receiver,
         argument: case.argument,

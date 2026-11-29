@@ -11,8 +11,8 @@ use crate::allowed::table::{
     self, ContextLine, DtypeLine, OptionLine, Outcome, Shape, Stage, Tables, lines,
     measured_classes,
 };
-use crate::catalog::{self, Applies, Kind, ParameterDefault};
-use crate::document::polars_types::from_polars_dtype;
+use crate::{self as catalog, Applies, Kind, ParameterDefault};
+use dageist_engine_contract::DocumentDtype;
 
 /// Each line of a table, read and written again, is the line.
 fn round_trips(text: &'static str, name: &str, read: impl Fn(&str) -> Option<String>) {
@@ -53,7 +53,7 @@ fn the_representative_dtypes_are_named_and_classed_consistently() {
     assert_eq!(names.len(), Representative::ALL.len());
     for dtype in Representative::ALL {
         assert_eq!(Representative::from_name(dtype.name()), Some(dtype));
-        let runtime = from_polars_dtype(&dtype.dtype());
+        let runtime = dtype.example_dtype();
         assert_eq!(Representative::of(&runtime), Some(dtype), "{dtype}");
         assert_eq!(dtype_name(&runtime), dtype.name());
     }
@@ -224,16 +224,14 @@ fn the_context_table_has_a_line_for_every_entry_that_is_not_a_step_in_every_cont
 fn option_values(entry: &catalog::Entry) -> Vec<(usize, bool, bool)> {
     let classes = Representative::MEASURED
         .into_iter()
-        .filter(|class| crate::document::DocumentDtype::new(class.example_dtype()).is_ok())
+        .filter(|class| DocumentDtype::new(class.example_dtype()).is_ok())
         .count();
     entry
         .parameters()
         .iter()
         // The dtype a method converts values to is measured by the cast.
         .filter(|parameter| parameter.converts().is_empty())
-        .filter(|parameter| {
-            !super::generate::NOT_MEASURED.contains(&(entry.id().as_str(), parameter.name()))
-        })
+        .filter(|parameter| !table::NOT_MEASURED.contains(&(entry.id().as_str(), parameter.name())))
         .filter_map(|parameter| match parameter.kind() {
             Kind::Flag => Some((
                 2 + usize::from(parameter.default() == ParameterDefault::Python("None")),
@@ -563,4 +561,121 @@ fn a_context_line_of_a_form_names_the_option_given_in_place_of_a_parameter_after
     assert_eq!(ContextLine::parse(&plain).expect("a line").form, Vec::new());
     assert!(ContextLine::parse(&line.replace("strategy", "stratagem")).is_err());
     assert!(ContextLine::parse(&line.replace("forward]", "forward")).is_err());
+}
+
+/// The variants of a list reached from `first` by `next`, which ends the chain
+/// with `None`.
+fn chain<T: Copy>(first: T, next: impl Fn(T) -> Option<T>) -> Vec<T> {
+    /// More than any list here has, so a chain that loops fails and does not hang.
+    const MOST: usize = 64;
+    let mut walked = vec![first];
+    while let Some(following) = next(walked[walked.len() - 1]) {
+        assert!(walked.len() < MOST, "the chain does not end");
+        walked.push(following);
+    }
+    walked
+}
+
+const fn next_outer(outer: Outer) -> Option<Outer> {
+    match outer {
+        Outer::Select => Some(Outer::Filter),
+        Outer::Filter => Some(Outer::Sort),
+        Outer::Sort => Some(Outer::JoinLeft),
+        Outer::JoinLeft => Some(Outer::JoinRight),
+        Outer::JoinRight => Some(Outer::PivotAggregate),
+        Outer::PivotAggregate => Some(Outer::GroupKey),
+        Outer::GroupKey => Some(Outer::Aggregate),
+        Outer::Aggregate => Some(Outer::Having),
+        Outer::Having => None,
+    }
+}
+
+const fn next_nested(nested: Nested) -> Option<Nested> {
+    match nested {
+        Nested::PartitionBy => Some(Nested::OrderBy),
+        Nested::OrderBy => Some(Nested::ConditionPredicate),
+        Nested::ConditionPredicate => Some(Nested::ConditionValue),
+        Nested::ConditionValue => None,
+    }
+}
+
+const fn next_rule(rule: Rule) -> Option<Rule> {
+    match rule {
+        Rule::ArraysMeetAtOneWidth => Some(Rule::ConditionPredicateIsBoolean),
+        Rule::ConditionPredicateIsBoolean => Some(Rule::DurationIsValid),
+        Rule::DurationIsValid => Some(Rule::ElementDtypeIsImplemented),
+        Rule::ElementDtypeIsImplemented => Some(Rule::ElementDtypeIsMeasured),
+        Rule::ElementDtypeIsMeasured => Some(Rule::ElementOnlyInPivotAggregate),
+        Rule::ElementOnlyInPivotAggregate => Some(Rule::FieldIsOfTheStruct),
+        Rule::FieldIsOfTheStruct => Some(Rule::FieldNamesFitTheStruct),
+        Rule::FieldNamesFitTheStruct => Some(Rule::FilterPredicateIsBoolean),
+        Rule::FilterPredicateIsBoolean => Some(Rule::FoldedFunctionIsNoJoinKey),
+        Rule::FoldedFunctionIsNoJoinKey => Some(Rule::GroupedNamesAreDistinct),
+        Rule::GroupedNamesAreDistinct => Some(Rule::HavingCastsToBoolean),
+        Rule::HavingCastsToBoolean => Some(Rule::HavingGivesOneValue),
+        Rule::HavingGivesOneValue => Some(Rule::IsInTakesAList),
+        Rule::IsInTakesAList => Some(Rule::JoinKeyNamesAreNotRepeated),
+        Rule::JoinKeyNamesAreNotRepeated => Some(Rule::KeptOrderNeedsKeysOfTheRows),
+        Rule::KeptOrderNeedsKeysOfTheRows => Some(Rule::KeyIsElementwise),
+        Rule::KeyIsElementwise => Some(Rule::LiteralBesideValuesInAGroup),
+        Rule::LiteralBesideValuesInAGroup => Some(Rule::MomentsShareAZone),
+        Rule::MomentsShareAZone => Some(Rule::OneColumnIsNeeded),
+        Rule::OneColumnIsNeeded => Some(Rule::ParameterTakesOneValue),
+        Rule::ParameterTakesOneValue => Some(Rule::PatternIsValid),
+        Rule::PatternIsValid => Some(Rule::PivotAggregateGivesOneValue),
+        Rule::PivotAggregateGivesOneValue => Some(Rule::RangeIsValid),
+        Rule::RangeIsValid => Some(Rule::ReplacementValuesMatchInNumber),
+        Rule::ReplacementValuesMatchInNumber => Some(Rule::StructArithmeticNeedsNumbers),
+        Rule::StructArithmeticNeedsNumbers => Some(Rule::StructIsFilledForwardOrBackward),
+        Rule::StructIsFilledForwardOrBackward => Some(Rule::TimeZoneIsValid),
+        Rule::TimeZoneIsValid => Some(Rule::ToStructNamesAreDistinct),
+        Rule::ToStructNamesAreDistinct => Some(Rule::ValuesMeetInCount),
+        Rule::ValuesMeetInCount => Some(Rule::WindowInputIsNotCounted),
+        Rule::WindowInputIsNotCounted => Some(Rule::WindowInputIsNotWidened),
+        Rule::WindowInputIsNotWidened => Some(Rule::WrittenNamesAreDistinct),
+        Rule::WrittenNamesAreDistinct => None,
+    }
+}
+
+const fn next_stage(stage: Stage) -> Option<Stage> {
+    match stage {
+        Stage::Schema => Some(Stage::Rows),
+        Stage::Rows => Some(Stage::Empty),
+        Stage::Empty => None,
+    }
+}
+
+const fn next_shape(shape: Shape) -> Option<Shape> {
+    match shape {
+        Shape::One => Some(Shape::Many),
+        Shape::Many => Some(Shape::Counted),
+        Shape::Counted => None,
+    }
+}
+
+#[test]
+fn the_position_lists_are_every_variant_in_order() {
+    assert_eq!(chain(Outer::Select, next_outer), Outer::ALL);
+    assert_eq!(chain(Nested::PartitionBy, next_nested), Nested::ALL);
+    // The whole list of contexts is built from the two, so it holds each pair.
+    assert_eq!(
+        Context::all().len(),
+        Outer::ALL.len() * (1 + Nested::ALL.len())
+    );
+}
+
+#[test]
+fn the_rule_list_is_every_variant_in_order() {
+    assert_eq!(chain(Rule::ArraysMeetAtOneWidth, next_rule), Rule::ALL);
+}
+
+#[test]
+fn the_stage_and_shape_lists_are_every_variant_in_order() {
+    assert_eq!(chain(Stage::Schema, next_stage), Stage::ALL);
+    assert_eq!(chain(Shape::One, next_shape), Shape::ALL);
+}
+
+#[test]
+fn the_stages_are_the_words_the_tables_use() {
+    assert_eq!(Stage::ALL.map(Stage::name), ["schema", "rows", "empty"]);
 }

@@ -192,7 +192,7 @@ fn a_tie_rounds_to_the_even_neighbour_unless_it_is_told_to_round_away_from_zero(
 #[test]
 fn python_takes_two_words_for_the_mode_of_a_rounding_and_not_to_zero() {
     // Polars' documentation also lists `to_zero`, which the binding refuses; `truncate` does it.
-    let entry = crate::catalog::entry("Expr.round").expect("an entry");
+    let entry = dageist_catalog::entry("Expr.round").expect("an entry");
     let refused = Arguments::for_entry(entry, [("mode", choice("to_zero"))]);
     assert!(matches!(
         refused,

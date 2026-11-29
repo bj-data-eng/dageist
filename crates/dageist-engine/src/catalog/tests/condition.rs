@@ -6,9 +6,8 @@
 
 use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, LazyFrame, col, df, lit};
 
-use crate::catalog::{
-    Applies, Argument, Arguments, Build, BuildError, Conditional, EntryKind, Family, entry,
-};
+use crate::catalog::{Argument, Arguments, Build, BuildError, Conditional};
+use dageist_catalog::{EntryKind, entry};
 
 use super::build::{
     builder_for, columns, expression_arg, integers, many, names, pairs, run, schema, text,
@@ -101,24 +100,6 @@ fn then_chained(id: &str, after: Conditional, given: Vec<(&str, Argument)>) -> C
 /// that Polars gives the narrowest dtype it fits, as the documentation's `i32` shows.
 fn select(frame: LazyFrame, expr: Expr) -> DataFrame {
     run(frame.select([expr.cast(DataType::Int64).alias("out")]))
-}
-
-#[test]
-fn the_links_are_conditions_of_the_condition_family() {
-    let links = [
-        "polars.when",
-        "When.then",
-        "Then.when",
-        "Then.otherwise",
-        "ChainedWhen.then",
-        "ChainedThen.when",
-        "ChainedThen.otherwise",
-    ];
-    for id in links {
-        let each = entry(id).expect("an entry");
-        assert_eq!(each.applies(), Applies::Condition, "{id}");
-        assert_eq!(each.family(), Family::Condition, "{id}");
-    }
 }
 
 #[test]

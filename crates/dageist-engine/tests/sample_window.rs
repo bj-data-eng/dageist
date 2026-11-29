@@ -6,7 +6,8 @@ use std::fs;
 use std::io::Cursor;
 use std::path::PathBuf;
 
-use dageist_engine::{Block, SampleSpec, Table, generate_documents};
+use dageist_engine::{SampleSpec, Table, generate_documents};
+use dageist_engine_contract::Block;
 use polars::prelude::*;
 
 const KEYS: u32 = 120;

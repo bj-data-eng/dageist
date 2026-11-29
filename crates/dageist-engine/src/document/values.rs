@@ -1,64 +1,24 @@
-//! Values written out as text, for the view to show as they are: the first
-//! few of a column or of a connected list.
+//! Native rendering of the first few values in a column or connected list.
 
+use dageist_engine_contract::{FIRST_VALUES, FirstValues};
 use polars::prelude::{AnyValue, Column, PolarsError, Series};
 
 use crate::text::text_of;
 
-/// How many values of a column or a list are written out.
-pub const FIRST_VALUES: usize = 4;
-
-/// The first values of a column or a list, each written as Polars writes it,
-/// and how many more there are.
-///
-/// A value is `None` where it is null.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FirstValues {
-    shown: Vec<Option<String>>,
-    more: usize,
+pub(super) fn first_values_of_column(column: &Column) -> Result<FirstValues, PolarsError> {
+    first_values(column.len(), |index| column.get(index))
 }
 
-impl FirstValues {
-    /// The first [`FIRST_VALUES`] values of `column`.
-    ///
-    /// # Errors
-    ///
-    /// When Polars cannot read a value.
-    pub(super) fn of_column(column: &Column) -> Result<Self, PolarsError> {
-        Self::of(column.len(), |index| column.get(index))
-    }
+pub(super) fn first_values_of_series(series: &Series) -> Result<FirstValues, PolarsError> {
+    first_values(series.len(), |index| series.get(index))
+}
 
-    /// The first [`FIRST_VALUES`] values of `series`.
-    ///
-    /// # Errors
-    ///
-    /// When Polars cannot read a value.
-    pub(super) fn of_series(series: &Series) -> Result<Self, PolarsError> {
-        Self::of(series.len(), |index| series.get(index))
-    }
-
-    fn of<'a>(
-        length: usize,
-        get: impl Fn(usize) -> Result<AnyValue<'a>, PolarsError>,
-    ) -> Result<Self, PolarsError> {
-        let shown = (0..length.min(FIRST_VALUES))
-            .map(|index| get(index).map(|value| text_of(&value)))
-            .collect::<Result<_, _>>()?;
-        Ok(Self {
-            shown,
-            more: length.saturating_sub(FIRST_VALUES),
-        })
-    }
-
-    /// The values shown, in order.
-    #[must_use]
-    pub fn shown(&self) -> &[Option<String>] {
-        &self.shown
-    }
-
-    /// How many values follow those shown.
-    #[must_use]
-    pub const fn more(&self) -> usize {
-        self.more
-    }
+fn first_values<'a>(
+    length: usize,
+    get: impl Fn(usize) -> Result<AnyValue<'a>, PolarsError>,
+) -> Result<FirstValues, PolarsError> {
+    let shown = (0..length.min(FIRST_VALUES))
+        .map(|index| get(index).map(|value| text_of(&value)))
+        .collect::<Result<_, _>>()?;
+    Ok(FirstValues::new(shown, length.saturating_sub(FIRST_VALUES)))
 }

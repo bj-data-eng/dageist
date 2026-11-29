@@ -7,7 +7,8 @@
 //! names fields, tables and values as the document holds them and says `…`
 //! for anything that is worked out, so it never takes the place of the step.
 
-use crate::catalog::{Comparison, SummaryPhrase, Words};
+use crate::catalog::{SummaryPhrase, Words};
+use dageist_catalog::Comparison;
 
 use super::model::{Expression, Start, Step, Value};
 use super::wording::{field_alone, scalar};
@@ -213,7 +214,7 @@ impl Say<'_> {
     fn compared(&self, field: &str, sign: Comparison, value: &Value) -> String {
         self.phrase(SummaryPhrase::Compared {
             field,
-            sign: &self.phrase(sign.phrase()),
+            sign: &self.phrase(crate::catalog::comparison_phrase(sign)),
             value: &self.key(value),
         })
     }

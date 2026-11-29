@@ -2,8 +2,8 @@
 //! on the document-timing sample, whose `timestamp` column holds seven moments of March 2026: the
 //! expected cells are worked out by hand from them, and the reasons are Polars' own.
 
+use dageist_catalog::allowed::{RefusalSource, Representative};
 use dageist_engine::Frame;
-use dageist_engine::allowed::{RefusalSource, Representative};
 use dageist_engine::document::{Document, Outcome, Report, RunCause, Segment, StepId, StepRows};
 use polars::prelude::IntoLazy;
 use serde_json::{Value, json};

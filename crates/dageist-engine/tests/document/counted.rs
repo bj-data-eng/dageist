@@ -7,9 +7,8 @@
 //! Polars 2.2.0 does with three rows of them and from the explanation of the catalogue, not read
 //! from a run.
 
-use dageist_engine::allowed::{
-    After, Count, Ending, Inner, RefusalSource, Representative, Rule, Shape, Stage,
-};
+use dageist_catalog::allowed::{Count, Inner, RefusalSource, Representative, Rule, Shape, Stage};
+use dageist_engine::allowed::{After, Ending};
 use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{Document, Inputs, Segment, Walk, WalkedExpression};
 use polars::prelude::*;

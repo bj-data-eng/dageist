@@ -1,6 +1,6 @@
 //! Writing a document gives the JSON it was read from.
 
-use dageist_engine::catalog::entry;
+use dageist_catalog::entry;
 use dageist_engine::document::{Call, Document, Expression, Start, Step, StepId, Value};
 use serde_json::Value as Json;
 

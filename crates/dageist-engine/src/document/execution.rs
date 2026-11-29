@@ -1,13 +1,12 @@
 //! The in-process collaboration between the document editor and the execution engine.
 
-use crate::EngineError;
 use crate::Frame;
 use crate::engine::{Engine, WorkingRows};
-use crate::questions::{QuestionContext, RequestContext};
+use dageist_engine_contract::EngineError;
+use dageist_engine_contract::polars::QuestionContext;
+use dageist_engine_contract::{RequestContext, Schema};
 
-use super::{
-    Call, ColumnChange, ExpressionDtypes, InputFacts, Schema, StepId, StepRefusal, StepRows,
-};
+use super::{Call, ColumnChange, ExpressionDtypes, InputFacts, StepId, StepRefusal, StepRows};
 
 /// The engine and request borrowed for one document operation.
 #[derive(Clone, Copy)]

@@ -9,8 +9,9 @@ use polars::prelude::{
     TimeUnit, col, lit,
 };
 
-use crate::allowed::{Literal, Read, Representative, Typed, Unread};
-use crate::catalog::ValueType;
+use crate::allowed::{Literal, Read, Typed, Unread};
+use dageist_catalog::ValueType;
+use dageist_catalog::allowed::Representative;
 
 /// The readings of `text` typed into `typed`, each by its literal and the name of its dtype, or
 /// by why it is not read.

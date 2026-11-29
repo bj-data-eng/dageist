@@ -28,8 +28,9 @@
 //! A second grid holds the class of a number that starts a comparison for missing values, beside a
 //! column of every whole number class, at every place.
 
-use dageist_engine::allowed::{Representative, Unknown};
-use dageist_engine::catalog::{self, Entry, Family};
+use dageist_catalog::allowed::Representative;
+use dageist_catalog::{Entry, Family};
+use dageist_engine::allowed::Unknown;
 use dageist_engine_fuzz::axes::{self, Does, Param};
 use dageist_engine_fuzz::doc::{call, chain, column, column_then, many, then, whole};
 use dageist_engine_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
@@ -185,7 +186,7 @@ fn kept() -> (Vec<&'static Entry>, Vec<&'static Entry>) {
 fn calls() -> Vec<(String, Vec<Value>)> {
     let (kept, few) = kept();
     let [abs, neg, max, sum] = ["Expr.abs", "Expr.neg", "Expr.max", "Expr.sum"]
-        .map(|name| catalog::entry(name).expect("an original open-number call"));
+        .map(|name| dageist_catalog::entry(name).expect("an original open-number call"));
     let original = [abs, neg, max, sum];
     let of = |does| -> Vec<&Entry> {
         axes::calls_that_do("call", does, &literals::FALLBACKS)
@@ -349,7 +350,7 @@ fn struct_calls() -> Vec<(String, Vec<Value>, Option<Family>)> {
 /// keep or aggregate what they follow, on either side.
 fn whole_calls() -> Vec<(String, Vec<Value>)> {
     let whole = [Representative::Int32, Representative::Int64];
-    let only: Vec<&Entry> = axes::entries("call", dageist_engine::catalog::Applies::Expression)
+    let only: Vec<&Entry> = axes::entries("call", dageist_catalog::Applies::Expression)
         .iter()
         .map(|(_, entry)| *entry)
         .filter(|entry| {
@@ -623,7 +624,8 @@ fn whole_number_verdicts() -> Verdicts<Outcome> {
 /// The calls that are no elementwise ones by the tables of contexts: a key of a join refuses them
 /// after a whole number, which the walk refuses in a key.
 fn not_elementwise() -> Vec<String> {
-    use dageist_engine::allowed::{self, After, Chosen, Context, Outer, Place as Standing, Shape};
+    use dageist_catalog::allowed::{Context, Outer, Shape};
+    use dageist_engine::allowed::{self, After, Chosen, Place as Standing};
     let place = Standing::new(
         Context::step(Outer::JoinLeft),
         After::Value {

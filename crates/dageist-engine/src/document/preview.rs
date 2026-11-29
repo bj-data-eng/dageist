@@ -2,8 +2,9 @@
 //! so that it formats no value of its own.
 
 use super::execution::EngineContext;
+use crate::WorkingRows;
 use crate::document::polars_types::from_polars_schema;
-use crate::{WorkingRows, questions::QueryError};
+use dageist_engine_contract::polars::QueryError;
 use polars::prelude::{DataFrame, PolarsError};
 
 use super::columns::ColumnDescription;

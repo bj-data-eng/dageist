@@ -7,11 +7,12 @@
 
 use std::sync::OnceLock;
 
-use dageist_engine::allowed::{
-    self, After, ConditionState, Context, Place, RefusalSource, Representative, Shape,
-};
-use dageist_engine::catalog::{self, Entry};
-use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
+use dageist_catalog::Entry;
+use dageist_catalog::allowed::{Context, RefusalSource, Representative, Shape};
+use dageist_engine::allowed::{self, After, ConditionState, Place};
+use dageist_engine::questions::InProcessEngine;
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QuestionContext;
 
 /// What the engine says of one entry at one place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,7 +96,9 @@ fn row(context: Context, afters: &[After]) -> Vec<Vec<Cell>> {
                 .iter()
                 .map(|offer| match offer.verdict() {
                     allowed::Verdict::Allowed(allowance) => Cell::Allowed {
-                        class: allowance.result().and_then(allowed::ResultDtype::class),
+                        class: allowance
+                            .result()
+                            .and_then(dageist_catalog::allowed::ResultDtype::class),
                         shape: allowance.shape(),
                         ends: allowance.can_end().is_allowed(),
                     },
@@ -109,7 +112,7 @@ fn row(context: Context, afters: &[After]) -> Vec<Vec<Cell>> {
 fn build() -> Grid {
     let contexts = Context::all();
     let afters = afters();
-    let entries: Vec<&'static Entry> = catalog::entries()
+    let entries: Vec<&'static Entry> = dageist_catalog::entries()
         .iter()
         .filter(|entry| !entry.applies().is_of_a_step())
         .collect();

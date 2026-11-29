@@ -3,8 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use dageist_engine::allowed::{Count, RefusalSource};
-use dageist_engine::catalog;
+use dageist_catalog::allowed::{Count, RefusalSource};
 use dageist_engine::document::{
     Document, Inputs, ListOrigin, Report, Segment, StepRows, WalkedExpression,
 };
@@ -1683,11 +1682,12 @@ fn every_expression_parameter_of_a_range_is_in_the_sweep() {
         })
         .collect();
     for (id, names) in &swept {
-        let entry = catalog::entry(id).unwrap_or_else(|| panic!("the catalogue has no {id}"));
+        let entry =
+            dageist_catalog::entry(id).unwrap_or_else(|| panic!("the catalogue has no {id}"));
         let held: Vec<&str> = entry
             .parameters()
             .iter()
-            .filter(|parameter| matches!(parameter.kind(), catalog::Kind::Expression(_)))
+            .filter(|parameter| matches!(parameter.kind(), dageist_catalog::Kind::Expression(_)))
             .map(|parameter| parameter.name())
             .collect();
         assert_eq!(&held, names, "the expression parameters of {id}");

@@ -11,7 +11,7 @@ use super::super::error::{Place, Refusal, Segment};
 use super::super::model::{Call, Expression, Start, Value};
 use super::error::{EditError, EditProblem, Thing, Wanted};
 use super::starting::default_value;
-use crate::catalog::Shape;
+use dageist_catalog::Shape;
 
 /// An edit that could not be made, before it is given the place it was made
 /// at.

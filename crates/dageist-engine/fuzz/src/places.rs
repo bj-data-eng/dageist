@@ -8,7 +8,7 @@
 //! of a condition always differ, for Polars drops the predicate of one whose branches are the same
 //! without reading it.
 
-use dageist_engine::allowed::{Context, Nested, Outer};
+use dageist_catalog::allowed::{Context, Nested, Outer};
 use dageist_fuzz::grid::Choices;
 use polars::prelude::DataFrame;
 use serde_json::{Value, json};

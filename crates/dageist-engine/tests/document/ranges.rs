@@ -1,9 +1,9 @@
 //! Focused behavior of range and repeat expressions. The standalone sweeps live in the linked
 //! engine fuzz test package. Keep this frame's distinct four-, two-, and one-row groups.
 
+use dageist_catalog::Applies;
+use dageist_catalog::allowed::{Count, RefusalSource};
 use dageist_engine::Frame;
-use dageist_engine::allowed::{Count, RefusalSource};
-use dageist_engine::catalog::{self, Applies};
 use dageist_engine::document::{Document, Inputs, Outcome, Report, Segment, WalkedExpression};
 use polars::lazy::dsl as native;
 use polars::prelude::*;
@@ -614,7 +614,8 @@ fn a_range_is_always_lazy_and_never_offers_eager() {
         "polars.repeat",
     ];
     for id in ids {
-        let entry = catalog::entry(id).unwrap_or_else(|| panic!("the catalogue has no {id}"));
+        let entry =
+            dageist_catalog::entry(id).unwrap_or_else(|| panic!("the catalogue has no {id}"));
         let eager = entry
             .parameters()
             .iter()

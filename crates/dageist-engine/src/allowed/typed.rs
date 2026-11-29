@@ -40,13 +40,13 @@
 
 use std::fmt;
 
-use crate::EngineError;
-use crate::catalog::{DurationUse, ValueType};
 use crate::document::{NotWritten, WrittenNumber, read_number};
-use crate::questions::{MomentDtype, QueryError, QuestionContext};
+use dageist_catalog::ValueType;
+use dageist_engine_contract::EngineError;
+use dageist_engine_contract::polars::{DurationUse, MomentDtype, QueryError, QuestionContext};
 
-use super::dtype::Representative;
 use super::literal::Literal;
+use dageist_catalog::allowed::Representative;
 
 /// The largest whole number read as a whole number: the largest that a JSON
 /// number carries exactly, because it is also the largest that an `f64` holds

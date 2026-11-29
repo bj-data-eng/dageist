@@ -11,7 +11,7 @@
 //! variant the walk starts from; add a new variant inside or at the end of
 //! the chain.
 
-use crate::catalog::{Applies, ValueType};
+use crate::{Applies, ValueType};
 
 /// The variants of a list reached from `first` by `next`, which ends the chain
 /// with `None`.

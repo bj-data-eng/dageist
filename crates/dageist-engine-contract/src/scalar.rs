@@ -83,7 +83,7 @@ impl LiteralValue {
     pub fn shown(&self) -> String {
         match self {
             Self::Integer(value) => value.to_string(),
-            Self::Float(value) => super::float(value.get()),
+            Self::Float(value) => crate::format_float(value.get()),
             Self::String(text) => text.clone(),
             Self::Boolean(true) => "True".to_owned(),
             Self::Boolean(false) => "False".to_owned(),
@@ -272,7 +272,7 @@ fn check_value(dtype: &Dtype, value: &ScalarValue) -> Result<(), ScalarError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::document::types::TimeUnit;
+    use crate::TimeUnit;
 
     #[test]
     fn authored_floats_are_finite_and_keep_their_canonical_number_kind() {

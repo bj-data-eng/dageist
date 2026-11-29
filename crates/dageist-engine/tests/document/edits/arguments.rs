@@ -761,7 +761,7 @@ fn an_option_that_polars_refuses_every_other_word_of_cannot_be_added_and_says_wh
     assert!(
         matches!(
             refusal.source(),
-            dageist_engine::allowed::RefusalSource::Polars(_)
+            dageist_catalog::allowed::RefusalSource::Polars(_)
         ),
         "{refusal:?}"
     );

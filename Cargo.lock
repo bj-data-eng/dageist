@@ -1013,8 +1013,16 @@ name = "dageist"
 version = "0.1.0"
 dependencies = [
  "dageist-engine",
+ "dageist-engine-contract",
  "dageist-graph",
  "dageist-workspace",
+]
+
+[[package]]
+name = "dageist-catalog"
+version = "0.1.0"
+dependencies = [
+ "dageist-engine-contract",
 ]
 
 [[package]]
@@ -1022,6 +1030,8 @@ name = "dageist-engine"
 version = "0.1.0"
 dependencies = [
  "chrono-tz",
+ "dageist-catalog",
+ "dageist-engine-contract",
  "polars",
  "polars-core",
  "polars-lazy",
@@ -1032,10 +1042,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "dageist-engine-contract"
+version = "0.1.0"
+dependencies = [
+ "chrono-tz",
+]
+
+[[package]]
 name = "dageist-engine-fuzz"
 version = "0.1.0"
 dependencies = [
+ "dageist-catalog",
  "dageist-engine",
+ "dageist-engine-contract",
  "dageist-fuzz",
  "polars",
  "polars-core",
@@ -1092,7 +1111,9 @@ name = "dageist-tauri"
 version = "0.1.0"
 dependencies = [
  "dageist",
+ "dageist-catalog",
  "dageist-engine",
+ "dageist-engine-contract",
  "dageist-fuzz",
  "dageist-graph",
  "dageist-text",
@@ -1109,7 +1130,9 @@ dependencies = [
 name = "dageist-text"
 version = "0.1.0"
 dependencies = [
+ "dageist-catalog",
  "dageist-engine",
+ "dageist-engine-contract",
  "dageist-syntax",
  "polars",
 ]

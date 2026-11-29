@@ -1,8 +1,9 @@
 //! What the walk reports of a join's keys, including refusal paths and what it cannot tell.
 //! The independent Polars plan for these cases is in the engine-fuzz join-key grid.
 
+use dageist_catalog::allowed::{Context, Outer, RefusalSource, Rule};
 use dageist_engine::Frame;
-use dageist_engine::allowed::{Context, Ending, Outer, RefusalSource, Rule};
+use dageist_engine::allowed::Ending;
 use dageist_engine::document::{Document, Inputs, Report, Segment, Walk};
 use polars::prelude::*;
 use serde_json::{Value, json};

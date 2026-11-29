@@ -1,10 +1,9 @@
 //! The documents the engine refuses: each cause a step can be refused for, and each refusal the
 //! tables give a call at a place that a chain can be brought to.
 
-use dageist_engine::allowed::{
-    After, Context, Literal, Outer, Place as OfferPlace, RefusalSource, Representative, Shape,
-};
-use dageist_engine::catalog::Applies;
+use dageist_catalog::Applies;
+use dageist_catalog::allowed::{Context, Outer, RefusalSource, Representative, Shape};
+use dageist_engine::allowed::{After, Literal, Place as OfferPlace};
 use dageist_engine::document::{Document, Expression, Place, Segment, Start, Value};
 
 use super::Case;

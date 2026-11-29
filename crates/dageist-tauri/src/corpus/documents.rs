@@ -2,14 +2,15 @@
 //! that holds an expression, the start of a chain and its methods, and what the arguments of a
 //! method start with.
 
-use dageist_engine::allowed::{
-    Context, Nested, Outer, Place as OfferPlace, Position, Representative,
-};
-use dageist_engine::catalog::{self, Shape as ParameterShape};
+use dageist_catalog::Shape as ParameterShape;
+use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative};
+use dageist_engine::allowed::Place as OfferPlace;
 use dageist_engine::document::{
     Call, Document, Expression, Place, Segment, Start, Step, StepId, Value,
 };
-use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
+use dageist_engine::questions::InProcessEngine;
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QuestionContext;
 
 use super::arguments::{settle, with_required};
 use super::source::{ON_COLUMNS, OTHER, column_of, right_column_of};
@@ -23,8 +24,8 @@ pub(super) struct Hosted {
 }
 
 /// The entry `id` of the catalogue.
-pub(super) fn entry(id: &str) -> &'static catalog::Entry {
-    catalog::entry(id).unwrap_or_else(|| panic!("the catalogue has no entry {id}"))
+pub(super) fn entry(id: &str) -> &'static dageist_catalog::Entry {
+    dageist_catalog::entry(id).unwrap_or_else(|| panic!("the catalogue has no entry {id}"))
 }
 
 /// The call of `id` given `given`.
@@ -189,7 +190,7 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
                 .parameters()
                 .iter()
                 .find(|held| held.name() == parameter)
-                .map(catalog::Parameter::shape)
+                .map(dageist_catalog::Parameter::shape)
                 .expect("over has the parameter");
             let (document, inside) = if shape == ParameterShape::Many {
                 (

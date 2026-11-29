@@ -2,7 +2,8 @@
 //! whose `owner` column holds `Company A` and `Company B`: the expected cells are worked out by
 //! hand from the seven rows, and the reasons are Polars' own.
 
-use dageist_engine::allowed::{After, RefusalSource, Representative, Rule};
+use dageist_catalog::allowed::{RefusalSource, Representative, Rule};
+use dageist_engine::allowed::After;
 use dageist_engine::document::{Document, Outcome, Report, RunCause, Segment, StepId, StepRows};
 use serde_json::{Value, json};
 

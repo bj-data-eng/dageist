@@ -12,17 +12,9 @@ use polars::prelude::{
     PlRefPath, Scalar, ScanArgsParquet, StrptimeOptions, col, df,
 };
 
-use crate::document::{ColumnDescription, DuplicateInput, Schema};
-use crate::error::EngineError;
-
-/// How a file a source reads is written.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FileFormat {
-    /// Apache Parquet.
-    Parquet,
-    /// Comma-separated text with a header row.
-    Csv,
-}
+use crate::document::{ColumnDescription, DuplicateInput};
+use dageist_engine_contract::Schema;
+use dageist_engine_contract::{EngineError, FileFormat};
 
 /// A table a node gives, as a plan: nothing is read until rows are asked for.
 #[derive(Clone)]
@@ -58,12 +50,12 @@ impl Frame {
     pub fn scan(path: &Path, format: FileFormat) -> Result<Self, EngineError> {
         crate::startup::ensure();
         let path = PlRefPath::try_from_path(path)
-            .map_err(|error| EngineError::polars("naming the file", error))?;
+            .map_err(|error| EngineError::with_backend("naming the file", error))?;
         let lazy = match format {
             FileFormat::Parquet => LazyFrame::scan_parquet(path, ScanArgsParquet::default()),
             FileFormat::Csv => LazyCsvReader::new(path).with_has_header(true).finish(),
         }
-        .map_err(|error| EngineError::polars("planning a scan of the file", error))?;
+        .map_err(|error| EngineError::with_backend("planning a scan of the file", error))?;
         Ok(Self::of_lazy(lazy))
     }
 
@@ -83,7 +75,7 @@ impl Frame {
         let schema = self
             .lazy()
             .collect_schema()
-            .map_err(|error| EngineError::polars("working out the columns", error))?;
+            .map_err(|error| EngineError::with_backend("working out the columns", error))?;
         Ok(from_polars_schema(&schema))
     }
 
@@ -126,7 +118,7 @@ impl Frame {
     fn collect_working(working: LazyFrame) -> Result<DataFrame, EngineError> {
         working
             .collect()
-            .map_err(|error| EngineError::polars("collecting the working rows", error))
+            .map_err(|error| EngineError::with_backend("collecting the working rows", error))
     }
 }
 

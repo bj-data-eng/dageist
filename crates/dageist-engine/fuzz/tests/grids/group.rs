@@ -22,11 +22,11 @@
 //! keeps one call of each family and behaviour the tables measure, and one class of each kind for
 //! the nulls and the literals a predicate starts from.
 
+use dageist_catalog::allowed::Representative;
+use dageist_catalog::{Applies, Entry};
 use dageist_engine::WorkingRows;
-use dageist_engine::allowed::Representative;
-use dageist_engine::catalog::{Applies, Entry};
-use dageist_engine::document::DocumentDtype;
 use dageist_engine::document::polars_types::from_polars_dtype;
+use dageist_engine_contract::DocumentDtype;
 use dageist_engine_fuzz::axes;
 use dageist_engine_fuzz::doc::{
     call, chain, column, column_then, fraction, integer, many, named, text, then, whole,
@@ -1544,8 +1544,9 @@ fn a_chain_that_does_not_end_in_one_finishing_call_is_refused_before_polars_is_a
 #[test]
 fn a_column_that_is_not_aggregated_is_a_list_of_its_dtype_for_each_group_and_an_aggregate_is_not() {
     use dageist_engine::document::{
-        Document, Dtype, Inputs, Outcome as Reported, Place, Resolution, Segment, StepId,
+        Document, Inputs, Outcome as Reported, Place, Resolution, Segment, StepId,
     };
+    use dageist_engine_contract::Dtype;
     let world = World::get();
     let mut checked = 0;
     for (label, held) in world.columns("column").iter() {

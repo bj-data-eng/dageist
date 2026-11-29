@@ -1,19 +1,10 @@
 //! The editor's duration question, answered by the pinned Polars probe.
 
-use crate::catalog::{DurationError, DurationUse, any_moment, check_duration as check_native};
-use crate::document::polars_types::try_to_polars_dtype;
-use crate::document::{Dtype, TimeUnit};
+use dageist_engine_contract::polars::{DurationError, DurationUse, MomentDtype};
 
-/// The receiver of a duration, with its unit and zone when known.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum MomentDtype {
-    /// A date without a time of day.
-    Date,
-    /// A datetime in the given unit and optional time zone.
-    Datetime(TimeUnit, Option<String>),
-    /// Use a nanosecond datetime where the receiver is unknown.
-    Unknown,
-}
+use crate::catalog::{any_moment, check_duration as check_native};
+use crate::document::polars_types::try_to_polars_dtype;
+use dageist_engine_contract::Dtype;
 
 /// Check whether the duration can be used in the given operation on this receiver.
 ///
@@ -42,6 +33,7 @@ mod tests {
     use polars::prelude::{DataType, TimeUnit as NativeUnit, TimeZone};
 
     use super::*;
+    use dageist_engine_contract::TimeUnit;
 
     #[test]
     fn duration_question_keeps_the_native_receiver_and_diagnostics() {

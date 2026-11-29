@@ -5,10 +5,11 @@ use polars::prelude::{DataFrame, DataType};
 use serde_json::{Value, json};
 
 use dageist_engine::WorkingRows;
+use dageist_engine::document::EngineContext;
 use dageist_engine::document::polars_types::try_to_polars_dtype;
-use dageist_engine::document::{Dtype, EngineContext};
 use dageist_engine::questions::InProcessEngine;
-pub use dageist_engine::questions::RequestContext;
+use dageist_engine_contract::Dtype;
+pub use dageist_engine_contract::RequestContext;
 
 /// The in-process engine executing a local test request.
 pub fn engine_context(request: &RequestContext) -> EngineContext<'_> {

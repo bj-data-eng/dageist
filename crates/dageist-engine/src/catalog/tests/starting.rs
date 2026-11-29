@@ -7,13 +7,16 @@
 //! nulls_equal=False, coalesce=None, maintain_order=None, allow_parallel=True)`,
 //! `sort(descending=False)`, and the other `how` words in the order Python lists them.
 
-use crate::catalog::{self, Entry, Setting, StepFrame, start_step};
+use crate::catalog::{
+    self, Setting, StepFrame, default_setting, start_setting, start_step, starts_left_out,
+};
+use dageist_catalog::Entry;
 
 fn entry(id: &str) -> &'static Entry {
-    catalog::entry(id).unwrap_or_else(|| panic!("the catalogue has {id}"))
+    dageist_catalog::entry(id).unwrap_or_else(|| panic!("the catalogue has {id}"))
 }
 
-fn parameter(entry_id: &str, name: &str) -> &'static catalog::Parameter {
+fn parameter(entry_id: &str, name: &str) -> &'static dageist_catalog::Parameter {
     entry(entry_id)
         .parameters()
         .iter()
@@ -79,7 +82,7 @@ fn a_parameter_holds_when_it_is_not_given_what_polars_gives_it() {
     ];
     for (entry_id, name, expected) in cases {
         assert_eq!(
-            parameter(entry_id, name).default_setting(),
+            default_setting(parameter(entry_id, name)),
             expected,
             "{entry_id} {name}"
         );
@@ -123,7 +126,7 @@ fn a_parameter_that_is_added_starts_with_something_that_differs_from_its_default
     ];
     for (entry_id, name, expected) in cases {
         assert_eq!(
-            parameter(entry_id, name).start_setting(),
+            start_setting(parameter(entry_id, name)),
             expected,
             "{entry_id} {name}"
         );
@@ -298,8 +301,8 @@ fn the_comparison_a_filter_starts_with_is_an_entry_that_takes_what_it_is_compare
 #[test]
 fn the_word_a_join_starts_with_is_a_word_of_how_that_differs_from_its_default() {
     let how = parameter("LazyFrame.join", "how");
-    let default = how.default_setting();
-    let catalog::Kind::Choice(words) = how.kind() else {
+    let default = default_setting(how);
+    let dageist_catalog::Kind::Choice(words) = how.kind() else {
         panic!("how is a choice");
     };
     let started = started("LazyFrame.join", &["a"], &["t"]);
@@ -364,7 +367,7 @@ fn a_new_group_by_starts_with_the_call_that_finishes_it_and_every_call_of_a_grou
         columns: &columns,
         tables: &[],
     };
-    let entry = catalog::entry("LazyFrame.group_by").expect("an entry");
+    let entry = dageist_catalog::entry("LazyFrame.group_by").expect("an entry");
     let start = start_step(entry, &frame).expect("a step that starts");
     // One key still to be given, and an aggregation of one new column still to be given.
     assert_eq!(
@@ -386,7 +389,7 @@ fn a_new_group_by_starts_with_the_call_that_finishes_it_and_every_call_of_a_grou
         )]
     );
     // Any other step starts with no call after its own.
-    for other in catalog::entries() {
+    for other in dageist_catalog::entries() {
         if other.id().as_str() != "LazyFrame.group_by"
             && let Some(start) = start_step(other, &frame)
         {
@@ -394,11 +397,11 @@ fn a_new_group_by_starts_with_the_call_that_finishes_it_and_every_call_of_a_grou
         }
     }
     // Every call of a group by starts with parameters it has, and nothing else starts a call.
-    for entry in catalog::entries() {
+    for entry in dageist_catalog::entries() {
         let started = catalog::start_link(entry);
         assert_eq!(
             started.is_some(),
-            entry.applies() == catalog::Applies::Grouped,
+            entry.applies() == dageist_catalog::Applies::Grouped,
             "{}",
             entry.id().as_str()
         );
@@ -414,8 +417,9 @@ fn a_new_group_by_starts_with_the_call_that_finishes_it_and_every_call_of_a_grou
         }
     }
     // A quantile starts with the median, which it cannot be built without a share to take.
-    let quantile = catalog::start_link(catalog::entry("LazyGroupBy.quantile").expect("an entry"))
-        .expect("a call that starts");
+    let quantile =
+        catalog::start_link(dageist_catalog::entry("LazyGroupBy.quantile").expect("an entry"))
+            .expect("a call that starts");
     assert_eq!(quantile.arguments(), [("quantile", Setting::Float(0.5))]);
 }
 
@@ -427,7 +431,7 @@ fn every_argument_a_new_step_starts_with_is_a_parameter_of_its_entry() {
         columns: &columns,
         tables: &tables,
     };
-    let steps: Vec<_> = catalog::entries()
+    let steps: Vec<_> = dageist_catalog::entries()
         .iter()
         .filter_map(|entry| start_step(entry, &frame).map(|start| (entry, start)))
         .collect();
@@ -446,7 +450,7 @@ fn every_argument_a_new_step_starts_with_is_a_parameter_of_its_entry() {
         }
         // The method the pivot's cells hold is an entry that stands in an expression.
         if let Some(Setting::Element(method)) = start.argument("aggregate_function") {
-            assert!(catalog::entry(&format!("Expr.{method}")).is_some());
+            assert!(dageist_catalog::entry(&format!("Expr.{method}")).is_some());
         }
     }
 }
@@ -461,7 +465,7 @@ fn a_method_starts_without_a_first_expression_a_step_need_not_give_and_python_le
         ("Expr.str.strip_chars_end", "characters"),
         ("Expr.over", "partition_by"),
     ] {
-        assert!(parameter(id, name).starts_left_out(), "{id} {name}");
+        assert!(starts_left_out(parameter(id, name)), "{id} {name}");
     }
 }
 
@@ -490,7 +494,7 @@ fn a_parameter_that_must_be_given_or_has_a_value_by_default_is_not_left_out_at_t
         ("Expr.str.extract", "pattern", "required, and no expression"),
         ("Expr.str.replace", "value", "required"),
     ] {
-        assert!(!parameter(id, name).starts_left_out(), "{id} {name}: {why}");
+        assert!(!starts_left_out(parameter(id, name)), "{id} {name}: {why}");
     }
 }
 
@@ -510,7 +514,7 @@ fn the_first_parameter_a_method_starts_without_is_named_by_the_allowed_module() 
     assert_eq!(left_out_at_start(entry("Expr.str.contains")), None);
     assert_eq!(left_out_at_start(entry("Expr.str.extract_groups")), None);
     assert_eq!(
-        parameter("Expr.str.contains", "pattern").start_setting(),
+        start_setting(parameter("Expr.str.contains", "pattern")),
         Setting::ToGive
     );
 }

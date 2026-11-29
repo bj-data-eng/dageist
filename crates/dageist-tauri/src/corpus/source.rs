@@ -5,12 +5,14 @@
 //! places the engine allows an entry at. A column of every class puts every method at the places
 //! the tables have lines for.
 
+use dageist_engine::allowed::polars_example_dtype;
 use std::collections::BTreeSet;
 
-use dageist_engine::allowed::Representative;
+use dageist_catalog::allowed::Representative;
 use dageist_engine::document::{Call, Document, EngineContext, Inputs, ListOrigin, Start, Value};
-use dageist_engine::questions::{InProcessEngine, RequestContext};
+use dageist_engine::questions::InProcessEngine;
 use dageist_engine::{Frame, WorkingRows};
+use dageist_engine_contract::RequestContext;
 use polars::prelude::{AnyValue, Column, DataFrame, DataType, IntoLazy, NamedFrom, Scalar, Series};
 
 use crate::report::RunView;
@@ -60,7 +62,7 @@ fn table(classes: &BTreeSet<Representative>, name: fn(Representative) -> String)
     let columns: Vec<Column> = Representative::ALL
         .into_iter()
         .filter(|class| classes.contains(class))
-        .map(|class| Column::full_null(name(class).into(), ROWS, &class.dtype()))
+        .map(|class| Column::full_null(name(class).into(), ROWS, &polars_example_dtype(class)))
         .collect();
     DataFrame::new(ROWS, columns).expect("columns of one length")
 }

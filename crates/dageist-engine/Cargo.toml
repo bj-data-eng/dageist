@@ -12,8 +12,8 @@ publish = false
 workspace = true
 
 [dependencies]
-# The authored timezone resolver uses the same database version as the pinned Polars release.
-chrono-tz = { version = "=0.10.4", default-features = false }
+dageist-catalog = { path = "../dageist-catalog", version = "=0.1.0" }
+dageist-engine-contract = { path = "../dageist-engine-contract", version = "=0.1.0" }
 # Polars is built from the Python Polars release in vendor/polars, with the features
 # that release resolves for this crate; the API generator's release check keeps them equal.
 polars = { path = "../../vendor/polars/crates/polars", default-features = false, features = [
@@ -180,6 +180,8 @@ recursive = "=0.1.1"
 toml = { version = "=1.2.1", default-features = false, features = ["parse", "serde", "std"] }
 
 [dev-dependencies]
+# The timezone oracle compares the authored resolver with the pinned database.
+chrono-tz = { version = "=0.10.4", default-features = false }
 # Builds and compares JSON in the step document's tests. The version Cargo.lock already
 # resolves for the host and the fuzz framework, so it adds no package; the engine's own
 # JSON reader and writer do not use it.

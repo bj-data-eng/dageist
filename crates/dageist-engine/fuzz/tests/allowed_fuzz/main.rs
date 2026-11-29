@@ -559,9 +559,9 @@ fn a_case_reads_back_as_the_bytes_it_was_written_as() {
 fn every_case_a_focused_campaign_makes_holds_a_method_in_focus() {
     // What each focus names, from the catalogue: a method, a namespace and two methods.
     let methods = |chosen: &dyn Fn(&str) -> bool| -> Vec<String> {
-        dageist_engine::catalog::entries()
+        dageist_catalog::entries()
             .iter()
-            .filter(|entry| entry.applies() == dageist_engine::catalog::Applies::Expression)
+            .filter(|entry| entry.applies() == dageist_catalog::Applies::Expression)
             .map(|entry| entry.id().as_str().to_owned())
             .filter(|id| chosen(id))
             .collect()

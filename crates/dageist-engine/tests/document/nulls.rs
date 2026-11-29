@@ -1,8 +1,7 @@
 //! What a step report says of nulls, replacements, comparisons and casts.
 
-use dageist_engine::allowed::{
-    After, Context, Outer, Place as OfferPlace, RefusalSource, Representative, Rule, Shape,
-};
+use dageist_catalog::allowed::{Context, Outer, RefusalSource, Representative, Rule, Shape};
+use dageist_engine::allowed::{After, Place as OfferPlace};
 use dageist_engine::document::{Document, Inputs, Outcome, Report, Segment, Walk};
 use polars::prelude::*;
 use serde_json::{Value, json};

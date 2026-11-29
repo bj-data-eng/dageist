@@ -225,7 +225,8 @@ fn a_step_that_does_not_group_takes_no_call_of_a_group_by() {
 
 #[test]
 fn every_call_of_a_group_by_is_put_in_and_reads_back_as_the_document_it_made() {
-    use dageist_engine::catalog::{self, Applies, Build};
+    use dageist_catalog::Applies;
+    use dageist_engine::catalog::Build;
     use dageist_engine::document::Document;
     let base = read(vec![grouping(
         "g",
@@ -234,7 +235,7 @@ fn every_call_of_a_group_by_is_put_in_and_reads_back_as_the_document_it_made() {
     )]);
     let finishing = inside(0, "g", vec![Segment::Link(0)]);
     let mut made = 0;
-    for entry in catalog::entries()
+    for entry in dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == Applies::Grouped)
     {

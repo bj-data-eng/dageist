@@ -7,10 +7,11 @@
 //! starts from. The one exception is a step that needs a collect: building it
 //! collects there, as the step editor's settled choice is.
 
-use crate::EngineError;
 use crate::Frame;
 use crate::engine::{Engine, OperationResult, WorkingRows};
-use crate::questions::{MomentDtype, QueryError, QuestionContext, RequestContext};
+use dageist_engine_contract::EngineError;
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
 use std::fmt;
 use std::sync::Arc;
 
@@ -19,10 +20,10 @@ use polars::prelude::{
     Schema as NativeSchema, SchemaRef, col,
 };
 
-use crate::allowed::{self, Context, Outer, Position, Refusal};
-use crate::catalog::{
-    Argument, Arguments, Build, BuildError, Conditional, Kind, Laziness, english,
-};
+use crate::allowed;
+use crate::catalog::{Argument, Arguments, Build, BuildError, Conditional, english};
+use dageist_catalog::allowed::{Context, Outer, Position, Refusal};
+use dageist_catalog::{Kind, Laziness};
 
 use super::changes::ColumnChange;
 use super::counts::{Counted, StepRows};
@@ -34,8 +35,8 @@ use super::execution::{
 use super::inputs::Inputs;
 use super::model::{Call, Document, Expression, Start, Step, StepId, Value};
 use super::polars_types::{from_polars_dtype, from_polars_schema, try_to_polars_dtype};
-use super::types::{Dtype, Schema};
 use super::walk::Walk;
+use dageist_engine_contract::{Dtype, Schema};
 
 /// What an expression has, up to one of its links.
 #[derive(Debug, Clone)]
@@ -1755,7 +1756,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::questions::{InProcessEngine, RequestContext};
+    use crate::questions::InProcessEngine;
+    use dageist_engine_contract::RequestContext;
 
     #[test]
     fn the_editor_retains_a_walk_but_reports_a_hole_before_its_refusal() {

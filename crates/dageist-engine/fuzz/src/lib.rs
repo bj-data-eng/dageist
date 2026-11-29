@@ -21,7 +21,9 @@
 #![forbid(unsafe_code)]
 
 use dageist_engine::document::EngineContext;
-use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
+use dageist_engine::questions::InProcessEngine;
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QuestionContext;
 
 pub mod ask;
 pub mod axes;

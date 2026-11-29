@@ -3,7 +3,7 @@
 //! argument that is only its start. Each is built through the document's own
 //! constructors, so what they refuse is not offered, and nothing is repaired.
 
-use dageist_engine::allowed::{Inner, Representative};
+use dageist_catalog::allowed::{Inner, Representative};
 use dageist_engine::document::{Call, Document, Expression, Step, Value};
 
 use super::case::Case;

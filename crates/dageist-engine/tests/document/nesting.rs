@@ -2,7 +2,7 @@
 //! deeper is refused on reading, steps that would be written nested deeper are
 //! refused on construction, and so whatever is written can be read back.
 
-use dageist_engine::catalog::entry;
+use dageist_catalog::entry;
 use dageist_engine::document::{
     Call, Cause, Document, Expression, MAX_NESTING, ReadError, Start, Step, StepId, SyntaxProblem,
     Value,

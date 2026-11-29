@@ -1,7 +1,7 @@
 //! A default read as a value, against Python's own literal syntax and against
 //! every default the inventory writes.
 
-use crate::catalog::{DefaultValue, Kind, ParameterDefault, Role, entries};
+use crate::{DefaultValue, Kind, ParameterDefault, Role, entries};
 
 use super::inventory::items;
 
@@ -188,7 +188,7 @@ fn every_default_the_catalogue_writes_is_read_as_the_value_its_kind_holds() {
 #[test]
 fn the_catalogue_defaults_read_to_the_values_of_the_python_signatures() {
     let default = |id: &str, name: &str| {
-        crate::catalog::entry(id)
+        crate::entry(id)
             .expect("an entry")
             .parameters()
             .iter()

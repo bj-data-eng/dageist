@@ -8,8 +8,8 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::Instant;
 
-use crate::allowed::rules::Rule;
-use crate::allowed::table::{self, Outcome, Stage};
+use dageist_catalog::allowed::Rule;
+use dageist_catalog::allowed::table::{self, Outcome, Stage};
 
 use super::generate::{Generated, generate};
 

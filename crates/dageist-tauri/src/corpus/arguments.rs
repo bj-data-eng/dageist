@@ -2,11 +2,11 @@
 //! must be given, and the expressions that stand where an argument is still to be picked, chosen
 //! so that the tables allow the call where it stands.
 
-use dageist_engine::allowed::{self, Literal, Outer, Representative};
-use dageist_engine::catalog::{Kind, Parameter, ParameterDefault, Shape, ValueType};
-use dageist_engine::document::{
-    Call, Document, DocumentDtype, Expression, Place, Segment, Start, Value,
-};
+use dageist_catalog::allowed::{Outer, Representative};
+use dageist_catalog::{Kind, Parameter, ParameterDefault, Shape, ValueType};
+use dageist_engine::allowed::{self, Literal};
+use dageist_engine::document::{Call, Document, Expression, Place, Segment, Start, Value};
+use dageist_engine_contract::DocumentDtype;
 
 use super::documents::{call_at, entry, field, field_name, hole};
 use super::source::{OTHER, column_of, report};
@@ -162,9 +162,9 @@ fn allowed_class(
     receiver: Representative,
 ) -> Option<Representative> {
     let classes: Vec<Representative> =
-        allowed::argument_dtypes(call.entry(), parameter.name(), receiver)
+        dageist_catalog::allowed::argument_dtypes(call.entry(), parameter.name(), receiver)
             .into_iter()
-            .filter(|(_, outcome)| matches!(outcome, allowed::Outcome::Allowed(_)))
+            .filter(|(_, outcome)| matches!(outcome, dageist_catalog::allowed::Outcome::Allowed(_)))
             .map(|(class, _)| class)
             .collect();
     if call.entry().id().as_str() == "Expr.is_in" {

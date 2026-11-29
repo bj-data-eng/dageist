@@ -6,15 +6,16 @@
 //! (`Int64`), and from what the explanation says of the contexts and the
 //! rules, not read from a run.
 
-use dageist_engine::Frame;
-use dageist_engine::allowed::{
-    After, ConditionState, Context, Count, Ending, Inner, Nested, Outer, Place as OfferPlace,
-    RefusalSource, Representative, Rule, Shape, Unknown,
+use dageist_catalog::allowed::{
+    Context, Count, Inner, Nested, Outer, RefusalSource, Representative, Rule, Shape,
 };
+use dageist_engine::Frame;
+use dageist_engine::allowed::{After, ConditionState, Ending, Place as OfferPlace, Unknown};
 use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{
-    Document, Dtype, Inputs, ListOrigin, Resolution, Segment, Walk, WalkedExpression,
+    Document, Inputs, ListOrigin, Resolution, Segment, Walk, WalkedExpression,
 };
+use dageist_engine_contract::Dtype;
 use polars::prelude::*;
 use serde_json::{Value, json};
 

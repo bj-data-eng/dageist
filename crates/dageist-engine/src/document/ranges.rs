@@ -1,15 +1,15 @@
 //! Projects the authored arguments that can settle a range's count.
 
-use crate::EngineError;
-use crate::allowed::Count;
-use crate::catalog::Counting;
-use crate::questions::{
+use dageist_catalog::Counting;
+use dageist_catalog::allowed::Count;
+use dageist_engine_contract::EngineError;
+use dageist_engine_contract::polars::{
     DateParts, QueryError, QuestionContext, RangeAmbiguity, RangeBound, RangeClosed, RangeCount,
     RangeRequest, TemporalConstant, TemporalRange, TimeParts,
 };
 
-use super::TimeUnit;
 use super::model::{Call, Start, Value};
+use dageist_engine_contract::TimeUnit;
 
 /// What the arguments of a range or a repeat say of it.
 #[derive(Debug, Clone, PartialEq, Eq)]

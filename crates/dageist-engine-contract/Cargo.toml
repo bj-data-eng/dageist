@@ -1,0 +1,16 @@
+[package]
+name = "dageist-engine-contract"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Runtime models, operation data, and editor questions shared by dageist engines."
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+# The local resolver uses the database of the pinned Polars release.
+chrono-tz = { version = "=0.10.4", default-features = false }

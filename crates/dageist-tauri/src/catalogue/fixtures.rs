@@ -1,7 +1,8 @@
 //! What the host's tests write as fixtures for the view, built from the views
 //! of the catalogue: the words of its closed lists.
 
-use dageist_engine::catalog::{Applies, Setting, ValueType};
+use dageist_catalog::{Applies, ValueType};
+use dageist_engine::catalog::Setting;
 
 use super::{applies_view, setting_view, value_type_view};
 

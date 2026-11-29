@@ -5,8 +5,9 @@
 
 use polars::prelude::{lit, when};
 
-use crate::catalog::{Argument, Arguments, Build, Conditional, entries};
+use crate::catalog::{Argument, Arguments, Build, Conditional};
 use crate::document::model::Stage;
+use dageist_catalog::entries;
 
 const STATES: [Stage; 4] = [
     Stage::When,
@@ -40,7 +41,7 @@ fn stage_of(condition: &Conditional) -> Stage {
 
 /// Complete arguments for a link: a value for a `then` and an `otherwise`, a
 /// condition for a `when`.
-fn arguments_for(entry: &crate::catalog::Entry) -> Arguments {
+fn arguments_for(entry: &dageist_catalog::Entry) -> Arguments {
     let argument = |name: &str| match name {
         "statement" => Argument::Expression(lit(1)),
         _ => Argument::Many(vec![Argument::Expression(lit(true))]),

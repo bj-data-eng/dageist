@@ -3,8 +3,9 @@
 
 use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{
-    Cause, Document, Dtype, Outcome, Place, ReadError, Report, Resolution, Segment, StepId,
+    Cause, Document, Outcome, Place, ReadError, Report, Resolution, Segment, StepId,
 };
+use dageist_engine_contract::Dtype;
 use polars::prelude::*;
 use serde_json::{Value, json};
 

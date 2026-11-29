@@ -11,12 +11,11 @@
 //! be built, or does not run in Polars even given one value, is listed with why and checked by name,
 //! and a case is never skipped without being said.
 
-use dageist_engine::allowed::{RefusalSource, Rule};
-use dageist_engine::catalog::{self, Applies, Counting, Dtypes, Entry, Kind, Parameter};
+use dageist_catalog::allowed::{RefusalSource, Rule};
+use dageist_catalog::{Applies, Counting, Dtypes, Entry, Kind, Parameter};
 use dageist_engine::document::polars_types::{from_polars_dtype, from_polars_schema};
-use dageist_engine::document::{
-    Call, Document, DocumentDtype, Expression, Inputs, Start, Step, StepId, Value,
-};
+use dageist_engine::document::{Call, Document, Expression, Inputs, Start, Step, StepId, Value};
+use dageist_engine_contract::DocumentDtype;
 use dageist_engine_fuzz::ask::{self, Connected};
 use dageist_engine_fuzz::axes::{self, Param};
 use dageist_engine_fuzz::with_engine;
@@ -55,7 +54,7 @@ fn sample() -> DataFrame {
 const RECEIVERS: [&str; 8] = ["a", "s", "f", "ts", "d", "tm", "dur", "k"];
 
 fn function(id: &str) -> &'static Entry {
-    catalog::entry(id).unwrap_or_else(|| panic!("the catalogue has no {id}"))
+    dageist_catalog::entry(id).unwrap_or_else(|| panic!("the catalogue has no {id}"))
 }
 
 fn call(id: &str, arguments: Vec<(&'static str, Value)>) -> Call {
@@ -112,9 +111,9 @@ fn over() -> Call {
 /// A value for a parameter that is not an expression and must be given, if one fits.
 fn plain(parameter: &Parameter, receiver_dtype: &DataType) -> Option<Value> {
     Some(match parameter.kind() {
-        Kind::Value(catalog::ValueType::Integer) => Value::Integer(2),
-        Kind::Value(catalog::ValueType::Float) => Value::Float(0.5),
-        Kind::Value(catalog::ValueType::String) => Value::String("iso".to_owned()),
+        Kind::Value(dageist_catalog::ValueType::Integer) => Value::Integer(2),
+        Kind::Value(dageist_catalog::ValueType::Float) => Value::Float(0.5),
+        Kind::Value(dageist_catalog::ValueType::String) => Value::String("iso".to_owned()),
         Kind::Flag => Value::Flag(Some(false)),
         Kind::Choice(words) => Value::Choice((*words.first()?).to_owned()),
         Kind::Dtype => Value::Dtype(DocumentDtype::new(from_polars_dtype(receiver_dtype)).ok()?),
@@ -145,7 +144,7 @@ fn arguments(
         } else {
             plain(parameter, receiver_dtype)?
         };
-        let value = if parameter.shape() == catalog::Shape::Many {
+        let value = if parameter.shape() == dageist_catalog::Shape::Many {
             Value::Many(vec![value])
         } else {
             value
@@ -274,7 +273,7 @@ fn check(entry: &'static Entry, tested: &Parameter, frame: &DataFrame) -> Checke
     // A form the catalogue omits is refused whatever it is given, so a value taken of one value
     // cannot be asked of it: the call of one value is not one the walk allows. The test of the
     // omitted forms asks the walk for it.
-    if catalog::omitted_forms()
+    if dageist_catalog::omitted_forms()
         .iter()
         .any(|form| form.entry() == entry.id().as_str() && form.parameter() == tested.name())
     {

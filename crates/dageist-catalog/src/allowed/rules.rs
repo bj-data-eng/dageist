@@ -3,7 +3,7 @@
 //! The tables record what Polars accepts, by running it. Some mistakes are not
 //! found by running Polars on a few rows, or not by the table of the place
 //! alone, so dageist holds them as named rules beside the catalogue. A line of
-//! the context table says which rules govern it. [`offer`](super::offer)
+//! the context table says which rules govern it. the editor
 //! applies a rule that forbids an entry before it reads the tables, so that the
 //! rule's words explain the refusal, and the rules of how a chain ends to what
 //! the tables say the chain gives. An end rule never stops an entry from
@@ -12,7 +12,7 @@
 
 use std::fmt;
 
-use crate::document::Dtype;
+use dageist_engine_contract::Dtype;
 
 use super::context::{Context, Nested, Outer};
 use super::dtype::{Representative, ResultDtype, dtype_name};
@@ -149,7 +149,7 @@ pub enum Rule {
     /// Python Polars 2.2.0 deprecates that form as ambiguous (pola-rs/polars#22149), asking for the
     /// collection imploded, and panics on one value looked up in another: `pl.lit(5).is_in(pl.lit(1))`
     /// builds a series of an unknown dtype that it does not support. The catalogue omits the form,
-    /// as the list of its [omitted forms](crate::catalog::omitted_forms) records, and the tables
+    /// as the list of its [omitted forms](crate::omitted_forms) records, and the tables
     /// never run it.
     IsInTakesAList,
 }
@@ -337,9 +337,8 @@ impl Rule {
     /// Whether the rule governs the entry `entry` standing in `context`, as a
     /// start or a link: it is the entry the rule is about, or the entry is the
     /// last of a chain in the context the rule is about.
-    #[cfg(test)]
     #[must_use]
-    pub(super) fn governs(self, entry: &str, context: Context) -> bool {
+    pub fn governs(self, entry: &str, context: Context) -> bool {
         match self {
             Self::ElementOnlyInPivotAggregate => entry == "polars.element",
             Self::PivotAggregateGivesOneValue => context == Context::step(Outer::PivotAggregate),
@@ -382,9 +381,8 @@ impl Rule {
     }
 
     /// The rules that govern `entry` standing in `context`.
-    #[cfg(test)]
     #[must_use]
-    pub(super) fn governing(entry: &str, context: Context) -> Vec<Self> {
+    pub fn governing(entry: &str, context: Context) -> Vec<Self> {
         Self::ALL
             .into_iter()
             .filter(|rule| rule.governs(entry, context))
@@ -394,7 +392,7 @@ impl Rule {
     /// The rule that forbids `entry` to start or continue a chain in
     /// `context`, if one does.
     #[must_use]
-    pub(super) fn forbids(entry: &str, context: Context) -> Option<Self> {
+    pub fn forbids(entry: &str, context: Context) -> Option<Self> {
         (entry == "polars.element" && context.outer() != Outer::PivotAggregate)
             .then_some(Self::ElementOnlyInPivotAggregate)
     }
@@ -406,7 +404,7 @@ impl Rule {
     ///
     /// The tables never run what a rule refuses, and a document is refused before Polars is asked.
     #[must_use]
-    pub(super) fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<(Self, String)> {
+    pub fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<(Self, String)> {
         let said = match (entry, receiver) {
             ("Expr.arr.min" | "Expr.arr.max" | "Expr.reverse", Dtype::Array(element, _))
                 if !is_integer_or_float(element) =>
@@ -439,7 +437,7 @@ impl Rule {
     ///
     /// The tables never run what a rule refuses, and a document is refused before Polars is asked.
     #[must_use]
-    pub(super) fn forbids_argument(
+    pub fn forbids_argument(
         entry: &str,
         parameter: &str,
         receiver: &Dtype,
@@ -465,7 +463,7 @@ impl Rule {
     /// what a group by evaluates, if it does. Whether the key holds one is a
     /// matter of the whole expression, which the caller found.
     #[must_use]
-    pub(super) fn forbids_non_elementwise_key(context: Context) -> Option<Self> {
+    pub fn forbids_non_elementwise_key(context: Context) -> Option<Self> {
         (context.is_join_key() || context.is_a_group_window_key()).then_some(Self::KeyIsElementwise)
     }
 
@@ -473,7 +471,7 @@ impl Rule {
     /// `context` is a join's key or inside one, if it does. Whether the call is made of nothing else is a
     /// matter of its arguments, which the caller found.
     #[must_use]
-    pub(super) fn forbids_a_folded_function_in_a_key(context: Context) -> Option<Self> {
+    pub fn forbids_a_folded_function_in_a_key(context: Context) -> Option<Self> {
         matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight)
             .then_some(Self::FoldedFunctionIsNoJoinKey)
     }
@@ -483,7 +481,7 @@ impl Rule {
     /// side repeat a name, and the keys they are paired with, is a matter of the
     /// whole join, which the caller found.
     #[must_use]
-    pub(super) fn forbids_repeated_key_names(context: Context) -> Option<Self> {
+    pub fn forbids_repeated_key_names(context: Context) -> Option<Self> {
         context
             .is_join_key()
             .then_some(Self::JoinKeyNamesAreNotRepeated)
@@ -501,7 +499,7 @@ impl Rule {
     /// what it does not know; the dtype is known to break it, or the rule is
     /// silent.
     #[must_use]
-    pub(super) fn forbids_end(
+    pub fn forbids_end(
         context: Context,
         result: Option<&ResultDtype>,
         shape: Shape,
@@ -543,13 +541,13 @@ impl Rule {
     }
 
     /// Whether `context` is the predicate of a `having` or the value a condition gives as it.
-    pub(super) fn is_a_having_predicate(context: Context) -> bool {
+    pub fn is_a_having_predicate(context: Context) -> bool {
         context.outer() == Outer::Having
             && matches!(context.nested(), None | Some(Nested::ConditionValue))
     }
 
     /// Whether some rule says a chain must end `Boolean` in `context`.
-    pub(super) fn boolean_needed(context: Context) -> bool {
+    pub fn boolean_needed(context: Context) -> bool {
         Self::ALL
             .into_iter()
             .any(|rule| rule.needs_boolean_end(context))
@@ -557,7 +555,7 @@ impl Rule {
 
     /// Whether the rule says a chain must end `Boolean` in `context`. At most
     /// one rule does, for no two of them govern the same context.
-    pub(super) fn needs_boolean_end(self, context: Context) -> bool {
+    pub fn needs_boolean_end(self, context: Context) -> bool {
         match self {
             Self::ConditionPredicateIsBoolean => {
                 context.nested() == Some(Nested::ConditionPredicate)

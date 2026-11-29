@@ -1,7 +1,8 @@
 //! The arguments an edit makes from what was typed: a literal given to a parameter of a kind.
 
+use dageist_catalog::{Kind, ValueType};
 use dageist_engine::allowed::Literal;
-use dageist_engine::catalog::{BuildError, Kind, ValueType};
+use dageist_engine::catalog::BuildError;
 use dageist_engine::document::{Cause, EditProblem, Segment, Value};
 use serde_json::json;
 

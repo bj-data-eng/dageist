@@ -2,13 +2,12 @@
 
 use std::str::FromStr;
 
+use dageist_catalog::{Applies, Entry, EntryKind, Kind, Parameter, Shape, ValueType, Variadic};
 use dageist_engine::allowed::Literal as Typed;
-use dageist_engine::catalog::{
-    self, Applies, Entry, EntryKind, Kind, Parameter, Shape, ValueType, Variadic,
-};
 use dageist_engine::document::{
-    Call, Document, DocumentDtype, Expression, Refusal, Segment, Start, Step, StepId, Value,
+    Call, Document, Expression, Refusal, Segment, Start, Step, StepId, Value,
 };
+use dageist_engine_contract::DocumentDtype;
 use dageist_syntax::{
     Argument, ArgumentKind, Chain, Comment, Expr, ExprKind, Link, LiteralValue, Span,
 };
@@ -695,7 +694,7 @@ fn literal_expression(
     value: &LiteralValue,
     written: &Expr,
 ) -> Result<(Expression, ExpressionSpans), ReadError> {
-    let entry = catalog::entry("polars.lit").ok_or_else(|| {
+    let entry = dageist_catalog::entry("polars.lit").ok_or_else(|| {
         ReadError::new(written.span, Problem::UnknownName(format!("{POLARS}.lit")))
     })?;
     let value = literal_value(Kind::Value(ValueType::Any), value, written)?;

@@ -1,8 +1,8 @@
 //! A column as the view is told of it.
 
-use crate::allowed::dtype_name;
+use dageist_catalog::allowed::dtype_name;
 
-use super::Schema;
+use dageist_engine_contract::Schema;
 
 /// A column of a table: its name and the short name of its dtype, as
 /// [`dtype_name`] writes it, such as `Datetime(us)`.

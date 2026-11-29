@@ -12,12 +12,14 @@
 
 use std::fmt;
 
-use dageist_engine::allowed::{Literal, Nested, Outer, Position};
-use dageist_engine::catalog::{
+use dageist_catalog::allowed::{Nested, Outer, Position};
+use dageist_catalog::{
     Applies, Comparison, DefaultValue, Entry, EntryKind, Family, Kind, Laziness, Parameter,
-    ParameterDefault, Setting, Shape, ValueType, Words, english, entries,
+    ParameterDefault, Shape, ValueType, entries,
 };
-use dageist_engine::document::DocumentDtype;
+use dageist_engine::allowed::Literal;
+use dageist_engine::catalog::{Setting, Words, english};
+use dageist_engine_contract::DocumentDtype;
 use serde::Serialize;
 
 use crate::sample_table::ErrorView;
@@ -496,7 +498,9 @@ fn parameter_view(
         kind: kind_view(entry, parameter, words)?,
         shape: shape_view(parameter.shape()),
         default: default_view(parameter.default()),
-        default_setting: parameter.default_setting().as_ref().map(setting_view),
+        default_setting: dageist_engine::catalog::default_setting(parameter)
+            .as_ref()
+            .map(setting_view),
         position: Position::of_parameter(id.as_str(), parameter.name()).map(position_view),
         offered: parameter.offered(),
     })

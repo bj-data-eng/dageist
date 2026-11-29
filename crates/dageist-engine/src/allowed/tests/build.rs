@@ -2,7 +2,8 @@
 
 use polars::prelude::{DataType, Expr, LazyFrame};
 
-use crate::catalog::{self, Argument, Arguments, Build, BuildError, Conditional, Entry, Kind};
+use crate::catalog::{self, Argument, Arguments, Build, BuildError, Conditional};
+use dageist_catalog::{Entry, Kind};
 
 /// The pattern the harness gives a method that must be given one: a regular expression with a
 /// named group, which every method that takes a pattern accepts and which gives a struct of one
@@ -31,10 +32,10 @@ pub(super) fn required_values(entry: &Entry) -> Vec<(&'static str, Argument)> {
         .filter(|parameter| parameter.is_needed())
         .filter_map(|parameter| {
             let one = match parameter.kind() {
-                Kind::Value(catalog::ValueType::Integer) => Argument::Integer(2),
+                Kind::Value(dageist_catalog::ValueType::Integer) => Argument::Integer(2),
                 Kind::Field => Argument::Field("x".to_owned()),
-                Kind::Value(catalog::ValueType::String) => match parameter.shape() {
-                    catalog::Shape::Many => {
+                Kind::Value(dageist_catalog::ValueType::String) => match parameter.shape() {
+                    dageist_catalog::Shape::Many => {
                         return Some((
                             parameter.name(),
                             Argument::Many(vec![
@@ -50,7 +51,7 @@ pub(super) fn required_values(entry: &Entry) -> Vec<(&'static str, Argument)> {
             Some((
                 parameter.name(),
                 match parameter.shape() {
-                    catalog::Shape::Many => Argument::Many(vec![one]),
+                    dageist_catalog::Shape::Many => Argument::Many(vec![one]),
                     _ => one,
                 },
             ))
@@ -74,7 +75,7 @@ pub(super) fn required_choices(entry: &Entry) -> Vec<(&'static str, Argument)> {
 
 /// The entry named `id`.
 pub(super) fn entry(id: &str) -> &'static Entry {
-    catalog::entry(id).unwrap_or_else(|| panic!("the catalogue has no entry {id}"))
+    dageist_catalog::entry(id).unwrap_or_else(|| panic!("the catalogue has no entry {id}"))
 }
 
 pub(super) fn builder_for(entry: &Entry) -> Build {

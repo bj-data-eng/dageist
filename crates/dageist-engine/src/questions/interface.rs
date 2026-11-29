@@ -1,194 +1,15 @@
-//! The synchronous engine interface for pure editor questions.
+//! The in-process implementation of the pure editor questions.
 
-use std::error::Error;
-use std::fmt;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::Instant;
-
-use crate::EngineError;
-use crate::document::{DocumentDtype, Dtype, LiteralValue, Scalar};
+use dageist_engine_contract::polars::{
+    DateReadError, DurationError, DurationUse, LiteralError, MomentDtype, PatternError,
+    PolarsQuestions, QueryError, RangeCount, RangeError, RangeRequest,
+};
+use dageist_engine_contract::{DocumentDtype, Dtype, LiteralValue, RequestContext, Scalar};
 
 use super::{
-    DateReadError, DurationError, DurationUse, LiteralError, MomentDtype, PatternError, RangeCount,
-    RangeError, RangeRequest, check_duration, check_pattern, literal_dtype, pattern_groups,
-    range_count, read_date, typed_literal,
+    check_duration, check_pattern, literal_dtype, pattern_groups, range_count, read_date,
+    typed_literal,
 };
-
-/// The identity, deadline and cancellation state shared by the questions of one request.
-#[derive(Debug)]
-pub struct RequestContext {
-    id: u64,
-    deadline: Option<Instant>,
-    cancelled: AtomicBool,
-}
-
-impl RequestContext {
-    /// Starts a request with the caller's deadline on the local monotonic clock, if any.
-    #[must_use]
-    pub fn new(deadline: Option<Instant>) -> Self {
-        static NEXT_ID: AtomicU64 = AtomicU64::new(1);
-        Self {
-            id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
-            deadline,
-            cancelled: AtomicBool::new(false),
-        }
-    }
-
-    /// Starts a local request with no deadline.
-    #[must_use]
-    pub fn local() -> Self {
-        Self::new(None)
-    }
-
-    /// The process-local request identity.
-    #[must_use]
-    pub const fn id(&self) -> u64 {
-        self.id
-    }
-
-    /// The deadline on the local monotonic clock, if supplied.
-    #[must_use]
-    pub const fn deadline(&self) -> Option<Instant> {
-        self.deadline
-    }
-
-    /// Cancels this request and all questions using it.
-    pub fn cancel(&self) {
-        self.cancelled.store(true, Ordering::Release);
-    }
-
-    /// Whether this request was explicitly cancelled.
-    #[must_use]
-    pub fn is_cancelled(&self) -> bool {
-        self.cancelled.load(Ordering::Acquire)
-    }
-
-    /// Checks whether the request may continue.
-    ///
-    /// # Errors
-    ///
-    /// When the request was cancelled or its deadline has arrived. Explicit cancellation takes
-    /// precedence when both are observed.
-    pub fn check(&self) -> Result<(), EngineError> {
-        if self.is_cancelled() {
-            return Err(EngineError::cancelled("engine request"));
-        }
-        if self
-            .deadline
-            .is_some_and(|deadline| Instant::now() >= deadline)
-        {
-            return Err(EngineError::deadline_exceeded("engine request"));
-        }
-        Ok(())
-    }
-}
-
-/// The engine and request borrowed by an editor operation.
-#[derive(Clone, Copy)]
-pub struct QuestionContext<'a> {
-    /// The engine answering the operation's questions.
-    pub engine: &'a dyn PolarsQuestions,
-    /// The request shared by those questions.
-    pub request: &'a RequestContext,
-}
-
-impl<'a> QuestionContext<'a> {
-    /// Borrows one engine and request for an editor operation.
-    #[must_use]
-    pub const fn new(engine: &'a dyn PolarsQuestions, request: &'a RequestContext) -> Self {
-        Self { engine, request }
-    }
-}
-
-/// A domain rejection or an engine failure while answering a question.
-#[derive(Debug)]
-pub enum QueryError<E> {
-    /// The engine answered the question with a domain rejection.
-    Rejected(E),
-    /// The engine could not complete the request.
-    Engine(EngineError),
-}
-
-impl<E> From<EngineError> for QueryError<E> {
-    fn from(error: EngineError) -> Self {
-        Self::Engine(error)
-    }
-}
-
-impl<E: fmt::Display> fmt::Display for QueryError<E> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Rejected(error) => fmt::Display::fmt(error, formatter),
-            Self::Engine(error) => fmt::Display::fmt(error, formatter),
-        }
-    }
-}
-
-impl<E: Error + 'static> Error for QueryError<E> {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        match self {
-            Self::Rejected(error) => Some(error),
-            Self::Engine(error) => Some(error),
-        }
-    }
-}
-
-/// Pure questions whose answers depend only on the inputs and the engine build.
-///
-/// Each question distinguishes rejection of its input from failure to complete the request.
-pub trait PolarsQuestions: Send + Sync {
-    /// Asks for the dtype of an untyped literal in its own schema.
-    fn literal_dtype(
-        &self,
-        context: &RequestContext,
-        value: &LiteralValue,
-    ) -> Result<Option<Dtype>, QueryError<LiteralError>>;
-
-    /// Strictly casts the value as a typed literal.
-    fn typed_literal(
-        &self,
-        context: &RequestContext,
-        value: &LiteralValue,
-        dtype: &DocumentDtype,
-    ) -> Result<Scalar, QueryError<LiteralError>>;
-
-    /// Reads a date as canonical date text.
-    fn read_date(
-        &self,
-        context: &RequestContext,
-        text: &str,
-    ) -> Result<String, QueryError<DateReadError>>;
-
-    /// Checks the regular expression in the engine.
-    fn check_pattern(
-        &self,
-        context: &RequestContext,
-        text: &str,
-    ) -> Result<(), QueryError<PatternError>>;
-
-    /// Reads capture group names in schema order.
-    fn pattern_groups(
-        &self,
-        context: &RequestContext,
-        text: &str,
-    ) -> Result<Vec<String>, QueryError<PatternError>>;
-
-    /// Checks a duration in the requested operation and against the given receiver.
-    fn check_duration(
-        &self,
-        context: &RequestContext,
-        text: &str,
-        using: DurationUse,
-        on: &MomentDtype,
-    ) -> Result<(), QueryError<DurationError>>;
-
-    /// Counts the values of a range where its inputs determine the count.
-    fn range_count(
-        &self,
-        context: &RequestContext,
-        request: &RangeRequest,
-    ) -> Result<RangeCount, QueryError<RangeError>>;
-}
 
 /// Answers questions using the pinned Polars library in the calling process.
 ///
@@ -271,6 +92,7 @@ fn probe<T, E>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Instant;
 
     #[test]
     fn in_process_questions_are_object_safe_and_keep_domain_rejections() {

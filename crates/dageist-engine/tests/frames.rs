@@ -2,11 +2,13 @@
 //! files, and a document run on a scanned table giving the table its last step
 //! gives.
 
-use dageist_engine::questions::{InProcessEngine, RequestContext};
+use dageist_engine::questions::InProcessEngine;
+use dageist_engine_contract::RequestContext;
 use std::path::PathBuf;
 
+use dageist_engine::Frame;
 use dageist_engine::document::{Document, EngineContext, Inputs};
-use dageist_engine::{FileFormat, Frame};
+use dageist_engine_contract::FileFormat;
 
 /// The file `name` of the timing corpus.
 fn corpus(name: &str) -> PathBuf {

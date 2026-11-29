@@ -5,8 +5,8 @@ use polars::prelude::{
     Schema as PolarsSchema, TimeUnit as PolarsTimeUnit, TimeZone,
 };
 
-use super::scalar::{Scalar, ScalarError, ScalarValue};
-use super::types::{Dtype, Field, Schema, TimeUnit};
+use dageist_engine_contract::{Dtype, Field, Schema, TimeUnit};
+use dageist_engine_contract::{Scalar, ScalarError, ScalarValue};
 
 /// Reads a runtime dtype, preserving its parameters and the order of struct fields.
 pub fn from_polars_dtype(dtype: &DataType) -> Dtype {

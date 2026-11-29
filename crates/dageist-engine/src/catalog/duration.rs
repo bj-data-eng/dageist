@@ -7,9 +7,9 @@
 //! says why. A text whose amounts cannot be held is refused before Polars is asked, for Polars adds
 //! them up unchecked and a build with overflow checks panics where one without wraps around.
 
-use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
+use dageist_engine_contract::polars::{DurationError, DurationUse};
 use polars::prelude::{DataType, IntoLazy, TimeUnit, col, df, lit};
 
 /// The moment a duration is asked of when it is not known what it is given to: a `Datetime` held in
@@ -18,43 +18,6 @@ use polars::prelude::{DataType, IntoLazy, TimeUnit, col, df, lit};
 #[must_use]
 pub const fn any_moment() -> DataType {
     DataType::Datetime(TimeUnit::Nanoseconds, None)
-}
-
-/// Why a text is no duration, in the words Polars gives.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DurationError {
-    reason: String,
-}
-
-impl DurationError {
-    pub(crate) fn new(reason: String) -> Self {
-        Self { reason }
-    }
-
-    /// What Polars says of the text: what it expected and did not find.
-    #[must_use]
-    pub fn reason(&self) -> &str {
-        &self.reason
-    }
-}
-
-impl fmt::Display for DurationError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.reason)
-    }
-}
-
-impl std::error::Error for DurationError {}
-
-/// The method a duration string is given to, which is asked whether it reads the text.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DurationUse {
-    /// `dt.offset_by`: the amount a moment is moved by.
-    Offset,
-    /// `dt.truncate`: the length of the periods a moment is cut to the start of.
-    Cut,
-    /// `dt.round`: the length of the periods a moment is rounded to the nearest of.
-    Round,
 }
 
 /// Whether Polars reads `text` as a duration for the method `using` on a moment of the dtype
@@ -67,19 +30,17 @@ pub enum DurationUse {
 pub fn check_duration(text: &str, using: DurationUse, on: &DataType) -> Result<(), DurationError> {
     const TOO_LARGE: &str = "the duration is too large for Polars to hold";
     if !fits_polars(text) {
-        return Err(DurationError {
-            reason: TOO_LARGE.to_owned(),
-        });
+        return Err(DurationError::new(TOO_LARGE.to_owned()));
     }
     // What `fits_polars` lets through does not overflow Polars' parser; the catch is for a text
     // that Polars panics on.
     match catch_unwind(AssertUnwindSafe(|| ask_polars(text, using, on))) {
         Ok(Ok(())) => Ok(()),
-        Ok(Err(reason)) => Err(DurationError { reason }),
+        Ok(Err(reason)) => Err(DurationError::new(reason)),
         // What Polars says as it panics, as it does of a length of nothing, which a rounding cannot
         // divide by.
-        Err(payload) => Err(DurationError {
-            reason: payload
+        Err(payload) => Err(DurationError::new(
+            payload
                 .downcast_ref::<String>()
                 .map(String::as_str)
                 .or_else(|| payload.downcast_ref::<&str>().copied())
@@ -87,7 +48,7 @@ pub fn check_duration(text: &str, using: DurationUse, on: &DataType) -> Result<(
                     || "Polars fails when it uses this duration".to_owned(),
                     str::to_owned,
                 ),
-        }),
+        )),
     }
 }
 

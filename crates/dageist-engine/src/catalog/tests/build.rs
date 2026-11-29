@@ -7,7 +7,8 @@ use polars::prelude::{
     DataFrame, DataType, Expr, IntoLazy, LazyFrame, PlSmallStr, Schema, TimeUnit, col, df, lit,
 };
 
-use crate::catalog::{Argument, Arguments, Build, BuildError, Entry, builder, entry};
+use crate::catalog::{Argument, Arguments, Build, BuildError, builder};
+use dageist_catalog::{Entry, entry};
 
 pub(super) fn micros() -> TimeUnit {
     TimeUnit::Microseconds

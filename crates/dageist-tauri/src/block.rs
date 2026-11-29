@@ -11,7 +11,7 @@
 
 use std::time::Duration;
 
-use dageist_engine::Block;
+use dageist_engine_contract::Block;
 use serde::Serialize;
 
 use crate::figures::{count, elapsed, quantity, size};

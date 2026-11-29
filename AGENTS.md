@@ -77,11 +77,13 @@ and current source establishes behavior.
 | Window, bundle, view location and content security policy | [crates/dageist-tauri/tauri.conf.json](crates/dageist-tauri/tauri.conf.json) |
 | Webview permissions | [crates/dageist-tauri/capabilities/](crates/dageist-tauri/capabilities/) |
 | Engine identity, dependencies and Polars features | [crates/dageist-engine/Cargo.toml](crates/dageist-engine/Cargo.toml) |
+| Shared schemas, scalars, requests and Polars questions | [crates/dageist-engine-contract/src/lib.rs](crates/dageist-engine-contract/src/lib.rs) |
 | Fuzz framework identity, features and dependencies | [crates/dageist-fuzz/Cargo.toml](crates/dageist-fuzz/Cargo.toml) |
 | The mechanics of a grid: axes, cells, judging on threads, `Known` lines and the tally | [crates/dageist-fuzz/src/grid/](crates/dageist-fuzz/src/grid/mod.rs) |
 | What holds the engine to Polars: the asker, the judge, the world, the literals, the places and the axes; the grids and the campaign target | [crates/dageist-engine/fuzz/](crates/dageist-engine/fuzz/src/lib.rs), [tests/grids/](crates/dageist-engine/fuzz/tests/grids/main.rs), [tests/allowed_fuzz/](crates/dageist-engine/fuzz/tests/allowed_fuzz/main.rs) |
 | Fuzz framework front door, provenance and verification guidance | [crates/dageist-fuzz/src/lib.rs](crates/dageist-fuzz/src/lib.rs), [README](crates/dageist-fuzz/README.md), [crate guide](crates/dageist-fuzz/AGENTS.md) |
-| The operations the step editor offers, their parameter kinds and shown words | [crates/dageist-engine/src/catalog/](crates/dageist-engine/src/catalog/mod.rs), its language file [en.toml](crates/dageist-engine/src/catalog/en.toml) |
+| Catalogue entries, parameter kinds, rules and measured classes | [crates/dageist-catalog/src/lib.rs](crates/dageist-catalog/src/lib.rs), [allowed/](crates/dageist-catalog/src/allowed/mod.rs) |
+| Native builders and words shown by the step editor | [crates/dageist-engine/src/catalog/](crates/dageist-engine/src/catalog/mod.rs), [en.toml](crates/dageist-engine/src/catalog/en.toml) |
 | The step document's format, its reading, its edits and the running of its steps | [crates/dageist-engine/src/document/](crates/dageist-engine/src/document/mod.rs) |
 | The notation of a step document's text form, its tree with line and column spans and its printing, without Polars | [crates/dageist-syntax/src/](crates/dageist-syntax/src/lib.rs); its fuzz target [tests/notation_fuzz/](crates/dageist-syntax/tests/notation_fuzz/main.rs) |
 | A step document written as Polars-style text and read back against the catalogue | [crates/dageist-text/src/](crates/dageist-text/src/lib.rs), [read.rs](crates/dageist-text/src/read.rs), [write.rs](crates/dageist-text/src/write.rs) |
@@ -316,6 +318,14 @@ its tests run `git` to check the repositories they make:
 ```sh
 cargo test --offline --locked -p dageist-workspace
 cargo clippy --offline --locked -p dageist-workspace --all-targets --no-deps -- -F unsafe-code -D warnings
+```
+
+Contract and catalogue checks from the repository root. Their normal
+dependencies exclude Polars:
+
+```sh
+cargo test --offline --locked -p dageist-engine-contract -p dageist-catalog
+cargo clippy --offline --locked -p dageist-engine-contract -p dageist-catalog --all-targets --no-deps -- -F unsafe-code -D warnings
 ```
 
 Engine checks from the repository root. The tables are measured in the

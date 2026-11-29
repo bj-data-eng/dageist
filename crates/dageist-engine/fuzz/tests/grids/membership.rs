@@ -15,8 +15,9 @@
 //! `implode` is asked on a column of every dtype, imploded once and twice, with `maintain_order`
 //! each way, for where Polars refuses it and for the dtype it gives at each place.
 
-use dageist_engine::allowed::{Context, Outer, Representative};
-use dageist_engine::catalog::{self, Entry, Kind as ParameterKind};
+use dageist_catalog::allowed::{Context, Outer, Representative};
+use dageist_catalog::{Entry, Kind as ParameterKind};
+use dageist_engine::allowed::polars_example_dtype;
 use dageist_engine::document::polars_types::from_polars_dtype;
 use dageist_engine_fuzz::axes::{self, Effect};
 use dageist_engine_fuzz::doc::{call, chain, column, column_then, flag, many, then};
@@ -93,7 +94,7 @@ fn forms() -> Choices<Form> {
         axis = axis.leave_out(format!("a column of {}", left.label), left.reason.clone());
     }
     for class in Representative::ALL {
-        let dtype = class.dtype();
+        let dtype = polars_example_dtype(class);
         match literals::one_of(class) {
             Some(literal) => {
                 axis = axis
@@ -403,7 +404,7 @@ struct Imploded {
 
 /// The settings of `implode`'s flag `maintain_order`: its default, and each way.
 fn maintain_order() -> Choices<Option<bool>> {
-    let implode = catalog::entry("Expr.implode").expect("implode");
+    let implode = dageist_catalog::entry("Expr.implode").expect("implode");
     let flag = implode
         .parameters()
         .iter()

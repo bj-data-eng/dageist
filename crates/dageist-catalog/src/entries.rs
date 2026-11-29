@@ -4,6 +4,12 @@
 //! in `api/polars/python.txt` does. A starred parameter (`*exprs`) has shape many and default
 //! `()`. A double-starred parameter (`**named_exprs`) has kind pairs and default `{}`.
 
+use crate::choices::{
+    AMBIGUOUS, APPROX_QUANTILE_METHOD, BUILD_SIDE, CLOSED, COLUMN_NAMING, EPOCH_UNIT,
+    ERROR_TIGHTNESS, FILL_STRATEGY, HOW, MAINTAIN_ORDER, MAPPING_STRATEGY, NON_EXISTENT,
+    NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD, ROUND_MODE, SEARCH_SIDE, TIME_UNIT, VALIDATE,
+};
+
 use super::{
     AsManyAs, Dtypes, DurationUse, Entry, EntryId, EntryKind, Family, Kind, Laziness, OneValue,
     Parameter, ParameterDefault, Role, Shape, ValueType, Variadic,
@@ -134,63 +140,6 @@ const JOINABLE: &[Dtypes] = &[
 const EXPRESSION: Kind = Kind::Expression(ANY);
 /// A new column's name and the expression that gives it: `**named_exprs`.
 const NAMED_EXPRESSIONS: Kind = Kind::Pairs(&Kind::Column, &EXPRESSION);
-
-pub(super) const HOW: &[&str] = &["inner", "left", "right", "full", "semi", "anti", "cross"];
-pub(super) const VALIDATE: &[&str] = &["m:m", "m:1", "1:m", "1:1"];
-pub(super) const MAINTAIN_ORDER: &[&str] = &["none", "left", "right", "left_right", "right_left"];
-pub(super) const BUILD_SIDE: &[&str] = &[
-    "auto",
-    "prefer_left",
-    "prefer_right",
-    "force_left",
-    "force_right",
-];
-// The words Python's `TimeUnit` takes: the unit a `Datetime` or a `Duration` counts in.
-pub(super) const TIME_UNIT: &[&str] = &["ns", "us", "ms"];
-// The words Python's `epoch` takes for `time_unit`: the three units of a `TimeUnit`, and seconds
-// and days, which `epoch` works out of them.
-pub(super) const EPOCH_UNIT: &[&str] = &["ns", "us", "ms", "s", "d"];
-// The words Python's `Ambiguous` takes: which of the two times a clock that is read twice, as it is
-// where the clocks go back, stands for, and what to do where no word is given.
-pub(super) const AMBIGUOUS: &[&str] = &["earliest", "latest", "raise", "null"];
-// The words Python's `replace_time_zone` takes for `non_existent`: what a clock that is never read,
-// as where the clocks go forward, gives.
-pub(super) const NON_EXISTENT: &[&str] = &["raise", "null"];
-pub(super) const COLUMN_NAMING: &[&str] = &["auto", "combine"];
-pub(super) const MAPPING_STRATEGY: &[&str] = &["group_to_rows", "join", "explode"];
-// The words Python's binding takes for `mode`. Polars' enum also has `to_zero`, which the
-// documentation lists and the binding refuses, as `truncate` does it.
-pub(super) const ROUND_MODE: &[&str] = &["half_to_even", "half_away_from_zero"];
-// The words Python's `is_between` takes for `closed`, which sides of the interval hold their bound.
-pub(super) const CLOSED: &[&str] = &["both", "left", "right", "none"];
-// The words Python's `fill_null` takes for `strategy`, which `parse_fill_null_strategy` in the
-// binding reads. `forward` and `backward` are the strategies `limit` bounds.
-pub(super) const FILL_STRATEGY: &[&str] =
-    &["forward", "backward", "min", "max", "mean", "zero", "one"];
-// The words Python's `rank` takes for `method`, which the binding reads.
-pub(super) const RANK_METHOD: &[&str] = &["average", "min", "max", "dense", "ordinal", "random"];
-// The words Python's `quantile` takes for `interpolation`, which the binding reads, in the order
-// Python's `QuantileMethod` lists them.
-pub(super) const QUANTILE_METHOD: &[&str] = &[
-    "nearest",
-    "higher",
-    "lower",
-    "midpoint",
-    "linear",
-    "equiprobable",
-];
-// The words Python's `approx_quantile` takes for `method`, which Python checks and Polars reads.
-pub(super) const APPROX_QUANTILE_METHOD: &[&str] = &["auto", "kll", "req_lo", "req_hi", "req_both"];
-// The words Python's `approx_quantile` takes for `error_tightness`: `formal` is Polars'
-// `use_formal_bound`.
-pub(super) const ERROR_TIGHTNESS: &[&str] = &["empirical", "formal"];
-// The words Python's `search_sorted` takes for `side`: which place among values that are equal to the one
-// looked for, the first, the last or any.
-pub(super) const SEARCH_SIDE: &[&str] = &["any", "left", "right"];
-// Python's `diff` takes `ignore` and `drop` for `null_behavior`. `drop` leaves out the values that
-// have none before them, as many as `n` says, so it gives as many values as the rows less `n`, a
-// count the data decide.
-pub(super) const NULL_BEHAVIOR: &[&str] = &["ignore", "drop"];
 
 /// A method of the `dt` namespace: it takes the dates, times and lengths of time it `accepts` and
 /// is swapped for the others of its family.

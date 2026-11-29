@@ -5,15 +5,17 @@ use std::path::{Path, PathBuf};
 
 use polars::prelude::DataFrame;
 
+use dageist_engine_contract::polars::{PolarsQuestions, QueryError};
+use dageist_engine_contract::{
+    Block, EngineError, FileFormat, RequestContext, Schema, TableMetadata,
+};
+
 use crate::document::{
     ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
-    InputDescription, Inputs, ParameterValue, Preview, Schema, StepId, execute_native,
+    InputDescription, Inputs, ParameterValue, Preview, StepId, execute_native,
 };
-use crate::questions::{InProcessEngine, PolarsQuestions, QueryError, RequestContext};
-use crate::{
-    Block, ColumnInfo, EngineError, FileFormat, Frame, InputError, ParquetTable, SampleSpec, Table,
-    generate_documents,
-};
+use crate::questions::InProcessEngine;
+use crate::{Frame, InputError, ParquetTable, SampleSpec, Table, generate_documents};
 
 /// An engine operation can fail to complete or return an ordinary request or data error.
 pub type OperationResult<T> = Result<T, QueryError<EngineError>>;
@@ -54,15 +56,6 @@ pub enum TableRef<'a> {
     Window(&'a Table),
     /// A table stored in Parquet files and read in blocks.
     Stored(&'a ParquetTable),
-}
-
-/// A table's dimensions and renderer metadata in table column order.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TableMetadata {
-    /// The number of rows in the table.
-    pub height: usize,
-    /// The names, displayed dtypes and numeric alignment of its columns.
-    pub columns: Vec<ColumnInfo>,
 }
 
 /// The engine operations used by the application, including its pure editor questions.
@@ -344,7 +337,7 @@ mod tests {
     use polars::prelude::{IntoLazy, col, df};
 
     use super::*;
-    use crate::document::Dtype;
+    use dageist_engine_contract::Dtype;
 
     fn frame() -> Frame {
         Frame::of_lazy(

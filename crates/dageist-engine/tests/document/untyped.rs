@@ -4,7 +4,8 @@
 //! expression: it says the dtype Polars gives, or that it does not know, and
 //! never another.
 
-use dageist_engine::allowed::{After, Ending, Representative, Unknown};
+use dageist_catalog::allowed::Representative;
+use dageist_engine::allowed::{After, Ending, Unknown};
 use dageist_engine::document::polars_types::{from_polars_dtype, from_polars_schema};
 use dageist_engine::document::{Document, Inputs};
 use polars::prelude::*;

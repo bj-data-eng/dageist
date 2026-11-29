@@ -1,7 +1,8 @@
 //! Edits of the list of steps: adding a step, changing what a step does,
 //! taking one away and moving one.
 
-use crate::catalog::{Entry, StepFrame};
+use crate::catalog::StepFrame;
+use dageist_catalog::Entry;
 
 use super::super::error::{Cause, Place};
 use super::super::model::{Document, Step, StepId};
@@ -128,6 +129,6 @@ impl Document {
 /// The entry with the identifier `id`, which the error names `place` for when
 /// the catalogue has none.
 pub(super) fn entry_named(id: &str, place: &Place) -> Result<&'static Entry, EditError> {
-    crate::catalog::entry(id)
+    dageist_catalog::entry(id)
         .ok_or_else(|| EditError::new(place.clone(), EditProblem::UnknownEntry(id.to_owned())))
 }

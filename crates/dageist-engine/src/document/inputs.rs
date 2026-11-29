@@ -6,18 +6,19 @@ use std::fmt;
 
 use polars::prelude::{Expr, LazyFrame, PolarsError, Scalar, Series, col, lit};
 
-use crate::EngineError;
-use crate::allowed::dtype_name;
 use crate::engine::Engine;
 use crate::frame::{Frame, InputError, parameter_value};
-use crate::questions::{QueryError, RequestContext};
 use crate::text::text_of;
+use dageist_catalog::allowed::dtype_name;
+use dageist_engine_contract::EngineError;
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QueryError;
 
 use super::columns::ColumnDescription;
 use super::model::{Start, Value};
 use super::polars_types::{from_polars_dtype, from_polars_schema};
-use super::types::{Dtype, Schema};
-use super::values::FirstValues;
+use dageist_engine_contract::FirstValues;
+use dageist_engine_contract::{Dtype, Schema};
 
 /// An input name given twice.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -140,7 +141,7 @@ impl ConnectedColumn {
     pub(crate) fn read(frame: &Frame, column: &str) -> Result<Self, InputError> {
         crate::startup::ensure();
         let unreadable = |error: PolarsError| {
-            InputError::Unreadable(EngineError::polars("reading the column", error))
+            InputError::Unreadable(EngineError::with_backend("reading the column", error))
         };
         let collected = frame
             .lazy()
@@ -400,7 +401,7 @@ impl Inputs {
     /// What each input holds and what supplies it, in the order of their
     /// names: a table's columns with their dtypes, a value or the first values
     /// of a list with their dtype. Dtypes are given by their
-    /// [short names](crate::allowed::dtype_name), such as `Datetime(us)`, and
+    /// [short names](dageist_catalog::allowed::dtype_name), such as `Datetime(us)`, and
     /// values as Polars writes them. No table is collected.
     ///
     /// # Errors
@@ -423,7 +424,7 @@ impl Inputs {
                     },
                     Input::List(values) => InputKind::List {
                         dtype: dtype_name(&values.dtype),
-                        values: FirstValues::of_series(&values.series)?,
+                        values: super::values::first_values_of_series(&values.series)?,
                     },
                 };
                 Ok(InputDescription {
@@ -432,7 +433,7 @@ impl Inputs {
                     kind,
                 })
             })
-            .collect::<Result<_, _>>()
+            .collect::<Result<_, PolarsError>>()
             .map_err(EngineError::backend)
     }
 

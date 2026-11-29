@@ -10,9 +10,8 @@ use std::env;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use dageist_engine::{
-    EngineError, ParquetTable, SampleSpec, Table, documents_generated, generate_documents,
-};
+use dageist_engine::{ParquetTable, SampleSpec, Table, documents_generated, generate_documents};
+use dageist_engine_contract::EngineError;
 
 const KEYS: u32 = 200_000;
 const FILLER_COLUMNS: u16 = 292;

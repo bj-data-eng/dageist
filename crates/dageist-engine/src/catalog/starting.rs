@@ -48,74 +48,73 @@ pub enum Setting {
     Pairs(Vec<(Setting, Setting)>),
 }
 
-impl Parameter {
-    /// What the parameter holds when it is not given, as a setting, or `None`
-    /// where it must be given, where Polars decides, or where the default is
-    /// not a value the engine reads: a number or text is that, a flag is a
-    /// flag, and the text of a choice is its word.
-    #[must_use]
-    pub fn default_setting(&self) -> Option<Setting> {
-        match self.default().value() {
-            DefaultValue::Flag(value) => Some(Setting::Flag(value)),
-            DefaultValue::Integer(value) => Some(Setting::Integer(value)),
-            DefaultValue::Float(value) => Some(Setting::Float(value)),
-            DefaultValue::Text(value) => Some(if matches!(self.kind(), Kind::Choice(_)) {
-                Setting::Word(value)
-            } else {
-                Setting::Text(value)
-            }),
-            DefaultValue::Required
-            | DefaultValue::Unset
-            | DefaultValue::Empty
-            | DefaultValue::Other => None,
-        }
+/// What the parameter holds when it is not given, as a setting, or `None`
+/// where it must be given, where Polars decides, or where the default is
+/// not a value the engine reads: a number or text is that, a flag is a
+/// flag, and the text of a choice is its word.
+#[must_use]
+pub fn default_setting(parameter: &Parameter) -> Option<Setting> {
+    match parameter.default().value() {
+        DefaultValue::Flag(value) => Some(Setting::Flag(value)),
+        DefaultValue::Integer(value) => Some(Setting::Integer(value)),
+        DefaultValue::Float(value) => Some(Setting::Float(value)),
+        DefaultValue::Text(value) => Some(if matches!(parameter.kind(), Kind::Choice(_)) {
+            Setting::Word(value)
+        } else {
+            Setting::Text(value)
+        }),
+        DefaultValue::Required
+        | DefaultValue::Unset
+        | DefaultValue::Empty
+        | DefaultValue::Other => None,
     }
+}
 
-    /// Whether a method that takes the parameter first starts without giving it: it is an
-    /// expression, or a list of them, that a step need not give and that Polars leaves to its default
-    /// when it is not given, `None`, as the characters a trim takes off are, which are then
-    /// whitespace. The method is complete as it starts, and the document does not mention the
-    /// parameter; giving it a value is the person's choice. A parameter that must be given, or
-    /// that has a value of its own by default, is not left out: it is still to be given or starts
-    /// with its default.
-    #[must_use]
-    pub fn starts_left_out(&self) -> bool {
-        matches!(self.shape(), Shape::One | Shape::Many)
-            && matches!(self.kind(), Kind::Expression(_))
-            && !self.is_needed()
-            && matches!(self.default().value(), DefaultValue::Unset)
+/// Whether a method that takes the parameter first starts without giving it: it is an
+/// expression, or a list of them, that a step need not give and that Polars leaves to its default
+/// when it is not given, `None`, as the characters a trim takes off are, which are then
+/// whitespace. The method is complete as it starts, and the document does not mention the
+/// parameter; giving it a value is the person's choice. A parameter that must be given, or
+/// that has a value of its own by default, is not left out: it is still to be given or starts
+/// with its default.
+#[must_use]
+pub(crate) fn starts_left_out(parameter: &Parameter) -> bool {
+    matches!(parameter.shape(), Shape::One | Shape::Many)
+        && matches!(parameter.kind(), Kind::Expression(_))
+        && !parameter.is_needed()
+        && matches!(parameter.default().value(), DefaultValue::Unset)
+}
+
+/// What the parameter is set to when it is first added, which is something
+/// that differs from its default: a list starts with one item still to be
+/// given and pairs with none; a flag starts as the opposite of its default,
+/// or true where Polars decides; a choice starts with its first word that is
+/// not the default; anything else is still to be given.
+///
+/// Where a flag or a choice stands beside other options, which words Polars
+/// allows is for the option table to say: see `allowed::option_offers`.
+#[must_use]
+pub(crate) fn start_setting(parameter: &Parameter) -> Setting {
+    if parameter.shape() == Shape::Many {
+        return Setting::List(vec![Setting::ToGive]);
     }
-
-    /// What the parameter is set to when it is first added, which is something
-    /// that differs from its default: a list starts with one item still to be
-    /// given and pairs with none; a flag starts as the opposite of its default,
-    /// or true where Polars decides; a choice starts with its first word that is
-    /// not the default; anything else is still to be given.
-    ///
-    /// Where a flag or a choice stands beside other options, which words Polars
-    /// allows is for the option table to say: see `allowed::option_offers`.
-    #[must_use]
-    pub fn start_setting(&self) -> Setting {
-        if self.shape() == Shape::Many {
-            return Setting::List(vec![Setting::ToGive]);
+    match parameter.kind() {
+        Kind::Pairs(..) => Setting::Pairs(Vec::new()),
+        Kind::Flag => Setting::Flag(!matches!(
+            parameter.default().value(),
+            DefaultValue::Flag(true)
+        )),
+        Kind::Choice(words) => {
+            let default = match parameter.default().value() {
+                DefaultValue::Text(word) => Some(word),
+                _ => None,
+            };
+            words
+                .iter()
+                .find(|word| default.as_deref() != Some(**word))
+                .map_or(Setting::ToGive, |word| Setting::Word((*word).to_owned()))
         }
-        match self.kind() {
-            Kind::Pairs(..) => Setting::Pairs(Vec::new()),
-            Kind::Flag => {
-                Setting::Flag(!matches!(self.default().value(), DefaultValue::Flag(true)))
-            }
-            Kind::Choice(words) => {
-                let default = match self.default().value() {
-                    DefaultValue::Text(word) => Some(word),
-                    _ => None,
-                };
-                words
-                    .iter()
-                    .find(|word| default.as_deref() != Some(**word))
-                    .map_or(Setting::ToGive, |word| Setting::Word((*word).to_owned()))
-            }
-            _ => Setting::ToGive,
-        }
+        _ => Setting::ToGive,
     }
 }
 
@@ -232,7 +231,7 @@ pub fn start_step(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepStart> {
             .parameters()
             .iter()
             .find(|parameter| parameter.name() == name)
-            .map(|parameter| (name, parameter.start_setting()))
+            .map(|parameter| (name, start_setting(parameter)))
     };
     let first_table = || {
         frame

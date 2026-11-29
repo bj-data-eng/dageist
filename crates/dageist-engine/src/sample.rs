@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use polars::prelude::*;
 
-use crate::error::EngineError;
+use dageist_engine_contract::EngineError;
 
 /// The most step rows one key can have.
 const SLOTS_PER_KEY: i64 = 8;
@@ -259,13 +259,13 @@ pub fn generate_documents(directory: &Path, spec: SampleSpec) -> Result<Vec<Path
         let key_count = KEYS_PER_FILE.min(total_keys - first_key);
         let mut frame = documents_for_keys(first_key, key_count, spec.filler_columns)
             .and_then(LazyFrame::collect)
-            .map_err(|source| EngineError::polars("generating sample documents", source))?;
+            .map_err(|source| EngineError::with_backend("generating sample documents", source))?;
         let name = file_name(names.len());
         let file = File::create(staging.join(&name))
             .map_err(|source| EngineError::io("creating a sample file", source))?;
         ParquetWriter::new(file)
             .finish(&mut frame)
-            .map_err(|source| EngineError::polars("writing a sample file", source))?;
+            .map_err(|source| EngineError::with_backend("writing a sample file", source))?;
         names.push(name);
         first_key += key_count;
     }

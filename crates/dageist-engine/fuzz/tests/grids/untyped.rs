@@ -4,8 +4,10 @@
 //! The walk may leave a dtype unknown. Each concrete claim must match Polars, including
 //! where Polars has no class to give. Only concrete claims count toward the grids' minimums.
 
-use dageist_engine::allowed::{After, Representative};
-use dageist_engine::catalog::Shape;
+use dageist_catalog::Shape;
+use dageist_catalog::allowed::Representative;
+use dageist_engine::allowed::After;
+use dageist_engine::allowed::polars_example_dtype;
 use dageist_engine::document::Inputs;
 use dageist_engine::document::polars_types::{from_polars_dtype, from_polars_schema};
 use dageist_engine_fuzz::axes::{self, Param};
@@ -228,7 +230,7 @@ fn compare(
     );
     let schema: Schema = Representative::ALL
         .iter()
-        .map(|class| Field::new(class.name().into(), class.dtype()))
+        .map(|class| Field::new(class.name().into(), polars_example_dtype(*class)))
         .collect();
     let working = DataFrame::empty_with_schema(&schema);
     Grid::<Point>::new(name)

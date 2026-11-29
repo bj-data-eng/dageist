@@ -25,13 +25,15 @@
 
 use std::collections::BTreeSet;
 
-use dageist_engine::EngineError;
-use dageist_engine::allowed::{
-    After, ConditionState, Literal, Representative, Rule, Shape, Stage, Unknown,
-};
-use dageist_engine::catalog::{self, EntryKind, Kind, Setting, Shape as ShapeOf, ValueType};
+use dageist_catalog::allowed::{Representative, Rule, Shape, Stage};
+use dageist_catalog::{EntryKind, Kind, Shape as ShapeOf, ValueType};
+use dageist_engine::allowed::{After, ConditionState, Literal, Unknown};
+use dageist_engine::catalog::Setting;
 use dageist_engine::document::{Call, Change, Expression, Place, Start, Value as Held, ValueKind};
-use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
+use dageist_engine::questions::InProcessEngine;
+use dageist_engine_contract::EngineError;
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QuestionContext;
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -421,7 +423,7 @@ fn typed_class(
 /// The kinds of number, text or flag that `polars.lit` takes typed in a document, each with the
 /// class of dtype Polars gives it and whether the host reads typed text as one.
 fn typed_values(questions: QuestionContext<'_>) -> Vec<Value> {
-    let lit = catalog::entry("polars.lit").expect("the catalogue has lit");
+    let lit = dageist_catalog::entry("polars.lit").expect("the catalogue has lit");
     let readable: BTreeSet<&str> = literals().iter().map(literal_word).collect();
     held_values()
         .into_iter()
@@ -628,19 +630,19 @@ const fn option_word(kind: Kind) -> Option<&'static str> {
     }
 }
 
-const fn shape_word(shape: catalog::Shape) -> &'static str {
+const fn shape_word(shape: dageist_catalog::Shape) -> &'static str {
     match shape {
-        catalog::Shape::One => "one",
-        catalog::Shape::Many => "many",
-        catalog::Shape::PerItem(_) => "perItem",
+        dageist_catalog::Shape::One => "one",
+        dageist_catalog::Shape::Many => "many",
+        dageist_catalog::Shape::PerItem(_) => "perItem",
     }
 }
 
-fn shapes() -> Vec<catalog::Shape> {
+fn shapes() -> Vec<dageist_catalog::Shape> {
     every_variant!(ShapeOf;
-        One => [catalog::Shape::One],
-        Many => [catalog::Shape::Many],
-        PerItem => [catalog::Shape::PerItem("")],
+        One => [dageist_catalog::Shape::One],
+        Many => [dageist_catalog::Shape::Many],
+        PerItem => [dageist_catalog::Shape::PerItem("")],
     )
 }
 
@@ -649,7 +651,7 @@ fn shapes() -> Vec<catalog::Shape> {
 /// view draws one way each.
 fn parameter_forms() -> Vec<Value> {
     let mut forms: BTreeSet<String> = BTreeSet::new();
-    for entry in catalog::entries() {
+    for entry in dageist_catalog::entries() {
         for parameter in entry
             .parameters()
             .iter()
@@ -819,7 +821,7 @@ fn starts(typed_values: &[Value]) -> Vec<Value> {
                     .map(|value| json!({ "kind": "typed", "literal": value["literal"] })),
             );
             called.extend(
-                catalog::entries()
+                dageist_catalog::entries()
                     .iter()
                     .filter(|entry| {
                         starts_a_chain(entry.kind())

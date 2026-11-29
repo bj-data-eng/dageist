@@ -7,14 +7,13 @@
 //! known; a field whose dtype no class of the tables covers has no class. Where the walk lost the
 //! fields it carries none, and says so, as it does for any dtype it does not know.
 
-use crate::EngineError;
-use crate::catalog::Entry;
-use crate::document::Dtype;
-use crate::questions::{QueryError, QuestionContext};
+use dageist_catalog::Entry;
+use dageist_engine_contract::polars::{QueryError, QuestionContext};
+use dageist_engine_contract::{Dtype, EngineError};
 
-use super::dtype::{Representative, ResultDtype, dtype_name};
 use super::offers::Chosen;
-use super::rules::Rule;
+use dageist_catalog::allowed::Rule;
+use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
 
 /// How many fields a struct the walk makes holds at most: a call that makes more, as `splitn`
 /// does of a number far beyond any text, gives a struct whose fields are not carried.
@@ -39,6 +38,15 @@ pub struct Field {
 }
 
 impl Field {
+    /// The dtype of the field, as the tables write it.
+    fn result_dtype(&self) -> Option<ResultDtype> {
+        // A number left open meets another as that one's dtype, which the tables do not say.
+        Some(ResultDtype::new(
+            self.written()?.to_owned(),
+            self.class.filter(|_| !self.loose),
+        ))
+    }
+
     /// The field `name` of the runtime dtype `dtype`, written as the tables name it.
     #[must_use]
     pub fn of_dtype(name: impl Into<String>, dtype: &Dtype) -> Self {
@@ -752,7 +760,7 @@ impl Gives {
                 )),
                 None,
             ),
-            Self::Field(Some(field)) => (ResultDtype::of_field(field), field.fields.clone()),
+            Self::Field(Some(field)) => (field.result_dtype(), field.fields.clone()),
             Self::Field(None) | Self::Columns(_) | Self::Unknown | Self::Undecided => (None, None),
         })
     }
@@ -785,17 +793,6 @@ impl Gives {
     }
 }
 
-impl ResultDtype {
-    /// The dtype of a field, as the tables write it.
-    fn of_field(field: &Field) -> Option<Self> {
-        // A number left open meets another as that one's dtype, which the tables do not say.
-        Some(Self::new(
-            field.written()?.to_owned(),
-            field.class.filter(|_| !field.loose),
-        ))
-    }
-}
-
 /// The result a struct-keeping call gives: the struct the call follows, where its fields are known.
 pub(super) fn kept(fields: Option<&Fields>) -> (ResultDtype, Option<Fields>) {
     match fields {
@@ -813,7 +810,7 @@ pub(super) fn kept(fields: Option<&Fields>) -> (ResultDtype, Option<Fields>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::document::Field as RuntimeField;
+    use dageist_engine_contract::Field as RuntimeField;
 
     #[test]
     fn runtime_fields_preserve_order_width_and_unclassified_names() {
