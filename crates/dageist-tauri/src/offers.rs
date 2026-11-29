@@ -15,11 +15,13 @@
 //! expression parameter, so the view never works out which context a slot
 //! stands in.
 
+use dageist_engine::EngineError;
 use dageist_engine::allowed::{
     self, After, ArgumentSlot, Candidate, ConditionState, Context, Literal, Nested, Outer, Place,
     Position, Representative, Shape, Slot, Typed,
 };
 use dageist_engine::catalog::{self, Applies, Entry, StepFrame, ValueType};
+use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -418,21 +420,23 @@ fn entry_named(id: &str) -> Result<&'static Entry, ErrorView> {
 pub fn offers_view(
     positions: &[PositionRequest],
     after: AfterRequest,
+    questions: QuestionContext<'_>,
 ) -> Result<OffersView, ErrorView> {
     let place = Place::new(context_of(positions)?, after.into());
-    let entries = allowed::offers(&place)
+    let entries = allowed::offers(&place, questions)?
         .into_iter()
         .map(|offer| {
             let entry = offer.entry();
-            let argument = offer
-                .verdict()
-                .is_allowed()
-                .then(|| allowed::default_argument(entry, &place))
-                .flatten()
-                .map(|default| DefaultArgumentView {
-                    parameter: default.parameter(),
-                    literal: literal_view(default.literal()),
-                });
+            let argument = if offer.verdict().is_allowed() {
+                allowed::default_argument(entry, &place, questions)?.map(|default| {
+                    DefaultArgumentView {
+                        parameter: default.parameter(),
+                        literal: literal_view(default.literal()),
+                    }
+                })
+            } else {
+                None
+            };
             let left_out = offer
                 .verdict()
                 .is_allowed()
@@ -443,15 +447,15 @@ pub fn offers_view(
             } else {
                 Vec::new()
             };
-            EntryOfferView {
+            Ok(EntryOfferView {
                 entry: entry.id().as_str(),
                 verdict: verdict_view(offer.verdict()),
                 argument,
                 left_out,
                 slots,
-            }
+            })
         })
-        .collect();
+        .collect::<Result<_, EngineError>>()?;
     Ok(OffersView {
         place: offer_place_view(&place),
         entries,
@@ -504,8 +508,12 @@ fn slot_of(
 }
 
 /// What the tables say of `candidate` in `slot`.
-fn judged(candidate: &Candidate, slot: &Slot<'_>) -> FitView {
-    match allowed::fit(candidate, slot) {
+fn judged(
+    candidate: &Candidate,
+    slot: &Slot<'_>,
+    questions: QuestionContext<'_>,
+) -> Result<FitView, EngineError> {
+    Ok(match allowed::fit(candidate, slot, questions)? {
         Some(found) => FitView::Judged {
             dtype: found.dtype().name(),
             verdict: verdict_view(found.verdict()),
@@ -513,7 +521,7 @@ fn judged(candidate: &Candidate, slot: &Slot<'_>) -> FitView {
         None => FitView::Unjudged {
             reason: "Polars gives the literal no dtype the tables cover".to_owned(),
         },
-    }
+    })
 }
 
 /// What the tables say of each of `candidates` in the slot: as an expression
@@ -523,6 +531,7 @@ pub fn fits_view(
     start: Option<&[PositionRequest]>,
     argument: Option<&ArgumentRequest>,
     candidates: &[CandidateRequest],
+    questions: QuestionContext<'_>,
 ) -> Result<FitsView, ErrorView> {
     let slot = slot_of(start, argument)?.ok_or_else(|| {
         ErrorView::of(
@@ -533,10 +542,10 @@ pub fn fits_view(
     let fits = candidates
         .iter()
         .map(|request| match candidate_of(request) {
-            Err(reason) => FitView::Unjudged { reason },
-            Ok(candidate) => judged(&candidate, &slot),
+            Err(reason) => Ok(FitView::Unjudged { reason }),
+            Ok(candidate) => judged(&candidate, &slot, questions),
         })
-        .collect();
+        .collect::<Result<_, EngineError>>()?;
     Ok(FitsView { fits })
 }
 
@@ -548,23 +557,29 @@ pub fn read_view(
     typed: TypedRequest,
     start: Option<&[PositionRequest]>,
     argument: Option<&ArgumentRequest>,
+    questions: QuestionContext<'_>,
 ) -> Result<ReadingsView, ErrorView> {
     let slot = slot_of(start, argument)?;
-    let readings = allowed::read_typed(text, typed.into())
+    let readings = allowed::read_typed(text, typed.into(), questions)?
         .into_iter()
-        .map(|reading| match reading {
-            Ok(read) => ReadingView::Read {
-                literal: literal_view(read.literal()),
-                dtype: read.dtype().map(Representative::name),
-                fit: slot
-                    .as_ref()
-                    .map(|slot| judged(&Candidate::Literal(read.literal().clone()), slot)),
-            },
-            Err(unread) => ReadingView::Unread {
-                reason: unread.to_string(),
-            },
+        .map(|reading| {
+            Ok(match reading {
+                Ok(read) => ReadingView::Read {
+                    literal: literal_view(read.literal()),
+                    dtype: read.dtype().map(Representative::name),
+                    fit: slot
+                        .as_ref()
+                        .map(|slot| {
+                            judged(&Candidate::Literal(read.literal().clone()), slot, questions)
+                        })
+                        .transpose()?,
+                },
+                Err(unread) => ReadingView::Unread {
+                    reason: unread.to_string(),
+                },
+            })
         })
-        .collect();
+        .collect::<Result<_, EngineError>>()?;
     Ok(ReadingsView { readings })
 }
 
@@ -635,7 +650,9 @@ pub fn offers_at(
     positions: Vec<PositionRequest>,
     after: AfterRequest,
 ) -> Result<OffersView, ErrorView> {
-    offers_view(&positions, after)
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    offers_view(&positions, after, questions)
 }
 
 /// Answers which of `candidates` fit a slot: an expression that starts where
@@ -646,7 +663,9 @@ pub fn candidate_fits(
     argument: Option<ArgumentRequest>,
     candidates: Vec<CandidateRequest>,
 ) -> Result<FitsView, ErrorView> {
-    fits_view(start.as_deref(), argument.as_ref(), &candidates)
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    fits_view(start.as_deref(), argument.as_ref(), &candidates, questions)
 }
 
 /// Answers how `text` reads typed into `typed`, and where a slot is given, whether each reading
@@ -658,7 +677,9 @@ pub fn read_typed(
     start: Option<Vec<PositionRequest>>,
     argument: Option<ArgumentRequest>,
 ) -> Result<ReadingsView, ErrorView> {
-    read_view(&text, typed, start.as_deref(), argument.as_ref())
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    read_view(&text, typed, start.as_deref(), argument.as_ref(), questions)
 }
 
 /// Answers what the flags and choices of `entry` may be set to, beside the

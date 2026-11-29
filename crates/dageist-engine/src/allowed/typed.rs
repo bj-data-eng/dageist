@@ -40,9 +40,10 @@
 
 use std::fmt;
 
+use crate::EngineError;
 use crate::catalog::{DurationUse, ValueType};
 use crate::document::{NotWritten, WrittenNumber, read_number};
-use crate::questions::{MomentDtype, check_duration, read_date};
+use crate::questions::{MomentDtype, QueryError, QuestionContext};
 
 use super::dtype::Representative;
 use super::literal::Literal;
@@ -93,9 +94,9 @@ impl Read {
     }
 
     /// A reading as the literal it is, with the dtype Polars gives that literal.
-    fn of_literal(literal: Literal) -> Self {
-        let dtype = literal.class();
-        Self { literal, dtype }
+    fn of_literal(literal: Literal, questions: QuestionContext<'_>) -> Result<Self, EngineError> {
+        let dtype = literal.class(questions)?;
+        Ok(Self { literal, dtype })
     }
 
     /// A reading that has no dtype of its own.
@@ -152,30 +153,57 @@ impl std::error::Error for Unread {}
 ///
 /// A slot that takes a number or text reads a text that is a number as one
 /// first and as text after; a slot that takes one kind of value reads it as that.
-#[must_use]
-pub fn read_typed(text: &str, typed: Typed) -> Vec<Result<Read, Unread>> {
+///
+/// # Errors
+///
+/// When the engine could not answer a question about a reading.
+pub fn read_typed(
+    text: &str,
+    typed: Typed,
+    questions: QuestionContext<'_>,
+) -> Result<Vec<Result<Read, Unread>>, EngineError> {
     if text.is_empty() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    match typed {
+    Ok(match typed {
         Typed::Expression | Typed::Value(ValueType::Any) => {
             let mut readings = Vec::new();
             if let Ok(number) = number(text) {
-                readings.push(Ok(number));
+                readings.push(Ok(Read::of_literal(number, questions)?));
             }
-            readings.push(Ok(Read::of_literal(Literal::String(text.to_owned()))));
+            readings.push(Ok(Read::of_literal(
+                Literal::String(text.to_owned()),
+                questions,
+            )?));
             readings
         }
-        Typed::Value(ValueType::Integer) => vec![whole_number(text)],
-        Typed::Value(ValueType::Float) => vec![float_number(text)],
-        Typed::Value(ValueType::String) => {
-            vec![Ok(Read::of_literal(Literal::String(text.to_owned())))]
+        Typed::Value(ValueType::Integer) => {
+            vec![read_number_as_literal(whole_number(text), questions)?]
         }
-        Typed::Value(ValueType::Date) => vec![date(text)],
-        Typed::Duration => vec![duration(text)],
+        Typed::Value(ValueType::Float) => {
+            vec![read_number_as_literal(float_number(text), questions)?]
+        }
+        Typed::Value(ValueType::String) => {
+            vec![Ok(Read::of_literal(
+                Literal::String(text.to_owned()),
+                questions,
+            )?)]
+        }
+        Typed::Value(ValueType::Date) => vec![date(text, questions)?],
+        Typed::Duration => vec![duration(text, questions)?],
         Typed::Pattern | Typed::TimeZone | Typed::Path => {
             vec![Ok(Read::untyped(Literal::String(text.to_owned())))]
         }
+    })
+}
+
+fn read_number_as_literal(
+    parsed: Result<Literal, Unread>,
+    questions: QuestionContext<'_>,
+) -> Result<Result<Read, Unread>, EngineError> {
+    match parsed {
+        Ok(literal) => Read::of_literal(literal, questions).map(Ok),
+        Err(unread) => Ok(Err(unread)),
     }
 }
 
@@ -196,47 +224,59 @@ fn written(text: &str) -> Result<WrittenNumber, Unread> {
 
 /// The number `text` is: a whole number where it is written as one that can be
 /// written exactly, and otherwise a number with a fraction.
-fn number(text: &str) -> Result<Read, Unread> {
-    let literal = match written(text)? {
+fn number(text: &str) -> Result<Literal, Unread> {
+    Ok(match written(text)? {
         WrittenNumber::Integer(value) if is_exact(value) => Literal::Integer(value),
         WrittenNumber::Integer(value) => Literal::Float(value as f64),
         WrittenNumber::Float(value) | WrittenNumber::Large(value) => Literal::Float(value),
-    };
-    Ok(Read::of_literal(literal))
+    })
 }
 
 /// The whole number `text` is, which a number with a fraction or too large is not.
-fn whole_number(text: &str) -> Result<Read, Unread> {
+fn whole_number(text: &str) -> Result<Literal, Unread> {
     match written(text)? {
-        WrittenNumber::Integer(value) if is_exact(value) => {
-            Ok(Read::of_literal(Literal::Integer(value)))
-        }
+        WrittenNumber::Integer(value) if is_exact(value) => Ok(Literal::Integer(value)),
         WrittenNumber::Integer(_) | WrittenNumber::Large(_) => Err(Unread::TooLargeForAWholeNumber),
         WrittenNumber::Float(_) => Err(Unread::NotAWholeNumber),
     }
 }
 
 /// The number with a fraction `text` is, which a whole number is as well.
-fn float_number(text: &str) -> Result<Read, Unread> {
+fn float_number(text: &str) -> Result<Literal, Unread> {
     let value = match written(text)? {
         WrittenNumber::Integer(value) => value as f64,
         WrittenNumber::Float(value) | WrittenNumber::Large(value) => value,
     };
-    Ok(Read::of_literal(Literal::Float(value)))
+    Ok(Literal::Float(value))
 }
 
 /// The date Polars reads `text` as, with no format given.
-fn date(text: &str) -> Result<Read, Unread> {
-    let written = read_date(text).map_err(|error| Unread::NotADate(error.to_string()))?;
-    Ok(Read {
-        literal: Literal::String(written),
-        dtype: Some(Representative::Date),
-    })
+fn date(text: &str, questions: QuestionContext<'_>) -> Result<Result<Read, Unread>, EngineError> {
+    match questions.engine.read_date(questions.request, text) {
+        Ok(written) => Ok(Ok(Read {
+            literal: Literal::String(written),
+            dtype: Some(Representative::Date),
+        })),
+        Err(QueryError::Rejected(error)) => Ok(Err(Unread::NotADate(error.to_string()))),
+        Err(QueryError::Engine(error)) => Err(error),
+    }
 }
 
 /// The duration Polars reads `text` as.
-fn duration(text: &str) -> Result<Read, Unread> {
-    check_duration(text, DurationUse::Offset, &MomentDtype::Unknown)
-        .map(|()| Read::untyped(Literal::String(text.to_owned())))
-        .map_err(|error| Unread::NotADuration(error.reason().to_owned()))
+fn duration(
+    text: &str,
+    questions: QuestionContext<'_>,
+) -> Result<Result<Read, Unread>, EngineError> {
+    match questions.engine.check_duration(
+        questions.request,
+        text,
+        DurationUse::Offset,
+        &MomentDtype::Unknown,
+    ) {
+        Ok(()) => Ok(Ok(Read::untyped(Literal::String(text.to_owned())))),
+        Err(QueryError::Rejected(error)) => {
+            Ok(Err(Unread::NotADuration(error.reason().to_owned())))
+        }
+        Err(QueryError::Engine(error)) => Err(error),
+    }
 }

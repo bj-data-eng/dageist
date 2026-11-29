@@ -29,6 +29,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use dageist_engine::allowed::{RefusalSource, Rule};
 use dageist_engine::document::Document;
 use dageist_engine::document::polars_types::from_polars_schema;
+use dageist_engine_fuzz::with_questions;
 use polars::prelude::DataFrame;
 
 use super::ask_polars::{self, Connected, Said};
@@ -58,30 +59,34 @@ pub enum Walked {
 /// What the walk says of the step of `document` on the tables `frames` holds.
 pub fn walked(document: &Document, frames: &Frames) -> Walked {
     // A walk that panics is not asked again here: the step engine's run meets the same panic.
-    catch_unwind(AssertUnwindSafe(|| {
-        let walk = document.steps()[0].walk(
-            0,
-            &from_polars_schema(frames.rows.schema()),
-            &frames.inputs(false),
-        );
-        match (walk.refusal(), walk.not_known()) {
-            (Some(found), _) => {
-                if matches!(
-                    found.refusal().source(),
-                    RefusalSource::Rule(
-                        Rule::ElementDtypeIsImplemented | Rule::ElementDtypeIsMeasured
-                    )
-                ) {
-                    Walked::NotAsked
-                } else {
-                    Walked::AskPolars
-                }
+    let walked = catch_unwind(AssertUnwindSafe(|| {
+        with_questions(|questions| {
+            document.steps()[0].walk(
+                0,
+                &from_polars_schema(frames.rows.schema()),
+                &frames.inputs(false),
+                questions,
+            )
+        })
+    }));
+    let walk = match walked {
+        Ok(walk) => walk.expect("the in-process walk"),
+        Err(_) => return Walked::NotKnown,
+    };
+    match (walk.refusal(), walk.not_known()) {
+        (Some(found), _) => {
+            if matches!(
+                found.refusal().source(),
+                RefusalSource::Rule(Rule::ElementDtypeIsImplemented | Rule::ElementDtypeIsMeasured)
+            ) {
+                Walked::NotAsked
+            } else {
+                Walked::AskPolars
             }
-            (None, Some(_)) => Walked::NotKnown,
-            (None, None) => Walked::Allows,
         }
-    }))
-    .unwrap_or(Walked::NotKnown)
+        (None, Some(_)) => Walked::NotKnown,
+        (None, None) => Walked::Allows,
+    }
 }
 
 fn seen(said: Said) -> Seen {

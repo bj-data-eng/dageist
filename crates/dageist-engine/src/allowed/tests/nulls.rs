@@ -1,12 +1,14 @@
 //! What the tables and the offers say of the nulls, checks and conversions, against what Polars
 //! does when its own API is called straight, which is the oracle of each test.
 
+use super::local::offer;
+
 use polars::prelude::{DataType, Expr, FillNullStrategy, JoinType, LazyFrame, col};
 
 use crate::allowed::dtype::{Inner, Representative, dtype_name};
 use crate::allowed::offers::RefusalSource;
 use crate::allowed::{
-    After, Chosen, Context, Ending, Outer, Place, Shape, Stage, Verdict, offer, options,
+    After, Chosen, Context, Ending, Outer, Place, Shape, Stage, Verdict, options,
 };
 use crate::catalog;
 use crate::document::polars_types::from_polars_dtype;

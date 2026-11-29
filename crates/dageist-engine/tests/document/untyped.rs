@@ -10,7 +10,9 @@ use dageist_engine::document::{Document, Inputs};
 use polars::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::{call, chain, document, field, field_then, many, step, whole};
+use crate::support::{
+    RequestContext, call, chain, document, field, field_then, many, questions, step, whole,
+};
 
 fn source() -> DataFrame {
     df!(
@@ -38,7 +40,14 @@ fn walked(item: Value) -> Option<Representative> {
         json!({ "exprs": many(vec![item]) }),
     )]);
     let document = Document::read(&text).expect("a document");
-    let walk = document.steps()[0].walk(0, &from_polars_schema(source().schema()), &Inputs::new());
+    let walk = document.steps()[0]
+        .walk(
+            0,
+            &from_polars_schema(source().schema()),
+            &Inputs::new(),
+            questions(&RequestContext::local()),
+        )
+        .expect("the in-process engine answers");
     let expression = walk.expressions().last().expect("the item");
     match expression.places().last().copied().flatten()?.after() {
         After::Value { dtype, .. } => Some(dtype),
@@ -218,7 +227,14 @@ fn walked_in(entry: &str, parameter: &str, item: Value) -> Option<Representative
         json!({ parameter: many(vec![item]) }),
     )]);
     let document = Document::read(&text).expect("a document");
-    let walk = document.steps()[0].walk(0, &from_polars_schema(source().schema()), &Inputs::new());
+    let walk = document.steps()[0]
+        .walk(
+            0,
+            &from_polars_schema(source().schema()),
+            &Inputs::new(),
+            questions(&RequestContext::local()),
+        )
+        .expect("the in-process engine answers");
     let expression = walk.expressions().last().expect("the item");
     match expression.places().last().copied().flatten()?.after() {
         After::Value { dtype, .. } => Some(dtype),
@@ -277,8 +293,14 @@ fn a_boolean_floor_divided_by_a_number_with_a_fraction_is_refused_as_polars_refu
             json!({ "exprs": many(vec![item]) }),
         )]);
         let document = Document::read(&text).expect("a document");
-        let walk =
-            document.steps()[0].walk(0, &from_polars_schema(source().schema()), &Inputs::new());
+        let walk = document.steps()[0]
+            .walk(
+                0,
+                &from_polars_schema(source().schema()),
+                &Inputs::new(),
+                questions(&RequestContext::local()),
+            )
+            .expect("the in-process engine answers");
         walk.refusal().is_some()
     };
     let runs = |expression: Expr| source().lazy().select([expression]).collect().is_ok();
@@ -402,8 +424,14 @@ fn what_follows_a_number_beside_a_column_is_asked_of_the_tables() {
             json!({ "exprs": many(vec![item]) }),
         )]);
         let document = Document::read(&text).expect("a document");
-        let walk =
-            document.steps()[0].walk(0, &from_polars_schema(source().schema()), &Inputs::new());
+        let walk = document.steps()[0]
+            .walk(
+                0,
+                &from_polars_schema(source().schema()),
+                &Inputs::new(),
+                questions(&RequestContext::local()),
+            )
+            .expect("the in-process engine answers");
         assert!(
             walk.refusal().is_some(),
             "the walk does not ask what follows the number"
@@ -499,7 +527,14 @@ fn a_number_that_is_a_conditions_predicate_is_refused_as_polars_refuses_it() {
         json!({ "exprs": many(vec![item]) }),
     )]);
     let document = Document::read(&text).expect("a document");
-    let walk = document.steps()[0].walk(0, &from_polars_schema(source().schema()), &Inputs::new());
+    let walk = document.steps()[0]
+        .walk(
+            0,
+            &from_polars_schema(source().schema()),
+            &Inputs::new(),
+            questions(&RequestContext::local()),
+        )
+        .expect("the in-process engine answers");
     assert!(
         walk.refusal().is_some(),
         "the walk allows a number as a predicate"
@@ -546,7 +581,14 @@ fn a_condition_with_no_otherwise_that_holds_a_number_is_not_known_to_end() {
         json!({ "exprs": many(vec![item]) }),
     )]);
     let read = Document::read(&text).expect("a document");
-    let walk = read.steps()[0].walk(0, &from_polars_schema(source().schema()), &Inputs::new());
+    let walk = read.steps()[0]
+        .walk(
+            0,
+            &from_polars_schema(source().schema()),
+            &Inputs::new(),
+            questions(&RequestContext::local()),
+        )
+        .expect("the in-process engine answers");
     let expression = walk.expressions().last().expect("the item");
     assert_eq!(
         expression.ending(),
@@ -566,7 +608,14 @@ fn a_condition_with_no_otherwise_that_holds_a_number_is_not_known_to_end() {
         json!({ "exprs": many(vec![typed]) }),
     )]);
     let read = Document::read(&text).expect("a document");
-    let walk = read.steps()[0].walk(0, &from_polars_schema(source().schema()), &Inputs::new());
+    let walk = read.steps()[0]
+        .walk(
+            0,
+            &from_polars_schema(source().schema()),
+            &Inputs::new(),
+            questions(&RequestContext::local()),
+        )
+        .expect("the in-process engine answers");
     assert_ne!(
         walk.expressions().last().expect("the item").ending(),
         Some(&Ending::NotKnown(Unknown::TheResultsDtype))

@@ -5,11 +5,13 @@
 //! many. The catalogue holds that for each parameter, apart from how a number typed without a
 //! dtype adapts, and the walk reads it: a method added without saying so is found here.
 
+use super::local::offer;
+
 use polars::prelude::{DataFrame, DataType, IntoLazy, NamedFrom, Series};
 
 use crate::allowed::dtype::Representative;
 use crate::allowed::table::Shape;
-use crate::allowed::{After, Chosen, Context, Outer, Place, offer};
+use crate::allowed::{After, Chosen, Context, Outer, Place};
 use crate::catalog::{self, Applies, Argument, Entry, Kind, Shape as ParameterShape};
 
 use super::build::{

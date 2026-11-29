@@ -48,7 +48,7 @@ use crate::identity::identity_view;
 use crate::node::{node_view, rows_view};
 use crate::offers::{
     AfterRequest, ArgumentRequest, CandidateRequest, ChosenOptionRequest, PositionRequest,
-    TypedRequest, fits_view, offers_view, options_view, read_view, step_starts_view,
+    TypedRequest, candidate_fits, offers_at, options_view, read_typed, step_starts_view,
 };
 use crate::sample_table::{
     ErrorView, OpenTable, Sample, SampleGate, sample_result_view, sample_window_view,
@@ -294,8 +294,7 @@ impl Command {
         })
     }
 
-    /// Runs the command on `arguments`, the JSON the view sent, through the function the Tauri
-    /// command calls.
+    /// Runs the command on `arguments`, the JSON the view sent, through the shared command code.
     fn run(self, session: &Session, body: &[u8]) -> Result<Answer, Failure> {
         match self {
             Self::CoreIdentity => {
@@ -367,7 +366,7 @@ impl Command {
             }
             Self::OffersAt => {
                 let OffersArguments { positions, after } = arguments(body)?;
-                json(&offers_view(&positions, after)?)
+                json(&offers_at(positions, after)?)
             }
             Self::CandidateFits => {
                 let FitsArguments {
@@ -375,11 +374,7 @@ impl Command {
                     argument,
                     candidates,
                 } = arguments(body)?;
-                json(&fits_view(
-                    start.as_deref(),
-                    argument.as_ref(),
-                    &candidates,
-                )?)
+                json(&candidate_fits(start, argument, candidates)?)
             }
             Self::ReadTyped => {
                 let TypedArguments {
@@ -388,12 +383,7 @@ impl Command {
                     start,
                     argument,
                 } = arguments(body)?;
-                json(&read_view(
-                    &text,
-                    typed,
-                    start.as_deref(),
-                    argument.as_ref(),
-                )?)
+                json(&read_typed(text, typed, start, argument)?)
             }
             Self::OptionOffers => {
                 let OptionsArguments { entry, chosen } = arguments(body)?;

@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use crate::doc;
 use crate::literals::{Literal, Written};
+use crate::with_questions;
 use crate::world::Column;
 
 /// Every entry of the catalogue that applies as `applies`, labelled by its identifier.
@@ -281,7 +282,9 @@ pub fn gives_after(entry: &'static Entry, class: Representative) -> Option<Repre
             shape: Shape::Many,
         },
     );
-    match allowed::offer(entry, &place, &Chosen::default()) {
+    match with_questions(|questions| allowed::offer(entry, &place, &Chosen::default(), questions))
+        .expect("the in-process offer")
+    {
         allowed::Verdict::Allowed(allowance) => {
             allowance.result().and_then(allowed::ResultDtype::class)
         }
@@ -328,7 +331,9 @@ pub fn effect(entry: &'static Entry, class: Representative) -> Effect {
             shape: Shape::Many,
         },
     );
-    match allowed::offer(entry, &place, &Chosen::default()) {
+    match with_questions(|questions| allowed::offer(entry, &place, &Chosen::default(), questions))
+        .expect("the in-process offer")
+    {
         allowed::Verdict::Allowed(allowance) => {
             let given = allowance.result().and_then(allowed::ResultDtype::class);
             match (given, allowance.shape()) {
@@ -438,7 +443,11 @@ pub fn does(entry: &'static Entry, classes: &[Representative]) -> Result<Does, S
                 shape: Shape::Many,
             },
         );
-        match allowed::offer(entry, &place, &Chosen::default()) {
+        match with_questions(|questions| {
+            allowed::offer(entry, &place, &Chosen::default(), questions)
+        })
+        .expect("the in-process offer")
+        {
             allowed::Verdict::Allowed(allowance) => {
                 let given = allowance.result().and_then(allowed::ResultDtype::class);
                 seen.push((

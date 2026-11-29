@@ -32,6 +32,7 @@ use dageist_engine_fuzz::doc::{
 };
 use dageist_engine_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_engine_fuzz::literals::{self, Written};
+use dageist_engine_fuzz::with_questions;
 use dageist_engine_fuzz::world::{Column, World};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use serde_json::{Value, json};
@@ -1559,9 +1560,9 @@ fn a_column_that_is_not_aggregated_is_a_list_of_its_dtype_for_each_group_and_an_
             )],
         )]);
         let document = Document::read(&text).expect("a document");
-        let report = document
-            .run_on(&Inputs::new(), world.frame())
-            .expect("the table has a schema");
+        let report =
+            with_questions(|questions| document.run_on(&Inputs::new(), world.frame(), questions))
+                .expect("the table has a schema");
         let step = &report.steps()[0];
         let Reported::Valid { schema, .. } = step.outcome() else {
             panic!("{label}: {:?}", step.outcome())

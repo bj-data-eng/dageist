@@ -331,6 +331,11 @@ impl<'a> Case<'a> {
     }
 
     fn check_visible_state(&self, check_rows: bool) -> Check {
+        let editor_request = dageist_engine::questions::RequestContext::local();
+        let questions = dageist_engine::questions::QuestionContext::new(
+            &dageist_engine::questions::InProcessQuestions,
+            &editor_request,
+        );
         let actor = self.fixture.workspace.preparations();
         let key = self.current_key()?;
         {
@@ -390,7 +395,7 @@ impl<'a> Case<'a> {
                 .0;
             let step = StepId::new("step").expect("the target step");
             let preview = input
-                .preview(document, &Inputs::new(), &step, 4)
+                .preview(document, &Inputs::new(), &step, 4, questions)
                 .map_err(|error| format!("prepared rows did not read: {error}"))?;
             let expected = self.version.rows().map(|row| vec![Some(row.to_owned())]);
             if preview.rows() != expected.as_slice() {

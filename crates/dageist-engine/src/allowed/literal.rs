@@ -1,7 +1,8 @@
 //! A number or text typed in, and the dtype Polars gives it.
 
+use crate::EngineError;
 use crate::document::LiteralValue;
-use crate::questions::{float_literal_dtype, literal_dtype};
+use crate::questions::{QueryError, QuestionContext};
 
 use super::dtype::Representative;
 
@@ -37,16 +38,33 @@ impl Literal {
     }
 
     /// The class of the dtype Polars gives the literal, worked out as the
-    /// schema of the literal on a table with no rows: no data is read. `None`
-    /// where Polars refuses the literal or gives it a dtype that has no class.
-    #[must_use]
-    pub fn class(&self) -> Option<Representative> {
-        let dtype = match self {
-            Self::Integer(value) => literal_dtype(&LiteralValue::Integer(*value)),
-            Self::Float(value) => float_literal_dtype(*value),
-            Self::String(value) => literal_dtype(&LiteralValue::String(value.clone())),
+    /// schema of the literal on a table with no rows. Programmatic nonfinite floats
+    /// have the pinned class `Float64`. When Polars refuses the literal or gives it
+    /// a dtype that has no class, this returns `None`.
+    ///
+    /// # Errors
+    ///
+    /// When the request was interrupted or the engine could not complete the question.
+    pub fn class(
+        &self,
+        questions: QuestionContext<'_>,
+    ) -> Result<Option<Representative>, EngineError> {
+        let value = match self {
+            Self::Integer(value) => LiteralValue::Integer(*value),
+            Self::Float(value) => match LiteralValue::float(*value) {
+                Ok(literal) => literal,
+                Err(_) => {
+                    // Polars materializes a dynamic float as Float64 regardless of its value.
+                    questions.request.check()?;
+                    return Ok(Some(Representative::Float64));
+                }
+            },
+            Self::String(value) => LiteralValue::String(value.clone()),
+        };
+        match questions.engine.literal_dtype(questions.request, &value) {
+            Ok(dtype) => Ok(dtype.as_ref().and_then(Representative::of)),
+            Err(QueryError::Rejected(_)) => Ok(None),
+            Err(QueryError::Engine(error)) => Err(error),
         }
-        .ok()??;
-        Representative::of(&dtype)
     }
 }

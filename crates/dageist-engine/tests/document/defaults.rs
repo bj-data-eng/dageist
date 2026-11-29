@@ -7,7 +7,9 @@ use dageist_engine::document::{Document, Inputs, Place, Segment};
 use polars::prelude::*;
 use serde_json::{Value as Json, json};
 
-use crate::support::{call, chain, document, field, field_then, many, named, step, whole};
+use crate::support::{
+    RequestContext, call, chain, document, field, field_then, many, named, questions, step, whole,
+};
 
 fn read(steps: Vec<Json>) -> Document {
     Document::read(&document(steps)).expect("a document")
@@ -273,7 +275,9 @@ fn a_step_report_carries_the_places_whether_or_not_the_step_ran() {
     };
     let document = read(vec![sort("first", "a"), sort("second", "missing")]);
     let source = df!("a" => [1_i64, 2]).expect("a table").lazy();
-    let report = document.run(&Inputs::new(), source).expect("a report");
+    let report = document
+        .run(&Inputs::new(), source, questions(&RequestContext::local()))
+        .expect("a report");
     let [first, second] = report.steps() else {
         panic!("two steps");
     };

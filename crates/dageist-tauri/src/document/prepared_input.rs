@@ -1,6 +1,9 @@
 //! A materialized working input for a transform with a single, supported source lineage.
 //! The cache owner checks the key on reuse and after collecting, before publishing rows.
 
+use dageist_engine::questions::QuestionContext;
+#[cfg(test)]
+use dageist_engine::questions::{InProcessQuestions, RequestContext};
 #[cfg(unix)]
 use std::path::Path;
 use std::path::PathBuf;
@@ -310,9 +313,11 @@ fn supports(document: &Document) -> bool {
     })
 }
 
-type Run = dyn Fn(&Document, &Inputs) -> Result<RunView, ErrorView> + Send + Sync;
-type PreviewRows =
-    dyn Fn(&Document, &Inputs, &StepId, usize) -> Result<Preview, RowsError> + Send + Sync;
+type Run =
+    dyn Fn(&Document, &Inputs, QuestionContext<'_>) -> Result<RunView, ErrorView> + Send + Sync;
+type PreviewRows = dyn Fn(&Document, &Inputs, &StepId, usize, QuestionContext<'_>) -> Result<Preview, RowsError>
+    + Send
+    + Sync;
 
 /// The capped working rows shared by report execution and selected-step preview. The host can use
 /// the engine's operations over the frame without adding a production dependency on its row type.
@@ -345,14 +350,14 @@ impl PreparedInput {
         let estimated_bytes = working.estimated_size(true);
         let preview_rows = Arc::clone(&working);
         Ok(Some(Self {
-            run: Box::new(move |document, inputs| {
+            run: Box::new(move |document, inputs, questions| {
                 let report = document
-                    .run_on(inputs, &working)
+                    .run_on(inputs, &working, questions)
                     .map_err(|error| ErrorView::new(format!("running the document: {error}")))?;
                 Ok(RunView::of_report(&report))
             }),
-            preview: Box::new(move |document, inputs, step, limit| {
-                document.preview(inputs, &preview_rows, step, limit)
+            preview: Box::new(move |document, inputs, step, limit, questions| {
+                document.preview(inputs, &preview_rows, step, limit, questions)
             }),
             estimated_bytes,
         }))
@@ -363,8 +368,13 @@ impl PreparedInput {
         self.estimated_bytes
     }
 
-    pub(crate) fn run(&self, document: &Document, inputs: &Inputs) -> Result<RunView, ErrorView> {
-        (self.run)(document, inputs)
+    pub(crate) fn run(
+        &self,
+        document: &Document,
+        inputs: &Inputs,
+        questions: QuestionContext<'_>,
+    ) -> Result<RunView, ErrorView> {
+        (self.run)(document, inputs, questions)
     }
 
     pub(crate) fn preview(
@@ -373,8 +383,9 @@ impl PreparedInput {
         inputs: &Inputs,
         step: &StepId,
         limit: usize,
+        questions: QuestionContext<'_>,
     ) -> Result<Preview, RowsError> {
-        (self.preview)(document, inputs, step, limit)
+        (self.preview)(document, inputs, step, limit, questions)
     }
 }
 
@@ -610,6 +621,8 @@ pub(in crate::document) mod tests {
 
     #[test]
     fn report_and_selected_step_preview_share_the_original_capped_rows() {
+        let editor_request = RequestContext::local();
+        let questions = QuestionContext::new(&InProcessQuestions, &editor_request);
         let files = Directory::new();
         let path = files.file("source.csv", "value\n1\n2\n3\n");
         let bindings = Bindings {
@@ -622,6 +635,7 @@ pub(in crate::document) mod tests {
             .run_on(
                 &bindings.inputs,
                 &bindings.start.working(2).expect("two working rows"),
+                questions,
             )
             .expect("the independent report");
         let prepared = PreparedInput::load(&bindings, 2).expect("a prepared input");
@@ -629,13 +643,13 @@ pub(in crate::document) mod tests {
         fs::remove_file(path).expect("remove the backing file after materialization");
         assert_eq!(
             prepared
-                .run(&document, &bindings.inputs)
+                .run(&document, &bindings.inputs, questions)
                 .expect("a report over prepared rows"),
             RunView::of_report(&expected),
         );
         let step = StepId::new("step").expect("a step id");
         let preview = prepared
-            .preview(&document, &bindings.inputs, &step, 10)
+            .preview(&document, &bindings.inputs, &step, 10, questions)
             .expect("the selected step's preview");
         assert_eq!(
             preview.rows(),

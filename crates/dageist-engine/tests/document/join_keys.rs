@@ -6,7 +6,9 @@ use dageist_engine::document::{Document, Inputs, Report, Segment, Walk};
 use polars::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::{call, chain, document, field, field_then, many, step, whole};
+use crate::support::{
+    RequestContext, call, chain, document, field, field_then, many, questions, step, whole,
+};
 
 /// The table a join starts from: `k` and `a` are whole numbers, `g` text, `f` Booleans.
 fn left() -> DataFrame {
@@ -44,7 +46,11 @@ fn join_of(left: DataFrame, other: DataFrame, mut arguments: Value) -> Report {
     let document = Document::read(&document(vec![step("s", "LazyFrame.join", arguments)]))
         .expect("a document");
     document
-        .run(&inputs_of(other), left.lazy())
+        .run(
+            &inputs_of(other),
+            left.lazy(),
+            questions(&RequestContext::local()),
+        )
         .expect("the left table has a schema")
 }
 

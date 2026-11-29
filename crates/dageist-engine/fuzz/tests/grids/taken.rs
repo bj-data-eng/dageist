@@ -19,6 +19,7 @@ use dageist_engine::document::{
 };
 use dageist_engine_fuzz::ask::{self, Connected};
 use dageist_engine_fuzz::axes::{self, Param};
+use dageist_engine_fuzz::with_questions;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
 use polars::prelude::*;
 
@@ -197,7 +198,15 @@ fn polars_says(document: &Document, frame: &DataFrame) -> Said {
 }
 
 fn walk_says(document: &Document, frame: &DataFrame) -> Said {
-    let walk = document.steps()[0].walk(0, &from_polars_schema(frame.schema()), &Inputs::new());
+    let walk = with_questions(|questions| {
+        document.steps()[0].walk(
+            0,
+            &from_polars_schema(frame.schema()),
+            &Inputs::new(),
+            questions,
+        )
+    })
+    .expect("the in-process walk");
     match walk.refusal() {
         None => Said::Accepts,
         Some(refusal)

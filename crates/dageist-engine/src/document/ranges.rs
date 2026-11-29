@@ -1,10 +1,11 @@
 //! Projects the authored arguments that can settle a range's count.
 
+use crate::EngineError;
 use crate::allowed::Count;
 use crate::catalog::Counting;
 use crate::questions::{
-    DateParts, RangeAmbiguity, RangeBound, RangeClosed, RangeCount, RangeRequest, TemporalConstant,
-    TemporalRange, TimeParts, range_count,
+    DateParts, QueryError, QuestionContext, RangeAmbiguity, RangeBound, RangeClosed, RangeCount,
+    RangeRequest, TemporalConstant, TemporalRange, TimeParts,
 };
 
 use super::TimeUnit;
@@ -20,9 +21,12 @@ pub(super) enum Made {
 }
 
 /// The count a call's authored arguments fix, or the refusal they cause.
-pub(super) fn made_by(call: &Call) -> Option<Made> {
+pub(super) fn made_by(
+    call: &Call,
+    questions: QuestionContext<'_>,
+) -> Result<Option<Made>, EngineError> {
     if Counting::of(call.entry(), &[]) != Some(Counting::TheArguments) {
-        return None;
+        return Ok(None);
     }
     let bound = |parameter| project_bound(call.argument(parameter), typed_whole);
     let request = match call.entry().id().as_str() {
@@ -49,13 +53,15 @@ pub(super) fn made_by(call: &Call) -> Option<Made> {
             time_zone: time_zone(call),
         },
         "polars.time_range" => RangeRequest::Time(temporal_range(call)),
-        _ => return None,
+        _ => return Ok(None),
     };
-    Some(match range_count(&request) {
+    let made = match questions.engine.range_count(questions.request, &request) {
         Ok(RangeCount::Exact(count)) => Made::Counts(Count::Exactly(count)),
         Ok(RangeCount::Unknown) => Made::Counts(Count::NotKnown),
-        Err(error) => Made::Refused(error.to_string()),
-    })
+        Err(QueryError::Rejected(error)) => Made::Refused(error.to_string()),
+        Err(QueryError::Engine(error)) => return Err(error),
+    };
+    Ok(Some(made))
 }
 
 fn project_bound<T>(

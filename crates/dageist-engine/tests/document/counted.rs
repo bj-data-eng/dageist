@@ -15,7 +15,9 @@ use dageist_engine::document::{Document, Inputs, Segment, Walk, WalkedExpression
 use polars::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::{call, chain, document, field, field_then, many, step, whole};
+use crate::support::{
+    RequestContext, call, chain, document, field, field_then, many, questions, step, whole,
+};
 
 fn source() -> DataFrame {
     // A column of arrays of two whole numbers each, which a list casts to.
@@ -55,7 +57,14 @@ fn inputs() -> Inputs {
 fn walk_of(entry: &str, arguments: Value) -> Walk {
     let document =
         Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");
-    document.steps()[0].walk(0, &from_polars_schema(source().schema()), &inputs())
+    document.steps()[0]
+        .walk(
+            0,
+            &from_polars_schema(source().schema()),
+            &inputs(),
+            questions(&RequestContext::local()),
+        )
+        .expect("the in-process engine answers")
 }
 
 /// The walk of a select of `items`.

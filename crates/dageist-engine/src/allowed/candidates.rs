@@ -8,7 +8,9 @@
 //! the widest: a whole number is the narrowest integer it fits, a number with a
 //! fraction is a float.
 
+use crate::EngineError;
 use crate::catalog::{self, DefaultValue, Entry, Kind, ParameterDefault};
+use crate::questions::QuestionContext;
 
 use super::adapt::{
     Loose, adapted_dtype, is_count, is_left_unresolved, is_refused_as_a_count, is_required,
@@ -43,11 +45,17 @@ pub enum Candidate {
 impl Candidate {
     /// The class of the dtype the candidate has, which is the engine's to say
     /// for a literal. `None` where it has none.
-    #[must_use]
-    pub fn class(&self) -> Option<Representative> {
+    ///
+    /// # Errors
+    ///
+    /// When the engine could not classify a literal.
+    pub fn class(
+        &self,
+        questions: QuestionContext<'_>,
+    ) -> Result<Option<Representative>, EngineError> {
         match self {
-            Self::Field(dtype) | Self::Input { dtype, .. } => Some(*dtype),
-            Self::Literal(literal) => literal.class(),
+            Self::Field(dtype) | Self::Input { dtype, .. } => Ok(Some(*dtype)),
+            Self::Literal(literal) => literal.class(questions),
         }
     }
 }
@@ -127,9 +135,18 @@ impl Fit {
 /// method, when it is one, and then as an expression that starts in the
 /// context, when it stands in one. `None` where the candidate has no class, so
 /// that the tables cannot judge it.
-#[must_use]
-pub fn fit(candidate: &Candidate, slot: &Slot<'_>) -> Option<Fit> {
-    let dtype = candidate.class()?;
+///
+/// # Errors
+///
+/// When the engine could not answer a question needed to judge the candidate.
+pub fn fit(
+    candidate: &Candidate,
+    slot: &Slot<'_>,
+    questions: QuestionContext<'_>,
+) -> Result<Option<Fit>, EngineError> {
+    let Some(dtype) = candidate.class(questions)? else {
+        return Ok(None);
+    };
     let mut verdict = None;
     if let Some(argument) = slot.argument {
         let loose = match candidate {
@@ -153,12 +170,13 @@ pub fn fit(candidate: &Candidate, slot: &Slot<'_>) -> Option<Fit> {
             argument.entry,
             &place,
             &Chosen::default().with_arguments(&given),
-        );
+            questions,
+        )?;
         let Verdict::Allowed(allowance) = found else {
-            return Some(Fit {
+            return Ok(Some(Fit {
                 dtype,
                 verdict: found,
-            });
+            }));
         };
         let counts = loose.is_some_and(|number| {
             number.is_whole() && !is_refused_as_a_count(argument.entry, argument.parameter, number)
@@ -173,7 +191,8 @@ pub fn fit(candidate: &Candidate, slot: &Slot<'_>) -> Option<Fit> {
                     &place,
                     &Chosen::default(),
                     argument.parameter,
-                )
+                    questions,
+                )?
             {
                 // A number that does not adapt takes a dtype the tables cannot say, so the call gives
                 // what it gives for every dtype it could take, where that is one: a comparison is a
@@ -187,12 +206,12 @@ pub fn fit(candidate: &Candidate, slot: &Slot<'_>) -> Option<Fit> {
     if let Some(context) = slot.context {
         let place = Place::new(context, After::Start);
         let found = match candidate {
-            Candidate::Field(_) => catalog::entry("polars.col").map_or_else(
-                || Verdict::Refused(Refusal::structure("the catalogue has no polars.col")),
-                |column| offer(column, &place, &Chosen::default().giving(dtype)),
-            ),
-            Candidate::Input { shape, .. } => offer_input(&place, dtype, *shape),
-            Candidate::Literal(_) => offer_input(&place, dtype, Shape::One),
+            Candidate::Field(_) => match catalog::entry("polars.col") {
+                Some(column) => offer(column, &place, &Chosen::default().giving(dtype), questions)?,
+                None => Verdict::Refused(Refusal::structure("the catalogue has no polars.col")),
+            },
+            Candidate::Input { shape, .. } => offer_input(&place, dtype, *shape, questions)?,
+            Candidate::Literal(_) => offer_input(&place, dtype, Shape::One, questions)?,
         };
         // Either side may refuse it. Where both allow it, what the call it is given to gives, its
         // result and its shape, is the argument's, and whether the expression the candidate
@@ -206,7 +225,7 @@ pub fn fit(candidate: &Candidate, slot: &Slot<'_>) -> Option<Fit> {
             (_, allowed @ Verdict::Allowed(_)) => Some(allowed),
         };
     }
-    verdict.map(|verdict| Fit { dtype, verdict })
+    Ok(verdict.map(|verdict| Fit { dtype, verdict }))
 }
 
 /// What an argument is given when a method is added, if its first parameter
@@ -269,32 +288,42 @@ pub fn slots_at_start(entry: &'static Entry) -> Vec<&'static str> {
 /// the default is a number or text that the tables allow as its argument there.
 /// `None` where the first parameter has no such default, which is then left to be
 /// picked.
-#[must_use]
-pub fn default_argument(entry: &'static Entry, place: &Place) -> Option<DefaultArgument> {
-    let parameter = entry.parameters().first()?;
+///
+/// # Errors
+///
+/// When the engine could not answer a question about the default.
+pub fn default_argument(
+    entry: &'static Entry,
+    place: &Place,
+    questions: QuestionContext<'_>,
+) -> Result<Option<DefaultArgument>, EngineError> {
+    let Some(parameter) = entry.parameters().first() else {
+        return Ok(None);
+    };
     if !matches!(parameter.kind(), Kind::Expression(_)) {
-        return None;
+        return Ok(None);
     }
     let ParameterDefault::Python(_) = parameter.default() else {
-        return None;
+        return Ok(None);
     };
     let literal = match parameter.default().value() {
         DefaultValue::Integer(value) => Literal::Integer(value),
         DefaultValue::Float(value) => Literal::Float(value),
         DefaultValue::Text(value) => Literal::String(value),
-        _ => return None,
+        _ => return Ok(None),
     };
-    let slot = Slot::new(
+    let Some(slot) = Slot::new(
         None,
         Some(ArgumentSlot::new(entry, parameter.name(), *place)),
-    )?;
-    fit(&Candidate::Literal(literal.clone()), &slot)?
-        .verdict
-        .is_allowed()
-        .then_some(DefaultArgument {
+    ) else {
+        return Ok(None);
+    };
+    Ok(fit(&Candidate::Literal(literal.clone()), &slot, questions)?
+        .filter(|fit| fit.verdict.is_allowed())
+        .map(|_| DefaultArgument {
             parameter: parameter.name(),
             literal,
-        })
+        }))
 }
 
 /// One word an option may be set to, and why Polars refuses it, if it does.

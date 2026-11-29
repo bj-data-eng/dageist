@@ -714,6 +714,11 @@ fn a_place_that_names_no_step_or_names_one_without_its_identifier_is_not_a_reque
 
 #[test]
 fn an_edit_whose_answer_cannot_be_given_is_not_made() {
+    let editor_request = dageist_engine::questions::RequestContext::local();
+    let questions = dageist_engine::questions::QuestionContext::new(
+        &dageist_engine::questions::InProcessQuestions,
+        &editor_request,
+    );
     // The document is held only once the answer to it has been made, so an answer that fails
     // leaves the document and its revision as they were.
     let documents = documents_of(&small_text());
@@ -727,7 +732,7 @@ fn an_edit_whose_answer_cannot_be_given_is_not_made() {
         documents
             .lock()
             .edit_document(&crate::graph::tests::starting_transform(), 1, |document| {
-                let _edited = request.make(document);
+                let _edited = request.make(document, questions);
                 Err::<dageist_engine::document::Document, _>(ErrorView::of(
                     ErrorKind::Failed,
                     "the run failed",

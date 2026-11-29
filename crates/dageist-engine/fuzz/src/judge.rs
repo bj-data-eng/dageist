@@ -26,7 +26,7 @@ use polars::prelude::{DataFrame, IntoLazy, Series};
 use serde_json::Value;
 
 use crate::ask::{self, Connected};
-use crate::doc;
+use crate::{doc, with_questions};
 
 /// What is connected to a step by name: its tables and its lists.
 #[derive(Default, Clone)]
@@ -382,7 +382,14 @@ fn judge_case(case: &Case, question: &Question) -> Judged<Outcome> {
     let inputs = case.connections.inputs();
     let walk_started = Instant::now();
     let walked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        step.walk(0, &from_polars_schema(case.working.schema()), &inputs)
+        with_questions(|questions| {
+            step.walk(
+                0,
+                &from_polars_schema(case.working.schema()),
+                &inputs,
+                questions,
+            )
+        })
     }));
     let walk_spent = walk_started.elapsed();
     // A refusal the walk does not say Polars gives at the plan, one the tables recorded on rows or
@@ -390,7 +397,7 @@ fn judge_case(case: &Case, question: &Question) -> Judged<Outcome> {
     // only when it runs them. A refusal the walk says Polars gives at the plan is held to the plan,
     // so a plan that allows it is a disagreement of stage.
     let (walk_said, walk_said_rows, cannot_tell, walk) = match walked {
-        Ok(walk) => {
+        Ok(Ok(walk)) => {
             let rows = walk.refusal().is_some_and(|refusal| {
                 !matches!(
                     refusal.refusal().source(),
@@ -407,6 +414,7 @@ fn judge_case(case: &Case, question: &Question) -> Judged<Outcome> {
                 .map(first_line);
             (said, rows, cannot_tell, walk)
         }
+        Ok(Err(error)) => panic!("the in-process walk failed: {error}"),
         Err(payload) => {
             return Judged::new(Outcome::WalkPanicked(panic_words(&*payload)))
                 .decided_by(SCHEMA)

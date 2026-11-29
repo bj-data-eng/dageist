@@ -8,13 +8,15 @@
 //! The panics were found by a probe that is not a table: each combination is run here in a
 //! process of its own, so that a panic that stalls the next query ends with that process.
 
+use super::local::offer;
+
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::process::Command;
 
 use polars::prelude::{DataType, Expr, IntoLazy, col};
 
 use crate::allowed::dtype::Representative;
-use crate::allowed::offers::{After, Chosen, Place, RefusalSource, Verdict, offer};
+use crate::allowed::offers::{After, Chosen, Place, RefusalSource, Verdict};
 use crate::allowed::table::{DtypeLine, Outcome, lines};
 use crate::allowed::{Context, Outer, Rule, Shape};
 use crate::catalog;

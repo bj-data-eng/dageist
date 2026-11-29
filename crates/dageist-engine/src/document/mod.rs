@@ -151,7 +151,8 @@ pub use json::{SyntaxError, SyntaxProblem};
 pub use model::{Call, Document, EmptyStepId, Expression, Given, Start, Step, StepId, Value};
 pub use preview::Preview;
 pub use run::{
-    ExpressionDtypes, Outcome, Report, Resolution, RowsError, RunCause, StepRefusal, StepReport,
+    ExpressionDtypes, Outcome, Report, Resolution, RowsError, RunCause, RunError, StepRefusal,
+    StepReport,
 };
 pub use scalar::{FiniteFloat, LiteralValue, NonFiniteFloat, Scalar, ScalarError, ScalarValue};
 pub use types::{Dtype, DuplicateField, Field, Schema, TimeUnit};

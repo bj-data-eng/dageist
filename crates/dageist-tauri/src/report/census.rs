@@ -25,11 +25,13 @@
 
 use std::collections::BTreeSet;
 
+use dageist_engine::EngineError;
 use dageist_engine::allowed::{
     After, ConditionState, Literal, Representative, Rule, Shape, Stage, Unknown,
 };
 use dageist_engine::catalog::{self, EntryKind, Kind, Setting, Shape as ShapeOf, ValueType};
 use dageist_engine::document::{Call, Change, Expression, Place, Start, Value as Held, ValueKind};
+use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -392,12 +394,15 @@ fn literals() -> Vec<Literal> {
 /// The class of dtype Polars gives a number, text or flag typed in, as a document holds it. A
 /// number or text is a literal the host reads, which the engine asks Polars about; a flag is a
 /// Boolean.
-fn typed_class(value: &Held) -> Option<Representative> {
+fn typed_class(
+    value: &Held,
+    questions: QuestionContext<'_>,
+) -> Result<Option<Representative>, EngineError> {
     match value {
-        Held::Integer(whole) => Literal::Integer(*whole).class(),
-        Held::Float(number) => Literal::Float(*number).class(),
-        Held::String(text) => Literal::String(text.clone()).class(),
-        Held::Flag(_) => Some(Representative::Boolean),
+        Held::Integer(whole) => Literal::Integer(*whole).class(questions),
+        Held::Float(number) => Literal::Float(*number).class(questions),
+        Held::String(text) => Literal::String(text.clone()).class(questions),
+        Held::Flag(_) => Ok(Some(Representative::Boolean)),
         Held::Expression(_)
         | Held::Columns(_)
         | Held::Field(_)
@@ -409,13 +414,13 @@ fn typed_class(value: &Held) -> Option<Representative> {
         | Held::Table(_)
         | Held::Path(_)
         | Held::Pairs(_)
-        | Held::Many(_) => None,
+        | Held::Many(_) => Ok(None),
     }
 }
 
 /// The kinds of number, text or flag that `polars.lit` takes typed in a document, each with the
 /// class of dtype Polars gives it and whether the host reads typed text as one.
-fn typed_values() -> Vec<Value> {
+fn typed_values(questions: QuestionContext<'_>) -> Vec<Value> {
     let lit = catalog::entry("polars.lit").expect("the catalogue has lit");
     let readable: BTreeSet<&str> = literals().iter().map(literal_word).collect();
     held_values()
@@ -423,9 +428,10 @@ fn typed_values() -> Vec<Value> {
         .filter_map(|value| {
             let literal = typed_word(&value)?;
             Call::new(lit, [("value", value.clone())]).ok()?;
+            let dtype = typed_class(&value, questions).expect("the engine classifies the literal");
             Some(json!({
                 "literal": literal,
-                "dtype": typed_class(&value).map(Representative::name),
+                "dtype": dtype.map(Representative::name),
                 "readable": readable.contains(literal),
             }))
         })
@@ -505,12 +511,12 @@ const fn texts(typed: TypedRequest) -> &'static [&'static str] {
 
 /// How each slot that takes typed text reads it: the kind of literal and the class of dtype of
 /// each reading, or none for a text it does not read.
-fn typed_readings() -> Vec<Value> {
+fn typed_readings(questions: QuestionContext<'_>) -> Vec<Value> {
     let mut found: Vec<Value> = Vec::new();
     for typed in typed_slots() {
         for text in texts(typed) {
-            let readings = serde_json::to_value(read_view(text, typed, None, None).expect("read"))
-                .expect("readings serialize");
+            let readings = read_view(text, typed, None, None, questions).expect("read");
+            let readings = serde_json::to_value(readings).expect("readings serialize");
             for reading in readings["readings"].as_array().expect("a list") {
                 let one = if reading["kind"] == "read" {
                     json!({
@@ -802,13 +808,13 @@ fn edit_answers() -> Vec<&'static str> {
 }
 
 /// What a chain in a document starts from, as the editor names the kinds of start.
-fn starts() -> Vec<Value> {
+fn starts(typed_values: &[Value]) -> Vec<Value> {
     every_variant!(Start;
         Call => {
             // A field, a number, text or flag typed in, or another function that starts a chain.
             let mut called = vec![json!({ "kind": "field" })];
             called.extend(
-                typed_values()
+                typed_values
                     .iter()
                     .map(|value| json!({ "kind": "typed", "literal": value["literal"] })),
             );
@@ -833,10 +839,13 @@ fn starts() -> Vec<Value> {
 
 /// Every variant the step editor has to handle, as the view's census test reads it.
 pub(crate) fn census() -> Value {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let typed_values = typed_values(questions);
     json!({
-        "starts": starts(),
-        "typedValues": typed_values(),
-        "typedReadings": typed_readings(),
+        "starts": starts(&typed_values),
+        "typedValues": typed_values,
+        "typedReadings": typed_readings(questions),
         "parameterKinds": kinds().into_iter().map(kind_word).collect::<Vec<_>>(),
         "valueTypes": ValueType::ALL.map(value_type_word),
         "parameterShapes": shapes().into_iter().map(shape_word).collect::<Vec<_>>(),

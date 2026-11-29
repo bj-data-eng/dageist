@@ -1,9 +1,11 @@
 //! What the tables and the rules say of a struct whose fields the chain does not know, and of a
 //! struct made of the columns of the other table, against Polars' own refusals.
 
+use super::local::offer;
+
 use crate::allowed::{
     After, Chosen, Context, Ending, Fields, Input, Nested, Outer, Place, Representative, Shape,
-    Verdict, offer,
+    Verdict,
 };
 use crate::catalog;
 use crate::document::{Dtype, Field};

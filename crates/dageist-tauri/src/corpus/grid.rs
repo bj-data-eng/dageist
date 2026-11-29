@@ -11,6 +11,7 @@ use dageist_engine::allowed::{
     self, After, ConditionState, Context, Place, RefusalSource, Representative, Shape,
 };
 use dageist_engine::catalog::{self, Entry};
+use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
 
 /// What the engine says of one entry at one place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,10 +85,13 @@ fn afters() -> Vec<After> {
 
 /// What the engine says at every place of `context`.
 fn row(context: Context, afters: &[After]) -> Vec<Vec<Cell>> {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     afters
         .iter()
         .map(|after| {
-            allowed::offers(&Place::new(context, *after))
+            allowed::offers(&Place::new(context, *after), questions)
+                .expect("the in-process engine answers each offer request")
                 .iter()
                 .map(|offer| match offer.verdict() {
                     allowed::Verdict::Allowed(allowance) => Cell::Allowed {

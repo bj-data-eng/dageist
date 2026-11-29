@@ -7,7 +7,10 @@ use dageist_engine::document::{Document, Inputs, Outcome, Report, Segment, Walk}
 use polars::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::{call, chain, col_call, document, field, field_then, many, step, whole};
+use crate::support::{
+    RequestContext, call, chain, col_call, document, field, field_then, many, questions, step,
+    whole,
+};
 
 fn source() -> DataFrame {
     df!(
@@ -33,7 +36,7 @@ fn ran_on(document: &Document, working: &DataFrame) -> Report {
         .add_table("other", "Other", right.lazy())
         .expect("a first input");
     document
-        .run_on(&inputs, working)
+        .run_on(&inputs, working, questions(&RequestContext::local()))
         .expect("the table has a schema")
 }
 

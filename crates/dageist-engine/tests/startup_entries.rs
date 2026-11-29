@@ -10,6 +10,7 @@
 
 mod support;
 
+use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
 use std::fs;
 use std::path::PathBuf;
 
@@ -163,7 +164,11 @@ fn opening_a_stored_table_starts_polars() {
 fn running_a_document_starts_polars() {
     in_fresh_process("running_a_document_starts_polars", plan_variables, || {
         sorted_by_a()
-            .run(&Inputs::new(), small_table().lazy())
+            .run(
+                &Inputs::new(),
+                small_table().lazy(),
+                QuestionContext::new(&InProcessQuestions, &RequestContext::local()),
+            )
             .expect("the document runs");
         sql_resolves();
     });
@@ -177,7 +182,13 @@ fn collecting_the_rows_of_a_step_starts_polars() {
         || {
             let through = StepId::new("sort").expect("an id");
             let rows = sorted_by_a()
-                .rows(&Inputs::new(), &small_table(), &through, 10)
+                .rows(
+                    &Inputs::new(),
+                    &small_table(),
+                    &through,
+                    10,
+                    QuestionContext::new(&InProcessQuestions, &RequestContext::local()),
+                )
                 .expect("the rows");
             assert_eq!(rows.height(), 3);
             sql_resolves();
@@ -226,7 +237,14 @@ fn walking_a_step_that_names_another_table_starts_polars() {
                 .add_table("other", "Other", small_table().lazy())
                 .expect("an input");
             let step = &join.steps()[0];
-            let walk = step.walk(0, &from_polars_schema(small_table().schema()), &inputs);
+            let walk = step
+                .walk(
+                    0,
+                    &from_polars_schema(small_table().schema()),
+                    &inputs,
+                    QuestionContext::new(&InProcessQuestions, &RequestContext::local()),
+                )
+                .expect("the in-process engine answers");
             assert_eq!(walk.refusal(), None);
             sql_resolves();
         },
@@ -239,7 +257,15 @@ fn working_out_the_class_of_a_literal_starts_polars() {
         "working_out_the_class_of_a_literal_starts_polars",
         plan_variables,
         || {
-            assert!(Literal::Integer(1).class().is_some());
+            assert!(
+                Literal::Integer(1)
+                    .class(QuestionContext::new(
+                        &InProcessQuestions,
+                        &RequestContext::local()
+                    ))
+                    .expect("the in-process engine answers")
+                    .is_some()
+            );
             sql_resolves();
         },
     );

@@ -1,5 +1,7 @@
 //! The classes of lists and arrays: one for each scalar element dtype the tables cover.
 
+use super::local::offer;
+
 use std::collections::BTreeSet;
 
 use polars::prelude::{DataType, TimeUnit, TimeZone};
@@ -171,7 +173,7 @@ fn a_list_or_an_array_of_a_nested_dtype_has_no_class() {
 fn a_cast_is_allowed_as_polars_allows_it_and_gives_the_dtype_it_is_given_after_any_list_or_array() {
     use polars::prelude::{DataType, Expr, col};
 
-    use crate::allowed::offers::{After, Chosen, Place, RefusalSource, Verdict, offer};
+    use crate::allowed::offers::{After, Chosen, Place, RefusalSource, Verdict};
     use crate::allowed::{Context, Outer, Shape};
 
     use super::probe::measure;
@@ -244,7 +246,7 @@ fn a_cast_is_allowed_as_polars_allows_it_and_gives_the_dtype_it_is_given_after_a
 
 #[test]
 fn a_refusal_read_from_the_class_that_stands_for_a_list_names_the_dtype_that_was_asked() {
-    use crate::allowed::offers::{After, Chosen, Place, Verdict, offer};
+    use crate::allowed::offers::{After, Chosen, Place, Verdict};
     use crate::allowed::{Context, Outer, Shape};
     // Polars refuses `approx_n_unique` of an array, in words that name the dtype of the array.
     let entry = crate::catalog::entry("Expr.approx_n_unique").expect("an entry");
@@ -275,7 +277,7 @@ fn a_refusal_read_from_the_class_that_stands_for_a_list_names_the_dtype_that_was
 
 #[test]
 fn a_method_that_depends_on_the_element_is_refused_by_a_rule_after_a_class_it_is_not_measured_on() {
-    use crate::allowed::offers::{After, Chosen, Place, RefusalSource, Verdict, offer};
+    use crate::allowed::offers::{After, Chosen, Place, RefusalSource, Verdict};
     use crate::allowed::table::{SENSITIVE, measured_classes};
     use crate::allowed::{Context, Outer, Shape};
     let mut allowed = Vec::new();
@@ -313,7 +315,7 @@ fn a_method_that_depends_on_the_element_is_refused_by_a_rule_after_a_class_it_is
 
 #[test]
 fn a_fill_by_a_strategy_is_refused_after_a_class_it_is_not_measured_on() {
-    use crate::allowed::offers::{After, Chosen, Place, RefusalSource, Verdict, offer};
+    use crate::allowed::offers::{After, Chosen, Place, RefusalSource, Verdict};
     use crate::allowed::{Context, Outer, Shape};
     // A fill takes a strategy in place of a value, so no line of the dtype table is asked of it.
     let entry = crate::catalog::entry("Expr.fill_null").expect("an entry");

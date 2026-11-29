@@ -22,7 +22,7 @@ use polars::prelude::{
 };
 use serde_json::{Value, json};
 
-use crate::support::{call, chain, document, step};
+use crate::support::{RequestContext, call, chain, document, questions, step};
 
 /// A cell of the pivot, as the expectation says it.
 #[derive(Debug, Clone, PartialEq)]
@@ -144,14 +144,20 @@ fn ran(text: &str, frame: &DataFrame) -> Result<Vec<Vec<Cell>>, String> {
     let id = StepId::new("s").expect("an identifier");
     catch_unwind(AssertUnwindSafe(|| {
         let report = document
-            .run_on(&inputs(), frame)
+            .run_on(&inputs(), frame, questions(&RequestContext::local()))
             .map_err(|error| format!("no schema: {error}"))?;
         match (report.steps()[0].outcome(), report.steps()[0].rows()) {
             (Outcome::Valid { .. }, StepRows::Counted(_)) => {}
             (outcome, rows) => return Err(format!("not run: {outcome:?} {rows:?}")),
         }
         document
-            .rows(&inputs(), frame, &id, 100)
+            .rows(
+                &inputs(),
+                frame,
+                &id,
+                100,
+                questions(&RequestContext::local()),
+            )
             .map(|rows| cells_of(&rows))
             .map_err(|error| format!("no rows: {error}"))
     }))

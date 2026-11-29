@@ -8,7 +8,9 @@ use polars::prelude::{Engine, IntoLazy, col};
 use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
-use crate::support::{call, document, field, field_then, named, step, text, whole};
+use crate::support::{
+    RequestContext, call, document, field, field_then, named, questions, step, text, whole,
+};
 
 /// The one-step document that selects `expression` as the column `out`.
 fn selecting(expression: Value) -> String {
@@ -22,7 +24,7 @@ fn selecting(expression: Value) -> String {
 fn report_of(text: &str) -> dageist_engine::document::Report {
     Document::read(text)
         .expect("a document")
-        .run_on(&inputs(), &documents())
+        .run_on(&inputs(), &documents(), questions(&RequestContext::local()))
         .expect("the documents have a schema")
 }
 
@@ -87,6 +89,7 @@ fn a_chain_of_text_methods_runs_and_previews_what_is_left_of_each_owner() {
             &documents(),
             &StepId::new("s").expect("an id"),
             100,
+            questions(&RequestContext::local()),
         )
         .expect("the rows");
     assert_eq!(
@@ -163,6 +166,7 @@ fn a_split_by_a_pattern_runs_and_one_by_text_is_not_a_pattern() {
                 &documents(),
                 &StepId::new("s").expect("an id"),
                 100,
+                questions(&RequestContext::local()),
             )
             .expect("the rows");
         preview.rows()[0][0].clone().expect("a value")
@@ -213,6 +217,7 @@ fn text_joined_into_one_value_is_an_aggregate_beside_a_column_in_a_select() {
             &documents(),
             &StepId::new("s").expect("an id"),
             100,
+            questions(&RequestContext::local()),
         )
         .expect("the rows");
     assert_eq!(preview.rows().len(), 7);
@@ -250,6 +255,7 @@ fn a_test_for_a_prefix_is_a_condition_a_filter_may_hold() {
             &documents(),
             &StepId::new("keep").expect("an id"),
             100,
+            questions(&RequestContext::local()),
         )
         .expect("the rows");
     // Four of the seven documents are with Company A.
@@ -325,6 +331,7 @@ fn a_trim_that_is_given_no_characters_is_complete_and_trims_whitespace() {
             &documents(),
             &StepId::new("s").expect("an id"),
             100,
+            questions(&RequestContext::local()),
         )
         .expect("the rows");
     let cells: Vec<Option<&str>> = preview.rows().iter().map(|row| row[0].as_deref()).collect();

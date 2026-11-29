@@ -17,6 +17,7 @@
 //! document holds, with the words the engine shows each number as, so that the view
 //! formats no value and never reads a number it cannot hold.
 
+use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use dageist::{DocumentError, Stale};
@@ -485,7 +486,7 @@ impl EditRequest {
     ///
     /// When the request names a place, a dtype or a position the engine has no word for: that is
     /// no edit of the engine's to refuse.
-    fn make(&self, document: &Document) -> Result<Made, ErrorView> {
+    fn make(&self, document: &Document, questions: QuestionContext<'_>) -> Result<Made, ErrorView> {
         let place = |view: &EditPlace| view.place().map_err(bad_place);
         let standing = |request: &Option<PlaceRequest>| -> Result<Option<OfferPlace>, ErrorView> {
             request.as_ref().map(PlaceRequest::place).transpose()
@@ -548,12 +549,18 @@ impl EditRequest {
                 *at,
                 entry,
                 standing(at_place)?.as_ref(),
+                questions,
             ),
             Self::SwapLink {
                 link,
                 entry,
                 standing: at_place,
-            } => document.swap_link(&place(link)?, entry, standing(at_place)?.as_ref()),
+            } => document.swap_link(
+                &place(link)?,
+                entry,
+                standing(at_place)?.as_ref(),
+                questions,
+            ),
             Self::RemoveLink { link } => document.remove_link(&place(link)?),
             Self::MoveLink { link, to } => document.move_link(&place(link)?, *to),
             Self::InsertGroupCall { step, at, entry } => {
@@ -790,8 +797,9 @@ impl ProblemView {
     ];
 }
 
-fn problem_view(problem: &EditProblem) -> ProblemView {
-    match problem {
+fn problem_view(problem: &EditProblem) -> Result<ProblemView, ErrorView> {
+    Ok(match problem {
+        EditProblem::Engine(error) => return Err(error.into()),
         EditProblem::NoStep { steps } => ProblemView::NoStep { steps: *steps },
         EditProblem::StepChanged { found } => ProblemView::StepChanged {
             found: found.as_str().to_owned(),
@@ -821,7 +829,7 @@ fn problem_view(problem: &EditProblem) -> ProblemView {
         EditProblem::Refused(cause) => ProblemView::Refused {
             reason: cause.to_string(),
         },
-    }
+    })
 }
 
 /// What an edit came to.
@@ -882,13 +890,17 @@ pub fn document_state_view(
     workspace: &Workspace,
     node: &str,
 ) -> Result<DocumentStateView, ErrorView> {
+    let editor_request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &editor_request);
     let node = known_id(node)?;
     let (session, generation) = workspace.preparation_snapshot();
     let (document, revision) = session
         .document(&node)
         .ok_or_else(|| document_error(DocumentError::NoSuchTransform(node.clone())))?;
     let request = preparations::Request::new(&session, generation, &node);
-    state_of(workspace, &session, request, document, revision, true)
+    state_of(
+        workspace, &session, request, document, revision, true, questions,
+    )
 }
 
 fn state_of(
@@ -898,15 +910,20 @@ fn state_of(
     document: &Document,
     revision: u64,
     join: bool,
+    questions: QuestionContext<'_>,
 ) -> Result<DocumentStateView, ErrorView> {
     let run = if let Some(input) = request.ready(workspace, join) {
-        input.run(document, &dageist_engine::document::Inputs::new())?
+        input.run(
+            document,
+            &dageist_engine::document::Inputs::new(),
+            questions,
+        )?
     } else {
         let bindings = crate::node::bindings_of(session, request.target())?;
         if let Some(input) = request.seed(workspace, &bindings)? {
-            input.run(document, &bindings.inputs)?
+            input.run(document, &bindings.inputs, questions)?
         } else {
-            crate::node::run_view(document, &bindings)?
+            crate::node::run_view(document, &bindings, questions)?
         }
     };
     Ok(DocumentStateView {
@@ -935,6 +952,8 @@ pub fn edit_view(
     revision: u64,
     request: &EditRequest,
 ) -> Result<EditAnswerView, ErrorView> {
+    let editor_request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &editor_request);
     let node = known_id(node)?;
     let (snapshot, generation) = workspace.preparation_snapshot();
     // A stale edit is said to be stale before anything else about it.
@@ -944,19 +963,27 @@ pub fn edit_view(
     if current != revision {
         return Err(stale(revision, current));
     }
-    let edited = match request.make(document)? {
+    let edited = match request.make(document, questions)? {
         Ok(edited) => edited,
         Err(error) => {
             return Ok(EditAnswerView::Refused {
                 revision,
                 place: place_view(error.place()),
-                problem: problem_view(error.problem()),
+                problem: problem_view(error.problem())?,
                 message: error.to_string(),
             });
         }
     };
     let request = preparations::Request::new(&snapshot, generation, &node);
-    let state = state_of(workspace, &snapshot, request, &edited, revision + 1, false)?;
+    let state = state_of(
+        workspace,
+        &snapshot,
+        request,
+        &edited,
+        revision + 1,
+        false,
+        questions,
+    )?;
     let mut session = workspace.lock();
     session
         .edit_document(&node, revision, |_| {

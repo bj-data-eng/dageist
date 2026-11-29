@@ -7,7 +7,7 @@ use dageist_engine::document::{Document, Inputs, Outcome, ReadError, RowsError, 
 use polars::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::{call, chain, document, field, many, step};
+use crate::support::{RequestContext, call, chain, document, field, many, questions, step};
 
 fn source() -> DataFrame {
     df!("a" => [1_i64, 2, 3], "b" => ["x", "y", "z"]).expect("the table")
@@ -72,7 +72,11 @@ fn a_step_with_a_hole_is_incomplete_at_the_hole_and_walked_up_to_it() {
     ]);
     let document = Document::read(&text).expect("a document");
     let report = document
-        .run(&Inputs::new(), source().lazy())
+        .run(
+            &Inputs::new(),
+            source().lazy(),
+            questions(&RequestContext::local()),
+        )
         .expect("a report");
     let first = &report.steps()[0];
     let Outcome::Incomplete { place } = first.outcome() else {
@@ -126,7 +130,13 @@ fn a_step_with_a_hole_gives_no_rows() {
     let document = Document::read(&text).expect("a document");
     let id = document.steps()[0].id().clone();
     let error = document
-        .rows(&Inputs::new(), &source(), &id, 10)
+        .rows(
+            &Inputs::new(),
+            &source(),
+            &id,
+            10,
+            questions(&RequestContext::local()),
+        )
         .expect_err("a step with a hole gives no rows");
     let RowsError::Incomplete(place) = error else {
         panic!("incomplete, not {error:?}");

@@ -11,7 +11,9 @@ use dageist_engine::document::{Document, Inputs, Segment, Walk, WalkedExpression
 use polars::prelude::{DataFrame, IntoLazy, df};
 use serde_json::{Value, json};
 
-use crate::support::{call, chain, document, field, field_then, many, step, whole};
+use crate::support::{
+    RequestContext, call, chain, document, field, field_then, many, questions, step, whole,
+};
 
 fn source() -> DataFrame {
     df!(
@@ -30,11 +32,14 @@ fn walk_of(function: &str, arguments: Value) -> Walk {
         "LazyFrame.select",
         json!({ "exprs": many(vec![chain(call(function, arguments), vec![])]) }),
     )]);
-    Document::read(&written).expect("a document").steps()[0].walk(
-        0,
-        &from_polars_schema(source().schema()),
-        &Inputs::new(),
-    )
+    Document::read(&written).expect("a document").steps()[0]
+        .walk(
+            0,
+            &from_polars_schema(source().schema()),
+            &Inputs::new(),
+            questions(&RequestContext::local()),
+        )
+        .expect("the in-process engine answers")
 }
 
 /// The select item the function starts, which the walk reports after the arguments it holds.
@@ -194,11 +199,14 @@ fn join_keys_walk(left: Vec<Value>, right: Vec<Value>) -> Walk {
             "right_on": many(right),
         }),
     )]);
-    Document::read(&written).expect("a document").steps()[0].walk(
-        0,
-        &from_polars_schema(source().schema()),
-        &inputs,
-    )
+    Document::read(&written).expect("a document").steps()[0]
+        .walk(
+            0,
+            &from_polars_schema(source().schema()),
+            &inputs,
+            questions(&RequestContext::local()),
+        )
+        .expect("the in-process engine answers")
 }
 
 #[test]
@@ -362,11 +370,14 @@ fn truncated_in(zone: &str, every: &str) -> Walk {
         "LazyFrame.select",
         json!({ "exprs": many(vec![chain(moment, vec![truncate])]) }),
     )]);
-    Document::read(&written).expect("a document").steps()[0].walk(
-        0,
-        &from_polars_schema(source().schema()),
-        &Inputs::new(),
-    )
+    Document::read(&written).expect("a document").steps()[0]
+        .walk(
+            0,
+            &from_polars_schema(source().schema()),
+            &Inputs::new(),
+            questions(&RequestContext::local()),
+        )
+        .expect("the in-process engine answers")
 }
 
 #[test]

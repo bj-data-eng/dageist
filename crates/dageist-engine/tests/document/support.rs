@@ -3,6 +3,14 @@
 
 use serde_json::{Value, json};
 
+pub use dageist_engine::questions::RequestContext;
+use dageist_engine::questions::{InProcessQuestions, QuestionContext};
+
+/// The in-process engine answering the questions of a local test request.
+pub fn questions(request: &RequestContext) -> QuestionContext<'_> {
+    QuestionContext::new(&InProcessQuestions, request)
+}
+
 /// A call of the catalogue entry `entry`.
 pub fn call(entry: &str, arguments: Value) -> Value {
     json!({ "entry": entry, "arguments": arguments })

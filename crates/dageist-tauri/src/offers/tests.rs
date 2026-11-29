@@ -4,10 +4,12 @@
 //! of it, not read from a run.
 
 use std::fmt::Write as _;
+use std::time::Instant;
 
 use dageist_engine::allowed::{
     After, ConditionState, Context, Nested, Outer, Representative, Shape,
 };
+use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, mock_builder, mock_context, noop_assets};
@@ -20,6 +22,7 @@ use super::{
     read_view, step_starts_view,
 };
 use crate::report::{ConditionStateView, ValueShapeView};
+use crate::sample_table::ErrorView;
 
 /// Set to rewrite the snapshots instead of checking them.
 const REFRESH: &str = "DAGEIST_REFRESH_OFFERS";
@@ -370,6 +373,8 @@ fn an_expression_is_found_by_a_position_of_a_step_first() {
     .expect_err("a nested position cannot be first");
     assert_eq!(nested_first["kind"], "unknownName");
     // A place inside a window's key is judged by the position of the step and the innermost one.
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let inside = offers_view(
         &[
             PositionRequest::Outer {
@@ -383,12 +388,31 @@ fn an_expression_is_found_by_a_position_of_a_step_first() {
             },
         ],
         AfterRequest::Start,
+        questions,
     )
     .expect("offers");
     assert_eq!(
         json_of(&inside)["place"]["context"],
         json!({ "outer": "select", "nested": "condition.value" })
     );
+}
+
+#[test]
+fn an_expired_date_read_returns_the_engine_command_error() {
+    let request = RequestContext::new(Some(Instant::now()));
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let error = read_view(
+        "2026-03-10",
+        TypedRequest::Value {
+            value_type: ValueTypeRequest::Date,
+        },
+        None,
+        None,
+        questions,
+    )
+    .expect_err("the deadline has arrived");
+    let expected = ErrorView::from(request.check().expect_err("the deadline has arrived"));
+    assert_eq!(json_of(&error), json_of(&expected));
 }
 
 #[test]
@@ -1026,13 +1050,17 @@ fn after_request(after: After) -> AfterRequest {
 /// word is no more than a number the view reads exactly, and an entry's bit is
 /// the bit `entry % 32` of the word `entry / 32`.
 fn grid() -> Value {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let mut entries: Vec<String> = Vec::new();
     let mut masks: Vec<Vec<Vec<u32>>> = Vec::new();
     let afters = afters();
     for (_, positions) in contexts() {
         let mut row = Vec::new();
         for after in &afters {
-            let answer = json_of(&offers_view(&positions, after_request(*after)).expect("offers"));
+            let answer = json_of(
+                &offers_view(&positions, after_request(*after), questions).expect("offers"),
+            );
             let ids: Vec<&str> = answer["entries"]
                 .as_array()
                 .expect("entries")
@@ -1121,11 +1149,13 @@ fn the_grid_holds_a_cell_for_every_place_and_sets_a_bit_for_every_entry_that_may
 
 #[test]
 fn the_snapshots_are_what_the_commands_return() {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let select = outer(Outer::Select);
     let snapshots = [
         (
             "offers-start.json",
-            json_of(&offers_view(&select, AfterRequest::Start).expect("offers")),
+            json_of(&offers_view(&select, AfterRequest::Start, questions).expect("offers")),
         ),
         (
             "offers-value.json",
@@ -1133,6 +1163,7 @@ fn the_snapshots_are_what_the_commands_return() {
                 &offers_view(
                     &select,
                     value(Representative::Datetime, ValueShapeView::Many),
+                    questions,
                 )
                 .expect("offers"),
             ),
@@ -1145,6 +1176,7 @@ fn the_snapshots_are_what_the_commands_return() {
                     AfterRequest::Condition {
                         state: ConditionStateView::Then,
                     },
+                    questions,
                 )
                 .expect("offers"),
             ),
@@ -1174,6 +1206,7 @@ fn the_snapshots_are_what_the_commands_return() {
                             dtype: "Categorical".to_owned(),
                         },
                     ],
+                    questions,
                 )
                 .expect("fits"),
             ),
@@ -1203,6 +1236,7 @@ fn the_snapshots_are_what_the_commands_return() {
                             list: false,
                         },
                     ],
+                    questions,
                 )
                 .expect("fits"),
             ),
@@ -1222,6 +1256,7 @@ fn the_snapshots_are_what_the_commands_return() {
                             after: value(Representative::Datetime, ValueShapeView::Many),
                         },
                     }),
+                    questions,
                 )
                 .expect("readings"),
             ),
@@ -1241,6 +1276,7 @@ fn the_snapshots_are_what_the_commands_return() {
                             after: value(Representative::Int64, ValueShapeView::Many),
                         },
                     }),
+                    questions,
                 )
                 .expect("readings"),
             ),
@@ -1255,6 +1291,7 @@ fn the_snapshots_are_what_the_commands_return() {
                     },
                     None,
                     None,
+                    questions,
                 )
                 .expect("readings"),
             ),
@@ -1269,13 +1306,16 @@ fn the_snapshots_are_what_the_commands_return() {
                     },
                     None,
                     None,
+                    questions,
                 )
                 .expect("readings"),
             ),
         ),
         (
             "typed-unread.json",
-            json_of(&read_view("1x", TypedRequest::Duration, None, None).expect("readings")),
+            json_of(
+                &read_view("1x", TypedRequest::Duration, None, None, questions).expect("readings"),
+            ),
         ),
         (
             // The numbers and the text the editor's starting steps hold, typed as a value is.
@@ -1296,7 +1336,7 @@ fn the_snapshots_are_what_the_commands_return() {
                     (
                         text.to_owned(),
                         json_of(
-                            &read_view(text, TypedRequest::Expression, None, None)
+                            &read_view(text, TypedRequest::Expression, None, None, questions)
                                 .expect("readings"),
                         ),
                     )

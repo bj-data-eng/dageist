@@ -18,7 +18,8 @@
 //! whose dtype is not known where a method follows it is not asked from there
 //! on, and the walk says it cannot tell.
 
-use crate::questions::typed_literal;
+use crate::EngineError;
+use crate::questions::{QueryError, QuestionContext};
 use std::borrow::Cow;
 
 use crate::allowed::{
@@ -222,8 +223,18 @@ impl Step {
     /// What the tables of allowed combinations say of the step as the
     /// `index`th of a document, when it starts from a table with the schema
     /// `source`. `inputs` are what its `table` arguments name.
-    #[must_use]
-    pub fn walk(&self, index: usize, source: &Schema, inputs: &Inputs) -> Walk {
+    ///
+    /// # Errors
+    ///
+    /// When the engine cannot complete a question needed by the walk.
+    pub fn walk(
+        &self,
+        index: usize,
+        source: &Schema,
+        inputs: &Inputs,
+        questions: QuestionContext<'_>,
+    ) -> Result<Walk, EngineError> {
+        questions.request.check()?;
         crate::startup::ensure();
         let other = self
             .call()
@@ -251,6 +262,7 @@ impl Step {
             source,
             inputs,
             other,
+            questions,
             base: Place::of_step(index, Some(self.id().clone())),
             path: Vec::new(),
             slots: Vec::new(),
@@ -258,26 +270,27 @@ impl Step {
             refusal: None,
             not_known: None,
         };
-        walker.arguments(self.call(), false);
+        walker.arguments(self.call(), false)?;
         // The calls on a group by follow the call that groups, each in the place of its link.
         for (at, link) in self.links().iter().enumerate() {
             walker.path = vec![Segment::Link(at)];
-            walker.arguments(link, false);
+            walker.arguments(link, false)?;
             walker.step_options(link);
             walker.path.clear();
         }
-        walker.grouping(self);
+        walker.grouping(self)?;
         walker.selected_items_meet();
         walker.written_names_are_distinct();
         walker.step_options(self.call());
-        walker.nan_test_columns();
+        walker.nan_test_columns()?;
         walker.cut_by_a_number();
         walker.key_names();
-        Walk {
+        questions.request.check()?;
+        Ok(Walk {
             expressions: walker.walked,
             refusal: walker.refusal,
             not_known: walker.not_known,
-        }
+        })
     }
 }
 
@@ -467,6 +480,7 @@ struct Walker<'a> {
     source: &'a Schema,
     inputs: &'a Inputs,
     other: Option<Schema>,
+    questions: QuestionContext<'a>,
     base: Place,
     path: Vec<Segment>,
     slots: Vec<Slot>,
@@ -516,13 +530,16 @@ fn left_is_many(step: &Call, parameter: &str) -> bool {
 /// a start that expands to several columns or names them by a pattern, an input,
 /// a hole. A key is never given a name by an alias, which Polars refuses in a
 /// join's key and the catalogue does not hold.
-fn key_name(key: &Expression) -> Option<String> {
+fn key_name(
+    key: &Expression,
+    questions: QuestionContext<'_>,
+) -> Result<Option<String>, EngineError> {
     // What a field read or an unnest of fields not known here names it by, as the walk does.
-    key.links()
+    let name = start_name(key.start(), key.links(), questions)?;
+    Ok(key
+        .links()
         .iter()
-        .fold(start_name(key.start(), key.links()), |name, link| {
-            name_after(link, name, None)
-        })
+        .fold(name, |name, link| name_after(link, name, None)))
 }
 
 /// The name an expression is written under after `link`, which `before` is the name it was written
@@ -554,19 +571,25 @@ fn name_after(link: &Call, before: Option<String>, followed: Option<&Fields>) ->
 
 /// The name that the start of an expression gives it, which `links` tell where a condition's
 /// first value is one of them.
-fn start_name(start: &Start, links: &[Call]) -> Option<String> {
+fn start_name(
+    start: &Start,
+    links: &[Call],
+    questions: QuestionContext<'_>,
+) -> Result<Option<String>, EngineError> {
     let Start::Call(start) = start else {
-        return None;
+        return Ok(None);
     };
-    match start.entry().id().as_str() {
+    Ok(match start.entry().id().as_str() {
         "polars.col" => {
             if Walker::names_several(start) {
-                return None;
+                return Ok(None);
             }
             let Some(Value::Columns(names)) = start.argument("name") else {
-                return None;
+                return Ok(None);
             };
-            let name = names.first()?;
+            let Some(name) = names.first() else {
+                return Ok(None);
+            };
             (!(name.starts_with('^') && name.ends_with('$'))).then(|| name.clone())
         }
         "polars.lit" => Some("literal".to_owned()),
@@ -575,7 +598,7 @@ fn start_name(start: &Start, links: &[Call]) -> Option<String> {
         "polars.time" => Some("time".to_owned()),
         // A count since 1970 is named as the column it counts is.
         "polars.from_epoch" => match start.argument("column") {
-            Some(Value::Expression(column)) => key_name(column),
+            Some(Value::Expression(column)) => key_name(column, questions)?,
             _ => None,
         },
         // A moment and a length of time are named as the first of the parts they are made of,
@@ -584,9 +607,9 @@ fn start_name(start: &Start, links: &[Call]) -> Option<String> {
         // or leaves it as a call where it cannot, which depends on the values.
         "polars.datetime" => {
             let zoned = matches!(start.argument("time_zone"), Some(Value::TimeZone(Some(_))));
-            first_part_name(start, "year", &PARTS_OF_A_MOMENT, !zoned)
+            first_part_name(start, "year", &PARTS_OF_A_MOMENT, !zoned, questions)?
         }
-        "polars.duration" => first_part_name(start, "weeks", &PARTS_OF_A_LENGTH, true),
+        "polars.duration" => first_part_name(start, "weeks", &PARTS_OF_A_LENGTH, true, questions)?,
         // A range is named as the first of the expressions it is given, which Python makes of
         // 0 where `int_range` is given one bound and where a bound is left to its default: `literal`.
         "polars.int_range" if start.argument("end").is_none() => Some("literal".to_owned()),
@@ -595,28 +618,30 @@ fn start_name(start: &Start, links: &[Call]) -> Option<String> {
         | "polars.datetime_range"
         | "polars.time_range"
         | "polars.linear_space" => match start.argument("start") {
-            Some(Value::Expression(first)) => key_name(first),
+            Some(Value::Expression(first)) => key_name(first, questions)?,
             _ => Some("literal".to_owned()),
         },
         "polars.repeat" => match start.argument("value") {
-            Some(Value::Expression(value)) => key_name(value),
+            Some(Value::Expression(value)) => key_name(value, questions)?,
             _ => None,
         },
         // A struct is named as the first of the values it is made of, which a name given to a value
         // is where the value is one of the named ones.
-        "polars.struct" => struct_inputs(start)
-            .into_iter()
-            .next()
-            .and_then(|(name, value)| name.or_else(|| key_name(value))),
-        "polars.when" => links
+        "polars.struct" => match struct_inputs(start).into_iter().next() {
+            Some((None, value)) => key_name(value, questions)?,
+            Some((name, _)) => name,
+            None => None,
+        },
+        "polars.when" => match links
             .iter()
             .find(|link| link.entry().id().as_str() == "When.then")
-            .and_then(|link| match link.argument("statement") {
-                Some(Value::Expression(value)) => key_name(value),
-                _ => None,
-            }),
+            .and_then(|link| link.argument("statement"))
+        {
+            Some(Value::Expression(value)) => key_name(value, questions)?,
+            _ => None,
+        },
         _ => None,
-    }
+    })
 }
 
 /// One value a call of `polars.struct` makes a struct of: the name it writes, its class, the fields
@@ -759,32 +784,52 @@ const PARTS_OF_A_LENGTH: [&str; 8] = [
 /// name of the first part it is given, `literal` for one that is a number typed in or is not given.
 /// Where `may_fold` and every part is a number typed in and nothing more, Polars makes a literal
 /// of the call where the values fit, which it names otherwise, so the name is not known.
-fn first_part_name(start: &Call, first: &str, parts: &[&str], may_fold: bool) -> Option<String> {
-    // A part that Polars may fold: a number, or a flag that it reads as one, typed in. A null and
-    // text are no number, so a call that holds one stays a call. A flag is taken for foldable here
-    // and not by `is_folded_into_a_literal`, on purpose: the name is then not known, which only
-    // leaves the rule for repeated names silent, where taking a flag for folded there would refuse
-    // a key that Polars may allow. The two disagree only on the side of saying less.
-    let bare_literal = |value: Option<&Value>| match value {
-        None => true,
-        Some(Value::Expression(part)) => {
-            part.links().is_empty()
-                && matches!(part.start(), Start::Call(call)
-                if call.entry().id().as_str() == "polars.lit"
-                    && (matches!(
-                        call.argument("value"),
-                        Some(Value::Integer(_) | Value::Float(_) | Value::Flag(Some(_)))
-                    ) || is_a_number_of_a_dtype(call)))
-        }
-        Some(_) => false,
-    };
-    if may_fold && parts.iter().all(|part| bare_literal(start.argument(part))) {
-        return None;
+fn first_part_name(
+    start: &Call,
+    first: &str,
+    parts: &[&str],
+    may_fold: bool,
+    questions: QuestionContext<'_>,
+) -> Result<Option<String>, EngineError> {
+    // A flag is taken for foldable here and not by the join-key check. An unknown name only
+    // leaves the duplicate-name check silent, where assuming a fold there can refuse a key.
+    if may_fold
+        && all_parts_fold(start, parts, |call| {
+            Ok(matches!(
+                call.argument("value"),
+                Some(Value::Integer(_) | Value::Float(_) | Value::Flag(Some(_)))
+            ) || is_a_number_of_a_dtype(call, questions)?)
+        })?
+    {
+        return Ok(None);
     }
     match start.argument(first) {
-        Some(Value::Expression(part)) => key_name(part),
-        _ => Some("literal".to_owned()),
+        Some(Value::Expression(part)) => key_name(part, questions),
+        _ => Ok(Some("literal".to_owned())),
     }
+}
+
+/// Checks the typed-in parts in order, stopping where any is a value Polars cannot fold.
+fn all_parts_fold(
+    start: &Call,
+    parts: &[&str],
+    foldable: impl Fn(&Call) -> Result<bool, EngineError>,
+) -> Result<bool, EngineError> {
+    for part in parts {
+        match start.argument(part) {
+            None => {}
+            Some(Value::Expression(part)) if part.links().is_empty() => {
+                let Start::Call(call) = part.start() else {
+                    return Ok(false);
+                };
+                if call.entry().id().as_str() != "polars.lit" || !foldable(call)? {
+                    return Ok(false);
+                }
+            }
+            Some(_) => return Ok(false),
+        }
+    }
+    Ok(true)
 }
 
 /// Whether the literal is a text of a number given no dtype, which Polars reads as the number it
@@ -798,12 +843,15 @@ fn is_a_text_of_a_number(call: &Call) -> bool {
 /// Whether the literal is a number given a dtype of numbers, as the step engine makes it: the value
 /// cast strictly to the dtype, so a float or a text of a number given a dtype of whole numbers is
 /// the whole number it casts to, which Polars folds as it does a number typed in.
-fn is_a_number_of_a_dtype(call: &Call) -> bool {
+fn is_a_number_of_a_dtype(
+    call: &Call,
+    questions: QuestionContext<'_>,
+) -> Result<bool, EngineError> {
     let (Some(value), Some(Value::Dtype(dtype))) = (call.argument("value"), call.argument("dtype"))
     else {
-        return false;
+        return Ok(false);
     };
-    matches!(
+    Ok(matches!(
         dtype.as_dtype(),
         Dtype::Int8
             | Dtype::Int16
@@ -818,40 +866,54 @@ fn is_a_number_of_a_dtype(call: &Call) -> bool {
             | Dtype::Float16
             | Dtype::Float32
             | Dtype::Float64
-    ) && cast_literal(value, dtype).is_some_and(|scalar| !scalar.is_null())
+    ) && cast_literal(value, dtype, questions)?.is_some_and(|scalar| !scalar.is_null()))
 }
 
 /// Casts an authored literal with the execution builder and retains its neutral value.
-fn cast_literal(value: &Value, dtype: &DocumentDtype) -> Option<Scalar> {
-    typed_literal(&value.literal_value()?, dtype).ok()
+fn cast_literal(
+    value: &Value,
+    dtype: &DocumentDtype,
+    questions: QuestionContext<'_>,
+) -> Result<Option<Scalar>, EngineError> {
+    let Some(value) = value.literal_value() else {
+        return Ok(None);
+    };
+    match questions
+        .engine
+        .typed_literal(questions.request, &value, dtype)
+    {
+        Ok(scalar) => Ok(Some(scalar)),
+        Err(QueryError::Rejected(_)) => Ok(None),
+        Err(QueryError::Engine(error)) => Err(error),
+    }
 }
 
 /// Whether Polars folds the call into a literal, which it names by an alias: a moment, with no
 /// zone, or a length of time whose every part is a number typed in, given or left to the number 0.
 /// The values may stop it, which the document does not decide: a month of 13 is no moment, and
 /// Polars then keeps the call and refuses it when the rows run.
-fn is_folded_into_a_literal(start: &Call) -> bool {
+fn is_folded_into_a_literal(
+    start: &Call,
+    questions: QuestionContext<'_>,
+) -> Result<bool, EngineError> {
     let (parts, zoned): (&[&str], bool) = match start.entry().id().as_str() {
         "polars.datetime" => (
             &PARTS_OF_A_MOMENT,
             matches!(start.argument("time_zone"), Some(Value::TimeZone(Some(_)))),
         ),
         "polars.duration" => (&PARTS_OF_A_LENGTH, false),
-        _ => return false,
+        _ => return Ok(false),
     };
-    let a_number = |value: Option<&Value>| match value {
-        None => true,
-        Some(Value::Expression(part)) => {
-            part.links().is_empty()
-                && matches!(part.start(), Start::Call(call)
-                    if call.entry().id().as_str() == "polars.lit"
-                        && (matches!(call.argument("value"), Some(Value::Integer(_) | Value::Float(_)))
-                            || is_a_text_of_a_number(call)
-                            || is_a_number_of_a_dtype(call)))
-        }
-        Some(_) => false,
-    };
-    !zoned && parts.iter().all(|part| a_number(start.argument(part)))
+    if zoned {
+        return Ok(false);
+    }
+    all_parts_fold(start, parts, |call| {
+        Ok(matches!(
+            call.argument("value"),
+            Some(Value::Integer(_) | Value::Float(_))
+        ) || is_a_text_of_a_number(call)
+            || is_a_number_of_a_dtype(call, questions)?)
+    })
 }
 
 /// Why the two bounds of a linear space are of dtypes that have none in common, where both are known:
@@ -1104,19 +1166,22 @@ fn width_after(before: Option<usize>, standing: &Standing) -> Option<usize> {
 
 /// The class a literal has, when its dtype is known without another operand:
 /// one it was given, or text, a flag, or a null, which have one.
-fn literal_class(call: &Call) -> Option<Representative> {
+fn literal_class(
+    call: &Call,
+    questions: QuestionContext<'_>,
+) -> Result<Option<Representative>, EngineError> {
     if let Some(Value::Dtype(dtype)) = call.argument("dtype") {
-        return Representative::of(dtype.as_dtype());
+        return Ok(Representative::of(dtype.as_dtype()));
     }
-    match call.argument("value")? {
-        Value::String(_) => Some(Representative::String),
-        Value::Flag(Some(_)) => Some(Representative::Boolean),
-        Value::Flag(None) => Some(Representative::Null),
+    Ok(match call.argument("value") {
+        Some(Value::String(_)) => Some(Representative::String),
+        Some(Value::Flag(Some(_))) => Some(Representative::Boolean),
+        Some(Value::Flag(None)) => Some(Representative::Null),
         // A number typed without a dtype has the one Polars gives it by itself.
-        Value::Integer(number) => Literal::Integer(*number).class(),
-        Value::Float(number) => Literal::Float(*number).class(),
+        Some(Value::Integer(number)) => Literal::Integer(*number).class(questions)?,
+        Some(Value::Float(number)) => Literal::Float(*number).class(questions)?,
         _ => None,
-    }
+    })
 }
 
 /// What `call` is when it is a number typed without a dtype.
@@ -1148,7 +1213,8 @@ fn open_after(
     receiver: Option<Representative>,
     standing: &Standing,
     values_open: &[bool],
-) -> bool {
+    questions: QuestionContext<'_>,
+) -> Result<bool, EngineError> {
     let entry = link.entry();
     let allowance = standing.verdict().and_then(Verdict::allowance);
     if entry.id().as_str() == "Expr.struct.field"
@@ -1157,17 +1223,17 @@ fn open_after(
             Some(Ending::NotKnown(Unknown::AnOpenNumberInAKey))
         )
     {
-        return true;
+        return Ok(true);
     }
     match entry.id().as_str() {
         "Then.otherwise" | "ChainedThen.otherwise" => {
-            return !values_open.is_empty() && values_open.iter().all(|open| *open);
+            return Ok(!values_open.is_empty() && values_open.iter().all(|open| *open));
         }
-        _ if entry.applies() == Applies::Condition => return false,
+        _ if entry.applies() == Applies::Condition => return Ok(false),
         _ => {}
     }
     if !follows_open {
-        return false;
+        return Ok(false);
     }
     let result = allowance
         .and_then(allowed::Allowance::result)
@@ -1179,11 +1245,11 @@ fn open_after(
     let keeps_the_dtype = match (result, receiver) {
         (Some(given), Some(followed)) => given == followed,
         _ => true,
-    } && gives_back_every_number(entry);
+    } && gives_back_every_number(entry, questions)?;
     let settled_by_a_typed_operand = arguments.iter().any(|(name, operand)| {
         operand_adapts(entry, name) && !(operand.open || operand.loose.is_some())
     });
-    keeps_the_dtype && !settled_by_a_typed_operand
+    Ok(keeps_the_dtype && !settled_by_a_typed_operand)
 }
 
 /// Whether the tables say that `entry`, given nothing, gives back the dtype of each number a number
@@ -1191,7 +1257,10 @@ fn open_after(
 /// open number open, as the absolute value and the largest do, and one that gives a number with a
 /// fraction for a whole number, or for any, as a square root and the mean do, settles it to the dtype
 /// it gives.
-fn gives_back_every_number(entry: &'static Entry) -> bool {
+fn gives_back_every_number(
+    entry: &'static Entry,
+    questions: QuestionContext<'_>,
+) -> Result<bool, EngineError> {
     let mut allowed_for_one = false;
     for class in [
         Representative::Int32,
@@ -1205,14 +1274,16 @@ fn gives_back_every_number(entry: &'static Entry) -> bool {
                 shape: Shape::Many,
             },
         );
-        if let Verdict::Allowed(allowance) = allowed::offer(entry, &place, &Chosen::default()) {
+        if let Verdict::Allowed(allowance) =
+            allowed::offer(entry, &place, &Chosen::default(), questions)?
+        {
             if allowance.result().and_then(allowed::ResultDtype::class) != Some(class) {
-                return false;
+                return Ok(false);
             }
             allowed_for_one = true;
         }
     }
-    allowed_for_one
+    Ok(allowed_for_one)
 }
 
 /// Whether a method takes an operand besides what it follows, which a number
@@ -1414,9 +1485,9 @@ impl Walker<'_> {
 
     /// The checks of a step that groups: the columns it gives are named differently, and a
     /// shortcut that finishes it is asked of the tables for each column it aggregates.
-    fn grouping(&mut self, step: &Step) {
+    fn grouping(&mut self, step: &Step) -> Result<(), EngineError> {
         let Some(finish) = step.links().last() else {
-            return;
+            return Ok(());
         };
         let finish_at = step.links().len() - 1;
         let mut keys = self.items_named(step.call(), &[], "by");
@@ -1486,7 +1557,8 @@ impl Walker<'_> {
             }
             seen.push(name);
         }
-        self.shortcut_columns(finish, finish_at, &keys);
+        self.shortcut_columns(finish, finish_at, &keys)?;
+        Ok(())
     }
 
     /// Asks the tables whether the method a shortcut aggregates every column with may stand in an
@@ -1497,7 +1569,7 @@ impl Walker<'_> {
         finish: &Call,
         finish_at: usize,
         keys: &[(Place, Option<String>)],
-    ) {
+    ) -> Result<(), EngineError> {
         let method = match finish.entry().id().as_str() {
             "LazyGroupBy.sum" => "Expr.sum",
             "LazyGroupBy.mean" => "Expr.mean",
@@ -1511,17 +1583,17 @@ impl Walker<'_> {
             "LazyGroupBy.head" => "Expr.head",
             "LazyGroupBy.tail" => "Expr.tail",
             // The values of each group in a list, and a count, are what any dtype has.
-            _ => return,
+            _ => return Ok(()),
         };
         let Some(entry) = catalog::entry(method) else {
-            return;
+            return Ok(());
         };
         let names: Option<Vec<&str>> = keys.iter().map(|(_, name)| name.as_deref()).collect();
         let Some(names) = names else {
             self.path = vec![Segment::Link(finish_at)];
             self.blind("the names of the keys are not known, so the columns it aggregates are not");
             self.path.clear();
-            return;
+            return Ok(());
         };
         let (words, _) = option_words(finish);
         let options: Vec<(&str, &str)> = words
@@ -1555,28 +1627,31 @@ impl Walker<'_> {
                     shape: Shape::Many,
                 },
             );
-            if let Verdict::Refused(refusal) = allowed::offer(entry, &place, &chosen) {
+            if let Verdict::Refused(refusal) =
+                allowed::offer(entry, &place, &chosen, self.questions)?
+            {
                 self.path = vec![Segment::Link(finish_at)];
                 self.refuse(&refusal, false);
                 self.path.clear();
-                return;
+                return Ok(());
             }
         }
+        Ok(())
     }
 
     /// Asks whether the columns that `drop_nans` is told to look at may each be tested for a NaN,
     /// which is what Polars makes of them: it refuses a column that `is_nan` refuses, such as text,
     /// when the rows run, with that method's words. The tables say which dtypes those are. The
     /// columns it looks at when it is told none are the floating-point ones, which it accepts.
-    fn nan_test_columns(&mut self) {
+    fn nan_test_columns(&mut self) -> Result<(), EngineError> {
         if self.step.entry().id().as_str() != "LazyFrame.drop_nans" {
-            return;
+            return Ok(());
         }
         let Some(Value::Columns(names)) = self.step.argument("subset") else {
-            return;
+            return Ok(());
         };
         let Some(test) = catalog::entry("Expr.is_nan") else {
-            return;
+            return Ok(());
         };
         for name in names {
             let Some(class) = self.source.get(name).and_then(Representative::of) else {
@@ -1589,13 +1664,16 @@ impl Walker<'_> {
                     shape: Shape::Many,
                 },
             );
-            if let Verdict::Refused(refusal) = allowed::offer(test, &place, &Chosen::default()) {
+            if let Verdict::Refused(refusal) =
+                allowed::offer(test, &place, &Chosen::default(), self.questions)?
+            {
                 self.path = vec![Segment::Parameter("subset".to_owned())];
                 self.refuse(&refusal, false);
                 self.path.clear();
-                return;
+                return Ok(());
             }
         }
+        Ok(())
     }
 
     /// Asks whether the table is cut by numbers Polars cannot cut it by: every 0th row, and a slice
@@ -1881,7 +1959,11 @@ impl Walker<'_> {
     /// has, by the parameter that holds it. `values_end` says whether the values
     /// of a condition that `call` is a link of end the predicate: the condition
     /// is all the expression is.
-    fn arguments(&mut self, call: &Call, values_end: bool) -> Vec<(String, Operand)> {
+    fn arguments(
+        &mut self,
+        call: &Call,
+        values_end: bool,
+    ) -> Result<Vec<(String, Operand)>, EngineError> {
         let entry = call.entry().id().as_str();
         let mut found = Vec::new();
         for given in call.arguments() {
@@ -1901,7 +1983,7 @@ impl Walker<'_> {
                 given.parameter(),
                 slot.is_some().then_some(ends),
                 &mut found,
-            );
+            )?;
             // A connected list given to `is_in` is looked up as one list of its values, which is
             // how the run builds it, and not as a collection of their dtype.
             if entry == "Expr.is_in"
@@ -1922,14 +2004,14 @@ impl Walker<'_> {
                     given.parameter(),
                     Some(false),
                     &mut Vec::new(),
-                );
+                )?;
             }
             if slot.is_some() {
                 self.slots.pop();
             }
             self.path.pop();
         }
-        found
+        Ok(found)
     }
 
     fn value(
@@ -1938,23 +2020,23 @@ impl Walker<'_> {
         parameter: &str,
         held: Option<bool>,
         found: &mut Vec<(String, Operand)>,
-    ) {
+    ) -> Result<(), EngineError> {
         match value {
             Value::Expression(expression) => {
-                let operand = self.expression(expression, held);
+                let operand = self.expression(expression, held)?;
                 found.push((parameter.to_owned(), operand));
             }
             Value::Many(items) => {
                 for (at, item) in items.iter().enumerate() {
                     self.path.push(Segment::Item(at));
-                    self.value(item, parameter, held, found);
+                    self.value(item, parameter, held, found)?;
                     self.path.pop();
                 }
             }
             Value::Pairs(pairs) => {
                 for (at, (key, entry)) in pairs.iter().enumerate() {
                     self.path.push(Segment::Key(at));
-                    self.value(key, parameter, held, found);
+                    self.value(key, parameter, held, found)?;
                     self.path.pop();
                     // The name the pair gives what it holds, which an item of a select is written
                     // under.
@@ -1966,13 +2048,14 @@ impl Walker<'_> {
                         _ => None,
                     };
                     self.path.push(Segment::Value(at));
-                    self.value(entry, parameter, held, found);
+                    self.value(entry, parameter, held, found)?;
                     self.path.pop();
                     self.pair_key = None;
                 }
             }
             _ => {}
         }
+        Ok(())
     }
 
     /// Whether a `col` names more than one column, which expands it to an
@@ -2335,20 +2418,24 @@ impl Walker<'_> {
     }
 
     /// The class a start gives, where its arguments decide it.
-    fn start_class(&self, start: &Call) -> Option<Representative> {
-        match start.entry().id().as_str() {
+    fn start_class(&self, start: &Call) -> Result<Option<Representative>, EngineError> {
+        Ok(match start.entry().id().as_str() {
             "polars.col" => self.column_of(start),
-            "polars.lit" => literal_class(start),
+            "polars.lit" => literal_class(start, self.questions)?,
             "polars.element" => self.group_of(),
             // A struct is the class of a struct, whatever fields it is made of.
             "polars.struct" => Some(Representative::Struct),
-            _ => Representative::of(&made_dtype(start)?),
-        }
+            _ => made_dtype(start).as_ref().and_then(Representative::of),
+        })
     }
 
     /// Walks `expression`, which a position holds when `held` says whether it ends
     /// the predicate there, and which is an argument of a call otherwise.
-    fn expression(&mut self, expression: &Expression, held: Option<bool>) -> Operand {
+    fn expression(
+        &mut self,
+        expression: &Expression,
+        held: Option<bool>,
+    ) -> Result<Operand, EngineError> {
         let none_before = self.gave_no_expression;
         let not_known_before = self.not_known.is_some();
         let undecided_before = self.undecided_folds;
@@ -2390,7 +2477,7 @@ impl Walker<'_> {
         match expression.start() {
             Start::Call(start) => {
                 self.path.push(Segment::Start);
-                start_arguments = self.arguments(start, values_end);
+                start_arguments = self.arguments(start, values_end)?;
                 self.path.pop();
             }
             Start::Input(_) | Start::Hole => {}
@@ -2407,7 +2494,7 @@ impl Walker<'_> {
                 fields: Vec::new(),
                 output_name: None,
             });
-            return unsaid;
+            return Ok(unsaid);
         };
         match expression.start() {
             Start::Call(start) => {
@@ -2429,7 +2516,7 @@ impl Walker<'_> {
                 // dtype is known, as for a method: the tables are not asked of one that is not, and
                 // Polars may refuse it for its dtype.
                 let class = self
-                    .start_class(start)
+                    .start_class(start)?
                     .or_else(|| range_class(start, &start_arguments))
                     .filter(|_| {
                         !takes_expressions
@@ -2518,18 +2605,23 @@ impl Walker<'_> {
                 };
                 let mut verdict =
                     match allowed::rule_forbids_a_folded_function_in_a_join_key(context) {
-                        Err(refusal) if is_folded_into_a_literal(start) => {
+                        Err(refusal) if is_folded_into_a_literal(start, self.questions)? => {
                             Verdict::Refused(refusal)
                         }
                         _ => allowed::offer(
                             start.entry(),
                             &OfferPlace::new(context, After::Start),
                             &chosen,
-                        ),
+                            self.questions,
+                        )?,
                     };
                 // A range or a repeat reads each argument it takes as one value, and refuses what
                 // no arguments typed in make a range of.
-                let made = counted_by_arguments.then(|| made_by(start)).flatten();
+                let made = if counted_by_arguments {
+                    made_by(start, self.questions)?
+                } else {
+                    None
+                };
                 if verdict.is_allowed() && counted_by_arguments {
                     let refusal = given_other_than_one_value(start.entry(), &start_arguments)
                         .and_then(|(parameter, given)| {
@@ -2635,7 +2727,7 @@ impl Walker<'_> {
                     count: Count::NotKnown,
                     taken: Taken::default(),
                 };
-                let standing = self.input_start(name, context, &mut cur, &mut last_end);
+                let standing = self.input_start(name, context, &mut cur, &mut last_end)?;
                 calls.push(standing);
             }
         }
@@ -2694,7 +2786,7 @@ impl Walker<'_> {
         // says. A struct is named as the first value it is made of, as the walk found it.
         let mut name: Option<String> = match expression.start() {
             Start::Call(start) if start.entry().id().as_str() == "polars.struct" => start_given,
-            start => start_name(start, expression.links()),
+            start => start_name(start, expression.links(), self.questions)?,
         };
         let mut folds_to_a_repeat = false;
         // Whether a link unnests a struct that has no field: it gives no expression, and what
@@ -2727,7 +2819,7 @@ impl Walker<'_> {
         for (at, link) in expression.links().iter().enumerate() {
             self.path.push(Segment::Link(at));
             let none_before_the_arguments = self.gave_no_expression;
-            let arguments = self.arguments(link, values_end);
+            let arguments = self.arguments(link, values_end)?;
             // A call given what expands to no expression is made as if it were not there, so what
             // it gives is not told, nor is what follows it.
             if self.gave_no_expression > none_before_the_arguments {
@@ -2781,7 +2873,7 @@ impl Walker<'_> {
             // the key is one is for what ends the chain to say: a key that is one value, as the count
             // or the sum of the comparison is, is taken whole. Where the dtype of the column is not
             // known the chain says so, and the walk does not judge the key.
-            match fold_of_a_missing_comparison(expression, at, &cur, &arguments) {
+            match fold_of_a_missing_comparison(expression, at, &cur, &arguments, self.questions)? {
                 Fold::Repeats => folds_to_a_repeat = true,
                 Fold::Undecided => self.undecided_folds += 1,
                 Fold::Kept => {}
@@ -2818,7 +2910,7 @@ impl Walker<'_> {
                     alone: held.is_some(),
                     meets_an_aggregate: expression.links().get(at + 1).is_some_and(is_one_value),
                 },
-            );
+            )?;
             // An aggregate that directly follows the literal that starts the chain is a value
             // Polars settles as it folds the literal, as it settles the number that stands alone
             // as a key. An aggregate after a call that kept the number open keeps it open, as what
@@ -2834,7 +2926,8 @@ impl Walker<'_> {
                 receiver_class,
                 &standing,
                 &values_open,
-            );
+                self.questions,
+            )?;
             unit = unit_after(link, unit, &standing);
             // A field read of an array has the width the field holds.
             width = standing
@@ -3037,7 +3130,7 @@ impl Walker<'_> {
         if gives_no_expression {
             self.gave_no_expression += 1;
             self.blind("an unnest of a struct that has no field gives no expression");
-            return unsaid;
+            return Ok(unsaid);
         }
         let operand = match cur {
             Cur::Value {
@@ -3115,7 +3208,7 @@ impl Walker<'_> {
         {
             self.selected.push((place, operand.shape, operand.count));
         }
-        operand
+        Ok(operand)
     }
 
     /// Asks the tables about a chain that starts from the connected input
@@ -3127,24 +3220,25 @@ impl Walker<'_> {
         context: Context,
         cur: &mut Cur,
         last_end: &mut Option<Ending>,
-    ) -> Standing {
+    ) -> Result<Standing, EngineError> {
         let Some(literal) = self.inputs.start_literal(name) else {
             self.blind(format!(
                 "there is no connected value or list called {name:?}"
             ));
-            return Standing::not_asked();
+            return Ok(Standing::not_asked());
         };
         let Some(class) = literal.class else {
             self.blind(format!(
                 "the dtype of the connected input {name:?} is not one the tables cover"
             ));
-            return Standing::not_asked();
+            return Ok(Standing::not_asked());
         };
         let verdict = allowed::offer_input(
             &OfferPlace::new(context, After::Start),
             class,
             literal.shape,
-        );
+            self.questions,
+        )?;
         match &verdict {
             Verdict::Refused(refusal) => {
                 self.refuse(refusal, false);
@@ -3160,10 +3254,10 @@ impl Walker<'_> {
                 };
             }
         }
-        Standing {
+        Ok(Standing {
             follows: Some(After::Start),
             verdict: Some(verdict),
-        }
+        })
     }
 
     /// Asks whether `link` may stand after what `cur` has, and gives what the
@@ -3176,7 +3270,7 @@ impl Walker<'_> {
         cur: Cur,
         last_end: &mut Option<Ending>,
         around: Around<'_>,
-    ) -> (Cur, Standing) {
+    ) -> Result<(Cur, Standing), EngineError> {
         let Around {
             branches_are_one,
             receiver_loose,
@@ -3216,27 +3310,27 @@ impl Walker<'_> {
             && let Err(refusal) = allowed::rule_forbids_a_window_over_a_widened_value()
         {
             self.refuse(&refusal, false);
-            return (
+            return Ok((
                 Cur::Dead,
                 Standing {
                     follows: None,
                     verdict: Some(Verdict::Refused(refusal)),
                 },
-            );
+            ));
         }
         // Polars cannot extract the length that cuts a value from a number below nothing, whatever
         // the value and its dtype are, so it is said first.
-        if let Some(said) = cut_below_nothing(link)
+        if let Some(said) = cut_below_nothing(link, self.questions)?
             && let Err(refusal) = allowed::rule_forbids_a_range_that_cannot_be_made(&said)
         {
             self.refuse(&refusal, false);
-            return (
+            return Ok((
                 Cur::Dead,
                 Standing {
                     follows: None,
                     verdict: Some(Verdict::Refused(refusal)),
                 },
-            );
+            ));
         }
         // A window takes a value as long as its group. One value that a method took of one value is
         // that of no row of it, where the aggregate of one value is the value of the group, unless
@@ -3257,13 +3351,13 @@ impl Walker<'_> {
             && let Err(refusal) = allowed::rule_forbids_a_window_over_a_count()
         {
             self.refuse(&refusal, false);
-            return (
+            return Ok((
                 Cur::Dead,
                 Standing {
                     follows: None,
                     verdict: Some(Verdict::Refused(refusal)),
                 },
-            );
+            ));
         }
         // A group evaluates what maps a literal, and what replaces the values of one, with kernels
         // that take no values beside it.
@@ -3282,13 +3376,13 @@ impl Walker<'_> {
                 allowed::rule_forbids_a_literal_beside_values_in_a_group(parameter, given)
         {
             self.refuse(&refusal, false);
-            return (
+            return Ok((
                 Cur::Dead,
                 Standing {
                     follows: None,
                     verdict: Some(Verdict::Refused(refusal)),
                 },
-            );
+            ));
         }
         // Moments in two zones that a method is given to compare, subtract, fill or bind by one
         // another have no dtype in common.
@@ -3364,7 +3458,7 @@ impl Walker<'_> {
             (other, _) => other,
         };
         let after = match &cur {
-            Cur::Dead => return (Cur::Dead, Standing::not_asked()),
+            Cur::Dead => return Ok((Cur::Dead, Standing::not_asked())),
             Cur::Value {
                 dtype: None,
                 shape,
@@ -3374,39 +3468,44 @@ impl Walker<'_> {
                 // A number typed without a dtype that the call follows has none beside a date, a
                 // moment, a length of time or a time of day it is given, where no dtype it could
                 // take lets the call stand: Polars refuses it as it refuses it given to them.
-                let refused = receiver_loose.and_then(|number| {
-                    arguments
-                        .iter()
-                        .filter(|(name, operand)| {
-                            operand.loose.is_none()
-                                && receiver_beside(entry, name, number) == Some(Receiver::Adapts)
-                        })
-                        .find_map(|(name, operand)| {
-                            allowed::refused_for_every_receiver_number(
-                                entry,
-                                context,
-                                *shape,
-                                (name.as_str(), operand.dtype?),
-                                number,
-                            )
-                        })
-                });
+                let refused = receiver_loose
+                    .and_then(|number| {
+                        arguments
+                            .iter()
+                            .filter(|(name, operand)| {
+                                operand.loose.is_none()
+                                    && receiver_beside(entry, name, number)
+                                        == Some(Receiver::Adapts)
+                            })
+                            .find_map(|(name, operand)| {
+                                allowed::refused_for_every_receiver_number(
+                                    entry,
+                                    context,
+                                    *shape,
+                                    (name.as_str(), operand.dtype?),
+                                    number,
+                                    self.questions,
+                                )
+                                .transpose()
+                            })
+                    })
+                    .transpose()?;
                 if let Some(refusal) = refused {
                     self.refuse(&refusal, false);
-                    return (
+                    return Ok((
                         Cur::Dead,
                         Standing {
                             follows: None,
                             verdict: Some(Verdict::Refused(refusal)),
                         },
-                    );
+                    ));
                 }
                 self.blind(format!(
                     "the dtype before {} is not known",
                     entry.id().as_str()
                 ));
                 *last_end = None;
-                return (
+                return Ok((
                     Cur::Value {
                         dtype: None,
                         shape: *shape,
@@ -3414,7 +3513,7 @@ impl Walker<'_> {
                         taken: *taken,
                     },
                     Standing::not_asked(),
-                );
+                ));
             }
             Cur::Value {
                 dtype: Some(dtype),
@@ -3590,7 +3689,8 @@ impl Walker<'_> {
                     .named(output_name)
                     .in_zone(zone_name.as_deref())
                     .with_zone_clash(clash_of_zones),
-            );
+                self.questions,
+            )?;
             // A number typed without a dtype that adapts to what the call follows has none beside
             // what is no number, so where no dtype it could take lets the call stand, Polars
             // refuses it whatever the number is.
@@ -3608,9 +3708,14 @@ impl Walker<'_> {
                                 .with_options(&words),
                             name,
                             number,
+                            self.questions,
                         )
-                        .or_else(|| allowed::refused_as_ambiguous(entry, &place, name))
-                    }),
+                        .map(|refusal| {
+                            refusal.or_else(|| allowed::refused_as_ambiguous(entry, &place, name))
+                        })
+                        .transpose()
+                    })
+                    .transpose()?,
                 _ => None,
             };
             let verdict = refused_for_a_number.map_or(verdict, Verdict::Refused);
@@ -3620,7 +3725,7 @@ impl Walker<'_> {
             };
             if let Verdict::Refused(refusal) = &verdict {
                 self.refuse_blind(refusal);
-                return (Cur::Dead, standing);
+                return Ok((Cur::Dead, standing));
             }
             let same = match (&verdict, missing.as_slice()) {
                 (Verdict::Allowed(_), [name]) if only_a_number => allowed::same_for_any_number(
@@ -3630,7 +3735,8 @@ impl Walker<'_> {
                         .with_arguments(&given)
                         .with_options(&words),
                     name,
-                ),
+                    self.questions,
+                )?,
                 _ => None,
             };
             let (dtype, shape) = match same {
@@ -3674,7 +3780,7 @@ impl Walker<'_> {
                 _ => Taken::default(),
             };
             let taken = taken_after(link, receiver_taken, arguments, shape);
-            return (
+            return Ok((
                 Cur::Value {
                     dtype,
                     shape,
@@ -3682,7 +3788,7 @@ impl Walker<'_> {
                     taken,
                 },
                 standing,
-            );
+            ));
         }
         let statement = arguments
             .iter()
@@ -3762,7 +3868,7 @@ impl Walker<'_> {
             Some(dtype) => chosen.giving(dtype),
             None => chosen,
         };
-        let verdict = allowed::offer(entry, &place, &chosen);
+        let verdict = allowed::offer(entry, &place, &chosen, self.questions)?;
         if matches!(
             &verdict,
             Verdict::Allowed(found) if matches!(found.can_end(), Ending::NotKnown(Unknown::AnUnnestAsAKey))
@@ -3776,7 +3882,7 @@ impl Walker<'_> {
         let allowance = match &verdict {
             Verdict::Refused(refusal) => {
                 self.refuse(refusal, false);
-                return (Cur::Dead, standing);
+                return Ok((Cur::Dead, standing));
             }
             Verdict::Allowed(allowance) => allowance,
         };
@@ -3809,13 +3915,13 @@ impl Walker<'_> {
                 && let Err(refusal) = allowed::rule_forbids_arrays_of_other_widths()
             {
                 self.refuse(&refusal, false);
-                return (
+                return Ok((
                     Cur::Dead,
                     Standing {
                         follows: standing.follows,
                         verdict: Some(Verdict::Refused(refusal)),
                     },
-                );
+                ));
             }
         }
         // Polars refuses the rows of a replacement given values of other numbers than it takes,
@@ -3826,13 +3932,13 @@ impl Walker<'_> {
             && let Err(refusal) = allowed::rule_forbids_replacement_values_of_other_numbers()
         {
             self.refuse(&refusal, false);
-            return (
+            return Ok((
                 Cur::Dead,
                 Standing {
                     follows: standing.follows,
                     verdict: Some(Verdict::Refused(refusal)),
                 },
-            );
+            ));
         }
         *last_end = Some(allowance.can_end().clone());
         // How many values the call gives is what the shape of the call and the counts of what it
@@ -3855,13 +3961,13 @@ impl Walker<'_> {
                 refusal
             };
             self.refuse(&refusal, false);
-            return (
+            return Ok((
                 Cur::Dead,
                 Standing {
                     follows: standing.follows,
                     verdict: Some(Verdict::Refused(refusal)),
                 },
-            );
+            ));
         }
         // A parameter that Polars reads as one value is given one: not the rows, not a count, and, where it
         // must be one that Polars can tell is one, not one that a method took of one value.
@@ -3871,13 +3977,13 @@ impl Walker<'_> {
                 allowed::rule_forbids_a_parameter_given_more_than_one_value(parameter, given)
         {
             self.refuse(&refusal, false);
-            return (
+            return Ok((
                 Cur::Dead,
                 Standing {
                     follows: standing.follows,
                     verdict: Some(Verdict::Refused(refusal)),
                 },
-            );
+            ));
         }
         let receiver_taken = match &cur {
             Cur::Value { taken, .. } => *taken,
@@ -3911,17 +4017,18 @@ impl Walker<'_> {
                             refusal
                         };
                         self.refuse(&refusal, false);
-                        return (
+                        return Ok((
                             Cur::Dead,
                             Standing {
                                 follows: standing.follows,
                                 verdict: Some(Verdict::Refused(refusal)),
                             },
-                        );
+                        ));
                     }
                 };
                 if shape != allowance.shape() {
-                    let again = allowed::offer(entry, &place, &chosen.giving_shape(shape));
+                    let again =
+                        allowed::offer(entry, &place, &chosen.giving_shape(shape), self.questions)?;
                     if let Verdict::Allowed(refreshed) = &again {
                         *last_end = Some(refreshed.can_end().clone());
                     }
@@ -3979,13 +4086,13 @@ impl Walker<'_> {
                                     refusal
                                 };
                                 self.refuse(&refusal, false);
-                                return (
+                                return Ok((
                                     Cur::Dead,
                                     Standing {
                                         follows: standing.follows,
                                         verdict: Some(Verdict::Refused(refusal)),
                                     },
-                                );
+                                ));
                             }
                         }
                     }
@@ -4025,13 +4132,13 @@ impl Walker<'_> {
                             && let Err(refusal) = allowed::rule_forbids_arrays_of_other_widths()
                         {
                             self.refuse(&refusal, false);
-                            return (
+                            return Ok((
                                 Cur::Dead,
                                 Standing {
                                     follows: standing.follows,
                                     verdict: Some(Verdict::Refused(refusal)),
                                 },
-                            );
+                            ));
                         }
                         let dtype = if known { unify(&values) } else { None };
                         let (shape, count) = if meeting.0 == Shape::Counted {
@@ -4048,7 +4155,12 @@ impl Walker<'_> {
                         // What the condition gives is not the shape that its last link was offered
                         // with: a count may not end where the rows do.
                         if shape != allowance.shape() {
-                            let again = allowed::offer(entry, &place, &chosen.giving_shape(shape));
+                            let again = allowed::offer(
+                                entry,
+                                &place,
+                                &chosen.giving_shape(shape),
+                                self.questions,
+                            )?;
                             if let Verdict::Allowed(refreshed) = &again {
                                 *last_end = Some(refreshed.can_end().clone());
                             }
@@ -4060,7 +4172,7 @@ impl Walker<'_> {
                         if dtype.is_none() && values.iter().any(|(_, loose)| loose.is_some()) {
                             *last_end = Some(Ending::NotKnown(Unknown::TheResultsDtype));
                         }
-                        return (
+                        return Ok((
                             Cur::Value {
                                 dtype,
                                 shape,
@@ -4068,7 +4180,7 @@ impl Walker<'_> {
                                 taken: taken.if_one(shape),
                             },
                             standing,
-                        );
+                        ));
                     }
                 };
                 // Where a group evaluates it, a condition whose predicates and values are each one
@@ -4082,7 +4194,12 @@ impl Walker<'_> {
                     && meeting.0 != Shape::Counted
                     && allowance.shape() != Shape::One
                 {
-                    let again = allowed::offer(entry, &place, &chosen.giving_shape(Shape::One));
+                    let again = allowed::offer(
+                        entry,
+                        &place,
+                        &chosen.giving_shape(Shape::One),
+                        self.questions,
+                    )?;
                     if let Verdict::Allowed(refreshed) = &again {
                         *last_end = Some(refreshed.can_end().clone());
                     }
@@ -4103,7 +4220,7 @@ impl Walker<'_> {
             }
             _ => Cur::Dead,
         };
-        (next, standing)
+        Ok((next, standing))
     }
 
     /// How many values the call of a method gives, from the count of the value it follows, what it
@@ -4324,29 +4441,42 @@ fn is_met_by_its_dtype(entry: &Entry, name: &str, operand: &Operand) -> bool {
 /// fraction, which Polars refuses as no whole number, whatever its value is. The number is read as
 /// the step engine makes it, so a float or a text given the dtype of whole numbers is the whole
 /// number it casts to.
-fn cut_below_nothing(link: &Call) -> Option<String> {
+fn cut_below_nothing(
+    link: &Call,
+    questions: QuestionContext<'_>,
+) -> Result<Option<String>, EngineError> {
     let parameters: &[&str] = match link.entry().id().as_str() {
         "Expr.head" | "Expr.limit" | "Expr.tail" => &["n"],
         "Expr.slice" => &["offset", "length"],
         "Expr.gather_every" => {
-            return matches!(link.argument("n"), Some(Value::Integer(0))).then(|| {
-                "gather_every needs n above nothing: Polars refuses to take every 0th value"
-                    .to_owned()
-            });
+            return Ok(
+                matches!(link.argument("n"), Some(Value::Integer(0))).then(|| {
+                    "gather_every needs n above nothing: Polars refuses to take every 0th value"
+                        .to_owned()
+                }),
+            );
         }
-        _ => return None,
+        _ => return Ok(None),
     };
-    parameters.iter().find_map(|parameter| {
-        match cut_number(link, parameter)? {
-            CutNumber::Whole(number) if number < 0 && *parameter != "offset" => Some(format!(
-                "values cannot be cut by {parameter} {number}: Polars cannot extract a length below nothing from them"
-            )),
-            CutNumber::Fraction => Some(format!(
-                "values cannot be cut by {parameter} given as a number with a fraction: Polars needs it to be integral"
-            )),
-            CutNumber::Whole(_) => None,
+    for parameter in parameters {
+        let Some(number) = cut_number(link, parameter, questions)? else {
+            continue;
+        };
+        match number {
+            CutNumber::Whole(number) if number < 0 && *parameter != "offset" => {
+                return Ok(Some(format!(
+                    "values cannot be cut by {parameter} {number}: Polars cannot extract a length below nothing from them"
+                )));
+            }
+            CutNumber::Fraction => {
+                return Ok(Some(format!(
+                    "values cannot be cut by {parameter} given as a number with a fraction: Polars needs it to be integral"
+                )));
+            }
+            CutNumber::Whole(_) => {}
         }
-    })
+    }
+    Ok(None)
 }
 
 /// A number typed in that a cut reads.
@@ -4358,27 +4488,32 @@ enum CutNumber {
 }
 
 /// The number the call is given for `parameter` where it is a literal alone, and what it is.
-fn cut_number(link: &Call, parameter: &str) -> Option<CutNumber> {
-    let literal = match link.argument(parameter)? {
-        Value::Integer(number) => return Some(CutNumber::Whole(i128::from(*number))),
-        Value::Expression(expression) if expression.links().is_empty() => {
+fn cut_number(
+    link: &Call,
+    parameter: &str,
+    questions: QuestionContext<'_>,
+) -> Result<Option<CutNumber>, EngineError> {
+    let literal = match link.argument(parameter) {
+        Some(Value::Integer(number)) => return Ok(Some(CutNumber::Whole(i128::from(*number)))),
+        Some(Value::Expression(expression)) if expression.links().is_empty() => {
             match expression.start() {
                 Start::Call(start) if start.entry().id().as_str() == "polars.lit" => start,
-                _ => return None,
+                _ => return Ok(None),
             }
         }
-        _ => return None,
+        _ => return Ok(None),
     };
-    let value = literal.argument("value")?;
-    match (literal.argument("dtype"), value) {
+    let Some(value) = literal.argument("value") else {
+        return Ok(None);
+    };
+    Ok(match (literal.argument("dtype"), value) {
         (None, Value::Integer(number)) => Some(CutNumber::Whole(i128::from(*number))),
         (None, Value::Float(_)) => Some(CutNumber::Fraction),
-        (Some(Value::Dtype(dtype)), value) => {
-            let scalar = cast_literal(value, dtype)?;
-            whole_value(scalar.value()).map(CutNumber::Whole)
-        }
+        (Some(Value::Dtype(dtype)), value) => cast_literal(value, dtype, questions)?
+            .and_then(|scalar| whole_value(scalar.value()))
+            .map(CutNumber::Whole),
         _ => None,
-    }
+    })
 }
 
 /// A whole number the call is given for `parameter`, typed in, where it is one.
@@ -5428,20 +5563,22 @@ enum Typed {
 /// The literal that `call` makes, if it is `lit`. Given a dtype it is what the step engine makes,
 /// which is `typed_literal`: the value cast strictly to the dtype, so a float given a dtype of
 /// whole numbers is a whole number, and a text given a number's dtype is that number.
-fn literal_of(call: &Call) -> Option<Typed> {
+fn literal_of(call: &Call, questions: QuestionContext<'_>) -> Result<Option<Typed>, EngineError> {
     if call.entry().id().as_str() != "polars.lit" {
-        return None;
+        return Ok(None);
     }
-    let value = call.argument("value")?;
-    match call.argument("dtype") {
+    let Some(value) = call.argument("value") else {
+        return Ok(None);
+    };
+    Ok(match call.argument("dtype") {
         None => Some(match value {
             Value::Integer(number) => Typed::UntypedWhole(*number),
             Value::Float(number) => Typed::UntypedFloat(*number),
             _ => Typed::Other,
         }),
         Some(Value::Dtype(dtype)) => {
-            let Some(scalar) = cast_literal(value, dtype) else {
-                return Some(Typed::Other);
+            let Some(scalar) = cast_literal(value, dtype, questions)? else {
+                return Ok(Some(Typed::Other));
             };
             Some(match (scalar.dtype(), scalar.value()) {
                 (Dtype::Float64, ScalarValue::Float64(bits)) => Typed::Float {
@@ -5466,7 +5603,7 @@ fn literal_of(call: &Call) -> Option<Typed> {
             })
         }
         Some(_) => Some(Typed::Other),
-    }
+    })
 }
 
 /// The whole number a cast scalar holds, where it fits in a signed 128-bit integer.
@@ -5571,10 +5708,11 @@ fn fold_of_a_missing_comparison(
     at: usize,
     receiver: &Cur,
     arguments: &[(String, Operand)],
-) -> Fold {
+    questions: QuestionContext<'_>,
+) -> Result<Fold, EngineError> {
     let link = &expression.links()[at];
     if !is_a_comparison_of_missing_values(link) {
-        return Fold::Kept;
+        return Ok(Fold::Kept);
     }
     // What is compared, and the literals it is compared with: the value the chain has come to with
     // the operands of the link, and, where the chain starts from a literal, the operand it is given
@@ -5585,15 +5723,15 @@ fn fold_of_a_missing_comparison(
             .into_iter()
             .filter(|operand| operand.links().is_empty())
             .filter_map(|operand| match operand.start() {
-                Start::Call(call) => literal_of(call),
+                Start::Call(call) => literal_of(call, questions).transpose(),
                 Start::Input(_) | Start::Hole => None,
             })
-            .collect();
+            .collect::<Result<Vec<_>, _>>()?;
         compared.push((*dtype, *shape, literals));
     }
     if at == 0
         && let Start::Call(start) = expression.start()
-        && let Some(literal) = literal_of(start)
+        && let Some(literal) = literal_of(start, questions)?
         && let Some((_, other)) = arguments.iter().find(|(name, _)| name == "other")
     {
         compared.push((other.dtype, other.shape, vec![literal]));
@@ -5607,7 +5745,7 @@ fn fold_of_a_missing_comparison(
             match (dtype, shape) {
                 (Some(dtype), Shape::Many) => {
                     if decides(dtype, literal) {
-                        return Fold::Repeats;
+                        return Ok(Fold::Repeats);
                     }
                 }
                 _ => {
@@ -5623,12 +5761,12 @@ fn fold_of_a_missing_comparison(
     if fold == Fold::Kept
         && at > 0
         && matches!(expression.start(), Start::Call(start)
-            if literal_of(start).is_some_and(is_decided_for_some_dtype))
+            if literal_of(start, questions)?.is_some_and(is_decided_for_some_dtype))
         && follows_the_start(expression, at)
     {
         fold = Fold::Undecided;
     }
-    fold
+    Ok(fold)
 }
 
 /// Whether a dtype holds whole numbers only.

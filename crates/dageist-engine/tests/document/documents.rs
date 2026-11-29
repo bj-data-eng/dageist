@@ -6,6 +6,7 @@
 //! out by hand from its seven rows and from what Polars documents for each
 //! operation, not read from a run.
 
+use crate::support::{RequestContext, questions};
 use dageist_engine::document::polars_types::from_polars_schema;
 use std::path::PathBuf;
 
@@ -112,7 +113,11 @@ fn storyboard() -> Document {
 
 fn run() -> Report {
     storyboard()
-        .run(&inputs(), documents().lazy())
+        .run(
+            &inputs(),
+            documents().lazy(),
+            questions(&RequestContext::local()),
+        )
         .expect("the documents have a schema")
 }
 
@@ -202,6 +207,7 @@ fn rows_through(id: &str, limit: usize) -> DataFrame {
             &documents(),
             &StepId::new(id).expect("an id"),
             limit,
+            questions(&RequestContext::local()),
         )
         .expect("the rows")
 }
@@ -268,7 +274,7 @@ fn the_sample_rows_are_the_instants_the_calendar_works_out() {
 fn the_corpus_runs_its_steps_on_its_own_rows_and_inputs() {
     let steps = storyboard();
     let report = steps
-        .run_on(&inputs(), &documents())
+        .run_on(&inputs(), &documents(), questions(&RequestContext::local()))
         .expect("the documents have a schema");
     assert_eq!(report.steps().len(), 12);
     assert!(
@@ -298,6 +304,7 @@ fn the_corpus_runs_its_steps_on_its_own_rows_and_inputs() {
             &documents(),
             &StepId::new("pivot").expect("an id"),
             100,
+            questions(&RequestContext::local()),
         )
         .expect("the pivot's rows");
     let names: Vec<_> = preview
@@ -585,4 +592,19 @@ fn rows_of_the_pivot_collect_there_and_give_one_row_for_each_key() {
     // A-1002 never reached Pending.
     assert_eq!(whole_numbers(&rows, "Pending"), [Some(2), None]);
     assert_eq!(whole_numbers(&rows, "Complete"), [Some(2), Some(2)]);
+}
+
+#[test]
+fn cancelled_questions_fail_a_document_run_before_it_returns_a_report() {
+    let request = RequestContext::local();
+    request.cancel();
+    let result = storyboard().run_on(
+        &dageist_engine::document::Inputs::default(),
+        &documents(),
+        questions(&request),
+    );
+    let Err(dageist_engine::document::RunError::Engine(error)) = result else {
+        panic!("a cancelled request must fail the document run");
+    };
+    assert!(error.is_cancelled());
 }
