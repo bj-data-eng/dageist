@@ -10,8 +10,10 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use dageist_engine::allowed::Representative;
 use dageist_engine::document::polars_types::from_polars_dtype;
 use dageist_engine::document::{
-    Document, Expression, Outcome, Place, Resolution, RunCause, Segment, Start, Value,
+    Document, Expression, Outcome, Place, Resolution, RowsError, RunCause, RunError, Segment,
+    Start, Value,
 };
+use dageist_engine_fuzz::with_questions;
 use polars::prelude::{DataType, Engine, IntoLazy};
 
 use super::ask_polars::{self, Connected};
@@ -279,7 +281,9 @@ fn run_on_engine(document: &Document, frames: &Frames) -> (Observed, bool) {
     let mut observed = Observed::default();
     let rows_inputs = frames.inputs(false);
     let report = catch_unwind(AssertUnwindSafe(|| {
-        document.run(&rows_inputs, frames.rows.clone().lazy())
+        with_questions(|questions| {
+            document.run(&rows_inputs, frames.rows.clone().lazy(), questions)
+        })
     }));
     let report = match report {
         Err(payload) => {
@@ -291,6 +295,7 @@ fn run_on_engine(document: &Document, frames: &Frames) -> (Observed, bool) {
             });
             return (observed, false);
         }
+        Ok(Err(RunError::Engine(error))) => panic!("the in-process run failed: {error}"),
         Ok(Err(error)) => {
             observed.refusal = Some(Refusal {
                 stage: Stage::Schema,
@@ -326,10 +331,11 @@ fn run_on_engine(document: &Document, frames: &Frames) -> (Observed, bool) {
         (Stage::Empty, frames.inputs(true), &frames.empty),
     ] {
         let collected = catch_unwind(AssertUnwindSafe(|| {
-            document.rows(&inputs, working, &id, 100)
+            with_questions(|questions| document.rows(&inputs, working, &id, 100, questions))
         }));
         let reason = match collected {
             Err(payload) => panic_text(payload.as_ref()),
+            Ok(Err(RowsError::Engine(error))) => panic!("the in-process rows failed: {error}"),
             Ok(Err(error)) => first_line(&error.to_string()),
             Ok(Ok(rows)) => match (stage.clone(), step.schema()) {
                 // The tables count a schema that the rows do not give as a

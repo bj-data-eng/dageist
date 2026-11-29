@@ -6,6 +6,7 @@
 
 use crate::allowed::Place as OfferPlace;
 use crate::catalog::EntryKind;
+use crate::questions::QuestionContext;
 
 use super::super::error::{Place, Position, Segment};
 use super::super::model::{Document, Expression, Start, Value};
@@ -86,16 +87,19 @@ impl Document {
     ///
     /// When the place names no expression, `entry` is not in the catalogue,
     /// `at` is past the end, or the model refuses the result: the call cannot
-    /// be a link, or a link of a condition would stand out of order.
+    /// be a link, or a link of a condition would stand out of order. An
+    /// engine failure while checking the default also prevents the edit.
     pub fn insert_link(
         &self,
         expression: &Place,
         at: usize,
         entry: &str,
         standing: Option<&OfferPlace>,
+        questions: QuestionContext<'_>,
     ) -> Result<Self, EditError> {
         let entry = entry_named(entry, expression)?;
-        let call = link_call(entry, standing, None).map_err(|fault| fault.at(expression))?;
+        let call =
+            link_call(entry, standing, None, questions).map_err(|fault| fault.at(expression))?;
         self.with_expression(expression, expression.path().len(), &|held| {
             let mut links = held.links().to_vec();
             if at > links.len() {
@@ -123,12 +127,14 @@ impl Document {
     /// # Errors
     ///
     /// When the place names no link, `entry` is not in the catalogue, or the
-    /// model refuses the result.
+    /// model refuses the result. An engine failure while checking the default
+    /// also prevents the edit.
     pub fn swap_link(
         &self,
         link: &Place,
         entry: &str,
         standing: Option<&OfferPlace>,
+        questions: QuestionContext<'_>,
     ) -> Result<Self, EditError> {
         let (expression, at) = link_of(link)?;
         let entry = entry_named(entry, link)?;
@@ -137,7 +143,8 @@ impl Document {
                 .links()
                 .get(at)
                 .ok_or_else(|| Fault::beyond(1, EditProblem::Nothing))?;
-            let made = link_call(entry, standing, Some(old)).map_err(|fault| fault.shifted(1))?;
+            let made = link_call(entry, standing, Some(old), questions)
+                .map_err(|fault| fault.shifted(1))?;
             let mut links = held.links().to_vec();
             if let Some(slot) = links.get_mut(at) {
                 *slot = made;
@@ -236,4 +243,76 @@ fn link_of(link: &Place) -> Result<(Place, usize), EditError> {
         expression = expression.then(segment.clone());
     }
     Ok((expression, *at))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::allowed::{After, Context, Outer, Representative, Shape};
+    use crate::catalog::entry;
+    use crate::document::{Call, Step, StepId};
+    use crate::questions::{InProcessQuestions, RequestContext};
+
+    use super::*;
+
+    #[test]
+    fn cancelled_default_questions_prevent_inserting_or_swapping_a_link() {
+        let step = StepId::new("calc").expect("a step name");
+        let select = Call::new(
+            entry("LazyFrame.select").expect("select"),
+            [(
+                "exprs",
+                Value::Many(vec![Value::Expression(
+                    Expression::field("a").expect("a column expression"),
+                )]),
+            )],
+        )
+        .expect("a select call");
+        let document = Document::new(vec![
+            Step::new(step.clone(), select).expect("a select step"),
+        ])
+        .expect("a document");
+        let expression = Place::of_step(0, Some(step))
+            .then(Segment::Parameter("exprs".to_owned()))
+            .then(Segment::Item(0));
+        let standing = OfferPlace::new(
+            Context::step(Outer::Select),
+            After::Value {
+                dtype: Representative::Int64,
+                shape: Shape::Many,
+            },
+        );
+        let request = RequestContext::local();
+        request.cancel();
+        let questions = QuestionContext::new(&InProcessQuestions, &request);
+
+        let error = document
+            .insert_link(&expression, 0, "Expr.shift", Some(&standing), questions)
+            .expect_err("choosing the default needs the engine");
+        assert!(matches!(
+            error.problem(),
+            EditProblem::Engine(error) if error.is_cancelled()
+        ));
+
+        let existing = document
+            .insert_link(&expression, 0, "Expr.abs", Some(&standing), questions)
+            .expect("abs takes no default argument");
+        let error = existing
+            .swap_link(
+                &expression.clone().then(Segment::Link(0)),
+                "Expr.shift",
+                Some(&standing),
+                questions,
+            )
+            .expect_err("the old method has no argument to carry");
+        assert!(matches!(
+            error.problem(),
+            EditProblem::Engine(error) if error.is_cancelled()
+        ));
+
+        assert!(
+            document
+                .insert_link(&expression, 0, "Expr.shift", None, questions)
+                .is_ok()
+        );
+    }
 }

@@ -7,9 +7,10 @@
 //! known; a field whose dtype no class of the tables covers has no class. Where the walk lost the
 //! fields it carries none, and says so, as it does for any dtype it does not know.
 
+use crate::EngineError;
 use crate::catalog::Entry;
 use crate::document::Dtype;
-use crate::questions::pattern_groups;
+use crate::questions::{QueryError, QuestionContext};
 
 use super::dtype::{Representative, ResultDtype, dtype_name};
 use super::offers::Chosen;
@@ -513,24 +514,6 @@ pub(super) fn gives(
                 }
             }
         }
-        "Expr.str.extract_groups" => {
-            let pattern = chosen
-                .patterns
-                .iter()
-                .find(|(name, _)| *name == "pattern")
-                .map(|(_, text)| *text);
-            Ok(match pattern {
-                // The groups of a pattern are fields of text, named as the groups are.
-                Some(text) => Gives::Struct(pattern_groups(text).ok().and_then(|names| {
-                    let fields = names
-                        .into_iter()
-                        .map(|name| Field::of_class(name, Some(Representative::String)))
-                        .collect();
-                    Fields::new(fields).ok()
-                })),
-                None => Gives::Unknown,
-            })
-        }
         "Expr.str.split_exact" => {
             let fields = number(chosen, "n").and_then(|parts| text_fields(parts.saturating_add(1)));
             Ok(Gives::Struct(fields))
@@ -622,6 +605,28 @@ pub(super) fn gives(
                 .map_err(|error| repeated(error.name()))
         }
         _ => Ok(Gives::Nothing),
+    }
+}
+
+/// The fields of a struct made from a pattern's capture groups.
+pub(super) fn pattern_gives(
+    chosen: &Chosen<'_>,
+    questions: QuestionContext<'_>,
+) -> Result<Gives, EngineError> {
+    let Some((_, text)) = chosen.patterns.iter().find(|(name, _)| *name == "pattern") else {
+        return Ok(Gives::Unknown);
+    };
+    match questions.engine.pattern_groups(questions.request, text) {
+        Ok(names) => {
+            let fields = names
+                .into_iter()
+                .map(|name| Field::of_class(name, Some(Representative::String)))
+                .collect();
+            Ok(Gives::Struct(Fields::new(fields).ok()))
+        }
+        // The separate pattern check reports a semantic refusal at its existing place.
+        Err(QueryError::Rejected(_)) => Ok(Gives::Struct(None)),
+        Err(QueryError::Engine(error)) => Err(error),
     }
 }
 

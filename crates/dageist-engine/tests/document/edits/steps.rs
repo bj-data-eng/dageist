@@ -8,7 +8,7 @@ use polars::prelude::*;
 use serde_json::{Value, json};
 
 use super::{assert_steps, hole, inside, parameter, read, refused, select, step_at};
-use crate::support::{call, chain, field, many, named, step};
+use crate::support::{RequestContext, call, chain, field, many, named, questions, step};
 
 fn columns() -> Vec<String> {
     vec!["a".to_owned(), "b".to_owned()]
@@ -126,7 +126,13 @@ fn a_join_with_no_table_to_bring_in_starts_without_one_and_is_refused_when_run()
         })
         .expect("keys");
     let source = df!("a" => [1_i64, 2], "b" => ["x", "y"]).expect("a table");
-    let report = keyed.run(&Inputs::new(), source.lazy()).expect("a report");
+    let report = keyed
+        .run(
+            &Inputs::new(),
+            source.lazy(),
+            questions(&RequestContext::local()),
+        )
+        .expect("a report");
     assert!(
         matches!(report.steps()[0].outcome(), Outcome::Refused(_)),
         "{:?}",
@@ -255,7 +261,11 @@ fn a_step_that_is_added_is_incomplete_where_something_is_still_to_be_picked() {
         .expect("a filter");
     let source = df!("a" => [1_i64, 2], "b" => ["x", "y"]).expect("a table");
     let report = document
-        .run(&Inputs::new(), source.lazy())
+        .run(
+            &Inputs::new(),
+            source.lazy(),
+            questions(&RequestContext::local()),
+        )
         .expect("a report");
     let Outcome::Incomplete { place } = report.steps()[0].outcome() else {
         panic!("incomplete, not {:?}", report.steps()[0].outcome());

@@ -2,6 +2,7 @@
 //! files, and a document run on a scanned table giving the table its last step
 //! gives.
 
+use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
 use std::path::PathBuf;
 
 use dageist_engine::document::{Document, Inputs};
@@ -45,7 +46,13 @@ fn the_corpus_tables_scan_from_their_files_with_their_columns_and_rows() {
 fn a_document_run_on_a_frame_gives_its_last_steps_table_or_nothing_when_a_step_stops() {
     let documents = Frame::scan(&corpus("documents.parquet"), FileFormat::Parquet).unwrap();
     let none = Document::new(Vec::new()).unwrap();
-    let report = none.run_frame(&Inputs::new(), &documents).unwrap();
+    let report = none
+        .run_frame(
+            &Inputs::new(),
+            &documents,
+            QuestionContext::new(&InProcessQuestions, &RequestContext::local()),
+        )
+        .unwrap();
     let output = report.output().unwrap();
     assert_eq!(
         output.columns().unwrap().len(),
@@ -53,6 +60,12 @@ fn a_document_run_on_a_frame_gives_its_last_steps_table_or_nothing_when_a_step_s
     );
     // The corpus's steps join tables these inputs lack, so a step is refused.
     let steps = Document::read(&std::fs::read_to_string(corpus("steps.json")).unwrap()).unwrap();
-    let report = steps.run_frame(&Inputs::new(), &documents).unwrap();
+    let report = steps
+        .run_frame(
+            &Inputs::new(),
+            &documents,
+            QuestionContext::new(&InProcessQuestions, &RequestContext::local()),
+        )
+        .unwrap();
     assert!(report.output().is_none());
 }

@@ -18,6 +18,8 @@ enum EngineErrorSource {
     Polars(PolarsError),
     Io(io::Error),
     Request(String),
+    Cancelled,
+    DeadlineExceeded,
 }
 
 impl EngineError {
@@ -42,6 +44,32 @@ impl EngineError {
         }
     }
 
+    pub(crate) const fn cancelled(context: &'static str) -> Self {
+        Self {
+            context,
+            source: EngineErrorSource::Cancelled,
+        }
+    }
+
+    pub(crate) const fn deadline_exceeded(context: &'static str) -> Self {
+        Self {
+            context,
+            source: EngineErrorSource::DeadlineExceeded,
+        }
+    }
+
+    /// Whether the caller cancelled the operation.
+    #[must_use]
+    pub const fn is_cancelled(&self) -> bool {
+        matches!(self.source, EngineErrorSource::Cancelled)
+    }
+
+    /// Whether the operation reached its deadline.
+    #[must_use]
+    pub const fn is_deadline_exceeded(&self) -> bool {
+        matches!(self.source, EngineErrorSource::DeadlineExceeded)
+    }
+
     /// Returns whether the caller asked for something that does not exist,
     /// such as an unknown column.
     #[must_use]
@@ -56,6 +84,10 @@ impl fmt::Display for EngineError {
             EngineErrorSource::Polars(source) => write!(f, "{}: {source}", self.context),
             EngineErrorSource::Io(source) => write!(f, "{}: {source}", self.context),
             EngineErrorSource::Request(detail) => write!(f, "{}: {detail}", self.context),
+            EngineErrorSource::Cancelled => write!(f, "{}: cancelled", self.context),
+            EngineErrorSource::DeadlineExceeded => {
+                write!(f, "{}: deadline exceeded", self.context)
+            }
         }
     }
 }
@@ -65,7 +97,9 @@ impl Error for EngineError {
         match &self.source {
             EngineErrorSource::Polars(source) => Some(source),
             EngineErrorSource::Io(source) => Some(source),
-            EngineErrorSource::Request(_) => None,
+            EngineErrorSource::Request(_)
+            | EngineErrorSource::Cancelled
+            | EngineErrorSource::DeadlineExceeded => None,
         }
     }
 }

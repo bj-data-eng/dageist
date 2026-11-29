@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use crate::allowed;
+use crate::{EngineError, allowed};
 
 use super::super::error::{Cause, Place, Refusal, Segment};
 use super::super::model::{StepId, Value};
@@ -128,6 +128,8 @@ pub enum EditProblem {
     /// of order, a repeated step identifier, a step nested too deep. The
     /// error's place is where.
     Refused(Cause),
+    /// The engine could not answer a question needed to make the edit.
+    Engine(EngineError),
 }
 
 impl fmt::Display for EditProblem {
@@ -165,6 +167,7 @@ impl fmt::Display for EditProblem {
                 )
             }
             Self::Refused(cause) => cause.fmt(formatter),
+            Self::Engine(error) => error.fmt(formatter),
         }
     }
 }
@@ -173,6 +176,7 @@ impl std::error::Error for EditProblem {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Refused(cause) => Some(cause),
+            Self::Engine(error) => Some(error),
             _ => None,
         }
     }

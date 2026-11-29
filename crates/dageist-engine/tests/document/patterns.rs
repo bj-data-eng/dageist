@@ -7,7 +7,9 @@ use dageist_engine::document::{Document, Outcome, Report, RunCause, Segment, Ste
 use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
-use crate::support::{call, document, field_then, named, pattern, step, text};
+use crate::support::{
+    RequestContext, call, document, field_then, named, pattern, questions, step, text,
+};
 
 /// The one-step document that selects `expression` as the column `out`.
 fn selecting(expression: Value) -> String {
@@ -21,7 +23,7 @@ fn selecting(expression: Value) -> String {
 fn report_of(text: &str) -> Report {
     Document::read(text)
         .expect("a document")
-        .run_on(&inputs(), &documents())
+        .run_on(&inputs(), &documents(), questions(&RequestContext::local()))
         .expect("the documents have a schema")
 }
 
@@ -38,6 +40,7 @@ fn cells(written: &str) -> Vec<Option<String>> {
             &documents(),
             &StepId::new("s").expect("an id"),
             100,
+            questions(&RequestContext::local()),
         )
         .expect("the rows")
         .rows()
@@ -195,7 +198,11 @@ fn a_replacement_of_a_literal_text_by_many_values_runs_and_polars_refuses_it_for
     assert_eq!(report.steps()[0].walk().refusal(), None);
     let no_rows = Document::read(&written)
         .expect("a document")
-        .run_on(&inputs(), &documents().clear())
+        .run_on(
+            &inputs(),
+            &documents().clear(),
+            questions(&RequestContext::local()),
+        )
         .expect("the documents have a schema");
     let StepRows::Failed(error) = no_rows.steps()[0].rows() else {
         panic!("{:?}", no_rows.steps()[0].rows());
@@ -236,7 +243,11 @@ fn a_replacement_of_an_aggregate_by_many_values_is_met_by_each_as_polars_meets_i
     assert_eq!(cells[2].as_deref(), Some("Company Company B"));
     let no_rows = Document::read(&written)
         .expect("a document")
-        .run_on(&inputs(), &documents().clear())
+        .run_on(
+            &inputs(),
+            &documents().clear(),
+            questions(&RequestContext::local()),
+        )
         .expect("the documents have a schema");
     assert!(
         matches!(no_rows.steps()[0].rows(), StepRows::Counted(_)),

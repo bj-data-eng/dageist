@@ -5,6 +5,7 @@
 //! places the engine allows an entry at. A column of every class puts every method at the places
 //! the tables have lines for.
 
+use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
 use std::collections::BTreeSet;
 
 use dageist_engine::allowed::Representative;
@@ -139,9 +140,11 @@ pub(super) fn inputs(other: &BTreeSet<Representative>) -> Inputs {
 /// What the engine says of `document` without running the rows: the walk of every step, and
 /// whether Polars accepts it.
 pub(super) fn report(document: &Document) -> dageist_engine::document::Report {
+    let editor_request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &editor_request);
     let (left, right) = classes_named(document);
     document
-        .run(&inputs(&right), table(&left, column_of).lazy())
+        .run(&inputs(&right), table(&left, column_of).lazy(), questions)
         .expect("the schema of the corpus table is worked out")
 }
 
@@ -149,9 +152,11 @@ pub(super) fn report(document: &Document) -> dageist_engine::document::Report {
 /// columns of the table and each step's, so a table of the whole set of classes would make every
 /// report as long as the set.
 pub(super) fn run(document: &Document) -> RunView {
+    let editor_request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &editor_request);
     let (left, right) = classes_named(document);
     let report = document
-        .run_on(&inputs(&right), &table(&left, column_of))
+        .run_on(&inputs(&right), &table(&left, column_of), questions)
         .expect("the schema of the corpus table is worked out");
     RunView::of_report(&report)
 }

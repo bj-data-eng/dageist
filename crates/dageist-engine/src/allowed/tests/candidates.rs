@@ -2,12 +2,14 @@
 //! literal has is the one Polars gives it, and a candidate fits where the
 //! tables allow its dtype.
 
+use super::local::{default_argument, fit, literal_class};
+
 use polars::prelude::{DataType, IntoLazy, lit};
 
 use crate::allowed::offers::RefusalSource;
 use crate::allowed::{
     After, ArgumentSlot, Candidate, Context, Literal, Outer, Place, Representative, Rule, Shape,
-    Slot, default_argument, fit, option_offers,
+    Slot, option_offers,
 };
 use crate::catalog;
 use crate::document::polars_types::from_polars_dtype;
@@ -56,15 +58,21 @@ fn a_typed_literal_has_the_dtype_polars_gives_it() {
     for (literal, expression) in cases {
         let expected =
             Representative::of(&from_polars_dtype(&polars_dtype(expression))).expect("a class");
-        assert_eq!(literal.class(), Some(expected), "{literal:?}");
+        assert_eq!(literal_class(&literal), Some(expected), "{literal:?}");
     }
     // By hand, from what Polars documents of a number typed without a dtype.
-    assert_eq!(Literal::Integer(1).class(), Some(Representative::Int32));
     assert_eq!(
-        Literal::Integer(3_000_000_000).class(),
+        literal_class(&Literal::Integer(1)),
+        Some(Representative::Int32)
+    );
+    assert_eq!(
+        literal_class(&Literal::Integer(3_000_000_000)),
         Some(Representative::Int64)
     );
-    assert_eq!(Literal::Float(1.5).class(), Some(Representative::Float64));
+    assert_eq!(
+        literal_class(&Literal::Float(1.5)),
+        Some(Representative::Float64)
+    );
 }
 
 #[test]

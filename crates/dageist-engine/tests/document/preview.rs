@@ -7,7 +7,9 @@ use dageist_engine::document::{Document, Preview, RowsError, StepId};
 use serde_json::json;
 
 use crate::documents::{documents, inputs, storyboard_text};
-use crate::support::{call, chain, document, field, field_then, many, named, step, whole};
+use crate::support::{
+    RequestContext, call, chain, document, field, field_then, many, named, questions, step, whole,
+};
 
 fn preview_through(text: &str, id: &str, limit: usize) -> Result<Preview, RowsError> {
     Document::read(text).expect("a document").preview(
@@ -15,6 +17,7 @@ fn preview_through(text: &str, id: &str, limit: usize) -> Result<Preview, RowsEr
         &documents(),
         &StepId::new(id).expect("an id"),
         limit,
+        questions(&RequestContext::local()),
     )
 }
 

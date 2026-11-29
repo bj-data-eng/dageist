@@ -14,6 +14,7 @@
 use dageist_engine::allowed::{self, RefusalSource, Representative};
 use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{Place, Walk, WalkRefusal, WalkedExpression};
+use dageist_engine_fuzz::with_questions;
 
 use super::ask_polars;
 use super::case::{Case, STEP};
@@ -113,11 +114,15 @@ fn walk_of(case: &Case) -> Walk {
     let step = &case.document.steps()[0];
     debug_assert_eq!(step.id().as_str(), STEP);
     let frames = Frames::with_key(case.receiver, case.argument, &case.structs, None);
-    step.walk(
-        0,
-        &from_polars_schema(frames.rows.schema()),
-        &frames.inputs(false),
-    )
+    with_questions(|questions| {
+        step.walk(
+            0,
+            &from_polars_schema(frames.rows.schema()),
+            &frames.inputs(false),
+            questions,
+        )
+    })
+    .expect("the in-process walk")
 }
 
 pub fn predict(case: &Case) -> Prediction {

@@ -7,6 +7,7 @@
 //! same table, which the step document writes, and the common dtypes with the
 //! text worked out by hand from how Polars writes a value.
 
+use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
 use std::fs;
 use std::io::Cursor;
 use std::path::PathBuf;
@@ -201,6 +202,8 @@ fn read_ipc(block: Block) -> DataFrame {
 /// The preview of every row of `frame` as the step document writes it, found
 /// through a step that selects every column.
 fn preview_of(frame: &DataFrame) -> Vec<(String, Vec<Option<String>>)> {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let fields: Vec<String> = frame
         .get_column_names()
         .iter()
@@ -221,6 +224,7 @@ fn preview_of(frame: &DataFrame) -> Vec<(String, Vec<Option<String>>)> {
             frame,
             &StepId::new("all").expect("an id"),
             frame.height(),
+            questions,
         )
         .expect("the preview");
     preview

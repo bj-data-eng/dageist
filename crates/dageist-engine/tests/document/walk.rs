@@ -17,7 +17,9 @@ use dageist_engine::document::{
 use polars::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::{call, chain, document, field, field_then, many, named, step, whole};
+use crate::support::{
+    RequestContext, call, chain, document, field, field_then, many, named, questions, step, whole,
+};
 
 fn source() -> DataFrame {
     df!(
@@ -70,7 +72,14 @@ fn document_of(entry: &str, arguments: Value) -> Document {
 
 fn walk_of(entry: &str, arguments: Value) -> Walk {
     let document = document_of(entry, arguments);
-    document.steps()[0].walk(0, &from_polars_schema(source().schema()), &inputs())
+    document.steps()[0]
+        .walk(
+            0,
+            &from_polars_schema(source().schema()),
+            &inputs(),
+            questions(&RequestContext::local()),
+        )
+        .expect("the in-process engine answers")
 }
 
 /// The expression of `walk` at the way `path` from the step.
@@ -1617,7 +1626,13 @@ fn the_report_gives_each_expression_its_context_and_what_each_link_follows() {
             vec![call("Expr.cum_sum", json!({}))],
         )]) }),
     );
-    let report = document.run(&inputs(), source().lazy()).expect("a report");
+    let report = document
+        .run(
+            &inputs(),
+            source().lazy(),
+            questions(&RequestContext::local()),
+        )
+        .expect("a report");
     let step = &report.steps()[0];
     let found = step
         .expressions()
@@ -1628,7 +1643,14 @@ fn the_report_gives_each_expression_its_context_and_what_each_link_follows() {
     let walk = step.walk();
     assert_eq!(
         walk,
-        &document.steps()[0].walk(0, &from_polars_schema(source().schema()), &inputs())
+        &document.steps()[0]
+            .walk(
+                0,
+                &from_polars_schema(source().schema()),
+                &inputs(),
+                questions(&RequestContext::local())
+            )
+            .expect("the in-process engine answers")
     );
     let select = Context::step(Outer::Select);
     let walked = expression_at(walk, &item("exprs", 0));
@@ -1655,7 +1677,13 @@ fn an_expression_after_a_refused_one_is_walked_all_the_same() {
             field_then("b", vec![call("Expr.is_null", json!({}))]),
         ]) }),
     );
-    let report = document.run(&inputs(), source().lazy()).expect("a report");
+    let report = document
+        .run(
+            &inputs(),
+            source().lazy(),
+            questions(&RequestContext::local()),
+        )
+        .expect("a report");
     let step = &report.steps()[0];
     assert!(step.walk().refusal().is_some());
     let second = expression_at(step.walk(), &item("exprs", 1));
@@ -1955,7 +1983,13 @@ fn and_and_or_given_no_operand_are_refused_after_a_float_as_they_are_with_one() 
                 json!({ "exprs": many(vec![field_then(column, vec![call(id, json!({}))])]) }),
             );
             document.steps()[0]
-                .walk(0, &from_polars_schema(table.schema()), &inputs())
+                .walk(
+                    0,
+                    &from_polars_schema(table.schema()),
+                    &inputs(),
+                    questions(&RequestContext::local()),
+                )
+                .expect("the in-process engine answers")
                 .refusal()
                 .is_some()
         };

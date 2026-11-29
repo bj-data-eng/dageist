@@ -216,6 +216,12 @@ impl ErrorView {
 
 impl From<EngineError> for ErrorView {
     fn from(error: EngineError) -> Self {
+        Self::from(&error)
+    }
+}
+
+impl From<&EngineError> for ErrorView {
+    fn from(error: &EngineError) -> Self {
         Self::new(error.to_string())
     }
 }

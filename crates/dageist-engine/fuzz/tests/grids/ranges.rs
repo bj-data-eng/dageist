@@ -12,6 +12,7 @@ use dageist_engine_fuzz::ask::{self, Connected};
 use dageist_engine_fuzz::doc::{
     call, chain, column as field, column_then as field_then, document, many, step, whole,
 };
+use dageist_engine_fuzz::with_questions;
 use dageist_fuzz::grid::{
     Choices, Grid, Judged, Kind as GridKind, Known, Outcome as GridOutcome, Pattern,
 };
@@ -138,8 +139,7 @@ fn polars_asked(document: &Document, rows: bool) -> (Said, Option<usize>, &'stat
 fn run(entry: &str, arguments: Value) -> Ran {
     let document =
         Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");
-    let report = document
-        .run_on(&inputs(), &frame())
+    let report = with_questions(|questions| document.run_on(&inputs(), &frame(), questions))
         .expect("the table has a schema");
     let (polars, polars_rows, decided_by) = polars_asked(&document, true);
     Ran {
@@ -155,8 +155,7 @@ fn run(entry: &str, arguments: Value) -> Ran {
 fn planned(entry: &str, arguments: Value) -> Ran {
     let document =
         Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");
-    let report = document
-        .run(&inputs(), frame().lazy())
+    let report = with_questions(|questions| document.run(&inputs(), frame().lazy(), questions))
         .expect("the table has a schema");
     let (polars, polars_rows, decided_by) = polars_asked(&document, false);
     Ran {

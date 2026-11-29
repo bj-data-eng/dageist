@@ -10,6 +10,7 @@
 
 use dageist::{Bindings, Session};
 use dageist_engine::document::{Document, InputKind, Inputs, Origin, RowsError, StepId};
+use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
 use dageist_graph::NodeId;
 use serde::Serialize;
 use tauri::State;
@@ -190,13 +191,17 @@ pub(crate) fn inputs_view(inputs: &Inputs) -> Result<Vec<InputView>, ErrorView> 
 /// # Errors
 ///
 /// When the working rows cannot be read or Polars cannot run the document.
-pub fn run_view(document: &Document, bindings: &Bindings) -> Result<RunView, ErrorView> {
+pub fn run_view(
+    document: &Document,
+    bindings: &Bindings,
+    questions: QuestionContext<'_>,
+) -> Result<RunView, ErrorView> {
     let working = bindings
         .start
         .working(WORKING_ROWS)
         .map_err(ErrorView::from)?;
     let report = document
-        .run_on(&bindings.inputs, &working)
+        .run_on(&bindings.inputs, &working, questions)
         .map_err(|error| failed("running the document", error))?;
     Ok(RunView::of_report(&report))
 }
@@ -214,6 +219,8 @@ pub fn rows_view(
     step: &str,
     limit: usize,
 ) -> Result<RowsView, ErrorView> {
+    let editor_request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &editor_request);
     if limit > MAX_PREVIEW_ROWS {
         return Err(ErrorView::of(
             ErrorKind::Limit,
@@ -241,10 +248,13 @@ pub fn rows_view(
             .any(|candidate| candidate.id() == &step)
         && let Some(input) = request.ready(workspace, false)
     {
-        return preview_view(input.preview(document, &Inputs::new(), &step, limit), &step);
+        return preview_view(
+            input.preview(document, &Inputs::new(), &step, limit, questions),
+            &step,
+        );
     }
     let bindings = bindings_of(&session, &node)?;
-    rows_of(document, &bindings, step, limit)
+    rows_of(document, &bindings, step, limit, questions)
 }
 
 /// The rows after the step `step` of `document` run with `bindings`, at most `limit` of them.
@@ -253,6 +263,7 @@ fn rows_of(
     bindings: &Bindings,
     step: &str,
     limit: usize,
+    questions: QuestionContext<'_>,
 ) -> Result<RowsView, ErrorView> {
     let step = StepId::new(step).map_err(|error| {
         ErrorView::of(ErrorKind::NoSuchStep, format!("naming the step: {error}"))
@@ -262,7 +273,7 @@ fn rows_of(
         .working(WORKING_ROWS)
         .map_err(ErrorView::from)?;
     preview_view(
-        document.preview(&bindings.inputs, &working, &step, limit),
+        document.preview(&bindings.inputs, &working, &step, limit, questions),
         &step,
     )
 }
@@ -281,6 +292,7 @@ fn preview_view(
             RowsError::Incomplete(place) if place.step_id() == Some(step) => ErrorKind::Refused,
             RowsError::Incomplete(_) => ErrorKind::NotRun,
             RowsError::Polars(_) => ErrorKind::Failed,
+            RowsError::Engine(error) => return error.into(),
         };
         ErrorView::of(kind, format!("previewing the rows: {error}"))
     })?;

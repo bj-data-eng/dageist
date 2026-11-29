@@ -8,6 +8,7 @@ use dageist_engine::catalog::{self, Applies, Entry, Kind, Shape, StepFrame, Valu
 use dageist_engine::document::{
     Call, Document, EditError, Expression, Place, Segment, Start, Value,
 };
+use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
 
 use super::{json_of, parameter, step_at};
 
@@ -59,6 +60,8 @@ fn a_new_step_of_every_entry_that_starts_one_reads_back_as_itself() {
 
 #[test]
 fn a_link_of_every_method_of_the_catalogue_can_be_added_and_reads_back_as_itself() {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let base = Document::read(
         r#"{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[]}}]}}}}]}"#,
     )
@@ -74,13 +77,13 @@ fn a_link_of_every_method_of_the_catalogue_can_be_added_and_reads_back_as_itself
     for entry in methods {
         let id = entry.id().as_str();
         let added = base
-            .insert_link(&expression, 0, id, None)
+            .insert_link(&expression, 0, id, None, questions)
             .unwrap_or_else(|error| panic!("{id}: {error}"));
         assert_reads_back(&added, id);
         // And swapped for the next, which takes over what it can.
         let link = expression.clone().then(Segment::Link(0));
         let swapped = added
-            .swap_link(&link, "Expr.abs", None)
+            .swap_link(&link, "Expr.abs", None, questions)
             .unwrap_or_else(|error| panic!("{id}: {error}"));
         assert_reads_back(&swapped, id);
     }
@@ -472,6 +475,8 @@ const KINDS: usize = 23;
 /// One edit of the kind `kind`, with what it is made on chosen by `dice`, made on `document`, or
 /// `None` where there was nothing to choose it from.
 fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Attempt> {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let (columns, tables) = (columns(), tables());
     let frame = StepFrame {
         columns: &columns,
@@ -543,7 +548,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             let at = dice.below(len + 1);
             let id = *dice.pick(&methods)?;
             Some(attempt(
-                document.insert_link(&expression, at, id, None),
+                document.insert_link(&expression, at, id, None, questions),
                 move |after| {
                     let mut expected = links_of(&before, &expression);
                     expected.insert(at, id);
@@ -562,7 +567,12 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             let (expression, at, _) = dice.pick(&places.links)?.clone();
             let id = *dice.pick(&methods)?;
             Some(attempt(
-                document.swap_link(&expression.clone().then(Segment::Link(at)), id, None),
+                document.swap_link(
+                    &expression.clone().then(Segment::Link(at)),
+                    id,
+                    None,
+                    questions,
+                ),
                 move |after| {
                     let mut expected = links_of(&before, &expression);
                     expected[at] = id;

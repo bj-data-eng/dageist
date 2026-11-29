@@ -24,6 +24,7 @@ use dageist_engine::document::polars_types::from_polars_dtype;
 use dageist_engine::document::{
     Call, Document, DocumentDtype, Expression, Start, Step, StepId, Value,
 };
+use dageist_engine_fuzz::with_questions;
 use dageist_fuzz::generation::Entropy;
 
 use super::case::{Case, STEP};
@@ -1777,7 +1778,15 @@ impl Gen<'_> {
         } else {
             chosen.giving_many()
         };
-        let verdict = allowed::offer(entry, &OfferPlace::new(context, After::Start), &chosen);
+        let verdict = with_questions(|questions| {
+            allowed::offer(
+                entry,
+                &OfferPlace::new(context, After::Start),
+                &chosen,
+                questions,
+            )
+        })
+        .expect("the in-process offer");
         self.started = Some(match &verdict {
             OfferVerdict::Allowed(allowance) => Some(allowance.shape()),
             OfferVerdict::Refused(_) => None,
@@ -2088,11 +2097,16 @@ impl Gen<'_> {
                 None => alive = false,
             }
         } else {
-            match allowed::offer(
-                start.entry(),
-                &OfferPlace::new(context, After::Start),
-                &Chosen::default(),
-            ) {
+            match with_questions(|questions| {
+                allowed::offer(
+                    start.entry(),
+                    &OfferPlace::new(context, After::Start),
+                    &Chosen::default(),
+                    questions,
+                )
+            })
+            .expect("the in-process offer")
+            {
                 OfferVerdict::Allowed(allowance) => shape = allowance.shape(),
                 OfferVerdict::Refused(_) => alive = false,
             }
@@ -2299,23 +2313,27 @@ impl Gen<'_> {
                 .collect();
             let names = names_of(&call);
             let numbers = numbers_of(&call);
-            let verdict = allowed::offer(
-                chosen,
-                &OfferPlace::new(
-                    context,
-                    After::Value {
-                        dtype: class,
-                        shape,
-                    },
-                ),
-                &Chosen::default()
-                    .with_arguments(&given)
-                    .with_options(&words)
-                    .following_fields(fields)
-                    .with_names(&names)
-                    .with_numbers(&numbers)
-                    .named(output_name),
-            );
+            let verdict = with_questions(|questions| {
+                allowed::offer(
+                    chosen,
+                    &OfferPlace::new(
+                        context,
+                        After::Value {
+                            dtype: class,
+                            shape,
+                        },
+                    ),
+                    &Chosen::default()
+                        .with_arguments(&given)
+                        .with_options(&words)
+                        .following_fields(fields)
+                        .with_names(&names)
+                        .with_numbers(&numbers)
+                        .named(output_name),
+                    questions,
+                )
+            })
+            .expect("the in-process offer");
             match verdict {
                 OfferVerdict::Allowed(allowance) => {
                     let next = allowance.result().and_then(allowed::ResultDtype::class);
@@ -2363,19 +2381,24 @@ impl Gen<'_> {
             .iter()
             .map(|(name, word)| (name.as_str(), word.as_str()))
             .collect();
-        match allowed::offer(
-            chosen,
-            &OfferPlace::new(
-                context,
-                After::Value {
-                    dtype: class,
-                    shape,
-                },
-            ),
-            &Chosen::default()
-                .with_arguments(&given)
-                .with_options(&words),
-        ) {
+        match with_questions(|questions| {
+            allowed::offer(
+                chosen,
+                &OfferPlace::new(
+                    context,
+                    After::Value {
+                        dtype: class,
+                        shape,
+                    },
+                ),
+                &Chosen::default()
+                    .with_arguments(&given)
+                    .with_options(&words),
+                questions,
+            )
+        })
+        .expect("the in-process offer")
+        {
             OfferVerdict::Allowed(allowance) => Some((
                 call,
                 Some((

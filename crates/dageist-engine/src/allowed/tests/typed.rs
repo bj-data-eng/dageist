@@ -2,12 +2,14 @@
 //! a JSON number (RFC 8259), the formats Polars lists for reading a date and the
 //! units it lists for a duration, and Polars run on the same text.
 
+use super::local::read_typed;
+
 use polars::prelude::{
     DataFrame, DataType, Duration, IntoLazy, NamedFrom, PlSmallStr, Series, StrptimeOptions,
     TimeUnit, col, lit,
 };
 
-use crate::allowed::{Literal, Read, Representative, Typed, Unread, read_typed};
+use crate::allowed::{Literal, Read, Representative, Typed, Unread};
 use crate::catalog::ValueType;
 
 /// The readings of `text` typed into `typed`, each by its literal and the name of its dtype, or

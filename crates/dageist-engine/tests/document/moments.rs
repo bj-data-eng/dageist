@@ -8,7 +8,9 @@ use polars::prelude::{DataType, TimeUnit, TimeZone};
 use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
-use crate::support::{call, chain, document, field, field_then, named, step, whole};
+use crate::support::{
+    RequestContext, call, chain, document, field, field_then, named, questions, step, whole,
+};
 
 /// The one-step document that selects `expression` as the column `out`.
 fn selecting(expression: Value) -> String {
@@ -22,7 +24,7 @@ fn selecting(expression: Value) -> String {
 fn report_of(text: &str) -> Report {
     Document::read(text)
         .expect("a document")
-        .run_on(&inputs(), &documents())
+        .run_on(&inputs(), &documents(), questions(&RequestContext::local()))
         .expect("the documents have a schema")
 }
 
@@ -46,6 +48,7 @@ fn cells(written: &str) -> Vec<Option<String>> {
             &documents(),
             &StepId::new("s").expect("an id"),
             100,
+            questions(&RequestContext::local()),
         )
         .expect("the rows")
         .rows()

@@ -323,6 +323,28 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
 }
 
 #[test]
+fn a_date_reading_has_the_dates_display_dtype_and_the_text_literals_fit() {
+    let folder = SampleFolder::new("date-reading");
+    let bridge = bridge(&folder, PORT);
+    let reply = call(
+        &bridge,
+        "read_typed",
+        &json!({
+            "text": "2026-03-10",
+            "typed": { "kind": "value", "type": "date" },
+            "start": [{ "kind": "outer", "name": "select" }]
+        }),
+    );
+    assert_eq!(reply.status, 200);
+    let answer = reply.json();
+    let reading = &answer["readings"][0];
+    assert_eq!(reading["kind"], "read");
+    assert_eq!(reading["dtype"], "Date");
+    assert_eq!(reading["fit"]["kind"], "judged");
+    assert_eq!(reading["fit"]["dtype"], "String");
+}
+
+#[test]
 fn an_unknown_name_in_an_offers_request_is_refused_with_its_kind() {
     let folder = SampleFolder::new("unknown-name");
     let bridge = bridge(&folder, PORT);

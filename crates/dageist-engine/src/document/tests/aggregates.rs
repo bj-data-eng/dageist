@@ -5,9 +5,12 @@
 use crate::allowed::{After, Chosen, Context, Outer, Place, Representative, Shape, offer};
 use crate::catalog;
 use crate::document::walk::ONE_VALUE;
+use crate::questions::{InProcessQuestions, QuestionContext, RequestContext};
 
 #[test]
 fn every_method_the_walk_counts_as_one_value_gives_one_value_in_the_tables() {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     for id in ONE_VALUE {
         let entry = catalog::entry(id).expect("the walk names an entry of the catalogue");
         // A method of text takes text, and the others take a whole number.
@@ -21,7 +24,8 @@ fn every_method_the_walk_counts_as_one_value_gives_one_value_in_the_tables() {
                         shape: Shape::Many,
                     },
                 );
-                offer(entry, &place, &Chosen::default())
+                offer(entry, &place, &Chosen::default(), questions)
+                    .expect("aggregate questions answer")
                     .allowance()
                     .map(|allowance| allowance.shape())
             });
@@ -31,6 +35,8 @@ fn every_method_the_walk_counts_as_one_value_gives_one_value_in_the_tables() {
 
 #[test]
 fn a_method_that_gives_one_value_in_the_tables_is_one_the_walk_counts_so() {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     // The reverse: every aggregate of the catalogue that gives one value for any receiver is in the
     // walk's table, or a join's key would hold it beside a column. `first`, `last` and the others
     // that the catalogue has are the walk's; a method added without being counted is found here.
@@ -57,7 +63,8 @@ fn a_method_that_gives_one_value_in_the_tables_is_one_the_walk_counts_so() {
                         shape: Shape::Many,
                     },
                 );
-                offer(entry, &place, &Chosen::default())
+                offer(entry, &place, &Chosen::default(), questions)
+                    .expect("aggregate questions answer")
                     .allowance()
                     .is_some_and(|allowance| allowance.shape() == Shape::One)
             });

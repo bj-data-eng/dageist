@@ -8,7 +8,9 @@ use polars::lazy::dsl as native;
 use polars::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::{call, chain, document, field, field_then, many, step, whole};
+use crate::support::{
+    RequestContext, call, chain, document, field, field_then, many, questions, step, whole,
+};
 
 fn frame() -> DataFrame {
     let ints = |name: &str| Series::new(name.into(), [4_i64, 5, 6, 7, 1, 2, 3]);
@@ -70,7 +72,7 @@ fn run(entry: &str, arguments: Value) -> Report {
     let document =
         Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");
     document
-        .run_on(&inputs(), &frame())
+        .run_on(&inputs(), &frame(), questions(&RequestContext::local()))
         .expect("the table has a schema")
 }
 
@@ -78,7 +80,11 @@ fn planned(entry: &str, arguments: Value) -> Report {
     let document =
         Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");
     document
-        .run(&inputs(), frame().lazy())
+        .run(
+            &inputs(),
+            frame().lazy(),
+            questions(&RequestContext::local()),
+        )
         .expect("the table has a schema")
 }
 

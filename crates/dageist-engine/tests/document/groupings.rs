@@ -8,7 +8,9 @@ use dageist_engine::document::{
 use polars::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::{call, document, field, field_then, grouping, many, named, step};
+use crate::support::{
+    RequestContext, call, document, field, field_then, grouping, many, named, questions, step,
+};
 
 fn parameter(name: &str) -> Segment {
     Segment::Parameter(name.to_owned())
@@ -49,7 +51,11 @@ fn table() -> DataFrame {
 fn run(steps: Vec<Value>) -> Report {
     Document::read(&document(steps))
         .expect("a document")
-        .run_on(&dageist_engine::document::Inputs::new(), &table())
+        .run_on(
+            &dageist_engine::document::Inputs::new(),
+            &table(),
+            questions(&RequestContext::local()),
+        )
         .expect("the table has a schema")
 }
 
@@ -341,11 +347,14 @@ fn walk_of(then: Vec<Value>) -> dageist_engine::document::Walk {
         then,
     )]))
     .expect("a document");
-    document.steps()[0].walk(
-        0,
-        &from_polars_schema(table().schema()),
-        &dageist_engine::document::Inputs::new(),
-    )
+    document.steps()[0]
+        .walk(
+            0,
+            &from_polars_schema(table().schema()),
+            &dageist_engine::document::Inputs::new(),
+            questions(&RequestContext::local()),
+        )
+        .expect("the in-process engine answers")
 }
 
 #[test]

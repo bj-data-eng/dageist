@@ -3,6 +3,7 @@
 
 use dageist_engine::allowed::{After, Context, Outer, Place as OfferPlace, Representative, Shape};
 use dageist_engine::document::{Cause, EditProblem, Expression, Segment, Start};
+use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
 use serde_json::{Value as Json, json};
 
 use super::{assert_steps, hole, inside, parameter, read, refused};
@@ -146,9 +147,17 @@ fn a_method_is_no_start_of_an_expression() {
 
 #[test]
 fn a_link_added_where_the_tables_allow_polars_default_is_given_it() {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let document = read(vec![select(field("a"))]);
     let edited = document
-        .insert_link(&item(), 0, "Expr.shift", Some(&after_whole_numbers()))
+        .insert_link(
+            &item(),
+            0,
+            "Expr.shift",
+            Some(&after_whole_numbers()),
+            questions,
+        )
         .expect("added");
     // Polars shifts by one row unless it is asked otherwise.
     assert_steps(
@@ -162,8 +171,10 @@ fn a_link_added_where_the_tables_allow_polars_default_is_given_it() {
 
 #[test]
 fn a_link_added_where_nothing_is_known_of_the_place_has_a_hole_for_its_argument() {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let edited = read(vec![select(field("a"))])
-        .insert_link(&item(), 0, "Expr.shift", None)
+        .insert_link(&item(), 0, "Expr.shift", None, questions)
         .expect("added");
     assert_steps(
         &edited,
@@ -176,8 +187,16 @@ fn a_link_added_where_nothing_is_known_of_the_place_has_a_hole_for_its_argument(
 
 #[test]
 fn a_method_that_takes_no_argument_is_added_with_none() {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let edited = read(vec![select(field("a"))])
-        .insert_link(&item(), 0, "Expr.abs", Some(&after_whole_numbers()))
+        .insert_link(
+            &item(),
+            0,
+            "Expr.abs",
+            Some(&after_whole_numbers()),
+            questions,
+        )
         .expect("added");
     assert_steps(
         &edited,
@@ -187,8 +206,10 @@ fn a_method_that_takes_no_argument_is_added_with_none() {
 
 #[test]
 fn a_method_whose_argument_may_be_left_to_polars_is_added_without_it() {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let edited = read(vec![select(field("a"))])
-        .insert_link(&item(), 0, "Expr.str.strip_chars", None)
+        .insert_link(&item(), 0, "Expr.str.strip_chars", None, questions)
         .expect("added");
     // Left out, it trims whitespace.
     assert_steps(
@@ -202,8 +223,10 @@ fn a_method_whose_argument_may_be_left_to_polars_is_added_without_it() {
 
 #[test]
 fn what_a_method_must_be_given_besides_its_argument_starts_as_a_hole_or_is_left_out() {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let edited = read(vec![select(field("a"))])
-        .insert_link(&item(), 0, "Expr.str.replace", None)
+        .insert_link(&item(), 0, "Expr.str.replace", None, questions)
         .expect("added");
     // The pattern is typed in, so there is none yet; what replaces a match is an expression.
     assert_steps(
@@ -217,12 +240,14 @@ fn what_a_method_must_be_given_besides_its_argument_starts_as_a_hole_or_is_left_
 
 #[test]
 fn a_link_is_put_in_the_middle_of_a_chain() {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let document = read(vec![select(field_then(
         "a",
         vec![call("Expr.abs", json!({})), call("Expr.is_null", json!({}))],
     ))]);
     let edited = document
-        .insert_link(&item(), 1, "Expr.shift", None)
+        .insert_link(&item(), 1, "Expr.shift", None, questions)
         .expect("added");
     assert_steps(
         &edited,
@@ -239,6 +264,8 @@ fn a_link_is_put_in_the_middle_of_a_chain() {
 
 #[test]
 fn swapping_a_comparison_keeps_what_it_compares_with() {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let compare = |entry: &str, other: Json| {
         step(
             "calc",
@@ -253,18 +280,20 @@ fn swapping_a_comparison_keeps_what_it_compares_with() {
     );
     let document = read(vec![compare("Expr.gt", whole(3))]);
     let edited = document
-        .swap_link(&place, "Expr.le", None)
+        .swap_link(&place, "Expr.le", None, questions)
         .expect("swapped");
     assert_steps(&edited, vec![compare("Expr.le", whole(3))]);
     // A comparison with nothing picked to compare with starts again.
     let unpicked = read(vec![compare("Expr.gt", hole())])
-        .swap_link(&place, "Expr.lt", None)
+        .swap_link(&place, "Expr.lt", None, questions)
         .expect("swapped");
     assert_steps(&unpicked, vec![compare("Expr.lt", hole())]);
 }
 
 #[test]
 fn swapping_a_method_keeps_the_options_the_new_method_has_too() {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let replacing = |entry: &str, extra: Json| {
         let mut arguments = json!({
             "pattern": { "pattern": "x" },
@@ -281,7 +310,7 @@ fn swapping_a_method_keeps_the_options_the_new_method_has_too() {
         json!({ "n": { "integer": 2 } }),
     )]);
     let edited = document
-        .swap_link(&link(0), "Expr.str.replace_all", None)
+        .swap_link(&link(0), "Expr.str.replace_all", None, questions)
         .expect("swapped");
     // `n` is not a parameter of `replace_all`, so it goes; the others stay.
     assert_steps(&edited, vec![replacing("Expr.str.replace_all", json!({}))]);
@@ -339,9 +368,11 @@ fn a_link_of_a_condition_that_would_stand_out_of_order_is_refused_where_it_would
 
 #[test]
 fn a_method_cannot_come_before_the_then_of_a_condition_it_follows() {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let (start, links) = started_condition();
     let document = read(vec![select(chain(start, links))]);
-    let error = refused(document.insert_link(&item(), 0, "Expr.abs", None));
+    let error = refused(document.insert_link(&item(), 0, "Expr.abs", None, questions));
     assert!(matches!(
         error.problem(),
         EditProblem::Refused(Cause::OutOfOrder {
@@ -398,13 +429,15 @@ fn the_field_a_test_reads_is_the_start_of_its_expression() {
 
 #[test]
 fn swapping_a_method_carries_the_argument_into_the_shape_the_new_method_holds() {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let shifted = read(vec![select(field_then(
         "a",
         vec![call("Expr.shift", json!({ "n": whole(2) }))],
     ))]);
     // `over` takes a list of expressions, so the one expression becomes a list of one.
     let over = shifted
-        .swap_link(&link(0), "Expr.over", None)
+        .swap_link(&link(0), "Expr.over", None, questions)
         .expect("swapped");
     assert_steps(
         &over,
@@ -418,7 +451,7 @@ fn swapping_a_method_carries_the_argument_into_the_shape_the_new_method_holds() 
     );
     // And the first of a list becomes the one expression of a method that takes one.
     let back = over
-        .swap_link(&link(0), "Expr.shift", None)
+        .swap_link(&link(0), "Expr.shift", None, questions)
         .expect("swapped");
     assert_steps(
         &back,
@@ -443,6 +476,8 @@ fn the_start_that_reads_a_field_is_the_start_of_the_expression_that_reads_it() {
 
 #[test]
 fn swapping_a_method_where_the_tables_say_where_it_stands_gives_the_new_method_polars_default() {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let document = read(vec![select(field_then(
         "a",
         vec![call("Expr.abs", json!({}))],
@@ -450,7 +485,12 @@ fn swapping_a_method_where_the_tables_say_where_it_stands_gives_the_new_method_p
     // Nothing is carried from a method that takes no argument, so the new one starts as one added
     // there does: `shift` shifts by one row unless it is asked otherwise.
     let edited = document
-        .swap_link(&link(0), "Expr.shift", Some(&after_whole_numbers()))
+        .swap_link(
+            &link(0),
+            "Expr.shift",
+            Some(&after_whole_numbers()),
+            questions,
+        )
         .expect("swapped");
     assert_steps(
         &edited,
@@ -461,7 +501,7 @@ fn swapping_a_method_where_the_tables_say_where_it_stands_gives_the_new_method_p
     );
     // Where nothing is known of the place, the argument is a hole.
     let unknown = document
-        .swap_link(&link(0), "Expr.shift", None)
+        .swap_link(&link(0), "Expr.shift", None, questions)
         .expect("swapped");
     assert_steps(
         &unknown,

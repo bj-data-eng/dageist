@@ -1,13 +1,15 @@
 //! What the tables and the offers say of the methods of text, against what Polars does when its
 //! own API is called straight, which is the oracle of each test.
 
+use super::local::{fit, offer};
+
 use polars::prelude::{DataType, JoinType, col, lit};
 
 use crate::allowed::dtype::{Inner, Representative};
 use crate::allowed::offers::RefusalSource;
 use crate::allowed::{
     After, ArgumentSlot, Candidate, Chosen, Context, Literal, Outer, Place, Shape, Slot, Stage,
-    Verdict, fit, offer, options,
+    Verdict, options,
 };
 use crate::catalog;
 

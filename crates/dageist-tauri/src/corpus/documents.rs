@@ -9,6 +9,7 @@ use dageist_engine::catalog::{self, Shape as ParameterShape};
 use dageist_engine::document::{
     Call, Document, Expression, Place, Segment, Start, Step, StepId, Value,
 };
+use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
 
 use super::arguments::{settle, with_required};
 use super::source::{ON_COLUMNS, OTHER, column_of, right_column_of};
@@ -175,10 +176,12 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
     let Hosted { document, at } = outer;
     match nested {
         Nested::PartitionBy | Nested::OrderBy => {
+            let request = RequestContext::local();
+            let questions = QuestionContext::new(&InProcessQuestions, &request);
             let (id, parameter) = nested.host();
             let document = with_start(&document, &at, &base);
             let document = document
-                .insert_link(&at, 0, id, None)
+                .insert_link(&at, 0, id, None, questions)
                 .unwrap_or_else(|error| panic!("{context}: over is not added: {error}"));
             let link = at.clone().then(Segment::Link(0));
             let parameter_place = link.then(Segment::Parameter(parameter.to_owned()));
@@ -351,8 +354,10 @@ pub(super) fn with_link(
     standing: &OfferPlace,
     receiver: Representative,
 ) -> Document {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let added = document
-        .insert_link(expression, at, id, Some(standing))
+        .insert_link(expression, at, id, Some(standing), questions)
         .unwrap_or_else(|error| panic!("{id} is not added at {standing:?}: {error}"));
     let link = expression.clone().then(Segment::Link(at));
     let outer = standing.context().outer();

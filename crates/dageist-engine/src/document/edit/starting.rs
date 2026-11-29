@@ -13,6 +13,7 @@ use crate::catalog::{
     self, BuildError, Entry, Kind, Parameter, ParameterDefault, Setting, Shape, StepFrame,
     StepStart,
 };
+use crate::questions::QuestionContext;
 
 use super::super::dtype::DocumentDtype;
 use super::super::error::{Cause, Refusal, Segment};
@@ -279,6 +280,7 @@ pub(super) fn link_call(
     entry: &'static Entry,
     standing: Option<&OfferPlace>,
     from: Option<&Call>,
+    questions: QuestionContext<'_>,
 ) -> Result<Call, Fault> {
     let mut given: Vec<(&'static str, Value)> = Vec::new();
     if let Some(first) = argument_parameter(entry) {
@@ -290,14 +292,20 @@ pub(super) fn link_call(
             .map(|value| in_shape(value.clone(), first.shape()));
         if let Some(value) = carried {
             given.push((first.name(), value));
-        } else if let Some(default) =
-            standing.and_then(|place| allowed::default_argument(entry, place))
-        {
-            let value =
-                Value::Expression(Expression::literal(default.literal()).map_err(Fault::refused)?);
-            given.push((default.parameter(), in_shape(value, first.shape())));
-        } else if allowed::left_out_at_start(entry) != Some(first.name()) {
-            given.push((first.name(), unfilled(first)));
+        } else {
+            let default = standing
+                .map(|place| allowed::default_argument(entry, place, questions))
+                .transpose()
+                .map_err(|error| Fault::here(EditProblem::Engine(error)))?
+                .flatten();
+            if let Some(default) = default {
+                let value = Value::Expression(
+                    Expression::literal(default.literal()).map_err(Fault::refused)?,
+                );
+                given.push((default.parameter(), in_shape(value, first.shape())));
+            } else if allowed::left_out_at_start(entry) != Some(first.name()) {
+                given.push((first.name(), unfilled(first)));
+            }
         }
     }
     if let Some(old) = from {

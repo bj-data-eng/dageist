@@ -9,6 +9,7 @@ use dageist_engine::catalog::{Reason, StepFrame};
 use dageist_engine::document::{
     Cause, Document, Expression, Inputs, Outcome, Place, Segment, Start, StepId, Value,
 };
+use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
 use dageist_text::{Problem, read, write};
 use polars::prelude::{DataFrame, NamedFrom, Series};
 
@@ -36,6 +37,8 @@ fn added(document: &Document, at: usize, entry: &str) -> Document {
 /// made as the step editor makes it: the step added, its new column named, its expression
 /// started from a column, and each method inserted and given its argument.
 fn previous_order() -> Document {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let document = added(
         &Document::new(Vec::new()).expect("no steps"),
         0,
@@ -52,9 +55,9 @@ fn previous_order() -> Document {
         .expect("the column is named")
         .set_start(&expression, Start::field("ordered_at").expect("a column"))
         .expect("the expression starts from a column")
-        .insert_link(&expression, 0, "Expr.shift", None)
+        .insert_link(&expression, 0, "Expr.shift", None, questions)
         .expect("shift is inserted")
-        .insert_link(&expression, 1, "Expr.over", None)
+        .insert_link(&expression, 1, "Expr.over", None, questions)
         .expect("over is inserted");
     document
         .set_argument(
@@ -107,20 +110,26 @@ fn table() -> DataFrame {
 
 #[test]
 fn a_step_read_from_text_runs_and_reports_as_the_same_step_made_in_the_editor() {
+    let request = RequestContext::local();
+    let questions = QuestionContext::new(&InProcessQuestions, &request);
     let made = previous_order();
     let text = "lf.with_columns(previous_order=pl.col(\"ordered_at\").shift(1).over(pl.col(\"customer_id\")))";
     let read = read(text).expect("read");
     let inputs = Inputs::new();
-    let from_text = read.run_on(&inputs, &table()).expect("runs");
-    let from_editor = made.run_on(&inputs, &table()).expect("runs");
+    let from_text = read.run_on(&inputs, &table(), questions).expect("runs");
+    let from_editor = made.run_on(&inputs, &table(), questions).expect("runs");
     assert!(
         matches!(from_text.steps()[0].outcome(), Outcome::Valid { .. }),
         "{from_text:?}"
     );
     assert_eq!(format!("{from_text:?}"), format!("{from_editor:?}"));
     let id = StepId::new("with_columns").expect("a name");
-    let rows_from_text = read.rows(&inputs, &table(), &id, 10).expect("rows");
-    let rows_from_editor = made.rows(&inputs, &table(), &id, 10).expect("rows");
+    let rows_from_text = read
+        .rows(&inputs, &table(), &id, 10, questions)
+        .expect("rows");
+    let rows_from_editor = made
+        .rows(&inputs, &table(), &id, 10, questions)
+        .expect("rows");
     assert_eq!(rows_from_text, rows_from_editor);
     let previous_order = rows_from_text
         .column("previous_order")

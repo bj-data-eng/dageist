@@ -34,6 +34,7 @@ use dageist_engine_fuzz::axes::{self, Does, Param};
 use dageist_engine_fuzz::doc::{call, chain, column, column_then, many, then, whole};
 use dageist_engine_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
 use dageist_engine_fuzz::literals::{self, Literal, Written};
+use dageist_engine_fuzz::with_questions;
 use dageist_engine_fuzz::world::{Column, World};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use serde_json::{Value, json};
@@ -634,7 +635,13 @@ fn not_elementwise() -> Vec<String> {
         .iter()
         .filter(|(_, (entry, _))| {
             matches!(
-                allowed::offer(entry, &place, &Chosen::default()),
+                with_questions(|questions| allowed::offer(
+                    entry,
+                    &place,
+                    &Chosen::default(),
+                    questions
+                ))
+                .expect("the in-process offer"),
                 allowed::Verdict::Refused(_)
             )
         })

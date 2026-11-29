@@ -22,7 +22,8 @@
 //! Some rules are not Polars' to hold, and are named in [`Rule`] and applied
 //! beside the tables. [`offers`] and [`offer`] answer, from the committed
 //! tables embedded in the engine and those rules, whether an entry may stand
-//! at a [`Place`], and give a reason for each refusal, without running Polars.
+//! at a [`Place`], and give a reason for each refusal. Chosen arguments that
+//! require a probe are checked through the engine's question interface.
 //! [`rule_forbids`] answers from the rules alone, [`rule_forbids_a_key_known_not_elementwise`]
 //! for a join's key whose whole expression holds an aggregate beside a column,
 //! or a column compared with a null, and [`rule_forbids_a_repeated_pair_of_key_names`]

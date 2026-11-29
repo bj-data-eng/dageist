@@ -16,7 +16,9 @@ use dageist_engine::document::{
 use polars::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::{call, chain, document, field, field_then, many, step};
+use crate::support::{
+    RequestContext, call, chain, document, field, field_then, many, questions, step,
+};
 
 /// The three rows of a table of the fuzz target: the columns `a`, `b`, `f`, `k`, `g`, `h` and `u`,
 /// named by `names`, and `key`, a column of nulls.
@@ -105,7 +107,13 @@ fn read(step: Value) -> (Document, StepId) {
 fn assert_refused_and_not_collected(step: Value, working: &DataFrame) -> WalkRefusal {
     let (document, id) = read(step);
     let collected = catch_unwind(AssertUnwindSafe(|| {
-        document.rows(&inputs(), working, &id, 100)
+        document.rows(
+            &inputs(),
+            working,
+            &id,
+            100,
+            questions(&RequestContext::local()),
+        )
     }));
     let Ok(collected) = collected else {
         panic!("asking for the rows reached a panic of Polars'");
@@ -113,7 +121,9 @@ fn assert_refused_and_not_collected(step: Value, working: &DataFrame) -> WalkRef
     let Err(RowsError::Refused(refused)) = collected else {
         panic!("the rows of a step the walk refuses are refused: {collected:?}");
     };
-    let ran = catch_unwind(AssertUnwindSafe(|| document.run_on(&inputs(), working)));
+    let ran = catch_unwind(AssertUnwindSafe(|| {
+        document.run_on(&inputs(), working, questions(&RequestContext::local()))
+    }));
     let report = ran
         .unwrap_or_else(|_| panic!("running the document reached a panic of Polars'"))
         .expect("the table has a schema");
@@ -389,7 +399,7 @@ fn a_step_after_one_the_walk_refuses_is_not_run() {
     let read = Document::read(&document(vec![refused, after])).expect("a document");
     let working = working(whole_numbers());
     let report = read
-        .run_on(&inputs(), &working)
+        .run_on(&inputs(), &working, questions(&RequestContext::local()))
         .expect("the table has a schema");
     assert!(matches!(report.steps()[0].outcome(), Outcome::Refused(_)));
     let Outcome::NotRun { blocked_by } = report.steps()[1].outcome() else {

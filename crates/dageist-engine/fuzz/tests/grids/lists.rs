@@ -11,12 +11,13 @@ use dageist_engine::allowed::{
 use dageist_engine::catalog;
 use dageist_engine::document::polars_types::from_polars_dtype;
 use dageist_engine::document::{
-    Document, Inputs, Outcome, Report, Resolution, RunCause, Segment, Step, StepId, StepRows,
+    Document, Inputs, Outcome, Report, Resolution, RowsError, RunCause, RunError, Segment, Step,
+    StepId, StepRows,
 };
 use dageist_engine_fuzz::doc::{
     call, chain, column as field, column_call as col_call, document, many, named, step, whole,
 };
-use dageist_engine_fuzz::{ask as direct, axes, world};
+use dageist_engine_fuzz::{ask as direct, axes, with_questions, world};
 use dageist_fuzz::grid::{self, Choices, Grid, Judged, Known, Pattern};
 use polars::prelude::*;
 use serde_json::{Value, json};
@@ -330,14 +331,14 @@ fn walk_says(report: &Report) -> Said {
 fn empty_says(document: &Document) -> Said {
     let empty = frame().clear();
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let report = document.run_on(&inputs(), &empty)?;
+        let report = with_questions(|questions| document.run_on(&inputs(), &empty, questions))?;
         if stopped_before_polars(&report) {
             let step = &document.steps()[0];
             let connected = direct::Connected::tables(&table);
             let rows = direct::guarded(step, || {
                 direct::collect(step, 0, &empty, connected, usize::MAX)
             });
-            return Ok::<_, PolarsError>(match rows {
+            return Ok::<_, RunError>(match rows {
                 Ok(_) => Said::Accepts,
                 Err(reason) => Said::Refuses(reason),
             });
@@ -345,6 +346,7 @@ fn empty_says(document: &Document) -> Said {
         Ok(polars_says(&report))
     })) {
         Ok(Ok(answer)) => answer,
+        Ok(Err(RunError::Engine(error))) => panic!("the in-process run failed: {error}"),
         Ok(Err(error)) => Said::Refuses(first_line(&error)),
         Err(_) => Said::Refuses("Polars panicked".to_owned()),
     }
@@ -618,18 +620,18 @@ fn ask(case: &Case) -> Result<Found, String> {
         Document::read(&document(vec![value])).map_err(|error| format!("unreadable: {error}"))?;
     // A panic of Polars' is a refusal where the rows run, as the tables count it.
     let (report, panicked) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        document.run_on(&inputs(), frame())
+        with_questions(|questions| document.run_on(&inputs(), frame(), questions))
     })) {
-        Ok(report) => (
-            report.map_err(|error| format!("no schema: {error}"))?,
-            false,
-        ),
+        Ok(report) => (report, false),
         Err(_) => (
-            document
-                .run(&inputs(), frame().clone().lazy())
-                .map_err(|error| format!("no schema: {error}"))?,
+            with_questions(|questions| document.run(&inputs(), frame().clone().lazy(), questions)),
             true,
         ),
+    };
+    let report = match report {
+        Ok(report) => report,
+        Err(RunError::Engine(error)) => panic!("the in-process run failed: {error}"),
+        Err(error) => return Err(format!("no schema: {error}")),
     };
     let walk = walk_says(&report);
     if !panicked && stopped_before_polars(&report) {
@@ -656,16 +658,22 @@ fn ask(case: &Case) -> Result<Found, String> {
     // in class, as Polars gives `std` of a list of text the schema of the text and a float.
     let rows = (polars == Said::Accepts)
         .then(|| {
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                document.rows(
-                    &inputs(),
-                    frame(),
-                    &StepId::new("s").expect("an identifier"),
-                    10,
-                )
-            }))
-            .ok()
-            .and_then(Result::ok)
+            let rows = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                with_questions(|questions| {
+                    document.rows(
+                        &inputs(),
+                        frame(),
+                        &StepId::new("s").expect("an identifier"),
+                        10,
+                        questions,
+                    )
+                })
+            }));
+            match rows {
+                Ok(Ok(rows)) => Some(rows),
+                Ok(Err(RowsError::Engine(error))) => panic!("the in-process rows failed: {error}"),
+                _ => None,
+            }
         })
         .flatten();
     if let (Some(rows), Some(schema)) = (&rows, report.steps()[0].schema())
@@ -1138,14 +1146,18 @@ fn polars_and_walk_say(
     let (value, path) = step_of(Place::Select, column, links);
     let document = Document::read(&document(vec![value])).map_err(|error| error.to_string())?;
     let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        document.run_on(&inputs(), frame())
+        with_questions(|questions| document.run_on(&inputs(), frame(), questions))
     }));
-    let Ok(Ok(report)) = ran else {
-        return Ok((
-            Said::Refuses("Polars panicked".to_owned()),
-            Said::NotKnown,
-            None,
-        ));
+    let report = match ran {
+        Ok(Ok(report)) => report,
+        Ok(Err(RunError::Engine(error))) => panic!("the in-process run failed: {error}"),
+        _ => {
+            return Ok((
+                Said::Refuses("Polars panicked".to_owned()),
+                Said::NotKnown,
+                None,
+            ));
+        }
     };
     let walk = walk_says(&report);
     if stopped_before_polars(&report) {

@@ -1,11 +1,12 @@
 //! Which entries may stand at a place, answered from the committed tables
 //! and the named rules.
 
-use crate::questions::MomentDtype;
 use std::{cell::OnceCell, fmt};
 
+use crate::EngineError;
 use crate::catalog::{self, Applies, DefaultValue, DurationUse, Entry, Kind};
 use crate::document::{Dtype, TimeUnit};
+use crate::questions::{MomentDtype, QueryError, QuestionContext};
 
 use super::adapt::{Loose, could_be_taken_by_a_number};
 use super::context::{Context, Outer};
@@ -1081,11 +1082,20 @@ fn measured_with(entry: &Entry) -> &'static [&'static str] {
 /// is `Boolean`, the rules of how a chain ends carry what the table cannot. A
 /// result whose dtype is not known, which the argument will decide, does not
 /// break a rule that is about a dtype: it is not refused for what is not known.
-#[must_use]
-pub fn offer(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Verdict {
-    match judge(entry, place, chosen) {
-        Ok(allowance) => Verdict::Allowed(allowance),
-        Err(refusal) => Verdict::Refused(refusal),
+///
+/// # Errors
+///
+/// When the engine could not answer a question about the call's chosen arguments.
+pub fn offer(
+    entry: &'static Entry,
+    place: &Place,
+    chosen: &Chosen<'_>,
+    questions: QuestionContext<'_>,
+) -> Result<Verdict, EngineError> {
+    match judge(entry, place, chosen, questions) {
+        Ok(allowance) => Ok(Verdict::Allowed(allowance)),
+        Err(JudgeError::Refused(refusal)) => Ok(Verdict::Refused(refusal)),
+        Err(JudgeError::Engine(error)) => Err(error),
     }
 }
 
@@ -1102,7 +1112,8 @@ pub(crate) fn same_for_any_number(
     place: &Place,
     chosen: &Chosen<'_>,
     parameter: &str,
-) -> Option<(ResultDtype, Shape)> {
+    questions: QuestionContext<'_>,
+) -> Result<Option<(ResultDtype, Shape)>, EngineError> {
     let mut found: Option<(ResultDtype, Shape)> = None;
     for class in Representative::ALL
         .into_iter()
@@ -1110,18 +1121,22 @@ pub(crate) fn same_for_any_number(
     {
         let mut arguments = chosen.arguments.to_vec();
         arguments.push((parameter, class));
-        let Verdict::Allowed(allowance) = offer(entry, place, &chosen.with_arguments(&arguments))
+        let Verdict::Allowed(allowance) =
+            offer(entry, place, &chosen.with_arguments(&arguments), questions)?
         else {
             continue;
         };
-        let (result, shape) = (allowance.result?, allowance.shape);
+        let Some(result) = allowance.result else {
+            return Ok(None);
+        };
+        let shape = allowance.shape;
         match &found {
             None => found = Some((result, shape)),
             Some((first, first_shape)) if *first == result && *first_shape == shape => {}
-            Some(_) => return None,
+            Some(_) => return Ok(None),
         }
     }
-    found
+    Ok(found)
 }
 
 /// Why Polars refuses a call whose argument `parameter` is a number typed without a dtype, where no
@@ -1137,14 +1152,15 @@ pub(crate) fn refused_for_every_number(
     chosen: &Chosen<'_>,
     parameter: &str,
     number: Loose,
-) -> Option<Refusal> {
+    questions: QuestionContext<'_>,
+) -> Result<Option<Refusal>, EngineError> {
     if !follows_a_moment(place) {
-        return None;
+        return Ok(None);
     }
     refused_for_every_dtype(number, |class| {
         let mut arguments = chosen.arguments.to_vec();
         arguments.push((parameter, class));
-        offer(entry, place, &chosen.with_arguments(&arguments))
+        offer(entry, place, &chosen.with_arguments(&arguments), questions)
     })
 }
 
@@ -1160,9 +1176,10 @@ pub(crate) fn refused_for_every_receiver_number(
     shape: Shape,
     argument: (&str, Representative),
     number: Loose,
-) -> Option<Refusal> {
+    questions: QuestionContext<'_>,
+) -> Result<Option<Refusal>, EngineError> {
     if !is_a_moment(argument.1) {
-        return None;
+        return Ok(None);
     }
     refused_for_every_dtype(number, |class| {
         let place = Place::new(
@@ -1176,6 +1193,7 @@ pub(crate) fn refused_for_every_receiver_number(
             entry,
             &place,
             &Chosen::default().with_arguments(&[argument]),
+            questions,
         )
     })
 }
@@ -1186,8 +1204,8 @@ pub(crate) fn refused_for_every_receiver_number(
 /// dtype. `None` where some dtype lets the call stand.
 fn refused_for_every_dtype(
     number: Loose,
-    mut offered: impl FnMut(Representative) -> Verdict,
-) -> Option<Refusal> {
+    mut offered: impl FnMut(Representative) -> Result<Verdict, EngineError>,
+) -> Result<Option<Refusal>, EngineError> {
     let alone = if number.is_whole() {
         Representative::Int64
     } else {
@@ -1198,8 +1216,8 @@ fn refused_for_every_dtype(
         .into_iter()
         .filter(|class| could_be_taken_by_a_number(*class) && number.fits(*class))
     {
-        match offered(class) {
-            Verdict::Allowed(_) => return None,
+        match offered(class)? {
+            Verdict::Allowed(_) => return Ok(None),
             Verdict::Refused(refusal) => refusals.push((class, refusal)),
         }
     }
@@ -1207,13 +1225,13 @@ fn refused_for_every_dtype(
         .iter()
         .any(|(_, refusal)| refusal.source != RefusalSource::Polars(Stage::Schema))
     {
-        return None;
+        return Ok(None);
     }
     let at = refusals
         .iter()
         .position(|(class, _)| *class == alone)
         .unwrap_or(0);
-    refusals.into_iter().nth(at).map(|(_, refusal)| refusal)
+    Ok(refusals.into_iter().nth(at).map(|(_, refusal)| refusal))
 }
 
 /// Whether the dtype is a date, a moment, a length of time or a time of day.
@@ -1258,49 +1276,72 @@ pub(crate) fn refused_as_ambiguous(
     })
 }
 
-fn judge(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Result<Allowance, Refusal> {
+enum JudgeError {
+    Refused(Refusal),
+    Engine(EngineError),
+}
+
+impl From<Refusal> for JudgeError {
+    fn from(refusal: Refusal) -> Self {
+        Self::Refused(refusal)
+    }
+}
+
+impl From<EngineError> for JudgeError {
+    fn from(error: EngineError) -> Self {
+        Self::Engine(error)
+    }
+}
+
+fn judge(
+    entry: &'static Entry,
+    place: &Place,
+    chosen: &Chosen<'_>,
+    questions: QuestionContext<'_>,
+) -> Result<Allowance, JudgeError> {
+    let refuse = |refusal| Err(JudgeError::Refused(refusal));
     let id = entry.id().as_str();
     let tables = Tables::committed();
     // Whether the entry can follow what the expression has.
     match (entry.applies(), place.after) {
         (Applies::Frame, _) => {
-            return Err(Refusal::structure(
+            return refuse(Refusal::structure(
                 "a step stands in the list of steps, not in an expression",
             ));
         }
         (Applies::Grouped, _) => {
-            return Err(Refusal::structure(
+            return refuse(Refusal::structure(
                 "a call of a group by follows the call that groups, not an expression",
             ));
         }
         (Applies::Expression, After::Value { .. }) => {}
         (Applies::Expression, After::Start) => {
-            return Err(Refusal::structure(
+            return refuse(Refusal::structure(
                 "a method needs the value it applies to before it",
             ));
         }
         (Applies::Expression, After::Condition(state)) => {
-            return Err(Refusal::structure(format!(
+            return refuse(Refusal::structure(format!(
                 "a method cannot follow a condition that is at its {}; continue or end the condition first",
                 state.name()
             )));
         }
         (Applies::Function, After::Start) => {}
         (Applies::Function, _) => {
-            return Err(Refusal::structure(
+            return refuse(Refusal::structure(
                 "an expression starts here only once: a start cannot follow a value",
             ));
         }
         (Applies::Condition, after) => match (ConditionState::needed_by(id), after) {
             (None, After::Start) => {}
             (None, _) => {
-                return Err(Refusal::structure(
+                return refuse(Refusal::structure(
                     "`polars.when` starts an expression and follows nothing",
                 ));
             }
             (Some(needed), After::Condition(state)) if needed == state => {}
             (Some(needed), _) => {
-                return Err(Refusal::structure(format!(
+                return refuse(Refusal::structure(format!(
                     "this continues a condition that is at its {}",
                     needed.name()
                 )));
@@ -1310,13 +1351,13 @@ fn judge(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Result<Al
     // A rule that forbids the entry here says so in words of its own, where
     // Polars' reason may be a panic.
     if let Some(rule) = Rule::forbids(id, place.context) {
-        return Err(Refusal::rule(rule));
+        return refuse(Refusal::rule(rule));
     }
     // What Polars panics on is refused before it is asked, in words that say what the element lacks.
     if let After::Value { dtype, .. } = place.after
         && let Some((rule, said)) = Rule::forbids_receiver(id, &dtype.example_dtype())
     {
-        return Err(Refusal::rule_because(rule, &said));
+        return refuse(Refusal::rule_because(rule, &said));
     }
     // What Polars deprecates in an argument is refused before it is asked, in the words of its rule:
     // a collection nested as deeply as the value `is_in` follows.
@@ -1331,7 +1372,7 @@ fn judge(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Result<Al
             if let Some((rule, said)) =
                 Rule::forbids_argument(id, name, &dtype.example_dtype(), &argument.example_dtype())
             {
-                return Err(Refusal::rule_because(rule, &said));
+                return refuse(Refusal::rule_because(rule, &said));
             }
         }
     }
@@ -1340,8 +1381,12 @@ fn judge(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Result<Al
         After::Value { dtype, .. } => Some(dtype),
         _ => None,
     };
-    let struct_gives = fields::gives(entry, receiver_class, chosen)
-        .map_err(|(rule, said)| Refusal::rule_because(rule, &said))?;
+    let struct_gives = if id == "Expr.str.extract_groups" {
+        fields::pattern_gives(chosen, questions)?
+    } else {
+        fields::gives(entry, receiver_class, chosen)
+            .map_err(|(rule, said)| Refusal::rule_because(rule, &said))?
+    };
     // A filter's predicate is one column. The tables measured an unnest on a struct of two fields, so
     // a struct of one, which is one column, is judged as the field it is, and one of none, which
     // Polars expands to no expression, is refused.
@@ -1352,7 +1397,7 @@ fn judge(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Result<Al
         && place.context.nested().is_none()
         && chosen.among_others == 0
     {
-        return Err(Refusal::rule(Rule::OneColumnIsNeeded));
+        return refuse(Refusal::rule(Rule::OneColumnIsNeeded));
     }
     // Arithmetic on a struct is done field by field, each by its own dtype and that of what meets it,
     // and differs for each call: a struct of numbers is added to a number, a field of text refuses
@@ -1379,15 +1424,19 @@ fn judge(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Result<Al
     if struct_arithmetic
         && let Some(said) = fields::arithmetic_refused(entry, receiver_class, chosen)
     {
-        return Err(Refusal::rule_because(
+        return refuse(Refusal::rule_because(
             Rule::StructArithmeticNeedsNumbers,
             &said,
         ));
     }
     // A pattern Polars cannot compile is refused in Polars' words, whatever follows it.
     for (_, text) in chosen.patterns {
-        if let Err(said) = crate::questions::check_pattern(text) {
-            return Err(Refusal::rule_because(Rule::PatternIsValid, &said));
+        match questions.engine.check_pattern(questions.request, text) {
+            Ok(()) => {}
+            Err(QueryError::Rejected(said)) => {
+                return refuse(Refusal::rule_because(Rule::PatternIsValid, &said));
+            }
+            Err(QueryError::Engine(error)) => return Err(JudgeError::Engine(error)),
         }
     }
     let time_zone_policy = OnceCell::new();
@@ -1419,8 +1468,15 @@ fn judge(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Result<Al
             _ => MomentDtype::Unknown,
         };
         for (_, text, using) in chosen.durations {
-            if let Err(said) = crate::questions::check_duration(text, *using, &moment) {
-                return Err(Refusal::rule_because(Rule::DurationIsValid, &said));
+            match questions
+                .engine
+                .check_duration(questions.request, text, *using, &moment)
+            {
+                Ok(()) => {}
+                Err(QueryError::Rejected(said)) => {
+                    return refuse(Refusal::rule_because(Rule::DurationIsValid, &said));
+                }
+                Err(QueryError::Engine(error)) => return Err(JudgeError::Engine(error)),
             }
         }
     }
@@ -1429,12 +1485,12 @@ fn judge(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Result<Al
         if let Some(text) = zone
             && let Err(said) = resolve_zone(text)
         {
-            return Err(Refusal::rule_because(Rule::TimeZoneIsValid, &said));
+            return refuse(Refusal::rule_because(Rule::TimeZoneIsValid, &said));
         }
     }
     // Moments in two zones are no operands of one another, whatever follows.
     if let Some((first, second)) = chosen.zone_clash {
-        return Err(Refusal::rule_because(
+        return refuse(Refusal::rule_because(
             Rule::MomentsShareAZone,
             &format!("{first} and {second}"),
         ));
@@ -1704,7 +1760,7 @@ fn judge(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Result<Al
             })
         })
     {
-        return Err(Refusal::rule_because(
+        return refuse(Refusal::rule_because(
             Rule::FilterPredicateIsBoolean,
             &format!(
                 "the field {:?} is a predicate of the filter and is {}, not Boolean",
@@ -1726,7 +1782,7 @@ fn judge(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Result<Al
         });
     if let Some(cell) = cell {
         match &cell.continues {
-            Outcome::Refused(reason) => return Err(Refusal::polars(reason)),
+            Outcome::Refused(reason) => return refuse(Refusal::polars(reason)),
             Outcome::Allowed(produces) => {
                 if !is_method(entry)
                     && let Some(produces) = produces
@@ -1934,10 +1990,20 @@ fn judge(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Result<Al
 /// count of values of its own, [`Shape::Counted`]: the values of another table, as many as it
 /// has, which are not the rows of the table the expression is read against. `shape` says which;
 /// [`Shape::Many`] makes it as many values as a column has. A place that is not a start refuses it.
-#[must_use]
-pub fn offer_input(place: &Place, dtype: Representative, shape: Shape) -> Verdict {
+///
+/// # Errors
+///
+/// When the engine could not complete a question needed to judge the input.
+pub fn offer_input(
+    place: &Place,
+    dtype: Representative,
+    shape: Shape,
+    questions: QuestionContext<'_>,
+) -> Result<Verdict, EngineError> {
     let Some(literal) = catalog::entry("polars.lit") else {
-        return Verdict::Refused(Refusal::structure("the catalogue has no polars.lit"));
+        return Ok(Verdict::Refused(Refusal::structure(
+            "the catalogue has no polars.lit",
+        )));
     };
     let chosen = Chosen::default().giving(dtype);
     offer(
@@ -1948,6 +2014,7 @@ pub fn offer_input(place: &Place, dtype: Representative, shape: Shape) -> Verdic
             Shape::Counted => chosen.giving_shape(Shape::Counted),
             Shape::One => chosen,
         },
+        questions,
     )
 }
 
@@ -2319,14 +2386,19 @@ pub fn rule_forbids_a_grouped_name_given_twice(name: &str) -> Result<(), Refusal
 ///
 /// Where an entry takes an expression it needs, it is offered when some dtype
 /// of argument fits; [`offer`] answers for the arguments chosen.
-#[must_use]
-pub fn offers(place: &Place) -> Vec<Offer> {
+///
+/// # Errors
+///
+/// When the engine could not complete a question needed to judge an entry.
+pub fn offers(place: &Place, questions: QuestionContext<'_>) -> Result<Vec<Offer>, EngineError> {
     catalog::entries()
         .iter()
         .filter(|entry| !entry.applies().is_of_a_step())
-        .map(|entry| Offer {
-            entry,
-            verdict: offer(entry, place, &Chosen::default()),
+        .map(|entry| {
+            Ok(Offer {
+                entry,
+                verdict: offer(entry, place, &Chosen::default(), questions)?,
+            })
         })
         .collect()
 }

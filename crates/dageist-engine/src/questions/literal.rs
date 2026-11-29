@@ -70,11 +70,6 @@ pub fn literal_dtype(value: &LiteralValue) -> Result<Option<Dtype>, LiteralError
     literal_argument_dtype(literal_argument(value))
 }
 
-/// Classifies a programmatic float candidate, including observed nonfinite values.
-pub(crate) fn float_literal_dtype(value: f64) -> Result<Option<Dtype>, LiteralError> {
-    literal_argument_dtype(Argument::Float(value))
-}
-
 fn literal_argument_dtype(value: Argument) -> Result<Option<Dtype>, LiteralError> {
     crate::startup::ensure();
     let entry = catalog::entry("polars.lit")

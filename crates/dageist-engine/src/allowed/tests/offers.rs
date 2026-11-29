@@ -1,6 +1,8 @@
 //! Offers against Polars' documented behavior, each result confirmed by
 //! running Polars on its own API.
 
+use super::local::{offer, offers};
+
 use polars::prelude::{
     DataType, Expr, IntoLazy, NULL, SortOptions, WindowMapping, col, element, lit,
 };
@@ -10,8 +12,8 @@ use crate::allowed::dtype::ResultDtype;
 use crate::allowed::offers::RefusalSource;
 use crate::allowed::{
     After, Chosen, ConditionState, Context, Ending, Nested, Outer, Place, Position, Representative,
-    Rule, Shape, Stage, Unknown, Verdict, offer, offers, options,
-    rule_forbids_a_key_known_not_elementwise, rule_forbids_a_repeated_pair_of_key_names,
+    Rule, Shape, Stage, Unknown, Verdict, options, rule_forbids_a_key_known_not_elementwise,
+    rule_forbids_a_repeated_pair_of_key_names,
 };
 use crate::catalog;
 use crate::document::polars_types::from_polars_dtype;

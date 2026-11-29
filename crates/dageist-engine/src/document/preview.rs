@@ -2,6 +2,7 @@
 //! so that it formats no value of its own.
 
 use crate::document::polars_types::from_polars_schema;
+use crate::questions::QuestionContext;
 use polars::prelude::{DataFrame, PolarsError};
 
 use super::columns::ColumnDescription;
@@ -61,14 +62,16 @@ impl Document {
     ///
     /// When the document has no such step, a step up to it is refused, or
     /// Polars cannot collect or read the rows.
+    /// An engine question failure returns [`RowsError::Engine`].
     pub fn preview(
         &self,
         inputs: &Inputs,
         working: &DataFrame,
         through: &StepId,
         limit: usize,
+        questions: QuestionContext<'_>,
     ) -> Result<Preview, RowsError> {
-        let rows = self.rows(inputs, working, through, limit)?;
+        let rows = self.rows(inputs, working, through, limit, questions)?;
         Preview::of(&rows).map_err(RowsError::Polars)
     }
 }

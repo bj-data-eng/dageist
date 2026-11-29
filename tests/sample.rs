@@ -122,6 +122,11 @@ fn every_node_of_the_sample_works_out_with_two_sources_of_each_format() {
 
 #[test]
 fn the_chain_of_transforms_gives_each_regions_totals_by_category() {
+    let editor_request = dageist_engine::questions::RequestContext::local();
+    let questions = dageist_engine::questions::QuestionContext::new(
+        &dageist_engine::questions::InProcessQuestions,
+        &editor_request,
+    );
     let (root, session) = opened("chain");
     let workings = session.work_out();
     let summary = named(&session, "Region summary");
@@ -142,6 +147,7 @@ fn the_chain_of_transforms_gives_each_regions_totals_by_category() {
             &lines,
             &StepId::new("by_category").expect("an id"),
             10,
+            questions,
         )
         .expect("the summary");
     let column = |name: &str| rows.column(name).expect("a column of the summary");

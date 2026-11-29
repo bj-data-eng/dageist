@@ -12,7 +12,7 @@ use dageist_engine::document::{
 use polars::prelude::{DataFrame, DataType, IntoLazy, NamedFrom, Series};
 use serde_json::{Value, json};
 
-use crate::support::{document, many, step};
+use crate::support::{RequestContext, document, many, questions, step};
 
 fn table() -> DataFrame {
     DataFrame::new(
@@ -42,7 +42,11 @@ fn one(entry: &str, arguments: Value) -> String {
 fn report(text: &str) -> Report {
     Document::read(text)
         .expect("a document")
-        .run_on(&Inputs::new(), &table())
+        .run_on(
+            &Inputs::new(),
+            &table(),
+            questions(&RequestContext::local()),
+        )
         .expect("the table has a schema")
 }
 
@@ -55,6 +59,7 @@ fn rows_through(text: &str, through: &str) -> Result<Vec<Vec<Option<String>>>, R
             &table(),
             &StepId::new(through).expect("an id"),
             100,
+            questions(&RequestContext::local()),
         )
         .map(|preview| preview.rows().to_vec())
 }
@@ -408,7 +413,11 @@ fn the_step_after_one_that_changes_the_rows_is_given_the_rows_it_kept() {
     assert_eq!(rows_through(&text, "u").expect("rows"), expected);
     let reported = Document::read(&text)
         .expect("a document")
-        .run_on(&Inputs::new(), &table())
+        .run_on(
+            &Inputs::new(),
+            &table(),
+            questions(&RequestContext::local()),
+        )
         .expect("a schema");
     let counted: Vec<(usize, usize)> = reported
         .steps()
@@ -424,7 +433,14 @@ fn the_step_after_one_that_changes_the_rows_is_given_the_rows_it_kept() {
 /// What the tables say of the one step of `text` on the table, before any row is read.
 fn walked(text: &str) -> dageist_engine::document::Walk {
     let document = Document::read(text).expect("a document");
-    document.steps()[0].walk(0, &from_polars_schema(table().schema()), &Inputs::new())
+    document.steps()[0]
+        .walk(
+            0,
+            &from_polars_schema(table().schema()),
+            &Inputs::new(),
+            questions(&RequestContext::local()),
+        )
+        .expect("the in-process engine answers")
 }
 
 #[test]

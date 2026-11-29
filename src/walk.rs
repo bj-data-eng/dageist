@@ -9,6 +9,7 @@
 //! it as a [`Problem`], and the nodes that read it report that it gives
 //! nothing.
 
+use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::Path;
@@ -325,6 +326,8 @@ impl Session {
         worked: &mut Worked,
         stop: &impl Fn() -> bool,
     ) -> Option<()> {
+        let editor_request = RequestContext::local();
+        let questions = QuestionContext::new(&InProcessQuestions, &editor_request);
         let mut bound = Inputs::new();
         for (name, input) in inputs {
             let Some(reference) = &input.from else {
@@ -348,7 +351,7 @@ impl Session {
         let Some((document, _)) = self.document(id) else {
             return Some(());
         };
-        match document.run_frame_until(&bound, frame, stop) {
+        match document.run_frame_until(&bound, frame, stop, questions) {
             Ok(None) => return None,
             Ok(Some(report)) => {
                 match report.output() {

@@ -6,7 +6,10 @@ use dageist_engine::catalog::english;
 use dageist_engine::document::Document;
 use serde_json::{Value, json};
 
-use crate::support::{call, chain, document, field, field_then, many, named, step, text, whole};
+use crate::support::{
+    RequestContext, call, chain, document, field, field_then, many, named, questions, step, text,
+    whole,
+};
 
 fn summary(step_json: Value) -> String {
     let document = Document::read(&document(vec![step_json])).expect("a document");
@@ -229,7 +232,11 @@ fn a_step_report_carries_the_summary_of_its_step() {
     let storyboard =
         Document::read(&crate::documents::storyboard_text()).expect("the corpus's steps");
     let report = storyboard
-        .run_on(&crate::documents::inputs(), &crate::documents::documents())
+        .run_on(
+            &crate::documents::inputs(),
+            &crate::documents::documents(),
+            questions(&RequestContext::local()),
+        )
         .expect("a run");
     for (reported, step) in report.steps().iter().zip(storyboard.steps()) {
         assert_eq!(

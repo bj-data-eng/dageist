@@ -11,7 +11,9 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 
 use crate::documents::{documents, inputs};
-use crate::support::{call, chain, document, field, field_then, many, named, step, whole};
+use crate::support::{
+    RequestContext, call, chain, document, field, field_then, many, named, questions, step, whole,
+};
 
 fn parameter(name: &str) -> Segment {
     Segment::Parameter(name.to_owned())
@@ -20,7 +22,11 @@ fn parameter(name: &str) -> Segment {
 fn run(steps: Vec<Value>) -> Report {
     Document::read(&document(steps))
         .expect("a document")
-        .run(&inputs(), documents().lazy())
+        .run(
+            &inputs(),
+            documents().lazy(),
+            questions(&RequestContext::local()),
+        )
         .expect("the documents have a schema")
 }
 
@@ -441,12 +447,24 @@ fn rows_of_a_refused_step_or_an_unknown_step_are_errors() {
     let id = |text: &str| StepId::new(text).expect("an id");
 
     let rows = document
-        .rows(&inputs(), &working, &id("fine"), 10)
+        .rows(
+            &inputs(),
+            &working,
+            &id("fine"),
+            10,
+            questions(&RequestContext::local()),
+        )
         .expect("rows");
     assert_eq!((rows.height(), rows.width()), (7, 1));
 
     let error = document
-        .rows(&inputs(), &working, &id("bad"), 10)
+        .rows(
+            &inputs(),
+            &working,
+            &id("bad"),
+            10,
+            questions(&RequestContext::local()),
+        )
         .expect_err("refused");
     let RowsError::Refused(refusal) = error else {
         panic!("not refused: {error:?}");
@@ -454,7 +472,13 @@ fn rows_of_a_refused_step_or_an_unknown_step_are_errors() {
     assert_eq!(refusal.place().step_id().map(StepId::as_str), Some("bad"));
 
     let error = document
-        .rows(&inputs(), &working, &id("absent"), 10)
+        .rows(
+            &inputs(),
+            &working,
+            &id("absent"),
+            10,
+            questions(&RequestContext::local()),
+        )
         .expect_err("no step");
     assert!(matches!(error, RowsError::NoSuchStep(missing) if missing.as_str() == "absent"));
 }
@@ -489,11 +513,21 @@ fn a_date_part_of_text_passes_schema_resolution_and_fails_when_rows_are_collecte
     // it nor collects its rows.
     let id = StepId::new("day").expect("an id");
     let report = document
-        .run(&inputs(), documents().lazy())
+        .run(
+            &inputs(),
+            documents().lazy(),
+            questions(&RequestContext::local()),
+        )
         .expect("the documents have a schema");
     assert!(matches!(report.steps()[0].outcome(), Outcome::Refused(_)));
     let error = document
-        .rows(&inputs(), &documents(), &id, 10)
+        .rows(
+            &inputs(),
+            &documents(),
+            &id,
+            10,
+            questions(&RequestContext::local()),
+        )
         .expect_err("the step is refused");
     assert!(matches!(error, RowsError::Refused(_)), "{error}");
 }

@@ -8,7 +8,9 @@ use polars::prelude::IntoLazy;
 use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
-use crate::support::{call, chain, document, field_then, named, step, text};
+use crate::support::{
+    RequestContext, call, chain, document, field_then, named, questions, step, text,
+};
 
 /// The one-step document that selects `expression` as the column `out`.
 fn selecting(expression: Value) -> String {
@@ -22,7 +24,7 @@ fn selecting(expression: Value) -> String {
 fn report_of(text: &str) -> Report {
     Document::read(text)
         .expect("a document")
-        .run_on(&inputs(), &documents())
+        .run_on(&inputs(), &documents(), questions(&RequestContext::local()))
         .expect("the documents have a schema")
 }
 
@@ -39,6 +41,7 @@ fn cells(written: &str) -> Vec<Option<String>> {
             &documents(),
             &StepId::new("s").expect("an id"),
             100,
+            questions(&RequestContext::local()),
         )
         .expect("the rows")
         .rows()
@@ -713,7 +716,11 @@ fn the_values_of_a_condition_and_a_fill_value_are_moments_in_one_zone() {
     let written = selecting(moments_then_all(links));
     let report = Document::read(&written)
         .expect("a document")
-        .run(&inputs(), documents().lazy())
+        .run(
+            &inputs(),
+            documents().lazy(),
+            questions(&RequestContext::local()),
+        )
         .expect("the documents have a schema");
     refused_for_the_zones(&report, "shift", &["Europe/Berlin", "UTC"]);
 }

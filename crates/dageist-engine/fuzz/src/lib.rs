@@ -20,6 +20,8 @@
 
 #![forbid(unsafe_code)]
 
+use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
+
 pub mod ask;
 pub mod axes;
 pub mod doc;
@@ -27,3 +29,9 @@ pub mod judge;
 pub mod literals;
 pub mod places;
 pub mod world;
+
+/// Supplies the production editor's in-process questions for one fuzz operation.
+pub fn with_questions<T>(run: impl FnOnce(QuestionContext<'_>) -> T) -> T {
+    let request = RequestContext::local();
+    run(QuestionContext::new(&InProcessQuestions, &request))
+}

@@ -16,7 +16,7 @@ pub dageist_engine::allowed::Candidate::Input::dtype: dageist_engine::allowed::R
 pub dageist_engine::allowed::Candidate::Input::shape: dageist_engine::allowed::Shape
 pub dageist_engine::allowed::Candidate::Literal(dageist_engine::allowed::Literal)
 impl dageist_engine::allowed::Candidate
-pub fn dageist_engine::allowed::Candidate::class(&self) -> core::option::Option<dageist_engine::allowed::Representative>
+pub fn dageist_engine::allowed::Candidate::class(&self, questions: dageist_engine::questions::QuestionContext<'_>) -> core::result::Result<core::option::Option<dageist_engine::allowed::Representative>, dageist_engine::EngineError>
 pub enum dageist_engine::allowed::ConditionState
 pub dageist_engine::allowed::ConditionState::ChainedThen
 pub dageist_engine::allowed::ConditionState::ChainedWhen
@@ -73,7 +73,7 @@ pub dageist_engine::allowed::Literal::Float(f64)
 pub dageist_engine::allowed::Literal::Integer(i64)
 pub dageist_engine::allowed::Literal::String(alloc::string::String)
 impl dageist_engine::allowed::Literal
-pub fn dageist_engine::allowed::Literal::class(&self) -> core::option::Option<dageist_engine::allowed::Representative>
+pub fn dageist_engine::allowed::Literal::class(&self, questions: dageist_engine::questions::QuestionContext<'_>) -> core::result::Result<core::option::Option<dageist_engine::allowed::Representative>, dageist_engine::EngineError>
 pub fn dageist_engine::allowed::Literal::shown(&self) -> alloc::string::String
 pub enum dageist_engine::allowed::Nested
 pub dageist_engine::allowed::Nested::ConditionPredicate
@@ -392,16 +392,16 @@ impl<'a> dageist_engine::allowed::Slot<'a>
 pub const fn dageist_engine::allowed::Slot<'a>::new(context: core::option::Option<dageist_engine::allowed::Context>, argument: core::option::Option<dageist_engine::allowed::ArgumentSlot<'a>>) -> core::option::Option<Self>
 pub const dageist_engine::allowed::LARGEST_WHOLE_NUMBER: i64
 pub fn dageist_engine::allowed::argument_dtypes(entry: &dageist_engine::catalog::Entry, parameter: &str, receiver: dageist_engine::allowed::Representative) -> alloc::vec::Vec<(dageist_engine::allowed::Representative, dageist_engine::allowed::Outcome)>
-pub fn dageist_engine::allowed::default_argument(entry: &'static dageist_engine::catalog::Entry, place: &dageist_engine::allowed::Place) -> core::option::Option<dageist_engine::allowed::DefaultArgument>
+pub fn dageist_engine::allowed::default_argument(entry: &'static dageist_engine::catalog::Entry, place: &dageist_engine::allowed::Place, questions: dageist_engine::questions::QuestionContext<'_>) -> core::result::Result<core::option::Option<dageist_engine::allowed::DefaultArgument>, dageist_engine::EngineError>
 pub fn dageist_engine::allowed::dtype_name(dtype: &dageist_engine::document::Dtype) -> alloc::string::String
-pub fn dageist_engine::allowed::fit(candidate: &dageist_engine::allowed::Candidate, slot: &dageist_engine::allowed::Slot<'_>) -> core::option::Option<dageist_engine::allowed::Fit>
+pub fn dageist_engine::allowed::fit(candidate: &dageist_engine::allowed::Candidate, slot: &dageist_engine::allowed::Slot<'_>, questions: dageist_engine::questions::QuestionContext<'_>) -> core::result::Result<core::option::Option<dageist_engine::allowed::Fit>, dageist_engine::EngineError>
 pub fn dageist_engine::allowed::left_out_at_start(entry: &'static dageist_engine::catalog::Entry) -> core::option::Option<&'static str>
-pub fn dageist_engine::allowed::offer(entry: &'static dageist_engine::catalog::Entry, place: &dageist_engine::allowed::Place, chosen: &dageist_engine::allowed::Chosen<'_>) -> dageist_engine::allowed::Verdict
-pub fn dageist_engine::allowed::offer_input(place: &dageist_engine::allowed::Place, dtype: dageist_engine::allowed::Representative, shape: dageist_engine::allowed::Shape) -> dageist_engine::allowed::Verdict
-pub fn dageist_engine::allowed::offers(place: &dageist_engine::allowed::Place) -> alloc::vec::Vec<dageist_engine::allowed::Offer>
+pub fn dageist_engine::allowed::offer(entry: &'static dageist_engine::catalog::Entry, place: &dageist_engine::allowed::Place, chosen: &dageist_engine::allowed::Chosen<'_>, questions: dageist_engine::questions::QuestionContext<'_>) -> core::result::Result<dageist_engine::allowed::Verdict, dageist_engine::EngineError>
+pub fn dageist_engine::allowed::offer_input(place: &dageist_engine::allowed::Place, dtype: dageist_engine::allowed::Representative, shape: dageist_engine::allowed::Shape, questions: dageist_engine::questions::QuestionContext<'_>) -> core::result::Result<dageist_engine::allowed::Verdict, dageist_engine::EngineError>
+pub fn dageist_engine::allowed::offers(place: &dageist_engine::allowed::Place, questions: dageist_engine::questions::QuestionContext<'_>) -> core::result::Result<alloc::vec::Vec<dageist_engine::allowed::Offer>, dageist_engine::EngineError>
 pub fn dageist_engine::allowed::option_offers(entry: &dageist_engine::catalog::Entry, chosen: &[(&str, &str)]) -> alloc::vec::Vec<dageist_engine::allowed::OptionOffer>
 pub fn dageist_engine::allowed::options(entry: &dageist_engine::catalog::Entry, chosen: &[(&str, &str)]) -> core::result::Result<(), dageist_engine::allowed::Refusal>
-pub fn dageist_engine::allowed::read_typed(text: &str, typed: dageist_engine::allowed::Typed) -> alloc::vec::Vec<core::result::Result<dageist_engine::allowed::Read, dageist_engine::allowed::Unread>>
+pub fn dageist_engine::allowed::read_typed(text: &str, typed: dageist_engine::allowed::Typed, questions: dageist_engine::questions::QuestionContext<'_>) -> core::result::Result<alloc::vec::Vec<core::result::Result<dageist_engine::allowed::Read, dageist_engine::allowed::Unread>>, dageist_engine::EngineError>
 pub fn dageist_engine::allowed::refuse_a_call_the_tables_refuse_after_lists(entry: &'static dageist_engine::catalog::Entry, receiver: &dageist_engine::document::Dtype, arguments: &[(&str, dageist_engine::document::Dtype)]) -> core::result::Result<(), dageist_engine::allowed::Refusal>
 pub fn dageist_engine::allowed::refuse_a_count_that_may_not_end(context: dageist_engine::allowed::Context) -> core::result::Result<(), dageist_engine::allowed::Refusal>
 pub fn dageist_engine::allowed::refuse_a_receiver_not_judged(entry: &'static dageist_engine::catalog::Entry, receiver: &dageist_engine::document::Dtype) -> core::result::Result<(), dageist_engine::allowed::Refusal>
@@ -989,6 +989,7 @@ pub enum dageist_engine::document::EditProblem
 pub dageist_engine::document::EditProblem::CannotAdd(dageist_engine::allowed::Refusal)
 pub dageist_engine::document::EditProblem::DoesNotFit
 pub dageist_engine::document::EditProblem::DoesNotFit::found: dageist_engine::document::Thing
+pub dageist_engine::document::EditProblem::Engine(dageist_engine::EngineError)
 pub dageist_engine::document::EditProblem::NeedsValue
 pub dageist_engine::document::EditProblem::NeedsValue::parameter: &'static str
 pub dageist_engine::document::EditProblem::NoDefault
@@ -1074,6 +1075,7 @@ pub dageist_engine::document::Resolution::Refused(polars_error::PolarsError)
 pub dageist_engine::document::Resolution::Several(alloc::vec::Vec<polars_core::datatypes::dtype::DataType>)
 pub dageist_engine::document::Resolution::Unfinished
 pub enum dageist_engine::document::RowsError
+pub dageist_engine::document::RowsError::Engine(dageist_engine::EngineError)
 pub dageist_engine::document::RowsError::Incomplete(dageist_engine::document::Place)
 pub dageist_engine::document::RowsError::NoSuchStep(dageist_engine::document::StepId)
 pub dageist_engine::document::RowsError::Polars(polars_error::PolarsError)
@@ -1092,6 +1094,17 @@ impl core::error::Error for dageist_engine::document::RunCause
 pub fn dageist_engine::document::RunCause::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Display for dageist_engine::document::RunCause
 pub fn dageist_engine::document::RunCause::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum dageist_engine::document::RunError
+pub dageist_engine::document::RunError::Engine(dageist_engine::EngineError)
+pub dageist_engine::document::RunError::Polars(polars_error::PolarsError)
+impl core::convert::From<dageist_engine::EngineError> for dageist_engine::document::RunError
+pub fn dageist_engine::document::RunError::from(error: dageist_engine::EngineError) -> Self
+impl core::convert::From<polars_error::PolarsError> for dageist_engine::document::RunError
+pub fn dageist_engine::document::RunError::from(error: polars_error::PolarsError) -> Self
+impl core::error::Error for dageist_engine::document::RunError
+pub fn dageist_engine::document::RunError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Display for dageist_engine::document::RunError
+pub fn dageist_engine::document::RunError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_engine::document::ScalarError
 pub dageist_engine::document::ScalarError::ListElementDtype
 pub dageist_engine::document::ScalarError::ListElementDtype::expected: dageist_engine::document::Dtype
@@ -1274,25 +1287,25 @@ pub fn dageist_engine::document::Document::insert_group_call(&self, step: &dagei
 pub fn dageist_engine::document::Document::remove_group_call(&self, call: &dageist_engine::document::Place) -> core::result::Result<Self, dageist_engine::document::EditError>
 pub fn dageist_engine::document::Document::swap_group_call(&self, call: &dageist_engine::document::Place, entry: &str) -> core::result::Result<Self, dageist_engine::document::EditError>
 impl dageist_engine::document::Document
-pub fn dageist_engine::document::Document::insert_link(&self, expression: &dageist_engine::document::Place, at: usize, entry: &str, standing: core::option::Option<&dageist_engine::allowed::Place>) -> core::result::Result<Self, dageist_engine::document::EditError>
+pub fn dageist_engine::document::Document::insert_link(&self, expression: &dageist_engine::document::Place, at: usize, entry: &str, standing: core::option::Option<&dageist_engine::allowed::Place>, questions: dageist_engine::questions::QuestionContext<'_>) -> core::result::Result<Self, dageist_engine::document::EditError>
 pub fn dageist_engine::document::Document::move_link(&self, link: &dageist_engine::document::Place, to: usize) -> core::result::Result<Self, dageist_engine::document::EditError>
 pub fn dageist_engine::document::Document::remove_link(&self, link: &dageist_engine::document::Place) -> core::result::Result<Self, dageist_engine::document::EditError>
 pub fn dageist_engine::document::Document::set_start(&self, expression: &dageist_engine::document::Place, start: dageist_engine::document::Start) -> core::result::Result<Self, dageist_engine::document::EditError>
 pub fn dageist_engine::document::Document::start_with(&self, expression: &dageist_engine::document::Place, entry: &str) -> core::result::Result<Self, dageist_engine::document::EditError>
-pub fn dageist_engine::document::Document::swap_link(&self, link: &dageist_engine::document::Place, entry: &str, standing: core::option::Option<&dageist_engine::allowed::Place>) -> core::result::Result<Self, dageist_engine::document::EditError>
+pub fn dageist_engine::document::Document::swap_link(&self, link: &dageist_engine::document::Place, entry: &str, standing: core::option::Option<&dageist_engine::allowed::Place>, questions: dageist_engine::questions::QuestionContext<'_>) -> core::result::Result<Self, dageist_engine::document::EditError>
 impl dageist_engine::document::Document
 pub fn dageist_engine::document::Document::new(steps: alloc::vec::Vec<dageist_engine::document::Step>) -> core::result::Result<Self, dageist_engine::document::Refusal>
 pub fn dageist_engine::document::Document::steps(&self) -> &[dageist_engine::document::Step]
 impl dageist_engine::document::Document
-pub fn dageist_engine::document::Document::preview(&self, inputs: &dageist_engine::document::Inputs, working: &polars_core::frame::dataframe::DataFrame, through: &dageist_engine::document::StepId, limit: usize) -> core::result::Result<dageist_engine::document::Preview, dageist_engine::document::RowsError>
+pub fn dageist_engine::document::Document::preview(&self, inputs: &dageist_engine::document::Inputs, working: &polars_core::frame::dataframe::DataFrame, through: &dageist_engine::document::StepId, limit: usize, questions: dageist_engine::questions::QuestionContext<'_>) -> core::result::Result<dageist_engine::document::Preview, dageist_engine::document::RowsError>
 impl dageist_engine::document::Document
 pub fn dageist_engine::document::Document::read(text: &str) -> core::result::Result<Self, dageist_engine::document::ReadError>
 impl dageist_engine::document::Document
-pub fn dageist_engine::document::Document::rows(&self, inputs: &dageist_engine::document::Inputs, working: &polars_core::frame::dataframe::DataFrame, through: &dageist_engine::document::StepId, limit: usize) -> core::result::Result<polars_core::frame::dataframe::DataFrame, dageist_engine::document::RowsError>
-pub fn dageist_engine::document::Document::run(&self, inputs: &dageist_engine::document::Inputs, source: polars_lazy::frame::LazyFrame) -> core::result::Result<dageist_engine::document::Report, polars_error::PolarsError>
-pub fn dageist_engine::document::Document::run_frame(&self, inputs: &dageist_engine::document::Inputs, start: &dageist_engine::frame::Frame) -> core::result::Result<dageist_engine::document::Report, polars_error::PolarsError>
-pub fn dageist_engine::document::Document::run_frame_until(&self, inputs: &dageist_engine::document::Inputs, start: &dageist_engine::frame::Frame, stop: &impl core::ops::function::Fn() -> bool) -> core::result::Result<core::option::Option<dageist_engine::document::Report>, polars_error::PolarsError>
-pub fn dageist_engine::document::Document::run_on(&self, inputs: &dageist_engine::document::Inputs, working: &polars_core::frame::dataframe::DataFrame) -> core::result::Result<dageist_engine::document::Report, polars_error::PolarsError>
+pub fn dageist_engine::document::Document::rows(&self, inputs: &dageist_engine::document::Inputs, working: &polars_core::frame::dataframe::DataFrame, through: &dageist_engine::document::StepId, limit: usize, questions: dageist_engine::questions::QuestionContext<'_>) -> core::result::Result<polars_core::frame::dataframe::DataFrame, dageist_engine::document::RowsError>
+pub fn dageist_engine::document::Document::run(&self, inputs: &dageist_engine::document::Inputs, source: polars_lazy::frame::LazyFrame, questions: dageist_engine::questions::QuestionContext<'_>) -> core::result::Result<dageist_engine::document::Report, dageist_engine::document::RunError>
+pub fn dageist_engine::document::Document::run_frame(&self, inputs: &dageist_engine::document::Inputs, start: &dageist_engine::frame::Frame, questions: dageist_engine::questions::QuestionContext<'_>) -> core::result::Result<dageist_engine::document::Report, dageist_engine::document::RunError>
+pub fn dageist_engine::document::Document::run_frame_until(&self, inputs: &dageist_engine::document::Inputs, start: &dageist_engine::frame::Frame, stop: &impl core::ops::function::Fn() -> bool, questions: dageist_engine::questions::QuestionContext<'_>) -> core::result::Result<core::option::Option<dageist_engine::document::Report>, dageist_engine::document::RunError>
+pub fn dageist_engine::document::Document::run_on(&self, inputs: &dageist_engine::document::Inputs, working: &polars_core::frame::dataframe::DataFrame, questions: dageist_engine::questions::QuestionContext<'_>) -> core::result::Result<dageist_engine::document::Report, dageist_engine::document::RunError>
 impl dageist_engine::document::Document
 pub fn dageist_engine::document::Document::write(&self) -> alloc::string::String
 pub fn dageist_engine::document::Document::write_indented(&self) -> alloc::string::String
@@ -1454,7 +1467,7 @@ pub fn dageist_engine::document::Step::first_hole(&self) -> core::option::Option
 impl dageist_engine::document::Step
 pub fn dageist_engine::document::Step::summary(&self, words: &dageist_engine::catalog::Words) -> alloc::string::String
 impl dageist_engine::document::Step
-pub fn dageist_engine::document::Step::walk(&self, index: usize, source: &dageist_engine::document::Schema, inputs: &dageist_engine::document::Inputs) -> dageist_engine::document::Walk
+pub fn dageist_engine::document::Step::walk(&self, index: usize, source: &dageist_engine::document::Schema, inputs: &dageist_engine::document::Inputs, questions: dageist_engine::questions::QuestionContext<'_>) -> core::result::Result<dageist_engine::document::Walk, dageist_engine::EngineError>
 pub struct dageist_engine::document::StepId(_)
 impl dageist_engine::document::StepId
 pub fn dageist_engine::document::StepId::as_str(&self) -> &str
@@ -1545,6 +1558,15 @@ pub enum dageist_engine::questions::MomentDtype
 pub dageist_engine::questions::MomentDtype::Date
 pub dageist_engine::questions::MomentDtype::Datetime(dageist_engine::document::TimeUnit, core::option::Option<alloc::string::String>)
 pub dageist_engine::questions::MomentDtype::Unknown
+pub enum dageist_engine::questions::QueryError<E>
+pub dageist_engine::questions::QueryError::Engine(dageist_engine::EngineError)
+pub dageist_engine::questions::QueryError::Rejected(E)
+impl<E: core::error::Error + 'static> core::error::Error for dageist_engine::questions::QueryError<E>
+pub fn dageist_engine::questions::QueryError<E>::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl<E: core::fmt::Display> core::fmt::Display for dageist_engine::questions::QueryError<E>
+pub fn dageist_engine::questions::QueryError<E>::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<E> core::convert::From<dageist_engine::EngineError> for dageist_engine::questions::QueryError<E>
+pub fn dageist_engine::questions::QueryError<E>::from(error: dageist_engine::EngineError) -> Self
 pub enum dageist_engine::questions::RangeAmbiguity
 pub dageist_engine::questions::RangeAmbiguity::Earliest
 pub dageist_engine::questions::RangeAmbiguity::Latest
@@ -1632,6 +1654,15 @@ pub fn dageist_engine::catalog::DurationError::reason(&self) -> &str
 impl core::error::Error for dageist_engine::catalog::DurationError
 impl core::fmt::Display for dageist_engine::catalog::DurationError
 pub fn dageist_engine::catalog::DurationError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct dageist_engine::questions::InProcessQuestions
+impl dageist_engine::questions::PolarsQuestions for dageist_engine::questions::InProcessQuestions
+pub fn dageist_engine::questions::InProcessQuestions::check_duration(&self, context: &dageist_engine::questions::RequestContext, text: &str, using: dageist_engine::catalog::DurationUse, on: &dageist_engine::questions::MomentDtype) -> core::result::Result<(), dageist_engine::questions::QueryError<dageist_engine::catalog::DurationError>>
+pub fn dageist_engine::questions::InProcessQuestions::check_pattern(&self, context: &dageist_engine::questions::RequestContext, text: &str) -> core::result::Result<(), dageist_engine::questions::QueryError<dageist_engine::questions::PatternError>>
+pub fn dageist_engine::questions::InProcessQuestions::literal_dtype(&self, context: &dageist_engine::questions::RequestContext, value: &dageist_engine::document::LiteralValue) -> core::result::Result<core::option::Option<dageist_engine::document::Dtype>, dageist_engine::questions::QueryError<dageist_engine::questions::LiteralError>>
+pub fn dageist_engine::questions::InProcessQuestions::pattern_groups(&self, context: &dageist_engine::questions::RequestContext, text: &str) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, dageist_engine::questions::QueryError<dageist_engine::questions::PatternError>>
+pub fn dageist_engine::questions::InProcessQuestions::range_count(&self, context: &dageist_engine::questions::RequestContext, request: &dageist_engine::questions::RangeRequest) -> core::result::Result<dageist_engine::questions::RangeCount, dageist_engine::questions::QueryError<dageist_engine::questions::RangeError>>
+pub fn dageist_engine::questions::InProcessQuestions::read_date(&self, context: &dageist_engine::questions::RequestContext, text: &str) -> core::result::Result<alloc::string::String, dageist_engine::questions::QueryError<dageist_engine::questions::DateReadError>>
+pub fn dageist_engine::questions::InProcessQuestions::typed_literal(&self, context: &dageist_engine::questions::RequestContext, value: &dageist_engine::document::LiteralValue, dtype: &dageist_engine::document::DocumentDtype) -> core::result::Result<dageist_engine::document::Scalar, dageist_engine::questions::QueryError<dageist_engine::questions::LiteralError>>
 pub struct dageist_engine::questions::LiteralError
 impl dageist_engine::questions::LiteralError
 pub fn dageist_engine::questions::LiteralError::reason(&self) -> &str
@@ -1644,6 +1675,20 @@ pub fn dageist_engine::questions::PatternError::reason(&self) -> &str
 impl core::error::Error for dageist_engine::questions::PatternError
 impl core::fmt::Display for dageist_engine::questions::PatternError
 pub fn dageist_engine::questions::PatternError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct dageist_engine::questions::QuestionContext<'a>
+pub dageist_engine::questions::QuestionContext::engine: &'a dyn dageist_engine::questions::PolarsQuestions
+pub dageist_engine::questions::QuestionContext::request: &'a dageist_engine::questions::RequestContext
+impl<'a> dageist_engine::questions::QuestionContext<'a>
+pub const fn dageist_engine::questions::QuestionContext<'a>::new(engine: &'a dyn dageist_engine::questions::PolarsQuestions, request: &'a dageist_engine::questions::RequestContext) -> Self
+pub struct dageist_engine::questions::RequestContext
+impl dageist_engine::questions::RequestContext
+pub fn dageist_engine::questions::RequestContext::cancel(&self)
+pub fn dageist_engine::questions::RequestContext::check(&self) -> core::result::Result<(), dageist_engine::EngineError>
+pub const fn dageist_engine::questions::RequestContext::deadline(&self) -> core::option::Option<std::time::Instant>
+pub const fn dageist_engine::questions::RequestContext::id(&self) -> u64
+pub fn dageist_engine::questions::RequestContext::is_cancelled(&self) -> bool
+pub fn dageist_engine::questions::RequestContext::local() -> Self
+pub fn dageist_engine::questions::RequestContext::new(deadline: core::option::Option<std::time::Instant>) -> Self
 pub struct dageist_engine::questions::TemporalRange
 pub dageist_engine::questions::TemporalRange::closed: core::option::Option<dageist_engine::questions::RangeClosed>
 pub dageist_engine::questions::TemporalRange::eager: bool
@@ -1655,6 +1700,22 @@ pub dageist_engine::questions::TimeParts::hour: core::option::Option<alloc::boxe
 pub dageist_engine::questions::TimeParts::microsecond: core::option::Option<alloc::boxed::Box<dageist_engine::questions::TemporalConstant>>
 pub dageist_engine::questions::TimeParts::minute: core::option::Option<alloc::boxed::Box<dageist_engine::questions::TemporalConstant>>
 pub dageist_engine::questions::TimeParts::second: core::option::Option<alloc::boxed::Box<dageist_engine::questions::TemporalConstant>>
+pub trait dageist_engine::questions::PolarsQuestions: core::marker::Send + core::marker::Sync
+pub fn dageist_engine::questions::PolarsQuestions::check_duration(&self, context: &dageist_engine::questions::RequestContext, text: &str, using: dageist_engine::catalog::DurationUse, on: &dageist_engine::questions::MomentDtype) -> core::result::Result<(), dageist_engine::questions::QueryError<dageist_engine::catalog::DurationError>>
+pub fn dageist_engine::questions::PolarsQuestions::check_pattern(&self, context: &dageist_engine::questions::RequestContext, text: &str) -> core::result::Result<(), dageist_engine::questions::QueryError<dageist_engine::questions::PatternError>>
+pub fn dageist_engine::questions::PolarsQuestions::literal_dtype(&self, context: &dageist_engine::questions::RequestContext, value: &dageist_engine::document::LiteralValue) -> core::result::Result<core::option::Option<dageist_engine::document::Dtype>, dageist_engine::questions::QueryError<dageist_engine::questions::LiteralError>>
+pub fn dageist_engine::questions::PolarsQuestions::pattern_groups(&self, context: &dageist_engine::questions::RequestContext, text: &str) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, dageist_engine::questions::QueryError<dageist_engine::questions::PatternError>>
+pub fn dageist_engine::questions::PolarsQuestions::range_count(&self, context: &dageist_engine::questions::RequestContext, request: &dageist_engine::questions::RangeRequest) -> core::result::Result<dageist_engine::questions::RangeCount, dageist_engine::questions::QueryError<dageist_engine::questions::RangeError>>
+pub fn dageist_engine::questions::PolarsQuestions::read_date(&self, context: &dageist_engine::questions::RequestContext, text: &str) -> core::result::Result<alloc::string::String, dageist_engine::questions::QueryError<dageist_engine::questions::DateReadError>>
+pub fn dageist_engine::questions::PolarsQuestions::typed_literal(&self, context: &dageist_engine::questions::RequestContext, value: &dageist_engine::document::LiteralValue, dtype: &dageist_engine::document::DocumentDtype) -> core::result::Result<dageist_engine::document::Scalar, dageist_engine::questions::QueryError<dageist_engine::questions::LiteralError>>
+impl dageist_engine::questions::PolarsQuestions for dageist_engine::questions::InProcessQuestions
+pub fn dageist_engine::questions::InProcessQuestions::check_duration(&self, context: &dageist_engine::questions::RequestContext, text: &str, using: dageist_engine::catalog::DurationUse, on: &dageist_engine::questions::MomentDtype) -> core::result::Result<(), dageist_engine::questions::QueryError<dageist_engine::catalog::DurationError>>
+pub fn dageist_engine::questions::InProcessQuestions::check_pattern(&self, context: &dageist_engine::questions::RequestContext, text: &str) -> core::result::Result<(), dageist_engine::questions::QueryError<dageist_engine::questions::PatternError>>
+pub fn dageist_engine::questions::InProcessQuestions::literal_dtype(&self, context: &dageist_engine::questions::RequestContext, value: &dageist_engine::document::LiteralValue) -> core::result::Result<core::option::Option<dageist_engine::document::Dtype>, dageist_engine::questions::QueryError<dageist_engine::questions::LiteralError>>
+pub fn dageist_engine::questions::InProcessQuestions::pattern_groups(&self, context: &dageist_engine::questions::RequestContext, text: &str) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, dageist_engine::questions::QueryError<dageist_engine::questions::PatternError>>
+pub fn dageist_engine::questions::InProcessQuestions::range_count(&self, context: &dageist_engine::questions::RequestContext, request: &dageist_engine::questions::RangeRequest) -> core::result::Result<dageist_engine::questions::RangeCount, dageist_engine::questions::QueryError<dageist_engine::questions::RangeError>>
+pub fn dageist_engine::questions::InProcessQuestions::read_date(&self, context: &dageist_engine::questions::RequestContext, text: &str) -> core::result::Result<alloc::string::String, dageist_engine::questions::QueryError<dageist_engine::questions::DateReadError>>
+pub fn dageist_engine::questions::InProcessQuestions::typed_literal(&self, context: &dageist_engine::questions::RequestContext, value: &dageist_engine::document::LiteralValue, dtype: &dageist_engine::document::DocumentDtype) -> core::result::Result<dageist_engine::document::Scalar, dageist_engine::questions::QueryError<dageist_engine::questions::LiteralError>>
 pub fn dageist_engine::questions::check_duration(text: &str, using: dageist_engine::catalog::DurationUse, on: &dageist_engine::questions::MomentDtype) -> core::result::Result<(), dageist_engine::catalog::DurationError>
 pub fn dageist_engine::questions::check_pattern(text: &str) -> core::result::Result<(), dageist_engine::questions::PatternError>
 pub fn dageist_engine::questions::literal_dtype(value: &dageist_engine::document::LiteralValue) -> core::result::Result<core::option::Option<dageist_engine::document::Dtype>, dageist_engine::questions::LiteralError>
@@ -1685,11 +1746,17 @@ pub dageist_engine::ColumnInfo::name: alloc::string::String
 pub dageist_engine::ColumnInfo::numeric: bool
 pub struct dageist_engine::EngineError
 impl dageist_engine::EngineError
+pub const fn dageist_engine::EngineError::is_cancelled(&self) -> bool
+pub const fn dageist_engine::EngineError::is_deadline_exceeded(&self) -> bool
 pub fn dageist_engine::EngineError::is_invalid_request(&self) -> bool
+impl core::convert::From<dageist_engine::EngineError> for dageist_engine::document::RunError
+pub fn dageist_engine::document::RunError::from(error: dageist_engine::EngineError) -> Self
 impl core::error::Error for dageist_engine::EngineError
 pub fn dageist_engine::EngineError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Display for dageist_engine::EngineError
 pub fn dageist_engine::EngineError::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<E> core::convert::From<dageist_engine::EngineError> for dageist_engine::questions::QueryError<E>
+pub fn dageist_engine::questions::QueryError<E>::from(error: dageist_engine::EngineError) -> Self
 pub struct dageist_engine::Frame
 impl dageist_engine::frame::Frame
 pub fn dageist_engine::frame::Frame::columns(&self) -> core::result::Result<alloc::vec::Vec<dageist_engine::document::ColumnDescription>, dageist_engine::EngineError>

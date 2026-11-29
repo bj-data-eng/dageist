@@ -163,11 +163,22 @@ impl Fixture {
     }
 
     fn assert_rows(&self, input: &PreparedInput, values: &[&str]) {
+        let editor_request = dageist_engine::questions::RequestContext::local();
+        let questions = dageist_engine::questions::QuestionContext::new(
+            &dageist_engine::questions::InProcessQuestions,
+            &editor_request,
+        );
         let snapshot = self.workspace.snapshot();
         let document = snapshot.document(&self.target).expect("the target").0;
         let through = StepId::new("step").expect("the step id");
         let preview = input
-            .preview(document, &Inputs::new(), &through, values.len() + 1)
+            .preview(
+                document,
+                &Inputs::new(),
+                &through,
+                values.len() + 1,
+                questions,
+            )
             .expect("a preview of the published rows");
         let rows: Vec<_> = values
             .iter()

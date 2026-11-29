@@ -11,12 +11,14 @@ use polars::prelude::IntoLazy;
 use serde_json::json;
 
 use crate::documents::{documents, inputs, storyboard_text};
-use crate::support::{call, chain, document, field, field_then, many, named, step, whole};
+use crate::support::{
+    RequestContext, call, chain, document, field, field_then, many, named, questions, step, whole,
+};
 
 fn run_on(text: &str) -> Report {
     Document::read(text)
         .expect("a document")
-        .run_on(&inputs(), &documents())
+        .run_on(&inputs(), &documents(), questions(&RequestContext::local()))
         .expect("the documents have a schema")
 }
 
@@ -301,7 +303,13 @@ fn every_step_of_a_run_is_counted_as_the_rows_after_it_are() {
     for reported in report.steps() {
         let count = counted(&report, reported.id().as_str());
         let rows = steps
-            .rows(&inputs(), &documents(), reported.id(), 1_000)
+            .rows(
+                &inputs(),
+                &documents(),
+                reported.id(),
+                1_000,
+                questions(&RequestContext::local()),
+            )
             .expect("the rows after the step");
         assert_eq!(count.received(), before, "{}", reported.id());
         assert_eq!(count.kept(), rows.height(), "{}", reported.id());
@@ -313,7 +321,11 @@ fn every_step_of_a_run_is_counted_as_the_rows_after_it_are() {
 fn a_run_that_reads_no_rows_counts_none() {
     let report = Document::read(&storyboard_text())
         .expect("a document")
-        .run(&inputs(), documents().lazy())
+        .run(
+            &inputs(),
+            documents().lazy(),
+            questions(&RequestContext::local()),
+        )
         .expect("the documents have a schema");
     assert!(
         report
@@ -514,7 +526,13 @@ fn the_first_values_of_every_step_are_the_first_rows_the_preview_gives_for_it() 
     for reported in report.steps() {
         let count = counted(&report, reported.id().as_str());
         let preview = steps
-            .preview(&inputs(), &documents(), reported.id(), 1_000)
+            .preview(
+                &inputs(),
+                &documents(),
+                reported.id(),
+                1_000,
+                questions(&RequestContext::local()),
+            )
             .expect("the preview");
         for column in count.first() {
             let at = preview

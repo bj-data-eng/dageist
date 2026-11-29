@@ -13,7 +13,8 @@ use polars::prelude::*;
 use serde_json::{Value, json};
 
 use crate::support::{
-    call, chain, col_call, document, field, field_then, many, step, text, text_call, whole,
+    RequestContext, call, chain, col_call, document, field, field_then, many, questions, step,
+    text, text_call, whole,
 };
 
 // ---------------------------------------------------------------------------
@@ -165,13 +166,13 @@ impl Found {
 fn ask_step(step: Value) -> Found {
     let document = Document::read(&document(vec![step])).expect("a document that reads");
     let report = document
-        .run_on(&inputs(), &frame())
+        .run_on(&inputs(), &frame(), questions(&RequestContext::local()))
         .expect("a document that runs on a schema");
     let mut polars = polars_says(&report);
     if polars == Said::Accepts {
         let empty = frame().clear();
         let on_none = document
-            .run_on(&inputs(), &empty)
+            .run_on(&inputs(), &empty, questions(&RequestContext::local()))
             .expect("a document that runs on no rows");
         if polars_says(&on_none) != Said::Accepts {
             polars = Said::Refuses("the table with no rows".to_owned());

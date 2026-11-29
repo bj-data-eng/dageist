@@ -12,7 +12,9 @@ use dageist_engine::document::{Document, Inputs, ListOrigin, Outcome, RunCause, 
 use polars::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::{call, chain, document, field, field_then, many, step, whole};
+use crate::support::{
+    RequestContext, call, chain, document, field, field_then, many, questions, step, whole,
+};
 
 fn table() -> DataFrame {
     let lists = Series::new(
@@ -59,14 +61,26 @@ fn walk_of(expression: Value) -> Walk {
     Document::read(&selecting(expression))
         .expect("a document")
         .steps()[0]
-        .walk(0, &from_polars_schema(table().schema()), &inputs())
+        .walk(
+            0,
+            &from_polars_schema(table().schema()),
+            &inputs(),
+            questions(&RequestContext::local()),
+        )
+        .expect("the in-process engine answers")
 }
 
 /// The first column of the rows the document gives, as Polars writes them.
 fn cells(expression: Value) -> Vec<Option<String>> {
     Document::read(&selecting(expression))
         .expect("a document")
-        .preview(&inputs(), &table(), &StepId::new("s").expect("an id"), 100)
+        .preview(
+            &inputs(),
+            &table(),
+            &StepId::new("s").expect("an id"),
+            100,
+            questions(&RequestContext::local()),
+        )
         .expect("the rows")
         .rows()
         .iter()
@@ -82,7 +96,7 @@ fn cell_texts(cells: &[&str]) -> Vec<Option<String>> {
 fn dtype_of(expression: Value) -> DataType {
     let report = Document::read(&selecting(expression))
         .expect("a document")
-        .run_on(&inputs(), &table())
+        .run_on(&inputs(), &table(), questions(&RequestContext::local()))
         .expect("the table has a schema");
     match report.steps()[0].outcome() {
         Outcome::Valid { schema, .. } => schema
@@ -190,7 +204,7 @@ fn is_in_given_what_is_nested_as_the_value_it_follows_is_refused_by_a_rule_that_
         );
         let report = Document::read(&selecting(given))
             .expect("a document")
-            .run_on(&inputs(), &table())
+            .run_on(&inputs(), &table(), questions(&RequestContext::local()))
             .expect("the table has a schema");
         assert!(
             !matches!(report.steps()[0].outcome(), Outcome::Valid { .. }),
@@ -220,7 +234,7 @@ fn a_value_typed_in_looked_up_in_a_value_typed_in_is_refused_and_not_run_into_a_
     );
     let report = Document::read(&selecting(given))
         .expect("a document")
-        .run_on(&inputs(), &table())
+        .run_on(&inputs(), &table(), questions(&RequestContext::local()))
         .expect("the table has a schema");
     let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
         panic!("the step is not refused: {:?}", report.steps()[0].outcome());
@@ -356,7 +370,7 @@ fn is_in_in_the_deprecated_form_of_a_dtype_no_class_holds_is_refused_by_the_rule
         let given = field_then(receiver, vec![is_in(field(other))]);
         let report = Document::read(&selecting(given))
             .expect("a document")
-            .run_on(&inputs(), &table)
+            .run_on(&inputs(), &table, questions(&RequestContext::local()))
             .expect("the table has a schema");
         let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
             panic!(
