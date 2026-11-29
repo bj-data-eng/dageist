@@ -1,12 +1,12 @@
 //! The filled-in arguments an entry is built from, and why building fails.
 
+use crate::questions::{PatternError, check_pattern};
 use std::collections::BTreeMap;
 
 use polars::prelude::{DataType, Expr, LazyFrame, PolarsError, TimeZone};
 
 use super::{
-    DurationError, Entry, Kind, Parameter, PatternError, Shape, TimeZoneError, ValueType,
-    check_pattern, check_time_zone,
+    DurationError, Entry, Kind, Parameter, Shape, TimeZoneError, ValueType, check_time_zone,
 };
 
 /// What the text of a pattern stands for: a regular expression, or, where a flag such as `literal`

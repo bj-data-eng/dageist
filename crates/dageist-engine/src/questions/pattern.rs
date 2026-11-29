@@ -1,12 +1,9 @@
-//! Whether a text is a pattern, which Polars says.
+//! Pattern validation and capture names from the pinned Polars builder.
 //!
 //! A pattern is a regular expression in the syntax of Rust's `regex` crate, and Polars compiles it
-//! with its own settings. The catalogue does not parse one itself: it asks Polars, through the one
-//! method that compiles a pattern when it is built and not when rows run, `str.extract_groups`,
-//! which needs the groups of the pattern to name the fields of the struct it gives. What that
-//! refuses is, nearly always, what a method of text that takes a pattern would refuse of it when it
-//! ran: `contains` takes a fast path for a pattern that is a chain of literals, which it does not
-//! compile.
+//! with its own settings. The probe uses `str.extract_groups`, which compiles a pattern when it is
+//! built and needs its groups to name the fields of the struct it gives. Most text methods refuse
+//! the same invalid patterns when they run. `contains` can skip compilation for a chain of literals.
 
 use std::fmt;
 
@@ -26,6 +23,12 @@ impl PatternError {
     pub fn reason(&self) -> &str {
         &self.reason
     }
+
+    fn of(error: &PolarsError) -> Self {
+        Self {
+            reason: error.to_string(),
+        }
+    }
 }
 
 impl fmt::Display for PatternError {
@@ -35,14 +38,6 @@ impl fmt::Display for PatternError {
 }
 
 impl std::error::Error for PatternError {}
-
-impl PatternError {
-    fn of(error: &PolarsError) -> Self {
-        Self {
-            reason: error.to_string(),
-        }
-    }
-}
 
 /// Whether `text` is a regular expression Polars can compile.
 ///
@@ -57,14 +52,12 @@ pub fn check_pattern(text: &str) -> Result<(), PatternError> {
         .map_err(|error| PatternError::of(&error))
 }
 
-/// The dtype `str.extract_groups` gives of the pattern `text`, as Polars works it out from the
-/// schema of the expression: a struct with a field of text for each group of the pattern, named
-/// as the group is, or by its number where it has no name.
+/// The capture names in the order Polars gives them, with numbers for unnamed groups.
 ///
 /// # Errors
 ///
 /// Polars' own reason, where the text is no pattern, or where it cannot work out the schema.
-pub fn groups_dtype(text: &str) -> Result<DataType, PatternError> {
+pub fn pattern_groups(text: &str) -> Result<Vec<String>, PatternError> {
     crate::startup::ensure();
     let name = PlSmallStr::from_static("t");
     let schema = Schema::from_iter([Field::new(name.clone(), DataType::String)]);
@@ -77,11 +70,17 @@ pub fn groups_dtype(text: &str) -> Result<DataType, PatternError> {
     let schema = frame
         .collect_schema()
         .map_err(|error| PatternError::of(&error))?;
-    schema
-        .iter_values()
-        .next()
-        .cloned()
-        .ok_or_else(|| PatternError {
-            reason: "Polars gave no column for the pattern".to_owned(),
-        })
+    let dtype = schema.iter_values().next().ok_or_else(|| PatternError {
+        reason: "Polars gave no column for the pattern".to_owned(),
+    })?;
+    let DataType::Struct(fields) = dtype else {
+        return Err(PatternError {
+            reason: "Polars gave no struct for the pattern".to_owned(),
+        });
+    };
+    Ok(fields
+        .iter()
+        .filter(|field| field.dtype() == &DataType::String)
+        .map(|field| field.name().as_str().to_owned())
+        .collect())
 }

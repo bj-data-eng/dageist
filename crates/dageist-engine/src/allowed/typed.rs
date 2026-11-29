@@ -40,11 +40,9 @@
 
 use std::fmt;
 
-use polars::chunked_array::temporal::string::StringMethods;
-use polars::prelude::{DataType, IntoSeries, NamedFrom, Series};
-
-use crate::catalog::{DurationUse, ValueType, any_moment, check_duration};
+use crate::catalog::{DurationUse, ValueType};
 use crate::document::{NotWritten, WrittenNumber, read_number};
+use crate::questions::{MomentDtype, check_duration, read_date};
 
 use super::dtype::Representative;
 use super::literal::Literal;
@@ -229,27 +227,16 @@ fn float_number(text: &str) -> Result<Read, Unread> {
 
 /// The date Polars reads `text` as, with no format given.
 fn date(text: &str) -> Result<Read, Unread> {
-    crate::startup::ensure();
-    let series = Series::new("".into(), [text]);
-    let days = series
-        .str()
-        .and_then(|strings| strings.as_date(None, false))
-        .and_then(|dates| dates.into_series().cast(&DataType::String))
-        .map_err(|error| Unread::NotADate(error.to_string()))?;
-    let written = days
-        .str()
-        .ok()
-        .and_then(|strings| strings.get(0))
-        .ok_or_else(|| Unread::NotADate(format!("{text:?} is not a date")))?;
+    let written = read_date(text).map_err(|error| Unread::NotADate(error.to_string()))?;
     Ok(Read {
-        literal: Literal::String(written.to_owned()),
+        literal: Literal::String(written),
         dtype: Some(Representative::Date),
     })
 }
 
 /// The duration Polars reads `text` as.
 fn duration(text: &str) -> Result<Read, Unread> {
-    check_duration(text, DurationUse::Offset, &any_moment())
+    check_duration(text, DurationUse::Offset, &MomentDtype::Unknown)
         .map(|()| Read::untyped(Literal::String(text.to_owned())))
         .map_err(|error| Unread::NotADuration(error.reason().to_owned()))
 }

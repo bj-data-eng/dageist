@@ -20,12 +20,13 @@
 use dageist_engine::allowed::{self, Context, Position, Representative};
 use dageist_engine::catalog::{
     Argument, Arguments, Build, BuildError, Conditional, DefaultValue, DurationUse, EntryKind,
-    Kind, any_moment, builder, check_duration, check_pattern,
+    Kind, any_moment, builder, check_duration,
 };
 use dageist_engine::document::polars_types::{from_polars_dtype, try_to_polars_dtype};
 use dageist_engine::document::{
     Call, Expression, Place, Segment, Start, Step, Value, WalkedExpression,
 };
+use dageist_engine::questions::check_pattern;
 use polars::prelude::{
     DataFrame, DataType, Engine, Expr, IdxSize, IntoLazy, LazyFrame, PolarsError, SchemaRef,
 };

@@ -7,6 +7,7 @@
 //! starts from. The one exception is a step that needs a collect: building it
 //! collects there, as the step editor's settled choice is.
 
+use crate::questions::check_pattern;
 use std::fmt;
 
 use polars::prelude::{
@@ -17,7 +18,7 @@ use polars::prelude::{
 use crate::allowed::{self, Context, Outer, Position, Refusal};
 use crate::catalog::{
     Argument, Arguments, Build, BuildError, Conditional, Kind, Laziness, any_moment,
-    check_duration, check_pattern, english,
+    check_duration, english,
 };
 
 use super::changes::ColumnChange;

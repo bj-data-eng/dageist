@@ -23,6 +23,7 @@ pub mod catalog;
 pub mod document;
 mod error;
 pub mod frame;
+pub mod questions;
 mod sample;
 mod startup;
 mod stored;
