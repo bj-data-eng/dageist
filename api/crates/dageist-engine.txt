@@ -564,6 +564,16 @@ pub enum dageist_engine::catalog::DurationUse
 pub dageist_engine::catalog::DurationUse::Cut
 pub dageist_engine::catalog::DurationUse::Offset
 pub dageist_engine::catalog::DurationUse::Round
+pub enum dageist_engine::catalog::EntryKind
+pub dageist_engine::catalog::EntryKind::Condition
+pub dageist_engine::catalog::EntryKind::ConditionEnd
+pub dageist_engine::catalog::EntryKind::ConditionStep
+pub dageist_engine::catalog::EntryKind::Expression
+pub dageist_engine::catalog::EntryKind::Frame
+pub dageist_engine::catalog::EntryKind::Function
+pub dageist_engine::catalog::EntryKind::GroupedEnd
+pub dageist_engine::catalog::EntryKind::GroupedStep
+pub dageist_engine::catalog::EntryKind::Grouping
 pub enum dageist_engine::catalog::Family
 pub dageist_engine::catalog::Family::Aggregate
 pub dageist_engine::catalog::Family::Arithmetic
@@ -757,6 +767,7 @@ pub fn dageist_engine::catalog::Arguments::expression(&self, parameter: &'static
 pub fn dageist_engine::catalog::Arguments::expressions(&self, parameter: &'static str) -> core::result::Result<alloc::vec::Vec<polars_plan::dsl::expr::Expr>, dageist_engine::catalog::BuildError>
 pub fn dageist_engine::catalog::Arguments::fields(&self, parameter: &'static str) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, dageist_engine::catalog::BuildError>
 pub fn dageist_engine::catalog::Arguments::flag(&self, parameter: &'static str, default: bool) -> core::result::Result<bool, dageist_engine::catalog::BuildError>
+pub fn dageist_engine::catalog::Arguments::for_entry<'a>(entry: &dageist_engine::catalog::Entry, given: impl core::iter::traits::collect::IntoIterator<Item = (&'a str, dageist_engine::catalog::Argument)>) -> core::result::Result<Self, dageist_engine::catalog::BuildError>
 pub fn dageist_engine::catalog::Arguments::get(&self, parameter: &str) -> core::option::Option<&dageist_engine::catalog::Argument>
 pub fn dageist_engine::catalog::Arguments::new() -> Self
 pub fn dageist_engine::catalog::Arguments::pairs(&self, parameter: &'static str) -> core::result::Result<alloc::vec::Vec<(dageist_engine::catalog::Argument, dageist_engine::catalog::Argument)>, dageist_engine::catalog::BuildError>
@@ -776,13 +787,11 @@ pub struct dageist_engine::catalog::Entry
 impl dageist_engine::catalog::Entry
 pub const fn dageist_engine::catalog::Entry::accepts(&self) -> &'static [dageist_engine::catalog::Dtypes]
 pub const fn dageist_engine::catalog::Entry::applies(&self) -> dageist_engine::catalog::Applies
-pub const fn dageist_engine::catalog::Entry::build(&self) -> dageist_engine::catalog::Build
 pub const fn dageist_engine::catalog::Entry::family(&self) -> dageist_engine::catalog::Family
 pub const fn dageist_engine::catalog::Entry::id(&self) -> dageist_engine::catalog::EntryId
+pub const fn dageist_engine::catalog::Entry::kind(&self) -> dageist_engine::catalog::EntryKind
 pub const fn dageist_engine::catalog::Entry::laziness(&self) -> dageist_engine::catalog::Laziness
 pub const fn dageist_engine::catalog::Entry::parameters(&self) -> &'static [dageist_engine::catalog::Parameter]
-impl dageist_engine::catalog::Entry
-pub fn dageist_engine::catalog::Entry::arguments<'a>(&self, given: impl core::iter::traits::collect::IntoIterator<Item = (&'a str, dageist_engine::catalog::Argument)>) -> core::result::Result<dageist_engine::catalog::Arguments, dageist_engine::catalog::BuildError>
 pub struct dageist_engine::catalog::EntryId(_)
 impl dageist_engine::catalog::EntryId
 pub const fn dageist_engine::catalog::EntryId::as_str(self) -> &'static str
@@ -869,6 +878,7 @@ pub fn dageist_engine::catalog::Words::parse(source: &str) -> core::result::Resu
 pub fn dageist_engine::catalog::Words::say(&self, phrase: dageist_engine::catalog::SummaryPhrase<'_>) -> alloc::string::String
 pub fn dageist_engine::catalog::Words::sign(&self, comparison: dageist_engine::catalog::Comparison) -> core::option::Option<&str>
 pub const fn dageist_engine::catalog::any_moment() -> polars_core::datatypes::dtype::DataType
+pub fn dageist_engine::catalog::builder(id: &dageist_engine::catalog::EntryId) -> core::option::Option<dageist_engine::catalog::Build>
 pub fn dageist_engine::catalog::check_duration(text: &str, using: dageist_engine::catalog::DurationUse, on: &polars_core::datatypes::dtype::DataType) -> core::result::Result<(), dageist_engine::catalog::DurationError>
 pub fn dageist_engine::catalog::check_pattern(text: &str) -> core::result::Result<(), dageist_engine::catalog::PatternError>
 pub fn dageist_engine::catalog::check_time_zone(text: &str) -> core::result::Result<core::option::Option<polars_core::datatypes::temporal::time_zone::TimeZone>, dageist_engine::catalog::TimeZoneError>

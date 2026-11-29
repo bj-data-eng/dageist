@@ -44,7 +44,7 @@ impl Literal {
     pub fn class(&self) -> Option<Representative> {
         crate::startup::ensure();
         let literal = catalog::entry("polars.lit")?;
-        let Build::Function(build) = literal.build() else {
+        let Some(Build::Function(build)) = crate::catalog::builder(&literal.id()) else {
             return None;
         };
         let value = match self {
@@ -52,7 +52,9 @@ impl Literal {
             Self::Float(value) => Argument::Float(*value),
             Self::String(value) => Argument::String(value.clone()),
         };
-        let expression = build(&literal.arguments(vec![("value", value)]).ok()?).ok()?;
+        let expression =
+            build(&crate::catalog::Arguments::for_entry(literal, vec![("value", value)]).ok()?)
+                .ok()?;
         let schema = DataFrame::empty()
             .lazy()
             .select([expression])

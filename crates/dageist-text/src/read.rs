@@ -4,7 +4,7 @@ use std::str::FromStr;
 
 use dageist_engine::allowed::Literal as Typed;
 use dageist_engine::catalog::{
-    self, Applies, Build, Entry, Kind, Parameter, Shape, ValueType, Variadic,
+    self, Applies, Entry, EntryKind, Kind, Parameter, Shape, ValueType, Variadic,
 };
 use dageist_engine::document::{
     Call, Document, Dtype, Expression, Refusal, Segment, Start, Step, StepId, Value,
@@ -65,7 +65,7 @@ pub fn read(text: &str) -> Result<Document, ReadError> {
         // call that finishes the grouping: Python gives a table again there, and what follows is
         // a step. What follows and is no call on a group by leaves the grouping unfinished.
         let mut linked = Vec::new();
-        if matches!(entry.build(), Build::Grouping(_)) {
+        if matches!(entry.kind(), EntryKind::Grouping) {
             while let Some(next) = groups.get(at + 1) {
                 let Some(called) = grouped_call(next) else {
                     break;
@@ -75,7 +75,7 @@ pub fn read(text: &str) -> Result<Document, ReadError> {
                 let (link, _) = bind(called, arguments, next.name_span())?;
                 linked.push(link);
                 at += 1;
-                if matches!(called.build(), Build::GroupedEnd(_)) {
+                if matches!(called.kind(), EntryKind::GroupedEnd) {
                     break;
                 }
             }

@@ -21,3 +21,5 @@ mod starting;
 mod text;
 mod timezones;
 mod writes;
+
+mod registry;

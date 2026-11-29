@@ -77,8 +77,13 @@ pub(super) fn entry(id: &str) -> &'static Entry {
     catalog::entry(id).unwrap_or_else(|| panic!("the catalogue has no entry {id}"))
 }
 
+pub(super) fn builder_for(entry: &Entry) -> Build {
+    catalog::builder(&entry.id())
+        .unwrap_or_else(|| panic!("the catalogue has no builder for {}", entry.id().as_str()))
+}
+
 fn arguments(entry: &Entry, given: Vec<(&'static str, Argument)>) -> Result<Arguments, BuildError> {
-    entry.arguments(given)
+    Arguments::for_entry(entry, given)
 }
 
 /// `entry` applied to `receiver`.
@@ -87,7 +92,7 @@ pub(super) fn method(
     receiver: Expr,
     given: Vec<(&'static str, Argument)>,
 ) -> Result<Expr, BuildError> {
-    let Build::Expression(build) = entry.build() else {
+    let Build::Expression(build) = builder_for(entry) else {
         panic!("{} is not a method", entry.id().as_str());
     };
     build(receiver, &arguments(entry, given)?)
@@ -96,7 +101,7 @@ pub(super) fn method(
 /// The function `id` called with `given`.
 pub(super) fn function(id: &str, given: Vec<(&'static str, Argument)>) -> Result<Expr, BuildError> {
     let entry = entry(id);
-    let Build::Function(build) = entry.build() else {
+    let Build::Function(build) = builder_for(entry) else {
         panic!("{id} is not a function");
     };
     build(&arguments(entry, given)?)
@@ -109,7 +114,7 @@ pub(super) fn step(
     given: Vec<(&'static str, Argument)>,
 ) -> Result<LazyFrame, BuildError> {
     let entry = entry(id);
-    let Build::Frame(build) = entry.build() else {
+    let Build::Frame(build) = builder_for(entry) else {
         panic!("{id} is not a step");
     };
     build(frame, &arguments(entry, given)?)
@@ -124,20 +129,20 @@ pub(super) fn grouped(
     finish: (&str, Vec<(&'static str, Argument)>),
 ) -> Result<LazyFrame, BuildError> {
     let start = entry("LazyFrame.group_by");
-    let Build::Grouping(start_build) = start.build() else {
+    let Build::Grouping(start_build) = builder_for(start) else {
         panic!("group_by starts a chain");
     };
     let mut group = start_build(frame, &arguments(start, given)?)?;
     for (id, given) in links {
         let link = entry(id);
-        let Build::GroupedStep(build) = link.build() else {
+        let Build::GroupedStep(build) = builder_for(link) else {
             panic!("{id} does not continue a chain");
         };
         group = build(group, &arguments(link, given)?)?;
     }
     let (id, given) = finish;
     let end = entry(id);
-    let Build::GroupedEnd(build) = end.build() else {
+    let Build::GroupedEnd(build) = builder_for(end) else {
         panic!("{id} does not finish a chain");
     };
     build(group, &arguments(end, given)?)
@@ -238,7 +243,7 @@ pub(super) fn condition_with(id: &str) -> Result<Expr, BuildError> {
             vec![("predicates", expressions(vec![flag(true)]))]
         };
         let arguments = arguments(entry, given)?;
-        match (entry.build(), state.take()) {
+        match (builder_for(entry), state.take()) {
             (Build::Condition(build), None) => state = Some(build(&arguments)?),
             (Build::ConditionStep(build), Some(after)) => state = Some(build(after, &arguments)?),
             (Build::ConditionEnd(build), Some(after)) => return build(after, &arguments),

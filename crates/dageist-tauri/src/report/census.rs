@@ -28,7 +28,7 @@ use std::collections::BTreeSet;
 use dageist_engine::allowed::{
     After, ConditionState, Literal, Representative, Rule, Shape, Stage, Unknown,
 };
-use dageist_engine::catalog::{self, Build, Kind, Setting, Shape as ShapeOf, ValueType};
+use dageist_engine::catalog::{self, EntryKind, Kind, Setting, Shape as ShapeOf, ValueType};
 use dageist_engine::document::{Call, Change, Expression, Place, Start, Value as Held, ValueKind};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -312,18 +312,17 @@ fn origins() -> Vec<OriginView> {
     )
 }
 
-/// Whether an entry built as `build` is where a chain starts: a function that makes an expression,
-/// or `when`, which starts a condition.
-const fn starts_a_chain(build: Build) -> bool {
-    match build {
-        Build::Function(_) | Build::Condition(_) => true,
-        Build::Expression(_)
-        | Build::Frame(_)
-        | Build::Grouping(_)
-        | Build::GroupedStep(_)
-        | Build::GroupedEnd(_)
-        | Build::ConditionStep(_)
-        | Build::ConditionEnd(_) => false,
+/// A chain starts with a function that makes an expression or with a condition.
+const fn starts_a_chain(kind: EntryKind) -> bool {
+    match kind {
+        EntryKind::Function | EntryKind::Condition => true,
+        EntryKind::Expression
+        | EntryKind::Frame
+        | EntryKind::Grouping
+        | EntryKind::GroupedStep
+        | EntryKind::GroupedEnd
+        | EntryKind::ConditionStep
+        | EntryKind::ConditionEnd => false,
     }
 }
 
@@ -817,7 +816,7 @@ fn starts() -> Vec<Value> {
                 catalog::entries()
                     .iter()
                     .filter(|entry| {
-                        starts_a_chain(entry.build())
+                        starts_a_chain(entry.kind())
                             && !["polars.col", "polars.lit"].contains(&entry.id().as_str())
                     })
                     .map(|entry| json!({ "kind": "function", "entry": entry.id().as_str() })),

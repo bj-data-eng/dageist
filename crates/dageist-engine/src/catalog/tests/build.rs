@@ -7,7 +7,7 @@ use polars::prelude::{
     DataFrame, DataType, Expr, IntoLazy, LazyFrame, PlSmallStr, Schema, TimeUnit, col, df, lit,
 };
 
-use crate::catalog::{Argument, Arguments, Build, BuildError, entry};
+use crate::catalog::{Argument, Arguments, Build, BuildError, Entry, builder, entry};
 
 pub(super) fn micros() -> TimeUnit {
     TimeUnit::Microseconds
@@ -65,9 +65,14 @@ pub(super) fn pairs(entries: Vec<(Argument, Argument)>) -> Argument {
     Argument::Pairs(entries)
 }
 
+pub(super) fn builder_for(entry: &Entry) -> Build {
+    builder(&entry.id())
+        .unwrap_or_else(|| panic!("the catalogue has no builder for {}", entry.id().as_str()))
+}
+
 /// The expression entry `id` makes of `receiver`.
 pub(super) fn method(id: &str, receiver: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    match entry(id).expect("an entry").build() {
+    match builder_for(entry(id).expect("an entry")) {
         Build::Expression(build) => build(receiver, arguments),
         other => panic!("{id} is {other:?}, not an expression method"),
     }
@@ -75,7 +80,7 @@ pub(super) fn method(id: &str, receiver: Expr, arguments: &Arguments) -> Result<
 
 /// The expression function entry `id` makes.
 pub(super) fn function(id: &str, arguments: &Arguments) -> Result<Expr, BuildError> {
-    match entry(id).expect("an entry").build() {
+    match builder_for(entry(id).expect("an entry")) {
         Build::Function(build) => build(arguments),
         other => panic!("{id} is {other:?}, not a function"),
     }
@@ -87,7 +92,7 @@ pub(super) fn step(
     frame: LazyFrame,
     arguments: &Arguments,
 ) -> Result<LazyFrame, BuildError> {
-    match entry(id).expect("an entry").build() {
+    match builder_for(entry(id).expect("an entry")) {
         Build::Frame(build) => build(frame, arguments),
         other => panic!("{id} is {other:?}, not a step"),
     }
@@ -802,17 +807,18 @@ fn repeated_values() -> LazyFrame {
 /// `combine` makes of `polars.element`, which stands for the values of the cell.
 fn pivot_combining(combine: fn(Expr) -> Expr) -> DataFrame {
     let element = function("polars.element", &none()).unwrap();
-    let given = entry("LazyFrame.pivot")
-        .expect("an entry")
-        .arguments([
+    let given = Arguments::for_entry(
+        entry("LazyFrame.pivot").expect("an entry"),
+        [
             ("on", columns(&["s"])),
             ("on_columns", values_of_s()),
             ("index", columns(&["i"])),
             ("aggregate_function", expression_arg(combine(element))),
             ("column_naming", choice("combine")),
             ("separator", text(".")),
-        ])
-        .expect("arguments that fit");
+        ],
+    )
+    .expect("arguments that fit");
     let pivoted = step("LazyFrame.pivot", repeated_values(), &given).unwrap();
     assert_eq!(names(pivoted.clone()), ["i", "f.a", "f.b"]);
     run(pivoted)

@@ -4,6 +4,7 @@
 mod artifacts;
 mod broadcast;
 mod build;
+mod builder_census;
 mod candidates;
 mod every_variant;
 mod generate;

@@ -846,10 +846,11 @@ impl Builder<'_> {
         let call = step.call();
         self.elements = self.values_of_a_pivot(call);
         let arguments = self.arguments(call)?;
-        match call.entry().build() {
+        match crate::catalog::builder(&call.entry().id()).expect("catalogue entry has a builder") {
             Build::Frame(build) => {
                 if self.probe.is_some() {
-                    self.written = self.built(call.entry().writes(&arguments))?;
+                    self.written =
+                        self.built(crate::catalog::written_columns(call.entry(), &arguments))?;
                 }
                 self.built(build(input, &arguments))
             }
@@ -859,7 +860,9 @@ impl Builder<'_> {
                 for (at, link) in step.links().iter().enumerate() {
                     self.path.push(Segment::Link(at));
                     let arguments = self.arguments(link)?;
-                    match link.entry().build() {
+                    match crate::catalog::builder(&link.entry().id())
+                        .expect("catalogue entry has a builder")
+                    {
                         Build::GroupedStep(build) => {
                             group = self.built(build(group, &arguments))?
                         }
@@ -973,7 +976,7 @@ impl Builder<'_> {
             }
         }
         self.given = dtypes_given;
-        self.built(call.entry().arguments(given))
+        self.built(Arguments::for_entry(call.entry(), given))
     }
 
     fn argument(&mut self, value: &Value) -> Result<Argument, Stop> {
@@ -1048,7 +1051,9 @@ impl Builder<'_> {
             Start::Call(call) => {
                 self.stands_here(call)?;
                 let arguments = self.arguments(call)?;
-                match call.entry().build() {
+                match crate::catalog::builder(&call.entry().id())
+                    .expect("catalogue entry has a builder")
+                {
                     Build::Function(build) => Built::Expr(self.built(build(&arguments))?),
                     Build::Condition(build) => Built::Condition(self.built(build(&arguments))?),
                     _ => return self.misplaced(call),
@@ -1120,7 +1125,10 @@ impl Builder<'_> {
                     }
                 }
             }
-            state = match (link.entry().build(), state) {
+            state = match (
+                crate::catalog::builder(&link.entry().id()).expect("catalogue entry has a builder"),
+                state,
+            ) {
                 (Build::Expression(build), Built::Expr(receiver)) => {
                     Built::Expr(self.built(build(receiver, &arguments))?)
                 }

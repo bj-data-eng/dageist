@@ -45,22 +45,24 @@ fn arguments_for(entry: &crate::catalog::Entry) -> Arguments {
         "statement" => Argument::Expression(lit(1)),
         _ => Argument::Many(vec![Argument::Expression(lit(true))]),
     };
-    entry
-        .arguments(
-            entry
-                .parameters()
-                .iter()
-                .filter(|parameter| matches!(parameter.name(), "statement" | "predicates"))
-                .map(|parameter| (parameter.name(), argument(parameter.name()))),
-        )
-        .expect("arguments for the link")
+    crate::catalog::Arguments::for_entry(
+        entry,
+        entry
+            .parameters()
+            .iter()
+            .filter(|parameter| matches!(parameter.name(), "statement" | "predicates"))
+            .map(|parameter| (parameter.name(), argument(parameter.name()))),
+    )
+    .expect("arguments for the link")
 }
 
 #[test]
 fn the_table_of_links_matches_what_the_catalogue_builds() {
     let mut links = 0;
     for entry in entries() {
-        let (Build::ConditionStep(_) | Build::ConditionEnd(_)) = entry.build() else {
+        let (Build::ConditionStep(_) | Build::ConditionEnd(_)) =
+            crate::catalog::builder(&entry.id()).expect("catalogue entry has a builder")
+        else {
             continue;
         };
         links += 1;
@@ -69,7 +71,9 @@ fn the_table_of_links_matches_what_the_catalogue_builds() {
             Stage::of_link(id).unwrap_or_else(|| panic!("{id} is not in the table"));
         let arguments = arguments_for(entry);
         for state in STATES {
-            let built = match entry.build() {
+            let built = match crate::catalog::builder(&entry.id())
+                .expect("catalogue entry has a builder")
+            {
                 Build::ConditionStep(build) => {
                     build(condition_in(state), &arguments).map(|next| stage_of(&next))
                 }

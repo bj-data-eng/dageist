@@ -6,9 +6,13 @@
 
 use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, LazyFrame, col, df, lit};
 
-use crate::catalog::{Applies, Argument, Build, BuildError, Conditional, Family, entry};
+use crate::catalog::{
+    Applies, Argument, Arguments, Build, BuildError, Conditional, EntryKind, Family, entry,
+};
 
-use super::build::{columns, expression_arg, integers, many, names, pairs, run, schema, text};
+use super::build::{
+    builder_for, columns, expression_arg, integers, many, names, pairs, run, schema, text,
+};
 
 /// The documented example table: `foo` is 1, 3, 4 and `bar` is 3, 4, 0.
 fn foo_bar() -> LazyFrame {
@@ -35,8 +39,8 @@ fn conditions(predicates: Vec<Expr>) -> Vec<(&'static str, Argument)> {
 /// Starts a condition with entry `polars.when`.
 fn start(given: Vec<(&str, Argument)>) -> Result<Conditional, BuildError> {
     let entry = entry("polars.when").expect("an entry");
-    let arguments = entry.arguments(given)?;
-    match entry.build() {
+    let arguments = Arguments::for_entry(entry, given)?;
+    match builder_for(entry) {
         Build::Condition(build) => build(&arguments),
         other => panic!("polars.when is {other:?}, not the start of a condition"),
     }
@@ -49,8 +53,8 @@ fn link(
     given: Vec<(&str, Argument)>,
 ) -> Result<Conditional, BuildError> {
     let entry = entry(id).expect("an entry");
-    let arguments = entry.arguments(given)?;
-    match entry.build() {
+    let arguments = Arguments::for_entry(entry, given)?;
+    match builder_for(entry) {
         Build::ConditionStep(build) => build(condition, &arguments),
         other => panic!("{id} is {other:?}, not a link that continues a condition"),
     }
@@ -63,8 +67,8 @@ fn finish(
     given: Vec<(&str, Argument)>,
 ) -> Result<Expr, BuildError> {
     let entry = entry(id).expect("an entry");
-    let arguments = entry.arguments(given)?;
-    match entry.build() {
+    let arguments = Arguments::for_entry(entry, given)?;
+    match builder_for(entry) {
         Build::ConditionEnd(build) => build(condition, &arguments),
         other => panic!("{id} is {other:?}, not a link that ends a condition"),
     }
@@ -353,11 +357,11 @@ fn a_link_after_a_state_it_cannot_follow_is_refused_with_the_state_it_needs() {
             if *state == expected {
                 continue;
             }
-            let error = match entry(id).expect("an entry").build() {
-                Build::ConditionStep(_) => {
+            let error = match entry(id).expect("an entry").kind() {
+                EntryKind::ConditionStep => {
                     link(id, condition.clone(), given.clone()).err().unwrap()
                 }
-                Build::ConditionEnd(_) => {
+                EntryKind::ConditionEnd => {
                     finish(id, condition.clone(), given.clone()).err().unwrap()
                 }
                 other => panic!("{id} is {other:?}"),
@@ -378,8 +382,7 @@ fn text_for_a_value_is_refused_before_it_is_built() {
     // A statement is an expression: Python parses text as a column name, which a step writes
     // as `col`, so text is not an argument of it.
     let entry = entry("When.then").expect("an entry");
-    let error = entry
-        .arguments([("statement", text("foo"))])
+    let error = Arguments::for_entry(entry, [("statement", text("foo"))])
         .err()
         .expect("text is not an expression");
     assert!(

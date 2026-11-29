@@ -3,7 +3,7 @@
 //!
 //! Every value here has been checked on the way in, whether it was read from
 //! text or put together in code: an entry stands only where it can, its
-//! arguments are accepted by [`Entry::arguments`], and the links of a
+//! arguments fit the entry's parameters, and the links of a
 //! condition follow one another in the order Polars needs. What can only be
 //! known with tables, such as whether a column exists, is left to running the
 //! document.
@@ -12,7 +12,8 @@ use std::fmt;
 
 use crate::allowed::Literal;
 use crate::catalog::{
-    Argument, Build, DefaultValue, DurationUse, Entry, Kind, Parameter, Shape, ValueType,
+    Argument, ArgumentPart, ArgumentValue, ArgumentView, DefaultValue, DurationUse, Entry,
+    EntryKind, Kind, ValueType, validate_arguments,
 };
 
 use super::dtype::Dtype;
@@ -103,34 +104,38 @@ pub enum Value {
     Many(Vec<Value>),
 }
 
-impl Value {
-    /// What [`Entry::arguments`] is asked about this value: an argument of the
-    /// same kind, with nothing behind a table or an expression.
-    pub(super) fn placeholder(&self) -> Argument {
+impl ArgumentValue for Value {
+    fn view(&self) -> ArgumentView<'_, Self> {
         match self {
-            Self::Expression(_) => {
-                Argument::Expression(polars::prelude::lit(polars::prelude::NULL))
-            }
-            Self::Columns(names) => Argument::Columns(names.clone()),
-            Self::Field(name) => Argument::Field(name.clone()),
-            Self::Integer(value) => Argument::Integer(*value),
-            Self::Float(value) => Argument::Float(*value),
-            Self::String(text) => Argument::String(text.clone()),
-            Self::Flag(flag) => Argument::Flag(*flag),
-            Self::Choice(word) => Argument::Choice(word.clone()),
-            Self::Dtype(dtype) => Argument::Dtype(dtype.as_polars().clone()),
-            Self::Duration(text) => Argument::Duration(text.clone()),
-            Self::Pattern(text) => Argument::Pattern(text.clone()),
-            Self::TimeZone(zone) => Argument::TimeZone(zone.clone()),
-            Self::Table(_) => Argument::Table(polars::prelude::LazyFrame::default()),
-            Self::Path(text) => Argument::Path(text.clone()),
-            Self::Pairs(pairs) => Argument::Pairs(
-                pairs
-                    .iter()
-                    .map(|(key, value)| (key.placeholder(), value.placeholder()))
-                    .collect(),
-            ),
-            Self::Many(items) => Argument::Many(items.iter().map(Self::placeholder).collect()),
+            Self::Expression(_) => ArgumentView::Expression,
+            Self::Columns(_) => ArgumentView::Columns,
+            Self::Field(_) => ArgumentView::Field,
+            Self::Integer(_) => ArgumentView::Integer,
+            Self::Float(_) => ArgumentView::Float,
+            Self::String(_) => ArgumentView::String,
+            Self::Flag(_) => ArgumentView::Flag,
+            Self::Choice(word) => ArgumentView::Choice(word),
+            Self::Dtype(_) => ArgumentView::Dtype,
+            Self::Duration(_) => ArgumentView::Duration,
+            Self::Pattern(_) => ArgumentView::Pattern,
+            Self::TimeZone(_) => ArgumentView::TimeZone,
+            Self::Table(_) => ArgumentView::Table,
+            Self::Path(_) => ArgumentView::Path,
+            Self::Pairs(pairs) => ArgumentView::Pairs(pairs),
+            Self::Many(items) => ArgumentView::Many(items),
+        }
+    }
+}
+
+impl Value {
+    /// The scalar argument of a typed literal, for the walk's Polars cast.
+    pub(super) fn literal_argument(&self) -> Option<Argument> {
+        match self {
+            Self::Integer(value) => Some(Argument::Integer(*value)),
+            Self::Float(value) => Some(Argument::Float(*value)),
+            Self::String(text) => Some(Argument::String(text.clone())),
+            Self::Flag(flag) => Some(Argument::Flag(*flag)),
+            _ => None,
         }
     }
 }
@@ -176,20 +181,27 @@ impl Call {
     ///
     /// # Errors
     ///
-    /// When [`Entry::arguments`] refuses them, or a number is not finite. The
-    /// place is the argument, down to the item or entry that is wrong.
+    /// When an argument is unknown, repeated or does not fit its parameter,
+    /// or a number is not finite. The place can include an item or a pair entry.
     pub fn new<'a>(
         entry: &'static Entry,
         arguments: impl IntoIterator<Item = (&'a str, Value)>,
     ) -> Result<Self, Refusal> {
         let given: Vec<(&str, Value)> = arguments.into_iter().collect();
-        entry
-            .arguments(
-                given
-                    .iter()
-                    .map(|(name, value)| (*name, value.placeholder())),
-            )
-            .map_err(|error| arguments_refused(entry, &given, error))?;
+        validate_arguments(entry, &given).map_err(|error| {
+            let parameter = Segment::Parameter(error.parameter().to_owned());
+            let inside = error
+                .parts()
+                .map(|part| match *part {
+                    ArgumentPart::Item(at) => Segment::Item(at),
+                    ArgumentPart::Key(at) => Segment::Key(at),
+                    ArgumentPart::Value(at) => Segment::Value(at),
+                })
+                .collect();
+            Refusal::new(Cause::Arguments(error.into()))
+                .under_all(inside)
+                .under(parameter)
+        })?;
         for (name, value) in &given {
             if let Some(inside) = non_finite(value) {
                 return Err(Refusal::new(Cause::NotFinite)
@@ -342,105 +354,6 @@ impl Call {
     }
 }
 
-/// The refusal for the arguments `error` says [`Entry::arguments`] refused.
-fn arguments_refused(
-    entry: &'static Entry,
-    given: &[(&str, Value)],
-    error: crate::catalog::BuildError,
-) -> Refusal {
-    use crate::catalog::BuildError;
-    let (name, inside) = match &error {
-        BuildError::UnknownParameter { parameter } => (Some(parameter.clone()), Vec::new()),
-        BuildError::Repeated { parameter }
-        | BuildError::Missing { parameter }
-        | BuildError::OutOfRange { parameter, .. }
-        | BuildError::NotAPattern { parameter, .. }
-        | BuildError::NotADuration { parameter, .. }
-        | BuildError::NotATimeZone { parameter, .. } => (Some((*parameter).to_owned()), Vec::new()),
-        BuildError::WrongKind { parameter, .. } | BuildError::UnknownChoice { parameter, .. } => {
-            let found = entry
-                .parameters()
-                .iter()
-                .find(|known| known.name() == *parameter)
-                .zip(given.iter().find(|(name, _)| name == parameter));
-            (
-                Some((*parameter).to_owned()),
-                found.map_or_else(Vec::new, |(known, (_, value))| locate(known, value)),
-            )
-        }
-        BuildError::OutOfOrder { .. } | BuildError::Polars(_) => (None, Vec::new()),
-    };
-    let refusal = Refusal::new(Cause::Arguments(error)).under_all(inside);
-    match name {
-        Some(name) => refusal.under(Segment::Parameter(name)),
-        None => refusal,
-    }
-}
-
-/// Whether `value` is one value of `kind`, as [`Entry::arguments`] decides it.
-/// It only finds where a refused argument is wrong; the catalogue decides
-/// whether it is.
-fn fits(kind: Kind, value: &Value) -> bool {
-    match (kind, value) {
-        (Kind::Expression(_), Value::Expression(_))
-        | (Kind::Column, Value::Columns(_))
-        | (Kind::Value(ValueType::Integer), Value::Integer(_))
-        | (Kind::Value(ValueType::Float), Value::Float(_))
-        | (Kind::Value(ValueType::String), Value::String(_))
-        | (
-            Kind::Value(ValueType::Any),
-            Value::Integer(_) | Value::Float(_) | Value::String(_) | Value::Flag(_),
-        )
-        | (Kind::Flag, Value::Flag(_))
-        | (Kind::Dtype, Value::Dtype(_))
-        | (Kind::Duration, Value::Duration(_))
-        | (Kind::Pattern, Value::Pattern(_))
-        | (Kind::TimeZone, Value::TimeZone(_))
-        | (Kind::Table, Value::Table(_))
-        | (Kind::Path, Value::Path(_)) => true,
-        (Kind::Choice(words), Value::Choice(word)) => words.contains(&word.as_str()),
-        (Kind::Pairs(key, entry), Value::Pairs(pairs)) => pairs
-            .iter()
-            .all(|(first, second)| fits(*key, first) && fits(*entry, second)),
-        _ => false,
-    }
-}
-
-/// The way from a parameter's argument to the item or entry of it that does
-/// not fit.
-fn locate(parameter: &Parameter, value: &Value) -> Vec<Segment> {
-    match (parameter.shape(), value) {
-        (Shape::Many | Shape::PerItem(_), Value::Many(items)) => items
-            .iter()
-            .position(|item| !fits(parameter.kind(), item))
-            .map_or_else(Vec::new, |at| {
-                let mut path = vec![Segment::Item(at)];
-                path.extend(locate_in(parameter.kind(), &items[at]));
-                path
-            }),
-        _ => locate_in(parameter.kind(), value),
-    }
-}
-
-fn locate_in(kind: Kind, value: &Value) -> Vec<Segment> {
-    let (Kind::Pairs(key, entry), Value::Pairs(pairs)) = (kind, value) else {
-        return Vec::new();
-    };
-    for (at, (first, second)) in pairs.iter().enumerate() {
-        if !fits(*key, first) {
-            let mut path = vec![Segment::Key(at)];
-            path.extend(locate_in(*key, first));
-            return path;
-        }
-        if !fits(*entry, second) {
-            let mut path = vec![Segment::Value(at)];
-            path.extend(locate_in(*entry, second));
-            return path;
-        }
-    }
-    Vec::new()
-}
-
 /// The way to the first number in `value` that is not finite.
 fn non_finite(value: &Value) -> Option<Vec<Segment>> {
     match value {
@@ -470,13 +383,16 @@ impl Position {
     /// The cause that says it cannot.
     pub(super) fn check(self, entry: &'static Entry) -> Result<(), Cause> {
         let fits = matches!(
-            (self, entry.build()),
-            (Self::Step, Build::Frame(_) | Build::Grouping(_))
-                | (Self::Grouped, Build::GroupedStep(_) | Build::GroupedEnd(_))
-                | (Self::Start, Build::Function(_) | Build::Condition(_))
+            (self, entry.kind()),
+            (Self::Step, EntryKind::Frame | EntryKind::Grouping)
+                | (
+                    Self::Grouped,
+                    EntryKind::GroupedStep | EntryKind::GroupedEnd
+                )
+                | (Self::Start, EntryKind::Function | EntryKind::Condition)
                 | (
                     Self::Link,
-                    Build::Expression(_) | Build::ConditionStep(_) | Build::ConditionEnd(_),
+                    EntryKind::Expression | EntryKind::ConditionStep | EntryKind::ConditionEnd,
                 )
         );
         if fits {
@@ -642,7 +558,7 @@ impl Expression {
                 Position::Start
                     .check(call.entry())
                     .map_err(|cause| Refusal::new(cause).under(Segment::Start))?;
-                if matches!(call.entry().build(), Build::Condition(_)) {
+                if matches!(call.entry().kind(), EntryKind::Condition) {
                     Stage::When
                 } else {
                     Stage::Value
@@ -658,8 +574,8 @@ impl Expression {
                 needs,
                 found: stage.name(),
             };
-            stage = match entry.build() {
-                Build::Expression(_) => match stage {
+            stage = match entry.kind() {
+                EntryKind::Expression => match stage {
                     Stage::Value | Stage::Then | Stage::ChainedThen => Stage::Value,
                     Stage::When | Stage::ChainedWhen => {
                         return Err(refused(out_of_order("then")));
@@ -749,7 +665,7 @@ impl Step {
     pub fn chain(id: StepId, call: Call, links: Vec<Call>) -> Result<Self, Refusal> {
         Position::Step.check(call.entry()).map_err(Refusal::new)?;
         let mut stage =
-            matches!(call.entry().build(), Build::Grouping(_)).then_some(Grouping::Grouped);
+            matches!(call.entry().kind(), EntryKind::Grouping).then_some(Grouping::Grouped);
         for (at, link) in links.iter().enumerate() {
             let refused = |cause| Refusal::new(cause).under(Segment::Link(at));
             let entry = link.entry();
@@ -759,15 +675,15 @@ impl Step {
                 needs: needs.name(),
                 found,
             };
-            stage = Some(match (stage, entry.build()) {
+            stage = Some(match (stage, entry.kind()) {
                 (None, _) => {
                     return Err(refused(out_of_order(
                         Grouping::Grouped,
                         "a step that does not group",
                     )));
                 }
-                (Some(Grouping::Grouped), Build::GroupedStep(_)) => Grouping::Having,
-                (Some(found @ (Grouping::Having | Grouping::Finished)), Build::GroupedStep(_)) => {
+                (Some(Grouping::Grouped), EntryKind::GroupedStep) => Grouping::Having,
+                (Some(found @ (Grouping::Having | Grouping::Finished)), EntryKind::GroupedStep) => {
                     return Err(refused(out_of_order(Grouping::Grouped, found.name())));
                 }
                 (Some(Grouping::Grouped | Grouping::Having), _) => Grouping::Finished,
