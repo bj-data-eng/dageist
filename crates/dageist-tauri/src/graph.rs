@@ -12,7 +12,7 @@
 //! `ui/packages/host/src/contract.ts`.
 
 use std::path::Path;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use dageist::{Problem, Session, Workings};
 use dageist_graph::{
@@ -22,6 +22,7 @@ use dageist_graph::{
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
+use crate::document::preparations::Preparations;
 use crate::report::FieldView;
 use crate::sample_table::{ErrorKind, ErrorView};
 
@@ -43,18 +44,26 @@ enum Keeping {
 /// runs.
 #[derive(Debug)]
 pub struct Workspace {
-    session: Mutex<Session>,
+    session: Arc<Mutex<Session>>,
+    preparations: Arc<Preparations>,
     /// The workspace on disk, when the session is kept in one. It is locked only while the
     /// session is, after it, so that saves are made in the order of the edits.
     kept: Mutex<Keeping>,
 }
 
+impl Drop for Workspace {
+    fn drop(&mut self) {
+        self.preparations.retire();
+    }
+}
+
 impl Workspace {
     /// A workspace holding `session`, saved nowhere, as the tests hold one.
     #[cfg(test)]
-    pub const fn of(session: Session) -> Self {
+    pub fn of(session: Session) -> Self {
         Self {
-            session: Mutex::new(session),
+            session: Arc::new(Mutex::new(session)),
+            preparations: Arc::default(),
             kept: Mutex::new(Keeping::Nowhere),
         }
     }
@@ -62,7 +71,8 @@ impl Workspace {
     /// A workspace holding `session`, every edit of which is saved to `kept`.
     pub fn kept(session: Session, kept: dageist::workspace::Workspace) -> Self {
         Self {
-            session: Mutex::new(session),
+            session: Arc::new(Mutex::new(session)),
+            preparations: Arc::default(),
             kept: Mutex::new(Keeping::In(Box::new(kept))),
         }
     }
@@ -166,6 +176,7 @@ impl Workspace {
         }
         *session = read;
         let held = std::mem::replace(&mut *kept, Keeping::In(Box::new(opened)));
+        self.preparations.replace_workspace(true);
         if let Keeping::In(held) = held {
             // The workspace let go is closed as the application would close it on exit. One that
             // cannot be packed keeps its loose objects, which its next close packs; the opening
@@ -191,6 +202,7 @@ impl Workspace {
     /// When the workspace cannot be packed.
     pub fn close(&self) -> Result<(), ErrorView> {
         let _session = self.lock();
+        self.preparations.replace_workspace(false);
         let kept = std::mem::replace(
             &mut *self.kept.lock().unwrap_or_else(PoisonError::into_inner),
             Keeping::Closed,
@@ -213,6 +225,20 @@ impl Workspace {
     /// A copy of the session as it is now, to work out or read without holding the lock. Every
     /// view of it carries the revisions it was taken at, so a later edit made on it is checked
     /// against the session as it is then.
+    pub(crate) fn preparations(&self) -> &Arc<Preparations> {
+        &self.preparations
+    }
+
+    pub(crate) fn preparation_session(&self) -> &Arc<Mutex<Session>> {
+        &self.session
+    }
+
+    pub(crate) fn preparation_snapshot(&self) -> (Session, u64) {
+        let session = self.lock();
+        let generation = self.preparations.generation();
+        (session.clone(), generation)
+    }
+
     pub(crate) fn snapshot(&self) -> Session {
         self.lock().clone()
     }
@@ -837,6 +863,7 @@ pub fn edit_graph_view(
     // The edit is made under the lock, and the edited graph worked out after it is let go.
     let (made, session) = {
         let mut session = workspace.lock();
+        let prior = session.clone();
         let before = session.graph().clone();
         let made = session
             .edit_graph(revision, &edit)
@@ -844,6 +871,11 @@ pub fn edit_graph_view(
         if made.is_ok() {
             let message = dageist::graph_message(&edit, &before, session.graph());
             workspace.save(&session, &message)?;
+            workspace.preparations.schedule_graph(
+                workspace.preparation_session(),
+                &prior,
+                &session,
+            );
         }
         (made, session.clone())
     };

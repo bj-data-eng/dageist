@@ -1,6 +1,8 @@
 //! The session works a graph out through the engine: tests on the small files
 //! in `tests/corpus`, each shaped for the case it tests.
 
+use std::cell::Cell;
+
 use dageist::{Problem, Session, Stale};
 use dageist_engine::document::Document;
 use dageist_graph::{
@@ -88,6 +90,46 @@ fn a_source_gives_the_columns_of_its_file() {
         ["order_id: Int64", "customer: String", "amount: Int64"]
     );
     assert_eq!(problems(&session, &orders), []);
+}
+
+#[test]
+fn a_graph_walk_can_stop_between_steps_of_a_transform() {
+    let mut session = Session::new(1);
+    let orders = source(&mut session, "Orders", "orders.csv");
+    let transform = edit(
+        &mut session,
+        Edit::Add {
+            id: NodeId::mint(),
+            kind: Kind::Transform,
+            follows: Some(orders),
+            name: None,
+        },
+    )
+    .unwrap();
+    set_steps(
+        &mut session,
+        &transform,
+        r#"{"version":1,"steps":[
+            {"id":"first","call":{"entry":"LazyFrame.head","arguments":{}}},
+            {"id":"second","call":{"entry":"LazyFrame.head","arguments":{}}},
+            {"id":"third","call":{"entry":"LazyFrame.head","arguments":{}}},
+            {"id":"fourth","call":{"entry":"LazyFrame.head","arguments":{}}}
+        ]}"#,
+    );
+    let checks = Cell::new(0);
+    let stopped = session.work_out_until(&|| {
+        checks.set(checks.get() + 1);
+        // The source and transform boundaries and document entry account for the
+        // first three observations. The next three fall within the document.
+        checks.get() == 6
+    });
+    assert!(stopped.is_none());
+    assert_eq!(checks.get(), 6);
+
+    let full = session.work_out_until(&|| false).unwrap();
+    let report = full.node(&transform).unwrap().report.as_ref().unwrap();
+    assert_eq!(report.steps().len(), 4);
+    assert!(report.output().is_some());
 }
 
 #[test]
@@ -246,6 +288,81 @@ fn a_transform_binds_tables_lists_and_values_to_the_names_its_steps_use() {
     assert_eq!(bindings.start_name, "Orders");
     let working = bindings.start.working(10).unwrap();
     assert_eq!(working.height(), 4);
+}
+
+#[test]
+fn a_target_walk_keeps_its_bindings_and_leaves_other_named_inputs_unread() {
+    let (mut session, transform, holidays, parameters) = connected();
+    let walk = |session: &Session| {
+        let checkpoints = Cell::new(0);
+        let work = session
+            .work_out_targets_until(std::slice::from_ref(&transform), &|| {
+                checkpoints.set(checkpoints.get() + 1);
+                false
+            })
+            .unwrap();
+        (work, checkpoints.get())
+    };
+    let (_, expected_checkpoints) = walk(&session);
+    let unrelated_source = source(&mut session, "Other orders", "orders.csv");
+    let unrelated = edit(
+        &mut session,
+        Edit::Add {
+            id: NodeId::mint(),
+            kind: Kind::Transform,
+            follows: Some(unrelated_source.clone()),
+            name: None,
+        },
+    )
+    .unwrap();
+    edit(
+        &mut session,
+        Edit::ConnectNew {
+            node: unrelated.clone(),
+            from: Reference::Column {
+                node: unrelated_source.clone(),
+                column: "customer".to_owned(),
+            },
+        },
+    );
+
+    let whole = session.work_out();
+    let other = whole.node(&unrelated).unwrap().bindings.as_ref().unwrap();
+    assert_eq!(other.inputs.describe().unwrap().len(), 1);
+    let (selected, checkpoints) = walk(&session);
+    assert_eq!(checkpoints, expected_checkpoints);
+    assert!(selected.node(&unrelated).is_none());
+    assert!(selected.node(&unrelated_source).is_none());
+    assert!(selected.node(&holidays).is_some());
+    assert!(selected.node(&parameters).is_some());
+
+    let expected = whole.node(&transform).unwrap();
+    let actual = selected.node(&transform).unwrap();
+    assert_eq!(actual.problems, expected.problems);
+    let bindings = actual.bindings.as_ref().unwrap();
+    let expected_bindings = expected.bindings.as_ref().unwrap();
+    assert_eq!(bindings.start_name, expected_bindings.start_name);
+    let named = bindings.inputs.describe().unwrap();
+    assert_eq!(named.len(), 3);
+    assert_eq!(named, expected_bindings.inputs.describe().unwrap());
+    assert!(
+        bindings
+            .start
+            .working(10)
+            .unwrap()
+            .equals_missing(&expected_bindings.start.working(10).unwrap())
+    );
+    let rows = |worked: &dageist::Worked| {
+        worked
+            .report
+            .as_ref()
+            .unwrap()
+            .output()
+            .unwrap()
+            .working(10)
+            .unwrap()
+    };
+    assert!(rows(actual).equals_missing(&rows(expected)));
 }
 
 #[test]

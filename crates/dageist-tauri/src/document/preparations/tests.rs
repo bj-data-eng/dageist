@@ -1,0 +1,335 @@
+//! Drive the real publication paths at explicit completion points.
+
+#![cfg(unix)]
+
+use std::fs;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Instant;
+
+use dageist::Session;
+use dageist_engine::document::{Inputs, StepId};
+use dageist_graph::{Edit, File, Format, Kind, NodeId};
+
+use super::{Entry, Key, PreparationToken, PreparedInput, Request, WorkerAction, WorkerToken};
+use crate::document::prepared_input::tests::{Directory, add, change, set_steps};
+use crate::graph::Workspace;
+use crate::node::{WORKING_ROWS, bindings_of};
+
+#[derive(Clone, Copy, Debug)]
+enum Route {
+    Foreground,
+    Background,
+}
+
+impl Route {
+    const BOTH: [Self; 2] = [Self::Foreground, Self::Background];
+
+    const fn other(self) -> Self {
+        match self {
+            Self::Foreground => Self::Background,
+            Self::Background => Self::Foreground,
+        }
+    }
+}
+
+struct Reservation {
+    worker: WorkerToken,
+    token: PreparationToken,
+}
+
+struct Candidate {
+    generation: u64,
+    entry: Entry,
+    reservation: Option<Reservation>,
+}
+
+struct Fixture {
+    workspace: Workspace,
+    target: NodeId,
+    ancestor: NodeId,
+    source: PathBuf,
+    files: Directory,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let files = Directory::new();
+        let source = files.file("source.csv", "value\n1\n2\n3\n");
+        let mut session = Session::new(1);
+        let node = add(&mut session, Kind::Source, None);
+        change(
+            &mut session,
+            Edit::SetFile {
+                node: node.clone(),
+                file: Some(File {
+                    path: source.to_str().expect("the source path").to_owned(),
+                    format: Format::Csv,
+                }),
+            },
+        );
+        let ancestor = add(&mut session, Kind::Transform, Some(&node));
+        let target = add(&mut session, Kind::Transform, Some(&ancestor));
+        set_steps(&mut session, &ancestor, "LazyFrame.reverse");
+        set_steps(&mut session, &target, "LazyFrame.reverse");
+        Self {
+            workspace: Workspace::of(session),
+            target,
+            ancestor,
+            source,
+            files,
+        }
+    }
+
+    fn candidate(&self, route: Route) -> Candidate {
+        let (snapshot, generation) = self.workspace.preparation_snapshot();
+        let key = Key::read(&snapshot, &self.target).expect("an eligible lineage");
+        let reservation = match route {
+            Route::Foreground => None,
+            Route::Background => Some(self.reserve(&key)),
+        };
+        let bindings = bindings_of(&snapshot, &self.target).expect("the working input is bound");
+        let input = Arc::new(
+            PreparedInput::load(&bindings, WORKING_ROWS).expect("the working input is collected"),
+        );
+        Candidate {
+            generation,
+            entry: Entry {
+                target: self.target.clone(),
+                key,
+                input,
+            },
+            reservation,
+        }
+    }
+
+    fn reserve(&self, key: &Key) -> Reservation {
+        let mut state = self.workspace.preparations().lock();
+        let saved = Instant::now();
+        state.queue.schedule(self.target.clone(), saved);
+        // The test takes the worker token so only it can advance this reservation. Poll once
+        // at the accepted save and then exactly at the queue's reported deadline.
+        let worker = state.queue.claim_worker().expect("the test worker");
+        let WorkerAction::WaitUntil(deadline) = state.queue.poll(&worker, saved) else {
+            panic!("a pending preparation waits for its quiet period");
+        };
+        let WorkerAction::Prepare(mut jobs) = state.queue.poll(&worker, deadline) else {
+            panic!("a preparation is admitted at the deadline");
+        };
+        assert_eq!(jobs.len(), 1);
+        let job = jobs.pop().expect("one job");
+        assert_eq!(job.target, self.target);
+        assert!(state.queue.register_key(&job.token, key.clone()));
+        Reservation {
+            worker,
+            token: job.token,
+        }
+    }
+
+    fn finish(&self, candidate: Candidate) {
+        let actor = self.workspace.preparations();
+        let entry = candidate.entry;
+        if let Some(reservation) = candidate.reservation {
+            actor.complete(
+                self.workspace.preparation_session(),
+                candidate.generation,
+                &reservation.token,
+                Some(entry),
+            );
+        } else {
+            actor.publish(&self.workspace, candidate.generation, entry);
+        }
+    }
+
+    fn request(&self) -> Request {
+        let (snapshot, generation) = self.workspace.preparation_snapshot();
+        Request::new(&snapshot, generation, &self.target)
+    }
+
+    fn stored(&self, key: &Key) -> Option<Arc<PreparedInput>> {
+        self.workspace
+            .preparations()
+            .lock()
+            .ready(&self.target, key)
+    }
+
+    fn assert_ready(&self, expected: &Arc<PreparedInput>, values: &[&str]) {
+        let ready = self
+            .request()
+            .ready(&self.workspace, false)
+            .expect("the current input is ready");
+        assert!(Arc::ptr_eq(&ready, expected));
+        self.assert_rows(&ready, values);
+    }
+
+    fn assert_rows(&self, input: &PreparedInput, values: &[&str]) {
+        let snapshot = self.workspace.snapshot();
+        let document = snapshot.document(&self.target).expect("the target").0;
+        let through = StepId::new("step").expect("the step id");
+        let preview = input
+            .preview(document, &Inputs::new(), &through, values.len() + 1)
+            .expect("a preview of the published rows");
+        let rows: Vec<_> = values
+            .iter()
+            .map(|value| vec![Some((*value).to_owned())])
+            .collect();
+        assert_eq!(preview.rows(), rows.as_slice());
+    }
+}
+
+#[test]
+fn old_completions_cannot_replace_current_rows_in_either_order() {
+    for old_route in Route::BOTH {
+        for old_first in [true, false] {
+            let fixture = Fixture::new();
+            let old = fixture.candidate(old_route);
+            fixture.assert_rows(&old.entry.input, &["1", "2", "3"]);
+            let old_key = old.entry.key.clone();
+            // Keep the old reservation live to isolate publication's dependency check
+            // from the separate check that its token has been superseded.
+            set_steps(
+                &mut fixture.workspace.lock(),
+                &fixture.ancestor,
+                "LazyFrame.head",
+            );
+            let new = fixture.candidate(old_route.other());
+            assert_ne!(old_key, new.entry.key);
+            assert!(!old_key.is_current(&fixture.workspace.snapshot()));
+            let current = Arc::clone(&new.entry.input);
+
+            if old_first {
+                fixture.finish(old);
+                assert!(fixture.stored(&old_key).is_none());
+                assert!(fixture.request().ready(&fixture.workspace, false).is_none());
+                fixture.finish(new);
+            } else {
+                fixture.finish(new);
+                fixture.finish(old);
+            }
+            assert!(fixture.stored(&old_key).is_none());
+            fixture.assert_ready(&current, &["3", "2", "1"]);
+        }
+    }
+}
+
+#[test]
+fn a_matching_completion_keeps_the_rows_already_published() {
+    for first_route in Route::BOTH {
+        let fixture = Fixture::new();
+        let first = fixture.candidate(first_route);
+        let second = fixture.candidate(first_route.other());
+        assert_eq!(first.entry.key, second.entry.key);
+        assert!(!Arc::ptr_eq(&first.entry.input, &second.entry.input));
+        let current = Arc::clone(&first.entry.input);
+
+        fixture.finish(first);
+        fixture.finish(second);
+        fixture.assert_ready(&current, &["1", "2", "3"]);
+    }
+}
+
+#[test]
+fn an_equal_key_does_not_cross_a_workspace_generation() {
+    for old_route in Route::BOTH {
+        for old_first in [true, false] {
+            let fixture = Fixture::new();
+            let old = fixture.candidate(old_route);
+            let old_request = fixture.request();
+            {
+                // Preserve the exact session, as a reopened workspace can reproduce its key.
+                let _session = fixture.workspace.lock();
+                fixture.workspace.preparations().replace_workspace(true);
+            }
+            let new = fixture.candidate(Route::Foreground);
+            assert_eq!(old.entry.key, new.entry.key);
+            assert_ne!(old.generation, new.generation);
+            let current = Arc::clone(&new.entry.input);
+
+            if old_first {
+                fixture.finish(old);
+                assert!(fixture.request().ready(&fixture.workspace, false).is_none());
+                fixture.finish(new);
+            } else {
+                fixture.finish(new);
+                fixture.finish(old);
+            }
+            assert!(old_request.ready(&fixture.workspace, false).is_none());
+            fixture.assert_ready(&current, &["1", "2", "3"]);
+        }
+    }
+}
+
+#[test]
+fn a_retired_workspace_drops_pending_work_and_refuses_late_publication() {
+    let fixture = Fixture::new();
+    let active = fixture.candidate(Route::Background);
+    let foreground = fixture.candidate(Route::Foreground);
+    fixture.finish(fixture.candidate(Route::Foreground));
+    assert!(fixture.request().ready(&fixture.workspace, false).is_some());
+    let key = active.entry.key.clone();
+    let reservation = active
+        .reservation
+        .as_ref()
+        .expect("a background reservation");
+    let worker = reservation.worker.clone();
+    let token = reservation.token.clone();
+    let pending = add(
+        &mut fixture.workspace.lock(),
+        Kind::Transform,
+        Some(&fixture.ancestor),
+    );
+    let actor = fixture.workspace.preparations();
+    let saved = Instant::now();
+    {
+        let mut state = actor.lock();
+        state.queue.schedule(pending.clone(), saved);
+        assert_eq!(state.queue.targets().count(), 2);
+    }
+
+    actor.retire();
+    assert!(token.is_cancelled());
+    fixture.finish(active);
+    fixture.finish(foreground);
+    let mut state = actor.lock();
+    assert!(state.ready(&fixture.target, &key).is_none());
+    assert_eq!(state.queue.targets().count(), 0);
+    assert!(matches!(
+        state.queue.poll(&worker, saved),
+        WorkerAction::Stop
+    ));
+    state.queue.schedule(pending, saved);
+    assert!(state.queue.claim_worker().is_none());
+}
+
+#[test]
+fn replacing_a_source_before_publication_rejects_the_collected_rows() {
+    for old_route in Route::BOTH {
+        for old_first in [true, false] {
+            let fixture = Fixture::new();
+            let old = fixture.candidate(old_route);
+            fixture.assert_rows(&old.entry.input, &["1", "2", "3"]);
+            let old_key = old.entry.key.clone();
+            let replacement = fixture.files.file("replacement.csv", "value\n4\n5\n6\n");
+            fs::rename(replacement, &fixture.source).expect("replace the source at the same path");
+            let new = fixture.candidate(old_route.other());
+            let current = Arc::clone(&new.entry.input);
+
+            assert!(!old_key.source_is_current());
+            if old_first {
+                fixture.finish(old);
+                assert!(fixture.stored(&old_key).is_none());
+                assert!(fixture.request().ready(&fixture.workspace, false).is_none());
+                fixture.finish(new);
+            } else {
+                fixture.finish(new);
+                fixture.finish(old);
+            }
+            assert!(fixture.stored(&old_key).is_none());
+            fixture.assert_ready(&current, &["4", "5", "6"]);
+        }
+    }
+}
+
+mod campaign;
+
+mod worker;

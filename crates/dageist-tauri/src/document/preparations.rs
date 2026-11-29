@@ -1,0 +1,499 @@
+//! Workspace-local working inputs and the worker that refreshes them.
+
+use std::collections::{BTreeSet, VecDeque};
+use std::fmt;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use dageist::{Bindings, Session};
+use dageist_graph::NodeId;
+
+use super::preparation_queue::{
+    Completion, Preparation, PreparationQueue, PreparationToken, WorkerAction, WorkerToken,
+};
+use super::prepared_input::{Key, PreparedInput};
+use crate::graph::Workspace;
+use crate::node::WORKING_ROWS;
+use crate::sample_table::ErrorView;
+
+const ENTRY_LIMIT: usize = 16;
+const BYTE_LIMIT: usize = 64 * 1024 * 1024;
+const JOIN_LIMIT: Duration = Duration::from_secs(2);
+
+type SessionLock = Arc<Mutex<Session>>;
+
+struct Entry {
+    target: NodeId,
+    key: Key,
+    input: Arc<PreparedInput>,
+}
+
+struct State {
+    enabled: bool,
+    generation: u64,
+    queue: PreparationQueue<NodeId, Key>,
+    ready: VecDeque<Entry>,
+    viewed: VecDeque<NodeId>,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            generation: 0,
+            queue: PreparationQueue::default(),
+            ready: VecDeque::new(),
+            viewed: VecDeque::new(),
+        }
+    }
+}
+
+impl State {
+    fn accepts(&self, generation: u64) -> bool {
+        self.enabled && self.generation == generation
+    }
+
+    fn remember(&mut self, target: &NodeId) {
+        self.viewed.retain(|prior| prior != target);
+        self.viewed.push_back(target.clone());
+        if self.viewed.len() > ENTRY_LIMIT {
+            self.viewed.pop_front();
+        }
+    }
+
+    fn ready(&self, target: &NodeId, key: &Key) -> Option<Arc<PreparedInput>> {
+        self.ready
+            .iter()
+            .find(|entry| &entry.target == target && &entry.key == key)
+            .map(|entry| Arc::clone(&entry.input))
+    }
+
+    fn store(&mut self, entry: Entry) {
+        if entry.input.estimated_bytes() > BYTE_LIMIT {
+            return;
+        }
+        if self.ready(&entry.target, &entry.key).is_some() {
+            return;
+        }
+        self.ready.retain(|prior| prior.target != entry.target);
+        self.ready.push_back(entry);
+        let mut bytes: usize = self
+            .ready
+            .iter()
+            .map(|item| item.input.estimated_bytes())
+            .sum();
+        while self.ready.len() > ENTRY_LIMIT || bytes > BYTE_LIMIT {
+            if let Some(oldest) = self.ready.pop_front() {
+                bytes -= oldest.input.estimated_bytes();
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TestPhase {
+    WalkStarted,
+    BeforeCollect,
+    CollectEntered,
+    CollectReturned,
+    BeforePublish,
+    Waiting,
+    WaitTimedOut,
+}
+
+#[cfg(test)]
+type TestObserver = dyn Fn(TestPhase, Option<&NodeId>) + Send + Sync;
+
+#[cfg(test)]
+struct TestHooks {
+    now: Arc<dyn Fn() -> Instant + Send + Sync>,
+    phase: Arc<TestObserver>,
+}
+
+#[derive(Default)]
+pub(crate) struct Preparations {
+    state: Mutex<State>,
+    changed: Condvar,
+    #[cfg(test)]
+    hooks: Mutex<Option<TestHooks>>,
+}
+
+impl fmt::Debug for Preparations {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Preparations")
+            .finish_non_exhaustive()
+    }
+}
+
+impl Preparations {
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn now(&self) -> Instant {
+        #[cfg(test)]
+        if let Some(hooks) = self
+            .hooks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+        {
+            return (hooks.now)();
+        }
+        Instant::now()
+    }
+
+    #[cfg(test)]
+    fn set_test_hooks(&self, hooks: TestHooks) {
+        *self.hooks.lock().unwrap_or_else(PoisonError::into_inner) = Some(hooks);
+    }
+
+    #[cfg(test)]
+    fn observe(&self, phase: TestPhase, target: Option<&NodeId>) {
+        let observe = self
+            .hooks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .map(|hooks| Arc::clone(&hooks.phase));
+        if let Some(observe) = observe {
+            observe(phase, target);
+        }
+    }
+
+    pub(crate) fn generation(&self) -> u64 {
+        self.lock().generation
+    }
+
+    /// The caller holds the session lock across replacing the workspace and its inputs.
+    pub(crate) fn replace_workspace(&self, enabled: bool) {
+        let mut state = self.lock();
+        state.generation += 1;
+        state.enabled = enabled;
+        state.ready.clear();
+        state.viewed.clear();
+        state.queue.reset();
+        self.changed.notify_all();
+    }
+
+    pub(crate) fn retire(&self) {
+        let mut state = self.lock();
+        state.enabled = false;
+        state.ready.clear();
+        state.viewed.clear();
+        state.queue.retire();
+        self.changed.notify_all();
+    }
+
+    /// Called under the session lock after a successful document save.
+    pub(crate) fn schedule_edit(
+        self: &Arc<Self>,
+        session: &SessionLock,
+        live: &Session,
+        node: &NodeId,
+    ) {
+        self.schedule(session, |target| {
+            Key::read(live, target).is_none_or(|key| key.depends_on(node))
+        });
+    }
+
+    /// A graph edit only supersedes preparation when the target's bindings change.
+    pub(crate) fn schedule_graph(
+        self: &Arc<Self>,
+        session: &SessionLock,
+        prior: &Session,
+        live: &Session,
+    ) {
+        self.schedule(session, |target| {
+            Key::read(prior, target) != Key::read(live, target)
+        });
+    }
+
+    fn schedule(self: &Arc<Self>, session: &SessionLock, affected: impl Fn(&NodeId) -> bool) {
+        let mut state = self.lock();
+        if !state.enabled {
+            return;
+        }
+        let now = self.now();
+        let targets: BTreeSet<_> = state
+            .ready
+            .iter()
+            .map(|entry| &entry.target)
+            .chain(state.viewed.iter())
+            .chain(state.queue.targets())
+            .filter(|target| affected(target))
+            .cloned()
+            .collect();
+        if targets.is_empty() {
+            return;
+        }
+        for target in targets {
+            state.queue.schedule(target, now);
+        }
+        self.changed.notify_all();
+        self.start_worker(session, &mut state);
+    }
+
+    fn start_worker(self: &Arc<Self>, session: &SessionLock, state: &mut State) {
+        let Some(token) = state.queue.claim_worker() else {
+            return;
+        };
+        let preparations = Arc::clone(self);
+        let session = Arc::clone(session);
+        let worker_token = token.clone();
+        let worker = thread::Builder::new()
+            .name("working-input".to_owned())
+            .spawn(move || {
+                let result = catch_unwind(AssertUnwindSafe(|| {
+                    preparations.drain(&session, &worker_token);
+                }));
+                if result.is_err() {
+                    preparations.abandon_worker(&worker_token);
+                }
+            });
+        if worker.is_err() {
+            Self::abandon(state, &token);
+            self.changed.notify_all();
+        }
+    }
+
+    fn abandon_worker(&self, token: &WorkerToken) {
+        Self::abandon(&mut self.lock(), token);
+        self.changed.notify_all();
+    }
+
+    fn abandon(state: &mut State, token: &WorkerToken) {
+        // Foreground requests keep their ordinary path if the worker cannot run.
+        if state.queue.release_worker(token) {
+            state.queue.reset();
+        }
+    }
+
+    fn next_batch(
+        &self,
+        session: &SessionLock,
+        token: &WorkerToken,
+    ) -> Option<(Session, u64, Vec<Preparation<NodeId>>)> {
+        loop {
+            // Match the lock order used by accepted saves and workspace replacement.
+            let session = session.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut state = self.lock();
+            match state.queue.poll(token, self.now()) {
+                WorkerAction::Prepare(batch) => {
+                    return Some((session.clone(), state.generation, batch));
+                }
+                WorkerAction::WaitUntil(ready) => {
+                    drop(session);
+                    let delay = ready.saturating_duration_since(self.now());
+                    drop(
+                        self.changed
+                            .wait_timeout(state, delay)
+                            .unwrap_or_else(PoisonError::into_inner),
+                    );
+                }
+                WorkerAction::Stop | WorkerAction::Busy => {
+                    state.queue.release_worker(token);
+                    self.changed.notify_all();
+                    return None;
+                }
+            }
+        }
+    }
+
+    fn drain(&self, session: &SessionLock, worker: &WorkerToken) {
+        while let Some((snapshot, generation, batch)) = self.next_batch(session, worker) {
+            let mut active = Vec::new();
+            for job in batch {
+                let key = Key::read(&snapshot, &job.target);
+                let mut state = self.lock();
+                if let Some(key) = key
+                    && state.accepts(generation)
+                    && state.ready(&job.target, &key).is_none()
+                    && state.queue.register_key(&job.token, key.clone())
+                {
+                    active.push((job, key));
+                } else {
+                    state.queue.finish(&job.token);
+                    self.changed.notify_all();
+                }
+            }
+            if active.is_empty() {
+                continue;
+            }
+            let targets: Vec<_> = active.iter().map(|(job, _)| job.target.clone()).collect();
+            #[cfg(test)]
+            self.observe(TestPhase::WalkStarted, None);
+            let mut workings = snapshot.work_out_targets_until(&targets, &|| {
+                active.iter().all(|(job, _)| job.token.is_cancelled())
+            });
+            for (job, key) in active {
+                let entry = workings
+                    .as_mut()
+                    .and_then(|workings| {
+                        workings
+                            .take(&job.target)
+                            .and_then(|worked| worked.bindings)
+                    })
+                    .and_then(|bindings| self.collect(&job, key, &bindings));
+                #[cfg(test)]
+                self.observe(TestPhase::BeforePublish, Some(&job.target));
+                self.complete(session, generation, &job.token, entry);
+            }
+        }
+    }
+
+    fn collect(&self, job: &Preparation<NodeId>, key: Key, bindings: &Bindings) -> Option<Entry> {
+        if job.token.is_cancelled() || !key.source_is_current() {
+            return None;
+        }
+        #[cfg(test)]
+        self.observe(TestPhase::BeforeCollect, Some(&job.target));
+        let input = PreparedInput::load_until(bindings, WORKING_ROWS, &|| {
+            let cancelled = job.token.is_cancelled();
+            #[cfg(test)]
+            if !cancelled {
+                self.observe(TestPhase::CollectEntered, Some(&job.target));
+            }
+            cancelled
+        });
+        #[cfg(test)]
+        if !matches!(&input, Ok(None)) {
+            self.observe(TestPhase::CollectReturned, Some(&job.target));
+        }
+        input.ok().flatten().map(|input| Entry {
+            target: job.target.clone(),
+            key,
+            input: Arc::new(input),
+        })
+    }
+
+    fn complete(
+        &self,
+        session: &SessionLock,
+        generation: u64,
+        token: &PreparationToken,
+        entry: Option<Entry>,
+    ) {
+        let session = session.lock().unwrap_or_else(PoisonError::into_inner);
+        let entry = entry.filter(|entry| entry.key.is_current(&session));
+        let mut state = self.lock();
+        let outcome = state.queue.finish(token);
+        if outcome == Completion::Publishable
+            && state.accepts(generation)
+            && let Some(entry) = entry
+        {
+            state.store(entry);
+        }
+        self.changed.notify_all();
+    }
+
+    fn publish(&self, workspace: &Workspace, generation: u64, entry: Entry) {
+        let session = workspace.lock();
+        if !entry.key.is_current(&session) {
+            return;
+        }
+        let mut state = self.lock();
+        if state.accepts(generation) {
+            state.store(entry);
+            self.changed.notify_all();
+        }
+    }
+
+    fn read(
+        &self,
+        generation: u64,
+        target: &NodeId,
+        key: &Key,
+        join: bool,
+    ) -> Option<Arc<PreparedInput>> {
+        if join && !key.source_is_current() {
+            return None;
+        }
+        let deadline = Instant::now() + JOIN_LIMIT;
+        let mut state = self.lock();
+        if !state.accepts(generation) {
+            return None;
+        }
+        state.remember(target);
+        let token = join.then(|| state.queue.matching(target, key)).flatten();
+        loop {
+            if !state.accepts(generation) {
+                return None;
+            }
+            if let Some(input) = state.ready(target, key) {
+                drop(state);
+                return key.source_is_current().then_some(input);
+            }
+            if token.is_none() || state.queue.matching(target, key) != token {
+                return None;
+            }
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                #[cfg(test)]
+                self.observe(TestPhase::WaitTimedOut, Some(target));
+                return None;
+            }
+            #[cfg(test)]
+            self.observe(TestPhase::Waiting, Some(target));
+            (state, _) = self
+                .changed
+                .wait_timeout(state, remaining)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+}
+
+/// The input identity belonging to a particular request snapshot.
+pub(crate) struct Request {
+    generation: u64,
+    target: NodeId,
+    key: Option<Key>,
+}
+
+impl Request {
+    pub(crate) fn new(snapshot: &Session, generation: u64, target: &NodeId) -> Self {
+        Self {
+            generation,
+            target: target.clone(),
+            key: Key::read(snapshot, target),
+        }
+    }
+
+    pub(super) const fn target(&self) -> &NodeId {
+        &self.target
+    }
+
+    pub(crate) fn ready(&self, workspace: &Workspace, join: bool) -> Option<Arc<PreparedInput>> {
+        workspace
+            .preparations()
+            .read(self.generation, &self.target, self.key.as_ref()?, join)
+    }
+
+    pub(super) fn seed(
+        self,
+        workspace: &Workspace,
+        bindings: &Bindings,
+    ) -> Result<Option<Arc<PreparedInput>>, ErrorView> {
+        let Some(key) = self.key.filter(Key::source_is_current) else {
+            return Ok(None);
+        };
+        let input = Arc::new(PreparedInput::load(bindings, WORKING_ROWS)?);
+        workspace.preparations().publish(
+            workspace,
+            self.generation,
+            Entry {
+                target: self.target,
+                key,
+                input: Arc::clone(&input),
+            },
+        );
+        Ok(Some(input))
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests;

@@ -83,9 +83,37 @@ impl Frame {
     ///
     /// When Polars cannot collect the rows.
     pub fn working(&self, rows: usize) -> Result<DataFrame, EngineError> {
+        Self::collect_working(self.working_plan(rows))
+    }
+
+    /// Gets the working rows, returning `None` if `stop` signals cancellation.
+    ///
+    /// Checks `stop` after preparing the limited plan, immediately before asking Polars
+    /// to collect it. A collection already in progress runs to completion.
+    ///
+    /// # Errors
+    ///
+    /// When Polars cannot collect the rows.
+    pub fn working_until(
+        &self,
+        rows: usize,
+        stop: &impl Fn() -> bool,
+    ) -> Result<Option<DataFrame>, EngineError> {
+        let working = self.working_plan(rows);
+        if stop() {
+            return Ok(None);
+        }
+        Self::collect_working(working).map(Some)
+    }
+
+    fn working_plan(&self, rows: usize) -> LazyFrame {
         crate::startup::ensure();
         self.lazy()
             .limit(IdxSize::try_from(rows).unwrap_or(IdxSize::MAX))
+    }
+
+    fn collect_working(working: LazyFrame) -> Result<DataFrame, EngineError> {
+        working
             .collect()
             .map_err(|error| EngineError::polars("collecting the working rows", error))
     }
@@ -237,7 +265,19 @@ impl Inputs {
 
 #[cfg(test)]
 mod tests {
-    use super::{PARAMETER_DTYPES, parameter_value};
+    use super::{Frame, PARAMETER_DTYPES, parameter_value};
+
+    #[test]
+    fn working_until_can_stop_before_resolving_the_native_plan() {
+        use polars::prelude::{DataFrame, IntoLazy, col};
+
+        let frame = Frame::of_lazy(DataFrame::empty().lazy().select([col("missing")]));
+        assert!(frame.working_until(1, &|| true).unwrap().is_none());
+
+        let ordinary = frame.working(1).unwrap_err();
+        let uninterrupted = frame.working_until(1, &|| false).unwrap_err();
+        assert_eq!(ordinary.to_string(), uninterrupted.to_string());
+    }
 
     #[test]
     fn a_parameter_is_read_as_its_dtype() {

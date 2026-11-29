@@ -1092,6 +1092,7 @@ version = "0.1.0"
 dependencies = [
  "dageist",
  "dageist-engine",
+ "dageist-fuzz",
  "dageist-graph",
  "dageist-text",
  "polars",
