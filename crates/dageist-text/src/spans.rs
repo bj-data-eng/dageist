@@ -1,7 +1,7 @@
 //! Where each part of a call that was read stands in the text, so that a refusal whose place the
 //! engine names, down to an item, an entry or a link, is given the span of that part.
 
-use dageist_engine::document::Segment;
+use dageist_engine_contract::Segment;
 use dageist_syntax::Span;
 
 /// The spans of a call: its name, and the arguments by parameter.

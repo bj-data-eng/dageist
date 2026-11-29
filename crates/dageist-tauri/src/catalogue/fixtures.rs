@@ -2,7 +2,7 @@
 //! of the catalogue: the words of its closed lists.
 
 use dageist_catalog::{Applies, ValueType};
-use dageist_engine::catalog::Setting;
+use dageist_editor::catalog::Setting;
 
 use super::{applies_view, setting_view, value_type_view};
 

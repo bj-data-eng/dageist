@@ -14,10 +14,13 @@ name = "dageist"
 path = "src/lib.rs"
 
 [dependencies]
-dageist-engine = { path = "crates/dageist-engine", version = "=0.1.0" }
+dageist-editor = { path = "crates/dageist-editor", version = "=0.1.0" }
 dageist-engine-contract = { path = "crates/dageist-engine-contract", version = "=0.1.0" }
 dageist-graph = { path = "crates/dageist-graph", version = "=0.1.0" }
 dageist-workspace = { path = "crates/dageist-workspace", version = "=0.1.0" }
+
+[dev-dependencies]
+dageist-polars = { path = "crates/dageist-polars", version = "=0.1.0" }
 
 [lints]
 workspace = true
@@ -34,12 +37,13 @@ resolver = "3"
 default-members = ["."]
 members = [
     "crates/dageist-catalog",
-    "crates/dageist-engine",
     "crates/dageist-engine-contract",
-    "crates/dageist-engine/fuzz",
+    "crates/dageist-editor",
     "crates/dageist-fuzz",
     "crates/dageist-graph",
     "crates/dageist-pack",
+    "crates/dageist-polars",
+    "crates/dageist-polars/fuzz",
     "crates/dageist-syntax",
     "crates/dageist-text",
     "crates/dageist-workspace",

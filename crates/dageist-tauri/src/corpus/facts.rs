@@ -2,7 +2,7 @@
 //! expression, with the place the walk says it stands at and what it says of it. The tests hold
 //! these against the engine's own tables, not against what the corpus was made from.
 
-use dageist_engine::document::{Place, Segment, Start, Value};
+use dageist_engine_contract::{Place, Segment, Start, Value};
 use serde_json::Value as Json;
 
 use super::Reported;
@@ -123,7 +123,10 @@ pub(super) fn facts(documents: &[&Reported]) -> Vec<Fact> {
                     let Some(call) = call else { continue };
                     found.push(Fact {
                         document: held.name.clone(),
-                        entry: call.entry().id().as_str(),
+                        entry: dageist_catalog::entry(call.entry_id())
+                            .expect("a validated call names an entry")
+                            .id()
+                            .as_str(),
                         context: context.clone(),
                         follows: follows_of(&standing["follows"]),
                         verdict: verdict_of(&standing["verdict"]),

@@ -8,11 +8,10 @@
 use std::sync::OnceLock;
 
 use dageist_catalog::Entry;
-use dageist_catalog::allowed::{Context, RefusalSource, Representative, Shape};
-use dageist_engine::allowed::{self, After, ConditionState, Place};
-use dageist_engine::questions::InProcessEngine;
-use dageist_engine_contract::RequestContext;
+use dageist_catalog::allowed::{Context, Representative, Shape};
+use dageist_editor::allowed::{self, After, ConditionState, Place};
 use dageist_engine_contract::polars::QuestionContext;
+use dageist_engine_contract::{RefusalSource, RequestContext};
 
 /// What the engine says of one entry at one place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,7 +86,7 @@ fn afters() -> Vec<After> {
 /// What the engine says at every place of `context`.
 fn row(context: Context, afters: &[After]) -> Vec<Vec<Cell>> {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessEngine, &request);
+    let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     afters
         .iter()
         .map(|after| {

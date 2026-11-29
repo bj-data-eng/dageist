@@ -3,11 +3,20 @@
 //! worked out here by hand from the sample's rows.
 
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use dageist::Session;
 use dageist::workspace::{Options, Workspace};
-use dageist_engine::document::StepId;
+use dageist_engine_contract::{Engine, StepId};
 use dageist_graph::{Kind, NodeId};
+use dageist_polars::InProcessEngine;
+
+dageist_polars::declare_polars_allocator!();
+
+fn engine() -> &'static InProcessEngine {
+    static ENGINE: OnceLock<InProcessEngine> = OnceLock::new();
+    ENGINE.get_or_init(InProcessEngine::new)
+}
 
 /// The sample folder in the repository.
 fn sample() -> PathBuf {
@@ -61,7 +70,7 @@ fn the_sample_is_written_as_the_application_writes_a_workspace() {
 fn every_node_of_the_sample_works_out_with_two_sources_of_each_format() {
     let (root, session) = opened("works");
     let workings = session
-        .work_out(&dageist_engine::questions::InProcessEngine)
+        .work_out(engine())
         .expect("the local graph engine answers");
     let mut formats = Vec::new();
     for (id, node) in session.graph().nodes() {
@@ -125,13 +134,10 @@ fn every_node_of_the_sample_works_out_with_two_sources_of_each_format() {
 #[test]
 fn the_chain_of_transforms_gives_each_regions_totals_by_category() {
     let editor_request = dageist_engine_contract::RequestContext::local();
-    let context = dageist_engine::document::EngineContext::new(
-        &dageist_engine::questions::InProcessEngine,
-        &editor_request,
-    );
+    let context = dageist_engine_contract::EngineContext::new(engine(), &editor_request);
     let (root, session) = opened("chain");
     let workings = session
-        .work_out(&dageist_engine::questions::InProcessEngine)
+        .work_out(engine())
         .expect("the local graph engine answers");
     let summary = named(&session, "Region summary");
     let bindings = workings
@@ -142,9 +148,11 @@ fn the_chain_of_transforms_gives_each_regions_totals_by_category() {
         .expect("bound");
     // The summary starts from the customer lines, which start from the order lines: the rows
     // reaching it are the orders of two or more, each with its customer's region, by region.
-    let lines =
-        dageist_engine::WorkingRows::of_native(bindings.start.working(100).expect("the lines"));
-    assert_eq!(lines.native().height(), 9);
+    let lines = engine()
+        .working_rows(&editor_request, &bindings.start, 100, &|| false)
+        .expect("the lines")
+        .expect("the read completes");
+    assert_eq!(engine().working_rows_native(&lines).unwrap().height(), 9);
     let (document, _) = session.document(&summary).expect("its steps");
     let rows = document
         .rows(
@@ -155,7 +163,7 @@ fn the_chain_of_transforms_gives_each_regions_totals_by_category() {
             context,
         )
         .expect("the summary");
-    let rows = rows.native();
+    let rows = engine().working_rows_native(&rows).unwrap();
     let column = |name: &str| rows.column(name).expect("a column of the summary");
     let total = |category: &str| -> Vec<Option<f64>> {
         (0..rows.height())

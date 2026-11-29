@@ -21,7 +21,7 @@ mod source;
 mod steps;
 mod tests;
 
-use dageist_engine::document::Document;
+use dageist_editor::document::Document;
 
 /// One document of the corpus, with the name that says what it is for.
 pub(crate) struct Case {

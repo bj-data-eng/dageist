@@ -1,0 +1,14 @@
+//! Tests of native catalogue builders against documented Polars behavior and the audited registry.
+
+mod accepts;
+mod arguments;
+mod build;
+mod condition;
+mod dates;
+mod durations;
+mod grouping;
+mod maths;
+mod nulls;
+mod registry;
+mod text;
+mod timezones;

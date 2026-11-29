@@ -2,21 +2,52 @@
 
 #![forbid(unsafe_code)]
 
+mod build_error;
+mod call;
 mod dtype;
+mod engine;
 mod error;
+mod execution;
+mod handles;
+mod inputs;
+mod location;
 mod number;
+mod observations;
 mod operation;
 pub mod polars;
+mod refusal;
 mod request;
 mod scalar;
 mod timezone;
 mod types;
 mod values;
 
+pub use build_error::BuildError;
+pub use call::{Call, Expression, Given, Start, Value};
 pub use dtype::{DocumentDtype, DtypeError, TimeZoneDiagnostic};
+pub use engine::{Engine, OperationResult};
 pub use error::EngineError;
+pub use execution::{
+    AllowedStep, DocumentExecution, DocumentGate, DocumentMode, EngineContext, NativeOutcome,
+    NativeStep, StepDecision, WalkTurn,
+};
+pub use handles::{
+    ConnectedColumn, Frame, HandleError, HandleOwner, ParquetTable, Table, TableRef, WorkingRows,
+};
+pub use inputs::{
+    DuplicateInput, InputBinding, InputDescription, InputError, InputFacts, InputKind,
+    InputLiteral, Inputs, ListOrigin, Origin, PARAMETER_DTYPES,
+};
+pub use location::{EmptyStepId, Place, Segment, StepId};
 pub use number::format_float;
-pub use operation::{Block, ColumnInfo, FileFormat, TableMetadata};
+pub use observations::{
+    Change, ColumnChange, ColumnValues, Counted, ExpressionDtypes, Resolution, RunCause,
+    StepRefusal, StepRows,
+};
+pub use operation::{
+    Block, ColumnDescription, ColumnInfo, FileFormat, Preview, SampleSpec, TableMetadata,
+};
+pub use refusal::{Refusal, RefusalSource, Rule, Stage};
 pub use request::RequestContext;
 pub use scalar::{FiniteFloat, LiteralValue, NonFiniteFloat, Scalar, ScalarError, ScalarValue};
 pub use timezone::{

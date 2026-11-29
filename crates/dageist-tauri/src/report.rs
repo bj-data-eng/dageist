@@ -12,18 +12,16 @@
 //! engine's short names, such as `Datetime(us)`.
 
 use dageist_catalog::Laziness;
-use dageist_catalog::allowed::{
-    Context, Nested, Outer, Refusal, RefusalSource, Representative, Shape, Stage, dtype_name,
-};
-use dageist_engine::allowed::{
+use dageist_catalog::allowed::{Context, Nested, Outer, Representative, Shape, dtype_name};
+use dageist_editor::allowed::{
     After, ConditionState, Ending, Fields, Place as OfferPlace, Verdict,
 };
-use dageist_engine::document::{
-    Change, ColumnChange, ColumnDescription, ColumnValues, EmptyStepId, ExpressionDtypes, Outcome,
-    Place, Report, Resolution, RunCause, Segment, StepId, StepReport, StepRows, Walk, WalkRefusal,
-    WalkedExpression,
-};
+use dageist_editor::document::{Outcome, Report, StepReport, Walk, WalkRefusal, WalkedExpression};
 use dageist_engine_contract::FirstValues;
+use dageist_engine_contract::{
+    Change, ColumnChange, ColumnDescription, ColumnValues, EmptyStepId, ExpressionDtypes, Place,
+    Refusal, RefusalSource, Resolution, RunCause, Segment, Stage, StepId, StepRows,
+};
 use serde::{Deserialize, Serialize};
 
 /// A column and the short name of its dtype.
@@ -662,7 +660,7 @@ enum OutcomeView {
 fn outcome_view(outcome: &Outcome) -> OutcomeView {
     match outcome {
         Outcome::Valid { schema, changes } => OutcomeView::Valid {
-            columns: FieldView::of_columns(&ColumnDescription::of_schema(schema)),
+            columns: FieldView::of_columns(&dageist_catalog::allowed::describe_columns(schema)),
             changes: changes.iter().map(column_change_view).collect(),
         },
         Outcome::Refused(refusal) => OutcomeView::Refused {
@@ -731,7 +729,9 @@ impl RunView {
     /// The view of what running a document reported.
     pub fn of_report(report: &Report) -> Self {
         Self {
-            source: FieldView::of_columns(&ColumnDescription::of_schema(report.source())),
+            source: FieldView::of_columns(&dageist_catalog::allowed::describe_columns(
+                report.source(),
+            )),
             steps: report.steps().iter().map(step_report_view).collect(),
         }
     }

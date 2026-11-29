@@ -27,8 +27,8 @@ command. The view calls those commands, renders their results and forwards user
 intent back through further commands. It holds no authoritative state: anything
 it shows can be rebuilt by asking the host again.
 
-Table data takes a shorter path than other values. The engine crate,
-`dageist-engine`, runs Polars and offers a table two ways:
+Table data takes a shorter path than other values. The native adapter,
+`dageist-polars`, runs Polars and offers two ways to read a table.
 
 - A **working window** holds every row of a limited number of keys in memory.
   It is small enough to recompute in milliseconds, and because its keys are
@@ -77,8 +77,9 @@ Three crates share it:
   them, the layout of their boxes, the edits that change them and the checks
   those edits pass. It knows names and kinds, not dtypes or data, and does not
   depend on Polars, so its rules build and test in seconds.
-- **`dageist-engine`** works out what each node gives, as a lazy Polars plan
-  that reads no rows until rows are asked for.
+- **`dageist-editor`** walks each transform's step document and assembles its report.
+- **`dageist-polars`** builds lazy Polars plans through the engine contract and
+  reads rows on request.
 - **`dageist`**, the core, holds the session: the graph, its layout, and each
   transform's step document. It works the graph out through the engine.
 
@@ -380,7 +381,7 @@ left out for other reasons:
   which the release's Makefile turns on for development builds of Python
   Polars and the released wheels do not have.
 
-The engine's [start-up module](../crates/dageist-engine/src/startup.rs) lists
+The engine's [start-up module](../crates/dageist-polars/src/startup.rs) lists
 each part with its reason. When `vendor/polars` moves to a new release, that
 module is checked against the new release's `on_startup.rs`; see
 [Move Polars To A New Release](how-to.md#move-polars-to-a-new-release).
@@ -610,7 +611,7 @@ says.
 ## The Catalogue Of Operations
 
 The engine holds a catalogue of the Polars operations the step editor can
-offer, as data, in `dageist_engine::catalog`. Each entry is one item of the
+offer, as data, in `dageist_catalog`. Each entry is one item of the
 Python Polars API, such as `Expr.shift` or `LazyFrame.filter`, under an
 identifier that saved steps keep. An entry records:
 
@@ -1704,7 +1705,7 @@ mark on a reading is about the chain the reading starts and not about whether th
 call's result may end the chain the call stands in.
 
 The reading of a text is made by plain functions in the engine's
-[allowed/typed.rs](../crates/dageist-engine/src/allowed/typed.rs), served by the
+[allowed/typed.rs](../crates/dageist-editor/src/allowed/typed.rs), served by the
 Tauri command and by the bridge through one function in the host's
 [offers.rs](../crates/dageist-tauri/src/offers.rs). The view asks it with the
 scheduler of the other lists and prepares the answer in
@@ -1719,7 +1720,7 @@ reading of a typed text, the argument a method is added with and the settings of
 the catalogue and of a new step's start carry it, and a value or setting the
 editor holds keeps it beside the value, which is what the offer rows, the blocks
 and the parameter drawings show. The words are those the engine writes
-elsewhere ([Literal::shown](../crates/dageist-engine/src/allowed/literal.rs)):
+elsewhere ([Literal::shown](../crates/dageist-editor/src/allowed/literal.rs)):
 
 - A whole number is its digits.
 - A number with a fraction is written as Python's `repr` writes it, which is also
@@ -2081,7 +2082,7 @@ finds its kind, `FOUND_BY` in `limits.ts` says which, and the others accept it.
 ## The Step Document
 
 A node's steps are saved as a step document, the source of truth that the
-configuration repository will keep, in `dageist_engine::document`. It is JSON
+configuration repository will keep, in `dageist_editor::document`. It is JSON
 with a version, and a version the reader does not know is refused: dageist is
 before 1.0, so an older document is not upgraded. A step is a call of a frame
 entry of the catalogue, with its arguments by Python parameter name, and a
@@ -2234,7 +2235,7 @@ as text.
 
 The document-timing steps, the seven document rows they run on and the tables
 connected to them are test data, not code: the engine's tests read them from
-the timing corpus in `crates/dageist-engine/tests/corpus/timing`, and the host's
+the timing corpus in `crates/dageist-polars/tests/corpus/timing`, and the host's
 tests from the same graph as a workspace's files in
 `crates/dageist-tauri/tests/corpus/timing`, from which the host's snapshots for
 the view are written. The application opens on
@@ -2557,7 +2558,7 @@ give a different reason from run to run. The
 [refresh procedure](how-to.md#refresh-the-tables-of-allowed-combinations)
 says how to read the diff.
 
-Some rules are not Polars' to hold, and are named in `dageist_engine::allowed::Rule`
+Some rules are not Polars' to hold, and are named in `dageist_engine_contract::Rule`
 and referenced from the lines of the context table they govern:
 
 | Rule | Says |
@@ -2579,7 +2580,7 @@ and referenced from the lines of the context table they govern:
 | `element-dtype-is-implemented` | A method of the `list` or the `arr` namespace is run on an element dtype that Polars implements it for. Polars panics where the rows run, on a thread of its own that its streaming executor may not recover from, on `arr.min` and `arr.max` of an array of anything but whole numbers and floats, on `reverse` of one, and on `list.mean` of a list of `Float16`. The tables never run such a combination, a call is refused with what the element lacks before the tables are read, and a document that holds one is refused by the walk, at the call, before Polars is asked: the step is not run, as any step the walk refuses is not, a pivot's aggregate included. A test runs each combination Polars panics on in a process of its own, and holds the rule to those and no other. The `set_*` methods panic on a list of `Null`, and the rule will name them where they are catalogued. |
 | `window-input-is-not-counted` | A window takes a value as long as its group, which a count of values that the data or the arguments decide is not, nor is the one value that a method took of one value, as `head(2)` of a sum is. Polars refuses it with "expressions must have matching group lengths", unless the window joins the values of a group into a list or explodes them. |
 
-`dageist_engine::allowed::offers` answers which entries may stand at a place,
+`dageist_editor::allowed::offers` answers which entries may stand at a place,
 given the context and what the expression has so far: nothing, a value of a
 representative dtype and a shape, or a condition that is not finished. `offer`
 answers for one entry, with what has been chosen for it, `Chosen`: the dtypes of
@@ -3164,7 +3165,7 @@ by Polars for a predicate that is none, and its branches are not run, which the 
 that is true shows; a part Polars refuses and the tables allow, inside a case the tables cannot tell, is excused by the
 limit that names what Polars refuses of it. The generator draws filters of one predicate and of several, for Polars
 judges an expression that expands to none or to several alone and beside others differently. The walk's naming of an
-unnest's columns is in `output_name` of `crates/dageist-engine/src/document/walk.rs`.
+unnest's columns is in `output_name` of `crates/dageist-editor/src/document/walk.rs`.
 The methods that give [a count of values](#a-count-of-values) and the functions that start a chain with one are
 drawn only where `DAGEIST_FUZZ_FOCUS` names them, so the fixed seed does not draw them. The gate stays, though the
 two kinds that a focused campaign found are now settled: a count that is the table's rows, or one value, by chance
@@ -3291,7 +3292,7 @@ The grids are one framework with two layers, as campaigns are. `dageist_fuzz::gr
 of labelled choices that names what it leaves out and why and how a quick run thins it, the product of the
 axes, which makes each cell from its number so a grid of millions never lies in memory, the threads that judge
 the cells on every core the host gives, each bounded by a deadline that ends the run naming a cell that does not
-end, the lines that name the cells not agreed on, and the tally. `dageist-engine-fuzz` owns what the grids are
+end, the lines that name the cells not agreed on, and the tally. `dageist-polars-fuzz` owns what the grids are
 about: the one judge of a cell, the one table every grid runs on (a column of every class the tables know and of
 every dtype they have no class of, three rows with a null between), the literals at the edges of every class,
 worked out from its bounds and precision, every place an expression stands, and the axes the catalogue and the
@@ -3322,7 +3323,7 @@ what Polars refuses. A cell where it does not is fixed, with the failing grid co
 by the pattern of its axes with a reason; a cell that two lines name is counted by the more specific, and a line that
 matches no cell fails as stale, so a limit that has gone does not stay.
 
-The grids are in `crates/dageist-engine/fuzz/tests/grids/`:
+The grids are in `crates/dageist-polars/fuzz/tests/grids/`:
 
 - `literal.rs` holds every rule that reads a literal, which is every expression parameter whose role is not plain,
   and the other expression parameters of the same methods, given every value at the edges of every class with every
@@ -3553,7 +3554,7 @@ The editor and the Polars adapter share the catalogue and the engine contract. T
 | `dageist-engine-client` | `crates/dageist-engine-client` | The process client and its implementation of the synchronous interface. It depends on the contract. |
 | `dageist-polars-fuzz` | `crates/dageist-polars/fuzz` | The independent Polars oracle, grids, campaigns and their fixtures. It depends on the adapter, editor, catalogue, contract, grid framework and pinned Polars for testing. |
 
-The split retires `dageist-engine` and switches callers directly to the owning packages. `dageist-text` uses the editor and catalogue to read and write the same text form. The core uses the editor and contract. The default host build uses the client, and its release feature adds the adapter entry point for the engine child. The view keeps the existing host contract, including the words and formatted values it displays. The table and block timing example moves to `dageist-polars/examples/`. Editing performance is measured separately through the bridge. [Current engine ownership](../crates/dageist-engine/src/lib.rs), [table timing example](../crates/dageist-engine/examples/measure.rs)
+The split retires `dageist-engine` and switches callers directly to the owning packages. `dageist-text` uses the editor and catalogue to read and write the same text form. The core uses the editor and contract. The default host build uses the client, and its release feature adds the adapter entry point for the engine child. The view keeps the existing host contract, including the words and formatted values it displays. The table and block timing example moves to `dageist-polars/examples/`. Editing performance is measured separately through the bridge. [Current engine ownership](../crates/dageist-polars/src/lib.rs), [table timing example](../crates/dageist-polars/examples/measure.rs)
 
 Split the current `allowed/offers.rs` at the ownership boundary. Keep the
 shared, backend-independent eligibility helpers beside the measured tables
@@ -3566,23 +3567,23 @@ worker's dependency graph nor its compatibility identity.
 
 ### Catalogue data and builders
 
-An entry holds its identifier, family, accepted dtypes, ordered parameters, defaults, laziness and an `EntryKind`. The nine kinds are expression method, frame step, grouping start, grouping step, grouping end, function, condition start, condition step and condition end. The editor uses these kinds to check where a call may stand and when a chain ends. Semantic metadata such as column writes, comparison and counting rules, and panic-prevention rules stays with the catalogue. The adapter holds a private table of builder functions sorted by entry ID, with signatures for the matching stages. The contract carries the authored calls as data using textual IDs and ordered arguments. The adapter validates those arguments at request admission before it constructs Polars expressions or resolves table references. The catalogue works from the authored value itself, so argument validation can run before an engine starts. [Entry and builder model](../crates/dageist-engine/src/catalog/mod.rs), [document construction](../crates/dageist-engine/src/document/model.rs)
+An entry holds its identifier, family, accepted dtypes, ordered parameters, defaults, laziness and an `EntryKind`. The nine kinds are expression method, frame step, grouping start, grouping step, grouping end, function, condition start, condition step and condition end. The editor uses these kinds to check where a call may stand and when a chain ends. Semantic metadata such as column writes, comparison and counting rules, and panic-prevention rules stays with the catalogue. The adapter holds a private table of builder functions sorted by entry ID, with signatures for the matching stages. The contract carries the authored calls as data using textual IDs and ordered arguments. The adapter validates those arguments at request admission before it constructs Polars expressions or resolves table references. The catalogue works from the authored value itself, so argument validation can run before an engine starts. [Entry and builder model](../crates/dageist-polars/src/catalog/mod.rs), [document construction](../crates/dageist-editor/src/document/model.rs)
 
-The catalogue validates borrowed, ordered `CallArgument<E, T>` values. The type separates expression and table leaves from scalar arguments, column and field names, options, lists and pairs. The editor's leaves hold an authored expression or a symbolic table reference. One validator serves document reading, programmatic construction and edits, including calls with holes or missing required arguments. It checks kind, shape and choices before duplicate arguments, and structural faults before nonfinite numbers. Per-item parameters accept one value or a list. Column availability, contextual cardinality and readiness to execute are determined at their existing stages. Validation preserves argument order, omitted and explicitly unset values, and nested error places. The validation caller retains the entry. `ArgumentError` carries the reason, parameter and any item, key or value indexes. A refused edit leaves the document and revision intact. [Argument validation](../crates/dageist-catalog/src/arguments.rs), [document reading](../crates/dageist-engine/src/document/read.rs)
+The catalogue validates borrowed, ordered `CallArgument<E, T>` values. The type separates expression and table leaves from scalar arguments, column and field names, options, lists and pairs. The editor's leaves hold an authored expression or a symbolic table reference. One validator serves document reading, programmatic construction and edits, including calls with holes or missing required arguments. It checks kind, shape and choices before duplicate arguments, and structural faults before nonfinite numbers. Per-item parameters accept one value or a list. Column availability, contextual cardinality and readiness to execute are determined at their existing stages. Validation preserves argument order, omitted and explicitly unset values, and nested error places. The validation caller retains the entry. `ArgumentError` carries the reason, parameter and any item, key or value indexes. A refused edit leaves the document and revision intact. [Argument validation](../crates/dageist-catalog/src/arguments.rs), [document reading](../crates/dageist-editor/src/document/read.rs)
 
 A census compares the metadata and builder tables in both directions. It checks sorted, unique IDs, matching stages, and coverage of every entry, and it rejects a builder for a deliberately omitted operation. Separate tests exercise real builders, check entry or exclusion against the Python inventory, verify Python parameter order, defaults and variadic flags, and preserve the host's variant census. [Inventory tests](../crates/dageist-catalog/src/tests/inventory.rs), [host census](../crates/dageist-tauri/src/report/census.rs)
 
 ### Schemas, dtypes and scalars
 
-A runtime `Dtype` carries integer and float widths, Boolean, text, null, temporal units and zones, decimal precision and scale, list elements, fixed array widths, and ordered struct fields. `Schema::try_from_fields` preserves order and rejects duplicate field names. Lookup uses exact names. The adapter can supply display metadata for an unclassified dtype, such as a backend-specific type. The editor can carry and display that metadata while the walk reports an unknown type. The catalogue derives its measured `Representative` from the structural dtype. The measured class inventory and the rules for unclassed results remain the same. [Measured classes and dtype names](../crates/dageist-catalog/src/allowed/dtype.rs), [column descriptions](../crates/dageist-engine/src/document/columns.rs)
+A runtime `Dtype` carries integer and float widths, Boolean, text, null, temporal units and zones, decimal precision and scale, list elements, fixed array widths, and ordered struct fields. `Schema::try_from_fields` preserves order and rejects duplicate field names. Lookup uses exact names. The adapter can supply display metadata for an unclassified dtype, such as a backend-specific type. The editor can carry and display that metadata while the walk reports an unknown type. The catalogue derives its measured `Representative` from the structural dtype. The measured class inventory and the rules for unclassed results remain the same. [Measured classes and dtype names](../crates/dageist-catalog/src/allowed/dtype.rs), [column descriptions](../crates/dageist-catalog/src/allowed/columns.rs)
 
-`DocumentDtype` validates the subset a document can write. It preserves the existing names, their offered order, canonical temporal spellings and the 32-level list limit. Runtime schemas and transport decoding have their own bounds. The dtype printed in a block, the catalogue's short dtype name and the dtype spelling in a document retain their existing forms. [Document dtype grammar](../crates/dageist-engine-contract/src/dtype.rs), [block metadata](../crates/dageist-engine/src/block.rs)
+`DocumentDtype` validates the subset a document can write. It preserves the existing names, their offered order, canonical temporal spellings and the 32-level list limit. Runtime schemas and transport decoding have their own bounds. The dtype printed in a block, the catalogue's short dtype name and the dtype spelling in a document retain their existing forms. [Document dtype grammar](../crates/dageist-engine-contract/src/dtype.rs), [block metadata](../crates/dageist-polars/src/block.rs)
 
-An authored `LiteralValue` holds a finite number, text, Boolean or untyped null. The text editor keeps its existing candidate order and authored number formatting. A resolved `Scalar` couples a dtype with its checked payload, including the dtype of a null. It preserves signed and unsigned widths through 128 bits and the exact bits of half, single and double precision floats, including negative zero and observed nonfinite values. Dates use days, times use nanoseconds, and datetimes and durations specify their tick units. Supported literal lists use checked recursive values. Other table values stay with the adapter, which supplies previews and opaque Arrow blocks. Constructors and decoders enforce the same dtype and payload invariants. On the wire, fixed-width values use checked conversions and scalar integers and float bits use lossless decimal or hexadecimal strings. Scalar equality has explicit bit semantics for floats. [Literal casting](../crates/dageist-engine/src/catalog/builders.rs), [typed text](../crates/dageist-engine/src/allowed/typed.rs)
+An authored `LiteralValue` holds a finite number, text, Boolean or untyped null. The text editor keeps its existing candidate order and authored number formatting. A resolved `Scalar` couples a dtype with its checked payload, including the dtype of a null. It preserves signed and unsigned widths through 128 bits and the exact bits of half, single and double precision floats, including negative zero and observed nonfinite values. Dates use days, times use nanoseconds, and datetimes and durations specify their tick units. Supported literal lists use checked recursive values. Other table values stay with the adapter, which supplies previews and opaque Arrow blocks. Constructors and decoders enforce the same dtype and payload invariants. On the wire, fixed-width values use checked conversions and scalar integers and float bits use lossless decimal or hexadecimal strings. Scalar equality has explicit bit semantics for floats. [Literal casting](../crates/dageist-polars/src/catalog/builders.rs), [typed text](../crates/dageist-editor/src/allowed/typed.rs)
 
 ### Timezone validation
 
-The contract resolves time zones locally with `chrono-tz` 0.10.4, the version locked for Polars. Empty text resolves to no zone, and `+00:00`, `00:00` and `utc` resolve to `UTC`. The selector `*` remains a distinct spelling. Database names keep their accepted spelling, including aliases. If a name fails database lookup, the parser tries the pinned whole-hour offset syntax, with an optional sign and colon, an hour from 00 through 14, and minute 00. It reverses the sign in the `Etc/GMT` name and checks that the database contains it. Zero offsets follow the same lookup order. Errors preserve the pinned edit-distance calculation, the database iteration order that breaks suggestion ties, and the wording used by the dtype reader and catalogue. A document dtype requires the canonical spelling and writes a missing zone as `None`. A call's timezone argument retains the original spelling until it is resolved. [Pinned timezone implementation](../vendor/polars/crates/polars-core/src/datatypes/temporal/time_zone.rs), [catalogue timezone validation](../crates/dageist-engine/src/catalog/timezone.rs)
+The contract resolves time zones locally with `chrono-tz` 0.10.4, the version locked for Polars. Empty text resolves to no zone, and `+00:00`, `00:00` and `utc` resolve to `UTC`. The selector `*` remains a distinct spelling. Database names keep their accepted spelling, including aliases. If a name fails database lookup, the parser tries the pinned whole-hour offset syntax, with an optional sign and colon, an hour from 00 through 14, and minute 00. It reverses the sign in the `Etc/GMT` name and checks that the database contains it. Zero offsets follow the same lookup order. Errors preserve the pinned edit-distance calculation, the database iteration order that breaks suggestion ties, and the wording used by the dtype reader and catalogue. A document dtype requires the canonical spelling and writes a missing zone as `None`. A call's timezone argument retains the original spelling until it is resolved. [Pinned timezone implementation](../vendor/polars/crates/polars-core/src/datatypes/temporal/time_zone.rs), [catalogue timezone validation](../crates/dageist-polars/src/catalog/timezone.rs)
 
 Validation is the startup default. The host supplies one timezone policy to both the editor and the worker, including any explicitly enabled pinned bypass. Worker startup clears the inherited `POLARS_IGNORE_TIMEZONE_PARSE_ERROR` and sets it only for that shared bypass. The contract records bypassed names as unchecked so they remain distinguishable from database names. The editor can apply the policy while reading a document before the worker starts. The parity grid checks default validation against pinned Polars and exercises policy agreement for the bypass. [Current timezone behavior](#the-time-zone-kind)
 
@@ -3601,11 +3602,11 @@ The answers to these questions depend on their inputs and the pinned backend. Th
 | `range_count` | `&RangeRequest` | `RangeCount`, `RangeError` |
 | `parse_time_zone` | Local `&str` and `TimeZonePolicy` | `Option<TimeZone>`, `TimeZoneError` |
 
-The backend methods return `Result<T, QueryError<E>>`. `QueryError::Rejected(E)` preserves the semantic reason and existing wording, including Polars' text where that is its only diagnostic. `QueryError::Engine(EngineError)` covers transport, deadline, cancellation and epoch failures. The caller propagates those failures separately from an unknown dtype or count and from a refused edit. Cache entries distinguish engine builds. [Current walk](../crates/dageist-engine/src/document/walk.rs)
+The backend methods return `Result<T, QueryError<E>>`. `QueryError::Rejected(E)` preserves the semantic reason and existing wording, including Polars' text where that is its only diagnostic. `QueryError::Engine(EngineError)` covers transport, deadline, cancellation and epoch failures. The caller propagates those failures separately from an unknown dtype or count and from a refused edit. Cache entries distinguish engine builds. [Current walk](../crates/dageist-editor/src/document/walk.rs)
 
-The literal dtype comes from asking for the schema of the untyped literal alone. That answer and the openness of a number are separate facts. Typed literals use the existing strict cast of a one-row series, including typed nulls and large numbers written as text. The date reader uses the existing format-less Polars date parser and returns the canonical text. Number syntax and candidate ordering stay local. Pattern checking uses the existing builder probe. Group names come from the String fields of the output schema in order, including numeric names for unnamed groups. Literal modes bypass the check in the same places as today. [Literal dtype](../crates/dageist-engine/src/questions/literal.rs), [typed text](../crates/dageist-engine/src/allowed/typed.rs), [patterns and groups](../crates/dageist-engine/src/questions/pattern.rs)
+The literal dtype comes from asking for the schema of the untyped literal alone. That answer and the openness of a number are separate facts. Typed literals use the existing strict cast of a one-row series, including typed nulls and large numbers written as text. The date reader uses the existing format-less Polars date parser and returns the canonical text. Number syntax and candidate ordering stay local. Pattern checking uses the existing builder probe. Group names come from the String fields of the output schema in order, including numeric names for unnamed groups. Literal modes bypass the check in the same places as today. [Literal dtype](../crates/dageist-polars/src/questions/literal.rs), [typed text](../crates/dageist-editor/src/allowed/typed.rs), [patterns and groups](../crates/dageist-polars/src/questions/pattern.rs)
 
-A duration is checked as Offset, Cut or Round against a Date or a Datetime with its specified unit and zone. The probe keeps the overflow check and defaults to a nanosecond Datetime when the receiver is unknown. It retains named zones, including UTC where the measured rules already choose it. The range request covers Integer, LinearSpace, Repeat, Date, Datetime and Time. Bounds distinguish omitted, dynamic and constant. The temporal constants are the currently recognized literals and date, datetime and time constructors, with their units, optional zones and closure or ambiguity choices where applicable. Counting preserves the one-bound integer rule, step and dtype-width checks, and the 32-bit row limit. It keeps the default intervals of one day for dates and datetimes and one hour for times, along with the existing default clock bounds, full-day and unit checks, and the one-million-value temporal probe cap. `RangeCount::Unknown` covers dynamic inputs and bounds beyond the probe cap. The Polars probe keeps calendar and daylight-saving semantics. [Duration checking](../crates/dageist-engine/src/questions/duration.rs), [range counting](../crates/dageist-engine/src/questions/range.rs)
+A duration is checked as Offset, Cut or Round against a Date or a Datetime with its specified unit and zone. The probe keeps the overflow check and defaults to a nanosecond Datetime when the receiver is unknown. It retains named zones, including UTC where the measured rules already choose it. The range request covers Integer, LinearSpace, Repeat, Date, Datetime and Time. Bounds distinguish omitted, dynamic and constant. The temporal constants are the currently recognized literals and date, datetime and time constructors, with their units, optional zones and closure or ambiguity choices where applicable. Counting preserves the one-bound integer rule, step and dtype-width checks, and the 32-bit row limit. It keeps the default intervals of one day for dates and datetimes and one hour for times, along with the existing default clock bounds, full-day and unit checks, and the one-million-value temporal probe cap. `RangeCount::Unknown` covers dynamic inputs and bounds beyond the probe cap. The Polars probe keeps calendar and daylight-saving semantics. [Duration checking](../crates/dageist-polars/src/questions/duration.rs), [range counting](../crates/dageist-polars/src/questions/range.rs)
 
 ### Running a document
 
@@ -3624,7 +3625,7 @@ The editor also sees the typed facts of the connected inputs. If a step is
 refused or incomplete, the editor tells the worker to stop and retains the
 diagnostic. The worker receives executable calls only for steps the walk allows.
 The editor reports an incomplete step before a refusal at that same step and
-marks subsequent steps as blocked. [Current document execution](../crates/dageist-engine/src/document/run.rs)
+marks subsequent steps as blocked. [Current document execution](../crates/dageist-editor/src/document/run.rs)
 
 An allowed turn carries the step index and ID, the continuation ordinal, the
 normalized calls and whether the walk could judge them. Calls use catalogue
@@ -3822,7 +3823,7 @@ pinned cleaner removes dead-process spill directories at the next startup,
 skipping live siblings. Stored files stay available. Sample generation takes
 a per-cache file lock through readiness and publication, and recovers its own
 staging files after the old worker exits. The Windows pass covers pipe
-inheritance, no-window launch, locks and cleanup. [Polars startup and spill cleanup](../crates/dageist-engine/src/startup.rs)
+inheritance, no-window launch, locks and cleanup. [Polars startup and spill cleanup](../crates/dageist-polars/src/startup.rs)
 
 At #268, check framing and round trips, same answers in process and over
 pipes, large replies, stalled or invalid hello, and a flood on stderr. At
@@ -3863,7 +3864,7 @@ and example targets under their actual features. Verify allocation accounting
 and forced spilling in representative binaries. The release gate exercises
 same-executable process parity. The development build check confirms that
 editor-only changes rebuild and relink neither the separate worker nor Polars.
-[Current allocator](../crates/dageist-engine/src/lib.rs)
+[Current allocator](../crates/dageist-polars/src/lib.rs)
 
 The worker executable target is `dageist-polars-engine` in the
 `dageist-polars` package. A development GUI or bridge looks first at the
@@ -3877,11 +3878,11 @@ selects the embedded worker and checks its build identity.
 
 ### Where the tests run
 
-Editor and catalogue tests construct Dageist schemas, fields, scalars and input descriptions. They use fixed query replies where the test exercises the consumer of a reply. Execution tests create tables through the engine interface, starting from the same fixture data, scans or stored tables as before. Only the Polars adapter and the independent harness need native Polars fixtures. The harness retains the direct plan and row oracle, including the engine selection, refusal wording, dtype and shape checks, fixtures and Known cases. Core and host tests inject the adapter through the interface. Their production code receives the same interface from the host. [Current engine suites](../crates/dageist-engine/tests/), [current oracle and campaigns](../crates/dageist-engine/fuzz/tests/)
+Editor and catalogue tests construct Dageist schemas, fields, scalars and input descriptions. They use fixed query replies where the test exercises the consumer of a reply. Execution tests create tables through the engine interface, starting from the same fixture data, scans or stored tables as before. Only the Polars adapter and the independent harness need native Polars fixtures. The harness retains the direct plan and row oracle, including the engine selection, refusal wording, dtype and shape checks, fixtures and Known cases. Core and host tests inject the adapter through the interface. Their production code receives the same interface from the host. [Current engine suites](../crates/dageist-polars/tests/), [current oracle and campaigns](../crates/dageist-polars/fuzz/tests/)
 
 #### Catalogue, rules and adapter tests
 
-Paths in this table start at `crates/dageist-engine/src/`. The test module declarations move with the tests they register.
+Paths in this table start at `crates/dageist-polars/src/`. The test module declarations move with the tests they register.
 
 | Current file or test group | Destination |
 | --- | --- |
@@ -3905,7 +3906,7 @@ Paths in this table start at `crates/dageist-engine/src/`. The test module decla
 
 #### Document, table and campaign tests
 
-Paths in the first table start at `crates/dageist-engine/tests/document/`. `main.rs` and `support.rs` supply the destinations with the modules and fixture builders each needs. Common document JSON builders come from neutral test support. Production packages gain no dependency on a test harness.
+Paths in the first table start at `crates/dageist-editor/tests/document/`. `main.rs` and `support.rs` supply the destinations with the modules and fixture builders each needs. Common document JSON builders come from neutral test support. Production packages gain no dependency on a test harness.
 
 | Current file or test group | Destination |
 | --- | --- |
@@ -3920,9 +3921,9 @@ Paths in the first table start at `crates/dageist-engine/tests/document/`. `main
 | `dates.rs`, `frames.rs`, `membership.rs`, `moments.rs`, `order.rs`, `patterns.rs`, `pivot_groups.rs`, `statistics.rs`, `text.rs` | `dageist-polars-fuzz` for report and row tests of the document with the real adapter. Keep the standalone walk checks from `dates.rs` for zone compatibility, from `frames.rs` for the refused `drop_nans` column, from `order.rs` for shape and count placement, and from `statistics.rs` for aggregate/running shapes in `dageist-editor`. Keep membership warning controls, actual text and pivot rows, and standalone native value controls in the harness. |
 | `not_run.rs`, `ranges.rs`, `refusals.rs`, `structs.rs`, `untyped.rs` | `dageist-polars-fuzz`. Keep paired walk, plan, row and refusal assertions together, including the raw Polars calls in the tests that have them. Preserve the empty/populated struct report fixtures, refusal positions and named rules, and the existing distinction between a known refusal, an unknown result and a skipped execution. |
 
-The adapter owns `crates/dageist-engine/tests/{allocator,block_text,frames,sample_generation,sample_window,startup,startup_entries,stored_table}.rs` and their `support/mod.rs` helpers. Move `examples/measure.rs` there too. The allocator check covers every executable linked against Polars, including the host/core tests that choose the in-process adapter. [Current adapter tests](../crates/dageist-engine/tests/), [table timing example](../crates/dageist-engine/examples/measure.rs)
+The adapter owns `crates/dageist-polars/tests/{allocator,block_text,frames,sample_generation,sample_window,startup,startup_entries,stored_table}.rs` and their `support/mod.rs` helpers. Move `examples/measure.rs` there too. The allocator check covers every executable linked against Polars, including the host/core tests that choose the in-process adapter. [Current adapter tests](../crates/dageist-polars/tests/), [table timing example](../crates/dageist-polars/examples/measure.rs)
 
-The entire engine fuzz package moves to `crates/dageist-polars/fuzz/`. Its `tests/ask.rs` stays with the raw oracle and `tests/framework/main.rs` stays with the adapter-facing case and axis checks. The `grids/` target carries `main.rs` and `{group,join_keys,kernels,lists,literal,membership,null_legacy,nulls,open,ranges,taken,untyped}.rs`. The `allowed_fuzz/` target carries `main.rs` and `{asked,campaign,case,counts,frames,generate,limits,literal,masks,observe,predict,probe,reduce,structs,target,timeout,watchdog}.rs` with `descriptor.toml`, `probes/`, `regressions/` and the fixed campaign seed. Keep these as the owners of Known scopes, retained cases, reduction and watchdog evidence. The notation target at `crates/dageist-syntax/tests/notation_fuzz/` and the framework's own `crates/dageist-fuzz/tests/` stay with their existing packages. [Oracle and grids](../crates/dageist-engine/fuzz/tests/), [notation target](../crates/dageist-syntax/tests/notation_fuzz/), [framework tests](../crates/dageist-fuzz/tests/)
+The entire engine fuzz package moves to `crates/dageist-polars/fuzz/`. Its `tests/ask.rs` stays with the raw oracle and `tests/framework/main.rs` stays with the adapter-facing case and axis checks. The `grids/` target carries `main.rs` and `{group,join_keys,kernels,lists,literal,membership,null_legacy,nulls,open,ranges,taken,untyped}.rs`. The `allowed_fuzz/` target carries `main.rs` and `{asked,campaign,case,counts,frames,generate,limits,literal,masks,observe,predict,probe,reduce,structs,target,timeout,watchdog}.rs` with `descriptor.toml`, `probes/`, `regressions/` and the fixed campaign seed. Keep these as the owners of Known scopes, retained cases, reduction and watchdog evidence. The notation target at `crates/dageist-syntax/tests/notation_fuzz/` and the framework's own `crates/dageist-fuzz/tests/` stay with their existing packages. [Oracle and grids](../crates/dageist-polars/fuzz/tests/), [notation target](../crates/dageist-syntax/tests/notation_fuzz/), [framework tests](../crates/dageist-fuzz/tests/)
 
 #### Core, host, text and tooling tests
 
@@ -3990,7 +3991,7 @@ process boundary as well as the calls made inside the worker.
 6. **#266 A.** Extract the contract and catalogue with their model and metadata tests. Update dependency paths, API inventories, attribution and release checks.
 7. **#266 B.** Extract the editor and adapter, remove the old package and editor conversions, and move the harness and the table timing example. Check that the normal catalogue, contract, editor and text dependency trees are Polars-free and that an editor source edit leaves the adapter and Polars fresh. #267 completes the move of tests and removes the remaining Polars dev dependencies from the application-side libraries.
 
-Model, timezone parsing and wire-value tests belong to the contract. Catalogue tests own metadata, argument errors and table parsing and coverage. Editor tests own document, edit and walk behavior that uses Dageist schemas and values. Adapter tests own builder behavior, query probes, allocator and startup checks, scans, stored tables, samples and blocks. The harness keeps the independent Polars comparisons, measured table verification and campaigns. Core and host integration tests receive the adapter through the interface. Each checkpoint compares the existing grid tallies, measured table bytes and generated host fixtures, runs the touched suites, and records any intentional failure-mode changes. [Current catalogue tests](../crates/dageist-engine/src/catalog/tests/), [engine grids](../crates/dageist-engine/fuzz/tests/grids/), [API audits](how-to.md#check-the-public-api-audits)
+Model, timezone parsing and wire-value tests belong to the contract. Catalogue tests own metadata, argument errors and table parsing and coverage. Editor tests own document, edit and walk behavior that uses Dageist schemas and values. Adapter tests own builder behavior, query probes, allocator and startup checks, scans, stored tables, samples and blocks. The harness keeps the independent Polars comparisons, measured table verification and campaigns. Core and host integration tests receive the adapter through the interface. Each checkpoint compares the existing grid tallies, measured table bytes and generated host fixtures, runs the touched suites, and records any intentional failure-mode changes. [Current catalogue tests](../crates/dageist-polars/src/catalog/tests/), [engine grids](../crates/dageist-polars/fuzz/tests/grids/), [API audits](how-to.md#check-the-public-api-audits)
 
 Check both normal and development dependency edges. At #267,
 `cargo tree --offline --locked -e normal,dev` for each of the catalogue,

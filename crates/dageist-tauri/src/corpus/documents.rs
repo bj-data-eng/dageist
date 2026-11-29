@@ -4,13 +4,12 @@
 
 use dageist_catalog::Shape as ParameterShape;
 use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative};
-use dageist_engine::allowed::Place as OfferPlace;
-use dageist_engine::document::{
-    Call, Document, Expression, Place, Segment, Start, Step, StepId, Value,
-};
-use dageist_engine::questions::InProcessEngine;
+use dageist_editor::allowed::Place as OfferPlace;
+use dageist_editor::document::{Document, Step};
+use dageist_editor::document::{checked_call, field_expression, field_start};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
+use dageist_engine_contract::{Call, Expression, Place, Segment, Start, StepId, Value};
 
 use super::arguments::{settle, with_required};
 use super::source::{ON_COLUMNS, OTHER, column_of, right_column_of};
@@ -30,14 +29,14 @@ pub(super) fn entry(id: &str) -> &'static dageist_catalog::Entry {
 
 /// The call of `id` given `given`.
 pub(super) fn call(id: &str, given: Vec<(&str, Value)>) -> Call {
-    Call::new(entry(id), given).unwrap_or_else(|refusal| {
+    checked_call(entry(id), given).unwrap_or_else(|refusal| {
         panic!("the corpus built a call of {id} the document refuses: {refusal}")
     })
 }
 
 /// The expression that reads the column `name`, as an argument.
 pub(super) fn field(name: &str) -> Value {
-    Value::Expression(Expression::field(name).expect("a field"))
+    Value::Expression(field_expression(name).expect("a field"))
 }
 
 /// An expression with nothing picked, as an argument.
@@ -178,7 +177,8 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
     match nested {
         Nested::PartitionBy | Nested::OrderBy => {
             let request = RequestContext::local();
-            let questions = QuestionContext::new(&InProcessEngine, &request);
+            let questions =
+                QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
             let (id, parameter) = nested.host();
             let document = with_start(&document, &at, &base);
             let document = document
@@ -274,7 +274,7 @@ pub(super) fn with_start(document: &Document, at: &Place, start: &StartPlan) -> 
         StartPlan::Field(outer, class) => document
             .set_start(
                 at,
-                Start::field(field_name(*outer, *class)).expect("a field"),
+                field_start(field_name(*outer, *class)).expect("a field"),
             )
             .unwrap_or_else(|error| panic!("a field does not start the expression: {error}")),
         StartPlan::Function(id) => {
@@ -294,7 +294,7 @@ pub(super) fn with_start(document: &Document, at: &Place, start: &StartPlan) -> 
 /// The call a way through `step` starts from, and the way inside it: the call of a step that groups
 /// that the way's first segment names as a link, or the step's own.
 fn entry_of<'a, 'b>(
-    step: &'a dageist_engine::document::Step,
+    step: &'a dageist_editor::document::Step,
     way: &'b [Segment],
 ) -> Option<(&'a Call, &'b [Segment])> {
     match way.split_first() {
@@ -356,7 +356,7 @@ pub(super) fn with_link(
     receiver: Representative,
 ) -> Document {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessEngine, &request);
+    let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let added = document
         .insert_link(expression, at, id, Some(standing), questions)
         .unwrap_or_else(|error| panic!("{id} is not added at {standing:?}: {error}"));
@@ -374,7 +374,7 @@ pub(super) fn context_of(document: &Document, step: usize, way: &[Segment]) -> O
     let mut held = Held::Call(call);
     for segment in way {
         if let (Held::Call(call), Segment::Parameter(name)) = (&held, segment)
-            && let Some(position) = Position::of_parameter(call.entry().id().as_str(), name)
+            && let Some(position) = Position::of_parameter(call.entry_id(), name)
         {
             positions.push(position);
         }

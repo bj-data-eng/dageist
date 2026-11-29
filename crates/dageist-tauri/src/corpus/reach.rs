@@ -7,7 +7,7 @@ use std::collections::{HashMap, VecDeque};
 
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_catalog::{Applies, ParameterDefault};
-use dageist_engine::allowed::After;
+use dageist_editor::allowed::After;
 
 use super::grid::{Cell, Grid};
 

@@ -1,0 +1,317 @@
+//! Diagnostic identities and reasons shared across engine boundaries.
+
+use std::fmt;
+
+/// Who refused an entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RefusalSource {
+    /// Polars, as the tables recorded it, at this stage.
+    Polars(Stage),
+    /// A rule Polars does not hold.
+    Rule(Rule),
+    /// The shape of an expression: a step is not part of one, a method needs
+    /// a value before it, a link needs its condition.
+    Structure,
+}
+
+/// Why an entry may not stand at a place.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refusal {
+    source: RefusalSource,
+    reason: String,
+}
+
+impl Refusal {
+    /// Creates a refusal with its diagnostic source and the reason to display.
+    #[must_use]
+    pub const fn new(source: RefusalSource, reason: String) -> Self {
+        Self { source, reason }
+    }
+
+    /// Creates a refusal due to expression structure.
+    #[must_use]
+    pub fn structure(reason: impl Into<String>) -> Self {
+        Self::new(RefusalSource::Structure, reason.into())
+    }
+
+    /// Creates a backend refusal from its stage and reason.
+    #[must_use]
+    pub const fn backend(stage: Stage, reason: String) -> Self {
+        Self::new(RefusalSource::Polars(stage), reason)
+    }
+
+    /// Who refused it.
+    #[must_use]
+    pub const fn source(&self) -> RefusalSource {
+        self.source
+    }
+
+    /// The reason: Polars' message when Polars refused, the rule's statement
+    /// when a rule did.
+    #[must_use]
+    pub fn reason(&self) -> &str {
+        &self.reason
+    }
+}
+
+impl fmt::Display for Refusal {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.reason)
+    }
+}
+
+impl std::error::Error for Refusal {}
+
+/// Where Polars refused a combination.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Stage {
+    /// When it built the plan or worked out its schema, before any data.
+    Schema,
+    /// When it ran on a few rows, though its schema was fine. This is a
+    /// mistake the schema alone does not show.
+    Rows,
+    /// When it ran on a table with no rows, though it ran on rows.
+    Empty,
+}
+
+impl Stage {
+    /// Every stage, in the order Polars meets them.
+    pub const ALL: [Self; 3] = [Self::Schema, Self::Rows, Self::Empty];
+
+    /// The word the tables use.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Schema => "schema",
+            Self::Rows => "rows",
+            Self::Empty => "empty",
+        }
+    }
+}
+
+/// A rule that holds wherever it applies, whatever Polars does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Rule {
+    /// A pivot's aggregate gives one value for each group.
+    PivotAggregateGivesOneValue,
+    /// A `having`'s predicate gives one value for each group, as an aggregate does that is no list:
+    /// what gives the values of the group is a list that Polars cannot cast to a `Boolean` when it
+    /// runs the rows.
+    HavingGivesOneValue,
+    /// A `having`'s predicate is a value Polars casts to a `Boolean` to keep a group or not where
+    /// it stands alone: a `Boolean`, a number, or null. Text, a date, a list, a struct and the rest
+    /// it refuses when it runs the rows, and beside another predicate, which Polars combines it with
+    /// as a filter's are, it must be a `Boolean`.
+    HavingCastsToBoolean,
+    /// The columns a group by gives are named differently: its keys and its aggregates, each named
+    /// by the column its chain reads or by the name it is given, and Polars refuses two of one name.
+    GroupedNamesAreDistinct,
+    /// A filter's only predicate is one column: an expression that gives several, as the unnest of a
+    /// struct of several fields does, or none, as the unnest of a struct of no field does, is
+    /// refused there, and taken beside another predicate.
+    OneColumnIsNeeded,
+    /// The columns that the items of a select or of `with_columns` write are named differently,
+    /// as the fields that an unnest and a field read write are named by the fields.
+    WrittenNamesAreDistinct,
+    /// The predicate of a condition is a `Boolean`.
+    ConditionPredicateIsBoolean,
+    /// The predicate of a `filter` is a `Boolean`, and so is what a condition
+    /// in it gives.
+    FilterPredicateIsBoolean,
+    /// `polars.element` stands only in a pivot's aggregate.
+    ElementOnlyInPivotAggregate,
+    /// A moment or a length of time made of numbers typed in is no part of a join's key: Polars
+    /// makes a literal of the call and names it by an alias, which a key may not hold anywhere.
+    FoldedFunctionIsNoJoinKey,
+    /// A field that a method reads or drops is one of the fields of the struct it follows, which the
+    /// walk knows: Polars refuses a name that is none, one that was renamed or dropped before.
+    FieldIsOfTheStruct,
+    /// The names given to the fields of a struct are as many as its fields where it is renamed, or as
+    /// the places of the array it is made of, and no two fields of a struct are named alike.
+    FieldNamesFitTheStruct,
+    /// No two names given to the fields of a struct that a list or an array is made are alike. This
+    /// is stricter than Polars by design, and the rule can go once a release of Polars refuses these
+    /// names itself.
+    ///
+    /// Polars 2.2.0 accepts them, though `polars.struct` and `struct.rename_fields` refuse the same
+    /// names, and the struct it builds is inconsistent: its dtype and its series hold two fields of
+    /// one name, `struct.field` reads the first and a row's value holds both, `struct.unnest` is
+    /// refused after the plan accepted it (the Python binding keeps the first), and `clear`,
+    /// `pl.concat` and a streaming query panic. The open pull request pola-rs/polars#30725, "Make
+    /// struct dtypes valid by construction", makes the dtype refuse duplicate names. The test
+    /// `polars_accepts_a_list_made_a_struct_of_a_name_given_twice_and_builds_one_that_disagrees_with_itself`
+    /// shows it on the vendored Polars.
+    ToStructNamesAreDistinct,
+    /// A join pairs no two output column names twice: the keys of each side
+    /// are named by the column they read, and a key that repeats the name of
+    /// an earlier one, beside a key on the other side that repeats the name it
+    /// was paired with, makes the same pair again.
+    JoinKeyNamesAreNotRepeated,
+    /// A duration typed in, where a method reads a text as one, is a duration string Polars reads.
+    DurationIsValid,
+    /// A method of the `list` or the `arr` namespace is run on an element dtype that Polars has
+    /// an implementation of it for: for the others it panics where the rows run.
+    ElementDtypeIsImplemented,
+    /// A method whose answer depends on the element dtype of a list or an array is run on one the
+    /// tables are measured for: for another Polars is not asked, and may panic.
+    ElementDtypeIsMeasured,
+    /// Arrays that meet and give an array are of one width, which is known: Polars refuses to add
+    /// arrays of two widths and gives a list where it fills one with the other.
+    ArraysMeetAtOneWidth,
+    /// Where `maintain_order` keeps the order of the groups, a key of a group by gives one value or
+    /// as many as the table has rows: Polars refuses a key that takes some of the values, as the
+    /// first of them or those that are not null, for lengths that differ.
+    KeptOrderNeedsKeysOfTheRows,
+    /// A join's own key, and the key of a window in what a group by evaluates in `agg` or `having`
+    /// (what the window groups by, and what it orders by), is elementwise: it holds no aggregate beside a column,
+    /// no column compared with a null, no comparison of missing values of a column of whole numbers
+    /// with a literal that is a number with a fraction or a whole number that its dtype cannot hold,
+    /// as Polars reads the literal, and no replacement of values that are not literals.
+    KeyIsElementwise,
+    /// In what a group by evaluates in `agg` or `having`, a literal that a method maps or whose
+    /// values it replaces is given no values beside it: neither the values of the group nor, for
+    /// the methods that replace, and in a `having` for the others, one value that an aggregate
+    /// gave. Polars cannot replace a literal by values for each row, and refuses a map of one value
+    /// beside many as of another length.
+    LiteralBesideValuesInAGroup,
+    /// A parameter that Polars reads as one value is given one: not the rows, not a count of values
+    /// that the data or the arguments decide, and, for the places a shift and a difference look back
+    /// by and the value a shift fills with, not one value that a method took of one value.
+    ParameterTakesOneValue,
+    /// A pattern is a regular expression Polars can compile, unless the text is plain text by a
+    /// flag such as `literal`.
+    PatternIsValid,
+    /// A range or a repeat typed in is one Polars can make and cut: a step other than nothing, an
+    /// interval of the length of time its bounds are read in, bounds the dtype holds, a count that is
+    /// not below nothing and, of it, no length below nothing to cut any value by.
+    RangeIsValid,
+    /// A replacement is given as many new values as old ones, or one, and a strict one a
+    /// default of as many values as what it follows, or one.
+    ReplacementValuesMatchInNumber,
+    /// A struct is filled by a strategy that goes forward or backward: the others, the smallest, the
+    /// largest, the mean, zero and one, Polars refuses where the struct holds a null and does
+    /// nothing with where it holds none.
+    StructIsFilledForwardOrBackward,
+    /// Arithmetic with a struct needs its fields to be numbers: Polars refuses `abs`, `neg`, `sign`,
+    /// `clip` and `pow` of a struct whatever its fields are, and the operators of one that has a
+    /// field of text, a date, a moment or a time.
+    StructArithmeticNeedsNumbers,
+    /// A time zone is one Polars reads: a name of the time zone database, or a fixed offset.
+    TimeZoneIsValid,
+    /// The operands of a comparison, a difference, a fill and the bounds of an interval, the values of
+    /// a condition, and the new values of a replacement and its default, where they are moments, are in
+    /// one time zone: Polars finds no dtype that two zones have in common.
+    MomentsShareAZone,
+    /// The values a call meets are one value, which meets each of the others, or as many as one
+    /// another: a count that the data or the arguments decide is not the table's rows, and not
+    /// another such count it is not known to equal.
+    ValuesMeetInCount,
+    /// A window is given a value as long as its group, which a count that the data or the
+    /// arguments decide is not, nor the one value that a method took of one value, unless the window
+    /// joins the values of a group or explodes them.
+    WindowInputIsNotCounted,
+    /// A window is given a value as long as its input, which a value of one row that a part widens is
+    /// not.
+    WindowInputIsNotWidened,
+    /// `is_in` looks a value up in a list or an array, one for each value or one for all of them, or
+    /// in a collection imploded, and not in a collection nested as deeply as the value it follows,
+    /// as a column of its own dtype is.
+    ///
+    /// Python Polars 2.2.0 deprecates that form as ambiguous (pola-rs/polars#22149), asking for the
+    /// collection imploded, and panics on one value looked up in another: `pl.lit(5).is_in(pl.lit(1))`
+    /// builds a series of an unknown dtype that it does not support. The catalogue omits the form,
+    /// as the list of its omitted forms records, and the tables
+    /// never run it.
+    IsInTakesAList,
+}
+
+impl Rule {
+    /// Every rule, in the order the tables list them.
+    pub const ALL: [Self; 33] = [
+        Self::ArraysMeetAtOneWidth,
+        Self::ConditionPredicateIsBoolean,
+        Self::DurationIsValid,
+        Self::ElementDtypeIsImplemented,
+        Self::ElementDtypeIsMeasured,
+        Self::ElementOnlyInPivotAggregate,
+        Self::FieldIsOfTheStruct,
+        Self::FieldNamesFitTheStruct,
+        Self::FilterPredicateIsBoolean,
+        Self::FoldedFunctionIsNoJoinKey,
+        Self::GroupedNamesAreDistinct,
+        Self::HavingCastsToBoolean,
+        Self::HavingGivesOneValue,
+        Self::IsInTakesAList,
+        Self::JoinKeyNamesAreNotRepeated,
+        Self::KeptOrderNeedsKeysOfTheRows,
+        Self::KeyIsElementwise,
+        Self::LiteralBesideValuesInAGroup,
+        Self::MomentsShareAZone,
+        Self::OneColumnIsNeeded,
+        Self::ParameterTakesOneValue,
+        Self::PatternIsValid,
+        Self::PivotAggregateGivesOneValue,
+        Self::RangeIsValid,
+        Self::ReplacementValuesMatchInNumber,
+        Self::StructArithmeticNeedsNumbers,
+        Self::StructIsFilledForwardOrBackward,
+        Self::TimeZoneIsValid,
+        Self::ToStructNamesAreDistinct,
+        Self::ValuesMeetInCount,
+        Self::WindowInputIsNotCounted,
+        Self::WindowInputIsNotWidened,
+        Self::WrittenNamesAreDistinct,
+    ];
+
+    /// The name the tables give the rule.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::PivotAggregateGivesOneValue => "pivot-aggregate-gives-one-value",
+            Self::ConditionPredicateIsBoolean => "condition-predicate-is-boolean",
+            Self::DurationIsValid => "duration-is-valid",
+            Self::ElementDtypeIsImplemented => "element-dtype-is-implemented",
+            Self::ElementDtypeIsMeasured => "element-dtype-is-measured",
+            Self::ArraysMeetAtOneWidth => "arrays-meet-at-one-width",
+            Self::ElementOnlyInPivotAggregate => "element-only-in-pivot-aggregate",
+            Self::FieldIsOfTheStruct => "field-is-of-the-struct",
+            Self::FieldNamesFitTheStruct => "field-names-fit-the-struct",
+            Self::FilterPredicateIsBoolean => "filter-predicate-is-boolean",
+            Self::FoldedFunctionIsNoJoinKey => "folded-function-is-no-join-key",
+            Self::GroupedNamesAreDistinct => "grouped-names-are-distinct",
+            Self::HavingCastsToBoolean => "having-casts-to-boolean",
+            Self::HavingGivesOneValue => "having-gives-one-value",
+            Self::IsInTakesAList => "is-in-takes-a-list",
+            Self::JoinKeyNamesAreNotRepeated => "join-key-names-are-not-repeated",
+            Self::KeptOrderNeedsKeysOfTheRows => "kept-order-needs-keys-of-the-rows",
+            Self::KeyIsElementwise => "key-is-elementwise",
+            Self::LiteralBesideValuesInAGroup => "literal-beside-values-in-a-group",
+            Self::MomentsShareAZone => "moments-share-a-zone",
+            Self::OneColumnIsNeeded => "one-column-is-needed",
+            Self::ParameterTakesOneValue => "parameter-takes-one-value",
+            Self::PatternIsValid => "pattern-is-valid",
+            Self::RangeIsValid => "range-is-valid",
+            Self::ReplacementValuesMatchInNumber => "replacement-values-match-in-number",
+            Self::StructArithmeticNeedsNumbers => "struct-arithmetic-needs-numbers",
+            Self::StructIsFilledForwardOrBackward => "struct-is-filled-forward-or-backward",
+            Self::TimeZoneIsValid => "time-zone-is-valid",
+            Self::ToStructNamesAreDistinct => "to-struct-names-are-distinct",
+            Self::ValuesMeetInCount => "values-meet-in-count",
+            Self::WindowInputIsNotCounted => "window-input-is-not-counted",
+            Self::WindowInputIsNotWidened => "window-input-is-not-widened",
+            Self::WrittenNamesAreDistinct => "written-names-are-distinct",
+        }
+    }
+
+    /// The rule named `name` in a table.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|rule| rule.name() == name)
+    }
+}
+
+impl fmt::Display for Rule {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.name())
+    }
+}

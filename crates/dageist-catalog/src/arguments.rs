@@ -1,5 +1,7 @@
 //! Structural validation shared by document arguments and built arguments.
 
+use dageist_engine_contract::BuildError;
+
 use crate::{Entry, Kind, Parameter, Shape, ValueType};
 
 /// The parts of an argument the parameter metadata can inspect.
@@ -267,12 +269,19 @@ pub fn validate_arguments(
     entry: &Entry,
     given: &[(&str, impl ArgumentValue)],
 ) -> Result<(), ArgumentError> {
-    for (at, (name, argument)) in given.iter().enumerate() {
+    validate_argument_sequence(entry, given.iter().map(|(name, value)| (*name, value)))
+}
+
+pub(crate) fn validate_argument_sequence<'a, A: ArgumentValue + 'a>(
+    entry: &Entry,
+    given: impl Iterator<Item = (&'a str, &'a A)> + Clone,
+) -> Result<(), ArgumentError> {
+    for (at, (name, argument)) in given.clone().enumerate() {
         validate_argument(entry, name, argument, |name| {
-            given[..at].iter().any(|(prior, _)| *prior == name)
+            given.clone().take(at).any(|(prior, _)| prior == name)
         })
         .map_err(|mut error| {
-            error.parts = document_parts(entry, given, &error);
+            error.parts = document_parts(entry, given.clone(), &error);
             error
         })?;
     }
@@ -281,9 +290,9 @@ pub fn validate_arguments(
 
 /// The document locates shape and choice refusals against the first argument
 /// for the parameter, including when a later occurrence caused the refusal.
-fn document_parts<A: ArgumentValue>(
+fn document_parts<'a, A: ArgumentValue + 'a>(
     entry: &Entry,
-    given: &[(&str, A)],
+    mut given: impl Iterator<Item = (&'a str, &'a A)>,
     error: &ArgumentError,
 ) -> Vec<ArgumentPart> {
     if !matches!(
@@ -297,11 +306,32 @@ fn document_parts<A: ArgumentValue>(
         .parameters()
         .iter()
         .find(|parameter| parameter.name() == name);
-    let first = given.iter().find(|(given_name, _)| *given_name == name);
+    let first = given.find(|(given_name, _)| *given_name == name);
     parameter
         .zip(first)
         .and_then(|(parameter, (_, argument))| {
             check(parameter, argument, CheckPurpose::DocumentPlace).err()
         })
         .map_or_else(Vec::new, |error| error.parts)
+}
+
+impl From<ArgumentError> for BuildError {
+    fn from(error: ArgumentError) -> Self {
+        match error.into_kind() {
+            ArgumentErrorKind::UnknownParameter(parameter) => Self::UnknownParameter { parameter },
+            ArgumentErrorKind::Repeated { parameter } => Self::Repeated { parameter },
+            ArgumentErrorKind::WrongKind {
+                parameter,
+                expected,
+                found,
+            } => Self::WrongKind {
+                parameter,
+                expected,
+                found,
+            },
+            ArgumentErrorKind::UnknownChoice { parameter, word } => {
+                Self::UnknownChoice { parameter, word }
+            }
+        }
+    }
 }

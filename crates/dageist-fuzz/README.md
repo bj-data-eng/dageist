@@ -43,8 +43,8 @@ are framework smoke controls, not properties of any production crate.
 
 ### Register the owner package
 
-Use an owner-local package such as `crates/dageist-engine/fuzz/`, named
-`dageist-engine-fuzz`. Add it to the root workspace outside `default-members`.
+Use an owner-local package such as `crates/dageist-polars/fuzz/`, named
+`dageist-polars-fuzz`. Add it to the root workspace outside `default-members`.
 It may depend on its production owner and on this framework; production code
 must not depend on the fuzz package. Keep the product's single root lockfile.
 
@@ -133,7 +133,7 @@ judges about that many cells spread over every axis and projects how long the
 whole grid takes on the same threads. `Grid::draw` picks a cell from `Entropy`,
 so a campaign can sample the space a grid enumerates.
 
-The engine's grids are in `crates/dageist-engine/fuzz/`, whose judge, axes and
+The engine's grids are in `crates/dageist-polars/fuzz/`, whose judge, axes and
 world are the consumer's side of this contract.
 
 ## Evidence and replay

@@ -1,0 +1,258 @@
+//! Where in a document something is, and why a document is refused.
+
+use std::fmt;
+
+use dageist_catalog::Applies;
+use dageist_engine_contract::BuildError;
+
+use super::json::SyntaxError;
+use super::model::StepId;
+use dageist_engine_contract::DtypeError;
+
+pub(crate) use dageist_engine_contract::{Place, Segment};
+
+pub use dageist_catalog::call::Position;
+
+/// Why a document, or a part of one, is refused.
+#[derive(Debug)]
+pub enum Cause {
+    /// A value of another JSON type than the document has there.
+    Shape {
+        /// What the value is for, such as `steps` or `an argument`.
+        what: &'static str,
+        /// What is wanted, such as `an object`.
+        expected: &'static str,
+        /// What is there, such as `a string`.
+        found: &'static str,
+    },
+    /// A field that must be there is not.
+    MissingField(&'static str),
+    /// A field the document has no place for.
+    UnknownField(String),
+    /// A version of the document this engine does not read, as written.
+    UnsupportedVersion(String),
+    /// A name that is no entry of the catalogue.
+    UnknownEntry(String),
+    /// An entry in a place it cannot stand.
+    WrongPlace {
+        /// The entry's identifier.
+        entry: &'static str,
+        /// What the entry applies to.
+        applies: Applies,
+        /// Where it was put.
+        position: Position,
+    },
+    /// An argument of a kind the document does not have.
+    UnknownArgument(String),
+    /// An argument that is not an object of one key.
+    ArgumentKeys(usize),
+    /// An entry of pairs that is not a key and a value.
+    PairSize(usize),
+    /// A dtype that cannot be read.
+    Dtype(DtypeError),
+    /// The catalogue refuses the arguments of the call.
+    Arguments(BuildError),
+    /// A number that is not finite.
+    NotFinite,
+    /// A link of a condition that cannot follow what comes before it.
+    OutOfOrder {
+        /// The link's entry.
+        entry: &'static str,
+        /// What the link needs before it, such as `then`.
+        needs: &'static str,
+        /// What is before it, such as `an expression`.
+        found: &'static str,
+    },
+    /// A step that groups and stops before a call finishes the grouping.
+    UnfinishedGrouping {
+        /// How far the chain came, such as `a group by`.
+        found: &'static str,
+    },
+    /// An expression that ends where a condition still lacks its `then`.
+    UnfinishedCondition {
+        /// What the condition is waiting for, such as `then`.
+        needs: &'static str,
+    },
+    /// A step with an empty identifier.
+    EmptyStepId,
+    /// A step identifier used twice.
+    DuplicateStep(StepId),
+    /// A step whose JSON would nest arrays and objects deeper than
+    /// [`MAX_NESTING`](super::MAX_NESTING) allows.
+    TooDeep,
+}
+
+impl fmt::Display for Cause {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Shape {
+                what,
+                expected,
+                found,
+            } => write!(formatter, "{what} must be {expected}, not {found}"),
+            Self::MissingField(field) => write!(formatter, "the field {field:?} is missing"),
+            Self::UnknownField(field) => write!(formatter, "there is no field {field:?}"),
+            Self::UnsupportedVersion(version) => write!(
+                formatter,
+                "version {version} is not one this engine reads; it reads version {}",
+                super::VERSION
+            ),
+            Self::UnknownEntry(entry) => write!(formatter, "the catalogue has no entry {entry:?}"),
+            Self::WrongPlace {
+                entry,
+                applies,
+                position,
+            } => write!(
+                formatter,
+                "{entry} ({applies:?}) cannot be {}",
+                position.name()
+            ),
+            Self::UnknownArgument(kind) => write!(formatter, "there is no argument kind {kind:?}"),
+            Self::ArgumentKeys(count) => write!(
+                formatter,
+                "an argument is an object of one key, not of {count}"
+            ),
+            Self::PairSize(size) => {
+                write!(formatter, "a pair is a key and a value, not {size} items")
+            }
+            Self::Dtype(error) => error.fmt(formatter),
+            Self::Arguments(error) => error.fmt(formatter),
+            Self::NotFinite => formatter.write_str("a number must be finite"),
+            Self::OutOfOrder {
+                entry,
+                needs,
+                found,
+            } => write!(formatter, "{entry} needs a {needs} before it, not {found}"),
+            Self::UnfinishedCondition { needs } => {
+                write!(formatter, "the condition still needs its {needs}")
+            }
+            Self::UnfinishedGrouping { found } => write!(
+                formatter,
+                "the grouping stops at {found}: it needs a call that finishes it, which is agg, a \
+                 shortcut such as len or sum, head or tail"
+            ),
+            Self::EmptyStepId => formatter.write_str("a step needs an identifier"),
+            Self::TooDeep => write!(
+                formatter,
+                "the step nests arrays and objects deeper than {} levels",
+                super::MAX_NESTING
+            ),
+            Self::DuplicateStep(id) => {
+                write!(
+                    formatter,
+                    "the step identifier {:?} is used twice",
+                    id.as_str()
+                )
+            }
+        }
+    }
+}
+
+impl std::error::Error for Cause {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Dtype(error) => Some(error),
+            Self::Arguments(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+/// A part of a document that was refused, and where it is.
+#[derive(Debug)]
+pub struct Refusal(Box<Refused>);
+
+#[derive(Debug)]
+struct Refused {
+    place: Place,
+    cause: Cause,
+}
+
+impl Refusal {
+    pub(super) fn new(cause: Cause) -> Self {
+        Self::at(Place::default(), cause)
+    }
+
+    pub(super) fn at(place: Place, cause: Cause) -> Self {
+        Self(Box::new(Refused { place, cause }))
+    }
+
+    /// Where it is.
+    #[must_use]
+    pub fn place(&self) -> &Place {
+        &self.0.place
+    }
+
+    /// Why it was refused.
+    #[must_use]
+    pub fn cause(&self) -> &Cause {
+        &self.0.cause
+    }
+
+    pub(super) fn under(mut self, segment: Segment) -> Self {
+        self.0.place = std::mem::take(&mut self.0.place).under(segment);
+        self
+    }
+
+    /// The place and the cause, by value.
+    pub(super) fn into_parts(self) -> (Place, Cause) {
+        let Refused { place, cause } = *self.0;
+        (place, cause)
+    }
+
+    pub(super) fn under_all(mut self, path: Vec<Segment>) -> Self {
+        self.0.place = std::mem::take(&mut self.0.place).under_all(path);
+        self
+    }
+
+    pub(super) fn in_step(mut self, index: usize, step: Option<StepId>) -> Self {
+        self.0.place = std::mem::take(&mut self.0.place).in_step(index, step);
+        self
+    }
+}
+
+impl fmt::Display for Refusal {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}: {}", self.0.place, self.0.cause)
+    }
+}
+
+impl std::error::Error for Refusal {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.0.cause)
+    }
+}
+
+/// Why text could not be read as a document.
+#[derive(Debug)]
+pub enum ReadError {
+    /// The text is not JSON by RFC 8259, repeats a key, or nests arrays and
+    /// objects deeper than [`MAX_NESTING`](super::MAX_NESTING).
+    Syntax(SyntaxError),
+    /// The JSON is not a document the engine reads.
+    Refused(Refusal),
+}
+
+impl fmt::Display for ReadError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Syntax(error) => write!(formatter, "the text is not a JSON document: {error}"),
+            Self::Refused(refusal) => refusal.fmt(formatter),
+        }
+    }
+}
+
+impl std::error::Error for ReadError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Syntax(error) => Some(error),
+            Self::Refused(refusal) => Some(refusal),
+        }
+    }
+}
+
+impl From<Refusal> for ReadError {
+    fn from(refusal: Refusal) -> Self {
+        Self::Refused(refusal)
+    }
+}

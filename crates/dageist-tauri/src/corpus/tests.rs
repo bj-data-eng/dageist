@@ -10,9 +10,11 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::OnceLock;
 
 use dageist_catalog::Applies;
-use dageist_catalog::allowed::{Context, Representative, Rule, Shape, Stage};
-use dageist_engine::allowed::{After, Unknown};
-use dageist_engine::document::{Call, Document, Start, Value};
+use dageist_catalog::allowed::{Context, Representative, Shape};
+use dageist_editor::allowed::{After, Unknown};
+use dageist_editor::document::Document;
+use dageist_engine_contract::{Call, Start, Value};
+use dageist_engine_contract::{RefusalSource, Rule, Stage};
 use serde_json::Value as Json;
 
 use super::facts::{Fact, Follows, Verdict, facts};
@@ -231,7 +233,7 @@ fn every_step_of_the_catalogue_is_held() {
         .iter()
         .flat_map(|held| held.model.steps())
         .flat_map(|step| step.calls())
-        .map(|call| call.entry().id().as_str())
+        .map(|call| call.entry_id())
         .collect();
     for entry in dageist_catalog::entries() {
         if entry.applies().is_of_a_step() {
@@ -250,7 +252,7 @@ fn every_parameter_the_engine_offers_is_given_in_a_document_that_calls_its_entry
     for held in documents() {
         for call in calls_of(&held.model) {
             for argument in call.arguments() {
-                given.insert((call.entry().id().as_str(), argument.parameter()));
+                given.insert((call.entry_id(), argument.parameter()));
             }
         }
     }
@@ -301,7 +303,7 @@ fn starts_of(document: &Document, found: &mut HashSet<String>) {
                     Start::Input(name) if name == VALUE => "connectedValue".to_owned(),
                     Start::Input(name) if name == LIST => "connectedList".to_owned(),
                     Start::Input(name) => format!("input {name}"),
-                    Start::Call(call) => match call.entry().id().as_str() {
+                    Start::Call(call) => match call.entry_id() {
                         "polars.col" => "field".to_owned(),
                         "polars.lit" => match call.argument("value") {
                             Some(Value::Integer(_)) => "typed integer".to_owned(),
@@ -553,13 +555,13 @@ fn the_corpus_holds_a_call_the_walk_cannot_tell_for_each_reason_or_declares_it_n
 }
 
 /// The word `facts` writes a source of refusal as.
-fn source_word(source: dageist_catalog::allowed::RefusalSource) -> String {
+fn source_word(source: RefusalSource) -> String {
     match source {
-        dageist_catalog::allowed::RefusalSource::Rule(rule) => format!("rule {}", rule.name()),
-        dageist_catalog::allowed::RefusalSource::Polars(stage) => {
+        RefusalSource::Rule(rule) => format!("rule {}", rule.name()),
+        RefusalSource::Polars(stage) => {
             format!("polars {}", stage.name())
         }
-        dageist_catalog::allowed::RefusalSource::Structure => "structure".to_owned(),
+        RefusalSource::Structure => "structure".to_owned(),
     }
 }
 
@@ -656,8 +658,8 @@ fn the_snapshot_is_what_the_host_reports() {
     let inputs = serde_json::to_value(
         crate::node::inputs_view(
             &super::source::inputs(&Representative::ALL.into_iter().collect()),
-            dageist_engine::document::EngineContext::new(
-                &dageist_engine::questions::InProcessEngine,
+            dageist_engine_contract::EngineContext::new(
+                crate::test_support::fixture_engine().as_ref(),
                 &dageist_engine_contract::RequestContext::local(),
             ),
         )

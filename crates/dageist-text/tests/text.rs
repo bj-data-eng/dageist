@@ -5,18 +5,20 @@
 //! documents are made by the engine's edits, as the step editor makes them, not by the reader.
 
 use dageist_catalog::Reason;
-use dageist_engine::WorkingRows;
-use dageist_engine::allowed::Literal;
-use dageist_engine::catalog::StepFrame;
-use dageist_engine::document::{
-    Cause, Document, EngineContext, Expression, Inputs, Outcome, Place, Segment, Start, StepId,
-    Value,
+use dageist_editor::allowed::Literal;
+use dageist_editor::catalog::StepFrame;
+use dageist_editor::document::{
+    Cause, Document, Outcome, field_expression, field_start, literal_expression,
 };
-use dageist_engine::questions::InProcessEngine;
-use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
+use dageist_engine_contract::{
+    EngineContext, Inputs, Place, RequestContext, Segment, Start, StepId, Value,
+};
+use dageist_polars::InProcessEngine;
 use dageist_text::{Problem, read, write};
 use polars::prelude::{DataFrame, NamedFrom, Series};
+
+dageist_polars::declare_polars_allocator!();
 
 const COLUMNS: [&str; 3] = ["ordered_at", "customer_id", "amount"];
 
@@ -41,9 +43,9 @@ fn added(document: &Document, at: usize, entry: &str) -> Document {
 /// `lf.with_columns(previous_order=pl.col("ordered_at").shift(1).over(pl.col("customer_id")))`,
 /// made as the step editor makes it: the step added, its new column named, its expression
 /// started from a column, and each method inserted and given its argument.
-fn previous_order() -> Document {
+fn previous_order(engine: &InProcessEngine) -> Document {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessEngine, &request);
+    let questions = QuestionContext::new(engine, &request);
     let document = added(
         &Document::new(Vec::new()).expect("no steps"),
         0,
@@ -58,7 +60,7 @@ fn previous_order() -> Document {
             Value::Columns(vec!["previous_order".to_owned()]),
         )
         .expect("the column is named")
-        .set_start(&expression, Start::field("ordered_at").expect("a column"))
+        .set_start(&expression, field_start("ordered_at").expect("a column"))
         .expect("the expression starts from a column")
         .insert_link(&expression, 0, "Expr.shift", None, questions)
         .expect("shift is inserted")
@@ -70,7 +72,7 @@ fn previous_order() -> Document {
                 .clone()
                 .then(Segment::Link(0))
                 .then(Segment::Parameter("n".to_owned())),
-            Value::Expression(Expression::literal(&Literal::Integer(1)).expect("a literal")),
+            Value::Expression(literal_expression(&Literal::Integer(1)).expect("a literal")),
         )
         .expect("shift is given its count")
         .set_argument(
@@ -78,7 +80,7 @@ fn previous_order() -> Document {
                 .then(Segment::Link(1))
                 .then(Segment::Parameter("partition_by".to_owned())),
             Value::Many(vec![Value::Expression(
-                Expression::field("customer_id").expect("a column"),
+                field_expression("customer_id").expect("a column"),
             )]),
         )
         .expect("over is given its column")
@@ -91,14 +93,23 @@ const PREVIOUS_ORDER: &str = "lf.with_columns(
 
 #[test]
 fn a_document_the_editor_made_writes_as_the_polars_chain_it_is() {
-    assert_eq!(write(&previous_order()).expect("written"), PREVIOUS_ORDER);
+    assert_eq!(
+        write(&previous_order(&InProcessEngine::new())).expect("written"),
+        PREVIOUS_ORDER
+    );
 }
 
 #[test]
 fn the_polars_chain_reads_as_the_document_the_editor_made() {
-    assert_eq!(read(PREVIOUS_ORDER).expect("read"), previous_order());
+    assert_eq!(
+        read(PREVIOUS_ORDER).expect("read"),
+        previous_order(&InProcessEngine::new())
+    );
     let written_otherwise = "(lf.with_columns(\n  previous_order = pl.col('ordered_at')\n    .shift(n=1)\n    .over([pl.col(\"customer_id\")]),\n))";
-    assert_eq!(read(written_otherwise).expect("read"), previous_order());
+    assert_eq!(
+        read(written_otherwise).expect("read"),
+        previous_order(&InProcessEngine::new())
+    );
 }
 
 fn table() -> DataFrame {
@@ -115,13 +126,14 @@ fn table() -> DataFrame {
 
 #[test]
 fn a_step_read_from_text_runs_and_reports_as_the_same_step_made_in_the_editor() {
+    let engine = InProcessEngine::new();
     let request = RequestContext::local();
-    let made = previous_order();
+    let made = previous_order(&engine);
     let text = "lf.with_columns(previous_order=pl.col(\"ordered_at\").shift(1).over(pl.col(\"customer_id\")))";
     let read = read(text).expect("read");
     let inputs = Inputs::new();
-    let table = WorkingRows::of_native(table());
-    let context = EngineContext::new(&InProcessEngine, &request);
+    let table = engine.working_rows_from_native(table());
+    let context = EngineContext::new(&engine, &request);
     let from_text = read.run_on(&inputs, &table, context).expect("runs");
     let from_editor = made.run_on(&inputs, &table, context).expect("runs");
     assert!(
@@ -132,9 +144,14 @@ fn a_step_read_from_text_runs_and_reports_as_the_same_step_made_in_the_editor() 
     let id = StepId::new("with_columns").expect("a name");
     let rows_from_text = read.rows(&inputs, &table, &id, 10, context).expect("rows");
     let rows_from_editor = made.rows(&inputs, &table, &id, 10, context).expect("rows");
-    assert_eq!(rows_from_text.native(), rows_from_editor.native());
+    let rows_from_text = engine
+        .working_rows_native(&rows_from_text)
+        .expect("native rows from text");
+    let rows_from_editor = engine
+        .working_rows_native(&rows_from_editor)
+        .expect("native rows from the editor");
+    assert_eq!(rows_from_text, rows_from_editor);
     let previous_order = rows_from_text
-        .native()
         .column("previous_order")
         .expect("the column")
         .i64()
@@ -146,7 +163,11 @@ fn a_step_read_from_text_runs_and_reports_as_the_same_step_made_in_the_editor() 
 #[test]
 fn a_step_named_as_the_editor_names_it_is_written_without_its_name() {
     let document = added(
-        &added(&previous_order(), 1, "LazyFrame.sort"),
+        &added(
+            &previous_order(&InProcessEngine::new()),
+            1,
+            "LazyFrame.sort",
+        ),
         2,
         "LazyFrame.sort",
     );
@@ -165,7 +186,11 @@ fn a_step_named_as_the_editor_names_it_is_written_without_its_name() {
 fn a_step_named_otherwise_keeps_its_name_through_a_comment() {
     // The second sort is added first, so it holds the name `sort` and stands after `sort_2`.
     let document = added(
-        &added(&previous_order(), 1, "LazyFrame.sort"),
+        &added(
+            &previous_order(&InProcessEngine::new()),
+            1,
+            "LazyFrame.sort",
+        ),
         1,
         "LazyFrame.sort",
     );

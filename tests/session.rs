@@ -2,13 +2,36 @@
 //! in `tests/corpus`, each shaped for the case it tests.
 
 use std::cell::Cell;
+use std::sync::OnceLock;
 
 use dageist::{Problem, Session, Stale};
-use dageist_engine::document::Document;
+use dageist_editor::document::Document;
+use dageist_engine_contract::{Engine, Frame as EngineFrame, RequestContext, WorkingRows};
 use dageist_graph::{
     Edit, File, Format, Frame, Gap, InputKind, Kind, Name, NodeId, Parameter, ParameterName, Place,
     Reference, Slot,
 };
+use dageist_polars::InProcessEngine;
+
+dageist_polars::declare_polars_allocator!();
+
+fn engine() -> &'static InProcessEngine {
+    static ENGINE: OnceLock<InProcessEngine> = OnceLock::new();
+    ENGINE.get_or_init(InProcessEngine::new)
+}
+
+fn working_rows(frame: &EngineFrame) -> WorkingRows {
+    engine()
+        .working_rows(&RequestContext::local(), frame, 10, &|| false)
+        .expect("the selected engine reads rows")
+        .expect("the read completes")
+}
+
+fn same_rows(left: &WorkingRows, right: &WorkingRows) -> bool {
+    let left = engine().working_rows_native(left).unwrap();
+    let right = engine().working_rows_native(right).unwrap();
+    left.equals_missing(right)
+}
 
 fn corpus(name: &str) -> String {
     format!("{}/tests/corpus/{name}", env!("CARGO_MANIFEST_DIR"))
@@ -56,7 +79,7 @@ fn source(session: &mut Session, name: &str, file: &str) -> NodeId {
 /// The columns `node` gives, as `name: dtype`.
 fn columns(session: &Session, node: &NodeId) -> Vec<String> {
     session
-        .work_out(&dageist_engine::questions::InProcessEngine)
+        .work_out(engine())
         .expect("the local graph engine answers")
         .node(node)
         .unwrap()
@@ -70,7 +93,7 @@ fn columns(session: &Session, node: &NodeId) -> Vec<String> {
 
 fn problems(session: &Session, node: &NodeId) -> Vec<Problem> {
     session
-        .work_out(&dageist_engine::questions::InProcessEngine)
+        .work_out(engine())
         .expect("the local graph engine answers")
         .node(node)
         .unwrap()
@@ -125,7 +148,7 @@ fn a_graph_walk_can_stop_between_steps_of_a_transform() {
     );
     let checks = Cell::new(0);
     let stopped = session
-        .work_out_until(&dageist_engine::questions::InProcessEngine, &|| {
+        .work_out_until(engine(), &|| {
             checks.set(checks.get() + 1);
             // The source and transform boundaries and document entry account for the
             // first three observations. The next three fall within the document.
@@ -136,7 +159,7 @@ fn a_graph_walk_can_stop_between_steps_of_a_transform() {
     assert_eq!(checks.get(), 6);
 
     let full = session
-        .work_out_until(&dageist_engine::questions::InProcessEngine, &|| false)
+        .work_out_until(engine(), &|| false)
         .expect("the local graph engine answers")
         .unwrap();
     let report = full.node(&transform).unwrap().report.as_ref().unwrap();
@@ -166,7 +189,7 @@ fn a_source_without_a_file_or_with_one_that_cannot_be_read_says_so() {
     );
     assert!(
         session
-            .work_out(&dageist_engine::questions::InProcessEngine)
+            .work_out(engine())
             .expect("the local graph engine answers")
             .node(&missing)
             .unwrap()
@@ -299,7 +322,7 @@ fn a_transform_binds_tables_lists_and_values_to_the_names_its_steps_use() {
         ]
     );
     let workings = session
-        .work_out(&dageist_engine::questions::InProcessEngine)
+        .work_out(engine())
         .expect("the local graph engine answers");
     let bindings = workings
         .node(&transform)
@@ -308,7 +331,8 @@ fn a_transform_binds_tables_lists_and_values_to_the_names_its_steps_use() {
         .as_ref()
         .unwrap();
     assert_eq!(bindings.start_name, "Orders");
-    let working = bindings.start.working(10).unwrap();
+    let working = working_rows(&bindings.start);
+    let working = engine().working_rows_native(&working).unwrap();
     assert_eq!(working.height(), 4);
 }
 
@@ -318,14 +342,10 @@ fn a_target_walk_keeps_its_bindings_and_leaves_other_named_inputs_unread() {
     let walk = |session: &Session| {
         let checkpoints = Cell::new(0);
         let work = session
-            .work_out_targets_until(
-                &dageist_engine::questions::InProcessEngine,
-                std::slice::from_ref(&transform),
-                &|| {
-                    checkpoints.set(checkpoints.get() + 1);
-                    false
-                },
-            )
+            .work_out_targets_until(engine(), std::slice::from_ref(&transform), &|| {
+                checkpoints.set(checkpoints.get() + 1);
+                false
+            })
             .expect("the local graph engine answers")
             .unwrap();
         (work, checkpoints.get())
@@ -354,10 +374,16 @@ fn a_target_walk_keeps_its_bindings_and_leaves_other_named_inputs_unread() {
     );
 
     let whole = session
-        .work_out(&dageist_engine::questions::InProcessEngine)
+        .work_out(engine())
         .expect("the local graph engine answers");
     let other = whole.node(&unrelated).unwrap().bindings.as_ref().unwrap();
-    assert_eq!(other.inputs.describe().unwrap().len(), 1);
+    assert_eq!(
+        engine()
+            .describe_inputs(&RequestContext::local(), &other.inputs)
+            .unwrap()
+            .len(),
+        1,
+    );
     let (selected, checkpoints) = walk(&session);
     assert_eq!(checkpoints, expected_checkpoints);
     assert!(selected.node(&unrelated).is_none());
@@ -371,27 +397,24 @@ fn a_target_walk_keeps_its_bindings_and_leaves_other_named_inputs_unread() {
     let bindings = actual.bindings.as_ref().unwrap();
     let expected_bindings = expected.bindings.as_ref().unwrap();
     assert_eq!(bindings.start_name, expected_bindings.start_name);
-    let named = bindings.inputs.describe().unwrap();
+    let request = RequestContext::local();
+    let named = engine()
+        .describe_inputs(&request, &bindings.inputs)
+        .unwrap();
     assert_eq!(named.len(), 3);
-    assert_eq!(named, expected_bindings.inputs.describe().unwrap());
-    assert!(
-        bindings
-            .start
-            .working(10)
+    assert_eq!(
+        named,
+        engine()
+            .describe_inputs(&request, &expected_bindings.inputs)
             .unwrap()
-            .equals_missing(&expected_bindings.start.working(10).unwrap())
     );
-    let rows = |worked: &dageist::Worked| {
-        worked
-            .report
-            .as_ref()
-            .unwrap()
-            .output()
-            .unwrap()
-            .working(10)
-            .unwrap()
-    };
-    assert!(rows(actual).equals_missing(&rows(expected)));
+    let start = working_rows(&bindings.start);
+    let expected_start = working_rows(&expected_bindings.start);
+    assert!(same_rows(&start, &expected_start));
+
+    let rows =
+        |worked: &dageist::Worked| working_rows(&worked.report.as_ref().unwrap().output().unwrap());
+    assert!(same_rows(&rows(actual), &rows(expected)));
 }
 
 #[test]

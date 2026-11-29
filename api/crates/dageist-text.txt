@@ -18,7 +18,7 @@ pub dageist_text::Problem::NoneForAnExpression
 pub dageist_text::Problem::NotCalled
 pub dageist_text::Problem::NotOnTheFrame
 pub dageist_text::Problem::NumberOutOfRange(alloc::string::String)
-pub dageist_text::Problem::Refused(dageist_engine::document::error::Refusal)
+pub dageist_text::Problem::Refused(dageist_editor::document::error::Refusal)
 pub dageist_text::Problem::ReservedName(alloc::string::String)
 pub dageist_text::Problem::Spread
 pub dageist_text::Problem::Syntax(dageist_syntax::error::SyntaxProblem)
@@ -40,9 +40,9 @@ pub fn dageist_text::ReadError::fmt(&self, formatter: &mut core::fmt::Formatter<
 pub struct dageist_text::WriteError
 impl dageist_text::WriteError
 pub fn dageist_text::WriteError::name(&self) -> &str
-pub const fn dageist_text::WriteError::place(&self) -> &dageist_engine::document::error::Place
+pub const fn dageist_text::WriteError::place(&self) -> &dageist_engine_contract::location::Place
 impl core::error::Error for dageist_text::WriteError
 impl core::fmt::Display for dageist_text::WriteError
 pub fn dageist_text::WriteError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub fn dageist_text::read(text: &str) -> core::result::Result<dageist_engine::document::model::Document, dageist_text::ReadError>
-pub fn dageist_text::write(document: &dageist_engine::document::model::Document) -> core::result::Result<alloc::string::String, dageist_text::WriteError>
+pub fn dageist_text::read(text: &str) -> core::result::Result<dageist_editor::document::model::Document, dageist_text::ReadError>
+pub fn dageist_text::write(document: &dageist_editor::document::model::Document) -> core::result::Result<alloc::string::String, dageist_text::WriteError>

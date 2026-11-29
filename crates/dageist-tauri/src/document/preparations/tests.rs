@@ -8,9 +8,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use dageist::Session;
-use dageist_engine::document::{EngineContext, Inputs, StepId};
-use dageist_engine::questions::InProcessEngine;
 use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::{EngineContext, Inputs, StepId};
 use dageist_graph::{Edit, File, Format, Kind, NodeId};
 
 use super::{Entry, Key, PreparationToken, PreparedInput, Request, WorkerAction, WorkerToken};
@@ -75,7 +74,7 @@ impl Fixture {
         set_steps(&mut session, &ancestor, "LazyFrame.reverse");
         set_steps(&mut session, &target, "LazyFrame.reverse");
         Self {
-            workspace: Workspace::of(session, Arc::new(InProcessEngine)),
+            workspace: Workspace::of(session, crate::test_support::fixture_engine().clone()),
             target,
             ancestor,
             source,

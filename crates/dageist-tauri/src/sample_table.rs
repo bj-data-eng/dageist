@@ -16,10 +16,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use dageist_engine::{Engine, ParquetTable, SampleSpec, Table, TableRef, documents_generated};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{ColumnInfo, EngineError};
+use dageist_engine_contract::{Engine, ParquetTable, SampleSpec, Table, TableRef};
+use dageist_polars::documents_generated;
 use serde::Serialize;
 use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, Runtime, State};
@@ -307,7 +308,7 @@ impl Sample {
     /// The sample the application serves, kept in the folder of `cache` that its
     /// size names, so that a different size gets its own folder.
     pub fn in_cache(cache: &Path) -> Self {
-        let columns = SampleSpec::DOCUMENT_COLUMNS.len() + usize::from(SAMPLE.filler_columns);
+        let columns = dageist_polars::DOCUMENT_COLUMNS.len() + usize::from(SAMPLE.filler_columns);
         let name = format!("documents-{}-keys-{columns}-columns", SAMPLE.keys);
         Self::new(cache.join(name), SAMPLE)
     }
@@ -466,10 +467,9 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
 
-    use dageist_engine::SampleSpec;
-    use dageist_engine::questions::InProcessEngine;
     use dageist_engine_contract::Block;
     use dageist_engine_contract::RequestContext;
+    use dageist_engine_contract::SampleSpec;
     use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
     use tauri::test::{INVOKE_KEY, MockRuntime, mock_builder, mock_context, noop_assets};
     use tauri::webview::InvokeRequest;
@@ -490,7 +490,7 @@ mod tests {
         keys: 40,
         filler_columns: 4,
     };
-    const SMALL_COLUMNS: usize = SampleSpec::DOCUMENT_COLUMNS.len() + 4;
+    const SMALL_COLUMNS: usize = dageist_polars::DOCUMENT_COLUMNS.len() + 4;
 
     struct SampleDirectory {
         path: PathBuf,
@@ -517,7 +517,7 @@ mod tests {
         keys: u32,
     ) -> Result<Opened, ErrorView> {
         super::open_window(
-            &InProcessEngine,
+            crate::test_support::fixture_engine().as_ref(),
             &RequestContext::local(),
             gate,
             directory,
@@ -532,7 +532,7 @@ mod tests {
         spec: SampleSpec,
     ) -> Result<Opened, ErrorView> {
         super::open_stored(
-            &InProcessEngine,
+            crate::test_support::fixture_engine().as_ref(),
             &RequestContext::local(),
             gate,
             directory,
@@ -541,21 +541,31 @@ mod tests {
     }
 
     fn native_block(table: &Opened, offset: usize, length: usize, columns: &[String]) -> Block {
+        let engine = crate::test_support::fixture_engine();
         match table {
-            Opened::Window(table) => table.block(offset, length, columns),
-            Opened::Stored(table) => table.block(offset, length, columns),
+            Opened::Window(table) => engine
+                .table_native(table)
+                .expect("the fixture engine owns the window")
+                .block(offset, length, columns),
+            Opened::Stored(table) => engine
+                .parquet_table_native(table)
+                .expect("the fixture engine owns the stored table")
+                .block(offset, length, columns),
         }
         .expect("the native table returns its block")
     }
 
     fn workspace() -> Workspace {
-        Workspace::of(dageist::Session::new(1), Arc::new(InProcessEngine))
+        Workspace::of(
+            dageist::Session::new(1),
+            crate::test_support::fixture_engine().clone(),
+        )
     }
 
     fn rows_and_columns(table: &Opened) -> (u64, Vec<serde_json::Value>) {
         let view = table
             .view(
-                &InProcessEngine,
+                crate::test_support::fixture_engine().as_ref(),
                 &RequestContext::local(),
                 Duration::from_millis(12),
             )
@@ -800,11 +810,21 @@ mod tests {
         let sample = Sample::new(sample.path.clone(), SMALL);
         let gate = SampleGate::default();
 
-        let window =
-            sample_window_view(&InProcessEngine, &gate, &OpenTable::default(), &sample, 10)
-                .expect("the window opens");
-        let stored = sample_result_view(&InProcessEngine, &gate, &OpenTable::default(), &sample)
-            .expect("the result opens");
+        let window = sample_window_view(
+            crate::test_support::fixture_engine().as_ref(),
+            &gate,
+            &OpenTable::default(),
+            &sample,
+            10,
+        )
+        .expect("the window opens");
+        let stored = sample_result_view(
+            crate::test_support::fixture_engine().as_ref(),
+            &gate,
+            &OpenTable::default(),
+            &sample,
+        )
+        .expect("the result opens");
 
         for view in [window, stored] {
             let view = serde_json::to_value(view).expect("the view serializes");
@@ -885,7 +905,11 @@ mod tests {
         let request = RequestContext::local();
         let table_view = |table: &Opened| {
             let view = table
-                .view(&InProcessEngine, &request, opened)
+                .view(
+                    crate::test_support::fixture_engine().as_ref(),
+                    &request,
+                    opened,
+                )
                 .expect("the engine gives the table metadata");
             serde_json::to_value(view).expect("the view serializes")
         };

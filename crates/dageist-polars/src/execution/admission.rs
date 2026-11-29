@@ -1,0 +1,212 @@
+//! Validates the editor's admitted calls before the native planner builds them.
+
+use std::fmt;
+
+use dageist_catalog::call::{
+    ConditionNeed, ConditionStage, GroupStage, Position, first_non_finite, validate_givens,
+};
+use dageist_catalog::{ArgumentPart, Entry};
+use dageist_engine_contract::{
+    AllowedStep, BuildError, Call, Expression, Place, Segment, Start, Value,
+};
+
+#[derive(Debug)]
+pub(super) struct AdmissionError {
+    place: Place,
+    fault: Fault,
+}
+
+#[derive(Debug)]
+enum Fault {
+    UnknownEntry(String),
+    WrongPosition {
+        entry: &'static str,
+        expected: Position,
+    },
+    Arguments(BuildError),
+    ConditionOrder {
+        entry: &'static str,
+        need: ConditionNeed,
+        found: ConditionStage,
+    },
+    GroupOrder {
+        entry: &'static str,
+        need: GroupStage,
+        found: GroupStage,
+    },
+    UnfinishedCondition,
+    UnfinishedGrouping(GroupStage),
+    Hole,
+    NonFinite,
+}
+
+impl AdmissionError {
+    fn new(fault: Fault) -> Self {
+        Self {
+            place: Place::default(),
+            fault,
+        }
+    }
+
+    fn under(mut self, segment: Segment) -> Self {
+        self.place = self.place.under(segment);
+        self
+    }
+}
+
+impl fmt::Display for AdmissionError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}: ", self.place)?;
+        match &self.fault {
+            Fault::UnknownEntry(entry) => write!(formatter, "there is no entry {entry:?}"),
+            Fault::WrongPosition { entry, expected } => {
+                write!(formatter, "{entry} cannot stand as {}", expected.name())
+            }
+            Fault::Arguments(error) => error.fmt(formatter),
+            Fault::ConditionOrder { entry, need, found } => write!(
+                formatter,
+                "{entry} needs {} before it but follows {}",
+                need.name(),
+                found.name(),
+            ),
+            Fault::GroupOrder { entry, need, found } => write!(
+                formatter,
+                "{entry} needs {} before it but follows {}",
+                need.name(),
+                found.name(),
+            ),
+            Fault::UnfinishedCondition => formatter.write_str("the condition still needs then"),
+            Fault::UnfinishedGrouping(stage) => {
+                write!(
+                    formatter,
+                    "{} still needs a call that finishes it",
+                    stage.name()
+                )
+            }
+            Fault::Hole => formatter.write_str("an admitted step contains a hole"),
+            Fault::NonFinite => formatter.write_str("a number must be finite"),
+        }
+    }
+}
+
+impl std::error::Error for AdmissionError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match &self.fault {
+            Fault::Arguments(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+pub(super) fn validate(step: &AllowedStep<'_>) -> Result<(), AdmissionError> {
+    group(step.call, step.links).map_err(|mut error| {
+        error.place = error.place.in_step(step.index, Some(step.id.clone()));
+        error
+    })
+}
+
+fn group(call: &Call, links: &[Call]) -> Result<(), AdmissionError> {
+    let entry = checked(call, Position::Step)?;
+    let mut stage = GroupStage::from_start(entry);
+    for (index, call) in links.iter().enumerate() {
+        let link = |error: AdmissionError| error.under(Segment::Link(index));
+        let entry = checked(call, Position::Grouped).map_err(link)?;
+        stage = stage.after(entry).map_err(|need| {
+            link(AdmissionError::new(Fault::GroupOrder {
+                entry: entry.id().as_str(),
+                need,
+                found: stage,
+            }))
+        })?;
+    }
+    if stage.is_unfinished() {
+        let error = AdmissionError::new(Fault::UnfinishedGrouping(stage));
+        return Err(match links.len().checked_sub(1) {
+            Some(index) => error.under(Segment::Link(index)),
+            None => error,
+        });
+    }
+    Ok(())
+}
+
+fn checked(call: &Call, position: Position) -> Result<&'static Entry, AdmissionError> {
+    let entry = dageist_catalog::entry(call.entry_id())
+        .ok_or_else(|| AdmissionError::new(Fault::UnknownEntry(call.entry_id().to_owned())))?;
+    validate_givens(entry, call.arguments()).map_err(|error| {
+        let mut path = vec![Segment::Parameter(error.parameter().to_owned())];
+        path.extend(error.parts().map(|part| match *part {
+            ArgumentPart::Item(index) => Segment::Item(index),
+            ArgumentPart::Key(index) => Segment::Key(index),
+            ArgumentPart::Value(index) => Segment::Value(index),
+        }));
+        let mut admitted = AdmissionError::new(Fault::Arguments(error.into()));
+        admitted.place = admitted.place.under_all(path);
+        admitted
+    })?;
+    if let Some(path) = first_non_finite(call.arguments()) {
+        let mut error = AdmissionError::new(Fault::NonFinite);
+        error.place = error.place.under_all(path);
+        return Err(error);
+    }
+    for given in call.arguments() {
+        checked_value(given.value())
+            .map_err(|error| error.under(Segment::Parameter(given.parameter().to_owned())))?;
+    }
+    if !position.accepts(entry) {
+        return Err(AdmissionError::new(Fault::WrongPosition {
+            entry: entry.id().as_str(),
+            expected: position,
+        }));
+    }
+    Ok(entry)
+}
+
+fn checked_value(value: &Value) -> Result<(), AdmissionError> {
+    match value {
+        Value::Expression(expression) => checked_expression(expression)?,
+        Value::Many(items) => {
+            for (index, value) in items.iter().enumerate() {
+                checked_value(value).map_err(|error| error.under(Segment::Item(index)))?;
+            }
+        }
+        Value::Pairs(pairs) => {
+            for (index, (key, value)) in pairs.iter().enumerate() {
+                checked_value(key).map_err(|error| error.under(Segment::Key(index)))?;
+                checked_value(value).map_err(|error| error.under(Segment::Value(index)))?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn checked_expression(expression: &Expression) -> Result<(), AdmissionError> {
+    let start = match expression.start() {
+        Start::Input(_) => None,
+        Start::Hole => return Err(AdmissionError::new(Fault::Hole).under(Segment::Start)),
+        Start::Call(call) => {
+            Some(checked(call, Position::Start).map_err(|error| error.under(Segment::Start))?)
+        }
+    };
+    let mut stage = ConditionStage::from_start(start);
+    for (index, call) in expression.links().iter().enumerate() {
+        let link = |error: AdmissionError| error.under(Segment::Link(index));
+        let entry = checked(call, Position::Link).map_err(link)?;
+        stage = stage.after(entry).map_err(|need| {
+            link(AdmissionError::new(Fault::ConditionOrder {
+                entry: entry.id().as_str(),
+                need,
+                found: stage,
+            }))
+        })?;
+    }
+    if stage.needs_then() {
+        let last = expression
+            .links()
+            .len()
+            .checked_sub(1)
+            .map_or(Segment::Start, Segment::Link);
+        return Err(AdmissionError::new(Fault::UnfinishedCondition).under(last));
+    }
+    Ok(())
+}

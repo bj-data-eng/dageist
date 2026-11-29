@@ -37,7 +37,7 @@ its window, webview configuration, IPC commands, the bridge that serves the
 same commands to a browser and the view it serves. The
 fuzz framework owns bounded generation, exhaustive grids, reduction, replay
 and failure evidence; the domain cases stay with their consumers. The engine's
-are in `dageist-engine-fuzz`, which owns the one way Polars is asked of a
+are in `dageist-polars-fuzz`, which owns the one way Polars is asked of a
 step, the judge of a grid's cell, the world table, the axes derived from the
 catalogue and the tables, the grids and the campaign target.
 
@@ -76,16 +76,17 @@ and current source establishes behavior.
 | Host identity and dependencies | [crates/dageist-tauri/Cargo.toml](crates/dageist-tauri/Cargo.toml) |
 | Window, bundle, view location and content security policy | [crates/dageist-tauri/tauri.conf.json](crates/dageist-tauri/tauri.conf.json) |
 | Webview permissions | [crates/dageist-tauri/capabilities/](crates/dageist-tauri/capabilities/) |
-| Engine identity, dependencies and Polars features | [crates/dageist-engine/Cargo.toml](crates/dageist-engine/Cargo.toml) |
-| Shared schemas, scalars, requests and Polars questions | [crates/dageist-engine-contract/src/lib.rs](crates/dageist-engine-contract/src/lib.rs) |
+| Polars adapter, dependencies and pinned features | [crates/dageist-polars/Cargo.toml](crates/dageist-polars/Cargo.toml) |
+| Shared schemas, scalars, handles, requests and engine operations | [crates/dageist-engine-contract/src/lib.rs](crates/dageist-engine-contract/src/lib.rs) |
 | Fuzz framework identity, features and dependencies | [crates/dageist-fuzz/Cargo.toml](crates/dageist-fuzz/Cargo.toml) |
 | The mechanics of a grid: axes, cells, judging on threads, `Known` lines and the tally | [crates/dageist-fuzz/src/grid/](crates/dageist-fuzz/src/grid/mod.rs) |
-| What holds the engine to Polars: the asker, the judge, the world, the literals, the places and the axes; the grids and the campaign target | [crates/dageist-engine/fuzz/](crates/dageist-engine/fuzz/src/lib.rs), [tests/grids/](crates/dageist-engine/fuzz/tests/grids/main.rs), [tests/allowed_fuzz/](crates/dageist-engine/fuzz/tests/allowed_fuzz/main.rs) |
+| What holds the engine to Polars: the asker, the judge, the world, the literals, the places and the axes; the grids and the campaign target | [crates/dageist-polars/fuzz/](crates/dageist-polars/fuzz/src/lib.rs), [tests/grids/](crates/dageist-polars/fuzz/tests/grids/main.rs), [tests/allowed_fuzz/](crates/dageist-polars/fuzz/tests/allowed_fuzz/main.rs) |
 | Fuzz framework front door, provenance and verification guidance | [crates/dageist-fuzz/src/lib.rs](crates/dageist-fuzz/src/lib.rs), [README](crates/dageist-fuzz/README.md), [crate guide](crates/dageist-fuzz/AGENTS.md) |
 | Catalogue entries, parameter kinds, rules and measured classes | [crates/dageist-catalog/src/lib.rs](crates/dageist-catalog/src/lib.rs), [allowed/](crates/dageist-catalog/src/allowed/mod.rs) |
-| Native builders and words shown by the step editor | [crates/dageist-engine/src/catalog/](crates/dageist-engine/src/catalog/mod.rs), [en.toml](crates/dageist-engine/src/catalog/en.toml) |
-| The step document's format, its reading, its edits and the running of its steps | [crates/dageist-engine/src/document/](crates/dageist-engine/src/document/mod.rs) |
+| Native builders and words shown by the step editor | [crates/dageist-polars/src/catalog/](crates/dageist-polars/src/catalog/mod.rs), [en.toml](crates/dageist-editor/src/catalog/en.toml) |
+| The step document, its editing and its validation walk | [crates/dageist-editor/src/document/](crates/dageist-editor/src/document/mod.rs) |
 | The notation of a step document's text form, its tree with line and column spans and its printing, without Polars | [crates/dageist-syntax/src/](crates/dageist-syntax/src/lib.rs); its fuzz target [tests/notation_fuzz/](crates/dageist-syntax/tests/notation_fuzz/main.rs) |
+| Native document execution and counted replay | [crates/dageist-polars/src/execution.rs](crates/dageist-polars/src/execution.rs) |
 | A step document written as Polars-style text and read back against the catalogue | [crates/dageist-text/src/](crates/dageist-text/src/lib.rs), [read.rs](crates/dageist-text/src/read.rs), [write.rs](crates/dageist-text/src/write.rs) |
 | The graph's nodes, references, layout, edits and structural checks, without Polars | [crates/dageist-graph/src/](crates/dageist-graph/src/lib.rs) |
 | Git packs whose objects are stored as deltas against bases the caller names, written through gix-pack | [crates/dageist-pack/src/](crates/dageist-pack/src/lib.rs), [delta.rs](crates/dageist-pack/src/delta.rs) |
@@ -211,11 +212,11 @@ in every brief, whatever a brief leaves out.
 
 - **A grid judged by Polars is the evidence.** Every rule, and every context
   in which the walk judges a call, is held by a grid in
-  [`crates/dageist-engine/fuzz/tests/grids/`](crates/dageist-engine/fuzz/tests/grids/main.rs),
+  [`crates/dageist-polars/fuzz/tests/grids/`](crates/dageist-polars/fuzz/tests/grids/main.rs),
   asserted both ways. A grid is built only from the framework's axes: the
   catalogue's entries, parameters and calls, the classes and the table of
   the world, the literals at the edges of every class and the places an
-  expression stands, in `dageist-engine-fuzz`, on the mechanics of
+  expression stands, in `dageist-polars-fuzz`, on the mechanics of
   `dageist_fuzz::grid`. What a grid leaves out of an axis is named on the
   axis with why. Build or extend it before the fix: the grid's failing
   cells are the test-only commit, and the fix follows. Every outcome other
@@ -270,8 +271,8 @@ panics.
 [The explanation](docs/explanation.md#how-dageist-is-built) gives the reasons
 and the measurements.
 
-Core checks from the repository root. The core depends on the engine, so they
-build Polars:
+Core checks from the repository root. The integration tests inject the native
+adapter.
 
 ```sh
 cargo check --offline --locked -p dageist
@@ -303,9 +304,9 @@ cargo test --offline --locked -p dageist-syntax
 cargo clippy --offline --locked -p dageist-syntax --all-targets --no-deps -- -F unsafe-code -D warnings
 ```
 
-Text checks from the repository root. The crate depends on the engine, so they
-build Polars. The host's corpus tests also write each document of the corpus as
-text and read it back:
+Text checks from the repository root. The native execution comparison uses the
+adapter through a dev dependency. The host's corpus tests write each document
+as text and read it back.
 
 ```sh
 cargo test --offline --locked -p dageist-text
@@ -328,16 +329,19 @@ cargo test --offline --locked -p dageist-engine-contract -p dageist-catalog
 cargo clippy --offline --locked -p dageist-engine-contract -p dageist-catalog --all-targets --no-deps -- -F unsafe-code -D warnings
 ```
 
-Engine checks from the repository root. The tables are measured in the
-profile `measure`, which builds Polars as its release does:
+Editor and adapter checks from the repository root. Run the measured tables
+in the profile `measure`, which builds Polars as its release does.
 
 ```sh
-cargo test --offline --locked -p dageist-engine
-cargo clippy --offline --locked -p dageist-engine --all-targets --no-deps -- -F unsafe-code -D warnings
+cargo test --offline --locked -p dageist-editor -p dageist-polars
+cargo clippy --offline --locked -p dageist-editor -p dageist-polars --all-targets --no-deps -- -F unsafe-code -D warnings
 ```
 
+[Check allocator selection](docs/how-to.md#check-native-allocator-selection)
+for each executable that runs Polars.
+
 The engine's grids and campaign, from the repository root. The package
-`dageist-engine-fuzz` is a workspace member outside `default-members`, so name
+`dageist-polars-fuzz` is a workspace member outside `default-members`, so name
 it; it builds Polars. Its tests are the framework's contracts (`framework`),
 the grids (`grids`, which run every choice of every axis and take the longest;
 `DAGEIST_GRID_SAMPLE` projects their time, `DAGEIST_GRID_SCALE=quick` thins them)
@@ -349,9 +353,9 @@ says. The campaign target's fixed seed and kept cases run in the profile
 [the how-to](docs/how-to.md#check-the-tables-against-polars) says:
 
 ```sh
-cargo test --offline --locked -p dageist-engine-fuzz
-cargo test --offline --locked --profile measure -p dageist-engine-fuzz --test allowed_fuzz
-cargo clippy --offline --locked -p dageist-engine-fuzz --all-targets --no-deps -- -F unsafe-code -D warnings
+cargo test --offline --locked -p dageist-polars-fuzz
+cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test allowed_fuzz
+cargo clippy --offline --locked -p dageist-polars-fuzz --all-targets --no-deps -- -F unsafe-code -D warnings
 ```
 
 View checks from the repository root. `npm --prefix ui ci --offline` restores

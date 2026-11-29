@@ -13,6 +13,8 @@
 #![forbid(unsafe_code)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+dageist_polars::declare_polars_allocator!();
+
 mod block;
 mod bridge;
 mod catalogue;
@@ -39,7 +41,7 @@ mod windows;
 use std::process::ExitCode;
 use std::time::SystemTime;
 
-use dageist_engine::PolarsSession;
+use dageist_polars::PolarsSession;
 
 /// Opens the application window and runs until it is closed, and returns the code the
 /// application asked to exit with.
@@ -111,7 +113,7 @@ fn main() -> ExitCode {
     let workspace = match graph::Workspace::sample(
         &data,
         document::first_revision(SystemTime::now()),
-        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
+        std::sync::Arc::new(dageist_polars::InProcessEngine::new()),
     ) {
         Ok(workspace) => workspace,
         Err(error) => {

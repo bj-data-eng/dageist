@@ -17,10 +17,10 @@
 
 use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative, Shape};
 use dageist_catalog::{Applies, Entry, ValueType};
-use dageist_engine::allowed::{
+use dageist_editor::allowed::{
     self, After, ArgumentSlot, Candidate, ConditionState, Literal, Place, Slot, Typed,
 };
-use dageist_engine::catalog::{self, StepFrame};
+use dageist_editor::catalog::{self, StepFrame};
 use dageist_engine_contract::EngineError;
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;

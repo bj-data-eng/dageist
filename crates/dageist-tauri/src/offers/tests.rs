@@ -4,12 +4,10 @@
 //! of it, not read from a run.
 
 use std::fmt::Write as _;
-use std::sync::Arc;
 use std::time::Instant;
 
 use dageist_catalog::allowed::{Context, Nested, Outer, Representative, Shape};
-use dageist_engine::allowed::{After, ConditionState};
-use dageist_engine::questions::InProcessEngine;
+use dageist_editor::allowed::{After, ConditionState};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
 use serde_json::{Value, json};
@@ -37,7 +35,7 @@ fn window() -> WebviewWindow<MockRuntime> {
     let app = mock_builder()
         .manage(Workspace::of(
             dageist::Session::new(1),
-            Arc::new(InProcessEngine),
+            crate::test_support::fixture_engine().clone(),
         ))
         .invoke_handler(tauri::generate_handler![
             super::offers_at,
@@ -381,7 +379,7 @@ fn an_expression_is_found_by_a_position_of_a_step_first() {
     assert_eq!(nested_first["kind"], "unknownName");
     // A place inside a window's key is judged by the position of the step and the innermost one.
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessEngine, &request);
+    let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let inside = offers_view(
         &[
             PositionRequest::Outer {
@@ -407,7 +405,7 @@ fn an_expression_is_found_by_a_position_of_a_step_first() {
 #[test]
 fn an_expired_date_read_returns_the_engine_command_error() {
     let request = RequestContext::new(Some(Instant::now()));
-    let questions = QuestionContext::new(&InProcessEngine, &request);
+    let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let error = read_view(
         "2026-03-10",
         TypedRequest::Value {
@@ -1058,7 +1056,7 @@ fn after_request(after: After) -> AfterRequest {
 /// the bit `entry % 32` of the word `entry / 32`.
 fn grid() -> Value {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessEngine, &request);
+    let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let mut entries: Vec<String> = Vec::new();
     let mut masks: Vec<Vec<Vec<u32>>> = Vec::new();
     let afters = afters();
@@ -1157,7 +1155,7 @@ fn the_grid_holds_a_cell_for_every_place_and_sets_a_bit_for_every_entry_that_may
 #[test]
 fn the_snapshots_are_what_the_commands_return() {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessEngine, &request);
+    let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let select = outer(Outer::Select);
     let snapshots = [
         (
