@@ -16,8 +16,8 @@ use polars::prelude::*;
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, col_call, document, field, field_then, many, questions, step,
-    whole,
+    RequestContext, call, chain, col_call, document, engine_context, field, field_then, many,
+    native_dtype, step, whole, working_rows,
 };
 
 /// The methods under test, each with the words that set its options, as Python builds the call.
@@ -364,7 +364,11 @@ fn a_call_the_tables_do_not_measure_is_refused_before_polars_is_asked() {
             )]))
             .expect("a document");
             let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                document.run_on(&inputs(), &frame(), questions(&RequestContext::local()))
+                document.run_on(
+                    &inputs(),
+                    &working_rows(&frame()),
+                    engine_context(&RequestContext::local()),
+                )
             }));
             let refused_before_polars = matches!(
                 &ran,
@@ -477,7 +481,11 @@ fn no_method_followed_by_any_call_is_run_into_a_panic_of_polars() {
                         continue;
                     };
                     let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        document.run_on(&inputs(), &frame(), questions(&RequestContext::local()))
+                        document.run_on(
+                            &inputs(),
+                            &working_rows(&frame()),
+                            engine_context(&RequestContext::local()),
+                        )
                     }));
                     if ran.is_err() {
                         panicked
@@ -525,7 +533,11 @@ fn claimed_and_given(expression: Value) -> (Option<Representative>, Option<DataT
     )]))
     .expect("a document");
     let report = document
-        .run_on(&inputs(), &frame(), questions(&RequestContext::local()))
+        .run_on(
+            &inputs(),
+            &working_rows(&frame()),
+            engine_context(&RequestContext::local()),
+        )
         .expect("the table has a schema");
     let walked = report.steps()[0]
         .walk()
@@ -542,10 +554,13 @@ fn claimed_and_given(expression: Value) -> (Option<Representative>, Option<DataT
         .iter()
         .find(|traced| traced.place().path() == path)
         .and_then(|traced| match traced.links().last()? {
-            Resolution::Dtype(dtype) => Some(dtype.clone()),
-            _ => report.steps()[0]
-                .schema()
-                .and_then(|schema| schema.iter().next().map(|(_, dtype)| dtype.clone())),
+            Resolution::Dtype(dtype) => Some(native_dtype(dtype)),
+            _ => report.steps()[0].schema().and_then(|schema| {
+                schema
+                    .iter()
+                    .next()
+                    .map(|field| native_dtype(field.dtype()))
+            }),
         });
     (walked, given)
 }
@@ -821,8 +836,8 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
                         let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                             document.run_on(
                                 &inputs(),
-                                &frame(),
-                                questions(&RequestContext::local()),
+                                &working_rows(&frame()),
+                                engine_context(&RequestContext::local()),
                             )
                         }));
                         if ran.is_err() {
@@ -1031,8 +1046,8 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
                     let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                         document.run_on(
                             &inputs_of_two_levels(),
-                            &frame(),
-                            questions(&RequestContext::local()),
+                            &working_rows(&frame()),
+                            engine_context(&RequestContext::local()),
                         )
                     }));
                     let key = format!("{what} given {label}");
@@ -1168,7 +1183,11 @@ fn a_refused_call_of_lists_or_arrays_is_not_run_into_a_panic_of_polars() {
             asked += 1;
             let label = format!("{column} {before:?} {namespace}.{name} {arguments}");
             if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                read.run_on(&inputs(), &frame(), questions(&RequestContext::local()))
+                read.run_on(
+                    &inputs(),
+                    &working_rows(&frame()),
+                    engine_context(&RequestContext::local()),
+                )
             }))
             .is_err()
             {
@@ -1177,10 +1196,10 @@ fn a_refused_call_of_lists_or_arrays_is_not_run_into_a_panic_of_polars() {
             if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 read.rows(
                     &inputs(),
-                    &frame(),
+                    &working_rows(&frame()),
                     &StepId::new("s").expect("an identifier"),
                     10,
-                    questions(&RequestContext::local()),
+                    engine_context(&RequestContext::local()),
                 )
             }))
             .is_err()
@@ -1297,7 +1316,11 @@ fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
             };
             asked += 1;
             let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                read.run_on(&inputs(), &frame(), questions(&RequestContext::local()))
+                read.run_on(
+                    &inputs(),
+                    &working_rows(&frame()),
+                    engine_context(&RequestContext::local()),
+                )
             }));
             if ran.is_err() {
                 found.push(format!("{column} {before:?} then {label}"));
@@ -1330,7 +1353,11 @@ fn a_refused_method_of_lists_is_reported_where_it_stands_with_the_words_of_the_w
     );
     let read = Document::read(&document(vec![value])).expect("a document");
     let report = read
-        .run_on(&inputs(), &frame(), questions(&RequestContext::local()))
+        .run_on(
+            &inputs(),
+            &working_rows(&frame()),
+            engine_context(&RequestContext::local()),
+        )
         .expect("a schema");
     let step = &report.steps()[0];
     let walked = step.walk().refusal().expect("the walk refuses it");

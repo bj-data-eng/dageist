@@ -3,13 +3,14 @@
 
 use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{
-    Cause, Document, Outcome, Place, ReadError, Report, Resolution, Segment, StepId,
+    Cause, Document, Dtype, Outcome, Place, ReadError, Report, Resolution, Segment, StepId,
 };
 use polars::prelude::*;
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, document, field, field_then, grouping, many, named, questions, step,
+    RequestContext, call, document, engine_context, field, field_then, grouping, many, named, step,
+    working_rows,
 };
 
 fn parameter(name: &str) -> Segment {
@@ -53,8 +54,8 @@ fn run(steps: Vec<Value>) -> Report {
         .expect("a document")
         .run_on(
             &dageist_engine::document::Inputs::new(),
-            &table(),
-            questions(&RequestContext::local()),
+            &working_rows(&table()),
+            engine_context(&RequestContext::local()),
         )
         .expect("the table has a schema")
 }
@@ -178,15 +179,15 @@ fn a_chain_that_ends_in_one_finishing_call_is_a_step_that_gives_a_table() {
     };
     match group.outcome() {
         Outcome::Valid { schema, .. } => {
-            let columns: Vec<(String, DataType)> = schema
+            let columns: Vec<(String, Dtype)> = schema
                 .iter()
-                .map(|(name, dtype)| (name.to_string(), dtype.clone()))
+                .map(|field| (field.name().to_owned(), field.dtype().clone()))
                 .collect();
             assert_eq!(
                 columns,
                 [
-                    ("k".to_owned(), DataType::String),
-                    ("len".to_owned(), DataType::UInt32)
+                    ("k".to_owned(), Dtype::String),
+                    ("len".to_owned(), Dtype::UInt32)
                 ]
             );
         }
@@ -220,10 +221,10 @@ fn an_aggregate_that_does_not_aggregate_is_reported_as_a_list_for_each_group() {
     let Outcome::Valid { schema, .. } = group.outcome() else {
         panic!("not valid: {:?}", group.outcome())
     };
-    assert_eq!(schema.get("total"), Some(&DataType::Int64));
+    assert_eq!(schema.get("total"), Some(&Dtype::Int64));
     assert_eq!(
         schema.get("shifted"),
-        Some(&DataType::List(Box::new(DataType::Int64)))
+        Some(&Dtype::List(Box::new(Dtype::Int64)))
     );
     // The dtypes the report gives of the expressions are what they give in the group: the column
     // alone is the list of its values, and its sum is one value.
@@ -251,9 +252,9 @@ fn an_aggregate_that_does_not_aggregate_is_reported_as_a_list_for_each_group() {
             other => panic!("not one dtype: {other:?}"),
         }
     };
-    assert_eq!(dtype_after(0, 0), DataType::List(Box::new(DataType::Int64)));
-    assert_eq!(dtype_after(0, 1), DataType::Int64);
-    assert_eq!(dtype_after(1, 1), DataType::List(Box::new(DataType::Int64)));
+    assert_eq!(dtype_after(0, 0), Dtype::List(Box::new(Dtype::Int64)));
+    assert_eq!(dtype_after(0, 1), Dtype::Int64);
+    assert_eq!(dtype_after(1, 1), Dtype::List(Box::new(Dtype::Int64)));
 }
 
 #[test]
@@ -341,6 +342,8 @@ fn a_step_that_groups_runs_before_the_steps_after_it_and_gives_them_its_table() 
 }
 
 fn walk_of(then: Vec<Value>) -> dageist_engine::document::Walk {
+    let request = RequestContext::local();
+    let context = engine_context(&request);
     let document = Document::read(&document(vec![grouping(
         "g",
         json!({ "by": by_k() }),
@@ -351,8 +354,8 @@ fn walk_of(then: Vec<Value>) -> dageist_engine::document::Walk {
         .walk(
             0,
             &from_polars_schema(table().schema()),
-            &dageist_engine::document::Inputs::new(),
-            questions(&RequestContext::local()),
+            &dageist_engine::document::Inputs::new().facts(context.engine, context.request),
+            context.questions(),
         )
         .expect("the in-process engine answers")
 }

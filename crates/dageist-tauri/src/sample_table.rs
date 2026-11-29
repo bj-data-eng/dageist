@@ -16,9 +16,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use dageist_engine::questions::{QueryError, RequestContext};
 use dageist_engine::{
-    Block, ColumnInfo, EngineError, ParquetTable, SampleSpec, Table, documents_generated,
-    generate_documents,
+    ColumnInfo, Engine, EngineError, ParquetTable, SampleSpec, Table, TableRef, documents_generated,
 };
 use serde::Serialize;
 use tauri::ipc::Response;
@@ -26,6 +26,7 @@ use tauri::{AppHandle, Manager, Runtime, State};
 
 use crate::block::frame;
 use crate::figures::{elapsed, quantity};
+use crate::graph::Workspace;
 
 /// The sample generated on first use: about two million rows of 300 columns,
 /// roughly 2 GB of Parquet.
@@ -51,35 +52,24 @@ enum Opened {
 }
 
 impl Opened {
-    fn height(&self) -> usize {
+    fn table_ref(&self) -> TableRef<'_> {
         match self {
-            Self::Window(table) => table.height(),
-            Self::Stored(table) => table.height(),
-        }
-    }
-
-    fn columns(&self) -> &[ColumnInfo] {
-        match self {
-            Self::Window(table) => table.columns(),
-            Self::Stored(table) => table.columns(),
+            Self::Window(table) => TableRef::Window(table),
+            Self::Stored(table) => TableRef::Stored(table),
         }
     }
 
     /// The table's shape, which it took `opened` to open.
-    fn view(&self, opened: Duration) -> TableView {
-        TableView::new(self.height(), self.columns(), opened)
-    }
-
-    fn block(
+    fn view(
         &self,
-        offset: usize,
-        length: usize,
-        columns: &[String],
-    ) -> Result<Block, EngineError> {
-        match self {
-            Self::Window(table) => table.block(offset, length, columns),
-            Self::Stored(table) => table.block(offset, length, columns),
-        }
+        engine: &dyn Engine,
+        request: &RequestContext,
+        opened: Duration,
+    ) -> Result<TableView, ErrorView> {
+        let metadata = engine
+            .table_metadata(request, self.table_ref())
+            .map_err(operation_error)?;
+        Ok(TableView::new(metadata.height, &metadata.columns, opened))
     }
 }
 
@@ -214,6 +204,15 @@ impl ErrorView {
     }
 }
 
+impl From<dageist_engine::questions::QueryError<EngineError>> for ErrorView {
+    fn from(error: dageist_engine::questions::QueryError<EngineError>) -> Self {
+        match error {
+            dageist_engine::questions::QueryError::Rejected(error)
+            | dageist_engine::questions::QueryError::Engine(error) => error.into(),
+        }
+    }
+}
+
 impl From<EngineError> for ErrorView {
     fn from(error: EngineError) -> Self {
         Self::from(&error)
@@ -226,6 +225,12 @@ impl From<&EngineError> for ErrorView {
     }
 }
 
+fn operation_error(error: QueryError<EngineError>) -> ErrorView {
+    match error {
+        QueryError::Rejected(error) | QueryError::Engine(error) => error.into(),
+    }
+}
+
 /// Lets one command at a time check for the sample and generate it, so two
 /// commands arriving together never write it at once or read it half written.
 #[derive(Debug, Default)]
@@ -235,13 +240,21 @@ pub struct SampleGate {
 
 impl SampleGate {
     /// Generates the sample into `directory` unless it is already there.
-    fn ensure(&self, directory: &Path, spec: SampleSpec) -> Result<(), EngineError> {
+    fn ensure(
+        &self,
+        engine: &dyn Engine,
+        request: &RequestContext,
+        directory: &Path,
+        spec: SampleSpec,
+    ) -> Result<(), ErrorView> {
         let _held = self
             .generating
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         if !documents_generated(directory) {
-            generate_documents(directory, spec)?;
+            engine
+                .generate_sample(request, directory, spec)
+                .map_err(operation_error)?;
         }
         Ok(())
     }
@@ -249,23 +262,33 @@ impl SampleGate {
 
 /// Loads a working window of `keys` whole keys from the sample in `directory`.
 fn open_window(
+    engine: &dyn Engine,
+    request: &RequestContext,
     gate: &SampleGate,
     directory: &Path,
     spec: SampleSpec,
     keys: u32,
-) -> Result<Opened, EngineError> {
-    gate.ensure(directory, spec)?;
-    Table::load_keys(directory, KEY_COLUMN, keys).map(Opened::Window)
+) -> Result<Opened, ErrorView> {
+    gate.ensure(engine, request, directory, spec)?;
+    engine
+        .load_keys(request, directory, KEY_COLUMN, keys)
+        .map(Opened::Window)
+        .map_err(operation_error)
 }
 
 /// Opens the whole sample in `directory` where it is stored.
 fn open_stored(
+    engine: &dyn Engine,
+    request: &RequestContext,
     gate: &SampleGate,
     directory: &Path,
     spec: SampleSpec,
-) -> Result<Opened, EngineError> {
-    gate.ensure(directory, spec)?;
-    ParquetTable::open(directory).map(Opened::Stored)
+) -> Result<Opened, ErrorView> {
+    gate.ensure(engine, request, directory, spec)?;
+    engine
+        .open_parquet(request, directory)
+        .map(Opened::Stored)
+        .map_err(operation_error)
 }
 
 /// Where the sample table is stored and how big it is.
@@ -299,10 +322,16 @@ impl Sample {
     }
 }
 
-fn show(open: &OpenTable, table: Opened, opened: Duration) -> TableView {
-    let view = table.view(opened);
+fn show(
+    engine: &dyn Engine,
+    request: &RequestContext,
+    open: &OpenTable,
+    table: Opened,
+    opened: Duration,
+) -> Result<TableView, ErrorView> {
+    let view = table.view(engine, request, opened)?;
     open.replace(Arc::new(table));
-    view
+    Ok(view)
 }
 
 /// Opens a working window of `keys` whole keys of `sample`, held in memory,
@@ -311,6 +340,7 @@ fn show(open: &OpenTable, table: Opened, opened: Duration) -> TableView {
 ///
 /// The first call generates the sample.
 pub fn sample_window_view(
+    engine: &dyn Engine,
     gate: &SampleGate,
     open: &OpenTable,
     sample: &Sample,
@@ -323,8 +353,9 @@ pub fn sample_window_view(
             format!("a working window holds at most {MAX_WINDOW_KEYS} keys"),
         ));
     }
-    let table = open_window(gate, &sample.directory, sample.spec, keys)?;
-    Ok(show(open, table, started.elapsed()))
+    let request = RequestContext::local();
+    let table = open_window(engine, &request, gate, &sample.directory, sample.spec, keys)?;
+    show(engine, &request, open, table, started.elapsed())
 }
 
 /// Opens the whole of `sample` where it is stored, without loading it, keeps
@@ -332,13 +363,15 @@ pub fn sample_window_view(
 ///
 /// The first call generates the sample.
 pub fn sample_result_view(
+    engine: &dyn Engine,
     gate: &SampleGate,
     open: &OpenTable,
     sample: &Sample,
 ) -> Result<TableView, ErrorView> {
     let started = Instant::now();
-    let table = open_stored(gate, &sample.directory, sample.spec)?;
-    Ok(show(open, table, started.elapsed()))
+    let request = RequestContext::local();
+    let table = open_stored(engine, &request, gate, &sample.directory, sample.spec)?;
+    show(engine, &request, open, table, started.elapsed())
 }
 
 /// Returns `length` rows of the table open in `open` starting at `offset`,
@@ -346,6 +379,7 @@ pub fn sample_result_view(
 /// report of the block, and the block as an Arrow IPC stream of text. A block
 /// holds at most `MAX_BLOCK_ROWS` rows.
 pub fn table_block_bytes(
+    engine: &dyn Engine,
     open: &OpenTable,
     offset: usize,
     length: usize,
@@ -360,8 +394,11 @@ pub fn table_block_bytes(
     let table = open
         .current()
         .ok_or_else(|| ErrorView::new("no table is open"))?;
+    let request = RequestContext::local();
     let started = Instant::now();
-    let block = table.block(offset, length, columns)?;
+    let block = engine
+        .block(&request, table.table_ref(), offset, length, columns)
+        .map_err(operation_error)?;
     let built = started.elapsed();
     frame(offset, &block, built)
 }
@@ -373,11 +410,18 @@ pub fn table_block_bytes(
 #[tauri::command(async)]
 pub fn open_sample_window<R: Runtime>(
     app: AppHandle<R>,
+    workspace: State<'_, Workspace>,
     gate: State<'_, SampleGate>,
     open: State<'_, OpenTable>,
     keys: u32,
 ) -> Result<TableView, ErrorView> {
-    sample_window_view(&gate, &open, &Sample::of_app(&app)?, keys)
+    sample_window_view(
+        workspace.engine(),
+        &gate,
+        &open,
+        &Sample::of_app(&app)?,
+        keys,
+    )
 }
 
 /// Opens the whole sample table where it is stored, without loading it, and
@@ -387,10 +431,11 @@ pub fn open_sample_window<R: Runtime>(
 #[tauri::command(async)]
 pub fn open_sample_result<R: Runtime>(
     app: AppHandle<R>,
+    workspace: State<'_, Workspace>,
     gate: State<'_, SampleGate>,
     open: State<'_, OpenTable>,
 ) -> Result<TableView, ErrorView> {
-    sample_result_view(&gate, &open, &Sample::of_app(&app)?)
+    sample_result_view(workspace.engine(), &gate, &open, &Sample::of_app(&app)?)
 }
 
 /// Returns `length` rows of the open table starting at `offset`, limited to
@@ -399,34 +444,41 @@ pub fn open_sample_result<R: Runtime>(
 /// `MAX_BLOCK_ROWS` rows.
 #[tauri::command(async)]
 pub fn table_block(
+    workspace: State<'_, Workspace>,
     open: State<'_, OpenTable>,
     offset: usize,
     length: usize,
     columns: Vec<String>,
 ) -> Result<Response, ErrorView> {
     Ok(Response::new(table_block_bytes(
-        &open, offset, length, &columns,
+        workspace.engine(),
+        &open,
+        offset,
+        length,
+        &columns,
     )?))
 }
 
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
     use std::sync::Arc;
     use std::time::Duration;
 
-    use dageist_engine::SampleSpec;
+    use dageist_engine::questions::{InProcessEngine, RequestContext};
+    use dageist_engine::{Block, SampleSpec};
     use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
     use tauri::test::{INVOKE_KEY, MockRuntime, mock_builder, mock_context, noop_assets};
     use tauri::webview::InvokeRequest;
     use tauri::{WebviewWindow, WebviewWindowBuilder};
 
     use super::{
-        ErrorKind, OpenTable, Opened, Sample, SampleGate, open_stored, open_window,
-        sample_result_view, sample_window_view,
+        ErrorKind, ErrorView, OpenTable, Opened, Sample, SampleGate, sample_result_view,
+        sample_window_view,
     };
     use crate::block::frame;
+    use crate::graph::Workspace;
     use crate::test_support::split_block;
 
     const REFRESH: &str = "DAGEIST_REFRESH_TABLE_SNAPSHOTS";
@@ -456,9 +508,57 @@ mod tests {
         }
     }
 
+    fn open_window(
+        gate: &SampleGate,
+        directory: &Path,
+        spec: SampleSpec,
+        keys: u32,
+    ) -> Result<Opened, ErrorView> {
+        super::open_window(
+            &InProcessEngine,
+            &RequestContext::local(),
+            gate,
+            directory,
+            spec,
+            keys,
+        )
+    }
+
+    fn open_stored(
+        gate: &SampleGate,
+        directory: &Path,
+        spec: SampleSpec,
+    ) -> Result<Opened, ErrorView> {
+        super::open_stored(
+            &InProcessEngine,
+            &RequestContext::local(),
+            gate,
+            directory,
+            spec,
+        )
+    }
+
+    fn native_block(table: &Opened, offset: usize, length: usize, columns: &[String]) -> Block {
+        match table {
+            Opened::Window(table) => table.block(offset, length, columns),
+            Opened::Stored(table) => table.block(offset, length, columns),
+        }
+        .expect("the native table returns its block")
+    }
+
+    fn workspace() -> Workspace {
+        Workspace::of(dageist::Session::new(1), Arc::new(InProcessEngine))
+    }
+
     fn rows_and_columns(table: &Opened) -> (u64, Vec<serde_json::Value>) {
-        let view = serde_json::to_value(table.view(Duration::from_millis(12)))
-            .expect("the view serializes");
+        let view = table
+            .view(
+                &InProcessEngine,
+                &RequestContext::local(),
+                Duration::from_millis(12),
+            )
+            .expect("the engine gives the table metadata");
+        let view = serde_json::to_value(view).expect("the view serializes");
         (
             view["rows"].as_u64().expect("a row count"),
             view["columns"].as_array().expect("a column list").clone(),
@@ -472,6 +572,7 @@ mod tests {
         }
         let app = mock_builder()
             .manage(open)
+            .manage(workspace())
             .invoke_handler(tauri::generate_handler![super::table_block])
             .build(mock_context(noop_assets()))
             .expect("the mock application builds");
@@ -598,7 +699,7 @@ mod tests {
         let table =
             open_window(&SampleGate::default(), &sample.path, SMALL, 10).expect("the window opens");
         let columns = ["document_id".to_owned(), "timestamp".to_owned()];
-        let expected = table.block(3, 7, &columns).expect("the engine slices");
+        let expected = native_block(&table, 3, 7, &columns);
 
         let response = tauri::test::get_ipc_response(
             &webview(Some(table)),
@@ -627,7 +728,7 @@ mod tests {
         let table =
             open_stored(&SampleGate::default(), &sample.path, SMALL).expect("the result opens");
         let columns = ["document_id".to_owned(), "measure_002".to_owned()];
-        let expected = table.block(50, 12, &columns).expect("the engine reads");
+        let expected = native_block(&table, 50, 12, &columns);
 
         let response = tauri::test::get_ipc_response(
             &webview(Some(table)),
@@ -697,10 +798,11 @@ mod tests {
         let sample = Sample::new(sample.path.clone(), SMALL);
         let gate = SampleGate::default();
 
-        let window = sample_window_view(&gate, &OpenTable::default(), &sample, 10)
-            .expect("the window opens");
-        let stored =
-            sample_result_view(&gate, &OpenTable::default(), &sample).expect("the result opens");
+        let window =
+            sample_window_view(&InProcessEngine, &gate, &OpenTable::default(), &sample, 10)
+                .expect("the window opens");
+        let stored = sample_result_view(&InProcessEngine, &gate, &OpenTable::default(), &sample)
+            .expect("the result opens");
 
         for view in [window, stored] {
             let view = serde_json::to_value(view).expect("the view serializes");
@@ -763,9 +865,7 @@ mod tests {
         columns: &[&str],
     ) -> serde_json::Value {
         let columns: Vec<String> = columns.iter().map(|name| (*name).to_owned()).collect();
-        let block = table
-            .block(offset, length, &columns)
-            .expect("the engine writes the block");
+        let block = native_block(table, offset, length, &columns);
         let frame = frame(offset, &block, Duration::from_micros(850)).expect("the block is framed");
         serde_json::json!({
             "request": { "offset": offset, "length": length, "columns": columns },
@@ -780,6 +880,13 @@ mod tests {
         let window = open_window(&gate, &sample.path, SMALL, 10).expect("the window opens");
         let stored = open_stored(&gate, &sample.path, SMALL).expect("the result opens");
         let opened = Duration::from_millis(12);
+        let request = RequestContext::local();
+        let table_view = |table: &Opened| {
+            let view = table
+                .view(&InProcessEngine, &request, opened)
+                .expect("the engine gives the table metadata");
+            serde_json::to_value(view).expect("the view serializes")
+        };
         let columns = [
             "document_id",
             "timestamp",
@@ -788,14 +895,8 @@ mod tests {
             "measure_003",
         ];
         let snapshots = [
-            (
-                "table-window.json",
-                serde_json::to_value(window.view(opened)).expect("the view serializes"),
-            ),
-            (
-                "table-result.json",
-                serde_json::to_value(stored.view(opened)).expect("the view serializes"),
-            ),
+            ("table-window.json", table_view(&window)),
+            ("table-result.json", table_view(&stored)),
             (
                 "table-block-window.json",
                 block_snapshot(&window, 3, 7, &columns),
@@ -884,6 +985,7 @@ mod tests {
         let app = mock_builder()
             .manage(SampleGate::default())
             .manage(OpenTable::default())
+            .manage(workspace())
             .invoke_handler(tauri::generate_handler![super::open_sample_window])
             .build(mock_context(noop_assets()))
             .expect("the mock application builds");

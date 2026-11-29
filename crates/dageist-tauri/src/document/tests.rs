@@ -77,7 +77,45 @@ fn place(index: usize, id: &str, path: Value) -> Value {
 /// A workspace holding a copy of the session `documents` holds, for a command sent through IPC,
 /// which takes the workspace it is sent to.
 fn documents_clone(documents: &Workspace) -> Workspace {
-    Workspace::of(documents.lock().clone())
+    Workspace::of(
+        documents.lock().clone(),
+        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
+    )
+}
+
+#[test]
+fn replacing_the_workspace_invalidates_a_document_edit_at_the_same_revision() {
+    let workspace = documents_of(&small_text());
+    let node = super::known_id(NODE).expect("the transform id");
+    let (snapshot, generation) = workspace.preparation_snapshot();
+    let (document, revision) = snapshot.document(&node).expect("the original document");
+    let first = Place::of_step(0, Some(document.steps()[0].id().clone()));
+    let edited = document
+        .remove_step(&first)
+        .expect("an edit of the original");
+
+    let replacement = documents_of(r#"{"version":1,"steps":[]}"#).snapshot();
+    let (expected, replacement_revision) = replacement.document(&node).expect("the same node id");
+    assert_eq!(replacement_revision, revision);
+    let expected = expected.clone();
+    {
+        let mut session = workspace.lock();
+        *session = replacement;
+        workspace.preparations().replace_workspace(true);
+    }
+
+    let result = super::commit_edit(&workspace, &node, revision, generation, edited, None);
+    assert_eq!(
+        result,
+        Err(ErrorView::of(
+            ErrorKind::Stale,
+            "the workspace changed while reporting the document edit",
+        ))
+    );
+    assert_eq!(
+        workspace.lock().document(&node),
+        Some((&expected, revision))
+    );
 }
 
 #[test]
@@ -716,7 +754,7 @@ fn a_place_that_names_no_step_or_names_one_without_its_identifier_is_not_a_reque
 fn an_edit_whose_answer_cannot_be_given_is_not_made() {
     let editor_request = dageist_engine::questions::RequestContext::local();
     let questions = dageist_engine::questions::QuestionContext::new(
-        &dageist_engine::questions::InProcessQuestions,
+        &dageist_engine::questions::InProcessEngine,
         &editor_request,
     );
     // The document is held only once the answer to it has been made, so an answer that fails

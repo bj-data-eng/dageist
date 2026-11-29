@@ -1,7 +1,9 @@
 //! How many rows each step kept of those it received, and the first values of
 //! the columns it added or replaced, where the rows were run.
 
+use crate::EngineError;
 use polars::prelude::{DataFrame, PolarsError};
+use std::sync::Arc;
 
 use super::changes::ColumnChange;
 use super::model::StepId;
@@ -93,5 +95,5 @@ pub enum StepRows {
     /// The step ran on the rows.
     Counted(Counted),
     /// Polars accepted the step, and could not collect its rows.
-    Failed(PolarsError),
+    Failed(Arc<EngineError>),
 }

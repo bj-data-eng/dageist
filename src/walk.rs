@@ -7,15 +7,15 @@
 //! steps are run as a plan, which gives the table it gives. An output takes
 //! the columns of the table it would write. What stops a node is reported on
 //! it as a [`Problem`], and the nodes that read it report that it gives
-//! nothing.
+//! nothing. An engine failure ends the entire attempt.
 
-use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::Path;
 
-use dageist_engine::document::{ColumnDescription, Inputs, Report};
-use dageist_engine::{FileFormat, Frame};
+use dageist_engine::document::{ColumnDescription, EngineContext, Inputs, Report, RunError};
+use dageist_engine::questions::{QueryError, RequestContext};
+use dageist_engine::{Engine, EngineError, FileFormat, Frame};
 use dageist_graph::{Body, Format, Gap, InputName, NodeId, ParameterName, Reference, Slot};
 
 use crate::session::Session;
@@ -59,7 +59,7 @@ pub enum Problem {
     /// A step of the transform is refused or still to be completed, so the
     /// transform gives no table. Its steps' report says which and why.
     StepsStopped,
-    /// The engine could not run the transform's steps; the text says why.
+    /// The transform's table could not be planned; the text says why.
     RunFailed(String),
 }
 
@@ -166,23 +166,39 @@ const fn engine_format(format: Format) -> FileFormat {
     }
 }
 
+struct NodeWalk<'a> {
+    engine: &'a dyn Engine,
+    request: RequestContext,
+    stop: &'a dyn Fn() -> bool,
+}
+
 impl Session {
     /// Works out every node of the graph in order. No rows are read, except
     /// the column a list input takes and what a step that needs a collect
     /// reads.
-    #[must_use]
-    pub fn work_out(&self) -> Workings {
-        self.work_out_until(&|| false)
-            .expect("an uninterrupted walk has a result")
+    ///
+    /// # Errors
+    ///
+    /// When the engine could not complete an operation.
+    pub fn work_out(&self, engine: &dyn Engine) -> Result<Workings, EngineError> {
+        self.work_out_until(engine, &|| false)
+            .map(|workings| workings.expect("an uninterrupted walk has a result"))
     }
 
     /// Works out the graph while the caller still needs it.
     ///
     /// Checks `stop` between nodes and between document steps. When it signals cancellation,
-    /// discards the partial walk. A Polars call already in progress runs to completion.
-    #[must_use]
-    pub fn work_out_until(&self, stop: &impl Fn() -> bool) -> Option<Workings> {
-        self.work_out_in_order(self.graph().order(), stop)
+    /// discards the partial walk. An engine operation already in progress may finish first.
+    ///
+    /// # Errors
+    ///
+    /// When the engine could not complete an operation.
+    pub fn work_out_until(
+        &self,
+        engine: &dyn Engine,
+        stop: &impl Fn() -> bool,
+    ) -> Result<Option<Workings>, EngineError> {
+        self.work_out_in_order(self.graph().order(), engine, stop)
     }
 
     /// Works out `targets` and the nodes they read, in graph order.
@@ -190,38 +206,43 @@ impl Session {
     /// Follows start tables, named inputs and written outputs. Missing target IDs contribute
     /// no work. Checks `stop` while tracing dependencies and while walking the resulting nodes,
     /// discarding partial work on cancellation.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// When the engine could not complete an operation.
     pub fn work_out_targets_until(
         &self,
+        engine: &dyn Engine,
         targets: &[NodeId],
         stop: &impl Fn() -> bool,
-    ) -> Option<Workings> {
+    ) -> Result<Option<Workings>, EngineError> {
         let graph = self.graph();
         let mut required = BTreeSet::new();
         let mut pending: Vec<_> = targets.iter().collect();
         while let Some(id) = pending.pop() {
             if stop() {
-                return None;
+                return Ok(None);
             }
             if let Some(node) = graph.node(id)
                 && required.insert(id)
             {
                 for reference in node.references() {
                     if stop() {
-                        return None;
+                        return Ok(None);
                     }
                     pending.push(reference.node());
                 }
             }
         }
         if stop() {
-            return None;
+            return Ok(None);
         }
         if required.is_empty() {
-            return Some(Workings::default());
+            return Ok(Some(Workings::default()));
         }
         self.work_out_in_order(
             graph.order().into_iter().filter(|id| required.contains(id)),
+            engine,
             stop,
         )
     }
@@ -229,17 +250,25 @@ impl Session {
     fn work_out_in_order<'a>(
         &self,
         order: impl IntoIterator<Item = &'a NodeId>,
-        stop: &impl Fn() -> bool,
-    ) -> Option<Workings> {
+        engine: &dyn Engine,
+        stop: &dyn Fn() -> bool,
+    ) -> Result<Option<Workings>, EngineError> {
         let mut workings = Workings::default();
         for id in order {
             if stop() {
-                return None;
+                return Ok(None);
             }
-            let worked = self.work_out_node(id, &workings, stop)?;
+            let walk = NodeWalk {
+                engine,
+                request: RequestContext::local(),
+                stop,
+            };
+            let Some(worked) = self.work_out_node(id, &workings, &walk)? else {
+                return Ok(None);
+            };
             workings.nodes.insert(id.clone(), worked);
         }
-        (!stop()).then_some(workings)
+        Ok((!stop()).then_some(workings))
     }
 
     fn name_of(&self, node: &NodeId) -> String {
@@ -252,10 +281,10 @@ impl Session {
         &self,
         id: &NodeId,
         workings: &Workings,
-        stop: &impl Fn() -> bool,
-    ) -> Option<Worked> {
+        walk: &NodeWalk<'_>,
+    ) -> Result<Option<Worked>, EngineError> {
         let Some(node) = self.graph().node(id) else {
-            return Some(Worked::default());
+            return Ok(Some(Worked::default()));
         };
         let mut worked = Worked {
             problems: self
@@ -269,29 +298,45 @@ impl Session {
         match node.body() {
             Body::Source { file } => {
                 if let Some(file) = file {
-                    let scanned = Frame::scan(Path::new(&file.path), engine_format(file.format))
-                        .and_then(|frame| frame.columns().map(|columns| (frame, columns)));
+                    let scanned = walk
+                        .engine
+                        .scan(
+                            &walk.request,
+                            Path::new(&file.path),
+                            engine_format(file.format),
+                        )
+                        .and_then(|frame| {
+                            walk.engine
+                                .columns(&walk.request, &frame)
+                                .map(|columns| (frame, columns))
+                        });
                     match scanned {
                         Ok((frame, columns)) => {
                             worked.columns = Some(columns);
                             worked.output = Some(frame);
                         }
-                        Err(error) => worked
+                        Err(QueryError::Rejected(error)) => worked
                             .problems
                             .push(Problem::FileUnreadable(error.to_string())),
+                        Err(QueryError::Engine(error)) => return Err(error),
                     }
                 }
             }
             Body::Parameters { values } => {
                 for (name, parameter) in values {
-                    let mut scratch = Inputs::new();
-                    if let Err(error) =
-                        scratch.add_parameter(name.as_str(), &parameter.dtype, &parameter.text)
-                    {
-                        worked.problems.push(Problem::ParameterUnreadable {
-                            name: name.clone(),
-                            reason: error.to_string(),
-                        });
+                    match walk.engine.read_parameter(
+                        &walk.request,
+                        &parameter.dtype,
+                        &parameter.text,
+                    ) {
+                        Ok(_) => {}
+                        Err(QueryError::Rejected(error)) => {
+                            worked.problems.push(Problem::ParameterUnreadable {
+                                name: name.clone(),
+                                reason: error.to_string(),
+                            });
+                        }
+                        Err(QueryError::Engine(error)) => return Err(error),
                     }
                 }
             }
@@ -311,10 +356,15 @@ impl Session {
                 }
             }
             Body::Transform { start, inputs } => {
-                self.work_out_transform(id, start.as_ref(), inputs, workings, &mut worked, stop)?;
+                if self
+                    .work_out_transform(id, start.as_ref(), inputs, workings, &mut worked, walk)?
+                    .is_none()
+                {
+                    return Ok(None);
+                }
             }
         }
-        Some(worked)
+        Ok(Some(worked))
     }
 
     fn work_out_transform(
@@ -324,56 +374,61 @@ impl Session {
         inputs: &BTreeMap<InputName, dageist_graph::Input>,
         workings: &Workings,
         worked: &mut Worked,
-        stop: &impl Fn() -> bool,
-    ) -> Option<()> {
-        let editor_request = RequestContext::local();
-        let questions = QuestionContext::new(&InProcessQuestions, &editor_request);
+        walk: &NodeWalk<'_>,
+    ) -> Result<Option<()>, EngineError> {
         let mut bound = Inputs::new();
         for (name, input) in inputs {
             let Some(reference) = &input.from else {
                 continue;
             };
             let slot = Slot::Input(name.clone());
-            if let Err(problem) = self.bind(&mut bound, name, &slot, reference, workings) {
+            if let Err(problem) = self.bind(&mut bound, name, &slot, reference, workings, walk)? {
                 worked.problems.push(problem);
             }
         }
         let Some(start) = start else {
-            return Some(());
+            return Ok(Some(()));
         };
         let Some(frame) = workings.frame(start.node()) else {
             worked.problems.push(Problem::NothingGiven {
                 slot: Slot::Start,
                 from: start.node().clone(),
             });
-            return Some(());
+            return Ok(Some(()));
         };
         let Some((document, _)) = self.document(id) else {
-            return Some(());
+            return Ok(Some(()));
         };
-        match document.run_frame_until(&bound, frame, stop, questions) {
-            Ok(None) => return None,
+        let context = EngineContext::new(walk.engine, &walk.request);
+        match document.run_frame_until(&bound, frame, walk.stop, context) {
+            Ok(None) => return Ok(None),
             Ok(Some(report)) => {
                 match report.output() {
-                    Some(output) => match output.columns() {
+                    Some(output) => match walk.engine.columns(&walk.request, &output) {
                         Ok(columns) => {
                             worked.columns = Some(columns);
                             worked.output = Some(output);
                         }
-                        Err(error) => worked.problems.push(Problem::RunFailed(error.to_string())),
+                        Err(QueryError::Rejected(error)) => {
+                            worked.problems.push(Problem::RunFailed(error.to_string()));
+                        }
+                        Err(QueryError::Engine(error)) => return Err(error),
                     },
                     None => worked.problems.push(Problem::StepsStopped),
                 }
                 worked.report = Some(report);
             }
-            Err(error) => worked.problems.push(Problem::RunFailed(error.to_string())),
+            Err(RunError::Polars(error)) => {
+                worked.problems.push(Problem::RunFailed(error.to_string()))
+            }
+            Err(RunError::Engine(error)) => return Err(error),
         }
         worked.bindings = Some(Bindings {
             start_name: self.name_of(start.node()),
             start: frame.clone(),
             inputs: bound,
         });
-        Some(())
+        Ok(Some(()))
     }
 
     /// Binds the input `name` of a transform to what `reference` names.
@@ -384,7 +439,8 @@ impl Session {
         slot: &Slot,
         reference: &Reference,
         workings: &Workings,
-    ) -> Result<(), Problem> {
+        walk: &NodeWalk<'_>,
+    ) -> Result<Result<(), Problem>, EngineError> {
         let unreadable = |reason: String| Problem::InputUnreadable {
             slot: slot.clone(),
             reason,
@@ -397,33 +453,51 @@ impl Session {
                     _ => None,
                 };
                 let Some(parameter) = parameter else {
-                    return Err(unreadable(format!("there is no parameter {value}")));
+                    return Ok(Err(unreadable(format!("there is no parameter {value}"))));
                 };
-                bound
-                    .add_parameter(name.as_str(), &parameter.dtype, &parameter.text)
-                    .map_err(|error| unreadable(error.to_string()))
+                let value = match walk.engine.read_parameter(
+                    &walk.request,
+                    &parameter.dtype,
+                    &parameter.text,
+                ) {
+                    Ok(value) => value,
+                    Err(QueryError::Rejected(error)) => {
+                        return Ok(Err(unreadable(error.to_string())));
+                    }
+                    Err(QueryError::Engine(error)) => return Err(error),
+                };
+                Ok(bound
+                    .add_parameter(name.as_str(), value)
+                    .map_err(|error| unreadable(error.to_string())))
             }
             Reference::Table { .. } | Reference::Column { .. } => {
                 let Some(frame) = workings.frame(read) else {
-                    return Err(Problem::NothingGiven {
+                    return Ok(Err(Problem::NothingGiven {
                         slot: slot.clone(),
                         from: read.clone(),
-                    });
+                    }));
                 };
                 if let Reference::Column { column, .. } = reference {
                     if !workings.has_column(read, column) {
-                        return Err(Problem::NoSuchColumn {
+                        return Ok(Err(Problem::NoSuchColumn {
                             slot: slot.clone(),
                             column: column.clone(),
-                        });
+                        }));
                     }
-                    bound
-                        .add_column(name.as_str(), self.name_of(read), column, frame)
-                        .map_err(|error| unreadable(error.to_string()))
+                    let values = match walk.engine.read_column(&walk.request, frame, column) {
+                        Ok(values) => values,
+                        Err(QueryError::Rejected(error)) => {
+                            return Ok(Err(unreadable(error.to_string())));
+                        }
+                        Err(QueryError::Engine(error)) => return Err(error),
+                    };
+                    Ok(bound
+                        .add_column(name.as_str(), self.name_of(read), column, values)
+                        .map_err(|error| unreadable(error.to_string())))
                 } else {
-                    bound
+                    Ok(bound
                         .add_frame(name.as_str(), self.name_of(read), frame)
-                        .map_err(|error| unreadable(error.to_string()))
+                        .map_err(|error| unreadable(error.to_string())))
                 }
             }
         }

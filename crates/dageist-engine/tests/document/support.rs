@@ -1,14 +1,28 @@
 //! Builders for the JSON of a document, so a test says what a step does and
 //! not how it is spelled.
 
+use polars::prelude::{DataFrame, DataType};
 use serde_json::{Value, json};
 
+use dageist_engine::WorkingRows;
+use dageist_engine::document::polars_types::try_to_polars_dtype;
+use dageist_engine::document::{Dtype, EngineContext};
+use dageist_engine::questions::InProcessEngine;
 pub use dageist_engine::questions::RequestContext;
-use dageist_engine::questions::{InProcessQuestions, QuestionContext};
 
-/// The in-process engine answering the questions of a local test request.
-pub fn questions(request: &RequestContext) -> QuestionContext<'_> {
-    QuestionContext::new(&InProcessQuestions, request)
+/// The in-process engine executing a local test request.
+pub fn engine_context(request: &RequestContext) -> EngineContext<'_> {
+    EngineContext::new(&InProcessEngine, request)
+}
+
+/// Holds the rows of a native fixture for an editor operation.
+pub fn working_rows(rows: &DataFrame) -> WorkingRows {
+    WorkingRows::of_native(rows.clone())
+}
+
+/// Reads a reported dtype for a comparison with a native fixture or oracle.
+pub fn native_dtype(dtype: &Dtype) -> DataType {
+    try_to_polars_dtype(dtype).expect("the reported dtype has a native representation")
 }
 
 /// A call of the catalogue entry `entry`.

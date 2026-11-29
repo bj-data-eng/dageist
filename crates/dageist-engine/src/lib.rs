@@ -21,6 +21,7 @@ pub mod allowed;
 mod block;
 pub mod catalog;
 pub mod document;
+mod engine;
 mod error;
 pub mod frame;
 pub mod questions;
@@ -31,6 +32,7 @@ mod table;
 mod text;
 
 pub use block::{Block, ColumnInfo};
+pub use engine::{Engine, OperationResult, TableMetadata, TableRef, WorkingRows};
 pub use error::EngineError;
 pub use frame::{FileFormat, Frame, InputError, PARAMETER_DTYPES};
 pub use sample::{SampleSpec, documents_generated, generate_documents};

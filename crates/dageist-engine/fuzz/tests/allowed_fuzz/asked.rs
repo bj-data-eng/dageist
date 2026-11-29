@@ -29,13 +29,13 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use dageist_engine::allowed::{RefusalSource, Rule};
 use dageist_engine::document::Document;
 use dageist_engine::document::polars_types::from_polars_schema;
-use dageist_engine_fuzz::with_questions;
+use dageist_engine_fuzz::with_engine;
 use polars::prelude::DataFrame;
 
 use super::ask_polars::{self, Connected, Said};
 use super::frames::Frames;
 use super::observe::{
-    Observed, Refusal, Seen, SeenExpression, Stage, panic_text, schema_disagrees,
+    Observed, Refusal, Seen, SeenDtype, SeenExpression, Stage, panic_text, schema_disagrees,
 };
 
 /// How many rows the rows stage collects, as the step engine's preview of a step does.
@@ -60,12 +60,12 @@ pub enum Walked {
 pub fn walked(document: &Document, frames: &Frames) -> Walked {
     // A walk that panics is not asked again here: the step engine's run meets the same panic.
     let walked = catch_unwind(AssertUnwindSafe(|| {
-        with_questions(|questions| {
+        with_engine(|context| {
             document.steps()[0].walk(
                 0,
                 &from_polars_schema(frames.rows.schema()),
-                &frames.inputs(false),
-                questions,
+                &frames.inputs(false).facts(context.engine, context.request),
+                context.questions(),
             )
         })
     }));
@@ -91,7 +91,7 @@ pub fn walked(document: &Document, frames: &Frames) -> Walked {
 
 fn seen(said: Said) -> Seen {
     match said {
-        Said::Dtype(dtype, name, class) => Seen::Dtype(dtype, name, class),
+        Said::Dtype(dtype, name, class) => Seen::Dtype(SeenDtype::of_native(dtype), name, class),
         Said::Unsaid => Seen::Unsaid,
         Said::Refused(reason) => Seen::Refused(reason),
     }

@@ -1,9 +1,11 @@
 //! The filled-in arguments an entry is built from, and why building fails.
 
-use crate::questions::{PatternError, check_pattern};
 use std::collections::BTreeMap;
 
 use polars::prelude::{DataType, Expr, LazyFrame, PolarsError, TimeZone};
+
+use crate::EngineError;
+use crate::questions::{PatternError, check_pattern};
 
 use super::{
     DurationError, Entry, Kind, Parameter, Shape, TimeZoneError, ValueType, check_time_zone,
@@ -199,7 +201,7 @@ pub enum BuildError {
         error: DurationError,
     },
     /// Polars refused the arguments.
-    Polars(PolarsError),
+    Polars(EngineError),
 }
 
 impl std::fmt::Display for BuildError {
@@ -261,7 +263,7 @@ impl std::error::Error for BuildError {
 
 impl From<PolarsError> for BuildError {
     fn from(error: PolarsError) -> Self {
-        Self::Polars(error)
+        Self::Polars(EngineError::backend(error))
     }
 }
 

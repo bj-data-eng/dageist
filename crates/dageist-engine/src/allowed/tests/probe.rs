@@ -1,5 +1,6 @@
 //! Running a combination: whether Polars accepts it, and why not.
 
+use std::error::Error;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use polars::prelude::{DataFrame, DataType, LazyFrame, PolarsError};
@@ -98,7 +99,13 @@ pub(super) type Plan<'a> = &'a (dyn Fn(&Frames, bool) -> Result<LazyFrame, Build
 fn built(plan: Plan<'_>, frames: &Frames, empty: bool, stage: Stage) -> Result<LazyFrame, Reason> {
     match plan(frames, empty) {
         Ok(frame) => Ok(frame),
-        Err(BuildError::Polars(error)) => Err(polars_reason(stage, &error)),
+        Err(BuildError::Polars(error)) => {
+            let native = error
+                .source()
+                .and_then(|source| source.downcast_ref::<PolarsError>())
+                .expect("a build backend error retains its Polars source");
+            Err(polars_reason(stage, native))
+        }
         Err(other) => std::panic::panic_any(GeneratorBug(other.to_string())),
     }
 }

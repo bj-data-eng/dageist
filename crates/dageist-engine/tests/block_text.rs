@@ -7,13 +7,13 @@
 //! same table, which the step document writes, and the common dtypes with the
 //! text worked out by hand from how Polars writes a value.
 
-use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
+use dageist_engine::questions::{InProcessEngine, RequestContext};
 use std::fs;
 use std::io::Cursor;
 use std::path::PathBuf;
 
-use dageist_engine::document::{Document, Inputs, StepId};
-use dageist_engine::{Block, ParquetTable, Table};
+use dageist_engine::document::{Document, EngineContext, Inputs, StepId};
+use dageist_engine::{Block, ParquetTable, Table, WorkingRows};
 use polars::prelude::*;
 
 /// The directory a test's Parquet file is written in, removed afterwards.
@@ -203,7 +203,7 @@ fn read_ipc(block: Block) -> DataFrame {
 /// through a step that selects every column.
 fn preview_of(frame: &DataFrame) -> Vec<(String, Vec<Option<String>>)> {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let context = EngineContext::new(&InProcessEngine, &request);
     let fields: Vec<String> = frame
         .get_column_names()
         .iter()
@@ -221,10 +221,10 @@ fn preview_of(frame: &DataFrame) -> Vec<(String, Vec<Option<String>>)> {
         .expect("a document")
         .preview(
             &Inputs::new(),
-            frame,
+            &WorkingRows::of_native(frame.clone()),
             &StepId::new("all").expect("an id"),
             frame.height(),
-            questions,
+            context,
         )
         .expect("the preview");
     preview

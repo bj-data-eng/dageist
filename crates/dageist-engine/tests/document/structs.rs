@@ -8,13 +8,15 @@
 
 use dageist_engine::allowed::{RefusalSource, Representative, Unknown, dtype_name};
 use dageist_engine::document::polars_types::from_polars_dtype;
-use dageist_engine::document::{Document, Inputs, Outcome, Report, Resolution, Segment, StepRows};
+use dageist_engine::document::{
+    Document, Dtype, Inputs, Outcome, Report, Resolution, Segment, StepRows,
+};
 use polars::prelude::*;
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, col_call, document, field, field_then, many, questions, step,
-    text, text_call, whole,
+    RequestContext, call, chain, col_call, document, engine_context, field, field_then, many, step,
+    text, text_call, whole, working_rows,
 };
 
 // ---------------------------------------------------------------------------
@@ -147,7 +149,7 @@ struct Found {
     polars: Said,
     walk_refusal: Option<(Option<&'static str>, String)>,
     walk_knows_nothing_of_it: Option<String>,
-    polars_dtype: Option<DataType>,
+    polars_dtype: Option<Dtype>,
     walked_name: Option<String>,
 }
 
@@ -166,13 +168,21 @@ impl Found {
 fn ask_step(step: Value) -> Found {
     let document = Document::read(&document(vec![step])).expect("a document that reads");
     let report = document
-        .run_on(&inputs(), &frame(), questions(&RequestContext::local()))
+        .run_on(
+            &inputs(),
+            &working_rows(&frame()),
+            engine_context(&RequestContext::local()),
+        )
         .expect("a document that runs on a schema");
     let mut polars = polars_says(&report);
     if polars == Said::Accepts {
         let empty = frame().clear();
         let on_none = document
-            .run_on(&inputs(), &empty, questions(&RequestContext::local()))
+            .run_on(
+                &inputs(),
+                &working_rows(&empty),
+                engine_context(&RequestContext::local()),
+            )
             .expect("a document that runs on no rows");
         if polars_says(&on_none) != Said::Accepts {
             polars = Said::Refuses("the table with no rows".to_owned());
@@ -272,7 +282,7 @@ fn assert_accepted_as_polars_has_it(found: &Found, what: &str) {
     let polars = found
         .polars_dtype
         .as_ref()
-        .map(|dtype| dtype_name(&from_polars_dtype(dtype)))
+        .map(dtype_name)
         .unwrap_or_else(|| panic!("Polars gave no dtype for {what}"));
     assert_eq!(
         found.walked_name.as_deref(),

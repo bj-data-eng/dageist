@@ -1,8 +1,9 @@
 //! The rows after a step, written out as text: what a host sends to the view
 //! so that it formats no value of its own.
 
+use super::execution::EngineContext;
 use crate::document::polars_types::from_polars_schema;
-use crate::questions::QuestionContext;
+use crate::{WorkingRows, questions::QueryError};
 use polars::prelude::{DataFrame, PolarsError};
 
 use super::columns::ColumnDescription;
@@ -36,7 +37,7 @@ impl Preview {
         &self.rows
     }
 
-    fn of(frame: &DataFrame) -> Result<Self, PolarsError> {
+    pub(crate) fn of_native(frame: &DataFrame) -> Result<Self, PolarsError> {
         let mut rows = Vec::with_capacity(frame.height());
         for index in 0..frame.height() {
             let mut cells = Vec::with_capacity(frame.width());
@@ -66,12 +67,18 @@ impl Document {
     pub fn preview(
         &self,
         inputs: &Inputs,
-        working: &DataFrame,
+        working: &WorkingRows,
         through: &StepId,
         limit: usize,
-        questions: QuestionContext<'_>,
+        engine: EngineContext<'_>,
     ) -> Result<Preview, RowsError> {
-        let rows = self.rows(inputs, working, through, limit, questions)?;
-        Preview::of(&rows).map_err(RowsError::Polars)
+        let rows = self.rows(inputs, working, through, limit, engine)?;
+        engine
+            .engine
+            .render_preview(engine.request, &rows)
+            .map_err(|error| match error {
+                QueryError::Rejected(error) => RowsError::Polars(error),
+                QueryError::Engine(error) => RowsError::Engine(error),
+            })
     }
 }

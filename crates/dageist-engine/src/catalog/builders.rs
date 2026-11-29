@@ -773,7 +773,7 @@ pub(super) const BUILDERS: &[(EntryId, Build)] = &[
 
 /// Polars refused the arguments the way Python refuses them, with a message.
 fn refused(message: &'static str) -> BuildError {
-    BuildError::Polars(PolarsError::InvalidOperation(message.into()))
+    BuildError::from(PolarsError::InvalidOperation(message.into()))
 }
 
 /// The flag given for `parameter`, or `None` when it is unset.
@@ -2984,7 +2984,7 @@ fn polars_time_range(arguments: &Arguments) -> Result<Expr, BuildError> {
     let (text, interval) = interval(arguments, "1h")?;
     for unit in ["y", "mo", "w", "d"] {
         if text.contains(unit) {
-            return Err(BuildError::Polars(PolarsError::InvalidOperation(
+            return Err(BuildError::from(PolarsError::InvalidOperation(
                 format!("invalid interval unit for time_range: found '{unit}'").into(),
             )));
         }

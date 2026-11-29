@@ -8,7 +8,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use dageist::Session;
-use dageist_engine::document::{Inputs, StepId};
+use dageist_engine::document::{EngineContext, Inputs, StepId};
+use dageist_engine::questions::{InProcessEngine, RequestContext};
 use dageist_graph::{Edit, File, Format, Kind, NodeId};
 
 use super::{Entry, Key, PreparationToken, PreparedInput, Request, WorkerAction, WorkerToken};
@@ -73,7 +74,7 @@ impl Fixture {
         set_steps(&mut session, &ancestor, "LazyFrame.reverse");
         set_steps(&mut session, &target, "LazyFrame.reverse");
         Self {
-            workspace: Workspace::of(session),
+            workspace: Workspace::of(session, Arc::new(InProcessEngine)),
             target,
             ancestor,
             source,
@@ -88,9 +89,14 @@ impl Fixture {
             Route::Foreground => None,
             Route::Background => Some(self.reserve(&key)),
         };
-        let bindings = bindings_of(&snapshot, &self.target).expect("the working input is bound");
+        let engine = self.workspace.engine();
+        let bindings =
+            bindings_of(&snapshot, &self.target, engine).expect("the working input is bound");
+        let request = RequestContext::local();
+        let context = EngineContext::new(engine, &request);
         let input = Arc::new(
-            PreparedInput::load(&bindings, WORKING_ROWS).expect("the working input is collected"),
+            PreparedInput::load(&bindings, WORKING_ROWS, context)
+                .expect("the working input is collected"),
         );
         Candidate {
             generation,
@@ -137,7 +143,7 @@ impl Fixture {
                 Some(entry),
             );
         } else {
-            actor.publish(&self.workspace, candidate.generation, entry);
+            actor.publish(&self.workspace.lock(), candidate.generation, entry);
         }
     }
 
@@ -163,11 +169,8 @@ impl Fixture {
     }
 
     fn assert_rows(&self, input: &PreparedInput, values: &[&str]) {
-        let editor_request = dageist_engine::questions::RequestContext::local();
-        let questions = dageist_engine::questions::QuestionContext::new(
-            &dageist_engine::questions::InProcessQuestions,
-            &editor_request,
-        );
+        let request = RequestContext::local();
+        let context = EngineContext::new(self.workspace.engine(), &request);
         let snapshot = self.workspace.snapshot();
         let document = snapshot.document(&self.target).expect("the target").0;
         let through = StepId::new("step").expect("the step id");
@@ -177,7 +180,7 @@ impl Fixture {
                 &Inputs::new(),
                 &through,
                 values.len() + 1,
-                questions,
+                context,
             )
             .expect("a preview of the published rows");
         let rows: Vec<_> = values
@@ -186,6 +189,62 @@ impl Fixture {
             .collect();
         assert_eq!(preview.rows(), rows.as_slice());
     }
+}
+
+#[test]
+fn a_failed_foreground_report_leaves_its_seed_unpublished() {
+    let fixture = Fixture::new();
+    let engine = fixture.workspace.engine();
+    let (snapshot, generation) = fixture.workspace.preparation_snapshot();
+    let (document, revision) = snapshot.document(&fixture.target).expect("the target");
+    let bindings = bindings_of(&snapshot, &fixture.target, engine).expect("the input bindings");
+    let request = RequestContext::local();
+    let context = EngineContext::new(engine, &request);
+    let seed = Request::new(&snapshot, generation, &fixture.target)
+        .seed(&bindings, context)
+        .expect("the inputs were collected")
+        .expect("the eligible source can seed the cache");
+    assert!(fixture.request().ready(&fixture.workspace, false).is_none());
+
+    request.cancel();
+    assert!(
+        seed.input()
+            .run(document, &bindings.inputs, context)
+            .is_err()
+    );
+    drop(seed);
+    assert!(fixture.request().ready(&fixture.workspace, false).is_none());
+
+    let state = crate::document::document_state_view(&fixture.workspace, fixture.target.as_str())
+        .expect("the document can be reported by a new request");
+    assert_eq!(state.revision, revision);
+    let ready = fixture
+        .request()
+        .ready(&fixture.workspace, false)
+        .expect("a successful read publishes its seed");
+    fixture.assert_rows(&ready, &["1", "2", "3"]);
+}
+
+#[test]
+fn an_accepted_edit_can_publish_its_foreground_seed() {
+    let fixture = Fixture::new();
+    let snapshot = fixture.workspace.snapshot();
+    let (_, revision) = snapshot.document(&fixture.target).expect("the target");
+    let edit = serde_json::from_value(serde_json::json!({
+        "kind": "removeStep",
+        "step": { "stepIndex": 0, "stepId": "step", "path": [] },
+    }))
+    .expect("the edit request");
+    assert!(fixture.request().ready(&fixture.workspace, false).is_none());
+
+    let answer =
+        crate::document::edit_view(&fixture.workspace, fixture.target.as_str(), revision, &edit)
+            .expect("the edit saved");
+    let crate::document::EditAnswerView::Edited(state) = answer else {
+        panic!("the edit should be accepted: {answer:?}");
+    };
+    assert_eq!(state.revision, revision + 1);
+    assert!(fixture.request().ready(&fixture.workspace, false).is_some());
 }
 
 #[test]

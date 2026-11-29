@@ -15,7 +15,8 @@ use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
 use crate::support::{
-    RequestContext, call, chain, document, field, field_then, many, named, questions, step, whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, many, named,
+    native_dtype, step, whole, working_rows,
 };
 
 /// The one-step document that selects `expression` as the column `out`.
@@ -30,7 +31,11 @@ pub(crate) fn selecting(expression: Value) -> String {
 pub(crate) fn report_of(text: &str) -> Report {
     Document::read(text)
         .expect("a document")
-        .run_on(&inputs(), &documents(), questions(&RequestContext::local()))
+        .run_on(
+            &inputs(),
+            &working_rows(&documents()),
+            engine_context(&RequestContext::local()),
+        )
         .expect("the documents have a schema")
 }
 
@@ -38,10 +43,11 @@ pub(crate) fn report_of(text: &str) -> Report {
 pub(crate) fn dtype_of(written: &str) -> DataType {
     let report = report_of(written);
     match report.steps()[0].outcome() {
-        Outcome::Valid { schema, .. } => schema
-            .get("out")
-            .unwrap_or_else(|| panic!("no column out in {schema:?}"))
-            .clone(),
+        Outcome::Valid { schema, .. } => native_dtype(
+            schema
+                .get("out")
+                .unwrap_or_else(|| panic!("no column out in {schema:?}")),
+        ),
         other => panic!("{other:?}"),
     }
 }
@@ -51,10 +57,10 @@ pub(crate) fn cells(written: &str) -> Vec<Option<String>> {
         .expect("a document")
         .preview(
             &inputs(),
-            &documents(),
+            &working_rows(&documents()),
             &StepId::new("s").expect("an id"),
             100,
-            questions(&RequestContext::local()),
+            engine_context(&RequestContext::local()),
         )
         .expect("the rows")
         .rows()
@@ -354,6 +360,8 @@ pub(crate) fn source() -> DataFrame {
 }
 
 pub(crate) fn select_walk(expression: Value) -> Walk {
+    let request = RequestContext::local();
+    let context = engine_context(&request);
     let written = document(vec![step(
         "s",
         "LazyFrame.select",
@@ -363,8 +371,8 @@ pub(crate) fn select_walk(expression: Value) -> Walk {
         .walk(
             0,
             &from_polars_schema(source().schema()),
-            &Inputs::new(),
-            questions(&RequestContext::local()),
+            &Inputs::new().facts(context.engine, context.request),
+            context.questions(),
         )
         .expect("the in-process engine answers")
 }
@@ -463,6 +471,8 @@ fn a_sort_by_of_one_value_by_a_column_is_a_value_for_each_row_as_polars_gives() 
 
 /// The walk of a join of the table on `ra` with the key `key` on the left.
 pub(crate) fn join_walk(key: Value) -> Walk {
+    let request = RequestContext::local();
+    let context = engine_context(&request);
     let mut inputs = Inputs::new();
     inputs
         .add_table(
@@ -484,8 +494,8 @@ pub(crate) fn join_walk(key: Value) -> Walk {
         .walk(
             0,
             &from_polars_schema(source().schema()),
-            &inputs,
-            questions(&RequestContext::local()),
+            &inputs.facts(context.engine, context.request),
+            context.questions(),
         )
         .expect("the in-process engine answers")
 }

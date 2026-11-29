@@ -60,7 +60,9 @@ fn the_sample_is_written_as_the_application_writes_a_workspace() {
 #[test]
 fn every_node_of_the_sample_works_out_with_two_sources_of_each_format() {
     let (root, session) = opened("works");
-    let workings = session.work_out();
+    let workings = session
+        .work_out(&dageist_engine::questions::InProcessEngine)
+        .expect("the local graph engine answers");
     let mut formats = Vec::new();
     for (id, node) in session.graph().nodes() {
         let worked = workings.node(id).expect("worked out");
@@ -123,12 +125,14 @@ fn every_node_of_the_sample_works_out_with_two_sources_of_each_format() {
 #[test]
 fn the_chain_of_transforms_gives_each_regions_totals_by_category() {
     let editor_request = dageist_engine::questions::RequestContext::local();
-    let questions = dageist_engine::questions::QuestionContext::new(
-        &dageist_engine::questions::InProcessQuestions,
+    let context = dageist_engine::document::EngineContext::new(
+        &dageist_engine::questions::InProcessEngine,
         &editor_request,
     );
     let (root, session) = opened("chain");
-    let workings = session.work_out();
+    let workings = session
+        .work_out(&dageist_engine::questions::InProcessEngine)
+        .expect("the local graph engine answers");
     let summary = named(&session, "Region summary");
     let bindings = workings
         .node(&summary)
@@ -138,8 +142,9 @@ fn the_chain_of_transforms_gives_each_regions_totals_by_category() {
         .expect("bound");
     // The summary starts from the customer lines, which start from the order lines: the rows
     // reaching it are the orders of two or more, each with its customer's region, by region.
-    let lines = bindings.start.working(100).expect("the lines");
-    assert_eq!(lines.height(), 9);
+    let lines =
+        dageist_engine::WorkingRows::of_native(bindings.start.working(100).expect("the lines"));
+    assert_eq!(lines.native().height(), 9);
     let (document, _) = session.document(&summary).expect("its steps");
     let rows = document
         .rows(
@@ -147,9 +152,10 @@ fn the_chain_of_transforms_gives_each_regions_totals_by_category() {
             &lines,
             &StepId::new("by_category").expect("an id"),
             10,
-            questions,
+            context,
         )
         .expect("the summary");
+    let rows = rows.native();
     let column = |name: &str| rows.column(name).expect("a column of the summary");
     let total = |category: &str| -> Vec<Option<f64>> {
         (0..rows.height())

@@ -11,7 +11,7 @@ use polars::prelude::*;
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, document, field, field_then, many, questions, step, whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, many, step, whole,
 };
 
 fn source() -> DataFrame {
@@ -34,6 +34,8 @@ fn fraction(number: f64) -> Value {
 
 /// The dtype class the walk gives after the last link of the select item `item`, if it knows.
 fn walked(item: Value) -> Option<Representative> {
+    let request = RequestContext::local();
+    let context = engine_context(&request);
     let text = document(vec![step(
         "s",
         "LazyFrame.select",
@@ -44,8 +46,8 @@ fn walked(item: Value) -> Option<Representative> {
         .walk(
             0,
             &from_polars_schema(source().schema()),
-            &Inputs::new(),
-            questions(&RequestContext::local()),
+            &Inputs::new().facts(context.engine, context.request),
+            context.questions(),
         )
         .expect("the in-process engine answers");
     let expression = walk.expressions().last().expect("the item");
@@ -221,6 +223,8 @@ fn a_number_raised_to_a_power_or_divided_keeps_the_dtype_polars_gives_it() {
 /// The dtype class the walk gives after the last link of the item `item` of the parameter
 /// `parameter` of the step `entry`, if it knows.
 fn walked_in(entry: &str, parameter: &str, item: Value) -> Option<Representative> {
+    let request = RequestContext::local();
+    let context = engine_context(&request);
     let text = document(vec![step(
         "s",
         entry,
@@ -231,8 +235,8 @@ fn walked_in(entry: &str, parameter: &str, item: Value) -> Option<Representative
         .walk(
             0,
             &from_polars_schema(source().schema()),
-            &Inputs::new(),
-            questions(&RequestContext::local()),
+            &Inputs::new().facts(context.engine, context.request),
+            context.questions(),
         )
         .expect("the in-process engine answers");
     let expression = walk.expressions().last().expect("the item");
@@ -282,6 +286,8 @@ fn an_integer_raised_to_a_fraction_adapts_to_what_it_meets_and_is_not_said_to_be
 
 #[test]
 fn a_boolean_floor_divided_by_a_number_with_a_fraction_is_refused_as_polars_refuses_it() {
+    let request = RequestContext::local();
+    let context = engine_context(&request);
     // Polars adapts the number to a Boolean, which it cannot floor divide, though it divides a
     // Boolean by a typed float, and takes the whole number 1 and the other arithmetic with the
     // number as they are: `f // 1.5` is refused, `f // 1` and `f * 1.5` are not.
@@ -297,8 +303,8 @@ fn a_boolean_floor_divided_by_a_number_with_a_fraction_is_refused_as_polars_refu
             .walk(
                 0,
                 &from_polars_schema(source().schema()),
-                &Inputs::new(),
-                questions(&RequestContext::local()),
+                &Inputs::new().facts(context.engine, context.request),
+                context.questions(),
             )
             .expect("the in-process engine answers");
         walk.refusal().is_some()
@@ -400,6 +406,8 @@ fn a_whole_number_that_does_not_fit_the_column_is_not_given_the_columns_dtype() 
 
 #[test]
 fn what_follows_a_number_beside_a_column_is_asked_of_the_tables() {
+    let request = RequestContext::local();
+    let context = engine_context(&request);
     // After `u8 - 1` the chain has a `UInt8`, and after `a > 1` a `Boolean`, so what follows is
     // asked: `dt.total_days` takes a duration, and neither is one.
     for (first, polars_item) in [
@@ -428,8 +436,8 @@ fn what_follows_a_number_beside_a_column_is_asked_of_the_tables() {
             .walk(
                 0,
                 &from_polars_schema(source().schema()),
-                &Inputs::new(),
-                questions(&RequestContext::local()),
+                &Inputs::new().facts(context.engine, context.request),
+                context.questions(),
             )
             .expect("the in-process engine answers");
         assert!(
@@ -514,6 +522,8 @@ fn a_number_that_stands_alone_or_counts_rows_or_adapts_unambiguously_is_still_kn
 
 #[test]
 fn a_number_that_is_a_conditions_predicate_is_refused_as_polars_refuses_it() {
+    let request = RequestContext::local();
+    let context = engine_context(&request);
     let item = chain(
         call("polars.when", json!({ "predicates": many(vec![whole(1)]) })),
         vec![
@@ -531,8 +541,8 @@ fn a_number_that_is_a_conditions_predicate_is_refused_as_polars_refuses_it() {
         .walk(
             0,
             &from_polars_schema(source().schema()),
-            &Inputs::new(),
-            questions(&RequestContext::local()),
+            &Inputs::new().facts(context.engine, context.request),
+            context.questions(),
         )
         .expect("the in-process engine answers");
     assert!(
@@ -566,6 +576,8 @@ fn numbers_typed_without_a_dtype_alone_in_a_condition_have_none_to_give() {
 
 #[test]
 fn a_condition_with_no_otherwise_that_holds_a_number_is_not_known_to_end() {
+    let request = RequestContext::local();
+    let context = engine_context(&request);
     // Polars refuses `when(f).then(1)` where it runs, as the fuzz target found, so whether the
     // expression may end where it stands is not known, though the tables allow it.
     let item = chain(
@@ -585,8 +597,8 @@ fn a_condition_with_no_otherwise_that_holds_a_number_is_not_known_to_end() {
         .walk(
             0,
             &from_polars_schema(source().schema()),
-            &Inputs::new(),
-            questions(&RequestContext::local()),
+            &Inputs::new().facts(context.engine, context.request),
+            context.questions(),
         )
         .expect("the in-process engine answers");
     let expression = walk.expressions().last().expect("the item");
@@ -612,8 +624,8 @@ fn a_condition_with_no_otherwise_that_holds_a_number_is_not_known_to_end() {
         .walk(
             0,
             &from_polars_schema(source().schema()),
-            &Inputs::new(),
-            questions(&RequestContext::local()),
+            &Inputs::new().facts(context.engine, context.request),
+            context.questions(),
         )
         .expect("the in-process engine answers");
     assert_ne!(

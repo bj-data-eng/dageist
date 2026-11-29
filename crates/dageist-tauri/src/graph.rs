@@ -4,17 +4,19 @@
 //!
 //! The host holds one [`Workspace`]: the core's session, which holds the graph,
 //! its layout and each transform's step document, and the workspace on disk every
-//! edit is saved to as a commit. Each command locks it for as long as it answers,
-//! and an edit is saved before the lock is let go, so the commits are in the order
-//! the edits were made. The commands are thin: the functions beside them answer,
-//! so that the bridge serves the same views. The shapes mirror `GraphView`,
+//! edit is saved to as a commit. Commands work out graphs on snapshots, then publish
+//! and save edits under the session lock to keep the commits in order. The commands
+//! are thin: the functions beside them answer, so that the bridge serves the same
+//! views. The shapes mirror `GraphView`,
 //! `GraphEditRequest`, `GraphEditAnswerView` and `FrameView` in
 //! `ui/packages/host/src/contract.ts`.
 
-use std::path::Path;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use dageist::{Problem, Session, Workings};
+use dageist_engine::{Engine, EngineError};
 use dageist_graph::{
     Body, Edit, File, Fit, Format, Frame, InputKind, InputName, Kind, Name, NodeId, Parameter,
     ParameterName, Place, Reference, Size, Slot,
@@ -39,16 +41,52 @@ enum Keeping {
     Closed,
 }
 
+#[derive(Default)]
+struct Openings {
+    folders: BTreeSet<PathBuf>,
+    closed: bool,
+}
+
 /// What the host holds while a graph is edited: the core's session, and the workspace on disk
 /// its edits are saved to. Tauri keeps it as managed state; the bridge keeps it for as long as it
 /// runs.
-#[derive(Debug)]
 pub struct Workspace {
+    engine: Arc<dyn Engine>,
     session: Arc<Mutex<Session>>,
     preparations: Arc<Preparations>,
-    /// The workspace on disk, when the session is kept in one. It is locked only while the
-    /// session is, after it, so that saves are made in the order of the edits.
+    opening: Mutex<Openings>,
+    open_finished: Condvar,
+    /// The workspace on disk, when the session is kept in one. Commands that need both locks
+    /// take the session lock first, so that saves are made in the order of the edits.
     kept: Mutex<Keeping>,
+}
+
+struct Opening<'a> {
+    workspace: &'a Workspace,
+    folder: PathBuf,
+}
+
+impl Drop for Opening<'_> {
+    fn drop(&mut self) {
+        self.workspace
+            .opening
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .folders
+            .remove(&self.folder);
+        self.workspace.open_finished.notify_all();
+    }
+}
+
+impl std::fmt::Debug for Workspace {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Workspace")
+            .field("session", &self.session)
+            .field("preparations", &self.preparations)
+            .field("kept", &self.kept)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Drop for Workspace {
@@ -58,21 +96,36 @@ impl Drop for Workspace {
 }
 
 impl Workspace {
+    /// The selected backend for this workspace and its commands.
+    pub fn engine(&self) -> &dyn Engine {
+        self.engine.as_ref()
+    }
+
     /// A workspace holding `session`, saved nowhere, as the tests hold one.
     #[cfg(test)]
-    pub fn of(session: Session) -> Self {
+    pub fn of(session: Session, engine: Arc<dyn Engine>) -> Self {
         Self {
+            engine: Arc::clone(&engine),
             session: Arc::new(Mutex::new(session)),
-            preparations: Arc::default(),
+            preparations: Arc::new(Preparations::new(engine)),
+            opening: Mutex::new(Openings::default()),
+            open_finished: Condvar::new(),
             kept: Mutex::new(Keeping::Nowhere),
         }
     }
 
     /// A workspace holding `session`, every edit of which is saved to `kept`.
-    pub fn kept(session: Session, kept: dageist::workspace::Workspace) -> Self {
+    pub fn kept(
+        session: Session,
+        kept: dageist::workspace::Workspace,
+        engine: Arc<dyn Engine>,
+    ) -> Self {
         Self {
+            engine: Arc::clone(&engine),
             session: Arc::new(Mutex::new(session)),
-            preparations: Arc::default(),
+            preparations: Arc::new(Preparations::new(engine)),
+            opening: Mutex::new(Openings::default()),
+            open_finished: Condvar::new(),
             kept: Mutex::new(Keeping::In(Box::new(kept))),
         }
     }
@@ -84,7 +137,11 @@ impl Workspace {
     /// # Errors
     ///
     /// When the sample cannot be made, or the workspace in its folder cannot be opened.
-    pub fn sample(data: &Path, first_revision: u64) -> Result<Self, ErrorView> {
+    pub fn sample(
+        data: &Path,
+        first_revision: u64,
+        engine: Arc<dyn Engine>,
+    ) -> Result<Self, ErrorView> {
         let root = crate::sample_workspace::sample_root(data);
         crate::sample_workspace::unpack(&root)?;
         let (kept, saved) = dageist::workspace::Workspace::open(
@@ -95,7 +152,7 @@ impl Workspace {
         .map_err(|error| ErrorView::new(format!("opening {}: {error}", root.display())))?;
         let session = Session::from_saved(saved, first_revision)
             .map_err(|error| ErrorView::new(format!("opening {}: {error}", root.display())))?;
-        Ok(Self::kept(session, kept))
+        Ok(Self::kept(session, kept, engine))
     }
 
     /// Saves the session, as it is after an edit, to the workspace on disk with `message`. It
@@ -127,48 +184,56 @@ impl Workspace {
 
     /// Opens the workspace on disk in `folder` in place of the one held, with every revision of
     /// its session starting at `first_revision`, and closes the one held, packing it whole. The
-    /// workspace is read before anything is let go, so one that cannot be opened leaves the one
-    /// held as it was. Opening the workspace held keeps it as it is.
+    /// workspace is read and worked out before anything is let go. Opening the workspace held
+    /// keeps it as it is.
     ///
     /// # Errors
     ///
-    /// When `folder` holds no workspace this application reads, or the application is closing.
-    pub(crate) fn open(&self, folder: &Path, first_revision: u64) -> Result<(), ErrorView> {
+    /// When `folder` holds no workspace this application reads, the engine could not work it out,
+    /// or the application is closing.
+    pub(crate) fn open(
+        &self,
+        folder: &Path,
+        first_revision: u64,
+        work_out: impl FnOnce(&Session) -> Result<Workings, EngineError>,
+    ) -> Result<GraphView, ErrorView> {
         let closing = || ErrorView::new("the application is closing, so no workspace is opened");
-        {
+        let requested = folder.canonicalize().ok();
+        // Another command opening the same folder waits for this one to publish or give up
+        // its disk lock. Openings of other folders and other commands can proceed meanwhile.
+        let _opening = requested
+            .clone()
+            .map(|folder| self.begin_open(folder, || {}).ok_or_else(closing))
+            .transpose()?;
+        let same = {
+            let session = self.lock();
             let kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-            if matches!(*kept, Keeping::Closed) {
-                return Err(closing());
-            }
-            // The workspace held is open already: opening it again keeps it as it is.
-            if let (Keeping::In(held), Ok(asked)) = (&*kept, folder.canonicalize())
-                && held.root() == asked
-            {
-                return Ok(());
-            }
-        }
-        // The workspace asked for is read with nothing of the host's locked, so other commands go
-        // on while it waits on a lock another process holds.
-        let (opened, saved) = match dageist::workspace::Workspace::open(
-            folder,
-            dageist::unsigned_author(),
-            dageist::workspace::Options::default(),
-        ) {
-            Ok(opened) => opened,
-            // An opening of the same folder made at the same time took it first, so it is the
-            // workspace held now, which opening again keeps as it is.
-            Err(dageist::workspace::WorkspaceError::Held(_)) if self.holds(folder) => {
-                return Ok(());
-            }
-            Err(error) => {
-                return Err(ErrorView::new(format!(
-                    "opening {}: {error}",
-                    folder.display()
-                )));
+            match &*kept {
+                Keeping::Closed => return Err(closing()),
+                Keeping::In(held) if requested.as_deref() == Some(held.root()) => {
+                    Some(session.clone())
+                }
+                _ => None,
             }
         };
+        if let Some(session) = same {
+            let graph = graph_view_of(&session, &work_out(&session)?);
+            let kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+            return if matches!(*kept, Keeping::Closed) {
+                Err(closing())
+            } else {
+                Ok(graph)
+            };
+        }
+        let (opened, saved) = dageist::workspace::Workspace::open(
+            requested.as_deref().unwrap_or(folder),
+            dageist::unsigned_author(),
+            dageist::workspace::Options::default(),
+        )
+        .map_err(|error| ErrorView::new(format!("opening {}: {error}", folder.display())))?;
         let read = Session::from_saved(saved, first_revision)
             .map_err(|error| ErrorView::new(format!("opening {}: {error}", folder.display())))?;
+        let graph = graph_view_of(&read, &work_out(&read)?);
         let mut session = self.lock();
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         if matches!(*kept, Keeping::Closed) {
@@ -185,10 +250,34 @@ impl Workspace {
                 eprintln!("dageist: the workspace let go was not packed: {error}");
             }
         }
-        Ok(())
+        Ok(graph)
+    }
+
+    fn begin_open(&self, folder: PathBuf, before_wait: impl FnOnce()) -> Option<Opening<'_>> {
+        let opening = self.opening.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut before_wait = Some(before_wait);
+        let mut opening = self
+            .open_finished
+            .wait_while(opening, |opening| {
+                let waiting = !opening.closed && opening.folders.contains(&folder);
+                if waiting && let Some(before_wait) = before_wait.take() {
+                    before_wait();
+                }
+                waiting
+            })
+            .unwrap_or_else(PoisonError::into_inner);
+        if opening.closed {
+            return None;
+        }
+        opening.folders.insert(folder.clone());
+        Some(Opening {
+            workspace: self,
+            folder,
+        })
     }
 
     /// Whether the workspace held is the one in `folder`.
+    #[cfg(test)]
     fn holds(&self, folder: &Path) -> bool {
         let kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         matches!((&*kept, folder.canonicalize()), (Keeping::In(held), Ok(asked)) if held.root() == asked)
@@ -203,10 +292,13 @@ impl Workspace {
     pub fn close(&self) -> Result<(), ErrorView> {
         let _session = self.lock();
         self.preparations.replace_workspace(false);
-        let kept = std::mem::replace(
-            &mut *self.kept.lock().unwrap_or_else(PoisonError::into_inner),
-            Keeping::Closed,
-        );
+        let kept = {
+            let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut opening = self.opening.lock().unwrap_or_else(PoisonError::into_inner);
+            opening.closed = true;
+            std::mem::replace(&mut *kept, Keeping::Closed)
+        };
+        self.open_finished.notify_all();
         match kept {
             Keeping::In(kept) => kept
                 .close()
@@ -682,10 +774,10 @@ fn graph_view_of(session: &Session, workings: &Workings) -> GraphView {
 }
 
 /// The graph the host holds, worked out, as the canvas draws it.
-pub fn graph_view(workspace: &Workspace) -> GraphView {
+pub fn graph_view(workspace: &Workspace) -> Result<GraphView, ErrorView> {
     let session = workspace.snapshot();
-    let workings = session.work_out();
-    graph_view_of(&session, &workings)
+    let workings = session.work_out(workspace.engine())?;
+    Ok(graph_view_of(&session, &workings))
 }
 
 // -- Edits ---------------------------------------------------------------------------------
@@ -859,38 +951,71 @@ pub fn edit_graph_view(
     revision: u64,
     request: &GraphEditRequest,
 ) -> Result<GraphEditAnswerView, ErrorView> {
+    edit_graph_view_with(workspace, revision, request, |session| {
+        session.work_out(workspace.engine())
+    })
+}
+
+fn edit_graph_view_with(
+    workspace: &Workspace,
+    revision: u64,
+    request: &GraphEditRequest,
+    work_out: impl Fn(&Session) -> Result<Workings, EngineError>,
+) -> Result<GraphEditAnswerView, ErrorView> {
     let edit = request.edit()?;
-    // The edit is made under the lock, and the edited graph worked out after it is let go.
-    let (made, session) = {
-        let mut session = workspace.lock();
-        let prior = session.clone();
-        let before = session.graph().clone();
-        let made = session
+    let (mut prior, generation) = workspace.preparation_snapshot();
+    loop {
+        let mut candidate = prior.clone();
+        let added = match candidate
             .edit_graph(revision, &edit)
-            .map_err(|error| stale(error, "graph"))?;
-        if made.is_ok() {
-            let message = dageist::graph_message(&edit, &before, session.graph());
-            workspace.save(&session, &message)?;
-            workspace.preparations.schedule_graph(
-                workspace.preparation_session(),
-                &prior,
-                &session,
-            );
+            .map_err(|error| stale(error, "graph"))?
+        {
+            Ok(added) => added,
+            Err(refused) => {
+                return Ok(GraphEditAnswerView::Refused {
+                    revision: prior.graph_revision(),
+                    message: refused.to_string(),
+                });
+            }
+        };
+        let graph = graph_view_of(&candidate, &work_out(&candidate)?);
+        let mut session = workspace.lock();
+        if session.graph_revision() != revision {
+            return Err(stale(
+                dageist::Stale {
+                    asked: revision,
+                    current: session.graph_revision(),
+                },
+                "graph",
+            ));
         }
-        (made, session.clone())
-    };
-    match made {
-        Ok(added) => {
-            let workings = session.work_out();
-            Ok(GraphEditAnswerView::Edited {
-                graph: graph_view_of(&session, &workings),
-                added: added.map(|node| node.to_string()),
+        if workspace.preparations.generation() != generation {
+            return Err(ErrorView::of(
+                ErrorKind::Stale,
+                "the workspace changed while working out the graph edit",
+            ));
+        }
+        // Graph, layout and document edits have separate revisions within one workspace.
+        // If an independent edit won, use its state when preparing this graph again.
+        if session.layout_revision() != prior.layout_revision()
+            || prior.graph().nodes().any(|(node, _)| {
+                session.document(node).map(|(_, revision)| revision)
+                    != prior.document(node).map(|(_, revision)| revision)
             })
+        {
+            prior = session.clone();
+            continue;
         }
-        Err(refused) => Ok(GraphEditAnswerView::Refused {
-            revision: session.graph_revision(),
-            message: refused.to_string(),
-        }),
+        let message = dageist::graph_message(&edit, prior.graph(), candidate.graph());
+        *session = candidate;
+        workspace.save(&session, &message)?;
+        workspace
+            .preparations
+            .schedule_graph(workspace.preparation_session(), &prior, &session);
+        return Ok(GraphEditAnswerView::Edited {
+            graph,
+            added: added.map(|node| node.to_string()),
+        });
     }
 }
 
@@ -934,18 +1059,28 @@ pub fn place_view(
 ///
 /// When `folder` holds no workspace this application reads.
 pub fn open_workspace_view(workspace: &Workspace, folder: &str) -> Result<GraphView, ErrorView> {
+    open_workspace_view_with(workspace, folder, |session| {
+        session.work_out(workspace.engine())
+    })
+}
+
+fn open_workspace_view_with(
+    workspace: &Workspace,
+    folder: &str,
+    work_out: impl FnOnce(&Session) -> Result<Workings, EngineError>,
+) -> Result<GraphView, ErrorView> {
     workspace.open(
         Path::new(folder),
         crate::document::first_revision(std::time::SystemTime::now()),
-    )?;
-    Ok(graph_view(workspace))
+        work_out,
+    )
 }
 
 // -- Tauri commands ------------------------------------------------------------------------
 
 /// Reports the graph, worked out.
 #[tauri::command(async)]
-pub fn graph(workspace: State<'_, Workspace>) -> GraphView {
+pub fn graph(workspace: State<'_, Workspace>) -> Result<GraphView, ErrorView> {
     graph_view(&workspace)
 }
 

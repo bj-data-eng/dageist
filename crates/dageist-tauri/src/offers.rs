@@ -21,10 +21,12 @@ use dageist_engine::allowed::{
     Position, Representative, Shape, Slot, Typed,
 };
 use dageist_engine::catalog::{self, Applies, Entry, StepFrame, ValueType};
-use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
+use dageist_engine::questions::{QuestionContext, RequestContext};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
+use tauri::State;
 
+use crate::graph::Workspace;
 use crate::report::{
     ConditionStateView, OfferPlaceView, RefusalView, ValueShapeView, VerdictView, offer_place_view,
     refusal_view, verdict_view,
@@ -647,11 +649,12 @@ pub fn step_starts_view(columns: &[String], tables: &[String]) -> StepStartsView
 /// `positions`, outermost first, has `after`.
 #[tauri::command(async)]
 pub fn offers_at(
+    workspace: State<'_, Workspace>,
     positions: Vec<PositionRequest>,
     after: AfterRequest,
 ) -> Result<OffersView, ErrorView> {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(workspace.engine(), &request);
     offers_view(&positions, after, questions)
 }
 
@@ -659,12 +662,13 @@ pub fn offers_at(
 /// `start` says, the argument `argument` names, or both.
 #[tauri::command(async)]
 pub fn candidate_fits(
+    workspace: State<'_, Workspace>,
     start: Option<Vec<PositionRequest>>,
     argument: Option<ArgumentRequest>,
     candidates: Vec<CandidateRequest>,
 ) -> Result<FitsView, ErrorView> {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(workspace.engine(), &request);
     fits_view(start.as_deref(), argument.as_ref(), &candidates, questions)
 }
 
@@ -672,13 +676,14 @@ pub fn candidate_fits(
 /// fits it: an expression that starts where `start` says, the argument `argument` names, or both.
 #[tauri::command(async)]
 pub fn read_typed(
+    workspace: State<'_, Workspace>,
     text: String,
     typed: TypedRequest,
     start: Option<Vec<PositionRequest>>,
     argument: Option<ArgumentRequest>,
 ) -> Result<ReadingsView, ErrorView> {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(workspace.engine(), &request);
     read_view(&text, typed, start.as_deref(), argument.as_ref(), questions)
 }
 

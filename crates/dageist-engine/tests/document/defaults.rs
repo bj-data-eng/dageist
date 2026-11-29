@@ -3,12 +3,14 @@
 //! nulls_last=False, maintain_order=False, multithreaded=True)`, `join(how="inner")`,
 //! `Expr.shift(n=1)`, `Expr.over(descending=False, mapping_strategy="group_to_rows")`.
 
+use dageist_engine::Frame;
 use dageist_engine::document::{Document, Inputs, Place, Segment};
 use polars::prelude::*;
 use serde_json::{Value as Json, json};
 
 use crate::support::{
-    RequestContext, call, chain, document, field, field_then, many, named, questions, step, whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, many, named, step,
+    whole,
 };
 
 fn read(steps: Vec<Json>) -> Document {
@@ -276,7 +278,11 @@ fn a_step_report_carries_the_places_whether_or_not_the_step_ran() {
     let document = read(vec![sort("first", "a"), sort("second", "missing")]);
     let source = df!("a" => [1_i64, 2]).expect("a table").lazy();
     let report = document
-        .run(&Inputs::new(), source, questions(&RequestContext::local()))
+        .run_frame(
+            &Inputs::new(),
+            &Frame::of_lazy(source),
+            engine_context(&RequestContext::local()),
+        )
         .expect("a report");
     let [first, second] = report.steps() else {
         panic!("two steps");

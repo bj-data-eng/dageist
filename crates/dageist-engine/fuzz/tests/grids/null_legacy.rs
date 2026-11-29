@@ -11,7 +11,7 @@ use dageist_engine_fuzz::doc::{
     call, chain, choice, column, column_then, document, dtype, fraction, many, step, then, whole,
 };
 use dageist_engine_fuzz::judge::{Kind, Outcome};
-use dageist_engine_fuzz::with_questions;
+use dageist_engine_fuzz::with_engine;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
 use polars::prelude::{DataFrame, DataType, IntoLazy, col, df};
 use serde_json::{Value, json};
@@ -148,12 +148,12 @@ fn judge(trial: &Trial) -> Judged<Outcome> {
     inputs
         .add_table("other", "Other", right)
         .expect("a first input");
-    let walked = with_questions(|questions| {
+    let walked = with_engine(|context| {
         step.walk(
             0,
             &from_polars_schema(trial.source.schema()),
-            &inputs,
-            questions,
+            &inputs.facts(context.engine, context.request),
+            context.questions(),
         )
     })
     .expect("the in-process walk");

@@ -77,7 +77,7 @@ pub(super) fn struct_unnest(expr: Expr, _arguments: &Arguments) -> Built {
 
 pub(super) fn polars_struct(arguments: &Arguments) -> Built {
     if arguments.get("schema").is_some() {
-        return Err(BuildError::Polars(PolarsError::InvalidOperation(
+        return Err(BuildError::from(PolarsError::InvalidOperation(
             "a step gives no dtype for the fields of a struct: they are the dtypes of what it is made of"
                 .into(),
         )));

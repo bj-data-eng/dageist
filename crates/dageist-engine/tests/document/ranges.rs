@@ -1,6 +1,7 @@
 //! Focused behavior of range and repeat expressions. The standalone sweeps live in the linked
 //! engine fuzz test package. Keep this frame's distinct four-, two-, and one-row groups.
 
+use dageist_engine::Frame;
 use dageist_engine::allowed::{Count, RefusalSource};
 use dageist_engine::catalog::{self, Applies};
 use dageist_engine::document::{Document, Inputs, Outcome, Report, Segment, WalkedExpression};
@@ -9,7 +10,8 @@ use polars::prelude::*;
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, document, field, field_then, many, questions, step, whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, many, step, whole,
+    working_rows,
 };
 
 fn frame() -> DataFrame {
@@ -72,7 +74,11 @@ fn run(entry: &str, arguments: Value) -> Report {
     let document =
         Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");
     document
-        .run_on(&inputs(), &frame(), questions(&RequestContext::local()))
+        .run_on(
+            &inputs(),
+            &working_rows(&frame()),
+            engine_context(&RequestContext::local()),
+        )
         .expect("the table has a schema")
 }
 
@@ -80,10 +86,10 @@ fn planned(entry: &str, arguments: Value) -> Report {
     let document =
         Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");
     document
-        .run(
+        .run_frame(
             &inputs(),
-            frame().lazy(),
-            questions(&RequestContext::local()),
+            &Frame::of_lazy(frame().lazy()),
+            engine_context(&RequestContext::local()),
         )
         .expect("the table has a schema")
 }

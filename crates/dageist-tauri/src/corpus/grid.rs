@@ -11,7 +11,7 @@ use dageist_engine::allowed::{
     self, After, ConditionState, Context, Place, RefusalSource, Representative, Shape,
 };
 use dageist_engine::catalog::{self, Entry};
-use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
+use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
 
 /// What the engine says of one entry at one place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,7 +86,7 @@ fn afters() -> Vec<After> {
 /// What the engine says at every place of `context`.
 fn row(context: Context, afters: &[After]) -> Vec<Vec<Cell>> {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     afters
         .iter()
         .map(|after| {

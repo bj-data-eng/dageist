@@ -1,5 +1,6 @@
 //! Adding, swapping, removing and moving steps.
 
+use dageist_engine::Frame;
 use dageist_engine::catalog::StepFrame;
 use dageist_engine::document::{
     Document, EditProblem, Expression, Inputs, Outcome, Value as Argument,
@@ -8,7 +9,7 @@ use polars::prelude::*;
 use serde_json::{Value, json};
 
 use super::{assert_steps, hole, inside, parameter, read, refused, select, step_at};
-use crate::support::{RequestContext, call, chain, field, many, named, questions, step};
+use crate::support::{RequestContext, call, chain, engine_context, field, many, named, step};
 
 fn columns() -> Vec<String> {
     vec!["a".to_owned(), "b".to_owned()]
@@ -127,10 +128,10 @@ fn a_join_with_no_table_to_bring_in_starts_without_one_and_is_refused_when_run()
         .expect("keys");
     let source = df!("a" => [1_i64, 2], "b" => ["x", "y"]).expect("a table");
     let report = keyed
-        .run(
+        .run_frame(
             &Inputs::new(),
-            source.lazy(),
-            questions(&RequestContext::local()),
+            &Frame::of_lazy(source.lazy()),
+            engine_context(&RequestContext::local()),
         )
         .expect("a report");
     assert!(
@@ -261,10 +262,10 @@ fn a_step_that_is_added_is_incomplete_where_something_is_still_to_be_picked() {
         .expect("a filter");
     let source = df!("a" => [1_i64, 2], "b" => ["x", "y"]).expect("a table");
     let report = document
-        .run(
+        .run_frame(
             &Inputs::new(),
-            source.lazy(),
-            questions(&RequestContext::local()),
+            &Frame::of_lazy(source.lazy()),
+            engine_context(&RequestContext::local()),
         )
         .expect("a report");
     let Outcome::Incomplete { place } = report.steps()[0].outcome() else {

@@ -653,9 +653,13 @@ fn every_document_writes_as_text_that_reads_back_as_the_same_document() {
 fn the_snapshot_is_what_the_host_reports() {
     // What the node is connected to, which the starts that are inputs name.
     let inputs = serde_json::to_value(
-        crate::node::inputs_view(&super::source::inputs(
-            &Representative::ALL.into_iter().collect(),
-        ))
+        crate::node::inputs_view(
+            &super::source::inputs(&Representative::ALL.into_iter().collect()),
+            dageist_engine::document::EngineContext::new(
+                &dageist_engine::questions::InProcessEngine,
+                &dageist_engine::questions::RequestContext::local(),
+            ),
+        )
         .expect("the inputs"),
     )
     .expect("a view serializes");

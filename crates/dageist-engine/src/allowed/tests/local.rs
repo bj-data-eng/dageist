@@ -6,11 +6,11 @@ use crate::allowed::{
     Slot, Typed, Unread, Verdict,
 };
 use crate::catalog::Entry;
-use crate::questions::{InProcessQuestions, QuestionContext, RequestContext};
+use crate::questions::{InProcessEngine, QuestionContext, RequestContext};
 
 fn ask<T>(question: impl FnOnce(QuestionContext<'_>) -> Result<T, EngineError>) -> T {
     let request = RequestContext::local();
-    question(QuestionContext::new(&InProcessQuestions, &request))
+    question(QuestionContext::new(&InProcessEngine, &request))
         .expect("the in-process engine answers the question")
 }
 

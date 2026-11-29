@@ -1113,7 +1113,7 @@ fn held_dtype(context: Context, subject: Subject<'_>, probe: &Frames) -> DataTyp
             table,
             vec![("exprs", expressions(vec![held]))],
         )?;
-        let schema = frame.collect_schema().map_err(BuildError::Polars)?;
+        let schema = frame.collect_schema()?;
         let mut columns = schema.iter();
         Ok(columns
             .next()

@@ -16,7 +16,6 @@ use dageist_engine::allowed::{
     RefusalSource, Representative, Shape, Stage, Verdict, dtype_name,
 };
 use dageist_engine::catalog::Laziness;
-use dageist_engine::document::polars_types::{from_polars_dtype, from_polars_schema};
 use dageist_engine::document::{
     Change, ColumnChange, ColumnDescription, ColumnValues, EmptyStepId, ExpressionDtypes,
     FirstValues, Outcome, Place, Report, Resolution, RunCause, Segment, StepId, StepReport,
@@ -247,13 +246,10 @@ enum ResolutionView {
 fn resolution_view(resolution: &Resolution) -> ResolutionView {
     match resolution {
         Resolution::Dtype(dtype) => ResolutionView::Dtype {
-            dtype: dtype_name(&from_polars_dtype(dtype)),
+            dtype: dtype_name(dtype),
         },
         Resolution::Several(dtypes) => ResolutionView::Several {
-            dtypes: dtypes
-                .iter()
-                .map(|dtype| dtype_name(&from_polars_dtype(dtype)))
-                .collect(),
+            dtypes: dtypes.iter().map(dtype_name).collect(),
         },
         Resolution::Unfinished => ResolutionView::Unfinished,
         Resolution::NoContext => ResolutionView::NoContext,
@@ -663,9 +659,7 @@ enum OutcomeView {
 fn outcome_view(outcome: &Outcome) -> OutcomeView {
     match outcome {
         Outcome::Valid { schema, changes } => OutcomeView::Valid {
-            columns: FieldView::of_columns(&ColumnDescription::of_schema(&from_polars_schema(
-                schema,
-            ))),
+            columns: FieldView::of_columns(&ColumnDescription::of_schema(schema)),
             changes: changes.iter().map(column_change_view).collect(),
         },
         Outcome::Refused(refusal) => OutcomeView::Refused {
@@ -734,9 +728,7 @@ impl RunView {
     /// The view of what running a document reported.
     pub fn of_report(report: &Report) -> Self {
         Self {
-            source: FieldView::of_columns(&ColumnDescription::of_schema(&from_polars_schema(
-                report.source(),
-            ))),
+            source: FieldView::of_columns(&ColumnDescription::of_schema(report.source())),
             steps: report.steps().iter().map(step_report_view).collect(),
         }
     }

@@ -4,6 +4,7 @@
 //! seven document rows, whose `row_days` are 0, 2, 2, 0, 2, 2, 1 in the order
 //! they are held.
 
+use dageist_engine::Frame;
 use dageist_engine::document::{
     Change, ColumnChange, Counted, Document, Outcome, Report, StepRows,
 };
@@ -12,13 +13,18 @@ use serde_json::json;
 
 use crate::documents::{documents, inputs, storyboard_text};
 use crate::support::{
-    RequestContext, call, chain, document, field, field_then, many, named, questions, step, whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, many, named, step,
+    whole, working_rows,
 };
 
 fn run_on(text: &str) -> Report {
     Document::read(text)
         .expect("a document")
-        .run_on(&inputs(), &documents(), questions(&RequestContext::local()))
+        .run_on(
+            &inputs(),
+            &working_rows(&documents()),
+            engine_context(&RequestContext::local()),
+        )
         .expect("the documents have a schema")
 }
 
@@ -305,14 +311,14 @@ fn every_step_of_a_run_is_counted_as_the_rows_after_it_are() {
         let rows = steps
             .rows(
                 &inputs(),
-                &documents(),
+                &working_rows(&documents()),
                 reported.id(),
                 1_000,
-                questions(&RequestContext::local()),
+                engine_context(&RequestContext::local()),
             )
             .expect("the rows after the step");
         assert_eq!(count.received(), before, "{}", reported.id());
-        assert_eq!(count.kept(), rows.height(), "{}", reported.id());
+        assert_eq!(count.kept(), rows.native().height(), "{}", reported.id());
         before = count.kept();
     }
 }
@@ -321,10 +327,10 @@ fn every_step_of_a_run_is_counted_as_the_rows_after_it_are() {
 fn a_run_that_reads_no_rows_counts_none() {
     let report = Document::read(&storyboard_text())
         .expect("a document")
-        .run(
+        .run_frame(
             &inputs(),
-            documents().lazy(),
-            questions(&RequestContext::local()),
+            &Frame::of_lazy(documents().lazy()),
+            engine_context(&RequestContext::local()),
         )
         .expect("the documents have a schema");
     assert!(
@@ -528,10 +534,10 @@ fn the_first_values_of_every_step_are_the_first_rows_the_preview_gives_for_it() 
         let preview = steps
             .preview(
                 &inputs(),
-                &documents(),
+                &working_rows(&documents()),
                 reported.id(),
                 1_000,
-                questions(&RequestContext::local()),
+                engine_context(&RequestContext::local()),
             )
             .expect("the preview");
         for column in count.first() {

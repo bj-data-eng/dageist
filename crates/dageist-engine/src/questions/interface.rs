@@ -195,9 +195,9 @@ pub trait PolarsQuestions: Send + Sync {
 /// The request is checked before and after synchronous work. A probe already in Polars finishes
 /// on the calling thread, and its answer is discarded if the request was interrupted.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct InProcessQuestions;
+pub struct InProcessEngine;
 
-impl PolarsQuestions for InProcessQuestions {
+impl PolarsQuestions for InProcessEngine {
     fn literal_dtype(
         &self,
         context: &RequestContext,
@@ -274,7 +274,7 @@ mod tests {
 
     #[test]
     fn in_process_questions_are_object_safe_and_keep_domain_rejections() {
-        let questions: &dyn PolarsQuestions = &InProcessQuestions;
+        let questions: &dyn PolarsQuestions = &InProcessEngine;
         let context = RequestContext::local();
         let date = questions.read_date(&context, "10/03/2026").expect("a date");
         assert_eq!(date, "2026-03-10");

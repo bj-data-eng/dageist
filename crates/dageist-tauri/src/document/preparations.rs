@@ -8,6 +8,11 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use dageist::{Bindings, Session};
+use dageist_engine::Engine;
+use dageist_engine::document::EngineContext;
+#[cfg(test)]
+use dageist_engine::questions::InProcessEngine;
+use dageist_engine::questions::RequestContext;
 use dageist_graph::NodeId;
 
 use super::preparation_queue::{
@@ -113,12 +118,19 @@ struct TestHooks {
     phase: Arc<TestObserver>,
 }
 
-#[derive(Default)]
 pub(crate) struct Preparations {
+    engine: Arc<dyn Engine>,
     state: Mutex<State>,
     changed: Condvar,
     #[cfg(test)]
     hooks: Mutex<Option<TestHooks>>,
+}
+
+#[cfg(test)]
+impl Default for Preparations {
+    fn default() -> Self {
+        Self::new(Arc::new(InProcessEngine))
+    }
 }
 
 impl fmt::Debug for Preparations {
@@ -130,6 +142,16 @@ impl fmt::Debug for Preparations {
 }
 
 impl Preparations {
+    pub(crate) fn new(engine: Arc<dyn Engine>) -> Self {
+        Self {
+            engine,
+            state: Mutex::default(),
+            changed: Condvar::new(),
+            #[cfg(test)]
+            hooks: Mutex::default(),
+        }
+    }
+
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -327,9 +349,14 @@ impl Preparations {
             let targets: Vec<_> = active.iter().map(|(job, _)| job.target.clone()).collect();
             #[cfg(test)]
             self.observe(TestPhase::WalkStarted, None);
-            let mut workings = snapshot.work_out_targets_until(&targets, &|| {
-                active.iter().all(|(job, _)| job.token.is_cancelled())
-            });
+            // An interrupted or failed graph attempt leaves these jobs with no rows to publish.
+            // They still finish normally so newer queued work can run.
+            let mut workings = snapshot
+                .work_out_targets_until(self.engine.as_ref(), &targets, &|| {
+                    active.iter().all(|(job, _)| job.token.is_cancelled())
+                })
+                .ok()
+                .flatten();
             for (job, key) in active {
                 let entry = workings
                     .as_mut()
@@ -352,14 +379,21 @@ impl Preparations {
         }
         #[cfg(test)]
         self.observe(TestPhase::BeforeCollect, Some(&job.target));
-        let input = PreparedInput::load_until(bindings, WORKING_ROWS, &|| {
-            let cancelled = job.token.is_cancelled();
-            #[cfg(test)]
-            if !cancelled {
-                self.observe(TestPhase::CollectEntered, Some(&job.target));
-            }
-            cancelled
-        });
+        let request = RequestContext::local();
+        let context = EngineContext::new(self.engine.as_ref(), &request);
+        let input = PreparedInput::load_until(
+            bindings,
+            WORKING_ROWS,
+            &|| {
+                let cancelled = job.token.is_cancelled();
+                #[cfg(test)]
+                if !cancelled {
+                    self.observe(TestPhase::CollectEntered, Some(&job.target));
+                }
+                cancelled
+            },
+            context,
+        );
         #[cfg(test)]
         if !matches!(&input, Ok(None)) {
             self.observe(TestPhase::CollectReturned, Some(&job.target));
@@ -391,9 +425,8 @@ impl Preparations {
         self.changed.notify_all();
     }
 
-    fn publish(&self, workspace: &Workspace, generation: u64, entry: Entry) {
-        let session = workspace.lock();
-        if !entry.key.is_current(&session) {
+    fn publish(&self, session: &MutexGuard<'_, Session>, generation: u64, entry: Entry) {
+        if !entry.key.is_current(session) {
             return;
         }
         let mut state = self.lock();
@@ -473,25 +506,41 @@ impl Request {
             .read(self.generation, &self.target, self.key.as_ref()?, join)
     }
 
+    /// Collects rows for a foreground request, leaving publication to its caller.
     pub(super) fn seed(
         self,
-        workspace: &Workspace,
         bindings: &Bindings,
-    ) -> Result<Option<Arc<PreparedInput>>, ErrorView> {
+        context: EngineContext<'_>,
+    ) -> Result<Option<Seed>, ErrorView> {
         let Some(key) = self.key.filter(Key::source_is_current) else {
             return Ok(None);
         };
-        let input = Arc::new(PreparedInput::load(bindings, WORKING_ROWS)?);
-        workspace.preparations().publish(
-            workspace,
-            self.generation,
-            Entry {
+        Ok(Some(Seed {
+            generation: self.generation,
+            entry: Entry {
                 target: self.target,
                 key,
-                input: Arc::clone(&input),
+                input: Arc::new(PreparedInput::load(bindings, WORKING_ROWS, context)?),
             },
-        );
-        Ok(Some(input))
+        }))
+    }
+}
+
+/// A foreground collection that can be published after its report succeeds.
+pub(super) struct Seed {
+    generation: u64,
+    entry: Entry,
+}
+
+impl Seed {
+    pub(super) fn input(&self) -> &PreparedInput {
+        self.entry.input.as_ref()
+    }
+
+    pub(super) fn publish(self, workspace: &Workspace, session: &MutexGuard<'_, Session>) {
+        workspace
+            .preparations()
+            .publish(session, self.generation, self.entry);
     }
 }
 

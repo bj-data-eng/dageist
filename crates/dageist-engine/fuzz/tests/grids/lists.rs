@@ -9,15 +9,16 @@ use dageist_engine::allowed::{
     After, Count, Inner, RefusalSource, Representative, Shape, dtype_name,
 };
 use dageist_engine::catalog;
-use dageist_engine::document::polars_types::from_polars_dtype;
+use dageist_engine::document::polars_types::{from_polars_dtype, from_polars_schema};
 use dageist_engine::document::{
-    Document, Inputs, Outcome, Report, Resolution, RowsError, RunCause, RunError, Segment, Step,
-    StepId, StepRows,
+    Document, Dtype, Inputs, Outcome, Report, Resolution, RowsError, RunCause, RunError,
+    Schema as EditorSchema, Segment, Step, StepId, StepRows,
 };
+use dageist_engine::{Frame, WorkingRows};
 use dageist_engine_fuzz::doc::{
     call, chain, column as field, column_call as col_call, document, many, named, step, whole,
 };
-use dageist_engine_fuzz::{ask as direct, axes, with_questions, world};
+use dageist_engine_fuzz::{ask as direct, axes, with_engine, world};
 use dageist_fuzz::grid::{self, Choices, Grid, Judged, Known, Pattern};
 use polars::prelude::*;
 use serde_json::{Value, json};
@@ -331,7 +332,9 @@ fn walk_says(report: &Report) -> Said {
 fn empty_says(document: &Document) -> Said {
     let empty = frame().clear();
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let report = with_questions(|questions| document.run_on(&inputs(), &empty, questions))?;
+        let report = with_engine(|context| {
+            document.run_on(&inputs(), &WorkingRows::of_native(empty.clone()), context)
+        })?;
         if stopped_before_polars(&report) {
             let step = &document.steps()[0];
             let connected = direct::Connected::tables(&table);
@@ -357,7 +360,7 @@ fn direct_answer(
     step: &Step,
     path: &[Segment],
     check_empty: bool,
-) -> Result<(Said, Option<DataType>), String> {
+) -> Result<(Said, Option<Dtype>), String> {
     let connected = direct::Connected::tables(&table);
     let asked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         direct::guarded(step, || {
@@ -387,7 +390,7 @@ fn direct_answer(
                 .iter()
                 .find(|trace| trace.place.path() == path)
                 .and_then(|trace| match trace.links.last()? {
-                    direct::Said::Dtype(dtype, _, _) => Some(dtype.clone()),
+                    direct::Said::Dtype(dtype, _, _) => Some(from_polars_dtype(dtype)),
                     _ => None,
                 });
             Ok((Said::Accepts, dtype))
@@ -410,6 +413,15 @@ fn schema_differs(rows: &DataFrame, schema: &Schema) -> bool {
                     && Representative::of(&from_polars_dtype(ran))
                         != Representative::of(&from_polars_dtype(planned))
             })
+}
+
+fn reported_schema_differs(rows: &DataFrame, schema: &EditorSchema) -> bool {
+    let ran = from_polars_schema(rows.schema());
+    ran.len() != schema.len()
+        || ran.iter().zip(schema.iter()).any(|(ran, planned)| {
+            ran.dtype() != planned.dtype()
+                && Representative::of(ran.dtype()) != Representative::of(planned.dtype())
+        })
 }
 
 // ---------------------------------------------------------------------------
@@ -605,7 +617,7 @@ impl Case {
 struct Found {
     polars: Said,
     walk: Said,
-    polars_dtype: Option<DataType>,
+    polars_dtype: Option<Dtype>,
     polars_values: Option<usize>,
     walked: Option<After>,
     /// The dtype the walk writes for the result of the last call.
@@ -620,11 +632,15 @@ fn ask(case: &Case) -> Result<Found, String> {
         Document::read(&document(vec![value])).map_err(|error| format!("unreadable: {error}"))?;
     // A panic of Polars' is a refusal where the rows run, as the tables count it.
     let (report, panicked) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        with_questions(|questions| document.run_on(&inputs(), frame(), questions))
+        with_engine(|context| {
+            document.run_on(&inputs(), &WorkingRows::of_native(frame().clone()), context)
+        })
     })) {
         Ok(report) => (report, false),
         Err(_) => (
-            with_questions(|questions| document.run(&inputs(), frame().clone().lazy(), questions)),
+            with_engine(|context| {
+                document.run_frame(&inputs(), &Frame::of_lazy(frame().clone().lazy()), context)
+            }),
             true,
         ),
     };
@@ -659,13 +675,13 @@ fn ask(case: &Case) -> Result<Found, String> {
     let rows = (polars == Said::Accepts)
         .then(|| {
             let rows = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                with_questions(|questions| {
+                with_engine(|context| {
                     document.rows(
                         &inputs(),
-                        frame(),
+                        &WorkingRows::of_native(frame().clone()),
                         &StepId::new("s").expect("an identifier"),
                         10,
-                        questions,
+                        context,
                     )
                 })
             }));
@@ -677,7 +693,7 @@ fn ask(case: &Case) -> Result<Found, String> {
         })
         .flatten();
     if let (Some(rows), Some(schema)) = (&rows, report.steps()[0].schema())
-        && schema_differs(rows, schema)
+        && reported_schema_differs(rows.native(), schema)
     {
         polars = Said::Refuses("the schema and the rows differ".to_owned());
     }
@@ -710,7 +726,7 @@ fn ask(case: &Case) -> Result<Found, String> {
         .and_then(|expression| expression.calls().last()?.verdict()?.allowance())
         .and_then(|allowance| allowance.result().map(|result| result.name().to_owned()));
     let polars_values = (case.place == Place::Select)
-        .then(|| rows.as_ref().map(|rows| rows.height()))
+        .then(|| rows.as_ref().map(|rows| rows.native().height()))
         .flatten();
     Ok(Found {
         polars,
@@ -824,8 +840,7 @@ fn compare_namespace(case: &Case, said: &Found) -> Verdict {
     {
         return Verdict::agrees();
     }
-    let neutral_dtype = said.polars_dtype.as_ref().map(from_polars_dtype);
-    let dtype = neutral_dtype.as_ref().and_then(Representative::of);
+    let dtype = said.polars_dtype.as_ref().and_then(Representative::of);
     let (walked_class, walked_shape) = match said.walked {
         Some(After::Value { dtype, shape }) => (Some(dtype), Some(shape)),
         _ => (None, None),
@@ -836,9 +851,9 @@ fn compare_namespace(case: &Case, said: &Found) -> Verdict {
         _ => Shape::Counted,
     });
     // An array is written with its own width, which may differ from the width measured.
-    if matches!(said.polars_dtype, Some(DataType::Array(..)))
+    if matches!(said.polars_dtype, Some(Dtype::Array(..)))
         && said.walked_name.is_some()
-        && said.walked_name.as_deref() != neutral_dtype.as_ref().map(dtype_name).as_deref()
+        && said.walked_name.as_deref() != said.polars_dtype.as_ref().map(dtype_name).as_deref()
     {
         return Verdict(
             Kind::Width,
@@ -1142,11 +1157,13 @@ struct WidthPoint {
 fn polars_and_walk_say(
     column: &str,
     links: Vec<Value>,
-) -> Result<(Said, Said, Option<DataType>), String> {
+) -> Result<(Said, Said, Option<Dtype>), String> {
     let (value, path) = step_of(Place::Select, column, links);
     let document = Document::read(&document(vec![value])).map_err(|error| error.to_string())?;
     let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        with_questions(|questions| document.run_on(&inputs(), frame(), questions))
+        with_engine(|context| {
+            document.run_on(&inputs(), &WorkingRows::of_native(frame().clone()), context)
+        })
     }));
     let report = match ran {
         Ok(Ok(report)) => report,
@@ -1191,7 +1208,7 @@ fn judge_width(point: &WidthPoint) -> Judged<Verdict> {
         (Said::Accepts, Said::Refuses(reason), Said::Accepts | Said::NotKnown) => {
             Verdict(Kind::PolarsRefusesOnly, reason.clone())
         }
-        (_, Said::Accepts, Said::Refuses(reason)) if matches!(given, Some(DataType::Array(..))) => {
+        (_, Said::Accepts, Said::Refuses(reason)) if matches!(given, Some(Dtype::Array(..))) => {
             Verdict(
                 Kind::WalkRefusesOnly,
                 format!("the walk refuses {reason}, Polars gives {given:?}"),

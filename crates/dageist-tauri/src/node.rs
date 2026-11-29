@@ -9,8 +9,10 @@
 //! `RowsView` in `ui/packages/host/src/contract.ts`.
 
 use dageist::{Bindings, Session};
+use dageist_engine::document::EngineContext;
 use dageist_engine::document::{Document, InputKind, Inputs, Origin, RowsError, StepId};
-use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
+use dageist_engine::questions::{QueryError, RequestContext};
+use dageist_engine::{Engine, Frame, WorkingRows};
 use dageist_graph::NodeId;
 use serde::Serialize;
 use tauri::State;
@@ -114,13 +116,17 @@ fn failed(what: &str, error: impl std::fmt::Display) -> ErrorView {
 ///
 /// When the graph has no such transform, or the table its steps start from is not connected or
 /// gives nothing.
-pub(crate) fn bindings_of(session: &Session, node: &NodeId) -> Result<Bindings, ErrorView> {
+pub(crate) fn bindings_of(
+    session: &Session,
+    node: &NodeId,
+    engine: &dyn Engine,
+) -> Result<Bindings, ErrorView> {
     if session.document(node).is_none() {
         return Err(document_error(dageist::DocumentError::NoSuchTransform(
             node.clone(),
         )));
     }
-    let mut workings = session.work_out();
+    let mut workings = session.work_out(engine)?;
     let worked = workings.take(node).unwrap_or_default();
     worked.bindings.ok_or_else(|| {
         let why = worked
@@ -141,8 +147,10 @@ pub(crate) fn bindings_of(session: &Session, node: &NodeId) -> Result<Bindings, 
 /// When the graph has no such transform, or its steps have no table to start from.
 pub fn node_view(workspace: &Workspace, node: &str) -> Result<NodeView, ErrorView> {
     let node = known_id(node)?;
-    let bindings = bindings_of(&workspace.snapshot(), &node)?;
-    let columns = bindings.start.columns().map_err(ErrorView::from)?;
+    let editor_request = RequestContext::local();
+    let engine = EngineContext::new(workspace.engine(), &editor_request);
+    let bindings = bindings_of(&workspace.snapshot(), &node, engine.engine)?;
+    let columns = engine.engine.columns(engine.request, &bindings.start)?;
     Ok(NodeView {
         source: SourceView {
             // The table the steps start from is called as an input would be.
@@ -150,15 +158,22 @@ pub fn node_view(workspace: &Workspace, node: &str) -> Result<NodeView, ErrorVie
             from: origin_view(&Origin::Node(bindings.start_name.clone())),
             columns: FieldView::of_columns(&columns),
         },
-        inputs: inputs_view(&bindings.inputs)?,
+        inputs: inputs_view(&bindings.inputs, engine)?,
     })
 }
 
 /// What `inputs` hold, each with what supplies it and its columns, its value or its first values.
-pub(crate) fn inputs_view(inputs: &Inputs) -> Result<Vec<InputView>, ErrorView> {
-    Ok(inputs
-        .describe()
-        .map_err(|error| failed("describing the inputs", error))?
+pub(crate) fn inputs_view(
+    inputs: &Inputs,
+    engine: EngineContext<'_>,
+) -> Result<Vec<InputView>, ErrorView> {
+    Ok(engine
+        .engine
+        .describe_inputs(engine.request, inputs)
+        .map_err(|error| match error {
+            QueryError::Rejected(error) => failed("describing the inputs", error),
+            QueryError::Engine(error) => error.into(),
+        })?
         .into_iter()
         .map(|input| {
             let name = input.name().to_owned();
@@ -194,14 +209,11 @@ pub(crate) fn inputs_view(inputs: &Inputs) -> Result<Vec<InputView>, ErrorView> 
 pub fn run_view(
     document: &Document,
     bindings: &Bindings,
-    questions: QuestionContext<'_>,
+    engine: EngineContext<'_>,
 ) -> Result<RunView, ErrorView> {
-    let working = bindings
-        .start
-        .working(WORKING_ROWS)
-        .map_err(ErrorView::from)?;
+    let working = working_rows(&bindings.start, engine)?;
     let report = document
-        .run_on(&bindings.inputs, &working, questions)
+        .run_on(&bindings.inputs, &working, engine)
         .map_err(|error| failed("running the document", error))?;
     Ok(RunView::of_report(&report))
 }
@@ -220,7 +232,7 @@ pub fn rows_view(
     limit: usize,
 ) -> Result<RowsView, ErrorView> {
     let editor_request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &editor_request);
+    let engine = EngineContext::new(workspace.engine(), &editor_request);
     if limit > MAX_PREVIEW_ROWS {
         return Err(ErrorView::of(
             ErrorKind::Limit,
@@ -249,31 +261,35 @@ pub fn rows_view(
         && let Some(input) = request.ready(workspace, false)
     {
         return preview_view(
-            input.preview(document, &Inputs::new(), &step, limit, questions),
+            input.preview(document, &Inputs::new(), &step, limit, engine),
             &step,
         );
     }
-    let bindings = bindings_of(&session, &node)?;
-    rows_of(document, &bindings, step, limit, questions)
+    let bindings = bindings_of(&session, &node, engine.engine)?;
+    rows_of(document, &bindings, step, limit, engine)
 }
 
 /// The rows after the step `step` of `document` run with `bindings`, at most `limit` of them.
+fn working_rows(start: &Frame, engine: EngineContext<'_>) -> Result<WorkingRows, ErrorView> {
+    engine
+        .engine
+        .working_rows(engine.request, start, WORKING_ROWS, &|| false)?
+        .ok_or_else(|| ErrorView::new("the working rows request stopped"))
+}
+
 fn rows_of(
     document: &Document,
     bindings: &Bindings,
     step: &str,
     limit: usize,
-    questions: QuestionContext<'_>,
+    engine: EngineContext<'_>,
 ) -> Result<RowsView, ErrorView> {
     let step = StepId::new(step).map_err(|error| {
         ErrorView::of(ErrorKind::NoSuchStep, format!("naming the step: {error}"))
     })?;
-    let working = bindings
-        .start
-        .working(WORKING_ROWS)
-        .map_err(ErrorView::from)?;
+    let working = working_rows(&bindings.start, engine)?;
     preview_view(
-        document.preview(&bindings.inputs, &working, &step, limit, questions),
+        document.preview(&bindings.inputs, &working, &step, limit, engine),
         &step,
     )
 }

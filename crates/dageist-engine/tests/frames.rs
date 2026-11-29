@@ -2,10 +2,10 @@
 //! files, and a document run on a scanned table giving the table its last step
 //! gives.
 
-use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
+use dageist_engine::questions::{InProcessEngine, RequestContext};
 use std::path::PathBuf;
 
-use dageist_engine::document::{Document, Inputs};
+use dageist_engine::document::{Document, EngineContext, Inputs};
 use dageist_engine::{FileFormat, Frame};
 
 /// The file `name` of the timing corpus.
@@ -50,7 +50,7 @@ fn a_document_run_on_a_frame_gives_its_last_steps_table_or_nothing_when_a_step_s
         .run_frame(
             &Inputs::new(),
             &documents,
-            QuestionContext::new(&InProcessQuestions, &RequestContext::local()),
+            EngineContext::new(&InProcessEngine, &RequestContext::local()),
         )
         .unwrap();
     let output = report.output().unwrap();
@@ -64,7 +64,7 @@ fn a_document_run_on_a_frame_gives_its_last_steps_table_or_nothing_when_a_step_s
         .run_frame(
             &Inputs::new(),
             &documents,
-            QuestionContext::new(&InProcessQuestions, &RequestContext::local()),
+            EngineContext::new(&InProcessEngine, &RequestContext::local()),
         )
         .unwrap();
     assert!(report.output().is_none());

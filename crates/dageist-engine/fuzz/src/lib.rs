@@ -20,7 +20,8 @@
 
 #![forbid(unsafe_code)]
 
-use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
+use dageist_engine::document::EngineContext;
+use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
 
 pub mod ask;
 pub mod axes;
@@ -32,6 +33,11 @@ pub mod world;
 
 /// Supplies the production editor's in-process questions for one fuzz operation.
 pub fn with_questions<T>(run: impl FnOnce(QuestionContext<'_>) -> T) -> T {
+    with_engine(|context| run(context.questions()))
+}
+
+/// Supplies the in-process engine and request for one fuzz operation.
+pub fn with_engine<T>(run: impl FnOnce(EngineContext<'_>) -> T) -> T {
     let request = RequestContext::local();
-    run(QuestionContext::new(&InProcessQuestions, &request))
+    run(EngineContext::new(&InProcessEngine, &request))
 }

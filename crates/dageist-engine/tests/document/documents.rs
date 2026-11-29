@@ -6,7 +6,8 @@
 //! out by hand from its seven rows and from what Polars documents for each
 //! operation, not read from a run.
 
-use crate::support::{RequestContext, questions};
+use crate::support::{RequestContext, engine_context, native_dtype, working_rows};
+use dageist_engine::Frame;
 use dageist_engine::document::polars_types::from_polars_schema;
 use std::path::PathBuf;
 
@@ -113,10 +114,10 @@ fn storyboard() -> Document {
 
 fn run() -> Report {
     storyboard()
-        .run(
+        .run_frame(
             &inputs(),
-            documents().lazy(),
-            questions(&RequestContext::local()),
+            &Frame::of_lazy(documents().lazy()),
+            engine_context(&RequestContext::local()),
         )
         .expect("the documents have a schema")
 }
@@ -134,7 +135,7 @@ fn schema_of(report: &Report, id: &str) -> Vec<(String, DataType)> {
     match report_of(report, id).outcome() {
         Outcome::Valid { schema, .. } => schema
             .iter()
-            .map(|(name, dtype)| (name.to_string(), dtype.clone()))
+            .map(|field| (field.name().to_owned(), native_dtype(field.dtype())))
             .collect(),
         other => panic!("step {id} is not valid: {other:?}"),
     }
@@ -160,15 +161,15 @@ fn expression_at<'a>(report: &'a Report, id: &str, path: &[Segment]) -> &'a Expr
         .unwrap_or_else(|| panic!("no expression of {id} at {path:?}"))
 }
 
-fn dtype(resolution: &Resolution) -> &DataType {
+fn dtype(resolution: &Resolution) -> DataType {
     match resolution {
-        Resolution::Dtype(dtype) => dtype,
+        Resolution::Dtype(dtype) => native_dtype(dtype),
         other => panic!("not one dtype: {other:?}"),
     }
 }
 
 /// The dtype at the start of `expression`, then after each of its links.
-fn dtypes(expression: &ExpressionDtypes) -> Vec<&DataType> {
+fn dtypes(expression: &ExpressionDtypes) -> Vec<DataType> {
     std::iter::once(expression.start())
         .chain(expression.links())
         .map(dtype)
@@ -204,12 +205,14 @@ fn rows_through(id: &str, limit: usize) -> DataFrame {
     storyboard()
         .rows(
             &inputs(),
-            &documents(),
+            &working_rows(&documents()),
             &StepId::new(id).expect("an id"),
             limit,
-            questions(&RequestContext::local()),
+            engine_context(&RequestContext::local()),
         )
         .expect("the rows")
+        .native()
+        .clone()
 }
 
 fn text_of(frame: &DataFrame, name: &str) -> Vec<String> {
@@ -274,7 +277,11 @@ fn the_sample_rows_are_the_instants_the_calendar_works_out() {
 fn the_corpus_runs_its_steps_on_its_own_rows_and_inputs() {
     let steps = storyboard();
     let report = steps
-        .run_on(&inputs(), &documents(), questions(&RequestContext::local()))
+        .run_on(
+            &inputs(),
+            &working_rows(&documents()),
+            engine_context(&RequestContext::local()),
+        )
         .expect("the documents have a schema");
     assert_eq!(report.steps().len(), 12);
     assert!(
@@ -301,10 +308,10 @@ fn the_corpus_runs_its_steps_on_its_own_rows_and_inputs() {
     let preview = steps
         .preview(
             &inputs(),
-            &documents(),
+            &working_rows(&documents()),
             &StepId::new("pivot").expect("an id"),
             100,
-            questions(&RequestContext::local()),
+            engine_context(&RequestContext::local()),
         )
         .expect("the pivot's rows");
     let names: Vec<_> = preview
@@ -352,7 +359,7 @@ fn each_step_gives_the_columns_and_dtypes_its_operations_document() {
     let source_schema: Vec<_> = report
         .source()
         .iter()
-        .map(|(name, dtype)| (name.to_string(), dtype.clone()))
+        .map(|field| (field.name().to_owned(), native_dtype(field.dtype())))
         .collect();
     assert_eq!(source_schema, source);
     assert_eq!(schema_of(&report, "sort"), source);
@@ -406,24 +413,24 @@ fn a_chain_has_the_dtype_after_every_link() {
     // cum_count counts into u32 and over keeps what it is given.
     assert_eq!(
         dtypes(expression_at(&report, "step_index", &value_of(0))),
-        [&DataType::String, &DataType::UInt32, &DataType::UInt32]
+        [DataType::String, DataType::UInt32, DataType::UInt32]
     );
     // A timestamp stays a timestamp through shift and over.
     assert_eq!(
         dtypes(expression_at(&report, "resolved_at", &value_of(0))),
-        [&datetime(), &datetime(), &datetime()]
+        [datetime(), datetime(), datetime()]
     );
     assert_eq!(
         dtypes(expression_at(&report, "resolved_day", &value_of(0))),
-        [&datetime(), &DataType::Date]
+        [datetime(), DataType::Date]
     );
     // A timestamp minus a timestamp is a duration, whose whole days are Int64.
     assert_eq!(
         dtypes(expression_at(&report, "days_open", &value_of(0))),
         [
-            &datetime(),
-            &DataType::Duration(TimeUnit::Microseconds),
-            &DataType::Int64
+            datetime(),
+            DataType::Duration(TimeUnit::Microseconds),
+            DataType::Int64
         ]
     );
 }
@@ -440,7 +447,7 @@ fn a_condition_has_no_dtype_until_its_then_and_the_dtype_of_its_values_after() {
     // then(row_days), otherwise(0), cum_sum, over: every one is Int64.
     assert_eq!(
         a_days.links().iter().map(dtype).collect::<Vec<_>>(),
-        [&DataType::Int64; 4]
+        vec![DataType::Int64; 4]
     );
 }
 
@@ -457,7 +464,7 @@ fn the_expressions_inside_a_condition_are_resolved_where_they_stand() {
     .concat();
     assert_eq!(
         dtypes(expression_at(&report, "flag", &holiday_test)),
-        [&datetime(), &DataType::Date, &DataType::Boolean]
+        [datetime(), DataType::Date, DataType::Boolean]
     );
     // The connected date is a literal of its own dtype.
     let as_of = [
@@ -467,7 +474,7 @@ fn the_expressions_inside_a_condition_are_resolved_where_they_stand() {
     .concat();
     assert_eq!(
         dtypes(expression_at(&report, "flag", &as_of)),
-        [&DataType::Date]
+        [DataType::Date]
     );
     // The `otherwise` holds another condition, which is text throughout.
     let otherwise = [flag, vec![Segment::Link(1), parameter("statement")]].concat();
@@ -475,7 +482,7 @@ fn the_expressions_inside_a_condition_are_resolved_where_they_stand() {
     assert!(matches!(inner.start(), Resolution::Unfinished));
     assert_eq!(
         inner.links().iter().map(dtype).collect::<Vec<_>>(),
-        [&DataType::String; 2]
+        vec![DataType::String; 2]
     );
 }
 
@@ -488,7 +495,7 @@ fn a_connected_list_starts_an_expression_as_a_literal_of_its_dtype() {
         &[parameter("named_exprs"), Segment::Value(0)],
     );
     // Two dates, then their count, which `len` gives as u32.
-    assert_eq!(dtypes(holidays), [&DataType::Date, &DataType::UInt32]);
+    assert_eq!(dtypes(holidays), [DataType::Date, DataType::UInt32]);
 }
 
 #[test]
@@ -600,8 +607,8 @@ fn cancelled_questions_fail_a_document_run_before_it_returns_a_report() {
     request.cancel();
     let result = storyboard().run_on(
         &dageist_engine::document::Inputs::default(),
-        &documents(),
-        questions(&request),
+        &working_rows(&documents()),
+        engine_context(&request),
     );
     let Err(dageist_engine::document::RunError::Engine(error)) = result else {
         panic!("a cancelled request must fail the document run");

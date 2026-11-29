@@ -5,15 +5,19 @@
 //! refuses is not run by the step document, so [`asked`] asks Polars of it directly, the same
 //! three times.
 
+use std::cell::OnceCell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use dageist_engine::allowed::Representative;
-use dageist_engine::document::polars_types::from_polars_dtype;
-use dageist_engine::document::{
-    Document, Expression, Outcome, Place, Resolution, RowsError, RunCause, RunError, Segment,
-    Start, Value,
+use dageist_engine::document::polars_types::{
+    from_polars_dtype, from_polars_schema, try_to_polars_dtype,
 };
-use dageist_engine_fuzz::with_questions;
+use dageist_engine::document::{
+    Document, Dtype, Expression, Outcome, Place, Resolution, RowsError, RunCause, RunError,
+    Schema as EditorSchema, Segment, Start, Value,
+};
+use dageist_engine::{Frame, WorkingRows};
+use dageist_engine_fuzz::with_engine;
 use polars::prelude::{DataType, Engine, IntoLazy};
 
 use super::ask_polars::{self, Connected};
@@ -72,7 +76,7 @@ pub struct Refusal {
 pub enum Seen {
     /// A single column of this dtype, its name as the tables write it, and
     /// the class it is of.
-    Dtype(DataType, String, Option<Representative>),
+    Dtype(SeenDtype, String, Option<Representative>),
     /// Something the tables say nothing of: a condition that is not finished,
     /// several columns, or an expression from `element`, which has no dtype
     /// outside a pivot.
@@ -80,6 +84,45 @@ pub enum Seen {
     /// Polars refused the expression up to here.
     Refused(String),
 }
+
+/// Structural comparison of reported dtypes, with the exact native dtype retained for
+/// oracle controls that build another frame.
+#[derive(Debug, Clone)]
+pub struct SeenDtype {
+    neutral: Dtype,
+    native: Option<DataType>,
+}
+
+impl SeenDtype {
+    pub fn of_native(dtype: DataType) -> Self {
+        Self {
+            neutral: from_polars_dtype(&dtype),
+            native: Some(dtype),
+        }
+    }
+
+    fn of_report(dtype: &Dtype) -> Self {
+        Self {
+            neutral: dtype.clone(),
+            native: None,
+        }
+    }
+
+    fn for_native_control(&self, recover: impl FnOnce() -> Option<DataType>) -> Option<DataType> {
+        self.native
+            .clone()
+            .or_else(|| try_to_polars_dtype(&self.neutral).ok())
+            .or_else(recover)
+    }
+}
+
+impl PartialEq for SeenDtype {
+    fn eq(&self, other: &Self) -> bool {
+        self.neutral == other.neutral
+    }
+}
+
+impl Eq for SeenDtype {}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SeenExpression {
@@ -125,14 +168,11 @@ fn first_line(text: &str) -> String {
 
 fn seen(resolution: &Resolution) -> Seen {
     match resolution {
-        Resolution::Dtype(dtype) => {
-            let neutral = from_polars_dtype(dtype);
-            Seen::Dtype(
-                dtype.clone(),
-                dageist_engine::allowed::dtype_name(&neutral),
-                Representative::of(&neutral),
-            )
-        }
+        Resolution::Dtype(dtype) => Seen::Dtype(
+            SeenDtype::of_report(dtype),
+            dageist_engine::allowed::dtype_name(dtype),
+            Representative::of(dtype),
+        ),
         Resolution::Several(_) | Resolution::Unfinished | Resolution::NoContext => Seen::Unsaid,
         Resolution::Refused(error) => Seen::Refused(first_line(&error.to_string())),
     }
@@ -281,8 +321,12 @@ fn run_on_engine(document: &Document, frames: &Frames) -> (Observed, bool) {
     let mut observed = Observed::default();
     let rows_inputs = frames.inputs(false);
     let report = catch_unwind(AssertUnwindSafe(|| {
-        with_questions(|questions| {
-            document.run(&rows_inputs, frames.rows.clone().lazy(), questions)
+        with_engine(|context| {
+            document.run_frame(
+                &rows_inputs,
+                &Frame::of_lazy(frames.rows.clone().lazy()),
+                context,
+            )
         })
     }));
     let report = match report {
@@ -331,7 +375,15 @@ fn run_on_engine(document: &Document, frames: &Frames) -> (Observed, bool) {
         (Stage::Empty, frames.inputs(true), &frames.empty),
     ] {
         let collected = catch_unwind(AssertUnwindSafe(|| {
-            with_questions(|questions| document.rows(&inputs, working, &id, 100, questions))
+            with_engine(|context| {
+                document.rows(
+                    &inputs,
+                    &WorkingRows::of_native(working.clone()),
+                    &id,
+                    100,
+                    context,
+                )
+            })
         }));
         let reason = match collected {
             Err(payload) => panic_text(payload.as_ref()),
@@ -340,10 +392,12 @@ fn run_on_engine(document: &Document, frames: &Frames) -> (Observed, bool) {
             Ok(Ok(rows)) => match (stage.clone(), step.schema()) {
                 // The tables count a schema that the rows do not give as a
                 // refusal, for what the schema says is then not what runs.
-                (Stage::Rows, Some(schema)) => match schema_disagrees(schema, &rows) {
-                    Some(reason) => reason,
-                    None => continue,
-                },
+                (Stage::Rows, Some(schema)) => {
+                    match reported_schema_disagrees(schema, rows.native()) {
+                        Some(reason) => reason,
+                        None => continue,
+                    }
+                }
                 _ => continue,
             },
         };
@@ -395,6 +449,35 @@ pub fn schema_disagrees(
     ))
 }
 
+/// The structural dtype comparison at the editor reporting boundary.
+fn reported_schema_disagrees(
+    schema: &EditorSchema,
+    rows: &polars::prelude::DataFrame,
+) -> Option<String> {
+    let ran = from_polars_schema(rows.schema());
+    if schema.len() == ran.len()
+        && schema.iter().zip(ran.iter()).all(|(planned, ran)| {
+            let (planned, ran) = (planned.dtype(), ran.dtype());
+            let class = Representative::of(planned);
+            planned == ran || class.is_some() && class == Representative::of(ran)
+        })
+    {
+        return None;
+    }
+    let names = |schema: &EditorSchema| {
+        schema
+            .iter()
+            .map(|field| dageist_engine::allowed::dtype_name(field.dtype()))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    Some(format!(
+        "{SCHEMA_SAYS} {} and the rows give {}",
+        names(schema),
+        names(&ran)
+    ))
+}
+
 /// Which key column of [`Frames`] `expression` is, when it is only that column:
 /// the column the other side is matched against.
 fn key_column_of(expression: &Expression) -> Option<usize> {
@@ -443,7 +526,11 @@ fn key_expressions<'a>(document: &'a Document, parameter: &str) -> Vec<&'a Expre
 /// refused. A column that no pair makes is of whole numbers. A column that two
 /// keys of different dtypes are paired with has the first's, and the join is said
 /// to conflict.
-fn key_dtypes(case: &Case, first: &Observed) -> (Vec<DataType>, bool) {
+fn key_dtypes(
+    case: &Case,
+    first: &Observed,
+    mut native_key: impl FnMut(&[Segment]) -> Option<DataType>,
+) -> (Vec<DataType>, bool) {
     let document = &case.document;
     let mut found: Vec<Option<DataType>> = Vec::new();
     let mut conflict = false;
@@ -471,7 +558,7 @@ fn key_dtypes(case: &Case, first: &Observed) -> (Vec<DataType>, bool) {
                 .find(|expression| expression.place.path() == wanted)
                 .and_then(|expression| {
                     match expression.links.last().unwrap_or(&expression.start) {
-                        Seen::Dtype(dtype, ..) => Some(dtype.clone()),
+                        Seen::Dtype(dtype, ..) => dtype.for_native_control(|| native_key(&wanted)),
                         _ => None,
                     }
                 });
@@ -628,12 +715,40 @@ pub fn observe_checked(case: &Case) -> Observed {
 }
 
 fn observe_on(case: &Case, tables: Tables, check: bool) -> Observed {
-    let observed = run_on(&case.document, &tables.of(case, &[DataType::Int64]), check);
+    let initial = tables.of(case, &[DataType::Int64]);
+    let observed = run_on(&case.document, &initial, check);
     let is_join = case.document.steps()[0].call().entry().id().as_str() == "LazyFrame.join";
     if !is_join {
         return observed;
     }
-    let (keys, conflict) = key_dtypes(case, &observed);
+    // Reports can hold an opaque dtype, including one nested in a list or array. Recover the
+    // exact native key from the same input's Polars plan only when neither observation nor
+    // structural conversion supplies it. Reuse the plan if several keys need recovery.
+    let native = OnceCell::new();
+    let (keys, conflict) = key_dtypes(case, &observed, |path| {
+        let plan = native.get_or_init(|| {
+            let table = |name: &str| initial.table(name, false);
+            catch_unwind(AssertUnwindSafe(|| {
+                ask_polars::plan(
+                    &case.document.steps()[0],
+                    0,
+                    &initial.rows,
+                    Connected::tables(&table),
+                )
+            }))
+            .ok()
+            .flatten()
+        });
+        let trace = plan
+            .as_ref()?
+            .traces
+            .iter()
+            .find(|trace| trace.place.path() == path)?;
+        match trace.links.last().unwrap_or(&trace.start) {
+            ask_polars::Said::Dtype(dtype, ..) => Some(dtype.clone()),
+            _ => None,
+        }
+    });
     // A key of a dtype that no column can have has no column of the other table to be matched with.
     if keys.iter().any(has_repeated_field_names) {
         return Observed {
@@ -700,13 +815,34 @@ mod tests {
     }
 
     #[test]
+    fn an_opaque_report_key_uses_its_exact_native_dtype_for_the_join_control() {
+        use polars::prelude::UnknownKind;
+
+        let native = DataType::List(Box::new(DataType::Unknown(UnknownKind::Any)));
+        let reported = SeenDtype::of_report(&from_polars_dtype(&native));
+        assert_eq!(
+            reported.for_native_control(|| Some(native.clone())),
+            Some(native.clone())
+        );
+        let asked = SeenDtype::of_native(native.clone());
+        assert_eq!(
+            asked.for_native_control(|| panic!("the oracle already supplied the native dtype")),
+            Some(native),
+        );
+    }
+
+    #[test]
     fn two_answers_that_differ_in_what_polars_refuses_or_in_a_dtype_are_a_drift() {
         let said = Observed {
             refusal: refusal(Stage::Rows, "conversion of 1 failed"),
             expressions: vec![SeenExpression {
                 place: Place::of_step(0, None),
                 start: Seen::Unsaid,
-                links: vec![Seen::Dtype(DataType::Int64, "Int64".to_owned(), None)],
+                links: vec![Seen::Dtype(
+                    SeenDtype::of_native(DataType::Int64),
+                    "Int64".to_owned(),
+                    None,
+                )],
             }],
             ..Observed::default()
         };
@@ -756,7 +892,11 @@ mod tests {
             expressions: vec![SeenExpression {
                 place: Place::of_step(0, None),
                 start: Seen::Unsaid,
-                links: vec![Seen::Dtype(DataType::Int32, "Int32".to_owned(), None)],
+                links: vec![Seen::Dtype(
+                    SeenDtype::of_native(DataType::Int32),
+                    "Int32".to_owned(),
+                    None,
+                )],
             }],
             ..said.clone()
         };

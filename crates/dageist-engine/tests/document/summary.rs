@@ -7,8 +7,8 @@ use dageist_engine::document::Document;
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, document, field, field_then, many, named, questions, step, text,
-    whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, many, named, step,
+    text, whole, working_rows,
 };
 
 fn summary(step_json: Value) -> String {
@@ -234,8 +234,8 @@ fn a_step_report_carries_the_summary_of_its_step() {
     let report = storyboard
         .run_on(
             &crate::documents::inputs(),
-            &crate::documents::documents(),
-            questions(&RequestContext::local()),
+            &working_rows(&crate::documents::documents()),
+            engine_context(&RequestContext::local()),
         )
         .expect("a run");
     for (reported, step) in report.steps().iter().zip(storyboard.steps()) {

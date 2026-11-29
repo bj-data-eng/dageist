@@ -31,7 +31,7 @@ use dageist_engine::allowed::{
 };
 use dageist_engine::catalog::{self, EntryKind, Kind, Setting, Shape as ShapeOf, ValueType};
 use dageist_engine::document::{Call, Change, Expression, Place, Start, Value as Held, ValueKind};
-use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
+use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -840,7 +840,7 @@ fn starts(typed_values: &[Value]) -> Vec<Value> {
 /// Every variant the step editor has to handle, as the view's census test reads it.
 pub(crate) fn census() -> Value {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let typed_values = typed_values(questions);
     json!({
         "starts": starts(&typed_values),

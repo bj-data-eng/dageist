@@ -222,7 +222,11 @@ impl<'a> Case<'a> {
             }
             running && !held.cancelled
         } else {
-            actor.publish(&self.fixture.workspace, held.version.generation, entry);
+            actor.publish(
+                &self.fixture.workspace.lock(),
+                held.version.generation,
+                entry,
+            );
             true
         };
         if self.open
@@ -331,11 +335,8 @@ impl<'a> Case<'a> {
     }
 
     fn check_visible_state(&self, check_rows: bool) -> Check {
-        let editor_request = dageist_engine::questions::RequestContext::local();
-        let questions = dageist_engine::questions::QuestionContext::new(
-            &dageist_engine::questions::InProcessQuestions,
-            &editor_request,
-        );
+        let request = RequestContext::local();
+        let context = EngineContext::new(self.fixture.workspace.engine(), &request);
         let actor = self.fixture.workspace.preparations();
         let key = self.current_key()?;
         {
@@ -395,7 +396,7 @@ impl<'a> Case<'a> {
                 .0;
             let step = StepId::new("step").expect("the target step");
             let preview = input
-                .preview(document, &Inputs::new(), &step, 4, questions)
+                .preview(document, &Inputs::new(), &step, 4, context)
                 .map_err(|error| format!("prepared rows did not read: {error}"))?;
             let expected = self.version.rows().map(|row| vec![Some(row.to_owned())]);
             if preview.rows() != expected.as_slice() {
