@@ -12,6 +12,7 @@ use crate::allowed::table::{
     measured_classes,
 };
 use crate::catalog::{self, Applies, Kind, ParameterDefault};
+use crate::document::polars_types::from_polars_dtype;
 
 /// Each line of a table, read and written again, is the line.
 fn round_trips(text: &'static str, name: &str, read: impl Fn(&str) -> Option<String>) {
@@ -52,8 +53,9 @@ fn the_representative_dtypes_are_named_and_classed_consistently() {
     assert_eq!(names.len(), Representative::ALL.len());
     for dtype in Representative::ALL {
         assert_eq!(Representative::from_name(dtype.name()), Some(dtype));
-        assert_eq!(Representative::of(&dtype.dtype()), Some(dtype), "{dtype}");
-        assert_eq!(dtype_name(&dtype.dtype()), dtype.name());
+        let runtime = from_polars_dtype(&dtype.dtype());
+        assert_eq!(Representative::of(&runtime), Some(dtype), "{dtype}");
+        assert_eq!(dtype_name(&runtime), dtype.name());
     }
 }
 
@@ -222,7 +224,7 @@ fn the_context_table_has_a_line_for_every_entry_that_is_not_a_step_in_every_cont
 fn option_values(entry: &catalog::Entry) -> Vec<(usize, bool, bool)> {
     let classes = Representative::MEASURED
         .into_iter()
-        .filter(|class| crate::document::Dtype::new(class.dtype()).is_ok())
+        .filter(|class| crate::document::DocumentDtype::new(class.example_dtype()).is_ok())
         .count();
     entry
         .parameters()

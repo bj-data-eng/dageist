@@ -4,7 +4,9 @@
 
 use dageist_engine::allowed::{self, Literal, Outer, Representative};
 use dageist_engine::catalog::{Kind, Parameter, ParameterDefault, Shape, ValueType};
-use dageist_engine::document::{Call, Document, Dtype, Expression, Place, Segment, Start, Value};
+use dageist_engine::document::{
+    Call, Document, DocumentDtype, Expression, Place, Segment, Start, Value,
+};
 
 use super::documents::{call_at, entry, field, field_name, hole};
 use super::source::{OTHER, column_of, report};
@@ -23,7 +25,7 @@ pub(super) fn sample(kind: Kind, outer: Outer) -> Value {
         Kind::Choice(words) => {
             Value::Choice((*words.first().expect("a choice has a word")).to_owned())
         }
-        Kind::Dtype => Value::Dtype("Int64".parse::<Dtype>().expect("a dtype")),
+        Kind::Dtype => Value::Dtype("Int64".parse::<DocumentDtype>().expect("a dtype")),
         Kind::Duration => Value::Duration("1d".to_owned()),
         Kind::Pattern => Value::Pattern("a+".to_owned()),
         Kind::TimeZone => Value::TimeZone(Some("UTC".to_owned())),

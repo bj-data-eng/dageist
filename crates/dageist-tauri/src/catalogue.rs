@@ -17,7 +17,7 @@ use dageist_engine::catalog::{
     Applies, Comparison, DefaultValue, Entry, EntryKind, Family, Kind, Laziness, Parameter,
     ParameterDefault, Setting, Shape, ValueType, Words, english, entries,
 };
-use dageist_engine::document::Dtype;
+use dageist_engine::document::DocumentDtype;
 use serde::Serialize;
 
 use crate::sample_table::ErrorView;
@@ -540,7 +540,10 @@ fn catalogue_view(words: &Words) -> Result<CatalogueView, MissingWord> {
                 })
             })
             .collect::<Result<_, MissingWord>>()?,
-        listed_dtypes: Dtype::listed().iter().map(ToString::to_string).collect(),
+        listed_dtypes: DocumentDtype::listed()
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
         comparisons: Comparison::ALL
             .iter()
             .map(|&comparison| {

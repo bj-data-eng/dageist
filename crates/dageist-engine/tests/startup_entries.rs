@@ -15,6 +15,7 @@ use std::path::PathBuf;
 
 use dageist_engine::allowed::Literal;
 use dageist_engine::catalog::{self, Argument, Build};
+use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{Document, Inputs, StepId};
 use dageist_engine::{ParquetTable, SampleSpec, Table, generate_documents};
 use polars::prelude::*;
@@ -225,7 +226,7 @@ fn walking_a_step_that_names_another_table_starts_polars() {
                 .add_table("other", "Other", small_table().lazy())
                 .expect("an input");
             let step = &join.steps()[0];
-            let walk = step.walk(0, small_table().schema(), &inputs);
+            let walk = step.walk(0, &from_polars_schema(small_table().schema()), &inputs);
             assert_eq!(walk.refusal(), None);
             sql_resolves();
         },

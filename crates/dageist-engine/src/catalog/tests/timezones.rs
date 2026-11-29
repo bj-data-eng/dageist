@@ -65,3 +65,34 @@ fn a_time_zone_is_a_name_of_the_database_or_an_offset_and_is_refused_in_the_word
         assert_eq!(error.to_string(), error.reason(), "{text}");
     }
 }
+
+#[test]
+fn every_pinned_database_spelling_is_preserved() {
+    use crate::catalog::{TimeZonePolicy, resolve_time_zone};
+    use polars::prelude::TimeZone;
+
+    for zone in chrono_tz::TZ_VARIANTS {
+        let name = zone.name();
+        let native = TimeZone::opt_try_new(Some(name))
+            .expect(name)
+            .expect("a database zone");
+        let resolved = resolve_time_zone(name, TimeZonePolicy::Validate)
+            .expect(name)
+            .expect("a database zone");
+        assert_eq!(resolved.as_str(), native.to_string());
+        assert_eq!(resolved.as_str(), name);
+        assert!(!resolved.is_unchecked(), "{name}");
+    }
+}
+
+#[test]
+fn timezone_error_equality_uses_the_catalogue_reason() {
+    use crate::catalog::{TimeZonePolicy, resolve_time_zone};
+
+    let first =
+        resolve_time_zone("unknown\n\nfirst", TimeZonePolicy::Validate).expect_err("unknown zone");
+    let second =
+        resolve_time_zone("unknown\n\nsecond", TimeZonePolicy::Validate).expect_err("unknown zone");
+    assert_eq!(first, second);
+    assert_ne!(first.diagnostic(), second.diagnostic());
+}

@@ -1,5 +1,6 @@
 //! A number or text typed in, and the dtype Polars gives it.
 
+use crate::document::polars_types::from_polars_dtype;
 use polars::prelude::{DataFrame, DataType, IntoLazy};
 
 use crate::catalog::{self, Argument, Build};
@@ -61,6 +62,6 @@ impl Literal {
             .collect_schema()
             .ok()?;
         let (_, dtype): (_, &DataType) = schema.iter().next()?;
-        Representative::of(dtype)
+        Representative::of(&from_polars_dtype(dtype))
     }
 }

@@ -1,6 +1,8 @@
 //! What a document's steps can use besides the table they start from: the
 //! values the graph connects to the node.
 
+use crate::document::polars_types::from_polars_dtype;
+use crate::document::polars_types::from_polars_schema;
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -246,14 +248,14 @@ impl Inputs {
                 let kind = match &connected.input {
                     Input::Table(table) => {
                         let schema = LazyFrame::clone(table).collect_schema()?;
-                        InputKind::Table(ColumnDescription::of_schema(&schema))
+                        InputKind::Table(ColumnDescription::of_schema(&from_polars_schema(&schema)))
                     }
                     Input::Value(value) => InputKind::Value {
-                        dtype: dtype_name(value.dtype()),
+                        dtype: dtype_name(&from_polars_dtype(value.dtype())),
                         value: text_of(value.value()),
                     },
                     Input::List(values) => InputKind::List {
-                        dtype: dtype_name(values.dtype()),
+                        dtype: dtype_name(&from_polars_dtype(values.dtype())),
                         values: FirstValues::of_series(values)?,
                     },
                 };
@@ -283,7 +285,7 @@ impl Inputs {
             Input::Table(_) => return None,
         };
         Some(StartLiteral {
-            class: Representative::of(dtype),
+            class: Representative::of(&from_polars_dtype(dtype)),
             shape,
         })
     }

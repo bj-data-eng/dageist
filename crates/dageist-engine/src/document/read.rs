@@ -9,7 +9,7 @@
 use crate::catalog::entry;
 
 use super::VERSION;
-use super::dtype::Dtype;
+use super::dtype::DocumentDtype;
 use super::error::{Cause, Position, ReadError, Refusal, Segment};
 use super::json::{Json, Number};
 use super::model::{Call, Document, Expression, Start, Step, StepId, Value};
@@ -200,7 +200,7 @@ fn read_value(json: &Json) -> Result<Value, Refusal> {
         "choice" => Value::Choice(string("choice", inner)?.to_owned()),
         "dtype" => Value::Dtype(
             string("dtype", inner)?
-                .parse::<Dtype>()
+                .parse::<DocumentDtype>()
                 .map_err(|error| Refusal::new(Cause::Dtype(error)))?,
         ),
         "duration" => Value::Duration(string("duration", inner)?.to_owned()),

@@ -14,6 +14,7 @@ use crate::allowed::{
     rule_forbids_a_key_known_not_elementwise, rule_forbids_a_repeated_pair_of_key_names,
 };
 use crate::catalog;
+use crate::document::polars_types::from_polars_dtype;
 
 use super::oracle::{Seen, see, selected};
 use super::sample::Frames;
@@ -743,7 +744,7 @@ fn a_window_ordered_without_a_partition_gives_what_it_gives_with_one() {
         };
         let polars = polars_window_ordered_by_k(options, mapping);
         assert_eq!(
-            Representative::of(&polars).map(|class| class.to_string()),
+            Representative::of(&from_polars_dtype(&polars)).map(|class| class.to_string()),
             Some(expected.to_owned()),
             "Polars, {chosen:?}"
         );

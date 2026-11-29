@@ -3,7 +3,10 @@
 
 use std::fmt;
 
-use polars::prelude::{DataType, Field, PlSmallStr, TimeUnit, TimeZone};
+use polars::prelude::DataType;
+
+use crate::document::polars_types::try_to_polars_dtype;
+use crate::document::{Dtype, Field, TimeUnit};
 
 /// A scalar dtype that a list or an array holds: the element of a nested class.
 ///
@@ -122,7 +125,7 @@ impl Inner {
 
     /// The scalar dtype of `dtype`, if it is one the tables cover.
     #[must_use]
-    pub fn of(dtype: &DataType) -> Option<Self> {
+    pub fn of(dtype: &Dtype) -> Option<Self> {
         Self::of_class(Representative::of(dtype)?)
     }
 
@@ -362,70 +365,79 @@ impl Representative {
 
     /// The class of `dtype`, if it is one of the representative classes.
     #[must_use]
-    pub fn of(dtype: &DataType) -> Option<Self> {
+    pub fn of(dtype: &Dtype) -> Option<Self> {
         Some(match dtype {
-            DataType::Int8 => Self::Int8,
-            DataType::Int16 => Self::Int16,
-            DataType::Int32 => Self::Int32,
-            DataType::Int64 => Self::Int64,
-            DataType::Int128 => Self::Int128,
-            DataType::UInt8 => Self::UInt8,
-            DataType::UInt16 => Self::UInt16,
-            DataType::UInt32 => Self::UInt32,
-            DataType::UInt64 => Self::UInt64,
-            DataType::UInt128 => Self::UInt128,
-            DataType::Float16 => Self::Float16,
-            DataType::Float32 => Self::Float32,
-            DataType::Float64 => Self::Float64,
-            DataType::String => Self::String,
-            DataType::Boolean => Self::Boolean,
-            DataType::Date => Self::Date,
-            DataType::Time => Self::Time,
-            DataType::Datetime(_, None) => Self::Datetime,
-            DataType::Datetime(_, Some(_)) => Self::DatetimeZoned,
-            DataType::Duration(_) => Self::Duration,
-            DataType::Null => Self::Null,
-            DataType::List(inner) => Self::List(Inner::of(inner)?),
-            DataType::Struct(_) => Self::Struct,
-            DataType::Array(inner, _) => Self::Array(Inner::of(inner)?),
-            DataType::Decimal(..) => Self::Decimal,
-            _ => return None,
+            Dtype::Int8 => Self::Int8,
+            Dtype::Int16 => Self::Int16,
+            Dtype::Int32 => Self::Int32,
+            Dtype::Int64 => Self::Int64,
+            Dtype::Int128 => Self::Int128,
+            Dtype::UInt8 => Self::UInt8,
+            Dtype::UInt16 => Self::UInt16,
+            Dtype::UInt32 => Self::UInt32,
+            Dtype::UInt64 => Self::UInt64,
+            Dtype::UInt128 => Self::UInt128,
+            Dtype::Float16 => Self::Float16,
+            Dtype::Float32 => Self::Float32,
+            Dtype::Float64 => Self::Float64,
+            Dtype::String => Self::String,
+            Dtype::Boolean => Self::Boolean,
+            Dtype::Date => Self::Date,
+            Dtype::Time => Self::Time,
+            Dtype::Datetime(_, None) => Self::Datetime,
+            Dtype::Datetime(_, Some(_)) => Self::DatetimeZoned,
+            Dtype::Duration(_) => Self::Duration,
+            Dtype::Null => Self::Null,
+            Dtype::List(inner) => Self::List(Inner::of(inner)?),
+            Dtype::Struct(_) => Self::Struct,
+            Dtype::Array(inner, _) => Self::Array(Inner::of(inner)?),
+            Dtype::Decimal(..) => Self::Decimal,
+            Dtype::Unclassified { .. } => return None,
         })
     }
 
-    /// The dtype the tables were measured on for this class.
+    /// The example dtype the tables were measured on for this class.
+    #[must_use]
+    pub fn example_dtype(self) -> Dtype {
+        match self {
+            Self::Int8 => Dtype::Int8,
+            Self::Int16 => Dtype::Int16,
+            Self::Int32 => Dtype::Int32,
+            Self::Int64 => Dtype::Int64,
+            Self::Int128 => Dtype::Int128,
+            Self::UInt8 => Dtype::UInt8,
+            Self::UInt16 => Dtype::UInt16,
+            Self::UInt32 => Dtype::UInt32,
+            Self::UInt64 => Dtype::UInt64,
+            Self::UInt128 => Dtype::UInt128,
+            Self::Float16 => Dtype::Float16,
+            Self::Float32 => Dtype::Float32,
+            Self::Float64 => Dtype::Float64,
+            Self::String => Dtype::String,
+            Self::Boolean => Dtype::Boolean,
+            Self::Date => Dtype::Date,
+            Self::Time => Dtype::Time,
+            Self::Datetime => Dtype::Datetime(TimeUnit::Microseconds, None),
+            Self::DatetimeZoned => Dtype::Datetime(TimeUnit::Microseconds, Some("UTC".to_owned())),
+            Self::Duration => Dtype::Duration(TimeUnit::Microseconds),
+            Self::Null => Dtype::Null,
+            Self::Struct => Dtype::Struct(vec![
+                Field::new("x", Dtype::Int64),
+                Field::new("y", Dtype::String),
+            ]),
+            Self::Decimal => Dtype::Decimal(10, 2),
+            Self::List(inner) => Dtype::List(Box::new(inner.class().example_dtype())),
+            Self::Array(inner) => {
+                Dtype::Array(Box::new(inner.class().example_dtype()), MEASURED_WIDTH)
+            }
+        }
+    }
+
+    /// The native fixture the tables were measured on for this class.
     #[must_use]
     pub fn dtype(self) -> DataType {
-        match self {
-            Self::Int8 => DataType::Int8,
-            Self::Int16 => DataType::Int16,
-            Self::Int32 => DataType::Int32,
-            Self::Int64 => DataType::Int64,
-            Self::Int128 => DataType::Int128,
-            Self::UInt8 => DataType::UInt8,
-            Self::UInt16 => DataType::UInt16,
-            Self::UInt32 => DataType::UInt32,
-            Self::UInt64 => DataType::UInt64,
-            Self::UInt128 => DataType::UInt128,
-            Self::Float16 => DataType::Float16,
-            Self::Float32 => DataType::Float32,
-            Self::Float64 => DataType::Float64,
-            Self::String => DataType::String,
-            Self::Boolean => DataType::Boolean,
-            Self::Date => DataType::Date,
-            Self::Time => DataType::Time,
-            Self::Datetime => DataType::Datetime(TimeUnit::Microseconds, None),
-            Self::DatetimeZoned => DataType::Datetime(TimeUnit::Microseconds, Some(TimeZone::UTC)),
-            Self::Duration => DataType::Duration(TimeUnit::Microseconds),
-            Self::Null => DataType::Null,
-            Self::Struct => DataType::Struct(vec![
-                Field::new(PlSmallStr::from_static("x"), DataType::Int64),
-                Field::new(PlSmallStr::from_static("y"), DataType::String),
-            ]),
-            Self::Decimal => DataType::Decimal(10, 2),
-            Self::List(inner) => DataType::List(Box::new(inner.class().dtype())),
-            Self::Array(inner) => DataType::Array(Box::new(inner.class().dtype()), MEASURED_WIDTH),
-        }
+        try_to_polars_dtype(&self.example_dtype())
+            .expect("a measured dtype has an exact Polars representation")
     }
 
     /// The scalar dtype a list or an array of this class holds, if it is one.
@@ -476,24 +488,28 @@ pub(super) const fn unit_name(unit: TimeUnit) -> &'static str {
 /// spelled out and no symbol outside ASCII, such as `Datetime(us, UTC)`,
 /// `Duration(ns)`, `List(Int64)` and `Array(Int64, 2)`.
 #[must_use]
-pub fn dtype_name(dtype: &DataType) -> String {
+pub fn dtype_name(dtype: &Dtype) -> String {
     match dtype {
-        DataType::Datetime(unit, None) => format!("Datetime({})", unit_name(*unit)),
-        DataType::Datetime(unit, Some(zone)) => {
+        Dtype::Datetime(unit, None) => format!("Datetime({})", unit_name(*unit)),
+        Dtype::Datetime(unit, Some(zone)) => {
             format!("Datetime({}, {zone})", unit_name(*unit))
         }
-        DataType::Duration(unit) => format!("Duration({})", unit_name(*unit)),
-        DataType::List(inner) => format!("List({})", dtype_name(inner)),
-        DataType::Array(inner, width) => format!("Array({}, {width})", dtype_name(inner)),
-        DataType::Decimal(precision, scale) => format!("Decimal({precision}, {scale})"),
-        DataType::Struct(fields) => {
+        Dtype::Duration(unit) => format!("Duration({})", unit_name(*unit)),
+        Dtype::List(inner) => format!("List({})", dtype_name(inner)),
+        Dtype::Array(inner, width) => format!("Array({}, {width})", dtype_name(inner)),
+        Dtype::Decimal(precision, scale) => format!("Decimal({precision}, {scale})"),
+        Dtype::Struct(fields) => {
             let fields: Vec<String> = fields
                 .iter()
                 .map(|field| format!("{}: {}", field.name(), dtype_name(field.dtype())))
                 .collect();
             format!("Struct({})", fields.join(", "))
         }
-        other => <&'static str>::from(other).to_owned(),
+        Dtype::Unclassified { name, .. } => name.clone(),
+        scalar => Representative::of(scalar)
+            .expect("an unparameterized runtime dtype has a representative class")
+            .name()
+            .to_owned(),
     }
 }
 
@@ -593,4 +609,48 @@ fn class_of_name(name: &str) -> Option<Representative> {
     Some(Representative::List(Inner::of_class(class_of_name(
         inner,
     )?)?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Representative, dtype_name};
+    use crate::document::{Dtype, Field, TimeUnit};
+
+    #[test]
+    fn display_spelling_does_not_classify_unclassified_dtypes() {
+        let unclassified = Dtype::Unclassified {
+            name: "Int64".to_owned(),
+            display: "Int64".to_owned(),
+        };
+        assert_eq!(dtype_name(&unclassified), "Int64");
+        assert_eq!(Representative::of(&unclassified), None);
+
+        let array = Dtype::Array(Box::new(unclassified), 3);
+        assert_eq!(dtype_name(&array), "Array(Int64, 3)");
+        assert_eq!(Representative::of(&array), None);
+    }
+
+    #[test]
+    fn parameterized_names_preserve_nested_types_and_field_order() {
+        let dtype = Dtype::Struct(vec![
+            Field::new(
+                "zone",
+                Dtype::Datetime(TimeUnit::Milliseconds, Some("Europe/Berlin".to_owned())),
+            ),
+            Field::new(
+                "bins",
+                Dtype::Array(
+                    Box::new(Dtype::List(Box::new(Dtype::Duration(
+                        TimeUnit::Nanoseconds,
+                    )))),
+                    4,
+                ),
+            ),
+            Field::new("total", Dtype::Decimal(12, 4)),
+        ]);
+        assert_eq!(
+            dtype_name(&dtype),
+            "Struct(zone: Datetime(ms, Europe/Berlin), bins: Array(List(Duration(ns)), 4), total: Decimal(12, 4))",
+        );
+    }
 }

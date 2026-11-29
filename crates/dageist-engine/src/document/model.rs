@@ -16,8 +16,9 @@ use crate::catalog::{
     EntryKind, Kind, ValueType, validate_arguments,
 };
 
-use super::dtype::Dtype;
+use super::dtype::DocumentDtype;
 use super::error::{Cause, Place, Position, Refusal, Segment};
+use super::scalar::LiteralValue;
 use super::{MAX_NESTING, write};
 
 /// The identifier of a step: its name in the document, which no other step
@@ -87,7 +88,7 @@ pub enum Value {
     /// One word of a closed set.
     Choice(String),
     /// A dtype.
-    Dtype(Dtype),
+    Dtype(DocumentDtype),
     /// A Polars duration string, such as `1mo`.
     Duration(String),
     /// A regular expression, as typed.
@@ -130,11 +131,22 @@ impl ArgumentValue for Value {
 impl Value {
     /// The scalar argument of a typed literal, for the walk's Polars cast.
     pub(super) fn literal_argument(&self) -> Option<Argument> {
+        Some(match self.literal_value()? {
+            LiteralValue::Integer(value) => Argument::Integer(value),
+            LiteralValue::Float(value) => Argument::Float(value.get()),
+            LiteralValue::String(value) => Argument::String(value),
+            LiteralValue::Boolean(value) => Argument::Flag(Some(value)),
+            LiteralValue::Null => Argument::Flag(None),
+        })
+    }
+
+    fn literal_value(&self) -> Option<LiteralValue> {
         match self {
-            Self::Integer(value) => Some(Argument::Integer(*value)),
-            Self::Float(value) => Some(Argument::Float(*value)),
-            Self::String(text) => Some(Argument::String(text.clone())),
-            Self::Flag(flag) => Some(Argument::Flag(*flag)),
+            Self::Integer(value) => Some(LiteralValue::Integer(*value)),
+            Self::Float(value) => LiteralValue::float(*value).ok(),
+            Self::String(value) => Some(LiteralValue::String(value.clone())),
+            Self::Flag(Some(value)) => Some(LiteralValue::Boolean(*value)),
+            Self::Flag(None) => Some(LiteralValue::Null),
             _ => None,
         }
     }

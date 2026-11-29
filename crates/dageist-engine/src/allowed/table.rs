@@ -6,6 +6,7 @@
 //! any character. The engine embeds the committed files, so answering reads no
 //! data and runs no Polars.
 
+use crate::document::polars_types::from_polars_dtype;
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::LazyLock;
@@ -887,7 +888,10 @@ pub(super) fn restored(
             {
                 text = text
                     .replace(&read.dtype().to_string(), &asked.dtype().to_string())
-                    .replace(&dtype_name(&read.dtype()), &dtype_name(&asked.dtype()));
+                    .replace(
+                        &dtype_name(&from_polars_dtype(&read.dtype())),
+                        &dtype_name(&from_polars_dtype(&asked.dtype())),
+                    );
             }
         }
         return Outcome::Refused(Reason {

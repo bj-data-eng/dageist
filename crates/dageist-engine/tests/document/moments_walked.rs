@@ -6,6 +6,7 @@ use dageist_engine::allowed::{
     After, Context, Ending, Outer, Place as OfferPlace, RefusalSource, Representative, Rule, Shape,
     Stage,
 };
+use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{Document, Inputs, Segment, Walk, WalkedExpression};
 use polars::prelude::{DataFrame, IntoLazy, df};
 use serde_json::{Value, json};
@@ -31,7 +32,7 @@ fn walk_of(function: &str, arguments: Value) -> Walk {
     )]);
     Document::read(&written).expect("a document").steps()[0].walk(
         0,
-        source().schema(),
+        &from_polars_schema(source().schema()),
         &Inputs::new(),
     )
 }
@@ -193,7 +194,11 @@ fn join_keys_walk(left: Vec<Value>, right: Vec<Value>) -> Walk {
             "right_on": many(right),
         }),
     )]);
-    Document::read(&written).expect("a document").steps()[0].walk(0, source().schema(), &inputs)
+    Document::read(&written).expect("a document").steps()[0].walk(
+        0,
+        &from_polars_schema(source().schema()),
+        &inputs,
+    )
 }
 
 #[test]
@@ -359,7 +364,7 @@ fn truncated_in(zone: &str, every: &str) -> Walk {
     )]);
     Document::read(&written).expect("a document").steps()[0].walk(
         0,
-        source().schema(),
+        &from_polars_schema(source().schema()),
         &Inputs::new(),
     )
 }

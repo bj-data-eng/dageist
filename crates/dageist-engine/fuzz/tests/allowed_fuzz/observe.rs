@@ -8,6 +8,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use dageist_engine::allowed::Representative;
+use dageist_engine::document::polars_types::from_polars_dtype;
 use dageist_engine::document::{
     Document, Expression, Outcome, Place, Resolution, RunCause, Segment, Start, Value,
 };
@@ -122,11 +123,14 @@ fn first_line(text: &str) -> String {
 
 fn seen(resolution: &Resolution) -> Seen {
     match resolution {
-        Resolution::Dtype(dtype) => Seen::Dtype(
-            dtype.clone(),
-            dageist_engine::allowed::dtype_name(dtype),
-            Representative::of(dtype),
-        ),
+        Resolution::Dtype(dtype) => {
+            let neutral = from_polars_dtype(dtype);
+            Seen::Dtype(
+                dtype.clone(),
+                dageist_engine::allowed::dtype_name(&neutral),
+                Representative::of(&neutral),
+            )
+        }
         Resolution::Several(_) | Resolution::Unfinished | Resolution::NoContext => Seen::Unsaid,
         Resolution::Refused(error) => Seen::Refused(first_line(&error.to_string())),
     }
@@ -356,9 +360,11 @@ pub fn schema_disagrees(
     rows: &polars::prelude::DataFrame,
 ) -> Option<String> {
     let same = |planned: &DataType, ran: &DataType| {
-        planned == ran
-            || (Representative::of(planned).is_some()
-                && Representative::of(planned) == Representative::of(ran))
+        if planned == ran {
+            return true;
+        }
+        let planned = Representative::of(&from_polars_dtype(planned));
+        planned.is_some() && planned == Representative::of(&from_polars_dtype(ran))
     };
     let ran = rows.schema();
     if schema.len() == ran.len()
@@ -372,7 +378,7 @@ pub fn schema_disagrees(
     let names = |schema: &polars::prelude::Schema| {
         schema
             .iter()
-            .map(|(_, dtype)| dageist_engine::allowed::dtype_name(dtype))
+            .map(|(_, dtype)| dageist_engine::allowed::dtype_name(&from_polars_dtype(dtype)))
             .collect::<Vec<_>>()
             .join(", ")
     };

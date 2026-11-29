@@ -8,6 +8,7 @@
 use dageist_engine::allowed::{
     After, Context, Outer, Place as OfferPlace, RefusalSource, Representative, Rule, Shape,
 };
+use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{Document, Inputs, Outcome, Report, Segment, StepId, Walk};
 use polars::prelude::{DataFrame, DataType, IntoLazy, df};
 use serde_json::{Value, json};
@@ -357,7 +358,7 @@ pub(crate) fn select_walk(expression: Value) -> Walk {
     )]);
     Document::read(&written).expect("a document").steps()[0].walk(
         0,
-        source().schema(),
+        &from_polars_schema(source().schema()),
         &Inputs::new(),
     )
 }
@@ -473,7 +474,11 @@ pub(crate) fn join_walk(key: Value) -> Walk {
             "right_on": many(vec![field("ra")]),
         }),
     )]);
-    Document::read(&written).expect("a document").steps()[0].walk(0, source().schema(), &inputs)
+    Document::read(&written).expect("a document").steps()[0].walk(
+        0,
+        &from_polars_schema(source().schema()),
+        &inputs,
+    )
 }
 
 #[test]

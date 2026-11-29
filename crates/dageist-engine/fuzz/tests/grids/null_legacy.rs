@@ -4,6 +4,7 @@
 //! the step with expression tracing and, when the plan succeeds, collects its first 100 rows.
 
 use dageist_engine::allowed::{RefusalSource, Rule};
+use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{Document, Inputs};
 use dageist_engine_fuzz::ask::{self, Connected};
 use dageist_engine_fuzz::doc::{
@@ -146,7 +147,7 @@ fn judge(trial: &Trial) -> Judged<Outcome> {
     inputs
         .add_table("other", "Other", right)
         .expect("a first input");
-    let walked = step.walk(0, trial.source.schema(), &inputs);
+    let walked = step.walk(0, &from_polars_schema(trial.source.schema()), &inputs);
     let refusal = walked.refusal();
     let rule = refusal.map(|refusal| refusal.refusal().source());
     let outcome = match trial.expected {

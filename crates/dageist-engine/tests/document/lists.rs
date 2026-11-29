@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use dageist_engine::allowed::{After, Inner, Representative};
 use dageist_engine::catalog;
+use dageist_engine::document::polars_types::from_polars_dtype;
 use dageist_engine::document::{
     Document, Inputs, Outcome, Report, Resolution, RunCause, Segment, StepId, StepRows,
 };
@@ -303,7 +304,12 @@ fn the_walk_names_the_classes_of_the_columns_by_the_tables() {
     let classes: BTreeMap<String, Option<Representative>> = frame()
         .schema()
         .iter()
-        .map(|(name, dtype)| (name.to_string(), Representative::of(dtype)))
+        .map(|(name, dtype)| {
+            (
+                name.to_string(),
+                Representative::of(&from_polars_dtype(dtype)),
+            )
+        })
         .collect();
     for class in Representative::ALL
         .into_iter()
@@ -627,7 +633,9 @@ fn arrays_of_other_widths_are_not_met_as_arrays_and_those_of_one_width_are() {
         ),
     ] {
         let (claimed, given) = claimed_and_given(expression);
-        let expected = given.as_ref().and_then(Representative::of);
+        let expected = given
+            .as_ref()
+            .and_then(|dtype| Representative::of(&from_polars_dtype(dtype)));
         if !matches!(expected, Some(Representative::Array(_))) || claimed != expected {
             wrong.push(format!(
                 "{label}: the walk claims {claimed:?}, Polars gives {given:?}"

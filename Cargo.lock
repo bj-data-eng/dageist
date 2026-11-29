@@ -1021,6 +1021,7 @@ dependencies = [
 name = "dageist-engine"
 version = "0.1.0"
 dependencies = [
+ "chrono-tz",
  "polars",
  "polars-core",
  "polars-lazy",

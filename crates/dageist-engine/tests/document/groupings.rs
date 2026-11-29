@@ -1,6 +1,7 @@
 //! A step that groups a table: `group_by`, the calls on the group by that follow it, and the
 //! reasons a chain that does not end as Python's does is refused before Polars is asked.
 
+use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{
     Cause, Document, Outcome, Place, ReadError, Report, Resolution, Segment, StepId,
 };
@@ -342,7 +343,7 @@ fn walk_of(then: Vec<Value>) -> dageist_engine::document::Walk {
     .expect("a document");
     document.steps()[0].walk(
         0,
-        table().schema(),
+        &from_polars_schema(table().schema()),
         &dageist_engine::document::Inputs::new(),
     )
 }

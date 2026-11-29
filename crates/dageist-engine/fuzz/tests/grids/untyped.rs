@@ -7,6 +7,7 @@
 use dageist_engine::allowed::{After, Representative};
 use dageist_engine::catalog::Shape;
 use dageist_engine::document::Inputs;
+use dageist_engine::document::polars_types::{from_polars_dtype, from_polars_schema};
 use dageist_engine_fuzz::axes::{self, Param};
 use dageist_engine_fuzz::doc::{call, chain, column, column_call, many};
 use dageist_engine_fuzz::judge::{Case, Connections};
@@ -175,7 +176,8 @@ fn judge(point: &Point, working: &DataFrame) -> Claim {
         Ok(case) => case,
         Err(reason) => return Claim::Unbuildable(reason),
     };
-    let walk = case.document.steps()[0].walk(0, working.schema(), &Inputs::new());
+    let walk =
+        case.document.steps()[0].walk(0, &from_polars_schema(working.schema()), &Inputs::new());
     let walked = walk
         .expressions()
         .last()
@@ -192,7 +194,7 @@ fn judge(point: &Point, working: &DataFrame) -> Claim {
         .ok()
         .and_then(|schema| {
             let (_, dtype) = schema.iter().next()?;
-            Representative::of(dtype)
+            Representative::of(&from_polars_dtype(dtype))
         });
     match walked {
         None => Claim::Unknown,

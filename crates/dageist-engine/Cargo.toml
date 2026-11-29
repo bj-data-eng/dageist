@@ -12,6 +12,8 @@ publish = false
 workspace = true
 
 [dependencies]
+# The authored timezone resolver uses the same database version as the pinned Polars release.
+chrono-tz = { version = "=0.10.4", default-features = false }
 # Polars is built from the Python Polars release in vendor/polars, with the features
 # that release resolves for this crate; the API generator's release check keeps them equal.
 polars = { path = "../../vendor/polars/crates/polars", default-features = false, features = [

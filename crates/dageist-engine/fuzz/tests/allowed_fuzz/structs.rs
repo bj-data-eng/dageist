@@ -10,6 +10,7 @@
 //! A column that is a struct and names no fields has the struct the tables measured.
 
 use dageist_engine::allowed::{Fields, Inner, Representative};
+use dageist_engine::document::polars_types::from_polars_dtype;
 use polars::prelude::{DataType, Field as PolarsField};
 
 /// The dtype of one field.
@@ -130,7 +131,7 @@ impl Fieldset {
 
     /// The fields as the walk carries them, which it reads from the dtype.
     pub fn as_walked(&self) -> Option<Fields> {
-        Fields::of_dtype(&self.dtype())
+        Fields::of_dtype(&from_polars_dtype(&self.dtype()))
     }
 
     /// The names of the fields, and of the fields of the structs they are, in order.

@@ -10,6 +10,7 @@
 use dageist_engine::allowed::{
     After, Count, Ending, Inner, RefusalSource, Representative, Rule, Shape, Stage,
 };
+use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{Document, Inputs, Segment, Walk, WalkedExpression};
 use polars::prelude::*;
 use serde_json::{Value, json};
@@ -54,7 +55,7 @@ fn inputs() -> Inputs {
 fn walk_of(entry: &str, arguments: Value) -> Walk {
     let document =
         Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");
-    document.steps()[0].walk(0, source().schema(), &inputs())
+    document.steps()[0].walk(0, &from_polars_schema(source().schema()), &inputs())
 }
 
 /// The walk of a select of `items`.

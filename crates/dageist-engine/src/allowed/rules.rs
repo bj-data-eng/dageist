@@ -12,9 +12,9 @@
 
 use std::fmt;
 
-use super::context::{Context, Nested, Outer};
-use polars::prelude::DataType;
+use crate::document::Dtype;
 
+use super::context::{Context, Nested, Outer};
 use super::dtype::{Representative, ResultDtype, dtype_name};
 use super::table::Shape;
 
@@ -406,10 +406,10 @@ impl Rule {
     ///
     /// The tables never run what a rule refuses, and a document is refused before Polars is asked.
     #[must_use]
-    pub(super) fn forbids_receiver(entry: &str, receiver: &DataType) -> Option<(Self, String)> {
+    pub(super) fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<(Self, String)> {
         let said = match (entry, receiver) {
-            ("Expr.arr.min" | "Expr.arr.max" | "Expr.reverse", DataType::Array(element, _))
-                if !(element.is_integer() || element.is_float()) =>
+            ("Expr.arr.min" | "Expr.arr.max" | "Expr.reverse", Dtype::Array(element, _))
+                if !is_integer_or_float(element) =>
             {
                 let what = match entry {
                     "Expr.arr.min" => "has no smallest value for",
@@ -421,7 +421,7 @@ impl Rule {
                     dtype_name(element)
                 )
             }
-            ("Expr.list.mean", DataType::List(element)) if **element == DataType::Float16 => {
+            ("Expr.list.mean", Dtype::List(element)) if **element == Dtype::Float16 => {
                 format!(
                     "Polars has no mean for a list of {}, and panics",
                     dtype_name(element)
@@ -442,12 +442,12 @@ impl Rule {
     pub(super) fn forbids_argument(
         entry: &str,
         parameter: &str,
-        receiver: &DataType,
-        argument: &DataType,
+        receiver: &Dtype,
+        argument: &Dtype,
     ) -> Option<(Self, String)> {
         (entry == "Expr.is_in"
             && parameter == "other"
-            && receiver.nesting_level() == argument.nesting_level())
+            && nesting_level(receiver) == nesting_level(argument))
         .then(|| {
             (
                 Self::IsInTakesAList,
@@ -599,6 +599,35 @@ impl Rule {
             | Self::WrittenNamesAreDistinct => false,
         }
     }
+}
+
+fn is_integer_or_float(dtype: &Dtype) -> bool {
+    // Polars materializes numeric placeholders before returning a projected schema.
+    matches!(
+        dtype,
+        Dtype::Int8
+            | Dtype::Int16
+            | Dtype::Int32
+            | Dtype::Int64
+            | Dtype::Int128
+            | Dtype::UInt8
+            | Dtype::UInt16
+            | Dtype::UInt32
+            | Dtype::UInt64
+            | Dtype::UInt128
+            | Dtype::Float16
+            | Dtype::Float32
+            | Dtype::Float64
+    )
+}
+
+fn nesting_level(mut dtype: &Dtype) -> usize {
+    let mut level = 0;
+    while let Dtype::List(element) | Dtype::Array(element, _) = dtype {
+        level += 1;
+        dtype = element;
+    }
+    level
 }
 
 /// Whether Polars casts a value of the dtype `result` to a `Boolean`, as a `having` does to keep a

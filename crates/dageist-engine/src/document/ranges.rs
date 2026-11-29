@@ -19,6 +19,7 @@ use crate::allowed::Count;
 use crate::catalog::{Argument, Build, Counting, Entry, time_of_day};
 
 use super::model::{Call, Expression, Start, Value};
+use super::polars_types::try_to_polars_dtype;
 
 /// What the arguments of a range or a repeat say of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -121,7 +122,10 @@ fn whole_numbers(call: &Call) -> Made {
         return Made::Refused("step must not be zero".to_owned());
     }
     let dtype = match call.argument("dtype") {
-        Some(Value::Dtype(dtype)) => dtype.as_polars().clone(),
+        Some(Value::Dtype(dtype)) => match try_to_polars_dtype(dtype.as_dtype()) {
+            Ok(dtype) => dtype,
+            Err(error) => return Made::Refused(error.to_string()),
+        },
         _ => DataType::Int64,
     };
     let Some((least, most)) = limits_of(&dtype) else {
@@ -199,7 +203,7 @@ fn plain(value: &Value) -> Option<Argument> {
         Value::String(text) => Argument::String(text.clone()),
         Value::Flag(flag) => Argument::Flag(*flag),
         Value::Choice(word) => Argument::Choice(word.clone()),
-        Value::Dtype(dtype) => Argument::Dtype(dtype.as_polars().clone()),
+        Value::Dtype(dtype) => Argument::Dtype(try_to_polars_dtype(dtype.as_dtype()).ok()?),
         Value::Duration(text) => Argument::Duration(text.clone()),
         Value::TimeZone(zone) => Argument::TimeZone(zone.clone()),
         _ => return None,

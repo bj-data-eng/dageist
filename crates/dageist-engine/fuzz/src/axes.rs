@@ -4,6 +4,8 @@
 
 use dageist_engine::allowed::{self, After, Chosen, Context, Outer, Place, Representative, Shape};
 use dageist_engine::catalog::{self, Applies, Entry, Kind, Parameter, Role, ValueType};
+use dageist_engine::document::DocumentDtype;
+use dageist_engine::document::polars_types::from_polars_dtype;
 use dageist_fuzz::grid::{Choices, Scale};
 use serde_json::Value;
 
@@ -140,7 +142,7 @@ pub fn filler(param: &Parameter, column: Option<&Column>) -> Result<Value, Strin
         Kind::TimeZone => serde_json::json!({ "time_zone": "UTC" }),
         Kind::Dtype => match column {
             Some(column) => doc::dtype(
-                &dageist_engine::document::Dtype::new(column.dtype.clone())
+                &DocumentDtype::new(from_polars_dtype(&column.dtype))
                     .map_err(|error| error.to_string())?
                     .to_string(),
             ),

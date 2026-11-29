@@ -19,6 +19,7 @@
 use std::time::{Duration, Instant};
 
 use dageist_engine::allowed::{RefusalSource, Stage};
+use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{Document, Inputs, ListOrigin, WalkRefusal};
 use dageist_fuzz::grid::{self, Judged};
 use polars::prelude::{DataFrame, IntoLazy, Series};
@@ -381,7 +382,7 @@ fn judge_case(case: &Case, question: &Question) -> Judged<Outcome> {
     let inputs = case.connections.inputs();
     let walk_started = Instant::now();
     let walked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        step.walk(0, case.working.schema(), &inputs)
+        step.walk(0, &from_polars_schema(case.working.schema()), &inputs)
     }));
     let walk_spent = walk_started.elapsed();
     // A refusal the walk does not say Polars gives at the plan, one the tables recorded on rows or

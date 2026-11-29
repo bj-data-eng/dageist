@@ -44,7 +44,10 @@ pub use left_out::{LeftOut, Reason, left_out};
 pub use omitted::{OmittedForm, omitted_forms};
 pub use pattern::{PatternError, check_pattern, groups_dtype};
 pub use starting::{LinkStart, Setting, StepFrame, StepStart, start_link, start_step};
-pub use timezone::{TimeZoneError, check_time_zone};
+pub use timezone::{
+    ResolvedTimeZone, TimeZoneError, TimeZonePolicy, check_time_zone, resolve_time_zone,
+    time_zone_policy,
+};
 pub use words::{SummaryPhrase, SummaryWord, Words, WordsError, english};
 
 /// The identifier of an entry: the Python owner and name, such as

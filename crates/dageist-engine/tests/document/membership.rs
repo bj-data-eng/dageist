@@ -7,6 +7,7 @@
 //! Python Polars 2.2.0 gives for the same call.
 
 use dageist_engine::allowed::RefusalSource;
+use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{Document, Inputs, ListOrigin, Outcome, RunCause, StepId, Walk};
 use polars::prelude::*;
 use serde_json::{Value, json};
@@ -58,7 +59,7 @@ fn walk_of(expression: Value) -> Walk {
     Document::read(&selecting(expression))
         .expect("a document")
         .steps()[0]
-        .walk(0, table().schema(), &inputs())
+        .walk(0, &from_polars_schema(table().schema()), &inputs())
 }
 
 /// The first column of the rows the document gives, as Polars writes them.

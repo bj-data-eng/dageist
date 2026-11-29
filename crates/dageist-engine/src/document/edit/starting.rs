@@ -14,7 +14,7 @@ use crate::catalog::{
     StepStart,
 };
 
-use super::super::dtype::Dtype;
+use super::super::dtype::DocumentDtype;
 use super::super::error::{Cause, Refusal, Segment};
 use super::super::model::{Call, Expression, Start, Value, function};
 use super::error::EditProblem;
@@ -52,7 +52,7 @@ fn value_of(
         Setting::Text(text) => Value::from_literal(&allowed::Literal::String(text.clone()), kind),
         Setting::Word(word) => match kind {
             Kind::Dtype => Value::Dtype(
-                word.parse::<Dtype>()
+                word.parse::<DocumentDtype>()
                     .map_err(|error| Refusal::new(Cause::Dtype(error)))?,
             ),
             Kind::Column => Value::Columns(vec![word.clone()]),

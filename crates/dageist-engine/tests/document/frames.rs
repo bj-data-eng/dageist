@@ -5,6 +5,7 @@
 //! the engine.
 
 use dageist_engine::allowed::{RefusalSource, Stage};
+use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{
     Document, Inputs, Outcome, Report, RowsError, RunCause, StepId, StepRows,
 };
@@ -423,7 +424,7 @@ fn the_step_after_one_that_changes_the_rows_is_given_the_rows_it_kept() {
 /// What the tables say of the one step of `text` on the table, before any row is read.
 fn walked(text: &str) -> dageist_engine::document::Walk {
     let document = Document::read(text).expect("a document");
-    document.steps()[0].walk(0, table().schema(), &Inputs::new())
+    document.steps()[0].walk(0, &from_polars_schema(table().schema()), &Inputs::new())
 }
 
 #[test]

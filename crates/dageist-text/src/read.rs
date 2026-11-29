@@ -7,7 +7,7 @@ use dageist_engine::catalog::{
     self, Applies, Entry, EntryKind, Kind, Parameter, Shape, ValueType, Variadic,
 };
 use dageist_engine::document::{
-    Call, Document, Dtype, Expression, Refusal, Segment, Start, Step, StepId, Value,
+    Call, Document, DocumentDtype, Expression, Refusal, Segment, Start, Step, StepId, Value,
 };
 use dageist_syntax::{
     Argument, ArgumentKind, Chain, Comment, Expr, ExprKind, Link, LiteralValue, Span,
@@ -778,7 +778,7 @@ fn chain_expression(chain: &Chain) -> Result<(Expression, ExpressionSpans), Read
 /// spelling, which Python Polars prints.
 fn read_dtype(written: &Expr) -> Result<Value, ReadError> {
     let spelling = dtype_spelling(written)?;
-    Dtype::from_str(&spelling)
+    DocumentDtype::from_str(&spelling)
         .map(Value::Dtype)
         .map_err(|error| ReadError::new(written.span, Problem::Dtype(error)))
 }

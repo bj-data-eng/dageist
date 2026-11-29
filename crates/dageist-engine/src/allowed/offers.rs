@@ -1,11 +1,11 @@
 //! Which entries may stand at a place, answered from the committed tables
 //! and the named rules.
 
-use std::fmt;
+use std::{cell::OnceCell, fmt};
 
-use polars::prelude::{DataType, TimeUnit, TimeZone};
-
-use crate::catalog::{self, Applies, DurationUse, Entry, Kind};
+use crate::catalog::{self, Applies, DefaultValue, DurationUse, Entry, Kind};
+use crate::document::polars_types::try_to_polars_dtype;
+use crate::document::{Dtype, TimeUnit};
 
 use super::adapt::{Loose, could_be_taken_by_a_number};
 use super::context::{Context, Outer};
@@ -16,7 +16,6 @@ use super::table::{
     Looked, OptionValue, Outcome, Produces, Reason, SENSITIVE, Shape, Stage, Tables, has_a_subject,
     is_method, is_of_nested_dtypes, measured_classes, read_as, restored, subject_of,
 };
-use crate::catalog::DefaultValue;
 
 /// What an expression has so far, where an entry would follow it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -779,8 +778,12 @@ fn on_receiver(
     let line = |parameter: Option<&'static str>, argument: Option<Representative>| {
         // What Polars deprecates is refused before it is asked, in the words of its rule.
         if let (Some(receiver), Some(parameter), Some(argument)) = (receiver, parameter, argument)
-            && let Some((rule, said)) =
-                Rule::forbids_argument(id, parameter, &receiver.dtype(), &argument.dtype())
+            && let Some((rule, said)) = Rule::forbids_argument(
+                id,
+                parameter,
+                &receiver.example_dtype(),
+                &argument.example_dtype(),
+            )
         {
             return Err(Refusal::rule_because(rule, &said));
         }
@@ -1311,7 +1314,7 @@ fn judge(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Result<Al
     }
     // What Polars panics on is refused before it is asked, in words that say what the element lacks.
     if let After::Value { dtype, .. } = place.after
-        && let Some((rule, said)) = Rule::forbids_receiver(id, &dtype.dtype())
+        && let Some((rule, said)) = Rule::forbids_receiver(id, &dtype.example_dtype())
     {
         return Err(Refusal::rule_because(rule, &said));
     }
@@ -1326,7 +1329,7 @@ fn judge(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Result<Al
             .map(|name| (*name, Representative::Int64));
         for (name, argument) in chosen.arguments.iter().copied().chain(numbers) {
             if let Some((rule, said)) =
-                Rule::forbids_argument(id, name, &dtype.dtype(), &argument.dtype())
+                Rule::forbids_argument(id, name, &dtype.example_dtype(), &argument.example_dtype())
             {
                 return Err(Refusal::rule_because(rule, &said));
             }
@@ -1387,37 +1390,49 @@ fn judge(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Result<Al
             return Err(Refusal::rule_because(Rule::PatternIsValid, &said));
         }
     }
-    // A duration Polars does not read is refused in Polars' words, whatever follows it.
-    let unit = chosen.unit.unwrap_or(TimeUnit::Microseconds);
-    let moment = match place.after {
-        After::Value {
-            dtype: Representative::Date,
-            ..
-        } => DataType::Date,
-        After::Value {
-            dtype: Representative::DatetimeZoned,
-            ..
-        } => DataType::Datetime(
-            unit,
-            Some(
-                chosen
-                    .zone
-                    .and_then(|name| catalog::check_time_zone(name).ok().flatten())
-                    .unwrap_or(TimeZone::UTC),
-            ),
-        ),
-        After::Value { .. } => DataType::Datetime(unit, None),
-        _ => catalog::any_moment(),
+    let time_zone_policy = OnceCell::new();
+    let resolve_zone = |text: &str| {
+        catalog::resolve_time_zone(
+            text,
+            *time_zone_policy.get_or_init(catalog::time_zone_policy),
+        )
     };
-    for (_, text, using) in chosen.durations {
-        if let Err(said) = catalog::check_duration(text, *using, &moment) {
-            return Err(Refusal::rule_because(Rule::DurationIsValid, &said));
+    // A duration Polars does not read is refused in Polars' words, whatever follows it.
+    if !chosen.durations.is_empty() {
+        let unit = chosen.unit.unwrap_or(TimeUnit::Microseconds);
+        let moment = match place.after {
+            After::Value {
+                dtype: Representative::Date,
+                ..
+            } => Some(Dtype::Date),
+            After::Value {
+                dtype: Representative::DatetimeZoned,
+                ..
+            } => {
+                let zone = chosen
+                    .zone
+                    .and_then(|name| resolve_zone(name).ok().flatten())
+                    .map_or_else(|| "UTC".to_owned(), |zone| zone.to_string());
+                Some(Dtype::Datetime(unit, Some(zone)))
+            }
+            After::Value { .. } => Some(Dtype::Datetime(unit, None)),
+            _ => None,
+        };
+        let moment = match moment {
+            Some(dtype) => try_to_polars_dtype(&dtype)
+                .map_err(|said| Refusal::rule_because(Rule::DurationIsValid, &said))?,
+            None => catalog::any_moment(),
+        };
+        for (_, text, using) in chosen.durations {
+            if let Err(said) = catalog::check_duration(text, *using, &moment) {
+                return Err(Refusal::rule_because(Rule::DurationIsValid, &said));
+            }
         }
     }
     // A time zone Polars does not read is refused in Polars' words, whatever follows it.
     for (_, zone) in chosen.time_zones {
         if let Some(text) = zone
-            && let Err(said) = catalog::check_time_zone(text)
+            && let Err(said) = resolve_zone(text)
         {
             return Err(Refusal::rule_because(Rule::TimeZoneIsValid, &said));
         }
@@ -1497,7 +1512,7 @@ fn judge(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Result<Al
                 .time_zones
                 .iter()
                 .find_map(|(_, zone)| *zone)
-                .and_then(|text| catalog::check_time_zone(text).ok().flatten());
+                .and_then(|text| resolve_zone(text).ok().flatten());
             result = Some(ResultDtype::from_name(&match zone {
                 Some(zone) => format!("Datetime({unit}, {zone})"),
                 None => format!("Datetime({unit})"),
@@ -1579,17 +1594,17 @@ fn judge(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Result<Al
             let unit = unit_name(chosen.unit.unwrap_or(TimeUnit::Microseconds));
             // Polars reads the empty text as no zone: a moment given it has none where the call
             // takes a zone off, and the zone UTC where the call converts, which takes none.
-            let zoned = |zone: String| ResultDtype::from_name(&format!("Datetime({unit}, {zone})"));
+            let zoned = |zone: &str| ResultDtype::from_name(&format!("Datetime({unit}, {zone})"));
             let unzoned = || ResultDtype::from_name(&format!("Datetime({unit})"));
             result = match chosen
                 .time_zones
                 .iter()
                 .find(|(name, _)| *name == parameter.name())
             {
-                Some((_, Some(text))) => match catalog::check_time_zone(text).ok() {
-                    Some(Some(zone)) => Some(zoned(zone.to_string())),
+                Some((_, Some(text))) => match resolve_zone(text).ok() {
+                    Some(Some(zone)) => Some(zoned(zone.as_str())),
                     Some(None) if parameter.takes_no_time_zone() => Some(unzoned()),
-                    Some(None) => Some(zoned(TimeZone::UTC.to_string())),
+                    Some(None) => Some(zoned("UTC")),
                     None => Some(unzoned()),
                 },
                 Some((_, None)) => Some(unzoned()),
@@ -1956,7 +1971,7 @@ pub fn rule_forbids_arrays_of_other_widths() -> Result<(), Refusal> {
 ///
 /// # Errors
 /// The rule that forbids it, with what the element lacks.
-pub fn rule_forbids_a_receiver(entry: &Entry, receiver: &DataType) -> Result<(), Refusal> {
+pub fn rule_forbids_a_receiver(entry: &Entry, receiver: &Dtype) -> Result<(), Refusal> {
     match Rule::forbids_receiver(entry.id().as_str(), receiver) {
         Some((rule, said)) => Err(Refusal::rule_because(rule, &said)),
         None => Ok(()),
@@ -1975,7 +1990,7 @@ pub fn rule_forbids_a_receiver(entry: &Entry, receiver: &DataType) -> Result<(),
 /// The rule or the recorded refusal, said as the tables would say it of the call.
 pub fn refuse_a_receiver_not_judged(
     entry: &'static Entry,
-    receiver: &DataType,
+    receiver: &Dtype,
 ) -> Result<(), Refusal> {
     let id = entry.id().as_str();
     let depends_on_the_element = SENSITIVE.contains(&id) || is_of_nested_dtypes(id);
@@ -1987,9 +2002,7 @@ pub fn refuse_a_receiver_not_judged(
     };
     let Some(class) = Representative::of(receiver) else {
         // A list or an array of what has no class: of lists, of arrays, of structs.
-        return if depends_on_the_element
-            && matches!(receiver, DataType::List(_) | DataType::Array(..))
-        {
+        return if depends_on_the_element && matches!(receiver, Dtype::List(_) | Dtype::Array(..)) {
             Err(not_measured())
         } else {
             Ok(())
@@ -2015,8 +2028,8 @@ pub fn refuse_a_receiver_not_judged(
 /// The refusal of the rule or of the tables, as the walk would have given it.
 pub fn refuse_a_call_the_tables_refuse_after_lists(
     entry: &'static Entry,
-    receiver: &DataType,
-    arguments: &[(&str, DataType)],
+    receiver: &Dtype,
+    arguments: &[(&str, Dtype)],
 ) -> Result<(), Refusal> {
     // What Polars deprecates, whatever the dtypes are: the nesting of a dtype with no class is known.
     for (name, argument) in arguments {
@@ -2065,14 +2078,14 @@ pub fn refuse_a_call_the_tables_refuse_after_lists(
 /// The rule `element-dtype-is-measured`, with the dtype the method is not measured on.
 pub fn refuse_an_argument_not_judged(
     entry: &'static Entry,
-    argument: &DataType,
+    argument: &Dtype,
 ) -> Result<(), Refusal> {
     let id = entry.id().as_str();
     if !SENSITIVE.contains(&id) {
         return Ok(());
     }
     let unjudged = match Representative::of(argument) {
-        None => matches!(argument, DataType::List(_) | DataType::Array(..)),
+        None => matches!(argument, Dtype::List(_) | Dtype::Array(..)),
         Some(class) => read_as(id, class).is_none(),
     };
     if unjudged {

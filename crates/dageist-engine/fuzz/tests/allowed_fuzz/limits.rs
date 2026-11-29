@@ -37,6 +37,7 @@
 use dageist_engine::allowed::Representative;
 use dageist_engine::allowed::Stage as TableStage;
 use dageist_engine::catalog;
+use dageist_engine::document::polars_types::try_to_polars_dtype;
 use dageist_engine::document::{
     Call, Document, Expression, Place, Segment, Start, Step, StepId, Value,
 };
@@ -2701,7 +2702,7 @@ fn case_without_strict_casts(case: &Case, differences: bool) -> Option<Case> {
             .iter()
             .filter(|given| given.parameter() != if strict { "strict" } else { "return_dtype" })
             .map(|given| (given.parameter(), given.value().clone()))
-            .chain(strict.then(|| ("strict", Value::Flag(Some(false)))))
+            .chain(strict.then_some(("strict", Value::Flag(Some(false)))))
             .collect();
         Call::new(catalog::entry(call.entry().id().as_str())?, given).ok()
     })
@@ -3643,7 +3644,7 @@ fn cast_of_a_literal(
         Value::Flag(None) => Series::new_null(name, 1),
         _ => return None,
     };
-    Some(series.strict_cast(dtype.as_polars()))
+    Some(try_to_polars_dtype(dtype.as_dtype()).and_then(|native| series.strict_cast(&native)))
 }
 
 /// Whether the call is a literal given a dtype that its value does not cast to.
@@ -5536,7 +5537,8 @@ mod tests {
 
     use dageist_engine::allowed::Representative;
     use dageist_engine::catalog;
-    use dageist_engine::document::{Document, Dtype, Step, StepId};
+    use dageist_engine::document::polars_types::from_polars_dtype;
+    use dageist_engine::document::{Document, DocumentDtype, Step, StepId};
 
     use super::super::predict::Traced;
     use super::*;
@@ -5556,7 +5558,8 @@ mod tests {
 
     /// The whole number 1 as a literal of `Int8`.
     fn literal() -> Call {
-        let dtype = Dtype::new(Representative::Int8.dtype()).expect("a dtype");
+        let dtype =
+            DocumentDtype::new(from_polars_dtype(&Representative::Int8.dtype())).expect("a dtype");
         call(
             "polars.lit",
             vec![("value", Value::Integer(1)), ("dtype", Value::Dtype(dtype))],
@@ -6207,7 +6210,8 @@ mod tests {
         }
         // The values of a group that a null text is added to are nulls, which convert: the same
         // reading as a cast's, so the chain the skew follows need not start from a literal.
-        let text_dtype = Dtype::new(Representative::String.dtype()).expect("a dtype");
+        let text_dtype = DocumentDtype::new(from_polars_dtype(&Representative::String.dtype()))
+            .expect("a dtype");
         let null_text = call(
             "polars.lit",
             vec![
@@ -7069,7 +7073,7 @@ mod tests {
 
     /// The number 1 as a moment in UTC, a fill for a shift.
     fn a_fill_in_utc() -> Value {
-        let dtype: Dtype = "Datetime(time_unit='us', time_zone='UTC')"
+        let dtype: DocumentDtype = "Datetime(time_unit='us', time_zone='UTC')"
             .parse()
             .expect("a dtype");
         Value::Expression(chain_of(
@@ -7854,7 +7858,10 @@ mod tests {
             "polars.lit",
             vec![
                 ("value", value),
-                ("dtype", Value::Dtype(Dtype::new(dtype).expect("a dtype"))),
+                (
+                    "dtype",
+                    Value::Dtype(DocumentDtype::new(from_polars_dtype(&dtype)).expect("a dtype")),
+                ),
             ],
         )
     }
@@ -8412,7 +8419,8 @@ mod tests {
 
     /// A null of the dtype Null, which is given as a dtype.
     fn typed_null() -> Call {
-        let dtype = Dtype::new(Representative::Null.dtype()).expect("a dtype");
+        let dtype =
+            DocumentDtype::new(from_polars_dtype(&Representative::Null.dtype())).expect("a dtype");
         call(
             "polars.lit",
             vec![("value", Value::Flag(None)), ("dtype", Value::Dtype(dtype))],
@@ -9571,7 +9579,8 @@ mod tests {
         assert_eq!(refused_for(float(100.0)), vec![]);
         // A float or a text given a dtype is cast to it, and is the number it casts to.
         let typed = |value: Value, representative: Representative| {
-            let dtype = Dtype::new(representative.dtype()).expect("a dtype");
+            let dtype =
+                DocumentDtype::new(from_polars_dtype(&representative.dtype())).expect("a dtype");
             chain(
                 call(
                     "polars.lit",
@@ -10640,7 +10649,7 @@ mod tests {
 
     /// A `cast` to `class`, with the arguments `extra`.
     fn cast_to(class: Representative, extra: Vec<(&str, Value)>) -> Call {
-        let dtype = Dtype::new(class.dtype()).expect("a dtype");
+        let dtype = DocumentDtype::new(from_polars_dtype(&class.dtype())).expect("a dtype");
         let mut given = vec![("dtype", Value::Dtype(dtype))];
         given.extend(extra);
         call("Expr.cast", given)
@@ -11508,7 +11517,8 @@ mod tests {
 
     /// The whole number 1 as a literal of `Time`, which is a time of day.
     fn time_of_day() -> Call {
-        let dtype = Dtype::new(Representative::Time.dtype()).expect("a dtype");
+        let dtype =
+            DocumentDtype::new(from_polars_dtype(&Representative::Time.dtype())).expect("a dtype");
         call(
             "polars.lit",
             vec![("value", Value::Integer(1)), ("dtype", Value::Dtype(dtype))],
@@ -12389,7 +12399,10 @@ mod tests {
                 ("new", Value::Expression(chain(column("k"), &[]))),
                 (
                     "return_dtype",
-                    Value::Dtype(Dtype::new(Representative::UInt8.dtype()).expect("a dtype")),
+                    Value::Dtype(
+                        DocumentDtype::new(from_polars_dtype(&Representative::UInt8.dtype()))
+                            .expect("a dtype"),
+                    ),
                 ),
             ];
             if default {

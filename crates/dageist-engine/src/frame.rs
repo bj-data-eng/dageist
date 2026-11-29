@@ -3,6 +3,7 @@
 //! inputs. A host that works out a graph holds these and binds them to the
 //! inputs of the nodes that read them, without touching Polars itself.
 
+use crate::document::polars_types::from_polars_schema;
 use std::fmt;
 use std::path::Path;
 
@@ -73,7 +74,7 @@ impl Frame {
             .lazy()
             .collect_schema()
             .map_err(|error| EngineError::polars("working out the columns", error))?;
-        Ok(ColumnDescription::of_schema(&schema))
+        Ok(ColumnDescription::of_schema(&from_polars_schema(&schema)))
     }
 
     /// The first `rows` rows of the table, held in memory: the working rows a

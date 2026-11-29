@@ -1,6 +1,7 @@
 //! The rows after a step, written out as text: what a host sends to the view
 //! so that it formats no value of its own.
 
+use crate::document::polars_types::from_polars_schema;
 use polars::prelude::{DataFrame, PolarsError};
 
 use super::columns::ColumnDescription;
@@ -44,7 +45,7 @@ impl Preview {
             rows.push(cells);
         }
         Ok(Self {
-            columns: ColumnDescription::of_schema(frame.schema()),
+            columns: ColumnDescription::of_schema(&from_polars_schema(frame.schema())),
             rows,
         })
     }

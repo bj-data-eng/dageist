@@ -1,13 +1,12 @@
 //! What the tables and the rules say of a struct whose fields the chain does not know, and of a
 //! struct made of the columns of the other table, against Polars' own refusals.
 
-use polars::prelude::{DataType, Field};
-
 use crate::allowed::{
     After, Chosen, Context, Ending, Fields, Input, Nested, Outer, Place, Representative, Shape,
     Verdict, offer,
 };
 use crate::catalog;
+use crate::document::{Dtype, Field};
 
 fn entry(id: &str) -> &'static catalog::Entry {
     catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
@@ -24,9 +23,9 @@ fn after_a_struct() -> Place {
 }
 
 fn xy() -> Fields {
-    Fields::of_dtype(&DataType::Struct(vec![
-        Field::new("x".into(), DataType::Int64),
-        Field::new("y".into(), DataType::String),
+    Fields::of_dtype(&Dtype::Struct(vec![
+        Field::new("x", Dtype::Int64),
+        Field::new("y", Dtype::String),
     ]))
     .expect("a struct")
 }
@@ -128,11 +127,11 @@ fn a_struct_made_of_the_other_tables_columns_may_stand_as_the_key_of_that_table(
     }
 }
 
-fn a_struct_of(fields: &[(&str, DataType)]) -> Fields {
-    Fields::of_dtype(&DataType::Struct(
+fn a_struct_of(fields: &[(&str, Dtype)]) -> Fields {
+    Fields::of_dtype(&Dtype::Struct(
         fields
             .iter()
-            .map(|(name, dtype)| Field::new((*name).into(), dtype.clone()))
+            .map(|(name, dtype)| Field::new(*name, dtype.clone()))
             .collect(),
     ))
     .expect("a struct")
@@ -141,7 +140,7 @@ fn a_struct_of(fields: &[(&str, DataType)]) -> Fields {
 #[test]
 fn a_field_read_of_a_boolean_may_end_a_filters_predicate_and_one_of_a_number_may_not() {
     // The tables measured a read of a number, which a predicate refuses; what is read is the field.
-    let fields = a_struct_of(&[("s", DataType::Boolean), ("n", DataType::Int64)]);
+    let fields = a_struct_of(&[("s", Dtype::Boolean), ("n", Dtype::Int64)]);
     let place = Place::new(
         Context::step(Outer::Filter),
         After::Value {
@@ -173,7 +172,7 @@ fn a_field_read_of_a_boolean_may_end_a_filters_predicate_and_one_of_a_number_may
 
 #[test]
 fn a_field_read_of_a_boolean_may_end_a_conditions_predicate() {
-    let fields = a_struct_of(&[("s", DataType::Boolean)]);
+    let fields = a_struct_of(&[("s", Dtype::Boolean)]);
     let place = Place::new(
         Context::inside(Outer::Select, Nested::ConditionPredicate),
         After::Value {
@@ -304,8 +303,8 @@ fn cannot_tell(verdict: &Verdict) -> String {
 #[test]
 fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
     let fields = xy();
-    let none = Fields::of_dtype(&DataType::Struct(Vec::new())).expect("a struct");
-    let flags = a_struct_of(&[("p", DataType::Boolean), ("q", DataType::Boolean)]);
+    let none = Fields::of_dtype(&Dtype::Struct(Vec::new())).expect("a struct");
+    let flags = a_struct_of(&[("p", Dtype::Boolean), ("q", Dtype::Boolean)]);
     let select = after_a_struct();
     let key = Place::new(
         Context::step(Outer::JoinLeft),
