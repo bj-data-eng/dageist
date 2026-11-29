@@ -2,7 +2,7 @@
 //! needs, and each parameter of it given.
 
 use dageist_engine::allowed::Outer;
-use dageist_engine::catalog::{Applies, Build, StepFrame};
+use dageist_engine::catalog::{Applies, EntryKind, StepFrame};
 use dageist_engine::document::{Document, Place, Segment};
 
 use super::Case;
@@ -102,7 +102,7 @@ fn group_call_cases() -> Vec<Case> {
         let step = step_place(&base);
         // A `having` goes before the call that finishes the grouping, and any other call takes its
         // place.
-        let (document, at) = if matches!(entry.build(), Build::GroupedStep(_)) {
+        let (document, at) = if matches!(entry.kind(), EntryKind::GroupedStep) {
             let made = base
                 .insert_group_call(&step, 0, id)
                 .unwrap_or_else(|error| panic!("{id} is not added: {error}"));

@@ -253,11 +253,14 @@ fn building_a_pivot_directly_starts_polars() {
             let table =
                 df!("i" => [1_i64, 2], "s" => ["a", "b"], "f" => [0.5_f64, 1.5]).expect("a table");
             let pivot = catalog::entry("LazyFrame.pivot").expect("the pivot entry");
-            let Build::Frame(build) = pivot.build() else {
+            let Build::Frame(build) = dageist_engine::catalog::builder(&pivot.id())
+                .expect("catalogue entry has a builder")
+            else {
                 panic!("a pivot builds a frame");
             };
-            let given = pivot
-                .arguments([
+            let given = dageist_engine::catalog::Arguments::for_entry(
+                pivot,
+                [
                     ("on", Argument::Columns(vec!["s".to_owned()])),
                     (
                         "on_columns",
@@ -265,8 +268,9 @@ fn building_a_pivot_directly_starts_polars() {
                     ),
                     ("index", Argument::Columns(vec!["i".to_owned()])),
                     ("values", Argument::Columns(vec!["f".to_owned()])),
-                ])
-                .expect("the arguments fit");
+                ],
+            )
+            .expect("the arguments fit");
             let pivoted = build(table.lazy(), &given).expect("the pivot builds");
             drop(pivoted);
             sql_resolves();

@@ -20,7 +20,7 @@ use crate::catalog::{
     entries,
 };
 
-use super::build::{expression_arg, many, sample};
+use super::build::{builder_for, expression_arg, many, sample};
 
 /// The group of dtypes the catalogue names `key`, which a list or an array is one of.
 fn group(key: &str) -> Dtypes {
@@ -221,11 +221,11 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
     if entry.id().as_str() == "Expr.over" {
         given.push(("partition_by", many(vec![expression_arg(col("s"))])));
     }
-    entry.arguments(given).expect("arguments that fit")
+    Arguments::for_entry(entry, given).expect("arguments that fit")
 }
 
 fn built(entry: &Entry, column: &str, operand: &str) -> Expr {
-    let Build::Expression(build) = entry.build() else {
+    let Build::Expression(build) = builder_for(entry) else {
         panic!("{} is not an expression method", entry.id().as_str());
     };
     build(col(column), &arguments_for(entry, column, operand)).expect("the method builds")

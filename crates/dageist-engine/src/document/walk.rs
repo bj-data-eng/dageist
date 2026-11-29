@@ -811,8 +811,9 @@ fn is_a_number_of_a_dtype(call: &Call) -> bool {
             | D::Float16
             | D::Float32
             | D::Float64
-    ) && catalog::typed_literal(&value.placeholder(), dtype.as_polars())
-        .is_ok_and(|scalar| !scalar.is_null())
+    ) && value.literal_argument().is_some_and(|argument| {
+        catalog::typed_literal(&argument, dtype.as_polars()).is_ok_and(|scalar| !scalar.is_null())
+    })
 }
 
 /// Whether Polars folds the call into a literal, which it names by an alias: a moment, with no
@@ -4358,7 +4359,8 @@ fn cut_number(link: &Call, parameter: &str) -> Option<CutNumber> {
         (None, Value::Integer(number)) => Some(CutNumber::Whole(i128::from(*number))),
         (None, Value::Float(_)) => Some(CutNumber::Fraction),
         (Some(Value::Dtype(dtype)), value) => {
-            let scalar = catalog::typed_literal(&value.placeholder(), dtype.as_polars()).ok()?;
+            let scalar =
+                catalog::typed_literal(&value.literal_argument()?, dtype.as_polars()).ok()?;
             whole_value(scalar.value()).map(CutNumber::Whole)
         }
         _ => None,
@@ -5425,7 +5427,10 @@ fn literal_of(call: &Call) -> Option<Typed> {
             _ => Typed::Other,
         }),
         Some(Value::Dtype(dtype)) => {
-            let Ok(scalar) = catalog::typed_literal(&value.placeholder(), dtype.as_polars()) else {
+            let Some(scalar) = value
+                .literal_argument()
+                .and_then(|argument| catalog::typed_literal(&argument, dtype.as_polars()).ok())
+            else {
                 return Some(Typed::Other);
             };
             Some(match (scalar.dtype(), scalar.value()) {

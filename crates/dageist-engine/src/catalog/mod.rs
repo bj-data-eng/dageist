@@ -13,6 +13,7 @@
 //! language files beside this module, keyed by the same identifiers.
 
 mod arguments;
+mod builders;
 mod comparison;
 mod condition;
 mod counting;
@@ -31,21 +32,20 @@ mod timezone;
 mod words;
 
 pub use arguments::{Argument, Arguments, BuildError, PatternMeans};
+pub(crate) use arguments::{ArgumentPart, ArgumentValue, ArgumentView, validate_arguments};
+pub use builders::Build;
+pub(crate) use builders::{group_keys, time_of_day, typed_literal, written_columns};
 pub use comparison::Comparison;
 pub use condition::Conditional;
 pub use counting::Counting;
 pub use defaults::{DefaultValue, ParameterDefault};
 pub use duration::{DurationError, DurationUse, any_moment, check_duration};
-pub(crate) use entries::{group_keys, time_of_day, typed_literal};
 pub use left_out::{LeftOut, Reason, left_out};
 pub use omitted::{OmittedForm, omitted_forms};
 pub use pattern::{PatternError, check_pattern, groups_dtype};
 pub use starting::{LinkStart, Setting, StepFrame, StepStart, start_link, start_step};
 pub use timezone::{TimeZoneError, check_time_zone};
 pub use words::{SummaryPhrase, SummaryWord, Words, WordsError, english};
-
-use polars::lazy::frame::LazyGroupBy;
-use polars::prelude::{Expr, LazyFrame};
 
 /// The identifier of an entry: the Python owner and name, such as
 /// `Expr.shift`, `Expr.dt.offset_by`, `LazyFrame.filter` or `polars.col`.
@@ -899,46 +899,27 @@ pub enum Laziness {
     NeedsCollect,
 }
 
-/// The function that builds an entry in Polars from its filled-in arguments.
-#[derive(Clone, Copy)]
-pub enum Build {
-    /// Applies an expression method to the expression it follows.
-    Expression(fn(Expr, &Arguments) -> Result<Expr, BuildError>),
-    /// Applies a step to the frame it follows.
-    Frame(fn(LazyFrame, &Arguments) -> Result<LazyFrame, BuildError>),
-    /// Starts a chain of calls on a group by from the frame it follows: `group_by`. The chain is
-    /// finished by one call of [`Build::GroupedEnd`], which gives a lazy frame.
-    Grouping(fn(LazyFrame, &Arguments) -> Result<LazyGroupBy, BuildError>),
-    /// Continues the group by it follows: `having`.
-    GroupedStep(fn(LazyGroupBy, &Arguments) -> Result<LazyGroupBy, BuildError>),
-    /// Finishes the group by it follows, in a lazy frame: `agg`, its shortcuts, `head` and `tail`.
-    GroupedEnd(fn(LazyGroupBy, &Arguments) -> Result<LazyFrame, BuildError>),
-    /// Makes an expression from its arguments alone.
-    Function(fn(&Arguments) -> Result<Expr, BuildError>),
-    /// Starts a condition from its arguments alone: `when`.
-    Condition(fn(&Arguments) -> Result<Conditional, BuildError>),
-    /// Continues the condition it follows: `then`, or a further `when`. The
-    /// link that cannot follow the condition's state is refused.
-    ConditionStep(fn(Conditional, &Arguments) -> Result<Conditional, BuildError>),
-    /// Ends the condition it follows in an expression: `otherwise`. The link
-    /// that cannot follow the condition's state is refused.
-    ConditionEnd(fn(Conditional, &Arguments) -> Result<Expr, BuildError>),
-}
-
-impl std::fmt::Debug for Build {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(match self {
-            Self::Expression(_) => "Build::Expression",
-            Self::Frame(_) => "Build::Frame",
-            Self::Grouping(_) => "Build::Grouping",
-            Self::GroupedStep(_) => "Build::GroupedStep",
-            Self::GroupedEnd(_) => "Build::GroupedEnd",
-            Self::Function(_) => "Build::Function",
-            Self::Condition(_) => "Build::Condition",
-            Self::ConditionStep(_) => "Build::ConditionStep",
-            Self::ConditionEnd(_) => "Build::ConditionEnd",
-        })
-    }
+/// Where a catalogue entry acts in a document.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EntryKind {
+    /// An expression method.
+    Expression,
+    /// A step on a frame.
+    Frame,
+    /// The start of a group-by chain.
+    Grouping,
+    /// A step within a group-by chain.
+    GroupedStep,
+    /// The end of a group-by chain, which gives a frame.
+    GroupedEnd,
+    /// An expression made from the function's arguments.
+    Function,
+    /// The start of a condition chain.
+    Condition,
+    /// A step within a condition chain.
+    ConditionStep,
+    /// The end of a condition chain, which gives an expression.
+    ConditionEnd,
 }
 
 /// One Polars operation the editor can offer.
@@ -949,7 +930,7 @@ pub struct Entry {
     accepts: &'static [Dtypes],
     parameters: &'static [Parameter],
     laziness: Laziness,
-    build: Build,
+    kind: EntryKind,
 }
 
 impl Entry {
@@ -962,12 +943,12 @@ impl Entry {
     /// What the entry is applied to.
     #[must_use]
     pub const fn applies(&self) -> Applies {
-        match self.build {
-            Build::Expression(_) => Applies::Expression,
-            Build::Frame(_) | Build::Grouping(_) => Applies::Frame,
-            Build::GroupedStep(_) | Build::GroupedEnd(_) => Applies::Grouped,
-            Build::Function(_) => Applies::Function,
-            Build::Condition(_) | Build::ConditionStep(_) | Build::ConditionEnd(_) => {
+        match self.kind {
+            EntryKind::Expression => Applies::Expression,
+            EntryKind::Frame | EntryKind::Grouping => Applies::Frame,
+            EntryKind::GroupedStep | EntryKind::GroupedEnd => Applies::Grouped,
+            EntryKind::Function => Applies::Function,
+            EntryKind::Condition | EntryKind::ConditionStep | EntryKind::ConditionEnd => {
                 Applies::Condition
             }
         }
@@ -998,23 +979,10 @@ impl Entry {
         self.laziness
     }
 
-    /// The function that builds the entry in Polars.
+    /// The kind of operation this entry represents.
     #[must_use]
-    pub const fn build(&self) -> Build {
-        self.build
-    }
-
-    /// The expressions a step writes as columns of the table it gives, each
-    /// named as it is written: those of the parameters whose [`Writes`] is
-    /// [`Writes::Columns`], where a pair gives its expression the name of its
-    /// key. An expression that is a bare column reference passes the column on
-    /// and is not written.
-    ///
-    /// # Errors
-    ///
-    /// When `arguments` are not those the entry builds from.
-    pub(crate) fn writes(&self, arguments: &Arguments) -> Result<Vec<Expr>, BuildError> {
-        entries::writes(self, arguments)
+    pub const fn kind(&self) -> EntryKind {
+        self.kind
     }
 }
 
@@ -1031,4 +999,13 @@ pub fn entry(id: &str) -> Option<&'static Entry> {
         .binary_search_by(|entry| entry.id.0.cmp(id))
         .ok()
         .map(|at| &entries::ENTRIES[at])
+}
+
+/// The Polars builder registered for `id`.
+#[must_use]
+pub fn builder(id: &EntryId) -> Option<Build> {
+    builders::BUILDERS
+        .binary_search_by_key(id, |(entry, _)| *entry)
+        .ok()
+        .map(|at| builders::BUILDERS[at].1)
 }

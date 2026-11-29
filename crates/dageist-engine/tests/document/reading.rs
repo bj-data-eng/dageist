@@ -1,9 +1,10 @@
 //! Reading is strict: each thing the reader does not accept is refused, with
 //! the place of it in the document and the reason.
 
-use dageist_engine::catalog::{Applies, BuildError, entry};
+use dageist_engine::catalog::{Applies, Argument, Arguments, BuildError, entry};
 use dageist_engine::document::{
-    Call, Cause, Document, DtypeError, ReadError, Refusal, Segment, SyntaxProblem, Value,
+    Call, Cause, Document, DtypeError, Expression, ReadError, Refusal, Segment, SyntaxProblem,
+    Value,
 };
 use serde_json::{Value as Json, json};
 
@@ -800,6 +801,115 @@ fn a_number_that_is_not_finite_is_refused_where_it_is() {
     assert_eq!(refusal.place().path(), [parameter("value")]);
     assert!(Call::new(lit, [("value", Value::Float(f64::INFINITY))]).is_err());
     assert!(Call::new(lit, [("value", Value::Float(1.5))]).is_ok());
+}
+
+#[test]
+fn structural_argument_errors_precede_nonfinite_values() {
+    let lit = entry("polars.lit").expect("an entry");
+    let refusal = Call::new(
+        lit,
+        [
+            ("value", Value::Float(f64::NAN)),
+            ("extra", Value::Flag(None)),
+            ("dtype", Value::Integer(1)),
+        ],
+    )
+    .expect_err("first structural error");
+    assert!(matches!(
+        refusal.cause(),
+        Cause::Arguments(BuildError::UnknownParameter { parameter }) if parameter == "extra"
+    ));
+    assert_eq!(refusal.place().path(), [parameter("extra")]);
+
+    let arguments =
+        Arguments::for_entry(lit, [("value", Argument::Float(f64::NAN))]).expect("native float");
+    assert!(matches!(arguments.get("value"), Some(Argument::Float(value)) if value.is_nan()));
+}
+
+#[test]
+fn a_repeated_argument_is_checked_for_kind_before_it_is_refused_as_repeated() {
+    let entry = entry("LazyFrame.with_columns").expect("an entry");
+    let valid_pair = || {
+        (
+            Value::Columns(vec!["x".to_owned()]),
+            Value::Expression(Expression::hole()),
+        )
+    };
+    let valid = || Value::Pairs(vec![valid_pair()]);
+    let invalid = || {
+        Value::Pairs(vec![
+            valid_pair(),
+            (Value::Columns(vec!["y".to_owned()]), Value::Integer(1)),
+        ])
+    };
+    assert!(Call::new(entry, [("named_exprs", valid())]).is_ok());
+
+    let refusal =
+        Call::new(entry, [("named_exprs", invalid())]).expect_err("wrong kind in pair value");
+    let assert_wrong_kind = |refusal: &Refusal| {
+        assert!(matches!(
+            refusal.cause(),
+            Cause::Arguments(BuildError::WrongKind {
+                parameter: "named_exprs",
+                expected: "an expression",
+                found: "a whole number",
+            })
+        ));
+    };
+    assert_wrong_kind(&refusal);
+    assert_eq!(
+        refusal.place().path(),
+        [parameter("named_exprs"), Segment::Value(1)]
+    );
+
+    let refusal = Call::new(
+        entry,
+        [("named_exprs", valid()), ("named_exprs", invalid())],
+    )
+    .expect_err("wrong kind before duplicate");
+    assert_wrong_kind(&refusal);
+    assert_eq!(refusal.place().path(), [parameter("named_exprs")]);
+
+    let refusal = Call::new(entry, [("named_exprs", valid()), ("named_exprs", valid())])
+        .expect_err("valid but repeated");
+    assert!(matches!(
+        refusal.cause(),
+        Cause::Arguments(BuildError::Repeated {
+            parameter: "named_exprs"
+        })
+    ));
+    assert_eq!(refusal.place().path(), [parameter("named_exprs")]);
+}
+
+#[test]
+fn field_list_argument_refusals_keep_the_document_path() {
+    for (id, name) in [
+        ("Expr.struct.drop", "names"),
+        ("Expr.struct.field", "more_names"),
+    ] {
+        let entry = entry(id).expect("a field-list entry");
+        let fields = || Value::Many(vec![Value::Field("x".to_owned())]);
+        let invalid = || Value::Many(vec![Value::Integer(1)]);
+        assert!(Call::new(entry, [(name, fields())]).is_ok());
+        for given in [
+            vec![(
+                name,
+                Value::Many(vec![Value::Field("x".to_owned()), Value::Integer(1)]),
+            )],
+            vec![(name, fields()), (name, invalid())],
+        ] {
+            let refusal = Call::new(entry, given).expect_err("wrong kind in field list");
+            assert!(matches!(
+                refusal.cause(),
+                Cause::Arguments(BuildError::WrongKind {
+                    parameter: known,
+                    expected: "a field name",
+                    found: "a whole number",
+                }) if *known == name
+            ));
+            assert_eq!(refusal.place().path(), [parameter(name), Segment::Item(0)]);
+        }
+    }
 }
 
 #[test]

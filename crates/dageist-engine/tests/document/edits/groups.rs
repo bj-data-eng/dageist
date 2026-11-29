@@ -239,7 +239,9 @@ fn every_call_of_a_group_by_is_put_in_and_reads_back_as_the_document_it_made() {
         .filter(|entry| entry.applies() == Applies::Grouped)
     {
         let id = entry.id().as_str();
-        let edited = match entry.build() {
+        let edited = match dageist_engine::catalog::builder(&entry.id())
+            .expect("catalogue entry has a builder")
+        {
             Build::GroupedStep(_) => base.insert_group_call(&step_at(0, "g"), 0, id),
             _ => base.swap_group_call(&finishing, id),
         }

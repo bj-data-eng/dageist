@@ -18,13 +18,13 @@ use crate::allowed::table::{
     Reason, Shape, Stage, measured_classes, subject_of,
 };
 use crate::catalog::{
-    self, Applies, Argument, BuildError, Counting, Entry, Kind, Parameter, ParameterDefault,
-    Shape as ParamShape,
+    self, Applies, Argument, Arguments, BuildError, Counting, Entry, Kind, Parameter,
+    ParameterDefault, Shape as ParamShape,
 };
 
 use super::build::{
-    column, condition_with, element, entry, expression, expressions, flag, function, grouped,
-    integer, method, null_of, one_of, patterns, required_choices, required_values, step,
+    builder_for, column, condition_with, element, entry, expression, expressions, flag, function,
+    grouped, integer, method, null_of, one_of, patterns, required_choices, required_values, step,
 };
 use super::probe::{Plan, measure, outcome};
 use super::sample::Frames;
@@ -958,9 +958,7 @@ fn conditional(predicate: Expr, then: Expr, otherwise: Expr) -> Result<Expr, Bui
     use crate::catalog::Build;
     let build = |id: &str, given: Vec<(&'static str, Argument)>| {
         let entry = entry(id);
-        entry
-            .arguments(given)
-            .map(|arguments| (entry.build(), arguments))
+        Arguments::for_entry(entry, given).map(|arguments| (builder_for(entry), arguments))
     };
     let (when, arguments) = build(
         "polars.when",

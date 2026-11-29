@@ -5,7 +5,7 @@
 //! Links are counted from the first after the start.
 
 use crate::allowed::Place as OfferPlace;
-use crate::catalog::Build;
+use crate::catalog::EntryKind;
 
 use super::super::error::{Place, Position, Segment};
 use super::super::model::{Document, Expression, Start, Value};
@@ -62,7 +62,7 @@ impl Document {
             all.extend(
                 held.links()
                     .iter()
-                    .filter(|link| matches!(link.entry().build(), Build::Expression(_)))
+                    .filter(|link| matches!(link.entry().kind(), EntryKind::Expression))
                     .cloned(),
             );
             Expression::new(Start::Call(start.clone()), all).map_err(Fault::refused)

@@ -5,9 +5,11 @@ use polars::prelude::{
     DataFrame, DataType, IntoLazy, LazyFrame, SortMultipleOptions, col, df, lit,
 };
 
-use crate::catalog::{Applies, Argument, Arguments, Build, BuildError, Family, entries, entry};
+use crate::catalog::{
+    Applies, Argument, Arguments, Build, BuildError, EntryKind, Family, entries, entry,
+};
 
-use super::build::{choice, expression_arg, flag, many, none, pairs, run, schema};
+use super::build::{builder_for, choice, expression_arg, flag, many, none, pairs, run, schema};
 
 /// Three rows, a key with a repeat, and a whole number, a float and a text to aggregate. The
 /// whole numbers hold a null, which the first and the last of a group may skip.
@@ -23,10 +25,7 @@ fn table() -> LazyFrame {
 
 /// The arguments the entry `id` holds for `given`, as a saved step gives them.
 fn arguments(id: &str, given: Vec<(&str, Argument)>) -> Arguments {
-    entry(id)
-        .expect("an entry")
-        .arguments(given)
-        .expect("arguments that fit")
+    Arguments::for_entry(entry(id).expect("an entry"), given).expect("arguments that fit")
 }
 
 /// The table `grouping` makes of `table()`, grouped by `k` in the order the keys first appear,
@@ -37,7 +36,7 @@ fn grouped(
     finishing: &Arguments,
 ) -> Result<LazyFrame, BuildError> {
     crate::startup::ensure();
-    let Build::Grouping(start) = entry("LazyFrame.group_by").expect("an entry").build() else {
+    let Build::Grouping(start) = builder_for(entry("LazyFrame.group_by").expect("an entry")) else {
         panic!("group_by starts a chain");
     };
     let keys = arguments(
@@ -49,12 +48,12 @@ fn grouped(
     );
     let mut group = start(table(), &keys)?;
     for (id, given) in links {
-        let Build::GroupedStep(step) = entry(id).expect("an entry").build() else {
+        let Build::GroupedStep(step) = builder_for(entry(id).expect("an entry")) else {
             panic!("{id} continues a chain");
         };
         group = step(group, given)?;
     }
-    let Build::GroupedEnd(end) = entry(finish).expect("an entry").build() else {
+    let Build::GroupedEnd(end) = builder_for(entry(finish).expect("an entry")) else {
         panic!("{finish} finishes a chain");
     };
     end(group, finishing)
@@ -101,17 +100,17 @@ fn the_calls_of_a_grouping_are_entries_of_their_own_kind_and_family() {
     }
     // `group_by` is a step of the list that starts the chain, and `having` is the one call
     // that continues it.
-    assert!(matches!(
-        entry("LazyFrame.group_by").expect("an entry").build(),
-        Build::Grouping(_)
-    ));
-    assert!(matches!(
-        entry("LazyGroupBy.having").expect("an entry").build(),
-        Build::GroupedStep(_)
-    ));
+    assert_eq!(
+        entry("LazyFrame.group_by").expect("an entry").kind(),
+        EntryKind::Grouping
+    );
+    assert_eq!(
+        entry("LazyGroupBy.having").expect("an entry").kind(),
+        EntryKind::GroupedStep
+    );
     let finishing: Vec<&str> = entries()
         .iter()
-        .filter(|entry| matches!(entry.build(), Build::GroupedEnd(_)))
+        .filter(|entry| entry.kind() == EntryKind::GroupedEnd)
         .map(|entry| entry.id().as_str())
         .collect();
     assert_eq!(
@@ -344,7 +343,7 @@ fn a_quantile_needs_its_share() {
 #[test]
 fn a_key_given_by_name_is_a_column_of_that_name() {
     crate::startup::ensure();
-    let Build::Grouping(start) = entry("LazyFrame.group_by").expect("an entry").build() else {
+    let Build::Grouping(start) = builder_for(entry("LazyFrame.group_by").expect("an entry")) else {
         panic!("group_by starts a chain");
     };
     let keys = arguments(
@@ -357,7 +356,7 @@ fn a_key_given_by_name_is_a_column_of_that_name() {
             )]),
         )],
     );
-    let Build::GroupedEnd(end) = entry("LazyGroupBy.len").expect("an entry").build() else {
+    let Build::GroupedEnd(end) = builder_for(entry("LazyGroupBy.len").expect("an entry")) else {
         panic!("len finishes a chain");
     };
     let frame = run(end(start(table(), &keys).expect("a chain"), &none()).expect("a chain"))

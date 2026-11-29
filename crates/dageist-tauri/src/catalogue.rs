@@ -14,7 +14,7 @@ use std::fmt;
 
 use dageist_engine::allowed::{Literal, Nested, Outer, Position};
 use dageist_engine::catalog::{
-    Applies, Build, Comparison, DefaultValue, Entry, Family, Kind, Laziness, Parameter,
+    Applies, Comparison, DefaultValue, Entry, EntryKind, Family, Kind, Laziness, Parameter,
     ParameterDefault, Setting, Shape, ValueType, Words, english, entries,
 };
 use dageist_engine::document::Dtype;
@@ -507,9 +507,9 @@ fn entry_view(entry: &Entry, words: &Words) -> Result<EntryView, MissingWord> {
     Ok(EntryView {
         id: id.as_str(),
         applies: applies_view(entry.applies()),
-        grouped: match entry.build() {
-            Build::GroupedStep(_) => Some(GroupedView::Having),
-            Build::GroupedEnd(_) => Some(GroupedView::Finishes),
+        grouped: match entry.kind() {
+            EntryKind::GroupedStep => Some(GroupedView::Having),
+            EntryKind::GroupedEnd => Some(GroupedView::Finishes),
             _ => None,
         },
         family: entry.family().key(),

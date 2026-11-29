@@ -3,12 +3,14 @@
 
 use polars::prelude::{DataType, col, lit};
 
-use crate::catalog::{Argument, Arguments, Build, BuildError, entries, entry};
+use crate::catalog::{Argument, Arguments, BuildError, entries, entry};
 
-use super::build::{choice, columns, expression_arg, flag, many, pairs, sample, table_arg, text};
+use super::build::{
+    choice, columns, expression_arg, flag, many, pairs, sample, step, table_arg, text,
+};
 
 fn given(id: &str, arguments: Vec<(&str, Argument)>) -> Result<Arguments, BuildError> {
-    entry(id).expect("an entry").arguments(arguments)
+    Arguments::for_entry(entry(id).expect("an entry"), arguments)
 }
 
 fn on_i() -> Argument {
@@ -34,17 +36,14 @@ fn arguments_that_fit_every_parameter_are_kept_for_building() {
     // A parameter left out takes its default.
     assert!(arguments.get("validate").is_none());
 
-    let Build::Frame(build) = entry("LazyFrame.join").expect("an entry").build() else {
-        panic!("join is a step");
-    };
-    let joined = build(sample(), &arguments).expect("the step builds");
+    let joined = step("LazyFrame.join", sample(), &arguments).expect("the step builds");
     assert_eq!(joined.collect().expect("rows").height(), 3);
 }
 
 #[test]
 fn no_arguments_are_arguments_too() {
     for each in entries() {
-        let arguments = each.arguments([]).expect("nothing to refuse");
+        let arguments = Arguments::for_entry(each, []).expect("nothing to refuse");
         for parameter in each.parameters() {
             assert!(arguments.get(parameter.name()).is_none());
         }
@@ -302,10 +301,9 @@ fn arguments_that_fit_can_still_be_refused_by_building() {
     // The check is of kind and shape. A step that is missing what it needs, or whose list
     // does not match its keys, is for building to report, with Polars' own reasons.
     let arguments = given("LazyFrame.sort", vec![("descending", flag(true))]).expect("fits");
-    let Build::Frame(build) = entry("LazyFrame.sort").expect("an entry").build() else {
-        panic!("sort is a step");
-    };
-    let error = build(sample(), &arguments).err().expect("no keys");
+    let error = step("LazyFrame.sort", sample(), &arguments)
+        .err()
+        .expect("no keys");
     assert!(
         matches!(error, BuildError::Missing { parameter: "by" }),
         "{error}"

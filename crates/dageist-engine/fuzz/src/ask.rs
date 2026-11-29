@@ -19,8 +19,8 @@
 
 use dageist_engine::allowed::{self, Context, Position, Representative};
 use dageist_engine::catalog::{
-    Argument, Arguments, Build, BuildError, Conditional, DefaultValue, DurationUse, Kind,
-    any_moment, check_duration, check_pattern,
+    Argument, Arguments, Build, BuildError, Conditional, DefaultValue, DurationUse, EntryKind,
+    Kind, any_moment, builder, check_duration, check_pattern,
 };
 use dageist_engine::document::{
     Call, Expression, Place, Segment, Start, Step, Value, WalkedExpression,
@@ -493,10 +493,11 @@ impl<'a> Asking<'a> {
     fn step(&mut self, step: &Step, input: LazyFrame) -> Result<LazyFrame, Stop> {
         let call = step.call();
         let arguments = self.arguments(call)?;
-        match call.entry().build() {
-            Build::Frame(build) => self.built(build(input, &arguments)),
+        let entry = call.entry();
+        match (entry.kind(), builder(&entry.id())) {
+            (EntryKind::Frame, Some(Build::Frame(build))) => self.built(build(input, &arguments)),
             // The calls of a group by follow it, the last of which gives the table.
-            Build::Grouping(build) => {
+            (EntryKind::Grouping, Some(Build::Grouping(build))) => {
                 // The keys by position, then those given by name, each named for its key.
                 let mut keys = self.built(arguments.expressions("by"))?;
                 for (name, key) in self.built(arguments.pairs("named_by"))? {
@@ -512,11 +513,14 @@ impl<'a> Asking<'a> {
                 for (at, link) in step.links().iter().enumerate() {
                     self.path.push(Segment::Link(at));
                     let arguments = self.arguments(link)?;
-                    match link.entry().build() {
-                        Build::GroupedStep(build) => {
+                    let entry = link.entry();
+                    match (entry.kind(), builder(&entry.id())) {
+                        (EntryKind::GroupedStep, Some(Build::GroupedStep(build))) => {
                             group = self.built(build(group, &arguments))?
                         }
-                        Build::GroupedEnd(build) => return self.built(build(group, &arguments)),
+                        (EntryKind::GroupedEnd, Some(Build::GroupedEnd(build))) => {
+                            return self.built(build(group, &arguments));
+                        }
                         _ => return self.refused("a call of a group by follows group_by"),
                     }
                     self.path.pop();
@@ -574,7 +578,7 @@ impl<'a> Asking<'a> {
                 return self.built(Err(BuildError::NotAPattern { parameter, error }));
             }
         }
-        self.built(call.entry().arguments(given))
+        self.built(Arguments::for_entry(call.entry(), given))
     }
 
     fn argument(&mut self, value: &Value) -> Result<Argument, Stop> {
@@ -634,9 +638,14 @@ impl<'a> Asking<'a> {
             Start::Call(call) => {
                 self.stands_here(call)?;
                 let arguments = self.arguments(call)?;
-                match call.entry().build() {
-                    Build::Function(build) => Built::Expr(self.built(build(&arguments))?),
-                    Build::Condition(build) => Built::Condition(self.built(build(&arguments))?),
+                let entry = call.entry();
+                match (entry.kind(), builder(&entry.id())) {
+                    (EntryKind::Function, Some(Build::Function(build))) => {
+                        Built::Expr(self.built(build(&arguments))?)
+                    }
+                    (EntryKind::Condition, Some(Build::Condition(build))) => {
+                        Built::Condition(self.built(build(&arguments))?)
+                    }
                     _ => return self.refused("a call that cannot stand here"),
                 }
             }
@@ -670,20 +679,29 @@ impl<'a> Asking<'a> {
                 }
             }
             let arguments = self.arguments(link)?;
-            state = match (link.entry().build(), state) {
-                (Build::Expression(build), Built::Expr(receiver)) => {
+            let entry = link.entry();
+            state = match (entry.kind(), builder(&entry.id()), state) {
+                (EntryKind::Expression, Some(Build::Expression(build)), Built::Expr(receiver)) => {
                     Built::Expr(self.built(build(receiver, &arguments))?)
                 }
-                (Build::Expression(build), Built::Condition(condition)) => {
+                (
+                    EntryKind::Expression,
+                    Some(Build::Expression(build)),
+                    Built::Condition(condition),
+                ) => {
                     let receiver = self.built(condition.into_expr())?;
                     Built::Expr(self.built(build(receiver, &arguments))?)
                 }
-                (Build::ConditionStep(build), Built::Condition(condition)) => {
-                    Built::Condition(self.built(build(condition, &arguments))?)
-                }
-                (Build::ConditionEnd(build), Built::Condition(condition)) => {
-                    Built::Expr(self.built(build(condition, &arguments))?)
-                }
+                (
+                    EntryKind::ConditionStep,
+                    Some(Build::ConditionStep(build)),
+                    Built::Condition(condition),
+                ) => Built::Condition(self.built(build(condition, &arguments))?),
+                (
+                    EntryKind::ConditionEnd,
+                    Some(Build::ConditionEnd(build)),
+                    Built::Condition(condition),
+                ) => Built::Expr(self.built(build(condition, &arguments))?),
                 _ => return self.refused("a call that cannot stand here"),
             };
             self.path.pop();

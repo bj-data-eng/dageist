@@ -207,8 +207,8 @@ fn plain(value: &Value) -> Option<Argument> {
 }
 
 fn built(entry: &'static Entry, given: Vec<(&str, Argument)>) -> Option<Expr> {
-    let arguments = entry.arguments(given).ok()?;
-    match entry.build() {
+    let arguments = crate::catalog::Arguments::for_entry(entry, given).ok()?;
+    match crate::catalog::builder(&entry.id()).expect("catalogue entry has a builder") {
         Build::Function(build) => build(&arguments).ok(),
         _ => None,
     }

@@ -4,7 +4,7 @@
 
 use polars::prelude::{Expr, PlSmallStr, PolarsError, as_struct};
 
-use super::entries::lazily;
+use super::builders::lazily;
 use super::{Argument, Arguments, BuildError};
 
 type Built = Result<Expr, BuildError>;

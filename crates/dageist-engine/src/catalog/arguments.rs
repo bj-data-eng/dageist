@@ -57,25 +57,73 @@ pub enum Argument {
     Many(Vec<Argument>),
 }
 
-impl Argument {
+/// The parts of an argument the parameter metadata can inspect.
+pub(crate) enum ArgumentView<'a, A> {
+    Expression,
+    Columns,
+    Field,
+    Integer,
+    Float,
+    String,
+    Flag,
+    Choice(&'a str),
+    Dtype,
+    Duration,
+    Pattern,
+    TimeZone,
+    Table,
+    Path,
+    Pairs(&'a [(A, A)]),
+    Many(&'a [A]),
+}
+
+impl<A> ArgumentView<'_, A> {
     const fn kind_name(&self) -> &'static str {
         match self {
-            Self::Expression(_) => "an expression",
-            Self::Columns(_) => "column names",
-            Self::Field(_) => "a field name",
-            Self::Integer(_) => "a whole number",
-            Self::Float(_) => "a number",
-            Self::String(_) => "text",
-            Self::Flag(_) => "a flag",
+            Self::Expression => "an expression",
+            Self::Columns => "column names",
+            Self::Field => "a field name",
+            Self::Integer => "a whole number",
+            Self::Float => "a number",
+            Self::String => "text",
+            Self::Flag => "a flag",
             Self::Choice(_) => "a choice",
-            Self::Dtype(_) => "a dtype",
-            Self::Duration(_) => "a duration",
-            Self::Pattern(_) => "a pattern",
-            Self::TimeZone(_) => "a time zone",
-            Self::Table(_) => "a table",
-            Self::Path(_) => "a path",
+            Self::Dtype => "a dtype",
+            Self::Duration => "a duration",
+            Self::Pattern => "a pattern",
+            Self::TimeZone => "a time zone",
+            Self::Table => "a table",
+            Self::Path => "a path",
             Self::Pairs(_) => "pairs",
             Self::Many(_) => "a list",
+        }
+    }
+}
+
+/// An authored or built argument, inspected without copying its leaves.
+pub(crate) trait ArgumentValue: Sized {
+    fn view(&self) -> ArgumentView<'_, Self>;
+}
+
+impl ArgumentValue for Argument {
+    fn view(&self) -> ArgumentView<'_, Self> {
+        match self {
+            Self::Expression(_) => ArgumentView::Expression,
+            Self::Columns(_) => ArgumentView::Columns,
+            Self::Field(_) => ArgumentView::Field,
+            Self::Integer(_) => ArgumentView::Integer,
+            Self::Float(_) => ArgumentView::Float,
+            Self::String(_) => ArgumentView::String,
+            Self::Flag(_) => ArgumentView::Flag,
+            Self::Choice(word) => ArgumentView::Choice(word),
+            Self::Dtype(_) => ArgumentView::Dtype,
+            Self::Duration(_) => ArgumentView::Duration,
+            Self::Pattern(_) => ArgumentView::Pattern,
+            Self::TimeZone(_) => ArgumentView::TimeZone,
+            Self::Table(_) => ArgumentView::Table,
+            Self::Path(_) => ArgumentView::Path,
+            Self::Pairs(pairs) => ArgumentView::Pairs(pairs),
+            Self::Many(items) => ArgumentView::Many(items),
         }
     }
 }
@@ -222,18 +270,50 @@ impl From<PolarsError> for BuildError {
 #[derive(Clone, Default)]
 pub struct Arguments {
     given: BTreeMap<&'static str, Argument>,
+    #[cfg(test)]
+    declared: Option<(super::EntryId, &'static [Parameter])>,
 }
 
 impl Arguments {
+    #[cfg(test)]
+    pub(crate) fn audit_lookups(mut self, entry: &Entry) -> Self {
+        self.declared = Some((entry.id(), entry.parameters()));
+        self
+    }
+
     /// No arguments: every parameter takes its default.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// The arguments for one use of `entry`, by the name of each given parameter.
+    ///
+    /// A parameter of shape many takes a list. One of shape per item takes
+    /// one argument or a list. A choice must be one of the parameter's words.
+    /// The builder checks for missing arguments and what depends on the table.
+    ///
+    /// # Errors
+    ///
+    /// When a name is unknown, a parameter is given twice, or an argument
+    /// does not fit its parameter.
+    pub fn for_entry<'a>(
+        entry: &Entry,
+        given: impl IntoIterator<Item = (&'a str, Argument)>,
+    ) -> Result<Self, BuildError> {
+        let mut arguments = Self::new();
+        for (name, argument) in given {
+            let parameter = validate_argument(entry, name, &argument, |name| {
+                arguments.given.contains_key(name)
+            })?;
+            arguments.given.insert(parameter, argument);
+        }
+        Ok(arguments)
+    }
+
     /// These arguments with `parameter` set to `argument`, unchecked. The
     /// tests of the build functions use it to hand them what
-    /// [`Entry::arguments`] would refuse.
+    /// [`Self::for_entry`] would refuse.
     #[cfg(test)]
     #[must_use]
     pub(super) fn with(mut self, parameter: &'static str, argument: Argument) -> Self {
@@ -244,6 +324,13 @@ impl Arguments {
     /// The argument given for `parameter`, if any.
     #[must_use]
     pub fn get(&self, parameter: &str) -> Option<&Argument> {
+        #[cfg(test)]
+        if let Some((id, declared)) = self.declared {
+            assert!(
+                declared.iter().any(|spec| spec.name() == parameter),
+                "undeclared builder parameter {parameter:?} for {id:?}"
+            );
+        }
         self.given.get(parameter)
     }
 
@@ -256,7 +343,7 @@ impl Arguments {
         BuildError::WrongKind {
             parameter,
             expected,
-            found: found.kind_name(),
+            found: found.view().kind_name(),
         }
     }
 
@@ -537,91 +624,230 @@ const fn expects(kind: Kind) -> &'static str {
     }
 }
 
-/// Whether `argument` is one value of `kind`.
-fn check_kind(parameter: &'static str, kind: Kind, argument: &Argument) -> Result<(), BuildError> {
-    match (kind, argument) {
-        (Kind::Expression(_), Argument::Expression(_))
-        | (Kind::Column, Argument::Columns(_))
-        | (Kind::Field, Argument::Field(_))
-        | (Kind::Value(ValueType::Integer), Argument::Integer(_))
-        | (Kind::Value(ValueType::Float), Argument::Float(_))
-        | (Kind::Value(ValueType::String), Argument::String(_))
-        | (
-            Kind::Value(ValueType::Any),
-            Argument::Integer(_) | Argument::Float(_) | Argument::String(_) | Argument::Flag(_),
-        )
-        | (Kind::Flag, Argument::Flag(_))
-        | (Kind::Dtype, Argument::Dtype(_))
-        | (Kind::Duration, Argument::Duration(_))
-        | (Kind::Pattern, Argument::Pattern(_))
-        | (Kind::TimeZone, Argument::TimeZone(_))
-        | (Kind::Table, Argument::Table(_))
-        | (Kind::Path, Argument::Path(_)) => Ok(()),
-        (Kind::Choice(words), Argument::Choice(word)) => {
-            if words.contains(&word.as_str()) {
-                Ok(())
-            } else {
-                Err(BuildError::UnknownChoice {
-                    parameter,
-                    word: word.clone(),
-                })
+/// A part of the way from a parameter to a refused argument.
+pub(crate) enum ArgumentPart {
+    Item(usize),
+    Key(usize),
+    Value(usize),
+}
+
+enum InvalidArgument {
+    UnknownParameter(String),
+    Repeated {
+        parameter: &'static str,
+    },
+    WrongKind {
+        parameter: &'static str,
+        expected: &'static str,
+        found: &'static str,
+    },
+    UnknownChoice {
+        parameter: &'static str,
+        word: String,
+    },
+}
+
+/// The reason a given argument does not fit, with the place inside it.
+pub(crate) struct ArgumentError {
+    reason: InvalidArgument,
+    parts: Vec<ArgumentPart>,
+}
+
+impl ArgumentError {
+    const fn new(reason: InvalidArgument) -> Self {
+        Self {
+            reason,
+            parts: Vec::new(),
+        }
+    }
+
+    fn wrong<A>(
+        parameter: &'static str,
+        expected: &'static str,
+        found: &ArgumentView<'_, A>,
+    ) -> Self {
+        Self::new(InvalidArgument::WrongKind {
+            parameter,
+            expected,
+            found: found.kind_name(),
+        })
+    }
+
+    pub(crate) fn parameter(&self) -> &str {
+        match &self.reason {
+            InvalidArgument::UnknownParameter(name) => name,
+            InvalidArgument::Repeated { parameter }
+            | InvalidArgument::WrongKind { parameter, .. }
+            | InvalidArgument::UnknownChoice { parameter, .. } => parameter,
+        }
+    }
+
+    pub(crate) fn parts(&self) -> impl Iterator<Item = &ArgumentPart> {
+        self.parts.iter().rev()
+    }
+
+    fn under(mut self, part: ArgumentPart) -> Self {
+        self.parts.push(part);
+        self
+    }
+}
+
+impl From<ArgumentError> for BuildError {
+    fn from(error: ArgumentError) -> Self {
+        match error.reason {
+            InvalidArgument::UnknownParameter(parameter) => Self::UnknownParameter { parameter },
+            InvalidArgument::Repeated { parameter } => Self::Repeated { parameter },
+            InvalidArgument::WrongKind {
+                parameter,
+                expected,
+                found,
+            } => Self::WrongKind {
+                parameter,
+                expected,
+                found,
+            },
+            InvalidArgument::UnknownChoice { parameter, word } => {
+                Self::UnknownChoice { parameter, word }
             }
         }
-        (Kind::Pairs(key, value), Argument::Pairs(pairs)) => pairs.iter().try_for_each(|(k, v)| {
-            check_kind(parameter, *key, k)?;
-            check_kind(parameter, *value, v)
-        }),
-        (kind, other) => Err(Arguments::wrong(parameter, expects(kind), other)),
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CheckPurpose {
+    Admission,
+    DocumentPlace,
+}
+
+/// Whether `argument` is one value of `kind`.
+fn check_kind<A: ArgumentValue>(
+    parameter: &'static str,
+    kind: Kind,
+    argument: ArgumentView<'_, A>,
+    purpose: CheckPurpose,
+) -> Result<(), ArgumentError> {
+    use ArgumentView as V;
+
+    match (kind, argument) {
+        (Kind::Expression(_), V::Expression)
+        | (Kind::Column, V::Columns)
+        | (Kind::Value(ValueType::Integer), V::Integer)
+        | (Kind::Value(ValueType::Float), V::Float)
+        | (Kind::Value(ValueType::String), V::String)
+        | (Kind::Value(ValueType::Any), V::Integer | V::Float | V::String | V::Flag)
+        | (Kind::Flag, V::Flag)
+        | (Kind::Dtype, V::Dtype)
+        | (Kind::Duration, V::Duration)
+        | (Kind::Pattern, V::Pattern)
+        | (Kind::TimeZone, V::TimeZone)
+        | (Kind::Table, V::Table)
+        | (Kind::Path, V::Path) => Ok(()),
+        // The document's historical error path treats field names as mismatches.
+        (Kind::Field, V::Field) if purpose == CheckPurpose::Admission => Ok(()),
+        (Kind::Choice(words), V::Choice(word)) if words.contains(&word) => Ok(()),
+        (Kind::Choice(_), V::Choice(word)) => {
+            Err(ArgumentError::new(InvalidArgument::UnknownChoice {
+                parameter,
+                word: word.to_owned(),
+            }))
+        }
+        (Kind::Pairs(key, value), V::Pairs(pairs)) => {
+            for (at, (first, second)) in pairs.iter().enumerate() {
+                check_kind(parameter, *key, first.view(), purpose)
+                    .map_err(|error| error.under(ArgumentPart::Key(at)))?;
+                check_kind(parameter, *value, second.view(), purpose)
+                    .map_err(|error| error.under(ArgumentPart::Value(at)))?;
+            }
+            Ok(())
+        }
+        (kind, other) => Err(ArgumentError::wrong(parameter, expects(kind), &other)),
     }
 }
 
 /// Whether `argument` is what `parameter` holds: its kind, in its shape.
-fn check(parameter: &Parameter, argument: &Argument) -> Result<(), BuildError> {
+fn check<A: ArgumentValue>(
+    parameter: &Parameter,
+    argument: &A,
+    purpose: CheckPurpose,
+) -> Result<(), ArgumentError> {
     let (name, kind) = (parameter.name(), parameter.kind());
-    match (parameter.shape(), argument) {
-        (Shape::Many | Shape::PerItem(_), Argument::Many(items)) => items
-            .iter()
-            .try_for_each(|item| check_kind(name, kind, item)),
-        (Shape::Many, other) => Err(Arguments::wrong(name, "a list", other)),
-        (Shape::One | Shape::PerItem(_), one) => check_kind(name, kind, one),
+    match (parameter.shape(), argument.view()) {
+        (Shape::Many | Shape::PerItem(_), ArgumentView::Many(items)) => {
+            for (at, item) in items.iter().enumerate() {
+                check_kind(name, kind, item.view(), purpose)
+                    .map_err(|error| error.under(ArgumentPart::Item(at)))?;
+            }
+            Ok(())
+        }
+        (Shape::Many, other) if purpose == CheckPurpose::Admission => {
+            Err(ArgumentError::wrong(name, "a list", &other))
+        }
+        (Shape::One | Shape::PerItem(_) | Shape::Many, one) => check_kind(name, kind, one, purpose),
     }
 }
 
-impl Entry {
-    /// The arguments for one use of the entry, each given by the name of the
-    /// parameter it is for.
-    ///
-    /// Each argument must be of its parameter's kind, in its shape: a
-    /// parameter of shape many takes a list, and one of shape per item takes
-    /// one argument or a list. Where a kind holds words, the word must be one
-    /// of them. What cannot be known without a table is not checked: the
-    /// dtypes an expression may have, whether a column exists, and how many
-    /// items a per-item list has. Building the entry reports those.
-    ///
-    /// # Errors
-    ///
-    /// When a name is not a parameter of the entry, a parameter is given
-    /// twice, or an argument does not fit its parameter.
-    pub fn arguments<'a>(
-        &self,
-        given: impl IntoIterator<Item = (&'a str, Argument)>,
-    ) -> Result<Arguments, BuildError> {
-        let mut arguments = Arguments::new();
-        for (name, argument) in given {
-            let parameter = self
-                .parameters
-                .iter()
-                .find(|parameter| parameter.name() == name)
-                .ok_or_else(|| BuildError::UnknownParameter {
-                    parameter: name.to_owned(),
-                })?;
-            check(parameter, &argument)?;
-            if arguments.given.insert(parameter.name(), argument).is_some() {
-                return Err(BuildError::Repeated {
-                    parameter: parameter.name(),
-                });
-            }
-        }
-        Ok(arguments)
+fn validate_argument(
+    entry: &Entry,
+    name: &str,
+    argument: &impl ArgumentValue,
+    seen: impl FnOnce(&'static str) -> bool,
+) -> Result<&'static str, ArgumentError> {
+    let parameter = entry
+        .parameters()
+        .iter()
+        .find(|parameter| parameter.name() == name)
+        .ok_or_else(|| ArgumentError::new(InvalidArgument::UnknownParameter(name.to_owned())))?;
+    check(parameter, argument, CheckPurpose::Admission)?;
+    let name = parameter.name();
+    if seen(name) {
+        return Err(ArgumentError::new(InvalidArgument::Repeated {
+            parameter: name,
+        }));
     }
+    Ok(name)
+}
+
+/// Check authored arguments in order. Omitted parameters keep their defaults,
+/// even when a later stage needs a value for them.
+pub(crate) fn validate_arguments(
+    entry: &Entry,
+    given: &[(&str, impl ArgumentValue)],
+) -> Result<(), ArgumentError> {
+    for (at, (name, argument)) in given.iter().enumerate() {
+        validate_argument(entry, name, argument, |name| {
+            given[..at].iter().any(|(prior, _)| *prior == name)
+        })
+        .map_err(|mut error| {
+            error.parts = document_parts(entry, given, &error);
+            error
+        })?;
+    }
+    Ok(())
+}
+
+/// The document locates shape and choice refusals against the first argument
+/// for the parameter, including when a later occurrence caused the refusal.
+fn document_parts<A: ArgumentValue>(
+    entry: &Entry,
+    given: &[(&str, A)],
+    error: &ArgumentError,
+) -> Vec<ArgumentPart> {
+    if !matches!(
+        error.reason,
+        InvalidArgument::WrongKind { .. } | InvalidArgument::UnknownChoice { .. }
+    ) {
+        return Vec::new();
+    }
+    let name = error.parameter();
+    let parameter = entry
+        .parameters()
+        .iter()
+        .find(|parameter| parameter.name() == name);
+    let first = given.iter().find(|(given_name, _)| *given_name == name);
+    parameter
+        .zip(first)
+        .and_then(|(parameter, (_, argument))| {
+            check(parameter, argument, CheckPurpose::DocumentPlace).err()
+        })
+        .map_or_else(Vec::new, |error| error.parts)
 }

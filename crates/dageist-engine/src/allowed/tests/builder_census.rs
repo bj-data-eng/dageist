@@ -1,0 +1,315 @@
+//! Exercises the typed dispatchers with an argument map that audits each name they read.
+
+use std::collections::BTreeSet;
+
+use polars::lazy::frame::LazyGroupBy;
+use polars::prelude::{DataType, IntoLazy, TimeUnit, lit, when};
+
+use crate::allowed::dtype::{Inner, Representative};
+use crate::catalog::{
+    self, Argument, Arguments, Build, BuildError, Conditional, Dtypes, Entry, EntryId, Kind,
+    Parameter, ParameterDefault, Role, Shape, ValueType,
+};
+
+use super::build::{PATTERN, builder_for, column, expression, expressions, flag, integer};
+use super::sample::{Frames, series};
+
+type Given = Vec<(&'static str, Argument)>;
+
+fn representative(dtypes: &[Dtypes]) -> Representative {
+    match dtypes.first().copied().unwrap_or(Dtypes::Any) {
+        Dtypes::Any | Dtypes::Numeric | Dtypes::Integer => Representative::Int64,
+        Dtypes::Temporal | Dtypes::Datetime => Representative::Datetime,
+        Dtypes::Date => Representative::Date,
+        Dtypes::Time => Representative::Time,
+        Dtypes::Duration => Representative::Duration,
+        Dtypes::String => Representative::String,
+        Dtypes::Boolean => Representative::Boolean,
+        Dtypes::List => Representative::List(Inner::Int64),
+        Dtypes::Array => Representative::Array(Inner::Int64),
+        Dtypes::Struct => Representative::Struct,
+    }
+}
+
+fn specimen(entry: &Entry, name: &str, kind: Kind, frames: &Frames) -> Argument {
+    let id = entry.id().as_str();
+    match kind {
+        Kind::Expression(dtypes) => expression(match (id, name) {
+            (_, "predicates") => flag(true),
+            (_, "partition_by" | "by" | "order_by" | "more_by")
+                if !id.starts_with("Expr.str.") && !id.starts_with("Expr.dt.") =>
+            {
+                column("k")
+            }
+            (_, "year") => integer(2024),
+            (_, "month" | "day") => integer(1),
+            ("LazyFrame.pivot", "aggregate_function") => super::build::element().sum(),
+            ("polars.date_range", "start" | "end") => integer(1).cast(DataType::Date),
+            ("polars.datetime_range", "start" | "end") => {
+                integer(1).cast(DataType::Datetime(TimeUnit::Microseconds, None))
+            }
+            ("polars.time_range", "start" | "end") => integer(1).cast(DataType::Time),
+            ("Expr.dt.combine", "time") => integer(1).cast(DataType::Time),
+            ("Expr.dt.offset_by" | "Expr.dt.round" | "Expr.dt.truncate", "by" | "every") => {
+                lit("1d")
+            }
+            _ if id.starts_with("Expr.str.")
+                && matches!(name, "by" | "characters" | "prefix" | "suffix" | "value") =>
+            {
+                lit("a")
+            }
+            _ => match representative(dtypes) {
+                Representative::String => lit("a"),
+                Representative::Boolean => flag(true),
+                Representative::Int64 => integer(1),
+                dtype => integer(1).cast(dtype.dtype()),
+            },
+        }),
+        Kind::Column => Argument::Columns(vec![
+            match (id, name) {
+                ("LazyFrame.pivot", "on") => "g",
+                ("LazyFrame.pivot", "index") => "k",
+                (_, "constraints") => "k",
+                _ => "a",
+            }
+            .to_owned(),
+        ]),
+        Kind::Field => Argument::Field("x".to_owned()),
+        Kind::Value(ValueType::Integer | ValueType::Any) => Argument::Integer(2),
+        Kind::Value(ValueType::Float) => Argument::Float(0.5),
+        Kind::Value(ValueType::String) => Argument::String("z".to_owned()),
+        Kind::Value(ValueType::Date) => panic!("{id}.{name} needs a built date specimen"),
+        Kind::Flag => Argument::Flag(Some(false)),
+        Kind::Choice(words) => Argument::Choice(words[0].to_owned()),
+        Kind::Dtype => Argument::Dtype(DataType::Int64),
+        Kind::Duration => Argument::Duration(
+            match id {
+                "polars.datetime_range" => "1ns",
+                "polars.time_range" => "1h",
+                _ => "1d",
+            }
+            .to_owned(),
+        ),
+        Kind::Pattern => Argument::Pattern(PATTERN.to_owned()),
+        Kind::TimeZone => Argument::TimeZone(Some("UTC".to_owned())),
+        Kind::Table if name == "on_columns" => Argument::Table(frames.on_g.clone().lazy()),
+        Kind::Table => Argument::Table(frames.other(false)),
+        Kind::Path => panic!("{id}.{name} needs a test path"),
+        Kind::Pairs(key, value) => Argument::Pairs(vec![(
+            specimen(entry, name, *key, frames),
+            specimen(entry, name, *value, frames),
+        )]),
+    }
+}
+
+fn shaped(parameter: &Parameter, value: Argument) -> Argument {
+    match parameter.shape() {
+        Shape::Many => Argument::Many(vec![value]),
+        Shape::One | Shape::PerItem(_) => value,
+    }
+}
+
+fn sample_for(entry: &Entry, parameter: &Parameter, frames: &Frames) -> Argument {
+    let value = match (parameter.kind(), parameter.role()) {
+        (Kind::Expression(_), Role::Base) => expression(lit(2.0_f64)),
+        (Kind::Expression(_), Role::Share) => expression(lit(0.5_f64)),
+        (kind, _) => specimen(entry, parameter.name(), kind, frames),
+    };
+    shaped(parameter, value)
+}
+
+fn set(given: &mut Given, name: &'static str, value: Argument) {
+    given.retain(|(key, _)| *key != name);
+    given.push((name, value));
+}
+
+fn key(name: &str) -> Argument {
+    expressions(vec![column(name)])
+}
+
+fn baseline(entry: &Entry, frames: &Frames) -> Given {
+    let mut given = entry
+        .parameters()
+        .iter()
+        .filter(|parameter| parameter.is_needed())
+        .map(|parameter| (parameter.name(), sample_for(entry, parameter, frames)))
+        .collect::<Given>();
+    match entry.id().as_str() {
+        "LazyFrame.group_by" => given.push(("by", key("k"))),
+        "LazyFrame.join" => given.push(("on", key("u"))),
+        "LazyFrame.pivot" => given.push(("index", Argument::Columns(vec!["k".to_owned()]))),
+        "Expr.over" => given.push(("partition_by", key("k"))),
+        "polars.when" | "Then.when" | "ChainedThen.when" => {
+            given.push(("predicates", expressions(vec![flag(true)])));
+        }
+        _ => {}
+    }
+    given
+}
+
+/// Supply the companions needed for an optional argument to reach its builder branch.
+fn with_option(
+    entry: &Entry,
+    base: &[(&'static str, Argument)],
+    name: &'static str,
+    value: Argument,
+) -> Given {
+    let mut given = base.to_vec();
+    match (entry.id().as_str(), name) {
+        ("LazyFrame.join", "left_on" | "right_on") => {
+            given.retain(|(key, _)| *key != "on");
+            given.extend([("left_on", key("k")), ("right_on", key("rk"))]);
+            return given;
+        }
+        ("LazyFrame.join", "how") if matches!(&value, Argument::Choice(word) if word == "cross") => {
+            given.retain(|(key, _)| *key != "on");
+        }
+        ("LazyFrame.pivot", "values") => given.retain(|(key, _)| *key != "index"),
+        ("Expr.fill_null", "strategy" | "limit") => {
+            given.retain(|(key, _)| *key != "value");
+            if name == "limit" {
+                given.push(("strategy", Argument::Choice("forward".to_owned())));
+            }
+        }
+        ("Expr.over", "order_by") => given.retain(|(key, _)| *key != "partition_by"),
+        ("Expr.over", "descending" | "nulls_last") => given.push(("order_by", key("u"))),
+        ("Expr.str.split", "strict") => given.push(("literal", Argument::Flag(Some(false)))),
+        ("polars.when" | "Then.when" | "ChainedThen.when", "constraints") => {
+            given.retain(|(key, _)| *key != "predicates");
+        }
+        _ => {}
+    }
+    set(&mut given, name, value);
+    given
+}
+
+fn group(frames: &Frames) -> LazyGroupBy {
+    frames.left(false).group_by([column("k")])
+}
+
+fn condition_before(id: &str) -> Conditional {
+    let start = when(flag(true));
+    match id {
+        "When.then" => Conditional::When(start),
+        "Then.when" | "Then.otherwise" => Conditional::Then(start.then(integer(1))),
+        "ChainedWhen.then" => Conditional::ChainedWhen(start.then(integer(1)).when(flag(false))),
+        "ChainedThen.when" | "ChainedThen.otherwise" => {
+            Conditional::ChainedThen(start.then(integer(1)).when(flag(false)).then(integer(2)))
+        }
+        _ => panic!("choose the predecessor of {id}"),
+    }
+}
+
+fn invoke(
+    entry: &Entry,
+    build: Build,
+    frames: &Frames,
+    given: Given,
+    invoked: &mut BTreeSet<EntryId>,
+) -> Result<(), BuildError> {
+    let arguments = Arguments::for_entry(entry, given)
+        .unwrap_or_else(|error| panic!("invalid census specimen for {:?}: {error}", entry.id()))
+        .audit_lookups(entry);
+    let result = match build {
+        Build::Expression(build) => {
+            let receiver = lit(series(representative(entry.accepts()), "receiver"));
+            build(receiver, &arguments).map(drop)
+        }
+        Build::Frame(build) => build(frames.left(false), &arguments).map(drop),
+        Build::Grouping(build) => build(frames.left(false), &arguments).map(drop),
+        Build::GroupedStep(build) => build(group(frames), &arguments).map(drop),
+        Build::GroupedEnd(build) => build(group(frames), &arguments).map(drop),
+        Build::Function(build) => build(&arguments).map(drop),
+        Build::Condition(build) => build(&arguments).map(drop),
+        Build::ConditionStep(build) => {
+            build(condition_before(entry.id().as_str()), &arguments).map(drop)
+        }
+        Build::ConditionEnd(build) => {
+            build(condition_before(entry.id().as_str()), &arguments).map(drop)
+        }
+    };
+    invoked.insert(entry.id());
+    result
+}
+
+fn expect_option(entry: &Entry, name: &str, value: &Argument, result: Result<(), BuildError>) {
+    match (entry.id().as_str(), name, value) {
+        // These Python modes are declared and deliberately refused by the step builder.
+        (_, "eager" | "allow_object", Argument::Flag(Some(true)))
+        | ("polars.struct", "schema", _) => assert!(
+            matches!(result, Err(BuildError::Polars(_))),
+            "{:?}.{name}: {result:?}",
+            entry.id(),
+        ),
+        _ => result.unwrap_or_else(|error| panic!("{:?}.{name}: {error}", entry.id())),
+    }
+}
+
+#[test]
+fn every_builder_reads_only_its_declared_arguments() {
+    crate::startup::ensure();
+    let frames = Frames::new(
+        Representative::Int64,
+        Representative::Int64,
+        &DataType::Int64,
+    );
+    let mut invoked = BTreeSet::new();
+    for entry in catalog::entries() {
+        let build = builder_for(entry);
+        let base = baseline(entry, &frames);
+        invoke(entry, build, &frames, base.clone(), &mut invoked)
+            .unwrap_or_else(|error| panic!("{:?} baseline: {error}", entry.id()));
+
+        for parameter in entry.parameters() {
+            let name = parameter.name();
+            if parameter.is_needed() {
+                let mut omitted = base.clone();
+                omitted.retain(|(key, _)| *key != name);
+                let result = invoke(entry, build, &frames, omitted, &mut invoked);
+                if parameter.default() == ParameterDefault::Required {
+                    assert!(
+                        matches!(result, Err(BuildError::Missing { parameter }) if parameter == name),
+                        "{:?} without required {name}: {result:?}",
+                        entry.id(),
+                    );
+                }
+                continue;
+            }
+
+            let mut values = match parameter.kind() {
+                Kind::Choice(words) => words
+                    .iter()
+                    .map(|word| Argument::Choice((*word).to_owned()))
+                    .collect(),
+                Kind::Flag => {
+                    let mut flags = vec![Argument::Flag(Some(false)), Argument::Flag(Some(true))];
+                    if parameter.default() == ParameterDefault::Python("None") {
+                        flags.push(Argument::Flag(None));
+                    }
+                    flags
+                }
+                Kind::TimeZone if parameter.takes_no_time_zone() => vec![
+                    sample_for(entry, parameter, &frames),
+                    Argument::TimeZone(None),
+                ],
+                _ => vec![sample_for(entry, parameter, &frames)],
+            };
+            if matches!(parameter.shape(), Shape::PerItem(_)) {
+                values.extend(
+                    values
+                        .clone()
+                        .into_iter()
+                        .map(|value| Argument::Many(vec![value])),
+                );
+            }
+            for value in values {
+                let given = with_option(entry, &base, name, value.clone());
+                let result = invoke(entry, build, &frames, given, &mut invoked);
+                expect_option(entry, name, &value, result);
+            }
+        }
+    }
+
+    let expected: BTreeSet<_> = catalog::entries().iter().map(Entry::id).collect();
+    assert_eq!(invoked, expected);
+}
