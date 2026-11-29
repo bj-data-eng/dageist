@@ -1,0 +1,48 @@
+{
+  "sample": {
+    "node": "Order lines",
+    "step": "products",
+    "entry": "LazyFrame.join",
+    "parameter": "maintain_order",
+    "values": [
+      {"kind": "choice", "word": "none"},
+      {"kind": "choice", "word": "left"}
+    ]
+  },
+  "generated": {
+    "source": "Orders",
+    "transforms": 10,
+    "steps": [
+      {
+        "entry": "LazyFrame.drop_nulls",
+        "arguments": {"subset": {"kind": "columns", "names": ["order_id"]}}
+      },
+      {
+        "entry": "LazyFrame.sort",
+        "arguments": {
+          "by": {"kind": "many", "items": [
+            {"kind": "expression", "expression": {"kind": "field", "name": "order_id"}}
+          ]}
+        }
+      },
+      {
+        "entry": "LazyFrame.head",
+        "arguments": {"n": {"kind": "integer", "value": 12}}
+      },
+      {"entry": "LazyFrame.reverse"},
+      {
+        "entry": "LazyFrame.tail",
+        "arguments": {"n": {"kind": "integer", "value": 12}}
+      }
+    ],
+    "edit": {
+      "stepIndex": 2,
+      "entry": "LazyFrame.head",
+      "parameter": "n",
+      "values": [
+        {"kind": "integer", "value": 7},
+        {"kind": "integer", "value": 9}
+      ]
+    }
+  }
+}
