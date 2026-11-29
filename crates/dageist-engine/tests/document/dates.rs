@@ -2,6 +2,7 @@
 //! on the document-timing sample, whose `timestamp` column holds seven moments of March 2026: the
 //! expected cells are worked out by hand from them, and the reasons are Polars' own.
 
+use dageist_engine::Frame;
 use dageist_engine::allowed::{RefusalSource, Representative};
 use dageist_engine::document::{Document, Outcome, Report, RunCause, Segment, StepId, StepRows};
 use polars::prelude::IntoLazy;
@@ -9,7 +10,8 @@ use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
 use crate::support::{
-    RequestContext, call, chain, document, field_then, named, questions, step, text,
+    RequestContext, call, chain, document, engine_context, field_then, named, step, text,
+    working_rows,
 };
 
 /// The one-step document that selects `expression` as the column `out`.
@@ -24,7 +26,11 @@ fn selecting(expression: Value) -> String {
 fn report_of(text: &str) -> Report {
     Document::read(text)
         .expect("a document")
-        .run_on(&inputs(), &documents(), questions(&RequestContext::local()))
+        .run_on(
+            &inputs(),
+            &working_rows(&documents()),
+            engine_context(&RequestContext::local()),
+        )
         .expect("the documents have a schema")
 }
 
@@ -38,10 +44,10 @@ fn cells(written: &str) -> Vec<Option<String>> {
         .expect("a document")
         .preview(
             &inputs(),
-            &documents(),
+            &working_rows(&documents()),
             &StepId::new("s").expect("an id"),
             100,
-            questions(&RequestContext::local()),
+            engine_context(&RequestContext::local()),
         )
         .expect("the rows")
         .rows()
@@ -716,10 +722,10 @@ fn the_values_of_a_condition_and_a_fill_value_are_moments_in_one_zone() {
     let written = selecting(moments_then_all(links));
     let report = Document::read(&written)
         .expect("a document")
-        .run(
+        .run_frame(
             &inputs(),
-            documents().lazy(),
-            questions(&RequestContext::local()),
+            &Frame::of_lazy(documents().lazy()),
+            engine_context(&RequestContext::local()),
         )
         .expect("the documents have a schema");
     refused_for_the_zones(&report, "shift", &["Europe/Berlin", "UTC"]);

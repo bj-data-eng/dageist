@@ -8,7 +8,7 @@ use dageist_engine::catalog::{self, Applies, Entry, Kind, Shape, StepFrame, Valu
 use dageist_engine::document::{
     Call, Document, EditError, Expression, Place, Segment, Start, Value,
 };
-use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
+use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
 
 use super::{json_of, parameter, step_at};
 
@@ -61,7 +61,7 @@ fn a_new_step_of_every_entry_that_starts_one_reads_back_as_itself() {
 #[test]
 fn a_link_of_every_method_of_the_catalogue_can_be_added_and_reads_back_as_itself() {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let base = Document::read(
         r#"{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[]}}]}}}}]}"#,
     )
@@ -476,7 +476,7 @@ const KINDS: usize = 23;
 /// `None` where there was nothing to choose it from.
 fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Attempt> {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let (columns, tables) = (columns(), tables());
     let frame = StepFrame {
         columns: &columns,

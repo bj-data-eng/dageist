@@ -9,7 +9,9 @@ use dageist_engine::document::{Document, Inputs, Walk};
 use polars::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::{RequestContext, call, document, field, field_then, many, questions, step};
+use crate::support::{
+    RequestContext, call, document, engine_context, field, field_then, many, step,
+};
 
 fn table() -> DataFrame {
     df!("a" => [1_i64, 2, 3], "b" => [2_i64, 3, 4]).expect("the table")
@@ -35,14 +37,16 @@ fn step_holding(form: &OmittedForm) -> Value {
 }
 
 fn walk_of(form: &OmittedForm) -> Walk {
+    let request = RequestContext::local();
+    let context = engine_context(&request);
     Document::read(&document(vec![step_holding(form)]))
         .expect("a document")
         .steps()[0]
         .walk(
             0,
             &from_polars_schema(table().schema()),
-            &Inputs::new(),
-            questions(&RequestContext::local()),
+            &Inputs::new().facts(context.engine, context.request),
+            context.questions(),
         )
         .expect("the in-process engine answers")
 }

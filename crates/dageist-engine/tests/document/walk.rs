@@ -6,19 +6,21 @@
 //! (`Int64`), and from what the explanation says of the contexts and the
 //! rules, not read from a run.
 
+use dageist_engine::Frame;
 use dageist_engine::allowed::{
     After, ConditionState, Context, Count, Ending, Inner, Nested, Outer, Place as OfferPlace,
     RefusalSource, Representative, Rule, Shape, Unknown,
 };
 use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{
-    Document, Inputs, ListOrigin, Resolution, Segment, Walk, WalkedExpression,
+    Document, Dtype, Inputs, ListOrigin, Resolution, Segment, Walk, WalkedExpression,
 };
 use polars::prelude::*;
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, document, field, field_then, many, named, questions, step, whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, many, named, step,
+    whole,
 };
 
 fn source() -> DataFrame {
@@ -71,13 +73,15 @@ fn document_of(entry: &str, arguments: Value) -> Document {
 }
 
 fn walk_of(entry: &str, arguments: Value) -> Walk {
+    let request = RequestContext::local();
+    let context = engine_context(&request);
     let document = document_of(entry, arguments);
     document.steps()[0]
         .walk(
             0,
             &from_polars_schema(source().schema()),
-            &inputs(),
-            questions(&RequestContext::local()),
+            &inputs().facts(context.engine, context.request),
+            context.questions(),
         )
         .expect("the in-process engine answers")
 }
@@ -1619,6 +1623,8 @@ fn a_call_that_may_not_stand_where_it_does_is_the_first_refusal_and_stops_its_ch
 
 #[test]
 fn the_report_gives_each_expression_its_context_and_what_each_link_follows() {
+    let request = RequestContext::local();
+    let context = engine_context(&request);
     let document = document_of(
         "LazyFrame.select",
         json!({ "exprs": many(vec![field_then(
@@ -1627,10 +1633,10 @@ fn the_report_gives_each_expression_its_context_and_what_each_link_follows() {
         )]) }),
     );
     let report = document
-        .run(
+        .run_frame(
             &inputs(),
-            source().lazy(),
-            questions(&RequestContext::local()),
+            &Frame::of_lazy(source().lazy()),
+            engine_context(&RequestContext::local()),
         )
         .expect("a report");
     let step = &report.steps()[0];
@@ -1647,8 +1653,8 @@ fn the_report_gives_each_expression_its_context_and_what_each_link_follows() {
             .walk(
                 0,
                 &from_polars_schema(source().schema()),
-                &inputs(),
-                questions(&RequestContext::local())
+                &inputs().facts(context.engine, context.request),
+                context.questions()
             )
             .expect("the in-process engine answers")
     );
@@ -1663,7 +1669,7 @@ fn the_report_gives_each_expression_its_context_and_what_each_link_follows() {
         ]
     );
     // Polars' own answer is beside it.
-    assert!(matches!(found.start(), Resolution::Dtype(DataType::Int64)));
+    assert!(matches!(found.start(), Resolution::Dtype(Dtype::Int64)));
 }
 
 #[test]
@@ -1678,10 +1684,10 @@ fn an_expression_after_a_refused_one_is_walked_all_the_same() {
         ]) }),
     );
     let report = document
-        .run(
+        .run_frame(
             &inputs(),
-            source().lazy(),
-            questions(&RequestContext::local()),
+            &Frame::of_lazy(source().lazy()),
+            engine_context(&RequestContext::local()),
         )
         .expect("a report");
     let step = &report.steps()[0];
@@ -1972,6 +1978,8 @@ fn an_input_that_is_not_connected_leaves_what_follows_it_not_known() {
 
 #[test]
 fn and_and_or_given_no_operand_are_refused_after_a_float_as_they_are_with_one() {
+    let request = RequestContext::local();
+    let context = engine_context(&request);
     // Polars lets them through with none, but a step always gives one, so they are judged with
     // one: after a float no operand suits, and after a whole number or a Boolean one does.
     let table =
@@ -1986,8 +1994,8 @@ fn and_and_or_given_no_operand_are_refused_after_a_float_as_they_are_with_one() 
                 .walk(
                     0,
                     &from_polars_schema(table.schema()),
-                    &inputs(),
-                    questions(&RequestContext::local()),
+                    &inputs().facts(context.engine, context.request),
+                    context.questions(),
                 )
                 .expect("the in-process engine answers")
                 .refusal()

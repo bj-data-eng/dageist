@@ -33,6 +33,7 @@ use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use dageist_engine::questions::{QuestionContext, RequestContext};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -48,7 +49,7 @@ use crate::identity::identity_view;
 use crate::node::{node_view, rows_view};
 use crate::offers::{
     AfterRequest, ArgumentRequest, CandidateRequest, ChosenOptionRequest, PositionRequest,
-    TypedRequest, candidate_fits, offers_at, options_view, read_typed, step_starts_view,
+    TypedRequest, fits_view, offers_view, options_view, read_view, step_starts_view,
 };
 use crate::sample_table::{
     ErrorView, OpenTable, Sample, SampleGate, sample_result_view, sample_window_view,
@@ -307,7 +308,7 @@ impl Command {
             }
             Self::Graph => {
                 arguments::<NoArguments>(body)?;
-                json(&graph_view(&session.workspace))
+                json(&graph_view(&session.workspace)?)
             }
             Self::EditGraph => {
                 let GraphEditArguments { revision, edit } = arguments(body)?;
@@ -366,7 +367,9 @@ impl Command {
             }
             Self::OffersAt => {
                 let OffersArguments { positions, after } = arguments(body)?;
-                json(&offers_at(positions, after)?)
+                let request = RequestContext::local();
+                let questions = QuestionContext::new(session.workspace.engine(), &request);
+                json(&offers_view(&positions, after, questions)?)
             }
             Self::CandidateFits => {
                 let FitsArguments {
@@ -374,7 +377,14 @@ impl Command {
                     argument,
                     candidates,
                 } = arguments(body)?;
-                json(&candidate_fits(start, argument, candidates)?)
+                let request = RequestContext::local();
+                let questions = QuestionContext::new(session.workspace.engine(), &request);
+                json(&fits_view(
+                    start.as_deref(),
+                    argument.as_ref(),
+                    &candidates,
+                    questions,
+                )?)
             }
             Self::ReadTyped => {
                 let TypedArguments {
@@ -383,7 +393,15 @@ impl Command {
                     start,
                     argument,
                 } = arguments(body)?;
-                json(&read_typed(text, typed, start, argument)?)
+                let request = RequestContext::local();
+                let questions = QuestionContext::new(session.workspace.engine(), &request);
+                json(&read_view(
+                    &text,
+                    typed,
+                    start.as_deref(),
+                    argument.as_ref(),
+                    questions,
+                )?)
             }
             Self::OptionOffers => {
                 let OptionsArguments { entry, chosen } = arguments(body)?;
@@ -396,6 +414,7 @@ impl Command {
             Self::OpenSampleWindow => {
                 let WindowArguments { keys } = arguments(body)?;
                 json(&sample_window_view(
+                    session.workspace.engine(),
                     &session.gate,
                     &session.open,
                     &session.sample,
@@ -405,6 +424,7 @@ impl Command {
             Self::OpenSampleResult => {
                 arguments::<NoArguments>(body)?;
                 json(&sample_result_view(
+                    session.workspace.engine(),
                     &session.gate,
                     &session.open,
                     &session.sample,
@@ -417,6 +437,7 @@ impl Command {
                     columns,
                 } = arguments(body)?;
                 Ok(Answer::Block(table_block_bytes(
+                    session.workspace.engine(),
                     &session.open,
                     offset,
                     length,

@@ -12,7 +12,9 @@ use dageist_engine::document::{
 use polars::prelude::{DataFrame, DataType, IntoLazy, NamedFrom, Series};
 use serde_json::{Value, json};
 
-use crate::support::{RequestContext, document, many, questions, step};
+use crate::support::{
+    RequestContext, document, engine_context, many, native_dtype, step, working_rows,
+};
 
 fn table() -> DataFrame {
     DataFrame::new(
@@ -44,8 +46,8 @@ fn report(text: &str) -> Report {
         .expect("a document")
         .run_on(
             &Inputs::new(),
-            &table(),
-            questions(&RequestContext::local()),
+            &working_rows(&table()),
+            engine_context(&RequestContext::local()),
         )
         .expect("the table has a schema")
 }
@@ -56,10 +58,10 @@ fn rows_through(text: &str, through: &str) -> Result<Vec<Vec<Option<String>>>, R
         .expect("a document")
         .preview(
             &Inputs::new(),
-            &table(),
+            &working_rows(&table()),
             &StepId::new(through).expect("an id"),
             100,
-            questions(&RequestContext::local()),
+            engine_context(&RequestContext::local()),
         )
         .map(|preview| preview.rows().to_vec())
 }
@@ -83,7 +85,7 @@ fn schema(text: &str) -> Vec<(String, DataType)> {
     match report(text).steps()[0].outcome() {
         Outcome::Valid { schema, .. } => schema
             .iter()
-            .map(|(name, dtype)| (name.to_string(), dtype.clone()))
+            .map(|field| (field.name().to_owned(), native_dtype(field.dtype())))
             .collect(),
         other => panic!("{other:?}"),
     }
@@ -415,8 +417,8 @@ fn the_step_after_one_that_changes_the_rows_is_given_the_rows_it_kept() {
         .expect("a document")
         .run_on(
             &Inputs::new(),
-            &table(),
-            questions(&RequestContext::local()),
+            &working_rows(&table()),
+            engine_context(&RequestContext::local()),
         )
         .expect("a schema");
     let counted: Vec<(usize, usize)> = reported
@@ -432,13 +434,15 @@ fn the_step_after_one_that_changes_the_rows_is_given_the_rows_it_kept() {
 
 /// What the tables say of the one step of `text` on the table, before any row is read.
 fn walked(text: &str) -> dageist_engine::document::Walk {
+    let request = RequestContext::local();
+    let context = engine_context(&request);
     let document = Document::read(text).expect("a document");
     document.steps()[0]
         .walk(
             0,
             &from_polars_schema(table().schema()),
-            &Inputs::new(),
-            questions(&RequestContext::local()),
+            &Inputs::new().facts(context.engine, context.request),
+            context.questions(),
         )
         .expect("the in-process engine answers")
 }

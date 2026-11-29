@@ -2,12 +2,15 @@
 //! A step that holds one is walked up to it, reported incomplete at the hole's
 //! place, and not built; the steps after it are not run.
 
+use dageist_engine::Frame;
 use dageist_engine::allowed::{After, Context, Outer, Place as OfferPlace, Representative, Shape};
 use dageist_engine::document::{Document, Inputs, Outcome, ReadError, RowsError, Segment};
 use polars::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::{RequestContext, call, chain, document, field, many, questions, step};
+use crate::support::{
+    RequestContext, call, chain, document, engine_context, field, many, step, working_rows,
+};
 
 fn source() -> DataFrame {
     df!("a" => [1_i64, 2, 3], "b" => ["x", "y", "z"]).expect("the table")
@@ -72,10 +75,10 @@ fn a_step_with_a_hole_is_incomplete_at_the_hole_and_walked_up_to_it() {
     ]);
     let document = Document::read(&text).expect("a document");
     let report = document
-        .run(
+        .run_frame(
             &Inputs::new(),
-            source().lazy(),
-            questions(&RequestContext::local()),
+            &Frame::of_lazy(source().lazy()),
+            engine_context(&RequestContext::local()),
         )
         .expect("a report");
     let first = &report.steps()[0];
@@ -132,10 +135,10 @@ fn a_step_with_a_hole_gives_no_rows() {
     let error = document
         .rows(
             &Inputs::new(),
-            &source(),
+            &working_rows(&source()),
             &id,
             10,
-            questions(&RequestContext::local()),
+            engine_context(&RequestContext::local()),
         )
         .expect_err("a step with a hole gives no rows");
     let RowsError::Incomplete(place) = error else {

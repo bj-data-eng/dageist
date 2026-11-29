@@ -16,7 +16,9 @@ use crate::order::{
     after, cells, dtype_of, flag, gives, join_walk, method, select_after, select_walk, selecting,
     texts, with_gaps, word,
 };
-use crate::support::{RequestContext, call, chain, field, field_then, questions, whole};
+use crate::support::{
+    RequestContext, call, chain, engine_context, field, field_then, whole, working_rows,
+};
 
 /// The expression argument `polars.lit(number)` of a number with a fraction.
 fn float(number: f64) -> Value {
@@ -66,15 +68,19 @@ fn is_valid(written: &str) -> bool {
         Err(_) => false,
         Ok(document) => {
             document
-                .run_on(&inputs(), &documents(), questions(&RequestContext::local()))
+                .run_on(
+                    &inputs(),
+                    &working_rows(&documents()),
+                    engine_context(&RequestContext::local()),
+                )
                 .is_ok_and(|report| matches!(report.steps()[0].outcome(), Outcome::Valid { .. }))
                 && document
                     .preview(
                         &inputs(),
-                        &documents(),
+                        &working_rows(&documents()),
                         &StepId::new("s").expect("an id"),
                         100,
-                        questions(&RequestContext::local()),
+                        engine_context(&RequestContext::local()),
                     )
                     .is_ok()
         }

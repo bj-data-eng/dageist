@@ -12,7 +12,7 @@ use dageist_engine_fuzz::axes::{self, Param};
 use dageist_engine_fuzz::doc::{call, chain, column, column_call, many};
 use dageist_engine_fuzz::judge::{Case, Connections};
 use dageist_engine_fuzz::literals::Written;
-use dageist_engine_fuzz::with_questions;
+use dageist_engine_fuzz::with_engine;
 use dageist_fuzz::grid::{self, Choices, Grid, Judged};
 use polars::prelude::{DataFrame, Expr, Field, IntoLazy, Schema, col, lit};
 use serde_json::json;
@@ -177,12 +177,12 @@ fn judge(point: &Point, working: &DataFrame) -> Claim {
         Ok(case) => case,
         Err(reason) => return Claim::Unbuildable(reason),
     };
-    let walk = with_questions(|questions| {
+    let walk = with_engine(|context| {
         case.document.steps()[0].walk(
             0,
             &from_polars_schema(working.schema()),
-            &Inputs::new(),
-            questions,
+            &Inputs::new().facts(context.engine, context.request),
+            context.questions(),
         )
     })
     .expect("the in-process walk");

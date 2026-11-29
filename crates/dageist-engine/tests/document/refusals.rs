@@ -1,6 +1,7 @@
 //! A step Polars refuses is reported with where in the step it is and Polars'
 //! own reason, and the steps after it are not run.
 
+use dageist_engine::Frame;
 use dageist_engine::allowed::{RefusalSource, Rule};
 use dageist_engine::catalog::BuildError;
 use dageist_engine::document::{
@@ -12,7 +13,8 @@ use std::sync::Arc;
 
 use crate::documents::{documents, inputs};
 use crate::support::{
-    RequestContext, call, chain, document, field, field_then, many, named, questions, step, whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, many, named, step,
+    whole, working_rows,
 };
 
 fn parameter(name: &str) -> Segment {
@@ -22,10 +24,10 @@ fn parameter(name: &str) -> Segment {
 fn run(steps: Vec<Value>) -> Report {
     Document::read(&document(steps))
         .expect("a document")
-        .run(
+        .run_frame(
             &inputs(),
-            documents().lazy(),
-            questions(&RequestContext::local()),
+            &Frame::of_lazy(documents().lazy()),
+            engine_context(&RequestContext::local()),
         )
         .expect("the documents have a schema")
 }
@@ -449,21 +451,21 @@ fn rows_of_a_refused_step_or_an_unknown_step_are_errors() {
     let rows = document
         .rows(
             &inputs(),
-            &working,
+            &working_rows(&working),
             &id("fine"),
             10,
-            questions(&RequestContext::local()),
+            engine_context(&RequestContext::local()),
         )
         .expect("rows");
-    assert_eq!((rows.height(), rows.width()), (7, 1));
+    assert_eq!((rows.native().height(), rows.native().width()), (7, 1));
 
     let error = document
         .rows(
             &inputs(),
-            &working,
+            &working_rows(&working),
             &id("bad"),
             10,
-            questions(&RequestContext::local()),
+            engine_context(&RequestContext::local()),
         )
         .expect_err("refused");
     let RowsError::Refused(refusal) = error else {
@@ -474,10 +476,10 @@ fn rows_of_a_refused_step_or_an_unknown_step_are_errors() {
     let error = document
         .rows(
             &inputs(),
-            &working,
+            &working_rows(&working),
             &id("absent"),
             10,
-            questions(&RequestContext::local()),
+            engine_context(&RequestContext::local()),
         )
         .expect_err("no step");
     assert!(matches!(error, RowsError::NoSuchStep(missing) if missing.as_str() == "absent"));
@@ -513,20 +515,20 @@ fn a_date_part_of_text_passes_schema_resolution_and_fails_when_rows_are_collecte
     // it nor collects its rows.
     let id = StepId::new("day").expect("an id");
     let report = document
-        .run(
+        .run_frame(
             &inputs(),
-            documents().lazy(),
-            questions(&RequestContext::local()),
+            &Frame::of_lazy(documents().lazy()),
+            engine_context(&RequestContext::local()),
         )
         .expect("the documents have a schema");
     assert!(matches!(report.steps()[0].outcome(), Outcome::Refused(_)));
     let error = document
         .rows(
             &inputs(),
-            &documents(),
+            &working_rows(&documents()),
             &id,
             10,
-            questions(&RequestContext::local()),
+            engine_context(&RequestContext::local()),
         )
         .expect_err("the step is refused");
     assert!(matches!(error, RowsError::Refused(_)), "{error}");

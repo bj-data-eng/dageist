@@ -4,12 +4,13 @@
 //! of it, not read from a run.
 
 use std::fmt::Write as _;
+use std::sync::Arc;
 use std::time::Instant;
 
 use dageist_engine::allowed::{
     After, ConditionState, Context, Nested, Outer, Representative, Shape,
 };
-use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
+use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, mock_builder, mock_context, noop_assets};
@@ -21,6 +22,7 @@ use super::{
     PositionRequest, TypedRequest, ValueTypeRequest, fits_view, offers_view, options_view,
     read_view, step_starts_view,
 };
+use crate::graph::Workspace;
 use crate::report::{ConditionStateView, ValueShapeView};
 use crate::sample_table::ErrorView;
 
@@ -32,6 +34,10 @@ const REFRESH_COMMAND: &str = "cargo test --offline --locked -p dageist-tauri of
 
 fn window() -> WebviewWindow<MockRuntime> {
     let app = mock_builder()
+        .manage(Workspace::of(
+            dageist::Session::new(1),
+            Arc::new(InProcessEngine),
+        ))
         .invoke_handler(tauri::generate_handler![
             super::offers_at,
             super::candidate_fits,
@@ -374,7 +380,7 @@ fn an_expression_is_found_by_a_position_of_a_step_first() {
     assert_eq!(nested_first["kind"], "unknownName");
     // A place inside a window's key is judged by the position of the step and the innermost one.
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let inside = offers_view(
         &[
             PositionRequest::Outer {
@@ -400,7 +406,7 @@ fn an_expression_is_found_by_a_position_of_a_step_first() {
 #[test]
 fn an_expired_date_read_returns_the_engine_command_error() {
     let request = RequestContext::new(Some(Instant::now()));
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let error = read_view(
         "2026-03-10",
         TypedRequest::Value {
@@ -1051,7 +1057,7 @@ fn after_request(after: After) -> AfterRequest {
 /// the bit `entry % 32` of the word `entry / 32`.
 fn grid() -> Value {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let mut entries: Vec<String> = Vec::new();
     let mut masks: Vec<Vec<Vec<u32>>> = Vec::new();
     let afters = afters();
@@ -1150,7 +1156,7 @@ fn the_grid_holds_a_cell_for_every_place_and_sets_a_bit_for_every_entry_that_may
 #[test]
 fn the_snapshots_are_what_the_commands_return() {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let select = outer(Outer::Select);
     let snapshots = [
         (

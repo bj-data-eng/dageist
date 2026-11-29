@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
+use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
 use serde_json::{Value, json};
 
 use super::{census, typed_readings, typed_values};
@@ -374,7 +374,7 @@ fn every_start_is_a_field_an_input_a_typed_value_a_function_or_nothing_yet() {
 #[test]
 fn a_typed_value_is_a_number_text_or_flag_and_the_host_reads_only_the_first_two_kinds() {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let values = typed_values(questions);
     let words: Vec<(&str, bool)> = values
         .iter()
@@ -419,7 +419,7 @@ fn typed_readings_of(text: &str) -> Vec<String> {
     use crate::offers::{TypedRequest, ValueTypeRequest, read_view};
 
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let slots = [
         TypedRequest::Expression,
         TypedRequest::Value {
@@ -457,7 +457,7 @@ fn typed_readings_of(text: &str) -> Vec<String> {
 #[test]
 fn every_reading_the_host_wrote_of_typed_text_is_among_the_census_readings() {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let readings = typed_readings(questions);
     let pairs: BTreeSet<(String, String)> = readings
         .iter()
@@ -704,7 +704,7 @@ fn the_words_written_by_hand_are_those_the_host_wrote_in_its_snapshots() {
     })
     .collect();
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let census_literals: BTreeSet<String> = typed_values(questions)
         .iter()
         .filter(|value| value["readable"] == true)

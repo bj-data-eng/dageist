@@ -1176,7 +1176,11 @@ fn serve_edit_latency() {
     )
     .expect("a disposable copy of the workspace");
     let session = dageist::Session::from_saved(saved, 0).expect("the workspace's documents");
-    let workspace = Workspace::kept(session, kept);
+    let workspace = Workspace::kept(
+        session,
+        kept,
+        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
+    );
     let listener = bind(0).expect("an unused loopback port");
     let port = listener.local_addr().expect("the listening address").port();
     let bridge = Bridge::new(

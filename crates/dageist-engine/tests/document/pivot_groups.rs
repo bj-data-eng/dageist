@@ -22,7 +22,7 @@ use polars::prelude::{
 };
 use serde_json::{Value, json};
 
-use crate::support::{RequestContext, call, chain, document, questions, step};
+use crate::support::{RequestContext, call, chain, document, engine_context, step, working_rows};
 
 /// A cell of the pivot, as the expectation says it.
 #[derive(Debug, Clone, PartialEq)]
@@ -144,7 +144,11 @@ fn ran(text: &str, frame: &DataFrame) -> Result<Vec<Vec<Cell>>, String> {
     let id = StepId::new("s").expect("an identifier");
     catch_unwind(AssertUnwindSafe(|| {
         let report = document
-            .run_on(&inputs(), frame, questions(&RequestContext::local()))
+            .run_on(
+                &inputs(),
+                &working_rows(frame),
+                engine_context(&RequestContext::local()),
+            )
             .map_err(|error| format!("no schema: {error}"))?;
         match (report.steps()[0].outcome(), report.steps()[0].rows()) {
             (Outcome::Valid { .. }, StepRows::Counted(_)) => {}
@@ -153,12 +157,12 @@ fn ran(text: &str, frame: &DataFrame) -> Result<Vec<Vec<Cell>>, String> {
         document
             .rows(
                 &inputs(),
-                frame,
+                &working_rows(frame),
                 &id,
                 100,
-                questions(&RequestContext::local()),
+                engine_context(&RequestContext::local()),
             )
-            .map(|rows| cells_of(&rows))
+            .map(|rows| cells_of(rows.native()))
             .map_err(|error| format!("no rows: {error}"))
     }))
     .unwrap_or_else(|payload| {

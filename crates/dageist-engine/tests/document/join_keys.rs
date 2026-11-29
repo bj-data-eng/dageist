@@ -1,13 +1,14 @@
 //! What the walk reports of a join's keys, including refusal paths and what it cannot tell.
 //! The independent Polars plan for these cases is in the engine-fuzz join-key grid.
 
+use dageist_engine::Frame;
 use dageist_engine::allowed::{Context, Ending, Outer, RefusalSource, Rule};
 use dageist_engine::document::{Document, Inputs, Report, Segment, Walk};
 use polars::prelude::*;
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, document, field, field_then, many, questions, step, whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, many, step, whole,
 };
 
 /// The table a join starts from: `k` and `a` are whole numbers, `g` text, `f` Booleans.
@@ -46,10 +47,10 @@ fn join_of(left: DataFrame, other: DataFrame, mut arguments: Value) -> Report {
     let document = Document::read(&document(vec![step("s", "LazyFrame.join", arguments)]))
         .expect("a document");
     document
-        .run(
+        .run_frame(
             &inputs_of(other),
-            left.lazy(),
-            questions(&RequestContext::local()),
+            &Frame::of_lazy(left.lazy()),
+            engine_context(&RequestContext::local()),
         )
         .expect("the left table has a schema")
 }

@@ -16,7 +16,7 @@ use polars::prelude::*;
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, document, field, field_then, many, questions, step, whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, many, step, whole,
 };
 
 fn source() -> DataFrame {
@@ -55,14 +55,16 @@ fn inputs() -> Inputs {
 }
 
 fn walk_of(entry: &str, arguments: Value) -> Walk {
+    let request = RequestContext::local();
+    let context = engine_context(&request);
     let document =
         Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");
     document.steps()[0]
         .walk(
             0,
             &from_polars_schema(source().schema()),
-            &inputs(),
-            questions(&RequestContext::local()),
+            &inputs().facts(context.engine, context.request),
+            context.questions(),
         )
         .expect("the in-process engine answers")
 }

@@ -3,7 +3,7 @@
 
 use dageist_engine::allowed::{After, Context, Outer, Place as OfferPlace, Representative, Shape};
 use dageist_engine::document::{Cause, EditProblem, Expression, Segment, Start};
-use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
+use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
 use serde_json::{Value as Json, json};
 
 use super::{assert_steps, hole, inside, parameter, read, refused};
@@ -148,7 +148,7 @@ fn a_method_is_no_start_of_an_expression() {
 #[test]
 fn a_link_added_where_the_tables_allow_polars_default_is_given_it() {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let document = read(vec![select(field("a"))]);
     let edited = document
         .insert_link(
@@ -172,7 +172,7 @@ fn a_link_added_where_the_tables_allow_polars_default_is_given_it() {
 #[test]
 fn a_link_added_where_nothing_is_known_of_the_place_has_a_hole_for_its_argument() {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let edited = read(vec![select(field("a"))])
         .insert_link(&item(), 0, "Expr.shift", None, questions)
         .expect("added");
@@ -188,7 +188,7 @@ fn a_link_added_where_nothing_is_known_of_the_place_has_a_hole_for_its_argument(
 #[test]
 fn a_method_that_takes_no_argument_is_added_with_none() {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let edited = read(vec![select(field("a"))])
         .insert_link(
             &item(),
@@ -207,7 +207,7 @@ fn a_method_that_takes_no_argument_is_added_with_none() {
 #[test]
 fn a_method_whose_argument_may_be_left_to_polars_is_added_without_it() {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let edited = read(vec![select(field("a"))])
         .insert_link(&item(), 0, "Expr.str.strip_chars", None, questions)
         .expect("added");
@@ -224,7 +224,7 @@ fn a_method_whose_argument_may_be_left_to_polars_is_added_without_it() {
 #[test]
 fn what_a_method_must_be_given_besides_its_argument_starts_as_a_hole_or_is_left_out() {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let edited = read(vec![select(field("a"))])
         .insert_link(&item(), 0, "Expr.str.replace", None, questions)
         .expect("added");
@@ -241,7 +241,7 @@ fn what_a_method_must_be_given_besides_its_argument_starts_as_a_hole_or_is_left_
 #[test]
 fn a_link_is_put_in_the_middle_of_a_chain() {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let document = read(vec![select(field_then(
         "a",
         vec![call("Expr.abs", json!({})), call("Expr.is_null", json!({}))],
@@ -265,7 +265,7 @@ fn a_link_is_put_in_the_middle_of_a_chain() {
 #[test]
 fn swapping_a_comparison_keeps_what_it_compares_with() {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let compare = |entry: &str, other: Json| {
         step(
             "calc",
@@ -293,7 +293,7 @@ fn swapping_a_comparison_keeps_what_it_compares_with() {
 #[test]
 fn swapping_a_method_keeps_the_options_the_new_method_has_too() {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let replacing = |entry: &str, extra: Json| {
         let mut arguments = json!({
             "pattern": { "pattern": "x" },
@@ -369,7 +369,7 @@ fn a_link_of_a_condition_that_would_stand_out_of_order_is_refused_where_it_would
 #[test]
 fn a_method_cannot_come_before_the_then_of_a_condition_it_follows() {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let (start, links) = started_condition();
     let document = read(vec![select(chain(start, links))]);
     let error = refused(document.insert_link(&item(), 0, "Expr.abs", None, questions));
@@ -430,7 +430,7 @@ fn the_field_a_test_reads_is_the_start_of_its_expression() {
 #[test]
 fn swapping_a_method_carries_the_argument_into_the_shape_the_new_method_holds() {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let shifted = read(vec![select(field_then(
         "a",
         vec![call("Expr.shift", json!({ "n": whole(2) }))],
@@ -477,7 +477,7 @@ fn the_start_that_reads_a_field_is_the_start_of_the_expression_that_reads_it() {
 #[test]
 fn swapping_a_method_where_the_tables_say_where_it_stands_gives_the_new_method_polars_default() {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let document = read(vec![select(field_then(
         "a",
         vec![call("Expr.abs", json!({}))],

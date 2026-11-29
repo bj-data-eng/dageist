@@ -8,12 +8,15 @@
 //! collects there, as the step editor's settled choice is.
 
 use crate::EngineError;
-use crate::questions::{MomentDtype, QueryError, QuestionContext};
+use crate::Frame;
+use crate::engine::{Engine, OperationResult, WorkingRows};
+use crate::questions::{MomentDtype, QueryError, QuestionContext, RequestContext};
 use std::fmt;
+use std::sync::Arc;
 
 use polars::prelude::{
-    DataFrame, DataType, Expr, Field, IdxSize, IntoLazy, LazyFrame, PolarsError, Schema, SchemaRef,
-    col,
+    DataFrame, DataType, Expr, Field, IdxSize, IntoLazy, LazyFrame, PolarsError,
+    Schema as NativeSchema, SchemaRef, col,
 };
 
 use crate::allowed::{self, Context, Outer, Position, Refusal};
@@ -24,27 +27,59 @@ use crate::catalog::{
 use super::changes::ColumnChange;
 use super::counts::{Counted, StepRows};
 use super::error::{Place, Segment};
+use super::execution::{
+    AllowedStep, DocumentExecution, DocumentGate, DocumentMode, EngineContext, NativeOutcome,
+    NativeStep, StepDecision, WalkTurn,
+};
 use super::inputs::Inputs;
 use super::model::{Call, Document, Expression, Start, Step, StepId, Value};
 use super::polars_types::{from_polars_dtype, from_polars_schema, try_to_polars_dtype};
-use super::types::Dtype;
+use super::types::{Dtype, Schema};
 use super::walk::Walk;
 
 /// What an expression has, up to one of its links.
 #[derive(Debug, Clone)]
 pub enum Resolution {
     /// A single column of this dtype.
-    Dtype(DataType),
+    Dtype(Dtype),
     /// More than one column, as `col` of several names gives, with their
     /// dtypes.
-    Several(Vec<DataType>),
+    Several(Vec<Dtype>),
     /// A condition that still lacks its `then`, which has no dtype yet.
     Unfinished,
     /// An expression that starts from `element`, whose dtype is that of what
     /// the context that evaluates it supplies.
     NoContext,
     /// Polars refuses the expression up to here, with this reason.
+    Refused(Arc<EngineError>),
+}
+
+fn native_diagnostic(error: PolarsError) -> Arc<EngineError> {
+    Arc::new(EngineError::backend(error))
+}
+
+// Builder-side probes retain native dtypes for rules that depend on the actual arrays,
+// grouping fields and receiver. Only their observations cross the execution interface.
+enum NativeResolution {
+    Dtype(DataType),
+    Several(Vec<DataType>),
+    Unfinished,
+    NoContext,
     Refused(PolarsError),
+}
+
+impl NativeResolution {
+    fn observed(self) -> Resolution {
+        match self {
+            Self::Dtype(dtype) => Resolution::Dtype(from_polars_dtype(&dtype)),
+            Self::Several(dtypes) => {
+                Resolution::Several(dtypes.iter().map(from_polars_dtype).collect())
+            }
+            Self::Unfinished => Resolution::Unfinished,
+            Self::NoContext => Resolution::NoContext,
+            Self::Refused(error) => Resolution::Refused(native_diagnostic(error)),
+        }
+    }
 }
 
 /// The dtype of an expression at the start and after each of its links.
@@ -93,7 +128,7 @@ pub enum RunCause {
     /// decides what the tables cannot judge, as it builds.
     NotAllowed(Refusal),
     /// Polars refused the step when it worked out its schema.
-    Polars(PolarsError),
+    Polars(Arc<EngineError>),
 }
 
 impl fmt::Display for RunCause {
@@ -115,7 +150,7 @@ impl std::error::Error for RunCause {
         match self {
             Self::Build(error) => Some(error),
             Self::NotAllowed(refusal) => Some(refusal),
-            Self::Polars(error) => Some(error),
+            Self::Polars(error) => Some(error.as_ref()),
             _ => None,
         }
     }
@@ -161,7 +196,7 @@ pub enum Outcome {
     /// Polars accepts the step, and its table has this schema.
     Valid {
         /// The columns and dtypes of the table the step gives.
-        schema: SchemaRef,
+        schema: Schema,
         /// The columns the step added or replaced, in the order of the table
         /// it gives.
         changes: Vec<ColumnChange>,
@@ -248,7 +283,7 @@ impl StepReport {
 
     /// The schema the step gives, when it is valid.
     #[must_use]
-    pub const fn schema(&self) -> Option<&SchemaRef> {
+    pub const fn schema(&self) -> Option<&Schema> {
         match &self.outcome {
             Outcome::Valid { schema, .. } => Some(schema),
             _ => None,
@@ -266,9 +301,9 @@ impl StepReport {
 
 /// What running a document reported, step by step.
 pub struct Report {
-    source: SchemaRef,
+    source: Schema,
     steps: Vec<StepReport>,
-    output: Option<LazyFrame>,
+    output: Option<Frame>,
 }
 
 impl fmt::Debug for Report {
@@ -285,7 +320,7 @@ impl fmt::Debug for Report {
 impl Report {
     /// The schema of the table the document was run on.
     #[must_use]
-    pub const fn source(&self) -> &SchemaRef {
+    pub const fn source(&self) -> &Schema {
         &self.source
     }
 
@@ -300,7 +335,7 @@ impl Report {
     /// when a step was refused or is still to be completed.
     #[must_use]
     pub fn output(&self) -> Option<crate::frame::Frame> {
-        self.output.clone().map(crate::frame::Frame::of_lazy)
+        self.output.clone()
     }
 }
 
@@ -315,7 +350,7 @@ pub enum RowsError {
     /// at this place.
     Incomplete(Place),
     /// Polars could not collect the rows.
-    Polars(PolarsError),
+    Polars(EngineError),
     /// An editor question failed while planning the requested rows.
     Engine(EngineError),
 }
@@ -353,7 +388,7 @@ impl std::error::Error for RowsError {
 #[derive(Debug)]
 pub enum RunError {
     /// The native planner or input schema could not be read.
-    Polars(PolarsError),
+    Polars(EngineError),
     /// An editor question failed at the engine boundary.
     Engine(EngineError),
 }
@@ -376,12 +411,6 @@ impl std::error::Error for RunError {
     }
 }
 
-impl From<PolarsError> for RunError {
-    fn from(error: PolarsError) -> Self {
-        Self::Polars(error)
-    }
-}
-
 impl From<EngineError> for RunError {
     fn from(error: EngineError) -> Self {
         Self::Engine(error)
@@ -389,318 +418,564 @@ impl From<EngineError> for RunError {
 }
 
 impl Document {
-    /// Builds every step in order, the first on `source`, and reports each:
-    /// valid with its schema and the dtypes of its expressions, refused with
-    /// its place and the reason, or not run because a step before it was
-    /// refused. A step the tables refuse, which its [`Walk`] says, is refused
-    /// where the walk found the refusal and with its words, and is neither
-    /// built nor planned, whether or not Polars would accept it; any other
-    /// step that Polars refuses is refused with Polars' reason. No data is
-    /// read, except by a step that needs a collect.
-    ///
-    /// `inputs` are what the steps' `table` arguments and `input` starts name.
+    /// Plans the document on a frame and reports what each step gives.
     ///
     /// # Errors
     ///
-    /// When Polars cannot work out the schema of `source` itself.
-    /// An engine question failure returns [`RunError::Engine`].
-    pub fn run(
-        &self,
-        inputs: &Inputs,
-        source: LazyFrame,
-        questions: QuestionContext<'_>,
-    ) -> Result<Report, RunError> {
-        self.run_until(inputs, source, &|| false, questions)
-            .map(|report| report.expect("an uninterrupted run has a report"))
-    }
-
-    fn run_until(
-        &self,
-        inputs: &Inputs,
-        source: LazyFrame,
-        stop: &impl Fn() -> bool,
-        questions: QuestionContext<'_>,
-    ) -> Result<Option<Report>, RunError> {
-        if stop() {
-            return Ok(None);
-        }
-        crate::startup::ensure();
-
-        // Keep the schema plan of the last accepted prefix private to this run.
-        let mut arenas = Some((Default::default(), Default::default()));
-        let mut read_schema = |frame: &mut LazyFrame| {
-            if let Some((plans, expressions)) = &mut arenas {
-                if let Ok(schema) = frame.schema_with_arenas(plans, expressions) {
-                    return Ok(schema);
-                }
-                // A failed conversion can take both arenas. Retry with a fresh
-                // Polars plan so the refusal includes the ordinary error context.
-                arenas = None;
-                *frame = own_plan(frame.clone());
-            }
-            frame.clone().collect_schema()
-        };
-        let mut frame = own_plan(source);
-        let mut schema = read_schema(&mut frame)?;
-        let source_schema = schema.clone();
-        let mut prefix = Some(frame);
-        let mut blocked_by: Option<StepId> = None;
-        let mut steps = Vec::with_capacity(self.steps().len());
-        for (index, step) in self.steps().iter().enumerate() {
-            if stop() {
-                return Ok(None);
-            }
-            let (id, laziness) = (step.id().clone(), step.call().entry().laziness());
-            if let Some(blocked_by) = &blocked_by {
-                steps.push(StepReport {
-                    id,
-                    summary: step.summary(english()),
-                    laziness,
-                    expressions: Vec::new(),
-                    walk: Walk::default(),
-                    at_default: step.at_default(index),
-                    outcome: Outcome::NotRun {
-                        blocked_by: blocked_by.clone(),
-                    },
-                    rows: StepRows::NotCounted,
-                });
-                continue;
-            }
-            let input = prefix.take().expect("an unblocked run has a prefix");
-            let run = run_step_with_schema(
-                index,
-                step,
-                inputs,
-                input,
-                &schema,
-                RunMode::Traced(questions),
-                &mut read_schema,
-            )?;
-            let outcome = match run.result {
-                Ok((next, next_schema)) => {
-                    let changes = ColumnChange::between(&schema, &next_schema, &run.written);
-                    prefix = Some(next);
-                    schema = next_schema.clone();
-                    Outcome::Valid {
-                        schema: next_schema,
-                        changes,
-                    }
-                }
-                Err(Halt::Refused(refusal)) => {
-                    blocked_by = Some(id.clone());
-                    Outcome::Refused(refusal)
-                }
-                Err(Halt::Incomplete(place)) => {
-                    blocked_by = Some(id.clone());
-                    Outcome::Incomplete { place }
-                }
-            };
-            steps.push(StepReport {
-                id,
-                summary: step.summary(english()),
-                laziness,
-                expressions: run.expressions,
-                walk: run.walk,
-                at_default: step.at_default(index),
-                outcome,
-                rows: StepRows::NotCounted,
-            });
-        }
-        if stop() {
-            return Ok(None);
-        }
-        let output = prefix.map(|frame| {
-            if let Some((plans, expressions)) = arenas {
-                // This frame alone owns the arenas named by its root plan.
-                let frame = own_plan(frame);
-                frame.set_cached_arena(plans, expressions);
-                frame
-            } else {
-                frame
-            }
-        });
-        Ok(Some(Report {
-            source: source_schema,
-            steps,
-            output,
-        }))
-    }
-
-    /// Runs the document as [`run`](Self::run) does, the first step on the
-    /// table `start` gives.
-    ///
-    /// # Errors
-    ///
-    /// When Polars cannot work out the schema of `start` itself.
-    /// An engine question failure returns [`RunError::Engine`].
+    /// When the source schema cannot be read or the engine cannot finish the request.
     pub fn run_frame(
         &self,
         inputs: &Inputs,
-        start: &crate::frame::Frame,
-        questions: QuestionContext<'_>,
+        source: &Frame,
+        context: EngineContext<'_>,
     ) -> Result<Report, RunError> {
-        self.run(inputs, start.lazy(), questions)
+        self.run_frame_until(inputs, source, &|| false, context)?
+            .ok_or_else(|| RunError::Engine(invalid_execution("planning stopped unexpectedly")))
     }
 
-    /// Runs the document on `start`, reporting no result when `stop` signals cancellation.
-    ///
-    /// Checks `stop` before planning and between steps. A Polars call already in progress
-    /// runs to completion.
+    /// Plans the document on a frame, returning no report on a cooperative stop.
     ///
     /// # Errors
     ///
-    /// When Polars cannot work out the schema of `start` itself.
-    /// An engine question failure returns [`RunError::Engine`].
+    /// When the source schema cannot be read or the engine cannot finish the request.
     pub fn run_frame_until(
         &self,
         inputs: &Inputs,
-        start: &crate::frame::Frame,
-        stop: &impl Fn() -> bool,
-        questions: QuestionContext<'_>,
+        source: &Frame,
+        stop: &dyn Fn() -> bool,
+        context: EngineContext<'_>,
     ) -> Result<Option<Report>, RunError> {
-        self.run_until(inputs, start.lazy(), stop, questions)
+        let Some(report) = self.report(inputs, DocumentMode::Plan { source, stop }, context)?
+        else {
+            return Ok(None);
+        };
+        Ok((!stop()).then_some(report))
     }
 
-    /// Runs the document as [`run`](Self::run) does, on the rows of `working`,
-    /// a table held in memory, and counts for each step the rows it was given
-    /// and the rows it gave, with the first values of the columns it added or
-    /// replaced.
-    ///
-    /// Each step is collected once, and the table it gives is the one the next
-    /// step is given, so the document is run over the window once and not
-    /// again for every step. That is bounded work because `working` is a
-    /// window held in memory, which is the only table this takes. A step is
-    /// counted only when the run accepts it and every step before it ran: a
-    /// step Polars accepts but cannot collect on these rows is
-    /// [`StepRows::Failed`], and each step after it that Polars accepts is
-    /// [`StepRows::NotReached`], which names the step that failed.
+    /// Plans the document and counts each accepted step once on the held working rows.
     ///
     /// # Errors
     ///
-    /// When Polars cannot work out the schema of `working` itself.
-    /// An engine question failure returns [`RunError::Engine`].
+    /// When the source schema cannot be read or the engine cannot finish the request.
     pub fn run_on(
         &self,
         inputs: &Inputs,
-        working: &DataFrame,
-        questions: QuestionContext<'_>,
+        working: &WorkingRows,
+        context: EngineContext<'_>,
     ) -> Result<Report, RunError> {
-        let mut report = self.run(inputs, working.clone().lazy(), questions)?;
-        let mut frame = working.clone();
-        let mut failed: Option<StepId> = None;
-        for (index, (step, reported)) in self.steps().iter().zip(&mut report.steps).enumerate() {
-            let Outcome::Valid { changes, .. } = &reported.outcome else {
-                if failed.is_some() {
-                    // Refused or incomplete after a failure: the outcome says what is the matter.
-                    continue;
-                }
-                break;
-            };
-            if let Some(failed) = &failed {
-                reported.rows = StepRows::NotReached {
-                    failed: failed.clone(),
-                };
-                continue;
-            }
-            let schema = frame.schema().clone();
-            let Ok((next, _)) = run_step(
-                index,
-                step,
-                inputs,
-                frame.clone().lazy(),
-                &schema,
-                RunMode::Counted(questions),
-            )?
-            .result
-            else {
-                // The run built this step on the schema; it builds on the rows too.
-                break;
-            };
-            let counted = next.collect().and_then(|collected| {
-                Counted::of(frame.height(), &collected, changes).map(|count| (collected, count))
-            });
-            match counted {
-                Ok((collected, count)) => {
-                    reported.rows = StepRows::Counted(count);
-                    frame = collected;
-                }
-                Err(error) => {
-                    reported.rows = StepRows::Failed(error);
-                    failed = Some(step.id().clone());
-                }
-            }
+        self.report(inputs, DocumentMode::Counted(working), context)?
+            .ok_or_else(|| RunError::Engine(invalid_execution("counting stopped unexpectedly")))
+    }
+
+    fn report(
+        &self,
+        inputs: &Inputs,
+        mode: DocumentMode<'_>,
+        context: EngineContext<'_>,
+    ) -> Result<Option<Report>, RunError> {
+        let ids: Vec<_> = self.steps().iter().map(|step| step.id().clone()).collect();
+        let mut gate = EditorGate::new(self.steps(), context.questions(), true);
+        let native = context
+            .engine
+            .execute_document(context.request, inputs, mode, &ids, &mut gate)
+            .map_err(|error| match error {
+                QueryError::Rejected(error) => RunError::Polars(error),
+                QueryError::Engine(error) => RunError::Engine(error),
+            })?;
+        let report = native.map(|native| gate.report(native)).transpose()?;
+        if report.is_some() {
+            context.request.check()?;
         }
         Ok(report)
     }
 
-    /// The rows of the table the step `through` gives, at most `limit` of
-    /// them, with the steps up to it run on `working`: a table held in memory.
-    /// A step the tables refuse is not run, so no rows are collected for it
-    /// or after it.
+    /// Collects the document prefix through `through` and limits the preview to `limit` rows.
     ///
     /// # Errors
     ///
-    /// When the document has no such step, a step up to it is refused, or
-    /// Polars cannot collect the rows.
-    /// An engine question failure returns [`RowsError::Engine`].
+    /// When the step does not exist, a prefix step is refused or incomplete, or the engine
+    /// cannot collect the preview or complete the request.
     pub fn rows(
         &self,
         inputs: &Inputs,
-        working: &DataFrame,
+        working: &WorkingRows,
         through: &StepId,
         limit: usize,
-        questions: QuestionContext<'_>,
-    ) -> Result<DataFrame, RowsError> {
-        crate::startup::ensure();
+        context: EngineContext<'_>,
+    ) -> Result<WorkingRows, RowsError> {
         let last = self
             .steps()
             .iter()
             .position(|step| step.id() == through)
             .ok_or_else(|| RowsError::NoSuchStep(through.clone()))?;
-        let mut frame = working.clone().lazy();
-        let mut schema = working.schema().clone();
-        for (index, step) in self.steps()[..=last].iter().enumerate() {
-            // Traced, so that what Polars panics on is refused before it is asked.
-            let (next, next_schema) = run_step(
-                index,
-                step,
+        let steps = &self.steps()[..=last];
+        let ids: Vec<_> = steps.iter().map(|step| step.id().clone()).collect();
+        let mut gate = EditorGate::new(steps, context.questions(), false);
+        let native = context
+            .engine
+            .execute_document(
+                context.request,
                 inputs,
-                frame,
-                &schema,
-                RunMode::Traced(questions),
+                DocumentMode::Preview {
+                    source: working,
+                    limit,
+                },
+                &ids,
+                &mut gate,
             )
-            .map_err(RowsError::Engine)?
-            .result
-            .map_err(|halt| match halt {
-                Halt::Refused(refusal) => RowsError::Refused(refusal),
-                Halt::Incomplete(place) => RowsError::Incomplete(place),
+            .map_err(|error| match error {
+                QueryError::Rejected(error) => RowsError::Polars(error),
+                QueryError::Engine(error) => RowsError::Engine(error),
             })?;
-            frame = next;
-            schema = next_schema;
+        match (native, gate.terminal) {
+            (
+                Some(DocumentExecution::Preview {
+                    rows: Some(rows),
+                    refusal: None,
+                }),
+                None,
+            ) if gate.next == steps.len() => Ok(rows),
+            (
+                Some(DocumentExecution::Preview {
+                    rows: None,
+                    refusal: Some(refusal),
+                }),
+                None,
+            )
+            | (
+                Some(DocumentExecution::Preview {
+                    rows: None,
+                    refusal: None,
+                }),
+                Some(Halt::Refused(refusal)),
+            ) => Err(RowsError::Refused(refusal)),
+            (
+                Some(DocumentExecution::Preview {
+                    rows: None,
+                    refusal: None,
+                }),
+                Some(Halt::Incomplete(place)),
+            ) => Err(RowsError::Incomplete(place)),
+            _ => Err(RowsError::Engine(invalid_execution(
+                "the engine returned an invalid preview result",
+            ))),
         }
-        frame
-            .limit(IdxSize::try_from(limit).unwrap_or(IdxSize::MAX))
-            .collect()
-            .map_err(RowsError::Polars)
     }
 }
 
-/// What building one step came to, and what was learned of its expressions on
-/// the way.
-struct StepRun {
-    expressions: Vec<ExpressionDtypes>,
-    walk: Walk,
-    /// The names of the columns the step writes, when the run is traced.
-    written: Vec<String>,
-    result: Result<(LazyFrame, SchemaRef), Halt>,
+fn invalid_execution(reason: &'static str) -> EngineError {
+    EngineError::request("executing the document", reason)
 }
 
-/// Why a step was not built.
+struct EditorGate<'doc, 'request> {
+    steps: &'doc [Step],
+    questions: QuestionContext<'request>,
+    walks: Option<Vec<Walk>>,
+    next: usize,
+    terminal: Option<Halt>,
+}
+
+impl<'doc, 'request> EditorGate<'doc, 'request> {
+    fn new(steps: &'doc [Step], questions: QuestionContext<'request>, report: bool) -> Self {
+        Self {
+            steps,
+            questions,
+            walks: report.then(|| Vec::with_capacity(steps.len())),
+            next: 0,
+            terminal: None,
+        }
+    }
+
+    fn report(self, native: DocumentExecution) -> Result<Report, EngineError> {
+        let DocumentExecution::Report {
+            source,
+            steps,
+            output,
+        } = native
+        else {
+            return Err(invalid_execution(
+                "the engine returned a preview in place of a report",
+            ));
+        };
+        let mut walks = self.walks.unwrap_or_default().into_iter();
+        let mut observations = steps.into_iter();
+        let mut terminal = self.terminal;
+        let mut blocked_by: Option<StepId> = None;
+        let mut reports = Vec::with_capacity(self.steps.len());
+        for (index, step) in self.steps.iter().enumerate() {
+            let id = step.id().clone();
+            let (outcome, walk, expressions, rows) = if let Some(blocked_by) = &blocked_by {
+                (
+                    Outcome::NotRun {
+                        blocked_by: blocked_by.clone(),
+                    },
+                    Walk::default(),
+                    Vec::new(),
+                    StepRows::NotCounted,
+                )
+            } else {
+                let walk = walks
+                    .next()
+                    .ok_or_else(|| invalid_execution("a step has no walk turn"))?;
+                if let Some(native) = observations.next() {
+                    if native.index != index || native.id != id {
+                        return Err(invalid_execution(
+                            "a native observation does not match its admitted step",
+                        ));
+                    }
+                    let outcome = match native.outcome {
+                        NativeOutcome::Valid { schema, changes } => {
+                            Outcome::Valid { schema, changes }
+                        }
+                        NativeOutcome::Refused(refusal) => {
+                            blocked_by = Some(id.clone());
+                            Outcome::Refused(refusal)
+                        }
+                    };
+                    (outcome, walk, native.expressions, native.rows)
+                } else {
+                    let outcome = match terminal.take() {
+                        Some(Halt::Refused(refusal)) => Outcome::Refused(refusal),
+                        Some(Halt::Incomplete(place)) => Outcome::Incomplete { place },
+                        None => {
+                            return Err(invalid_execution(
+                                "an admitted step has no native observation",
+                            ));
+                        }
+                    };
+                    blocked_by = Some(id.clone());
+                    (outcome, walk, Vec::new(), StepRows::NotCounted)
+                }
+            };
+            reports.push(StepReport {
+                id,
+                summary: step.summary(english()),
+                laziness: step.call().entry().laziness(),
+                expressions,
+                walk,
+                at_default: step.at_default(index),
+                outcome,
+                rows,
+            });
+        }
+        if observations.next().is_some()
+            || walks.next().is_some()
+            || terminal.is_some()
+            || blocked_by.is_some() == output.is_some()
+        {
+            return Err(invalid_execution(
+                "the completion does not match the document",
+            ));
+        }
+        Ok(Report {
+            source,
+            steps: reports,
+            output: output.map(|frame| *frame),
+        })
+    }
+}
+
+impl<'doc> DocumentGate<'doc> for EditorGate<'doc, '_> {
+    fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+        let step = self
+            .steps
+            .get(self.next)
+            .filter(|step| {
+                step.id() == turn.id && turn.index == self.next && turn.ordinal == self.next
+            })
+            .filter(|_| self.terminal.is_none())
+            .ok_or_else(|| invalid_execution("the engine requested an unexpected walk turn"))?;
+        let walk = step.walk(turn.index, turn.schema, turn.input_facts, self.questions)?;
+        let unjudged = walk.not_known().is_some();
+        self.terminal = if let Some(path) = step.first_hole() {
+            let base = Place::of_step(turn.index, Some(step.id().clone()));
+            Some(Halt::Incomplete(path.into_iter().fold(base, Place::then)))
+        } else {
+            walk.refusal().map(|found| {
+                Halt::Refused(StepRefusal {
+                    place: found.place().clone(),
+                    cause: Box::new(RunCause::NotAllowed(found.refusal().clone())),
+                })
+            })
+        };
+        if let Some(walks) = &mut self.walks {
+            walks.push(walk);
+        }
+        self.next += 1;
+        if self.terminal.is_some() {
+            Ok(StepDecision::Stop)
+        } else {
+            Ok(StepDecision::Allow(AllowedStep {
+                index: turn.index,
+                id: step.id(),
+                ordinal: turn.ordinal,
+                call: step.call(),
+                links: step.links(),
+                unjudged,
+            }))
+        }
+    }
+}
+
+/// Executes one in-process document transaction with the editor's gate.
+pub(crate) fn execute_native<'doc>(
+    engine: &dyn Engine,
+    request: &RequestContext,
+    inputs: &Inputs,
+    mode: DocumentMode<'_>,
+    steps: &[StepId],
+    gate: &mut dyn DocumentGate<'doc>,
+) -> OperationResult<Option<DocumentExecution>> {
+    let (mut frame, working, preview, stop) = match mode {
+        DocumentMode::Plan { source, stop } => (source.lazy(), None, None, Some(stop)),
+        DocumentMode::Counted(source) => (
+            source.native().clone().lazy(),
+            Some(source.native()),
+            None,
+            None,
+        ),
+        DocumentMode::Preview { source, limit } => (
+            source.native().clone().lazy(),
+            None,
+            Some((source.native(), limit)),
+            None,
+        ),
+    };
+    let stopped = || stop.is_some_and(|stop| stop());
+    if stopped() {
+        return Ok(None);
+    }
+    request.check().map_err(QueryError::Engine)?;
+    crate::startup::ensure();
+
+    let mut arenas = preview
+        .is_none()
+        .then(|| (Default::default(), Default::default()));
+    let mut read_schema = |frame: &mut LazyFrame| {
+        if let Some((plans, expressions)) = &mut arenas {
+            if let Ok(schema) = frame.schema_with_arenas(plans, expressions) {
+                return Ok(schema);
+            }
+            // A failed conversion can consume both arenas. The ordinary retry preserves
+            // its diagnostic, and any following step uses its own Polars plan.
+            arenas = None;
+            *frame = own_plan(frame.clone());
+        }
+        frame.clone().collect_schema()
+    };
+    frame = if preview.is_none() {
+        own_plan(frame)
+    } else {
+        frame
+    };
+    let mut schema = if let Some((rows, _)) = preview {
+        rows.schema().clone()
+    } else {
+        let schema = read_schema(&mut frame);
+        request.check().map_err(QueryError::Engine)?;
+        schema.map_err(|error| QueryError::Rejected(EngineError::backend(error)))?
+    };
+    let source = from_polars_schema(&schema);
+    let mut prefix = Some(frame);
+    let questions = QuestionContext::new(engine, request);
+    let facts = inputs.facts(engine, request);
+    let mut observations: Vec<NativeStep> = Vec::new();
+    let mut counted_steps = Vec::new();
+    let mut preview_schema = None;
+    let mut preview_refusal = None;
+
+    for (index, id) in steps.iter().enumerate() {
+        if stopped() {
+            return Ok(None);
+        }
+        request.check().map_err(QueryError::Engine)?;
+        let input_schema = preview_schema
+            .as_ref()
+            .or_else(|| {
+                observations
+                    .last()
+                    .and_then(|observed| match &observed.outcome {
+                        NativeOutcome::Valid { schema, .. } => Some(schema),
+                        NativeOutcome::Refused(_) => None,
+                    })
+            })
+            .unwrap_or(&source);
+        let turn = gate
+            .decide(WalkTurn {
+                index,
+                id,
+                ordinal: index,
+                schema: input_schema,
+                input_facts: &facts,
+            })
+            .map_err(QueryError::Engine)?;
+        let StepDecision::Allow(allowed) = turn else {
+            prefix = None;
+            break;
+        };
+        if allowed.index != index || allowed.id != id || allowed.ordinal != index {
+            return Err(QueryError::Engine(invalid_execution(
+                "allowed calls do not match the walk turn",
+            )));
+        }
+        let StepRun {
+            expressions,
+            written,
+            result,
+        } = run_step_with_schema(
+            &allowed,
+            inputs,
+            prefix.take().expect("a running document has a plan"),
+            &schema,
+            RunMode::Traced(questions),
+            &mut read_schema,
+        )
+        .map_err(QueryError::Engine)?;
+        let outcome = match result {
+            Ok((next, next_schema)) => {
+                prefix = Some(next);
+                if preview.is_some() {
+                    preview_schema = Some(from_polars_schema(&next_schema));
+                    schema = next_schema;
+                    continue;
+                }
+                let changes = ColumnChange::between(&schema, &next_schema, &written);
+                let output = from_polars_schema(&next_schema);
+                schema = next_schema;
+                if working.is_some() {
+                    counted_steps.push(allowed);
+                }
+                NativeOutcome::Valid {
+                    schema: output,
+                    changes,
+                }
+            }
+            Err(refusal) if preview.is_some() => {
+                preview_refusal = Some(refusal);
+                break;
+            }
+            Err(refusal) => NativeOutcome::Refused(refusal),
+        };
+        observations.push(NativeStep {
+            index,
+            id: id.clone(),
+            expressions,
+            outcome,
+            rows: StepRows::NotCounted,
+        });
+        if prefix.is_none() {
+            break;
+        }
+    }
+
+    if stopped() {
+        return Ok(None);
+    }
+    request.check().map_err(QueryError::Engine)?;
+    if let Some((_, limit)) = preview {
+        let rows = prefix
+            .map(|frame| {
+                frame
+                    .limit(IdxSize::try_from(limit).unwrap_or(IdxSize::MAX))
+                    .collect()
+                    .map(WorkingRows::of_native)
+                    .map_err(|error| QueryError::Rejected(EngineError::backend(error)))
+            })
+            .transpose();
+        request.check().map_err(QueryError::Engine)?;
+        return Ok(Some(DocumentExecution::Preview {
+            rows: rows?,
+            refusal: preview_refusal,
+        }));
+    }
+    if let Some(working) = working {
+        count_steps(
+            inputs,
+            working,
+            &counted_steps,
+            &mut observations,
+            questions,
+        )
+        .map_err(QueryError::Engine)?;
+    }
+    request.check().map_err(QueryError::Engine)?;
+    let output = prefix.map(|frame| {
+        let frame = if let Some((plans, expressions)) = arenas {
+            let frame = own_plan(frame);
+            frame.set_cached_arena(plans, expressions);
+            frame
+        } else {
+            frame
+        };
+        Box::new(Frame::of_lazy(frame))
+    });
+    Ok(Some(DocumentExecution::Report {
+        source,
+        steps: observations,
+        output,
+    }))
+}
+
+fn count_steps(
+    inputs: &Inputs,
+    working: &DataFrame,
+    steps: &[AllowedStep<'_>],
+    observations: &mut [NativeStep],
+    questions: QuestionContext<'_>,
+) -> Result<(), EngineError> {
+    let mut frame = working.clone();
+    let mut failed: Option<StepId> = None;
+    for (step, observed) in steps.iter().zip(observations) {
+        questions.request.check()?;
+        let NativeOutcome::Valid { changes, .. } = &observed.outcome else {
+            break;
+        };
+        if let Some(failed) = &failed {
+            observed.rows = StepRows::NotReached {
+                failed: failed.clone(),
+            };
+            continue;
+        }
+        let Ok((next, _)) = run_step(
+            step,
+            inputs,
+            frame.clone().lazy(),
+            frame.schema(),
+            RunMode::Counted(questions),
+        )?
+        .result
+        else {
+            // A native build could stop despite having planned the step on the schema.
+            break;
+        };
+        let counted = next.collect().and_then(|collected| {
+            Counted::of(frame.height(), &collected, changes).map(|count| (collected, count))
+        });
+        match counted {
+            Ok((collected, count)) => {
+                observed.rows = StepRows::Counted(count);
+                frame = collected;
+            }
+            Err(error) => {
+                observed.rows = StepRows::Failed(Arc::new(EngineError::backend(error)));
+                failed = Some(step.id.clone());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Why the editor stopped asking the backend to build steps.
 enum Halt {
-    /// It was refused.
     Refused(StepRefusal),
-    /// It holds a hole, at this place.
     Incomplete(Place),
+}
+
+/// The result of building one admitted step and facts from building its expressions.
+struct StepRun {
+    expressions: Vec<ExpressionDtypes>,
+    written: Vec<String>,
+    result: Result<(LazyFrame, SchemaRef), StepRefusal>,
 }
 
 // Start with a fresh Polars cache, leaving any sibling LazyFrames with their own arenas.
@@ -729,41 +1004,32 @@ impl<'a> RunMode<'a> {
 }
 
 fn run_step(
-    index: usize,
-    step: &Step,
+    step: &AllowedStep<'_>,
     inputs: &Inputs,
     input: LazyFrame,
     schema: &SchemaRef,
     mode: RunMode<'_>,
 ) -> Result<StepRun, EngineError> {
-    run_step_with_schema(index, step, inputs, input, schema, mode, |frame| {
+    run_step_with_schema(step, inputs, input, schema, mode, |frame| {
         frame.clone().collect_schema()
     })
 }
 
 fn run_step_with_schema(
-    index: usize,
-    step: &Step,
+    step: &AllowedStep<'_>,
     inputs: &Inputs,
     input: LazyFrame,
     schema: &SchemaRef,
     mode: RunMode<'_>,
     read_schema: impl FnOnce(&mut LazyFrame) -> Result<SchemaRef, PolarsError>,
 ) -> Result<StepRun, EngineError> {
-    let base = Place::of_step(index, Some(step.id().clone()));
-    // What the tables say of the step does not depend on Polars building it.
-    let questions = mode.questions();
+    let base = Place::of_step(step.index, Some(step.id.clone()));
     let trace = mode.is_traced();
-    let walk = if trace {
-        step.walk(index, &from_polars_schema(schema), inputs, questions)?
-    } else {
-        Walk::default()
-    };
     let mut builder = Builder {
         inputs,
-        questions,
+        questions: mode.questions(),
         probe: trace.then(|| DataFrame::empty_with_schema(schema).lazy()),
-        blind: walk.not_known().is_some(),
+        blind: trace && step.unjudged,
         elements: Vec::new(),
         given: Vec::new(),
         base: base.clone(),
@@ -773,67 +1039,37 @@ fn run_step_with_schema(
         written: Vec::new(),
         grouping: None,
     };
-    // A step with a hole is not built: it is walked, and says where it is incomplete.
-    if let Some(path) = step.first_hole() {
-        return Ok(StepRun {
-            result: Err(Halt::Incomplete(path.into_iter().fold(base, Place::then))),
-            expressions: Vec::new(),
-            walk,
-            written: Vec::new(),
-        });
-    }
-    // A step the tables refuse is not run, whether or not Polars would plan it: Polars plans a part
-    // that it never evaluates, and panics on some of what the tables refuse, in a thread of its own
-    // that cannot be recovered from. It is refused where the walk found the refusal, with the
-    // walk's words, and is neither planned nor collected.
-    if let Some(found) = walk.refusal() {
-        return Ok(StepRun {
-            result: Err(Halt::Refused(StepRefusal {
-                place: found.place().clone(),
-                cause: Box::new(RunCause::NotAllowed(found.refusal().clone())),
-            })),
-            expressions: Vec::new(),
-            walk,
-            written: Vec::new(),
-        });
-    }
     let mut frame = match builder.step(step, input) {
         Ok(frame) => frame,
         Err(Stop::Engine(error)) => return Err(error),
         Err(Stop::Located { path, cause }) => {
+            let cause =
+                cause.ok_or_else(|| invalid_execution("an admitted step contains a hole"))?;
             let place = path.into_iter().fold(base, Place::then);
             return Ok(StepRun {
-                result: Err(match cause {
-                    Some(cause) => Halt::Refused(StepRefusal { place, cause }),
-                    None => Halt::Incomplete(place),
-                }),
+                result: Err(StepRefusal { place, cause }),
                 expressions: builder.traces,
-                walk,
                 written: Vec::new(),
             });
         }
     };
-    let result = match read_schema(&mut frame) {
-        Ok(schema) => Ok((frame, schema)),
-        Err(error) => Err(Halt::Refused(builder.polars_refusal(error))),
-    };
-    let mut result = result;
+    let mut result = read_schema(&mut frame)
+        .map(|schema| (frame, schema))
+        .map_err(|error| builder.polars_refusal(error));
     let mut written = Vec::new();
     if trace && result.is_ok() {
         match builder.written_names(schema) {
             Ok(names) => written = names,
-            // The step is Polars' to refuse, as it is for any schema it cannot work out.
             Err(error) => {
-                result = Err(Halt::Refused(StepRefusal {
+                result = Err(StepRefusal {
                     place: base,
-                    cause: Box::new(RunCause::Polars(error)),
-                }));
+                    cause: Box::new(RunCause::Polars(native_diagnostic(error))),
+                });
             }
         }
     }
     Ok(StepRun {
         expressions: builder.traces,
-        walk,
         written,
         result,
     })
@@ -962,8 +1198,8 @@ impl Builder<'_> {
         }))
     }
 
-    fn step(&mut self, step: &Step, input: LazyFrame) -> Result<LazyFrame, Stop> {
-        let call = step.call();
+    fn step(&mut self, step: &AllowedStep<'_>, input: LazyFrame) -> Result<LazyFrame, Stop> {
+        let call = step.call;
         self.elements = self.values_of_a_pivot(call);
         let arguments = self.arguments(call)?;
         match crate::catalog::builder(&call.entry().id()).expect("catalogue entry has a builder") {
@@ -977,7 +1213,7 @@ impl Builder<'_> {
             Build::Grouping(build) => {
                 self.grouping = Some(self.built(crate::catalog::group_keys(&arguments))?);
                 let mut group = self.built(build(input, &arguments))?;
-                for (at, link) in step.links().iter().enumerate() {
+                for (at, link) in step.links.iter().enumerate() {
                     self.path.push(Segment::Link(at));
                     let arguments = self.arguments(link)?;
                     match crate::catalog::builder(&link.entry().id())
@@ -1122,7 +1358,7 @@ impl Builder<'_> {
                 Argument::Dtype(try_to_polars_dtype(dtype.as_dtype()).map_err(|error| {
                     Stop::Located {
                         path: Vec::new(),
-                        cause: Some(Box::new(RunCause::Polars(error))),
+                        cause: Some(Box::new(RunCause::Polars(native_diagnostic(error)))),
                     }
                 })?)
             }
@@ -1211,8 +1447,8 @@ impl Builder<'_> {
             let durations = link.durations();
             if !durations.is_empty() {
                 let moment = match self.resolve(&state, from_element) {
-                    Some(Resolution::Dtype(DataType::Date)) => MomentDtype::Date,
-                    Some(Resolution::Dtype(dtype @ DataType::Datetime(..))) => {
+                    Some(NativeResolution::Dtype(DataType::Date)) => MomentDtype::Date,
+                    Some(NativeResolution::Dtype(dtype @ DataType::Datetime(..))) => {
                         match from_polars_dtype(&dtype) {
                             Dtype::Datetime(unit, zone) => MomentDtype::Datetime(unit, zone),
                             _ => MomentDtype::Unknown,
@@ -1299,8 +1535,12 @@ impl Builder<'_> {
         if let (Some(start), true) = (start, self.probe.is_some()) {
             self.traces.push(ExpressionDtypes {
                 place,
-                start,
-                links: links.into_iter().flatten().collect(),
+                start: start.observed(),
+                links: links
+                    .into_iter()
+                    .flatten()
+                    .map(NativeResolution::observed)
+                    .collect(),
             });
         }
         match state {
@@ -1314,7 +1554,7 @@ impl Builder<'_> {
     fn receivers(&self, state: &Built, from_element: bool) -> Vec<DataType> {
         if !from_element {
             return match self.resolve(state, false) {
-                Some(Resolution::Dtype(dtype)) => vec![dtype],
+                Some(NativeResolution::Dtype(dtype)) => vec![dtype],
                 _ => Vec::new(),
             };
         }
@@ -1326,7 +1566,7 @@ impl Builder<'_> {
         self.elements
             .iter()
             .filter_map(|dtype| {
-                let schema: Schema = [Field::new("values".into(), dtype.clone())]
+                let schema: NativeSchema = [Field::new("values".into(), dtype.clone())]
                     .into_iter()
                     .collect();
                 let mut frame =
@@ -1405,7 +1645,7 @@ impl Builder<'_> {
     /// where it stands. In an aggregate or a predicate of a group by that is what it gives for
     /// each group, which is a value for a chain that aggregates and a list of the values of the
     /// group for one that does not; anywhere else it is [`resolve`](Self::resolve)'s.
-    fn traced(&self, state: &Built, from_element: bool) -> Option<Resolution> {
+    fn traced(&self, state: &Built, from_element: bool) -> Option<NativeResolution> {
         let in_a_group = matches!(
             Context::from_positions(&self.positions).map(|context| context.outer()),
             Some(Outer::Aggregate | Outer::Having)
@@ -1419,14 +1659,14 @@ impl Builder<'_> {
             Built::Expr(expr) => expr.clone(),
             Built::Condition(condition) => match condition.clone().into_expr() {
                 Ok(expr) => expr,
-                Err(_) => return Some(Resolution::Unfinished),
+                Err(_) => return Some(NativeResolution::Unfinished),
             },
         };
         // The keys come first in what a group by gives, and then the aggregates.
         let mut keyed = probe.clone().group_by(keys.clone()).agg(Vec::<Expr>::new());
         let kept = match keyed.collect_schema() {
             Ok(schema) => schema.len(),
-            Err(error) => return Some(Resolution::Refused(error)),
+            Err(error) => return Some(NativeResolution::Refused(error)),
         };
         // What it is named is of no matter to its dtype, and a key read by it is named as the key
         // is, which Polars refuses as a column named twice.
@@ -1442,26 +1682,26 @@ impl Builder<'_> {
                     .map(|(_, dtype)| dtype.clone())
                     .collect();
                 if dtypes.len() == 1 {
-                    Resolution::Dtype(dtypes.remove(0))
+                    NativeResolution::Dtype(dtypes.remove(0))
                 } else {
-                    Resolution::Several(dtypes)
+                    NativeResolution::Several(dtypes)
                 }
             }
-            Err(error) => Resolution::Refused(error),
+            Err(error) => NativeResolution::Refused(error),
         })
     }
 
     /// The dtype `state` has, when the dtypes are wanted.
-    fn resolve(&self, state: &Built, from_element: bool) -> Option<Resolution> {
+    fn resolve(&self, state: &Built, from_element: bool) -> Option<NativeResolution> {
         let probe = self.probe.as_ref()?;
         if from_element {
-            return Some(Resolution::NoContext);
+            return Some(NativeResolution::NoContext);
         }
         let expr = match state {
             Built::Expr(expr) => expr.clone(),
             Built::Condition(condition) => match condition.clone().into_expr() {
                 Ok(expr) => expr,
-                Err(_) => return Some(Resolution::Unfinished),
+                Err(_) => return Some(NativeResolution::Unfinished),
             },
         };
         let mut frame = probe.clone().select([expr]);
@@ -1470,12 +1710,12 @@ impl Builder<'_> {
                 let mut dtypes: Vec<DataType> =
                     schema.iter().map(|(_, dtype)| dtype.clone()).collect();
                 if dtypes.len() == 1 {
-                    Resolution::Dtype(dtypes.remove(0))
+                    NativeResolution::Dtype(dtypes.remove(0))
                 } else {
-                    Resolution::Several(dtypes)
+                    NativeResolution::Several(dtypes)
                 }
             }
-            Err(error) => Resolution::Refused(error),
+            Err(error) => NativeResolution::Refused(error),
         })
     }
 
@@ -1505,7 +1745,7 @@ impl Builder<'_> {
         }
         StepRefusal {
             place: self.base.clone(),
-            cause: Box::new(RunCause::Polars(error)),
+            cause: Box::new(RunCause::Polars(native_diagnostic(error))),
         }
     }
 }
@@ -1515,7 +1755,116 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::questions::{InProcessQuestions, RequestContext};
+    use crate::questions::{InProcessEngine, RequestContext};
+
+    #[test]
+    fn the_editor_retains_a_walk_but_reports_a_hole_before_its_refusal() {
+        let bad_pattern = json!({"expression": {
+            "start": {"entry": "polars.lit", "arguments": {"value": {"string": "("}}},
+            "then": []
+        }});
+        let text = json!({"version": 1, "steps": [
+            {"id": "index", "call": {"entry": "LazyFrame.with_row_index", "arguments": {}}},
+            {"id": "project", "call": {"entry": "LazyFrame.select", "arguments": {
+                "exprs": {"many": [
+                    {"expression": {
+                        "start": {"entry": "polars.col", "arguments": {"name": {"columns": ["index"]}}},
+                        "then": []
+                    }},
+                    {"expression": {
+                        "start": {"entry": "polars.col", "arguments": {"name": {"columns": ["a"]}}},
+                        "then": []
+                    }}
+                ]}
+            }}},
+            {"id": "select", "call": {"entry": "LazyFrame.select", "arguments": {
+                "exprs": {"many": [
+                    {"expression": {
+                        "start": {"entry": "polars.col", "arguments": {"name": {"columns": ["a"]}}},
+                        "then": [{"entry": "Expr.str.split", "arguments": {
+                            "by": bad_pattern, "literal": {"flag": false}
+                        }}]
+                    }},
+                    {"expression": {"start": {"hole": null}, "then": []}}
+                ]}
+            }}},
+            {"id": "blocked", "call": {"entry": "LazyFrame.head", "arguments": {}}}
+        ]})
+        .to_string();
+        let document = Document::read(&text).unwrap();
+        let schema: NativeSchema = [Field::new("a".into(), DataType::String)]
+            .into_iter()
+            .collect();
+        let source = Frame::of_lazy(DataFrame::empty_with_schema(&schema).lazy());
+        let request = RequestContext::local();
+        let report = document
+            .run_frame(
+                &Inputs::new(),
+                &source,
+                EngineContext::new(&InProcessEngine, &request),
+            )
+            .unwrap();
+
+        assert_eq!(report.source().get("a"), Some(&Dtype::String));
+        assert_eq!(
+            report.steps()[0].schema().unwrap().get("index"),
+            Some(&Dtype::UInt32)
+        );
+        assert!(matches!(report.steps()[1].outcome(), Outcome::Valid { .. }));
+        assert_eq!(
+            report.steps()[1].schema().unwrap().get("index"),
+            Some(&Dtype::UInt32)
+        );
+        assert!(report.steps()[2].walk().refusal().is_some());
+        assert!(matches!(
+            report.steps()[2].outcome(),
+            Outcome::Incomplete { .. }
+        ));
+        assert!(
+            matches!(report.steps()[3].outcome(), Outcome::NotRun { blocked_by }
+            if blocked_by.as_str() == "select")
+        );
+        assert!(report.output().is_none());
+    }
+
+    #[test]
+    fn a_source_schema_failure_preserves_cancellation_arriving_during_the_query() {
+        let document = Document::read(r#"{"version": 1, "steps": []}"#).unwrap();
+        let run = |cancel| {
+            let request = Arc::new(RequestContext::local());
+            let schema_request = Arc::clone(&request);
+            let source = Frame::of_lazy(
+                DataFrame::default()
+                    .lazy()
+                    .map(
+                        Ok,
+                        Default::default(),
+                        Some(Arc::new(move |schema: &NativeSchema| {
+                            if cancel {
+                                schema_request.cancel();
+                            }
+                            Ok(Arc::new(schema.clone()))
+                        })),
+                        Some("test source"),
+                    )
+                    .select([col("missing_source_column")]),
+            );
+            document.run_frame(
+                &Inputs::new(),
+                &source,
+                EngineContext::new(&InProcessEngine, &request),
+            )
+        };
+
+        assert!(matches!(
+            run(false),
+            Err(RunError::Polars(error)) if error.to_string().contains("missing_source_column")
+        ));
+        assert!(matches!(
+            run(true),
+            Err(RunError::Engine(error)) if error.is_cancelled()
+        ));
+    }
 
     #[test]
     fn counted_builder_queries_distinguish_rejections_from_cancellation() {
@@ -1545,14 +1894,21 @@ mod tests {
             let document = Document::read(&text).unwrap();
             let step = &document.steps()[0];
             let frame = DataFrame::empty();
-            let run = |request| {
+            let allowed = AllowedStep {
+                index: 0,
+                id: step.id(),
+                ordinal: 0,
+                call: step.call(),
+                links: step.links(),
+                unjudged: false,
+            };
+            let run = |request: &RequestContext| {
                 run_step(
-                    0,
-                    step,
+                    &allowed,
                     &Inputs::new(),
                     frame.clone().lazy(),
                     frame.schema(),
-                    RunMode::Counted(QuestionContext::new(&InProcessQuestions, request)),
+                    RunMode::Counted(QuestionContext::new(&InProcessEngine, request)),
                 )
             };
 
@@ -1560,7 +1916,7 @@ mod tests {
             let Ok(built) = run(&ordinary) else {
                 panic!("an authored rejection is a step result");
             };
-            let Err(Halt::Refused(refusal)) = built.result else {
+            let Err(refusal) = built.result else {
                 panic!("Polars refuses the authored pattern or duration");
             };
             assert_eq!(

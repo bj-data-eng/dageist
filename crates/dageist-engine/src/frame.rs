@@ -12,7 +12,7 @@ use polars::prelude::{
     PlRefPath, Scalar, ScanArgsParquet, StrptimeOptions, col, df,
 };
 
-use crate::document::{ColumnDescription, DuplicateInput, Inputs, ListOrigin};
+use crate::document::{ColumnDescription, DuplicateInput, Schema};
 use crate::error::EngineError;
 
 /// How a file a source reads is written.
@@ -37,7 +37,11 @@ impl fmt::Debug for Frame {
 }
 
 impl Frame {
-    pub(crate) const fn of_lazy(lazy: LazyFrame) -> Self {
+    /// Wraps a native Polars plan for adapters and oracle fixtures.
+    ///
+    /// Application code creates frames through the engine interface.
+    #[must_use]
+    pub const fn of_lazy(lazy: LazyFrame) -> Self {
         Self { lazy }
     }
 
@@ -70,11 +74,17 @@ impl Frame {
     ///
     /// When Polars cannot work out the schema, as when a file cannot be read.
     pub fn columns(&self) -> Result<Vec<ColumnDescription>, EngineError> {
+        self.schema()
+            .map(|schema| ColumnDescription::of_schema(&schema))
+    }
+
+    pub(crate) fn schema(&self) -> Result<Schema, EngineError> {
+        crate::startup::ensure();
         let schema = self
             .lazy()
             .collect_schema()
             .map_err(|error| EngineError::polars("working out the columns", error))?;
-        Ok(ColumnDescription::of_schema(&from_polars_schema(&schema)))
+        Ok(from_polars_schema(&schema))
     }
 
     /// The first `rows` rows of the table, held in memory: the working rows a
@@ -98,7 +108,7 @@ impl Frame {
     pub fn working_until(
         &self,
         rows: usize,
-        stop: &impl Fn() -> bool,
+        stop: &dyn Fn() -> bool,
     ) -> Result<Option<DataFrame>, EngineError> {
         let working = self.working_plan(rows);
         if stop() {
@@ -125,20 +135,27 @@ impl Frame {
 pub enum InputError {
     /// Another input already has the name.
     Duplicate(DuplicateInput),
-    /// The value or values could not be read; the text says why.
-    Unreadable(String),
+    /// The value or values could not be read.
+    Unreadable(EngineError),
 }
 
 impl fmt::Display for InputError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Duplicate(duplicate) => duplicate.fmt(formatter),
-            Self::Unreadable(reason) => formatter.write_str(reason),
+            Self::Unreadable(error) => error.fmt(formatter),
         }
     }
 }
 
-impl std::error::Error for InputError {}
+impl std::error::Error for InputError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Duplicate(duplicate) => Some(duplicate),
+            Self::Unreadable(error) => Some(error),
+        }
+    }
+}
 
 impl From<DuplicateInput> for InputError {
     fn from(duplicate: DuplicateInput) -> Self {
@@ -150,7 +167,7 @@ impl From<DuplicateInput> for InputError {
 pub const PARAMETER_DTYPES: [&str; 5] = ["Int64", "Float64", "Boolean", "String", "Date"];
 
 /// The value `text` is as a value of `dtype`, one of [`PARAMETER_DTYPES`].
-fn parameter_value(dtype: &str, text: &str) -> Result<Scalar, String> {
+pub(crate) fn parameter_value(dtype: &str, text: &str) -> Result<Scalar, String> {
     let trimmed = text.trim();
     match dtype {
         "Int64" => trimmed
@@ -197,70 +214,6 @@ fn parameter_value(dtype: &str, text: &str) -> Result<Scalar, String> {
             "{dtype:?} is not a dtype a parameter may have: {}",
             PARAMETER_DTYPES.join(", ")
         )),
-    }
-}
-
-impl Inputs {
-    /// Connects the table `frame`, which the node called `node` gives.
-    ///
-    /// # Errors
-    ///
-    /// When `name` is already an input.
-    pub fn add_frame(
-        &mut self,
-        name: impl Into<String>,
-        node: impl Into<String>,
-        frame: &Frame,
-    ) -> Result<(), DuplicateInput> {
-        self.add_table(name, node, frame.lazy())
-    }
-
-    /// Connects the values of the column `column` of `frame`, which the node
-    /// called `node` gives, as a list. The column is read whole.
-    ///
-    /// # Errors
-    ///
-    /// When `name` is already an input, or the column cannot be read.
-    pub fn add_column(
-        &mut self,
-        name: impl Into<String>,
-        node: impl Into<String>,
-        column: &str,
-        frame: &Frame,
-    ) -> Result<(), InputError> {
-        crate::startup::ensure();
-        let collected = frame
-            .lazy()
-            .select([col(column)])
-            .collect()
-            .map_err(|error| InputError::Unreadable(format!("reading the column: {error}")))?;
-        let values = collected
-            .column(column)
-            .map_err(|error| InputError::Unreadable(format!("reading the column: {error}")))?
-            .as_materialized_series()
-            .clone();
-        let origin = ListOrigin::Column {
-            node: node.into(),
-            column: column.to_owned(),
-        };
-        Ok(self.add_list(name, origin, values)?)
-    }
-
-    /// Connects a value set on the graph: `text` read as a value of `dtype`,
-    /// one of [`PARAMETER_DTYPES`].
-    ///
-    /// # Errors
-    ///
-    /// When `name` is already an input, `dtype` is not one a parameter may
-    /// have, or `text` is not a value of it.
-    pub fn add_parameter(
-        &mut self,
-        name: impl Into<String>,
-        dtype: &str,
-        text: &str,
-    ) -> Result<(), InputError> {
-        let value = parameter_value(dtype, text).map_err(InputError::Unreadable)?;
-        Ok(self.add_value(name, value)?)
     }
 }
 

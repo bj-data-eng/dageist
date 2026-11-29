@@ -26,7 +26,7 @@ use polars::prelude::{DataFrame, IntoLazy, Series};
 use serde_json::Value;
 
 use crate::ask::{self, Connected};
-use crate::{doc, with_questions};
+use crate::{doc, with_engine};
 
 /// What is connected to a step by name: its tables and its lists.
 #[derive(Default, Clone)]
@@ -382,12 +382,12 @@ fn judge_case(case: &Case, question: &Question) -> Judged<Outcome> {
     let inputs = case.connections.inputs();
     let walk_started = Instant::now();
     let walked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        with_questions(|questions| {
+        with_engine(|context| {
             step.walk(
                 0,
                 &from_polars_schema(case.working.schema()),
-                &inputs,
-                questions,
+                &inputs.facts(context.engine, context.request),
+                context.questions(),
             )
         })
     }));

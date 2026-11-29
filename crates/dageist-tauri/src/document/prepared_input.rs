@@ -1,17 +1,16 @@
 //! A materialized working input for a transform with a single, supported source lineage.
 //! The cache owner checks the key on reuse and after collecting, before publishing rows.
 
-use dageist_engine::questions::QuestionContext;
-#[cfg(test)]
-use dageist_engine::questions::{InProcessQuestions, RequestContext};
 #[cfg(unix)]
 use std::path::Path;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::time::SystemTime;
 
 use dageist::{Bindings, Session};
-use dageist_engine::document::{Document, Inputs, Preview, RowsError, Start, StepId, Value};
+use dageist_engine::WorkingRows;
+use dageist_engine::document::{
+    Document, EngineContext, Inputs, Preview, RowsError, Start, StepId, Value,
+};
 use dageist_graph::{Body, File, NodeId, Reference};
 
 use crate::report::RunView;
@@ -313,23 +312,19 @@ fn supports(document: &Document) -> bool {
     })
 }
 
-type Run =
-    dyn Fn(&Document, &Inputs, QuestionContext<'_>) -> Result<RunView, ErrorView> + Send + Sync;
-type PreviewRows = dyn Fn(&Document, &Inputs, &StepId, usize, QuestionContext<'_>) -> Result<Preview, RowsError>
-    + Send
-    + Sync;
-
-/// The capped working rows shared by report execution and selected-step preview. The host can use
-/// the engine's operations over the frame without adding a production dependency on its row type.
+/// The capped working rows shared by report execution and selected-step preview.
 pub(crate) struct PreparedInput {
-    run: Box<Run>,
-    preview: Box<PreviewRows>,
+    working: WorkingRows,
     estimated_bytes: usize,
 }
 
 impl PreparedInput {
-    pub(crate) fn load(bindings: &Bindings, row_limit: usize) -> Result<Self, ErrorView> {
-        Ok(Self::load_until(bindings, row_limit, &|| false)?
+    pub(crate) fn load(
+        bindings: &Bindings,
+        row_limit: usize,
+        context: EngineContext<'_>,
+    ) -> Result<Self, ErrorView> {
+        Ok(Self::load_until(bindings, row_limit, &|| false, context)?
             .expect("foreground collection cannot stop"))
     }
 
@@ -337,28 +332,19 @@ impl PreparedInput {
     pub(crate) fn load_until(
         bindings: &Bindings,
         row_limit: usize,
-        should_stop: &impl Fn() -> bool,
+        should_stop: &dyn Fn() -> bool,
+        context: EngineContext<'_>,
     ) -> Result<Option<Self>, ErrorView> {
-        let Some(working) = bindings
-            .start
-            .working_until(row_limit, should_stop)
+        let Some(working) = context
+            .engine
+            .working_rows(context.request, &bindings.start, row_limit, should_stop)
             .map_err(ErrorView::from)?
         else {
             return Ok(None);
         };
-        let working = Arc::new(working);
-        let estimated_bytes = working.estimated_size(true);
-        let preview_rows = Arc::clone(&working);
+        let estimated_bytes = working.estimated_bytes();
         Ok(Some(Self {
-            run: Box::new(move |document, inputs, questions| {
-                let report = document
-                    .run_on(inputs, &working, questions)
-                    .map_err(|error| ErrorView::new(format!("running the document: {error}")))?;
-                Ok(RunView::of_report(&report))
-            }),
-            preview: Box::new(move |document, inputs, step, limit, questions| {
-                document.preview(inputs, &preview_rows, step, limit, questions)
-            }),
+            working,
             estimated_bytes,
         }))
     }
@@ -372,9 +358,12 @@ impl PreparedInput {
         &self,
         document: &Document,
         inputs: &Inputs,
-        questions: QuestionContext<'_>,
+        context: EngineContext<'_>,
     ) -> Result<RunView, ErrorView> {
-        (self.run)(document, inputs, questions)
+        let report = document
+            .run_on(inputs, &self.working, context)
+            .map_err(|error| ErrorView::new(format!("running the document: {error}")))?;
+        Ok(RunView::of_report(&report))
     }
 
     pub(crate) fn preview(
@@ -383,9 +372,9 @@ impl PreparedInput {
         inputs: &Inputs,
         step: &StepId,
         limit: usize,
-        questions: QuestionContext<'_>,
+        context: EngineContext<'_>,
     ) -> Result<Preview, RowsError> {
-        (self.preview)(document, inputs, step, limit, questions)
+        document.preview(inputs, &self.working, step, limit, context)
     }
 }
 
@@ -394,7 +383,8 @@ pub(in crate::document) mod tests {
     use std::fs;
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
-    use dageist_engine::{FileFormat, Frame};
+    use dageist_engine::FileFormat;
+    use dageist_engine::questions::{InProcessEngine, RequestContext};
     use dageist_graph::{Edit, Format, InputKind, InputName, Kind};
 
     use super::*;
@@ -621,61 +611,83 @@ pub(in crate::document) mod tests {
 
     #[test]
     fn report_and_selected_step_preview_share_the_original_capped_rows() {
-        let editor_request = RequestContext::local();
-        let questions = QuestionContext::new(&InProcessQuestions, &editor_request);
+        let request = RequestContext::local();
+        let context = EngineContext::new(&InProcessEngine, &request);
         let files = Directory::new();
         let path = files.file("source.csv", "value\n1\n2\n3\n");
         let bindings = Bindings {
             start_name: "source".to_owned(),
-            start: Frame::scan(&path, FileFormat::Csv).expect("the fixture scan"),
+            start: context
+                .engine
+                .scan(context.request, &path, FileFormat::Csv)
+                .expect("the fixture scan"),
             inputs: Inputs::new(),
         };
         let document = one_step("LazyFrame.reverse");
+        let working = context
+            .engine
+            .working_rows(context.request, &bindings.start, 2, &|| false)
+            .expect("working rows are read")
+            .expect("two working rows");
         let expected = document
-            .run_on(
-                &bindings.inputs,
-                &bindings.start.working(2).expect("two working rows"),
-                questions,
-            )
+            .run_on(&bindings.inputs, &working, context)
             .expect("the independent report");
-        let prepared = PreparedInput::load(&bindings, 2).expect("a prepared input");
+        let preparation_request = RequestContext::local();
+        let preparation = EngineContext::new(&InProcessEngine, &preparation_request);
+        let prepared = PreparedInput::load(&bindings, 2, preparation).expect("a prepared input");
+        preparation_request.cancel();
 
         fs::remove_file(path).expect("remove the backing file after materialization");
         assert_eq!(
             prepared
-                .run(&document, &bindings.inputs, questions)
+                .run(&document, &bindings.inputs, context)
                 .expect("a report over prepared rows"),
             RunView::of_report(&expected),
         );
         let step = StepId::new("step").expect("a step id");
         let preview = prepared
-            .preview(&document, &bindings.inputs, &step, 10, questions)
+            .preview(&document, &bindings.inputs, &step, 10, context)
             .expect("the selected step's preview");
         assert_eq!(
             preview.rows(),
             &[vec![Some("2".to_owned())], vec![Some("1".to_owned())]]
         );
+        request.cancel();
+        let error = prepared
+            .preview(&document, &bindings.inputs, &step, 10, context)
+            .expect_err("the caller's cancelled request fails");
+        assert!(matches!(error, RowsError::Engine(error) if error.is_cancelled()));
     }
 
     #[test]
     fn stopped_preparation_skips_collection_of_its_unreadable_source() {
+        let request = RequestContext::local();
+        let context = EngineContext::new(&InProcessEngine, &request);
         let files = Directory::new();
         let path = files.file("source.csv", "value\n1\n2\n3\n");
         let bindings = Bindings {
             start_name: "source".to_owned(),
-            start: Frame::scan(&path, FileFormat::Csv).expect("the fixture scan"),
+            start: context
+                .engine
+                .scan(context.request, &path, FileFormat::Csv)
+                .expect("the fixture scan"),
             inputs: Inputs::new(),
         };
         fs::remove_file(path).expect("remove the source before collection");
 
         let checked = std::cell::Cell::new(false);
-        let prepared = PreparedInput::load_until(&bindings, 2, &|| {
-            checked.set(true);
-            true
-        })
+        let prepared = PreparedInput::load_until(
+            &bindings,
+            2,
+            &|| {
+                checked.set(true);
+                true
+            },
+            context,
+        )
         .expect("the stop check precedes the failing collection");
         assert!(checked.get());
         assert!(prepared.is_none());
-        assert!(PreparedInput::load(&bindings, 2).is_err());
+        assert!(PreparedInput::load(&bindings, 2, context).is_err());
     }
 }

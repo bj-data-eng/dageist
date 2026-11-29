@@ -121,6 +121,7 @@ mod defaults;
 mod dtype;
 mod edit;
 mod error;
+mod execution;
 mod inputs;
 mod json;
 mod model;
@@ -145,11 +146,19 @@ pub use counts::{ColumnValues, Counted, StepRows};
 pub use dtype::{DocumentDtype, DtypeError, TimeZoneDiagnostic};
 pub use edit::{EditError, EditProblem, Thing, ValueKind, Wanted};
 pub use error::{Cause, Place, Position, ReadError, Refusal, Segment};
-pub use inputs::{DuplicateInput, InputDescription, InputKind, Inputs, ListOrigin, Origin};
+pub use execution::{
+    AllowedStep, DocumentExecution, DocumentGate, DocumentMode, EngineContext, NativeOutcome,
+    NativeStep, StepDecision, WalkTurn,
+};
+pub use inputs::{
+    ConnectedColumn, DuplicateInput, InputDescription, InputFacts, InputKind, InputLiteral, Inputs,
+    ListOrigin, Origin, ParameterValue,
+};
 pub(crate) use json::{NotWritten, WrittenNumber, read_number};
 pub use json::{SyntaxError, SyntaxProblem};
 pub use model::{Call, Document, EmptyStepId, Expression, Given, Start, Step, StepId, Value};
 pub use preview::Preview;
+pub(crate) use run::execute_native;
 pub use run::{
     ExpressionDtypes, Outcome, Report, Resolution, RowsError, RunCause, RunError, StepRefusal,
     StepReport,

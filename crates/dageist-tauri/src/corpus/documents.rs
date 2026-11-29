@@ -9,7 +9,7 @@ use dageist_engine::catalog::{self, Shape as ParameterShape};
 use dageist_engine::document::{
     Call, Document, Expression, Place, Segment, Start, Step, StepId, Value,
 };
-use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
+use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
 
 use super::arguments::{settle, with_required};
 use super::source::{ON_COLUMNS, OTHER, column_of, right_column_of};
@@ -177,7 +177,7 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
     match nested {
         Nested::PartitionBy | Nested::OrderBy => {
             let request = RequestContext::local();
-            let questions = QuestionContext::new(&InProcessQuestions, &request);
+            let questions = QuestionContext::new(&InProcessEngine, &request);
             let (id, parameter) = nested.host();
             let document = with_start(&document, &at, &base);
             let document = document
@@ -355,7 +355,7 @@ pub(super) fn with_link(
     receiver: Representative,
 ) -> Document {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &request);
+    let questions = QuestionContext::new(&InProcessEngine, &request);
     let added = document
         .insert_link(expression, at, id, Some(standing), questions)
         .unwrap_or_else(|error| panic!("{id} is not added at {standing:?}: {error}"));

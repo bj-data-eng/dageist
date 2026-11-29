@@ -8,7 +8,8 @@ use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
 use crate::support::{
-    RequestContext, call, document, field_then, named, pattern, questions, step, text,
+    RequestContext, call, document, engine_context, field_then, named, pattern, step, text,
+    working_rows,
 };
 
 /// The one-step document that selects `expression` as the column `out`.
@@ -23,7 +24,11 @@ fn selecting(expression: Value) -> String {
 fn report_of(text: &str) -> Report {
     Document::read(text)
         .expect("a document")
-        .run_on(&inputs(), &documents(), questions(&RequestContext::local()))
+        .run_on(
+            &inputs(),
+            &working_rows(&documents()),
+            engine_context(&RequestContext::local()),
+        )
         .expect("the documents have a schema")
 }
 
@@ -37,10 +42,10 @@ fn cells(written: &str) -> Vec<Option<String>> {
         .expect("a document")
         .preview(
             &inputs(),
-            &documents(),
+            &working_rows(&documents()),
             &StepId::new("s").expect("an id"),
             100,
-            questions(&RequestContext::local()),
+            engine_context(&RequestContext::local()),
         )
         .expect("the rows")
         .rows()
@@ -200,8 +205,8 @@ fn a_replacement_of_a_literal_text_by_many_values_runs_and_polars_refuses_it_for
         .expect("a document")
         .run_on(
             &inputs(),
-            &documents().clear(),
-            questions(&RequestContext::local()),
+            &working_rows(&documents().clear()),
+            engine_context(&RequestContext::local()),
         )
         .expect("the documents have a schema");
     let StepRows::Failed(error) = no_rows.steps()[0].rows() else {
@@ -245,8 +250,8 @@ fn a_replacement_of_an_aggregate_by_many_values_is_met_by_each_as_polars_meets_i
         .expect("a document")
         .run_on(
             &inputs(),
-            &documents().clear(),
-            questions(&RequestContext::local()),
+            &working_rows(&documents().clear()),
+            engine_context(&RequestContext::local()),
         )
         .expect("the documents have a schema");
     assert!(

@@ -81,7 +81,11 @@ fn corpus_in(root: &Path, first_revision: u64) -> (dageist::workspace::Workspace
 /// the workspace it opens, with every revision starting at `first_revision`.
 pub(crate) fn kept_corpus(folder: &Path, first_revision: u64) -> Workspace {
     let (kept, session) = corpus_in(&folder.join("workspace"), first_revision);
-    Workspace::kept(session, kept)
+    Workspace::kept(
+        session,
+        kept,
+        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
+    )
 }
 
 /// What the corpus holds, made a workspace once in each run of the tests, in a folder the run's
@@ -112,7 +116,10 @@ pub(crate) fn sample_of(steps: Document) -> Workspace {
         .edit_document(&starting_transform(), 0, |_| Ok::<_, ()>(steps))
         .expect("the transform's document")
         .expect("set");
-    Workspace::of(session)
+    Workspace::of(
+        session,
+        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
+    )
 }
 
 /// The corpus with its own steps.
@@ -122,7 +129,12 @@ pub(crate) fn sample() -> Workspace {
 
 /// What the corpus's transform runs on.
 pub(crate) fn sample_bindings() -> Bindings {
-    crate::node::bindings_of(&sample().lock(), &starting_transform()).expect("the bindings")
+    crate::node::bindings_of(
+        &sample().lock(),
+        &starting_transform(),
+        &dageist_engine::questions::InProcessEngine,
+    )
+    .expect("the bindings")
 }
 
 fn window(workspace: Workspace) -> WebviewWindow<MockRuntime> {
@@ -224,7 +236,9 @@ fn the_starting_graph_lists_every_node_after_the_nodes_it_reads() {
 #[test]
 fn an_edit_answers_with_the_edited_graph_and_a_refusal_with_why() {
     let workspace = sample();
-    let revision = graph_view(&workspace).revision;
+    let revision = graph_view(&workspace)
+        .expect("the local graph view")
+        .revision;
     let added = invoke(
         workspace,
         "edit_graph",
@@ -242,7 +256,9 @@ fn an_edit_answers_with_the_edited_graph_and_a_refusal_with_why() {
         json!({ "kind": "table", "node": DOCUMENTS })
     );
     let workspace = sample();
-    let revision = graph_view(&workspace).revision;
+    let revision = graph_view(&workspace)
+        .expect("the local graph view")
+        .revision;
     let refused = invoke(
         workspace,
         "edit_graph",
@@ -266,7 +282,9 @@ fn an_edit_against_another_revision_is_stale_and_an_id_that_is_not_one_is_unknow
     .expect_err("a rejection");
     assert_eq!(stale["kind"], "stale");
     let workspace = sample();
-    let revision = graph_view(&workspace).revision;
+    let revision = graph_view(&workspace)
+        .expect("the local graph view")
+        .revision;
     let unknown = invoke(
         workspace,
         "edit_graph",
@@ -279,7 +297,7 @@ fn an_edit_against_another_revision_is_stale_and_an_id_that_is_not_one_is_unknow
 #[test]
 fn placing_a_box_moves_the_layout_on_and_leaves_the_graph_where_it_was() {
     let workspace = sample();
-    let before = graph_view(&workspace);
+    let before = graph_view(&workspace).expect("the local graph view");
     let placed = super::place_view(
         &workspace,
         before.layout_revision,
@@ -292,7 +310,7 @@ fn placing_a_box_moves_the_layout_on_and_leaves_the_graph_where_it_was() {
         },
     )
     .expect("placed");
-    let after = graph_view(&workspace);
+    let after = graph_view(&workspace).expect("the local graph view");
     assert_eq!(placed.layout_revision, before.layout_revision + 1);
     assert_eq!(after.revision, before.revision);
     let graph = serde_json::to_value(&after).expect("a view");
@@ -311,14 +329,18 @@ fn placing_a_box_moves_the_layout_on_and_leaves_the_graph_where_it_was() {
 
 #[test]
 fn the_snapshot_is_what_the_command_returns() {
-    let graph = without_folders(serde_json::to_value(graph_view(&sample())).expect("a view"));
+    let graph = without_folders(
+        serde_json::to_value(graph_view(&sample()).expect("the local graph view")).expect("a view"),
+    );
     crate::snapshot::check("graph.json", &graph, REFRESH, REFRESH_COMMAND);
 }
 
 #[test]
 fn a_transform_with_nothing_to_start_from_says_so_and_a_stale_edit_on_it_is_stale() {
     let workspace = sample();
-    let revision = graph_view(&workspace).revision;
+    let revision = graph_view(&workspace)
+        .expect("the local graph view")
+        .revision;
     let request: super::GraphEditRequest = serde_json::from_value(
         json!({ "edit": "add", "kind": "transform", "follows": null, "name": "Loose" }),
     )
@@ -354,7 +376,9 @@ fn a_transform_with_nothing_to_start_from_says_so_and_a_stale_edit_on_it_is_stal
 #[test]
 fn a_size_needs_both_its_width_and_its_height() {
     let workspace = sample();
-    let revision = graph_view(&workspace).layout_revision;
+    let revision = graph_view(&workspace)
+        .expect("the local graph view")
+        .layout_revision;
     let half = super::FrameView {
         x: 0,
         y: 0,
@@ -362,7 +386,12 @@ fn a_size_needs_both_its_width_and_its_height() {
         height: None,
     };
     assert!(super::place_view(&workspace, revision, NODE, half).is_err());
-    assert_eq!(graph_view(&workspace).layout_revision, revision);
+    assert_eq!(
+        graph_view(&workspace)
+            .expect("the local graph view")
+            .layout_revision,
+        revision
+    );
 }
 
 /// Runs git in `repository` and gives what it printed.
@@ -381,6 +410,120 @@ fn git(repository: &std::path::Path, arguments: &[&str]) -> String {
     String::from_utf8(output.stdout).expect("text")
 }
 
+fn interrupted_graph_work() -> dageist_engine::EngineError {
+    let request = dageist_engine::questions::RequestContext::local();
+    request.cancel();
+    request.check().expect_err("cancelled")
+}
+
+#[test]
+fn an_engine_failure_during_a_graph_edit_leaves_the_session_and_commit_retryable() {
+    let folder = folder();
+    let workspace = kept_corpus(&folder, 1);
+    let kept = folder.join("workspace");
+    let before = workspace.snapshot();
+    let head = git(&kept, &["rev-parse", "HEAD"]);
+    let request =
+        serde_json::from_value(json!({ "edit": "rename", "node": NODE, "name": "Prepared name" }))
+            .expect("a request");
+    let revision = before.graph_revision();
+    let error = super::edit_graph_view_with(&workspace, revision, &request, |candidate| {
+        assert_eq!(candidate.graph_revision(), revision + 1);
+        assert_eq!(
+            candidate
+                .graph()
+                .node(&starting_transform())
+                .unwrap()
+                .name()
+                .as_str(),
+            "Prepared name"
+        );
+        Err(interrupted_graph_work())
+    })
+    .expect_err("the engine could not work out the edit");
+    assert_eq!(serde_json::to_value(error).unwrap()["kind"], "failed");
+    assert_eq!(workspace.lock().graph_revision(), revision);
+    assert_eq!(workspace.lock().saved(), before.saved());
+    assert_eq!(git(&kept, &["rev-parse", "HEAD"]), head);
+    assert_eq!(git(&kept, &["status", "--porcelain"]), "");
+
+    let answer = super::edit_graph_view(&workspace, revision, &request).expect("retry");
+    let super::GraphEditAnswerView::Edited { graph, .. } = answer else {
+        panic!("the edit was accepted on retry");
+    };
+    assert_eq!(graph.revision, revision + 1);
+    assert_eq!(
+        git(&kept, &["log", "--format=%s"]),
+        "Rename Document timing to Prepared name\nMake the workspace\n",
+    );
+    workspace.close().expect("closed");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_graph_edit_keeps_separate_layout_and_document_edits_made_while_it_is_worked_out() {
+    let folder = folder();
+    let workspace = kept_corpus(&folder, 1);
+    let kept = folder.join("workspace");
+    let before = workspace.snapshot();
+    let revision = before.graph_revision();
+    let node = starting_transform();
+    let document_revision = before.document(&node).expect("the document").1;
+    let rename =
+        serde_json::from_value(json!({ "edit": "rename", "node": NODE, "name": "Rebased graph" }))
+            .expect("a request");
+    let remove = serde_json::from_value(json!({
+        "kind": "removeStep",
+        "step": { "stepIndex": 0, "stepId": "sort", "path": [] },
+    }))
+    .expect("a request");
+    let attempts = std::cell::Cell::new(0);
+    let answer = super::edit_graph_view_with(&workspace, revision, &rename, |candidate| {
+        let attempt = attempts.get();
+        attempts.set(attempt + 1);
+        match attempt {
+            0 => {
+                super::place_view(
+                    &workspace,
+                    before.layout_revision(),
+                    NODE,
+                    super::FrameView {
+                        x: 41,
+                        y: -21,
+                        width: None,
+                        height: None,
+                    },
+                )
+                .expect("placed during preparation");
+            }
+            1 => {
+                crate::document::edit_view(&workspace, NODE, document_revision, &remove)
+                    .expect("edited during preparation");
+            }
+            _ => {}
+        }
+        candidate.work_out(workspace.engine())
+    })
+    .expect("the independent edits keep their own revisions");
+    let super::GraphEditAnswerView::Edited { graph, .. } = answer else {
+        panic!("the graph edit was accepted");
+    };
+    assert_eq!(attempts.get(), 3);
+    assert_eq!(graph.revision, revision + 1);
+    assert_eq!(graph.layout_revision, before.layout_revision() + 1);
+    let session = workspace.snapshot();
+    assert_eq!(
+        session.document(&node).expect("the document").1,
+        document_revision + 1
+    );
+    assert_eq!(
+        git(&kept, &["log", "--format=%s"]),
+        "Rename Document timing to Rebased graph\nChange the steps of Document timing\nMove Document timing\nMake the workspace\n",
+    );
+    workspace.close().expect("closed");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
 #[test]
 fn every_edit_the_host_makes_is_saved_as_a_commit_and_the_workspace_opens_as_it_was() {
     let folder = folder();
@@ -391,9 +534,13 @@ fn every_edit_the_host_makes_is_saved_as_a_commit_and_the_workspace_opens_as_it_
     let rename: super::GraphEditRequest =
         serde_json::from_value(json!({ "edit": "rename", "node": NODE, "name": "Step timing" }))
             .expect("a request");
-    let revision = graph_view(&workspace).revision;
+    let revision = graph_view(&workspace)
+        .expect("the local graph view")
+        .revision;
     super::edit_graph_view(&workspace, revision, &rename).expect("renamed");
-    let layout = graph_view(&workspace).layout_revision;
+    let layout = graph_view(&workspace)
+        .expect("the local graph view")
+        .layout_revision;
     let frame = super::FrameView {
         x: 40,
         y: -20,
@@ -405,7 +552,9 @@ fn every_edit_the_host_makes_is_saved_as_a_commit_and_the_workspace_opens_as_it_
     let refused: super::GraphEditRequest =
         serde_json::from_value(json!({ "edit": "rename", "node": NODE, "name": "Documents" }))
             .expect("a request");
-    let revision = graph_view(&workspace).revision;
+    let revision = graph_view(&workspace)
+        .expect("the local graph view")
+        .revision;
     super::edit_graph_view(&workspace, revision, &refused).expect("an answer");
     // An edit of the steps is saved, and one against another revision of them is not.
     let remove: crate::document::EditRequest = serde_json::from_value(json!({
@@ -434,7 +583,9 @@ fn every_edit_the_host_makes_is_saved_as_a_commit_and_the_workspace_opens_as_it_
     let late: super::GraphEditRequest =
         serde_json::from_value(json!({ "edit": "rename", "node": NODE, "name": "Late" }))
             .expect("a request");
-    let revision = graph_view(&workspace).revision;
+    let revision = graph_view(&workspace)
+        .expect("the local graph view")
+        .revision;
     super::edit_graph_view(&workspace, revision, &late).expect_err("not saved");
     assert_eq!(
         workspace
@@ -485,13 +636,248 @@ pub(crate) fn other_workspace(folder: &std::path::Path) -> dageist_graph::NodeId
 }
 
 #[test]
+fn an_engine_failure_during_workspace_open_leaves_the_held_workspace_and_releases_the_candidate() {
+    let folder = folder();
+    let workspace = kept_corpus(&folder, 1);
+    let kept = folder.join("workspace");
+    let other = folder.join("other");
+    let elsewhere = other_workspace(&other);
+    let before = workspace.snapshot();
+    let generation = workspace.preparations().generation();
+    let kept_head = git(&kept, &["rev-parse", "HEAD"]);
+    let other_head = git(&other, &["rev-parse", "HEAD"]);
+    let path = other.to_str().expect("a path");
+    let error = super::open_workspace_view_with(&workspace, path, |candidate| {
+        assert!(candidate.graph().node(&elsewhere).is_some());
+        Err(interrupted_graph_work())
+    })
+    .expect_err("the engine could not work out the workspace");
+    assert_eq!(serde_json::to_value(error).unwrap()["kind"], "failed");
+    assert!(workspace.holds(&kept));
+    assert_eq!(workspace.preparations().generation(), generation);
+    assert_eq!(workspace.lock().saved(), before.saved());
+    assert_eq!(workspace.lock().graph_revision(), before.graph_revision());
+    assert_eq!(git(&kept, &["rev-parse", "HEAD"]), kept_head);
+    assert_eq!(git(&other, &["rev-parse", "HEAD"]), other_head);
+
+    let opened = super::open_workspace_view(&workspace, path).expect("retry");
+    assert!(workspace.holds(&other));
+    assert_eq!(opened.nodes[0].id, elsewhere.to_string());
+    assert_eq!(workspace.preparations().generation(), generation + 1);
+    workspace.close().expect("closed");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn replacing_the_workspace_invalidates_a_graph_edit_even_at_the_same_graph_revision() {
+    let folder = folder();
+    let workspace = kept_corpus(&folder, 1);
+    let kept = folder.join("workspace");
+    let other = folder.join("other");
+    let elsewhere = other_workspace(&other);
+    let revision = workspace.lock().graph_revision();
+    let rename =
+        serde_json::from_value(json!({ "edit": "rename", "node": NODE, "name": "Obsolete edit" }))
+            .expect("a request");
+    let error = super::edit_graph_view_with(&workspace, revision, &rename, |candidate| {
+        let opened = workspace
+            .open(&other, revision, |opened| {
+                opened.work_out(workspace.engine())
+            })
+            .expect("replaced while preparing the edit");
+        assert_eq!(opened.revision, revision);
+        candidate.work_out(workspace.engine())
+    })
+    .expect_err("an edit cannot be installed in a different workspace");
+    assert_eq!(serde_json::to_value(error).unwrap()["kind"], "stale");
+    assert!(workspace.holds(&other));
+    assert!(workspace.lock().graph().node(&elsewhere).is_some());
+    assert_eq!(workspace.lock().graph_revision(), revision);
+    assert_eq!(git(&kept, &["log", "--format=%s"]), "Make the workspace\n");
+    assert_eq!(git(&other, &["log", "--format=%s"]), "Make the workspace\n");
+    workspace.close().expect("closed");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_pending_open_coalesces_the_same_folder_and_leaves_other_folders_free_to_open() {
+    use std::sync::mpsc::{self, TryRecvError};
+    use std::time::Duration;
+
+    let folder = folder();
+    let workspace = kept_corpus(&folder, 1);
+    let slow = folder.join("slow");
+    let fast = folder.join("fast");
+    let slow_node = other_workspace(&slow);
+    let fast_node = other_workspace(&fast);
+    let generation = workspace.preparations().generation();
+    let timeout = Duration::from_secs(10);
+
+    std::thread::scope(|threads| {
+        let workspace = &workspace;
+        let slow = slow.as_path();
+        let (preparing, prepared) = mpsc::channel();
+        let (release, released) = mpsc::channel();
+        let first = threads.spawn(move || {
+            workspace.open(slow, 10, |candidate| {
+                preparing.send(()).unwrap();
+                released.recv_timeout(timeout).expect("release the open");
+                candidate.work_out(workspace.engine())
+            })
+        });
+        prepared
+            .recv_timeout(timeout)
+            .expect("holding the candidate");
+        let (attempting, attempted) = mpsc::channel();
+        let (answered, answer) = mpsc::channel();
+        let same = threads.spawn(move || {
+            attempting.send(()).unwrap();
+            let result =
+                workspace.open(slow, 20, |candidate| candidate.work_out(workspace.engine()));
+            answered.send(result).unwrap();
+        });
+        attempted.recv_timeout(timeout).expect("second open begins");
+
+        let (opened, other) = mpsc::channel();
+        let fast = fast.as_path();
+        let distinct = threads.spawn(move || {
+            let result =
+                workspace.open(fast, 30, |candidate| candidate.work_out(workspace.engine()));
+            opened.send(result).unwrap();
+        });
+        let fast_graph = other
+            .recv_timeout(timeout)
+            .expect("independent open")
+            .unwrap();
+        assert_eq!(fast_graph.nodes[0].id, fast_node.to_string());
+        assert!(workspace.holds(fast));
+        assert!(matches!(answer.try_recv(), Err(TryRecvError::Empty)));
+
+        release.send(()).unwrap();
+        let first = first.join().expect("first open ends").expect("open");
+        let same_graph = answer.recv_timeout(timeout).expect("second open").unwrap();
+        assert_eq!(first.nodes[0].id, slow_node.to_string());
+        assert_eq!(first.revision, 10);
+        assert_eq!(same_graph.revision, first.revision);
+        assert_eq!(same_graph.nodes[0].id, first.nodes[0].id);
+        assert!(workspace.holds(slow));
+        assert_eq!(workspace.preparations().generation(), generation + 2);
+        same.join().expect("second open ends");
+        distinct.join().expect("independent open ends");
+    });
+    workspace.close().expect("closed");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn closing_while_an_open_is_being_worked_out_leaves_the_workspace_closed() {
+    let folder = folder();
+    let workspace = kept_corpus(&folder, 1);
+    let other = folder.join("other");
+    other_workspace(&other);
+    let before = workspace.snapshot();
+    let error = workspace
+        .open(&other, 10, |candidate| {
+            workspace.close().expect("close during graph work");
+            candidate.work_out(workspace.engine())
+        })
+        .expect_err("close is authoritative");
+    let shown = serde_json::to_value(error).unwrap();
+    assert_eq!(shown["kind"], "failed");
+    assert_eq!(
+        shown["message"],
+        "the application is closing, so no workspace is opened"
+    );
+    assert_eq!(workspace.lock().saved(), before.saved());
+    let (opened, _) = dageist::workspace::Workspace::open(
+        &other,
+        dageist::unsigned_author(),
+        dageist::workspace::Options::default(),
+    )
+    .expect("the candidate lock was released");
+    opened.close().expect("closed");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn closing_releases_queued_and_new_same_folder_opens_before_the_candidate_finishes() {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    let folder = folder();
+    let workspace = kept_corpus(&folder, 1);
+    let candidate = folder.join("candidate");
+    other_workspace(&candidate);
+    let canonical = candidate.canonicalize().expect("a workspace folder");
+    let timeout = Duration::from_secs(10);
+
+    std::thread::scope(|threads| {
+        let workspace = &workspace;
+        let candidate = candidate.as_path();
+        let (preparing, prepared) = mpsc::channel();
+        let (release, released) = mpsc::channel();
+        let first = threads.spawn(move || {
+            workspace.open(candidate, 10, |held| {
+                preparing.send(()).unwrap();
+                released.recv().expect("release the candidate");
+                held.work_out(workspace.engine())
+            })
+        });
+        prepared.recv_timeout(timeout).expect("candidate is held");
+
+        let (waiting, waited) = mpsc::channel();
+        let (queued_answer, queued) = mpsc::channel();
+        let waiter = threads.spawn(move || {
+            let admitted = workspace.begin_open(canonical, || waiting.send(()).unwrap());
+            queued_answer.send(admitted.is_none()).unwrap();
+        });
+        waited
+            .recv_timeout(timeout)
+            .expect("same-folder open is queued");
+
+        workspace
+            .close()
+            .expect("close does not wait for the candidate");
+        let (new_answer, new) = mpsc::channel();
+        let later = threads.spawn(move || {
+            let answer = workspace.open(candidate, 20, |_| panic!("closed workspace worked out"));
+            new_answer.send(answer).unwrap();
+        });
+        let queued_result = queued.recv_timeout(timeout);
+        let new_result = new.recv_timeout(timeout);
+        release.send(()).unwrap();
+
+        assert!(queued_result.expect("close wakes the queued open"));
+        let closing_message = "the application is closing, so no workspace is opened";
+        let refused = new_result
+            .expect("a new open returns before the candidate")
+            .expect_err("the workspace was closed");
+        assert_eq!(
+            serde_json::to_value(refused).unwrap()["message"],
+            closing_message
+        );
+        let refused = first
+            .join()
+            .unwrap()
+            .expect_err("the candidate cannot publish");
+        assert_eq!(
+            serde_json::to_value(refused).unwrap()["message"],
+            closing_message
+        );
+        waiter.join().unwrap();
+        later.join().unwrap();
+    });
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
 fn opening_a_workspace_holds_its_graph_saves_edits_to_it_and_packs_the_one_let_go() {
     let folder = folder();
     let workspace = kept_corpus(&folder, 1);
     let first = folder.join("workspace");
     let other = folder.join("other");
     let elsewhere = other_workspace(&other);
-    let before = graph_view(&workspace);
+    let before = graph_view(&workspace).expect("the local graph view");
 
     let opened =
         super::open_workspace_view(&workspace, other.to_str().expect("a path")).expect("opened");
@@ -558,18 +944,22 @@ fn a_folder_that_holds_no_workspace_is_not_opened_and_leaves_the_one_held() {
     let workspace = kept_corpus(&folder, 1);
     let empty = folder.join("empty");
     std::fs::create_dir_all(&empty).expect("a folder");
-    let before = serde_json::to_value(graph_view(&workspace)).expect("a view");
+    let before = serde_json::to_value(graph_view(&workspace).expect("the local graph view"))
+        .expect("a view");
     super::open_workspace_view(&workspace, empty.to_str().expect("a path"))
         .expect_err("no workspace");
     assert_eq!(
-        serde_json::to_value(graph_view(&workspace)).expect("a view"),
+        serde_json::to_value(graph_view(&workspace).expect("the local graph view"))
+            .expect("a view"),
         before
     );
     // The workspace held still takes edits.
     let rename: super::GraphEditRequest =
         serde_json::from_value(json!({ "edit": "rename", "node": NODE, "name": "Still here" }))
             .expect("a request");
-    let revision = graph_view(&workspace).revision;
+    let revision = graph_view(&workspace)
+        .expect("the local graph view")
+        .revision;
     super::edit_graph_view(&workspace, revision, &rename).expect("renamed");
     assert_eq!(
         git(&folder.join("workspace"), &["log", "-1", "--format=%s"]).trim(),
@@ -591,9 +981,15 @@ fn names(view: &Value) -> Vec<String> {
 #[test]
 fn the_application_starts_on_the_sample_workspace_and_keeps_it_from_one_start_to_the_next() {
     let data = folder();
-    let first = Workspace::sample(&data, 0).expect("the sample");
+    let first = Workspace::sample(
+        &data,
+        0,
+        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
+    )
+    .expect("the sample");
     let root = data.join("samples").join("orders");
-    let view = serde_json::to_value(graph_view(&first)).expect("a view");
+    let view =
+        serde_json::to_value(graph_view(&first).expect("the local graph view")).expect("a view");
     let mut shown = names(&view);
     shown.sort();
     assert_eq!(
@@ -641,12 +1037,24 @@ fn the_application_starts_on_the_sample_workspace_and_keeps_it_from_one_start_to
         json!({ "edit": "rename", "node": summary, "name": "Totals by region" }),
     )
     .expect("a request");
-    super::edit_graph_view(&first, graph_view(&first).revision, &rename).expect("renamed");
+    super::edit_graph_view(
+        &first,
+        graph_view(&first).expect("the local graph view").revision,
+        &rename,
+    )
+    .expect("renamed");
     first.close().expect("closed");
 
     // The next start opens the sample as it was left, and makes no new one.
-    let second = Workspace::sample(&data, 1).expect("the sample again");
-    let again = names(&serde_json::to_value(graph_view(&second)).expect("a view"));
+    let second = Workspace::sample(
+        &data,
+        1,
+        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
+    )
+    .expect("the sample again");
+    let again = names(
+        &serde_json::to_value(graph_view(&second).expect("the local graph view")).expect("a view"),
+    );
     assert!(again.contains(&"Totals by region".to_owned()), "{again:?}");
     assert_eq!(
         git(&root, &["log", "--format=%s"]),
@@ -661,7 +1069,12 @@ fn a_sample_folder_with_files_but_no_workspace_is_not_overwritten() {
     let root = data.join("samples").join("orders");
     std::fs::create_dir_all(&root).expect("a folder");
     std::fs::write(root.join("notes.txt"), b"mine").expect("written");
-    Workspace::sample(&data, 0).expect_err("not a workspace");
+    Workspace::sample(
+        &data,
+        0,
+        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
+    )
+    .expect_err("not a workspace");
     assert_eq!(
         std::fs::read(root.join("notes.txt")).expect("kept"),
         b"mine"
@@ -689,7 +1102,12 @@ fn two_starts_that_unpack_the_sample_at_once_leave_one_whole_sample() {
     for start in starts {
         start.join().expect("the start ends").expect("unpacked");
     }
-    let sample = Workspace::sample(&data, 0).expect("the sample opens");
+    let sample = Workspace::sample(
+        &data,
+        0,
+        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
+    )
+    .expect("the sample opens");
     assert_eq!(git(&root, &["log", "--format=%s"]), "Make the workspace\n");
     assert_eq!(git(&root, &["status", "--porcelain"]), "");
     let left: Vec<_> = std::fs::read_dir(data.join("samples"))
@@ -704,8 +1122,18 @@ fn two_starts_that_unpack_the_sample_at_once_leave_one_whole_sample() {
 #[test]
 fn a_second_host_on_the_sample_is_refused_while_the_first_holds_it() {
     let data = folder();
-    let first = Workspace::sample(&data, 0).expect("the sample");
-    let refused = Workspace::sample(&data, 1).expect_err("held");
+    let first = Workspace::sample(
+        &data,
+        0,
+        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
+    )
+    .expect("the sample");
+    let refused = Workspace::sample(
+        &data,
+        1,
+        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
+    )
+    .expect_err("held");
     let message = serde_json::to_value(&refused).expect("a view")["message"]
         .as_str()
         .expect("a message")
@@ -713,11 +1141,22 @@ fn a_second_host_on_the_sample_is_refused_while_the_first_holds_it() {
     assert!(message.contains("open in another dageist"), "{message}");
     // Opening the workspace held, in the host that holds it, keeps it as it is.
     let root = crate::sample_workspace::sample_root(&data);
-    let before = graph_view(&first).revision;
-    first.open(&root, 99).expect("the same workspace");
-    assert_eq!(graph_view(&first).revision, before);
+    let before = graph_view(&first).expect("the local graph view").revision;
+    let same = first
+        .open(&root, 99, |held| held.work_out(first.engine()))
+        .expect("the same workspace");
+    assert_eq!(same.revision, before);
+    assert_eq!(
+        graph_view(&first).expect("the local graph view").revision,
+        before
+    );
     first.close().expect("closed");
-    Workspace::sample(&data, 2).expect("the sample once it is closed");
+    Workspace::sample(
+        &data,
+        2,
+        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
+    )
+    .expect("the sample once it is closed");
     let _ = std::fs::remove_dir_all(&data);
 }
 
@@ -738,7 +1177,12 @@ fn what_a_start_that_stopped_left_beside_the_sample_is_removed_once_it_is_old() 
         .expect("the folder")
         .set_modified(two_hours_ago)
         .expect("aged");
-    Workspace::sample(&data, 0).expect("the sample");
+    Workspace::sample(
+        &data,
+        0,
+        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
+    )
+    .expect("the sample");
     assert!(!left.exists(), "the old folder is removed");
     assert!(recent.exists(), "a recent one may be another start's");
     let _ = std::fs::remove_dir_all(&data);

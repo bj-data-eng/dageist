@@ -56,7 +56,8 @@ fn source(session: &mut Session, name: &str, file: &str) -> NodeId {
 /// The columns `node` gives, as `name: dtype`.
 fn columns(session: &Session, node: &NodeId) -> Vec<String> {
     session
-        .work_out()
+        .work_out(&dageist_engine::questions::InProcessEngine)
+        .expect("the local graph engine answers")
         .node(node)
         .unwrap()
         .columns
@@ -68,7 +69,13 @@ fn columns(session: &Session, node: &NodeId) -> Vec<String> {
 }
 
 fn problems(session: &Session, node: &NodeId) -> Vec<Problem> {
-    session.work_out().node(node).unwrap().problems.clone()
+    session
+        .work_out(&dageist_engine::questions::InProcessEngine)
+        .expect("the local graph engine answers")
+        .node(node)
+        .unwrap()
+        .problems
+        .clone()
 }
 
 /// Sets the steps of the transform `node` to the document `json`.
@@ -117,16 +124,21 @@ fn a_graph_walk_can_stop_between_steps_of_a_transform() {
         ]}"#,
     );
     let checks = Cell::new(0);
-    let stopped = session.work_out_until(&|| {
-        checks.set(checks.get() + 1);
-        // The source and transform boundaries and document entry account for the
-        // first three observations. The next three fall within the document.
-        checks.get() == 6
-    });
+    let stopped = session
+        .work_out_until(&dageist_engine::questions::InProcessEngine, &|| {
+            checks.set(checks.get() + 1);
+            // The source and transform boundaries and document entry account for the
+            // first three observations. The next three fall within the document.
+            checks.get() == 6
+        })
+        .expect("the local graph engine answers");
     assert!(stopped.is_none());
     assert_eq!(checks.get(), 6);
 
-    let full = session.work_out_until(&|| false).unwrap();
+    let full = session
+        .work_out_until(&dageist_engine::questions::InProcessEngine, &|| false)
+        .expect("the local graph engine answers")
+        .unwrap();
     let report = full.node(&transform).unwrap().report.as_ref().unwrap();
     assert_eq!(report.steps().len(), 4);
     assert!(report.output().is_some());
@@ -152,7 +164,15 @@ fn a_source_without_a_file_or_with_one_that_cannot_be_read_says_so() {
         matches!(found.as_slice(), [Problem::FileUnreadable(_)]),
         "{found:?}"
     );
-    assert!(session.work_out().node(&missing).unwrap().columns.is_none());
+    assert!(
+        session
+            .work_out(&dageist_engine::questions::InProcessEngine)
+            .expect("the local graph engine answers")
+            .node(&missing)
+            .unwrap()
+            .columns
+            .is_none()
+    );
 }
 
 #[test]
@@ -278,7 +298,9 @@ fn a_transform_binds_tables_lists_and_values_to_the_names_its_steps_use() {
             "holiday_count: UInt32",
         ]
     );
-    let workings = session.work_out();
+    let workings = session
+        .work_out(&dageist_engine::questions::InProcessEngine)
+        .expect("the local graph engine answers");
     let bindings = workings
         .node(&transform)
         .unwrap()
@@ -296,10 +318,15 @@ fn a_target_walk_keeps_its_bindings_and_leaves_other_named_inputs_unread() {
     let walk = |session: &Session| {
         let checkpoints = Cell::new(0);
         let work = session
-            .work_out_targets_until(std::slice::from_ref(&transform), &|| {
-                checkpoints.set(checkpoints.get() + 1);
-                false
-            })
+            .work_out_targets_until(
+                &dageist_engine::questions::InProcessEngine,
+                std::slice::from_ref(&transform),
+                &|| {
+                    checkpoints.set(checkpoints.get() + 1);
+                    false
+                },
+            )
+            .expect("the local graph engine answers")
             .unwrap();
         (work, checkpoints.get())
     };
@@ -326,7 +353,9 @@ fn a_target_walk_keeps_its_bindings_and_leaves_other_named_inputs_unread() {
         },
     );
 
-    let whole = session.work_out();
+    let whole = session
+        .work_out(&dageist_engine::questions::InProcessEngine)
+        .expect("the local graph engine answers");
     let other = whole.node(&unrelated).unwrap().bindings.as_ref().unwrap();
     assert_eq!(other.inputs.describe().unwrap().len(), 1);
     let (selected, checkpoints) = walk(&session);

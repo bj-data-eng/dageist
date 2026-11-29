@@ -35,9 +35,8 @@ use crate::catalog::{self, Applies, AsManyAs, Comparison, Counting, Entry, Kind,
 
 use super::dtype::DocumentDtype;
 use super::error::{Place, Segment};
-use super::inputs::Inputs;
+use super::inputs::{InputFacts, InputLiteral, is_a_list_alone};
 use super::model::{Call, Expression, Start, Step, Value};
-use super::polars_types::from_polars_schema;
 use super::ranges::{Made, made_by};
 use super::scalar::{Scalar, ScalarValue};
 use super::types::{Dtype, Schema, TimeUnit};
@@ -231,20 +230,14 @@ impl Step {
         &self,
         index: usize,
         source: &Schema,
-        inputs: &Inputs,
+        inputs: &dyn InputFacts,
         questions: QuestionContext<'_>,
     ) -> Result<Walk, EngineError> {
         questions.request.check()?;
-        crate::startup::ensure();
-        let other = self
-            .call()
-            .argument("other")
-            .and_then(|value| match value {
-                Value::Table(name) => inputs.table(name),
-                _ => None,
-            })
-            .and_then(|mut table| table.collect_schema().ok())
-            .map(|schema| from_polars_schema(&schema));
+        let other = match self.call().argument("other") {
+            Some(Value::Table(name)) => inputs.table_schema(name)?,
+            _ => None,
+        };
         let mut walker = Walker {
             zones: Vec::new(),
             fieldsets: Vec::new(),
@@ -478,7 +471,7 @@ struct Walker<'a> {
     /// The calls after `step`, where it is a call of `group_by`.
     links: &'a [Call],
     source: &'a Schema,
-    inputs: &'a Inputs,
+    inputs: &'a dyn InputFacts,
     other: Option<Schema>,
     questions: QuestionContext<'a>,
     base: Place,
@@ -1861,11 +1854,15 @@ impl Walker<'_> {
         }
     }
 
+    fn is_input_list(&self, name: &str) -> bool {
+        matches!(self.inputs.literal(name), Some(InputLiteral::List(_)))
+    }
+
     /// Whether `value` is, or holds, an expression that starts from a connected list.
     fn starts_from_a_list(&self, value: &Value) -> bool {
         match value {
             Value::Expression(expression) => {
-                matches!(expression.start(), Start::Input(name) if self.inputs.is_list(name))
+                matches!(expression.start(), Start::Input(name) if self.is_input_list(name))
             }
             Value::Many(items) => items.iter().any(|item| self.starts_from_a_list(item)),
             _ => false,
@@ -1988,7 +1985,7 @@ impl Walker<'_> {
             // how the run builds it, and not as a collection of their dtype.
             if entry == "Expr.is_in"
                 && given.parameter() == "other"
-                && self.inputs.is_a_list_alone(given.value())
+                && is_a_list_alone(given.value(), |name| self.is_input_list(name))
                 && let Some((_, operand)) = found.last_mut()
             {
                 *operand = imploded(*operand);
@@ -2468,7 +2465,7 @@ impl Walker<'_> {
         };
         // Whether the chain starts from a connected list, which the words of a refusal then say.
         let from_a_list =
-            matches!(expression.start(), Start::Input(name) if self.inputs.is_list(name));
+            matches!(expression.start(), Start::Input(name) if self.is_input_list(name));
         let mut calls: Vec<Standing> = Vec::new();
         let mut last_end: Option<Ending> = None;
         let mut cur = Cur::Dead;
@@ -3221,13 +3218,17 @@ impl Walker<'_> {
         cur: &mut Cur,
         last_end: &mut Option<Ending>,
     ) -> Result<Standing, EngineError> {
-        let Some(literal) = self.inputs.start_literal(name) else {
+        let Some(literal) = self.inputs.literal(name) else {
             self.blind(format!(
                 "there is no connected value or list called {name:?}"
             ));
             return Ok(Standing::not_asked());
         };
-        let Some(class) = literal.class else {
+        let (dtype, shape) = match literal {
+            InputLiteral::Value(dtype) => (dtype, Shape::One),
+            InputLiteral::List(dtype) => (dtype, Shape::Counted),
+        };
+        let Some(class) = Representative::of(dtype) else {
             self.blind(format!(
                 "the dtype of the connected input {name:?} is not one the tables cover"
             ));
@@ -3236,7 +3237,7 @@ impl Walker<'_> {
         let verdict = allowed::offer_input(
             &OfferPlace::new(context, After::Start),
             class,
-            literal.shape,
+            shape,
             self.questions,
         )?;
         match &verdict {
@@ -5815,4 +5816,59 @@ fn holds_a_replacement_of_columns(expression: &Expression) -> bool {
                 matches!(call.argument(name), Some(Value::Expression(value)) if reads_a_column(value))
             })
     })
+}
+
+#[cfg(test)]
+mod input_facts_tests {
+    use std::cell::RefCell;
+
+    use crate::document::StepId;
+    use crate::questions::{InProcessEngine, RequestContext};
+
+    use super::*;
+
+    struct FailingTableFacts {
+        requested: RefCell<Vec<String>>,
+    }
+
+    impl InputFacts for FailingTableFacts {
+        fn literal(&self, _name: &str) -> Option<InputLiteral<'_>> {
+            None
+        }
+
+        fn table_schema(&self, name: &str) -> Result<Option<Schema>, EngineError> {
+            self.requested.borrow_mut().push(name.to_owned());
+            Err(EngineError::cancelled("reading the connected table"))
+        }
+    }
+
+    #[test]
+    fn a_walk_asks_only_for_its_named_other_table_and_propagates_engine_failure() {
+        let facts = FailingTableFacts {
+            requested: RefCell::new(Vec::new()),
+        };
+        let request = RequestContext::local();
+        let questions = QuestionContext::new(&InProcessEngine, &request);
+        let schema = Schema::default();
+
+        let select = Call::new(catalog::entry("LazyFrame.select").expect("select"), [])
+            .expect("a select call");
+        let step =
+            Step::new(StepId::new("select").expect("a name"), select).expect("a select step");
+        step.walk(0, &schema, &facts, questions)
+            .expect("select does not ask for another table");
+        assert!(facts.requested.borrow().is_empty());
+
+        let join = Call::new(
+            catalog::entry("LazyFrame.join").expect("join"),
+            [("other", Value::Table("wanted".to_owned()))],
+        )
+        .expect("a join call");
+        let step = Step::new(StepId::new("join").expect("a name"), join).expect("a join step");
+        let error = step
+            .walk(0, &schema, &facts, questions)
+            .expect_err("the requested table schema needs the engine");
+        assert!(error.is_cancelled());
+        assert_eq!(facts.requested.into_inner(), ["wanted"]);
+    }
 }

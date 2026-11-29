@@ -108,14 +108,17 @@ fn main() -> ExitCode {
         eprintln!("dageist: the platform's folder for applications' data is not known");
         return ExitCode::FAILURE;
     };
-    let workspace =
-        match graph::Workspace::sample(&data, document::first_revision(SystemTime::now())) {
-            Ok(workspace) => workspace,
-            Err(error) => {
-                eprintln!("dageist: the sample workspace cannot be opened: {error:?}");
-                return ExitCode::FAILURE;
-            }
-        };
+    let workspace = match graph::Workspace::sample(
+        &data,
+        document::first_revision(SystemTime::now()),
+        std::sync::Arc::new(dageist_engine::questions::InProcessEngine),
+    ) {
+        Ok(workspace) => workspace,
+        Err(error) => {
+            eprintln!("dageist: the sample workspace cannot be opened: {error:?}");
+            return ExitCode::FAILURE;
+        }
+    };
     match invocation {
         cli::Invocation::Application => match open_application(context, workspace) {
             0 => ExitCode::SUCCESS,

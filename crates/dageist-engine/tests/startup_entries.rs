@@ -10,15 +10,15 @@
 
 mod support;
 
-use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
+use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
 use std::fs;
 use std::path::PathBuf;
 
 use dageist_engine::allowed::Literal;
 use dageist_engine::catalog::{self, Argument, Build};
 use dageist_engine::document::polars_types::from_polars_schema;
-use dageist_engine::document::{Document, Inputs, StepId};
-use dageist_engine::{ParquetTable, SampleSpec, Table, generate_documents};
+use dageist_engine::document::{Document, EngineContext, Inputs, StepId};
+use dageist_engine::{Frame, ParquetTable, SampleSpec, Table, WorkingRows, generate_documents};
 use polars::prelude::*;
 use polars::sql::SQLContext;
 use serde_json::json;
@@ -164,10 +164,10 @@ fn opening_a_stored_table_starts_polars() {
 fn running_a_document_starts_polars() {
     in_fresh_process("running_a_document_starts_polars", plan_variables, || {
         sorted_by_a()
-            .run(
+            .run_frame(
                 &Inputs::new(),
-                small_table().lazy(),
-                QuestionContext::new(&InProcessQuestions, &RequestContext::local()),
+                &Frame::of_lazy(small_table().lazy()),
+                EngineContext::new(&InProcessEngine, &RequestContext::local()),
             )
             .expect("the document runs");
         sql_resolves();
@@ -184,13 +184,13 @@ fn collecting_the_rows_of_a_step_starts_polars() {
             let rows = sorted_by_a()
                 .rows(
                     &Inputs::new(),
-                    &small_table(),
+                    &WorkingRows::of_native(small_table()),
                     &through,
                     10,
-                    QuestionContext::new(&InProcessQuestions, &RequestContext::local()),
+                    EngineContext::new(&InProcessEngine, &RequestContext::local()),
                 )
                 .expect("the rows");
-            assert_eq!(rows.height(), 3);
+            assert_eq!(rows.native().height(), 3);
             sql_resolves();
         },
     );
@@ -237,12 +237,13 @@ fn walking_a_step_that_names_another_table_starts_polars() {
                 .add_table("other", "Other", small_table().lazy())
                 .expect("an input");
             let step = &join.steps()[0];
+            let request = RequestContext::local();
             let walk = step
                 .walk(
                     0,
                     &from_polars_schema(small_table().schema()),
-                    &inputs,
-                    QuestionContext::new(&InProcessQuestions, &RequestContext::local()),
+                    &inputs.facts(&InProcessEngine, &request),
+                    QuestionContext::new(&InProcessEngine, &request),
                 )
                 .expect("the in-process engine answers");
             assert_eq!(walk.refusal(), None);
@@ -260,7 +261,7 @@ fn working_out_the_class_of_a_literal_starts_polars() {
             assert!(
                 Literal::Integer(1)
                     .class(QuestionContext::new(
-                        &InProcessQuestions,
+                        &InProcessEngine,
                         &RequestContext::local()
                     ))
                     .expect("the in-process engine answers")

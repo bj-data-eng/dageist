@@ -1,19 +1,23 @@
 //! What a document's steps can use besides the table they start from: the
 //! values the graph connects to the node.
 
-use crate::document::polars_types::from_polars_dtype;
-use crate::document::polars_types::from_polars_schema;
 use std::collections::BTreeMap;
 use std::fmt;
 
-use polars::prelude::{Expr, LazyFrame, PolarsError, Scalar, Series, lit};
+use polars::prelude::{Expr, LazyFrame, PolarsError, Scalar, Series, col, lit};
 
-use crate::allowed::{Representative, Shape, dtype_name};
+use crate::EngineError;
+use crate::allowed::dtype_name;
+use crate::engine::Engine;
+use crate::frame::{Frame, InputError, parameter_value};
+use crate::questions::{QueryError, RequestContext};
+use crate::text::text_of;
 
 use super::columns::ColumnDescription;
 use super::model::{Start, Value};
+use super::polars_types::{from_polars_dtype, from_polars_schema};
+use super::types::{Dtype, Schema};
 use super::values::FirstValues;
-use crate::text::text_of;
 
 /// An input name given twice.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -118,11 +122,67 @@ impl InputDescription {
     }
 }
 
+/// A materialized connected column, retaining its exact values for execution.
+#[derive(Clone)]
+pub struct ConnectedColumn {
+    series: Series,
+    dtype: Dtype,
+}
+
+impl ConnectedColumn {
+    fn new(series: Series) -> Self {
+        Self {
+            dtype: from_polars_dtype(series.dtype()),
+            series,
+        }
+    }
+
+    pub(crate) fn read(frame: &Frame, column: &str) -> Result<Self, InputError> {
+        crate::startup::ensure();
+        let unreadable = |error: PolarsError| {
+            InputError::Unreadable(EngineError::polars("reading the column", error))
+        };
+        let collected = frame
+            .lazy()
+            .select([col(column)])
+            .collect()
+            .map_err(unreadable)?;
+        let values = collected
+            .column(column)
+            .map_err(unreadable)?
+            .as_materialized_series()
+            .clone();
+        Ok(Self::new(values))
+    }
+}
+
+/// A graph parameter read as a value of its declared dtype.
+#[derive(Clone)]
+pub struct ParameterValue {
+    scalar: Scalar,
+    dtype: Dtype,
+}
+
+impl ParameterValue {
+    fn new(scalar: Scalar) -> Self {
+        Self {
+            dtype: from_polars_dtype(scalar.dtype()),
+            scalar,
+        }
+    }
+
+    pub(crate) fn read(dtype: &str, text: &str) -> Result<Self, InputError> {
+        parameter_value(dtype, text)
+            .map(Self::new)
+            .map_err(|reason| InputError::Unreadable(EngineError::request("", reason)))
+    }
+}
+
 #[derive(Clone)]
 enum Input {
-    Table(Box<LazyFrame>),
-    Value(Scalar),
-    List(Series),
+    Table(Box<Frame>),
+    Value(ParameterValue),
+    List(ConnectedColumn),
 }
 
 /// An input and what supplies it.
@@ -132,13 +192,49 @@ struct Connected {
     input: Input,
 }
 
-/// What a connected value or list is as the start of an expression: the class
-/// of its dtype, when the tables cover it, and how many values it gives: one for a value, and for
-/// a list a count of its own, the values of another table.
+/// The dtype and shape of a connected literal or list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct StartLiteral {
-    pub(super) class: Option<Representative>,
-    pub(super) shape: Shape,
+pub enum InputLiteral<'a> {
+    /// One graph value.
+    Value(&'a Dtype),
+    /// The values of a connected column or parameter list.
+    List(&'a Dtype),
+}
+
+/// Input facts for a step walk. A named table's schema is resolved on demand.
+pub trait InputFacts {
+    /// The dtype and shape of a connected value or list.
+    fn literal(&self, name: &str) -> Option<InputLiteral<'_>>;
+
+    /// The named table's schema, if it is connected and its schema can be resolved.
+    ///
+    /// # Errors
+    ///
+    /// When the engine cannot complete the schema request.
+    fn table_schema(&self, name: &str) -> Result<Option<Schema>, EngineError>;
+}
+
+struct BindingsFacts<'a> {
+    inputs: &'a Inputs,
+    engine: &'a dyn Engine,
+    request: &'a RequestContext,
+}
+
+impl InputFacts for BindingsFacts<'_> {
+    fn literal(&self, name: &str) -> Option<InputLiteral<'_>> {
+        self.inputs.literal_fact(name)
+    }
+
+    fn table_schema(&self, name: &str) -> Result<Option<Schema>, EngineError> {
+        let Some(frame) = self.inputs.frame(name) else {
+            return Ok(None);
+        };
+        match self.engine.schema(self.request, frame) {
+            Ok(schema) => Ok(Some(schema)),
+            Err(QueryError::Rejected(_)) => Ok(None),
+            Err(QueryError::Engine(error)) => Err(error),
+        }
+    }
 }
 
 /// The inputs of a node by name: tables, single values and lists. A name
@@ -184,6 +280,73 @@ impl Inputs {
         Ok(())
     }
 
+    /// Connects a frame without resolving its schema or collecting its rows.
+    ///
+    /// # Errors
+    ///
+    /// When `name` is already an input.
+    pub fn add_frame(
+        &mut self,
+        name: impl Into<String>,
+        node: impl Into<String>,
+        frame: &Frame,
+    ) -> Result<(), DuplicateInput> {
+        self.add(
+            name.into(),
+            Origin::Node(node.into()),
+            Input::Table(Box::new(frame.clone())),
+        )
+    }
+
+    /// Connects the materialized values of a column of the named node.
+    ///
+    /// # Errors
+    ///
+    /// When `name` is already an input.
+    pub fn add_column(
+        &mut self,
+        name: impl Into<String>,
+        node: impl Into<String>,
+        column: &str,
+        values: ConnectedColumn,
+    ) -> Result<(), DuplicateInput> {
+        self.add(
+            name.into(),
+            Origin::Column {
+                node: node.into(),
+                column: column.to_owned(),
+            },
+            Input::List(values),
+        )
+    }
+
+    /// Connects a graph parameter that the engine has read.
+    ///
+    /// # Errors
+    ///
+    /// When `name` is already an input.
+    pub fn add_parameter(
+        &mut self,
+        name: impl Into<String>,
+        value: ParameterValue,
+    ) -> Result<(), DuplicateInput> {
+        self.add(name.into(), Origin::Parameter, Input::Value(value))
+    }
+
+    /// The input facts for a walk under the given engine request.
+    #[must_use]
+    pub fn facts<'a>(
+        &'a self,
+        engine: &'a dyn Engine,
+        request: &'a RequestContext,
+    ) -> impl InputFacts + 'a {
+        BindingsFacts {
+            inputs: self,
+            engine,
+            request,
+        }
+    }
+
     /// Connects the table that the node called `node` gives.
     ///
     /// # Errors
@@ -198,7 +361,7 @@ impl Inputs {
         self.add(
             name.into(),
             Origin::Node(node.into()),
-            Input::Table(Box::new(table)),
+            Input::Table(Box::new(Frame::of_lazy(table))),
         )
     }
 
@@ -213,7 +376,7 @@ impl Inputs {
         name: impl Into<String>,
         value: Scalar,
     ) -> Result<(), DuplicateInput> {
-        self.add(name.into(), Origin::Parameter, Input::Value(value))
+        self.add_parameter(name, ParameterValue::new(value))
     }
 
     /// Connects a list of values of one dtype that `origin` supplies.
@@ -227,7 +390,11 @@ impl Inputs {
         origin: ListOrigin,
         values: Series,
     ) -> Result<(), DuplicateInput> {
-        self.add(name.into(), origin.into(), Input::List(values))
+        self.add(
+            name.into(),
+            origin.into(),
+            Input::List(ConnectedColumn::new(values)),
+        )
     }
 
     /// What each input holds and what supplies it, in the order of their
@@ -240,23 +407,23 @@ impl Inputs {
     ///
     /// When Polars cannot work out the schema of a connected table, or cannot
     /// read a value.
-    pub fn describe(&self) -> Result<Vec<InputDescription>, PolarsError> {
+    pub fn describe(&self) -> Result<Vec<InputDescription>, EngineError> {
         crate::startup::ensure();
         self.inputs
             .iter()
             .map(|(name, connected)| {
                 let kind = match &connected.input {
                     Input::Table(table) => {
-                        let schema = LazyFrame::clone(table).collect_schema()?;
+                        let schema = table.lazy().collect_schema()?;
                         InputKind::Table(ColumnDescription::of_schema(&from_polars_schema(&schema)))
                     }
                     Input::Value(value) => InputKind::Value {
-                        dtype: dtype_name(&from_polars_dtype(value.dtype())),
-                        value: text_of(value.value()),
+                        dtype: dtype_name(&value.dtype),
+                        value: text_of(value.scalar.value()),
                     },
                     Input::List(values) => InputKind::List {
-                        dtype: dtype_name(&from_polars_dtype(values.dtype())),
-                        values: FirstValues::of_series(values)?,
+                        dtype: dtype_name(&values.dtype),
+                        values: FirstValues::of_series(&values.series)?,
                     },
                 };
                 Ok(InputDescription {
@@ -265,56 +432,92 @@ impl Inputs {
                     kind,
                 })
             })
-            .collect()
+            .collect::<Result<_, _>>()
+            .map_err(EngineError::backend)
     }
 
-    /// The table called `name`, if there is one.
-    pub(super) fn table(&self, name: &str) -> Option<LazyFrame> {
-        match self.inputs.get(name).map(|connected| &connected.input) {
-            Some(Input::Table(table)) => Some(LazyFrame::clone(table)),
+    fn frame(&self, name: &str) -> Option<&Frame> {
+        match &self.inputs.get(name)?.input {
+            Input::Table(frame) => Some(frame),
             _ => None,
         }
     }
 
-    /// What the single value or list called `name` is as the start of an
-    /// expression, or `None` when no value or list has the name.
-    pub(super) fn start_literal(&self, name: &str) -> Option<StartLiteral> {
-        let (dtype, shape) = match &self.inputs.get(name)?.input {
-            Input::Value(value) => (value.dtype(), Shape::One),
-            Input::List(values) => (values.dtype(), Shape::Counted),
-            Input::Table(_) => return None,
-        };
-        Some(StartLiteral {
-            class: Representative::of(&from_polars_dtype(dtype)),
-            shape,
-        })
+    /// The table called `name`, if there is one, as a plan for the backend.
+    pub(super) fn table(&self, name: &str) -> Option<LazyFrame> {
+        self.frame(name).map(Frame::lazy)
     }
 
-    /// Whether `name` is a connected list.
-    pub(super) fn is_list(&self, name: &str) -> bool {
-        matches!(
-            self.inputs.get(name).map(|connected| &connected.input),
-            Some(Input::List(_))
-        )
+    fn literal_fact(&self, name: &str) -> Option<InputLiteral<'_>> {
+        match &self.inputs.get(name)?.input {
+            Input::Value(value) => Some(InputLiteral::Value(&value.dtype)),
+            Input::List(values) => Some(InputLiteral::List(&values.dtype)),
+            Input::Table(_) => None,
+        }
     }
 
     /// Whether `value` is an expression that is a connected list and nothing more.
     pub(super) fn is_a_list_alone(&self, value: &Value) -> bool {
-        matches!(
-            value,
-            Value::Expression(expression)
-                if expression.links().is_empty()
-                    && matches!(expression.start(), Start::Input(name) if self.is_list(name))
-        )
+        is_a_list_alone(value, |name| {
+            matches!(self.literal_fact(name), Some(InputLiteral::List(_)))
+        })
     }
 
-    /// The single value or list called `name` as an expression: a literal of
-    /// its dtype.
+    /// The single value or list called `name` as an expression for the backend.
     pub(super) fn literal(&self, name: &str) -> Option<Expr> {
-        match self.inputs.get(name).map(|connected| &connected.input) {
-            Some(Input::Value(value)) => Some(lit(value.clone())),
-            Some(Input::List(values)) => Some(lit(values.clone())),
-            _ => None,
+        match &self.inputs.get(name)?.input {
+            Input::Value(value) => Some(lit(value.scalar.clone())),
+            Input::List(values) => Some(lit(values.series.clone())),
+            Input::Table(_) => None,
         }
+    }
+}
+
+/// Whether `value` is an expression consisting of one connected list.
+pub(super) fn is_a_list_alone(value: &Value, is_list: impl FnOnce(&str) -> bool) -> bool {
+    matches!(
+        value,
+        Value::Expression(expression)
+            if expression.links().is_empty()
+                && matches!(expression.start(), Start::Input(name) if is_list(name))
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use polars::prelude::{IntoLazy, df};
+
+    use crate::questions::InProcessEngine;
+
+    use super::*;
+
+    #[test]
+    fn binding_facts_separate_a_schema_rejection_from_request_cancellation() {
+        let broken = Frame::of_lazy(
+            df!("present" => [1_i64])
+                .expect("a table")
+                .lazy()
+                .select([col("absent")]),
+        );
+        let mut inputs = Inputs::new();
+        inputs
+            .add_frame("other", "Other", &broken)
+            .expect("binding a frame does not ask for its schema");
+        let request = RequestContext::local();
+        let facts = inputs.facts(&InProcessEngine, &request);
+
+        assert!(
+            facts
+                .table_schema("other")
+                .expect("a native schema rejection leaves the schema unknown")
+                .is_none()
+        );
+        request.cancel();
+        assert!(
+            facts
+                .table_schema("other")
+                .expect_err("cancellation is distinct from unknown schema")
+                .is_cancelled()
+        );
     }
 }

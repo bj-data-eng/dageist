@@ -5,11 +5,12 @@
 //! places the engine allows an entry at. A column of every class puts every method at the places
 //! the tables have lines for.
 
-use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
 use std::collections::BTreeSet;
 
 use dageist_engine::allowed::Representative;
-use dageist_engine::document::{Call, Document, Inputs, ListOrigin, Start, Value};
+use dageist_engine::document::{Call, Document, EngineContext, Inputs, ListOrigin, Start, Value};
+use dageist_engine::questions::{InProcessEngine, RequestContext};
+use dageist_engine::{Frame, WorkingRows};
 use polars::prelude::{AnyValue, Column, DataFrame, DataType, IntoLazy, NamedFrom, Scalar, Series};
 
 use crate::report::RunView;
@@ -114,7 +115,11 @@ fn classes_named(document: &Document) -> (BTreeSet<Representative>, BTreeSet<Rep
 pub(super) fn inputs(other: &BTreeSet<Representative>) -> Inputs {
     let mut inputs = Inputs::new();
     inputs
-        .add_table(OTHER, "Other", table(other, right_column_of).lazy())
+        .add_frame(
+            OTHER,
+            "Other",
+            &Frame::of_lazy(table(other, right_column_of).lazy()),
+        )
         .expect("a name once");
     let on_columns = DataFrame::new(
         1,
@@ -122,7 +127,11 @@ pub(super) fn inputs(other: &BTreeSet<Representative>) -> Inputs {
     )
     .expect("one column");
     inputs
-        .add_table(ON_COLUMNS, "Pivot columns", on_columns.lazy())
+        .add_frame(
+            ON_COLUMNS,
+            "Pivot columns",
+            &Frame::of_lazy(on_columns.lazy()),
+        )
         .expect("a name once");
     inputs
         .add_value(VALUE, Scalar::new(DataType::Int64, AnyValue::Int64(3)))
@@ -141,10 +150,11 @@ pub(super) fn inputs(other: &BTreeSet<Representative>) -> Inputs {
 /// whether Polars accepts it.
 pub(super) fn report(document: &Document) -> dageist_engine::document::Report {
     let editor_request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &editor_request);
+    let context = EngineContext::new(&InProcessEngine, &editor_request);
     let (left, right) = classes_named(document);
+    let frame = Frame::of_lazy(table(&left, column_of).lazy());
     document
-        .run(&inputs(&right), table(&left, column_of).lazy(), questions)
+        .run_frame(&inputs(&right), &frame, context)
         .expect("the schema of the corpus table is worked out")
 }
 
@@ -153,10 +163,11 @@ pub(super) fn report(document: &Document) -> dageist_engine::document::Report {
 /// report as long as the set.
 pub(super) fn run(document: &Document) -> RunView {
     let editor_request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &editor_request);
+    let context = EngineContext::new(&InProcessEngine, &editor_request);
     let (left, right) = classes_named(document);
+    let working = WorkingRows::of_native(table(&left, column_of));
     let report = document
-        .run_on(&inputs(&right), &table(&left, column_of), questions)
+        .run_on(&inputs(&right), &working, context)
         .expect("the schema of the corpus table is worked out");
     RunView::of_report(&report)
 }

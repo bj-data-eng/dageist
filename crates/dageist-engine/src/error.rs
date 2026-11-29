@@ -23,6 +23,10 @@ enum EngineErrorSource {
 }
 
 impl EngineError {
+    pub(crate) fn backend(source: PolarsError) -> Self {
+        Self::polars("", source)
+    }
+
     pub(crate) fn polars(context: &'static str, source: PolarsError) -> Self {
         Self {
             context,
@@ -81,8 +85,10 @@ impl EngineError {
 impl fmt::Display for EngineError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.source {
+            EngineErrorSource::Polars(source) if self.context.is_empty() => source.fmt(f),
             EngineErrorSource::Polars(source) => write!(f, "{}: {source}", self.context),
             EngineErrorSource::Io(source) => write!(f, "{}: {source}", self.context),
+            EngineErrorSource::Request(detail) if self.context.is_empty() => f.write_str(detail),
             EngineErrorSource::Request(detail) => write!(f, "{}: {detail}", self.context),
             EngineErrorSource::Cancelled => write!(f, "{}: cancelled", self.context),
             EngineErrorSource::DeadlineExceeded => {

@@ -12,7 +12,7 @@ use polars::prelude::{DataFrame, IntoLazy, df};
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, document, field, field_then, many, questions, step, whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, many, step, whole,
 };
 
 fn source() -> DataFrame {
@@ -27,6 +27,8 @@ fn source() -> DataFrame {
 
 /// The walk of `LazyFrame.select(function(**arguments))`.
 fn walk_of(function: &str, arguments: Value) -> Walk {
+    let request = RequestContext::local();
+    let context = engine_context(&request);
     let written = document(vec![step(
         "s",
         "LazyFrame.select",
@@ -36,8 +38,8 @@ fn walk_of(function: &str, arguments: Value) -> Walk {
         .walk(
             0,
             &from_polars_schema(source().schema()),
-            &Inputs::new(),
-            questions(&RequestContext::local()),
+            &Inputs::new().facts(context.engine, context.request),
+            context.questions(),
         )
         .expect("the in-process engine answers")
 }
@@ -182,6 +184,8 @@ fn join_walk(key: Value) -> Walk {
 
 /// The walk of `LazyFrame.join(other, left_on=left, right_on=right)`.
 fn join_keys_walk(left: Vec<Value>, right: Vec<Value>) -> Walk {
+    let request = RequestContext::local();
+    let context = engine_context(&request);
     let mut inputs = Inputs::new();
     inputs
         .add_table(
@@ -203,8 +207,8 @@ fn join_keys_walk(left: Vec<Value>, right: Vec<Value>) -> Walk {
         .walk(
             0,
             &from_polars_schema(source().schema()),
-            &inputs,
-            questions(&RequestContext::local()),
+            &inputs.facts(context.engine, context.request),
+            context.questions(),
         )
         .expect("the in-process engine answers")
 }
@@ -352,6 +356,8 @@ fn what_a_function_gives_is_not_said_where_the_dtype_of_an_argument_is_not_known
 
 /// The walk of `select(polars.datetime(2026, 3, 5, time_zone=zone).dt.truncate(every))`.
 fn truncated_in(zone: &str, every: &str) -> Walk {
+    let request = RequestContext::local();
+    let context = engine_context(&request);
     let moment = call(
         "polars.datetime",
         json!({
@@ -374,8 +380,8 @@ fn truncated_in(zone: &str, every: &str) -> Walk {
         .walk(
             0,
             &from_polars_schema(source().schema()),
-            &Inputs::new(),
-            questions(&RequestContext::local()),
+            &Inputs::new().facts(context.engine, context.request),
+            context.questions(),
         )
         .expect("the in-process engine answers")
 }

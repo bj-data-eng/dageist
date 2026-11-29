@@ -1,8 +1,11 @@
 //! The arguments of an entry, as a saved step gives them, checked against the
 //! parameters the entry's Python signature lists.
 
-use polars::prelude::{DataType, col, lit};
+use std::error::Error;
 
+use polars::prelude::{DataType, PolarsError, col, lit};
+
+use crate::EngineError;
 use crate::catalog::{Argument, Arguments, BuildError, entries, entry};
 
 use super::build::{
@@ -11,6 +14,19 @@ use super::build::{
 
 fn given(id: &str, arguments: Vec<(&str, Argument)>) -> Result<Arguments, BuildError> {
     Arguments::for_entry(entry(id).expect("an entry"), arguments)
+}
+
+#[test]
+fn a_backend_refusal_keeps_its_wording_and_native_cause() {
+    let native = PolarsError::InvalidOperation("a catalogue refusal".into());
+    let wording = native.to_string();
+    let built = BuildError::from(native);
+    assert_eq!(built.to_string(), wording);
+    let source = built.source().expect("an engine error");
+    assert!(source.is::<EngineError>());
+    let cause = source.source().expect("the native error");
+    assert!(cause.is::<PolarsError>());
+    assert_eq!(cause.to_string(), wording);
 }
 
 fn on_i() -> Argument {

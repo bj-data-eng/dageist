@@ -22,6 +22,7 @@
 //! keeps one call of each family and behaviour the tables measure, and one class of each kind for
 //! the nulls and the literals a predicate starts from.
 
+use dageist_engine::WorkingRows;
 use dageist_engine::allowed::Representative;
 use dageist_engine::catalog::{Applies, Entry};
 use dageist_engine::document::DocumentDtype;
@@ -32,7 +33,7 @@ use dageist_engine_fuzz::doc::{
 };
 use dageist_engine_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_engine_fuzz::literals::{self, Written};
-use dageist_engine_fuzz::with_questions;
+use dageist_engine_fuzz::with_engine;
 use dageist_engine_fuzz::world::{Column, World};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use serde_json::{Value, json};
@@ -1543,13 +1544,12 @@ fn a_chain_that_does_not_end_in_one_finishing_call_is_refused_before_polars_is_a
 #[test]
 fn a_column_that_is_not_aggregated_is_a_list_of_its_dtype_for_each_group_and_an_aggregate_is_not() {
     use dageist_engine::document::{
-        Document, Inputs, Outcome as Reported, Place, Resolution, Segment, StepId,
+        Document, Dtype, Inputs, Outcome as Reported, Place, Resolution, Segment, StepId,
     };
-    use polars::prelude::DataType;
     let world = World::get();
     let mut checked = 0;
     for (label, held) in world.columns("column").iter() {
-        let dtype = held.dtype.clone();
+        let dtype = from_polars_dtype(&held.dtype);
         let first = column_then(&held.name, vec![call("Expr.first", json!({}))]);
         let text = dageist_engine_fuzz::doc::document(vec![dageist_engine_fuzz::doc::grouping(
             "g",
@@ -1560,16 +1560,21 @@ fn a_column_that_is_not_aggregated_is_a_list_of_its_dtype_for_each_group_and_an_
             )],
         )]);
         let document = Document::read(&text).expect("a document");
-        let report =
-            with_questions(|questions| document.run_on(&Inputs::new(), world.frame(), questions))
-                .expect("the table has a schema");
+        let report = with_engine(|context| {
+            document.run_on(
+                &Inputs::new(),
+                &WorkingRows::of_native(world.frame().clone()),
+                context,
+            )
+        })
+        .expect("the table has a schema");
         let step = &report.steps()[0];
         let Reported::Valid { schema, .. } = step.outcome() else {
             panic!("{label}: {:?}", step.outcome())
         };
         // Polars' own words for the dtypes, written by hand: a list of what the column has for the
         // values of each group, and what the column has for its first.
-        let listed = DataType::List(Box::new(dtype.clone()));
+        let listed = Dtype::List(Box::new(dtype.clone()));
         assert_eq!(schema.get("all"), Some(&listed), "{label}");
         assert_eq!(schema.get("one"), Some(&dtype), "{label}");
         // The report says the same of the column alone and of its first, where they stand.

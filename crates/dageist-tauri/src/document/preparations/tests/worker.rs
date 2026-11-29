@@ -210,7 +210,9 @@ fn reopening_the_workspace_retires_a_waiting_reader_and_discards_the_old_collect
         let reader = scope.spawn(|| old.ready(workspace, true));
         drop(worker.at(TestPhase::Waiting, target));
         workspace
-            .open(&folder, revision)
+            .open(&folder, revision, |session| {
+                session.work_out(workspace.engine())
+            })
             .expect("opened the next workspace");
         assert!(reader.join().expect("the old reader returned").is_none());
     });

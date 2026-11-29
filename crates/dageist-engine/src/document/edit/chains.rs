@@ -250,7 +250,7 @@ mod tests {
     use crate::allowed::{After, Context, Outer, Representative, Shape};
     use crate::catalog::entry;
     use crate::document::{Call, Step, StepId};
-    use crate::questions::{InProcessQuestions, RequestContext};
+    use crate::questions::{InProcessEngine, RequestContext};
 
     use super::*;
 
@@ -283,7 +283,7 @@ mod tests {
         );
         let request = RequestContext::local();
         request.cancel();
-        let questions = QuestionContext::new(&InProcessQuestions, &request);
+        let questions = QuestionContext::new(&InProcessEngine, &request);
 
         let error = document
             .insert_link(&expression, 0, "Expr.shift", Some(&standing), questions)

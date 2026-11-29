@@ -17,7 +17,8 @@
 //! document holds, with the words the engine shows each number as, so that the view
 //! formats no value and never reads a number it cannot hold.
 
-use dageist_engine::questions::{InProcessQuestions, QuestionContext, RequestContext};
+use dageist_engine::document::EngineContext;
+use dageist_engine::questions::{QuestionContext, RequestContext};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use dageist::{DocumentError, Stale};
@@ -891,16 +892,20 @@ pub fn document_state_view(
     node: &str,
 ) -> Result<DocumentStateView, ErrorView> {
     let editor_request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &editor_request);
+    let engine = EngineContext::new(workspace.engine(), &editor_request);
     let node = known_id(node)?;
     let (session, generation) = workspace.preparation_snapshot();
     let (document, revision) = session
         .document(&node)
         .ok_or_else(|| document_error(DocumentError::NoSuchTransform(node.clone())))?;
     let request = preparations::Request::new(&session, generation, &node);
-    state_of(
-        workspace, &session, request, document, revision, true, questions,
-    )
+    let (state, seed) = state_of(
+        workspace, &session, request, document, revision, true, engine,
+    )?;
+    if let Some(seed) = seed {
+        seed.publish(workspace, &workspace.lock());
+    }
+    Ok(state)
 }
 
 fn state_of(
@@ -910,27 +915,30 @@ fn state_of(
     document: &Document,
     revision: u64,
     join: bool,
-    questions: QuestionContext<'_>,
-) -> Result<DocumentStateView, ErrorView> {
-    let run = if let Some(input) = request.ready(workspace, join) {
-        input.run(
-            document,
-            &dageist_engine::document::Inputs::new(),
-            questions,
-        )?
+    engine: EngineContext<'_>,
+) -> Result<(DocumentStateView, Option<preparations::Seed>), ErrorView> {
+    let (run, seed) = if let Some(input) = request.ready(workspace, join) {
+        (
+            input.run(document, &dageist_engine::document::Inputs::new(), engine)?,
+            None,
+        )
     } else {
-        let bindings = crate::node::bindings_of(session, request.target())?;
-        if let Some(input) = request.seed(workspace, &bindings)? {
-            input.run(document, &bindings.inputs, questions)?
+        let bindings = crate::node::bindings_of(session, request.target(), engine.engine)?;
+        if let Some(seed) = request.seed(&bindings, engine)? {
+            let run = seed.input().run(document, &bindings.inputs, engine)?;
+            (run, Some(seed))
         } else {
-            crate::node::run_view(document, &bindings, questions)?
+            (crate::node::run_view(document, &bindings, engine)?, None)
         }
     };
-    Ok(DocumentStateView {
-        revision,
-        document: document_view(document),
-        run,
-    })
+    Ok((
+        DocumentStateView {
+            revision,
+            document: document_view(document),
+            run,
+        },
+        seed,
+    ))
 }
 
 /// Makes `request` on the document of the transform `node`, which must be at `revision`, and
@@ -938,9 +946,9 @@ fn state_of(
 /// engine refused.
 ///
 /// The edit and its report are made on a snapshot of the session, which must be at `revision`,
-/// without holding the lock. The edited document is then held only if the document is still at
-/// `revision`, under the lock, so that an answer that fails leaves the document and its revision
-/// as they were and two edits made against one revision cannot both be made.
+/// without holding the lock. The edit is committed under the lock if the workspace is still
+/// the same and the document is still at `revision`, so two edits made against one revision
+/// cannot both be made.
 ///
 /// # Errors
 ///
@@ -953,7 +961,7 @@ pub fn edit_view(
     request: &EditRequest,
 ) -> Result<EditAnswerView, ErrorView> {
     let editor_request = RequestContext::local();
-    let questions = QuestionContext::new(&InProcessQuestions, &editor_request);
+    let engine = EngineContext::new(workspace.engine(), &editor_request);
     let node = known_id(node)?;
     let (snapshot, generation) = workspace.preparation_snapshot();
     // A stale edit is said to be stale before anything else about it.
@@ -963,7 +971,7 @@ pub fn edit_view(
     if current != revision {
         return Err(stale(revision, current));
     }
-    let edited = match request.make(document, questions)? {
+    let edited = match request.make(document, engine.questions())? {
         Ok(edited) => edited,
         Err(error) => {
             return Ok(EditAnswerView::Refused {
@@ -975,27 +983,48 @@ pub fn edit_view(
         }
     };
     let request = preparations::Request::new(&snapshot, generation, &node);
-    let state = state_of(
+    let (state, seed) = state_of(
         workspace,
         &snapshot,
         request,
         &edited,
         revision + 1,
         false,
-        questions,
+        engine,
     )?;
+    commit_edit(workspace, &node, revision, generation, edited, seed)?;
+    Ok(EditAnswerView::Edited(state))
+}
+
+fn commit_edit(
+    workspace: &Workspace,
+    node: &dageist_graph::NodeId,
+    revision: u64,
+    generation: u64,
+    edited: Document,
+    seed: Option<preparations::Seed>,
+) -> Result<(), ErrorView> {
     let mut session = workspace.lock();
+    if workspace.preparations().generation() != generation {
+        return Err(ErrorView::of(
+            ErrorKind::Stale,
+            "the workspace changed while reporting the document edit",
+        ));
+    }
     session
-        .edit_document(&node, revision, |_| {
+        .edit_document(node, revision, |_| {
             Ok::<_, std::convert::Infallible>(edited)
         })
         .map_err(document_error)?
         .unwrap_or_else(|never| match never {});
-    workspace.save(&session, &dageist::steps_message(session.graph(), &node))?;
+    workspace.save(&session, &dageist::steps_message(session.graph(), node))?;
+    if let Some(seed) = seed {
+        seed.publish(workspace, &session);
+    }
     workspace
         .preparations()
-        .schedule_edit(workspace.preparation_session(), &session, &node);
-    Ok(EditAnswerView::Edited(state))
+        .schedule_edit(workspace.preparation_session(), &session, node);
+    Ok(())
 }
 
 #[cfg(test)]

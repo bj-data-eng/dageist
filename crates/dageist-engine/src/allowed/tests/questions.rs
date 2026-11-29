@@ -10,7 +10,7 @@ use crate::allowed::{
 use crate::catalog::{self, ValueType};
 use crate::document::{DocumentDtype, Dtype, LiteralValue, Scalar};
 use crate::questions::{
-    DateReadError, DurationError, DurationUse, InProcessQuestions, LiteralError, MomentDtype,
+    DateReadError, DurationError, DurationUse, InProcessEngine, LiteralError, MomentDtype,
     PatternError, PolarsQuestions, QueryError, QuestionContext, RangeCount, RangeError,
     RangeRequest, RequestContext,
 };
@@ -50,7 +50,7 @@ impl PolarsQuestions for FailingQuestion {
             LiteralValue::Float(_) => self.check(FailAt::LiteralFloat)?,
             _ => {}
         }
-        InProcessQuestions.literal_dtype(context, value)
+        InProcessEngine.literal_dtype(context, value)
     }
 
     fn typed_literal(
@@ -59,7 +59,7 @@ impl PolarsQuestions for FailingQuestion {
         value: &LiteralValue,
         dtype: &DocumentDtype,
     ) -> Result<Scalar, QueryError<LiteralError>> {
-        InProcessQuestions.typed_literal(context, value, dtype)
+        InProcessEngine.typed_literal(context, value, dtype)
     }
 
     fn read_date(
@@ -68,7 +68,7 @@ impl PolarsQuestions for FailingQuestion {
         text: &str,
     ) -> Result<String, QueryError<DateReadError>> {
         self.check(FailAt::Date)?;
-        InProcessQuestions.read_date(context, text)
+        InProcessEngine.read_date(context, text)
     }
 
     fn check_pattern(
@@ -77,7 +77,7 @@ impl PolarsQuestions for FailingQuestion {
         text: &str,
     ) -> Result<(), QueryError<PatternError>> {
         self.check(FailAt::Pattern)?;
-        InProcessQuestions.check_pattern(context, text)
+        InProcessEngine.check_pattern(context, text)
     }
 
     fn pattern_groups(
@@ -86,7 +86,7 @@ impl PolarsQuestions for FailingQuestion {
         text: &str,
     ) -> Result<Vec<String>, QueryError<PatternError>> {
         self.check(FailAt::Groups)?;
-        InProcessQuestions.pattern_groups(context, text)
+        InProcessEngine.pattern_groups(context, text)
     }
 
     fn check_duration(
@@ -97,7 +97,7 @@ impl PolarsQuestions for FailingQuestion {
         on: &MomentDtype,
     ) -> Result<(), QueryError<DurationError>> {
         self.check(FailAt::Duration)?;
-        InProcessQuestions.check_duration(context, text, using, on)
+        InProcessEngine.check_duration(context, text, using, on)
     }
 
     fn range_count(
@@ -105,7 +105,7 @@ impl PolarsQuestions for FailingQuestion {
         context: &RequestContext,
         request: &RangeRequest,
     ) -> Result<RangeCount, QueryError<RangeError>> {
-        InProcessQuestions.range_count(context, request)
+        InProcessEngine.range_count(context, request)
     }
 }
 
@@ -116,7 +116,7 @@ fn assert_failed<T>(answer: Result<T, EngineError>) {
 #[test]
 fn an_unanswered_literal_question_fails_a_fit_and_the_whole_ordered_read() {
     let request = RequestContext::local();
-    let normal = QuestionContext::new(&InProcessQuestions, &request);
+    let normal = QuestionContext::new(&InProcessEngine, &request);
     let failing = FailingQuestion(FailAt::LiteralText);
     let failure = QuestionContext::new(&failing, &request);
     let candidate = Candidate::Literal(Literal::String("12".to_owned()));
@@ -164,7 +164,7 @@ fn programmatic_nonfinite_candidates_use_the_pinned_class_and_observe_request_st
 #[test]
 fn engine_failure_reaches_a_queried_default_without_affecting_a_method_with_none() {
     let request = RequestContext::local();
-    let normal = QuestionContext::new(&InProcessQuestions, &request);
+    let normal = QuestionContext::new(&InProcessEngine, &request);
     let failing = FailingQuestion(FailAt::LiteralInteger);
     let failure = QuestionContext::new(&failing, &request);
     let place = Place::new(
@@ -193,7 +193,7 @@ fn engine_failure_reaches_a_queried_default_without_affecting_a_method_with_none
 #[test]
 fn date_and_duration_rejections_stay_unread_but_engine_failures_escape() {
     let request = RequestContext::local();
-    let normal = QuestionContext::new(&InProcessQuestions, &request);
+    let normal = QuestionContext::new(&InProcessEngine, &request);
     let date = Typed::Value(ValueType::Date);
     let date_answer = allowed::read_typed("2026-02-30", date, normal).unwrap();
     assert!(matches!(date_answer.as_slice(), [Err(Unread::NotADate(_))]));
@@ -220,7 +220,7 @@ fn date_and_duration_rejections_stay_unread_but_engine_failures_escape() {
 #[test]
 fn offers_keep_pattern_and_duration_refusals_separate_from_engine_failure() {
     let request = RequestContext::local();
-    let normal = QuestionContext::new(&InProcessQuestions, &request);
+    let normal = QuestionContext::new(&InProcessEngine, &request);
     let after = |dtype| {
         Place::new(
             Context::step(Outer::Select),
