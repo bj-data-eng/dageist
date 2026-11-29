@@ -6,7 +6,9 @@ use dageist_engine::catalog::StepFrame;
 use dageist_engine::document::{
     Call, Cause, Document, EditProblem, Expression, Segment, Start, Thing, Value, ValueKind, Wanted,
 };
-use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
+use dageist_engine::questions::InProcessEngine;
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QuestionContext;
 use serde_json::json;
 
 use super::{inside, parameter, read, refused, select, step_at};
@@ -274,7 +276,7 @@ fn a_step_nested_deeper_than_a_document_may_be_written_is_refused_at_the_step() 
     let mut deep = Expression::field("a").expect("a");
     for _ in 0..70 {
         let shift = Call::new(
-            catalog::entry("Expr.shift").expect("shift"),
+            dageist_catalog::entry("Expr.shift").expect("shift"),
             [("n", Value::Expression(deep.clone()))],
         )
         .expect("a call");

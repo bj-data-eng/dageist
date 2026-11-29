@@ -1,0 +1,348 @@
+use crate::{
+    ArgumentErrorKind, ArgumentPart, ArgumentValue, ArgumentView, entry, validate_arguments,
+};
+
+enum Argument {
+    Expression,
+    Columns,
+    Integer,
+    Float,
+    Text,
+    Flag,
+    Choice(String),
+    Dtype,
+    Many(Vec<Self>),
+    Pairs(Vec<(Self, Self)>),
+}
+
+impl ArgumentValue for Argument {
+    fn view(&self) -> ArgumentView<'_, Self> {
+        match self {
+            Self::Expression => ArgumentView::Expression,
+            Self::Columns => ArgumentView::Columns,
+            Self::Integer => ArgumentView::Integer,
+            Self::Float => ArgumentView::Float,
+            Self::Text => ArgumentView::String,
+            Self::Flag => ArgumentView::Flag,
+            Self::Choice(word) => ArgumentView::Choice(word),
+            Self::Dtype => ArgumentView::Dtype,
+            Self::Many(items) => ArgumentView::Many(items),
+            Self::Pairs(pairs) => ArgumentView::Pairs(pairs),
+        }
+    }
+}
+
+fn given(id: &str, arguments: Vec<(&str, Argument)>) -> Result<(), ArgumentErrorKind> {
+    validate_arguments(entry(id).expect("an entry"), &arguments).map_err(|error| error.into_kind())
+}
+
+fn choice(word: &str) -> Argument {
+    Argument::Choice(word.to_owned())
+}
+
+#[test]
+fn a_name_that_is_not_a_parameter_of_the_entry_is_refused() {
+    // `Expr.shift(n=1, *, fill_value=None)` has no `periods`, and `eq`'s `other` is not
+    // a parameter of `shift`.
+    for name in ["periods", "other", "", "N"] {
+        let error =
+            given("Expr.shift", vec![(name, Argument::Integer)]).expect_err("an unknown parameter");
+        assert!(
+            matches!(&error, ArgumentErrorKind::UnknownParameter(parameter) if parameter == name),
+            "{name}: {error:?}"
+        );
+    }
+}
+
+#[test]
+fn a_parameter_given_twice_is_refused() {
+    let error = given(
+        "Expr.shift",
+        vec![("n", Argument::Expression), ("n", Argument::Expression)],
+    )
+    .expect_err("a repeated parameter");
+    assert!(
+        matches!(error, ArgumentErrorKind::Repeated { parameter: "n" }),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn an_argument_of_another_kind_than_its_parameter_is_refused_with_both_named() {
+    // Each case: entry, parameter, argument, what the parameter takes, what was given.
+    let cases: Vec<(&str, &str, Argument, &str, &str)> = vec![
+        (
+            "Expr.eq",
+            "other",
+            Argument::Integer,
+            "an expression",
+            "a whole number",
+        ),
+        (
+            "Expr.first",
+            "ignore_nulls",
+            Argument::Text,
+            "a flag",
+            "text",
+        ),
+        (
+            "LazyFrame.join",
+            "other",
+            Argument::Expression,
+            "a table",
+            "an expression",
+        ),
+        (
+            "LazyFrame.join",
+            "suffix",
+            Argument::Integer,
+            "text",
+            "a whole number",
+        ),
+        ("polars.col", "name", Argument::Text, "column names", "text"),
+        ("polars.lit", "dtype", Argument::Text, "a dtype", "text"),
+        (
+            "polars.lit",
+            "value",
+            Argument::Columns,
+            "a number, text or a flag",
+            "column names",
+        ),
+        (
+            "Expr.dt.total_days",
+            "fractional",
+            Argument::Choice("true".to_owned()),
+            "a flag",
+            "a choice",
+        ),
+        ("LazyFrame.join", "how", Argument::Text, "a choice", "text"),
+    ];
+    for (id, parameter, argument, expected, found) in cases {
+        let error =
+            given(id, vec![(parameter, argument)]).expect_err("an argument of another kind");
+        assert!(
+            matches!(
+                &error,
+                ArgumentErrorKind::WrongKind { parameter: named, expected: wanted, found: got }
+                    if *named == parameter && *wanted == expected && *got == found
+            ),
+            "{id} {parameter}: {error:?}"
+        );
+    }
+}
+
+#[test]
+fn a_parameter_of_shape_many_takes_a_list_and_each_item_must_fit() {
+    // `LazyFrame.sort(by, *more_by, ...)`: `by` and `more_by` are lists of expressions.
+    for parameter in ["by", "more_by"] {
+        let error = given("LazyFrame.sort", vec![(parameter, Argument::Expression)])
+            .expect_err("one expression is not a list");
+        assert!(
+            matches!(
+                &error,
+                ArgumentErrorKind::WrongKind { parameter: named, expected: "a list", found: "an expression" }
+                    if *named == parameter
+            ),
+            "{parameter}: {error:?}"
+        );
+        let error = given(
+            "LazyFrame.sort",
+            vec![(parameter, Argument::Many(vec![Argument::Flag]))],
+        )
+        .expect_err("a flag is not an expression");
+        assert!(
+            matches!(
+                &error,
+                ArgumentErrorKind::WrongKind {
+                    expected: "an expression",
+                    found: "a flag",
+                    ..
+                }
+            ),
+            "{parameter}: {error:?}"
+        );
+        assert!(
+            given(
+                "LazyFrame.sort",
+                vec![(parameter, Argument::Many(Vec::new()))]
+            )
+            .is_ok()
+        );
+    }
+    // A list of lists is no list of expressions.
+    let nested = Argument::Many(vec![Argument::Many(vec![Argument::Expression])]);
+    assert!(given("LazyFrame.sort", vec![("by", nested)]).is_err());
+}
+
+#[test]
+fn a_parameter_of_shape_one_does_not_take_a_list() {
+    let error = given(
+        "Expr.eq",
+        vec![("other", Argument::Many(vec![Argument::Expression]))],
+    )
+    .expect_err("a list is not one expression");
+    assert!(
+        matches!(
+            error,
+            ArgumentErrorKind::WrongKind {
+                parameter: "other",
+                expected: "an expression",
+                found: "a list"
+            }
+        ),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn a_parameter_per_item_takes_one_argument_or_a_list_of_them() {
+    // `LazyFrame.sort(..., descending=False, ...)`: one flag, or one for each key.
+    assert!(given("LazyFrame.sort", vec![("descending", Argument::Flag)]).is_ok());
+    assert!(
+        given(
+            "LazyFrame.sort",
+            vec![(
+                "descending",
+                Argument::Many(vec![Argument::Flag, Argument::Flag])
+            )]
+        )
+        .is_ok()
+    );
+    let error = given("LazyFrame.sort", vec![("descending", Argument::Integer)])
+        .expect_err("an integer is not a flag");
+    assert!(
+        matches!(
+            error,
+            ArgumentErrorKind::WrongKind {
+                parameter: "descending",
+                expected: "a flag",
+                found: "a whole number"
+            }
+        ),
+        "{error:?}"
+    );
+    let error = given(
+        "LazyFrame.sort",
+        vec![(
+            "descending",
+            Argument::Many(vec![Argument::Flag, Argument::Text]),
+        )],
+    )
+    .expect_err("an item that is not a flag");
+    assert!(
+        matches!(error, ArgumentErrorKind::WrongKind { found: "text", .. }),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn a_word_that_is_not_one_of_the_choices_is_refused_before_building() {
+    let error =
+        given("LazyFrame.join", vec![("how", choice("outer"))]).expect_err("an unknown word");
+    assert!(
+        matches!(&error, ArgumentErrorKind::UnknownChoice { parameter: "how", word } if word == "outer"),
+        "{error:?}"
+    );
+    assert!(given("LazyFrame.join", vec![("how", choice("cross"))]).is_ok());
+}
+
+#[test]
+fn pairs_are_checked_on_each_side() {
+    // `LazyFrame.rename(mapping)`: a column name to a new name, which is text.
+    let ok = Argument::Pairs(vec![(Argument::Columns, Argument::Text)]);
+    assert!(given("LazyFrame.rename", vec![("mapping", ok)]).is_ok());
+    let value = Argument::Pairs(vec![(Argument::Columns, Argument::Expression)]);
+    let error = given("LazyFrame.rename", vec![("mapping", value)])
+        .expect_err("an expression is not a column name");
+    assert!(
+        matches!(
+            error,
+            ArgumentErrorKind::WrongKind {
+                parameter: "mapping",
+                expected: "text",
+                found: "an expression"
+            }
+        ),
+        "{error:?}"
+    );
+    let key = Argument::Pairs(vec![(Argument::Text, Argument::Text)]);
+    assert!(given("LazyFrame.rename", vec![("mapping", key)]).is_err());
+    // `LazyFrame.with_columns(**named_exprs)`: a column name to an expression.
+    let named = Argument::Pairs(vec![(Argument::Columns, Argument::Expression)]);
+    assert!(given("LazyFrame.with_columns", vec![("named_exprs", named)]).is_ok());
+    // A list of names is not pairs.
+    let not_pairs = Argument::Many(vec![Argument::Columns]);
+    assert!(given("LazyFrame.with_columns", vec![("named_exprs", not_pairs)]).is_err());
+}
+
+#[test]
+fn lit_takes_a_value_of_any_type_a_step_can_type() {
+    for value in [
+        Argument::Integer,
+        Argument::Float,
+        Argument::Text,
+        Argument::Flag,
+        Argument::Flag,
+    ] {
+        assert!(given("polars.lit", vec![("value", value)]).is_ok());
+    }
+    let with_dtype = vec![("value", Argument::Integer), ("dtype", Argument::Dtype)];
+    assert!(given("polars.lit", with_dtype).is_ok());
+    assert!(given("polars.lit", vec![("value", Argument::Many(vec![]))]).is_err());
+}
+
+#[test]
+fn structural_faults_keep_the_document_item_and_pair_paths() {
+    let sort = entry("LazyFrame.sort").unwrap();
+    let error = validate_arguments(
+        sort,
+        &[(
+            "by",
+            Argument::Many(vec![Argument::Expression, Argument::Text]),
+        )],
+    )
+    .unwrap_err();
+    assert_eq!(error.parameter(), "by");
+    assert_eq!(
+        error.parts().copied().collect::<Vec<_>>(),
+        [ArgumentPart::Item(1)]
+    );
+
+    let rename = entry("LazyFrame.rename").unwrap();
+    let error = validate_arguments(
+        rename,
+        &[(
+            "mapping",
+            Argument::Pairs(vec![(Argument::Columns, Argument::Expression)]),
+        )],
+    )
+    .unwrap_err();
+    assert_eq!(error.parameter(), "mapping");
+    assert_eq!(
+        error.parts().copied().collect::<Vec<_>>(),
+        [ArgumentPart::Value(0)]
+    );
+}
+
+#[test]
+fn a_later_wrong_kind_takes_precedence_over_duplicate_names() {
+    let sort = entry("LazyFrame.sort").unwrap();
+    let error = validate_arguments(
+        sort,
+        &[
+            ("descending", Argument::Flag),
+            ("descending", Argument::Text),
+        ],
+    )
+    .unwrap_err();
+    assert_eq!(error.parameter(), "descending");
+    assert_eq!(error.parts().next(), None);
+    assert!(matches!(
+        error.into_kind(),
+        ArgumentErrorKind::WrongKind {
+            parameter: "descending",
+            expected: "a flag",
+            found: "text"
+        }
+    ));
+}

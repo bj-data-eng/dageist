@@ -4,7 +4,7 @@
 //! worked out by hand and checked against `python -I` with that release, not read from a run of
 //! the engine.
 
-use dageist_engine::allowed::{RefusalSource, Stage};
+use dageist_catalog::allowed::{RefusalSource, Stage};
 use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{
     Document, Inputs, Outcome, Report, RowsError, RunCause, StepId, StepRows,

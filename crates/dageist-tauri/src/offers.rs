@@ -15,13 +15,15 @@
 //! expression parameter, so the view never works out which context a slot
 //! stands in.
 
-use dageist_engine::EngineError;
+use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative, Shape};
+use dageist_catalog::{Applies, Entry, ValueType};
 use dageist_engine::allowed::{
-    self, After, ArgumentSlot, Candidate, ConditionState, Context, Literal, Nested, Outer, Place,
-    Position, Representative, Shape, Slot, Typed,
+    self, After, ArgumentSlot, Candidate, ConditionState, Literal, Place, Slot, Typed,
 };
-use dageist_engine::catalog::{self, Applies, Entry, StepFrame, ValueType};
-use dageist_engine::questions::{QuestionContext, RequestContext};
+use dageist_engine::catalog::{self, StepFrame};
+use dageist_engine_contract::EngineError;
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QuestionContext;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use tauri::State;
@@ -409,7 +411,7 @@ pub(crate) struct StepStartsView {
 }
 
 fn entry_named(id: &str) -> Result<&'static Entry, ErrorView> {
-    catalog::entry(id).ok_or_else(|| {
+    dageist_catalog::entry(id).ok_or_else(|| {
         ErrorView::of(
             ErrorKind::UnknownName,
             format!("the catalogue has no entry {id}"),
@@ -495,7 +497,7 @@ fn slot_of(
             let parameter = entry
                 .parameters()
                 .iter()
-                .map(catalog::Parameter::name)
+                .map(dageist_catalog::Parameter::name)
                 .find(|name| *name == argument.parameter)
                 .ok_or_else(|| {
                     ErrorView::of(
@@ -634,7 +636,7 @@ pub fn options_view(entry: &str, chosen: &[ChosenOptionRequest]) -> Result<Optio
 /// can bring in. The engine decides it.
 pub fn step_starts_view(columns: &[String], tables: &[String]) -> StepStartsView {
     let frame = StepFrame { columns, tables };
-    let starts = catalog::entries()
+    let starts = dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == Applies::Frame)
         .filter(|entry| catalog::start_step(entry, &frame).is_some())

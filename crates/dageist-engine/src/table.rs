@@ -4,8 +4,9 @@ use std::path::Path;
 
 use polars::prelude::*;
 
-use crate::block::{Block, ColumnInfo, check_columns, column_infos, slice_bounds, write_block};
-use crate::error::EngineError;
+use crate::block::{check_columns, column_infos, slice_bounds, write_block};
+use dageist_engine_contract::EngineError;
+use dageist_engine_contract::{Block, ColumnInfo};
 
 /// Rows of a table held in memory so that blocks can be served instantly.
 ///
@@ -36,21 +37,23 @@ impl Table {
             )
         };
         let wanted = scan()
-            .map_err(|source| EngineError::polars("scanning the table", source))?
+            .map_err(|source| EngineError::with_backend("scanning the table", source))?
             .select([col(key_column)])
             .unique_stable(None, UniqueKeepStrategy::First)
             .limit(keys);
         let frame = scan()
-            .map_err(|source| EngineError::polars("scanning the table", source))?
+            .map_err(|source| EngineError::with_backend("scanning the table", source))?
             .join(
                 wanted,
                 [col(key_column)],
                 [col(key_column)],
                 JoinArgs::new(JoinType::Semi),
             )
-            .map_err(|source| EngineError::polars("joining the working window's keys", source))?
+            .map_err(|source| {
+                EngineError::with_backend("joining the working window's keys", source)
+            })?
             .collect()
-            .map_err(|source| EngineError::polars("loading the working window", source))?;
+            .map_err(|source| EngineError::with_backend("loading the working window", source))?;
         let columns = column_infos(frame.schema());
         Ok(Self { frame, columns })
     }
@@ -90,7 +93,7 @@ impl Table {
         } else {
             self.frame
                 .select(columns.iter().map(String::as_str))
-                .map_err(|source| EngineError::polars("selecting block columns", source))?
+                .map_err(|source| EngineError::with_backend("selecting block columns", source))?
         };
         let (offset, length) = slice_bounds(offset, length)?;
         write_block(&selected.slice((offset, length)))

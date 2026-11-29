@@ -16,6 +16,8 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
+dageist-catalog = { path = "../dageist-catalog", version = "=0.1.0" }
+dageist-engine-contract = { path = "../dageist-engine-contract", version = "=0.1.0" }
 dageist = { path = "../..", version = "=0.1.0" }
 dageist-engine = { path = "../dageist-engine", version = "=0.1.0" }
 dageist-graph = { path = "../dageist-graph", version = "=0.1.0" }

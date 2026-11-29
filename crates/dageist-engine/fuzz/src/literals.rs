@@ -2,9 +2,8 @@
 //! reads a literal is crossed with. The edges are worked out from each class's bounds and
 //! precision, so a class the tables gain brings its edges with it.
 
-use dageist_engine::allowed::Representative;
-use dageist_engine::document::DocumentDtype;
-use dageist_engine::document::polars_types::from_polars_dtype;
+use dageist_catalog::allowed::Representative;
+use dageist_engine_contract::DocumentDtype;
 use dageist_fuzz::grid::{Choices, Scale};
 use serde_json::{Value, json};
 
@@ -136,7 +135,7 @@ pub fn one_of(class: Representative) -> Option<Literal> {
         return None;
     }
     let word = || {
-        DocumentDtype::new(from_polars_dtype(&class.dtype()))
+        DocumentDtype::new(class.example_dtype())
             .ok()
             .map(|dtype| dtype.to_string())
     };
@@ -163,11 +162,7 @@ pub fn null_of(class: Representative) -> Option<Literal> {
     }
     Some(Literal {
         value: Some(Written::Null),
-        word: Some(
-            DocumentDtype::new(from_polars_dtype(&class.dtype()))
-                .ok()?
-                .to_string(),
-        ),
+        word: Some(DocumentDtype::new(class.example_dtype()).ok()?.to_string()),
     })
 }
 
@@ -496,7 +491,7 @@ pub fn dtype_words() -> Choices<Option<String>> {
             );
             continue;
         }
-        match DocumentDtype::new(from_polars_dtype(&class.dtype())) {
+        match DocumentDtype::new(class.example_dtype()) {
             Ok(word) => axis = axis.with(class.name(), Some(word.to_string())),
             Err(error) => {
                 axis = axis.leave_out(

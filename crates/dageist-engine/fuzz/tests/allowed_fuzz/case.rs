@@ -17,7 +17,7 @@
 //! A column that is a struct may name its fields, under `a_struct` and `b_struct`, which
 //! [`Structs`] says; a column that names none is the struct the tables measured.
 
-use dageist_engine::allowed::Representative;
+use dageist_catalog::allowed::Representative;
 use dageist_engine::document::Document;
 use dageist_fuzz::{FuzzError, FuzzErrorKind, Result};
 

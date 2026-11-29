@@ -8,6 +8,8 @@
 //! The panics were found by a probe that is not a table: each combination is run here in a
 //! process of its own, so that a panic that stalls the next query ends with that process.
 
+use crate::allowed::polars_example_dtype;
+
 use super::local::offer;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -15,11 +17,11 @@ use std::process::Command;
 
 use polars::prelude::{DataType, Expr, IntoLazy, col};
 
-use crate::allowed::dtype::Representative;
-use crate::allowed::offers::{After, Chosen, Place, RefusalSource, Verdict};
-use crate::allowed::table::{DtypeLine, Outcome, lines};
-use crate::allowed::{Context, Outer, Rule, Shape};
-use crate::catalog;
+use crate::allowed::offers::{After, Chosen, Place, Verdict};
+use dageist_catalog::allowed::RefusalSource;
+use dageist_catalog::allowed::Representative;
+use dageist_catalog::allowed::table::{DtypeLine, Outcome, lines};
+use dageist_catalog::allowed::{Context, Outer, Rule, Shape};
 
 use super::sample::Frames;
 
@@ -42,8 +44,8 @@ fn polars_call(entry: &str) -> Expr {
 fn panicking() -> Vec<(&'static str, Representative)> {
     let mut found = Vec::new();
     for class in Representative::ALL {
-        let numeric = |inner: crate::allowed::dtype::Inner| {
-            let dtype = inner.class().dtype();
+        let numeric = |inner: dageist_catalog::allowed::Inner| {
+            let dtype = polars_example_dtype(inner.class());
             dtype.is_integer() || dtype.is_float()
         };
         match class {
@@ -54,7 +56,7 @@ fn panicking() -> Vec<(&'static str, Representative)> {
                     ("Expr.reverse", class),
                 ]);
             }
-            Representative::List(crate::allowed::dtype::Inner::Float16) => {
+            Representative::List(dageist_catalog::allowed::Inner::Float16) => {
                 found.push(("Expr.list.mean", class));
             }
             _ => {}
@@ -118,7 +120,7 @@ fn polars_panics_where_the_rows_run_on_each_combination_the_rule_names() {
 }
 
 fn verdict(entry: &str, class: Representative) -> Verdict {
-    let entry = catalog::entry(entry).unwrap_or_else(|| panic!("no entry {entry}"));
+    let entry = dageist_catalog::entry(entry).unwrap_or_else(|| panic!("no entry {entry}"));
     offer(
         entry,
         &Place::new(
@@ -185,7 +187,7 @@ fn no_combination_the_rule_does_not_name_is_refused_by_it_or_panics_in_the_table
     // No line of the tables for a method of the `list` or `arr` namespace is a panic: the tables
     // never run a combination the rule refuses, and Polars panics on no other.
     let committed =
-        lines(crate::allowed::table::DTYPES, DtypeLine::parse).expect("the table reads");
+        lines(dageist_catalog::allowed::table::DTYPES, DtypeLine::parse).expect("the table reads");
     for line in committed
         .iter()
         .filter(|line| line.entry.starts_with("Expr.list.") || line.entry.starts_with("Expr.arr."))

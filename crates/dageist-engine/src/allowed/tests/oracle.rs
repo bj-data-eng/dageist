@@ -4,8 +4,8 @@
 
 use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, LazyFrame};
 
-use crate::allowed::dtype::Representative;
-use crate::allowed::table::Stage;
+use dageist_catalog::allowed::Representative;
+use dageist_catalog::allowed::table::Stage;
 
 use super::sample::Frames;
 

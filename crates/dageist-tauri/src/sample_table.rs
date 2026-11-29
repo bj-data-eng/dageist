@@ -16,10 +16,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use dageist_engine::questions::{QueryError, RequestContext};
-use dageist_engine::{
-    ColumnInfo, Engine, EngineError, ParquetTable, SampleSpec, Table, TableRef, documents_generated,
-};
+use dageist_engine::{Engine, ParquetTable, SampleSpec, Table, TableRef, documents_generated};
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QueryError;
+use dageist_engine_contract::{ColumnInfo, EngineError};
 use serde::Serialize;
 use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, Runtime, State};
@@ -204,11 +204,11 @@ impl ErrorView {
     }
 }
 
-impl From<dageist_engine::questions::QueryError<EngineError>> for ErrorView {
-    fn from(error: dageist_engine::questions::QueryError<EngineError>) -> Self {
+impl From<dageist_engine_contract::polars::QueryError<EngineError>> for ErrorView {
+    fn from(error: dageist_engine_contract::polars::QueryError<EngineError>) -> Self {
         match error {
-            dageist_engine::questions::QueryError::Rejected(error)
-            | dageist_engine::questions::QueryError::Engine(error) => error.into(),
+            dageist_engine_contract::polars::QueryError::Rejected(error)
+            | dageist_engine_contract::polars::QueryError::Engine(error) => error.into(),
         }
     }
 }
@@ -466,8 +466,10 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
 
-    use dageist_engine::questions::{InProcessEngine, RequestContext};
-    use dageist_engine::{Block, SampleSpec};
+    use dageist_engine::SampleSpec;
+    use dageist_engine::questions::InProcessEngine;
+    use dageist_engine_contract::Block;
+    use dageist_engine_contract::RequestContext;
     use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
     use tauri::test::{INVOKE_KEY, MockRuntime, mock_builder, mock_context, noop_assets};
     use tauri::webview::InvokeRequest;

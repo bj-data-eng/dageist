@@ -2,17 +2,19 @@
 //! aggregate and not beside a column. The tables are the authority on whether a method gives one
 //! value: this holds the table of identifiers to them.
 
-use crate::allowed::{After, Chosen, Context, Outer, Place, Representative, Shape, offer};
-use crate::catalog;
+use crate::allowed::{After, Chosen, Place, offer};
 use crate::document::walk::ONE_VALUE;
-use crate::questions::{InProcessEngine, QuestionContext, RequestContext};
+use crate::questions::InProcessEngine;
+use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QuestionContext;
 
 #[test]
 fn every_method_the_walk_counts_as_one_value_gives_one_value_in_the_tables() {
     let request = RequestContext::local();
     let questions = QuestionContext::new(&InProcessEngine, &request);
     for id in ONE_VALUE {
-        let entry = catalog::entry(id).expect("the walk names an entry of the catalogue");
+        let entry = dageist_catalog::entry(id).expect("the walk names an entry of the catalogue");
         // A method of text takes text, and the others take a whole number.
         let gives = [Representative::Int64, Representative::String]
             .into_iter()
@@ -40,15 +42,15 @@ fn a_method_that_gives_one_value_in_the_tables_is_one_the_walk_counts_so() {
     // The reverse: every aggregate of the catalogue that gives one value for any receiver is in the
     // walk's table, or a join's key would hold it beside a column. `first`, `last` and the others
     // that the catalogue has are the walk's; a method added without being counted is found here.
-    for entry in catalog::entries()
+    for entry in dageist_catalog::entries()
         .iter()
-        .filter(|entry| entry.applies() == catalog::Applies::Expression)
+        .filter(|entry| entry.applies() == dageist_catalog::Applies::Expression)
         // The count of what `gather` and `search_sorted` give is their argument's, which is measured
         // with one value; the others that take some of the values give counts, which are not one.
         .filter(|entry| {
             !matches!(
-                catalog::Counting::of(entry, &[]),
-                Some(catalog::Counting::TheArgument(_))
+                dageist_catalog::Counting::of(entry, &[]),
+                Some(dageist_catalog::Counting::TheArgument(_))
             )
         })
     {

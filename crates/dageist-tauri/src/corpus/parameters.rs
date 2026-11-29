@@ -1,7 +1,7 @@
 //! Giving a call every parameter the engine offers, so that each parameter of each entry is
 //! given in some document.
 
-use dageist_engine::allowed::Outer;
+use dageist_catalog::allowed::Outer;
 use dageist_engine::document::{Document, Place};
 
 use super::arguments::sample_for;
@@ -39,6 +39,6 @@ pub(super) fn given_parameters(document: &Document, place: &Place) -> Vec<&'stat
         .parameters()
         .iter()
         .filter(|held| held.offered() && call.argument(held.name()).is_some())
-        .map(dageist_engine::catalog::Parameter::name)
+        .map(dageist_catalog::Parameter::name)
         .collect()
 }

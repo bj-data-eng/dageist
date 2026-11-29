@@ -2,11 +2,12 @@
 
 use std::fmt;
 
-use crate::catalog::{Applies, BuildError};
+use crate::catalog::BuildError;
+use dageist_catalog::Applies;
 
-use super::dtype::DtypeError;
 use super::json::SyntaxError;
 use super::model::StepId;
+use dageist_engine_contract::DtypeError;
 
 /// One step of the way from a step to the thing inside it.
 #[derive(Debug, Clone, PartialEq, Eq)]

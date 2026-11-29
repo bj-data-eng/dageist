@@ -11,8 +11,9 @@
 use dageist::{Bindings, Session};
 use dageist_engine::document::EngineContext;
 use dageist_engine::document::{Document, InputKind, Inputs, Origin, RowsError, StepId};
-use dageist_engine::questions::{QueryError, RequestContext};
 use dageist_engine::{Engine, Frame, WorkingRows};
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QueryError;
 use dageist_graph::NodeId;
 use serde::Serialize;
 use tauri::State;

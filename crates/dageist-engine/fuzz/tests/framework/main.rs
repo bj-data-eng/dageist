@@ -2,8 +2,9 @@
 //! edge is on its axis or named as left out, and the judge sorts a few cells whose outcome Polars'
 //! documented behaviour settles.
 
-use dageist_engine::allowed::{Context, Representative};
-use dageist_engine::catalog::{self, Applies, Kind, Role};
+use dageist_catalog::allowed::{Context, Representative};
+use dageist_catalog::{Applies, Kind, Role};
+use dageist_engine::allowed::polars_example_dtype;
 use dageist_engine_fuzz::axes::{self, Effect};
 use dageist_engine_fuzz::doc::{call, column_then, many};
 use dageist_engine_fuzz::judge::{Case, Connections, Depth, Outcome, Question};
@@ -53,7 +54,7 @@ fn the_axis_of_classes_holds_one_column_of_each_class_of_its_dtype() {
     for (label, column) in classes.iter() {
         let class = column.class.expect("a class");
         assert_eq!(class.name(), label);
-        assert_eq!(class.dtype(), column.dtype, "{label}");
+        assert_eq!(polars_example_dtype(class), column.dtype, "{label}");
         assert_eq!(
             world
                 .frame()
@@ -227,7 +228,7 @@ fn the_judge_sorts_a_cell_both_allow_both_refuse_and_unbuildable_as_polars_says(
 #[test]
 fn every_parameter_the_walk_reads_by_its_role_and_its_siblings_are_on_the_axis_of_literals() {
     let axis = axes::literal_parameters("parameter");
-    for entry in catalog::entries()
+    for entry in dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == Applies::Expression)
     {
@@ -260,7 +261,7 @@ fn every_parameter_the_walk_reads_by_its_role_and_its_siblings_are_on_the_axis_o
 #[test]
 fn every_needed_parameter_of_a_method_is_given_a_value_but_those_of_a_kind_no_grid_writes() {
     let column = World::get().column("Int64");
-    for entry in catalog::entries()
+    for entry in dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == Applies::Expression)
     {
@@ -287,7 +288,7 @@ fn every_needed_parameter_of_a_method_is_given_a_value_but_those_of_a_kind_no_gr
 fn what_a_call_does_after_a_class_is_what_the_tables_say_polars_does() {
     // The absolute value of a whole number is one, for each row; its sum is one value of its dtype
     // for a 64-bit whole number; a test for a null is a flag for each row; text has no sum.
-    let entry = |id: &str| catalog::entry(id).expect("an entry");
+    let entry = |id: &str| dageist_catalog::entry(id).expect("an entry");
     assert_eq!(
         axes::effect(entry("Expr.abs"), Representative::Int64),
         Effect::Keeps
@@ -314,7 +315,7 @@ fn what_a_call_does_after_a_class_is_what_the_tables_say_polars_does() {
     assert!(keeps.left_out().iter().any(|left| left.label == "Expr.sum"));
     // A shift keeps the dtype and the number of the values it follows.
     assert!(keeps.get("Expr.shift").is_some());
-    for entry in catalog::entries()
+    for entry in dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == Applies::Expression)
     {

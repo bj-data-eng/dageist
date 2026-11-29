@@ -18,7 +18,8 @@
 //! formats no value and never reads a number it cannot hold.
 
 use dageist_engine::document::EngineContext;
-use dageist_engine::questions::{QuestionContext, RequestContext};
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QuestionContext;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use dageist::{DocumentError, Stale};

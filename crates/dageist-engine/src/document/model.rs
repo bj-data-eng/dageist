@@ -11,15 +11,14 @@
 use std::fmt;
 
 use crate::allowed::Literal;
-use crate::catalog::{
-    ArgumentPart, ArgumentValue, ArgumentView, DefaultValue, DurationUse, Entry, EntryKind, Kind,
-    ValueType, validate_arguments,
-};
+use crate::catalog::{ArgumentPart, ArgumentValue, ArgumentView, validate_arguments};
+use dageist_catalog::{DefaultValue, Entry, EntryKind, Kind, ValueType};
+use dageist_engine_contract::polars::DurationUse;
 
-use super::dtype::DocumentDtype;
 use super::error::{Cause, Place, Position, Refusal, Segment};
-use super::scalar::LiteralValue;
 use super::{MAX_NESTING, write};
+use dageist_engine_contract::DocumentDtype;
+use dageist_engine_contract::LiteralValue;
 
 /// The identifier of a step: its name in the document, which no other step
 /// has.
@@ -894,5 +893,5 @@ impl Value {
 /// The entry `id`, which the catalogue has, as a refusal says where it does
 /// not.
 pub(super) fn function(id: &str) -> Result<&'static Entry, Refusal> {
-    crate::catalog::entry(id).ok_or_else(|| Refusal::new(Cause::UnknownEntry(id.to_owned())))
+    dageist_catalog::entry(id).ok_or_else(|| Refusal::new(Cause::UnknownEntry(id.to_owned())))
 }

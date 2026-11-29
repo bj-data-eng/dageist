@@ -5,9 +5,8 @@
 //! Python Polars documents for each method. The walk's part uses the table `a`, `b`, `f` and `k`
 //! of the other walk tests.
 
-use dageist_engine::allowed::{
-    After, Context, Outer, Place as OfferPlace, RefusalSource, Representative, Rule, Shape,
-};
+use dageist_catalog::allowed::{Context, Outer, RefusalSource, Representative, Rule, Shape};
+use dageist_engine::allowed::{After, Place as OfferPlace};
 use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{Document, Inputs, Outcome, Report, Segment, StepId, Walk};
 use polars::prelude::{DataFrame, DataType, IntoLazy, df};

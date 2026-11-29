@@ -5,7 +5,7 @@
 //! does not. Whether it is one is a rule about Polars' defaults, which the
 //! engine holds: the step editor shows it.
 
-use crate::catalog::{DefaultValue, Parameter, Role, Shape, Variadic};
+use dageist_catalog::{DefaultValue, Parameter, Role, Shape, Variadic};
 
 use super::error::{Place, Segment};
 use super::model::{Call, Expression, Start, Step, Value};

@@ -1,10 +1,9 @@
 //! A number or text typed in, and the dtype Polars gives it.
 
-use crate::EngineError;
-use crate::document::LiteralValue;
-use crate::questions::{QueryError, QuestionContext};
+use dageist_engine_contract::polars::{QueryError, QuestionContext};
+use dageist_engine_contract::{EngineError, LiteralValue};
 
-use super::dtype::Representative;
+use dageist_catalog::allowed::Representative;
 
 /// A number or text typed in, as a document writes it.
 #[derive(Debug, Clone, PartialEq)]
@@ -32,7 +31,7 @@ impl Literal {
     pub fn shown(&self) -> String {
         match self {
             Self::Integer(value) => value.to_string(),
-            Self::Float(value) => crate::document::float(*value),
+            Self::Float(value) => dageist_engine_contract::format_float(*value),
             Self::String(text) => text.clone(),
         }
     }

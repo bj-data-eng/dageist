@@ -6,7 +6,7 @@
 //! to `Int64` on each side. The original grid of `eq_missing` and `ne_missing` holds the same
 //! comparison on the left and an `Int64` column on the right.
 
-use dageist_engine::allowed::{Context, Outer, RefusalSource, Representative, Rule};
+use dageist_catalog::allowed::{Context, Outer, RefusalSource, Representative, Rule};
 use dageist_engine_fuzz::axes::{self, Param};
 use dageist_engine_fuzz::doc::{call, column, many, then};
 use dageist_engine_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
@@ -34,7 +34,7 @@ fn whole_columns() -> Choices<Column> {
 
 fn comparisons() -> Choices<Param> {
     axes::literal_parameters("method").keep_unless(|_, param| {
-        (param.entry.family() != dageist_engine::catalog::Family::Compare)
+        (param.entry.family() != dageist_catalog::Family::Compare)
             .then(|| "it is no comparison".to_owned())
     })
 }

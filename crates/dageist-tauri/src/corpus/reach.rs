@@ -5,8 +5,9 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use dageist_engine::allowed::{After, Context, Outer, Representative, Shape};
-use dageist_engine::catalog::{Applies, ParameterDefault};
+use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::{Applies, ParameterDefault};
+use dageist_engine::allowed::After;
 
 use super::grid::{Cell, Grid};
 

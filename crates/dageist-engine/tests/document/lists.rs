@@ -6,8 +6,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use dageist_engine::allowed::{After, Inner, Representative};
-use dageist_engine::catalog;
+use dageist_catalog::allowed::{Inner, Representative};
+use dageist_engine::allowed::After;
 use dageist_engine::document::polars_types::from_polars_dtype;
 use dageist_engine::document::{
     Document, Inputs, Outcome, Report, Resolution, RunCause, Segment, StepId, StepRows,
@@ -98,7 +98,7 @@ fn nested(class: Representative, name: &str) -> Series {
     lists
         .into_series()
         .with_name(name.into())
-        .cast(&class.dtype())
+        .cast(&dageist_engine::allowed::polars_example_dtype(class))
         .unwrap_or_else(|error| panic!("whole numbers cast to {class}: {error}"))
 }
 
@@ -292,7 +292,7 @@ fn the_catalogue_holds_the_thirty_seven_methods() {
     assert_eq!(ids.len(), 37, "{ids:?}");
     let missing: Vec<&String> = ids
         .iter()
-        .filter(|id| catalog::entry(id).is_none())
+        .filter(|id| dageist_catalog::entry(id).is_none())
         .collect();
     assert!(
         missing.is_empty(),
@@ -392,9 +392,9 @@ fn a_call_the_tables_do_not_measure_is_refused_before_polars_is_asked() {
 /// The calls that follow a method, each by what it says: every method of an expression that needs
 /// no argument, and the few that cut or group by one the test gives.
 fn followers() -> Vec<(String, Value)> {
-    let mut all: Vec<(String, Value)> = catalog::entries()
+    let mut all: Vec<(String, Value)> = dageist_catalog::entries()
         .iter()
-        .filter(|entry| entry.applies() == catalog::Applies::Expression)
+        .filter(|entry| entry.applies() == dageist_catalog::Applies::Expression)
         .filter(|entry| {
             entry
                 .parameters()
@@ -701,7 +701,9 @@ fn depth_two_columns() -> Vec<Column> {
             Series::new_null("x".into(), 1)
         } else {
             Series::new("x".into(), [1_i64])
-                .cast(&element.class().dtype())
+                .cast(&dageist_engine::allowed::polars_example_dtype(
+                    element.class(),
+                ))
                 .expect("a whole number casts to the element")
         };
         let one_struct = StructChunked::from_series("".into(), 1, [value].iter())
@@ -722,7 +724,9 @@ fn depth_two_columns() -> Vec<Column> {
                 "two_alist_",
                 list_rows
                     .cast(&DataType::Array(
-                        Box::new(DataType::List(Box::new(element.class().dtype()))),
+                        Box::new(DataType::List(Box::new(
+                            dageist_engine::allowed::polars_example_dtype(element.class()),
+                        ))),
                         1,
                     ))
                     .ok(),
@@ -751,9 +755,9 @@ fn every_method_called() -> Vec<(String, Value)> {
         )
     };
     let mut all = Vec::new();
-    for entry in catalog::entries()
+    for entry in dageist_catalog::entries()
         .iter()
-        .filter(|entry| entry.applies() == catalog::Applies::Expression)
+        .filter(|entry| entry.applies() == dageist_catalog::Applies::Expression)
     {
         let id = entry.id().as_str();
         let needed: Vec<_> = entry
@@ -764,7 +768,7 @@ fn every_method_called() -> Vec<(String, Value)> {
         let supported = needed.iter().all(|parameter| {
             matches!(
                 parameter.kind(),
-                catalog::Kind::Expression(_) | catalog::Kind::Dtype
+                dageist_catalog::Kind::Expression(_) | dageist_catalog::Kind::Dtype
             )
         });
         if !supported {
@@ -779,8 +783,10 @@ fn every_method_called() -> Vec<(String, Value)> {
             let mut arguments = serde_json::Map::new();
             for parameter in &needed {
                 let value = match parameter.kind() {
-                    catalog::Kind::Dtype => json!({ "dtype": "Int64" }),
-                    _ if parameter.shape() == catalog::Shape::Many => many(vec![literal(other)]),
+                    dageist_catalog::Kind::Dtype => json!({ "dtype": "Int64" }),
+                    _ if parameter.shape() == dageist_catalog::Shape::Many => {
+                        many(vec![literal(other)])
+                    }
                     _ => literal(other),
                 };
                 arguments.insert(parameter.name().to_owned(), value);
@@ -924,21 +930,21 @@ fn inputs_of_two_levels() -> Inputs {
 /// it needs, or each it does not need by itself, with a dtype for a dtype's place.
 fn every_method_given(argument: &Value) -> Vec<(String, Value)> {
     let mut all = Vec::new();
-    for entry in catalog::entries()
+    for entry in dageist_catalog::entries()
         .iter()
-        .filter(|entry| entry.applies() == catalog::Applies::Expression)
+        .filter(|entry| entry.applies() == dageist_catalog::Applies::Expression)
     {
         let id = entry.id().as_str();
         let expressions: Vec<_> = entry
             .parameters()
             .iter()
-            .filter(|parameter| matches!(parameter.kind(), catalog::Kind::Expression(_)))
+            .filter(|parameter| matches!(parameter.kind(), dageist_catalog::Kind::Expression(_)))
             .collect();
         let needs_more = entry.parameters().iter().any(|parameter| {
             parameter.is_needed()
                 && !matches!(
                     parameter.kind(),
-                    catalog::Kind::Expression(_) | catalog::Kind::Dtype
+                    dageist_catalog::Kind::Expression(_) | dageist_catalog::Kind::Dtype
                 )
         });
         if expressions.is_empty() || needs_more {
@@ -948,7 +954,7 @@ fn every_method_given(argument: &Value) -> Vec<(String, Value)> {
             .iter()
             .filter(|parameter| parameter.is_needed())
             .collect();
-        let sets: Vec<Vec<&catalog::Parameter>> = if needed.is_empty() {
+        let sets: Vec<Vec<&dageist_catalog::Parameter>> = if needed.is_empty() {
             expressions
                 .iter()
                 .map(|parameter| vec![*parameter])
@@ -959,12 +965,12 @@ fn every_method_given(argument: &Value) -> Vec<(String, Value)> {
         for set in sets {
             let mut arguments = serde_json::Map::new();
             for parameter in entry.parameters().iter().filter(|parameter| {
-                parameter.is_needed() && matches!(parameter.kind(), catalog::Kind::Dtype)
+                parameter.is_needed() && matches!(parameter.kind(), dageist_catalog::Kind::Dtype)
             }) {
                 arguments.insert(parameter.name().to_owned(), json!({ "dtype": "Int64" }));
             }
             for parameter in &set {
-                let value = if parameter.shape() == catalog::Shape::Many {
+                let value = if parameter.shape() == dageist_catalog::Shape::Many {
                     many(vec![argument.clone()])
                 } else {
                     argument.clone()
@@ -1265,8 +1271,8 @@ fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
         ),
         ("dt.year".to_owned(), call("Expr.dt.year", json!({}))),
     ]);
-    for entry in catalog::entries().iter().filter(|entry| {
-        entry.applies() == catalog::Applies::Expression
+    for entry in dageist_catalog::entries().iter().filter(|entry| {
+        entry.applies() == dageist_catalog::Applies::Expression
             && !entry.id().as_str().starts_with("Expr.list.")
             && !entry.id().as_str().starts_with("Expr.arr.")
     }) {
@@ -1278,14 +1284,14 @@ fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
         if needed.is_empty()
             || !needed
                 .iter()
-                .all(|parameter| matches!(parameter.kind(), catalog::Kind::Expression(_)))
+                .all(|parameter| matches!(parameter.kind(), dageist_catalog::Kind::Expression(_)))
         {
             continue;
         }
         for column in &arguments {
             let mut given = serde_json::Map::new();
             for parameter in &needed {
-                let value = if parameter.shape() == catalog::Shape::Many {
+                let value = if parameter.shape() == dageist_catalog::Shape::Many {
                     many(vec![field(column)])
                 } else {
                     field(column)

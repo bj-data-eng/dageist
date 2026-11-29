@@ -11,6 +11,8 @@
 //! `ra`, `rb`, `rf`, `rk` and `key`, so that an expression evaluated against
 //! the wrong table finds no column.
 
+use crate::allowed::polars_example_dtype;
+
 use std::sync::LazyLock;
 
 use polars::prelude::{
@@ -18,7 +20,7 @@ use polars::prelude::{
     StructChunked,
 };
 
-use super::super::dtype::{Inner, Representative};
+use dageist_catalog::allowed::{Inner, Representative};
 
 /// How many rows the sample's tables have.
 pub(super) const SAMPLE_ROWS: usize = 3;
@@ -81,15 +83,15 @@ fn made(dtype: Representative, name: &str) -> Series {
         .into_series(),
         Representative::Array(Inner::Int64) => {
             integer_list([Some(&[1, 2][..]), None, Some(&[3, 4][..])], name)
-                .cast(&dtype.dtype())
+                .cast(&polars_example_dtype(dtype))
                 .expect("lists of two cast to an array of two")
         }
         Representative::List(inner) => list_of(inner, name, false),
         Representative::Array(inner) => list_of(inner, name, true)
-            .cast(&dtype.dtype())
+            .cast(&polars_example_dtype(dtype))
             .unwrap_or_else(|error| panic!("lists of two cast to {dtype}: {error}")),
         other => ints(name)
-            .cast(&other.dtype())
+            .cast(&polars_example_dtype(other))
             .unwrap_or_else(|error| panic!("whole numbers cast to {other}: {error}")),
     }
 }

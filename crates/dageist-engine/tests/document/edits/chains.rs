@@ -1,9 +1,12 @@
 //! Changing what an expression starts from, and putting links into it, taking
 //! them away, moving them and swapping them.
 
-use dageist_engine::allowed::{After, Context, Outer, Place as OfferPlace, Representative, Shape};
+use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_engine::allowed::{After, Place as OfferPlace};
 use dageist_engine::document::{Cause, EditProblem, Expression, Segment, Start};
-use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
+use dageist_engine::questions::InProcessEngine;
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QuestionContext;
 use serde_json::{Value as Json, json};
 
 use super::{assert_steps, hole, inside, parameter, read, refused};
@@ -385,11 +388,9 @@ fn a_method_cannot_come_before_the_then_of_a_condition_it_follows() {
 #[test]
 fn a_hole_start_that_is_set_to_a_function_call_that_is_no_start_is_refused() {
     let document = read(vec![select(hole())]);
-    let call_of_abs = dageist_engine::document::Call::new(
-        dageist_engine::catalog::entry("Expr.abs").expect("abs"),
-        [],
-    )
-    .expect("a call");
+    let call_of_abs =
+        dageist_engine::document::Call::new(dageist_catalog::entry("Expr.abs").expect("abs"), [])
+            .expect("a call");
     let error = refused(document.set_start(&item(), Start::Call(call_of_abs)));
     assert!(matches!(
         error.problem(),

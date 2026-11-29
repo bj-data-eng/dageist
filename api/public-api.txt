@@ -61,9 +61,9 @@ pub fn dageist::Session::new(first_revision: u64) -> Self
 pub fn dageist::Session::place(&mut self, revision: u64, node: &dageist_graph::names::NodeId, frame: dageist_graph::layout::Frame) -> core::result::Result<core::result::Result<(), dageist_graph::layout::NotInGraph>, dageist::Stale>
 pub fn dageist::Session::saved(&self) -> dageist_workspace::Saved
 impl dageist::Session
-pub fn dageist::Session::work_out(&self, engine: &dyn dageist_engine::engine::Engine) -> core::result::Result<dageist::Workings, dageist_engine::error::EngineError>
-pub fn dageist::Session::work_out_targets_until(&self, engine: &dyn dageist_engine::engine::Engine, targets: &[dageist_graph::names::NodeId], stop: &impl core::ops::function::Fn() -> bool) -> core::result::Result<core::option::Option<dageist::Workings>, dageist_engine::error::EngineError>
-pub fn dageist::Session::work_out_until(&self, engine: &dyn dageist_engine::engine::Engine, stop: &impl core::ops::function::Fn() -> bool) -> core::result::Result<core::option::Option<dageist::Workings>, dageist_engine::error::EngineError>
+pub fn dageist::Session::work_out(&self, engine: &dyn dageist_engine::engine::Engine) -> core::result::Result<dageist::Workings, dageist_engine_contract::error::EngineError>
+pub fn dageist::Session::work_out_targets_until(&self, engine: &dyn dageist_engine::engine::Engine, targets: &[dageist_graph::names::NodeId], stop: &impl core::ops::function::Fn() -> bool) -> core::result::Result<core::option::Option<dageist::Workings>, dageist_engine_contract::error::EngineError>
+pub fn dageist::Session::work_out_until(&self, engine: &dyn dageist_engine::engine::Engine, stop: &impl core::ops::function::Fn() -> bool) -> core::result::Result<core::option::Option<dageist::Workings>, dageist_engine_contract::error::EngineError>
 pub struct dageist::Stale
 pub dageist::Stale::asked: u64
 pub dageist::Stale::current: u64

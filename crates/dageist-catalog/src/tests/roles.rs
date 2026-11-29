@@ -3,7 +3,8 @@
 //! and of a comparison, the value `shift` fills with, the rows it counts and the characters a
 //! method of text counts, and the share a quantile reads.
 
-use crate::catalog::{self, Role};
+use crate as catalog;
+use crate::Role;
 
 #[test]
 fn only_the_operands_the_fill_the_row_count_the_power_the_divisors_and_the_share_have_a_role() {

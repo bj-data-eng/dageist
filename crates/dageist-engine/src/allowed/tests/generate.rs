@@ -3,23 +3,25 @@
 //! Every call is built through the catalogue's own build functions, as a
 //! document's steps are, and run on the sample tables of [`super::sample`].
 
+use crate::allowed::polars_example_dtype;
+
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
 use polars::prelude::{DataType, Expr, IntoLazy, LazyFrame};
 
-use crate::allowed::context::{Context, Nested, Outer};
-use crate::allowed::dtype::{Inner, Representative};
-use crate::allowed::offers::default_word;
-use crate::allowed::rules::Rule;
-use crate::allowed::table::{
+use crate::catalog::{Argument, Arguments, BuildError};
+use dageist_catalog::allowed::Rule;
+use dageist_catalog::allowed::default_word;
+use dageist_catalog::allowed::table::{
     Chain, ContextLine, CountLine, DtypeKey, DtypeLine, OptionLine, OptionValue, Outcome, Produces,
     Reason, Shape, Stage, measured_classes, subject_of,
 };
-use crate::catalog::{
-    self, Applies, Argument, Arguments, BuildError, Counting, Entry, Kind, Parameter,
-    ParameterDefault, Shape as ParamShape,
+use dageist_catalog::allowed::{Context, Nested, Outer};
+use dageist_catalog::allowed::{Inner, Representative};
+use dageist_catalog::{
+    Applies, Counting, Entry, Kind, Parameter, ParameterDefault, Shape as ParamShape,
 };
 
 use super::build::{
@@ -203,9 +205,9 @@ fn argument_expression(
 ) -> Result<Expr, BuildError> {
     if scope.group {
         if NOT_NULL_FOR_A_GROUP.contains(&(entry, parameter)) {
-            one_of(&dtype.dtype()).or_else(|_| null_of(&dtype.dtype()))
+            one_of(&polars_example_dtype(dtype)).or_else(|_| null_of(&polars_example_dtype(dtype)))
         } else {
-            null_of(&dtype.dtype())
+            null_of(&polars_example_dtype(dtype))
         }
     } else if PARTS_OF_A_DATE.contains(&(entry, parameter)) && dtype == Representative::Boolean {
         // A column of true: the month 1 and the day 1, which Polars makes a date of. The sample's
@@ -218,7 +220,7 @@ fn argument_expression(
         )
     } else if (entry, parameter) == ("polars.repeat", "value") && dtype == Representative::Null {
         // A null is the one value of the dtype Null, which no number casts to.
-        null_of(&dtype.dtype())
+        null_of(&polars_example_dtype(dtype))
     } else if (entry, parameter) == ("polars.repeat", "value")
         && (dtype.is_nested() || dtype == Representative::Struct)
     {
@@ -232,7 +234,7 @@ fn argument_expression(
     } else if SCALAR_ONLY.contains(&(entry, parameter))
         || (scope.literals && LITERAL_IN_CONTEXTS.contains(&(entry, parameter)))
     {
-        one_of(&dtype.dtype())
+        one_of(&polars_example_dtype(dtype))
     } else {
         Ok(column(scope.argument))
     }
@@ -272,7 +274,7 @@ fn companions(
     // and refuses for it, which no value that is listed shows.
     let replacing = || {
         if receiver == Representative::Boolean {
-            one_of(&receiver.dtype()).map_or_else(|_| value(), expression)
+            one_of(&polars_example_dtype(receiver)).map_or_else(|_| value(), expression)
         } else {
             value()
         }
@@ -318,7 +320,7 @@ fn companions(
         ("Expr.over", Some("partition_by" | "order_by")) => Vec::new(),
         ("Expr.over", _) => vec![("partition_by", expressions(vec![scope.partition()]))],
         ("Expr.round_sig_figs", _) => vec![("digits", Argument::Integer(2))],
-        ("Expr.cast", _) => vec![("dtype", Argument::Dtype(receiver.dtype()))],
+        ("Expr.cast", _) => vec![("dtype", Argument::Dtype(polars_example_dtype(receiver)))],
         ("Expr.replace" | "Expr.replace_strict", Some("old")) => vec![("new", replacing())],
         ("Expr.replace" | "Expr.replace_strict", Some("new")) => vec![("old", own())],
         // The default and what replaces meet in one dtype, so each is tested with the other of
@@ -358,7 +360,7 @@ fn companions(
         }
     }
     // A pattern that a method must be given is the harness's, which every one of them accepts.
-    if let Some(entry) = catalog::entry(entry) {
+    if let Some(entry) = dageist_catalog::entry(entry) {
         given.extend(patterns(entry));
         given.extend(required_choices(entry));
         let missing: Vec<(&'static str, Argument)> = required_values(entry)
@@ -401,7 +403,7 @@ pub(super) fn dtype_jobs_over(
     classes: impl Fn(&'static Entry) -> Vec<Representative>,
 ) -> Vec<DtypeJob> {
     let mut jobs = Vec::new();
-    for entry in catalog::entries()
+    for entry in dageist_catalog::entries()
         .iter()
         .filter(|entry| has_dtype_lines(entry))
     {
@@ -1232,7 +1234,7 @@ fn context_lines(
         .map(|line| ((line.context, line.shape), line.outcome.clone()))
         .collect();
     let mut jobs = Vec::new();
-    for entry in catalog::entries()
+    for entry in dageist_catalog::entries()
         .iter()
         .filter(|entry| !entry.applies().is_of_a_step())
     {
@@ -1250,12 +1252,12 @@ fn context_lines(
             }
         }
     }
-    let candidates: HashMap<&'static str, Vec<Candidate>> = catalog::entries()
+    let candidates: HashMap<&'static str, Vec<Candidate>> = dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == Applies::Expression)
         .map(|entry| (entry.id().as_str(), index.candidates(entry)))
         .collect();
-    let form_candidates: HashMap<(&'static str, Form), Vec<Candidate>> = catalog::entries()
+    let form_candidates: HashMap<(&'static str, Form), Vec<Candidate>> = dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == Applies::Expression)
         .flat_map(|entry| {
@@ -1405,11 +1407,11 @@ fn context_line(
                     vec![
                         (
                             "start",
-                            expression(one_of(&Representative::Datetime.dtype())?),
+                            expression(one_of(&polars_example_dtype(Representative::Datetime))?),
                         ),
                         (
                             "end",
-                            expression(one_of(&Representative::Datetime.dtype())?),
+                            expression(one_of(&polars_example_dtype(Representative::Datetime))?),
                         ),
                     ],
                 ),
@@ -1609,20 +1611,18 @@ pub(super) struct OptionParameter {
 fn dtype_classes() -> Vec<Representative> {
     Representative::MEASURED
         .into_iter()
-        .filter(|class| crate::document::DocumentDtype::new(class.example_dtype()).is_ok())
+        .filter(|class| dageist_engine_contract::DocumentDtype::new(class.example_dtype()).is_ok())
         .collect()
 }
-
-/// The options that no line of the option table is measured for, because what Polars does with
-/// them is for the data to say: `gather` refuses a place past the end of what it follows, which
-/// a table of no rows has for every place, unless it is told to give a null there.
-pub(super) const NOT_MEASURED: [(&str, &str); 1] = [("Expr.gather", "null_on_oob")];
 
 pub(super) fn option_parameters(entry: &'static Entry) -> Vec<OptionParameter> {
     entry
         .parameters()
         .iter()
-        .filter(|parameter| !NOT_MEASURED.contains(&(entry.id().as_str(), parameter.name())))
+        .filter(|parameter| {
+            !dageist_catalog::allowed::table::NOT_MEASURED
+                .contains(&(entry.id().as_str(), parameter.name()))
+        })
         // The dtype a method converts values to is measured by the cast, for what it accepts is
         // what a cast accepts.
         .filter(|parameter| parameter.converts().is_empty())
@@ -1645,7 +1645,12 @@ pub(super) fn option_parameters(entry: &'static Entry) -> Vec<OptionParameter> {
                 // The dtype a call gives is a word of its own, which the class names.
                 Kind::Dtype => dtype_classes()
                     .into_iter()
-                    .map(|class| (class.name().to_owned(), Argument::Dtype(class.dtype())))
+                    .map(|class| {
+                        (
+                            class.name().to_owned(),
+                            Argument::Dtype(polars_example_dtype(class)),
+                        )
+                    })
                     .collect(),
                 _ => return None,
             };
@@ -1884,7 +1889,7 @@ pub(super) fn option_line(
 
 fn option_lines(index: &DtypeIndex) -> Vec<OptionLine> {
     let mut jobs = Vec::new();
-    for entry in catalog::entries().iter().filter(|entry| {
+    for entry in dageist_catalog::entries().iter().filter(|entry| {
         matches!(entry.applies(), Applies::Expression | Applies::Frame) || has_dtype_lines(entry)
     }) {
         let parameters = option_parameters(entry);

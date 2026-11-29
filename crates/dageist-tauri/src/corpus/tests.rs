@@ -9,8 +9,9 @@
 use std::collections::{BTreeSet, HashSet};
 use std::sync::OnceLock;
 
-use dageist_engine::allowed::{After, Context, Representative, Rule, Shape, Stage, Unknown};
-use dageist_engine::catalog::{self, Applies};
+use dageist_catalog::Applies;
+use dageist_catalog::allowed::{Context, Representative, Rule, Shape, Stage};
+use dageist_engine::allowed::{After, Unknown};
 use dageist_engine::document::{Call, Document, Start, Value};
 use serde_json::Value as Json;
 
@@ -197,7 +198,7 @@ fn every_context_where_the_engine_allows_a_method_holds_one() {
         .filter(|fact| {
             fact.verdict == Verdict::Allowed
                 && matches!(fact.follows, Follows::Value { .. })
-                && catalog::entry(fact.entry)
+                && dageist_catalog::entry(fact.entry)
                     .is_some_and(|entry| entry.applies() == Applies::Expression)
         })
         .filter_map(|fact| fact.context.as_deref())
@@ -232,7 +233,7 @@ fn every_step_of_the_catalogue_is_held() {
         .flat_map(|step| step.calls())
         .map(|call| call.entry().id().as_str())
         .collect();
-    for entry in catalog::entries() {
+    for entry in dageist_catalog::entries() {
         if entry.applies().is_of_a_step() {
             assert!(
                 held_steps.contains(entry.id().as_str()),
@@ -254,7 +255,7 @@ fn every_parameter_the_engine_offers_is_given_in_a_document_that_calls_its_entry
         }
     }
     let mut missing = Vec::new();
-    for entry in catalog::entries() {
+    for entry in dageist_catalog::entries() {
         for parameter in entry.parameters().iter().filter(|held| held.offered()) {
             if !given.contains(&(entry.id().as_str(), parameter.name())) {
                 missing.push(format!("{} {}", entry.id().as_str(), parameter.name()));
@@ -552,13 +553,13 @@ fn the_corpus_holds_a_call_the_walk_cannot_tell_for_each_reason_or_declares_it_n
 }
 
 /// The word `facts` writes a source of refusal as.
-fn source_word(source: dageist_engine::allowed::RefusalSource) -> String {
+fn source_word(source: dageist_catalog::allowed::RefusalSource) -> String {
     match source {
-        dageist_engine::allowed::RefusalSource::Rule(rule) => format!("rule {}", rule.name()),
-        dageist_engine::allowed::RefusalSource::Polars(stage) => {
+        dageist_catalog::allowed::RefusalSource::Rule(rule) => format!("rule {}", rule.name()),
+        dageist_catalog::allowed::RefusalSource::Polars(stage) => {
             format!("polars {}", stage.name())
         }
-        dageist_engine::allowed::RefusalSource::Structure => "structure".to_owned(),
+        dageist_catalog::allowed::RefusalSource::Structure => "structure".to_owned(),
     }
 }
 
@@ -657,7 +658,7 @@ fn the_snapshot_is_what_the_host_reports() {
             &super::source::inputs(&Representative::ALL.into_iter().collect()),
             dageist_engine::document::EngineContext::new(
                 &dageist_engine::questions::InProcessEngine,
-                &dageist_engine::questions::RequestContext::local(),
+                &dageist_engine_contract::RequestContext::local(),
             ),
         )
         .expect("the inputs"),

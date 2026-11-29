@@ -4,8 +4,9 @@ use std::path::{Path, PathBuf};
 
 use polars::prelude::*;
 
-use crate::block::{Block, ColumnInfo, check_columns, column_infos, slice_bounds, write_block};
-use crate::error::EngineError;
+use crate::block::{check_columns, column_infos, slice_bounds, write_block};
+use dageist_engine_contract::EngineError;
+use dageist_engine_contract::{Block, ColumnInfo};
 
 /// A table kept in Parquet files, however large.
 ///
@@ -28,7 +29,7 @@ impl ParquetTable {
     /// the files do not share one schema.
     pub fn open(directory: &Path) -> Result<Self, EngineError> {
         let pattern = directory.join("*.parquet");
-        let opening = |source| EngineError::polars("opening the stored table", source);
+        let opening = |source| EngineError::with_backend("opening the stored table", source);
         let schema = scan(&pattern)
             .and_then(|mut frame| frame.collect_schema())
             .map_err(opening)?;
@@ -78,7 +79,7 @@ impl ParquetTable {
     ) -> Result<Block, EngineError> {
         check_columns(columns, &self.columns)?;
         let (offset, length) = slice_bounds(offset, length)?;
-        let reading = |source| EngineError::polars("reading the block", source);
+        let reading = |source| EngineError::with_backend("reading the block", source);
         let mut frame = scan(&self.pattern).map_err(reading)?;
         if !columns.is_empty() {
             frame = frame.select(

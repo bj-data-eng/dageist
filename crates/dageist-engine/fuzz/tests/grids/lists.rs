@@ -3,18 +3,18 @@
 //! The namespace grids compare the walk with the populated run, the empty run and the rows the
 //! step gives. The mixed-width grid runs each catalogue call with a same-width control.
 
+use dageist_engine::allowed::polars_example_dtype;
 use std::sync::LazyLock;
 
-use dageist_engine::allowed::{
-    After, Count, Inner, RefusalSource, Representative, Shape, dtype_name,
-};
-use dageist_engine::catalog;
+use dageist_catalog::allowed::{Count, Inner, RefusalSource, Representative, Shape, dtype_name};
+use dageist_engine::allowed::After;
 use dageist_engine::document::polars_types::{from_polars_dtype, from_polars_schema};
 use dageist_engine::document::{
-    Document, Dtype, Inputs, Outcome, Report, Resolution, RowsError, RunCause, RunError,
-    Schema as EditorSchema, Segment, Step, StepId, StepRows,
+    Document, Inputs, Outcome, Report, Resolution, RowsError, RunCause, RunError, Segment, Step,
+    StepId, StepRows,
 };
 use dageist_engine::{Frame, WorkingRows};
+use dageist_engine_contract::{Dtype, Schema as EditorSchema};
 use dageist_engine_fuzz::doc::{
     call, chain, column as field, column_call as col_call, document, many, named, step, whole,
 };
@@ -26,7 +26,7 @@ use serde_json::{Value, json};
 /// The no-argument list and array methods, with the settings this sweep compares.
 fn namespace_calls() -> Choices<(&'static str, Value)> {
     let mut choices = Choices::new("method");
-    let entries = axes::entries("entry", catalog::Applies::Expression);
+    let entries = axes::entries("entry", dageist_catalog::Applies::Expression);
     for (id, &entry) in entries
         .iter()
         .filter(|(id, _)| id.starts_with("Expr.list.") || id.starts_with("Expr.arr."))
@@ -237,7 +237,7 @@ fn depth_two_columns() -> Vec<Column> {
             Series::new_null("x".into(), 1)
         } else {
             Series::new("x".into(), [1_i64])
-                .cast(&element.class().dtype())
+                .cast(&polars_example_dtype(element.class()))
                 .expect("a whole number casts to the element")
         };
         let one_struct = StructChunked::from_series("".into(), 1, [value].iter())
@@ -258,7 +258,9 @@ fn depth_two_columns() -> Vec<Column> {
                 "two_alist_",
                 list_rows
                     .cast(&DataType::Array(
-                        Box::new(DataType::List(Box::new(element.class().dtype()))),
+                        Box::new(DataType::List(Box::new(polars_example_dtype(
+                            element.class(),
+                        )))),
                         1,
                     ))
                     .ok(),
@@ -1069,20 +1071,20 @@ impl Width {
 
 #[derive(Clone)]
 struct WidthCall {
-    entry: &'static catalog::Entry,
-    expressions: Vec<&'static catalog::Parameter>,
+    entry: &'static dageist_catalog::Entry,
+    expressions: Vec<&'static dageist_catalog::Parameter>,
 }
 
 impl WidthCall {
     fn links(&self, other: &str) -> Vec<Value> {
         let mut arguments = serde_json::Map::new();
         for parameter in self.entry.parameters().iter().filter(|parameter| {
-            parameter.is_needed() && matches!(parameter.kind(), catalog::Kind::Dtype)
+            parameter.is_needed() && matches!(parameter.kind(), dageist_catalog::Kind::Dtype)
         }) {
             arguments.insert(parameter.name().to_owned(), json!({ "dtype": "Int64" }));
         }
         for parameter in &self.expressions {
-            let value = if parameter.shape() == catalog::Shape::Many {
+            let value = if parameter.shape() == dageist_catalog::Shape::Many {
                 many(vec![field(other)])
             } else {
                 field(other)
@@ -1094,19 +1096,19 @@ impl WidthCall {
 }
 
 fn width_calls() -> Choices<WidthCall> {
-    let entries = axes::entries("entry", catalog::Applies::Expression);
+    let entries = axes::entries("entry", dageist_catalog::Applies::Expression);
     let mut choices = Choices::new("call");
     for (id, &entry) in entries.iter() {
         let expressions: Vec<_> = entry
             .parameters()
             .iter()
-            .filter(|parameter| matches!(parameter.kind(), catalog::Kind::Expression(_)))
+            .filter(|parameter| matches!(parameter.kind(), dageist_catalog::Kind::Expression(_)))
             .collect();
         let needs_more = entry.parameters().iter().any(|parameter| {
             parameter.is_needed()
                 && !matches!(
                     parameter.kind(),
-                    catalog::Kind::Expression(_) | catalog::Kind::Dtype
+                    dageist_catalog::Kind::Expression(_) | dageist_catalog::Kind::Dtype
                 )
         });
         if expressions.is_empty() {

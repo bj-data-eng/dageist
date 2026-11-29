@@ -9,7 +9,8 @@ use std::time::Instant;
 
 use dageist::Session;
 use dageist_engine::document::{EngineContext, Inputs, StepId};
-use dageist_engine::questions::{InProcessEngine, RequestContext};
+use dageist_engine::questions::InProcessEngine;
+use dageist_engine_contract::RequestContext;
 use dageist_graph::{Edit, File, Format, Kind, NodeId};
 
 use super::{Entry, Key, PreparationToken, PreparedInput, Request, WorkerAction, WorkerToken};

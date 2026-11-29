@@ -1,13 +1,13 @@
 //! How many rows each step kept of those it received, and the first values of
 //! the columns it added or replaced, where the rows were run.
 
-use crate::EngineError;
+use dageist_engine_contract::EngineError;
 use polars::prelude::{DataFrame, PolarsError};
 use std::sync::Arc;
 
 use super::changes::ColumnChange;
 use super::model::StepId;
-use super::values::FirstValues;
+use dageist_engine_contract::FirstValues;
 
 /// The first values of one column.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,7 +50,7 @@ impl Counted {
         for change in changes {
             first.push(ColumnValues {
                 name: change.name().to_owned(),
-                values: FirstValues::of_column(given.column(change.name())?)?,
+                values: super::values::first_values_of_column(given.column(change.name())?)?,
             });
         }
         Ok(Self {

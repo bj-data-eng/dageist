@@ -34,9 +34,9 @@
 //! asked after the part as written and before the probes apart from the case,
 //! which cannot tell what Polars evaluates from what it skips.
 
-use dageist_engine::allowed::Representative;
-use dageist_engine::allowed::Stage as TableStage;
-use dageist_engine::catalog;
+use dageist_catalog::allowed::Representative;
+use dageist_catalog::allowed::Stage as TableStage;
+use dageist_engine::allowed::polars_example_dtype;
 use dageist_engine::document::polars_types::try_to_polars_dtype;
 use dageist_engine::document::{
     Call, Document, Expression, Place, Segment, Start, Step, StepId, Value,
@@ -1069,7 +1069,8 @@ fn gives_a_null_of_whole_numbers(
             && operands(call)
                 .into_iter()
                 .any(|(_, operand)| is_the_bare_null_literal(operand))
-            && class_after(prediction, place, link).is_some_and(|class| class.dtype().is_integer())
+            && class_after(prediction, place, link)
+                .is_some_and(|class| polars_example_dtype(class).is_integer())
     })
 }
 
@@ -1680,7 +1681,8 @@ fn is_decided_for_a_column(frames: &Frames, start: &Call) -> bool {
     if !matches!(dtype, Value::Dtype(_)) {
         return false;
     }
-    let (Some(select), Ok(id)) = (catalog::entry("LazyFrame.select"), StepId::new("s")) else {
+    let (Some(select), Ok(id)) = (dageist_catalog::entry("LazyFrame.select"), StepId::new("s"))
+    else {
         return false;
     };
     let Ok(literal) = Expression::new(Start::Call(start.clone()), Vec::new()) else {
@@ -2290,7 +2292,7 @@ fn leaves_only_nulls(
 /// no group's values: the value is made of literals alone.
 fn starts_from_a_function_of_literals(expression: &Expression) -> bool {
     matches!(expression.start(), Start::Call(start)
-    if start.entry().applies() == catalog::Applies::Function
+    if start.entry().applies() == dageist_catalog::Applies::Function
         && !is(start, "polars.col")
         && !is(start, "polars.lit")
         && !is(start, "polars.element")
@@ -2310,7 +2312,8 @@ fn converts_when_selected(frames: &Frames, expression: &Expression, upto: usize)
     ) else {
         return false;
     };
-    let (Some(select), Ok(id)) = (catalog::entry("LazyFrame.select"), StepId::new("s")) else {
+    let (Some(select), Ok(id)) = (dageist_catalog::entry("LazyFrame.select"), StepId::new("s"))
+    else {
         return false;
     };
     let Ok(call) = Call::new(
@@ -2344,7 +2347,7 @@ fn gives_only_nulls(frames: &Frames, expression: &Expression, upto: usize) -> bo
     // branches is not met, which is a part that Polars skips and a probe settles.
     if any_call(expression, &|call| {
         (is(call, "polars.lit") && matches!(call.argument("value"), Some(Value::Flag(None))))
-            || call.entry().applies() == catalog::Applies::Condition
+            || call.entry().applies() == dageist_catalog::Applies::Condition
     }) {
         return false;
     }
@@ -2354,7 +2357,8 @@ fn gives_only_nulls(frames: &Frames, expression: &Expression, upto: usize) -> bo
     ) else {
         return false;
     };
-    let (Some(select), Ok(id)) = (catalog::entry("LazyFrame.select"), StepId::new("s")) else {
+    let (Some(select), Ok(id)) = (dageist_catalog::entry("LazyFrame.select"), StepId::new("s"))
+    else {
         return false;
     };
     let Ok(call) = Call::new(
@@ -2414,7 +2418,7 @@ fn call_without(call: &Call, undo: Undo<'_>) -> Option<Call> {
         .filter(|given| !undo(call, given.parameter()))
         .map(|given| (given.parameter(), value_without(given.value(), undo)))
         .collect();
-    Call::new(catalog::entry(call.entry().id().as_str())?, given).ok()
+    Call::new(dageist_catalog::entry(call.entry().id().as_str())?, given).ok()
 }
 
 /// `expression` with the arguments `undo` names undone.
@@ -2472,7 +2476,7 @@ fn case_without_explodes(case: &Case) -> Option<Case> {
 /// A null literal, which every dtype holds, as an expression.
 fn a_null_literal() -> Option<Expression> {
     let literal = Call::new(
-        catalog::entry("polars.lit")?,
+        dageist_catalog::entry("polars.lit")?,
         vec![("value", Value::Flag(None))],
     )
     .ok()?;
@@ -2513,7 +2517,7 @@ fn case_without_bounds(case: &Case) -> Option<Case> {
                 }
             })
             .collect();
-        Call::new(catalog::entry(call.entry().id().as_str())?, given).ok()
+        Call::new(dageist_catalog::entry(call.entry().id().as_str())?, given).ok()
     })
 }
 
@@ -2525,7 +2529,7 @@ fn call_changed(call: &Call, change: &dyn Fn(&Call) -> Option<Call>) -> Option<C
         .iter()
         .map(|given| (given.parameter(), value_changed(given.value(), change)))
         .collect();
-    let rebuilt = Call::new(catalog::entry(call.entry().id().as_str())?, given).ok()?;
+    let rebuilt = Call::new(dageist_catalog::entry(call.entry().id().as_str())?, given).ok()?;
     Some(change(&rebuilt).unwrap_or(rebuilt))
 }
 
@@ -2646,7 +2650,7 @@ fn is_a_count_of_characters(call: &Call) -> bool {
 /// The whole number 1 as a literal, which every count converts without a failure.
 fn the_number_one() -> Option<Expression> {
     let literal = Call::new(
-        catalog::entry("polars.lit")?,
+        dageist_catalog::entry("polars.lit")?,
         vec![("value", Value::Integer(1))],
     )
     .ok()?;
@@ -2670,7 +2674,7 @@ fn without_counts(call: &Call) -> Option<Call> {
             (given.parameter(), value)
         })
         .collect();
-    Call::new(catalog::entry(call.entry().id().as_str())?, given).ok()
+    Call::new(dageist_catalog::entry(call.entry().id().as_str())?, given).ok()
 }
 
 /// The case with no strict cast: each gives a null where a value does not convert, a test of
@@ -2681,7 +2685,7 @@ fn without_counts(call: &Call) -> Option<Call> {
 fn case_without_strict_casts(case: &Case, differences: bool) -> Option<Case> {
     case_changed(case, &|call| {
         if differences && is_a_difference(call) {
-            return Call::new(catalog::entry("Expr.forward_fill")?, Vec::new()).ok();
+            return Call::new(dageist_catalog::entry("Expr.forward_fill")?, Vec::new()).ok();
         }
         if !is_a_strict_cast(call) {
             return None;
@@ -2691,10 +2695,10 @@ fn case_without_strict_casts(case: &Case, differences: bool) -> Option<Case> {
         }
         if is(call, "Expr.is_close") {
             let other = call.argument("other")?.clone();
-            return Call::new(catalog::entry("Expr.gt")?, vec![("other", other)]).ok();
+            return Call::new(dageist_catalog::entry("Expr.gt")?, vec![("other", other)]).ok();
         }
         if is(call, "Expr.fill_null") || is(call, "Expr.fill_nan") {
-            return Call::new(catalog::entry("Expr.forward_fill")?, Vec::new()).ok();
+            return Call::new(dageist_catalog::entry("Expr.forward_fill")?, Vec::new()).ok();
         }
         let strict = is(call, "Expr.cast");
         let given: Vec<(&str, Value)> = call
@@ -2704,7 +2708,7 @@ fn case_without_strict_casts(case: &Case, differences: bool) -> Option<Case> {
             .map(|given| (given.parameter(), given.value().clone()))
             .chain(strict.then_some(("strict", Value::Flag(Some(false)))))
             .collect();
-        Call::new(catalog::entry(call.entry().id().as_str())?, given).ok()
+        Call::new(dageist_catalog::entry(call.entry().id().as_str())?, given).ok()
     })
 }
 
@@ -2750,7 +2754,7 @@ fn case_with_defaults(case: &Case) -> Option<Case> {
             .map(|given| (given.parameter(), given.value().clone()))
             .collect();
         given.push(("default", Value::Expression(a_null_literal()?)));
-        Call::new(catalog::entry("Expr.replace_strict")?, given).ok()
+        Call::new(dageist_catalog::entry("Expr.replace_strict")?, given).ok()
     })
 }
 
@@ -2883,7 +2887,7 @@ fn case_with_ones_as_the_parts(case: &Case) -> Option<Case> {
     let one = Expression::new(
         Start::Call(
             Call::new(
-                catalog::entry("polars.lit")?,
+                dageist_catalog::entry("polars.lit")?,
                 vec![("value", Value::Integer(1))],
             )
             .ok()?,
@@ -2969,7 +2973,13 @@ fn is_given_only_literals_one_of_text(call: &Call) -> bool {
 /// `value`, and the other parts as they are.
 fn case_with_the_text_parts_as(case: &Case, value: Value) -> Option<Case> {
     let literal = Expression::new(
-        Start::Call(Call::new(catalog::entry("polars.lit")?, vec![("value", value)]).ok()?),
+        Start::Call(
+            Call::new(
+                dageist_catalog::entry("polars.lit")?,
+                vec![("value", value)],
+            )
+            .ok()?,
+        ),
         Vec::new(),
     )
     .ok()?;
@@ -3016,7 +3026,13 @@ fn refused_for_a_text_part_as_x(case: &Case, reason: fn(&str) -> bool) -> Option
 /// The case with each part that a call is given made the literal `value`.
 fn case_with_the_parts_as(case: &Case, value: Value) -> Option<Case> {
     let literal = Expression::new(
-        Start::Call(Call::new(catalog::entry("polars.lit")?, vec![("value", value)]).ok()?),
+        Start::Call(
+            Call::new(
+                dageist_catalog::entry("polars.lit")?,
+                vec![("value", value)],
+            )
+            .ok()?,
+        ),
         Vec::new(),
     )
     .ok()?;
@@ -3087,7 +3103,7 @@ fn case_with_iso_formats(case: &Case) -> Option<Case> {
             return None;
         }
         Call::new(
-            catalog::entry(call.entry().id().as_str())?,
+            dageist_catalog::entry(call.entry().id().as_str())?,
             vec![("format", Value::String("iso".to_owned()))],
         )
         .ok()
@@ -3199,7 +3215,7 @@ fn call_with_columns_cut_for(
         let start = if replaced && replacing.literal_text {
             Start::Call(
                 Call::new(
-                    catalog::entry("polars.lit")?,
+                    dageist_catalog::entry("polars.lit")?,
                     vec![("value", Value::String((replacing.column_of)(expression)))],
                 )
                 .ok()?,
@@ -3207,7 +3223,7 @@ fn call_with_columns_cut_for(
         } else if replaced {
             Start::Call(
                 Call::new(
-                    catalog::entry("polars.col")?,
+                    dageist_catalog::entry("polars.col")?,
                     vec![(
                         "name",
                         Value::Columns(vec![(replacing.column_of)(expression)]),
@@ -3223,7 +3239,9 @@ fn call_with_columns_cut_for(
         };
         let mut links = Vec::new();
         if replaced && let Some(dtype) = (replacing.cast_to)(expression) {
-            links.push(Call::new(catalog::entry("Expr.cast")?, vec![("dtype", dtype)]).ok()?);
+            links.push(
+                Call::new(dageist_catalog::entry("Expr.cast")?, vec![("dtype", dtype)]).ok()?,
+            );
         }
         // What the column stands in for is what the first links made of the start, which are left out.
         let left_out = if replaced {
@@ -3245,7 +3263,7 @@ fn call_with_columns_cut_for(
             .iter()
             .map(|given| Some((given.parameter(), value(given.value(), replacing)?)))
             .collect::<Option<Vec<_>>>()?;
-        Call::new(catalog::entry(call.entry().id().as_str())?, given).ok()
+        Call::new(dageist_catalog::entry(call.entry().id().as_str())?, given).ok()
     }
     call_replaced(
         call,
@@ -3327,7 +3345,7 @@ fn case_without_counts(case: &Case) -> Option<Case> {
             .filter(|given| given.parameter() != "n")
             .map(|given| (given.parameter(), given.value().clone()))
             .collect();
-        Call::new(catalog::entry("Expr.str.replace")?, given).ok()
+        Call::new(dageist_catalog::entry("Expr.str.replace")?, given).ok()
     })
 }
 
@@ -3346,7 +3364,7 @@ fn refused_for_a_count_without_counts(case: &Case) -> Option<bool> {
 /// A text literal, which is no null.
 fn a_text_literal() -> Option<Expression> {
     let literal = Call::new(
-        catalog::entry("polars.lit")?,
+        dageist_catalog::entry("polars.lit")?,
         vec![("value", Value::String("x".to_owned()))],
     )
     .ok()?;
@@ -3406,7 +3424,7 @@ fn case_with_text_values_of(case: &Case, which: &dyn Fn(&Call) -> bool) -> Optio
                 Some((given.parameter(), value))
             })
             .collect::<Option<_>>()?;
-        Call::new(catalog::entry(call.entry().id().as_str())?, given).ok()
+        Call::new(dageist_catalog::entry(call.entry().id().as_str())?, given).ok()
     })
 }
 
@@ -3433,7 +3451,7 @@ fn is_a_drop(call: &Call) -> bool {
 fn case_without_drops(case: &Case) -> Option<Case> {
     case_changed(case, &|call| {
         is_a_drop(call)
-            .then(|| Call::new(catalog::entry("Expr.forward_fill")?, Vec::new()).ok())
+            .then(|| Call::new(dageist_catalog::entry("Expr.forward_fill")?, Vec::new()).ok())
             .flatten()
     })
 }
@@ -3514,7 +3532,7 @@ fn refused_for_a_test_of_nan_without_drops(case: &Case) -> Option<bool> {
 fn case_without_windows(case: &Case) -> Option<Case> {
     case_changed(case, &|call| {
         is(call, "Expr.over")
-            .then(|| Call::new(catalog::entry("Expr.forward_fill")?, Vec::new()).ok())
+            .then(|| Call::new(dageist_catalog::entry("Expr.forward_fill")?, Vec::new()).ok())
             .flatten()
     })
 }
@@ -3602,7 +3620,7 @@ fn case_without_computed_bounds(case: &Case) -> Option<Case> {
                 }
             })
             .collect();
-        Call::new(catalog::entry(call.entry().id().as_str())?, given).ok()
+        Call::new(dageist_catalog::entry(call.entry().id().as_str())?, given).ok()
     })
 }
 
@@ -3661,7 +3679,7 @@ fn case_with_casting_literals(case: &Case) -> Option<Case> {
         }
         let dtype = call.argument("dtype")?.clone();
         Call::new(
-            catalog::entry("polars.lit")?,
+            dageist_catalog::entry("polars.lit")?,
             vec![("value", Value::Integer(1)), ("dtype", dtype)],
         )
         .ok()
@@ -3757,7 +3775,7 @@ fn case_without_columns_in_replacements(case: &Case) -> Option<Case> {
                 }
             })
             .collect();
-        Call::new(catalog::entry(call.entry().id().as_str())?, given).ok()
+        Call::new(dageist_catalog::entry(call.entry().id().as_str())?, given).ok()
     })
 }
 
@@ -3868,7 +3886,7 @@ fn call_without_folds(call: &Call) -> Option<Call> {
         .iter()
         .map(|given| Some((given.parameter(), value(given.value())?)))
         .collect::<Option<Vec<_>>>()?;
-    Call::new(catalog::entry(call.entry().id().as_str())?, given).ok()
+    Call::new(dageist_catalog::entry(call.entry().id().as_str())?, given).ok()
 }
 
 /// The case with every call that Polars folds into a null left out.
@@ -4066,7 +4084,7 @@ fn control_with_columns(
     let (call, other_as_left) = match key_of_a_join {
         Some((key, other_as_left)) => (
             Call::new(
-                catalog::entry("LazyFrame.select")?,
+                dageist_catalog::entry("LazyFrame.select")?,
                 vec![(
                     "exprs",
                     Value::Many(vec![Value::Expression(expression_with_columns(
@@ -4145,7 +4163,7 @@ fn call_on_stand_ins(call: &Call) -> Option<Call> {
             Value::Expression(_) => {
                 *next += 1;
                 let name = Call::new(
-                    catalog::entry("polars.col")?,
+                    dageist_catalog::entry("polars.col")?,
                     vec![("name", Value::Columns(vec![stand_in_column(*next)]))],
                 )
                 .ok()?;
@@ -4166,7 +4184,7 @@ fn call_on_stand_ins(call: &Call) -> Option<Call> {
         .iter()
         .map(|given| Some((given.parameter(), columns_in(given.value(), &mut next)?)))
         .collect::<Option<Vec<_>>>()?;
-    Call::new(catalog::entry(call.entry().id().as_str())?, given).ok()
+    Call::new(dageist_catalog::entry(call.entry().id().as_str())?, given).ok()
 }
 
 /// Whether Polars refuses the refused call as a select does, on columns of the two dtypes that
@@ -4182,13 +4200,13 @@ fn refused_on_columns_as_a_select(case: &Case, refused: &Refused) -> bool {
     };
     let (Some(on_columns), Some(entry), Some(tables)) = (
         call_on_stand_ins(link),
-        catalog::entry("LazyFrame.select"),
+        dageist_catalog::entry("LazyFrame.select"),
         Tables::standing(false, &[receiver, argument, argument]),
     ) else {
         return false;
     };
     let Ok(start) = Call::new(
-        catalog::entry("polars.col").expect("an entry"),
+        dageist_catalog::entry("polars.col").expect("an entry"),
         vec![("name", Value::Columns(vec![stand_in_column(0)]))],
     ) else {
         return false;
@@ -4979,7 +4997,7 @@ fn case_with_true_predicates(case: &Case) -> Option<Case> {
         let truth = Expression::new(
             Start::Call(
                 Call::new(
-                    catalog::entry("polars.lit")?,
+                    dageist_catalog::entry("polars.lit")?,
                     vec![("value", Value::Flag(Some(true)))],
                 )
                 .ok()?,
@@ -5001,7 +5019,7 @@ fn case_with_true_predicates(case: &Case) -> Option<Case> {
                 }
             })
             .collect();
-        Call::new(catalog::entry(call.entry().id().as_str())?, given).ok()
+        Call::new(dageist_catalog::entry(call.entry().id().as_str())?, given).ok()
     })
 }
 
@@ -5036,7 +5054,7 @@ fn case_with_a_left_join(case: &Case) -> Option<Case> {
             .map(|given| (given.parameter(), given.value().clone()))
             .collect();
         given.push(("how", Value::Choice("left".to_owned())));
-        Call::new(catalog::entry("LazyFrame.join")?, given).ok()
+        Call::new(dageist_catalog::entry("LazyFrame.join")?, given).ok()
     })
 }
 
@@ -5146,7 +5164,7 @@ fn case_with_gathers_that_give_nulls(case: &Case) -> Option<Case> {
             .map(|given| (given.parameter(), given.value().clone()))
             .collect();
         given.push(("null_on_oob", Value::Flag(Some(true))));
-        Call::new(catalog::entry("Expr.gather")?, given).ok()
+        Call::new(dageist_catalog::entry("Expr.gather")?, given).ok()
     })
 }
 
@@ -5261,8 +5279,8 @@ fn is_null_in_every_group(case: &Case, place: &Place) -> bool {
     let Some(predicate) = expression_at(step, place) else {
         return false;
     };
-    let Some(not_null) =
-        catalog::entry("Expr.is_not_null").and_then(|entry| Call::new(entry, Vec::new()).ok())
+    let Some(not_null) = dageist_catalog::entry("Expr.is_not_null")
+        .and_then(|entry| Call::new(entry, Vec::new()).ok())
     else {
         return false;
     };
@@ -5276,7 +5294,7 @@ fn is_null_in_every_group(case: &Case, place: &Place) -> bool {
         .ok()
         .and_then(|tested| {
             let agg = Call::new(
-                catalog::entry("LazyGroupBy.agg")?,
+                dageist_catalog::entry("LazyGroupBy.agg")?,
                 vec![("aggs", Value::Many(vec![Value::Expression(tested)]))],
             )
             .ok()?;
@@ -5333,7 +5351,7 @@ pub fn keys_as_a_select(case: &Case) -> Option<Case> {
         return None;
     }
     let select = Call::new(
-        catalog::entry("LazyFrame.select")?,
+        dageist_catalog::entry("LazyFrame.select")?,
         vec![("exprs", Value::Many(keys))],
     )
     .ok()?;
@@ -5357,7 +5375,7 @@ pub fn as_a_select(case: &Case, place: Option<&Place>) -> Option<Case> {
         return None;
     }
     let select = Call::new(
-        catalog::entry("LazyFrame.select")?,
+        dageist_catalog::entry("LazyFrame.select")?,
         vec![(
             "exprs",
             Value::Many(expressions.into_iter().map(Value::Expression).collect()),
@@ -5411,7 +5429,7 @@ fn aggregates_as_a_select(case: &Case) -> Option<Case> {
     if arguments.is_empty() {
         return None;
     }
-    let select = Call::new(catalog::entry("LazyFrame.select")?, arguments).ok()?;
+    let select = Call::new(dageist_catalog::entry("LazyFrame.select")?, arguments).ok()?;
     Some(Case {
         receiver: case.receiver,
         argument: case.argument,
@@ -5535,10 +5553,10 @@ mod tests {
     //! where Polars' refusal has no place (the rows, a panic), by the reason that
     //! gates it.
 
-    use dageist_engine::allowed::Representative;
-    use dageist_engine::catalog;
+    use dageist_catalog::allowed::Representative;
     use dageist_engine::document::polars_types::from_polars_dtype;
-    use dageist_engine::document::{Document, DocumentDtype, Step, StepId};
+    use dageist_engine::document::{Document, Step, StepId};
+    use dageist_engine_contract::DocumentDtype;
 
     use super::super::predict::Traced;
     use super::*;
@@ -5546,7 +5564,7 @@ mod tests {
     // ----- Building cases and disagreements
 
     fn call(id: &str, given: Vec<(&str, Value)>) -> Call {
-        Call::new(catalog::entry(id).expect("an entry"), given).expect("a call")
+        Call::new(dageist_catalog::entry(id).expect("an entry"), given).expect("a call")
     }
 
     fn column(name: &str) -> Call {
@@ -5558,8 +5576,7 @@ mod tests {
 
     /// The whole number 1 as a literal of `Int8`.
     fn literal() -> Call {
-        let dtype =
-            DocumentDtype::new(from_polars_dtype(&Representative::Int8.dtype())).expect("a dtype");
+        let dtype = DocumentDtype::new(Representative::Int8.example_dtype()).expect("a dtype");
         call(
             "polars.lit",
             vec![("value", Value::Integer(1)), ("dtype", Value::Dtype(dtype))],
@@ -6210,8 +6227,8 @@ mod tests {
         }
         // The values of a group that a null text is added to are nulls, which convert: the same
         // reading as a cast's, so the chain the skew follows need not start from a literal.
-        let text_dtype = DocumentDtype::new(from_polars_dtype(&Representative::String.dtype()))
-            .expect("a dtype");
+        let text_dtype =
+            DocumentDtype::new(Representative::String.example_dtype()).expect("a dtype");
         let null_text = call(
             "polars.lit",
             vec![
@@ -7002,10 +7019,10 @@ mod tests {
         // excused as one value: a new function of the catalogue fails here until it is decided.
         // The functions that count their values from their arguments make many values, so none of
         // them is a function of literals.
-        let mut counted: Vec<&str> = catalog::entries()
+        let mut counted: Vec<&str> = dageist_catalog::entries()
             .iter()
-            .filter(|entry| entry.applies() == catalog::Applies::Function)
-            .filter(|entry| catalog::Counting::of(entry, &[]).is_some())
+            .filter(|entry| entry.applies() == dageist_catalog::Applies::Function)
+            .filter(|entry| dageist_catalog::Counting::of(entry, &[]).is_some())
             .map(|entry| entry.id().as_str())
             .collect();
         counted.sort_unstable();
@@ -7020,10 +7037,10 @@ mod tests {
                 "polars.time_range",
             ]
         );
-        let mut functions: Vec<&str> = catalog::entries()
+        let mut functions: Vec<&str> = dageist_catalog::entries()
             .iter()
-            .filter(|entry| entry.applies() == catalog::Applies::Function)
-            .filter(|entry| catalog::Counting::of(entry, &[]).is_none())
+            .filter(|entry| entry.applies() == dageist_catalog::Applies::Function)
+            .filter(|entry| dageist_catalog::Counting::of(entry, &[]).is_none())
             .map(|entry| entry.id().as_str())
             .filter(|id| !matches!(*id, "polars.col" | "polars.element"))
             .collect();
@@ -8419,8 +8436,7 @@ mod tests {
 
     /// A null of the dtype Null, which is given as a dtype.
     fn typed_null() -> Call {
-        let dtype =
-            DocumentDtype::new(from_polars_dtype(&Representative::Null.dtype())).expect("a dtype");
+        let dtype = DocumentDtype::new(Representative::Null.example_dtype()).expect("a dtype");
         call(
             "polars.lit",
             vec![("value", Value::Flag(None)), ("dtype", Value::Dtype(dtype))],
@@ -9579,8 +9595,7 @@ mod tests {
         assert_eq!(refused_for(float(100.0)), vec![]);
         // A float or a text given a dtype is cast to it, and is the number it casts to.
         let typed = |value: Value, representative: Representative| {
-            let dtype =
-                DocumentDtype::new(from_polars_dtype(&representative.dtype())).expect("a dtype");
+            let dtype = DocumentDtype::new(representative.example_dtype()).expect("a dtype");
             chain(
                 call(
                     "polars.lit",
@@ -10649,7 +10664,7 @@ mod tests {
 
     /// A `cast` to `class`, with the arguments `extra`.
     fn cast_to(class: Representative, extra: Vec<(&str, Value)>) -> Call {
-        let dtype = DocumentDtype::new(from_polars_dtype(&class.dtype())).expect("a dtype");
+        let dtype = DocumentDtype::new(class.example_dtype()).expect("a dtype");
         let mut given = vec![("dtype", Value::Dtype(dtype))];
         given.extend(extra);
         call("Expr.cast", given)
@@ -11517,8 +11532,7 @@ mod tests {
 
     /// The whole number 1 as a literal of `Time`, which is a time of day.
     fn time_of_day() -> Call {
-        let dtype =
-            DocumentDtype::new(from_polars_dtype(&Representative::Time.dtype())).expect("a dtype");
+        let dtype = DocumentDtype::new(Representative::Time.example_dtype()).expect("a dtype");
         call(
             "polars.lit",
             vec![("value", Value::Integer(1)), ("dtype", Value::Dtype(dtype))],
@@ -12400,8 +12414,7 @@ mod tests {
                 (
                     "return_dtype",
                     Value::Dtype(
-                        DocumentDtype::new(from_polars_dtype(&Representative::UInt8.dtype()))
-                            .expect("a dtype"),
+                        DocumentDtype::new(Representative::UInt8.example_dtype()).expect("a dtype"),
                     ),
                 ),
             ];

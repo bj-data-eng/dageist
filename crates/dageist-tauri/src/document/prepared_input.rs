@@ -383,8 +383,9 @@ pub(in crate::document) mod tests {
     use std::fs;
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
-    use dageist_engine::FileFormat;
-    use dageist_engine::questions::{InProcessEngine, RequestContext};
+    use dageist_engine::questions::InProcessEngine;
+    use dageist_engine_contract::FileFormat;
+    use dageist_engine_contract::RequestContext;
     use dageist_graph::{Edit, Format, InputKind, InputName, Kind};
 
     use super::*;

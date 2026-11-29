@@ -1,41 +1,7 @@
 //! What the catalogue says of the parameters that hold a time zone, and what Polars says of the text
 //! typed into one.
 
-use crate::catalog::{Kind, check_time_zone, entries};
-
-#[test]
-fn only_the_zone_of_a_call_that_localizes_converts_or_makes_a_moment_is_a_time_zone() {
-    let mut named: Vec<(&str, &str, bool)> = entries()
-        .iter()
-        .flat_map(|entry| {
-            entry
-                .parameters()
-                .iter()
-                .filter(|parameter| parameter.kind() == Kind::TimeZone)
-                .map(|parameter| {
-                    (
-                        entry.id().as_str(),
-                        parameter.name(),
-                        parameter.takes_no_time_zone(),
-                    )
-                })
-        })
-        .collect();
-    named.sort_unstable();
-    // The signatures of `api/polars/python.txt`: `time_zone: str | None` of `replace_time_zone`, which
-    // takes the zone off with `None`, `time_zone: str` of `convert_time_zone`, which does not, and
-    // `time_zone: str | None` of `polars.datetime` and `polars.datetime_range`, a moment of none where it
-    // is not given.
-    assert_eq!(
-        named,
-        [
-            ("Expr.dt.convert_time_zone", "time_zone", false),
-            ("Expr.dt.replace_time_zone", "time_zone", true),
-            ("polars.datetime", "time_zone", true),
-            ("polars.datetime_range", "time_zone", true),
-        ]
-    );
-}
+use crate::catalog::check_time_zone;
 
 #[test]
 fn a_time_zone_is_a_name_of_the_database_or_an_offset_and_is_refused_in_the_words_polars_gives() {
@@ -68,7 +34,7 @@ fn a_time_zone_is_a_name_of_the_database_or_an_offset_and_is_refused_in_the_word
 
 #[test]
 fn every_pinned_database_spelling_is_preserved() {
-    use crate::catalog::{TimeZonePolicy, resolve_time_zone};
+    use dageist_engine_contract::{TimeZonePolicy, resolve_time_zone};
     use polars::prelude::TimeZone;
 
     for zone in chrono_tz::TZ_VARIANTS {
@@ -87,7 +53,7 @@ fn every_pinned_database_spelling_is_preserved() {
 
 #[test]
 fn timezone_error_equality_uses_the_catalogue_reason() {
-    use crate::catalog::{TimeZonePolicy, resolve_time_zone};
+    use dageist_engine_contract::{TimeZonePolicy, resolve_time_zone};
 
     let first =
         resolve_time_zone("unknown\n\nfirst", TimeZonePolicy::Validate).expect_err("unknown zone");

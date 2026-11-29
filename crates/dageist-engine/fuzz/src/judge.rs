@@ -18,7 +18,7 @@
 
 use std::time::{Duration, Instant};
 
-use dageist_engine::allowed::{RefusalSource, Stage};
+use dageist_catalog::allowed::{RefusalSource, Stage};
 use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{Document, Inputs, ListOrigin, WalkRefusal};
 use dageist_fuzz::grid::{self, Judged};
@@ -529,7 +529,7 @@ fn dtype_difference(
             continue;
         };
         let differs = |what: String,
-                       claimed: Option<dageist_engine::allowed::Representative>,
+                       claimed: Option<dageist_catalog::allowed::Representative>,
                        said: &ask::Said| {
             match (claimed, said) {
                 (Some(claimed), ask::Said::Dtype(_, name, Some(class))) if claimed != *class => {

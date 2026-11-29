@@ -1,280 +1,23 @@
 //! Counting ranges and repeats from authored constants.
 
-use std::error::Error;
-use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
+use dageist_engine_contract::polars::{
+    DateParts, MAX_RANGE_VALUES as MOST_HELD, RangeAmbiguity, RangeBound, RangeClosed, RangeCount,
+    RangeEndpoint, RangeError, RangeRequest, TemporalConstant, TemporalRange, TimeParts,
+};
 use polars::prelude::{
     AnyValue, Duration, Expr, IntoLazy, NamedFrom, Series, TimeUnit as NativeTimeUnit,
 };
 
 use crate::catalog::{self, Argument, Build, time_of_day};
 use crate::document::polars_types::try_to_polars_dtype;
-use crate::document::{Dtype, LiteralValue, TimeUnit};
+use dageist_engine_contract::{Dtype, TimeUnit};
 
 use super::literal::literal_argument;
 
-/// A range argument, distinguished by whether the author supplied a constant.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RangeBound<T> {
-    /// The call leaves the argument out, so its default applies.
-    Omitted,
-    /// The call supplies an expression whose value the question cannot establish.
-    Dynamic,
-    /// The call supplies a constant the question can try.
-    Constant(T),
-}
-
-/// Which endpoints a range includes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RangeClosed {
-    /// Include both endpoints.
-    Both,
-    /// Include the start.
-    Left,
-    /// Include the end.
-    Right,
-    /// Exclude both endpoints.
-    None,
-}
-
-/// How a datetime constructor resolves an ambiguous local time.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RangeAmbiguity {
-    /// Refuse the ambiguous time.
-    Raise,
-    /// Use the earlier instant.
-    Earliest,
-    /// Use the later instant.
-    Latest,
-    /// Return a null for the ambiguous time.
-    Null,
-}
-
-/// The required arguments of a calendar date or datetime constructor.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DateParts {
-    /// Calendar year.
-    pub year: Box<TemporalConstant>,
-    /// Month of the year.
-    pub month: Box<TemporalConstant>,
-    /// Day of the month.
-    pub day: Box<TemporalConstant>,
-}
-
-/// The optional clock arguments of a time or datetime constructor.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct TimeParts {
-    /// Hour of the day.
-    pub hour: Option<Box<TemporalConstant>>,
-    /// Minute of the hour.
-    pub minute: Option<Box<TemporalConstant>>,
-    /// Second of the minute.
-    pub second: Option<Box<TemporalConstant>>,
-    /// Microsecond of the second.
-    pub microsecond: Option<Box<TemporalConstant>>,
-}
-
-/// A literal or temporal constructor that can be evaluated without input rows.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TemporalConstant {
-    /// A literal that may request a strict cast.
-    Literal {
-        /// The authored literal.
-        value: LiteralValue,
-        /// The requested cast, when supplied.
-        dtype: Option<Dtype>,
-        /// Whether the call asks for Python objects.
-        allow_object: bool,
-    },
-    /// A date constructor.
-    Date(DateParts),
-    /// A datetime constructor.
-    Datetime {
-        /// Calendar arguments.
-        date: DateParts,
-        /// Clock arguments.
-        time: TimeParts,
-        /// The authored tick unit, when supplied.
-        time_unit: Option<TimeUnit>,
-        /// The authored zone spelling, when supplied.
-        time_zone: Option<String>,
-        /// The authored choice for ambiguous times, when supplied.
-        ambiguous: Option<RangeAmbiguity>,
-    },
-    /// A time-of-day constructor.
-    Time(TimeParts),
-}
-
-/// Arguments shared by the three temporal range functions.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TemporalRange {
-    /// The start of the range.
-    pub start: RangeBound<Box<TemporalConstant>>,
-    /// The end of the range.
-    pub end: RangeBound<Box<TemporalConstant>>,
-    /// The authored interval, when supplied.
-    pub interval: Option<String>,
-    /// The authored closure, when supplied.
-    pub closed: Option<RangeClosed>,
-    /// Whether the call asks to run eagerly.
-    pub eager: bool,
-}
-
-/// The authored information needed to count a range or a repeat.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RangeRequest {
-    /// A range of whole numbers.
-    Integer {
-        /// The authored start or the only bound.
-        start: RangeBound<i64>,
-        /// The authored end, when present.
-        end: RangeBound<i64>,
-        /// The authored step, when supplied.
-        step: Option<i64>,
-        /// The requested integer dtype, when supplied.
-        dtype: Option<Dtype>,
-    },
-    /// A fixed number of samples evenly spaced between two bounds.
-    LinearSpace {
-        /// The number of samples.
-        samples: RangeBound<i64>,
-    },
-    /// A value repeated a given number of times.
-    Repeat {
-        /// The number of repeats.
-        count: RangeBound<i64>,
-    },
-    /// A range of calendar dates.
-    Date(TemporalRange),
-    /// A range of datetimes.
-    Datetime {
-        /// Range bounds and closure.
-        range: TemporalRange,
-        /// The authored tick unit, when supplied.
-        time_unit: Option<TimeUnit>,
-        /// The authored zone spelling, when supplied.
-        time_zone: Option<String>,
-    },
-    /// A range of times of day.
-    Time(TemporalRange),
-}
-
-/// The length that can be established without input rows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RangeCount {
-    /// The exact number of values.
-    Exact(u64),
-    /// The inputs or bounded probe do not determine a count.
-    Unknown,
-}
-
-/// The bound named by an integer range diagnostic.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RangeEndpoint {
-    /// Where the range starts.
-    Start,
-    /// Where the range ends.
-    End,
-}
-
-/// A range or repeat refused independently of its input rows.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RangeError {
-    /// An integer range has a zero step.
-    ZeroStep,
-    /// The chosen dtype does not hold whole numbers.
-    IntegerDtype(Dtype),
-    /// A constant bound does not fit the range's dtype.
-    BoundOutsideDtype {
-        /// The bound which does not fit.
-        endpoint: RangeEndpoint,
-        /// Its authored value.
-        value: i64,
-        /// The dtype requested by the range.
-        dtype: Dtype,
-        /// The least value of that dtype.
-        least: i128,
-        /// The greatest value the count can use.
-        most: i128,
-    },
-    /// The number of values exceeds the build's column length limit.
-    TooManyValues(u64),
-    /// Linear spacing asks for a negative number of samples.
-    NegativeSamples(i64),
-    /// A value is repeated a negative number of times.
-    NegativeRepeats(i64),
-    /// A temporal interval is zero or negative.
-    NonPositiveInterval,
-    /// A date interval contains less than a full day.
-    DateInterval(String),
-    /// A clock range uses a calendar unit.
-    TimeIntervalUnit(&'static str),
-    /// The interval would round down to zero at the requested precision.
-    IntervalBelowUnit {
-        /// The authored interval.
-        interval: String,
-        /// The unit the interval is counted in.
-        unit: TimeUnit,
-    },
-    /// The diagnostic from the native dtype conversion or range probe.
-    Polars(String),
-}
-
-impl fmt::Display for RangeError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ZeroStep => formatter.write_str("step must not be zero"),
-            Self::IntegerDtype(dtype) => {
-                write!(formatter, "a range of {dtype} is no range of whole numbers")
-            }
-            Self::BoundOutsideDtype { endpoint, value, dtype, least, most } => {
-                let name = match endpoint {
-                    RangeEndpoint::Start => "start",
-                    RangeEndpoint::End => "end",
-                };
-                write!(
-                    formatter,
-                    "the {name} {value} is no whole number {dtype} holds, which are from {least} to {most}"
-                )
-            }
-            Self::TooManyValues(count) => write!(
-                formatter,
-                "{count} values are more than Polars holds in a column, which is at most {MOST_HELD}"
-            ),
-            Self::NegativeSamples(count) => {
-                write!(formatter, "num_samples must be a non-negative integer, got {count}")
-            }
-            Self::NegativeRepeats(count) => {
-                write!(formatter, "n must not be negative, got {count}")
-            }
-            Self::NonPositiveInterval => formatter.write_str(
-                "`interval` must be positive: Polars refuses an interval of nothing or below nothing, \
-                 unless the end is before the start, where it gives no value",
-            ),
-            Self::DateInterval(text) => write!(
-                formatter,
-                "`interval` input for `date_range` must consist of full days, got: {text}"
-            ),
-            Self::TimeIntervalUnit(unit) => {
-                write!(formatter, "invalid interval unit for time_range: found '{unit}'")
-            }
-            Self::IntervalBelowUnit { interval, unit } => write!(
-                formatter,
-                "interval {interval} is too small for time unit {} and was rounded down to zero",
-                unit_word(*unit)
-            ),
-            Self::Polars(reason) => formatter.write_str(reason),
-        }
-    }
-}
-
-impl Error for RangeError {}
-
 /// The most temporal values the engine asks Polars to make to establish a count.
 const MOST_ASKED: u128 = 1_000_000;
-/// The largest column in the engine's 32-bit index build.
-const MOST_HELD: u64 = u32::MAX as u64;
 
 /// Counts a range from authored constants and the range's defaults.
 ///
@@ -400,14 +143,6 @@ fn whole_numbers(
     u64::try_from(count).map_or_else(|_| held(u64::MAX), held)
 }
 
-const fn unit_word(unit: TimeUnit) -> &'static str {
-    match unit {
-        TimeUnit::Nanoseconds => "ns",
-        TimeUnit::Microseconds => "us",
-        TimeUnit::Milliseconds => "ms",
-    }
-}
-
 fn closed_word(closed: RangeClosed) -> &'static str {
     match closed {
         RangeClosed::Both => "both",
@@ -498,7 +233,7 @@ fn datetime_arguments(
     given: &mut Vec<(&'static str, Argument)>,
 ) {
     if let Some(unit) = time_unit {
-        given.push(("time_unit", Argument::Choice(unit_word(unit).to_owned())));
+        given.push(("time_unit", Argument::Choice(unit.to_ascii().to_owned())));
     }
     if let Some(zone) = time_zone {
         given.push(("time_zone", Argument::TimeZone(Some(zone.to_owned()))));
@@ -741,7 +476,7 @@ mod tests {
         DateParts, RangeBound, RangeClosed, RangeCount, RangeEndpoint, RangeError, RangeRequest,
         TemporalConstant, TemporalRange, exceeds_temporal_cap, range_count,
     };
-    use crate::document::{Dtype, LiteralValue, TimeUnit};
+    use dageist_engine_contract::{Dtype, LiteralValue, TimeUnit};
 
     #[test]
     fn a_single_integer_bound_is_the_end_and_must_fit_the_dtype() {

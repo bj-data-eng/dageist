@@ -5,10 +5,10 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use polars::prelude::{DataFrame, DataType, LazyFrame, PolarsError};
 
-use crate::allowed::dtype::{Representative, ResultDtype, dtype_name};
-use crate::allowed::table::{Outcome, Produces, Reason, Shape, Stage};
 use crate::catalog::BuildError;
 use crate::document::polars_types::from_polars_dtype;
+use dageist_catalog::allowed::table::{Outcome, Produces, Reason, Shape, Stage};
+use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
 
 use super::sample::{Frames, SAMPLE_ROWS};
 

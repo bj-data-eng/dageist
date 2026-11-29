@@ -1,12 +1,14 @@
 //! In-process answer helpers for the measured behavior tests.
 
-use crate::EngineError;
 use crate::allowed::{
-    self, Candidate, Chosen, DefaultArgument, Fit, Literal, Offer, Place, Read, Representative,
-    Slot, Typed, Unread, Verdict,
+    self, Candidate, Chosen, DefaultArgument, Fit, Literal, Offer, Place, Read, Slot, Typed,
+    Unread, Verdict,
 };
-use crate::catalog::Entry;
-use crate::questions::{InProcessEngine, QuestionContext, RequestContext};
+use crate::questions::InProcessEngine;
+use dageist_catalog::Entry;
+use dageist_catalog::allowed::Representative;
+use dageist_engine_contract::polars::QuestionContext;
+use dageist_engine_contract::{EngineError, RequestContext};
 
 fn ask<T>(question: impl FnOnce(QuestionContext<'_>) -> Result<T, EngineError>) -> T {
     let request = RequestContext::local();

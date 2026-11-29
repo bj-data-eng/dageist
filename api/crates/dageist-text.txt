@@ -4,14 +4,14 @@
 pub mod dageist_text
 pub enum dageist_text::Problem
 pub dageist_text::Problem::CallWithoutName
-pub dageist_text::Problem::Dtype(dageist_engine::document::dtype::DtypeError)
+pub dageist_text::Problem::Dtype(dageist_engine_contract::dtype::DtypeError)
 pub dageist_text::Problem::EmptyStepName
 pub dageist_text::Problem::Form
 pub dageist_text::Problem::Form::expects: &'static str
 pub dageist_text::Problem::Form::found: &'static str
 pub dageist_text::Problem::LeftOut
 pub dageist_text::Problem::LeftOut::id: &'static str
-pub dageist_text::Problem::LeftOut::reason: dageist_engine::catalog::left_out::Reason
+pub dageist_text::Problem::LeftOut::reason: dageist_catalog::left_out::Reason
 pub dageist_text::Problem::MethodOfALiteral
 pub dageist_text::Problem::MisplacedStepName
 pub dageist_text::Problem::NoneForAnExpression

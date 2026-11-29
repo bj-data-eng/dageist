@@ -5,7 +5,8 @@ use std::fs;
 use std::io::Cursor;
 use std::path::PathBuf;
 
-use dageist_engine::{Block, ParquetTable, SampleSpec, generate_documents};
+use dageist_engine::{ParquetTable, SampleSpec, generate_documents};
+use dageist_engine_contract::Block;
 use polars::prelude::*;
 
 /// Enough keys to need a second file, so blocks can cross a file boundary.

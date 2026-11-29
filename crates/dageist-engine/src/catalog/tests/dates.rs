@@ -5,7 +5,8 @@
 
 use polars::prelude::{DataFrame, DataType, IntoLazy, TimeUnit, col, df, lit};
 
-use crate::catalog::{Arguments, entry};
+use crate::catalog::Arguments;
+use dageist_catalog::entry;
 
 use super::build::{choice, expression_arg, flag, method, none, run, text};
 
@@ -233,7 +234,7 @@ fn a_time_unit_is_one_of_the_words_polars_takes_and_epoch_also_counts_seconds_an
             .find(|parameter| parameter.name() == "time_unit")
             .expect("a time unit");
         match parameter.kind() {
-            crate::catalog::Kind::Choice(words) => words,
+            dageist_catalog::Kind::Choice(words) => words,
             other => panic!("{id} takes {other:?}"),
         }
     };
@@ -384,7 +385,7 @@ fn a_date_or_a_moment_is_given_the_time_of_day_it_is_combined_with() {
         .expect("a time unit");
     assert_eq!(
         parameter.kind(),
-        crate::catalog::Kind::Choice(&["ns", "us", "ms"])
+        dageist_catalog::Kind::Choice(&["ns", "us", "ms"])
     );
 }
 

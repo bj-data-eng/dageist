@@ -4,11 +4,14 @@
 //! every place the documents it makes have, and checks each document that an
 //! edit gives: that it reads back, and that the edit did what it is for.
 
-use dageist_engine::catalog::{self, Applies, Entry, Kind, Shape, StepFrame, ValueType, Variadic};
+use dageist_catalog::{Applies, Entry, Kind, Shape, ValueType, Variadic};
+use dageist_engine::catalog::{self, StepFrame};
 use dageist_engine::document::{
     Call, Document, EditError, Expression, Place, Segment, Start, Value,
 };
-use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
+use dageist_engine::questions::InProcessEngine;
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QuestionContext;
 
 use super::{json_of, parameter, step_at};
 
@@ -35,7 +38,7 @@ fn a_new_step_of_every_entry_that_starts_one_reads_back_as_itself() {
         tables: &tables,
     };
     let mut made = 0;
-    for entry in catalog::entries()
+    for entry in dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == Applies::Frame)
     {
@@ -69,7 +72,7 @@ fn a_link_of_every_method_of_the_catalogue_can_be_added_and_reads_back_as_itself
     let expression = Place::of_step(0, None)
         .then(parameter("exprs"))
         .then(Segment::Item(0));
-    let methods: Vec<&Entry> = catalog::entries()
+    let methods: Vec<&Entry> = dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == Applies::Expression)
         .collect();
@@ -445,7 +448,7 @@ fn attempt(result: Result<Document, EditError>, effect: impl Fn(&Document) + 'st
 }
 
 /// An argument for `parameter` that its kind takes, or `None` where there is none to make.
-fn value_for(parameter: &catalog::Parameter) -> Option<Value> {
+fn value_for(parameter: &dageist_catalog::Parameter) -> Option<Value> {
     let one = match parameter.kind() {
         Kind::Expression(_) => Value::Expression(Expression::hole()),
         Kind::Column => Value::Columns(vec!["a".to_owned()]),
@@ -483,12 +486,12 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
         tables: &tables,
     };
     let places = places_of(document);
-    let frames: Vec<&'static str> = catalog::entries()
+    let frames: Vec<&'static str> = dageist_catalog::entries()
         .iter()
         .filter(|entry| catalog::start_step(entry, &frame).is_some())
         .map(|entry| entry.id().as_str())
         .collect();
-    let methods: Vec<&'static str> = catalog::entries()
+    let methods: Vec<&'static str> = dageist_catalog::entries()
         .iter()
         .filter(|entry| !entry.applies().is_of_a_step() && entry.applies() != Applies::Function)
         .map(|entry| entry.id().as_str())

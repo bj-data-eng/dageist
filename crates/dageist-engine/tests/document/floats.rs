@@ -1,7 +1,7 @@
 //! Numbers in a document: a float comes back as the same `f64`, bit for bit,
 //! because its text is read as IEEE 754 rounds a decimal to the nearest value.
 
-use dageist_engine::catalog::entry;
+use dageist_catalog::entry;
 use dageist_engine::document::{
     Call, Cause, Document, ReadError, Start, Step, StepId, SyntaxProblem, Value,
 };

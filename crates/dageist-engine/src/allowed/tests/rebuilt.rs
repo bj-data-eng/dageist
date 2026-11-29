@@ -1,15 +1,17 @@
 //! A sample of the committed lines, rebuilt on Polars' own API and run again:
 //! what Polars does now is what the line says.
 
+use crate::allowed::polars_example_dtype;
+
 use polars::prelude::{DataType, Expr, NamedFrom, PolarsError, Scalar, Series, col, lit};
 
-use crate::allowed::dtype::{Representative, dtype_name};
-use crate::allowed::table::{DtypeLine, Outcome, Stage, lines};
 use crate::document::polars_types::from_polars_dtype;
+use dageist_catalog::allowed::table::{DtypeLine, Outcome, Stage, lines};
+use dageist_catalog::allowed::{Representative, dtype_name};
 
 use super::oracle::{Seen, see};
 use super::sample::Frames;
-use crate::allowed::table;
+use dageist_catalog::allowed::table;
 
 /// The call of a line of the dtype table made by hand, for the entries listed.
 ///
@@ -24,7 +26,7 @@ fn by_hand(
     let (a, b) = (col("a"), col("b"));
     let one_value = || {
         Series::new("literal".into(), [1_i64])
-            .strict_cast(&argument.dtype())
+            .strict_cast(&polars_example_dtype(argument))
             .and_then(|series| {
                 Ok(lit(Scalar::new(
                     series.dtype().clone(),

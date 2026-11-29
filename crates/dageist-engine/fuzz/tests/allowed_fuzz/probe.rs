@@ -84,8 +84,7 @@
 //! Polars allows it, refuses it for another reason, or refuses it at another call;
 //! one that a control meets too is not the mismatch's.
 
-use dageist_engine::allowed::Representative;
-use dageist_engine::catalog;
+use dageist_catalog::allowed::Representative;
 use dageist_engine::document::{
     Call, Document, Expression, Place, Segment, Start, Step, StepId, Value,
 };
@@ -254,7 +253,7 @@ fn find<'a>(case: &'a Case, place: &'a Place) -> Option<Found<'a>> {
 }
 
 fn call(id: &str, given: Vec<(&str, Value)>) -> Option<Call> {
-    Call::new(catalog::entry(id)?, given).ok()
+    Call::new(dageist_catalog::entry(id)?, given).ok()
 }
 
 fn literal(whole: i64) -> Option<Expression> {
@@ -1800,7 +1799,7 @@ fn case_with_values_that_differ(case: &Case) -> Option<Case> {
         let Some(Value::Expression(statement)) = call.argument("statement") else {
             return None;
         };
-        let fill = Call::new(catalog::entry("Expr.forward_fill")?, Vec::new()).ok()?;
+        let fill = Call::new(dageist_catalog::entry("Expr.forward_fill")?, Vec::new()).ok()?;
         let links: Vec<Call> = statement
             .links()
             .iter()
@@ -1809,7 +1808,7 @@ fn case_with_values_that_differ(case: &Case) -> Option<Case> {
             .collect();
         let statement = Expression::new(statement.start().clone(), links).ok()?;
         Call::new(
-            catalog::entry(call.entry().id().as_str())?,
+            dageist_catalog::entry(call.entry().id().as_str())?,
             vec![("statement", Value::Expression(statement))],
         )
         .ok()
@@ -2001,7 +2000,7 @@ fn condition_alone(expression: &Expression) -> Option<Expression> {
         "Then.otherwise" | "ChainedThen.otherwise"
     ) && let Some(Value::Expression(statement)) = end.argument("statement")
     {
-        let fill = Call::new(catalog::entry("Expr.forward_fill")?, Vec::new()).ok()?;
+        let fill = Call::new(dageist_catalog::entry("Expr.forward_fill")?, Vec::new()).ok()?;
         let filled = Expression::new(
             statement.start().clone(),
             statement
@@ -2244,7 +2243,6 @@ mod tests {
     //! tables' reason: a probe that Polars allows, or refuses for another reason,
     //! settles nothing.
 
-    use dageist_engine::catalog;
     use dageist_engine::document::{Place, Segment, StepId};
 
     use super::super::observe::observe;
@@ -3166,7 +3164,7 @@ mod tests {
             source: Source::Polars,
             at: place.to_string(),
             place,
-            stage: Some(dageist_engine::allowed::Stage::Rows),
+            stage: Some(dageist_catalog::allowed::Stage::Rows),
             reason: "cannot cast List type (inner: 'Int64', to: 'Datetime(\'μs\')')".to_owned(),
             argument_unknown: false,
         };
@@ -3527,7 +3525,7 @@ mod tests {
             source: Source::Polars,
             at: place.to_string(),
             place,
-            stage: Some(dageist_engine::allowed::Stage::Rows),
+            stage: Some(dageist_catalog::allowed::Stage::Rows),
             reason: "conversion from `str` to `i8` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]".to_owned(),
             argument_unknown: false,
         };
@@ -3540,7 +3538,7 @@ mod tests {
     #[test]
     fn the_catalogue_has_what_a_probe_is_made_of() {
         for id in ["LazyFrame.select", "LazyFrame.pivot", "LazyFrame.filter"] {
-            assert!(catalog::entry(id).is_some(), "{id}");
+            assert!(dageist_catalog::entry(id).is_some(), "{id}");
         }
     }
     #[test]
@@ -3640,7 +3638,7 @@ mod tests {
             source: Source::Polars,
             at: place.to_string(),
             place,
-            stage: Some(dageist_engine::allowed::Stage::Rows),
+            stage: Some(dageist_catalog::allowed::Stage::Rows),
             reason: "`round` operation not supported for dtype `bool` (expected: date/datetime)"
                 .to_owned(),
             argument_unknown: false,
@@ -3680,7 +3678,7 @@ mod tests {
             source: Source::Polars,
             at: place.to_string(),
             place,
-            stage: Some(dageist_engine::allowed::Stage::Rows),
+            stage: Some(dageist_catalog::allowed::Stage::Rows),
             reason: "`round` operation not supported for dtype `bool` (expected: date/datetime)"
                 .to_owned(),
             argument_unknown: false,

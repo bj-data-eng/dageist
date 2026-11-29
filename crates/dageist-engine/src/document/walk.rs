@@ -18,28 +18,31 @@
 //! whose dtype is not known where a method follows it is not asked from there
 //! on, and the walk says it cannot tell.
 
-use crate::EngineError;
-use crate::questions::{QueryError, QuestionContext};
+use dageist_engine_contract::polars::{QueryError, QuestionContext};
+use dageist_engine_contract::{EngineError, resolve_time_zone, time_zone_policy};
 use std::borrow::Cow;
 
 use crate::allowed::{
-    self, After, Chosen, ConditionState, Context, Count, Ending, Fields, Input, Literal, Nested,
-    Outer, Place as OfferPlace, Position as Slot, Refusal, Representative, Shape, Unknown, Verdict,
+    self, After, Chosen, ConditionState, Ending, Fields, Input, Literal, Place as OfferPlace,
+    Unknown, Verdict,
 };
 use crate::allowed::{
     Loose, Receiver, adapted_dtype, adapts_numbers_only, broadcasts, could_be_taken_by_a_number,
     is_count, is_left_unresolved, is_refused_as_a_count, is_required, keeps_its_dtype,
     operand_adapts, receiver_beside,
 };
-use crate::catalog::{self, Applies, AsManyAs, Comparison, Counting, Entry, Kind, Role};
+use dageist_catalog::allowed::{
+    Context, Count, Nested, Outer, Position as Slot, Refusal, Representative, Shape,
+};
+use dageist_catalog::{Applies, AsManyAs, Comparison, Counting, Entry, Kind, Role};
 
-use super::dtype::DocumentDtype;
 use super::error::{Place, Segment};
 use super::inputs::{InputFacts, InputLiteral, is_a_list_alone};
 use super::model::{Call, Expression, Start, Step, Value};
 use super::ranges::{Made, made_by};
-use super::scalar::{Scalar, ScalarValue};
-use super::types::{Dtype, Schema, TimeUnit};
+use dageist_engine_contract::DocumentDtype;
+use dageist_engine_contract::{Dtype, Schema, TimeUnit};
+use dageist_engine_contract::{Scalar, ScalarValue};
 
 /// A call of an expression: what it follows, and whether it may stand there.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -692,7 +695,7 @@ fn time_unit_word(call: &Call, parameter: &str) -> Option<String> {
 /// and the unit a count since 1970 is read in.
 fn made_dtype(start: &Call) -> Option<Dtype> {
     let time_zone = |text: &str| {
-        catalog::resolve_time_zone(text, catalog::time_zone_policy())
+        resolve_time_zone(text, time_zone_policy())
             .map(|zone| zone.map(|zone| zone.as_str().to_owned()))
     };
     let unit = |word: &str| match word {
@@ -1023,7 +1026,7 @@ fn range_class(start: &Call, arguments: &[(String, Operand)]) -> Option<Represen
             let zone_given = matches!(
                 start.argument("time_zone"),
                 Some(Value::TimeZone(Some(text)))
-                    if matches!(catalog::resolve_time_zone(text, catalog::time_zone_policy()), Ok(Some(_)))
+                    if matches!(resolve_time_zone(text, time_zone_policy()), Ok(Some(_)))
             );
             match (class_of("start"), class_of("end")) {
                 _ if zone_given => Some(R::DatetimeZoned),
@@ -1183,8 +1186,8 @@ fn loose_number(call: &Call) -> Option<Loose> {
         return None;
     }
     match call.argument("value") {
-        Some(Value::Integer(number)) => Loose::of(&Literal::Integer(*number)),
-        Some(Value::Float(number)) => Loose::of(&Literal::Float(*number)),
+        Some(Value::Integer(number)) => Some(Loose::integer(*number)),
+        Some(Value::Float(_)) => Some(Loose::float()),
         _ => None,
     }
 }
@@ -1578,7 +1581,7 @@ impl Walker<'_> {
             // The values of each group in a list, and a count, are what any dtype has.
             _ => return Ok(()),
         };
-        let Some(entry) = catalog::entry(method) else {
+        let Some(entry) = dageist_catalog::entry(method) else {
             return Ok(());
         };
         let names: Option<Vec<&str>> = keys.iter().map(|(_, name)| name.as_deref()).collect();
@@ -1643,7 +1646,7 @@ impl Walker<'_> {
         let Some(Value::Columns(names)) = self.step.argument("subset") else {
             return Ok(());
         };
-        let Some(test) = catalog::entry("Expr.is_nan") else {
+        let Some(test) = dageist_catalog::entry("Expr.is_nan") else {
             return Ok(());
         };
         for name in names {
@@ -4711,7 +4714,7 @@ fn given_other_than_one_value<'a>(
         let given = match operand.shape {
             Shape::Many => "the rows",
             Shape::Counted => "a count of values",
-            Shape::One if operand.taken.scalar && how == catalog::OneValue::Scalar => {
+            Shape::One if operand.taken.scalar && how == dageist_catalog::OneValue::Scalar => {
                 "one value that a method took of one value"
             }
             Shape::One => return None,
@@ -5444,7 +5447,7 @@ fn with_null_columns_as_literals(expression: &Expression, schema: &Schema) -> Op
         {
             *changed = true;
             return Call::new(
-                crate::catalog::entry("polars.lit")?,
+                dageist_catalog::entry("polars.lit")?,
                 [("value", Value::Integer(1))],
             )
             .ok();
@@ -5823,7 +5826,8 @@ mod input_facts_tests {
     use std::cell::RefCell;
 
     use crate::document::StepId;
-    use crate::questions::{InProcessEngine, RequestContext};
+    use crate::questions::InProcessEngine;
+    use dageist_engine_contract::RequestContext;
 
     use super::*;
 
@@ -5851,8 +5855,11 @@ mod input_facts_tests {
         let questions = QuestionContext::new(&InProcessEngine, &request);
         let schema = Schema::default();
 
-        let select = Call::new(catalog::entry("LazyFrame.select").expect("select"), [])
-            .expect("a select call");
+        let select = Call::new(
+            dageist_catalog::entry("LazyFrame.select").expect("select"),
+            [],
+        )
+        .expect("a select call");
         let step =
             Step::new(StepId::new("select").expect("a name"), select).expect("a select step");
         step.walk(0, &schema, &facts, questions)
@@ -5860,7 +5867,7 @@ mod input_facts_tests {
         assert!(facts.requested.borrow().is_empty());
 
         let join = Call::new(
-            catalog::entry("LazyFrame.join").expect("join"),
+            dageist_catalog::entry("LazyFrame.join").expect("join"),
             [("other", Value::Table("wanted".to_owned()))],
         )
         .expect("a join call");

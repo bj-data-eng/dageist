@@ -5,6 +5,8 @@ License](LICENSE). This notice records attribution for the direct Rust
 dependencies declared in
 [crates/dageist-tauri/Cargo.toml](crates/dageist-tauri/Cargo.toml),
 [crates/dageist-engine/Cargo.toml](crates/dageist-engine/Cargo.toml),
+[crates/dageist-engine-contract/Cargo.toml](crates/dageist-engine-contract/Cargo.toml),
+[crates/dageist-catalog/Cargo.toml](crates/dageist-catalog/Cargo.toml),
 [crates/dageist-graph/Cargo.toml](crates/dageist-graph/Cargo.toml),
 [crates/dageist-pack/Cargo.toml](crates/dageist-pack/Cargo.toml),
 [crates/dageist-workspace/Cargo.toml](crates/dageist-workspace/Cargo.toml) and
@@ -216,6 +218,12 @@ Project Authors:
 
 * License: [SIL Open Font License 1.1](licenses/jetbrains-mono/OFL.txt)
 * Homepage: [JetBrains Mono](https://www.jetbrains.com/lp/mono/)
+
+This product depends on chrono-tz 0.10.4, distributed by Benjamin Sago and
+the chronotope maintainers, under your choice of either license:
+
+* License: [MIT License or Apache License 2.0](licenses/chrono-tz/LICENSE)
+* Homepage: [chrono-tz](https://github.com/chronotope/chrono-tz)
 
 This product depends on gix 0.90.0, gix-pack 0.77.0, gix-hash 0.28.1,
 gix-object 0.66.1, gix-utils 0.5.3 and gix-zlib 0.4.1 from the gitoxide project,

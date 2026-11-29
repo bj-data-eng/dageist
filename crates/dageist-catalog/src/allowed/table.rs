@@ -6,25 +6,24 @@
 //! any character. The engine embeds the committed files, so answering reads no
 //! data and runs no Polars.
 
-use crate::document::polars_types::from_polars_dtype;
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::LazyLock;
 
-use crate::catalog::{self, Applies};
+use crate::{self as catalog, Applies};
 
 use super::context::Context;
-use super::dtype::{Inner, Representative, ResultDtype, dtype_name};
+use super::dtype::{Inner, Representative, ResultDtype, diagnostic_dtype_name};
 use super::rules::Rule;
 
 /// The committed dtype table.
-pub(super) const DTYPES: &str = include_str!("../../../../api/catalogue/dtypes.txt");
+pub const DTYPES: &str = include_str!("../../../../api/catalogue/dtypes.txt");
 /// The committed context table.
-pub(super) const CONTEXTS: &str = include_str!("../../../../api/catalogue/contexts.txt");
+pub const CONTEXTS: &str = include_str!("../../../../api/catalogue/contexts.txt");
 /// The committed option table.
-pub(super) const OPTIONS: &str = include_str!("../../../../api/catalogue/options.txt");
+pub const OPTIONS: &str = include_str!("../../../../api/catalogue/options.txt");
 /// The committed table of counts.
-pub(super) const COUNTS: &str = include_str!("../../../../api/catalogue/counts.txt");
+pub const COUNTS: &str = include_str!("../../../../api/catalogue/counts.txt");
 
 /// How many values a chain gives for the values of one group, or of the whole
 /// table: measured on three rows.
@@ -192,7 +191,6 @@ fn parameter_named(entry: &'static catalog::Entry, name: &str) -> Result<&'stati
 
 /// The text that follows an entry on a line of the context table where it was measured in the
 /// form that an option gives, such as `[strategy=forward]`.
-#[cfg(test)]
 fn render_form(form: &[OptionValue]) -> String {
     if form.is_empty() {
         return String::new();
@@ -283,7 +281,7 @@ fn fields(line: &str, count: usize) -> Result<Vec<&str>, String> {
 /// dtype. A function that starts an expression has no receiver, and the line
 /// writes none.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct DtypeLine {
+pub struct DtypeLine {
     pub entry: &'static str,
     pub parameter: Option<&'static str>,
     pub receiver: Option<Representative>,
@@ -292,8 +290,7 @@ pub(super) struct DtypeLine {
 }
 
 impl DtypeLine {
-    #[cfg(test)]
-    pub(super) fn render(&self) -> String {
+    pub fn render(&self) -> String {
         format!(
             "{} | {} | {} | {} | {}",
             self.entry,
@@ -306,7 +303,7 @@ impl DtypeLine {
         )
     }
 
-    pub(super) fn parse(line: &str) -> Result<Self, String> {
+    pub fn parse(line: &str) -> Result<Self, String> {
         let fields = fields(line, 5)?;
         let entry = entry_named(fields[0])?;
         Ok(Self {
@@ -321,7 +318,7 @@ impl DtypeLine {
 
 /// What a line of the context table measured of an entry in a context.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(super) enum Chain {
+pub enum Chain {
     /// The chain goes on from the entry, with the neutral continuation the
     /// context needs: a test for a value where a `Boolean` is required, a
     /// cast to the key's dtype in a join key, the first value of a group in a
@@ -334,10 +331,10 @@ pub(super) enum Chain {
 
 impl Chain {
     /// Both measurements, in the order the tables list them.
-    pub(super) const ALL: [Self; 2] = [Self::Continues, Self::Ends];
+    pub const ALL: [Self; 2] = [Self::Continues, Self::Ends];
 
     /// The word the tables use.
-    pub(super) const fn name(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             Self::Continues => "continues",
             Self::Ends => "ends",
@@ -356,7 +353,7 @@ impl Chain {
 /// chain continued or ended there, on the receiver and with the arguments it
 /// was measured with.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ContextLine {
+pub struct ContextLine {
     pub entry: &'static str,
     /// The option given in place of another parameter that the line was measured with, such as
     /// the strategy a fill takes instead of a value: empty for an entry measured as it is.
@@ -370,8 +367,7 @@ pub(super) struct ContextLine {
 }
 
 impl ContextLine {
-    #[cfg(test)]
-    pub(super) fn render(&self) -> String {
+    pub fn render(&self) -> String {
         let rules = if self.rules.is_empty() {
             "-".to_owned()
         } else {
@@ -396,7 +392,7 @@ impl ContextLine {
         )
     }
 
-    pub(super) fn parse(line: &str) -> Result<Self, String> {
+    pub fn parse(line: &str) -> Result<Self, String> {
         let fields = fields(line, 7)?;
         let (entry, form) = entry_and_form(fields[0])?;
         let rules = if fields[5] == "-" {
@@ -422,11 +418,11 @@ impl ContextLine {
 }
 
 /// One option of an entry set to one of its values.
-pub(super) type OptionValue = (&'static str, String);
+pub type OptionValue = (&'static str, String);
 
 /// One line of the option table: an entry with one option, or two, set.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct OptionLine {
+pub struct OptionLine {
     pub entry: &'static str,
     pub receiver: Option<Representative>,
     pub options: Vec<OptionValue>,
@@ -434,8 +430,7 @@ pub(super) struct OptionLine {
 }
 
 impl OptionLine {
-    #[cfg(test)]
-    pub(super) fn render(&self) -> String {
+    pub fn render(&self) -> String {
         let options: Vec<String> = self
             .options
             .iter()
@@ -451,7 +446,7 @@ impl OptionLine {
         )
     }
 
-    pub(super) fn parse(line: &str) -> Result<Self, String> {
+    pub fn parse(line: &str) -> Result<Self, String> {
         let fields = fields(line, 4)?;
         let entry = entry_named(fields[0])?;
         let options = split_options(fields[2])
@@ -480,15 +475,14 @@ impl OptionLine {
 /// the counts themselves: a chain of one value, of as many as the table has rows and of another
 /// number of them, in each context, where Polars takes one value or the rows and refuses the rest.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct CountLine {
+pub struct CountLine {
     pub context: Context,
     pub shape: Shape,
     pub outcome: Outcome,
 }
 
 impl CountLine {
-    #[cfg(test)]
-    pub(super) fn render(&self) -> String {
+    pub fn render(&self) -> String {
         format!(
             "{} | {} | {}",
             self.context,
@@ -497,7 +491,7 @@ impl CountLine {
         )
     }
 
-    pub(super) fn parse(line: &str) -> Result<Self, String> {
+    pub fn parse(line: &str) -> Result<Self, String> {
         let fields = fields(line, 3)?;
         Ok(Self {
             context: Context::from_name(fields[0])
@@ -530,7 +524,7 @@ fn numbered<T>(
 }
 
 /// The lines of a committed table, header and blank lines left out.
-pub(super) fn lines<T>(
+pub fn lines<T>(
     text: &'static str,
     parse: impl Fn(&str) -> Result<T, String>,
 ) -> Result<Vec<T>, TableError> {
@@ -553,7 +547,7 @@ impl fmt::Display for TableError {
 impl std::error::Error for TableError {}
 
 /// The key of a line of the dtype table.
-pub(super) type DtypeKey = (
+pub type DtypeKey = (
     &'static str,
     Option<&'static str>,
     Option<Representative>,
@@ -563,14 +557,14 @@ pub(super) type DtypeKey = (
 /// What the context table says of an entry in a context: whether the chain
 /// may go on from it, and whether it may end there.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ContextCell {
+pub struct ContextCell {
     pub continues: Outcome,
     pub ends: Outcome,
     pub rules: Vec<Rule>,
 }
 
 /// The key of the cell of the context table for an entry in a form, in a context.
-pub(super) type ContextKey = (&'static str, Vec<OptionValue>, Context);
+pub type ContextKey = (&'static str, Vec<OptionValue>, Context);
 
 /// The two lines of the context table for an entry in a context, as far as
 /// they have been read.
@@ -639,7 +633,7 @@ fn cells(lines: Vec<(usize, ContextLine)>) -> Result<HashMap<ContextKey, Context
 
 /// The key of a line of the option table: the entry, the dtype of the value a method
 /// follows (none for a step), and the options set.
-pub(super) type OptionKey = (&'static str, Option<Representative>, Vec<OptionValue>);
+pub type OptionKey = (&'static str, Option<Representative>, Vec<OptionValue>);
 
 /// The lines of the option table for one entry on one receiver: what each setting of its options
 /// says.
@@ -651,24 +645,29 @@ type OptionGroup = HashMap<Vec<OptionValue>, Outcome>;
 /// only the lines of that group and not every line of the table. The lines of a group have no
 /// order: no reader depends on one.
 #[derive(Debug, Default)]
-pub(super) struct OptionTable {
+pub struct OptionTable {
     groups: HashMap<(&'static str, Option<Representative>), OptionGroup>,
 }
 
 impl OptionTable {
     /// How many lines the table holds.
-    #[cfg(test)]
-    pub(super) fn len(&self) -> usize {
+    pub fn len(&self) -> usize {
         self.groups.values().map(HashMap::len).sum()
     }
 
+    /// Whether the table has no lines.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.groups.is_empty()
+    }
+
     /// The line for the options `key.2` of the entry `key.0` on the receiver `key.1`.
-    pub(super) fn get(&self, key: &OptionKey) -> Option<&Outcome> {
+    pub fn get(&self, key: &OptionKey) -> Option<&Outcome> {
         self.groups.get(&(key.0, key.1))?.get(key.2.as_slice())
     }
 
     /// The lines for `entry` on `receiver`, each as the options it sets and what it says.
-    pub(super) fn of(
+    pub fn of(
         &self,
         entry: &'static str,
         receiver: Option<Representative>,
@@ -696,7 +695,7 @@ impl FromIterator<(OptionKey, Outcome)> for OptionTable {
 
 /// The committed tables, read.
 #[derive(Debug)]
-pub(super) struct Tables {
+pub struct Tables {
     pub dtypes: HashMap<DtypeKey, Outcome>,
     pub contexts: HashMap<ContextKey, ContextCell>,
     pub options: OptionTable,
@@ -704,7 +703,7 @@ pub(super) struct Tables {
 }
 
 impl Tables {
-    pub(super) fn read(
+    pub fn read(
         dtypes: &'static str,
         contexts: &'static str,
         options: &'static str,
@@ -744,7 +743,7 @@ impl Tables {
 
     /// The committed tables. A committed table that does not read is a defect
     /// of the repository, which a test of every table reports.
-    pub(super) fn committed() -> &'static Self {
+    pub fn committed() -> &'static Self {
         static TABLES: LazyLock<Tables> =
             LazyLock::new(|| match Tables::read(DTYPES, CONTEXTS, OPTIONS, COUNTS) {
                 Ok(tables) => tables,
@@ -758,14 +757,14 @@ impl Tables {
 
 /// Whether the entry takes an expression as the value it follows: a method of
 /// an expression.
-pub(super) fn is_method(entry: &catalog::Entry) -> bool {
+pub fn is_method(entry: &catalog::Entry) -> bool {
     entry.applies() == Applies::Expression
 }
 
 /// Whether the entry is measured on a dtype that its call is given: a method, on the value it
 /// follows, and a function that starts an expression and takes expressions, on the first of
 /// them, which is its subject. The options of such an entry are measured on each dtype.
-pub(super) fn has_a_subject(entry: &catalog::Entry) -> bool {
+pub fn has_a_subject(entry: &catalog::Entry) -> bool {
     is_method(entry) || subject_of(entry).is_some()
 }
 
@@ -776,7 +775,7 @@ pub(super) fn has_a_subject(entry: &catalog::Entry) -> bool {
 /// elements with the value they are given. A test that runs Polars on every class holds this list
 /// to the methods that need it: a method that is not here judges a list or an array as the class
 /// that stands for it does, and one that is here is measured on [`CORE_NESTED`] as well.
-pub(super) const SENSITIVE: [&str; 23] = [
+pub const SENSITIVE: [&str; 23] = [
     "Expr.add",
     "Expr.and_",
     "Expr.approx_quantile",
@@ -806,7 +805,7 @@ pub(super) const SENSITIVE: [&str; 23] = [
 /// whole number, a float, text, a `Boolean`, a `Date` and a `Datetime`. A method that
 /// [depends on the element dtype](SENSITIVE) is measured on them, and a call that follows another
 /// list or array is not judged.
-pub(super) const CORE_NESTED: [Representative; 9] = [
+pub const CORE_NESTED: [Representative; 9] = [
     Representative::List(Inner::Float64),
     Representative::List(Inner::Boolean),
     Representative::List(Inner::Date),
@@ -836,7 +835,7 @@ const MEASURED_AND_CORE: [Representative; 35] = {
 };
 
 /// The classes the tables hold lines for `entry` on, as the receiver and as an argument.
-pub(super) fn measured_classes(entry: &str) -> &'static [Representative] {
+pub fn measured_classes(entry: &str) -> &'static [Representative] {
     // `is_in` looks a value up in a list or an array of an element dtype that fits it, which each
     // class has its own of, so it is measured on every class beside the methods of lists.
     if is_of_nested_dtypes(entry) || entry == "Expr.is_in" {
@@ -854,7 +853,7 @@ pub(super) fn measured_classes(entry: &str) -> &'static [Representative] {
 /// An entry has lines for the classes it is measured on. A list or an array of another element
 /// dtype is read as the class that stands for it, [`Representative::sibling`], where the method
 /// does not tell them apart, and is not judged where it does.
-pub(super) fn read_as(entry: &str, class: Representative) -> Option<Representative> {
+pub fn read_as(entry: &str, class: Representative) -> Option<Representative> {
     if measured_classes(entry).contains(&class) {
         Some(class)
     } else if SENSITIVE.contains(&entry) {
@@ -866,7 +865,7 @@ pub(super) fn read_as(entry: &str, class: Representative) -> Option<Representati
 
 /// Whether the entry is a method of the `list` or the `arr` namespace, which the tables measure on
 /// every class: what it does depends on the element dtype.
-pub(super) fn is_of_nested_dtypes(entry: &str) -> bool {
+pub fn is_of_nested_dtypes(entry: &str) -> bool {
     entry.starts_with("Expr.list.") || entry.starts_with("Expr.arr.")
 }
 
@@ -874,7 +873,7 @@ pub(super) fn is_of_nested_dtypes(entry: &str) -> bool {
 ///
 /// A result that is the class read is the class asked: a list of text that a method gives back is
 /// a list of `Float64` where the list that was asked is one.
-pub(super) fn restored(
+pub fn restored(
     outcome: &Outcome,
     asked: &[Option<Representative>],
     read: &[Option<Representative>],
@@ -887,11 +886,11 @@ pub(super) fn restored(
                 && asked != read
             {
                 text = text
-                    .replace(&read.dtype().to_string(), &asked.dtype().to_string())
                     .replace(
-                        &dtype_name(&from_polars_dtype(&read.dtype())),
-                        &dtype_name(&from_polars_dtype(&asked.dtype())),
-                    );
+                        &diagnostic_dtype_name(*read),
+                        &diagnostic_dtype_name(*asked),
+                    )
+                    .replace(read.name(), asked.name());
             }
         }
         return Outcome::Refused(Reason {
@@ -930,7 +929,7 @@ pub(super) fn restored(
 
 /// What the dtype table says of a call, read for the classes it was asked of.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Looked {
+pub enum Looked {
     /// The tables do not judge a class of the call: nothing is said of it.
     NotJudged,
     /// The tables hold no line for the call.
@@ -943,7 +942,7 @@ impl Tables {
     /// What the dtype table says of `entry` with `parameter` given an argument of the class
     /// `argument`, on a receiver of the class `receiver`: the line of the class that stands for
     /// each where the tables hold none of its own, with a result written for the class asked.
-    pub(super) fn dtype(
+    pub fn dtype(
         &self,
         entry: &'static str,
         parameter: Option<&'static str>,
@@ -973,7 +972,7 @@ impl Tables {
 
 /// The first expression parameter of a function that starts an expression, which what the
 /// options of the function are measured on, if it has one.
-pub(super) fn subject_of(entry: &catalog::Entry) -> Option<&'static str> {
+pub fn subject_of(entry: &catalog::Entry) -> Option<&'static str> {
     (entry.applies() == Applies::Function)
         .then(|| {
             entry
@@ -984,3 +983,8 @@ pub(super) fn subject_of(entry: &catalog::Entry) -> Option<&'static str> {
         })
         .flatten()
 }
+
+/// The options that no line of the option table is measured for, because what Polars does with
+/// them is for the data to say: `gather` refuses a place past the end of what it follows, which
+/// a table of no rows has for every place, unless it is told to give a null there.
+pub const NOT_MEASURED: [(&str, &str); 1] = [("Expr.gather", "null_on_oob")];

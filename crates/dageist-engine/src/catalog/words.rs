@@ -579,7 +579,7 @@ impl Words {
     #[must_use]
     pub fn sign(&self, comparison: Comparison) -> Option<&str> {
         self.summary
-            .get(&comparison.phrase().word())
+            .get(&super::comparison_phrase(comparison).word())
             .map(String::as_str)
     }
 

@@ -2,17 +2,16 @@
 
 use std::time::Instant;
 
-use crate::EngineError;
-use crate::allowed::{
-    self, After, Candidate, Chosen, Context, Literal, Outer, Place, RefusalSource, Representative,
-    Rule, Shape, Slot, Typed, Unread,
+use crate::allowed::{self, After, Candidate, Chosen, Literal, Place, Slot, Typed, Unread};
+use crate::questions::InProcessEngine;
+use dageist_catalog::ValueType;
+use dageist_catalog::allowed::{Context, Outer, RefusalSource, Representative, Rule, Shape};
+use dageist_engine_contract::polars::{
+    DateReadError, DurationError, DurationUse, LiteralError, MomentDtype, PatternError,
+    PolarsQuestions, QueryError, QuestionContext, RangeCount, RangeError, RangeRequest,
 };
-use crate::catalog::{self, ValueType};
-use crate::document::{DocumentDtype, Dtype, LiteralValue, Scalar};
-use crate::questions::{
-    DateReadError, DurationError, DurationUse, InProcessEngine, LiteralError, MomentDtype,
-    PatternError, PolarsQuestions, QueryError, QuestionContext, RangeCount, RangeError,
-    RangeRequest, RequestContext,
+use dageist_engine_contract::{
+    DocumentDtype, Dtype, EngineError, LiteralValue, RequestContext, Scalar,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -174,7 +173,7 @@ fn engine_failure_reaches_a_queried_default_without_affecting_a_method_with_none
             shape: Shape::Many,
         },
     );
-    let shift = catalog::entry("Expr.shift").unwrap();
+    let shift = dageist_catalog::entry("Expr.shift").unwrap();
     let default = allowed::default_argument(shift, &place, normal)
         .unwrap()
         .unwrap();
@@ -182,7 +181,7 @@ fn engine_failure_reaches_a_queried_default_without_affecting_a_method_with_none
     assert_eq!(default.literal(), &Literal::Integer(1));
     assert_failed(allowed::default_argument(shift, &place, failure));
 
-    let is_null = catalog::entry("Expr.is_null").unwrap();
+    let is_null = dageist_catalog::entry("Expr.is_null").unwrap();
     assert!(
         allowed::default_argument(is_null, &place, failure)
             .unwrap()
@@ -230,7 +229,7 @@ fn offers_keep_pattern_and_duration_refusals_separate_from_engine_failure() {
             },
         )
     };
-    let pattern = catalog::entry("Expr.str.extract_groups").unwrap();
+    let pattern = dageist_catalog::entry("Expr.str.extract_groups").unwrap();
     let text = after(Representative::String);
     let groups = [("pattern", "(?<named>a)(b)")];
     let chosen_groups = Chosen::default().with_patterns(&groups);
@@ -262,7 +261,7 @@ fn offers_keep_pattern_and_duration_refusals_separate_from_engine_failure() {
         QuestionContext::new(&failing, &request),
     ));
 
-    let offset = catalog::entry("Expr.dt.offset_by").unwrap();
+    let offset = dageist_catalog::entry("Expr.dt.offset_by").unwrap();
     let moment = after(Representative::Datetime);
     let invalid = [("by", "1x", DurationUse::Offset)];
     let chosen_invalid = Chosen::default().with_durations(&invalid);

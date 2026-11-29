@@ -9,17 +9,15 @@
 //! report says it must be given.
 
 use crate::allowed::{self, Place as OfferPlace};
-use crate::catalog::{
-    self, BuildError, Entry, Kind, Parameter, ParameterDefault, Setting, Shape, StepFrame,
-    StepStart,
-};
-use crate::questions::QuestionContext;
+use crate::catalog::{self, BuildError, Setting, StepFrame, StepStart};
+use dageist_catalog::{Entry, Kind, Parameter, ParameterDefault, Shape};
+use dageist_engine_contract::polars::QuestionContext;
 
-use super::super::dtype::DocumentDtype;
 use super::super::error::{Cause, Refusal, Segment};
 use super::super::model::{Call, Expression, Start, Value, function};
 use super::error::EditProblem;
 use super::path::{Fault, with_given};
+use dageist_engine_contract::DocumentDtype;
 
 /// What `kind` takes of an expression, for a setting that stands for one.
 const ANY_EXPRESSION: Kind = Kind::Expression(&[]);
@@ -344,8 +342,8 @@ pub(super) fn link_call(
         else {
             continue;
         };
-        if let Some(value) =
-            parameter_value(&parameter.start_setting(), parameter).map_err(Fault::refused)?
+        if let Some(value) = parameter_value(&catalog::start_setting(parameter), parameter)
+            .map_err(Fault::refused)?
         {
             given.push((name, value));
         }
@@ -425,7 +423,7 @@ pub(super) fn option_start(call: &Call, parameter: &'static Parameter) -> Result
             };
         }
     }
-    parameter_value(&parameter.start_setting(), parameter)
+    parameter_value(&catalog::start_setting(parameter), parameter)
         .map_err(Fault::refused)?
         .ok_or_else(|| needs_value(parameter))
 }
@@ -451,7 +449,7 @@ fn at_parameter(parameter: &Parameter, problem: EditProblem) -> Fault {
 /// of a parameter that holds one for each item of another. `None` where the
 /// default is not a value a document holds.
 pub(super) fn default_value(parameter: &Parameter) -> Option<Value> {
-    use catalog::DefaultValue;
+    use dageist_catalog::DefaultValue;
     Some(match (parameter.kind(), parameter.default().value()) {
         (Kind::Flag, DefaultValue::Flag(flag)) => Value::Flag(Some(flag)),
         (Kind::Flag, DefaultValue::Unset) => Value::Flag(None),

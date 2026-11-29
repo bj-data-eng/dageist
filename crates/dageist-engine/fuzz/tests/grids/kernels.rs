@@ -15,8 +15,8 @@
 
 use std::sync::LazyLock;
 
-use dageist_engine::allowed::Representative;
-use dageist_engine::catalog::{self, Applies, Entry};
+use dageist_catalog::allowed::Representative;
+use dageist_catalog::{Applies, Entry};
 use dageist_engine_fuzz::axes::{self, Param};
 use dageist_engine_fuzz::doc::{
     call, chain, column, column_then, dtype, many, named, text, then, whole,
@@ -548,7 +548,7 @@ fn given_case(point: &Given) -> Result<Case, String> {
     for parameter in method.entry.parameters() {
         let value = if parameter.name() == method.name() {
             let value = given_operand(argument, false)?;
-            if parameter.shape() == catalog::Shape::Many {
+            if parameter.shape() == dageist_catalog::Shape::Many {
                 many(vec![value])
             } else {
                 value

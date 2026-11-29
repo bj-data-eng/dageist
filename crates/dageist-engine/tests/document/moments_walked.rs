@@ -2,10 +2,8 @@
 //! (`Int64`), which asks the tables what each of these functions may be given and what each
 //! gives. The expected dtypes are what Python Polars documents, and the reasons are Polars'.
 
-use dageist_engine::allowed::{
-    After, Context, Ending, Outer, Place as OfferPlace, RefusalSource, Representative, Rule, Shape,
-    Stage,
-};
+use dageist_catalog::allowed::{Context, Outer, RefusalSource, Representative, Rule, Shape, Stage};
+use dageist_engine::allowed::{After, Ending, Place as OfferPlace};
 use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{Document, Inputs, Segment, Walk, WalkedExpression};
 use polars::prelude::{DataFrame, IntoLazy, df};

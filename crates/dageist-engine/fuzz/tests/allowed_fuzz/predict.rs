@@ -3,7 +3,7 @@
 //! The engine's own walk ([`Step::walk`]) does it: it follows the document as
 //! running it does, asks [`allowed::offer`] of every call at the place the
 //! chain has come to, asks whether every expression a position holds may end
-//! there, and asks [`allowed::options`] of the options a step is given. This
+//! there, and asks [`dageist_catalog::allowed::options`] of the options a step is given. This
 //! reads its answer as a verdict on the case: allowed when nothing is refused.
 //!
 //! The tables are measured, so what they cannot say is not guessed: a chain
@@ -11,7 +11,7 @@
 //! there on, and a case that is only undetermined is compared for what was
 //! predicted before that.
 
-use dageist_engine::allowed::{self, RefusalSource, Representative};
+use dageist_catalog::allowed::{RefusalSource, Representative};
 use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{Place, Walk, WalkRefusal, WalkedExpression};
 use dageist_engine_fuzz::with_engine;
@@ -42,7 +42,7 @@ pub struct Refused {
     pub place: Place,
     /// The stage at which Polars refused it, as the tables recorded it, when
     /// Polars did.
-    pub stage: Option<allowed::Stage>,
+    pub stage: Option<dageist_catalog::allowed::Stage>,
     pub reason: String,
     /// Whether the call was refused without the dtype of an argument being known:
     /// it is refused for every dtype that argument might have, and the reason is

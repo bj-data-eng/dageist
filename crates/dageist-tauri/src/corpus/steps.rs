@@ -1,8 +1,9 @@
 //! The documents of steps: each step the catalogue has, as the editor adds it and with what it
 //! needs, and each parameter of it given.
 
-use dageist_engine::allowed::Outer;
-use dageist_engine::catalog::{Applies, EntryKind, StepFrame};
+use dageist_catalog::allowed::Outer;
+use dageist_catalog::{Applies, EntryKind};
+use dageist_engine::catalog::StepFrame;
 use dageist_engine::document::{Document, Place, Segment};
 
 use super::Case;
@@ -12,7 +13,7 @@ use super::source::{ON_COLUMNS, OTHER, column_of};
 
 /// The columns a new step is given to start from, and the tables it can bring in.
 fn frame_columns() -> Vec<String> {
-    use dageist_engine::allowed::Representative::{Boolean, Int64, String};
+    use dageist_catalog::allowed::Representative::{Boolean, Int64, String};
     [Int64, String, Boolean].map(column_of).to_vec()
 }
 
@@ -43,7 +44,7 @@ pub(super) fn step_place(document: &Document) -> Place {
 /// each parameter the engine offers given, on its own.
 pub(super) fn step_cases() -> Vec<Case> {
     let mut cases = Vec::new();
-    for entry in dageist_engine::catalog::entries() {
+    for entry in dageist_catalog::entries() {
         if entry.applies() != Applies::Frame {
             continue;
         }
@@ -93,7 +94,7 @@ pub(super) fn step_cases() -> Vec<Case> {
 /// it needs, and with each parameter the engine offers given, on its own.
 fn group_call_cases() -> Vec<Case> {
     let mut cases = Vec::new();
-    for entry in dageist_engine::catalog::entries() {
+    for entry in dageist_catalog::entries() {
         if entry.applies() != Applies::Grouped {
             continue;
         }

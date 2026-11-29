@@ -4,12 +4,12 @@
 
 use std::collections::BTreeSet;
 
-use crate::catalog::{
+use crate::{
     Applies, Family, Kind, Parameter, ParameterDefault, Reason, Shape, Variadic, entries, entry,
     left_out,
 };
 
-const INVENTORY: &str = include_str!("../../../../../api/polars/python.txt");
+const INVENTORY: &str = include_str!("../../../../api/polars/python.txt");
 
 /// One line of the inventory: an item and its signature.
 pub(super) struct Item {

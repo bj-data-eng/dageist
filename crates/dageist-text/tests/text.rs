@@ -4,14 +4,17 @@
 //! The expected texts are written by hand from the form the crate documents; the expected
 //! documents are made by the engine's edits, as the step editor makes them, not by the reader.
 
+use dageist_catalog::Reason;
 use dageist_engine::WorkingRows;
 use dageist_engine::allowed::Literal;
-use dageist_engine::catalog::{Reason, StepFrame};
+use dageist_engine::catalog::StepFrame;
 use dageist_engine::document::{
     Cause, Document, EngineContext, Expression, Inputs, Outcome, Place, Segment, Start, StepId,
     Value,
 };
-use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
+use dageist_engine::questions::InProcessEngine;
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QuestionContext;
 use dageist_text::{Problem, read, write};
 use polars::prelude::{DataFrame, NamedFrom, Series};
 

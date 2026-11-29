@@ -5,19 +5,17 @@ use super::local::offer;
 
 use polars::prelude::{DataType, Expr, FillNullStrategy, JoinType, LazyFrame, col};
 
-use crate::allowed::dtype::{Inner, Representative, dtype_name};
-use crate::allowed::offers::RefusalSource;
-use crate::allowed::{
-    After, Chosen, Context, Ending, Outer, Place, Shape, Stage, Verdict, options,
-};
-use crate::catalog;
+use crate::allowed::{After, Chosen, Ending, Place, Verdict};
 use crate::document::polars_types::from_polars_dtype;
+use dageist_catalog::allowed::RefusalSource;
+use dageist_catalog::allowed::{Context, Outer, Shape, Stage, options};
+use dageist_catalog::allowed::{Inner, Representative, dtype_name};
 
 use super::oracle::{Seen, selected};
 use super::sample::Frames;
 
-fn entry(id: &str) -> &'static catalog::Entry {
-    catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
+fn entry(id: &str) -> &'static dageist_catalog::Entry {
+    dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
 }
 
 fn at(context: Context, dtype: Representative, shape: Shape) -> Place {

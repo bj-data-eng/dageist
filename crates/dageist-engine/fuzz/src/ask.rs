@@ -17,16 +17,18 @@
 //! Polars' answer: the callers run these under `catch_unwind`. A panic on a thread of Polars' own
 //! does not reach it.
 
-use dageist_engine::allowed::{self, Context, Position, Representative};
+use dageist_catalog::allowed::{Context, Position, Representative};
+use dageist_catalog::{DefaultValue, EntryKind, Kind};
+use dageist_engine::allowed::{self};
 use dageist_engine::catalog::{
-    Argument, Arguments, Build, BuildError, Conditional, DefaultValue, DurationUse, EntryKind,
-    Kind, any_moment, builder, check_duration,
+    Argument, Arguments, Build, BuildError, Conditional, any_moment, builder, check_duration,
 };
 use dageist_engine::document::polars_types::{from_polars_dtype, try_to_polars_dtype};
 use dageist_engine::document::{
     Call, Expression, Place, Segment, Start, Step, Value, WalkedExpression,
 };
 use dageist_engine::questions::check_pattern;
+use dageist_engine_contract::polars::DurationUse;
 use polars::prelude::{
     DataFrame, DataType, Engine, Expr, IdxSize, IntoLazy, LazyFrame, PolarsError, SchemaRef,
 };
@@ -77,7 +79,7 @@ impl Said {
         let neutral = from_polars_dtype(dtype);
         Self::Dtype(
             dtype.clone(),
-            allowed::dtype_name(&neutral),
+            dageist_catalog::allowed::dtype_name(&neutral),
             Representative::of(&neutral),
         )
     }
@@ -229,8 +231,10 @@ pub fn class_at_start(
 #[must_use]
 pub fn claimed_class(place: Option<allowed::Place>, by_group: bool) -> Option<Representative> {
     match place?.after() {
-        allowed::After::Value { dtype, shape } if by_group && shape != allowed::Shape::One => {
-            allowed::Inner::of_class(dtype).map(Representative::List)
+        allowed::After::Value { dtype, shape }
+            if by_group && shape != dageist_catalog::allowed::Shape::One =>
+        {
+            dageist_catalog::allowed::Inner::of_class(dtype).map(Representative::List)
         }
         allowed::After::Value { dtype, .. } => Some(dtype),
         _ => None,
@@ -250,7 +254,7 @@ pub fn claimed_classes(
     let by_group = expression.context().is_some_and(|context| {
         matches!(
             context.outer(),
-            allowed::Outer::Aggregate | allowed::Outer::Having
+            dageist_catalog::allowed::Outer::Aggregate | dageist_catalog::allowed::Outer::Having
         )
     });
     let followed = places
@@ -497,7 +501,7 @@ impl<'a> Asking<'a> {
         let Some(context) = Context::from_positions(&self.positions) else {
             return Ok(());
         };
-        match allowed::rule_forbids(call.entry(), context) {
+        match dageist_catalog::allowed::rule_forbids(call.entry(), context) {
             Ok(()) => Ok(()),
             Err(refusal) => self.refused(refusal),
         }
@@ -741,7 +745,10 @@ impl<'a> Asking<'a> {
     fn traced(&self, state: &Built, from_element: bool) -> Option<Said> {
         let in_a_group = matches!(
             Context::from_positions(&self.positions).map(|context| context.outer()),
-            Some(allowed::Outer::Aggregate | allowed::Outer::Having)
+            Some(
+                dageist_catalog::allowed::Outer::Aggregate
+                    | dageist_catalog::allowed::Outer::Having
+            )
         );
         let (Some(keys), Some(probe), true, false) =
             (&self.grouping, &self.probe, in_a_group, from_element)

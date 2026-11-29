@@ -15,10 +15,8 @@ use polars::prelude::{
     concat_list, lit,
 };
 
-use crate::catalog::{
-    Applies, Argument, Arguments, Build, Dtypes, Entry, Kind, Role, Shape, ValueType, Variadic,
-    entries,
-};
+use crate::catalog::{Argument, Arguments, Build};
+use dageist_catalog::{Applies, Dtypes, Entry, Kind, Role, Shape, ValueType, Variadic, entries};
 
 use super::build::{builder_for, expression_arg, many, sample};
 
@@ -362,7 +360,7 @@ fn the_dtypes_a_method_claims_are_those_the_documentation_names() {
     // The three examples of the review of the first part, by name: `dt.date` takes a Date and
     // `dt.time` a Time, which pass through unchanged, and `cum_max` takes text and booleans.
     let resolves = |id: &str, column: &str| {
-        let entry = crate::catalog::entry(id).expect("an entry");
+        let entry = dageist_catalog::entry(id).expect("an entry");
         polars_resolves(built(entry, column, column))
     };
     assert_eq!(resolves("Expr.dt.date", "d").unwrap(), DataType::Date);

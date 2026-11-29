@@ -16,7 +16,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use dageist::{Problem, Session, Workings};
-use dageist_engine::{Engine, EngineError};
+use dageist_engine::Engine;
+use dageist_engine_contract::EngineError;
 use dageist_graph::{
     Body, Edit, File, Fit, Format, Frame, InputKind, InputName, Kind, Name, NodeId, Parameter,
     ParameterName, Place, Reference, Size, Slot,

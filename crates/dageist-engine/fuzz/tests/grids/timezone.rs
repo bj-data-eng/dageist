@@ -1,6 +1,6 @@
 //! The pinned Polars timezone parser is the oracle for spelling, refusals and bypass.
 
-use dageist_engine::catalog::{TimeZonePolicy, resolve_time_zone, time_zone_policy};
+use dageist_engine_contract::{TimeZonePolicy, resolve_time_zone, time_zone_policy};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Kind, Outcome};
 use polars::prelude::{PlSmallStr, TimeZone};
 

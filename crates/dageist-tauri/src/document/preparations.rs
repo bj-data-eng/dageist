@@ -12,7 +12,7 @@ use dageist_engine::Engine;
 use dageist_engine::document::EngineContext;
 #[cfg(test)]
 use dageist_engine::questions::InProcessEngine;
-use dageist_engine::questions::RequestContext;
+use dageist_engine_contract::RequestContext;
 use dageist_graph::NodeId;
 
 use super::preparation_queue::{

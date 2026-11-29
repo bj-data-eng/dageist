@@ -2,8 +2,8 @@
 //! refused where a step holds it, by the rule the list names for it, and the refusal gives the
 //! Polars issue that deprecates it, so the reason is recorded where the step is refused.
 
-use dageist_engine::allowed::{RefusalSource, Rule};
-use dageist_engine::catalog::{self, OmittedForm, omitted_forms};
+use dageist_catalog::allowed::{RefusalSource, Rule};
+use dageist_catalog::{OmittedForm, omitted_forms};
 use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{Document, Inputs, Walk};
 use polars::prelude::*;
@@ -56,7 +56,7 @@ fn each_omitted_form_is_of_a_parameter_of_an_entry_the_catalogue_has_and_is_list
     let forms = omitted_forms();
     assert!(!forms.is_empty(), "the list holds the form of is_in");
     for form in forms {
-        let entry = catalog::entry(form.entry())
+        let entry = dageist_catalog::entry(form.entry())
             .unwrap_or_else(|| panic!("{} is no entry of the catalogue", form.entry()));
         assert!(
             entry

@@ -11,7 +11,7 @@ use dageist_engine::Frame;
 use dageist_engine::document::polars_types::from_polars_schema;
 use std::path::PathBuf;
 
-use dageist_engine::catalog::Laziness;
+use dageist_catalog::Laziness;
 use dageist_engine::document::{
     ColumnDescription, Document, ExpressionDtypes, Inputs, ListOrigin, Outcome, Report, Resolution,
     Segment, StepId, StepReport,
@@ -46,7 +46,7 @@ fn corpus(name: &str) -> PathBuf {
 /// The table in the corpus's Parquet file `name`, read through the engine, which sets Polars up
 /// as the release does before it reads.
 fn table(name: &str) -> DataFrame {
-    dageist_engine::Frame::scan(&corpus(name), dageist_engine::FileFormat::Parquet)
+    dageist_engine::Frame::scan(&corpus(name), dageist_engine_contract::FileFormat::Parquet)
         .expect("a table of the corpus")
         .working(1_000)
         .expect("its rows")

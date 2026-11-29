@@ -5,39 +5,8 @@
 //! built and needs its groups to name the fields of the struct it gives. Most text methods refuse
 //! the same invalid patterns when they run. `contains` can skip compilation for a chain of literals.
 
-use std::fmt;
-
-use polars::prelude::{
-    DataFrame, DataType, Field, IntoLazy, PlSmallStr, PolarsError, Schema, col, lit,
-};
-
-/// Why a text is no pattern, in the words Polars gives.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PatternError {
-    reason: String,
-}
-
-impl PatternError {
-    /// What Polars says of the text: where the regular expression goes wrong and how.
-    #[must_use]
-    pub fn reason(&self) -> &str {
-        &self.reason
-    }
-
-    fn of(error: &PolarsError) -> Self {
-        Self {
-            reason: error.to_string(),
-        }
-    }
-}
-
-impl fmt::Display for PatternError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.reason)
-    }
-}
-
-impl std::error::Error for PatternError {}
+use dageist_engine_contract::polars::PatternError;
+use polars::prelude::{DataFrame, DataType, Field, IntoLazy, PlSmallStr, Schema, col, lit};
 
 /// Whether `text` is a regular expression Polars can compile.
 ///
@@ -49,7 +18,7 @@ pub fn check_pattern(text: &str) -> Result<(), PatternError> {
         .str()
         .extract_groups(text)
         .map(drop)
-        .map_err(|error| PatternError::of(&error))
+        .map_err(|error| PatternError::new(error.to_string()))
 }
 
 /// The capture names in the order Polars gives them, with numbers for unnamed groups.
@@ -66,17 +35,18 @@ pub fn pattern_groups(text: &str) -> Result<Vec<String>, PatternError> {
         .select([col(name)
             .str()
             .extract_groups(text)
-            .map_err(|error| PatternError::of(&error))?]);
+            .map_err(|error| PatternError::new(error.to_string()))?]);
     let schema = frame
         .collect_schema()
-        .map_err(|error| PatternError::of(&error))?;
-    let dtype = schema.iter_values().next().ok_or_else(|| PatternError {
-        reason: "Polars gave no column for the pattern".to_owned(),
-    })?;
+        .map_err(|error| PatternError::new(error.to_string()))?;
+    let dtype = schema
+        .iter_values()
+        .next()
+        .ok_or_else(|| PatternError::new("Polars gave no column for the pattern".to_owned()))?;
     let DataType::Struct(fields) = dtype else {
-        return Err(PatternError {
-            reason: "Polars gave no struct for the pattern".to_owned(),
-        });
+        return Err(PatternError::new(
+            "Polars gave no struct for the pattern".to_owned(),
+        ));
     };
     Ok(fields
         .iter()

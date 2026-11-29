@@ -32,41 +32,25 @@
 //! [`read_typed`] answers what a text typed into a slot is: a number, a date, a
 //! duration or text, as the engine reads it, with the dtype Polars gives it.
 
-mod adapt;
 mod candidates;
-mod context;
-mod count;
-mod dtype;
 mod fields;
+mod fixture;
 mod literal;
 mod offers;
-mod rules;
-mod table;
 #[cfg(test)]
 mod tests;
 mod typed;
 
-pub(crate) use adapt::{
-    Loose, Receiver, adapted_dtype, adapts_numbers_only, broadcasts, could_be_taken_by_a_number,
-    is_count, is_left_unresolved, is_refused_as_a_count, is_required, keeps_its_dtype,
-    operand_adapts, receiver_beside,
-};
 pub use candidates::{
     ArgumentSlot, Candidate, DefaultArgument, Fit, OptionOffer, OptionWord, Slot, default_argument,
     fit, left_out_at_start, option_offers, slots_at_start,
 };
-pub use context::{Context, Nested, Outer, Position};
-pub use count::Count;
-pub use dtype::{Inner, Representative, ResultDtype, dtype_name};
-pub use fields::{Field, Fields, Input, RepeatedName};
-pub use literal::Literal;
-pub use offers::{
-    After, Allowance, Chosen, ConditionState, Ending, Offer, Place, Refusal, RefusalSource,
-    Unknown, Verdict, argument_dtypes, offer, offer_input, offers, options,
-    refuse_a_call_the_tables_refuse_after_lists, refuse_a_count_that_may_not_end,
-    refuse_a_receiver_not_judged, refuse_an_argument_not_judged, rule_forbids,
-    rule_forbids_a_folded_function_in_a_join_key, rule_forbids_a_grouped_name_given_twice,
-    rule_forbids_a_key_known_not_elementwise, rule_forbids_a_key_that_takes_some_values_in_order,
+pub(crate) use dageist_catalog::allowed::refusal_of_a_connected_list;
+pub(crate) use dageist_catalog::allowed::{
+    Count, Inner, Refusal, ResultDtype, options, refuse_a_receiver_not_judged,
+    refuse_an_argument_not_judged, rule_forbids, rule_forbids_a_folded_function_in_a_join_key,
+    rule_forbids_a_grouped_name_given_twice, rule_forbids_a_key_known_not_elementwise,
+    rule_forbids_a_key_that_takes_some_values_in_order,
     rule_forbids_a_literal_beside_values_in_a_group, rule_forbids_a_name_written_twice,
     rule_forbids_a_parameter_given_more_than_one_value, rule_forbids_a_range_that_cannot_be_made,
     rule_forbids_a_receiver, rule_forbids_a_repeated_pair_of_key_names,
@@ -74,10 +58,20 @@ pub use offers::{
     rule_forbids_arrays_of_other_widths, rule_forbids_replacement_values_of_other_numbers,
     rule_forbids_values_of_other_counts,
 };
-pub(crate) use offers::{
-    refusal_of_a_connected_list, refused_as_ambiguous, refused_for_every_number,
-    refused_for_every_receiver_number, same_for_any_number,
+pub(crate) use dageist_catalog::allowed::{
+    Loose, Receiver, adapted_dtype, adapts_numbers_only, broadcasts, could_be_taken_by_a_number,
+    is_count, is_left_unresolved, is_refused_as_a_count, is_required, keeps_its_dtype,
+    operand_adapts, receiver_beside,
 };
-pub use rules::Rule;
-pub use table::{Outcome, Produces, Reason, Shape, Stage};
+pub use fields::{Field, Fields, Input, RepeatedName};
+pub use fixture::polars_example_dtype;
+pub use literal::Literal;
+pub use offers::{
+    After, Allowance, Chosen, ConditionState, Ending, Offer, Place, Unknown, Verdict, offer,
+    offer_input, offers, refuse_a_call_the_tables_refuse_after_lists,
+};
+pub(crate) use offers::{
+    refused_as_ambiguous, refused_for_every_number, refused_for_every_receiver_number,
+    same_for_any_number,
+};
 pub use typed::{LARGEST_WHOLE_NUMBER, Read, Typed, Unread, read_typed};

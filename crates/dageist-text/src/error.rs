@@ -2,8 +2,9 @@
 
 use std::fmt;
 
-use dageist_engine::catalog::Reason;
-use dageist_engine::document::{DtypeError, Place, Refusal};
+use dageist_catalog::Reason;
+use dageist_engine::document::{Place, Refusal};
+use dageist_engine_contract::DtypeError;
 use dageist_syntax::{Span, SyntaxProblem};
 
 /// A text that was not read as a document: where, and why.

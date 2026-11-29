@@ -1,7 +1,7 @@
 //! Dtypes as a document spells them: Python Polars' own text for each.
 
 use dageist_engine::document::polars_types::{from_polars_dtype, try_to_polars_dtype};
-use dageist_engine::document::{DocumentDtype, DtypeError};
+use dageist_engine_contract::{DocumentDtype, DtypeError};
 use polars::prelude::*;
 
 #[path = "../support/mod.rs"]
@@ -133,7 +133,7 @@ fn an_unknown_time_zone_is_refused_with_polars_reason() {
 
 #[test]
 fn authored_dtypes_retain_unchecked_timezones_with_bypass() {
-    use dageist_engine::document::{Dtype, TimeUnit as Unit};
+    use dageist_engine_contract::{Dtype, TimeUnit as Unit};
 
     process::in_fresh_process(
         "dtypes::authored_dtypes_retain_unchecked_timezones_with_bypass",

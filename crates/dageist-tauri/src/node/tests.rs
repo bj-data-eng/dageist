@@ -3,7 +3,8 @@
 //! sample's seven rows and its steps.
 
 use dageist_engine::document::EngineContext;
-use dageist_engine::questions::{InProcessEngine, RequestContext};
+use dageist_engine::questions::InProcessEngine;
+use dageist_engine_contract::RequestContext;
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, mock_builder, mock_context, noop_assets};

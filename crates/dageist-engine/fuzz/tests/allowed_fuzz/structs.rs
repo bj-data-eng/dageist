@@ -9,7 +9,9 @@
 //! A field is a name and a dtype: a scalar, a list of a scalar, or a struct of fields of its own.
 //! A column that is a struct and names no fields has the struct the tables measured.
 
-use dageist_engine::allowed::{Fields, Inner, Representative};
+use dageist_catalog::allowed::{Inner, Representative};
+use dageist_engine::allowed::Fields;
+use dageist_engine::allowed::polars_example_dtype;
 use dageist_engine::document::polars_types::from_polars_dtype;
 use polars::prelude::{DataType, Field as PolarsField};
 
@@ -28,8 +30,8 @@ impl Kind {
     /// The dtype Polars gives a column of this kind.
     pub fn dtype(&self) -> DataType {
         match self {
-            Self::Scalar(inner) => inner.class().dtype(),
-            Self::List(inner) => Representative::List(*inner).dtype(),
+            Self::Scalar(inner) => polars_example_dtype(inner.class()),
+            Self::List(inner) => polars_example_dtype(Representative::List(*inner)),
             Self::Struct(fields) => fields.dtype(),
         }
     }

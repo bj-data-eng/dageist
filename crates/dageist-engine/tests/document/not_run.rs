@@ -9,7 +9,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use dageist_engine::allowed::RefusalSource;
+use dageist_catalog::allowed::RefusalSource;
 use dageist_engine::document::{
     Document, Inputs, Outcome, RowsError, RunCause, StepId, StepRows, WalkRefusal,
 };

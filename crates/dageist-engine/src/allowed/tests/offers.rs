@@ -8,21 +8,20 @@ use polars::prelude::{
 };
 use std::sync::Arc;
 
-use crate::allowed::dtype::ResultDtype;
-use crate::allowed::offers::RefusalSource;
-use crate::allowed::{
-    After, Chosen, ConditionState, Context, Ending, Nested, Outer, Place, Position, Representative,
-    Rule, Shape, Stage, Unknown, Verdict, options, rule_forbids_a_key_known_not_elementwise,
-    rule_forbids_a_repeated_pair_of_key_names,
-};
-use crate::catalog;
+use crate::allowed::{After, Chosen, ConditionState, Ending, Place, Unknown, Verdict};
 use crate::document::polars_types::from_polars_dtype;
+use dageist_catalog::allowed::RefusalSource;
+use dageist_catalog::allowed::ResultDtype;
+use dageist_catalog::allowed::{
+    Context, Nested, Outer, Position, Representative, Rule, Shape, Stage, options,
+    rule_forbids_a_key_known_not_elementwise, rule_forbids_a_repeated_pair_of_key_names,
+};
 
 use super::oracle::{Seen, see, selected};
 use super::sample::Frames;
 
-fn entry(id: &str) -> &'static catalog::Entry {
-    catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
+fn entry(id: &str) -> &'static dageist_catalog::Entry {
+    dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
 }
 
 fn after(dtype: Representative) -> After {

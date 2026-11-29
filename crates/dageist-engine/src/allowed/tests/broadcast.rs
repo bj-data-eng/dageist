@@ -5,14 +5,18 @@
 //! many. The catalogue holds that for each parameter, apart from how a number typed without a
 //! dtype adapts, and the walk reads it: a method added without saying so is found here.
 
+use crate::allowed::polars_example_dtype;
+
 use super::local::offer;
 
 use polars::prelude::{DataFrame, DataType, IntoLazy, NamedFrom, Series};
 
-use crate::allowed::dtype::Representative;
-use crate::allowed::table::Shape;
-use crate::allowed::{After, Chosen, Context, Outer, Place};
-use crate::catalog::{self, Applies, Argument, Entry, Kind, Shape as ParameterShape};
+use crate::allowed::{After, Chosen, Place};
+use crate::catalog::Argument;
+use dageist_catalog::allowed::Representative;
+use dageist_catalog::allowed::table::Shape;
+use dageist_catalog::allowed::{Context, Outer};
+use dageist_catalog::{Applies, Entry, Kind, Shape as ParameterShape};
 
 use super::build::{
     column, entry, expression, expressions, integer, method, null_of, one_of, patterns,
@@ -26,7 +30,7 @@ use super::sample::Frames;
 /// a list, which a column of the dtype these measurements give is not, so the lists it is met row
 /// by row with are measured below.
 fn gives_a_count(entry: &Entry) -> bool {
-    catalog::Counting::of(entry, &[]).is_some() || entry.id().as_str() == "Expr.is_in"
+    dageist_catalog::Counting::of(entry, &[]).is_some() || entry.id().as_str() == "Expr.is_in"
 }
 
 /// A value of `dtype` that is one value: the number 1 where it can be, and a null where not.
@@ -52,12 +56,12 @@ fn arguments(
         }
         let value = if parameter.name() == name {
             if column_named.is_empty() {
-                literal_of(&operand.dtype())
+                literal_of(&polars_example_dtype(operand))
             } else {
                 column(column_named)
             }
         } else if parameter.is_needed() {
-            literal_of(&operand.dtype())
+            literal_of(&polars_example_dtype(operand))
         } else {
             continue;
         };
@@ -91,7 +95,7 @@ fn gives(
             if one_valued && aggregated {
                 column("a").first()
             } else if one_valued {
-                literal_of(&receiver.dtype())
+                literal_of(&polars_example_dtype(receiver))
             } else {
                 column("a")
             },
@@ -194,7 +198,7 @@ fn the_catalogue_says_for_each_expression_parameter_whether_polars_meets_a_recei
     let mut measured = 0;
     // The threads Polars runs on, which its pool says: a machine of one core has one as well.
     let one_thread = polars_core::runtime::THREAD_POOL.current_num_threads() == 1;
-    for entry in catalog::entries()
+    for entry in dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == Applies::Expression)
         // What a method that gives a count of values that the data or the arguments decide gives
@@ -248,7 +252,7 @@ fn a_method_given_a_literal_beside_a_column_receiver_gives_what_the_tables_say()
     // The other way round, a receiver of many and an operand of one value: what the method gives
     // is what the table of its dtypes says, so the widening of a receiver of one value is the only
     // thing the walk adds.
-    for entry in catalog::entries()
+    for entry in dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == Applies::Expression)
         .filter(|entry| !gives_a_count(entry))
@@ -353,15 +357,15 @@ fn the_parameters_of_a_method_that_gives_a_count_say_what_polars_does_with_one_v
                 .parameters()
                 .iter()
                 .find(|candidate| candidate.name() == parameter)
-                .is_some_and(catalog::Parameter::broadcasts),
+                .is_some_and(dageist_catalog::Parameter::broadcasts),
             "{id} {parameter} broadcasts"
         );
     }
     // The counts and the places a method takes are one value, which Polars does not meet a receiver
     // of one value with each of many for.
-    for method_entry in catalog::entries()
+    for method_entry in dageist_catalog::entries()
         .iter()
-        .filter(|candidate| catalog::Counting::of(candidate, &[]).is_some())
+        .filter(|candidate| dageist_catalog::Counting::of(candidate, &[]).is_some())
     {
         for parameter in method_entry
             .parameters()
@@ -384,6 +388,6 @@ fn parameter_name(id: &str, parameter: &str) -> &'static str {
         .parameters()
         .iter()
         .find(|candidate| candidate.name() == parameter)
-        .map(catalog::Parameter::name)
+        .map(dageist_catalog::Parameter::name)
         .expect("the entry has the parameter")
 }

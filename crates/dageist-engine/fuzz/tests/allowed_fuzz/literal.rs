@@ -8,8 +8,7 @@
 //! literal a column of its dtype, which this module makes: the case run again
 //! ([`super::limits`]), or the refused call alone ([`super::probe`]).
 
-use dageist_engine::allowed::Representative;
-use dageist_engine::catalog;
+use dageist_catalog::allowed::Representative;
 use dageist_engine::document::{Call, Expression, Place, Segment, Start, Value};
 
 use super::frames::stand_in_column;
@@ -198,7 +197,7 @@ pub fn call_with_columns(call: &Call, standing: &[&Expression], first: usize) ->
             ))
         })
         .collect::<Option<Vec<_>>>()?;
-    Call::new(catalog::entry(call.entry().id().as_str())?, given).ok()
+    Call::new(dageist_catalog::entry(call.entry().id().as_str())?, given).ok()
 }
 
 fn value_with_columns(value: &Value, standing: &[&Expression], first: usize) -> Option<Value> {
@@ -239,7 +238,7 @@ pub fn expression_with_columns(
     let (start, links) = match replaced {
         Some(at) => {
             let column = Call::new(
-                catalog::entry("polars.col")?,
+                dageist_catalog::entry("polars.col")?,
                 vec![("name", Value::Columns(vec![stand_in_column(first + at)]))],
             )
             .ok()?;
@@ -270,7 +269,7 @@ mod tests {
     use super::*;
 
     fn call(id: &str, given: Vec<(&str, Value)>) -> Call {
-        Call::new(catalog::entry(id).expect("an entry"), given).expect("a call")
+        Call::new(dageist_catalog::entry(id).expect("an entry"), given).expect("a call")
     }
 
     fn chain(start: Call, links: Vec<Call>) -> Expression {

@@ -1,7 +1,7 @@
 //! What the catalogue says of the parameters that take a pattern, and that the entries that
 //! hold them say it of the right ones.
 
-use crate::catalog::{Kind, ParameterDefault, entries, entry};
+use crate::{Kind, ParameterDefault, entries, entry};
 
 #[test]
 fn a_flag_that_makes_a_pattern_plain_text_is_a_flag_of_the_same_entry_with_a_default() {

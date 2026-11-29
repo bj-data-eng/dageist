@@ -7,10 +7,11 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::Instant;
 
-use dageist_engine::allowed::{
-    After, ConditionState, Context, Nested, Outer, Representative, Shape,
-};
-use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
+use dageist_catalog::allowed::{Context, Nested, Outer, Representative, Shape};
+use dageist_engine::allowed::{After, ConditionState};
+use dageist_engine::questions::InProcessEngine;
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QuestionContext;
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, mock_builder, mock_context, noop_assets};
@@ -168,7 +169,7 @@ fn what_follows_a_datetime_is_what_polars_allows_of_it_with_the_reason_for_the_r
                 .starts_with("LazyFrame."))
     );
     // Every entry that is no step is offered or refused, once.
-    let not_steps = dageist_engine::catalog::entries()
+    let not_steps = dageist_catalog::entries()
         .iter()
         .filter(|entry| !entry.applies().is_of_a_step())
         .count();

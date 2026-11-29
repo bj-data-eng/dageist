@@ -11,7 +11,7 @@ use std::fmt;
 use std::str::FromStr;
 
 use super::types::{Dtype, TimeUnit};
-use crate::catalog::{ResolvedTimeZone, resolve_time_zone, time_zone_policy};
+use crate::timezone::{ResolvedTimeZone, resolve_time_zone, time_zone_policy};
 
 /// How many `List` a dtype may nest, as in `List(List(Int64))`, which is two.
 /// A text with more is no dtype of the document.
@@ -299,5 +299,42 @@ fn zone_named(zone: &str, written: &str) -> Result<Option<ResolvedTimeZone>, Dty
             canonical: zone.into_name(),
         }),
         None => Err(DtypeError::Unknown(written.to_owned())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_document_subset_preserves_its_list_depth_limit_and_native_diagnostic() {
+        let at_limit = (0..32).fold(Dtype::Int64, |dtype, _| Dtype::List(Box::new(dtype)));
+        let document = DocumentDtype::new(at_limit.clone()).unwrap();
+        assert_eq!(document.as_dtype(), &at_limit);
+        let round_trip = document.to_string().parse::<DocumentDtype>().unwrap();
+        assert_eq!(round_trip.as_dtype(), &at_limit);
+        let extra = Dtype::List(Box::new(at_limit));
+        assert!(matches!(
+            DocumentDtype::new(extra),
+            Err(DtypeError::Unsupported(_))
+        ));
+        assert_eq!(
+            DocumentDtype::new(Dtype::Decimal(10, 2))
+                .unwrap_err()
+                .to_string(),
+            "decimal[10,2] is not a dtype of a document"
+        );
+    }
+
+    #[test]
+    fn document_timezone_requires_the_canonical_spelling() {
+        let canonical = "Datetime(time_unit='us', time_zone='UTC')";
+        let noncanonical = "Datetime(time_unit='us', time_zone='utc')";
+        let parsed = canonical.parse::<DocumentDtype>().unwrap();
+        assert_eq!(parsed.to_string(), canonical);
+        assert!(matches!(
+            noncanonical.parse::<DocumentDtype>(),
+            Err(DtypeError::ZoneNotCanonical { .. })
+        ));
     }
 }

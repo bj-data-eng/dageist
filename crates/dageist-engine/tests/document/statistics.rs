@@ -6,7 +6,7 @@
 //! what Python Polars documents for each method. The walk's part uses the table `a`, `b`, `f` and
 //! `k` of the other walk tests.
 
-use dageist_engine::allowed::{RefusalSource, Representative, Rule, Shape};
+use dageist_catalog::allowed::{RefusalSource, Representative, Rule, Shape};
 use dageist_engine::document::{Document, Outcome, StepId};
 use polars::prelude::DataType;
 use serde_json::{Value, json};

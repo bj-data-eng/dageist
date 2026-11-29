@@ -2,8 +2,9 @@
 //! A step that holds one is walked up to it, reported incomplete at the hole's
 //! place, and not built; the steps after it are not run.
 
+use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_engine::Frame;
-use dageist_engine::allowed::{After, Context, Outer, Place as OfferPlace, Representative, Shape};
+use dageist_engine::allowed::{After, Place as OfferPlace};
 use dageist_engine::document::{Document, Inputs, Outcome, ReadError, RowsError, Segment};
 use polars::prelude::*;
 use serde_json::{Value, json};

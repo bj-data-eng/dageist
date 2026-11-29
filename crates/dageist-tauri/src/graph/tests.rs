@@ -410,8 +410,8 @@ fn git(repository: &std::path::Path, arguments: &[&str]) -> String {
     String::from_utf8(output.stdout).expect("text")
 }
 
-fn interrupted_graph_work() -> dageist_engine::EngineError {
-    let request = dageist_engine::questions::RequestContext::local();
+fn interrupted_graph_work() -> dageist_engine_contract::EngineError {
+    let request = dageist_engine_contract::RequestContext::local();
     request.cancel();
     request.check().expect_err("cancelled")
 }

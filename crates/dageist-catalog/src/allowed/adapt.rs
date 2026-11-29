@@ -7,14 +7,13 @@
 //! with typed columns, so they say what a call gives only for an operand of a dtype,
 //! and this module says which dtype that is for such a number.
 
-use crate::catalog::{Entry, Role};
+use crate::{Entry, Parameter, Role};
 
 use super::dtype::Representative;
-use super::literal::Literal;
 
 /// A number typed without a dtype.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Loose(Number);
+pub struct Loose(Number);
 
 /// What a number typed without a dtype is, apart from its dtype.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -26,30 +25,32 @@ enum Number {
 }
 
 impl Loose {
-    /// The number a literal is, when it is one typed without a dtype. Every
-    /// reading of one is made here.
-    pub(crate) fn of(literal: &Literal) -> Option<Self> {
-        match literal {
-            Literal::Integer(value) => Some(Self(Number::Integer(*value))),
-            Literal::Float(_) => Some(Self(Number::Float)),
-            Literal::String(_) => None,
-        }
+    /// A whole number without an explicit dtype.
+    #[must_use]
+    pub const fn integer(value: i64) -> Self {
+        Self(Number::Integer(value))
+    }
+
+    /// A floating-point number without an explicit dtype.
+    #[must_use]
+    pub const fn float() -> Self {
+        Self(Number::Float)
     }
 
     /// Whether it is a whole number.
-    pub(crate) const fn is_whole(self) -> bool {
+    pub const fn is_whole(self) -> bool {
         matches!(self.0, Number::Integer(_))
     }
 
     /// Whether it is a whole number below zero.
-    pub(crate) const fn is_below_zero(self) -> bool {
+    pub const fn is_below_zero(self) -> bool {
         matches!(self.0, Number::Integer(value) if value < 0)
     }
 
     /// Whether the number fits `class`, as Polars adapts a number typed without a
     /// dtype to a column of it: a whole number to a whole number type it fits, and to
     /// a float, and a number with a fraction to a float.
-    pub(crate) fn fits(self, class: Representative) -> bool {
+    pub fn fits(self, class: Representative) -> bool {
         match self.0 {
             Number::Integer(value) => integer_fits(value, class),
             Number::Float => is_float(class),
@@ -63,7 +64,7 @@ impl Loose {
     /// does not fit it, to a dtype that depends on the number, and a number beside
     /// what is no number is no number of that dtype, so there the dtype is not
     /// known.
-    pub(crate) fn beside(self, other: Representative) -> Option<Representative> {
+    pub fn beside(self, other: Representative) -> Option<Representative> {
         if self.fits(other) {
             return Some(other);
         }
@@ -78,7 +79,7 @@ impl Loose {
     /// numbers, which Polars cuts to a whole number, that class too. A whole number the class
     /// cannot hold is refused when rows run, where an operand's would widen the dtype, so the
     /// tables cannot say what it gives, and neither can they beside what is no number.
-    pub(crate) fn cut_to(self, other: Representative) -> Option<Representative> {
+    pub fn cut_to(self, other: Representative) -> Option<Representative> {
         let cut = matches!(self.0, Number::Float) && is_integer(other);
         (self.fits(other) || cut).then_some(other)
     }
@@ -129,7 +130,7 @@ const fn is_integer(class: Representative) -> bool {
 
 /// Whether a number typed without a dtype could be a column of this class: a whole number
 /// or float dtype, or a `Decimal`, which it adapts to.
-pub(crate) const fn could_be_taken_by_a_number(class: Representative) -> bool {
+pub const fn could_be_taken_by_a_number(class: Representative) -> bool {
     is_integer(class) || is_float(class) || matches!(class, Representative::Decimal)
 }
 
@@ -140,40 +141,40 @@ fn role(entry: &Entry, name: &str) -> Option<Role> {
         .parameters()
         .iter()
         .find(|parameter| parameter.name() == name)
-        .map(crate::catalog::Parameter::role)
+        .map(Parameter::role)
 }
 
 /// Whether a number typed without a dtype that is the parameter `name` of `entry` adapts only to
 /// the dtype of a number that the method follows: beside another dtype Polars refuses it as
 /// ambiguous, which the tables, measured with numbers of a dtype, do not say.
-pub(crate) fn adapts_numbers_only(entry: &Entry, name: &str) -> bool {
+pub fn adapts_numbers_only(entry: &Entry, name: &str) -> bool {
     entry
         .parameters()
         .iter()
         .find(|parameter| parameter.name() == name)
-        .is_some_and(crate::catalog::Parameter::adapts_numbers_only)
+        .is_some_and(Parameter::adapts_numbers_only)
 }
 
 /// Whether Polars meets a receiver of one value with each of the many values of the parameter
 /// `name` of `entry`, so that the call gives as many: a fact about the method, whatever the role
 /// of the parameter says of how a number typed without a dtype adapts.
-pub(crate) fn broadcasts(entry: &Entry, name: &str) -> bool {
+pub fn broadcasts(entry: &Entry, name: &str) -> bool {
     entry
         .parameters()
         .iter()
         .find(|parameter| parameter.name() == name)
-        .is_some_and(crate::catalog::Parameter::broadcasts)
+        .is_some_and(Parameter::broadcasts)
 }
 
 /// Whether the parameter `name` of `entry` counts or indexes, which a whole
 /// number is the dtype of whatever it adapts to: `shift`'s rows.
-pub(crate) fn is_count(entry: &Entry, name: &str) -> bool {
+pub fn is_count(entry: &Entry, name: &str) -> bool {
     role(entry, name).is_some_and(Role::is_a_count)
 }
 
 /// Whether a number typed without a dtype that is the parameter `name` of `entry` keeps the dtype
 /// it has alone, whatever the method follows: a share is read as the number it is.
-pub(crate) fn keeps_its_dtype(entry: &Entry, name: &str) -> bool {
+pub fn keeps_its_dtype(entry: &Entry, name: &str) -> bool {
     role(entry, name) == Some(Role::Share)
 }
 
@@ -181,7 +182,7 @@ pub(crate) fn keeps_its_dtype(entry: &Entry, name: &str) -> bool {
 /// `entry`, is a count that Polars refuses: a length is converted to an unsigned whole number, so
 /// a number below zero is refused when the schema is worked out, which the tables, measured with
 /// the sample's columns, do not say.
-pub(crate) fn is_refused_as_a_count(entry: &Entry, name: &str, number: Loose) -> bool {
+pub fn is_refused_as_a_count(entry: &Entry, name: &str, number: Loose) -> bool {
     role(entry, name) == Some(Role::Length) && number.is_below_zero()
 }
 
@@ -191,7 +192,7 @@ pub(crate) fn is_refused_as_a_count(entry: &Entry, name: &str, number: Loose) ->
 /// is divided by and a bound. A method takes other expressions that do not meet what
 /// it follows as an operand does: a key to group or order by, or the duration to
 /// offset a date by.
-pub(crate) fn operand_adapts(entry: &Entry, name: &str) -> bool {
+pub fn operand_adapts(entry: &Entry, name: &str) -> bool {
     matches!(
         role(entry, name),
         Some(
@@ -212,7 +213,7 @@ pub(crate) fn operand_adapts(entry: &Entry, name: &str) -> bool {
 /// key does not, and an operand it meets adapts it as it does the number, so `f32 / (i8 ** 1.5)`
 /// is a `Float32`: what it gives is not a dtype the tables can say. The same holds for a
 /// logarithm of a whole number, a `Boolean` or a `Decimal` to such a base.
-pub(crate) fn is_left_unresolved(
+pub fn is_left_unresolved(
     entry: &Entry,
     name: &str,
     number: Loose,
@@ -230,7 +231,7 @@ pub(crate) fn is_left_unresolved(
 /// receiver where it fits it, a Boolean for a number with a fraction that a Boolean is floor
 /// divided by, which Polars adapts it to and so refuses the call, the receiver for a bound that
 /// it is cast to, and otherwise none.
-pub(crate) fn adapted_dtype(
+pub fn adapted_dtype(
     entry: &Entry,
     name: &str,
     number: Loose,
@@ -251,7 +252,7 @@ pub(crate) fn adapted_dtype(
 /// What a number typed without a dtype that the method `entry` follows becomes beside the
 /// operand `name` it is given.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Receiver {
+pub enum Receiver {
     /// It adapts to the dtype of the operand where it fits it, as the other side of
     /// arithmetic and of a comparison does.
     Adapts,
@@ -264,7 +265,7 @@ pub(crate) enum Receiver {
 /// `name`, where the operand says. `None` where Polars does not adapt it as an operand, or keep
 /// its dtype as one, that is, where the tables cannot say what it becomes: the value `shift`
 /// fills with, the rows it counts, or an expression that meets nothing.
-pub(crate) fn receiver_beside(entry: &Entry, name: &str, number: Loose) -> Option<Receiver> {
+pub fn receiver_beside(entry: &Entry, name: &str, number: Loose) -> Option<Receiver> {
     match role(entry, name)? {
         Role::Operand | Role::FloorDivisor => Some(Receiver::Adapts),
         Role::Exponent | Role::Base | Role::Bound => Some(Receiver::Keeps),
@@ -275,7 +276,7 @@ pub(crate) fn receiver_beside(entry: &Entry, name: &str, number: Loose) -> Optio
 }
 
 /// Whether the parameter `name` of `entry` must be given.
-pub(crate) fn is_required(entry: &Entry, name: &str) -> bool {
+pub fn is_required(entry: &Entry, name: &str) -> bool {
     entry
         .parameters()
         .iter()

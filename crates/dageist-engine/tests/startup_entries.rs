@@ -10,12 +10,14 @@
 
 mod support;
 
-use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
+use dageist_engine::questions::InProcessEngine;
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QuestionContext;
 use std::fs;
 use std::path::PathBuf;
 
 use dageist_engine::allowed::Literal;
-use dageist_engine::catalog::{self, Argument, Build};
+use dageist_engine::catalog::{Argument, Build};
 use dageist_engine::document::polars_types::from_polars_schema;
 use dageist_engine::document::{Document, EngineContext, Inputs, StepId};
 use dageist_engine::{Frame, ParquetTable, SampleSpec, Table, WorkingRows, generate_documents};
@@ -280,7 +282,7 @@ fn building_a_pivot_directly_starts_polars() {
         || {
             let table =
                 df!("i" => [1_i64, 2], "s" => ["a", "b"], "f" => [0.5_f64, 1.5]).expect("a table");
-            let pivot = catalog::entry("LazyFrame.pivot").expect("the pivot entry");
+            let pivot = dageist_catalog::entry("LazyFrame.pivot").expect("the pivot entry");
             let Build::Frame(build) = dageist_engine::catalog::builder(&pivot.id())
                 .expect("catalogue entry has a builder")
             else {

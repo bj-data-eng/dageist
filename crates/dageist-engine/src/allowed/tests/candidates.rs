@@ -2,20 +2,19 @@
 //! literal has is the one Polars gives it, and a candidate fits where the
 //! tables allow its dtype.
 
+use crate::allowed::polars_example_dtype;
+
 use super::local::{default_argument, fit, literal_class};
 
 use polars::prelude::{DataType, IntoLazy, lit};
 
-use crate::allowed::offers::RefusalSource;
-use crate::allowed::{
-    After, ArgumentSlot, Candidate, Context, Literal, Outer, Place, Representative, Rule, Shape,
-    Slot, option_offers,
-};
-use crate::catalog;
+use crate::allowed::{After, ArgumentSlot, Candidate, Literal, Place, Slot, option_offers};
 use crate::document::polars_types::from_polars_dtype;
+use dageist_catalog::allowed::RefusalSource;
+use dageist_catalog::allowed::{Context, Outer, Representative, Rule, Shape};
 
-fn entry(id: &str) -> &'static catalog::Entry {
-    catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
+fn entry(id: &str) -> &'static dageist_catalog::Entry {
+    dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
 }
 
 fn after(dtype: Representative) -> After {
@@ -172,7 +171,7 @@ fn a_candidate_that_stands_and_is_an_argument_must_fit_both() {
     let key = Slot::new(
         Some(Context::inside(
             Outer::Select,
-            crate::allowed::Nested::PartitionBy,
+            dageist_catalog::allowed::Nested::PartitionBy,
         )),
         Some(ArgumentSlot::new(entry("Expr.over"), "partition_by", place)),
     )
@@ -238,7 +237,7 @@ fn the_options_of_an_entry_come_with_their_default_and_the_words_it_may_be_set_t
 
 #[test]
 fn a_flag_that_changes_nothing_here_is_in_the_signature_and_is_not_offered() {
-    use crate::catalog::Kind;
+    use dageist_catalog::Kind;
     let parameter_names = |id: &str| -> Vec<&'static str> {
         entry(id)
             .parameters()
@@ -489,7 +488,7 @@ fn polars_dtype_after(
     build: impl FnOnce(polars::prelude::Expr) -> polars::prelude::Expr,
 ) -> DataType {
     use polars::prelude::{DataFrame, Field, Schema, col};
-    let schema = Schema::from_iter([Field::new("a".into(), receiver.dtype())]);
+    let schema = Schema::from_iter([Field::new("a".into(), polars_example_dtype(receiver))]);
     let schema = DataFrame::empty_with_schema(&schema)
         .lazy()
         .select([build(col("a"))])

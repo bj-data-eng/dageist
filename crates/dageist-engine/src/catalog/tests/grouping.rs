@@ -5,9 +5,8 @@ use polars::prelude::{
     DataFrame, DataType, IntoLazy, LazyFrame, SortMultipleOptions, col, df, lit,
 };
 
-use crate::catalog::{
-    Applies, Argument, Arguments, Build, BuildError, EntryKind, Family, entries, entry,
-};
+use crate::catalog::{Argument, Arguments, Build, BuildError};
+use dageist_catalog::entry;
 
 use super::build::{builder_for, choice, expression_arg, flag, many, none, pairs, run, schema};
 
@@ -81,57 +80,6 @@ fn whole(frame: &DataFrame, name: &str) -> Vec<Option<i64>> {
         .expect("whole numbers")
         .iter()
         .collect()
-}
-
-#[test]
-fn the_calls_of_a_grouping_are_entries_of_their_own_kind_and_family() {
-    for entry in entries() {
-        let id = entry.id().as_str();
-        assert_eq!(
-            entry.applies() == Applies::Grouped,
-            id.starts_with("LazyGroupBy."),
-            "{id}: the methods of a lazy group by are what applies to a group by"
-        );
-        assert_eq!(
-            entry.family() == Family::Grouped,
-            entry.applies() == Applies::Grouped,
-            "{id}: the Grouped family is the methods of a lazy group by"
-        );
-    }
-    // `group_by` is a step of the list that starts the chain, and `having` is the one call
-    // that continues it.
-    assert_eq!(
-        entry("LazyFrame.group_by").expect("an entry").kind(),
-        EntryKind::Grouping
-    );
-    assert_eq!(
-        entry("LazyGroupBy.having").expect("an entry").kind(),
-        EntryKind::GroupedStep
-    );
-    let finishing: Vec<&str> = entries()
-        .iter()
-        .filter(|entry| entry.kind() == EntryKind::GroupedEnd)
-        .map(|entry| entry.id().as_str())
-        .collect();
-    assert_eq!(
-        finishing,
-        [
-            "LazyGroupBy.agg",
-            "LazyGroupBy.all",
-            "LazyGroupBy.first",
-            "LazyGroupBy.head",
-            "LazyGroupBy.last",
-            "LazyGroupBy.len",
-            "LazyGroupBy.max",
-            "LazyGroupBy.mean",
-            "LazyGroupBy.median",
-            "LazyGroupBy.min",
-            "LazyGroupBy.n_unique",
-            "LazyGroupBy.quantile",
-            "LazyGroupBy.sum",
-            "LazyGroupBy.tail",
-        ]
-    );
 }
 
 #[test]

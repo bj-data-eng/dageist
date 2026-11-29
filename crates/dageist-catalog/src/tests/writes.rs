@@ -2,7 +2,8 @@
 //! which decide that a column a step computes is replaced even when it keeps
 //! its dtype.
 
-use crate::catalog::{self, Kind, Writes};
+use crate as catalog;
+use crate::{Kind, Writes};
 
 #[test]
 fn only_the_expressions_of_select_and_with_columns_write_columns() {

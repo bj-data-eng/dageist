@@ -1,14 +1,16 @@
 //! Exercises the typed dispatchers with an argument map that audits each name they read.
 
+use crate::allowed::polars_example_dtype;
+
 use std::collections::BTreeSet;
 
 use polars::lazy::frame::LazyGroupBy;
 use polars::prelude::{DataType, IntoLazy, TimeUnit, lit, when};
 
-use crate::allowed::dtype::{Inner, Representative};
-use crate::catalog::{
-    self, Argument, Arguments, Build, BuildError, Conditional, Dtypes, Entry, EntryId, Kind,
-    Parameter, ParameterDefault, Role, Shape, ValueType,
+use crate::catalog::{Argument, Arguments, Build, BuildError, Conditional};
+use dageist_catalog::allowed::{Inner, Representative};
+use dageist_catalog::{
+    Dtypes, Entry, EntryId, Kind, Parameter, ParameterDefault, Role, Shape, ValueType,
 };
 
 use super::build::{PATTERN, builder_for, column, expression, expressions, flag, integer};
@@ -62,7 +64,7 @@ fn specimen(entry: &Entry, name: &str, kind: Kind, frames: &Frames) -> Argument 
                 Representative::String => lit("a"),
                 Representative::Boolean => flag(true),
                 Representative::Int64 => integer(1),
-                dtype => integer(1).cast(dtype.dtype()),
+                dtype => integer(1).cast(polars_example_dtype(dtype)),
             },
         }),
         Kind::Column => Argument::Columns(vec![
@@ -254,7 +256,7 @@ fn every_builder_reads_only_its_declared_arguments() {
         &DataType::Int64,
     );
     let mut invoked = BTreeSet::new();
-    for entry in catalog::entries() {
+    for entry in dageist_catalog::entries() {
         let build = builder_for(entry);
         let base = baseline(entry, &frames);
         invoke(entry, build, &frames, base.clone(), &mut invoked)
@@ -310,6 +312,6 @@ fn every_builder_reads_only_its_declared_arguments() {
         }
     }
 
-    let expected: BTreeSet<_> = catalog::entries().iter().map(Entry::id).collect();
+    let expected: BTreeSet<_> = dageist_catalog::entries().iter().map(Entry::id).collect();
     assert_eq!(invoked, expected);
 }

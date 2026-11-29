@@ -2,7 +2,8 @@
 //! `owner` column holds `Company A` and `Company B`, and against what Polars does: the expected
 //! cells are worked out by hand from the seven rows.
 
-use dageist_engine::allowed::{After, RefusalSource, Representative, Stage};
+use dageist_catalog::allowed::{RefusalSource, Representative, Stage};
+use dageist_engine::allowed::After;
 use dageist_engine::document::{Document, Outcome, RunCause, Segment, StepId, StepRows};
 use polars::prelude::{Engine, IntoLazy, col};
 use serde_json::{Value, json};

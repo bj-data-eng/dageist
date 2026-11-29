@@ -2,10 +2,11 @@
 //! method, a parameter or a call by hand: what a grid leaves out of one is named on the axis, with
 //! why.
 
-use dageist_engine::allowed::{self, After, Chosen, Context, Outer, Place, Representative, Shape};
-use dageist_engine::catalog::{self, Applies, Entry, Kind, Parameter, Role, ValueType};
-use dageist_engine::document::DocumentDtype;
+use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_catalog::{Applies, Entry, Kind, Parameter, Role, ValueType};
+use dageist_engine::allowed::{self, After, Chosen, Place};
 use dageist_engine::document::polars_types::from_polars_dtype;
+use dageist_engine_contract::DocumentDtype;
 use dageist_fuzz::grid::{Choices, Scale};
 use serde_json::Value;
 
@@ -19,7 +20,7 @@ use crate::world::Column;
 pub fn entries(name: &'static str, applies: Applies) -> Choices<&'static Entry> {
     Choices::of(
         name,
-        catalog::entries()
+        dageist_catalog::entries()
             .iter()
             .filter(|entry| entry.applies() == applies)
             .map(|entry| (entry.id().as_str(), entry)),
@@ -61,7 +62,7 @@ impl Param {
 #[must_use]
 pub fn expression_parameters(name: &'static str) -> Choices<Param> {
     let mut axis = Choices::new(name);
-    for entry in catalog::entries()
+    for entry in dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == Applies::Expression)
     {
@@ -159,8 +160,8 @@ pub fn filler(param: &Parameter, column: Option<&Column>) -> Result<Value, Strin
         }
     };
     Ok(match param.shape() {
-        catalog::Shape::Many => doc::many(vec![one]),
-        catalog::Shape::One | catalog::Shape::PerItem(_) => one,
+        dageist_catalog::Shape::Many => doc::many(vec![one]),
+        dageist_catalog::Shape::One | dageist_catalog::Shape::PerItem(_) => one,
     })
 }
 
@@ -176,8 +177,8 @@ pub fn arguments(param: &Param, varied: &Value, column: &Column) -> Result<Value
     for parameter in param.entry.parameters() {
         let value = if parameter.name() == param.name() {
             match parameter.shape() {
-                catalog::Shape::Many => doc::many(vec![varied.clone()]),
-                catalog::Shape::One | catalog::Shape::PerItem(_) => varied.clone(),
+                dageist_catalog::Shape::Many => doc::many(vec![varied.clone()]),
+                dageist_catalog::Shape::One | dageist_catalog::Shape::PerItem(_) => varied.clone(),
             }
         } else if matches!(parameter.kind(), Kind::Expression(_)) || parameter.is_needed() {
             filler(parameter, Some(column))?
@@ -205,7 +206,7 @@ pub fn method_given(
 ) -> Result<Value, String> {
     // A text padded to millions of characters for each row takes Polars longer than a cell may.
     if param.role() == Role::Length
-        && param.entry.family() == catalog::Family::Text
+        && param.entry.family() == dageist_catalog::Family::Text
         && literal.written().is_at_least(f64::from(1_u32 << 24))
     {
         return Err("Polars never ends: it pads a text to the length it is given".to_owned());
@@ -285,9 +286,9 @@ pub fn gives_after(entry: &'static Entry, class: Representative) -> Option<Repre
     match with_questions(|questions| allowed::offer(entry, &place, &Chosen::default(), questions))
         .expect("the in-process offer")
     {
-        allowed::Verdict::Allowed(allowance) => {
-            allowance.result().and_then(allowed::ResultDtype::class)
-        }
+        allowed::Verdict::Allowed(allowance) => allowance
+            .result()
+            .and_then(dageist_catalog::allowed::ResultDtype::class),
         allowed::Verdict::Refused(_) => None,
     }
 }
@@ -335,7 +336,9 @@ pub fn effect(entry: &'static Entry, class: Representative) -> Effect {
         .expect("the in-process offer")
     {
         allowed::Verdict::Allowed(allowance) => {
-            let given = allowance.result().and_then(allowed::ResultDtype::class);
+            let given = allowance
+                .result()
+                .and_then(dageist_catalog::allowed::ResultDtype::class);
             match (given, allowance.shape()) {
                 (None, _) => Effect::NotKnown,
                 (Some(given), Shape::Many) if given == class => Effect::Keeps,
@@ -449,7 +452,9 @@ pub fn does(entry: &'static Entry, classes: &[Representative]) -> Result<Does, S
         .expect("the in-process offer")
         {
             allowed::Verdict::Allowed(allowance) => {
-                let given = allowance.result().and_then(allowed::ResultDtype::class);
+                let given = allowance
+                    .result()
+                    .and_then(dageist_catalog::allowed::ResultDtype::class);
                 seen.push((
                     given == Some(*class),
                     allowance.shape() == Shape::One,
@@ -507,7 +512,7 @@ pub fn calls_that_do(
 #[must_use]
 pub fn aggregates(name: &'static str) -> Choices<&'static Entry> {
     entries(name, Applies::Expression).keep_unless(|_, entry| {
-        let one = entry.family() == catalog::Family::Aggregate
+        let one = entry.family() == dageist_catalog::Family::Aggregate
             || Representative::MEASURED.iter().any(|class| {
                 matches!(
                     effect(entry, *class),
@@ -626,8 +631,8 @@ pub fn settings(entry: &'static Entry, column: Option<&Column>) -> Result<Vec<Se
 /// number or any dtype.
 #[must_use]
 pub fn accepted_class(entry: &Entry) -> Representative {
-    use dageist_engine::allowed::Inner;
-    use dageist_engine::catalog::Dtypes;
+    use dageist_catalog::Dtypes;
+    use dageist_catalog::allowed::Inner;
     match entry.accepts().first() {
         Some(Dtypes::Temporal | Dtypes::Date) => Representative::Date,
         Some(Dtypes::Datetime) => Representative::Datetime,

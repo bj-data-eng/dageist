@@ -3,10 +3,9 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use dageist_engine::allowed::{
-    self, After, Context, Outer, Place as OfferPlace, Representative, Shape,
-};
-use dageist_engine::catalog::{self, Applies};
+use dageist_catalog::Applies;
+use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_engine::allowed::{self, After, Place as OfferPlace};
 use dageist_engine::document::{Document, Expression, Place, Segment, Start, Value};
 
 use super::Case;
@@ -149,9 +148,9 @@ pub(super) struct Coverage {
 }
 
 /// Whether `entry` must be given something, as an expression or any other argument.
-fn needs_arguments(entry: &catalog::Entry) -> bool {
+fn needs_arguments(entry: &dageist_catalog::Entry) -> bool {
     entry.parameters().iter().any(|parameter| {
-        parameter.default() == catalog::ParameterDefault::Required || parameter.is_needed()
+        parameter.default() == dageist_catalog::ParameterDefault::Required || parameter.is_needed()
     })
 }
 
@@ -734,7 +733,7 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
             .parameters()
             .iter()
             .filter(|held| held.offered() && !coverage.parameters.contains(&(id, held.name())))
-            .map(catalog::Parameter::name)
+            .map(dageist_catalog::Parameter::name)
             .collect();
         if missing.is_empty() || entry.applies() == Applies::Condition && id != "polars.when" {
             continue;

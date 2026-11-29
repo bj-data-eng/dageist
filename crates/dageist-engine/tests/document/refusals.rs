@@ -1,8 +1,8 @@
 //! A step Polars refuses is reported with where in the step it is and Polars'
 //! own reason, and the steps after it are not run.
 
+use dageist_catalog::allowed::{RefusalSource, Rule};
 use dageist_engine::Frame;
-use dageist_engine::allowed::{RefusalSource, Rule};
 use dageist_engine::catalog::BuildError;
 use dageist_engine::document::{
     Document, Outcome, Report, RowsError, RunCause, Segment, StepId, StepRefusal,
@@ -50,7 +50,7 @@ fn refused_by_the_tables_as_polars_did<'a>(
     report: &'a Report,
     id: &str,
     refusal: &StepRefusal,
-) -> &'a dageist_engine::allowed::Refusal {
+) -> &'a dageist_catalog::allowed::Refusal {
     let step = report
         .steps()
         .iter()

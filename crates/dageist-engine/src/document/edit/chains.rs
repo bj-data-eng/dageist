@@ -5,8 +5,8 @@
 //! Links are counted from the first after the start.
 
 use crate::allowed::Place as OfferPlace;
-use crate::catalog::EntryKind;
-use crate::questions::QuestionContext;
+use dageist_catalog::EntryKind;
+use dageist_engine_contract::polars::QuestionContext;
 
 use super::super::error::{Place, Position, Segment};
 use super::super::model::{Document, Expression, Start, Value};
@@ -247,10 +247,12 @@ fn link_of(link: &Place) -> Result<(Place, usize), EditError> {
 
 #[cfg(test)]
 mod tests {
-    use crate::allowed::{After, Context, Outer, Representative, Shape};
-    use crate::catalog::entry;
+    use crate::allowed::After;
     use crate::document::{Call, Step, StepId};
-    use crate::questions::{InProcessEngine, RequestContext};
+    use crate::questions::InProcessEngine;
+    use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+    use dageist_catalog::entry;
+    use dageist_engine_contract::RequestContext;
 
     use super::*;
 

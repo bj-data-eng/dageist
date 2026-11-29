@@ -1,6 +1,6 @@
 //! Writing a step document as text that reads back as the same document.
 
-use dageist_engine::catalog::{Entry, Parameter, Shape, Variadic};
+use dageist_catalog::{Entry, Parameter, Shape, Variadic};
 use dageist_engine::document::{Call, Document, Expression, Place, Segment, Start, Step, Value};
 use dageist_syntax::{Argument, ArgumentKind, Comment, Expr, ExprKind, KEYWORDS, Link, print};
 

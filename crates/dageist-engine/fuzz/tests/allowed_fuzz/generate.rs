@@ -13,17 +13,16 @@
 //! The generator asks [`allowed::offer`] only to steer; the verdict on a case
 //! is [`super::predict`]'s, and Polars' is [`super::observe`]'s.
 
+use dageist_catalog::allowed::{Context, Inner, Position as Slot, Representative, Shape};
+use dageist_catalog::{
+    Applies, Counting, Entry, Kind, ParameterDefault, Shape as ParamShape, ValueType,
+};
 use dageist_engine::allowed::{
-    self, After, Chosen, ConditionState, Context, Fields, Inner, Input, Place as OfferPlace,
-    Position as Slot, Representative, Shape, Verdict as OfferVerdict,
+    self, After, Chosen, ConditionState, Fields, Input, Place as OfferPlace,
+    Verdict as OfferVerdict,
 };
-use dageist_engine::catalog::{
-    self, Applies, Counting, Entry, Kind, ParameterDefault, Shape as ParamShape, ValueType,
-};
-use dageist_engine::document::polars_types::from_polars_dtype;
-use dageist_engine::document::{
-    Call, Document, DocumentDtype, Expression, Start, Step, StepId, Value,
-};
+use dageist_engine::document::{Call, Document, Expression, Start, Step, StepId, Value};
+use dageist_engine_contract::DocumentDtype;
 use dageist_engine_fuzz::with_questions;
 use dageist_fuzz::generation::Entropy;
 
@@ -314,7 +313,7 @@ struct MadeOf {
 }
 
 fn entry(id: &str) -> &'static Entry {
-    catalog::entry(id).unwrap_or_else(|| panic!("the catalogue has no entry {id}"))
+    dageist_catalog::entry(id).unwrap_or_else(|| panic!("the catalogue has no entry {id}"))
 }
 
 fn call(id: &str, given: Vec<(&str, Value)>) -> Call {
@@ -331,7 +330,7 @@ fn column(name: &str) -> Call {
 }
 
 fn dtype_value(class: Representative) -> Option<Value> {
-    DocumentDtype::new(from_polars_dtype(&class.dtype()))
+    DocumentDtype::new(class.example_dtype())
         .ok()
         .map(Value::Dtype)
 }
@@ -379,7 +378,7 @@ fn past_the_edges(class: Representative) -> Vec<i64> {
 fn literal_classes() -> Vec<Representative> {
     Representative::MEASURED
         .into_iter()
-        .filter(|class| DocumentDtype::new(from_polars_dtype(&class.dtype())).is_ok())
+        .filter(|class| DocumentDtype::new(class.example_dtype()).is_ok())
         .collect()
 }
 
@@ -416,7 +415,7 @@ const NUMBERED: [Representative; 20] = [
 
 /// The methods of an expression, which a chain draws its links from.
 fn methods() -> Vec<&'static Entry> {
-    catalog::entries()
+    dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == Applies::Expression)
         .collect()
@@ -425,11 +424,11 @@ fn methods() -> Vec<&'static Entry> {
 /// Whether a method gives a count of values that the data or the arguments decide, which a
 /// campaign draws only where a focus names it: the shape of such a count is the first of several
 /// that the catalogue gains, and the campaigns that check them are not a gate of the engine's tests
-/// until every shape exists. [`Counting`](catalog::Counting) says which methods, and `is_in`, whose
+/// until every shape exists. [`Counting`](dageist_catalog::Counting) says which methods, and `is_in`, whose
 /// count follows the dtype of the values it is given, is one too, and so is `implode`, which gives
 /// a list of the values that a campaign not focused on lists does not follow.
 fn is_held_back(entry: &Entry) -> bool {
-    catalog::Counting::of(entry, &[]).is_some()
+    dageist_catalog::Counting::of(entry, &[]).is_some()
         || matches!(entry.id().as_str(), "Expr.is_in" | "Expr.implode")
         || is_of_nested_dtypes(entry)
         || makes_or_reads_structs(entry)
@@ -501,7 +500,7 @@ fn arguments(focus: Option<&Focus>) -> Vec<Representative> {
 /// column, a literal, `element` and a condition: the ones that make a date, a time, a moment, a
 /// length of time or a range of them.
 fn function_starts() -> Vec<&'static Entry> {
-    catalog::entries()
+    dageist_catalog::entries()
         .iter()
         .filter(|entry| {
             entry.applies() == Applies::Function
@@ -1235,7 +1234,10 @@ impl Gen<'_> {
             return Vec::new();
         }
         // An option that a call must be given, as `cast_time_unit` its unit, is always given.
-        let (needed, parameters): (Vec<&catalog::Parameter>, Vec<&catalog::Parameter>) = parameters
+        let (needed, parameters): (
+            Vec<&dageist_catalog::Parameter>,
+            Vec<&dageist_catalog::Parameter>,
+        ) = parameters
             .into_iter()
             .partition(|parameter| parameter.is_needed());
         let mut given: Vec<(&'static str, Value)> = needed
@@ -1280,7 +1282,7 @@ impl Gen<'_> {
     }
 
     /// A word of a choice, or a setting of a flag, drawn for the option `parameter`.
-    fn option_value(&mut self, parameter: &catalog::Parameter) -> Value {
+    fn option_value(&mut self, parameter: &dageist_catalog::Parameter) -> Value {
         match parameter.kind() {
             Kind::Choice(words) => Value::Choice((*self.draw.pick(words)).to_owned()),
             _ => {
@@ -1795,7 +1797,9 @@ impl Gen<'_> {
         let class = match verdict {
             OfferVerdict::Allowed(allowance) => {
                 self.next_fields = allowance.fields().cloned();
-                allowance.result().and_then(allowed::ResultDtype::class)
+                allowance
+                    .result()
+                    .and_then(dageist_catalog::allowed::ResultDtype::class)
             }
             OfferVerdict::Refused(_) => None,
         };
@@ -2197,7 +2201,9 @@ impl Gen<'_> {
     ) -> Vec<Call> {
         let mut calls = Vec::new();
         let predicate = |this: &mut Self, slots: &mut Vec<Slot>| {
-            slots.push(Slot::Nested(allowed::Nested::ConditionPredicate));
+            slots.push(Slot::Nested(
+                dageist_catalog::allowed::Nested::ConditionPredicate,
+            ));
             let built = this.chain(slots, depth + 1, Goal::Boolean);
             slots.pop();
             Value::Many(vec![Value::Expression(built.expression)])
@@ -2207,7 +2213,9 @@ impl Gen<'_> {
         // or a chain that has its class, which is looked for a few times.
         let mut model: Option<(Expression, Option<Representative>)> = None;
         let mut value = |this: &mut Self, slots: &mut Vec<Slot>, values: &mut Vec<_>| {
-            slots.push(Slot::Nested(allowed::Nested::ConditionValue));
+            slots.push(Slot::Nested(
+                dageist_catalog::allowed::Nested::ConditionValue,
+            ));
             let untyped = std::mem::replace(&mut this.untyped_numbers, false);
             let chosen = match &model {
                 None => {
@@ -2336,7 +2344,9 @@ impl Gen<'_> {
             .expect("the in-process offer");
             match verdict {
                 OfferVerdict::Allowed(allowance) => {
-                    let next = allowance.result().and_then(allowed::ResultDtype::class);
+                    let next = allowance
+                        .result()
+                        .and_then(dageist_catalog::allowed::ResultDtype::class);
                     self.next_fields = allowance.fields().cloned();
                     return Some((call, Some((next, allowance.shape()))));
                 }
@@ -2402,7 +2412,9 @@ impl Gen<'_> {
             OfferVerdict::Allowed(allowance) => Some((
                 call,
                 Some((
-                    allowance.result().and_then(allowed::ResultDtype::class),
+                    allowance
+                        .result()
+                        .and_then(dageist_catalog::allowed::ResultDtype::class),
                     allowance.shape(),
                 )),
             )),
@@ -2662,7 +2674,7 @@ impl Gen<'_> {
                 .parameters()
                 .iter()
                 .find(|parameter| parameter.name() == "strategy")
-                .map(catalog::Parameter::kind)
+                .map(dageist_catalog::Parameter::kind)
         {
             given.push((
                 "strategy",
@@ -3590,7 +3602,7 @@ mod tests {
 
     /// The identifiers of the catalogue's methods of an expression that begin with `prefix`.
     fn ids_beginning(prefix: &str) -> Vec<&'static str> {
-        catalog::entries()
+        dageist_catalog::entries()
             .iter()
             .filter(|entry| entry.applies() == Applies::Expression)
             .map(|entry| entry.id().as_str())

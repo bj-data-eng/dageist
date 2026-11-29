@@ -3,15 +3,12 @@
 
 use super::local::offer;
 
-use crate::allowed::{
-    After, Chosen, Context, Ending, Fields, Input, Nested, Outer, Place, Representative, Shape,
-    Verdict,
-};
-use crate::catalog;
-use crate::document::{Dtype, Field};
+use crate::allowed::{After, Chosen, Ending, Fields, Input, Place, Verdict};
+use dageist_catalog::allowed::{Context, Nested, Outer, Representative, Shape};
+use dageist_engine_contract::{Dtype, Field};
 
-fn entry(id: &str) -> &'static catalog::Entry {
-    catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
+fn entry(id: &str) -> &'static dageist_catalog::Entry {
+    dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
 }
 
 fn after_a_struct() -> Place {
@@ -236,7 +233,7 @@ fn names_given_to_an_array_of_no_known_width_are_not_judged_and_fields_are_not_m
     let place = Place::new(
         Context::step(Outer::Select),
         After::Value {
-            dtype: Representative::Array(crate::allowed::Inner::Int64),
+            dtype: Representative::Array(dageist_catalog::allowed::Inner::Int64),
             shape: Shape::Many,
         },
     );

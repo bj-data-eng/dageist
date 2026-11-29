@@ -1,63 +1,12 @@
 //! Polars questions about the dtype, value and spelling of one authored literal.
 
-use std::fmt;
-
+use dageist_engine_contract::polars::{DateReadError, LiteralError};
 use polars::chunked_array::temporal::string::StringMethods;
 use polars::prelude::{DataFrame, DataType, IntoLazy, IntoSeries, NamedFrom, Series};
 
 use crate::catalog::{self, Argument, Arguments, Build};
 use crate::document::polars_types::{from_polars_dtype, from_polars_scalar, try_to_polars_dtype};
-use crate::document::{DocumentDtype, Dtype, LiteralValue, Scalar};
-
-/// Why Polars could not resolve or cast a literal.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LiteralError {
-    reason: String,
-}
-
-impl LiteralError {
-    /// The reason reported by the probe.
-    #[must_use]
-    pub fn reason(&self) -> &str {
-        &self.reason
-    }
-
-    fn of(error: impl fmt::Display) -> Self {
-        Self {
-            reason: error.to_string(),
-        }
-    }
-}
-
-impl fmt::Display for LiteralError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.reason())
-    }
-}
-
-impl std::error::Error for LiteralError {}
-
-/// Why Polars could not read a date.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DateReadError {
-    reason: String,
-}
-
-impl DateReadError {
-    /// The reason reported by the probe.
-    #[must_use]
-    pub fn reason(&self) -> &str {
-        &self.reason
-    }
-}
-
-impl fmt::Display for DateReadError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.reason())
-    }
-}
-
-impl std::error::Error for DateReadError {}
+use dageist_engine_contract::{DocumentDtype, Dtype, LiteralValue, Scalar};
 
 /// Resolves the dtype of the untyped literal by asking for its schema on an empty frame.
 ///
@@ -73,17 +22,18 @@ pub fn literal_dtype(value: &LiteralValue) -> Result<Option<Dtype>, LiteralError
 fn literal_argument_dtype(value: Argument) -> Result<Option<Dtype>, LiteralError> {
     crate::startup::ensure();
     let entry = catalog::entry("polars.lit")
-        .ok_or_else(|| LiteralError::of("no literal catalogue entry"))?;
+        .ok_or_else(|| LiteralError::new("no literal catalogue entry".to_owned()))?;
     let Some(Build::Function(build)) = catalog::builder(&entry.id()) else {
-        return Err(LiteralError::of("no literal function builder"));
+        return Err(LiteralError::new("no literal function builder".to_owned()));
     };
-    let arguments = Arguments::for_entry(entry, [("value", value)]).map_err(LiteralError::of)?;
-    let expression = build(&arguments).map_err(LiteralError::of)?;
+    let arguments = Arguments::for_entry(entry, [("value", value)])
+        .map_err(|error| LiteralError::new(error.to_string()))?;
+    let expression = build(&arguments).map_err(|error| LiteralError::new(error.to_string()))?;
     let schema = DataFrame::empty()
         .lazy()
         .select([expression])
         .collect_schema()
-        .map_err(LiteralError::of)?;
+        .map_err(|error| LiteralError::new(error.to_string()))?;
     Ok(schema.iter_values().next().map(from_polars_dtype))
 }
 
@@ -94,10 +44,11 @@ fn literal_argument_dtype(value: Argument) -> Result<Option<Dtype>, LiteralError
 /// When Polars refuses the cast or its result cannot be represented as a scalar.
 pub fn typed_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, LiteralError> {
     crate::startup::ensure();
-    let dtype = try_to_polars_dtype(dtype.as_dtype()).map_err(LiteralError::of)?;
-    let scalar =
-        catalog::typed_literal(&literal_argument(value), &dtype).map_err(LiteralError::of)?;
-    from_polars_scalar(&scalar).map_err(LiteralError::of)
+    let dtype = try_to_polars_dtype(dtype.as_dtype())
+        .map_err(|error| LiteralError::new(error.to_string()))?;
+    let scalar = catalog::typed_literal(&literal_argument(value), &dtype)
+        .map_err(|error| LiteralError::new(error.to_string()))?;
+    from_polars_scalar(&scalar).map_err(|error| LiteralError::new(error.to_string()))
 }
 
 pub(super) fn literal_argument(value: &LiteralValue) -> Argument {
@@ -122,22 +73,18 @@ pub fn read_date(text: &str) -> Result<String, DateReadError> {
         .str()
         .and_then(|strings| strings.as_date(None, false))
         .and_then(|dates| dates.into_series().cast(&DataType::String))
-        .map_err(|error| DateReadError {
-            reason: error.to_string(),
-        })?;
+        .map_err(|error| DateReadError::new(error.to_string()))?;
     days.str()
         .ok()
         .and_then(|strings| strings.get(0))
         .map(str::to_owned)
-        .ok_or_else(|| DateReadError {
-            reason: format!("{text:?} is not a date"),
-        })
+        .ok_or_else(|| DateReadError::new(format!("{text:?} is not a date")))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::document::ScalarValue;
+    use dageist_engine_contract::ScalarValue;
 
     #[test]
     fn an_untyped_literal_reports_the_dtype_of_its_own_schema() {

@@ -8,22 +8,20 @@
 //! the widest: a whole number is the narrowest integer it fits, a number with a
 //! fraction is a float.
 
-use crate::EngineError;
-use crate::catalog::{self, DefaultValue, Entry, Kind, ParameterDefault};
-use crate::questions::QuestionContext;
+use crate::catalog::starts_left_out;
+use dageist_catalog::{DefaultValue, Entry, Kind, ParameterDefault};
+use dageist_engine_contract::EngineError;
+use dageist_engine_contract::polars::QuestionContext;
 
-use super::adapt::{
+use super::literal::Literal;
+use super::offers::{After, Chosen, Place, Verdict, offer, offer_input, same_for_any_number};
+use dageist_catalog::allowed::Representative;
+use dageist_catalog::allowed::table::Shape;
+use dageist_catalog::allowed::{Context, Refusal, default_word, options};
+use dageist_catalog::allowed::{
     Loose, adapted_dtype, is_count, is_left_unresolved, is_refused_as_a_count, is_required,
     operand_adapts,
 };
-use super::context::Context;
-use super::dtype::Representative;
-use super::literal::Literal;
-use super::offers::{
-    After, Chosen, Place, Refusal, Verdict, default_word, offer, offer_input, options,
-    same_for_any_number,
-};
-use super::table::Shape;
 
 /// A value that may be given where an expression, or an argument, is picked.
 #[derive(Debug, Clone, PartialEq)]
@@ -150,7 +148,8 @@ pub fn fit(
     let mut verdict = None;
     if let Some(argument) = slot.argument {
         let loose = match candidate {
-            Candidate::Literal(literal) => Loose::of(literal),
+            Candidate::Literal(Literal::Integer(value)) => Some(Loose::integer(*value)),
+            Candidate::Literal(Literal::Float(_)) => Some(Loose::float()),
             _ => None,
         };
         let place = argument.method_place;
@@ -206,7 +205,7 @@ pub fn fit(
     if let Some(context) = slot.context {
         let place = Place::new(context, After::Start);
         let found = match candidate {
-            Candidate::Field(_) => match catalog::entry("polars.col") {
+            Candidate::Field(_) => match dageist_catalog::entry("polars.col") {
                 Some(column) => offer(column, &place, &Chosen::default().giving(dtype), questions)?,
                 None => Verdict::Refused(Refusal::structure("the catalogue has no polars.col")),
             },
@@ -258,7 +257,7 @@ impl DefaultArgument {
 #[must_use]
 pub fn left_out_at_start(entry: &'static Entry) -> Option<&'static str> {
     let parameter = entry.parameters().first()?;
-    parameter.starts_left_out().then(|| parameter.name())
+    starts_left_out(parameter).then(|| parameter.name())
 }
 
 /// The parameters of the method `entry` that it starts with as slots to fill: those Python requires
@@ -268,7 +267,7 @@ pub fn left_out_at_start(entry: &'static Entry) -> Option<&'static str> {
 /// leaves to `None`, is an option to add, and is not among them. Empty for what is no method.
 #[must_use]
 pub fn slots_at_start(entry: &'static Entry) -> Vec<&'static str> {
-    if entry.applies() != catalog::Applies::Expression {
+    if entry.applies() != dageist_catalog::Applies::Expression {
         return Vec::new();
     }
     entry
@@ -460,7 +459,7 @@ pub fn option_offers(entry: &Entry, chosen: &[(&str, &str)]) -> Vec<OptionOffer>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::allowed::RefusalSource;
+    use dageist_catalog::allowed::RefusalSource;
 
     #[test]
     fn a_choice_with_no_word_but_its_default_cannot_be_added_and_says_there_is_none() {

@@ -33,7 +33,8 @@ use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use dageist_engine::questions::{QuestionContext, RequestContext};
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QuestionContext;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 

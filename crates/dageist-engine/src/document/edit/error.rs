@@ -2,7 +2,8 @@
 
 use std::fmt;
 
-use crate::{EngineError, allowed};
+use crate::allowed;
+use dageist_engine_contract::EngineError;
 
 use super::super::error::{Cause, Place, Refusal, Segment};
 use super::super::model::{StepId, Value};

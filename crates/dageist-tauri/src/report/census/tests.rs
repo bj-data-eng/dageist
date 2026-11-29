@@ -7,7 +7,9 @@
 
 use std::collections::BTreeSet;
 
-use dageist_engine::questions::{InProcessEngine, QuestionContext, RequestContext};
+use dageist_engine::questions::InProcessEngine;
+use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QuestionContext;
 use serde_json::{Value, json};
 
 use super::{census, typed_readings, typed_values};
