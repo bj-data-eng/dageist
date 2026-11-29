@@ -713,17 +713,6 @@ fn known_function_parts() -> Vec<Known<Kind>> {
         .saying(
             "tables of Polars at Rows: casting from Duration('μs') to Datetime('μs') not supported",
         ),
-        Known::new(
-            Kind::WalkPanicked,
-            Pattern::new().contains_one_of("part", ["_range("]),
-            "the walk panics in a debug build where it works out the count of a range of dates, \
-             moments or times whose bound is a number with a fraction past what a whole number of \
-             64 bits holds, which overflows its arithmetic (#260)",
-        )
-        .saying_one_of(&[
-            "attempt to subtract with overflow",
-            "attempt to negate with overflow",
-        ]),
     ];
     known.extend(known_datetime_function_parts());
     known
