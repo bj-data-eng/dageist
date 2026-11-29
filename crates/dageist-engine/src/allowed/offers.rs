@@ -1,10 +1,10 @@
 //! Which entries may stand at a place, answered from the committed tables
 //! and the named rules.
 
+use crate::questions::MomentDtype;
 use std::{cell::OnceCell, fmt};
 
 use crate::catalog::{self, Applies, DefaultValue, DurationUse, Entry, Kind};
-use crate::document::polars_types::try_to_polars_dtype;
 use crate::document::{Dtype, TimeUnit};
 
 use super::adapt::{Loose, could_be_taken_by_a_number};
@@ -1386,7 +1386,7 @@ fn judge(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Result<Al
     }
     // A pattern Polars cannot compile is refused in Polars' words, whatever follows it.
     for (_, text) in chosen.patterns {
-        if let Err(said) = catalog::check_pattern(text) {
+        if let Err(said) = crate::questions::check_pattern(text) {
             return Err(Refusal::rule_because(Rule::PatternIsValid, &said));
         }
     }
@@ -1404,7 +1404,7 @@ fn judge(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Result<Al
             After::Value {
                 dtype: Representative::Date,
                 ..
-            } => Some(Dtype::Date),
+            } => MomentDtype::Date,
             After::Value {
                 dtype: Representative::DatetimeZoned,
                 ..
@@ -1413,18 +1413,13 @@ fn judge(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Result<Al
                     .zone
                     .and_then(|name| resolve_zone(name).ok().flatten())
                     .map_or_else(|| "UTC".to_owned(), |zone| zone.to_string());
-                Some(Dtype::Datetime(unit, Some(zone)))
+                MomentDtype::Datetime(unit, Some(zone))
             }
-            After::Value { .. } => Some(Dtype::Datetime(unit, None)),
-            _ => None,
-        };
-        let moment = match moment {
-            Some(dtype) => try_to_polars_dtype(&dtype)
-                .map_err(|said| Refusal::rule_because(Rule::DurationIsValid, &said))?,
-            None => catalog::any_moment(),
+            After::Value { .. } => MomentDtype::Datetime(unit, None),
+            _ => MomentDtype::Unknown,
         };
         for (_, text, using) in chosen.durations {
-            if let Err(said) = catalog::check_duration(text, *using, &moment) {
+            if let Err(said) = crate::questions::check_duration(text, *using, &moment) {
                 return Err(Refusal::rule_because(Rule::DurationIsValid, &said));
             }
         }

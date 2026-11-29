@@ -12,8 +12,8 @@ use std::fmt;
 
 use crate::allowed::Literal;
 use crate::catalog::{
-    Argument, ArgumentPart, ArgumentValue, ArgumentView, DefaultValue, DurationUse, Entry,
-    EntryKind, Kind, ValueType, validate_arguments,
+    ArgumentPart, ArgumentValue, ArgumentView, DefaultValue, DurationUse, Entry, EntryKind, Kind,
+    ValueType, validate_arguments,
 };
 
 use super::dtype::DocumentDtype;
@@ -130,17 +130,7 @@ impl ArgumentValue for Value {
 
 impl Value {
     /// The scalar argument of a typed literal, for the walk's Polars cast.
-    pub(super) fn literal_argument(&self) -> Option<Argument> {
-        Some(match self.literal_value()? {
-            LiteralValue::Integer(value) => Argument::Integer(value),
-            LiteralValue::Float(value) => Argument::Float(value.get()),
-            LiteralValue::String(value) => Argument::String(value),
-            LiteralValue::Boolean(value) => Argument::Flag(Some(value)),
-            LiteralValue::Null => Argument::Flag(None),
-        })
-    }
-
-    fn literal_value(&self) -> Option<LiteralValue> {
+    pub(super) fn literal_value(&self) -> Option<LiteralValue> {
         match self {
             Self::Integer(value) => Some(LiteralValue::Integer(*value)),
             Self::Float(value) => LiteralValue::float(*value).ok(),

@@ -18,6 +18,7 @@
 //! whose dtype is not known where a method follows it is not asked from there
 //! on, and the walk says it cannot tell.
 
+use crate::questions::typed_literal;
 use std::borrow::Cow;
 
 use crate::allowed::{
@@ -31,10 +32,11 @@ use crate::allowed::{
 };
 use crate::catalog::{self, Applies, AsManyAs, Comparison, Counting, Entry, Kind, Role};
 
+use super::dtype::DocumentDtype;
 use super::error::{Place, Segment};
 use super::inputs::Inputs;
 use super::model::{Call, Expression, Start, Step, Value};
-use super::polars_types::{from_polars_scalar, from_polars_schema, try_to_polars_dtype};
+use super::polars_types::from_polars_schema;
 use super::ranges::{Made, made_by};
 use super::scalar::{Scalar, ScalarValue};
 use super::types::{Dtype, Schema, TimeUnit};
@@ -801,9 +803,8 @@ fn is_a_number_of_a_dtype(call: &Call) -> bool {
     else {
         return false;
     };
-    let dtype = dtype.as_dtype();
     matches!(
-        dtype,
+        dtype.as_dtype(),
         Dtype::Int8
             | Dtype::Int16
             | Dtype::Int32
@@ -821,11 +822,8 @@ fn is_a_number_of_a_dtype(call: &Call) -> bool {
 }
 
 /// Casts an authored literal with the execution builder and retains its neutral value.
-fn cast_literal(value: &Value, dtype: &Dtype) -> Option<Scalar> {
-    let argument = value.literal_argument()?;
-    let dtype = try_to_polars_dtype(dtype).ok()?;
-    let scalar = catalog::typed_literal(&argument, &dtype).ok()?;
-    from_polars_scalar(&scalar).ok()
+fn cast_literal(value: &Value, dtype: &DocumentDtype) -> Option<Scalar> {
+    typed_literal(&value.literal_value()?, dtype).ok()
 }
 
 /// Whether Polars folds the call into a literal, which it names by an alias: a moment, with no
@@ -4376,7 +4374,7 @@ fn cut_number(link: &Call, parameter: &str) -> Option<CutNumber> {
         (None, Value::Integer(number)) => Some(CutNumber::Whole(i128::from(*number))),
         (None, Value::Float(_)) => Some(CutNumber::Fraction),
         (Some(Value::Dtype(dtype)), value) => {
-            let scalar = cast_literal(value, dtype.as_dtype())?;
+            let scalar = cast_literal(value, dtype)?;
             whole_value(scalar.value()).map(CutNumber::Whole)
         }
         _ => None,
@@ -5442,7 +5440,7 @@ fn literal_of(call: &Call) -> Option<Typed> {
             _ => Typed::Other,
         }),
         Some(Value::Dtype(dtype)) => {
-            let Some(scalar) = cast_literal(value, dtype.as_dtype()) else {
+            let Some(scalar) = cast_literal(value, dtype) else {
                 return Some(Typed::Other);
             };
             Some(match (scalar.dtype(), scalar.value()) {

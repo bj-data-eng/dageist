@@ -23,7 +23,6 @@ mod entries;
 mod left_out;
 mod nested;
 mod omitted;
-mod pattern;
 mod starting;
 mod structs;
 #[cfg(test)]
@@ -42,7 +41,6 @@ pub use defaults::{DefaultValue, ParameterDefault};
 pub use duration::{DurationError, DurationUse, any_moment, check_duration};
 pub use left_out::{LeftOut, Reason, left_out};
 pub use omitted::{OmittedForm, omitted_forms};
-pub use pattern::{PatternError, check_pattern, groups_dtype};
 pub use starting::{LinkStart, Setting, StepFrame, StepStart, start_link, start_step};
 pub use timezone::{
     ResolvedTimeZone, TimeZoneError, TimeZonePolicy, check_time_zone, resolve_time_zone,

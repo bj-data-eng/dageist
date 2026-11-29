@@ -5,7 +5,8 @@
 
 use polars::prelude::{DataFrame, DataType, Field, IntoLazy, col, df, lit};
 
-use crate::catalog::{Argument, Arguments, BuildError, check_pattern, groups_dtype};
+use crate::catalog::{Argument, Arguments, BuildError};
+use crate::questions::{check_pattern, pattern_groups};
 
 use super::build::{dtype_of, expression_arg, flag, method, none, run, text};
 
@@ -574,14 +575,15 @@ fn the_fields_a_pattern_names_are_the_struct_polars_works_out_of_its_groups() {
         ("(?:a)b", vec![]),
         ("", vec![]),
     ] {
+        assert_eq!(pattern_groups(pattern).expect(pattern), fields, "{pattern}");
         let expected = DataType::Struct(fields.into_iter().map(field).collect());
-        assert_eq!(groups_dtype(pattern).expect(pattern), expected, "{pattern}");
         // What a step gives is the dtype the method has once it is built.
         let given = given("pattern", Argument::Pattern(pattern.to_owned()));
         let built = method("Expr.str.extract_groups", col("s"), &given).expect("it builds");
         assert_eq!(dtype_of(&built), expected, "{pattern}");
     }
-    assert!(groups_dtype("(").is_err());
+    let invalid = pattern_groups("(").expect_err("unclosed group");
+    assert!(invalid.reason().contains("unclosed group"), "{invalid}");
 }
 
 // ---------------------------------------------------------------------------

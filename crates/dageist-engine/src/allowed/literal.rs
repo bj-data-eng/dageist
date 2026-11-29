@@ -1,9 +1,7 @@
 //! A number or text typed in, and the dtype Polars gives it.
 
-use crate::document::polars_types::from_polars_dtype;
-use polars::prelude::{DataFrame, DataType, IntoLazy};
-
-use crate::catalog::{self, Argument, Build};
+use crate::document::LiteralValue;
+use crate::questions::{float_literal_dtype, literal_dtype};
 
 use super::dtype::Representative;
 
@@ -43,25 +41,12 @@ impl Literal {
     /// where Polars refuses the literal or gives it a dtype that has no class.
     #[must_use]
     pub fn class(&self) -> Option<Representative> {
-        crate::startup::ensure();
-        let literal = catalog::entry("polars.lit")?;
-        let Some(Build::Function(build)) = crate::catalog::builder(&literal.id()) else {
-            return None;
-        };
-        let value = match self {
-            Self::Integer(value) => Argument::Integer(*value),
-            Self::Float(value) => Argument::Float(*value),
-            Self::String(value) => Argument::String(value.clone()),
-        };
-        let expression =
-            build(&crate::catalog::Arguments::for_entry(literal, vec![("value", value)]).ok()?)
-                .ok()?;
-        let schema = DataFrame::empty()
-            .lazy()
-            .select([expression])
-            .collect_schema()
-            .ok()?;
-        let (_, dtype): (_, &DataType) = schema.iter().next()?;
-        Representative::of(&from_polars_dtype(dtype))
+        let dtype = match self {
+            Self::Integer(value) => literal_dtype(&LiteralValue::Integer(*value)),
+            Self::Float(value) => float_literal_dtype(*value),
+            Self::String(value) => literal_dtype(&LiteralValue::String(value.clone())),
+        }
+        .ok()??;
+        Representative::of(&dtype)
     }
 }

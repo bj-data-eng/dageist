@@ -472,7 +472,7 @@ pub dageist_engine::catalog::BuildError::NotADuration
 pub dageist_engine::catalog::BuildError::NotADuration::error: dageist_engine::catalog::DurationError
 pub dageist_engine::catalog::BuildError::NotADuration::parameter: &'static str
 pub dageist_engine::catalog::BuildError::NotAPattern
-pub dageist_engine::catalog::BuildError::NotAPattern::error: dageist_engine::catalog::PatternError
+pub dageist_engine::catalog::BuildError::NotAPattern::error: dageist_engine::questions::PatternError
 pub dageist_engine::catalog::BuildError::NotAPattern::parameter: &'static str
 pub dageist_engine::catalog::BuildError::NotATimeZone
 pub dageist_engine::catalog::BuildError::NotATimeZone::error: dageist_engine::catalog::TimeZoneError
@@ -845,12 +845,6 @@ impl dageist_engine::catalog::Parameter
 pub fn dageist_engine::catalog::Parameter::default_setting(&self) -> core::option::Option<dageist_engine::catalog::Setting>
 pub fn dageist_engine::catalog::Parameter::start_setting(&self) -> dageist_engine::catalog::Setting
 pub fn dageist_engine::catalog::Parameter::starts_left_out(&self) -> bool
-pub struct dageist_engine::catalog::PatternError
-impl dageist_engine::catalog::PatternError
-pub fn dageist_engine::catalog::PatternError::reason(&self) -> &str
-impl core::error::Error for dageist_engine::catalog::PatternError
-impl core::fmt::Display for dageist_engine::catalog::PatternError
-pub fn dageist_engine::catalog::PatternError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_engine::catalog::ResolvedTimeZone(_)
 impl dageist_engine::catalog::ResolvedTimeZone
 pub fn dageist_engine::catalog::ResolvedTimeZone::as_str(&self) -> &str
@@ -893,12 +887,10 @@ pub fn dageist_engine::catalog::Words::sign(&self, comparison: dageist_engine::c
 pub const fn dageist_engine::catalog::any_moment() -> polars_core::datatypes::dtype::DataType
 pub fn dageist_engine::catalog::builder(id: &dageist_engine::catalog::EntryId) -> core::option::Option<dageist_engine::catalog::Build>
 pub fn dageist_engine::catalog::check_duration(text: &str, using: dageist_engine::catalog::DurationUse, on: &polars_core::datatypes::dtype::DataType) -> core::result::Result<(), dageist_engine::catalog::DurationError>
-pub fn dageist_engine::catalog::check_pattern(text: &str) -> core::result::Result<(), dageist_engine::catalog::PatternError>
 pub fn dageist_engine::catalog::check_time_zone(text: &str) -> core::result::Result<core::option::Option<polars_core::datatypes::temporal::time_zone::TimeZone>, dageist_engine::catalog::TimeZoneError>
 pub fn dageist_engine::catalog::english() -> &'static dageist_engine::catalog::Words
 pub fn dageist_engine::catalog::entries() -> &'static [dageist_engine::catalog::Entry]
 pub fn dageist_engine::catalog::entry(id: &str) -> core::option::Option<&'static dageist_engine::catalog::Entry>
-pub fn dageist_engine::catalog::groups_dtype(text: &str) -> core::result::Result<polars_core::datatypes::dtype::DataType, dageist_engine::catalog::PatternError>
 pub fn dageist_engine::catalog::left_out() -> &'static [dageist_engine::catalog::LeftOut]
 pub fn dageist_engine::catalog::omitted_forms() -> &'static [dageist_engine::catalog::OmittedForm]
 pub fn dageist_engine::catalog::resolve_time_zone(text: &str, policy: dageist_engine::catalog::TimeZonePolicy) -> core::result::Result<core::option::Option<dageist_engine::catalog::ResolvedTimeZone>, dageist_engine::catalog::TimeZoneError>
@@ -1544,6 +1536,132 @@ pub fn dageist_engine::frame::Frame::working_until(&self, rows: usize, stop: &im
 impl core::fmt::Debug for dageist_engine::frame::Frame
 pub fn dageist_engine::frame::Frame::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub const dageist_engine::frame::PARAMETER_DTYPES: [&str; 5]
+pub mod dageist_engine::questions
+pub enum dageist_engine::questions::DurationUse
+pub dageist_engine::questions::DurationUse::Cut
+pub dageist_engine::questions::DurationUse::Offset
+pub dageist_engine::questions::DurationUse::Round
+pub enum dageist_engine::questions::MomentDtype
+pub dageist_engine::questions::MomentDtype::Date
+pub dageist_engine::questions::MomentDtype::Datetime(dageist_engine::document::TimeUnit, core::option::Option<alloc::string::String>)
+pub dageist_engine::questions::MomentDtype::Unknown
+pub enum dageist_engine::questions::RangeAmbiguity
+pub dageist_engine::questions::RangeAmbiguity::Earliest
+pub dageist_engine::questions::RangeAmbiguity::Latest
+pub dageist_engine::questions::RangeAmbiguity::Null
+pub dageist_engine::questions::RangeAmbiguity::Raise
+pub enum dageist_engine::questions::RangeBound<T>
+pub dageist_engine::questions::RangeBound::Constant(T)
+pub dageist_engine::questions::RangeBound::Dynamic
+pub dageist_engine::questions::RangeBound::Omitted
+pub enum dageist_engine::questions::RangeClosed
+pub dageist_engine::questions::RangeClosed::Both
+pub dageist_engine::questions::RangeClosed::Left
+pub dageist_engine::questions::RangeClosed::None
+pub dageist_engine::questions::RangeClosed::Right
+pub enum dageist_engine::questions::RangeCount
+pub dageist_engine::questions::RangeCount::Exact(u64)
+pub dageist_engine::questions::RangeCount::Unknown
+pub enum dageist_engine::questions::RangeEndpoint
+pub dageist_engine::questions::RangeEndpoint::End
+pub dageist_engine::questions::RangeEndpoint::Start
+pub enum dageist_engine::questions::RangeError
+pub dageist_engine::questions::RangeError::BoundOutsideDtype
+pub dageist_engine::questions::RangeError::BoundOutsideDtype::dtype: dageist_engine::document::Dtype
+pub dageist_engine::questions::RangeError::BoundOutsideDtype::endpoint: dageist_engine::questions::RangeEndpoint
+pub dageist_engine::questions::RangeError::BoundOutsideDtype::least: i128
+pub dageist_engine::questions::RangeError::BoundOutsideDtype::most: i128
+pub dageist_engine::questions::RangeError::BoundOutsideDtype::value: i64
+pub dageist_engine::questions::RangeError::DateInterval(alloc::string::String)
+pub dageist_engine::questions::RangeError::IntegerDtype(dageist_engine::document::Dtype)
+pub dageist_engine::questions::RangeError::IntervalBelowUnit
+pub dageist_engine::questions::RangeError::IntervalBelowUnit::interval: alloc::string::String
+pub dageist_engine::questions::RangeError::IntervalBelowUnit::unit: dageist_engine::document::TimeUnit
+pub dageist_engine::questions::RangeError::NegativeRepeats(i64)
+pub dageist_engine::questions::RangeError::NegativeSamples(i64)
+pub dageist_engine::questions::RangeError::NonPositiveInterval
+pub dageist_engine::questions::RangeError::Polars(alloc::string::String)
+pub dageist_engine::questions::RangeError::TimeIntervalUnit(&'static str)
+pub dageist_engine::questions::RangeError::TooManyValues(u64)
+pub dageist_engine::questions::RangeError::ZeroStep
+impl core::error::Error for dageist_engine::questions::RangeError
+impl core::fmt::Display for dageist_engine::questions::RangeError
+pub fn dageist_engine::questions::RangeError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum dageist_engine::questions::RangeRequest
+pub dageist_engine::questions::RangeRequest::Date(dageist_engine::questions::TemporalRange)
+pub dageist_engine::questions::RangeRequest::Datetime
+pub dageist_engine::questions::RangeRequest::Datetime::range: dageist_engine::questions::TemporalRange
+pub dageist_engine::questions::RangeRequest::Datetime::time_unit: core::option::Option<dageist_engine::document::TimeUnit>
+pub dageist_engine::questions::RangeRequest::Datetime::time_zone: core::option::Option<alloc::string::String>
+pub dageist_engine::questions::RangeRequest::Integer
+pub dageist_engine::questions::RangeRequest::Integer::dtype: core::option::Option<dageist_engine::document::Dtype>
+pub dageist_engine::questions::RangeRequest::Integer::end: dageist_engine::questions::RangeBound<i64>
+pub dageist_engine::questions::RangeRequest::Integer::start: dageist_engine::questions::RangeBound<i64>
+pub dageist_engine::questions::RangeRequest::Integer::step: core::option::Option<i64>
+pub dageist_engine::questions::RangeRequest::LinearSpace
+pub dageist_engine::questions::RangeRequest::LinearSpace::samples: dageist_engine::questions::RangeBound<i64>
+pub dageist_engine::questions::RangeRequest::Repeat
+pub dageist_engine::questions::RangeRequest::Repeat::count: dageist_engine::questions::RangeBound<i64>
+pub dageist_engine::questions::RangeRequest::Time(dageist_engine::questions::TemporalRange)
+pub enum dageist_engine::questions::TemporalConstant
+pub dageist_engine::questions::TemporalConstant::Date(dageist_engine::questions::DateParts)
+pub dageist_engine::questions::TemporalConstant::Datetime
+pub dageist_engine::questions::TemporalConstant::Datetime::ambiguous: core::option::Option<dageist_engine::questions::RangeAmbiguity>
+pub dageist_engine::questions::TemporalConstant::Datetime::date: dageist_engine::questions::DateParts
+pub dageist_engine::questions::TemporalConstant::Datetime::time: dageist_engine::questions::TimeParts
+pub dageist_engine::questions::TemporalConstant::Datetime::time_unit: core::option::Option<dageist_engine::document::TimeUnit>
+pub dageist_engine::questions::TemporalConstant::Datetime::time_zone: core::option::Option<alloc::string::String>
+pub dageist_engine::questions::TemporalConstant::Literal
+pub dageist_engine::questions::TemporalConstant::Literal::allow_object: bool
+pub dageist_engine::questions::TemporalConstant::Literal::dtype: core::option::Option<dageist_engine::document::Dtype>
+pub dageist_engine::questions::TemporalConstant::Literal::value: dageist_engine::document::LiteralValue
+pub dageist_engine::questions::TemporalConstant::Time(dageist_engine::questions::TimeParts)
+pub struct dageist_engine::questions::DateParts
+pub dageist_engine::questions::DateParts::day: alloc::boxed::Box<dageist_engine::questions::TemporalConstant>
+pub dageist_engine::questions::DateParts::month: alloc::boxed::Box<dageist_engine::questions::TemporalConstant>
+pub dageist_engine::questions::DateParts::year: alloc::boxed::Box<dageist_engine::questions::TemporalConstant>
+pub struct dageist_engine::questions::DateReadError
+impl dageist_engine::questions::DateReadError
+pub fn dageist_engine::questions::DateReadError::reason(&self) -> &str
+impl core::error::Error for dageist_engine::questions::DateReadError
+impl core::fmt::Display for dageist_engine::questions::DateReadError
+pub fn dageist_engine::questions::DateReadError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct dageist_engine::questions::DurationError
+impl dageist_engine::catalog::DurationError
+pub fn dageist_engine::catalog::DurationError::reason(&self) -> &str
+impl core::error::Error for dageist_engine::catalog::DurationError
+impl core::fmt::Display for dageist_engine::catalog::DurationError
+pub fn dageist_engine::catalog::DurationError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct dageist_engine::questions::LiteralError
+impl dageist_engine::questions::LiteralError
+pub fn dageist_engine::questions::LiteralError::reason(&self) -> &str
+impl core::error::Error for dageist_engine::questions::LiteralError
+impl core::fmt::Display for dageist_engine::questions::LiteralError
+pub fn dageist_engine::questions::LiteralError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct dageist_engine::questions::PatternError
+impl dageist_engine::questions::PatternError
+pub fn dageist_engine::questions::PatternError::reason(&self) -> &str
+impl core::error::Error for dageist_engine::questions::PatternError
+impl core::fmt::Display for dageist_engine::questions::PatternError
+pub fn dageist_engine::questions::PatternError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct dageist_engine::questions::TemporalRange
+pub dageist_engine::questions::TemporalRange::closed: core::option::Option<dageist_engine::questions::RangeClosed>
+pub dageist_engine::questions::TemporalRange::eager: bool
+pub dageist_engine::questions::TemporalRange::end: dageist_engine::questions::RangeBound<alloc::boxed::Box<dageist_engine::questions::TemporalConstant>>
+pub dageist_engine::questions::TemporalRange::interval: core::option::Option<alloc::string::String>
+pub dageist_engine::questions::TemporalRange::start: dageist_engine::questions::RangeBound<alloc::boxed::Box<dageist_engine::questions::TemporalConstant>>
+pub struct dageist_engine::questions::TimeParts
+pub dageist_engine::questions::TimeParts::hour: core::option::Option<alloc::boxed::Box<dageist_engine::questions::TemporalConstant>>
+pub dageist_engine::questions::TimeParts::microsecond: core::option::Option<alloc::boxed::Box<dageist_engine::questions::TemporalConstant>>
+pub dageist_engine::questions::TimeParts::minute: core::option::Option<alloc::boxed::Box<dageist_engine::questions::TemporalConstant>>
+pub dageist_engine::questions::TimeParts::second: core::option::Option<alloc::boxed::Box<dageist_engine::questions::TemporalConstant>>
+pub fn dageist_engine::questions::check_duration(text: &str, using: dageist_engine::catalog::DurationUse, on: &dageist_engine::questions::MomentDtype) -> core::result::Result<(), dageist_engine::catalog::DurationError>
+pub fn dageist_engine::questions::check_pattern(text: &str) -> core::result::Result<(), dageist_engine::questions::PatternError>
+pub fn dageist_engine::questions::literal_dtype(value: &dageist_engine::document::LiteralValue) -> core::result::Result<core::option::Option<dageist_engine::document::Dtype>, dageist_engine::questions::LiteralError>
+pub fn dageist_engine::questions::pattern_groups(text: &str) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, dageist_engine::questions::PatternError>
+pub fn dageist_engine::questions::range_count(request: &dageist_engine::questions::RangeRequest) -> core::result::Result<dageist_engine::questions::RangeCount, dageist_engine::questions::RangeError>
+pub fn dageist_engine::questions::read_date(text: &str) -> core::result::Result<alloc::string::String, dageist_engine::questions::DateReadError>
+pub fn dageist_engine::questions::typed_literal(value: &dageist_engine::document::LiteralValue, dtype: &dageist_engine::document::DocumentDtype) -> core::result::Result<dageist_engine::document::Scalar, dageist_engine::questions::LiteralError>
 pub enum dageist_engine::FileFormat
 pub dageist_engine::FileFormat::Csv
 pub dageist_engine::FileFormat::Parquet

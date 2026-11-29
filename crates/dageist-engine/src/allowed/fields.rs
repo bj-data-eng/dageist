@@ -8,7 +8,8 @@
 //! fields it carries none, and says so, as it does for any dtype it does not know.
 
 use crate::catalog::Entry;
-use crate::document::{Dtype, polars_types::from_polars_dtype};
+use crate::document::Dtype;
+use crate::questions::pattern_groups;
 
 use super::dtype::{Representative, ResultDtype, dtype_name};
 use super::offers::Chosen;
@@ -520,11 +521,13 @@ pub(super) fn gives(
                 .map(|(_, text)| *text);
             Ok(match pattern {
                 // The groups of a pattern are fields of text, named as the groups are.
-                Some(text) => Gives::Struct(
-                    crate::catalog::groups_dtype(text)
-                        .ok()
-                        .and_then(|dtype| Fields::of_dtype(&from_polars_dtype(&dtype))),
-                ),
+                Some(text) => Gives::Struct(pattern_groups(text).ok().and_then(|names| {
+                    let fields = names
+                        .into_iter()
+                        .map(|name| Field::of_class(name, Some(Representative::String)))
+                        .collect();
+                    Fields::new(fields).ok()
+                })),
                 None => Gives::Unknown,
             })
         }

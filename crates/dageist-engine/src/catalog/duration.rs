@@ -27,6 +27,10 @@ pub struct DurationError {
 }
 
 impl DurationError {
+    pub(crate) fn new(reason: String) -> Self {
+        Self { reason }
+    }
+
     /// What Polars says of the text: what it expected and did not find.
     #[must_use]
     pub fn reason(&self) -> &str {
