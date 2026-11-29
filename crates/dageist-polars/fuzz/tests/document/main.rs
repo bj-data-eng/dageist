@@ -1,0 +1,34 @@
+//! Native editor document integration and independent Polars comparisons.
+
+dageist_polars::declare_polars_allocator!();
+
+mod counted;
+mod counts;
+mod dates;
+mod defaults;
+mod documents;
+mod dtypes;
+mod edits;
+mod frames;
+mod groupings;
+mod holes;
+mod inputs;
+mod lists;
+mod membership;
+mod moments;
+mod not_run;
+mod nulls;
+mod order;
+mod patterns;
+mod pivot_groups;
+mod preview;
+mod ranges;
+mod refusals;
+mod run;
+mod statistics;
+mod structs;
+mod summary;
+mod support;
+mod text;
+mod untyped;
+mod walk;

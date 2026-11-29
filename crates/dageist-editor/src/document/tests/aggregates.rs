@@ -4,15 +4,15 @@
 
 use crate::allowed::{After, Chosen, Place, offer};
 use crate::document::walk::ONE_VALUE;
+use crate::test_questions::FixtureQuestions;
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
-use dageist_polars::InProcessEngine;
 
 #[test]
 fn every_method_the_walk_counts_as_one_value_gives_one_value_in_the_tables() {
     let request = RequestContext::local();
-    let engine = InProcessEngine::new();
+    let engine = FixtureQuestions::default();
     let questions = QuestionContext::new(&engine, &request);
     for id in ONE_VALUE {
         let entry = dageist_catalog::entry(id).expect("the walk names an entry of the catalogue");
@@ -39,7 +39,7 @@ fn every_method_the_walk_counts_as_one_value_gives_one_value_in_the_tables() {
 #[test]
 fn a_method_that_gives_one_value_in_the_tables_is_one_the_walk_counts_so() {
     let request = RequestContext::local();
-    let engine = InProcessEngine::new();
+    let engine = FixtureQuestions::default();
     let questions = QuestionContext::new(&engine, &request);
     // The reverse: every aggregate of the catalogue that gives one value for any receiver is in the
     // walk's table, or a join's key would hold it beside a column. `first`, `last` and the others

@@ -4,24 +4,25 @@
 
 use crate::support::{
     RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine, many,
-    step, whole,
+    schema, step, whole,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, Ending, Place as OfferPlace};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
-use dageist_engine_contract::{Inputs, RefusalSource, Rule, Segment, Stage};
-use dageist_polars::polars_types::from_polars_schema;
-use polars::prelude::{DataFrame, IntoLazy, df};
+use dageist_engine_contract::{
+    Dtype, Inputs, RefusalSource, Rule, Schema, Segment, Stage, TimeUnit,
+};
 use serde_json::{Value, json};
 
-fn source() -> DataFrame {
-    df!(
-        "a" => [1_i64, 2, 3],
-        "b" => ["x", "y", "z"],
-        "f" => [true, false, true],
-        "k" => [1_i64, 1, 2],
-    )
-    .expect("the table")
+use dageist_engine_contract::polars::{DurationError, DurationUse, MomentDtype};
+
+fn source() -> Schema {
+    schema([
+        ("a", Dtype::Int64),
+        ("b", Dtype::String),
+        ("f", Dtype::Boolean),
+        ("k", Dtype::Int64),
+    ])
 }
 
 /// The walk of `LazyFrame.select(function(**arguments))`.
@@ -36,11 +37,11 @@ fn walk_of(function: &str, arguments: Value) -> Walk {
     Document::read(&written).expect("a document").steps()[0]
         .walk(
             0,
-            &from_polars_schema(source().schema()),
+            &source(),
             &Inputs::new().facts(context.engine, context.request),
             context.questions(),
         )
-        .expect("the in-process engine answers")
+        .expect("the fixture supplies schema and questions")
 }
 
 /// The select item the function starts, which the walk reports after the arguments it holds.
@@ -190,8 +191,7 @@ fn join_keys_walk(left: Vec<Value>, right: Vec<Value>) -> Walk {
         .add_frame(
             "other",
             "Other",
-            &fixture_engine()
-                .frame_from_lazy(df!("rk" => [1_i64, 2, 3]).expect("the other table").lazy()),
+            &fixture_engine().frame(schema([("rk", Dtype::Int64)])),
         )
         .expect("a first input");
     let written = document(vec![step(
@@ -206,11 +206,11 @@ fn join_keys_walk(left: Vec<Value>, right: Vec<Value>) -> Walk {
     Document::read(&written).expect("a document").steps()[0]
         .walk(
             0,
-            &from_polars_schema(source().schema()),
+            &source(),
             &inputs.facts(context.engine, context.request),
             context.questions(),
         )
-        .expect("the in-process engine answers")
+        .expect("the fixture supplies schema and questions")
 }
 
 #[test]
@@ -357,7 +357,8 @@ fn what_a_function_gives_is_not_said_where_the_dtype_of_an_argument_is_not_known
 /// The walk of `select(polars.datetime(2026, 3, 5, time_zone=zone).dt.truncate(every))`.
 fn truncated_in(zone: &str, every: &str) -> Walk {
     let request = RequestContext::local();
-    let context = engine_context(&request);
+    let engine = crate::support::FixtureEngine::with_duration(truncate_reply);
+    let context = engine.context(&request);
     let moment = call(
         "polars.datetime",
         json!({
@@ -379,11 +380,11 @@ fn truncated_in(zone: &str, every: &str) -> Walk {
     Document::read(&written).expect("a document").steps()[0]
         .walk(
             0,
-            &from_polars_schema(source().schema()),
+            &source(),
             &Inputs::new().facts(context.engine, context.request),
             context.questions(),
         )
-        .expect("the in-process engine answers")
+        .expect("the fixture supplies schema and questions")
 }
 
 #[test]
@@ -454,4 +455,21 @@ fn a_length_of_time_of_a_null_is_named_by_its_first_part_as_polars_does_not_fold
         refusal.refusal().source(),
         RefusalSource::Rule(Rule::JoinKeyNamesAreNotRepeated)
     );
+}
+
+/// Fixed answers for the duration inputs of the truncation rule below.
+fn truncate_reply(text: &str, using: DurationUse, on: &MomentDtype) -> Result<(), DurationError> {
+    assert_eq!(using, DurationUse::Cut);
+    let MomentDtype::Datetime(TimeUnit::Microseconds, Some(zone)) = on else {
+        panic!("unexpected duration receiver {on:?}");
+    };
+    match (text, zone.as_str()) {
+        ("2d12h", "Europe/Berlin" | "Australia/Lord_Howe" | "Asia/Kolkata") => Err(
+            DurationError::new("cannot mix days and hours for this time zone".to_owned()),
+        ),
+        ("36h", "Europe/Berlin" | "Australia/Lord_Howe" | "Asia/Kolkata") | ("2d12h", "UTC") => {
+            Ok(())
+        }
+        _ => panic!("unexpected duration question {text:?} for {zone:?}"),
+    }
 }

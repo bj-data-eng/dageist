@@ -20,8 +20,6 @@ CRATE_ATTRIBUTES = {
 # Some application-side test targets still run the adapter through dev dependencies.
 SELECTED = {
     "dageist": {("test", "sample"), ("test", "session")},
-    "dageist-editor": {("lib", "dageist_editor"), ("test", "document")},
-    "dageist-text": {("test", "text")},
 }
 BY_KIND = {
     "dageist-polars": {"lib", "bin", "test", "example"},

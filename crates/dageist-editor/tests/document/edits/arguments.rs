@@ -80,11 +80,12 @@ fn a_table_is_set_by_its_name() {
 
 #[test]
 fn an_argument_that_was_not_given_is_added_where_the_entry_puts_its_parameter() {
-    let document = read(vec![step(
-        "joined",
-        "LazyFrame.join",
-        json!({ "other": { "table": "members" }, "how": { "choice": "left" } }),
-    )]);
+    let document = dageist_editor::document::Document::read(
+        r#"{"version":1,"steps":[{"id":"joined","call":{"entry":"LazyFrame.join","arguments":{
+            "other":{"table":"members"},"how":{"choice":"left"}
+        }}}]}"#,
+    )
+    .expect("a document with hand-ordered arguments");
     let edited = document
         .set_argument(
             &inside(0, "joined", vec![parameter("left_on")]),
@@ -92,13 +93,15 @@ fn an_argument_that_was_not_given_is_added_where_the_entry_puts_its_parameter() 
         )
         .expect("set");
     // `left_on` comes after `how` in Python's signature, so it is written after it.
-    let written = super::json_of(&edited);
-    let arguments = written["steps"][0]["call"]["arguments"]
-        .as_object()
-        .expect("an object");
-    assert_eq!(
-        arguments.keys().map(String::as_str).collect::<Vec<_>>(),
-        ["other", "how", "left_on"]
+    let written = edited.write();
+    let offsets = ["other", "how", "left_on"].map(|parameter| {
+        written
+            .find(&format!("\"{parameter}\""))
+            .expect("a written parameter")
+    });
+    assert!(
+        offsets[0] < offsets[1] && offsets[1] < offsets[2],
+        "{written}"
     );
 }
 

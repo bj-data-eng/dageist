@@ -40,3 +40,6 @@ pub use rules::{
     is_a_having_predicate, rule_governs, rule_needs_boolean_end, rule_statement,
 };
 pub use table::{Outcome, Produces, Reason, Shape};
+
+#[cfg(test)]
+mod ownership_nested_tests;

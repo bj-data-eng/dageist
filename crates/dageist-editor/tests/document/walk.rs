@@ -8,26 +8,23 @@
 
 use crate::support::{
     RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine, many,
-    named, parameter_scalar, step, whole,
+    named, schema, step, whole,
 };
 use dageist_catalog::allowed::{Context, Count, Inner, Nested, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, ConditionState, Ending, Place as OfferPlace, Unknown};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::{
-    Dtype, Inputs, ListOrigin, RefusalSource, Resolution, Rule, Segment,
+    Dtype, Inputs, ListOrigin, RefusalSource, Rule, Scalar, ScalarValue, Schema, Segment,
 };
-use dageist_polars::polars_types::from_polars_schema;
-use polars::prelude::*;
 use serde_json::{Value, json};
 
-fn source() -> DataFrame {
-    df!(
-        "a" => [1_i64, 2, 3],
-        "b" => ["x", "y", "z"],
-        "f" => [true, false, true],
-        "k" => [1_i64, 1, 2],
-    )
-    .expect("the table")
+fn source() -> Schema {
+    schema([
+        ("a", Dtype::Int64),
+        ("b", Dtype::String),
+        ("f", Dtype::Boolean),
+        ("k", Dtype::Int64),
+    ])
 }
 
 /// A table another table joins: `ra` is text, `rk` whole numbers.
@@ -37,31 +34,26 @@ fn inputs() -> Inputs {
         .add_frame(
             "other",
             "Other",
-            &fixture_engine().frame_from_lazy(
-                df!("ra" => ["x", "y", "z"], "rk" => [1_i64, 2, 3])
-                    .expect("the other table")
-                    .lazy(),
-            ),
+            &fixture_engine().frame(schema([("ra", Dtype::String), ("rk", Dtype::Int64)])),
         )
         .expect("a first input");
     inputs
         .add_parameter(
             "cutoff",
-            parameter_scalar(Scalar::new(DataType::Int64, AnyValue::Int64(2))),
+            Scalar::new(Dtype::Int64, ScalarValue::Integer(2)).expect("a whole number"),
         )
         .expect("a value");
     inputs
         .add_parameter(
             "on",
-            parameter_scalar(Scalar::new(DataType::Boolean, AnyValue::Boolean(true))),
+            Scalar::new(Dtype::Boolean, ScalarValue::Boolean(true)).expect("a Boolean"),
         )
         .expect("a flag");
     inputs
         .add_list(
             "holidays",
             ListOrigin::Parameter,
-            fixture_engine()
-                .connected_column_from_native(Series::new("holidays".into(), [1_i64, 2])),
+            fixture_engine().column(Dtype::Int64),
         )
         .expect("a list");
     inputs
@@ -82,11 +74,11 @@ fn walk_of(entry: &str, arguments: Value) -> Walk {
     document.steps()[0]
         .walk(
             0,
-            &from_polars_schema(source().schema()),
+            &source(),
             &inputs().facts(context.engine, context.request),
             context.questions(),
         )
-        .expect("the in-process engine answers")
+        .expect("the fixture supplies schema and questions")
 }
 
 /// The expression of `walk` at the way `path` from the step.
@@ -498,8 +490,6 @@ fn element_has_no_dtype_where_a_pivot_takes_values_from_several_columns() {
 #[test]
 fn an_untyped_whole_number_is_the_dtype_polars_gives_it_and_is_no_predicate() {
     // `lit(1)` is an `Int32` by itself, which Polars refuses as a filter predicate when it runs.
-    let table = source().lazy();
-    assert!(table.filter(lit(1)).collect().is_err());
     let walk = walk_of(
         "LazyFrame.filter",
         json!({ "predicates": many(vec![chain(
@@ -563,12 +553,6 @@ fn an_untyped_number_that_ends_a_condition_takes_the_dtype_of_the_values_beside_
             call("Expr.is_null", json!({})),
         ],
     );
-    let adapted = source()
-        .lazy()
-        .select([when(col("f")).then(col("a")).otherwise(lit(0))])
-        .collect_schema()
-        .expect("Polars resolves it");
-    assert_eq!(adapted.get("a"), Some(&DataType::Int64));
     let walk = walk_of(
         "LazyFrame.select",
         json!({ "exprs": many(vec![condition]) }),
@@ -1624,82 +1608,6 @@ fn a_call_that_may_not_stand_where_it_does_is_the_first_refusal_and_stops_its_ch
     assert_eq!(item.places()[1..], [None, None]);
 }
 
-#[test]
-fn the_report_gives_each_expression_its_context_and_what_each_link_follows() {
-    let request = RequestContext::local();
-    let context = engine_context(&request);
-    let document = document_of(
-        "LazyFrame.select",
-        json!({ "exprs": many(vec![field_then(
-            "a",
-            vec![call("Expr.cum_sum", json!({}))],
-        )]) }),
-    );
-    let report = document
-        .run_frame(
-            &inputs(),
-            &fixture_engine().frame_from_lazy(source().lazy()),
-            engine_context(&RequestContext::local()),
-        )
-        .expect("a report");
-    let step = &report.steps()[0];
-    let found = step
-        .expressions()
-        .iter()
-        .find(|expression| expression.place().path() == item("exprs", 0).as_slice())
-        .expect("the item");
-    // The walk owns the context and the places, and is the one the step gives.
-    let walk = step.walk();
-    assert_eq!(
-        walk,
-        &document.steps()[0]
-            .walk(
-                0,
-                &from_polars_schema(source().schema()),
-                &inputs().facts(context.engine, context.request),
-                context.questions()
-            )
-            .expect("the in-process engine answers")
-    );
-    let select = Context::step(Outer::Select);
-    let walked = expression_at(walk, &item("exprs", 0));
-    assert_eq!(walked.context(), Some(select));
-    assert_eq!(
-        walked.places(),
-        [
-            at(select, after(Representative::Int64, Shape::Many)),
-            at(select, after(Representative::Int64, Shape::Many)),
-        ]
-    );
-    // Polars' own answer is beside it.
-    assert!(matches!(found.start(), Resolution::Dtype(Dtype::Int64)));
-}
-
-#[test]
-fn an_expression_after_a_refused_one_is_walked_all_the_same() {
-    // `dt.date` of whole numbers is refused by the tables, so the step stops
-    // there when it is built; the second expression is walked all the same.
-    let document = document_of(
-        "LazyFrame.select",
-        json!({ "exprs": many(vec![
-            field_then("a", vec![call("Expr.dt.date", json!({}))]),
-            field_then("b", vec![call("Expr.is_null", json!({}))]),
-        ]) }),
-    );
-    let report = document
-        .run_frame(
-            &inputs(),
-            &fixture_engine().frame_from_lazy(source().lazy()),
-            engine_context(&RequestContext::local()),
-        )
-        .expect("a report");
-    let step = &report.steps()[0];
-    assert!(step.walk().refusal().is_some());
-    let second = expression_at(step.walk(), &item("exprs", 1));
-    assert_eq!(second.calls().len(), 2);
-    assert!(second.calls()[1].verdict().is_some_and(|v| v.is_allowed()));
-}
-
 /// The expression argument that starts from the connected input `name` and
 /// continues with `then`.
 fn from_input(name: &str, then: Vec<Value>) -> Value {
@@ -1765,14 +1673,6 @@ fn adding_day(expression: Value) -> Walk {
 
 #[test]
 fn a_connected_list_is_refused_where_the_rows_of_the_table_are_needed() {
-    // Polars refuses the same step where the rows run: a column of two values cannot be added to a
-    // table of three rows.
-    let failed = source()
-        .lazy()
-        .with_columns([lit(Series::new("day".into(), [1_i64, 2])).alias("day")])
-        .collect();
-    assert!(failed.is_err(), "Polars takes a list of two for three rows");
-
     let walk = adding_day(from_input("holidays", vec![]));
     let refusal = walk.refusal().expect("a connected list is not the rows");
     assert!(refusal.at_end());
@@ -1985,8 +1885,11 @@ fn and_and_or_given_no_operand_are_refused_after_a_float_as_they_are_with_one() 
     let context = engine_context(&request);
     // Polars lets them through with none, but a step always gives one, so they are judged with
     // one: after a float no operand suits, and after a whole number or a Boolean one does.
-    let table =
-        df!("x" => [1.5_f64, 2.5], "a" => [1_i64, 2], "f" => [true, false]).expect("a table");
+    let table = schema([
+        ("x", Dtype::Float64),
+        ("a", Dtype::Int64),
+        ("f", Dtype::Boolean),
+    ]);
     for id in ["Expr.and_", "Expr.or_"] {
         let refused = |column: &str| {
             let document = document_of(
@@ -1996,11 +1899,11 @@ fn and_and_or_given_no_operand_are_refused_after_a_float_as_they_are_with_one() 
             document.steps()[0]
                 .walk(
                     0,
-                    &from_polars_schema(table.schema()),
+                    &table,
                     &inputs().facts(context.engine, context.request),
                     context.questions(),
                 )
-                .expect("the in-process engine answers")
+                .expect("the fixture supplies schema and questions")
                 .refusal()
                 .is_some()
         };

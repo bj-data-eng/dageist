@@ -9,34 +9,22 @@
 
 use crate::support::{
     RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine, many,
-    step, whole,
+    schema, step, whole,
 };
 use dageist_catalog::allowed::{Count, Inner, Representative, Shape};
 use dageist_editor::allowed::{After, Ending};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
-use dageist_engine_contract::{Inputs, RefusalSource, Rule, Segment, Stage};
-use dageist_polars::polars_types::from_polars_schema;
-use polars::prelude::*;
+use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Rule, Schema, Segment, Stage};
 use serde_json::{Value, json};
 
-fn source() -> DataFrame {
-    // A column of arrays of two whole numbers each, which a list casts to.
-    let lists = Series::new(
-        "arr".into(),
-        [[1_i64, 2], [3, 4], [5, 6]].map(|pair| Series::new("".into(), pair)),
-    );
-    let arrays = lists
-        .cast(&DataType::Array(Box::new(DataType::Int64), 2))
-        .expect("lists of two cast to arrays of two");
-    df!(
-        "a" => [1_i64, 2, 3],
-        "b" => ["x", "y", "z"],
-        "f" => [true, false, true],
-        "k" => [1_i64, 1, 2],
-    )
-    .expect("the table")
-    .hstack(&[arrays.into()])
-    .expect("a column of three rows")
+fn source() -> Schema {
+    schema([
+        ("a", Dtype::Int64),
+        ("b", Dtype::String),
+        ("f", Dtype::Boolean),
+        ("k", Dtype::Int64),
+        ("arr", Dtype::Array(Box::new(Dtype::Int64), 2)),
+    ])
 }
 
 /// A table another table joins: `rk` holds whole numbers.
@@ -46,11 +34,7 @@ fn inputs() -> Inputs {
         .add_frame(
             "other",
             "Other",
-            &fixture_engine().frame_from_lazy(
-                df!("ra" => ["x", "y", "z"], "rk" => [1_i64, 2, 3])
-                    .expect("the other table")
-                    .lazy(),
-            ),
+            &fixture_engine().frame(schema([("ra", Dtype::String), ("rk", Dtype::Int64)])),
         )
         .expect("a first input");
     inputs
@@ -64,11 +48,11 @@ fn walk_of(entry: &str, arguments: Value) -> Walk {
     document.steps()[0]
         .walk(
             0,
-            &from_polars_schema(source().schema()),
+            &source(),
             &inputs().facts(context.engine, context.request),
             context.questions(),
         )
-        .expect("the in-process engine answers")
+        .expect("the fixture supplies schema and questions")
 }
 
 /// The walk of a select of `items`.
@@ -1083,31 +1067,4 @@ fn a_method_that_is_not_told_how_many_takes_what_python_takes_of_the_rows() {
             "{entry}"
         );
     }
-}
-
-#[test]
-fn is_in_given_a_taken_array_is_refused_by_a_window_and_given_an_array_is_not() {
-    // Python Polars 2.2.0: the sum of `a` asked of the first array of a column of arrays is the value
-    // of every row of its group, and asked of the first one that `head` took of it is not. A list is
-    // the same, and a column of the values' own dtype is their set, which carries nothing.
-    let asked_of = |other: Value| {
-        select_of(vec![on(
-            "a",
-            vec![
-                call("Expr.sum", json!({})),
-                call("Expr.is_in", json!({ "other": other })),
-                call(
-                    "Expr.over",
-                    json!({ "partition_by": many(vec![field("k")]) }),
-                ),
-            ],
-        )])
-    };
-    let first = on("arr", vec![call("Expr.first", json!({}))]);
-    assert_eq!(asked_of(first).refusal(), None);
-    let taken = on("arr", vec![call("Expr.first", json!({})), head(1)]);
-    assert_eq!(
-        refusal_source(&asked_of(taken)),
-        RefusalSource::Rule(Rule::WindowInputIsNotCounted)
-    );
 }

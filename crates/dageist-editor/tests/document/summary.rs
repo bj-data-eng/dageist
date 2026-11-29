@@ -6,10 +6,7 @@ use dageist_editor::catalog::english;
 use dageist_editor::document::Document;
 use serde_json::{Value, json};
 
-use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, many, named, step,
-    text, whole, working_rows,
-};
+use crate::support::{call, chain, document, field, field_then, many, named, step, text, whole};
 
 fn summary(step_json: Value) -> String {
     let document = Document::read(&document(vec![step_json])).expect("a document");
@@ -30,8 +27,8 @@ fn filter(predicates: Vec<Value>) -> String {
 
 #[test]
 fn the_samples_steps_are_summarised_as_the_editor_summarises_them() {
-    let storyboard =
-        Document::read(&crate::documents::storyboard_text()).expect("the corpus's steps");
+    let text = include_str!("../../../dageist-polars/tests/corpus/timing/steps.json");
+    let storyboard = Document::read(text).expect("the corpus's steps");
     let summaries: Vec<String> = storyboard
         .steps()
         .iter()
@@ -227,26 +224,6 @@ fn a_column_that_is_added_is_named_and_several_are_listed() {
     assert_eq!(added(&["a", "b"]), "a, b");
     assert_eq!(added(&["a", "b", "c", "d"]), "4 fields");
 }
-#[test]
-fn a_step_report_carries_the_summary_of_its_step() {
-    let storyboard =
-        Document::read(&crate::documents::storyboard_text()).expect("the corpus's steps");
-    let report = storyboard
-        .run_on(
-            &crate::documents::inputs(),
-            &working_rows(&crate::documents::documents()),
-            engine_context(&RequestContext::local()),
-        )
-        .expect("a run");
-    for (reported, step) in report.steps().iter().zip(storyboard.steps()) {
-        assert_eq!(
-            reported.summary(),
-            step.summary(dageist_editor::catalog::english())
-        );
-    }
-    assert_eq!(report.steps()[0].summary(), "by document_id, timestamp");
-}
-
 #[test]
 fn a_typed_value_is_written_as_python_writes_it() {
     // Worked out by hand: text is quoted with its quotation marks, backslashes and control

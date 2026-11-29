@@ -3,65 +3,57 @@
 
 use crate::support::{
     RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine, many,
-    step, whole,
+    schema, step, whole,
 };
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_editor::allowed::Ending;
-use dageist_editor::document::{Document, Report, Walk};
-use dageist_engine_contract::{Inputs, RefusalSource, Rule, Segment};
-use polars::prelude::*;
+use dageist_editor::document::{Document, Walk};
+use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Rule, Schema, Segment};
 use serde_json::{Value, json};
 
-/// The table a join starts from: `k` and `a` are whole numbers, `g` text, `f` Booleans.
-fn left() -> DataFrame {
-    df!(
-        "a" => [1_i64, 2, 3],
-        "k" => [1_i64, 1, 2],
-        "g" => ["x", "y", "x"],
-        "f" => [true, false, true],
-    )
-    .expect("the left table")
+/// The join's left input.
+fn left() -> Schema {
+    schema([
+        ("a", Dtype::Int64),
+        ("k", Dtype::Int64),
+        ("g", Dtype::String),
+        ("f", Dtype::Boolean),
+    ])
 }
 
-/// The table it joins, whose columns are named apart from the left's.
-fn right() -> DataFrame {
-    df!(
-        "ra" => [1_i64, 2, 3],
-        "rk" => [1_i64, 2, 3],
-        "rg" => ["x", "y", "z"],
-        "rf" => [true, false, true],
-    )
-    .expect("the right table")
+/// The join's right input.
+fn right() -> Schema {
+    schema([
+        ("ra", Dtype::Int64),
+        ("rk", Dtype::Int64),
+        ("rg", Dtype::String),
+        ("rf", Dtype::Boolean),
+    ])
 }
 
-fn inputs_of(other: DataFrame) -> Inputs {
+fn inputs_of(other: Schema) -> Inputs {
     let mut inputs = Inputs::new();
     inputs
-        .add_frame(
-            "other",
-            "Other",
-            &fixture_engine().frame_from_lazy(other.lazy()),
-        )
+        .add_frame("other", "Other", &fixture_engine().frame(other))
         .expect("a first input");
     inputs
 }
 
-/// What running the join reports. Its independent Polars plan lives in the join-key grid.
-fn join_of(left: DataFrame, other: DataFrame, mut arguments: Value) -> Report {
+/// Walks the join; its independent Polars plan lives in the join-key grid.
+fn join_of(left: Schema, other: Schema, mut arguments: Value) -> Walk {
     arguments["other"] = json!({ "table": "other" });
     let document = Document::read(&document(vec![step("s", "LazyFrame.join", arguments)]))
         .expect("a document");
-    document
-        .run_frame(
-            &inputs_of(other),
-            &fixture_engine().frame_from_lazy(left.lazy()),
-            engine_context(&RequestContext::local()),
+    let request = RequestContext::local();
+    let context = engine_context(&request);
+    document.steps()[0]
+        .walk(
+            0,
+            &left,
+            &inputs_of(other).facts(context.engine, context.request),
+            context.questions(),
         )
-        .expect("the left table has a schema")
-}
-
-fn walk(report: &Report) -> &Walk {
-    report.steps()[0].walk()
+        .expect("the fixture supplies schema and questions")
 }
 
 fn keys(left_on: Vec<Value>, right_on: Vec<Value>) -> Value {
@@ -86,12 +78,12 @@ fn refused(walk: &Walk) -> Option<(Vec<Segment>, RefusalSource)> {
 fn a_join_that_pairs_the_same_two_names_twice_is_refused_at_the_key_that_repeats_them() {
     // `k` and `k.first()` are both named `k`, and so are `rk` and `rk.first()`:
     // the pair of `k` and `rk` is made twice.
-    let report = join_of(
+    let walked = join_of(
         left(),
         right(),
         keys(vec![field("k"), first("k")], vec![field("rk"), first("rk")]),
     );
-    let (place, source) = refused(walk(&report)).expect("the tables refuse it");
+    let (place, source) = refused(&walked).expect("the tables refuse it");
     assert_eq!(place, item("left_on", 1));
     assert!(
         source == RefusalSource::Rule(Rule::JoinKeyNamesAreNotRepeated),
@@ -109,8 +101,8 @@ fn a_name_repeated_on_one_side_only_is_not_refused() {
         (vec![field("k"), field("a")], vec![field("rk"), first("rk")]),
         (vec![field("k"), field("k")], vec![field("rk"), field("ra")]),
     ] {
-        let report = join_of(left(), right(), keys(left_on, right_on));
-        assert_eq!(refused(walk(&report)), None);
+        let walked = join_of(left(), right(), keys(left_on, right_on));
+        assert_eq!(refused(&walked), None);
     }
 }
 
@@ -125,13 +117,12 @@ fn a_key_is_named_by_the_column_its_chain_starts_from_whatever_follows_it() {
     ];
     for (at, chained) in chains.into_iter().enumerate() {
         let right_chained = renamed(&chained);
-        let report = join_of(
+        let walked = join_of(
             left(),
             right(),
             keys(vec![field("k"), chained], vec![field("rk"), right_chained]),
         );
-        let (place, source) =
-            refused(walk(&report)).unwrap_or_else(|| panic!("chain {at} is refused"));
+        let (place, source) = refused(&walked).unwrap_or_else(|| panic!("chain {at} is refused"));
         assert_eq!(place, item("left_on", 1), "chain {at}");
         assert!(
             source == RefusalSource::Rule(Rule::JoinKeyNamesAreNotRepeated),
@@ -153,13 +144,13 @@ fn renamed(expression: &Value) -> Value {
 #[test]
 fn a_literal_is_named_literal_and_a_condition_by_its_first_value() {
     // Two literals are both `literal`.
-    let report = join_of(
+    let walked = join_of(
         left(),
         right(),
         keys(vec![whole(1), whole(2)], vec![whole(1), whole(2)]),
     );
     assert_eq!(
-        refused(walk(&report)).map(|found| found.0),
+        refused(&walked).map(|found| found.0),
         Some(item("left_on", 1))
     );
 
@@ -177,7 +168,7 @@ fn a_literal_is_named_literal_and_a_condition_by_its_first_value() {
             ],
         )
     };
-    let report = join_of(
+    let walked = join_of(
         left(),
         right(),
         keys(
@@ -186,11 +177,11 @@ fn a_literal_is_named_literal_and_a_condition_by_its_first_value() {
         ),
     );
     assert_eq!(
-        refused(walk(&report)).map(|found| found.0),
+        refused(&walked).map(|found| found.0),
         Some(item("left_on", 1))
     );
     // Named by `k`, the condition is paired with `rk` and then `a` with `rk`.
-    let report = join_of(
+    let walked = join_of(
         left(),
         right(),
         keys(
@@ -198,42 +189,38 @@ fn a_literal_is_named_literal_and_a_condition_by_its_first_value() {
             vec![field("rk"), field("rk")],
         ),
     );
-    assert_eq!(refused(walk(&report)), None);
+    assert_eq!(refused(&walked), None);
 }
 
 #[test]
 fn keys_given_as_on_are_paired_with_themselves() {
-    let shared = df!("k" => [1_i64, 1, 2], "a" => [1_i64, 2, 3]).expect("a table");
-    let report = join_of(
+    let shared = schema([("k", Dtype::Int64), ("a", Dtype::Int64)]);
+    let walked = join_of(
         shared.clone(),
         shared.clone(),
         json!({ "on": many(vec![field("k"), first("k")]) }),
     );
-    assert_eq!(
-        refused(walk(&report)).map(|found| found.0),
-        Some(item("on", 1))
-    );
-    let report = join_of(
+    assert_eq!(refused(&walked).map(|found| found.0), Some(item("on", 1)));
+    let walked = join_of(
         shared.clone(),
         shared,
         json!({ "on": many(vec![field("k"), field("a")]) }),
     );
-    assert_eq!(refused(walk(&report)), None);
+    assert_eq!(refused(&walked), None);
 }
 
 #[test]
 fn on_is_judged_against_the_other_table_too() {
     // A sum of whole numbers is allowed, and a sum of text is refused: `x` is a
     // whole number on the left and text on the right.
-    let left = df!("x" => [1_i64, 2]).expect("a table");
-    let other = df!("x" => ["a", "b"]).expect("a table");
-    let report = join_of(
+    let left = schema([("x", Dtype::Int64)]);
+    let other = schema([("x", Dtype::String)]);
+    let walked = join_of(
         left,
         other,
         json!({ "on": many(vec![field_then("x", vec![call("Expr.sum", json!({}))])]) }),
     );
-    let (place, source) =
-        refused(walk(&report)).expect("the tables refuse it against the other table");
+    let (place, source) = refused(&walked).expect("the tables refuse it against the other table");
     assert_eq!(
         place,
         vec![
@@ -249,36 +236,32 @@ fn on_is_judged_against_the_other_table_too() {
 fn on_a_column_the_other_table_lacks_is_not_known_to_the_tables() {
     // `k` is the left's only. Polars cannot find it on the right; the tables
     // cannot say what a column that is not there is, so they do not call it allowed.
-    let report = join_of(left(), right(), json!({ "on": many(vec![field("k")]) }));
-    assert_eq!(refused(walk(&report)), None);
-    assert!(
-        walk(&report).not_known().is_some(),
-        "{:?}",
-        walk(&report).not_known()
-    );
+    let walked = join_of(left(), right(), json!({ "on": many(vec![field("k")]) }));
+    assert_eq!(refused(&walked), None);
+    assert!(walked.not_known().is_some(), "{:?}", walked.not_known());
 }
 
 #[test]
 fn on_a_column_both_tables_have_is_known_and_allowed() {
-    let shared = df!("k" => [1_i64, 1, 2]).expect("a table");
-    let report = join_of(
+    let shared = schema([("k", Dtype::Int64)]);
+    let walked = join_of(
         shared.clone(),
         shared,
         json!({ "on": many(vec![field("k")]) }),
     );
-    assert_eq!(refused(walk(&report)), None);
-    assert_eq!(walk(&report).not_known(), None);
+    assert_eq!(refused(&walked), None);
+    assert_eq!(walked.not_known(), None);
 }
 
 #[test]
 fn on_is_walked_as_a_left_key_and_as_a_right_key() {
-    let shared = df!("k" => [1_i64, 1, 2]).expect("a table");
-    let report = join_of(
+    let shared = schema([("k", Dtype::Int64)]);
+    let walked = join_of(
         shared.clone(),
         shared,
         json!({ "on": many(vec![field("k")]) }),
     );
-    let contexts: Vec<Option<Context>> = walk(&report)
+    let contexts: Vec<Option<Context>> = walked
         .expressions()
         .iter()
         .filter(|expression| expression.place().path() == item("on", 0).as_slice())
@@ -293,15 +276,21 @@ fn on_is_walked_as_a_left_key_and_as_a_right_key() {
     );
 }
 
-/// A table of whole numbers `a`, `b` and `k`, for a join's left side.
-fn wide_left() -> DataFrame {
-    df!("a" => [1_i64, 2], "b" => [1_i64, 2], "k" => [1_i64, 2]).expect("a table")
+fn wide_left() -> Schema {
+    schema([
+        ("a", Dtype::Int64),
+        ("b", Dtype::Int64),
+        ("k", Dtype::Int64),
+    ])
 }
 
-/// A table of whole numbers for a join's right side.
-fn wide_right() -> DataFrame {
-    df!("p" => [1_i64, 2], "z" => [1_i64, 2], "w" => [1_i64, 2], "rk" => [1_i64, 2])
-        .expect("a table")
+fn wide_right() -> Schema {
+    schema([
+        ("p", Dtype::Int64),
+        ("z", Dtype::Int64),
+        ("w", Dtype::Int64),
+        ("rk", Dtype::Int64),
+    ])
 }
 
 /// A `col` that names several columns, which Polars expands to a key for each.
@@ -323,7 +312,7 @@ fn a_key_that_expands_to_several_shifts_the_pairs_after_it_so_none_is_judged() {
     // the pairs are (a, p), (b, z), (k, z), (k, w), and none repeats. By index the
     // third key on each side looks like (k, z) twice.
     for expanded in [columns(&["a", "b"]), columns(&["^[ab]$"])] {
-        let report = join_of(
+        let walked = join_of(
             wide_left(),
             wide_right(),
             keys(
@@ -331,7 +320,7 @@ fn a_key_that_expands_to_several_shifts_the_pairs_after_it_so_none_is_judged() {
                 vec![field("p"), field("z"), field("z"), field("w")],
             ),
         );
-        assert_eq!(refused(walk(&report)), None);
+        assert_eq!(refused(&walked), None);
     }
 }
 
@@ -339,7 +328,7 @@ fn a_key_that_expands_to_several_shifts_the_pairs_after_it_so_none_is_judged() {
 fn the_pairs_before_a_key_that_expands_are_judged() {
     // The keys before the first that may expand pair by index, and Polars refuses the
     // pair (k, rk) made twice whatever follows.
-    let report = join_of(
+    let walked = join_of(
         wide_left(),
         wide_right(),
         keys(
@@ -348,7 +337,7 @@ fn the_pairs_before_a_key_that_expands_are_judged() {
         ),
     );
     assert_eq!(
-        refused(walk(&report)).map(|found| found.0),
+        refused(&walked).map(|found| found.0),
         Some(item("left_on", 1))
     );
 }
@@ -365,7 +354,7 @@ fn a_key_that_is_not_picked_yet_ends_the_pairs_that_are_judged() {
             vec![field("rk"), field("rk"), field("rk")],
         ),
     );
-    assert_eq!(refused(walk(&after)), None);
+    assert_eq!(refused(&after), None);
     let before = join_of(
         wide_left(),
         wide_right(),
@@ -375,7 +364,7 @@ fn a_key_that_is_not_picked_yet_ends_the_pairs_that_are_judged() {
         ),
     );
     assert_eq!(
-        refused(walk(&before)).map(|found| found.0),
+        refused(&before).map(|found| found.0),
         Some(item("left_on", 1))
     );
 }
@@ -392,7 +381,7 @@ fn a_key_refused_for_another_reason_keeps_its_refusal_when_it_repeats_a_pair() {
             call("Expr.gt", json!({ "other": field("a") })),
         ],
     );
-    let report = join_of(
+    let walked = join_of(
         wide_left(),
         wide_right(),
         keys(
@@ -409,7 +398,7 @@ fn a_key_refused_for_another_reason_keeps_its_refusal_when_it_repeats_a_pair() {
             ],
         ),
     );
-    let key = walk(&report)
+    let key = walked
         .expressions()
         .iter()
         .find(|expression| expression.place().path() == item("left_on", 1).as_slice())
@@ -423,23 +412,13 @@ fn a_key_refused_for_another_reason_keeps_its_refusal_when_it_repeats_a_pair() {
     }
 }
 
-/// A table with a column of lists of whole numbers and one of arrays of two, beside whole numbers
-/// `a` and the Booleans `f`.
-fn with_lists() -> DataFrame {
-    let lists = Series::new(
-        "l".into(),
-        [vec![1_i64, 2], vec![3], vec![4, 5]].map(|values| Series::new("".into(), values)),
-    );
-    let arrays = Series::new(
-        "arr".into(),
-        [[1_i64, 2], [3, 4], [5, 6]].map(|pair| Series::new("".into(), pair)),
-    )
-    .cast(&DataType::Array(Box::new(DataType::Int64), 2))
-    .expect("lists of two cast to arrays of two");
-    df!("a" => [1_i64, 2, 3], "f" => [true, false, true])
-        .expect("the table")
-        .hstack(&[lists.into(), arrays.into()])
-        .expect("columns of three rows")
+fn with_lists() -> Schema {
+    schema([
+        ("a", Dtype::Int64),
+        ("f", Dtype::Boolean),
+        ("l", Dtype::List(Box::new(Dtype::Int64))),
+        ("arr", Dtype::Array(Box::new(Dtype::Int64), 2)),
+    ])
 }
 
 fn is_in(receiver: &str, other: Value) -> Value {
@@ -523,19 +502,19 @@ fn a_key_that_tests_membership_in_a_list_is_elementwise_as_polars_takes_it() {
         ),
     ];
     for (name, arguments, allowed) in cases {
-        let report = join_of(with_lists(), right(), arguments);
-        assert_eq!(refused(walk(&report)).is_none(), allowed, "{name}");
+        let walked = join_of(with_lists(), right(), arguments);
+        assert_eq!(refused(&walked).is_none(), allowed, "{name}");
     }
 }
 
 #[test]
 fn a_right_key_that_tests_membership_in_a_list_is_elementwise_as_polars_takes_it() {
-    let report = join_of(
+    let walked = join_of(
         right(),
         with_lists(),
         keys(vec![field("rf")], vec![is_in("a", field("l"))]),
     );
-    assert_eq!(refused(walk(&report)), None);
+    assert_eq!(refused(&walked), None);
 }
 
 #[test]
@@ -563,8 +542,8 @@ fn a_literal_imploded_twice_beside_a_column_is_no_aggregate_of_a_key_as_polars_t
         ),
         vec![call("When.then", json!({ "statement": literal }))],
     );
-    let report = join_of(with_lists(), right(), keys(vec![key], vec![field("rf")]));
-    let source = refused(walk(&report)).map(|found| found.1);
+    let walked = join_of(with_lists(), right(), keys(vec![key], vec![field("rf")]));
+    let source = refused(&walked).map(|found| found.1);
     assert_ne!(
         source,
         Some(RefusalSource::Rule(Rule::KeyIsElementwise)),

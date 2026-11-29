@@ -2,17 +2,12 @@
 //! literal has is the one Polars gives it, and a candidate fits where the
 //! tables allow its dtype.
 
-use dageist_polars::polars_types::polars_example_dtype;
-
-use super::local::{default_argument, fit, literal_class};
-
-use polars::prelude::{DataType, IntoLazy, lit};
+use super::local::{default_argument, fit};
 
 use crate::allowed::{After, ArgumentSlot, Candidate, Literal, Place, Slot, option_offers};
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::Rule;
-use dageist_polars::polars_types::from_polars_dtype;
 
 fn entry(id: &str) -> &'static dageist_catalog::Entry {
     dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
@@ -33,46 +28,6 @@ fn select() -> Context {
 fn argument(id: &str, parameter: &'static str, receiver: Representative) -> Slot<'static> {
     let place = Place::new(select(), after(receiver));
     Slot::new(None, Some(ArgumentSlot::new(entry(id), parameter, place))).expect("a slot")
-}
-
-/// The dtype Polars gives `expression` selected from a table with no rows.
-fn polars_dtype(expression: polars::prelude::Expr) -> DataType {
-    let schema = polars::prelude::DataFrame::empty()
-        .lazy()
-        .select([expression])
-        .collect_schema()
-        .expect("Polars resolves a literal");
-    schema.iter().next().expect("one column").1.clone()
-}
-
-#[test]
-fn a_typed_literal_has_the_dtype_polars_gives_it() {
-    // A whole number is the narrowest integer it fits, a number with a
-    // fraction a float, and text a String.
-    let cases = [
-        (Literal::Integer(1), lit(1_i64)),
-        (Literal::Integer(3_000_000_000), lit(3_000_000_000_i64)),
-        (Literal::Float(1.5), lit(1.5_f64)),
-        (Literal::String("x".to_owned()), lit("x")),
-    ];
-    for (literal, expression) in cases {
-        let expected =
-            Representative::of(&from_polars_dtype(&polars_dtype(expression))).expect("a class");
-        assert_eq!(literal_class(&literal), Some(expected), "{literal:?}");
-    }
-    // By hand, from what Polars documents of a number typed without a dtype.
-    assert_eq!(
-        literal_class(&Literal::Integer(1)),
-        Some(Representative::Int32)
-    );
-    assert_eq!(
-        literal_class(&Literal::Integer(3_000_000_000)),
-        Some(Representative::Int64)
-    );
-    assert_eq!(
-        literal_class(&Literal::Float(1.5)),
-        Some(Representative::Float64)
-    );
 }
 
 #[test]
@@ -389,59 +344,6 @@ fn an_option_that_cannot_be_added_says_why_with_the_refusal_of_its_first_other_w
 }
 
 #[test]
-fn a_number_that_fits_the_receiver_gives_the_dtype_polars_gives_the_call() {
-    // `u8 - 1` is a `UInt8` and `f32 - 1` a `Float32`: the number adapts to the column, where the
-    // tables, measured with a column of its own dtype, would say `Int32` and `Float64`. A number
-    // with a fraction beside whole numbers makes a `Float64`.
-    let cases = [
-        (
-            Representative::UInt8,
-            Literal::Integer(1),
-            lit(1_i64),
-            DataType::UInt8,
-        ),
-        (
-            Representative::Float32,
-            Literal::Integer(1),
-            lit(1_i64),
-            DataType::Float32,
-        ),
-        (
-            Representative::Float32,
-            Literal::Float(1.5),
-            lit(1.5_f64),
-            DataType::Float32,
-        ),
-        (
-            Representative::Int8,
-            Literal::Float(1.5),
-            lit(1.5_f64),
-            DataType::Float64,
-        ),
-    ];
-    for (receiver, literal, number, polars) in cases {
-        let slot = argument("Expr.sub", "other", receiver);
-        let found = fit(&Candidate::Literal(literal.clone()), &slot).expect("a class");
-        assert!(
-            found.verdict().is_allowed(),
-            "{literal:?} after {receiver}: {found:?}"
-        );
-        let said = found
-            .verdict()
-            .allowance()
-            .and_then(|allowance| allowance.result())
-            .and_then(|result| result.class());
-        let column = polars_dtype_after(receiver, |column| column - number.clone());
-        assert_eq!(column, polars, "what Polars gives");
-        assert_eq!(
-            said,
-            Representative::of(&from_polars_dtype(&polars)),
-            "{literal:?} after {receiver}"
-        );
-    }
-}
-
-#[test]
 fn a_comparison_with_a_number_gives_a_boolean_whether_or_not_the_number_fits() {
     // The result of a comparison does not depend on the dtype of its operand.
     for (receiver, literal) in [
@@ -463,39 +365,6 @@ fn a_comparison_with_a_number_gives_a_boolean_whether_or_not_the_number_fits() {
             "{literal:?} after {receiver}"
         );
     }
-}
-
-#[test]
-fn a_number_that_does_not_fit_the_receiver_leaves_what_arithmetic_gives_not_known() {
-    // Polars widens the column: `u8 - 300` is a `UInt16`, which is not what the tables say of
-    // either dtype the number could take.
-    let slot = argument("Expr.sub", "other", Representative::UInt8);
-    let found = fit(&Candidate::Literal(Literal::Integer(300)), &slot).expect("a class");
-    assert!(found.verdict().is_allowed(), "{found:?}");
-    let said = found
-        .verdict()
-        .allowance()
-        .and_then(|allowance| allowance.result());
-    assert!(said.is_none(), "{said:?}");
-    assert_eq!(
-        polars_dtype_after(Representative::UInt8, |column| column - lit(300_i64)),
-        DataType::UInt16
-    );
-}
-
-/// The dtype Polars gives `build` of a column of `receiver`.
-fn polars_dtype_after(
-    receiver: Representative,
-    build: impl FnOnce(polars::prelude::Expr) -> polars::prelude::Expr,
-) -> DataType {
-    use polars::prelude::{DataFrame, Field, Schema, col};
-    let schema = Schema::from_iter([Field::new("a".into(), polars_example_dtype(receiver))]);
-    let schema = DataFrame::empty_with_schema(&schema)
-        .lazy()
-        .select([build(col("a"))])
-        .collect_schema()
-        .expect("Polars resolves it");
-    schema.iter().next().expect("one column").1.clone()
 }
 
 #[test]

@@ -3,13 +3,9 @@
 //! nulls_last=False, maintain_order=False, multithreaded=True)`, `join(how="inner")`,
 //! `Expr.shift(n=1)`, `Expr.over(descending=False, mapping_strategy="group_to_rows")`.
 
-use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine, many,
-    named, step, whole,
-};
+use crate::support::{call, chain, document, field, field_then, many, named, step, whole};
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Inputs, Place, Segment};
-use polars::prelude::*;
+use dageist_engine_contract::{Place, Segment};
 use serde_json::{Value as Json, json};
 
 fn read(steps: Vec<Json>) -> Document {
@@ -262,40 +258,4 @@ fn a_number_is_the_default_of_an_expression_only_as_the_count_it_is_the_default_
     assert_eq!(shifted(whole(1)), ["named_exprs/value 0/link 0/n"]);
     assert!(shifted(float).is_empty());
     assert!(shifted(whole(2)).is_empty());
-}
-
-#[test]
-fn a_step_report_carries_the_places_whether_or_not_the_step_ran() {
-    let sort = |id: &str, by: &str| {
-        step(
-            id,
-            "LazyFrame.sort",
-            json!({ "by": many(vec![field(by)]), "descending": flag(false) }),
-        )
-    };
-    let document = read(vec![sort("first", "a"), sort("second", "missing")]);
-    let source = df!("a" => [1_i64, 2]).expect("a table").lazy();
-    let report = document
-        .run_frame(
-            &Inputs::new(),
-            &fixture_engine().frame_from_lazy(source),
-            engine_context(&RequestContext::local()),
-        )
-        .expect("a report");
-    let [first, second] = report.steps() else {
-        panic!("two steps");
-    };
-    assert!(first.schema().is_some());
-    // Polars refuses the column the second step names, and its places are still given.
-    assert!(second.schema().is_none());
-    for (index, (reported, id)) in [(first, "first"), (second, "second")]
-        .into_iter()
-        .enumerate()
-    {
-        let places = reported.at_default();
-        assert_eq!(places.len(), 1);
-        assert_eq!(places[0].step_id().map(|step| step.as_str()), Some(id));
-        assert_eq!(places[0].step_index(), Some(index));
-        assert_eq!(words(&places[0]), "descending");
-    }
 }

@@ -1,89 +1,29 @@
-//! A document written as text and read back, a step read from text run beside the same step made
-//! by the step editor's edits, and each kind of refusal with its span and reason.
+//! Documents written as text and read back, with each kind of refusal and its span and reason.
 //!
 //! The expected texts are written by hand from the form the crate documents; the expected
 //! documents are made by the engine's edits, as the step editor makes them, not by the reader.
 
 use dageist_catalog::Reason;
-use dageist_editor::allowed::Literal;
-use dageist_editor::catalog::StepFrame;
-use dageist_editor::document::{
-    Cause, Document, Outcome, field_expression, field_start, literal_expression,
-};
+use dageist_editor::document::{Cause, Document};
 use dageist_engine_contract::polars::QuestionContext;
-use dageist_engine_contract::{
-    EngineContext, Inputs, Place, RequestContext, Segment, Start, StepId, Value,
-};
-use dageist_polars::InProcessEngine;
+use dageist_engine_contract::{Place, RequestContext, Segment, Start, StepId, Value};
 use dageist_text::{Problem, read, write};
-use polars::prelude::{DataFrame, NamedFrom, Series};
 
-dageist_polars::declare_polars_allocator!();
+#[path = "support/editor_fixture.rs"]
+mod editor_fixture;
+#[path = "../../../tests/support/editor_questions.rs"]
+mod editor_questions;
 
-const COLUMNS: [&str; 3] = ["ordered_at", "customer_id", "amount"];
+use editor_fixture::added;
+use editor_questions::FixtureQuestions;
 
-fn frame_columns() -> Vec<String> {
-    COLUMNS.map(str::to_owned).to_vec()
-}
-
-fn added(document: &Document, at: usize, entry: &str) -> Document {
-    let columns = frame_columns();
-    document
-        .add_step(
-            at,
-            entry,
-            &StepFrame {
-                columns: &columns,
-                tables: &[],
-            },
-        )
-        .expect("the step is added")
-}
-
-/// `lf.with_columns(previous_order=pl.col("ordered_at").shift(1).over(pl.col("customer_id")))`,
-/// made as the step editor makes it: the step added, its new column named, its expression
-/// started from a column, and each method inserted and given its argument.
-fn previous_order(engine: &InProcessEngine) -> Document {
+fn previous_order() -> Document {
     let request = RequestContext::local();
-    let questions = QuestionContext::new(engine, &request);
-    let document = added(
-        &Document::new(Vec::new()).expect("no steps"),
-        0,
-        "LazyFrame.with_columns",
-    );
-    let step = Place::of_step(0, Some(document.steps()[0].id().clone()))
-        .then(Segment::Parameter("named_exprs".to_owned()));
-    let expression = step.clone().then(Segment::Value(0));
-    let document = document
-        .set_argument(
-            &step.clone().then(Segment::Key(0)),
-            Value::Columns(vec!["previous_order".to_owned()]),
-        )
-        .expect("the column is named")
-        .set_start(&expression, field_start("ordered_at").expect("a column"))
-        .expect("the expression starts from a column")
-        .insert_link(&expression, 0, "Expr.shift", None, questions)
-        .expect("shift is inserted")
-        .insert_link(&expression, 1, "Expr.over", None, questions)
-        .expect("over is inserted");
-    document
-        .set_argument(
-            &expression
-                .clone()
-                .then(Segment::Link(0))
-                .then(Segment::Parameter("n".to_owned())),
-            Value::Expression(literal_expression(&Literal::Integer(1)).expect("a literal")),
-        )
-        .expect("shift is given its count")
-        .set_argument(
-            &expression
-                .then(Segment::Link(1))
-                .then(Segment::Parameter("partition_by".to_owned())),
-            Value::Many(vec![Value::Expression(
-                field_expression("customer_id").expect("a column"),
-            )]),
-        )
-        .expect("over is given its column")
+    let replies = FixtureQuestions {
+        basic_literals: true,
+        ..FixtureQuestions::default()
+    };
+    editor_fixture::previous_order(QuestionContext::new(&replies, &request))
 }
 
 const PREVIOUS_ORDER: &str = "lf.with_columns(
@@ -93,81 +33,20 @@ const PREVIOUS_ORDER: &str = "lf.with_columns(
 
 #[test]
 fn a_document_the_editor_made_writes_as_the_polars_chain_it_is() {
-    assert_eq!(
-        write(&previous_order(&InProcessEngine::new())).expect("written"),
-        PREVIOUS_ORDER
-    );
+    assert_eq!(write(&previous_order()).expect("written"), PREVIOUS_ORDER);
 }
 
 #[test]
 fn the_polars_chain_reads_as_the_document_the_editor_made() {
-    assert_eq!(
-        read(PREVIOUS_ORDER).expect("read"),
-        previous_order(&InProcessEngine::new())
-    );
+    assert_eq!(read(PREVIOUS_ORDER).expect("read"), previous_order());
     let written_otherwise = "(lf.with_columns(\n  previous_order = pl.col('ordered_at')\n    .shift(n=1)\n    .over([pl.col(\"customer_id\")]),\n))";
-    assert_eq!(
-        read(written_otherwise).expect("read"),
-        previous_order(&InProcessEngine::new())
-    );
-}
-
-fn table() -> DataFrame {
-    DataFrame::new(
-        4,
-        vec![
-            Series::new("ordered_at".into(), [1_i64, 2, 3, 4]).into(),
-            Series::new("customer_id".into(), ["a", "b", "a", "b"]).into(),
-            Series::new("amount".into(), [10.0_f64, 20.0, 30.0, 40.0]).into(),
-        ],
-    )
-    .expect("a table")
-}
-
-#[test]
-fn a_step_read_from_text_runs_and_reports_as_the_same_step_made_in_the_editor() {
-    let engine = InProcessEngine::new();
-    let request = RequestContext::local();
-    let made = previous_order(&engine);
-    let text = "lf.with_columns(previous_order=pl.col(\"ordered_at\").shift(1).over(pl.col(\"customer_id\")))";
-    let read = read(text).expect("read");
-    let inputs = Inputs::new();
-    let table = engine.working_rows_from_native(table());
-    let context = EngineContext::new(&engine, &request);
-    let from_text = read.run_on(&inputs, &table, context).expect("runs");
-    let from_editor = made.run_on(&inputs, &table, context).expect("runs");
-    assert!(
-        matches!(from_text.steps()[0].outcome(), Outcome::Valid { .. }),
-        "{from_text:?}"
-    );
-    assert_eq!(format!("{from_text:?}"), format!("{from_editor:?}"));
-    let id = StepId::new("with_columns").expect("a name");
-    let rows_from_text = read.rows(&inputs, &table, &id, 10, context).expect("rows");
-    let rows_from_editor = made.rows(&inputs, &table, &id, 10, context).expect("rows");
-    let rows_from_text = engine
-        .working_rows_native(&rows_from_text)
-        .expect("native rows from text");
-    let rows_from_editor = engine
-        .working_rows_native(&rows_from_editor)
-        .expect("native rows from the editor");
-    assert_eq!(rows_from_text, rows_from_editor);
-    let previous_order = rows_from_text
-        .column("previous_order")
-        .expect("the column")
-        .i64()
-        .expect("whole numbers");
-    let previous: Vec<Option<i64>> = (0..4).map(|row| previous_order.get(row)).collect();
-    assert_eq!(previous, [None, None, Some(1), Some(2)]);
+    assert_eq!(read(written_otherwise).expect("read"), previous_order());
 }
 
 #[test]
 fn a_step_named_as_the_editor_names_it_is_written_without_its_name() {
     let document = added(
-        &added(
-            &previous_order(&InProcessEngine::new()),
-            1,
-            "LazyFrame.sort",
-        ),
+        &added(&previous_order(), 1, "LazyFrame.sort"),
         2,
         "LazyFrame.sort",
     );
@@ -186,11 +65,7 @@ fn a_step_named_as_the_editor_names_it_is_written_without_its_name() {
 fn a_step_named_otherwise_keeps_its_name_through_a_comment() {
     // The second sort is added first, so it holds the name `sort` and stands after `sort_2`.
     let document = added(
-        &added(
-            &previous_order(&InProcessEngine::new()),
-            1,
-            "LazyFrame.sort",
-        ),
+        &added(&previous_order(), 1, "LazyFrame.sort"),
         1,
         "LazyFrame.sort",
     );

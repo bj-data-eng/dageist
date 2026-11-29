@@ -4,17 +4,15 @@
 
 use dageist_catalog::{OmittedForm, omitted_forms};
 use dageist_editor::document::{Document, Walk};
-use dageist_engine_contract::{Inputs, RefusalSource, Rule};
-use dageist_polars::polars_types::from_polars_schema;
-use polars::prelude::*;
+use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Schema};
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, document, engine_context, field, field_then, many, step,
+    RequestContext, call, document, engine_context, field, field_then, many, schema, step,
 };
 
-fn table() -> DataFrame {
-    df!("a" => [1_i64, 2, 3], "b" => [2_i64, 3, 4]).expect("the table")
+fn table() -> Schema {
+    schema([("a", Dtype::Int64), ("b", Dtype::Int64)])
 }
 
 /// A step that holds `form`, so that the walk has the form to refuse. A form the test is not
@@ -44,44 +42,11 @@ fn walk_of(form: &OmittedForm) -> Walk {
         .steps()[0]
         .walk(
             0,
-            &from_polars_schema(table().schema()),
+            &table(),
             &Inputs::new().facts(context.engine, context.request),
             context.questions(),
         )
-        .expect("the in-process engine answers")
-}
-
-#[test]
-fn each_omitted_form_is_of_a_parameter_of_an_entry_the_catalogue_has_and_is_listed_once_in_order() {
-    let forms = omitted_forms();
-    assert!(!forms.is_empty(), "the list holds the form of is_in");
-    for form in forms {
-        let entry = dageist_catalog::entry(form.entry())
-            .unwrap_or_else(|| panic!("{} is no entry of the catalogue", form.entry()));
-        assert!(
-            entry
-                .parameters()
-                .iter()
-                .any(|parameter| parameter.name() == form.parameter()),
-            "{} has no parameter {}",
-            form.entry(),
-            form.parameter()
-        );
-        assert!(
-            Rule::from_name(form.rule()).is_some(),
-            "{} is no rule the engine holds",
-            form.rule()
-        );
-        assert!(!form.form().is_empty() && !form.deprecation().is_empty());
-        assert!(form.issue().contains('#'), "{}", form.issue());
-    }
-    assert!(
-        forms
-            .windows(2)
-            .all(|pair| (pair[0].entry(), pair[0].parameter())
-                < (pair[1].entry(), pair[1].parameter())),
-        "the forms are ordered by entry and parameter, and none is listed twice"
-    );
+        .expect("the fixture supplies schema and questions")
 }
 
 #[test]

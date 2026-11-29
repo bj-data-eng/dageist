@@ -1,15 +1,12 @@
 //! A step that groups a table: `group_by`, the calls on the group by that follow it, and the
 //! reasons a chain that does not end as Python's does is refused before Polars is asked.
 
-use dageist_editor::document::{Cause, Document, Outcome, ReadError, Report};
-use dageist_engine_contract::{Dtype, Place, Resolution, Segment, StepId};
-use dageist_polars::polars_types::from_polars_schema;
-use polars::prelude::*;
+use dageist_editor::document::{Cause, Document, ReadError};
+use dageist_engine_contract::{Dtype, Place, Segment, StepId};
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, document, engine_context, field, field_then, grouping, many, named, step,
-    working_rows,
+    RequestContext, call, document, engine_context, field, field_then, grouping, many, schema,
 };
 
 fn parameter(name: &str) -> Segment {
@@ -35,28 +32,6 @@ fn having() -> Value {
         "LazyGroupBy.having",
         json!({ "predicates": many(vec![field_then("b", vec![call("Expr.all", json!({}))])]) }),
     )
-}
-
-/// Four rows of a key, a whole number, a float and a flag.
-fn table() -> DataFrame {
-    df!(
-        "k" => ["a", "b", "a", "b"],
-        "x" => [1_i64, 2, 3, 4],
-        "y" => [0.5_f64, 1.5, 2.5, 3.5],
-        "b" => [true, false, true, true],
-    )
-    .expect("a table")
-}
-
-fn run(steps: Vec<Value>) -> Report {
-    Document::read(&document(steps))
-        .expect("a document")
-        .run_on(
-            &dageist_engine_contract::Inputs::new(),
-            &working_rows(&table()),
-            engine_context(&RequestContext::local()),
-        )
-        .expect("the table has a schema")
 }
 
 fn refused(steps: Vec<Value>) -> dageist_editor::document::Refusal {
@@ -166,180 +141,6 @@ fn only_a_step_that_groups_holds_calls_after_its_own() {
     assert!(Document::read(&text).is_err());
 }
 
-#[test]
-fn a_chain_that_ends_in_one_finishing_call_is_a_step_that_gives_a_table() {
-    let report = run(vec![grouping(
-        "g",
-        json!({ "by": by_k(), "maintain_order": { "flag": true } }),
-        vec![having(), len()],
-    )]);
-    let [group] = report.steps() else {
-        panic!("one step")
-    };
-    match group.outcome() {
-        Outcome::Valid { schema, .. } => {
-            let columns: Vec<(String, Dtype)> = schema
-                .iter()
-                .map(|field| (field.name().to_owned(), field.dtype().clone()))
-                .collect();
-            assert_eq!(
-                columns,
-                [
-                    ("k".to_owned(), Dtype::String),
-                    ("len".to_owned(), Dtype::UInt32)
-                ]
-            );
-        }
-        other => panic!("not valid: {other:?}"),
-    }
-}
-
-#[test]
-fn an_aggregate_that_does_not_aggregate_is_reported_as_a_list_for_each_group() {
-    let sum = crate::support::field_then("x", vec![call("Expr.sum", json!({}))]);
-    let plus_one = crate::support::field_then(
-        "x",
-        vec![call(
-            "Expr.add",
-            json!({ "other": crate::support::whole(1) }),
-        )],
-    );
-    let report = run(vec![grouping(
-        "g",
-        json!({ "by": by_k() }),
-        vec![finish(
-            "LazyGroupBy.agg",
-            json!({
-                "named_aggs": named(vec![("total", sum), ("shifted", plus_one)])
-            }),
-        )],
-    )]);
-    let [group] = report.steps() else {
-        panic!("one step")
-    };
-    let Outcome::Valid { schema, .. } = group.outcome() else {
-        panic!("not valid: {:?}", group.outcome())
-    };
-    assert_eq!(schema.get("total"), Some(&Dtype::Int64));
-    assert_eq!(
-        schema.get("shifted"),
-        Some(&Dtype::List(Box::new(Dtype::Int64)))
-    );
-    // The dtypes the report gives of the expressions are what they give in the group: the column
-    // alone is the list of its values, and its sum is one value.
-    let dtype_after = |parameter_of: usize, links: usize| {
-        let place = place_of(
-            "g",
-            vec![
-                Segment::Link(0),
-                parameter("named_aggs"),
-                Segment::Value(parameter_of),
-            ],
-        );
-        let expression = group
-            .expressions()
-            .iter()
-            .find(|expression| expression.place() == &place)
-            .unwrap_or_else(|| panic!("no expression at {place}"));
-        let resolved = if links == 0 {
-            expression.start()
-        } else {
-            &expression.links()[links - 1]
-        };
-        match resolved {
-            Resolution::Dtype(dtype) => dtype.clone(),
-            other => panic!("not one dtype: {other:?}"),
-        }
-    };
-    assert_eq!(dtype_after(0, 0), Dtype::List(Box::new(Dtype::Int64)));
-    assert_eq!(dtype_after(0, 1), Dtype::Int64);
-    assert_eq!(dtype_after(1, 1), Dtype::List(Box::new(Dtype::Int64)));
-}
-
-#[test]
-fn a_key_read_in_an_aggregate_is_no_second_column_of_its_name_in_what_the_report_says() {
-    // The window of `x` is ordered by the key, which the expression of the key says alone as the
-    // column `k`, which an aggregate of that name beside the key is not.
-    let ordered = field_then(
-        "x",
-        vec![call(
-            "Expr.over",
-            json!({ "order_by": many(vec![field("k")]) }),
-        )],
-    );
-    let report = run(vec![grouping(
-        "g",
-        json!({ "by": by_k() }),
-        vec![finish(
-            "LazyGroupBy.agg",
-            json!({ "aggs": many(vec![ordered]) }),
-        )],
-    )]);
-    let [group] = report.steps() else {
-        panic!("one step")
-    };
-    assert!(
-        matches!(group.outcome(), Outcome::Valid { .. }),
-        "{:?}",
-        group.outcome()
-    );
-    for expression in group.expressions() {
-        for resolved in std::iter::once(expression.start()).chain(expression.links()) {
-            assert!(
-                !matches!(resolved, Resolution::Refused(_)),
-                "{} says {resolved:?}",
-                expression.place()
-            );
-        }
-    }
-}
-
-#[test]
-fn what_is_still_to_be_picked_in_a_call_after_group_by_makes_the_step_incomplete() {
-    let hole = crate::edits::hole();
-    let report = run(vec![grouping(
-        "g",
-        json!({ "by": by_k() }),
-        vec![finish(
-            "LazyGroupBy.agg",
-            json!({ "named_aggs": named(vec![("total", hole)]) }),
-        )],
-    )]);
-    let [group] = report.steps() else {
-        panic!("one step")
-    };
-    let Outcome::Incomplete { place } = group.outcome() else {
-        panic!("not incomplete: {:?}", group.outcome())
-    };
-    assert_eq!(
-        place,
-        &place_of(
-            "g",
-            vec![
-                Segment::Link(0),
-                parameter("named_aggs"),
-                Segment::Value(0),
-                Segment::Start
-            ]
-        )
-    );
-}
-
-#[test]
-fn a_step_that_groups_runs_before_the_steps_after_it_and_gives_them_its_table() {
-    let report = run(vec![
-        grouping("g", json!({ "by": by_k() }), vec![len()]),
-        step(
-            "sorted",
-            "LazyFrame.sort",
-            json!({ "by": json!({ "many": [field("len")] }) }),
-        ),
-    ]);
-    assert_eq!(report.steps().len(), 2);
-    assert!(matches!(report.steps()[0].outcome(), Outcome::Valid { .. }));
-    assert!(matches!(report.steps()[1].outcome(), Outcome::Valid { .. }));
-}
-
 fn walk_of(then: Vec<Value>) -> dageist_editor::document::Walk {
     let request = RequestContext::local();
     let context = engine_context(&request);
@@ -352,11 +153,16 @@ fn walk_of(then: Vec<Value>) -> dageist_editor::document::Walk {
     document.steps()[0]
         .walk(
             0,
-            &from_polars_schema(table().schema()),
+            &schema([
+                ("k", Dtype::String),
+                ("x", Dtype::Int64),
+                ("y", Dtype::Float64),
+                ("b", Dtype::Boolean),
+            ]),
             &dageist_engine_contract::Inputs::new().facts(context.engine, context.request),
             context.questions(),
         )
-        .expect("the in-process engine answers")
+        .expect("the fixture supplies schema and questions")
 }
 
 #[test]

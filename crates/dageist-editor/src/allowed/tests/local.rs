@@ -1,30 +1,155 @@
 //! In-process answer helpers for the measured behavior tests.
 
-use std::sync::OnceLock;
-
 use crate::allowed::{
-    self, Candidate, Chosen, DefaultArgument, Fit, Literal, Offer, Place, Read, Slot, Typed,
-    Unread, Verdict,
+    self, Candidate, Chosen, DefaultArgument, Fit, Offer, Place, Read, Slot, Typed, Unread, Verdict,
 };
 use dageist_catalog::Entry;
-use dageist_catalog::allowed::Representative;
-use dageist_engine_contract::polars::QuestionContext;
-use dageist_engine_contract::{EngineError, RequestContext};
-use dageist_polars::InProcessEngine;
+use dageist_engine_contract::polars::{
+    DateReadError, DurationError, DurationUse, LiteralError, MomentDtype, PatternError,
+    PolarsQuestions, QueryError, QuestionContext, RangeCount, RangeError, RangeRequest,
+};
+use dageist_engine_contract::{
+    DocumentDtype, Dtype, EngineError, LiteralValue, RequestContext, Scalar, TimeUnit,
+};
 
-pub(super) fn fixture_engine() -> &'static InProcessEngine {
-    static ENGINE: OnceLock<InProcessEngine> = OnceLock::new();
-    ENGINE.get_or_init(InProcessEngine::new)
+struct FixtureQuestions;
+
+impl PolarsQuestions for FixtureQuestions {
+    fn literal_dtype(
+        &self,
+        request: &RequestContext,
+        value: &LiteralValue,
+    ) -> Result<Option<Dtype>, QueryError<LiteralError>> {
+        request.check()?;
+        let dtype = match value {
+            LiteralValue::Integer(-5 | -1 | 0 | 1 | 3 | 5 | 7 | 12 | 300) => Dtype::Int32,
+            LiteralValue::Integer(
+                -9_007_199_254_740_991 | -3_000_000_000 | 3_000_000_000 | 9_007_199_254_740_991,
+            ) => Dtype::Int64,
+            LiteralValue::Float(value)
+                if [
+                    -9_223_372_036_854_775_808.0,
+                    -9_007_199_254_740_992.0,
+                    -0.25,
+                    0.25,
+                    1.0,
+                    1.5,
+                    2.0,
+                    2.5,
+                    1_000.0,
+                    9_007_199_254_740_992.0,
+                    9_223_372_036_854_775_808.0,
+                    1e20,
+                ]
+                .contains(&value.get()) =>
+            {
+                Dtype::Float64
+            }
+            LiteralValue::String(_) => Dtype::String,
+            _ => panic!("unexpected literal question: {value:?}"),
+        };
+        Ok(Some(dtype))
+    }
+
+    fn typed_literal(
+        &self,
+        _: &RequestContext,
+        value: &LiteralValue,
+        dtype: &DocumentDtype,
+    ) -> Result<Scalar, QueryError<LiteralError>> {
+        panic!("unexpected typed literal question: {value:?}, {dtype:?}")
+    }
+
+    fn read_date(
+        &self,
+        request: &RequestContext,
+        text: &str,
+    ) -> Result<String, QueryError<DateReadError>> {
+        request.check()?;
+        assert_eq!(text, "2026-02-30", "unexpected date question");
+        Err(QueryError::Rejected(DateReadError::new(
+            "invalid date".to_owned(),
+        )))
+    }
+
+    fn check_pattern(
+        &self,
+        request: &RequestContext,
+        text: &str,
+    ) -> Result<(), QueryError<PatternError>> {
+        request.check()?;
+        match text {
+            "(?<named>a)(b)" | "(?<year>\\d{4})-(\\d{2})" | "(a)" | "a" => Ok(()),
+            "(" => Err(QueryError::Rejected(PatternError::new(
+                "unclosed group".to_owned(),
+            ))),
+            _ => panic!("unexpected pattern question: {text:?}"),
+        }
+    }
+
+    fn pattern_groups(
+        &self,
+        request: &RequestContext,
+        text: &str,
+    ) -> Result<Vec<String>, QueryError<PatternError>> {
+        request.check()?;
+        let names: &[&str] = match text {
+            "(?<named>a)(b)" => &["named", "2"],
+            "(?<year>\\d{4})-(\\d{2})" => &["year", "2"],
+            "(a)" => &["1"],
+            "a" => &[],
+            "(" => {
+                return Err(QueryError::Rejected(PatternError::new(
+                    "unclosed group".to_owned(),
+                )));
+            }
+            _ => panic!("unexpected pattern groups question: {text:?}"),
+        };
+        Ok(names.iter().map(|name| (*name).to_owned()).collect())
+    }
+
+    fn check_duration(
+        &self,
+        request: &RequestContext,
+        text: &str,
+        using: DurationUse,
+        moment: &MomentDtype,
+    ) -> Result<(), QueryError<DurationError>> {
+        request.check()?;
+        assert_eq!(
+            (text, using),
+            ("1x", DurationUse::Offset),
+            "unexpected duration question"
+        );
+        assert!(
+            matches!(
+                moment,
+                MomentDtype::Unknown | MomentDtype::Datetime(TimeUnit::Microseconds, None)
+            ),
+            "unexpected duration receiver: {moment:?}"
+        );
+        Err(QueryError::Rejected(DurationError::new(
+            "invalid duration".to_owned(),
+        )))
+    }
+
+    fn range_count(
+        &self,
+        _: &RequestContext,
+        range: &RangeRequest,
+    ) -> Result<RangeCount, QueryError<RangeError>> {
+        panic!("unexpected range question: {range:?}")
+    }
+}
+
+pub(super) fn fixture_engine() -> &'static dyn PolarsQuestions {
+    &FixtureQuestions
 }
 
 fn ask<T>(question: impl FnOnce(QuestionContext<'_>) -> Result<T, EngineError>) -> T {
     let request = RequestContext::local();
     question(QuestionContext::new(fixture_engine(), &request))
         .expect("the in-process engine answers the question")
-}
-
-pub(super) fn literal_class(literal: &Literal) -> Option<Representative> {
-    ask(|questions| literal.class(questions))
 }
 
 pub(super) fn offer(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Verdict {

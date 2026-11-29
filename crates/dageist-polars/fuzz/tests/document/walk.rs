@@ -1,0 +1,275 @@
+//! Independent native Polars controls and observations joined with the editor walk.
+
+use crate::support::{
+    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine, many,
+    named, parameter_scalar, step, whole,
+};
+use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
+use dageist_editor::allowed::{After, Place as OfferPlace};
+use dageist_editor::document::{Document, Walk, WalkedExpression};
+use dageist_engine_contract::{
+    Dtype, Inputs, ListOrigin, RefusalSource, Resolution, Rule, Segment,
+};
+use dageist_polars::polars_types::from_polars_schema;
+use polars::prelude::*;
+use serde_json::{Value, json};
+
+fn source() -> DataFrame {
+    df!(
+        "a" => [1_i64, 2, 3],
+        "b" => ["x", "y", "z"],
+        "f" => [true, false, true],
+        "k" => [1_i64, 1, 2],
+    )
+    .expect("the table")
+}
+
+/// A table another table joins: `ra` is text, `rk` whole numbers.
+fn inputs() -> Inputs {
+    let mut inputs = Inputs::new();
+    inputs
+        .add_frame(
+            "other",
+            "Other",
+            &fixture_engine().frame_from_lazy(
+                df!("ra" => ["x", "y", "z"], "rk" => [1_i64, 2, 3])
+                    .expect("the other table")
+                    .lazy(),
+            ),
+        )
+        .expect("a first input");
+    inputs
+        .add_parameter(
+            "cutoff",
+            parameter_scalar(Scalar::new(DataType::Int64, AnyValue::Int64(2))),
+        )
+        .expect("a value");
+    inputs
+        .add_parameter(
+            "on",
+            parameter_scalar(Scalar::new(DataType::Boolean, AnyValue::Boolean(true))),
+        )
+        .expect("a flag");
+    inputs
+        .add_list(
+            "holidays",
+            ListOrigin::Parameter,
+            fixture_engine()
+                .connected_column_from_native(Series::new("holidays".into(), [1_i64, 2])),
+        )
+        .expect("a list");
+    inputs
+}
+
+fn parameter(name: &str) -> Segment {
+    Segment::Parameter(name.to_owned())
+}
+
+fn document_of(entry: &str, arguments: Value) -> Document {
+    Document::read(&document(vec![step("s", entry, arguments)])).expect("a document")
+}
+
+fn walk_of(entry: &str, arguments: Value) -> Walk {
+    let document =
+        Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");
+    document
+        .run_frame(
+            &inputs(),
+            &fixture_engine().frame_from_lazy(source().lazy()),
+            engine_context(&RequestContext::local()),
+        )
+        .expect("a report")
+        .steps()[0]
+        .walk()
+        .clone()
+}
+
+/// The expression of `walk` at the way `path` from the step.
+fn expression_at<'a>(walk: &'a Walk, path: &[Segment]) -> &'a WalkedExpression {
+    walk.expressions()
+        .iter()
+        .find(|expression| expression.place().path() == path)
+        .unwrap_or_else(|| panic!("no expression at {path:?}"))
+}
+
+fn after(dtype: Representative, shape: Shape) -> After {
+    After::Value { dtype, shape }
+}
+
+fn at(context: Context, after: After) -> Option<OfferPlace> {
+    Some(OfferPlace::new(context, after))
+}
+
+fn item(name: &str, at: usize) -> Vec<Segment> {
+    vec![parameter(name), Segment::Item(at)]
+}
+
+/// The expression argument that starts from the connected input `name` and
+/// continues with `then`.
+fn from_input(name: &str, then: Vec<Value>) -> Value {
+    chain(json!({ "input": name }), then)
+}
+
+/// The step that adds the column `day` from `expression`.
+fn adding_day(expression: Value) -> Walk {
+    walk_of(
+        "LazyFrame.with_columns",
+        json!({ "named_exprs": named(vec![("day", expression)]) }),
+    )
+}
+
+#[test]
+fn an_untyped_whole_number_is_the_dtype_polars_gives_it_and_is_no_predicate_with_polars_control() {
+    // `lit(1)` is an `Int32` by itself, which Polars refuses as a filter predicate when it runs.
+    let table = source().lazy();
+    assert!(table.filter(lit(1)).collect().is_err());
+    let walk = walk_of(
+        "LazyFrame.filter",
+        json!({ "predicates": many(vec![chain(
+            call("polars.lit", json!({ "value": { "integer": 1 } })),
+            vec![],
+        )]) }),
+    );
+    let refusal = walk.refusal().expect("a whole number is no predicate");
+    assert!(refusal.at_end());
+    assert_eq!(
+        refusal.refusal().source(),
+        RefusalSource::Rule(Rule::FilterPredicateIsBoolean)
+    );
+}
+
+#[test]
+fn an_untyped_number_that_ends_a_condition_takes_the_dtype_of_the_values_beside_it_with_polars_control()
+ {
+    // `when(f).then(a).otherwise(0)`: the number adapts to the whole numbers `a` holds, so the
+    // condition gives `Int64`, as Polars gives it.
+    let condition = chain(
+        call(
+            "polars.when",
+            json!({ "predicates": many(vec![field("f")]) }),
+        ),
+        vec![
+            call("When.then", json!({ "statement": field("a") })),
+            call("Then.otherwise", json!({ "statement": whole(0) })),
+            call("Expr.is_null", json!({})),
+        ],
+    );
+    let adapted = source()
+        .lazy()
+        .select([when(col("f")).then(col("a")).otherwise(lit(0))])
+        .collect_schema()
+        .expect("Polars resolves it");
+    assert_eq!(adapted.get("a"), Some(&DataType::Int64));
+    let walk = walk_of(
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![condition]) }),
+    );
+    let select = Context::step(Outer::Select);
+    assert_eq!(
+        expression_at(&walk, &item("exprs", 0)).places()[2..],
+        [
+            at(select, after(Representative::Int64, Shape::Many)),
+            at(select, after(Representative::Boolean, Shape::Many)),
+        ]
+    );
+}
+
+#[test]
+fn a_connected_list_is_refused_where_the_rows_of_the_table_are_needed_with_polars_control() {
+    // Polars refuses the same step where the rows run: a column of two values cannot be added to a
+    // table of three rows.
+    let failed = source()
+        .lazy()
+        .with_columns([lit(Series::new("day".into(), [1_i64, 2])).alias("day")])
+        .collect();
+    assert!(failed.is_err(), "Polars takes a list of two for three rows");
+
+    let walk = adding_day(from_input("holidays", vec![]));
+    let refusal = walk.refusal().expect("a connected list is not the rows");
+    assert!(refusal.at_end());
+    let said = refusal.refusal().reason();
+    assert!(
+        said.contains("a connected list") && said.contains("the values of another table"),
+        "{said}"
+    );
+    // The same of a chain that goes on from the list and still gives a count of its values.
+    let sorted = adding_day(from_input("holidays", vec![call("Expr.sort", json!({}))]));
+    let said = sorted.refusal().expect("a refusal").refusal().reason();
+    assert!(said.contains("the values of another table"), "{said}");
+}
+
+#[test]
+fn the_report_gives_each_expression_its_context_and_what_each_link_follows() {
+    let request = RequestContext::local();
+    let context = engine_context(&request);
+    let document = document_of(
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![field_then(
+            "a",
+            vec![call("Expr.cum_sum", json!({}))],
+        )]) }),
+    );
+    let report = document
+        .run_frame(
+            &inputs(),
+            &fixture_engine().frame_from_lazy(source().lazy()),
+            engine_context(&RequestContext::local()),
+        )
+        .expect("a report");
+    let step = &report.steps()[0];
+    let found = step
+        .expressions()
+        .iter()
+        .find(|expression| expression.place().path() == item("exprs", 0).as_slice())
+        .expect("the item");
+    // The walk owns the context and the places, and is the one the step gives.
+    let walk = step.walk();
+    assert_eq!(
+        walk,
+        &document.steps()[0]
+            .walk(
+                0,
+                &from_polars_schema(source().schema()),
+                &inputs().facts(context.engine, context.request),
+                context.questions()
+            )
+            .expect("the in-process engine answers")
+    );
+    let select = Context::step(Outer::Select);
+    let walked = expression_at(walk, &item("exprs", 0));
+    assert_eq!(walked.context(), Some(select));
+    assert_eq!(
+        walked.places(),
+        [
+            at(select, after(Representative::Int64, Shape::Many)),
+            at(select, after(Representative::Int64, Shape::Many)),
+        ]
+    );
+    // Polars' own answer is beside it.
+    assert!(matches!(found.start(), Resolution::Dtype(Dtype::Int64)));
+}
+
+#[test]
+fn an_expression_after_a_refused_one_is_walked_all_the_same() {
+    // `dt.date` of whole numbers is refused by the tables, so the step stops
+    // there when it is built; the second expression is walked all the same.
+    let document = document_of(
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![
+            field_then("a", vec![call("Expr.dt.date", json!({}))]),
+            field_then("b", vec![call("Expr.is_null", json!({}))]),
+        ]) }),
+    );
+    let report = document
+        .run_frame(
+            &inputs(),
+            &fixture_engine().frame_from_lazy(source().lazy()),
+            engine_context(&RequestContext::local()),
+        )
+        .expect("a report");
+    let step = &report.steps()[0];
+    assert!(step.walk().refusal().is_some());
+    let second = expression_at(step.walk(), &item("exprs", 1));
+    assert_eq!(second.calls().len(), 2);
+    assert!(second.calls()[1].verdict().is_some_and(|v| v.is_allowed()));
+}

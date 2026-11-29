@@ -1,58 +1,49 @@
-//! What a step report says of nulls, replacements, comparisons and casts.
+//! What the walk says of nulls, replacements, comparisons and casts.
 
 use crate::support::{
     RequestContext, call, chain, col_call, document, engine_context, field, field_then,
-    fixture_engine, many, native_dtype, step, whole, working_rows,
+    fixture_engine, many, schema, step, whole,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, Place as OfferPlace};
-use dageist_editor::document::{Document, Outcome, Report, Walk};
-use dageist_engine_contract::{Inputs, RefusalSource, Rule, Segment};
-use polars::prelude::*;
+use dageist_editor::document::{Document, Walk};
+use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Rule, Schema, Segment};
 use serde_json::{Value, json};
 
-fn source() -> DataFrame {
-    df!(
-        "a" => [1_i64, 2, 3],
-        "b" => ["x", "y", "z"],
-        "f" => [true, false, true],
-        "k" => [1_i64, 1, 2],
-    )
-    .expect("the table")
+fn source() -> Schema {
+    schema([
+        ("a", Dtype::Int64),
+        ("b", Dtype::String),
+        ("f", Dtype::Boolean),
+        ("k", Dtype::Int64),
+    ])
 }
 
-fn report_of(entry: &str, arguments: Value) -> Report {
-    ran_on(
-        &Document::read(&document(vec![step("s", entry, arguments)])).expect("a document"),
-        &source(),
-    )
+fn walk_of(entry: &str, arguments: Value) -> Walk {
+    walk_on(entry, arguments, &source())
 }
 
-fn ran_on(document: &Document, working: &DataFrame) -> Report {
-    let right = df!("ra" => [1_i64, 2, 3], "rk" => [1_i64, 2, 3]).expect("the other table");
+fn walk_on(entry: &str, arguments: Value, source: &Schema) -> Walk {
     let mut inputs = Inputs::new();
     inputs
         .add_frame(
             "other",
             "Other",
-            &fixture_engine().frame_from_lazy(right.lazy()),
+            &fixture_engine().frame(schema([("ra", Dtype::Int64), ("rk", Dtype::Int64)])),
         )
         .expect("a first input");
-    document
-        .run_on(
-            &inputs,
-            &working_rows(working),
-            engine_context(&RequestContext::local()),
+    let request = RequestContext::local();
+    let context = engine_context(&request);
+    let document =
+        Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");
+    document.steps()[0]
+        .walk(
+            0,
+            source,
+            &inputs.facts(context.engine, context.request),
+            context.questions(),
         )
-        .expect("the table has a schema")
-}
-
-fn walk(report: &Report) -> &Walk {
-    report.steps()[0].walk()
-}
-
-fn outcome(report: &Report) -> &Outcome {
-    report.steps()[0].outcome()
+        .expect("the fixture supplies schema and questions")
 }
 
 fn select(items: Vec<Value>) -> Value {
@@ -67,38 +58,13 @@ fn dtype(word: &str) -> Value {
     json!({ "dtype": word })
 }
 
-/// The Polars dtype of the one column the report gives, which the step must have run for.
-fn dtype_of_the_column(report: &Report) -> DataType {
-    let step = &report.steps()[0];
-    assert!(
-        matches!(step.outcome(), Outcome::Valid { .. }),
-        "{:?}",
-        step.outcome()
-    );
-    step.schema()
-        .expect("a schema")
-        .iter()
-        .next()
-        .map(|field| native_dtype(field.dtype()))
-        .expect("a column")
-}
-
-fn join_on_a_column_of(dtype: &DataType, key: Value) -> Report {
-    let working = df!("x" => [1_i64, 1, 2])
-        .expect("the table")
-        .lazy()
-        .select([col("x").cast(dtype.clone())])
-        .collect()
-        .expect("the column cast to its dtype");
+fn join_on_a_column_of(dtype: Dtype, key: Value) -> Walk {
     let given = json!({
         "left_on": many(vec![key]),
         "right_on": many(vec![field("rk")]),
         "other": { "table": "other" },
     });
-    ran_on(
-        &Document::read(&document(vec![step("s", "LazyFrame.join", given)])).expect("a document"),
-        &working,
-    )
+    walk_on("LazyFrame.join", given, &schema([("x", dtype)]))
 }
 
 #[test]
@@ -108,14 +74,14 @@ fn a_replacement_given_many_new_values_beside_one_old_value_is_reported_at_the_r
         "Expr.replace",
         json!({ "old": field_then("k", vec![call("Expr.sum", json!({}))]), "new": field("a") }),
     );
-    let report = report_of(
+    let walked = walk_of(
         "LazyFrame.select",
         select(vec![chain(
             json!({ "entry": "polars.col", "arguments": { "name": { "columns": ["b"] } } }),
             vec![one_old],
         )]),
     );
-    let refusal = walk(&report).refusal().expect("the walk refuses it");
+    let refusal = walked.refusal().expect("the walk refuses it");
     assert_eq!(
         refusal.refusal().source(),
         RefusalSource::Rule(Rule::ReplacementValuesMatchInNumber)
@@ -147,9 +113,8 @@ fn a_method_that_follows_a_condition_of_identical_values_beside_many_predicates_
                 "old": field("a"), "new": field("f"), "default": field("f") })),
         ],
     } });
-    let report = report_of("LazyFrame.select", select(vec![condition]));
-    assert_eq!(walk(&report).refusal(), None);
-    assert!(matches!(outcome(&report), Outcome::Valid { .. }));
+    let walked = walk_of("LazyFrame.select", select(vec![condition]));
+    assert_eq!(walked.refusal(), None);
 }
 
 #[test]
@@ -160,12 +125,12 @@ fn a_new_value_and_a_default_of_other_dtypes_are_not_known_to_have_a_supertype()
         "Expr.replace_strict",
         json!({ "old": field("a"), "new": field("a"), "default": field("b") }),
     );
-    let walked = report_of(
+    let walked = walk_of(
         "LazyFrame.select",
         select(vec![field_then("a", vec![replace])]),
     );
-    assert_eq!(walk(&walked).refusal(), None);
-    assert!(walk(&walked).not_known().is_some());
+    assert_eq!(walked.refusal(), None);
+    assert!(walked.not_known().is_some());
 }
 
 #[test]
@@ -178,23 +143,23 @@ fn the_bounds_of_an_interval_of_other_dtypes_are_not_known_to_have_a_supertype()
         "Expr.is_between",
         json!({ "lower_bound": field("a"), "upper_bound": field("f") }),
     );
-    let walked = report_of(
+    let walked = walk_of(
         "LazyFrame.select",
         select(vec![field_then("f", vec![interval])]),
     );
-    assert_eq!(walk(&walked).refusal(), None);
-    assert!(walk(&walked).not_known().is_some());
+    assert_eq!(walked.refusal(), None);
+    assert!(walked.not_known().is_some());
     // Bounds of one dtype are judged as they are.
     let same = call(
         "Expr.is_between",
         json!({ "lower_bound": field("a"), "upper_bound": field("k") }),
     );
-    let known = report_of(
+    let known = walk_of(
         "LazyFrame.select",
         select(vec![field_then("a", vec![same])]),
     );
-    assert_eq!(walk(&known).refusal(), None);
-    assert!(walk(&known).not_known().is_none());
+    assert_eq!(known.refusal(), None);
+    assert!(known.not_known().is_none());
 }
 
 #[test]
@@ -204,19 +169,16 @@ fn a_test_of_closeness_given_a_number_without_a_dtype_beside_a_date_does_not_say
     // number, which the number adapts to.
     let close = call("Expr.is_close", json!({ "other": whole(1) }));
     let as_a_date = call("Expr.cast", json!({ "dtype": dtype("Date") }));
-    let after_a_date = report_of(
+    let after_a_date = walk_of(
         "LazyFrame.select",
         select(vec![field_then(
             "a",
             vec![as_a_date, close.clone(), call("Expr.is_null", json!({}))],
         )]),
     );
-    let outer = walk(&after_a_date)
-        .expressions()
-        .last()
-        .expect("the expression");
+    let outer = after_a_date.expressions().last().expect("the expression");
     assert_eq!(outer.places()[2], None);
-    let after_a_number = report_of(
+    let after_a_number = walk_of(
         "LazyFrame.select",
         select(vec![field_then(
             "a",
@@ -224,7 +186,7 @@ fn a_test_of_closeness_given_a_number_without_a_dtype_beside_a_date_does_not_say
         )]),
     );
     assert_eq!(
-        walk(&after_a_number)
+        after_a_number
             .expressions()
             .last()
             .expect("the expression")
@@ -245,14 +207,14 @@ fn a_cast_gives_the_dtype_it_is_told_and_the_walk_follows_it() {
         "Expr.cast",
         json!({ "dtype": dtype("Int32"), "strict": { "flag": true } }),
     );
-    let report = report_of(
+    let walked = walk_of(
         "LazyFrame.select",
         select(vec![field_then(
             "a",
             vec![cast, call("Expr.is_null", json!({}))],
         )]),
     );
-    let places = walk(&report).expressions()[0].places();
+    let places = walked.expressions()[0].places();
     // After the cast the chain has the dtype it was told, and a test for a null follows it.
     assert_eq!(
         places[1],
@@ -264,15 +226,7 @@ fn a_cast_gives_the_dtype_it_is_told_and_the_walk_follows_it() {
             }
         ))
     );
-    assert_eq!(walk(&report).refusal(), None);
-    let only = report_of(
-        "LazyFrame.select",
-        select(vec![field_then(
-            "a",
-            vec![call("Expr.cast", json!({ "dtype": dtype("Int32") }))],
-        )]),
-    );
-    assert_eq!(dtype_of_the_column(&only), DataType::Int32);
+    assert_eq!(walked.refusal(), None);
 }
 
 #[test]
@@ -282,15 +236,15 @@ fn a_cast_to_a_dtype_the_tables_do_not_cover_leaves_what_follows_not_known() {
         "Expr.cast",
         json!({ "dtype": dtype("List(List(Float64))") }),
     );
-    let report = report_of(
+    let walked = walk_of(
         "LazyFrame.select",
         select(vec![field_then(
             "a",
             vec![cast, call("Expr.is_null", json!({}))],
         )]),
     );
-    assert_eq!(walk(&report).refusal(), None);
-    assert!(walk(&report).not_known().is_some());
+    assert_eq!(walked.refusal(), None);
+    assert!(walked.not_known().is_some());
 }
 
 #[test]
@@ -317,9 +271,9 @@ fn a_missing_comparison_of_a_column_whose_dtype_is_not_known_is_not_judged_in_a_
             )],
         );
         for (form, key) in [("beside", beside), ("swapped", swapped)] {
-            let report = join_on_a_column_of(&DataType::Int64, key);
-            assert_eq!(walk(&report).refusal(), None, "{method} {form}");
-            assert!(walk(&report).not_known().is_some(), "{method} {form}");
+            let walked = join_on_a_column_of(Dtype::Int64, key);
+            assert_eq!(walked.refusal(), None, "{method} {form}");
+            assert!(walked.not_known().is_some(), "{method} {form}");
         }
     }
 }
@@ -336,14 +290,14 @@ fn a_null_literal_of_another_dtype_given_to_a_fill_leaves_what_it_gives_not_know
         Vec::new(),
     );
     let fill = call("Expr.fill_null", json!({ "value": filler }));
-    let report = report_of(
+    let walked = walk_of(
         "LazyFrame.select",
         select(vec![field_then(
             "a",
             vec![fill, call("Expr.is_null", json!({}))],
         )]),
     );
-    let outer = walk(&report).expressions().last().expect("the expression");
+    let outer = walked.expressions().last().expect("the expression");
     assert_eq!(outer.places()[1], None);
-    assert_eq!(walk(&report).refusal(), None);
+    assert_eq!(walked.refusal(), None);
 }

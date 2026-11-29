@@ -38,7 +38,7 @@ fn datetime() -> DataType {
 /// The file `name` of the timing corpus.
 fn corpus(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../dageist-polars/tests")
+        .join("../tests")
         .join("corpus")
         .join("timing")
         .join(name)

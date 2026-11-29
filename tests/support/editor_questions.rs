@@ -1,0 +1,114 @@
+//! Scripted question answers for editor tests that do not run native Polars.
+
+use dageist_engine_contract::polars::{
+    DateReadError, DurationError, DurationUse, LiteralError, MomentDtype, PatternError,
+    PolarsQuestions, QueryError, RangeCount, RangeError, RangeRequest,
+};
+use dageist_engine_contract::{
+    DocumentDtype, Dtype, LiteralValue, RequestContext, Scalar, ScalarValue,
+};
+
+pub type DurationReply = fn(&str, DurationUse, &MomentDtype) -> Result<(), DurationError>;
+pub type TypedLiteralReply = fn(&LiteralValue, &DocumentDtype) -> Result<Scalar, LiteralError>;
+
+#[derive(Default)]
+pub struct FixtureQuestions {
+    pub basic_literals: bool,
+    pub duration: Option<DurationReply>,
+    pub typed_literal: Option<TypedLiteralReply>,
+}
+
+impl PolarsQuestions for FixtureQuestions {
+    fn literal_dtype(
+        &self,
+        context: &RequestContext,
+        value: &LiteralValue,
+    ) -> Result<Option<Dtype>, QueryError<LiteralError>> {
+        context.check().map_err(QueryError::Engine)?;
+        assert!(
+            self.basic_literals,
+            "unexpected literal question: {value:?}"
+        );
+        let dtype = match value {
+            LiteralValue::Integer(value) if i32::try_from(*value).is_ok() => Dtype::Int32,
+            LiteralValue::Float(_) => Dtype::Float64,
+            LiteralValue::String(_) => Dtype::String,
+            LiteralValue::Boolean(_) => Dtype::Boolean,
+            LiteralValue::Null => Dtype::Null,
+            LiteralValue::Integer(_) => panic!("no reply specified for literal {value:?}"),
+        };
+        Ok(Some(dtype))
+    }
+
+    fn typed_literal(
+        &self,
+        context: &RequestContext,
+        value: &LiteralValue,
+        dtype: &DocumentDtype,
+    ) -> Result<Scalar, QueryError<LiteralError>> {
+        context.check().map_err(QueryError::Engine)?;
+        if let Some(reply) = self.typed_literal {
+            return reply(value, dtype).map_err(QueryError::Rejected);
+        }
+        assert!(
+            self.basic_literals,
+            "unexpected typed literal: {value:?} as {dtype:?}"
+        );
+        let value = match (value, dtype.as_dtype()) {
+            (LiteralValue::Integer(value @ (1 | 2)), Dtype::Int64)
+            | (LiteralValue::Integer(value @ 1), Dtype::Int32) => {
+                ScalarValue::Integer(i128::from(*value))
+            }
+            (
+                LiteralValue::Null,
+                Dtype::UInt8 | Dtype::UInt32 | Dtype::Float32 | Dtype::Float64,
+            ) => ScalarValue::Null,
+            _ => panic!("no typed literal reply specified for {value:?} as {dtype:?}"),
+        };
+        Ok(Scalar::new(dtype.as_dtype().clone(), value).expect("a valid scripted literal"))
+    }
+
+    fn read_date(
+        &self,
+        _: &RequestContext,
+        text: &str,
+    ) -> Result<String, QueryError<DateReadError>> {
+        panic!("unexpected date question: {text:?}")
+    }
+
+    fn check_pattern(
+        &self,
+        _: &RequestContext,
+        text: &str,
+    ) -> Result<(), QueryError<PatternError>> {
+        panic!("unexpected pattern question: {text:?}")
+    }
+
+    fn pattern_groups(
+        &self,
+        _: &RequestContext,
+        text: &str,
+    ) -> Result<Vec<String>, QueryError<PatternError>> {
+        panic!("unexpected pattern-groups question: {text:?}")
+    }
+
+    fn check_duration(
+        &self,
+        context: &RequestContext,
+        text: &str,
+        using: DurationUse,
+        on: &MomentDtype,
+    ) -> Result<(), QueryError<DurationError>> {
+        context.check().map_err(QueryError::Engine)?;
+        let reply = self.duration.expect("unexpected duration question");
+        reply(text, using, on).map_err(QueryError::Rejected)
+    }
+
+    fn range_count(
+        &self,
+        _: &RequestContext,
+        request: &RangeRequest,
+    ) -> Result<RangeCount, QueryError<RangeError>> {
+        panic!("unexpected range question: {request:?}")
+    }
+}

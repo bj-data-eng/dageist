@@ -5,7 +5,7 @@ use dageist_editor::document::{Document, Step, checked_call, checked_expression}
 use dageist_engine_contract::{Start, StepId, Value};
 use serde_json::Value as Json;
 
-use crate::documents::storyboard_text;
+use crate::support::storyboard_text;
 
 /// A document in the text `write` gives: compact, each object's fields in the
 /// order of the format, each call's arguments in the order given. It has an

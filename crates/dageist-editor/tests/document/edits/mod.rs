@@ -14,7 +14,8 @@ use dageist_editor::document::{Document, EditError};
 use dageist_engine_contract::{Place, Segment};
 use serde_json::{Value, json};
 
-use crate::support::{chain, document, field, step};
+pub use crate::support::hole;
+use crate::support::{document, field, step};
 
 /// The document the text of `steps` reads as.
 pub fn read(steps: Vec<Value>) -> Document {
@@ -52,11 +53,6 @@ pub fn parameter(name: &str) -> Segment {
 pub fn inside(index: usize, id: &str, way: Vec<Segment>) -> Place {
     way.into_iter()
         .fold(step_at(index, id), |place, segment| place.then(segment))
-}
-
-/// The expression argument that has nothing picked yet.
-pub fn hole() -> Value {
-    chain(json!({ "hole": null }), vec![])
 }
 
 /// A step that selects the fields `names`.
