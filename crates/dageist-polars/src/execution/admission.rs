@@ -23,7 +23,7 @@ enum Fault {
         entry: &'static str,
         expected: Position,
     },
-    Arguments(BuildError),
+    Arguments(Box<BuildError>),
     ConditionOrder {
         entry: &'static str,
         need: ConditionNeed,
@@ -92,7 +92,7 @@ impl fmt::Display for AdmissionError {
 impl std::error::Error for AdmissionError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match &self.fault {
-            Fault::Arguments(error) => Some(error),
+            Fault::Arguments(error) => Some(error.as_ref()),
             _ => None,
         }
     }
@@ -139,7 +139,7 @@ fn checked(call: &Call, position: Position) -> Result<&'static Entry, AdmissionE
             ArgumentPart::Key(index) => Segment::Key(index),
             ArgumentPart::Value(index) => Segment::Value(index),
         }));
-        let mut admitted = AdmissionError::new(Fault::Arguments(error.into()));
+        let mut admitted = AdmissionError::new(Fault::Arguments(Box::new(error.into())));
         admitted.place = admitted.place.under_all(path);
         admitted
     })?;

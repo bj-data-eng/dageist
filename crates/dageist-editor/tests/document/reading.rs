@@ -511,9 +511,9 @@ fn arguments_the_catalogue_refuses_are_refused_at_the_parameter() {
     assert!(matches!(
         refusal.cause(),
         Cause::Arguments(BuildError::WrongKind {
-            parameter: "by",
+            parameter,
             ..
-        })
+        }) if parameter.as_ref() == "by"
     ));
     assert_place(&refusal, 0, Some("s"), &[parameter("by")]);
 
@@ -524,7 +524,7 @@ fn arguments_the_catalogue_refuses_are_refused_at_the_parameter() {
         json!({ "other": { "table": "t" }, "how": { "choice": "sideways" } }),
     )]);
     assert!(
-        matches!(refusal.cause(), Cause::Arguments(BuildError::UnknownChoice { parameter: "how", word }) if word == "sideways"),
+        matches!(refusal.cause(), Cause::Arguments(BuildError::UnknownChoice { parameter, word }) if parameter.as_ref() == "how" && word == "sideways"),
         "{refusal}"
     );
     assert_place(&refusal, 0, Some("s"), &[parameter("how")]);
@@ -537,9 +537,9 @@ fn a_wrong_item_of_a_list_is_found_by_its_index() {
     assert!(matches!(
         refusal.cause(),
         Cause::Arguments(BuildError::WrongKind {
-            parameter: "by",
+            parameter,
             ..
-        })
+        }) if parameter.as_ref() == "by"
     ));
     assert_place(&refusal, 0, Some("s"), &[parameter("by"), Segment::Item(2)]);
 }
@@ -559,9 +559,9 @@ fn a_wrong_key_or_value_of_pairs_is_found_by_its_entry() {
     assert!(matches!(
         refusal.cause(),
         Cause::Arguments(BuildError::WrongKind {
-            parameter: "named_exprs",
+            parameter,
             ..
-        })
+        }) if parameter.as_ref() == "named_exprs"
     ));
     assert_place(
         &refusal,
@@ -615,7 +615,7 @@ fn an_argument_wrong_inside_an_expression_is_found_through_the_links() {
     assert!(
         matches!(
             refusal.cause(),
-            Cause::Arguments(BuildError::WrongKind { parameter: "n", .. })
+            Cause::Arguments(BuildError::WrongKind { parameter, .. }) if parameter.as_ref() == "n"
         ),
         "{refusal}"
     );
@@ -660,7 +660,7 @@ fn a_parameter_given_twice_to_a_call_is_refused_at_the_parameter() {
     .expect_err("repeated");
     assert!(matches!(
         refusal.cause(),
-        Cause::Arguments(BuildError::Repeated { parameter: "exprs" })
+        Cause::Arguments(BuildError::Repeated { parameter }) if parameter.as_ref() == "exprs"
     ));
     assert_eq!(refusal.place().path(), [parameter("exprs")]);
 }
@@ -844,10 +844,10 @@ fn a_repeated_argument_is_checked_for_kind_before_it_is_refused_as_repeated() {
         assert!(matches!(
             refusal.cause(),
             Cause::Arguments(BuildError::WrongKind {
-                parameter: "named_exprs",
-                expected: "an expression",
-                found: "a whole number",
-            })
+                parameter,
+                expected,
+                found,
+            }) if parameter.as_ref() == "named_exprs" && expected.as_ref() == "an expression" && found.as_ref() == "a whole number"
         ));
     };
     assert_wrong_kind(&refusal);
@@ -869,8 +869,8 @@ fn a_repeated_argument_is_checked_for_kind_before_it_is_refused_as_repeated() {
     assert!(matches!(
         refusal.cause(),
         Cause::Arguments(BuildError::Repeated {
-            parameter: "named_exprs"
-        })
+            parameter
+        }) if parameter.as_ref() == "named_exprs"
     ));
     assert_eq!(refusal.place().path(), [parameter("named_exprs")]);
 }
@@ -897,9 +897,9 @@ fn field_list_argument_refusals_keep_the_document_path() {
                 refusal.cause(),
                 Cause::Arguments(BuildError::WrongKind {
                     parameter: known,
-                    expected: "a field name",
-                    found: "a whole number",
-                }) if *known == name
+                    expected,
+                    found,
+                }) if expected.as_ref() == "a field name" && found.as_ref() == "a whole number" && known.as_ref() == name
             ));
             assert_eq!(refusal.place().path(), [parameter(name), Segment::Item(0)]);
         }

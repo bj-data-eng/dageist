@@ -75,7 +75,7 @@ fn arguments_that_fit_can_still_be_refused_by_building() {
         .err()
         .expect("no keys");
     assert!(
-        matches!(error, BuildError::Missing { parameter: "by" }),
+        matches!(&error, BuildError::Missing { parameter } if parameter.as_ref() == "by"),
         "{error}"
     );
 }

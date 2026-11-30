@@ -358,7 +358,7 @@ fn a_missing_argument_is_refused_at_its_parameter() {
     assert_eq!(refusal.place().path(), [parameter("by")]);
     assert!(matches!(
         refusal.cause(),
-        RunCause::Build(BuildError::Missing { parameter: "by" })
+        RunCause::Build(BuildError::Missing { parameter }) if parameter.as_ref() == "by"
     ));
 }
 
@@ -424,7 +424,7 @@ fn a_missing_argument_of_a_link_is_refused_at_the_link_and_its_parameter() {
     );
     assert!(matches!(
         refusal.cause(),
-        RunCause::Build(BuildError::Missing { parameter: "other" })
+        RunCause::Build(BuildError::Missing { parameter }) if parameter.as_ref() == "other"
     ));
 }
 

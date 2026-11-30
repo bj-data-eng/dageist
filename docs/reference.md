@@ -1,5 +1,9 @@
 # Reference
 
+The [engine wire contract](../crates/dageist-engine-contract/src/wire/mod.rs)
+contains the shared frame and message types. The [worker design](explanation.md#the-wire-and-the-worker)
+describes their encoding and how the client and worker use them.
+
 ## Packages And Workspace
 
 The root [Cargo.toml](../Cargo.toml) declares `dageist` 0.1.0, Rust edition

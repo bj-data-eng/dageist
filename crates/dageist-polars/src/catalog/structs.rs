@@ -14,10 +14,12 @@ fn one_field(arguments: &Arguments, parameter: &'static str) -> Result<String, B
     let mut names = arguments.fields(parameter)?;
     match (names.pop(), names.is_empty()) {
         (Some(name), true) => Ok(name),
-        (None, _) => Err(BuildError::Missing { parameter }),
+        (None, _) => Err(BuildError::Missing {
+            parameter: parameter.into(),
+        }),
         (Some(_), false) => Err(BuildError::OutOfRange {
-            parameter,
-            expected: "the name of one field",
+            parameter: parameter.into(),
+            expected: "the name of one field".into(),
         }),
     }
 }
@@ -30,18 +32,22 @@ fn given_names(
     arguments
         .strings(parameter)?
         .map(|names| names.into_iter().map(PlSmallStr::from).collect())
-        .ok_or(BuildError::Missing { parameter })
+        .ok_or(BuildError::Missing {
+            parameter: parameter.into(),
+        })
 }
 
 /// The number of splits given for the required `parameter`, which Python passes on as an unsigned
 /// whole number.
 fn parts(arguments: &Arguments, parameter: &'static str) -> Result<usize, BuildError> {
     match arguments.get(parameter) {
-        None => Err(BuildError::Missing { parameter }),
+        None => Err(BuildError::Missing {
+            parameter: parameter.into(),
+        }),
         Some(Argument::Integer(value)) => {
             usize::try_from(*value).map_err(|_| BuildError::OutOfRange {
-                parameter,
-                expected: "a whole number from 0",
+                parameter: parameter.into(),
+                expected: "a whole number from 0".into(),
             })
         }
         Some(other) => Err(Arguments::wrong(parameter, "a whole number", other)),
@@ -61,7 +67,9 @@ pub(super) fn struct_rename_fields(expr: Expr, arguments: &Arguments) -> Built {
 pub(super) fn struct_drop(expr: Expr, arguments: &Arguments) -> Built {
     let names = arguments.fields("names")?;
     if arguments.get("names").is_none() {
-        return Err(BuildError::Missing { parameter: "names" });
+        return Err(BuildError::Missing {
+            parameter: "names".into(),
+        });
     }
     Ok(expr.struct_().drop(names, arguments.flag("strict", true)?))
 }
@@ -99,7 +107,9 @@ pub(super) fn polars_struct(arguments: &Arguments) -> Built {
         }
     }
     if exprs.is_empty() {
-        return Err(BuildError::Missing { parameter: "exprs" });
+        return Err(BuildError::Missing {
+            parameter: "exprs".into(),
+        });
     }
     Ok(as_struct(exprs))
 }

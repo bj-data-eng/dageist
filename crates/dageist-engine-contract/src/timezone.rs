@@ -5,7 +5,8 @@ use std::fmt;
 use chrono_tz::{TZ_VARIANTS, Tz};
 
 /// Whether to accept a name outside the time zone database and fixed offsets.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum TimeZonePolicy {
     /// Use the database and the supported fixed offsets.
     #[default]

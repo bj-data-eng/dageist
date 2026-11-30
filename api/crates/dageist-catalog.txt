@@ -655,6 +655,7 @@ pub trait dageist_catalog::ArgumentValue: core::marker::Sized
 pub fn dageist_catalog::ArgumentValue::view(&self) -> dageist_catalog::ArgumentView<'_, Self>
 impl dageist_catalog::ArgumentValue for dageist_engine_contract::call::Value
 pub fn dageist_engine_contract::call::Value::view(&self) -> dageist_catalog::ArgumentView<'_, Self>
+pub fn dageist_catalog::compatibility_digest() -> dageist_engine_contract::wire::compatibility::CompatibilityDigest
 pub fn dageist_catalog::entries() -> &'static [dageist_catalog::Entry]
 pub fn dageist_catalog::entry(id: &str) -> core::option::Option<&'static dageist_catalog::Entry>
 pub fn dageist_catalog::left_out() -> &'static [dageist_catalog::LeftOut]

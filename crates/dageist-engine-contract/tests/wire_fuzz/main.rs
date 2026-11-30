@@ -1,6 +1,8 @@
 //! Bounded properties of the wire codec, independent of transport I/O.
 
-use dageist_engine_contract::wire::{FrameError, FrameHeader, FrameKind, WireFrame};
+use dageist_engine_contract::wire::{
+    ControlBody, ControlError, FrameError, FrameHeader, FrameKind, WireControl, WireFrame,
+};
 use dageist_fuzz::engine::{PropertyConfig, run_property};
 use dageist_fuzz::generation::property;
 use dageist_fuzz::{
@@ -22,11 +24,12 @@ const KINDS: [(FrameKind, u8, usize); 2] = [
 type Check = std::result::Result<(), String>;
 type Property = fn(&[u8]) -> Check;
 
-const PROPERTIES: [(&str, Property); 4] = [
+const PROPERTIES: [(&str, Property); 5] = [
     ("reference-round-trip", valid_frames),
     ("header-admission", malformed_headers),
     ("payload-validation", malformed_payloads),
     ("arbitrary-header", arbitrary_headers),
+    ("bounded-control", bounded_control),
 ];
 
 fn property_id(name: &str) -> PropertyId {
@@ -270,6 +273,48 @@ fn arbitrary_headers(entropy: &[u8]) -> Check {
         // Keep the arbitrary length and checksum while bypassing early header rejections.
         bytes[8..12].copy_from_slice(&[code, 0, 0, 1]);
         check_arbitrary_header(bytes)?;
+    }
+    Ok(())
+}
+
+fn bounded_control(entropy: &[u8]) -> Check {
+    use std::fmt::Write;
+
+    let mut digest = [0_u8; 32];
+    for (output, &input) in digest.iter_mut().zip(entropy) {
+        *output = input;
+    }
+    let mut hex = String::new();
+    for byte in digest {
+        write!(hex, "{byte:02x}").expect("a string accepts formatting");
+    }
+    let payload = format!(
+        r#"{{"epoch":39,"id":0,"body":{{"hello":{{"version":1,"compatibility":"{hex}","time_zone_policy":"validate"}}}}}}"#,
+    );
+    let decoded = WireControl::decode_payload(payload.as_bytes(), payload.len())
+        .map_err(|error| error.to_string())?;
+    if decoded.epoch().get() != 39
+        || decoded.request_id().is_some()
+        || !matches!(decoded.body(), ControlBody::Hello(hello) if hello.compatibility.as_bytes() == &digest)
+    {
+        return Err("the generated hello changed its typed identity".to_owned());
+    }
+    if decoded
+        .encode_payload(payload.len())
+        .map_err(|error| error.to_string())?
+        != payload.as_bytes()
+    {
+        return Err("the generated hello changed its canonical JSON bytes".to_owned());
+    }
+    if !matches!(
+        WireControl::decode_payload(payload.as_bytes(), payload.len() - 1),
+        Err(ControlError::PayloadLimit { .. })
+    ) {
+        return Err("the payload limit did not precede control decoding".to_owned());
+    }
+    let duplicate = payload.replacen(r#""epoch":39"#, r#""epoch":39,"epoch":40"#, 1);
+    if WireControl::decode_payload(duplicate.as_bytes(), duplicate.len()).is_ok() {
+        return Err("a duplicate epoch entered the control model".to_owned());
     }
     Ok(())
 }

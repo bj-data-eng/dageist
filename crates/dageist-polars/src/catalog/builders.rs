@@ -537,9 +537,9 @@ fn per_item_flags(
         None => Ok(vec![default; count]),
         Some(Argument::Many(items)) if items.len() == count => items.iter().map(one).collect(),
         Some(Argument::Many(_)) => Err(BuildError::WrongKind {
-            parameter,
-            expected: "one flag, or one for each item",
-            found: "a list of another length",
+            parameter: parameter.into(),
+            expected: "one flag, or one for each item".into(),
+            found: "a list of another length".into(),
         }),
         Some(single) => Ok(vec![one(single)?; count]),
     }
@@ -556,8 +556,8 @@ fn unsigned(
         None => Ok(default),
         Some(Argument::Integer(value)) => {
             u32::try_from(*value).map_err(|_| BuildError::OutOfRange {
-                parameter,
-                expected: "a whole number from 0 to 4294967295",
+                parameter: parameter.into(),
+                expected: "a whole number from 0 to 4294967295".into(),
             })
         }
         Some(other) => Err(Arguments::wrong(parameter, "a whole number", other)),
@@ -603,11 +603,13 @@ fn optional_dtype(
 /// The whole number given for the required `parameter` as an `i32`, as Python's binding takes it.
 fn signed(arguments: &Arguments, parameter: &'static str) -> Result<i32, BuildError> {
     match arguments.get(parameter) {
-        None => Err(BuildError::Missing { parameter }),
+        None => Err(BuildError::Missing {
+            parameter: parameter.into(),
+        }),
         Some(Argument::Integer(value)) => {
             i32::try_from(*value).map_err(|_| BuildError::OutOfRange {
-                parameter,
-                expected: "a whole number from -2147483648 to 2147483647",
+                parameter: parameter.into(),
+                expected: "a whole number from -2147483648 to 2147483647".into(),
             })
         }
         Some(other) => Err(Arguments::wrong(parameter, "a whole number", other)),
@@ -635,8 +637,8 @@ fn index(
         None => Ok(default),
         Some(Argument::Integer(value)) => {
             usize::try_from(*value).map_err(|_| BuildError::OutOfRange {
-                parameter,
-                expected: "a whole number from 0",
+                parameter: parameter.into(),
+                expected: "a whole number from 0".into(),
             })
         }
         Some(other) => Err(Arguments::wrong(parameter, "a whole number", other)),
@@ -669,8 +671,8 @@ fn one_character(
             match (characters.next(), characters.next()) {
                 (Some(character), None) => Ok(character),
                 _ => Err(BuildError::OutOfRange {
-                    parameter,
-                    expected: "one character",
+                    parameter: parameter.into(),
+                    expected: "one character".into(),
                 }),
             }
         }
@@ -683,9 +685,9 @@ fn name_of(parameter: &'static str, argument: &Argument) -> Result<String, Build
     match argument {
         Argument::Columns(names) if names.len() == 1 => Ok(names[0].clone()),
         Argument::Columns(_) => Err(BuildError::WrongKind {
-            parameter,
-            expected: "one column name",
-            found: "column names",
+            parameter: parameter.into(),
+            expected: "one column name".into(),
+            found: "column names".into(),
         }),
         other => Err(Arguments::wrong(parameter, "a column name", other)),
     }
@@ -768,7 +770,9 @@ fn required_columns(
     parameter: &'static str,
 ) -> Result<Vec<String>, BuildError> {
     match arguments.get(parameter) {
-        None => Err(BuildError::Missing { parameter }),
+        None => Err(BuildError::Missing {
+            parameter: parameter.into(),
+        }),
         Some(_) => arguments.columns(parameter),
     }
 }
@@ -814,7 +818,9 @@ fn arg_sort(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
 
 fn sort_by(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     if arguments.get("by").is_none() {
-        return Err(BuildError::Missing { parameter: "by" });
+        return Err(BuildError::Missing {
+            parameter: "by".into(),
+        });
     }
     let mut by = arguments.expressions("by")?;
     by.extend(arguments.expressions("more_by")?);
@@ -855,8 +861,8 @@ fn rank(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
         None | Some(Argument::Flag(None)) => None,
         Some(Argument::Integer(value)) => {
             Some(u64::try_from(*value).map_err(|_| BuildError::OutOfRange {
-                parameter: "seed",
-                expected: "a whole number from 0",
+                parameter: "seed".into(),
+                expected: "a whole number from 0".into(),
             })?)
         }
         Some(other) => return Err(Arguments::wrong("seed", "a whole number", other)),
@@ -897,7 +903,7 @@ fn tail(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
 fn slice(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let Some(offset) = arguments.expression("offset")? else {
         return Err(BuildError::Missing {
-            parameter: "offset",
+            parameter: "offset".into(),
         });
     };
     let length = arguments.expression("length")?.unwrap_or_else(|| lit(NULL));
@@ -914,7 +920,9 @@ fn bottom_k(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
 
 fn gather_every(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     if arguments.get("n").is_none() {
-        return Err(BuildError::Missing { parameter: "n" });
+        return Err(BuildError::Missing {
+            parameter: "n".into(),
+        });
     }
     Ok(expr.gather_every(index(arguments, "n", 0)?, index(arguments, "offset", 0)?))
 }
@@ -922,7 +930,7 @@ fn gather_every(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
 fn gather(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let Some(indices) = arguments.expression("indices")? else {
         return Err(BuildError::Missing {
-            parameter: "indices",
+            parameter: "indices".into(),
         });
     };
     Ok(expr.gather(indices, arguments.flag("null_on_oob", false)?))
@@ -958,7 +966,7 @@ fn expr_filter(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let mut predicates = predicates_and_constraints(arguments)?;
     match predicates.len() {
         0 => Err(BuildError::Missing {
-            parameter: "predicates",
+            parameter: "predicates".into(),
         }),
         1 => Ok(expr.filter(predicates.remove(0))),
         _ => Ok(expr.filter(all_horizontal(&predicates).map_err(backend_error)?)),
@@ -967,7 +975,9 @@ fn expr_filter(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
 
 fn is_in(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let Some(other) = arguments.expression("other")? else {
-        return Err(BuildError::Missing { parameter: "other" });
+        return Err(BuildError::Missing {
+            parameter: "other".into(),
+        });
     };
     Ok(expr.is_in(other, arguments.flag("nulls_equal", false)?))
 }
@@ -975,7 +985,7 @@ fn is_in(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
 fn search_sorted(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let Some(element) = arguments.expression("element")? else {
         return Err(BuildError::Missing {
-            parameter: "element",
+            parameter: "element".into(),
         });
     };
     let side = match arguments.choice("side", SEARCH_SIDE, "any")? {
@@ -1044,8 +1054,8 @@ pub(super) fn ddof(arguments: &Arguments) -> Result<u8, BuildError> {
         None => Ok(1),
         Some(Argument::Integer(value)) => {
             u8::try_from(*value).map_err(|_| BuildError::OutOfRange {
-                parameter: "ddof",
-                expected: "a whole number from 0 to 255",
+                parameter: "ddof".into(),
+                expected: "a whole number from 0 to 255".into(),
             })
         }
         Some(other) => Err(Arguments::wrong("ddof", "a whole number", other)),
@@ -1377,8 +1387,9 @@ fn fill_nan(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
 /// As the binding does: `wrap_numerical` wraps what overflows, and otherwise `strict` says
 /// whether a value that cannot be converted is refused or becomes a null.
 fn cast(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    let dtype =
-        optional_dtype(arguments, "dtype")?.ok_or(BuildError::Missing { parameter: "dtype" })?;
+    let dtype = optional_dtype(arguments, "dtype")?.ok_or(BuildError::Missing {
+        parameter: "dtype".into(),
+    })?;
     let options = if arguments.flag("wrap_numerical", false)? {
         CastOptions::Overflowing
     } else if arguments.flag("strict", true)? {
@@ -1767,7 +1778,11 @@ fn time_unit(
     default: Option<&'static str>,
 ) -> Result<TimeUnit, BuildError> {
     let word = match (arguments.get(parameter), default) {
-        (None, None) => return Err(BuildError::Missing { parameter }),
+        (None, None) => {
+            return Err(BuildError::Missing {
+                parameter: parameter.into(),
+            });
+        }
         (_, default) => arguments.choice(parameter, words, default.unwrap_or(words[0]))?,
     };
     Ok(match word {
@@ -1835,7 +1850,7 @@ fn dt_replace(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
 
 fn dt_strftime(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let format = arguments.string("format")?.ok_or(BuildError::Missing {
-        parameter: "format",
+        parameter: "format".into(),
     })?;
     Ok(expr.dt().strftime(&format))
 }
@@ -2024,7 +2039,9 @@ fn filter(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildErr
 
 fn sort(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
     if arguments.get("by").is_none() {
-        return Err(BuildError::Missing { parameter: "by" });
+        return Err(BuildError::Missing {
+            parameter: "by".into(),
+        });
     }
     let mut by = arguments.expressions("by")?;
     by.extend(arguments.expressions("more_by")?);
@@ -2059,7 +2076,7 @@ fn frame_slice(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, Bui
     let offset = match arguments.get("offset") {
         None => {
             return Err(BuildError::Missing {
-                parameter: "offset",
+                parameter: "offset".into(),
             });
         }
         Some(Argument::Integer(offset)) => *offset,
@@ -2109,7 +2126,9 @@ fn height_preserving(
 /// numbers. Polars refuses an `n` of zero when it runs the rows.
 fn frame_gather_every(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
     if arguments.get("n").is_none() {
-        return Err(BuildError::Missing { parameter: "n" });
+        return Err(BuildError::Missing {
+            parameter: "n".into(),
+        });
     }
     let n = index(arguments, "n", 0)?;
     let offset = index(arguments, "offset", 0)?;
@@ -2148,9 +2167,9 @@ fn frame_drop_nans(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame,
 /// As Python's `fill_nan` makes a value that is not an expression: a literal, as `lit` makes one
 /// without a dtype.
 fn frame_fill_nan(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
-    let value = arguments
-        .get("value")
-        .ok_or(BuildError::Missing { parameter: "value" })?;
+    let value = arguments.get("value").ok_or(BuildError::Missing {
+        parameter: "value".into(),
+    })?;
     Ok(frame.fill_nan(untyped_literal("value", value)?))
 }
 
@@ -2172,7 +2191,7 @@ fn with_columns(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, Bu
 fn rename(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
     if arguments.get("mapping").is_none() {
         return Err(BuildError::Missing {
-            parameter: "mapping",
+            parameter: "mapping".into(),
         });
     }
     let (mut existing, mut new) = (Vec::new(), Vec::new());
@@ -2430,7 +2449,7 @@ fn group_sum(grouped: LazyGroupBy, _: &Arguments) -> Result<LazyFrame, BuildErro
 fn group_quantile(grouped: LazyGroupBy, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
     if arguments.get("quantile").is_none() {
         return Err(BuildError::Missing {
-            parameter: "quantile",
+            parameter: "quantile".into(),
         });
     }
     let quantile = float(arguments, "quantile", 0.0)?;
@@ -2497,9 +2516,9 @@ fn polars_lit(arguments: &Arguments) -> Result<Expr, BuildError> {
             "allow_object is for a Python object, which a step cannot hold",
         ));
     }
-    let value = arguments
-        .get("value")
-        .ok_or(BuildError::Missing { parameter: "value" })?;
+    let value = arguments.get("value").ok_or(BuildError::Missing {
+        parameter: "value".into(),
+    })?;
     let dtype = match arguments.get("dtype") {
         None => None,
         Some(Argument::Dtype(dtype)) => Some(dtype),

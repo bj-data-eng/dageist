@@ -7,10 +7,18 @@ pub enum dageist_engine_contract::polars::DurationUse
 pub dageist_engine_contract::polars::DurationUse::Cut
 pub dageist_engine_contract::polars::DurationUse::Offset
 pub dageist_engine_contract::polars::DurationUse::Round
+impl core::convert::From<dageist_engine_contract::polars::DurationUse> for dageist_engine_contract::wire::WireDurationUse
+pub fn dageist_engine_contract::wire::WireDurationUse::from(using: dageist_engine_contract::polars::DurationUse) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireDurationUse> for dageist_engine_contract::polars::DurationUse
+pub fn dageist_engine_contract::polars::DurationUse::from(using: dageist_engine_contract::wire::WireDurationUse) -> Self
 pub enum dageist_engine_contract::polars::MomentDtype
 pub dageist_engine_contract::polars::MomentDtype::Date
 pub dageist_engine_contract::polars::MomentDtype::Datetime(dageist_engine_contract::TimeUnit, core::option::Option<alloc::string::String>)
 pub dageist_engine_contract::polars::MomentDtype::Unknown
+impl core::convert::From<&dageist_engine_contract::polars::MomentDtype> for dageist_engine_contract::wire::WireMomentDtype
+pub fn dageist_engine_contract::wire::WireMomentDtype::from(moment: &dageist_engine_contract::polars::MomentDtype) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireMomentDtype> for dageist_engine_contract::polars::MomentDtype
+pub fn dageist_engine_contract::polars::MomentDtype::from(moment: dageist_engine_contract::wire::WireMomentDtype) -> Self
 pub enum dageist_engine_contract::polars::QueryError<E>
 pub dageist_engine_contract::polars::QueryError::Engine(dageist_engine_contract::EngineError)
 pub dageist_engine_contract::polars::QueryError::Rejected(E)
@@ -37,9 +45,17 @@ pub dageist_engine_contract::polars::RangeClosed::Right
 pub enum dageist_engine_contract::polars::RangeCount
 pub dageist_engine_contract::polars::RangeCount::Exact(u64)
 pub dageist_engine_contract::polars::RangeCount::Unknown
+impl core::convert::From<dageist_engine_contract::polars::RangeCount> for dageist_engine_contract::wire::WireRangeCount
+pub fn dageist_engine_contract::wire::WireRangeCount::from(count: dageist_engine_contract::polars::RangeCount) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireRangeCount> for dageist_engine_contract::polars::RangeCount
+pub fn dageist_engine_contract::polars::RangeCount::from(count: dageist_engine_contract::wire::WireRangeCount) -> Self
 pub enum dageist_engine_contract::polars::RangeEndpoint
 pub dageist_engine_contract::polars::RangeEndpoint::End
 pub dageist_engine_contract::polars::RangeEndpoint::Start
+impl core::convert::From<dageist_engine_contract::polars::RangeEndpoint> for dageist_engine_contract::wire::WireRangeEndpoint
+pub fn dageist_engine_contract::wire::WireRangeEndpoint::from(value: dageist_engine_contract::polars::RangeEndpoint) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireRangeEndpoint> for dageist_engine_contract::polars::RangeEndpoint
+pub fn dageist_engine_contract::polars::RangeEndpoint::from(value: dageist_engine_contract::wire::WireRangeEndpoint) -> Self
 pub enum dageist_engine_contract::polars::RangeError
 pub dageist_engine_contract::polars::RangeError::BoundOutsideDtype
 pub dageist_engine_contract::polars::RangeError::BoundOutsideDtype::dtype: dageist_engine_contract::Dtype
@@ -149,12 +165,57 @@ pub fn dageist_engine_contract::polars::PolarsQuestions::range_count(&self, cont
 pub fn dageist_engine_contract::polars::PolarsQuestions::read_date(&self, context: &dageist_engine_contract::RequestContext, text: &str) -> core::result::Result<alloc::string::String, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::DateReadError>>
 pub fn dageist_engine_contract::polars::PolarsQuestions::typed_literal(&self, context: &dageist_engine_contract::RequestContext, value: &dageist_engine_contract::LiteralValue, dtype: &dageist_engine_contract::DocumentDtype) -> core::result::Result<dageist_engine_contract::Scalar, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::LiteralError>>
 pub mod dageist_engine_contract::wire
+pub enum dageist_engine_contract::wire::Capability
+pub dageist_engine_contract::wire::Capability::Documents
+pub dageist_engine_contract::wire::Capability::Frames
+pub dageist_engine_contract::wire::Capability::Questions
+pub dageist_engine_contract::wire::Capability::Tables
+pub enum dageist_engine_contract::wire::ChunkError
+pub dageist_engine_contract::wire::ChunkError::EmptyData
+pub dageist_engine_contract::wire::ChunkError::Frame(dageist_engine_contract::wire::FrameError)
+pub dageist_engine_contract::wire::ChunkError::ShortPrefix
+pub dageist_engine_contract::wire::ChunkError::ShortPrefix::length: usize
+pub dageist_engine_contract::wire::ChunkError::WrongKind
+pub dageist_engine_contract::wire::ChunkError::ZeroEpoch
+pub dageist_engine_contract::wire::ChunkError::ZeroRequest
+pub dageist_engine_contract::wire::ChunkError::ZeroStream
+impl core::error::Error for dageist_engine_contract::wire::ChunkError
+pub fn dageist_engine_contract::wire::ChunkError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Display for dageist_engine_contract::wire::ChunkError
+pub fn dageist_engine_contract::wire::ChunkError::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_engine_contract::wire::CompatibilityDomain
 pub dageist_engine_contract::wire::CompatibilityDomain::Catalogue
 pub dageist_engine_contract::wire::CompatibilityDomain::Contract
 pub dageist_engine_contract::wire::CompatibilityDomain::Rules
 pub dageist_engine_contract::wire::CompatibilityDomain::Tables
 pub dageist_engine_contract::wire::CompatibilityDomain::Wire
+pub enum dageist_engine_contract::wire::ControlBody
+pub dageist_engine_contract::wire::ControlBody::Decide(dageist_engine_contract::wire::WireContinuation)
+pub dageist_engine_contract::wire::ControlBody::Hello(dageist_engine_contract::wire::Hello)
+pub dageist_engine_contract::wire::ControlBody::Release(alloc::vec::Vec<dageist_engine_contract::wire::WireHandle>)
+pub dageist_engine_contract::wire::ControlBody::Reply(dageist_engine_contract::wire::WireReply)
+pub dageist_engine_contract::wire::ControlBody::Request(dageist_engine_contract::wire::WireRequest)
+pub dageist_engine_contract::wire::ControlBody::Transfer(dageist_engine_contract::wire::ControlStream)
+pub dageist_engine_contract::wire::ControlBody::Walk(dageist_engine_contract::wire::WireWalkTurn)
+pub dageist_engine_contract::wire::ControlBody::Welcome(dageist_engine_contract::wire::Welcome)
+pub enum dageist_engine_contract::wire::ControlError
+pub dageist_engine_contract::wire::ControlError::Correlation
+pub dageist_engine_contract::wire::ControlError::Correlation::expects_id: bool
+pub dageist_engine_contract::wire::ControlError::ExpectedObject
+pub dageist_engine_contract::wire::ControlError::Frame(dageist_engine_contract::wire::FrameError)
+pub dageist_engine_contract::wire::ControlError::Json(serde_json::error::Error)
+pub dageist_engine_contract::wire::ControlError::Model(dageist_engine_contract::wire::ModelError)
+pub dageist_engine_contract::wire::ControlError::ParentIsRequest
+pub dageist_engine_contract::wire::ControlError::PayloadLimit
+pub dageist_engine_contract::wire::ControlError::PayloadLimit::attempted: usize
+pub dageist_engine_contract::wire::ControlError::PayloadLimit::limit: usize
+pub dageist_engine_contract::wire::ControlError::RepeatedCapability(dageist_engine_contract::wire::Capability)
+pub dageist_engine_contract::wire::ControlError::UnexpectedParent
+pub dageist_engine_contract::wire::ControlError::WrongKind
+impl core::error::Error for dageist_engine_contract::wire::ControlError
+pub fn dageist_engine_contract::wire::ControlError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Display for dageist_engine_contract::wire::ControlError
+pub fn dageist_engine_contract::wire::ControlError::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_engine_contract::wire::FrameError
 pub dageist_engine_contract::wire::FrameError::BadMarker
 pub dageist_engine_contract::wire::FrameError::ChecksumMismatch
@@ -178,6 +239,12 @@ pub dageist_engine_contract::wire::FrameKind::BinaryChunk
 pub dageist_engine_contract::wire::FrameKind::Control
 impl dageist_engine_contract::wire::FrameKind
 pub const fn dageist_engine_contract::wire::FrameKind::payload_limit(self) -> usize
+pub enum dageist_engine_contract::wire::HandleKind
+pub dageist_engine_contract::wire::HandleKind::ConnectedColumn
+pub dageist_engine_contract::wire::HandleKind::Frame
+pub dageist_engine_contract::wire::HandleKind::ParquetTable
+pub dageist_engine_contract::wire::HandleKind::Table
+pub dageist_engine_contract::wire::HandleKind::WorkingRows
 pub enum dageist_engine_contract::wire::ManifestError
 pub dageist_engine_contract::wire::ManifestError::DuplicateEntry
 pub dageist_engine_contract::wire::ManifestError::DuplicateEntry::domain: dageist_engine_contract::wire::CompatibilityDomain
@@ -189,6 +256,432 @@ pub dageist_engine_contract::wire::ManifestError::MissingDomain::domain: dageist
 impl core::error::Error for dageist_engine_contract::wire::ManifestError
 impl core::fmt::Display for dageist_engine_contract::wire::ManifestError
 pub fn dageist_engine_contract::wire::ManifestError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum dageist_engine_contract::wire::ModelError
+pub dageist_engine_contract::wire::ModelError::DocumentDtype(dageist_engine_contract::DtypeError)
+pub dageist_engine_contract::wire::ModelError::Invalid
+pub dageist_engine_contract::wire::ModelError::Invalid::detail: alloc::string::String
+pub dageist_engine_contract::wire::ModelError::Invalid::field: &'static str
+pub dageist_engine_contract::wire::ModelError::Scalar(dageist_engine_contract::ScalarError)
+pub dageist_engine_contract::wire::ModelError::Schema(dageist_engine_contract::DuplicateField)
+pub dageist_engine_contract::wire::ModelError::Shape
+pub dageist_engine_contract::wire::ModelError::Shape::expected: &'static str
+pub dageist_engine_contract::wire::ModelError::Shape::model: &'static str
+pub dageist_engine_contract::wire::ModelError::TimeZone(dageist_engine_contract::TimeZoneError)
+pub dageist_engine_contract::wire::ModelError::TooDeep
+pub dageist_engine_contract::wire::ModelError::TooDeep::limit: usize
+impl core::error::Error for dageist_engine_contract::wire::ModelError
+pub fn dageist_engine_contract::wire::ModelError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Display for dageist_engine_contract::wire::ModelError
+pub fn dageist_engine_contract::wire::ModelError::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum dageist_engine_contract::wire::NativePath
+pub dageist_engine_contract::wire::NativePath::Unix(alloc::vec::Vec<u8>)
+pub dageist_engine_contract::wire::NativePath::Windows(alloc::vec::Vec<u16>)
+impl dageist_engine_contract::wire::NativePath
+pub fn dageist_engine_contract::wire::NativePath::from_path(path: &std::path::Path) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::NativePath::into_path(self) -> core::result::Result<std::path::PathBuf, dageist_engine_contract::wire::ModelError>
+pub enum dageist_engine_contract::wire::WireBuildError
+pub dageist_engine_contract::wire::WireBuildError::Missing
+pub dageist_engine_contract::wire::WireBuildError::Missing::parameter: alloc::string::String
+pub dageist_engine_contract::wire::WireBuildError::NotADuration
+pub dageist_engine_contract::wire::WireBuildError::NotADuration::error: dageist_engine_contract::wire::WireDurationError
+pub dageist_engine_contract::wire::WireBuildError::NotADuration::parameter: alloc::string::String
+pub dageist_engine_contract::wire::WireBuildError::NotAPattern
+pub dageist_engine_contract::wire::WireBuildError::NotAPattern::error: dageist_engine_contract::wire::WirePatternError
+pub dageist_engine_contract::wire::WireBuildError::NotAPattern::parameter: alloc::string::String
+pub dageist_engine_contract::wire::WireBuildError::NotATimeZone
+pub dageist_engine_contract::wire::WireBuildError::NotATimeZone::error: dageist_engine_contract::wire::WireTimeZoneError
+pub dageist_engine_contract::wire::WireBuildError::NotATimeZone::parameter: alloc::string::String
+pub dageist_engine_contract::wire::WireBuildError::OutOfOrder
+pub dageist_engine_contract::wire::WireBuildError::OutOfOrder::expected: alloc::string::String
+pub dageist_engine_contract::wire::WireBuildError::OutOfOrder::found: alloc::string::String
+pub dageist_engine_contract::wire::WireBuildError::OutOfRange
+pub dageist_engine_contract::wire::WireBuildError::OutOfRange::expected: alloc::string::String
+pub dageist_engine_contract::wire::WireBuildError::OutOfRange::parameter: alloc::string::String
+pub dageist_engine_contract::wire::WireBuildError::Polars
+pub dageist_engine_contract::wire::WireBuildError::Polars::error: dageist_engine_contract::wire::WireEngineError
+pub dageist_engine_contract::wire::WireBuildError::Repeated
+pub dageist_engine_contract::wire::WireBuildError::Repeated::parameter: alloc::string::String
+pub dageist_engine_contract::wire::WireBuildError::UnknownChoice
+pub dageist_engine_contract::wire::WireBuildError::UnknownChoice::parameter: alloc::string::String
+pub dageist_engine_contract::wire::WireBuildError::UnknownChoice::word: alloc::string::String
+pub dageist_engine_contract::wire::WireBuildError::UnknownParameter
+pub dageist_engine_contract::wire::WireBuildError::UnknownParameter::parameter: alloc::string::String
+pub dageist_engine_contract::wire::WireBuildError::WrongKind
+pub dageist_engine_contract::wire::WireBuildError::WrongKind::expected: alloc::string::String
+pub dageist_engine_contract::wire::WireBuildError::WrongKind::found: alloc::string::String
+pub dageist_engine_contract::wire::WireBuildError::WrongKind::parameter: alloc::string::String
+impl dageist_engine_contract::wire::WireBuildError
+pub fn dageist_engine_contract::wire::WireBuildError::from_model(error: &dageist_engine_contract::BuildError) -> Self
+pub fn dageist_engine_contract::wire::WireBuildError::into_model(self) -> dageist_engine_contract::BuildError
+pub enum dageist_engine_contract::wire::WireCalendarUnit
+pub dageist_engine_contract::wire::WireCalendarUnit::Day
+pub dageist_engine_contract::wire::WireCalendarUnit::Month
+pub dageist_engine_contract::wire::WireCalendarUnit::Week
+pub dageist_engine_contract::wire::WireCalendarUnit::Year
+pub enum dageist_engine_contract::wire::WireColumnChange
+pub dageist_engine_contract::wire::WireColumnChange::Added
+pub dageist_engine_contract::wire::WireColumnChange::Added::name: alloc::string::String
+pub dageist_engine_contract::wire::WireColumnChange::Replaced
+pub dageist_engine_contract::wire::WireColumnChange::Replaced::name: alloc::string::String
+pub enum dageist_engine_contract::wire::WireDecision
+pub dageist_engine_contract::wire::WireDecision::Allow
+pub dageist_engine_contract::wire::WireDecision::Allow::call: dageist_engine_contract::wire::WireCall
+pub dageist_engine_contract::wire::WireDecision::Allow::id: dageist_engine_contract::wire::WireStepId
+pub dageist_engine_contract::wire::WireDecision::Allow::index: u64
+pub dageist_engine_contract::wire::WireDecision::Allow::links: alloc::vec::Vec<dageist_engine_contract::wire::WireCall>
+pub dageist_engine_contract::wire::WireDecision::Allow::ordinal: u64
+pub dageist_engine_contract::wire::WireDecision::Allow::unjudged: bool
+pub dageist_engine_contract::wire::WireDecision::Engine
+pub dageist_engine_contract::wire::WireDecision::Engine::error: dageist_engine_contract::wire::WireEngineError
+pub dageist_engine_contract::wire::WireDecision::Stop
+impl dageist_engine_contract::wire::WireDecision
+pub fn dageist_engine_contract::wire::WireDecision::from_model(decision: &core::result::Result<dageist_engine_contract::StepDecision<'_>, dageist_engine_contract::EngineError>) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireDecision::validate(&self, policy: dageist_engine_contract::TimeZonePolicy) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
+pub enum dageist_engine_contract::wire::WireDocumentExecution
+pub dageist_engine_contract::wire::WireDocumentExecution::Preview
+pub dageist_engine_contract::wire::WireDocumentExecution::Preview::refusal: core::option::Option<dageist_engine_contract::wire::WireStepRefusal>
+pub dageist_engine_contract::wire::WireDocumentExecution::Preview::rows: core::option::Option<dageist_engine_contract::wire::WireWorkingRows>
+pub dageist_engine_contract::wire::WireDocumentExecution::Report
+pub dageist_engine_contract::wire::WireDocumentExecution::Report::output: core::option::Option<dageist_engine_contract::wire::WireHandle>
+pub dageist_engine_contract::wire::WireDocumentExecution::Report::source: dageist_engine_contract::wire::WireSchema
+pub dageist_engine_contract::wire::WireDocumentExecution::Report::steps: alloc::vec::Vec<dageist_engine_contract::wire::WireNativeStep>
+impl dageist_engine_contract::wire::WireDocumentExecution
+pub fn dageist_engine_contract::wire::WireDocumentExecution::validate(&self) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
+pub enum dageist_engine_contract::wire::WireDocumentMode
+pub dageist_engine_contract::wire::WireDocumentMode::Counted
+pub dageist_engine_contract::wire::WireDocumentMode::Counted::source: dageist_engine_contract::wire::WireHandle
+pub dageist_engine_contract::wire::WireDocumentMode::Plan
+pub dageist_engine_contract::wire::WireDocumentMode::Plan::source: dageist_engine_contract::wire::WireHandle
+pub dageist_engine_contract::wire::WireDocumentMode::Preview
+pub dageist_engine_contract::wire::WireDocumentMode::Preview::limit: u64
+pub dageist_engine_contract::wire::WireDocumentMode::Preview::source: dageist_engine_contract::wire::WireHandle
+pub enum dageist_engine_contract::wire::WireDurationUse
+pub dageist_engine_contract::wire::WireDurationUse::Cut
+pub dageist_engine_contract::wire::WireDurationUse::Offset
+pub dageist_engine_contract::wire::WireDurationUse::Round
+impl core::convert::From<dageist_engine_contract::polars::DurationUse> for dageist_engine_contract::wire::WireDurationUse
+pub fn dageist_engine_contract::wire::WireDurationUse::from(using: dageist_engine_contract::polars::DurationUse) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireDurationUse> for dageist_engine_contract::polars::DurationUse
+pub fn dageist_engine_contract::polars::DurationUse::from(using: dageist_engine_contract::wire::WireDurationUse) -> Self
+pub enum dageist_engine_contract::wire::WireFileFormat
+pub dageist_engine_contract::wire::WireFileFormat::Csv
+pub dageist_engine_contract::wire::WireFileFormat::Parquet
+impl core::convert::From<dageist_engine_contract::FileFormat> for dageist_engine_contract::wire::WireFileFormat
+pub fn dageist_engine_contract::wire::WireFileFormat::from(format: dageist_engine_contract::FileFormat) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireFileFormat> for dageist_engine_contract::FileFormat
+pub fn dageist_engine_contract::FileFormat::from(format: dageist_engine_contract::wire::WireFileFormat) -> Self
+pub enum dageist_engine_contract::wire::WireInput
+pub dageist_engine_contract::wire::WireInput::List
+pub dageist_engine_contract::wire::WireInput::List::column: dageist_engine_contract::wire::WireHandle
+pub dageist_engine_contract::wire::WireInput::List::name: alloc::string::String
+pub dageist_engine_contract::wire::WireInput::List::origin: dageist_engine_contract::wire::WireListOrigin
+pub dageist_engine_contract::wire::WireInput::Table
+pub dageist_engine_contract::wire::WireInput::Table::frame: dageist_engine_contract::wire::WireHandle
+pub dageist_engine_contract::wire::WireInput::Table::name: alloc::string::String
+pub dageist_engine_contract::wire::WireInput::Table::node: alloc::string::String
+pub dageist_engine_contract::wire::WireInput::Value
+pub dageist_engine_contract::wire::WireInput::Value::name: alloc::string::String
+pub dageist_engine_contract::wire::WireInput::Value::value: dageist_engine_contract::wire::WireScalar
+pub enum dageist_engine_contract::wire::WireInputError
+pub dageist_engine_contract::wire::WireInputError::Duplicate
+pub dageist_engine_contract::wire::WireInputError::Duplicate::name: alloc::string::String
+pub dageist_engine_contract::wire::WireInputError::Unreadable
+pub dageist_engine_contract::wire::WireInputError::Unreadable::error: dageist_engine_contract::wire::WireEngineError
+impl dageist_engine_contract::wire::WireInputError
+pub fn dageist_engine_contract::wire::WireInputError::from_model(error: &dageist_engine_contract::InputError) -> Self
+pub fn dageist_engine_contract::wire::WireInputError::into_model(self) -> dageist_engine_contract::InputError
+pub enum dageist_engine_contract::wire::WireInputKind
+pub dageist_engine_contract::wire::WireInputKind::List
+pub dageist_engine_contract::wire::WireInputKind::List::dtype: alloc::string::String
+pub dageist_engine_contract::wire::WireInputKind::List::values: dageist_engine_contract::wire::WireFirstValues
+pub dageist_engine_contract::wire::WireInputKind::Table(alloc::vec::Vec<dageist_engine_contract::wire::WireColumnDescription>)
+pub dageist_engine_contract::wire::WireInputKind::Value
+pub dageist_engine_contract::wire::WireInputKind::Value::dtype: alloc::string::String
+pub dageist_engine_contract::wire::WireInputKind::Value::value: core::option::Option<alloc::string::String>
+pub enum dageist_engine_contract::wire::WireIoKind
+pub dageist_engine_contract::wire::WireIoKind::AddrInUse
+pub dageist_engine_contract::wire::WireIoKind::AddrNotAvailable
+pub dageist_engine_contract::wire::WireIoKind::AlreadyExists
+pub dageist_engine_contract::wire::WireIoKind::ArgumentListTooLong
+pub dageist_engine_contract::wire::WireIoKind::BrokenPipe
+pub dageist_engine_contract::wire::WireIoKind::ConnectionAborted
+pub dageist_engine_contract::wire::WireIoKind::ConnectionRefused
+pub dageist_engine_contract::wire::WireIoKind::ConnectionReset
+pub dageist_engine_contract::wire::WireIoKind::CrossesDevices
+pub dageist_engine_contract::wire::WireIoKind::Deadlock
+pub dageist_engine_contract::wire::WireIoKind::DirectoryNotEmpty
+pub dageist_engine_contract::wire::WireIoKind::ExecutableFileBusy
+pub dageist_engine_contract::wire::WireIoKind::FileTooLarge
+pub dageist_engine_contract::wire::WireIoKind::HostUnreachable
+pub dageist_engine_contract::wire::WireIoKind::Interrupted
+pub dageist_engine_contract::wire::WireIoKind::InvalidData
+pub dageist_engine_contract::wire::WireIoKind::InvalidFilename
+pub dageist_engine_contract::wire::WireIoKind::InvalidInput
+pub dageist_engine_contract::wire::WireIoKind::IsADirectory
+pub dageist_engine_contract::wire::WireIoKind::NetworkDown
+pub dageist_engine_contract::wire::WireIoKind::NetworkUnreachable
+pub dageist_engine_contract::wire::WireIoKind::NotADirectory
+pub dageist_engine_contract::wire::WireIoKind::NotConnected
+pub dageist_engine_contract::wire::WireIoKind::NotFound
+pub dageist_engine_contract::wire::WireIoKind::NotSeekable
+pub dageist_engine_contract::wire::WireIoKind::Other
+pub dageist_engine_contract::wire::WireIoKind::OutOfMemory
+pub dageist_engine_contract::wire::WireIoKind::PermissionDenied
+pub dageist_engine_contract::wire::WireIoKind::QuotaExceeded
+pub dageist_engine_contract::wire::WireIoKind::ReadOnlyFilesystem
+pub dageist_engine_contract::wire::WireIoKind::ResourceBusy
+pub dageist_engine_contract::wire::WireIoKind::StaleNetworkFileHandle
+pub dageist_engine_contract::wire::WireIoKind::StorageFull
+pub dageist_engine_contract::wire::WireIoKind::TimedOut
+pub dageist_engine_contract::wire::WireIoKind::TooManyLinks
+pub dageist_engine_contract::wire::WireIoKind::Uncategorized
+pub dageist_engine_contract::wire::WireIoKind::UnexpectedEof
+pub dageist_engine_contract::wire::WireIoKind::Unsupported
+pub dageist_engine_contract::wire::WireIoKind::WouldBlock
+pub dageist_engine_contract::wire::WireIoKind::WriteZero
+impl core::convert::From<core::io::error::ErrorKind> for dageist_engine_contract::wire::WireIoKind
+pub fn dageist_engine_contract::wire::WireIoKind::from(kind: core::io::error::ErrorKind) -> Self
+pub enum dageist_engine_contract::wire::WireListOrigin
+pub dageist_engine_contract::wire::WireListOrigin::Column
+pub dageist_engine_contract::wire::WireListOrigin::Column::column: alloc::string::String
+pub dageist_engine_contract::wire::WireListOrigin::Column::node: alloc::string::String
+pub dageist_engine_contract::wire::WireListOrigin::Parameter
+impl core::convert::From<&dageist_engine_contract::ListOrigin> for dageist_engine_contract::wire::WireListOrigin
+pub fn dageist_engine_contract::wire::WireListOrigin::from(origin: &dageist_engine_contract::ListOrigin) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireListOrigin> for dageist_engine_contract::ListOrigin
+pub fn dageist_engine_contract::ListOrigin::from(origin: dageist_engine_contract::wire::WireListOrigin) -> Self
+pub enum dageist_engine_contract::wire::WireMomentDtype
+pub dageist_engine_contract::wire::WireMomentDtype::Date
+pub dageist_engine_contract::wire::WireMomentDtype::Datetime
+pub dageist_engine_contract::wire::WireMomentDtype::Datetime::unit: dageist_engine_contract::wire::WireTimeUnit
+pub dageist_engine_contract::wire::WireMomentDtype::Datetime::zone: core::option::Option<alloc::string::String>
+pub dageist_engine_contract::wire::WireMomentDtype::Unknown
+impl core::convert::From<&dageist_engine_contract::polars::MomentDtype> for dageist_engine_contract::wire::WireMomentDtype
+pub fn dageist_engine_contract::wire::WireMomentDtype::from(moment: &dageist_engine_contract::polars::MomentDtype) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireMomentDtype> for dageist_engine_contract::polars::MomentDtype
+pub fn dageist_engine_contract::polars::MomentDtype::from(moment: dageist_engine_contract::wire::WireMomentDtype) -> Self
+pub enum dageist_engine_contract::wire::WireNativeOutcome
+pub dageist_engine_contract::wire::WireNativeOutcome::Refused
+pub dageist_engine_contract::wire::WireNativeOutcome::Refused::refusal: dageist_engine_contract::wire::WireStepRefusal
+pub dageist_engine_contract::wire::WireNativeOutcome::Valid
+pub dageist_engine_contract::wire::WireNativeOutcome::Valid::changes: alloc::vec::Vec<dageist_engine_contract::wire::WireColumnChange>
+pub dageist_engine_contract::wire::WireNativeOutcome::Valid::schema: dageist_engine_contract::wire::WireSchema
+pub enum dageist_engine_contract::wire::WireOperation
+pub dageist_engine_contract::wire::WireOperation::AskBatch(alloc::vec::Vec<dageist_engine_contract::wire::WireQuery>)
+pub dageist_engine_contract::wire::WireOperation::Block
+pub dageist_engine_contract::wire::WireOperation::Block::columns: alloc::vec::Vec<alloc::string::String>
+pub dageist_engine_contract::wire::WireOperation::Block::length: u64
+pub dageist_engine_contract::wire::WireOperation::Block::offset: u64
+pub dageist_engine_contract::wire::WireOperation::Block::table: dageist_engine_contract::wire::WireTableRef
+pub dageist_engine_contract::wire::WireOperation::Columns
+pub dageist_engine_contract::wire::WireOperation::Columns::frame: dageist_engine_contract::wire::WireHandle
+pub dageist_engine_contract::wire::WireOperation::DescribeInputs(dageist_engine_contract::wire::WireInputs)
+pub dageist_engine_contract::wire::WireOperation::Document(dageist_engine_contract::wire::WireDocumentRequest)
+pub dageist_engine_contract::wire::WireOperation::GenerateSample
+pub dageist_engine_contract::wire::WireOperation::GenerateSample::directory: dageist_engine_contract::wire::NativePath
+pub dageist_engine_contract::wire::WireOperation::GenerateSample::spec: dageist_engine_contract::wire::WireSampleSpec
+pub dageist_engine_contract::wire::WireOperation::LoadKeys
+pub dageist_engine_contract::wire::WireOperation::LoadKeys::directory: dageist_engine_contract::wire::NativePath
+pub dageist_engine_contract::wire::WireOperation::LoadKeys::key_column: alloc::string::String
+pub dageist_engine_contract::wire::WireOperation::LoadKeys::keys: u32
+pub dageist_engine_contract::wire::WireOperation::OpenParquet
+pub dageist_engine_contract::wire::WireOperation::OpenParquet::directory: dageist_engine_contract::wire::NativePath
+pub dageist_engine_contract::wire::WireOperation::ReadColumn
+pub dageist_engine_contract::wire::WireOperation::ReadColumn::column: alloc::string::String
+pub dageist_engine_contract::wire::WireOperation::ReadColumn::frame: dageist_engine_contract::wire::WireHandle
+pub dageist_engine_contract::wire::WireOperation::ReadParameter
+pub dageist_engine_contract::wire::WireOperation::ReadParameter::dtype: alloc::string::String
+pub dageist_engine_contract::wire::WireOperation::ReadParameter::text: alloc::string::String
+pub dageist_engine_contract::wire::WireOperation::RenderPreview
+pub dageist_engine_contract::wire::WireOperation::RenderPreview::rows: dageist_engine_contract::wire::WireHandle
+pub dageist_engine_contract::wire::WireOperation::Scan
+pub dageist_engine_contract::wire::WireOperation::Scan::format: dageist_engine_contract::wire::WireFileFormat
+pub dageist_engine_contract::wire::WireOperation::Scan::path: dageist_engine_contract::wire::NativePath
+pub dageist_engine_contract::wire::WireOperation::Schema
+pub dageist_engine_contract::wire::WireOperation::Schema::frame: dageist_engine_contract::wire::WireHandle
+pub dageist_engine_contract::wire::WireOperation::TableMetadata
+pub dageist_engine_contract::wire::WireOperation::TableMetadata::table: dageist_engine_contract::wire::WireTableRef
+pub dageist_engine_contract::wire::WireOperation::WorkingRows
+pub dageist_engine_contract::wire::WireOperation::WorkingRows::frame: dageist_engine_contract::wire::WireHandle
+pub dageist_engine_contract::wire::WireOperation::WorkingRows::rows: u64
+impl dageist_engine_contract::wire::WireOperation
+pub fn dageist_engine_contract::wire::WireOperation::validate(&self) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
+pub enum dageist_engine_contract::wire::WireOrigin
+pub dageist_engine_contract::wire::WireOrigin::Column
+pub dageist_engine_contract::wire::WireOrigin::Column::column: alloc::string::String
+pub dageist_engine_contract::wire::WireOrigin::Column::node: alloc::string::String
+pub dageist_engine_contract::wire::WireOrigin::Node(alloc::string::String)
+pub dageist_engine_contract::wire::WireOrigin::Parameter
+impl core::convert::From<&dageist_engine_contract::Origin> for dageist_engine_contract::wire::WireOrigin
+pub fn dageist_engine_contract::wire::WireOrigin::from(origin: &dageist_engine_contract::Origin) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireOrigin> for dageist_engine_contract::Origin
+pub fn dageist_engine_contract::Origin::from(origin: dageist_engine_contract::wire::WireOrigin) -> Self
+pub enum dageist_engine_contract::wire::WireQuery
+pub dageist_engine_contract::wire::WireQuery::CheckDuration
+pub dageist_engine_contract::wire::WireQuery::CheckDuration::on: dageist_engine_contract::wire::WireMomentDtype
+pub dageist_engine_contract::wire::WireQuery::CheckDuration::text: alloc::string::String
+pub dageist_engine_contract::wire::WireQuery::CheckDuration::using: dageist_engine_contract::wire::WireDurationUse
+pub dageist_engine_contract::wire::WireQuery::CheckPattern
+pub dageist_engine_contract::wire::WireQuery::CheckPattern::text: alloc::string::String
+pub dageist_engine_contract::wire::WireQuery::LiteralDtype
+pub dageist_engine_contract::wire::WireQuery::LiteralDtype::value: dageist_engine_contract::wire::WireLiteralValue
+pub dageist_engine_contract::wire::WireQuery::PatternGroups
+pub dageist_engine_contract::wire::WireQuery::PatternGroups::text: alloc::string::String
+pub dageist_engine_contract::wire::WireQuery::RangeCount(dageist_engine_contract::wire::WireRangeRequest)
+pub dageist_engine_contract::wire::WireQuery::ReadDate
+pub dageist_engine_contract::wire::WireQuery::ReadDate::text: alloc::string::String
+pub dageist_engine_contract::wire::WireQuery::TypedLiteral
+pub dageist_engine_contract::wire::WireQuery::TypedLiteral::dtype: dageist_engine_contract::wire::WireDocumentDtype
+pub dageist_engine_contract::wire::WireQuery::TypedLiteral::value: dageist_engine_contract::wire::WireLiteralValue
+pub enum dageist_engine_contract::wire::WireQueryAnswer
+pub dageist_engine_contract::wire::WireQueryAnswer::CheckDuration(dageist_engine_contract::wire::WireResult<(), dageist_engine_contract::wire::WireDurationError>)
+pub dageist_engine_contract::wire::WireQueryAnswer::CheckPattern(dageist_engine_contract::wire::WireResult<(), dageist_engine_contract::wire::WirePatternError>)
+pub dageist_engine_contract::wire::WireQueryAnswer::LiteralDtype(dageist_engine_contract::wire::WireResult<core::option::Option<dageist_engine_contract::wire::WireDtype>, dageist_engine_contract::wire::WireLiteralError>)
+pub dageist_engine_contract::wire::WireQueryAnswer::PatternGroups(dageist_engine_contract::wire::WireResult<alloc::vec::Vec<alloc::string::String>, dageist_engine_contract::wire::WirePatternError>)
+pub dageist_engine_contract::wire::WireQueryAnswer::RangeCount(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireRangeCount, dageist_engine_contract::wire::WireRangeError>)
+pub dageist_engine_contract::wire::WireQueryAnswer::ReadDate(dageist_engine_contract::wire::WireResult<alloc::string::String, dageist_engine_contract::wire::WireDateReadError>)
+pub dageist_engine_contract::wire::WireQueryAnswer::TypedLiteral(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireScalar, dageist_engine_contract::wire::WireLiteralError>)
+impl dageist_engine_contract::wire::WireQueryAnswer
+pub fn dageist_engine_contract::wire::WireQueryAnswer::validate_for(&self, question: &dageist_engine_contract::wire::WireQuery) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
+pub enum dageist_engine_contract::wire::WireRangeBound<T>
+pub dageist_engine_contract::wire::WireRangeBound::Constant(T)
+pub dageist_engine_contract::wire::WireRangeBound::Dynamic
+pub dageist_engine_contract::wire::WireRangeBound::Omitted
+pub enum dageist_engine_contract::wire::WireRangeCount
+pub dageist_engine_contract::wire::WireRangeCount::Exact(u64)
+pub dageist_engine_contract::wire::WireRangeCount::Unknown
+impl core::convert::From<dageist_engine_contract::polars::RangeCount> for dageist_engine_contract::wire::WireRangeCount
+pub fn dageist_engine_contract::wire::WireRangeCount::from(count: dageist_engine_contract::polars::RangeCount) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireRangeCount> for dageist_engine_contract::polars::RangeCount
+pub fn dageist_engine_contract::polars::RangeCount::from(count: dageist_engine_contract::wire::WireRangeCount) -> Self
+pub enum dageist_engine_contract::wire::WireRangeEndpoint
+pub dageist_engine_contract::wire::WireRangeEndpoint::End
+pub dageist_engine_contract::wire::WireRangeEndpoint::Start
+impl core::convert::From<dageist_engine_contract::polars::RangeEndpoint> for dageist_engine_contract::wire::WireRangeEndpoint
+pub fn dageist_engine_contract::wire::WireRangeEndpoint::from(value: dageist_engine_contract::polars::RangeEndpoint) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireRangeEndpoint> for dageist_engine_contract::polars::RangeEndpoint
+pub fn dageist_engine_contract::polars::RangeEndpoint::from(value: dageist_engine_contract::wire::WireRangeEndpoint) -> Self
+pub enum dageist_engine_contract::wire::WireRangeError
+pub dageist_engine_contract::wire::WireRangeError::BoundOutsideDtype
+pub dageist_engine_contract::wire::WireRangeError::BoundOutsideDtype::dtype: dageist_engine_contract::wire::WireDtype
+pub dageist_engine_contract::wire::WireRangeError::BoundOutsideDtype::endpoint: dageist_engine_contract::wire::WireRangeEndpoint
+pub dageist_engine_contract::wire::WireRangeError::BoundOutsideDtype::least: alloc::string::String
+pub dageist_engine_contract::wire::WireRangeError::BoundOutsideDtype::most: alloc::string::String
+pub dageist_engine_contract::wire::WireRangeError::BoundOutsideDtype::value: i64
+pub dageist_engine_contract::wire::WireRangeError::DateInterval
+pub dageist_engine_contract::wire::WireRangeError::DateInterval::interval: alloc::string::String
+pub dageist_engine_contract::wire::WireRangeError::IntegerDtype
+pub dageist_engine_contract::wire::WireRangeError::IntegerDtype::dtype: dageist_engine_contract::wire::WireDtype
+pub dageist_engine_contract::wire::WireRangeError::IntervalBelowUnit
+pub dageist_engine_contract::wire::WireRangeError::IntervalBelowUnit::interval: alloc::string::String
+pub dageist_engine_contract::wire::WireRangeError::IntervalBelowUnit::unit: dageist_engine_contract::wire::WireTimeUnit
+pub dageist_engine_contract::wire::WireRangeError::NegativeRepeats
+pub dageist_engine_contract::wire::WireRangeError::NegativeRepeats::count: i64
+pub dageist_engine_contract::wire::WireRangeError::NegativeSamples
+pub dageist_engine_contract::wire::WireRangeError::NegativeSamples::count: i64
+pub dageist_engine_contract::wire::WireRangeError::NonPositiveInterval
+pub dageist_engine_contract::wire::WireRangeError::Polars
+pub dageist_engine_contract::wire::WireRangeError::Polars::message: alloc::string::String
+pub dageist_engine_contract::wire::WireRangeError::TimeIntervalUnit
+pub dageist_engine_contract::wire::WireRangeError::TimeIntervalUnit::unit: dageist_engine_contract::wire::WireCalendarUnit
+pub dageist_engine_contract::wire::WireRangeError::TooManyValues
+pub dageist_engine_contract::wire::WireRangeError::TooManyValues::count: u64
+pub dageist_engine_contract::wire::WireRangeError::ZeroStep
+impl dageist_engine_contract::wire::WireRangeError
+pub fn dageist_engine_contract::wire::WireRangeError::from_model(error: &dageist_engine_contract::polars::RangeError) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireRangeError::into_model(self) -> core::result::Result<dageist_engine_contract::polars::RangeError, dageist_engine_contract::wire::ModelError>
+pub enum dageist_engine_contract::wire::WireRangeRequest
+pub dageist_engine_contract::wire::WireRangeRequest::Date(dageist_engine_contract::wire::WireTemporalRange)
+pub dageist_engine_contract::wire::WireRangeRequest::Datetime
+pub dageist_engine_contract::wire::WireRangeRequest::Datetime::range: dageist_engine_contract::wire::WireTemporalRange
+pub dageist_engine_contract::wire::WireRangeRequest::Datetime::time_unit: core::option::Option<dageist_engine_contract::wire::WireTimeUnit>
+pub dageist_engine_contract::wire::WireRangeRequest::Datetime::time_zone: core::option::Option<alloc::string::String>
+pub dageist_engine_contract::wire::WireRangeRequest::Integer
+pub dageist_engine_contract::wire::WireRangeRequest::Integer::dtype: core::option::Option<dageist_engine_contract::wire::WireDtype>
+pub dageist_engine_contract::wire::WireRangeRequest::Integer::end: dageist_engine_contract::wire::WireRangeBound<alloc::string::String>
+pub dageist_engine_contract::wire::WireRangeRequest::Integer::start: dageist_engine_contract::wire::WireRangeBound<alloc::string::String>
+pub dageist_engine_contract::wire::WireRangeRequest::Integer::step: core::option::Option<alloc::string::String>
+pub dageist_engine_contract::wire::WireRangeRequest::LinearSpace
+pub dageist_engine_contract::wire::WireRangeRequest::LinearSpace::samples: dageist_engine_contract::wire::WireRangeBound<alloc::string::String>
+pub dageist_engine_contract::wire::WireRangeRequest::Repeat
+pub dageist_engine_contract::wire::WireRangeRequest::Repeat::count: dageist_engine_contract::wire::WireRangeBound<alloc::string::String>
+pub dageist_engine_contract::wire::WireRangeRequest::Time(dageist_engine_contract::wire::WireTemporalRange)
+impl dageist_engine_contract::wire::WireRangeRequest
+pub fn dageist_engine_contract::wire::WireRangeRequest::from_model(request: &dageist_engine_contract::polars::RangeRequest) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireRangeRequest::into_model(self) -> core::result::Result<dageist_engine_contract::polars::RangeRequest, dageist_engine_contract::wire::ModelError>
+pub enum dageist_engine_contract::wire::WireReply
+pub dageist_engine_contract::wire::WireReply::AskBatch(alloc::vec::Vec<dageist_engine_contract::wire::WireQueryAnswer>)
+pub dageist_engine_contract::wire::WireReply::Block(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireBlockStream, dageist_engine_contract::wire::WireEngineError>)
+pub dageist_engine_contract::wire::WireReply::Columns(dageist_engine_contract::wire::WireResult<alloc::vec::Vec<dageist_engine_contract::wire::WireColumnDescription>, dageist_engine_contract::wire::WireEngineError>)
+pub dageist_engine_contract::wire::WireReply::DescribeInputs(dageist_engine_contract::wire::WireResult<alloc::vec::Vec<dageist_engine_contract::wire::WireInputDescription>, dageist_engine_contract::wire::WireInputError>)
+pub dageist_engine_contract::wire::WireReply::Document(dageist_engine_contract::wire::WireResult<core::option::Option<dageist_engine_contract::wire::WireDocumentExecution>, dageist_engine_contract::wire::WireEngineError>)
+pub dageist_engine_contract::wire::WireReply::GenerateSample(dageist_engine_contract::wire::WireResult<alloc::vec::Vec<dageist_engine_contract::wire::NativePath>, dageist_engine_contract::wire::WireEngineError>)
+pub dageist_engine_contract::wire::WireReply::LoadKeys(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireHandle, dageist_engine_contract::wire::WireEngineError>)
+pub dageist_engine_contract::wire::WireReply::OpenParquet(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireHandle, dageist_engine_contract::wire::WireEngineError>)
+pub dageist_engine_contract::wire::WireReply::ReadColumn(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireConnectedColumn, dageist_engine_contract::wire::WireInputError>)
+pub dageist_engine_contract::wire::WireReply::ReadParameter(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireScalar, dageist_engine_contract::wire::WireInputError>)
+pub dageist_engine_contract::wire::WireReply::RenderPreview(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WirePreview, dageist_engine_contract::wire::WireEngineError>)
+pub dageist_engine_contract::wire::WireReply::Scan(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireHandle, dageist_engine_contract::wire::WireEngineError>)
+pub dageist_engine_contract::wire::WireReply::Schema(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireSchema, dageist_engine_contract::wire::WireEngineError>)
+pub dageist_engine_contract::wire::WireReply::TableMetadata(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireTableMetadata, dageist_engine_contract::wire::WireEngineError>)
+pub dageist_engine_contract::wire::WireReply::WorkingRows(dageist_engine_contract::wire::WireResult<core::option::Option<dageist_engine_contract::wire::WireWorkingRows>, dageist_engine_contract::wire::WireEngineError>)
+impl dageist_engine_contract::wire::WireReply
+pub fn dageist_engine_contract::wire::WireReply::validate(&self) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireReply::validate_for(&self, operation: &dageist_engine_contract::wire::WireOperation) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
+pub enum dageist_engine_contract::wire::WireResult<T, E>
+pub dageist_engine_contract::wire::WireResult::Engine(dageist_engine_contract::wire::WireEngineError)
+pub dageist_engine_contract::wire::WireResult::Rejected(E)
+pub dageist_engine_contract::wire::WireResult::Value(T)
+pub enum dageist_engine_contract::wire::WireRunCause
+pub dageist_engine_contract::wire::WireRunCause::Build
+pub dageist_engine_contract::wire::WireRunCause::Build::error: dageist_engine_contract::wire::WireBuildError
+pub dageist_engine_contract::wire::WireRunCause::NotAllowed
+pub dageist_engine_contract::wire::WireRunCause::NotAllowed::refusal: dageist_engine_contract::wire::WireRefusal
+pub dageist_engine_contract::wire::WireRunCause::Polars
+pub dageist_engine_contract::wire::WireRunCause::Polars::error: dageist_engine_contract::wire::WireEngineError
+pub dageist_engine_contract::wire::WireRunCause::UnknownInput
+pub dageist_engine_contract::wire::WireRunCause::UnknownInput::name: alloc::string::String
+pub dageist_engine_contract::wire::WireRunCause::UnknownTable
+pub dageist_engine_contract::wire::WireRunCause::UnknownTable::name: alloc::string::String
+impl dageist_engine_contract::wire::WireRunCause
+pub fn dageist_engine_contract::wire::WireRunCause::from_model(cause: &dageist_engine_contract::RunCause) -> Self
+pub fn dageist_engine_contract::wire::WireRunCause::into_model(self) -> dageist_engine_contract::RunCause
+pub enum dageist_engine_contract::wire::WireStepRows
+pub dageist_engine_contract::wire::WireStepRows::Counted
+pub dageist_engine_contract::wire::WireStepRows::Counted::first: alloc::vec::Vec<dageist_engine_contract::wire::WireColumnValues>
+pub dageist_engine_contract::wire::WireStepRows::Counted::kept: u64
+pub dageist_engine_contract::wire::WireStepRows::Counted::received: u64
+pub dageist_engine_contract::wire::WireStepRows::Failed
+pub dageist_engine_contract::wire::WireStepRows::Failed::error: dageist_engine_contract::wire::WireEngineError
+pub dageist_engine_contract::wire::WireStepRows::NotCounted
+pub dageist_engine_contract::wire::WireStepRows::NotReached
+pub dageist_engine_contract::wire::WireStepRows::NotReached::failed: dageist_engine_contract::wire::WireStepId
+pub enum dageist_engine_contract::wire::WireTableRef
+pub dageist_engine_contract::wire::WireTableRef::Stored(dageist_engine_contract::wire::WireHandle)
+pub dageist_engine_contract::wire::WireTableRef::Window(dageist_engine_contract::wire::WireHandle)
+impl dageist_engine_contract::wire::WireTableRef
+pub fn dageist_engine_contract::wire::WireTableRef::validate(self) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
+pub enum dageist_engine_contract::wire::WireTimeUnit
+pub dageist_engine_contract::wire::WireTimeUnit::Microseconds
+pub dageist_engine_contract::wire::WireTimeUnit::Milliseconds
+pub dageist_engine_contract::wire::WireTimeUnit::Nanoseconds
+impl core::convert::From<dageist_engine_contract::TimeUnit> for dageist_engine_contract::wire::WireTimeUnit
+pub fn dageist_engine_contract::wire::WireTimeUnit::from(unit: dageist_engine_contract::TimeUnit) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireTimeUnit> for dageist_engine_contract::TimeUnit
+pub fn dageist_engine_contract::TimeUnit::from(unit: dageist_engine_contract::wire::WireTimeUnit) -> Self
+impl<'de> serde_core::de::Deserialize<'de> for dageist_engine_contract::wire::WireTimeUnit
+pub fn dageist_engine_contract::wire::WireTimeUnit::deserialize<D: serde_core::de::Deserializer<'de>>(deserializer: D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+pub struct dageist_engine_contract::wire::BuildIdentity(_)
+impl dageist_engine_contract::wire::BuildIdentity
+pub const fn dageist_engine_contract::wire::BuildIdentity::as_bytes(&self) -> &[u8; 32]
+pub const fn dageist_engine_contract::wire::BuildIdentity::from_bytes(bytes: [u8; 32]) -> Self
+pub struct dageist_engine_contract::wire::ChunkAddress
+impl dageist_engine_contract::wire::ChunkAddress
+pub const fn dageist_engine_contract::wire::ChunkAddress::epoch(self) -> dageist_engine_contract::wire::Epoch
+pub const fn dageist_engine_contract::wire::ChunkAddress::new(epoch: dageist_engine_contract::wire::Epoch, request: dageist_engine_contract::wire::RequestId, stream: dageist_engine_contract::wire::StreamId, ordinal: u32) -> Self
+pub const fn dageist_engine_contract::wire::ChunkAddress::ordinal(self) -> u32
+pub const fn dageist_engine_contract::wire::ChunkAddress::request(self) -> dageist_engine_contract::wire::RequestId
+pub const fn dageist_engine_contract::wire::ChunkAddress::stream(self) -> dageist_engine_contract::wire::StreamId
 pub struct dageist_engine_contract::wire::CompatibilityDigest(_)
 impl dageist_engine_contract::wire::CompatibilityDigest
 pub const fn dageist_engine_contract::wire::CompatibilityDigest::as_bytes(&self) -> &[u8; 32]
@@ -197,6 +690,13 @@ pub const fn dageist_engine_contract::wire::CompatibilityDigest::from_bytes(byte
 pub struct dageist_engine_contract::wire::CompatibilityEntry<'a>
 impl<'a> dageist_engine_contract::wire::CompatibilityEntry<'a>
 pub fn dageist_engine_contract::wire::CompatibilityEntry<'a>::new(domain: dageist_engine_contract::wire::CompatibilityDomain, name: &'a str, contents: &'a [u8]) -> core::result::Result<Self, dageist_engine_contract::wire::ManifestError>
+pub struct dageist_engine_contract::wire::ControlStream
+pub dageist_engine_contract::wire::ControlStream::length: u64
+pub dageist_engine_contract::wire::ControlStream::stream: dageist_engine_contract::wire::StreamId
+pub struct dageist_engine_contract::wire::Epoch(_)
+impl dageist_engine_contract::wire::Epoch
+pub const fn dageist_engine_contract::wire::Epoch::get(self) -> u64
+pub const fn dageist_engine_contract::wire::Epoch::new(value: u64) -> core::option::Option<Self>
 pub struct dageist_engine_contract::wire::FrameHeader
 impl dageist_engine_contract::wire::FrameHeader
 pub fn dageist_engine_contract::wire::FrameHeader::decode(bytes: [u8; 20]) -> core::result::Result<Self, dageist_engine_contract::wire::FrameError>
@@ -204,43 +704,253 @@ pub fn dageist_engine_contract::wire::FrameHeader::encode(self) -> [u8; 20]
 pub fn dageist_engine_contract::wire::FrameHeader::finish(self, payload: alloc::vec::Vec<u8>) -> core::result::Result<dageist_engine_contract::wire::WireFrame, dageist_engine_contract::wire::FrameError>
 pub const fn dageist_engine_contract::wire::FrameHeader::kind(self) -> dageist_engine_contract::wire::FrameKind
 pub const fn dageist_engine_contract::wire::FrameHeader::payload_len(self) -> usize
+pub struct dageist_engine_contract::wire::Hello
+pub dageist_engine_contract::wire::Hello::compatibility: dageist_engine_contract::wire::CompatibilityDigest
+pub dageist_engine_contract::wire::Hello::time_zone_policy: dageist_engine_contract::TimeZonePolicy
+pub dageist_engine_contract::wire::Hello::version: u16
+pub struct dageist_engine_contract::wire::RequestId(_)
+impl dageist_engine_contract::wire::RequestId
+pub const fn dageist_engine_contract::wire::RequestId::get(self) -> u64
+pub const fn dageist_engine_contract::wire::RequestId::new(value: u64) -> core::option::Option<Self>
+pub struct dageist_engine_contract::wire::StreamId(_)
+impl dageist_engine_contract::wire::StreamId
+pub const fn dageist_engine_contract::wire::StreamId::get(self) -> u64
+pub const fn dageist_engine_contract::wire::StreamId::new(value: u64) -> core::option::Option<Self>
+pub struct dageist_engine_contract::wire::Welcome
+pub dageist_engine_contract::wire::Welcome::build: dageist_engine_contract::wire::BuildIdentity
+pub dageist_engine_contract::wire::Welcome::capabilities: alloc::vec::Vec<dageist_engine_contract::wire::Capability>
+pub dageist_engine_contract::wire::Welcome::compatibility: dageist_engine_contract::wire::CompatibilityDigest
+pub dageist_engine_contract::wire::Welcome::time_zone_policy: dageist_engine_contract::TimeZonePolicy
+pub dageist_engine_contract::wire::Welcome::version: u16
+pub struct dageist_engine_contract::wire::WireBlockStream
+impl dageist_engine_contract::wire::WireBlockStream
+pub const fn dageist_engine_contract::wire::WireBlockStream::build_duration(self) -> core::time::Duration
+pub const fn dageist_engine_contract::wire::WireBlockStream::columns(self) -> usize
+pub const fn dageist_engine_contract::wire::WireBlockStream::length(self) -> u64
+pub const fn dageist_engine_contract::wire::WireBlockStream::new(stream: dageist_engine_contract::wire::StreamId, length: u64, rows: usize, columns: usize, build_duration: core::time::Duration) -> Self
+pub const fn dageist_engine_contract::wire::WireBlockStream::rows(self) -> usize
+pub const fn dageist_engine_contract::wire::WireBlockStream::stream(self) -> dageist_engine_contract::wire::StreamId
+pub struct dageist_engine_contract::wire::WireCall
+impl dageist_engine_contract::wire::WireCall
+pub fn dageist_engine_contract::wire::WireCall::from_model(call: &dageist_engine_contract::Call) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireCall::into_model(self, policy: dageist_engine_contract::TimeZonePolicy) -> core::result::Result<dageist_engine_contract::Call, dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WireChunk<'a>
+impl<'a> dageist_engine_contract::wire::WireChunk<'a>
+pub const fn dageist_engine_contract::wire::WireChunk<'a>::address(&self) -> dageist_engine_contract::wire::ChunkAddress
+pub const fn dageist_engine_contract::wire::WireChunk<'a>::bytes(&self) -> &'a [u8]
+pub fn dageist_engine_contract::wire::WireChunk<'a>::decode(frame: &'a dageist_engine_contract::wire::WireFrame) -> core::result::Result<Self, dageist_engine_contract::wire::ChunkError>
+pub fn dageist_engine_contract::wire::WireChunk<'a>::encode(address: dageist_engine_contract::wire::ChunkAddress, bytes: &[u8]) -> core::result::Result<dageist_engine_contract::wire::WireFrame, dageist_engine_contract::wire::ChunkError>
+pub struct dageist_engine_contract::wire::WireColumnDescription
+pub dageist_engine_contract::wire::WireColumnDescription::dtype: alloc::string::String
+pub dageist_engine_contract::wire::WireColumnDescription::name: alloc::string::String
+impl core::convert::From<&dageist_engine_contract::ColumnDescription> for dageist_engine_contract::wire::WireColumnDescription
+pub fn dageist_engine_contract::wire::WireColumnDescription::from(column: &dageist_engine_contract::ColumnDescription) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireColumnDescription> for dageist_engine_contract::ColumnDescription
+pub fn dageist_engine_contract::ColumnDescription::from(column: dageist_engine_contract::wire::WireColumnDescription) -> Self
+pub struct dageist_engine_contract::wire::WireColumnInfo
+pub dageist_engine_contract::wire::WireColumnInfo::data_type: alloc::string::String
+pub dageist_engine_contract::wire::WireColumnInfo::name: alloc::string::String
+pub dageist_engine_contract::wire::WireColumnInfo::numeric: bool
+pub struct dageist_engine_contract::wire::WireColumnValues
+pub struct dageist_engine_contract::wire::WireConnectedColumn
+pub dageist_engine_contract::wire::WireConnectedColumn::dtype: dageist_engine_contract::wire::WireDtype
+pub dageist_engine_contract::wire::WireConnectedColumn::handle: dageist_engine_contract::wire::WireHandle
+impl dageist_engine_contract::wire::WireConnectedColumn
+pub fn dageist_engine_contract::wire::WireConnectedColumn::from_model(handle: dageist_engine_contract::wire::WireHandle, column: &dageist_engine_contract::ConnectedColumn) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireConnectedColumn::validate(&self) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WireContinuation
+pub dageist_engine_contract::wire::WireContinuation::decision: dageist_engine_contract::wire::WireDecision
+pub dageist_engine_contract::wire::WireContinuation::remaining_ms: u64
+pub struct dageist_engine_contract::wire::WireControl
+impl dageist_engine_contract::wire::WireControl
+pub const fn dageist_engine_contract::wire::WireControl::body(&self) -> &dageist_engine_contract::wire::ControlBody
+pub fn dageist_engine_contract::wire::WireControl::decode(frame: &dageist_engine_contract::wire::WireFrame) -> core::result::Result<Self, dageist_engine_contract::wire::ControlError>
+pub fn dageist_engine_contract::wire::WireControl::decode_payload(payload: &[u8], limit: usize) -> core::result::Result<Self, dageist_engine_contract::wire::ControlError>
+pub fn dageist_engine_contract::wire::WireControl::encode(&self) -> core::result::Result<dageist_engine_contract::wire::WireFrame, dageist_engine_contract::wire::ControlError>
+pub fn dageist_engine_contract::wire::WireControl::encode_payload(&self, limit: usize) -> core::result::Result<alloc::vec::Vec<u8>, dageist_engine_contract::wire::ControlError>
+pub const fn dageist_engine_contract::wire::WireControl::epoch(&self) -> dageist_engine_contract::wire::Epoch
+pub fn dageist_engine_contract::wire::WireControl::into_body(self) -> dageist_engine_contract::wire::ControlBody
+pub fn dageist_engine_contract::wire::WireControl::new(epoch: dageist_engine_contract::wire::Epoch, request: core::option::Option<dageist_engine_contract::wire::RequestId>, body: dageist_engine_contract::wire::ControlBody) -> core::result::Result<Self, dageist_engine_contract::wire::ControlError>
+pub const fn dageist_engine_contract::wire::WireControl::request_id(&self) -> core::option::Option<dageist_engine_contract::wire::RequestId>
+pub struct dageist_engine_contract::wire::WireDateReadError
+impl dageist_engine_contract::wire::WireDateReadError
+pub fn dageist_engine_contract::wire::WireDateReadError::from_model(error: &dageist_engine_contract::polars::DateReadError) -> Self
+pub fn dageist_engine_contract::wire::WireDateReadError::into_model(self) -> dageist_engine_contract::polars::DateReadError
+pub struct dageist_engine_contract::wire::WireDocumentDtype
+impl dageist_engine_contract::wire::WireDocumentDtype
+pub fn dageist_engine_contract::wire::WireDocumentDtype::from_model(dtype: &dageist_engine_contract::DocumentDtype) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireDocumentDtype::into_model(self, policy: dageist_engine_contract::TimeZonePolicy) -> core::result::Result<dageist_engine_contract::DocumentDtype, dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WireDocumentRequest
+pub dageist_engine_contract::wire::WireDocumentRequest::inputs: dageist_engine_contract::wire::WireInputs
+pub dageist_engine_contract::wire::WireDocumentRequest::mode: dageist_engine_contract::wire::WireDocumentMode
+pub dageist_engine_contract::wire::WireDocumentRequest::steps: alloc::vec::Vec<dageist_engine_contract::wire::WireStepId>
+impl dageist_engine_contract::wire::WireDocumentRequest
+pub fn dageist_engine_contract::wire::WireDocumentRequest::validate(&self) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WireDtype
+impl dageist_engine_contract::wire::WireDtype
+pub fn dageist_engine_contract::wire::WireDtype::from_model(dtype: &dageist_engine_contract::Dtype) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireDtype::into_model(self) -> core::result::Result<dageist_engine_contract::Dtype, dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WireDurationError
+impl dageist_engine_contract::wire::WireDurationError
+pub fn dageist_engine_contract::wire::WireDurationError::from_model(error: &dageist_engine_contract::polars::DurationError) -> Self
+pub fn dageist_engine_contract::wire::WireDurationError::into_model(self) -> dageist_engine_contract::polars::DurationError
+pub struct dageist_engine_contract::wire::WireEngineError
+impl dageist_engine_contract::wire::WireEngineError
+pub fn dageist_engine_contract::wire::WireEngineError::from_model(error: &dageist_engine_contract::EngineError) -> Self
+pub fn dageist_engine_contract::wire::WireEngineError::into_model(self) -> dageist_engine_contract::EngineError
+pub struct dageist_engine_contract::wire::WireExpressionDtypes
+pub struct dageist_engine_contract::wire::WireFirstValues
+pub dageist_engine_contract::wire::WireFirstValues::more: u64
+pub dageist_engine_contract::wire::WireFirstValues::shown: alloc::vec::Vec<core::option::Option<alloc::string::String>>
+impl dageist_engine_contract::wire::WireFirstValues
+pub fn dageist_engine_contract::wire::WireFirstValues::from_model(values: &dageist_engine_contract::FirstValues) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireFirstValues::into_model(self) -> core::result::Result<dageist_engine_contract::FirstValues, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireFirstValues::validate(&self) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
 pub struct dageist_engine_contract::wire::WireFrame
 impl dageist_engine_contract::wire::WireFrame
 pub const fn dageist_engine_contract::wire::WireFrame::header(&self) -> dageist_engine_contract::wire::FrameHeader
 pub fn dageist_engine_contract::wire::WireFrame::into_payload(self) -> alloc::vec::Vec<u8>
 pub fn dageist_engine_contract::wire::WireFrame::new(kind: dageist_engine_contract::wire::FrameKind, payload: alloc::vec::Vec<u8>) -> core::result::Result<Self, dageist_engine_contract::wire::FrameError>
 pub fn dageist_engine_contract::wire::WireFrame::payload(&self) -> &[u8]
+pub struct dageist_engine_contract::wire::WireHandle
+impl dageist_engine_contract::wire::WireHandle
+pub const fn dageist_engine_contract::wire::WireHandle::epoch(self) -> dageist_engine_contract::wire::Epoch
+pub const fn dageist_engine_contract::wire::WireHandle::kind(self) -> dageist_engine_contract::wire::HandleKind
+pub const fn dageist_engine_contract::wire::WireHandle::new(epoch: dageist_engine_contract::wire::Epoch, token: core::num::nonzero::NonZeroU64, kind: dageist_engine_contract::wire::HandleKind) -> Self
+pub fn dageist_engine_contract::wire::WireHandle::require_kind(self, expected: dageist_engine_contract::wire::HandleKind) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
+pub const fn dageist_engine_contract::wire::WireHandle::token(self) -> core::num::nonzero::NonZeroU64
+pub struct dageist_engine_contract::wire::WireInputDescription
+pub dageist_engine_contract::wire::WireInputDescription::kind: dageist_engine_contract::wire::WireInputKind
+pub dageist_engine_contract::wire::WireInputDescription::name: alloc::string::String
+pub dageist_engine_contract::wire::WireInputDescription::origin: dageist_engine_contract::wire::WireOrigin
+impl dageist_engine_contract::wire::WireInputDescription
+pub fn dageist_engine_contract::wire::WireInputDescription::from_model(description: &dageist_engine_contract::InputDescription) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireInputDescription::into_model(self) -> core::result::Result<dageist_engine_contract::InputDescription, dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WireInputs(pub alloc::vec::Vec<dageist_engine_contract::wire::WireInput>)
+impl dageist_engine_contract::wire::WireInputs
+pub fn dageist_engine_contract::wire::WireInputs::validate(&self) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WireLiteralError
+impl dageist_engine_contract::wire::WireLiteralError
+pub fn dageist_engine_contract::wire::WireLiteralError::from_model(error: &dageist_engine_contract::polars::LiteralError) -> Self
+pub fn dageist_engine_contract::wire::WireLiteralError::into_model(self) -> dageist_engine_contract::polars::LiteralError
+pub struct dageist_engine_contract::wire::WireLiteralValue(_)
+impl dageist_engine_contract::wire::WireLiteralValue
+pub fn dageist_engine_contract::wire::WireLiteralValue::from_model(value: &dageist_engine_contract::LiteralValue) -> Self
+pub fn dageist_engine_contract::wire::WireLiteralValue::into_model(self) -> core::result::Result<dageist_engine_contract::LiteralValue, dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WireNativeStep
+pub dageist_engine_contract::wire::WireNativeStep::expressions: alloc::vec::Vec<dageist_engine_contract::wire::WireExpressionDtypes>
+pub dageist_engine_contract::wire::WireNativeStep::id: dageist_engine_contract::wire::WireStepId
+pub dageist_engine_contract::wire::WireNativeStep::index: u64
+pub dageist_engine_contract::wire::WireNativeStep::outcome: dageist_engine_contract::wire::WireNativeOutcome
+pub dageist_engine_contract::wire::WireNativeStep::rows: dageist_engine_contract::wire::WireStepRows
+impl dageist_engine_contract::wire::WireNativeStep
+pub fn dageist_engine_contract::wire::WireNativeStep::from_model(step: &dageist_engine_contract::NativeStep) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireNativeStep::into_model(self) -> core::result::Result<dageist_engine_contract::NativeStep, dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WirePatternError
+impl dageist_engine_contract::wire::WirePatternError
+pub fn dageist_engine_contract::wire::WirePatternError::from_model(error: &dageist_engine_contract::polars::PatternError) -> Self
+pub fn dageist_engine_contract::wire::WirePatternError::into_model(self) -> dageist_engine_contract::polars::PatternError
+pub struct dageist_engine_contract::wire::WirePlace
+impl dageist_engine_contract::wire::WirePlace
+pub fn dageist_engine_contract::wire::WirePlace::from_model(place: &dageist_engine_contract::Place) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WirePlace::into_model(self) -> core::result::Result<dageist_engine_contract::Place, dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WirePreview
+pub dageist_engine_contract::wire::WirePreview::columns: alloc::vec::Vec<dageist_engine_contract::wire::WireColumnDescription>
+pub dageist_engine_contract::wire::WirePreview::rows: alloc::vec::Vec<alloc::vec::Vec<core::option::Option<alloc::string::String>>>
+impl dageist_engine_contract::wire::WirePreview
+pub fn dageist_engine_contract::wire::WirePreview::from_model(preview: &dageist_engine_contract::Preview) -> Self
+pub fn dageist_engine_contract::wire::WirePreview::into_model(self) -> core::result::Result<dageist_engine_contract::Preview, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WirePreview::validate(&self) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WireRefusal
+impl dageist_engine_contract::wire::WireRefusal
+pub fn dageist_engine_contract::wire::WireRefusal::from_model(refusal: &dageist_engine_contract::Refusal) -> Self
+pub fn dageist_engine_contract::wire::WireRefusal::into_model(self) -> dageist_engine_contract::Refusal
+pub struct dageist_engine_contract::wire::WireRequest
+pub dageist_engine_contract::wire::WireRequest::operation: dageist_engine_contract::wire::WireOperation
+pub dageist_engine_contract::wire::WireRequest::parent_document: core::option::Option<dageist_engine_contract::wire::RequestId>
+pub dageist_engine_contract::wire::WireRequest::remaining_ms: u64
+pub struct dageist_engine_contract::wire::WireSampleSpec
+pub dageist_engine_contract::wire::WireSampleSpec::filler_columns: u16
+pub dageist_engine_contract::wire::WireSampleSpec::keys: u32
+impl core::convert::From<dageist_engine_contract::SampleSpec> for dageist_engine_contract::wire::WireSampleSpec
+pub fn dageist_engine_contract::wire::WireSampleSpec::from(spec: dageist_engine_contract::SampleSpec) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireSampleSpec> for dageist_engine_contract::SampleSpec
+pub fn dageist_engine_contract::SampleSpec::from(spec: dageist_engine_contract::wire::WireSampleSpec) -> Self
+pub struct dageist_engine_contract::wire::WireScalar
+impl dageist_engine_contract::wire::WireScalar
+pub fn dageist_engine_contract::wire::WireScalar::from_model(value: &dageist_engine_contract::Scalar) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireScalar::into_model(self) -> core::result::Result<dageist_engine_contract::Scalar, dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WireSchema
+impl dageist_engine_contract::wire::WireSchema
+pub fn dageist_engine_contract::wire::WireSchema::from_model(schema: &dageist_engine_contract::Schema) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireSchema::into_model(self) -> core::result::Result<dageist_engine_contract::Schema, dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WireStepId(_)
+impl dageist_engine_contract::wire::WireStepId
+pub fn dageist_engine_contract::wire::WireStepId::from_model(id: &dageist_engine_contract::StepId) -> Self
+pub fn dageist_engine_contract::wire::WireStepId::into_model(self) -> core::result::Result<dageist_engine_contract::StepId, dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WireStepRefusal
+impl dageist_engine_contract::wire::WireStepRefusal
+pub fn dageist_engine_contract::wire::WireStepRefusal::from_model(refusal: &dageist_engine_contract::StepRefusal) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireStepRefusal::into_model(self) -> core::result::Result<dageist_engine_contract::StepRefusal, dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WireTableMetadata
+pub dageist_engine_contract::wire::WireTableMetadata::columns: alloc::vec::Vec<dageist_engine_contract::wire::WireColumnInfo>
+pub dageist_engine_contract::wire::WireTableMetadata::height: u64
+impl dageist_engine_contract::wire::WireTableMetadata
+pub fn dageist_engine_contract::wire::WireTableMetadata::from_model(metadata: &dageist_engine_contract::TableMetadata) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireTableMetadata::into_model(self) -> core::result::Result<dageist_engine_contract::TableMetadata, dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WireTemporalRange
+pub struct dageist_engine_contract::wire::WireTimeZoneError
+impl dageist_engine_contract::wire::WireTimeZoneError
+pub fn dageist_engine_contract::wire::WireTimeZoneError::from_model(error: &dageist_engine_contract::TimeZoneError) -> Self
+pub fn dageist_engine_contract::wire::WireTimeZoneError::into_model(self) -> dageist_engine_contract::TimeZoneError
+pub struct dageist_engine_contract::wire::WireWalkTurn
+pub dageist_engine_contract::wire::WireWalkTurn::id: dageist_engine_contract::wire::WireStepId
+pub dageist_engine_contract::wire::WireWalkTurn::index: u64
+pub dageist_engine_contract::wire::WireWalkTurn::ordinal: u64
+pub dageist_engine_contract::wire::WireWalkTurn::schema: dageist_engine_contract::wire::WireSchema
+impl dageist_engine_contract::wire::WireWalkTurn
+pub fn dageist_engine_contract::wire::WireWalkTurn::from_model(turn: &dageist_engine_contract::WalkTurn<'_>) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireWalkTurn::validate(&self) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WireWorkingRows
+pub dageist_engine_contract::wire::WireWorkingRows::estimated_bytes: u64
+pub dageist_engine_contract::wire::WireWorkingRows::handle: dageist_engine_contract::wire::WireHandle
+impl dageist_engine_contract::wire::WireWorkingRows
+pub fn dageist_engine_contract::wire::WireWorkingRows::bytes_usize(&self) -> core::result::Result<usize, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireWorkingRows::from_model(handle: dageist_engine_contract::wire::WireHandle, rows: &dageist_engine_contract::WorkingRows) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireWorkingRows::validate(&self) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
 pub const dageist_engine_contract::wire::FRAME_HEADER_LEN: usize
+pub const dageist_engine_contract::wire::PROTOCOL_VERSION: u16
+pub fn dageist_engine_contract::wire::compatibility_entries() -> impl core::iter::traits::iterator::Iterator<Item = dageist_engine_contract::wire::CompatibilityEntry<'static>>
 pub enum dageist_engine_contract::BuildError
 pub dageist_engine_contract::BuildError::Missing
-pub dageist_engine_contract::BuildError::Missing::parameter: &'static str
+pub dageist_engine_contract::BuildError::Missing::parameter: alloc::borrow::Cow<'static, str>
 pub dageist_engine_contract::BuildError::NotADuration
 pub dageist_engine_contract::BuildError::NotADuration::error: dageist_engine_contract::polars::DurationError
-pub dageist_engine_contract::BuildError::NotADuration::parameter: &'static str
+pub dageist_engine_contract::BuildError::NotADuration::parameter: alloc::borrow::Cow<'static, str>
 pub dageist_engine_contract::BuildError::NotAPattern
 pub dageist_engine_contract::BuildError::NotAPattern::error: dageist_engine_contract::polars::PatternError
-pub dageist_engine_contract::BuildError::NotAPattern::parameter: &'static str
+pub dageist_engine_contract::BuildError::NotAPattern::parameter: alloc::borrow::Cow<'static, str>
 pub dageist_engine_contract::BuildError::NotATimeZone
 pub dageist_engine_contract::BuildError::NotATimeZone::error: dageist_engine_contract::TimeZoneError
-pub dageist_engine_contract::BuildError::NotATimeZone::parameter: &'static str
+pub dageist_engine_contract::BuildError::NotATimeZone::parameter: alloc::borrow::Cow<'static, str>
 pub dageist_engine_contract::BuildError::OutOfOrder
-pub dageist_engine_contract::BuildError::OutOfOrder::expected: &'static str
-pub dageist_engine_contract::BuildError::OutOfOrder::found: &'static str
+pub dageist_engine_contract::BuildError::OutOfOrder::expected: alloc::borrow::Cow<'static, str>
+pub dageist_engine_contract::BuildError::OutOfOrder::found: alloc::borrow::Cow<'static, str>
 pub dageist_engine_contract::BuildError::OutOfRange
-pub dageist_engine_contract::BuildError::OutOfRange::expected: &'static str
-pub dageist_engine_contract::BuildError::OutOfRange::parameter: &'static str
+pub dageist_engine_contract::BuildError::OutOfRange::expected: alloc::borrow::Cow<'static, str>
+pub dageist_engine_contract::BuildError::OutOfRange::parameter: alloc::borrow::Cow<'static, str>
 pub dageist_engine_contract::BuildError::Polars(dageist_engine_contract::EngineError)
 pub dageist_engine_contract::BuildError::Repeated
-pub dageist_engine_contract::BuildError::Repeated::parameter: &'static str
+pub dageist_engine_contract::BuildError::Repeated::parameter: alloc::borrow::Cow<'static, str>
 pub dageist_engine_contract::BuildError::UnknownChoice
-pub dageist_engine_contract::BuildError::UnknownChoice::parameter: &'static str
+pub dageist_engine_contract::BuildError::UnknownChoice::parameter: alloc::borrow::Cow<'static, str>
 pub dageist_engine_contract::BuildError::UnknownChoice::word: alloc::string::String
 pub dageist_engine_contract::BuildError::UnknownParameter
 pub dageist_engine_contract::BuildError::UnknownParameter::parameter: alloc::string::String
 pub dageist_engine_contract::BuildError::WrongKind
-pub dageist_engine_contract::BuildError::WrongKind::expected: &'static str
-pub dageist_engine_contract::BuildError::WrongKind::found: &'static str
-pub dageist_engine_contract::BuildError::WrongKind::parameter: &'static str
+pub dageist_engine_contract::BuildError::WrongKind::expected: alloc::borrow::Cow<'static, str>
+pub dageist_engine_contract::BuildError::WrongKind::found: alloc::borrow::Cow<'static, str>
+pub dageist_engine_contract::BuildError::WrongKind::parameter: alloc::borrow::Cow<'static, str>
 impl core::error::Error for dageist_engine_contract::BuildError
 pub fn dageist_engine_contract::BuildError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Display for dageist_engine_contract::BuildError
@@ -312,6 +1022,10 @@ pub fn dageist_engine_contract::DtypeError::fmt(&self, formatter: &mut core::fmt
 pub enum dageist_engine_contract::FileFormat
 pub dageist_engine_contract::FileFormat::Csv
 pub dageist_engine_contract::FileFormat::Parquet
+impl core::convert::From<dageist_engine_contract::FileFormat> for dageist_engine_contract::wire::WireFileFormat
+pub fn dageist_engine_contract::wire::WireFileFormat::from(format: dageist_engine_contract::FileFormat) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireFileFormat> for dageist_engine_contract::FileFormat
+pub fn dageist_engine_contract::FileFormat::from(format: dageist_engine_contract::wire::WireFileFormat) -> Self
 pub enum dageist_engine_contract::HandleError
 pub dageist_engine_contract::HandleError::ForeignOwner
 pub dageist_engine_contract::HandleError::WrongRepresentation
@@ -347,8 +1061,12 @@ pub dageist_engine_contract::ListOrigin::Column
 pub dageist_engine_contract::ListOrigin::Column::column: alloc::string::String
 pub dageist_engine_contract::ListOrigin::Column::node: alloc::string::String
 pub dageist_engine_contract::ListOrigin::Parameter
+impl core::convert::From<&dageist_engine_contract::ListOrigin> for dageist_engine_contract::wire::WireListOrigin
+pub fn dageist_engine_contract::wire::WireListOrigin::from(origin: &dageist_engine_contract::ListOrigin) -> Self
 impl core::convert::From<dageist_engine_contract::ListOrigin> for dageist_engine_contract::Origin
 pub fn dageist_engine_contract::Origin::from(origin: dageist_engine_contract::ListOrigin) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireListOrigin> for dageist_engine_contract::ListOrigin
+pub fn dageist_engine_contract::ListOrigin::from(origin: dageist_engine_contract::wire::WireListOrigin) -> Self
 pub enum dageist_engine_contract::LiteralValue
 pub dageist_engine_contract::LiteralValue::Boolean(bool)
 pub dageist_engine_contract::LiteralValue::Float(dageist_engine_contract::FiniteFloat)
@@ -369,8 +1087,12 @@ pub dageist_engine_contract::Origin::Column::column: alloc::string::String
 pub dageist_engine_contract::Origin::Column::node: alloc::string::String
 pub dageist_engine_contract::Origin::Node(alloc::string::String)
 pub dageist_engine_contract::Origin::Parameter
+impl core::convert::From<&dageist_engine_contract::Origin> for dageist_engine_contract::wire::WireOrigin
+pub fn dageist_engine_contract::wire::WireOrigin::from(origin: &dageist_engine_contract::Origin) -> Self
 impl core::convert::From<dageist_engine_contract::ListOrigin> for dageist_engine_contract::Origin
 pub fn dageist_engine_contract::Origin::from(origin: dageist_engine_contract::ListOrigin) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireOrigin> for dageist_engine_contract::Origin
+pub fn dageist_engine_contract::Origin::from(origin: dageist_engine_contract::wire::WireOrigin) -> Self
 pub enum dageist_engine_contract::RefusalSource
 pub dageist_engine_contract::RefusalSource::Polars(dageist_engine_contract::Stage)
 pub dageist_engine_contract::RefusalSource::Rule(dageist_engine_contract::Rule)
@@ -492,6 +1214,10 @@ pub dageist_engine_contract::TimeUnit::Milliseconds
 pub dageist_engine_contract::TimeUnit::Nanoseconds
 impl dageist_engine_contract::TimeUnit
 pub const fn dageist_engine_contract::TimeUnit::to_ascii(self) -> &'static str
+impl core::convert::From<dageist_engine_contract::TimeUnit> for dageist_engine_contract::wire::WireTimeUnit
+pub fn dageist_engine_contract::wire::WireTimeUnit::from(unit: dageist_engine_contract::TimeUnit) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireTimeUnit> for dageist_engine_contract::TimeUnit
+pub fn dageist_engine_contract::TimeUnit::from(unit: dageist_engine_contract::wire::WireTimeUnit) -> Self
 impl core::fmt::Display for dageist_engine_contract::TimeUnit
 pub fn dageist_engine_contract::TimeUnit::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_engine_contract::TimeZonePolicy
@@ -546,6 +1272,10 @@ impl dageist_engine_contract::ColumnDescription
 pub fn dageist_engine_contract::ColumnDescription::dtype(&self) -> &str
 pub fn dageist_engine_contract::ColumnDescription::name(&self) -> &str
 pub const fn dageist_engine_contract::ColumnDescription::new(name: alloc::string::String, dtype: alloc::string::String) -> Self
+impl core::convert::From<&dageist_engine_contract::ColumnDescription> for dageist_engine_contract::wire::WireColumnDescription
+pub fn dageist_engine_contract::wire::WireColumnDescription::from(column: &dageist_engine_contract::ColumnDescription) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireColumnDescription> for dageist_engine_contract::ColumnDescription
+pub fn dageist_engine_contract::ColumnDescription::from(column: dageist_engine_contract::wire::WireColumnDescription) -> Self
 pub struct dageist_engine_contract::ColumnInfo
 pub dageist_engine_contract::ColumnInfo::data_type: alloc::string::String
 pub dageist_engine_contract::ColumnInfo::name: alloc::string::String
@@ -742,6 +1472,10 @@ pub fn dageist_engine_contract::ResolvedTimeZone::fmt(&self, formatter: &mut cor
 pub struct dageist_engine_contract::SampleSpec
 pub dageist_engine_contract::SampleSpec::filler_columns: u16
 pub dageist_engine_contract::SampleSpec::keys: u32
+impl core::convert::From<dageist_engine_contract::SampleSpec> for dageist_engine_contract::wire::WireSampleSpec
+pub fn dageist_engine_contract::wire::WireSampleSpec::from(spec: dageist_engine_contract::SampleSpec) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireSampleSpec> for dageist_engine_contract::SampleSpec
+pub fn dageist_engine_contract::SampleSpec::from(spec: dageist_engine_contract::wire::WireSampleSpec) -> Self
 pub struct dageist_engine_contract::Scalar
 impl dageist_engine_contract::Scalar
 pub const fn dageist_engine_contract::Scalar::dtype(&self) -> &dageist_engine_contract::Dtype

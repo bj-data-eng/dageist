@@ -198,9 +198,9 @@ fn python_takes_two_words_for_the_mode_of_a_rounding_and_not_to_zero() {
     assert!(matches!(
         refused,
         Err(BuildError::UnknownChoice {
-            parameter: "mode",
+            parameter,
             ..
-        })
+        }) if parameter.as_ref() == "mode"
     ));
 }
 
@@ -277,9 +277,9 @@ fn a_number_of_places_python_cannot_take_as_an_unsigned_32_bit_number_is_out_of_
                 matches!(
                     refused(decimals, id),
                     BuildError::OutOfRange {
-                        parameter: "decimals",
+                        parameter,
                         ..
-                    }
+                    } if parameter.as_ref() == "decimals"
                 ),
                 "{id} {decimals}"
             );
@@ -296,19 +296,19 @@ fn significant_figures_must_be_given_and_fit_a_signed_32_bit_number() {
     assert!(matches!(
         missing,
         BuildError::Missing {
-            parameter: "digits"
-        }
+            parameter
+        } if parameter.as_ref() == "digits"
     ));
     for digits in [2_147_483_648, -2_147_483_649] {
         let given = Arguments::new().with("digits", whole(digits));
         let error = method("Expr.round_sig_figs", col("f"), &given).unwrap_err();
         assert!(
             matches!(
-                error,
+                &error,
                 BuildError::OutOfRange {
-                    parameter: "digits",
+                    parameter,
                     ..
-                }
+                } if parameter.as_ref() == "digits"
             ),
             "{digits}"
         );

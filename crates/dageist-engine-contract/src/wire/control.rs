@@ -1,0 +1,433 @@
+//! Versioned control messages shared by the worker and its client.
+
+use std::{error::Error, fmt, io};
+
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use crate::TimeZonePolicy;
+
+use super::model::required_option;
+use super::numbers::{decode_hex, encode_hex};
+use super::{
+    CompatibilityDigest, Epoch, FrameError, FrameKind, ModelError, RequestId, StreamId,
+    WireDecision, WireFrame, WireHandle, WireOperation, WireReply, WireWalkTurn,
+};
+
+/// The negotiation protocol version, independent of the frame header version.
+pub const PROTOCOL_VERSION: u16 = 1;
+
+mod hex_identity {
+    use super::{Deserializer, Serializer, decode_hex, encode_hex};
+    use serde::Deserialize;
+
+    pub(super) fn serialize<S: Serializer>(
+        bytes: &[u8; 32],
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&encode_hex(bytes))
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<[u8; 32], D::Error> {
+        let text = String::deserialize(deserializer)?;
+        decode_hex("identity", &text).map_err(serde::de::Error::custom)
+    }
+}
+
+mod hex_compatibility {
+    use super::{CompatibilityDigest, Deserializer, Serializer, hex_identity};
+
+    pub(super) fn serialize<S: Serializer>(
+        digest: &CompatibilityDigest,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        hex_identity::serialize(digest.as_bytes(), serializer)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<CompatibilityDigest, D::Error> {
+        hex_identity::deserialize(deserializer).map(CompatibilityDigest::from_bytes)
+    }
+}
+
+/// The build and effective settings of one worker executable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct BuildIdentity(#[serde(with = "hex_identity")] [u8; 32]);
+
+impl BuildIdentity {
+    /// Constructs the identity from its digest bytes.
+    #[must_use]
+    pub const fn from_bytes(bytes: [u8; 32]) -> Self {
+        Self(bytes)
+    }
+
+    /// The digest bytes of this build identity.
+    #[must_use]
+    pub const fn as_bytes(&self) -> &[u8; 32] {
+        &self.0
+    }
+}
+
+/// A capability advertised by the worker in its welcome.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Capability {
+    /// Ordered pure questions.
+    Questions,
+    /// Document transactions and their turns.
+    Documents,
+    /// Lazy frames and working rows.
+    Frames,
+    /// Stored and materialized tables and blocks.
+    Tables,
+}
+
+/// The client's first message in a connection.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Hello {
+    /// The client's negotiation protocol version.
+    pub version: u16,
+    /// The compatibility digest the client expects the worker to echo.
+    #[serde(with = "hex_compatibility")]
+    pub compatibility: CompatibilityDigest,
+    /// The policy used to validate authored timezones.
+    pub time_zone_policy: TimeZonePolicy,
+}
+
+/// The worker's first outgoing message in a connection.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Welcome {
+    /// The worker's negotiation protocol version.
+    pub version: u16,
+    /// The compatibility digest computed by the worker.
+    #[serde(with = "hex_compatibility")]
+    pub compatibility: CompatibilityDigest,
+    /// The policy the worker uses to validate authored timezones.
+    pub time_zone_policy: TimeZonePolicy,
+    /// The operations groups the executable supports.
+    pub capabilities: Vec<Capability>,
+    /// The build and settings of the answering worker.
+    pub build: BuildIdentity,
+}
+
+/// The application operation and timing facts of an initial request.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WireRequest {
+    /// Time still available at the sender, in milliseconds.
+    pub remaining_ms: u64,
+    /// The suspended document for a nested pure question or schema request, if any.
+    #[serde(deserialize_with = "required_option")]
+    pub parent_document: Option<RequestId>,
+    /// The requested engine operation.
+    pub operation: WireOperation,
+}
+
+/// The editor's response to a document walk turn.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WireContinuation {
+    /// The remaining budget at the sender, in milliseconds.
+    pub remaining_ms: u64,
+    /// The decision for the outstanding turn.
+    pub decision: WireDecision,
+}
+
+/// Announces a streamed encoded control body for the current request.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ControlStream {
+    /// The addressed stream within the request.
+    pub stream: StreamId,
+    /// The total encoded bytes expected.
+    pub length: u64,
+}
+
+/// One closed kind of control message.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum ControlBody {
+    /// Starts negotiation in an epoch.
+    Hello(Hello),
+    /// Replies to Hello in the same epoch.
+    Welcome(Welcome),
+    /// Releases connection-scoped resource tokens.
+    Release(Vec<WireHandle>),
+    /// Starts an operation with an initial time budget.
+    Request(WireRequest),
+    /// Ends an operation with its typed result.
+    Reply(WireReply),
+    /// Asks the editor to walk a document step.
+    Walk(WireWalkTurn),
+    /// Accepts, stops or fails the outstanding turn.
+    Decide(WireContinuation),
+    /// Announces chunks carrying the encoded control message.
+    Transfer(ControlStream),
+}
+
+/// A control message whose correlation matches its body scope.
+///
+/// Its typed payload still crosses the operation's model checks before use.
+/// The envelope does not reconstruct a document, schema or scalar.
+#[derive(Debug, Serialize)]
+pub struct WireControl {
+    epoch: Epoch,
+    id: u64,
+    body: ControlBody,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawControl {
+    epoch: Epoch,
+    id: u64,
+    body: ControlBody,
+}
+
+impl WireControl {
+    /// Wraps a body with a checked epoch and correlation.
+    ///
+    /// # Errors
+    ///
+    /// Refuses incorrect connection/request scope, invalid parent requests, repeated
+    /// capabilities and an empty encoded control stream.
+    pub fn new(
+        epoch: Epoch,
+        request: Option<RequestId>,
+        body: ControlBody,
+    ) -> Result<Self, ControlError> {
+        let expects_id = !matches!(
+            &body,
+            ControlBody::Hello(_) | ControlBody::Welcome(_) | ControlBody::Release(_)
+        );
+        if expects_id != request.is_some() {
+            return Err(ControlError::Correlation { expects_id });
+        }
+        match &body {
+            ControlBody::Welcome(welcome) => {
+                for (index, capability) in welcome.capabilities.iter().copied().enumerate() {
+                    if welcome.capabilities[..index].contains(&capability) {
+                        return Err(ControlError::RepeatedCapability(capability));
+                    }
+                }
+            }
+            ControlBody::Request(request_body) => {
+                if let Some(parent) = request_body.parent_document {
+                    if Some(parent) == request {
+                        return Err(ControlError::ParentIsRequest);
+                    }
+                    if !matches!(
+                        &request_body.operation,
+                        WireOperation::AskBatch(_) | WireOperation::Schema { .. }
+                    ) {
+                        return Err(ControlError::UnexpectedParent);
+                    }
+                }
+            }
+            ControlBody::Transfer(stream) if stream.length == 0 => {
+                return Err(ControlError::Model(ModelError::invalid(
+                    "control stream length",
+                    "an encoded control object is nonempty",
+                )));
+            }
+            _ => {}
+        }
+        Ok(Self {
+            epoch,
+            id: request.map_or(0, RequestId::get),
+            body,
+        })
+    }
+
+    /// The connection epoch of the message.
+    #[must_use]
+    pub const fn epoch(&self) -> Epoch {
+        self.epoch
+    }
+
+    /// Its correlation, absent for messages applying to the connection itself.
+    #[must_use]
+    pub const fn request_id(&self) -> Option<RequestId> {
+        RequestId::new(self.id)
+    }
+
+    /// The typed message body.
+    #[must_use]
+    pub const fn body(&self) -> &ControlBody {
+        &self.body
+    }
+
+    /// Takes ownership of the message body.
+    #[must_use]
+    pub fn into_body(self) -> ControlBody {
+        self.body
+    }
+
+    /// Encodes a control frame using its payload limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a typed failure when encoding or framing exceeds the allowed size.
+    pub fn encode(&self) -> Result<WireFrame, ControlError> {
+        let kind = FrameKind::Control;
+        let payload = self.encode_payload(kind.payload_limit())?;
+        WireFrame::new(kind, payload).map_err(ControlError::Frame)
+    }
+
+    /// Reads the typed message from a verified control frame.
+    ///
+    /// # Errors
+    ///
+    /// Refuses a binary frame, malformed JSON or a message with invalid facts.
+    pub fn decode(frame: &WireFrame) -> Result<Self, ControlError> {
+        if frame.header().kind() != FrameKind::Control {
+            return Err(ControlError::WrongKind);
+        }
+        Self::decode_payload(frame.payload(), FrameKind::Control.payload_limit())
+    }
+
+    /// Encodes the JSON bytes within a bound supplied by their carrying stream.
+    ///
+    /// # Errors
+    ///
+    /// Fails when serialization fails or would write past the byte limit.
+    pub fn encode_payload(&self, limit: usize) -> Result<Vec<u8>, ControlError> {
+        let mut output = BoundedOutput {
+            bytes: Vec::new(),
+            limit,
+            attempted: None,
+        };
+        if let Err(error) = serde_json::to_writer(&mut output, self) {
+            return Err(match output.attempted {
+                Some(attempted) => ControlError::PayloadLimit { limit, attempted },
+                None => ControlError::Json(error),
+            });
+        }
+        Ok(output.bytes)
+    }
+
+    /// Decodes bounded JSON bytes from one frame or a completed stream.
+    ///
+    /// # Errors
+    ///
+    /// Refuses overlong input, a malformed object or a message with invalid facts.
+    pub fn decode_payload(payload: &[u8], limit: usize) -> Result<Self, ControlError> {
+        if payload.len() > limit {
+            return Err(ControlError::PayloadLimit {
+                limit,
+                attempted: payload.len(),
+            });
+        }
+        if payload
+            .iter()
+            .copied()
+            .find(|byte| !byte.is_ascii_whitespace())
+            != Some(b'{')
+        {
+            return Err(ControlError::ExpectedObject);
+        }
+        let raw: RawControl = serde_json::from_slice(payload).map_err(ControlError::Json)?;
+        Self::new(raw.epoch, RequestId::new(raw.id), raw.body)
+    }
+}
+
+struct BoundedOutput {
+    bytes: Vec<u8>,
+    limit: usize,
+    attempted: Option<usize>,
+}
+
+impl io::Write for BoundedOutput {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let attempted = self.bytes.len().saturating_add(bytes.len());
+        if attempted > self.limit {
+            self.attempted = Some(attempted);
+            return Err(io::Error::other("control payload exceeds its bound"));
+        }
+        self.bytes.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// A frame cannot represent an admitted control message.
+#[derive(Debug)]
+pub enum ControlError {
+    /// The frame violates a framing limit.
+    Frame(FrameError),
+    /// The contained payload is binary.
+    WrongKind,
+    /// The envelope does not begin with a JSON object.
+    ExpectedObject,
+    /// JSON could not be written as or read into the typed vocabulary.
+    Json(serde_json::Error),
+    /// An operation contains invalid model facts.
+    Model(ModelError),
+    /// A request ID is absent or present at the wrong message scope.
+    Correlation {
+        /// Whether this message needs a nonzero ID.
+        expects_id: bool,
+    },
+    /// An operation named itself as a parent document.
+    ParentIsRequest,
+    /// This operation cannot be nested under a document.
+    UnexpectedParent,
+    /// A capability appears twice in the welcome.
+    RepeatedCapability(Capability),
+    /// The attempted payload exceeds the selected bound.
+    PayloadLimit {
+        /// The carrying limit.
+        limit: usize,
+        /// The observed or attempted number of bytes.
+        attempted: usize,
+    },
+}
+
+impl fmt::Display for ControlError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Frame(error) => error.fmt(f),
+            Self::WrongKind => f.write_str("a control message requires a control frame"),
+            Self::ExpectedObject => f.write_str("a control message requires a JSON object"),
+            Self::Json(error) => error.fmt(f),
+            Self::Model(error) => error.fmt(f),
+            Self::Correlation { expects_id: true } => {
+                f.write_str("a request-scoped control needs a nonzero ID")
+            }
+            Self::Correlation { expects_id: false } => {
+                f.write_str("a connection-scoped control needs ID zero")
+            }
+            Self::ParentIsRequest => {
+                f.write_str("a nested request must have a different ID from its parent")
+            }
+            Self::UnexpectedParent => {
+                f.write_str("only a question batch or schema request may have a parent document")
+            }
+            Self::RepeatedCapability(capability) => {
+                write!(f, "the welcome repeats capability {capability:?}")
+            }
+            Self::PayloadLimit { limit, attempted } => {
+                write!(f, "control payload of {attempted} bytes exceeds {limit}")
+            }
+        }
+    }
+}
+
+impl Error for ControlError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Frame(error) => Some(error),
+            Self::Json(error) => Some(error),
+            Self::Model(error) => Some(error),
+            _ => None,
+        }
+    }
+}

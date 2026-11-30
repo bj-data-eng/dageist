@@ -319,19 +319,22 @@ impl From<ArgumentError> for BuildError {
     fn from(error: ArgumentError) -> Self {
         match error.into_kind() {
             ArgumentErrorKind::UnknownParameter(parameter) => Self::UnknownParameter { parameter },
-            ArgumentErrorKind::Repeated { parameter } => Self::Repeated { parameter },
+            ArgumentErrorKind::Repeated { parameter } => Self::Repeated {
+                parameter: parameter.into(),
+            },
             ArgumentErrorKind::WrongKind {
                 parameter,
                 expected,
                 found,
             } => Self::WrongKind {
-                parameter,
-                expected,
-                found,
+                parameter: parameter.into(),
+                expected: expected.into(),
+                found: found.into(),
             },
-            ArgumentErrorKind::UnknownChoice { parameter, word } => {
-                Self::UnknownChoice { parameter, word }
-            }
+            ArgumentErrorKind::UnknownChoice { parameter, word } => Self::UnknownChoice {
+                parameter: parameter.into(),
+                word,
+            },
         }
     }
 }

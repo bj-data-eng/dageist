@@ -1,5 +1,7 @@
 //! Diagnostics from argument admission and building a document operation.
 
+use std::borrow::Cow;
+
 use crate::polars::{DurationError, PatternError};
 use crate::{EngineError, TimeZoneError};
 
@@ -9,21 +11,21 @@ pub enum BuildError {
     /// A required argument was not given.
     Missing {
         /// The parameter's name.
-        parameter: &'static str,
+        parameter: Cow<'static, str>,
     },
     /// An argument of another kind was given.
     WrongKind {
         /// The parameter's name.
-        parameter: &'static str,
+        parameter: Cow<'static, str>,
         /// What the parameter takes.
-        expected: &'static str,
+        expected: Cow<'static, str>,
         /// What it was given.
-        found: &'static str,
+        found: Cow<'static, str>,
     },
     /// A choice that is not one of the parameter's words.
     UnknownChoice {
         /// The parameter's name.
-        parameter: &'static str,
+        parameter: Cow<'static, str>,
         /// The word given.
         word: String,
     },
@@ -35,41 +37,41 @@ pub enum BuildError {
     /// Two arguments for the same parameter.
     Repeated {
         /// The parameter's name.
-        parameter: &'static str,
+        parameter: Cow<'static, str>,
     },
     /// A whole number outside the range its parameter takes, as Python's binding refuses it.
     OutOfRange {
         /// The parameter's name.
-        parameter: &'static str,
+        parameter: Cow<'static, str>,
         /// What the parameter takes.
-        expected: &'static str,
+        expected: Cow<'static, str>,
     },
     /// A link of a condition that cannot follow the state of the condition it
     /// was given, such as a `then` after a `then`.
     OutOfOrder {
         /// The state the link needs, such as `then`.
-        expected: &'static str,
+        expected: Cow<'static, str>,
         /// The state it was given.
-        found: &'static str,
+        found: Cow<'static, str>,
     },
     /// A pattern that Polars cannot compile as a regular expression.
     NotAPattern {
         /// The parameter's name.
-        parameter: &'static str,
+        parameter: Cow<'static, str>,
         /// What Polars said of it.
         error: PatternError,
     },
     /// A time zone that Polars does not read.
     NotATimeZone {
         /// The parameter's name.
-        parameter: &'static str,
+        parameter: Cow<'static, str>,
         /// What Polars said of it.
         error: TimeZoneError,
     },
     /// A duration string that Polars does not read, or cannot hold.
     NotADuration {
         /// The parameter's name.
-        parameter: &'static str,
+        parameter: Cow<'static, str>,
         /// What Polars said of it.
         error: DurationError,
     },

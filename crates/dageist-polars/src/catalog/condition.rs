@@ -50,8 +50,8 @@ impl Conditional {
     /// The error for a link that needs the state `expected` before it.
     pub(super) const fn out_of_order(&self, expected: &'static str) -> BuildError {
         BuildError::OutOfOrder {
-            expected,
-            found: self.state(),
+            expected: std::borrow::Cow::Borrowed(expected),
+            found: std::borrow::Cow::Borrowed(self.state()),
         }
     }
 

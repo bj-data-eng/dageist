@@ -161,9 +161,9 @@ impl Arguments {
         found: &Argument,
     ) -> BuildError {
         BuildError::WrongKind {
-            parameter,
-            expected,
-            found: found.view().kind_name(),
+            parameter: parameter.into(),
+            expected: expected.into(),
+            found: found.view().kind_name().into(),
         }
     }
 
@@ -186,8 +186,9 @@ impl Arguments {
     ///
     /// When none was given, or another kind of argument was.
     pub fn required_expression(&self, parameter: &'static str) -> Result<Expr, BuildError> {
-        self.expression(parameter)?
-            .ok_or(BuildError::Missing { parameter })
+        self.expression(parameter)?.ok_or(BuildError::Missing {
+            parameter: parameter.into(),
+        })
     }
 
     /// The expressions given for `parameter`: a list, or one expression.
@@ -307,7 +308,9 @@ impl Arguments {
     /// When none was given, or another kind of argument was.
     pub fn duration(&self, parameter: &'static str) -> Result<String, BuildError> {
         match self.get(parameter) {
-            None => Err(BuildError::Missing { parameter }),
+            None => Err(BuildError::Missing {
+                parameter: parameter.into(),
+            }),
             Some(Argument::Duration(text)) => Ok(text.clone()),
             Some(other) => Err(Self::wrong(parameter, "a duration", other)),
         }
@@ -327,11 +330,15 @@ impl Arguments {
         means: PatternMeans,
     ) -> Result<String, BuildError> {
         match self.get(parameter) {
-            None => Err(BuildError::Missing { parameter }),
+            None => Err(BuildError::Missing {
+                parameter: parameter.into(),
+            }),
             Some(Argument::Pattern(text)) => {
                 if means == PatternMeans::RegularExpression {
-                    check_pattern(text)
-                        .map_err(|error| BuildError::NotAPattern { parameter, error })?;
+                    check_pattern(text).map_err(|error| BuildError::NotAPattern {
+                        parameter: parameter.into(),
+                        error,
+                    })?;
                 }
                 Ok(text.clone())
             }
@@ -352,14 +359,19 @@ impl Arguments {
         takes_none: bool,
     ) -> Result<Option<TimeZone>, BuildError> {
         match self.get(parameter) {
-            None => Err(BuildError::Missing { parameter }),
+            None => Err(BuildError::Missing {
+                parameter: parameter.into(),
+            }),
             Some(Argument::TimeZone(Some(text))) => {
-                check_time_zone(text).map_err(|error| BuildError::NotATimeZone { parameter, error })
+                check_time_zone(text).map_err(|error| BuildError::NotATimeZone {
+                    parameter: parameter.into(),
+                    error,
+                })
             }
             Some(Argument::TimeZone(None)) if takes_none => Ok(None),
             Some(Argument::TimeZone(None)) => Err(BuildError::OutOfRange {
-                parameter,
-                expected: "a time zone, not none",
+                parameter: parameter.into(),
+                expected: "a time zone, not none".into(),
             }),
             Some(other) => Err(Self::wrong(parameter, "a time zone", other)),
         }
@@ -383,7 +395,7 @@ impl Arguments {
                 .copied()
                 .find(|known| known == word)
                 .ok_or_else(|| BuildError::UnknownChoice {
-                    parameter,
+                    parameter: parameter.into(),
                     word: word.clone(),
                 }),
             Some(other) => Err(Self::wrong(parameter, "a choice", other)),
@@ -397,7 +409,9 @@ impl Arguments {
     /// When none was given, or another kind of argument was.
     pub fn table(&self, parameter: &'static str) -> Result<LazyFrame, BuildError> {
         match self.get(parameter) {
-            None => Err(BuildError::Missing { parameter }),
+            None => Err(BuildError::Missing {
+                parameter: parameter.into(),
+            }),
             Some(Argument::Table(frame)) => Ok(frame.clone()),
             Some(other) => Err(Self::wrong(parameter, "a table", other)),
         }

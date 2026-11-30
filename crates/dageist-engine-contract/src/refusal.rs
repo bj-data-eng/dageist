@@ -63,7 +63,8 @@ impl fmt::Display for Refusal {
 impl std::error::Error for Refusal {}
 
 /// Where Polars refused a combination.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Stage {
     /// When it built the plan or worked out its schema, before any data.
     Schema,
@@ -90,7 +91,10 @@ impl Stage {
 }
 
 /// A rule that holds wherever it applies, whatever Polars does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
+#[serde(rename_all = "kebab-case")]
 pub enum Rule {
     /// A pivot's aggregate gives one value for each group.
     PivotAggregateGivesOneValue,

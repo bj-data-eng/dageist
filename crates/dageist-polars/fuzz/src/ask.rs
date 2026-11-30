@@ -458,7 +458,7 @@ impl<'a> Asking<'a> {
                 | BuildError::NotAPattern { parameter, .. }
                 | BuildError::NotADuration { parameter, .. }
                 | BuildError::NotATimeZone { parameter, .. }
-                | BuildError::Repeated { parameter } => Some((*parameter).to_owned()),
+                | BuildError::Repeated { parameter } => Some(parameter.to_string()),
                 BuildError::UnknownParameter { parameter } => Some(parameter.clone()),
                 BuildError::OutOfOrder { .. } | BuildError::Polars(_) => None,
             };
@@ -600,7 +600,10 @@ impl<'a> Asking<'a> {
                 known.name() == parameter && matches!(known.kind(), Kind::Expression(_))
             });
             if typed_expression && let Err(error) = check_pattern(text) {
-                return self.built(Err(BuildError::NotAPattern { parameter, error }));
+                return self.built(Err(BuildError::NotAPattern {
+                    parameter: parameter.into(),
+                    error,
+                }));
             }
         }
         self.built(Arguments::for_entry(entry_of(call), given))
@@ -704,7 +707,10 @@ impl<'a> Asking<'a> {
                 };
                 for (parameter, text, using) in durations {
                     if let Err(error) = check_duration(text, using, &moment) {
-                        return self.built(Err(BuildError::NotADuration { parameter, error }));
+                        return self.built(Err(BuildError::NotADuration {
+                            parameter: parameter.into(),
+                            error,
+                        }));
                     }
                 }
             }
