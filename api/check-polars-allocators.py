@@ -12,6 +12,7 @@ PROBE = "polars_allocator_is_selected"
 CARGO = ["cargo"]
 FLAGS = ["--offline", "--locked"]
 DECLARATION = "dageist_polars::declare_polars_allocator!();"
+HOST_GUARD = '#[cfg(any(test, feature = "embedded-polars"))]'
 CRATE_ATTRIBUTES = {
     "#![forbid(unsafe_code)]",
     '#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]',
@@ -84,9 +85,8 @@ def build_probes(expected):
 
 
 def check_declarations(expected):
-    # Require the allocator to be the first item, where no outer attributes or
-    # enclosing module can condition it. Only the existing inner attributes
-    # that do not change compilation of the crate are allowed before it.
+    # Require the allocator at the top of the executable. The host uses it
+    # only when its test or embedded feature links the adapter.
     for (_, kind, name), (package, source) in expected.items():
         if kind not in ("bin", "example"):
             continue
@@ -97,9 +97,12 @@ def check_declarations(expected):
             and not line.lstrip().startswith("//")
             and line.strip() not in CRATE_ATTRIBUTES
         ]
-        if not items or items[0] != DECLARATION or items.count(DECLARATION) != 1:
+        host = (package, kind, name) == ("dageist-tauri", "bin", "dageist")
+        prefix = [HOST_GUARD, DECLARATION] if host else [DECLARATION]
+        if items[:len(prefix)] != prefix or items.count(DECLARATION) != 1:
             label = f"{package} {kind} {name}"
-            raise SystemExit(f"Missing unconditional allocator declaration for {label}")
+            selection = "test/embedded-polars" if host else "unconditional"
+            raise SystemExit(f"Missing {selection} allocator declaration for {label}")
 
 
 def check_probes(expected, probes):

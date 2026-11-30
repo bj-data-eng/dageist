@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(any(test, feature = "embedded-polars"))]
 dageist_polars::declare_polars_allocator!();
 
 mod block;

@@ -37,6 +37,8 @@ pub struct Workspace<'a> {
     pub crate_prefix: &'a str,
     /// The package a release builds, whose resolved features a dependency is documented with.
     pub release_package: &'a str,
+    /// The host features selected for the release dependency graph.
+    pub release_features: &'a [&'a str],
     /// The directory under `api/` that holds the dependencies' audits.
     pub dependency_directory: &'a str,
     /// The dependencies that are audited, by package name.
@@ -55,6 +57,7 @@ pub const DAGEIST: Workspace<'static> = Workspace {
     root_package: "dageist",
     crate_prefix: "dageist-",
     release_package: "dageist-tauri",
+    release_features: &["embedded-polars"],
     dependency_directory: "polars",
     dependencies: &["polars", "polars-lazy", "polars-plan"],
     upstream: Upstream {
@@ -244,6 +247,12 @@ pub const DAGEIST: Workspace<'static> = Workspace {
                 only_here: &["write"],
                 only_in_release: &[],
                 reason: GIX,
+            },
+            ExpectedFeatures {
+                package: "tokio",
+                only_here: &["process", "signal-hook-registry"],
+                only_in_release: &[],
+                reason: "the engine client supervises its subprocess with Tokio 1.54.1 process support, which enables the Unix signal registry",
             },
             ExpectedFeatures {
                 package: "url",
@@ -559,7 +568,12 @@ where
     let cli = Cli::parse(args)?;
 
     match cli.action {
-        Action::CheckRelease => check_release(root, workspace.release_package, &workspace.upstream),
+        Action::CheckRelease => check_release(
+            root,
+            workspace.release_package,
+            workspace.release_features,
+            &workspace.upstream,
+        ),
         Action::List => {
             for target in select_targets(root, workspace, cli.selection)? {
                 println!("{}", render_list_line(root, &target));
@@ -665,8 +679,14 @@ pub fn find_resolved(tree: &str, name: &str) -> Option<Resolved> {
 /// workspace whose manifest is `manifest`. Only normal dependencies on the
 /// host are followed, as `cargo rustdoc` builds the library for the host;
 /// both sides of the release check are read the same way.
-fn resolve_in_build(manifest: &Path, spec: &str, name: &str) -> Result<Resolved, String> {
-    let output = Command::new("rustup")
+fn resolve_in_build(
+    manifest: &Path,
+    spec: &str,
+    features: &[&str],
+    name: &str,
+) -> Result<Resolved, String> {
+    let mut command = Command::new("rustup");
+    command
         .args([
             "run",
             RUSTDOC_TOOLCHAIN,
@@ -677,7 +697,11 @@ fn resolve_in_build(manifest: &Path, spec: &str, name: &str) -> Result<Resolved,
         ])
         .arg(manifest)
         .args(["--package", spec, "--edges", "normal", "--prefix", "none"])
-        .args(["--format", "{p}|{f}"])
+        .args(["--format", "{p}|{f}"]);
+    if !features.is_empty() {
+        command.arg("--features").arg(features.join(","));
+    }
+    let output = command
         .output()
         .map_err(|error| format!("run cargo tree for {spec}: {error}"))?;
     if !output.status.success() {
@@ -736,8 +760,13 @@ pub fn generate_target_artifact(
     // A dependency is documented only when what rustdoc builds is what a release builds.
     let resolved = if target.is_dependency() {
         let manifest = target.manifest_path();
-        let released = resolve_in_build(&manifest, workspace.release_package, target.name())?;
-        let documented = resolve_in_build(&manifest, target.name(), target.name())?;
+        let released = resolve_in_build(
+            &manifest,
+            workspace.release_package,
+            workspace.release_features,
+            target.name(),
+        )?;
+        let documented = resolve_in_build(&manifest, target.name(), &[], target.name())?;
         require_release_features(
             target.name(),
             workspace.release_package,
@@ -942,6 +971,7 @@ mod tests {
         root_package: "app",
         crate_prefix: "app-",
         release_package: "app-host",
+        release_features: &[],
         dependency_directory: "deps",
         dependencies: &["dep-facade", "dep"],
         upstream: NO_UPSTREAM,
@@ -1505,6 +1535,7 @@ mod tests {
         root_package: "app",
         crate_prefix: "app-",
         release_package: "app-host",
+        release_features: &[],
         dependency_directory: "deps",
         dependencies: &["dep"],
         upstream: NO_UPSTREAM,
@@ -2017,7 +2048,7 @@ mod tests {
 
     /// Lays out a workspace whose host builds `up-core` from an upstream
     /// workspace under `vendor/up`, whose own runtime builds it with `a` and
-    /// `glue`. The host turns on `host_features`.
+    /// `glue`. The host selects `host_features` when its optional adapter is enabled.
     fn release_fixture(name: &str, host_features: &str) -> TempFixture {
         let fixture = TempFixture::new(name);
         fixture.file(
@@ -2030,7 +2061,8 @@ mod tests {
             "crates/app-host/Cargo.toml",
             &format!(
                 "[package]\nname = \"app-host\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\
-                 [dependencies]\nup-core = {{ path = \"../../vendor/up/core\", features = [{host_features}] }}\n"
+                 [features]\nembedded-polars = [\"dep:up-core\"]\n\
+                 [dependencies]\nup-core = {{ path = \"../../vendor/up/core\", features = [{host_features}], optional = true }}\n"
             ),
         );
         fixture.file("crates/app-host/src/main.rs", "fn main() {}\n");
@@ -2080,13 +2112,43 @@ mod tests {
     fn a_build_of_the_upstream_crates_is_checked_against_the_release_build() {
         let fixture = release_fixture("dageist-api-release-check", "\"a\"");
 
-        check_release(fixture.path(), "app-host", &FIXTURE_UPSTREAM).unwrap();
+        let enabled = &["embedded-polars"];
+        check_release(fixture.path(), "app-host", enabled, &FIXTURE_UPSTREAM).unwrap();
 
-        let fixture = release_fixture("dageist-api-release-mismatch", "\"a\", \"b\"");
-        let error = check_release(fixture.path(), "app-host", &FIXTURE_UPSTREAM).unwrap_err();
+        let manifest = fixture.path().join("Cargo.toml");
+        let resolved = resolve_in_build(&manifest, "app-host", enabled, "up-core").unwrap();
+        assert_eq!(resolved.features, ["a"]);
+        let error = resolve_in_build(&manifest, "app-host", &[], "up-core").unwrap_err();
+        assert_eq!(
+            error,
+            "a build of app-host does not include the package up-core"
+        );
+        let error = check_release(fixture.path(), "app-host", &[], &FIXTURE_UPSTREAM).unwrap_err();
         assert_eq!(
             error,
             "app-host does not build the crates of vendor/up as up-runtime does: 1 differences",
+        );
+
+        let fixture = release_fixture("dageist-api-release-mismatch", "\"a\", \"b\"");
+        let error =
+            check_release(fixture.path(), "app-host", enabled, &FIXTURE_UPSTREAM).unwrap_err();
+        assert_eq!(
+            error,
+            "app-host does not build the crates of vendor/up as up-runtime does: 1 differences",
+        );
+    }
+
+    #[test]
+    #[ignore = "runs pinned Cargo against the actual Dageist workspace and the vendored release"]
+    fn the_dageist_release_check_rejects_a_host_without_embedded_polars() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let error = check_release(&root, DAGEIST.release_package, &[], &DAGEIST.upstream)
+            .expect_err("a process-only host cannot supply the reference Polars build");
+        assert!(
+            error.starts_with(
+                "dageist-tauri does not build the crates of vendor/polars as polars-runtime-32 does:"
+            ),
+            "{error}"
         );
     }
 
