@@ -123,6 +123,7 @@ fn native_worker_negotiates_and_matches_all_seven_questions() {
 fn native_worker_resolves_frames_and_preserves_schema_rejections() {
     let spill = SpillRoot::new("frames");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    let portable: &dyn Engine = &worker;
     let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
     let ready = worker.readiness(&startup).expect("a verified Welcome");
     assert!(ready.welcome.capabilities.contains(&Capability::Frames));
@@ -133,15 +134,15 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
     let in_process = local
         .scan(&request, &source, FileFormat::Parquet)
         .expect("plan the corpus scan in process");
-    let remote = worker
+    let remote = portable
         .scan(&request, &source, FileFormat::Parquet)
         .expect("plan the corpus scan in the worker");
     let schema = local.schema(&request, &in_process).expect("corpus schema");
     assert_eq!(
-        worker.schema(&request, &remote).expect("remote schema"),
+        portable.schema(&request, &remote).expect("remote schema"),
         schema
     );
-    let columns = worker.columns(&request, &remote).expect("remote columns");
+    let columns = portable.columns(&request, &remote).expect("remote columns");
     assert_eq!(
         columns,
         local
@@ -163,24 +164,34 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
         ]
     );
 
+    let literal = LiteralValue::Integer(7);
+    for engine in [&local as &dyn Engine, portable] {
+        assert_eq!(
+            engine
+                .literal_dtype(&request, &literal)
+                .expect("resolve the ordinary typed literal question"),
+            Some(Dtype::Int32),
+        );
+    }
+
     let truncated = spill.0.join("truncated.parquet");
     fs::write(&truncated, b"PAR1").expect("write a Parquet header without a footer");
     let bad_native = local
         .scan(&request, &truncated, FileFormat::Parquet)
         .expect("planning a lazy scan does not read its footer");
-    let bad_remote = worker
+    let bad_remote = portable
         .scan(&request, &truncated, FileFormat::Parquet)
         .expect("the worker also plans the lazy scan");
     for (operation, native, worker) in [
         (
             "schema",
             local.schema(&request, &bad_native).map(drop),
-            worker.schema(&request, &bad_remote).map(drop),
+            portable.schema(&request, &bad_remote).map(drop),
         ),
         (
             "columns",
             local.columns(&request, &bad_native).map(drop),
-            worker.columns(&request, &bad_remote).map(drop),
+            portable.columns(&request, &bad_remote).map(drop),
         ),
     ] {
         let Err(QueryError::Rejected(native)) = native else {
@@ -204,11 +215,11 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
 
     let expired = RequestContext::new(Some(Instant::now()));
     assert!(matches!(
-        worker.schema(&expired, &remote),
+        portable.schema(&expired, &remote),
         Err(QueryError::Engine(error)) if error.is_deadline_exceeded()
     ));
     assert_eq!(
-        worker
+        portable
             .schema(&request, &remote)
             .expect("same frame after rejections"),
         schema
