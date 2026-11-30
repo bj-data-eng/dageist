@@ -3,8 +3,8 @@ use dageist_engine_contract::polars::{
     PolarsQuestions, QueryError, RangeCount, RangeError, RangeRequest,
 };
 use dageist_engine_contract::wire::{
-    ModelError, WireDocumentDtype, WireDtype, WireLiteralValue, WireQuery, WireQueryAnswer,
-    WireRangeRequest, WireScalar,
+    ModelError, WireDocumentDtype, WireDtype, WireLiteralValue, WireOperation, WireQuery,
+    WireQueryAnswer, WireRangeRequest, WireScalar,
 };
 use dageist_engine_contract::{DocumentDtype, Dtype, LiteralValue, RequestContext, Scalar};
 
@@ -77,14 +77,14 @@ impl EngineClient {
         query: impl FnOnce() -> Result<WireQuery, ModelError>,
     ) -> Result<Answer, QueryError<E>> {
         let response = call(self, context, || {
-            Ok(Demand::Question(Box::new(
+            Ok(Demand::Operation(Box::new(WireOperation::AskBatch(vec![
                 query().map_err(WorkerFailure::Model)?,
-            )))
+            ]))))
         })
         .map_err(QueryError::Engine)?;
         match response {
             Response::Question(answer) => Ok(*answer),
-            Response::Ready(_) => Err(wrong_answer()),
+            _ => Err(wrong_answer()),
         }
     }
 }

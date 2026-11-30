@@ -3,8 +3,10 @@ use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
 use std::time::{Duration, Instant};
 
-use dageist_engine_contract::wire::{StreamId, WireQuery};
-use dageist_engine_contract::{EngineError, RequestContext};
+use dageist_engine_contract::wire::{StreamId, WireOperation};
+use dageist_engine_contract::{
+    ColumnDescription, EngineError, Frame, OperationResult, RequestContext, Schema,
+};
 use tokio::sync::{Notify, OwnedSemaphorePermit};
 
 use crate::failure::{Failure, WorkerFailure};
@@ -13,19 +15,22 @@ use crate::{EngineClient, WorkerReadiness};
 
 pub(crate) const CALL_CAPACITY: usize = 8;
 const CONTEXT_POLL: Duration = Duration::from_millis(5);
-const DEFAULT_BUDGET: Duration = Duration::from_secs(30);
+pub(crate) const DEFAULT_BUDGET: Duration = Duration::from_secs(30);
 const SENDING: u8 = 1;
 const CANCELLED: u8 = 2;
 const EXPIRED: u8 = 4;
 
 pub(crate) enum Demand {
     Ready,
-    Question(Box<WireQuery>),
+    Operation(Box<WireOperation>),
 }
 
 pub(crate) enum Response {
     Ready(WorkerReadiness),
     Question(Box<Answer>),
+    Frame(OperationResult<Frame>),
+    Schema(OperationResult<Schema>),
+    Columns(OperationResult<Vec<ColumnDescription>>),
 }
 
 pub(crate) struct Command {
@@ -43,7 +48,7 @@ pub(crate) struct CallState {
 }
 
 impl CallState {
-    fn new(deadline: Instant) -> Self {
+    pub(crate) fn new(deadline: Instant) -> Self {
         Self {
             deadline,
             phase: AtomicU8::new(0),

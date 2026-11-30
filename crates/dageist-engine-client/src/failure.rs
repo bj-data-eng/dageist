@@ -44,8 +44,12 @@ pub enum WorkerFailure {
     TimeZonePolicy,
     /// The worker did not advertise the questions capability.
     QuestionsUnavailable,
+    /// The worker did not advertise the lazy frame capability.
+    FramesUnavailable,
     /// The first verified Welcome exceeded the startup budget.
     StartupDeadline,
+    /// An idle connection-level write exhausted its transport budget.
+    ReleaseDeadline,
     /// The worker closed its output.
     Exited {
         /// Process status if the operating system has already reported it.
@@ -121,6 +125,10 @@ impl Display for WorkerFailure {
             Self::QuestionsUnavailable => {
                 formatter.write_str("worker cannot answer engine questions")
             }
+            Self::FramesUnavailable => formatter.write_str("worker cannot serve lazy frames"),
+            Self::ReleaseDeadline => {
+                formatter.write_str("worker missed the release write deadline")
+            }
             Self::StartupDeadline => formatter.write_str("worker missed its startup deadline"),
             Self::Exited {
                 status: Some(status),
@@ -161,6 +169,7 @@ impl From<WorkerFailure> for EngineError {
 pub(crate) enum Failure {
     Cancelled,
     Deadline,
+    StaleFrame,
     Backend(Arc<WorkerFailure>),
 }
 
@@ -189,6 +198,10 @@ impl From<Failure> for EngineError {
         match failure {
             Failure::Cancelled => Self::cancelled("engine request"),
             Failure::Deadline => Self::deadline_exceeded("engine request"),
+            Failure::StaleFrame => Self::request(
+                "engine handle",
+                "the frame belongs to an inactive worker generation",
+            ),
             Failure::Backend(cause) => Self::with_backend("engine subprocess", cause),
         }
     }

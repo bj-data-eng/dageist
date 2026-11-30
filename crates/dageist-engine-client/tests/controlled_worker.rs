@@ -1,8 +1,10 @@
+use std::collections::BTreeSet;
 use std::env;
 use std::error::Error;
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
+use std::num::NonZeroU64;
 use std::path::{Path, PathBuf};
 use std::process::{self, Command, Stdio};
 use std::sync::Arc;
@@ -15,11 +17,15 @@ use dageist_engine_contract::polars::{PolarsQuestions, QueryError};
 use dageist_engine_contract::wire::{
     BuildIdentity, Capability, ChunkAddress, ChunkError, CompatibilityDigest, ControlBody,
     ControlPacket, ControlStream, ControlTransfer, Epoch, FRAME_HEADER_LEN, FrameError,
-    FrameHeader, FrameKind, PROTOCOL_VERSION, RequestId, StreamId, TransferError, TransferRole,
-    Welcome, WireChunk, WireControl, WireFrame, WireOperation, WireQuery, WireQueryAnswer,
-    WireReply, WireRequest, WireResult,
+    FrameHeader, FrameKind, HandleKind, PROTOCOL_VERSION, RequestId, StreamId, TransferError,
+    TransferRole, Welcome, WireChunk, WireColumnDescription, WireControl, WireEngineError,
+    WireFileFormat, WireFrame, WireHandle, WireOperation, WireQuery, WireQueryAnswer, WireReply,
+    WireRequest, WireResult, WireSchema,
 };
-use dageist_engine_contract::{EngineError, RequestContext, TimeZonePolicy};
+use dageist_engine_contract::{
+    Dtype, EngineError, Field, FileFormat, Frame, HandleError, HandleOwner, RequestContext, Schema,
+    TimeZonePolicy,
+};
 
 const CHILD: &str = "--dageist-controlled-child";
 const ENV_TEST: &str = "--dageist-controlled-env-test";
@@ -37,6 +43,8 @@ const CALL_BUDGET: Duration = Duration::from_secs(10);
 const MARKER_BUDGET: Duration = Duration::from_secs(25);
 const STDERR_LIMIT: usize = 64 * 1024;
 const STDERR_SUFFIX: &[u8] = b"\0\xffend";
+const FRAME_PATH: &str = "controlled dataframe.parquet";
+const REJECTED_FRAME_PATH: &str = "refused controlled dataframe.parquet";
 
 fn main() {
     let mut arguments = env::args_os().skip(1);
@@ -66,6 +74,11 @@ fn main() {
             streamed_reply_faults();
             interrupted_streamed_reply();
             blocked_request_checks_early_response_scope();
+            frame_operations_and_last_clone_release();
+            frame_capability_is_required();
+            foreign_frame_never_starts_worker();
+            invalid_frame_replies_retire_generation();
+            stale_frame_use_and_drop_never_restart_worker();
         }
         Some(other) => panic!("unexpected test argument {other:?}"),
     }
@@ -154,6 +167,15 @@ fn question_failure<E: std::fmt::Debug, T: std::fmt::Debug>(
 ) -> EngineError {
     let Err(QueryError::Engine(error)) = result else {
         panic!("expected an operational failure, got {result:?}");
+    };
+    error
+}
+
+fn question_rejection<E: std::fmt::Debug, T: std::fmt::Debug>(
+    result: Result<T, QueryError<E>>,
+) -> E {
+    let Err(QueryError::Rejected(error)) = result else {
+        panic!("expected a rejection, got {result:?}");
     };
     error
 }
@@ -611,6 +633,191 @@ fn large_text() -> String {
     text
 }
 
+fn frame_operations_and_last_clone_release() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-healthy", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    assert_eq!(
+        initial.welcome.capabilities,
+        [Capability::Questions, Capability::Frames]
+    );
+    let rejected = question_rejection(client.scan(
+        &context(CALL_BUDGET),
+        Path::new(REJECTED_FRAME_PATH),
+        FileFormat::Parquet,
+    ));
+    assert!(rejected.is_invalid_request());
+
+    let original = scan_fixture(&client);
+    let retained = original.clone();
+    drop(original);
+    let schema = client.schema(&context(CALL_BUDGET), &retained).unwrap();
+    let fields: Vec<_> = schema
+        .fields()
+        .iter()
+        .map(|field| (field.name(), field.dtype()))
+        .collect();
+    let list = Dtype::List(Box::new(Dtype::Date));
+    assert_eq!(fields, [("z", &Dtype::UInt16), ("a", &list)]);
+    let columns = client.columns(&context(CALL_BUDGET), &retained).unwrap();
+    let words: Vec<_> = columns
+        .iter()
+        .map(|column| (column.name(), column.dtype()))
+        .collect();
+    assert_eq!(words, [("z", "u16"), ("a", "list[date]")]);
+    assert!(!fixture.0.join("frame-releases").exists());
+    assert_eq!(fixture.launches().len(), 1);
+
+    drop(retained);
+    wait_for_path(&epoch_marker(&fixture.0, "release-observed", initial.epoch));
+    client.shutdown().unwrap();
+    assert_eq!(
+        fs::read_to_string(fixture.0.join("frame-releases")).unwrap(),
+        "1\n"
+    );
+    let launches = fixture.launches();
+    assert_eq!(launches.len(), 1);
+    assert_eq!(launches[0].epoch, initial.epoch);
+    assert_exited(&fixture, &launches[0]);
+}
+
+fn frame_capability_is_required() {
+    let fixture = Fixture::new();
+    let client = fixture.client("healthy", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    assert_eq!(initial.welcome.capabilities, [Capability::Questions]);
+    let error = question_failure(client.scan(
+        &context(CALL_BUDGET),
+        Path::new(FRAME_PATH),
+        FileFormat::Parquet,
+    ));
+    assert!(matches!(
+        worker_failure(&error).underlying(),
+        WorkerFailure::FramesUnavailable
+    ));
+    assert_eq!(
+        read_date(&client, "healthy questions"),
+        "1:healthy questions"
+    );
+    assert_eq!(ready(&client).epoch, initial.epoch);
+    assert_eq!(fixture.launches().len(), 1);
+    client.shutdown().unwrap();
+}
+
+fn foreign_frame_never_starts_worker() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-healthy", TimeZonePolicy::Validate);
+    let foreign = Frame::with_payload(&HandleOwner::new(), ());
+    let errors = [
+        question_rejection(client.schema(&context(CALL_BUDGET), &foreign)),
+        question_rejection(client.columns(&context(CALL_BUDGET), &foreign)),
+    ];
+    for error in errors {
+        assert!(matches!(
+            error
+                .source()
+                .and_then(|source| source.downcast_ref::<HandleError>()),
+            Some(HandleError::ForeignOwner)
+        ));
+    }
+    drop(foreign);
+    client.shutdown().unwrap();
+    assert!(!fixture.0.join("launches").exists());
+}
+
+fn invalid_frame_replies_retire_generation() {
+    for scenario in [
+        "frame-wrong-kind",
+        "frame-wrong-epoch",
+        "frame-duplicate-token",
+    ] {
+        let fixture = Fixture::new();
+        let client = fixture.client(scenario, TimeZonePolicy::Validate);
+        let initial = ready(&client);
+        let prior = (scenario == "frame-duplicate-token").then(|| scan_fixture(&client));
+        let error = question_failure(client.scan(
+            &context(CALL_BUDGET),
+            Path::new(FRAME_PATH),
+            FileFormat::Parquet,
+        ));
+        let failure = worker_failure(&error);
+        let sent_id = if prior.is_some() { 2 } else { 1 };
+        assert!(
+            matches!(
+                (scenario, failure.underlying()),
+                ("frame-wrong-kind", WorkerFailure::Model(_))
+                    | (
+                        "frame-wrong-epoch",
+                        WorkerFailure::Unexpected("frame handle from the active epoch")
+                    )
+                    | (
+                        "frame-duplicate-token",
+                        WorkerFailure::Unexpected("new frame handle token")
+                    )
+            ),
+            "{scenario}: {failure:?}"
+        );
+        assert_eq!(
+            failure.correlation(),
+            Some((initial.epoch, RequestId::new(sent_id)))
+        );
+        drop(prior);
+        client.shutdown().unwrap();
+        let launches = fixture.launches();
+        assert_eq!(launches.len(), 1);
+        assert_exited(&fixture, &launches[0]);
+    }
+}
+
+fn stale_frame_use_and_drop_never_restart_worker() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-stale", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    let frame = scan_fixture(&client);
+    let bad_reply = question_failure(client.schema(&context(CALL_BUDGET), &frame));
+    let failed = worker_failure(&bad_reply);
+    assert!(matches!(failed.underlying(), WorkerFailure::Unexpected(_)));
+    assert_eq!(
+        failed.correlation(),
+        Some((initial.epoch, RequestId::new(2)))
+    );
+    wait_for_worker_exit(&fixture, initial.epoch);
+
+    let stale_schema = question_failure(client.schema(&context(CALL_BUDGET), &frame));
+    let stale_columns = question_failure(client.columns(&context(CALL_BUDGET), &frame));
+    assert!(stale_schema.is_invalid_request());
+    assert!(stale_columns.is_invalid_request());
+    drop(frame);
+    assert_eq!(fixture.launches().len(), 1);
+    client.shutdown().unwrap();
+    let launches = fixture.launches();
+    assert_eq!(launches.len(), 1);
+    assert_exited(&fixture, &launches[0]);
+    assert!(!fixture.0.join("frame-releases").exists());
+}
+
+fn scan_fixture(client: &EngineClient) -> Frame {
+    client
+        .scan(
+            &context(CALL_BUDGET),
+            Path::new(FRAME_PATH),
+            FileFormat::Parquet,
+        )
+        .unwrap()
+}
+
+fn wait_for_worker_exit(fixture: &Fixture, epoch: Epoch) {
+    let lease = worker_lease(fixture, epoch);
+    let deadline = Instant::now() + MARKER_BUDGET;
+    while lease.try_lock().is_err() {
+        assert!(
+            Instant::now() < deadline,
+            "worker did not release epoch {epoch:?}"
+        );
+        thread::park_timeout(Duration::from_millis(5));
+    }
+}
+
 fn check_replacement(fixture: &Fixture, client: &EngineClient, original: Epoch) {
     let replacement = ready_after_retirement(client);
     assert_ne!(replacement.epoch, original);
@@ -644,11 +851,7 @@ fn ready_after_retirement(client: &EngineClient) -> WorkerReadiness {
 }
 
 fn assert_exited(fixture: &Fixture, launch: &LaunchRecord) {
-    let lease = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(epoch_marker(&fixture.0, "lease", launch.epoch))
-        .expect("worker lease path");
+    let lease = worker_lease(fixture, launch.epoch);
     lease
         .try_lock()
         .expect("worker exited and dropped its lease");
@@ -664,6 +867,14 @@ fn assert_exited(fixture: &Fixture, launch: &LaunchRecord) {
             "worker {pid} is still present"
         );
     }
+}
+
+fn worker_lease(fixture: &Fixture, epoch: Epoch) -> File {
+    OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(epoch_marker(&fixture.0, "lease", epoch))
+        .expect("worker lease path")
 }
 
 fn epoch_marker(root: &Path, marker: &str, epoch: Epoch) -> PathBuf {
@@ -738,6 +949,10 @@ fn worker(scenario: &str, root: &Path) {
         capabilities: vec![Capability::Questions],
         build: BUILD,
     };
+    let frame_fixture = scenario.starts_with("frame-");
+    if frame_fixture {
+        welcome.capabilities.push(Capability::Frames);
+    }
     match scenario {
         "version" => welcome.version += 1,
         "compatibility" => welcome.compatibility = CompatibilityDigest::from_bytes([0x0b; 32]),
@@ -756,6 +971,11 @@ fn worker(scenario: &str, root: &Path) {
         None,
         ControlBody::Welcome(welcome),
     );
+
+    if frame_fixture {
+        serve_frame_fixture(&mut input, &mut output, root, epoch, scenario);
+        return;
+    }
 
     let mut next_request = 1;
     while let Some(mut control) = read_control(&mut input) {
@@ -898,6 +1118,131 @@ fn worker(scenario: &str, root: &Path) {
         }
         send_control(&mut output, epoch, Some(id), reply);
     }
+}
+
+fn serve_frame_fixture(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    root: &Path,
+    epoch: Epoch,
+    scenario: &str,
+) {
+    let mut next_request = 1;
+    let mut next_token = 1;
+    let mut live = BTreeSet::new();
+    while let Some(control) = read_control(input) {
+        assert_eq!(control.epoch(), epoch);
+        let request_id = control.request_id();
+        match control.into_body() {
+            ControlBody::Release(handles) => {
+                assert!(request_id.is_none());
+                assert!(!handles.is_empty());
+                let mut records = OpenOptions::new()
+                    .append(true)
+                    .create(true)
+                    .open(root.join("frame-releases"))
+                    .unwrap();
+                for handle in handles {
+                    let token = active_frame_token(handle, epoch, &live);
+                    assert!(live.remove(&token));
+                    writeln!(records, "{token}").unwrap();
+                }
+                drop(records);
+                fs::write(epoch_marker(root, "release-observed", epoch), []).unwrap();
+            }
+            ControlBody::Request(request) => {
+                let id = request_id.expect("correlated frame request");
+                assert_eq!(id.get(), next_request);
+                next_request += 1;
+                assert!(request.parent_document.is_none());
+                assert!(request.remaining_ms > 0);
+                let reply = match request.operation {
+                    WireOperation::Scan { path, format } => {
+                        assert_eq!(format, WireFileFormat::Parquet);
+                        let path = path.into_path().unwrap();
+                        if path == Path::new(REJECTED_FRAME_PATH) {
+                            let rejected = EngineError::request("fixture scan", "path rejected");
+                            WireReply::Scan(WireResult::Rejected(WireEngineError::from_model(
+                                &rejected,
+                            )))
+                        } else {
+                            assert_eq!(path, Path::new(FRAME_PATH));
+                            let token = if scenario == "frame-duplicate-token" {
+                                1
+                            } else {
+                                next_token
+                            };
+                            next_token += 1;
+                            live.insert(token);
+                            let handle_epoch = if scenario == "frame-wrong-epoch" {
+                                Epoch::new(epoch.get() + 1).unwrap()
+                            } else {
+                                epoch
+                            };
+                            let kind = if scenario == "frame-wrong-kind" {
+                                HandleKind::Table
+                            } else {
+                                HandleKind::Frame
+                            };
+                            let handle = WireHandle::new(
+                                handle_epoch,
+                                NonZeroU64::new(token).unwrap(),
+                                kind,
+                            );
+                            WireReply::Scan(WireResult::Value(handle))
+                        }
+                    }
+                    WireOperation::Schema { frame } => {
+                        active_frame_token(frame, epoch, &live);
+                        let schema = Schema::try_from_fields(vec![
+                            Field::new("z", Dtype::UInt16),
+                            Field::new("a", Dtype::List(Box::new(Dtype::Date))),
+                        ])
+                        .unwrap();
+                        WireReply::Schema(WireResult::Value(
+                            WireSchema::from_model(&schema).unwrap(),
+                        ))
+                    }
+                    WireOperation::Columns { frame } => {
+                        active_frame_token(frame, epoch, &live);
+                        let columns = [("z", "u16"), ("a", "list[date]")]
+                            .into_iter()
+                            .map(|(name, dtype)| WireColumnDescription {
+                                name: name.to_owned(),
+                                dtype: dtype.to_owned(),
+                            })
+                            .collect();
+                        WireReply::Columns(WireResult::Value(columns))
+                    }
+                    _ => panic!("unexpected frame fixture operation"),
+                };
+                if scenario == "frame-stale" && matches!(&reply, WireReply::Schema(_)) {
+                    let wrong_request = RequestId::new(id.get() + 1).unwrap();
+                    send_control(
+                        output,
+                        epoch,
+                        Some(wrong_request),
+                        ControlBody::Reply(reply),
+                    );
+                    wait_for_path(&epoch_marker(root, "release", epoch));
+                    return;
+                }
+                send_control(output, epoch, Some(id), ControlBody::Reply(reply));
+            }
+            _ => panic!("unexpected frame fixture control"),
+        }
+    }
+}
+
+fn active_frame_token(handle: WireHandle, epoch: Epoch, live: &BTreeSet<u64>) -> u64 {
+    assert_eq!(handle.epoch(), epoch);
+    assert_eq!(handle.kind(), HandleKind::Frame);
+    let token = handle.token().get();
+    assert!(
+        live.contains(&token),
+        "unknown or released frame token {token}"
+    );
+    token
 }
 
 fn read_transferred_request(

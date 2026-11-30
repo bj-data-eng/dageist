@@ -3,10 +3,14 @@ use std::process::{Child, Command, Output, Stdio};
 use std::time::Duration;
 
 use dageist_engine_contract::wire::{
-    Hello, RequestId, WireOperation, WireQuery, WireReply, WireRequest, WireResult,
+    Hello, RequestId, WireOperation, WireQuery, WireQueryAnswer, WireReply, WireRequest, WireResult,
 };
 
-use super::dispatch::{MAX_QUESTIONS, Pending};
+use super::{
+    dispatch::Pending,
+    frames::Frames,
+    operations::{MAX_QUESTIONS, Operation},
+};
 
 use super::*;
 
@@ -147,7 +151,10 @@ fn only_hello_can_negotiate_and_incompatibility_reports_actual_identity() {
         assert_eq!(welcome.version, PROTOCOL_VERSION);
         assert_eq!(welcome.compatibility, compatibility);
         assert_eq!(welcome.time_zone_policy, policy);
-        assert_eq!(welcome.capabilities, [Capability::Questions]);
+        assert_eq!(
+            welcome.capabilities,
+            [Capability::Questions, Capability::Frames]
+        );
     }
 }
 
@@ -181,14 +188,23 @@ fn admission_checks_epoch_increasing_ids_parent_and_batch_bound() {
     ];
     for (control, expected) in invalid {
         assert!(matches!(
-            Pending::accept(control, now, live, 1),
+            Pending::accept(control, now, live, 1, &Frames::new(live)),
             Err(WorkerError::Protocol(reason)) if reason == expected
         ));
     }
     let max = (0..MAX_QUESTIONS).map(|_| question()).collect();
-    let pending = Pending::accept(request(live, 2, 1_000, None, max), now, live, 1).unwrap();
+    let pending = Pending::accept(
+        request(live, 2, 1_000, None, max),
+        now,
+        live,
+        1,
+        &Frames::new(live),
+    )
+    .unwrap();
     assert_eq!(pending.deadline, now + Duration::from_secs(1));
-    assert_eq!(pending.questions.len(), MAX_QUESTIONS);
+    assert!(
+        matches!(pending.operation, Operation::AskBatch(questions) if questions.len() == MAX_QUESTIONS)
+    );
 }
 
 #[test]
@@ -264,7 +280,7 @@ fn serve_to_buffer(
     epoch: Epoch,
     events: &Receiver<Event>,
     sender: &SyncSender<Event>,
-    jobs: &SyncSender<questions::Job>,
+    jobs: &SyncSender<operations::Job>,
     lifecycle: &Lifecycle,
     output: &mut Vec<u8>,
 ) {
@@ -345,7 +361,7 @@ fn closing_stdin_retires_a_worker_blocked_in_a_real_stdout_reply() {
         let reply = dispatch::reply(
             epoch(1),
             RequestId::new(1).expect("a request"),
-            vec![answer],
+            WireReply::AskBatch(vec![answer]),
         )
         .expect("a reply");
         transport::write_control(&mut io::stdout().lock(), &reply, &lifecycle)
@@ -437,7 +453,8 @@ mod streams {
 
     use dageist_engine_contract::LiteralValue;
     use dageist_engine_contract::wire::{
-        ControlPacket, ControlStream, FrameKind, StreamId, WireFrame, WireLiteralValue,
+        ControlPacket, ControlStream, FrameKind, HandleKind, NativePath, StreamId, WireFileFormat,
+        WireFrame, WireHandle, WireLiteralValue,
     };
 
     use super::*;
@@ -671,7 +688,9 @@ mod streams {
         let live = epoch(33);
         if child_is(TEST) {
             begin_body();
-            exit_worker(delayed_ack_connection(live));
+            exit_worker(delayed_ack_connection(live, |event| {
+                matches!(event, Event::Reassembled(_))
+            }));
         }
         let mut peer = Peer::spawn(TEST);
         peer.control(&request(live, 1, 5_000, None, vec![question()]));
@@ -700,7 +719,139 @@ mod streams {
         assert!(peer.finish().status.success());
     }
 
-    fn delayed_ack_connection(live: Epoch) -> Result<(), WorkerError> {
+    #[test]
+    fn a_frame_admitted_before_writer_ack_survives_a_release() {
+        const TEST: &str =
+            "engine_worker::tests::streams::a_frame_admitted_before_writer_ack_survives_a_release";
+        let live = epoch(36);
+        if child_is(TEST) {
+            begin_body();
+            exit_worker(delayed_ack_connection(live, |event| {
+                matches!(
+                    event,
+                    Event::Received(control, _) if matches!(control.body(), ControlBody::Release(_))
+                )
+            }));
+        }
+
+        let mut peer = Peer::spawn(TEST);
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/corpus/timing/documents.parquet");
+        let scan = || WireOperation::Scan {
+            path: NativePath::from_path(&path).expect("native fixture path"),
+            format: WireFileFormat::Parquet,
+        };
+        peer.control(&operation_request(live, 1, scan()));
+        let handle = scan_handle(peer.receive(), live, 1);
+
+        // The test writer withholds the first reply's acknowledgement until
+        // both this Schema and the following Release are queued in that order.
+        peer.control(&operation_request(
+            live,
+            2,
+            WireOperation::Schema { frame: handle },
+        ));
+        peer.control(&release(live, vec![handle, handle]));
+        let schema_reply = peer.receive();
+        assert_eq!(schema_reply.epoch(), live);
+        assert_eq!(schema_reply.request_id(), RequestId::new(2));
+        let ControlBody::Reply(WireReply::Schema(WireResult::Value(schema))) =
+            schema_reply.into_body()
+        else {
+            panic!("the admitted frame should remain pinned through Release");
+        };
+        assert!(
+            schema
+                .into_model()
+                .expect("ordered schema")
+                .get("document_id")
+                .is_some()
+        );
+
+        peer.control(&operation_request(
+            live,
+            3,
+            WireOperation::Columns { frame: handle },
+        ));
+        assert_missing_frame(peer.receive(), live, 3);
+
+        peer.control(&release(live, vec![handle]));
+        peer.control(&operation_request(live, 4, scan()));
+        let replacement = scan_handle(peer.receive(), live, 4);
+        assert!(replacement.token() > handle.token());
+
+        let never_issued = WireHandle::new(
+            live,
+            std::num::NonZeroU64::new(replacement.token().get() + 1).expect("another token"),
+            HandleKind::Frame,
+        );
+        peer.control(&operation_request(
+            live,
+            5,
+            WireOperation::Columns {
+                frame: never_issued,
+            },
+        ));
+        assert_missing_frame(peer.receive(), live, 5);
+
+        peer.control(&request(live, 6, 5_000, None, vec![question()]));
+        let followup = peer.receive();
+        assert_eq!(followup.epoch(), live);
+        assert_eq!(followup.request_id(), RequestId::new(6));
+        assert!(matches!(
+            followup.into_body(),
+            ControlBody::Reply(WireReply::AskBatch(_))
+        ));
+        drop(peer.stdin.take());
+        assert!(peer.finish().status.success());
+    }
+
+    fn operation_request(epoch: Epoch, id: u64, operation: WireOperation) -> WireControl {
+        WireControl::new(
+            epoch,
+            RequestId::new(id),
+            ControlBody::Request(WireRequest {
+                remaining_ms: 5_000,
+                parent_document: None,
+                operation,
+            }),
+        )
+        .expect("an addressed operation")
+    }
+
+    fn release(epoch: Epoch, handles: Vec<WireHandle>) -> WireControl {
+        WireControl::new(epoch, None, ControlBody::Release(handles)).expect("a release batch")
+    }
+
+    fn scan_handle(control: WireControl, epoch: Epoch, id: u64) -> WireHandle {
+        assert_eq!(control.epoch(), epoch);
+        assert_eq!(control.request_id(), RequestId::new(id));
+        let ControlBody::Reply(WireReply::Scan(WireResult::Value(handle))) = control.into_body()
+        else {
+            panic!("expected a frame from the fixture scan");
+        };
+        assert_eq!(handle.epoch(), epoch);
+        assert_eq!(handle.kind(), HandleKind::Frame);
+        handle
+    }
+
+    fn assert_missing_frame(control: WireControl, epoch: Epoch, id: u64) {
+        assert_eq!(control.epoch(), epoch);
+        assert_eq!(control.request_id(), RequestId::new(id));
+        let ControlBody::Reply(WireReply::Columns(WireResult::Rejected(error))) =
+            control.into_body()
+        else {
+            panic!("expected a typed rejection for an invalid frame token");
+        };
+        assert!(
+            error
+                .into_model()
+                .to_string()
+                .contains("unknown or released frame token")
+        );
+    }
+
+    fn delayed_ack_connection(live: Epoch, unblock: fn(&Event) -> bool) -> Result<(), WorkerError> {
         let lifecycle = Arc::new(Lifecycle::default());
         let (events, incoming) = mpsc::sync_channel(EVENT_CAPACITY);
         let (read_events, read_incoming) = mpsc::sync_channel(EVENT_CAPACITY);
@@ -711,13 +862,13 @@ mod streams {
         let relay_events = events.clone();
         thread::spawn(move || {
             for event in read_incoming {
-                let ready = matches!(event, Event::Reassembled(_));
+                let ready = unblock(&event);
                 if relay_events.send(event).is_err() {
                     return;
                 }
                 if ready {
-                    // The real reader could only complete reassembly if the
-                    // dispatcher had already reserved and approved this transfer.
+                    // Queue the triggering input before letting the writer
+                    // queue the acknowledgement for its preceding reply.
                     let _ = release.try_send(());
                 }
             }
@@ -733,7 +884,7 @@ mod streams {
                 if control.request_id() == RequestId::new(1) && matches!(result, Ok(true)) {
                     delay
                         .recv_timeout(Duration::from_secs(5))
-                        .expect("read the next transfer before acknowledging");
+                        .expect("read the next input before acknowledging");
                 }
                 if !send_event(&write_events, &write_lifecycle, Event::Written(result)) {
                     return;
@@ -744,7 +895,7 @@ mod streams {
         let (jobs, job_rx) = mpsc::sync_channel(1);
         let work_lifecycle = Arc::clone(&lifecycle);
         let native = thread::spawn(move || {
-            questions::run(job_rx, &events, &work_lifecycle, time_zone_policy())
+            operations::run(job_rx, &events, &work_lifecycle, time_zone_policy())
         });
         let result = dispatch::serve(live, &incoming, &jobs, &lifecycle, &writes, false);
         drop(jobs);
