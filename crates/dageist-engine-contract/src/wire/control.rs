@@ -139,13 +139,16 @@ pub struct WireContinuation {
 }
 
 /// Announces a streamed encoded control body for the current request.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ControlStream {
     /// The addressed stream within the request.
     pub stream: StreamId,
     /// The total encoded bytes expected.
     pub length: u64,
+    /// The request's remaining worker budget, or null for a reply.
+    #[serde(deserialize_with = "required_option")]
+    pub remaining_ms: Option<u64>,
 }
 
 /// One closed kind of control message.
@@ -168,6 +171,11 @@ pub enum ControlBody {
     Decide(WireContinuation),
     /// Announces chunks carrying the encoded control message.
     Transfer(ControlStream),
+    /// Ends a request whose declared transfer expired during reception.
+    TransferExpired {
+        /// The expired request's stream.
+        stream: StreamId,
+    },
 }
 
 /// A control message whose correlation matches its body scope.
@@ -291,11 +299,19 @@ impl WireControl {
         &self,
         remaining_ms: impl FnOnce() -> u64,
     ) -> Result<WireFrame, ControlError> {
-        let ControlBody::Request(request) = &self.body else {
-            return self.encode();
-        };
         let kind = FrameKind::Control;
-        let limit = kind.payload_limit();
+        let (payload, _) = self.encode_payload_with_budget(kind.payload_limit(), remaining_ms)?;
+        WireFrame::new(kind, payload).map_err(ControlError::Frame)
+    }
+
+    pub(super) fn encode_payload_with_budget(
+        &self,
+        limit: usize,
+        remaining_ms: impl FnOnce() -> u64,
+    ) -> Result<(Vec<u8>, Option<u64>), ControlError> {
+        let ControlBody::Request(request) = &self.body else {
+            return self.encode_payload(limit).map(|payload| (payload, None));
+        };
         let mut payload = encode_control_payload(
             &RequestEncoding {
                 epoch: self.epoch,
@@ -318,13 +334,15 @@ impl WireControl {
             .expect("request encoding writes a zero budget")
             + marker.len()
             - 1;
-        let budget = remaining_ms().to_string();
-        let attempted = payload.len() - 1 + budget.len();
+        let budget = remaining_ms();
+        let digits = budget.to_string();
+        let attempted = payload.len() - 1 + digits.len();
         if attempted > limit {
             return Err(ControlError::PayloadLimit { limit, attempted });
         }
-        payload.splice(offset..offset + 1, budget.bytes());
-        WireFrame::new(kind, payload).map_err(ControlError::Frame)
+        reserve_payload(&mut payload, attempted, limit);
+        payload.splice(offset..offset + 1, digits.bytes());
+        Ok((payload, Some(budget)))
     }
 
     /// Reads the typed message from a verified control frame.
@@ -413,6 +431,19 @@ struct BoundedOutput {
     attempted: Option<usize>,
 }
 
+// Grow from admitted bytes, with room for subsequent writes within the carrying limit.
+pub(super) fn reserve_payload(bytes: &mut Vec<u8>, length: usize, limit: usize) {
+    if length > bytes.capacity() {
+        let capacity = bytes
+            .capacity()
+            .saturating_mul(2)
+            .max(8)
+            .max(length)
+            .min(limit);
+        bytes.reserve_exact(capacity - bytes.len());
+    }
+}
+
 impl io::Write for BoundedOutput {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         let attempted = self.bytes.len().saturating_add(bytes.len());
@@ -420,6 +451,7 @@ impl io::Write for BoundedOutput {
             self.attempted = Some(attempted);
             return Err(io::Error::other("control payload exceeds its bound"));
         }
+        reserve_payload(&mut self.bytes, attempted, self.limit);
         self.bytes.extend_from_slice(bytes);
         Ok(bytes.len())
     }

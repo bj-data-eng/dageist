@@ -17,6 +17,7 @@ use crate::request::{CallState, Command, Demand, Response};
 use crate::{WorkerLaunch, WorkerReadiness};
 
 const STARTUP_BUDGET: Duration = Duration::from_secs(5);
+const TRANSFER_NOTICE_GRACE: Duration = Duration::from_millis(50);
 static NEXT_EPOCH: AtomicU64 = AtomicU64::new(1);
 
 struct Session {
@@ -232,7 +233,7 @@ impl Session {
             }
             Err(failure) => {
                 let healthy_unsent = !state.may_have_written()
-                    && matches!(&failure, Failure::Backend(cause) if matches!(cause.as_ref(), WorkerFailure::Control(_)));
+                    && matches!(&failure, Failure::Backend(cause) if matches!(cause.as_ref(), WorkerFailure::Encode(_)));
                 let failure = failure.correlated(epoch, Some(id));
                 let retirement = (!healthy_unsent).then(|| match &failure {
                     Failure::Backend(_) => failure.clone(),
@@ -250,20 +251,41 @@ impl Session {
         state: Arc<CallState>,
     ) -> Result<(Answer, bool), Failure> {
         let epoch = self.ready.epoch;
-        let operation = self
-            .pipes
-            .send(Outgoing::Question {
-                epoch,
-                id,
-                operation: Box::new(WireOperation::AskBatch(vec![query])),
-                state,
-            })
-            .await?
-            .ok_or(WorkerFailure::Unexpected("sent worker question"))?;
-        let control = self.pipes.receive().await?;
-        if control.epoch() != epoch || control.request_id() != Some(id) {
-            return Err(WorkerFailure::Unexpected("reply for the active worker request").into());
-        }
+        let _expected = self.pipes.expect_reply(epoch, id, Arc::clone(&state))?;
+        let writing = self.pipes.writer().send(Outgoing::Question {
+            epoch,
+            id,
+            operation: Box::new(WireOperation::AskBatch(vec![query])),
+            state: Arc::clone(&state),
+        });
+        let receiving = self.pipes.receive();
+        tokio::pin!(writing, receiving);
+        let (sent, control) = tokio::select! {
+            biased;
+            response = &mut receiving => {
+                let control = response?;
+                check_response_scope(&control, epoch, id, &state)?;
+                (writing.await?, control)
+            }
+            result = &mut writing => {
+                let sent = match result {
+                    Ok(sent) => sent,
+                    Err(failure) => {
+                        if state.sent_stream().is_some()
+                            && matches!(&failure, Failure::Backend(cause) if matches!(cause.as_ref(), WorkerFailure::Io(..)))
+                            && let Ok(Ok(control)) = tokio::time::timeout(TRANSFER_NOTICE_GRACE, &mut receiving).await
+                        {
+                            check_response_scope(&control, epoch, id, &state)?;
+                        }
+                        return Err(failure);
+                    }
+                };
+                let control = receiving.await?;
+                check_response_scope(&control, epoch, id, &state)?;
+                (sent, control)
+            }
+        };
+        let operation = sent.ok_or(WorkerFailure::Unexpected("sent worker question"))?;
         let ControlBody::Reply(reply) = control.into_body() else {
             return Err(WorkerFailure::Unexpected("worker reply").into());
         };
@@ -282,6 +304,29 @@ impl Session {
     }
 }
 
+fn check_response_scope(
+    control: &WireControl,
+    epoch: Epoch,
+    id: RequestId,
+    state: &CallState,
+) -> Result<(), Failure> {
+    if !state.may_have_written() || control.epoch() != epoch || control.request_id() != Some(id) {
+        return Err(WorkerFailure::Unexpected("reply for the active worker request").into());
+    }
+    match control.body() {
+        ControlBody::TransferExpired { stream } => {
+            if state.sent_stream() != Some(*stream) {
+                return Err(
+                    WorkerFailure::Unexpected("expiry for the written request stream").into(),
+                );
+            }
+            Err(Failure::Deadline)
+        }
+        ControlBody::Reply(_) => Ok(()),
+        _ => Err(WorkerFailure::Unexpected("worker reply").into()),
+    }
+}
+
 async fn negotiate(
     pipes: &mut Pipes,
     launch: &WorkerLaunch,
@@ -297,7 +342,7 @@ async fn negotiate(
         }),
     )
     .map_err(WorkerFailure::Control)?;
-    pipes.send(Outgoing::Hello(hello)).await?;
+    pipes.writer().send(Outgoing::Hello(hello)).await?;
     let control = pipes.receive().await?;
     if control.epoch() != epoch || control.request_id().is_some() {
         return Err(WorkerFailure::Unexpected("Welcome for the new worker epoch").into());

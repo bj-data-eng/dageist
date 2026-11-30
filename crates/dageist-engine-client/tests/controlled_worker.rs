@@ -13,9 +13,11 @@ use std::time::{Duration, Instant};
 use dageist_engine_client::{EngineClient, WorkerFailure, WorkerLaunch, WorkerReadiness};
 use dageist_engine_contract::polars::{PolarsQuestions, QueryError};
 use dageist_engine_contract::wire::{
-    BuildIdentity, Capability, CompatibilityDigest, ControlBody, Epoch, FRAME_HEADER_LEN,
-    FrameHeader, FrameKind, PROTOCOL_VERSION, RequestId, Welcome, WireControl, WireFrame,
-    WireOperation, WireQuery, WireQueryAnswer, WireReply, WireResult,
+    BuildIdentity, Capability, ChunkAddress, ChunkError, CompatibilityDigest, ControlBody,
+    ControlPacket, ControlStream, ControlTransfer, Epoch, FRAME_HEADER_LEN, FrameError,
+    FrameHeader, FrameKind, PROTOCOL_VERSION, RequestId, StreamId, TransferError, TransferRole,
+    Welcome, WireChunk, WireControl, WireFrame, WireOperation, WireQuery, WireQueryAnswer,
+    WireReply, WireRequest, WireResult,
 };
 use dageist_engine_contract::{EngineError, RequestContext, TimeZonePolicy};
 
@@ -59,6 +61,11 @@ fn main() {
             sent_deadline_reaps();
             unsent_deadline_leaves_worker_healthy();
             stderr_is_drained_and_bounded();
+            streamed_requests_and_replies();
+            oversized_control_is_rejected_before_writing();
+            streamed_reply_faults();
+            interrupted_streamed_reply();
+            blocked_request_checks_early_response_scope();
         }
         Some(other) => panic!("unexpected test argument {other:?}"),
     }
@@ -452,6 +459,158 @@ fn stderr_is_drained_and_bounded() {
     check_replacement(&fixture, &client, initial.epoch);
 }
 
+fn streamed_requests_and_replies() {
+    let fixture = Fixture::new();
+    let client = fixture.client("stream-echo", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    let text = large_text();
+    let answer = read_date(&client, &text);
+    assert!(
+        answer.strip_prefix("1:") == Some(text.as_str()),
+        "large echo differs"
+    );
+    assert!(epoch_marker(&fixture.0, "received-transfer", initial.epoch).exists());
+    assert!(epoch_marker(&fixture.0, "sent-transfer", initial.epoch).exists());
+    assert_eq!(
+        read_date(&client, "ordinary request again"),
+        "2:ordinary request again"
+    );
+    assert_eq!(ready(&client).epoch, initial.epoch);
+    assert_eq!(fixture.launches().len(), 1);
+    client.shutdown().unwrap();
+}
+
+fn oversized_control_is_rejected_before_writing() {
+    let fixture = Fixture::new();
+    let client = fixture.client("stream-ceiling", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    let error = {
+        // The literal alone fills 64 MiB, before the JSON envelope and final budget.
+        let text = "x".repeat(64 * 1024 * 1024);
+        question_failure(client.read_date(&context(Duration::from_secs(15)), &text))
+    };
+    assert!(matches!(
+        worker_failure(&error).underlying(),
+        WorkerFailure::Encode(_)
+    ));
+    let answer = read_date(&client, "ordinary query after oversized control");
+    assert!(matches!(
+        answer.as_str(),
+        "1:ordinary query after oversized control" | "2:ordinary query after oversized control"
+    ));
+    assert_eq!(ready(&client).epoch, initial.epoch);
+    assert_eq!(fixture.launches().len(), 1);
+    client.shutdown().unwrap();
+}
+
+fn streamed_reply_faults() {
+    for scenario in [
+        "stream-scope",
+        "stream-role",
+        "stream-chunk-kind",
+        "stream-ordinal",
+        "stream-crc",
+    ] {
+        let fixture = Fixture::new();
+        let client = fixture.client(scenario, TimeZonePolicy::Validate);
+        let initial = ready(&client);
+        let request = context(CALL_BUDGET);
+        let error = question_failure(client.read_date(&request, "request a streamed fault"));
+        let failure = worker_failure(&error);
+        assert_eq!(
+            failure.correlation(),
+            Some((initial.epoch, RequestId::new(1)))
+        );
+        assert!(
+            matches!(
+                (scenario, failure.underlying()),
+                ("stream-scope", WorkerFailure::Unexpected(_))
+                    | (
+                        "stream-role",
+                        WorkerFailure::Transfer(TransferError::BudgetRole(TransferRole::Reply))
+                    )
+                    | (
+                        "stream-ordinal",
+                        WorkerFailure::Transfer(TransferError::ChunkAddress { .. })
+                    )
+                    | (
+                        "stream-chunk-kind",
+                        WorkerFailure::Transfer(TransferError::Chunk(ChunkError::WrongKind))
+                    )
+                    | (
+                        "stream-crc",
+                        WorkerFailure::Frame(FrameError::ChecksumMismatch { .. })
+                    )
+            ),
+            "{scenario}: {failure:?}"
+        );
+        if scenario == "stream-chunk-kind" {
+            assert!(
+                Instant::now() < request.deadline().unwrap(),
+                "the caller deadline is still live"
+            );
+        }
+        check_replacement(&fixture, &client, initial.epoch);
+    }
+}
+
+fn interrupted_streamed_reply() {
+    let fixture = Fixture::new();
+    let client = fixture.client("stream-reply-stall", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    let request = context(CALL_BUDGET);
+    thread::scope(|scope| {
+        let active = scope.spawn(|| client.read_date(&request, "request a partial streamed reply"));
+        wait_for_path(&epoch_marker(
+            &fixture.0,
+            "first-reply-chunk",
+            initial.epoch,
+        ));
+        request.cancel();
+        assert!(question_failure(active.join().unwrap()).is_cancelled());
+    });
+    check_replacement(&fixture, &client, initial.epoch);
+}
+
+fn blocked_request_checks_early_response_scope() {
+    for scenario in [
+        "stream-early-expiry",
+        "stream-wrong-expiry",
+        "stream-early-wrong-role",
+    ] {
+        let fixture = Fixture::new();
+        let client = fixture.client(scenario, TimeZonePolicy::Validate);
+        let initial = ready(&client);
+        let text = large_text();
+        let request = context(CALL_BUDGET);
+        let error = question_failure(client.read_date(&request, &text));
+        if scenario == "stream-early-expiry" {
+            assert!(error.is_deadline_exceeded());
+        } else {
+            let failure = worker_failure(&error);
+            assert!(matches!(failure.underlying(), WorkerFailure::Unexpected(_)));
+            assert_eq!(
+                failure.correlation(),
+                Some((initial.epoch, RequestId::new(1)))
+            );
+        }
+        assert!(!request.is_cancelled());
+        assert!(
+            Instant::now() < request.deadline().unwrap(),
+            "the caller deadline is still live"
+        );
+        assert!(epoch_marker(&fixture.0, "response-before-drain", initial.epoch).exists());
+        assert!(!epoch_marker(&fixture.0, "received-transfer", initial.epoch).exists());
+        check_replacement(&fixture, &client, initial.epoch);
+    }
+}
+
+fn large_text() -> String {
+    let mut text = "x".repeat(FrameKind::Control.payload_limit());
+    text.push_str(" end of controlled streamed text");
+    text
+}
+
 fn check_replacement(fixture: &Fixture, client: &EngineClient, original: Epoch) {
     let replacement = ready_after_retirement(client);
     assert_ne!(replacement.epoch, original);
@@ -599,11 +758,52 @@ fn worker(scenario: &str, root: &Path) {
     );
 
     let mut next_request = 1;
-    while let Some(control) = read_control(&mut input) {
+    while let Some(mut control) = read_control(&mut input) {
         assert_eq!(control.epoch(), epoch);
         let id = control.request_id().expect("correlated request");
+        if scenario == "stream-ceiling" {
+            assert_eq!(next_request, 1, "only one wire request should arrive");
+            assert!(matches!(control.body(), ControlBody::Request(_)));
+            assert!(matches!(id.get(), 1 | 2));
+            next_request = id.get();
+        }
         assert_eq!(id.get(), next_request);
         next_request += 1;
+        if let ControlBody::Transfer(metadata) = control.body() {
+            if first {
+                let early_response = match scenario {
+                    "stream-early-expiry" => Some(ControlBody::TransferExpired {
+                        stream: metadata.stream,
+                    }),
+                    "stream-wrong-expiry" => {
+                        let different_id = if metadata.stream.get() == 1 { 2 } else { 1 };
+                        Some(ControlBody::TransferExpired {
+                            stream: StreamId::new(different_id).unwrap(),
+                        })
+                    }
+                    "stream-early-wrong-role" => Some(ControlBody::Request(WireRequest {
+                        remaining_ms: metadata.remaining_ms.unwrap(),
+                        parent_document: None,
+                        operation: WireOperation::AskBatch(vec![]),
+                    })),
+                    _ => None,
+                };
+                if let Some(response) = early_response {
+                    respond_before_draining_request(
+                        &mut input,
+                        &mut output,
+                        root,
+                        epoch,
+                        id,
+                        *metadata,
+                        response,
+                    );
+                    return;
+                }
+            }
+            control = read_transferred_request(&mut input, epoch, id, *metadata);
+            fs::write(epoch_marker(root, "received-transfer", epoch), []).unwrap();
+        }
         let ControlBody::Request(request) = control.into_body() else {
             panic!("client sent a message other than Request after Welcome");
         };
@@ -615,6 +815,9 @@ fn worker(scenario: &str, root: &Path) {
         let [WireQuery::ReadDate { text }] = questions.as_slice() else {
             panic!("expected one read-date question");
         };
+        if scenario == "stream-ceiling" {
+            assert!(text == "ordinary query after oversized control");
+        }
         let reply = ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
             WireResult::Value(format!("{}:{text}", id.get())),
         )]));
@@ -624,6 +827,15 @@ fn worker(scenario: &str, root: &Path) {
         if id.get() == 1 && (first || scenario == "exit-then-stall") {
             fs::write(epoch_marker(root, "request", epoch), []).unwrap();
             match scenario {
+                "stream-echo" => {
+                    write_transferred_reply(&mut output, root, epoch, id, reply);
+                    continue;
+                }
+                "stream-scope" | "stream-role" | "stream-chunk-kind" | "stream-ordinal"
+                | "stream-crc" | "stream-reply-stall" => {
+                    malformed_reply_transfer(&mut output, root, epoch, id, scenario);
+                    return;
+                }
                 "wrong-epoch" => {
                     send_control(
                         &mut output,
@@ -688,7 +900,138 @@ fn worker(scenario: &str, root: &Path) {
     }
 }
 
+fn read_transferred_request(
+    input: &mut impl Read,
+    epoch: Epoch,
+    request: RequestId,
+    metadata: ControlStream,
+) -> WireControl {
+    assert!(metadata.remaining_ms.is_some_and(|ms| ms > 0));
+    let mut transfer = ControlTransfer::new(epoch, request, metadata, TransferRole::Request)
+        .expect("client request announcement");
+    loop {
+        let chunk = read_frame(input).expect("complete client transfer");
+        if let Some(control) = transfer.push(&chunk).expect("valid request chunk") {
+            return control;
+        }
+    }
+}
+
+fn respond_before_draining_request(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    root: &Path,
+    epoch: Epoch,
+    request: RequestId,
+    metadata: ControlStream,
+    response: ControlBody,
+) {
+    assert!(metadata.remaining_ms.is_some_and(|ms| ms > 0));
+    assert!(metadata.length > FrameKind::Control.payload_limit() as u64);
+    // The writer has begun a large chunk. Leave its body and all subsequent chunks unread
+    // until the harness observes the result, so the request cannot finish writing first.
+    let mut header = [0; FRAME_HEADER_LEN];
+    input
+        .read_exact(&mut header)
+        .expect("started request chunk");
+    let header = FrameHeader::decode(header).expect("valid request chunk header");
+    assert_eq!(header.kind(), FrameKind::BinaryChunk);
+    assert_eq!(header.payload_len(), FrameKind::BinaryChunk.payload_limit());
+    input
+        .read_exact(&mut [0])
+        .expect("request chunk body has begun");
+    fs::write(epoch_marker(root, "response-before-drain", epoch), []).unwrap();
+    send_control(output, epoch, Some(request), response);
+    wait_for_path(&epoch_marker(root, "release", epoch));
+}
+
+fn write_transferred_reply(
+    output: &mut impl Write,
+    root: &Path,
+    epoch: Epoch,
+    request: RequestId,
+    reply: ControlBody,
+) {
+    let control = WireControl::new(epoch, Some(request), reply).expect("controlled large reply");
+    let stream = StreamId::new(0xc2).unwrap();
+    let mut packet = ControlPacket::encode(&control, stream).expect("encode large reply");
+    assert_eq!(packet.stream_id(), Some(stream));
+    fs::write(epoch_marker(root, "sent-transfer", epoch), []).unwrap();
+    while let Some(frame) = packet.next_frame().expect("encode reply chunk") {
+        write_frame(output, &frame);
+    }
+}
+
+fn malformed_reply_transfer(
+    output: &mut impl Write,
+    root: &Path,
+    epoch: Epoch,
+    request: RequestId,
+    scenario: &str,
+) {
+    let stream = StreamId::new(0xc2).unwrap();
+    let announced_request = if scenario == "stream-scope" {
+        RequestId::new(request.get() + 1).unwrap()
+    } else {
+        request
+    };
+    let metadata = ControlStream {
+        stream,
+        length: FrameKind::Control.payload_limit() as u64 + 1,
+        remaining_ms: (scenario == "stream-role").then_some(1_000),
+    };
+    send_control(
+        output,
+        epoch,
+        Some(announced_request),
+        ControlBody::Transfer(metadata),
+    );
+    if scenario == "stream-chunk-kind" {
+        let reply = ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+            WireResult::Value("body stays unread".to_owned()),
+        )]));
+        let frame = WireControl::new(epoch, Some(request), reply)
+            .unwrap()
+            .encode()
+            .unwrap();
+        assert_eq!(frame.header().kind(), FrameKind::Control);
+        assert!(frame.header().payload_len() > 0);
+        output.write_all(&frame.header().encode()).unwrap();
+        output.flush().unwrap();
+    }
+    if matches!(
+        scenario,
+        "stream-ordinal" | "stream-crc" | "stream-reply-stall"
+    ) {
+        let ordinal = u32::from(scenario == "stream-ordinal");
+        let address = ChunkAddress::new(epoch, request, stream, ordinal);
+        let reference = WireChunk::encode(address, b"x").unwrap();
+        let prefix_len = reference.payload().len() - 1;
+        let bytes = vec![b'x'; FrameKind::BinaryChunk.payload_limit() - prefix_len];
+        let chunk = WireChunk::encode(address, &bytes).unwrap();
+        if scenario == "stream-crc" {
+            let mut damaged = chunk.payload().to_vec();
+            *damaged.last_mut().unwrap() ^= 1;
+            output.write_all(&chunk.header().encode()).unwrap();
+            output.write_all(&damaged).unwrap();
+            output.flush().unwrap();
+        } else {
+            write_frame(output, &chunk);
+        }
+        if scenario == "stream-reply-stall" {
+            fs::write(epoch_marker(root, "first-reply-chunk", epoch), []).unwrap();
+        }
+    }
+    // The peer must diagnose invalid metadata without waiting for chunks or EOF.
+    wait_for_path(&epoch_marker(root, "release", epoch));
+}
+
 fn read_control(input: &mut impl Read) -> Option<WireControl> {
+    let frame = read_frame(input)?;
+    Some(WireControl::decode(&frame).expect("valid client control frame"))
+}
+
+fn read_frame(input: &mut impl Read) -> Option<WireFrame> {
     let mut bytes = [0; FRAME_HEADER_LEN];
     if input.read(&mut bytes[..1]).expect("read frame prefix") == 0 {
         return None;
@@ -699,8 +1042,7 @@ fn read_control(input: &mut impl Read) -> Option<WireControl> {
     let header = FrameHeader::decode(bytes).expect("valid client frame header");
     let mut payload = vec![0; header.payload_len()];
     input.read_exact(&mut payload).expect("read frame payload");
-    let frame = header.finish(payload).expect("complete client frame");
-    Some(WireControl::decode(&frame).expect("valid client control frame"))
+    Some(header.finish(payload).expect("complete client frame"))
 }
 
 fn send_control(

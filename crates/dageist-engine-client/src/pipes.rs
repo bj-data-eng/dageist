@@ -5,8 +5,9 @@ use std::time::Duration;
 
 use dageist_engine_contract::TimeZonePolicy;
 use dageist_engine_contract::wire::{
-    ControlBody, Epoch, FRAME_HEADER_LEN, FrameHeader, RequestId, WireControl, WireFrame,
-    WireOperation, WireRequest,
+    ChunkError, ControlBody, ControlError, ControlPacket, ControlTransfer, Epoch, FRAME_HEADER_LEN,
+    FrameHeader, FrameKind, RequestId, StreamId, TransferError, TransferRole, WireControl,
+    WireFrame, WireOperation, WireRequest,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command};
@@ -31,12 +32,31 @@ const TIME_ZONE_ENV: &str = "POLARS_IGNORE_TIMEZONE_PARSE_ERROR";
 
 pub(crate) struct Pipes {
     child: Child,
-    stdout: mpsc::Receiver<Result<WireFrame, WorkerFailure>>,
+    stdout: mpsc::Receiver<Result<WireControl, WorkerFailure>>,
+    expected_reply: ReplyExpectation,
     stdin: mpsc::Sender<Write>,
     stderr_tail: Arc<Mutex<VecDeque<u8>>>,
     reader: JoinHandle<()>,
     writer: JoinHandle<()>,
     stderr: Option<JoinHandle<()>>,
+}
+
+struct ExpectedReply {
+    epoch: Epoch,
+    id: RequestId,
+    state: Arc<CallState>,
+}
+
+type ReplyExpectation = Arc<Mutex<Option<ExpectedReply>>>;
+
+pub(crate) struct ReplyReservation(ReplyExpectation);
+
+impl Drop for ReplyReservation {
+    fn drop(&mut self) {
+        if let Ok(mut expected) = self.0.lock() {
+            expected.take();
+        }
+    }
 }
 
 pub(crate) enum Outgoing {
@@ -49,9 +69,29 @@ pub(crate) enum Outgoing {
     },
 }
 
+type WriteOutcome = Result<Option<Box<WireOperation>>, Failure>;
+
 struct Write {
     outgoing: Outgoing,
-    completion: oneshot::Sender<Result<Option<Box<WireOperation>>, Failure>>,
+    completion: oneshot::Sender<WriteOutcome>,
+}
+
+pub(crate) struct WorkerWriter(mpsc::Sender<Write>);
+
+impl WorkerWriter {
+    pub(crate) async fn send(self, outgoing: Outgoing) -> WriteOutcome {
+        let (completion, written) = oneshot::channel();
+        self.0
+            .send(Write {
+                outgoing,
+                completion,
+            })
+            .await
+            .map_err(|_| WorkerFailure::Unexpected("active worker writer"))?;
+        written
+            .await
+            .map_err(|_| WorkerFailure::Unexpected("worker write completion"))?
+    }
 }
 
 impl Pipes {
@@ -99,39 +139,47 @@ impl Pipes {
             .take()
             .ok_or(WorkerFailure::Unexpected("piped worker diagnostics"))?;
         let (write, write_requests) = mpsc::channel(1);
-        let (frames, read) = mpsc::channel(1);
+        let (controls, read) = mpsc::channel(1);
+        let expected_reply = Arc::new(Mutex::new(None));
         let stderr_tail = Arc::new(Mutex::new(VecDeque::with_capacity(STDERR_CAP)));
         Ok(Self {
             child,
             stdout: read,
             stdin: write,
-            reader: tokio::spawn(read_frames(stdout, frames)),
+            reader: tokio::spawn(read_controls(stdout, controls, Arc::clone(&expected_reply))),
+            expected_reply,
             writer: tokio::spawn(write_frames(stdin, write_requests)),
             stderr: Some(tokio::spawn(drain_stderr(stderr, Arc::clone(&stderr_tail)))),
             stderr_tail,
         })
     }
 
-    pub(crate) async fn send(
+    pub(crate) fn writer(&self) -> WorkerWriter {
+        WorkerWriter(self.stdin.clone())
+    }
+
+    pub(crate) fn expect_reply(
         &self,
-        outgoing: Outgoing,
-    ) -> Result<Option<Box<WireOperation>>, Failure> {
-        let (completion, written) = oneshot::channel();
-        self.stdin
-            .send(Write {
-                outgoing,
-                completion,
-            })
-            .await
-            .map_err(|_| WorkerFailure::Unexpected("active worker writer"))?;
-        written
-            .await
-            .map_err(|_| WorkerFailure::Unexpected("worker write completion"))?
+        epoch: Epoch,
+        id: RequestId,
+        state: Arc<CallState>,
+    ) -> Result<ReplyReservation, WorkerFailure> {
+        let mut expected = self
+            .expected_reply
+            .lock()
+            .map_err(|_| WorkerFailure::Unexpected("worker reply reservation lock"))?;
+        if expected.is_some() {
+            return Err(WorkerFailure::Unexpected(
+                "one active worker reply reservation",
+            ));
+        }
+        *expected = Some(ExpectedReply { epoch, id, state });
+        Ok(ReplyReservation(Arc::clone(&self.expected_reply)))
     }
 
     pub(crate) async fn receive(&mut self) -> Result<WireControl, WorkerFailure> {
         match self.stdout.recv().await {
-            Some(frame) => WireControl::decode(&frame?).map_err(WorkerFailure::Control),
+            Some(frame) => frame,
             None => {
                 let deadline = tokio::time::Instant::now() + EXIT_DIAGNOSTIC_BUDGET;
                 let status = match tokio::time::timeout_at(deadline, self.child.wait()).await {
@@ -185,26 +233,68 @@ async fn finish_diagnostics(task: &mut Option<JoinHandle<()>>, deadline: tokio::
     *task = None;
 }
 
-async fn read_frames(
+async fn read_controls(
     mut input: ChildStdout,
-    output: mpsc::Sender<Result<WireFrame, WorkerFailure>>,
+    output: mpsc::Sender<Result<WireControl, WorkerFailure>>,
+    expected_reply: ReplyExpectation,
 ) {
     loop {
-        let frame = match read_frame(&mut input).await {
-            Ok(Some(frame)) => Ok(frame),
+        let control = match read_control(&mut input, &expected_reply).await {
+            Ok(Some(control)) => control,
             Ok(None) => break,
             Err(error) => {
                 let _ = output.send(Err(error)).await;
                 break;
             }
         };
-        if output.send(frame).await.is_err() {
+        if output.send(Ok(control)).await.is_err() {
             break;
         }
     }
 }
 
-async fn read_frame(input: &mut ChildStdout) -> Result<Option<WireFrame>, WorkerFailure> {
+async fn read_control(
+    input: &mut ChildStdout,
+    expected_reply: &ReplyExpectation,
+) -> Result<Option<WireControl>, WorkerFailure> {
+    let Some(frame) = read_frame(input, FrameKind::Control).await? else {
+        return Ok(None);
+    };
+    let control = WireControl::decode(&frame).map_err(WorkerFailure::Control)?;
+    let expected = if let Some(id) = control.request_id() {
+        expected_reply
+            .lock()
+            .map_err(|_| WorkerFailure::Unexpected("worker reply reservation lock"))?
+            .take_if(|expected| expected.epoch == control.epoch() && expected.id == id)
+    } else {
+        None
+    };
+    let ControlBody::Transfer(metadata) = control.body() else {
+        return Ok(Some(control));
+    };
+    let Some(expected) = expected.filter(|expected| expected.state.may_have_written()) else {
+        return Err(WorkerFailure::Unexpected(
+            "a transfer for the active worker request",
+        ));
+    };
+    let mut transfer =
+        ControlTransfer::new(expected.epoch, expected.id, *metadata, TransferRole::Reply)
+            .map_err(WorkerFailure::Transfer)?;
+    loop {
+        let Some(frame) = read_frame(input, FrameKind::BinaryChunk).await? else {
+            transfer.finish().map_err(WorkerFailure::Transfer)?;
+            return Ok(None);
+        };
+        if let Some(control) = transfer.push(&frame).map_err(WorkerFailure::Transfer)? {
+            return Ok(Some(control));
+        }
+    }
+}
+
+async fn read_frame(
+    input: &mut ChildStdout,
+    expected: FrameKind,
+) -> Result<Option<WireFrame>, WorkerFailure> {
     let mut header = [0_u8; FRAME_HEADER_LEN];
     if input
         .read(&mut header[..1])
@@ -219,6 +309,14 @@ async fn read_frame(input: &mut ChildStdout) -> Result<Option<WireFrame>, Worker
         .await
         .map_err(|error| WorkerFailure::Io("read worker frame header", error))?;
     let header = FrameHeader::decode(header).map_err(WorkerFailure::Frame)?;
+    if header.kind() != expected {
+        return Err(match expected {
+            FrameKind::Control => WorkerFailure::Control(ControlError::WrongKind),
+            FrameKind::BinaryChunk => {
+                WorkerFailure::Transfer(TransferError::Chunk(ChunkError::WrongKind))
+            }
+        });
+    }
     let mut payload = vec![0; header.payload_len()];
     input
         .read_exact(&mut payload)
@@ -246,8 +344,8 @@ async fn write_frame(
     output: &mut ChildStdin,
     outgoing: Outgoing,
 ) -> Result<Option<Box<WireOperation>>, Failure> {
-    let (control, state) = match outgoing {
-        Outgoing::Hello(control) => (control, None),
+    let (control, state, stream) = match outgoing {
+        Outgoing::Hello(control) => (control, None, StreamId::new(1)),
         Outgoing::Question {
             epoch,
             id,
@@ -267,25 +365,32 @@ async fn write_frame(
                 }),
             )
             .map_err(WorkerFailure::Control)?;
-            (control, Some(state))
+            (control, Some(state), StreamId::new(id.get()))
         }
     };
-    let frame = match &state {
-        Some(state) => control.encode_request_with_budget(|| state.remaining_ms()),
-        None => control.encode(),
+    let stream = stream.ok_or(WorkerFailure::IdentityExhausted)?;
+    let mut packet = match &state {
+        Some(state) => ControlPacket::encode_request(&control, stream, || state.remaining_ms()),
+        None => ControlPacket::encode(&control, stream),
     }
-    .map_err(WorkerFailure::Control)?;
+    .map_err(WorkerFailure::Encode)?;
     if let Some(state) = state {
-        state.claim()?;
+        state.claim(packet.stream_id())?;
     }
-    let write = async {
-        output.write_all(&frame.header().encode()).await?;
-        output.write_all(frame.payload()).await?;
-        output.flush().await
-    };
-    write
-        .await
-        .map_err(|error| WorkerFailure::Io("write worker frame", error))?;
+    while let Some(frame) = packet.next_frame().map_err(WorkerFailure::Encode)? {
+        output
+            .write_all(&frame.header().encode())
+            .await
+            .map_err(|error| WorkerFailure::Io("write worker frame header", error))?;
+        output
+            .write_all(frame.payload())
+            .await
+            .map_err(|error| WorkerFailure::Io("write worker frame payload", error))?;
+        output
+            .flush()
+            .await
+            .map_err(|error| WorkerFailure::Io("flush worker frame", error))?;
+    }
     Ok(match control.into_body() {
         ControlBody::Request(request) => Some(Box::new(request.operation)),
         _ => None,
@@ -302,5 +407,60 @@ async fn drain_stderr(mut stderr: ChildStderr, tail: Arc<Mutex<VecDeque<u8>>>) {
         let overflow = (tail.len() + read).saturating_sub(STDERR_CAP);
         tail.drain(..overflow);
         tail.extend(&buffer[..read]);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::future::poll_fn;
+    use std::task::Poll;
+
+    use dageist_engine_contract::wire::{CompatibilityDigest, Hello, PROTOCOL_VERSION};
+
+    use super::*;
+
+    #[tokio::test]
+    async fn writer_waits_for_an_occupied_command_slot() {
+        let hello = || {
+            Outgoing::Hello(
+                WireControl::new(
+                    Epoch::new(1).unwrap(),
+                    None,
+                    ControlBody::Hello(Hello {
+                        version: PROTOCOL_VERSION,
+                        compatibility: CompatibilityDigest::from_bytes([0; 32]),
+                        time_zone_policy: TimeZonePolicy::Validate,
+                    }),
+                )
+                .unwrap(),
+            )
+        };
+        let (mailbox, mut commands) = mpsc::channel(1);
+        let (completion, abandoned) = oneshot::channel();
+        mailbox
+            .send(Write {
+                outgoing: hello(),
+                completion,
+            })
+            .await
+            .ok()
+            .unwrap();
+        drop(abandoned);
+
+        let next = WorkerWriter(mailbox).send(hello());
+        tokio::pin!(next);
+        poll_fn(|context| {
+            assert!(next.as_mut().poll(context).is_pending());
+            Poll::Ready(())
+        })
+        .await;
+
+        drop(commands.recv().await.unwrap());
+        let release = async {
+            let command = commands.recv().await.unwrap();
+            assert!(command.completion.send(Ok(None)).is_ok());
+        };
+        let (written, ()) = tokio::join!(next, release);
+        assert!(written.unwrap().is_none());
     }
 }

@@ -10,7 +10,7 @@ use dageist_engine_contract::polars::{
     DurationUse, MomentDtype, PolarsQuestions, QueryError, RangeBound, RangeCount, RangeError,
     RangeRequest,
 };
-use dageist_engine_contract::wire::{Capability, PROTOCOL_VERSION};
+use dageist_engine_contract::wire::{Capability, FrameKind, PROTOCOL_VERSION};
 use dageist_engine_contract::{
     DocumentDtype, Dtype, LiteralValue, RequestContext, Scalar, ScalarValue, TimeUnit,
     TimeZonePolicy,
@@ -79,6 +79,20 @@ fn native_worker_negotiates_and_matches_all_seven_questions() {
         .expect("domain rejections and unsent interruptions leave the worker available");
     assert_eq!(still_ready.epoch, ready.epoch);
     assert_eq!(still_ready.welcome.build, ready.welcome.build);
+
+    let stream_request = RequestContext::new(Some(Instant::now() + Duration::from_secs(30)));
+    streamed_literal(&in_process, &worker, &stream_request);
+    agrees(
+        "small question after streaming",
+        in_process.read_date(&stream_request, "29.02.2024"),
+        worker.read_date(&stream_request, "29.02.2024"),
+        "2024-02-29".to_owned(),
+    );
+    let after_stream = worker
+        .readiness(&stream_request)
+        .expect("the worker is still available after streaming");
+    assert_eq!(after_stream.epoch, still_ready.epoch);
+
     worker
         .shutdown()
         .expect("close the pipes and reap the worker");
@@ -168,6 +182,47 @@ fn literals(local: &dyn PolarsQuestions, worker: &dyn PolarsQuestions, request: 
         "narrow integer cast",
         local.typed_literal(request, &too_wide, &target),
         worker.typed_literal(request, &too_wide, &target),
+    );
+}
+
+fn streamed_literal(
+    local: &dyn PolarsQuestions,
+    worker: &dyn PolarsQuestions,
+    request: &RequestContext,
+) {
+    const MIB: usize = 1024 * 1024;
+    let markers = b"abcdefghi";
+    let mut bytes = vec![0; MIB * markers.len()];
+    for (&marker, chunk) in markers.iter().zip(bytes.as_chunks_mut::<MIB>().0) {
+        chunk.fill(marker);
+    }
+    let text = String::from_utf8(bytes).expect("the stream fixture is ASCII");
+    // Both wire string values carry the full text in JSON. The ASCII contents alone exceed
+    // the ordinary control-frame limit, even before adding the request or reply fields.
+    let control_limit = FrameKind::Control.payload_limit();
+    assert!(text.len() > control_limit);
+
+    let literal = LiteralValue::String(text);
+    let target = DocumentDtype::new(Dtype::String).expect("an authored string dtype");
+    let expected = local
+        .typed_literal(request, &literal, &target)
+        .expect("Polars casts the large string in process");
+    let streamed = worker
+        .typed_literal(request, &literal, &target)
+        .expect("Polars casts the large string over the worker connection");
+
+    let LiteralValue::String(authored) = literal else {
+        unreachable!("the authored fixture is a string");
+    };
+    let ScalarValue::String(answer) = expected.value() else {
+        panic!("Polars must return a string");
+    };
+    assert_eq!(expected.dtype(), &Dtype::String);
+    assert!(answer.len() > control_limit);
+    assert!(answer == &authored, "the cast changed the authored string");
+    assert!(
+        streamed == expected,
+        "the worker returned a different typed string"
     );
 }
 

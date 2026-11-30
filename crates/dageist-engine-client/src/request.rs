@@ -1,9 +1,9 @@
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
 use std::time::{Duration, Instant};
 
-use dageist_engine_contract::wire::WireQuery;
+use dageist_engine_contract::wire::{StreamId, WireQuery};
 use dageist_engine_contract::{EngineError, RequestContext};
 use tokio::sync::{Notify, OwnedSemaphorePermit};
 
@@ -38,6 +38,7 @@ pub(crate) struct Command {
 pub(crate) struct CallState {
     deadline: Instant,
     phase: AtomicU8,
+    sent_stream: AtomicU64,
     wake: Notify,
 }
 
@@ -46,6 +47,7 @@ impl CallState {
         Self {
             deadline,
             phase: AtomicU8::new(0),
+            sent_stream: AtomicU64::new(0),
             wake: Notify::new(),
         }
     }
@@ -70,7 +72,7 @@ impl CallState {
         self.phase.load(Ordering::Acquire) & SENDING != 0
     }
 
-    pub(crate) fn claim(&self) -> Result<(), Failure> {
+    pub(crate) fn claim(&self, stream: Option<StreamId>) -> Result<(), Failure> {
         if self.remaining_ms() == 0 {
             self.stop(EXPIRED);
         }
@@ -80,7 +82,14 @@ impl CallState {
                 self.failure()
                     .unwrap_or_else(|| WorkerFailure::Unexpected("unsent engine call").into())
             })?;
+        if let Some(stream) = stream {
+            self.sent_stream.store(stream.get(), Ordering::Release);
+        }
         Ok(())
+    }
+
+    pub(crate) fn sent_stream(&self) -> Option<StreamId> {
+        StreamId::new(self.sent_stream.load(Ordering::Acquire))
     }
 
     pub(crate) fn remaining_ms(&self) -> u64 {

@@ -21,6 +21,7 @@ const WIRE: &[(&str, &[u8])] = &[
     ("wire/queries.rs", include_bytes!("queries.rs")),
     ("wire/results.rs", include_bytes!("results.rs")),
     ("wire/scalars.rs", include_bytes!("scalars.rs")),
+    ("wire/transfers.rs", include_bytes!("transfers.rs")),
 ];
 
 const CONTRACT: &[(&str, &[u8])] = &[
