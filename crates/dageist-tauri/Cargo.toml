@@ -17,6 +17,7 @@ workspace = true
 
 [dependencies]
 dageist-catalog = { path = "../dageist-catalog", version = "=0.1.0" }
+dageist-engine-client = { path = "../dageist-engine-client", version = "=0.1.0" }
 dageist-engine-contract = { path = "../dageist-engine-contract", version = "=0.1.0" }
 dageist = { path = "../..", version = "=0.1.0" }
 dageist-editor = { path = "../dageist-editor", version = "=0.1.0" }

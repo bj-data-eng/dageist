@@ -6,9 +6,7 @@
 //!
 //! The one binary runs a job chosen on its command line: the application, or the
 //! `bridge` subcommand that serves the same commands to a browser without a window.
-//! Either job runs Polars, so `main` sets Polars up before it starts the job and holds
-//! the engine's [`PolarsSession`] until the job ends, which flushes Polars' spill-file
-//! cleaner as the Python Polars release does when its process exits.
+//! Both jobs open the sample workspace through the same supervised engine worker.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -34,6 +32,7 @@ mod sample_table;
 mod sample_workspace;
 #[cfg(test)]
 mod snapshot;
+mod startup;
 #[cfg(test)]
 mod test_support;
 mod windows;
@@ -41,13 +40,10 @@ mod windows;
 use std::process::ExitCode;
 use std::time::SystemTime;
 
-use dageist_polars::PolarsSession;
-
 /// Opens the application window and runs until it is closed, and returns the code the
 /// application asked to exit with.
 ///
-/// The application is run so that it returns, and does not call `std::process::exit` as
-/// `Builder::run` does: the caller's [`PolarsSession`] is dropped only when this returns.
+/// Returning from the application lets the window's managed workspace and engine shut down.
 fn open_application(context: tauri::Context, workspace: graph::Workspace) -> i32 {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -102,18 +98,38 @@ fn main() -> ExitCode {
     // bridge reads the application's identifier from it to find the application's cache, and
     // both find the application's data folder, where the sample workspace is kept, from it.
     let context = tauri::generate_context!();
-    // Held until the job ends, whichever way `main` returns or a panic unwinds out of it.
-    let _polars = PolarsSession::start();
     // The application opens on the sample workspace in its data folder, which the window and
     // the bridge share, as they share its cache.
     let Some(data) = folders::application_data(&context.config().identifier) else {
         eprintln!("dageist: the platform's folder for applications' data is not known");
         return ExitCode::FAILURE;
     };
+    let Some(cache) = folders::application_cache(&context.config().identifier) else {
+        eprintln!("dageist: the platform's folder for applications' caches is not known");
+        return ExitCode::FAILURE;
+    };
+    let launch = match startup::stock_launch(&cache) {
+        Ok(launch) => launch,
+        Err(error) => {
+            eprintln!("dageist: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let executable = launch.executable.clone();
+    let worker = match startup::start_worker(launch) {
+        Ok(worker) => worker,
+        Err(error) => {
+            eprintln!(
+                "dageist: the engine worker at {} cannot be started: {error}",
+                executable.display()
+            );
+            return ExitCode::FAILURE;
+        }
+    };
     let workspace = match graph::Workspace::sample(
         &data,
         document::first_revision(SystemTime::now()),
-        std::sync::Arc::new(dageist_polars::InProcessEngine::new()),
+        worker,
     ) {
         Ok(workspace) => workspace,
         Err(error) => {

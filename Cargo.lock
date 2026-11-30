@@ -1144,6 +1144,7 @@ dependencies = [
  "dageist",
  "dageist-catalog",
  "dageist-editor",
+ "dageist-engine-client",
  "dageist-engine-contract",
  "dageist-fuzz",
  "dageist-graph",
