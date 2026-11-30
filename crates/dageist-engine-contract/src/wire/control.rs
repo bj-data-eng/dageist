@@ -81,7 +81,7 @@ pub enum Capability {
     Documents,
     /// Frame metadata, working rows, previews and connected inputs.
     Frames,
-    /// Keyed windows, stored Parquet opens, metadata and Arrow blocks.
+    /// Sample generation, keyed windows, stored Parquet opens, metadata and Arrow blocks.
     Tables,
 }
 

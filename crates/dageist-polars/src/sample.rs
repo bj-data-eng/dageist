@@ -5,13 +5,16 @@
 //! same on every run. Each key (`document_id`) owns between two and eight step rows
 //! with rising timestamps.
 
-use std::fs::{self, File};
+use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use polars::prelude::*;
 
-use dageist_engine_contract::{EngineError, SampleSpec};
+use dageist_engine_contract::polars::QueryError;
+use dageist_engine_contract::{EngineError, OperationResult, RequestContext, SampleSpec};
 
 /// The most step rows one key can have.
 const SLOTS_PER_KEY: i64 = 8;
@@ -189,18 +192,68 @@ fn file_name(index: usize) -> String {
     format!("documents-{index:04}.parquet")
 }
 
-/// Returns the folder beside `directory` that a table is written into
-/// before it is moved into place.
-fn staging_directory(directory: &Path) -> Result<PathBuf, EngineError> {
+fn sample_siblings(directory: &Path) -> Result<(PathBuf, PathBuf), EngineError> {
     let name = directory.file_name().ok_or_else(|| {
         EngineError::request(
             "generating sample documents",
             "the sample directory has no name",
         )
     })?;
-    let mut staging = name.to_os_string();
-    staging.push(".partial");
-    Ok(directory.with_file_name(staging))
+    let sibling = |suffix: &str| {
+        let mut sibling = name.to_os_string();
+        sibling.push(suffix);
+        directory.with_file_name(sibling)
+    };
+    Ok((sibling(".partial"), sibling(".lock")))
+}
+
+fn acquire_generation_lock(request: &RequestContext, path: &Path) -> OperationResult<File> {
+    const POLL_INTERVAL: Duration = Duration::from_millis(20);
+
+    let open_error =
+        |source| QueryError::Rejected(EngineError::io("opening the sample lock", source));
+    let non_file = || {
+        open_error(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "the sample lock must be a regular file",
+        ))
+    };
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if !metadata.is_file() => return Err(non_file()),
+        Ok(_) => {}
+        Err(source) if source.kind() == io::ErrorKind::NotFound => {}
+        Err(source) => return Err(open_error(source)),
+    }
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)
+        .map_err(open_error)?;
+    if !file.metadata().map_err(open_error)?.is_file() {
+        return Err(non_file());
+    }
+    loop {
+        request.check()?;
+        match file.try_lock() {
+            Ok(()) => return Ok(file),
+            Err(TryLockError::WouldBlock) => {
+                #[cfg(test)]
+                tests::at(tests::Phase::LockContended, request);
+                let wait = request.deadline().map_or(POLL_INTERVAL, |deadline| {
+                    POLL_INTERVAL.min(deadline.saturating_duration_since(Instant::now()))
+                });
+                thread::sleep(wait);
+            }
+            Err(TryLockError::Error(source)) => {
+                return Err(QueryError::Rejected(EngineError::io(
+                    "acquiring the sample lock",
+                    source,
+                )));
+            }
+        }
+    }
 }
 
 fn remove_directory(directory: &Path) -> Result<(), EngineError> {
@@ -227,20 +280,67 @@ pub fn documents_generated(directory: &Path) -> bool {
 /// The table is written beside `directory` and moved into place when it is
 /// complete, replacing whatever `directory` held. Removing what was there and
 /// moving the new table in are two steps, so replacing a table is not safe
-/// against a crash between them. Keys are never split across files. Two
-/// calls for the same directory must not run at the same time, in this
-/// process or another.
+/// against a crash between them. Keys are never split across files. Generators
+/// for the same directory serialize their writes using a persistent sibling lock file.
 ///
 /// # Errors
 ///
 /// Returns an error when `directory` has no name, when a directory or file
 /// cannot be written, or when Polars cannot build or run the generating plan.
 pub fn generate_documents(directory: &Path, spec: SampleSpec) -> Result<Vec<PathBuf>, EngineError> {
+    generate_documents_for_request(&RequestContext::local(), directory, spec).map_err(|error| {
+        match error {
+            QueryError::Rejected(error) | QueryError::Engine(error) => error,
+        }
+    })
+}
+
+pub(crate) fn generate_documents_for_request(
+    request: &RequestContext,
+    directory: &Path,
+    spec: SampleSpec,
+) -> OperationResult<Vec<PathBuf>> {
+    request.check()?;
+    let result = generate_locked(request, directory, spec);
+    request.check()?;
+    result
+}
+
+fn generate_locked(
+    request: &RequestContext,
+    directory: &Path,
+    spec: SampleSpec,
+) -> OperationResult<Vec<PathBuf>> {
+    let (staging, lock) = sample_siblings(directory).map_err(QueryError::Rejected)?;
+    if let Some(parent) = directory
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+    {
+        create_directory(parent).map_err(QueryError::Rejected)?;
+    }
+    let _lock = acquire_generation_lock(request, &lock)?;
+    request.check()?;
+    remove_directory(&staging).map_err(QueryError::Rejected)?;
+    create_directory(&staging).map_err(QueryError::Rejected)?;
+    #[cfg(test)]
+    tests::at(tests::Phase::StagingCreated, request);
+
     crate::startup::ensure();
-    let staging = staging_directory(directory)?;
-    remove_directory(&staging)?;
-    fs::create_dir_all(&staging)
-        .map_err(|source| EngineError::io("creating the sample directory", source))?;
+    let names = write_staged_documents(&staging, spec).map_err(QueryError::Rejected)?;
+    request.check()?;
+    remove_directory(directory).map_err(QueryError::Rejected)?;
+    fs::rename(staging, directory).map_err(|source| {
+        QueryError::Rejected(EngineError::io("moving the sample into place", source))
+    })?;
+    Ok(names.iter().map(|name| directory.join(name)).collect())
+}
+
+fn create_directory(directory: &Path) -> Result<(), EngineError> {
+    fs::create_dir_all(directory)
+        .map_err(|source| EngineError::io("creating the sample directory", source))
+}
+
+fn write_staged_documents(staging: &Path, spec: SampleSpec) -> Result<Vec<String>, EngineError> {
     let mut names = Vec::new();
     let mut first_key = 0i64;
     let total_keys = i64::from(spec.keys);
@@ -258,8 +358,227 @@ pub fn generate_documents(directory: &Path, spec: SampleSpec) -> Result<Vec<Path
         names.push(name);
         first_key += key_count;
     }
-    remove_directory(directory)?;
-    fs::rename(&staging, directory)
-        .map_err(|source| EngineError::io("moving the sample into place", source))?;
-    Ok(names.iter().map(|name| directory.join(name)).collect())
+    Ok(names)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::io::{BufRead, BufReader};
+    use std::process::{Child, Command, Stdio};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::mpsc;
+
+    use super::*;
+
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    pub(super) enum Phase {
+        LockContended,
+        StagingCreated,
+    }
+
+    type Hook = (Phase, fn(&RequestContext));
+
+    thread_local! {
+        static HOOK: Cell<Option<Hook>> = const { Cell::new(None) };
+    }
+
+    pub(super) fn at(phase: Phase, request: &RequestContext) {
+        if let Some((_, run)) = HOOK.get().filter(|(wanted, _)| *wanted == phase) {
+            HOOK.set(None);
+            run(request);
+        }
+    }
+
+    struct TestRoot(PathBuf);
+
+    impl TestRoot {
+        fn new() -> Self {
+            static NEXT: AtomicUsize = AtomicUsize::new(0);
+            let root = std::env::temp_dir().join(format!(
+                "dageist-sample-lock-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed),
+            ));
+            fs::create_dir(&root).expect("an owned temporary root");
+            Self(root)
+        }
+    }
+
+    impl Drop for TestRoot {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn spec(keys: u32) -> SampleSpec {
+        SampleSpec {
+            keys,
+            filler_columns: 0,
+        }
+    }
+
+    #[test]
+    fn sibling_names_preserve_a_relative_final_component() {
+        assert_eq!(
+            sample_siblings(Path::new("cache.parquet")).unwrap(),
+            (
+                PathBuf::from("cache.parquet.partial"),
+                PathBuf::from("cache.parquet.lock")
+            ),
+        );
+        assert!(sample_siblings(Path::new(".")).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn sibling_names_preserve_native_bytes() {
+        use std::ffi::OsStr;
+        use std::os::unix::ffi::OsStrExt;
+
+        let directory = Path::new(OsStr::from_bytes(b"cache-\xff"));
+        let (staging, lock) = sample_siblings(directory).unwrap();
+        assert_eq!(staging.as_os_str().as_bytes(), b"cache-\xff.partial");
+        assert_eq!(lock.as_os_str().as_bytes(), b"cache-\xff.lock");
+    }
+
+    #[test]
+    fn busy_sample_writer_observes_stop_without_touching_either_tree() {
+        let root = TestRoot::new();
+        let directory = root.0.join("cache");
+        let ready = generate_documents(&directory, spec(1)).unwrap();
+        let published = fs::read(&ready[0]).unwrap();
+        let stage = root.0.join("cache.partial");
+        fs::create_dir(&stage).unwrap();
+        let staged = stage.join("in-progress");
+        fs::write(&staged, b"untouched staging").unwrap();
+        let lock_path = root.0.join("cache.lock");
+        fs::write(&lock_path, b"persistent lock contents").unwrap();
+        let lease = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&lock_path)
+            .unwrap();
+        lease.lock().unwrap();
+
+        let cancelled = RequestContext::local();
+        HOOK.set(Some((Phase::LockContended, RequestContext::cancel)));
+        assert!(matches!(
+            generate_documents_for_request(&cancelled, &directory, spec(0)),
+            Err(QueryError::Engine(error)) if error.is_cancelled()
+        ));
+        assert!(HOOK.get().is_none(), "the attempt reached the held lock");
+
+        let deadline = RequestContext::new(Some(Instant::now() + Duration::from_millis(100)));
+        assert!(matches!(
+            generate_documents_for_request(&deadline, &directory, spec(0)),
+            Err(QueryError::Engine(error)) if error.is_deadline_exceeded()
+        ));
+        assert_eq!(fs::read(ready[0].as_path()).unwrap(), published);
+        assert_eq!(fs::read(staged).unwrap(), b"untouched staging");
+        assert_eq!(fs::read(lock_path).unwrap(), b"persistent lock contents");
+    }
+
+    #[test]
+    fn cancellation_before_publication_preserves_the_previous_sample() {
+        let root = TestRoot::new();
+        let directory = root.0.join("cache");
+        let ready = generate_documents(&directory, spec(1)).unwrap();
+        let published = fs::read(&ready[0]).unwrap();
+        let request = RequestContext::local();
+        HOOK.set(Some((Phase::StagingCreated, RequestContext::cancel)));
+        assert!(matches!(
+            generate_documents_for_request(&request, &directory, spec(0)),
+            Err(QueryError::Engine(error)) if error.is_cancelled()
+        ));
+        assert!(root.0.join("cache.partial").is_dir());
+        assert_eq!(fs::read(ready[0].as_path()).unwrap(), published);
+
+        assert!(generate_documents(&directory, spec(0)).unwrap().is_empty());
+        assert!(directory.is_dir());
+        assert!(!documents_generated(&directory));
+        assert!(!root.0.join("cache.partial").exists());
+    }
+
+    struct StagedWriter(Child);
+
+    impl Drop for StagedWriter {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    #[test]
+    fn exited_writer_releases_its_lock_and_the_next_writer_recovers_its_stage() {
+        const TEST: &str =
+            "sample::tests::exited_writer_releases_its_lock_and_the_next_writer_recovers_its_stage";
+        const CHILD_DESTINATION: &str = "DAGEIST_TEST_SAMPLE_CHILD_DESTINATION";
+        const STAGED: &str = "sample writer owns its unready stage";
+        if let Some(directory) = std::env::var_os(CHILD_DESTINATION) {
+            HOOK.set(Some((Phase::StagingCreated, |_| {
+                println!("\n{STAGED}");
+                loop {
+                    thread::park();
+                }
+            })));
+            generate_documents(Path::new(&directory), spec(1)).unwrap();
+            panic!("test writer returned from its staging barrier");
+        }
+
+        let root = TestRoot::new();
+        let directory = root.0.join("cache");
+        let stage = root.0.join("cache.partial");
+        let lock = root.0.join("cache.lock");
+        let neighboring_stage = root.0.join("unrelated.partial");
+        fs::create_dir(&neighboring_stage).unwrap();
+        let neighbor = neighboring_stage.join("in-progress");
+        fs::write(&neighbor, b"different writer").unwrap();
+        let mut child = StagedWriter(
+            Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", TEST, "--nocapture"])
+                .env(CHILD_DESTINATION, &directory)
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .spawn()
+                .expect("a test-owned staging writer"),
+        );
+        let stdout = child.0.stdout.take().unwrap();
+        let (started, reached_stage) = mpsc::sync_channel(1);
+        let reader = thread::spawn(move || {
+            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                if line == STAGED {
+                    let _ = started.send(());
+                    return;
+                }
+            }
+        });
+        reached_stage
+            .recv_timeout(Duration::from_secs(10))
+            .expect("the real staging creation was reached");
+        reader.join().unwrap();
+        assert!(stage.is_dir());
+        assert!(!documents_generated(&stage));
+        assert!(!directory.exists());
+        let leftover = stage.join("interrupted");
+        fs::write(&leftover, b"stale staging").unwrap();
+        let lease = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&lock)
+            .unwrap();
+        assert!(matches!(lease.try_lock(), Err(TryLockError::WouldBlock)));
+
+        child.0.kill().expect("stop the owned staged writer");
+        assert!(!child.0.wait().expect("the staged writer exited").success());
+        lease.try_lock().expect("the same file is now unlocked");
+        lease.unlock().unwrap();
+        let ready = generate_documents(&directory, spec(1)).expect("recover the real stale stage");
+        assert_eq!(ready, [directory.join(file_name(0))]);
+        assert!(documents_generated(&directory));
+        assert!(!stage.exists());
+        assert!(!directory.join("interrupted").exists());
+        assert_eq!(fs::read(neighbor).unwrap(), b"different writer");
+        assert!(lock.is_file());
+    }
 }

@@ -197,7 +197,8 @@ fn required_capability(operation: &WireOperation) -> Option<(Capability, WorkerF
         | WireOperation::DescribeInputs(_) => {
             Some((Capability::Frames, WorkerFailure::FramesUnavailable))
         }
-        WireOperation::LoadKeys { .. }
+        WireOperation::GenerateSample { .. }
+        | WireOperation::LoadKeys { .. }
         | WireOperation::OpenParquet { .. }
         | WireOperation::TableMetadata { .. }
         | WireOperation::Block { .. } => {

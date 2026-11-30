@@ -3986,6 +3986,13 @@ and reserves space as it receives validated bytes.
 A keyed window's explicit projection has a fixed width. Stored Parquet
 uses the output width that Polars reports for the projection.
 
+Direct and worker sample generation take the same exclusive sibling file
+lock for a destination. With the lock held, the writer clears its stale
+staging directory, builds the new sample and publishes the completed files.
+A request can give up waiting for the lock or stop before publication.
+An explicit generation replaces the destination. The caller coordinates
+when to replace a sample its readers can still reach.
+
 ### Measuring the boundary
 
 Use the same [edit driver](../crates/dageist-tauri/tests/measure_edits.py)

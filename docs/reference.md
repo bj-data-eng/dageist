@@ -9,6 +9,7 @@ lives in the adapter package.
 The worker also reads connected columns and parameters and describes input bindings.
 It opens keyed table windows and stored Parquet tables and reports their metadata.
 It streams Arrow blocks from both table kinds.
+The worker and the direct sample generator share a file lock while publishing sample data.
 
 ## Packages And Workspace
 

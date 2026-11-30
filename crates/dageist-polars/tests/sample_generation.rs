@@ -9,21 +9,23 @@ use dageist_engine_contract::SampleSpec;
 use dageist_polars::{ParquetTable, documents_generated, generate_documents};
 
 struct SampleDirectory {
+    root: PathBuf,
     path: PathBuf,
 }
 
 impl SampleDirectory {
     fn named(name: &str) -> Self {
-        let path =
+        let root =
             std::env::temp_dir().join(format!("dageist-generation-{}-{name}", std::process::id()));
-        let _ = fs::remove_dir_all(&path);
-        Self { path }
+        fs::create_dir(&root).expect("an owned temporary root");
+        let path = root.join("published");
+        Self { root, path }
     }
 }
 
 impl Drop for SampleDirectory {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
+        let _ = fs::remove_dir_all(&self.root);
     }
 }
 
