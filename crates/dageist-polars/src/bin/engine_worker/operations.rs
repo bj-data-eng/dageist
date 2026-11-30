@@ -4,23 +4,27 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::SyncSender;
+use std::time::{Duration, Instant};
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{
-    ModelError, WireColumnDescription, WireEngineError, WireInputDescription, WireInputError,
-    WireOperation, WirePreview, WireQuery, WireReply, WireResult, WireScalar, WireSchema,
-    WireTableMetadata,
+    Epoch, ModelError, RequestId, WireColumnDescription, WireEngineError, WireInputDescription,
+    WireInputError, WireOperation, WirePreview, WireQuery, WireReply, WireResult, WireScalar,
+    WireSchema, WireTableMetadata,
 };
 use dageist_engine_contract::{
-    ConnectedColumn, Engine, EngineError, FileFormat, Frame, InputError, Inputs, OperationResult,
-    ParquetTable, RequestContext, Table, TimeZonePolicy, WorkingRows,
+    Block, ConnectedColumn, Engine, EngineError, FileFormat, Frame, InputError, Inputs,
+    OperationResult, ParquetTable, RequestContext, Table, TimeZonePolicy, WorkingRows,
 };
 use dageist_polars::{InProcessEngine, PolarsSession};
 
 use super::{
-    Event, Lifecycle, WorkerError, input_bindings, questions,
+    Event, Lifecycle, WorkerError,
+    dispatch::reply,
+    input_bindings, questions,
     resources::{PinnedTable, Resources},
     send_event,
+    transport::{BlockPacket, WriteCommand},
 };
 
 pub(super) const MAX_QUESTIONS: usize = 256;
@@ -57,6 +61,12 @@ pub(super) enum Operation {
         directory: PathBuf,
     },
     TableMetadata(Result<PinnedTable, EngineError>),
+    Block {
+        table: Result<PinnedTable, EngineError>,
+        offset: usize,
+        length: usize,
+        columns: Vec<String>,
+    },
 }
 
 #[derive(Clone, Default)]
@@ -124,6 +134,17 @@ impl Operation {
                 directory: directory.into_path().map_err(WorkerError::Model)?,
             }),
             WireOperation::TableMetadata { table } => Ok(Self::TableMetadata(frames.table(table)?)),
+            WireOperation::Block {
+                table,
+                offset,
+                length,
+                columns,
+            } => Ok(Self::Block {
+                table: frames.table(table)?,
+                offset: block_index("block offset", offset)?,
+                length: block_index("block length", length)?,
+                columns,
+            }),
             _ => Err(WorkerError::Protocol(
                 "the worker does not support this operation",
             )),
@@ -156,6 +177,7 @@ impl Operation {
                 | Self::LoadKeys { .. }
                 | Self::OpenParquet { .. }
                 | Self::TableMetadata(Ok(_))
+                | Self::Block { table: Ok(_), .. }
         )
     }
 
@@ -185,6 +207,7 @@ impl Operation {
             Self::TableMetadata(_) => {
                 WireReply::TableMetadata(WireResult::Engine(deadline_error()))
             }
+            Self::Block { .. } => WireReply::Block(WireResult::Engine(deadline_error())),
         }
     }
 
@@ -273,9 +296,50 @@ impl Operation {
                     .and_then(|table| engine.table_metadata(context, table.as_ref())),
                 |metadata| WireTableMetadata::from_model(&metadata),
             )?),
+            Self::Block {
+                table,
+                offset,
+                length,
+                columns,
+            } => {
+                let table = match table {
+                    Ok(table) => table,
+                    Err(error) => {
+                        return Ok(Outcome::Reply(WireReply::Block(WireResult::Rejected(
+                            WireEngineError::from_model(&error),
+                        ))));
+                    }
+                };
+                let started = Instant::now();
+                let result = engine.block(context, table.as_ref(), offset, length, &columns);
+                let build_duration = started.elapsed();
+                match result {
+                    Ok(block) => {
+                        return Ok(Outcome::Block {
+                            block,
+                            build_duration,
+                        });
+                    }
+                    Err(QueryError::Rejected(error)) => {
+                        WireReply::Block(WireResult::Rejected(WireEngineError::from_model(&error)))
+                    }
+                    Err(QueryError::Engine(error)) => {
+                        WireReply::Block(WireResult::Engine(WireEngineError::from_model(&error)))
+                    }
+                }
+            }
         };
         Ok(Outcome::Reply(reply))
     }
+}
+
+fn block_index(field: &'static str, index: u64) -> Result<usize, WorkerError> {
+    usize::try_from(index).map_err(|_| {
+        WorkerError::Model(ModelError::Invalid {
+            field,
+            detail: "does not fit the receiving platform".to_owned(),
+        })
+    })
 }
 
 fn deadline_error() -> WireEngineError {
@@ -294,11 +358,20 @@ pub(super) enum Outcome {
     Connected(InputResult<ConnectedColumn>),
     LoadedKeys(OperationResult<Table>),
     OpenedParquet(OperationResult<ParquetTable>),
+    Block {
+        block: Block,
+        build_duration: Duration,
+    },
 }
 
 impl Outcome {
-    pub(super) fn into_reply(self, frames: &mut Resources) -> Result<WireReply, WorkerError> {
-        match self {
+    pub(super) fn into_write(
+        self,
+        frames: &mut Resources,
+        epoch: Epoch,
+        id: RequestId,
+    ) -> Result<WriteCommand, WorkerError> {
+        let body = match self {
             Self::Reply(reply) => Ok(reply),
             Self::Scanned(result) => {
                 wire_result(result, |frame| frames.issue_frame(frame)).map(WireReply::Scan)
@@ -319,7 +392,14 @@ impl Outcome {
                 frames.issue_table(PinnedTable::Stored(table))
             })
             .map(WireReply::OpenParquet),
-        }
+            Self::Block {
+                block,
+                build_duration,
+            } => {
+                return BlockPacket::new(epoch, id, block, build_duration).map(WriteCommand::Block);
+            }
+        }?;
+        reply(epoch, id, body).map(WriteCommand::Control)
     }
 }
 

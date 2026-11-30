@@ -13,6 +13,7 @@ use super::{
     Event, Lifecycle, WorkerError, next_event,
     operations::{self, Operation, StopSignal},
     resources::Resources,
+    transport::WriteCommand,
 };
 
 pub(super) const TERMINAL_WRITE_GRACE: Duration = Duration::from_secs(1);
@@ -285,7 +286,7 @@ pub(super) fn serve(
     events: &Receiver<Event>,
     jobs: &SyncSender<operations::Job>,
     lifecycle: &Lifecycle,
-    writes: &SyncSender<WireControl>,
+    writes: &SyncSender<WriteCommand>,
     writing_welcome: bool,
 ) -> Result<(), WorkerError> {
     let mut connection = Connection {
@@ -356,10 +357,12 @@ pub(super) fn serve(
                 if Instant::now() >= work.deadline {
                     return retire(events, writes, false, reply(epoch, work.id, work.expired)?);
                 }
-                let body = answers
-                    .map_err(WorkerError::Model)?
-                    .into_reply(&mut connection.resources)?;
-                send_control(writes, reply(epoch, work.id, body)?)?;
+                let command = answers.map_err(WorkerError::Model)?.into_write(
+                    &mut connection.resources,
+                    epoch,
+                    work.id,
+                )?;
+                send_write(writes, command)?;
                 connection.late_stop = work.stop.filter(|stop| !stop.requested()).map(|_| work.id);
                 connection.output = Output::Writing;
             }
@@ -385,11 +388,15 @@ pub(super) fn reply(
 }
 
 pub(super) fn send_control(
-    writes: &SyncSender<WireControl>,
+    writes: &SyncSender<WriteCommand>,
     control: WireControl,
 ) -> Result<(), WorkerError> {
+    send_write(writes, WriteCommand::Control(control))
+}
+
+fn send_write(writes: &SyncSender<WriteCommand>, command: WriteCommand) -> Result<(), WorkerError> {
     writes
-        .try_send(control)
+        .try_send(command)
         .map_err(|_| WorkerError::Protocol("stdout writer is unavailable"))
 }
 
@@ -420,7 +427,7 @@ pub(super) fn wait_for_write(events: &Receiver<Event>, due: Instant) -> Result<b
 
 fn retire(
     events: &Receiver<Event>,
-    writes: &SyncSender<WireControl>,
+    writes: &SyncSender<WriteCommand>,
     writing: bool,
     notice: WireControl,
 ) -> Result<(), WorkerError> {

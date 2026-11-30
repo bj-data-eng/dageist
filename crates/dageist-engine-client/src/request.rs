@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{StreamId, WireOperation};
 use dageist_engine_contract::{
-    ColumnDescription, ConnectedColumn, EngineError, Frame, InputDescription, InputError,
+    Block, ColumnDescription, ConnectedColumn, EngineError, Frame, InputDescription, InputError,
     OperationResult, ParquetTable, Preview, RequestContext, Scalar, Schema, Table, TableMetadata,
     WorkingRows,
 };
@@ -43,6 +43,7 @@ pub(crate) enum Response {
     LoadKeys(OperationResult<Table>),
     OpenParquet(OperationResult<ParquetTable>),
     TableMetadata(OperationResult<TableMetadata>),
+    Block(OperationResult<Block>),
 }
 
 pub(crate) struct Command {

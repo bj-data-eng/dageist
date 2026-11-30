@@ -2,16 +2,17 @@ use std::path::Path;
 use std::time::Duration;
 
 use dageist_engine_contract::polars::QueryError;
-use dageist_engine_contract::wire::{ModelError, NativePath, WireOperation};
+use dageist_engine_contract::wire::{ModelError, NativePath, WireOperation, WireTableRef};
 use dageist_engine_contract::{
-    EngineError, OperationResult, ParquetTable, RequestContext, Table, TableMetadata, TableRef,
+    Block, EngineError, OperationResult, ParquetTable, RequestContext, Table, TableMetadata,
+    TableRef,
 };
 
 use crate::EngineClient;
 use crate::failure::WorkerFailure;
 use crate::request::{DEFAULT_BUDGET, Demand, Response, call_with_budget};
 
-const TABLE_OPEN_BUDGET: Duration = Duration::from_secs(60);
+const TABLE_READ_BUDGET: Duration = Duration::from_secs(60);
 
 impl EngineClient {
     /// Loads every row of the first requested distinct values of the key column.
@@ -27,7 +28,7 @@ impl EngineClient {
         key_column: &str,
         keys: u32,
     ) -> OperationResult<Table> {
-        match self.table_operation(request, TABLE_OPEN_BUDGET, || {
+        match self.table_operation(request, TABLE_READ_BUDGET, || {
             Ok(WireOperation::LoadKeys {
                 directory: NativePath::from_path(directory)?,
                 key_column: key_column.to_owned(),
@@ -50,7 +51,7 @@ impl EngineClient {
         request: &RequestContext,
         directory: &Path,
     ) -> OperationResult<ParquetTable> {
-        match self.table_operation(request, TABLE_OPEN_BUDGET, || {
+        match self.table_operation(request, TABLE_READ_BUDGET, || {
             Ok(WireOperation::OpenParquet {
                 directory: NativePath::from_path(directory)?,
             })
@@ -71,6 +72,49 @@ impl EngineClient {
         request: &RequestContext,
         table: TableRef<'_>,
     ) -> OperationResult<TableMetadata> {
+        let (_pin, table) = self.pin_table(request, table)?;
+        match self.table_operation(request, DEFAULT_BUDGET, || {
+            Ok(WireOperation::TableMetadata { table })
+        })? {
+            Response::TableMetadata(outcome) => outcome,
+            _ => Err(wrong_reply()),
+        }
+    }
+
+    /// Reads a row range and an ordered column projection as the worker's Arrow IPC bytes.
+    ///
+    /// An empty projection selects all columns. The result can contain fewer rows than requested.
+    ///
+    /// # Errors
+    ///
+    /// Returns a local handle error, the worker's refusal, or a caller or transport failure.
+    pub fn block(
+        &self,
+        request: &RequestContext,
+        table: TableRef<'_>,
+        offset: usize,
+        length: usize,
+        columns: &[String],
+    ) -> OperationResult<Block> {
+        let (_pin, table) = self.pin_table(request, table)?;
+        match self.table_operation(request, TABLE_READ_BUDGET, || {
+            Ok(WireOperation::Block {
+                table,
+                offset: wire_count("block offset", offset)?,
+                length: wire_count("block length", length)?,
+                columns: columns.to_vec(),
+            })
+        })? {
+            Response::Block(outcome) => outcome,
+            _ => Err(wrong_reply()),
+        }
+    }
+
+    fn pin_table(
+        &self,
+        request: &RequestContext,
+        table: TableRef<'_>,
+    ) -> OperationResult<(PinnedTable, WireTableRef)> {
         request.check()?;
         let pin = match table {
             TableRef::Window(table) => PinnedTable::Window(table.clone()),
@@ -78,13 +122,7 @@ impl EngineClient {
         };
         let table = self.frames.table_handle(pin.reference());
         request.check()?;
-        let table = table?;
-        match self.table_operation(request, DEFAULT_BUDGET, || {
-            Ok(WireOperation::TableMetadata { table })
-        })? {
-            Response::TableMetadata(outcome) => outcome,
-            _ => Err(wrong_reply()),
-        }
+        Ok((pin, table?))
     }
 
     fn table_operation(
@@ -119,4 +157,11 @@ impl PinnedTable {
 
 fn wrong_reply() -> QueryError<EngineError> {
     QueryError::Engine(WorkerFailure::Unexpected("reply for the table operation").into())
+}
+
+fn wire_count(field: &'static str, value: usize) -> Result<u64, ModelError> {
+    u64::try_from(value).map_err(|_| ModelError::Invalid {
+        field,
+        detail: "does not fit a 64-bit size".to_owned(),
+    })
 }

@@ -3977,6 +3977,15 @@ a lease for that table kind. Metadata keeps the native row count and column
 order, display types and numeric flags. The client retains the table until
 its metadata request settles, and the worker pins it at admission.
 
+The worker also returns the native Arrow IPC block from either table kind.
+The direct reply carries its dimensions, byte length and build duration.
+The writer streams the bytes in consecutive chunks, and the client returns
+the block when the whole stream has arrived within the request's deadline.
+Each binary frame is at most 1 MiB. The client checks the declared length
+and reserves space as it receives validated bytes.
+A keyed window's explicit projection has a fixed width. Stored Parquet
+uses the output width that Polars reports for the projection.
+
 ### Measuring the boundary
 
 Use the same [edit driver](../crates/dageist-tauri/tests/measure_edits.py)

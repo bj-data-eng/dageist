@@ -303,6 +303,11 @@ impl FrameLeases {
                 |table: WireTableMetadata| table.into_model().map_err(WorkerFailure::Model),
                 Response::TableMetadata,
             ),
+            WireReply::Block(outcome) => checked(
+                outcome,
+                |_| Err(WorkerFailure::Unexpected("direct block reply header")),
+                Response::Block,
+            ),
             _ => Err(WorkerFailure::Unexpected("reply for the frame operation")),
         }
     }

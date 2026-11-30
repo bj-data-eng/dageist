@@ -3,6 +3,15 @@
 
 pub mod dageist_engine_client
 #[non_exhaustive] pub enum dageist_engine_client::WorkerFailure
+pub dageist_engine_client::WorkerFailure::BlockAllocation(alloc::collections::TryReserveError)
+pub dageist_engine_client::WorkerFailure::BlockChunk(dageist_engine_contract::wire::chunks::ChunkError)
+pub dageist_engine_client::WorkerFailure::BlockIncomplete
+pub dageist_engine_client::WorkerFailure::BlockIncomplete::cause: core::option::Option<alloc::sync::Arc<dageist_engine_client::WorkerFailure>>
+pub dageist_engine_client::WorkerFailure::BlockIncomplete::expected: usize
+pub dageist_engine_client::WorkerFailure::BlockIncomplete::received: usize
+pub dageist_engine_client::WorkerFailure::BlockOverrun
+pub dageist_engine_client::WorkerFailure::BlockOverrun::attempted: usize
+pub dageist_engine_client::WorkerFailure::BlockOverrun::expected: usize
 pub dageist_engine_client::WorkerFailure::Cleanup(core::io::error::Error)
 pub dageist_engine_client::WorkerFailure::Compatibility
 pub dageist_engine_client::WorkerFailure::Control(dageist_engine_contract::wire::control::ControlError)
@@ -40,6 +49,11 @@ impl core::fmt::Display for dageist_engine_client::WorkerFailure
 pub fn dageist_engine_client::WorkerFailure::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_engine_client::EngineClient
 impl dageist_engine_client::EngineClient
+pub fn dageist_engine_client::EngineClient::block(&self, request: &dageist_engine_contract::request::RequestContext, table: dageist_engine_contract::handles::TableRef<'_>, offset: usize, length: usize, columns: &[alloc::string::String]) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::operation::Block>
+pub fn dageist_engine_client::EngineClient::load_keys(&self, request: &dageist_engine_contract::request::RequestContext, directory: &std::path::Path, key_column: &str, keys: u32) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::handles::Table>
+pub fn dageist_engine_client::EngineClient::open_parquet(&self, request: &dageist_engine_contract::request::RequestContext, directory: &std::path::Path) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::handles::ParquetTable>
+pub fn dageist_engine_client::EngineClient::table_metadata(&self, request: &dageist_engine_contract::request::RequestContext, table: dageist_engine_contract::handles::TableRef<'_>) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::operation::TableMetadata>
+impl dageist_engine_client::EngineClient
 pub fn dageist_engine_client::EngineClient::columns(&self, request: &dageist_engine_contract::request::RequestContext, frame: &dageist_engine_contract::handles::Frame) -> dageist_engine_contract::engine::OperationResult<alloc::vec::Vec<dageist_engine_contract::operation::ColumnDescription>>
 pub fn dageist_engine_client::EngineClient::render_preview(&self, request: &dageist_engine_contract::request::RequestContext, rows: &dageist_engine_contract::handles::WorkingRows) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::operation::Preview>
 pub fn dageist_engine_client::EngineClient::scan(&self, request: &dageist_engine_contract::request::RequestContext, path: &std::path::Path, format: dageist_engine_contract::operation::FileFormat) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::handles::Frame>
@@ -49,10 +63,6 @@ impl dageist_engine_client::EngineClient
 pub fn dageist_engine_client::EngineClient::describe_inputs(&self, request: &dageist_engine_contract::request::RequestContext, inputs: &dageist_engine_contract::inputs::Inputs) -> core::result::Result<alloc::vec::Vec<dageist_engine_contract::inputs::InputDescription>, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::inputs::InputError>>
 pub fn dageist_engine_client::EngineClient::read_column(&self, request: &dageist_engine_contract::request::RequestContext, frame: &dageist_engine_contract::handles::Frame, column: &str) -> core::result::Result<dageist_engine_contract::handles::ConnectedColumn, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::inputs::InputError>>
 pub fn dageist_engine_client::EngineClient::read_parameter(&self, request: &dageist_engine_contract::request::RequestContext, dtype: &str, text: &str) -> core::result::Result<dageist_engine_contract::scalar::Scalar, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::inputs::InputError>>
-impl dageist_engine_client::EngineClient
-pub fn dageist_engine_client::EngineClient::load_keys(&self, request: &dageist_engine_contract::request::RequestContext, directory: &std::path::Path, key_column: &str, keys: u32) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::handles::Table>
-pub fn dageist_engine_client::EngineClient::open_parquet(&self, request: &dageist_engine_contract::request::RequestContext, directory: &std::path::Path) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::handles::ParquetTable>
-pub fn dageist_engine_client::EngineClient::table_metadata(&self, request: &dageist_engine_contract::request::RequestContext, table: dageist_engine_contract::handles::TableRef<'_>) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::operation::TableMetadata>
 impl dageist_engine_client::EngineClient
 pub fn dageist_engine_client::EngineClient::new(launch: dageist_engine_client::WorkerLaunch) -> core::result::Result<Self, dageist_engine_contract::error::EngineError>
 pub fn dageist_engine_client::EngineClient::readiness(&self, context: &dageist_engine_contract::request::RequestContext) -> core::result::Result<dageist_engine_client::WorkerReadiness, dageist_engine_contract::error::EngineError>

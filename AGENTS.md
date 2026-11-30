@@ -376,7 +376,7 @@ cargo clippy --offline --locked -p dageist-polars-fuzz --all-targets --no-deps -
 Worker startup checks from the repository root. The client tests a controlled
 child without Polars. The adapter owns real-worker parity for questions,
 frames and previews, connected inputs, including its allocator probes.
-table reads and metadata,
+table reads, metadata and Arrow blocks,
 
 ```sh
 cargo test --offline --locked -p dageist-engine-client
