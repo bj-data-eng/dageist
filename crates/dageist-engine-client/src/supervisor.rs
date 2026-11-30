@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use dageist_engine_contract::wire::{
     Capability, ControlBody, Epoch, Hello, PROTOCOL_VERSION, RequestId, Welcome, WireControl,
-    WireHandle, WireInput, WireInputs, WireOperation, WireReply,
+    WireHandle, WireInput, WireInputs, WireOperation, WireReply, WireTableRef,
 };
 use tokio::sync::{mpsc, watch};
 use tokio::time::Instant;
@@ -126,15 +126,10 @@ pub(crate) async fn run(
             }
             Demand::Operation(operation) => {
                 let epoch = current.ready.epoch;
-                if needs_frames(&operation)
-                    && !current
-                        .ready
-                        .welcome
-                        .capabilities
-                        .contains(&Capability::Frames)
+                if let Some((capability, failure)) = required_capability(&operation)
+                    && !current.ready.welcome.capabilities.contains(&capability)
                 {
-                    let failure =
-                        Failure::from(WorkerFailure::FramesUnavailable).correlated(epoch, None);
+                    let failure = Failure::from(failure).correlated(epoch, None);
                     let _ = command.reply.send(Err(failure));
                     continue;
                 }
@@ -172,6 +167,9 @@ fn stale_binding(operation: &WireOperation, current: Option<Epoch>) -> Option<Fa
         | WireOperation::WorkingRows { frame, .. }
         | WireOperation::ReadColumn { frame, .. } => stale(*frame, Failure::StaleFrame),
         WireOperation::RenderPreview { rows } => stale(*rows, Failure::StaleRows),
+        WireOperation::TableMetadata {
+            table: WireTableRef::Window(table) | WireTableRef::Stored(table),
+        } => stale(*table, Failure::StaleTable),
         WireOperation::DescribeInputs(WireInputs(bindings)) => {
             bindings.iter().find_map(|binding| match binding {
                 WireInput::Table { frame, .. } => stale(*frame, Failure::StaleFrame),
@@ -183,18 +181,25 @@ fn stale_binding(operation: &WireOperation, current: Option<Epoch>) -> Option<Fa
     }
 }
 
-fn needs_frames(operation: &WireOperation) -> bool {
-    matches!(
-        operation,
+fn required_capability(operation: &WireOperation) -> Option<(Capability, WorkerFailure)> {
+    match operation {
         WireOperation::Scan { .. }
-            | WireOperation::Schema { .. }
-            | WireOperation::Columns { .. }
-            | WireOperation::WorkingRows { .. }
-            | WireOperation::RenderPreview { .. }
-            | WireOperation::ReadColumn { .. }
-            | WireOperation::ReadParameter { .. }
-            | WireOperation::DescribeInputs(_)
-    )
+        | WireOperation::Schema { .. }
+        | WireOperation::Columns { .. }
+        | WireOperation::WorkingRows { .. }
+        | WireOperation::RenderPreview { .. }
+        | WireOperation::ReadColumn { .. }
+        | WireOperation::ReadParameter { .. }
+        | WireOperation::DescribeInputs(_) => {
+            Some((Capability::Frames, WorkerFailure::FramesUnavailable))
+        }
+        WireOperation::LoadKeys { .. }
+        | WireOperation::OpenParquet { .. }
+        | WireOperation::TableMetadata { .. } => {
+            Some((Capability::Tables, WorkerFailure::TablesUnavailable))
+        }
+        _ => None,
+    }
 }
 
 fn retired(epoch: Epoch, id: Option<RequestId>) -> Failure {

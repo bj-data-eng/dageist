@@ -3971,6 +3971,12 @@ while an earlier reply is being written. Descriptions follow binding-name
 order and keep each binding's origin and role. The client checks that
 correspondence before returning a description to its caller.
 
+For table reads, the worker opens keyed windows and stored Parquet tables
+through the same native methods as the in-process engine. Each open returns
+a lease for that table kind. Metadata keeps the native row count and column
+order, display types and numeric flags. The client retains the table until
+its metadata request settles, and the worker pins it at admission.
+
 ### Measuring the boundary
 
 Use the same [edit driver](../crates/dageist-tauri/tests/measure_edits.py)

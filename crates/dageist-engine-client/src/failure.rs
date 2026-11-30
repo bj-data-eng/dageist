@@ -46,6 +46,8 @@ pub enum WorkerFailure {
     QuestionsUnavailable,
     /// The worker did not advertise the lazy frame capability.
     FramesUnavailable,
+    /// The worker did not advertise the table-read capability.
+    TablesUnavailable,
     /// The first verified Welcome exceeded the startup budget.
     StartupDeadline,
     /// An idle connection-level write exhausted its transport budget.
@@ -126,6 +128,7 @@ impl Display for WorkerFailure {
                 formatter.write_str("worker cannot answer engine questions")
             }
             Self::FramesUnavailable => formatter.write_str("worker cannot serve lazy frames"),
+            Self::TablesUnavailable => formatter.write_str("worker cannot serve table reads"),
             Self::ReleaseDeadline => {
                 formatter.write_str("worker missed the release write deadline")
             }
@@ -172,6 +175,7 @@ pub(crate) enum Failure {
     StaleFrame,
     StaleRows,
     StaleColumn,
+    StaleTable,
     Backend(Arc<WorkerFailure>),
 }
 
@@ -211,6 +215,10 @@ impl From<Failure> for EngineError {
             Failure::StaleColumn => Self::request(
                 "engine handle",
                 "the connected column belongs to an inactive worker generation",
+            ),
+            Failure::StaleTable => Self::request(
+                "engine handle",
+                "the table belongs to an inactive worker generation",
             ),
             Failure::Backend(cause) => Self::with_backend("engine subprocess", cause),
         }

@@ -12,12 +12,13 @@ use dageist_engine_contract::polars::{
 };
 use dageist_engine_contract::wire::{Capability, CompatibilityDigest, FrameKind, PROTOCOL_VERSION};
 use dageist_engine_contract::{
-    ColumnDescription, ConnectedColumn, DocumentDtype, Dtype, Engine, EngineError, FileFormat,
-    FirstValues, Frame, InputDescription, InputError, InputKind, Inputs, ListOrigin, LiteralValue,
-    Origin, RequestContext, Scalar, ScalarValue, TimeUnit, TimeZonePolicy,
+    ColumnDescription, ColumnInfo, ConnectedColumn, DocumentDtype, Dtype, Engine, EngineError,
+    FileFormat, FirstValues, Frame, InputDescription, InputError, InputKind, Inputs, ListOrigin,
+    LiteralValue, Origin, RequestContext, Scalar, ScalarValue, TableMetadata, TableRef, TimeUnit,
+    TimeZonePolicy,
 };
 use dageist_polars::InProcessEngine;
-use polars::prelude::{NamedFrom, ParquetReader, ParquetWriter, SerReader, Series};
+use polars::prelude::{NamedFrom, ParquetReader, ParquetWriter, SerReader, Series, df};
 
 dageist_polars::declare_polars_allocator!();
 
@@ -70,7 +71,11 @@ fn native_worker_negotiates_and_matches_all_seven_questions() {
     assert_eq!(ready.welcome.time_zone_policy, TimeZonePolicy::Validate);
     assert_eq!(
         ready.welcome.capabilities,
-        [Capability::Questions, Capability::Frames]
+        [
+            Capability::Questions,
+            Capability::Frames,
+            Capability::Tables
+        ]
     );
     assert_ne!(ready.welcome.build.as_bytes(), &[0; 32]);
 
@@ -670,6 +675,219 @@ fn connected_descriptions(cutoff: InputDescription) -> Vec<InputDescription> {
             InputKind::Table(columns),
         ),
     ]
+}
+
+#[test]
+fn native_worker_loads_windows_and_stored_tables_with_exact_metadata() {
+    let spill = SpillRoot::new("table-metadata");
+    let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let ready = worker.readiness(&startup).expect("a verified Welcome");
+    assert!(ready.welcome.capabilities.contains(&Capability::Tables));
+    let local = InProcessEngine::new();
+    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(60)));
+
+    let parts = spill.0.join("parts");
+    fs::create_dir(&parts).expect("the table directory");
+    write_key_part(
+        &parts.join("part-00000.parquet"),
+        &[Some(100), Some(5), Some(100)],
+    );
+    write_key_part(
+        &parts.join("part-00001.parquet"),
+        &[Some(45), Some(100), Some(5), Some(200), None],
+    );
+    let nulls = spill.0.join("null-keys");
+    fs::create_dir(&nulls).expect("the null-key directory");
+    write_key_part(&nulls.join("part-00000.parquet"), &[None, None]);
+
+    let native_stored = local
+        .open_parquet(&request, &parts)
+        .expect("native stored table");
+    let remote_stored = worker
+        .open_parquet(&request, &parts)
+        .expect("remote stored table");
+    agrees(
+        "both stored parts in display order",
+        local.table_metadata(&request, TableRef::Stored(&native_stored)),
+        worker.table_metadata(&request, TableRef::Stored(&remote_stored)),
+        key_metadata(8),
+    );
+
+    // Key 100 is first and spans both files. All matching keys exclude the null-key row.
+    for (directory, keys, height) in [
+        (&parts, 0, 0),
+        (&parts, 1, 3),
+        (&parts, 2, 5),
+        (&parts, 3, 6),
+        (&parts, 99, 7),
+        (&nulls, 1, 0),
+    ] {
+        let native = local
+            .load_keys(&request, directory, "document_id", keys)
+            .expect("native window");
+        let remote = worker
+            .load_keys(&request, directory, "document_id", keys)
+            .expect("remote window");
+        agrees(
+            &format!("window for {keys} keys in {}", directory.display()),
+            local.table_metadata(&request, TableRef::Window(&native)),
+            worker.table_metadata(&request, TableRef::Window(&remote)),
+            key_metadata(height),
+        );
+    }
+
+    let missing = spill.0.join("absent-directory");
+    let invalid = spill.0.join("invalid-parquet");
+    fs::create_dir(&invalid).expect("the malformed table directory");
+    fs::write(invalid.join("part-00000.parquet"), b"PAR1")
+        .expect("write a header without a footer");
+    for directory in [&missing, &invalid] {
+        let error = table_refusal(
+            "unreadable stored table",
+            local.open_parquet(&request, directory),
+            worker.open_parquet(&request, directory),
+        );
+        assert!(
+            error.to_string().starts_with("opening the stored table: "),
+            "{error}"
+        );
+    }
+    let error = table_refusal(
+        "missing window key column",
+        local.load_keys(&request, &parts, "absent_key", 1),
+        worker.load_keys(&request, &parts, "absent_key", 1),
+    );
+    assert!(error.to_string().contains("absent_key"), "{error}");
+
+    #[cfg(unix)]
+    non_utf8_table_path(&spill.0, &local, &worker, &request);
+
+    assert_eq!(
+        worker
+            .table_metadata(&request, TableRef::Stored(&remote_stored))
+            .expect("same stored table after refusals"),
+        key_metadata(8)
+    );
+    assert_eq!(
+        worker
+            .readiness(&request)
+            .expect("the worker is still available")
+            .epoch,
+        ready.epoch
+    );
+    drop(remote_stored);
+    worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
+fn write_key_part(path: &Path, keys: &[Option<i64>]) {
+    let mut part = df!(
+        "document_id" => keys,
+        "label" => vec!["entry"; keys.len()],
+        "amount" => vec![1.5_f64; keys.len()],
+        "confirmed" => vec![true; keys.len()],
+    )
+    .expect("mixed-type key rows");
+    ParquetWriter::new(fs::File::create(path).expect("a test-owned Parquet part"))
+        .finish(&mut part)
+        .expect("write the Parquet part");
+}
+
+fn key_metadata(height: usize) -> TableMetadata {
+    let columns = [
+        ("document_id", "i64", true),
+        ("label", "str", false),
+        ("amount", "f64", true),
+        ("confirmed", "bool", false),
+    ]
+    .map(|(name, data_type, numeric)| ColumnInfo {
+        name: name.into(),
+        data_type: data_type.into(),
+        numeric,
+    })
+    .to_vec();
+    TableMetadata { height, columns }
+}
+
+fn table_refusal<T: Debug>(
+    probe: &str,
+    local: Result<T, QueryError<EngineError>>,
+    worker: Result<T, QueryError<EngineError>>,
+) -> EngineError {
+    let Err(QueryError::Rejected(local)) = local else {
+        panic!("{probe} must reject in process: {local:?}");
+    };
+    let Err(QueryError::Rejected(worker)) = worker else {
+        panic!("{probe} must reject over the pipe: {worker:?}");
+    };
+    assert_eq!(worker.to_string(), local.to_string(), "{probe}");
+    assert_eq!(
+        worker.is_invalid_request(),
+        local.is_invalid_request(),
+        "{probe}"
+    );
+    assert!(
+        !worker.is_cancelled() && !worker.is_deadline_exceeded(),
+        "{probe}"
+    );
+    worker
+}
+
+#[cfg(unix)]
+fn non_utf8_table_path(
+    root: &Path,
+    local: &InProcessEngine,
+    worker: &EngineClient,
+    request: &RequestContext,
+) {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    use dageist_engine_contract::wire::{NativePath, WireOperation};
+
+    // Polars validates the path text before filesystem lookup. The local filesystem need not
+    // allow a directory entry with these bytes.
+    let directory = root.join(OsStr::from_bytes(b"keys-\xff"));
+    let operation = WireOperation::OpenParquet {
+        directory: NativePath::from_path(&directory).expect("capture the raw Unix bytes"),
+    };
+    let encoded = serde_json::to_vec(&operation).expect("encode the table request");
+    let WireOperation::OpenParquet { directory: decoded } =
+        serde_json::from_slice(&encoded).expect("decode the table request")
+    else {
+        panic!("expected an OpenParquet request");
+    };
+    let NativePath::Unix(bytes) = &decoded else {
+        panic!("expected Unix path bytes");
+    };
+    assert_eq!(bytes.as_slice(), directory.as_os_str().as_bytes());
+    assert_eq!(
+        decoded.into_path().expect("construct the native path"),
+        directory
+    );
+
+    let open = table_refusal(
+        "non-UTF-8 stored table path",
+        local.open_parquet(request, &directory),
+        worker.open_parquet(request, &directory),
+    );
+    let window = table_refusal(
+        "non-UTF-8 key window path",
+        local.load_keys(request, &directory, "document_id", 1),
+        worker.load_keys(request, &directory, "document_id", 1),
+    );
+    for (error, context) in [
+        (open, "opening the stored table"),
+        (window, "scanning the table"),
+    ] {
+        assert_eq!(
+            error.to_string(),
+            format!("{context}: encountered non UTF-8 path characters")
+        );
+        assert!(!error.is_invalid_request());
+    }
 }
 
 fn agrees<T: Debug + Eq, E: Debug>(
