@@ -1,13 +1,14 @@
 //! Serial question admission and deadlines, independent of both pipe threads.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
 use std::time::{Duration, Instant};
 
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::wire::{
-    ControlBody, ControlTransfer, Epoch, RequestId, StreamId, TransferRole, WireControl, WireReply,
-    WireRequest,
+    ControlBody, ControlTransfer, Epoch, MAX_OUTSTANDING_REQUESTS, ModelError, RequestId, StreamId,
+    TransferRole, WireControl, WireReply, WireRequest,
 };
 
 use super::{
@@ -83,95 +84,94 @@ fn deadline(received: Instant, remaining_ms: u64) -> Result<Instant, WorkerError
         .ok_or(WorkerError::Protocol("request deadline is out of range"))
 }
 
-struct Computing {
-    id: RequestId,
-    deadline: Instant,
-    expired: WireReply,
-    stop: Option<StopSignal>,
-}
-
 struct WorkingRowsScope {
-    id: RequestId,
-    deadline: Instant,
     stop: StopSignal,
     first_write: FirstWriteClaim,
 }
 
-enum Output {
-    Idle,
-    Computing(Computing),
-    Ready(Computing, ReadyReply),
-    Writing {
-        scope: WriteScope,
-        settlement: Option<WorkingRowsScope>,
+enum Phase {
+    Receiving(StreamId),
+    Queued(Operation),
+    Active {
+        expired: WireReply,
+        stop: Option<StopSignal>,
+        ready: Option<Box<ReadyReply>>,
     },
+    Writing(Option<WorkingRowsScope>),
     AwaitingSettlement(WorkingRowsScope),
 }
 
-impl Output {
-    fn work(&self) -> Option<&Computing> {
-        match self {
-            Self::Computing(work) | Self::Ready(work, _) => Some(work),
-            _ => None,
-        }
-    }
-
-    fn writing_scope(&self) -> Option<WriteScope> {
-        match self {
-            Self::Writing { scope, .. } => Some(*scope),
-            _ => None,
-        }
-    }
-
+impl Phase {
     fn settlement(&self) -> Option<&WorkingRowsScope> {
         match self {
-            Self::Writing {
-                settlement: Some(scope),
-                ..
-            }
-            | Self::AwaitingSettlement(scope) => Some(scope),
+            Self::Writing(Some(scope)) | Self::AwaitingSettlement(scope) => Some(scope),
             _ => None,
         }
     }
 }
 
-struct Receiving {
-    id: RequestId,
-    stream: StreamId,
+struct RequestRecord {
     deadline: Instant,
-}
-
-enum Input {
-    Receiving(Receiving),
-    Ready(Pending),
+    phase: Phase,
 }
 
 struct Connection {
     epoch: Epoch,
     last_id: u64,
     resources: Resources,
-    input: Option<Input>,
-    output: Output,
+    requests: HashMap<RequestId, RequestRecord>,
+    writer: Option<WriteScope>,
 }
 
 impl Connection {
+    fn new(epoch: Epoch, writing_welcome: bool) -> Self {
+        Self {
+            epoch,
+            last_id: 0,
+            resources: Resources::new(epoch),
+            requests: HashMap::new(),
+            writer: writing_welcome.then_some(WriteScope::Connection),
+        }
+    }
+
     fn available(&self) -> Result<(), WorkerError> {
-        if self.output.work().is_some() {
+        if self
+            .requests
+            .values()
+            .any(|record| matches!(record.phase, Phase::Active { .. }))
+        {
             return Err(WorkerError::Protocol(
                 "another control while a request is active",
             ));
         }
-        if self.output.settlement().is_some() {
+        if self
+            .requests
+            .values()
+            .any(|record| record.phase.settlement().is_some())
+        {
             return Err(WorkerError::Protocol(
                 "another request before working rows settled",
             ));
         }
-        if self.input.is_some() {
+        if self
+            .requests
+            .values()
+            .any(|record| matches!(record.phase, Phase::Receiving(_) | Phase::Queued(_)))
+        {
             return Err(WorkerError::Protocol(
                 "another control while a request is reserved",
             ));
         }
+        if self.requests.len() >= MAX_OUTSTANDING_REQUESTS {
+            return Err(WorkerError::Protocol("too many outstanding requests"));
+        }
         Ok(())
+    }
+
+    fn open(&mut self, id: RequestId, deadline: Instant, phase: Phase) {
+        self.last_id = id.get();
+        let previous = self.requests.insert(id, RequestRecord { deadline, phase });
+        debug_assert!(previous.is_none());
     }
 
     fn accept(&mut self, control: WireControl, received: Instant) -> Result<(), WorkerError> {
@@ -185,10 +185,18 @@ impl Connection {
             if control.epoch() != self.epoch {
                 return Err(WorkerError::Protocol("release has the wrong epoch"));
             }
-            if self.output.work().is_some() {
+            if self
+                .requests
+                .values()
+                .any(|record| matches!(record.phase, Phase::Active { .. }))
+            {
                 return Err(WorkerError::Protocol("release while a request is active"));
             }
-            if matches!(self.input, Some(Input::Receiving(_))) {
+            if self
+                .requests
+                .values()
+                .any(|record| matches!(record.phase, Phase::Receiving(_)))
+            {
                 return Err(WorkerError::Protocol("release while a transfer is active"));
             }
             return self.resources.release(handles);
@@ -196,8 +204,11 @@ impl Connection {
         self.available()?;
         let pending =
             Pending::accept(control, received, self.epoch, self.last_id, &self.resources)?;
-        self.last_id = pending.id.get();
-        self.input = Some(Input::Ready(pending));
+        self.open(
+            pending.id,
+            pending.deadline,
+            Phase::Queued(pending.operation),
+        );
         Ok(())
     }
 
@@ -208,24 +219,16 @@ impl Connection {
         let id = control
             .request_id()
             .ok_or(WorkerError::Protocol("stop needs a request ID"))?;
-        if let Some(Input::Ready(pending)) = &self.input
-            && pending.id == id
-        {
-            return mark_stop(pending.operation.stop());
+        match self.requests.get(&id).map(|record| &record.phase) {
+            Some(Phase::Queued(operation)) => mark_stop(operation.stop()),
+            Some(Phase::Active { stop, .. }) => mark_stop(stop.as_ref()),
+            Some(Phase::Writing(Some(scope)) | Phase::AwaitingSettlement(scope)) => {
+                mark_stop(Some(&scope.stop))
+            }
+            _ => Err(WorkerError::Protocol(
+                "stop does not name an admitted working rows request",
+            )),
         }
-        if let Some(work) = self.output.work()
-            && work.id == id
-        {
-            return mark_stop(work.stop.as_ref());
-        }
-        if let Some(scope) = self.output.settlement()
-            && scope.id == id
-        {
-            return mark_stop(Some(&scope.stop));
-        }
-        Err(WorkerError::Protocol(
-            "stop does not name an admitted working rows request",
-        ))
     }
 
     fn settle_working_rows(
@@ -236,15 +239,11 @@ impl Connection {
         if control.epoch() != self.epoch {
             return Err(WorkerError::Protocol("settlement has the wrong epoch"));
         }
-        let Some(scope) = self
-            .output
-            .settlement()
-            .filter(|scope| control.request_id() == Some(scope.id))
-        else {
-            return Err(WorkerError::Protocol(
-                "settlement does not name unsettled working rows",
-            ));
-        };
+        let missing_scope =
+            || WorkerError::Protocol("settlement does not name unsettled working rows");
+        let id = control.request_id().ok_or_else(missing_scope)?;
+        let record = self.requests.get_mut(&id).ok_or_else(missing_scope)?;
+        let scope = record.phase.settlement().ok_or_else(missing_scope)?;
         if !scope
             .first_write
             .get()
@@ -254,13 +253,11 @@ impl Connection {
                 "settlement arrived before the working rows reply write",
             ));
         }
-        self.output = self
-            .output
-            .writing_scope()
-            .map_or(Output::Idle, |scope| Output::Writing {
-                scope,
-                settlement: None,
-            });
+        if let Phase::Writing(settlement) = &mut record.phase {
+            *settlement = None;
+        } else {
+            self.requests.remove(&id);
+        }
         Ok(())
     }
 
@@ -269,16 +266,28 @@ impl Connection {
         receipt: WriteScope,
         written: Result<bool, WorkerError>,
     ) -> Result<bool, WorkerError> {
-        let Output::Writing { scope, settlement } = &mut self.output else {
-            return Err(WorkerError::Protocol("unexpected stdout acknowledgement"));
-        };
-        check_receipt_scope(*scope, receipt)?;
+        let scope = self
+            .writer
+            .ok_or(WorkerError::Protocol("unexpected stdout acknowledgement"))?;
+        check_receipt_scope(scope, receipt)?;
         if !written? {
             return Ok(false);
         }
-        self.output = settlement
-            .take()
-            .map_or(Output::Idle, Output::AwaitingSettlement);
+        if let WriteScope::Request(id) = scope {
+            let record = self
+                .requests
+                .get_mut(&id)
+                .ok_or(WorkerError::Protocol("no request owns the stdout write"))?;
+            let Phase::Writing(settlement) = &mut record.phase else {
+                return Err(WorkerError::Protocol("no request owns the stdout write"));
+            };
+            if let Some(settlement) = settlement.take() {
+                record.phase = Phase::AwaitingSettlement(settlement);
+            } else {
+                self.requests.remove(&id);
+            }
+        }
+        self.writer = None;
         Ok(true)
     }
 
@@ -299,12 +308,7 @@ impl Connection {
             .remaining_ms
             .ok_or(WorkerError::Protocol("a request transfer needs a deadline"))?;
         let deadline = deadline(received, remaining_ms)?;
-        self.last_id = id.get();
-        self.input = Some(Input::Receiving(Receiving {
-            id,
-            stream: metadata.stream,
-            deadline,
-        }));
+        self.open(id, deadline, Phase::Receiving(metadata.stream));
         if Instant::now() >= deadline {
             return Ok(());
         }
@@ -314,10 +318,14 @@ impl Connection {
     }
 
     fn completed(&mut self, control: WireControl) -> Result<(), WorkerError> {
-        let Some(Input::Receiving(receiving)) = self.input.take() else {
+        let Some((&id, record)) = self
+            .requests
+            .iter_mut()
+            .find(|(_, record)| matches!(record.phase, Phase::Receiving(_)))
+        else {
             return Err(WorkerError::Protocol("no transfer is reserved"));
         };
-        if control.epoch() != self.epoch || control.request_id() != Some(receiving.id) {
+        if control.epoch() != self.epoch || control.request_id() != Some(id) {
             return Err(WorkerError::Protocol(
                 "reassembled control has the wrong correlation",
             ));
@@ -325,55 +333,133 @@ impl Connection {
         let ControlBody::Request(request) = control.into_body() else {
             return Err(WorkerError::Protocol("expected a reassembled request"));
         };
-        let pending =
-            Pending::from_request(receiving.id, receiving.deadline, request, &self.resources)?;
-        self.input = Some(Input::Ready(pending));
+        let pending = Pending::from_request(id, record.deadline, request, &self.resources)?;
+        record.phase = Phase::Queued(pending.operation);
         Ok(())
     }
 
-    fn due(&self) -> Option<Instant> {
-        if let Some(scope) = self.output.settlement() {
-            return Some(scope.deadline);
-        }
-        if let Some(work) = self.output.work() {
-            return Some(work.deadline);
-        }
-        match &self.input {
-            Some(Input::Receiving(receiving)) => Some(receiving.deadline),
-            Some(Input::Ready(pending)) => Some(pending.deadline),
-            None => None,
-        }
+    fn due(&self) -> Option<(RequestId, Instant)> {
+        self.requests
+            .iter()
+            .filter(|(_, record)| !matches!(record.phase, Phase::Writing(None)))
+            .map(|(&id, record)| (id, record.deadline))
+            .min_by_key(|(id, due)| (*due, id.get()))
     }
 
-    fn expired(self) -> Result<WireControl, WorkerError> {
-        if let Output::Computing(work) | Output::Ready(work, _) = self.output {
-            return reply(self.epoch, work.id, work.expired);
-        }
-        match self.input {
-            Some(Input::Receiving(transfer)) => WireControl::new(
+    fn expired(&mut self, id: RequestId) -> Result<Option<WireControl>, WorkerError> {
+        let record = self
+            .requests
+            .remove(&id)
+            .ok_or(WorkerError::Protocol("no request has a deadline"))?;
+        let notice = match record.phase {
+            Phase::Receiving(stream) => WireControl::new(
                 self.epoch,
-                Some(transfer.id),
-                ControlBody::TransferExpired {
-                    stream: transfer.stream,
-                },
+                Some(id),
+                ControlBody::TransferExpired { stream },
             )
-            .map_err(WorkerError::Control),
-            Some(Input::Ready(pending)) => {
-                reply(self.epoch, pending.id, pending.operation.expired())
+            .map_err(WorkerError::Control)?,
+            Phase::Queued(operation) => reply(self.epoch, id, operation.expired())?,
+            Phase::Active { expired, .. } => reply(self.epoch, id, expired)?,
+            // The terminal is already queued or written. Never send a second one.
+            Phase::Writing(Some(_)) | Phase::AwaitingSettlement(_) => return Ok(None),
+            Phase::Writing(None) => return Err(WorkerError::Protocol("no request has a deadline")),
+        };
+        Ok(Some(notice))
+    }
+
+    fn answered(
+        &mut self,
+        id: RequestId,
+        answer: Result<operations::Outcome, ModelError>,
+    ) -> Result<Option<WireControl>, WorkerError> {
+        let Some(RequestRecord {
+            deadline,
+            phase: Phase::Active { ready, .. },
+        }) = self.requests.get_mut(&id)
+        else {
+            if self
+                .requests
+                .values()
+                .any(|record| matches!(record.phase, Phase::Active { ready: None, .. }))
+            {
+                return Err(WorkerError::Protocol(
+                    "native answer has the wrong request ID",
+                ));
             }
-            None => Err(WorkerError::Protocol("no request has a deadline")),
+            return Err(WorkerError::Protocol("unexpected native answer"));
+        };
+        if ready.is_some() {
+            return Err(WorkerError::Protocol("unexpected native answer"));
         }
+        if let Ok(outcome) = &answer
+            && let Some(retiring) = outcome.working_rows_retirement()
+        {
+            return reply(self.epoch, id, retiring).map(Some);
+        }
+        if Instant::now() >= *deadline {
+            return self.expired(id);
+        }
+        *ready = Some(Box::new(ReadyReply::new(
+            self.epoch,
+            id,
+            answer.map_err(WorkerError::Model)?,
+        )?));
+        Ok(None)
+    }
+
+    fn publish_ready(&mut self, writes: &SyncSender<WriteCommand>) -> Result<bool, WorkerError> {
+        if self.writer.is_some() {
+            return Ok(false);
+        }
+        for record in self.requests.values_mut() {
+            let Phase::Active { stop, ready, .. } = &mut record.phase else {
+                continue;
+            };
+            let Some(ready) = ready.take() else {
+                continue;
+            };
+            let settlement = stop.take().map(|stop| WorkingRowsScope {
+                stop,
+                first_write: FirstWriteClaim::default(),
+            });
+            let first_write = settlement.as_ref().map(|scope| scope.first_write.clone());
+            self.writer = Some(send_write(
+                writes,
+                (*ready).select(&mut self.resources, first_write)?,
+            )?);
+            record.phase = Phase::Writing(settlement);
+            return Ok(true);
+        }
+        Ok(false)
     }
 
     fn ready(&mut self) -> Option<Pending> {
-        if matches!(self.output, Output::Idle)
-            && matches!(self.input, Some(Input::Ready(_)))
-            && let Some(Input::Ready(pending)) = self.input.take()
+        if self.writer.is_some()
+            || self.requests.values().any(|record| {
+                matches!(
+                    record.phase,
+                    Phase::Active { .. } | Phase::AwaitingSettlement(_)
+                )
+            })
         {
-            Some(pending)
-        } else {
-            None
+            return None;
         }
+        let id = self
+            .requests
+            .iter()
+            .find_map(|(&id, record)| matches!(record.phase, Phase::Queued(_)).then_some(id))?;
+        let RequestRecord {
+            deadline,
+            phase: Phase::Queued(operation),
+        } = self.requests.remove(&id).expect("the queued request")
+        else {
+            unreachable!("selected queued input");
+        };
+        Some(Pending {
+            id,
+            deadline,
+            operation,
+        })
     }
 }
 
@@ -395,88 +481,65 @@ pub(super) fn serve(
     writes: &SyncSender<WriteCommand>,
     writing_welcome: bool,
 ) -> Result<(), WorkerError> {
-    let mut connection = Connection {
-        epoch,
-        last_id: 0,
-        resources: Resources::new(epoch),
-        input: None,
-        output: if writing_welcome {
-            Output::Writing {
-                scope: WriteScope::Connection,
-                settlement: None,
-            }
-        } else {
-            Output::Idle
-        },
-    };
+    let mut connection = Connection::new(epoch, writing_welcome);
     loop {
         let due = connection.due();
-        if due.is_some_and(|deadline| Instant::now() >= deadline) {
-            if connection.output.settlement().is_some() {
-                // The terminal is already queued or written. Never send a second one.
+        if let Some((id, deadline)) = due
+            && Instant::now() >= deadline
+        {
+            let Some(notice) = connection.expired(id)? else {
                 return Ok(());
-            }
-            let writing = connection.output.writing_scope();
-            return retire(events, writes, writing, connection.expired()?);
+            };
+            return retire(events, writes, connection.writer, notice);
         }
-        if let Output::Ready(work, ready) = connection.output {
-            let settlement = work.stop.map(|stop| WorkingRowsScope {
-                id: work.id,
-                deadline: work.deadline,
-                stop,
-                first_write: FirstWriteClaim::default(),
-            });
-            let first_write = settlement.as_ref().map(|scope| scope.first_write.clone());
-            let scope = send_write(
-                writes,
-                ready.select(&mut connection.resources, first_write)?,
-            )?;
-            connection.output = Output::Writing { scope, settlement };
+        if connection.publish_ready(writes)? {
             continue;
         }
-        if let Some(pending) = connection.ready() {
-            if pending.operation.is_empty_batch() {
-                let scope = send_control(
+        if let Some(Pending {
+            id,
+            deadline,
+            operation,
+        }) = connection.ready()
+        {
+            let phase = if operation.is_empty_batch() {
+                connection.writer = Some(send_control(
                     writes,
-                    reply(epoch, pending.id, WireReply::AskBatch(Vec::new()))?,
-                )?;
-                connection.output = Output::Writing {
-                    scope,
-                    settlement: None,
-                };
+                    reply(epoch, id, WireReply::AskBatch(Vec::new()))?,
+                )?);
+                Phase::Writing(None)
             } else {
-                let Some(permit) = lifecycle.start_native(pending.id)? else {
+                let Some(permit) = lifecycle.start_native(id)? else {
                     return Ok(());
                 };
-                let expired = pending.operation.expired();
-                let stop = pending.operation.stop().cloned();
-                if jobs
-                    .send(operations::Job {
-                        permit,
-                        operation: pending.operation,
-                        context: RequestContext::new(Some(pending.deadline)),
-                    })
-                    .is_err()
-                {
-                    return Err(WorkerError::Protocol("native operation thread closed"));
-                }
-                connection.output = Output::Computing(Computing {
-                    id: pending.id,
-                    deadline: pending.deadline,
+                let expired = operation.expired();
+                let stop = operation.stop().cloned();
+                jobs.send(operations::Job {
+                    permit,
+                    operation,
+                    context: RequestContext::new(Some(deadline)),
+                })
+                .map_err(|_| WorkerError::Protocol("native operation thread closed"))?;
+                Phase::Active {
                     expired,
                     stop,
-                });
-            }
+                    ready: None,
+                }
+            };
+            connection
+                .requests
+                .insert(id, RequestRecord { deadline, phase });
             continue;
         }
 
-        let Some(event) = receive(events, due)? else {
+        let Some(event) = receive(events, due.map(|(_, deadline)| deadline))? else {
             continue;
         };
-        if connection
-            .output
-            .settlement()
-            .is_some_and(|scope| Instant::now() >= scope.deadline)
+        if let Some((id, deadline)) = due
+            && Instant::now() >= deadline
+            && connection
+                .requests
+                .get(&id)
+                .is_some_and(|record| record.phase.settlement().is_some())
         {
             return Ok(());
         }
@@ -488,24 +551,9 @@ pub(super) fn serve(
             }
             Event::Reassembled(control) => connection.completed(control)?,
             Event::Answered { id, answer } => {
-                let Output::Computing(work) = connection.output else {
-                    return Err(WorkerError::Protocol("unexpected native answer"));
-                };
-                if id != work.id {
-                    return Err(WorkerError::Protocol(
-                        "native answer has the wrong request ID",
-                    ));
+                if let Some(notice) = connection.answered(id, answer)? {
+                    return retire(events, writes, None, notice);
                 }
-                if let Ok(answer) = &answer
-                    && let Some(retiring) = answer.working_rows_retirement()
-                {
-                    return retire(events, writes, None, reply(epoch, work.id, retiring)?);
-                }
-                if Instant::now() >= work.deadline {
-                    return retire(events, writes, None, reply(epoch, work.id, work.expired)?);
-                }
-                let ready = ReadyReply::new(epoch, work.id, answer.map_err(WorkerError::Model)?)?;
-                connection.output = Output::Ready(work, ready);
             }
             Event::Written { scope, written } => {
                 if !connection.acknowledge(scope, written)? {
@@ -622,20 +670,14 @@ mod tests {
             }),
         )
         .expect("a correlated declaration");
-        let mut connection = Connection {
-            epoch,
-            last_id: 0,
-            resources: Resources::new(epoch),
-            input: None,
-            output: Output::Idle,
-        };
+        let mut connection = Connection::new(epoch, false);
         let (approve, grant) = mpsc::sync_channel(1);
         connection
             .reserve(declared, Instant::now(), approve)
             .expect("a reserved transfer");
         assert!(matches!(grant.try_recv(), Err(TryRecvError::Disconnected)));
         assert_eq!(connection.last_id, id.get());
-        let notice = connection.expired().expect("a terminal notice");
+        let notice = connection.expired(id).unwrap().expect("a terminal notice");
         assert_eq!(notice.request_id(), Some(id));
         assert!(matches!(
             notice.into_body(),
@@ -672,14 +714,11 @@ mod tests {
 
         for ack_first in [false, true] {
             let deadline = Instant::now() + Duration::from_secs(1);
-            let mut connection = Connection {
-                epoch,
-                last_id: id.get(),
-                resources: Resources::new(epoch),
-                input: None,
-                output: Output::Computing(Computing {
-                    id,
-                    deadline,
+            let mut connection = Connection::new(epoch, false);
+            connection.open(
+                id,
+                deadline,
+                Phase::Active {
                     expired: Operation::WorkingRows {
                         frame: Err(EngineError::request("test", "an unused frame")),
                         rows: 0,
@@ -687,8 +726,9 @@ mod tests {
                     }
                     .expired(),
                     stop: Some(StopSignal::default()),
-                }),
-            };
+                    ready: None,
+                },
+            );
             let early = Instant::now();
             assert!(
                 connection
@@ -697,21 +737,18 @@ mod tests {
             );
             let first_write = FirstWriteClaim::default();
             let scope = WriteScope::Request(id);
-            connection.output = Output::Writing {
-                scope,
-                settlement: Some(WorkingRowsScope {
-                    id,
-                    deadline,
+            connection.writer = Some(scope);
+            connection.requests.get_mut(&id).unwrap().phase =
+                Phase::Writing(Some(WorkingRowsScope {
                     stop: StopSignal::default(),
                     first_write: first_write.clone(),
-                }),
-            };
+                }));
             let claimed = early + Duration::from_nanos(1);
             first_write.set(claimed).unwrap();
             if ack_first {
                 assert!(connection.acknowledge(scope, Ok(true)).unwrap());
             }
-            assert_eq!(connection.due(), Some(deadline));
+            assert_eq!(connection.due(), Some((id, deadline)));
             assert!(
                 connection
                     .settle_working_rows(&settle(epoch, id), early)
@@ -735,6 +772,7 @@ mod tests {
 
             connection.accept(settle(epoch, id), claimed).unwrap();
             assert!(connection.due().is_none());
+            assert_eq!(connection.requests.contains_key(&id), !ack_first);
             assert!(connection.stop_working_rows(&stop(epoch, id)).is_err());
             assert!(
                 connection
@@ -751,6 +789,7 @@ mod tests {
                 assert!(connection.ready().is_none());
                 assert!(connection.acknowledge(scope, Ok(true)).unwrap());
             }
+            assert!(!connection.requests.contains_key(&id));
             assert_eq!(connection.ready().map(|pending| pending.id), Some(next));
         }
     }
@@ -896,25 +935,48 @@ mod tests {
     }
 
     #[test]
-    fn a_ready_input_is_ineligible_until_prior_stdout_acknowledgement() {
-        let epoch = Epoch::new(1).expect("an epoch");
-        let prior = WriteScope::Request(RequestId::new(2).unwrap());
-        let id = RequestId::new(3).expect("a request");
-        let mut connection = Connection {
+    fn the_next_record_pins_before_release_and_waits_for_the_exact_prior_ack() {
+        use dageist_engine_contract::wire::{HandleKind, WireOperation};
+        use dageist_engine_contract::{Frame, HandleOwner};
+
+        use super::super::resources::Resource;
+
+        let epoch = Epoch::new(1).unwrap();
+        let prior_id = RequestId::new(2).unwrap();
+        let prior = WriteScope::Request(prior_id);
+        let id = RequestId::new(3).unwrap();
+        let received = Instant::now();
+        let owner = HandleOwner::new();
+        let frame = Frame::with_payload(&owner, "pinned before prior acknowledgement");
+        let mut connection = Connection::new(epoch, false);
+        let handle = connection.resources.next_handle(HandleKind::Frame).unwrap();
+        connection
+            .resources
+            .publish(handle, Resource::Frame(frame))
+            .unwrap();
+        connection.open(prior_id, received, Phase::Writing(None));
+        connection.writer = Some(prior);
+        let request = WireControl::new(
             epoch,
-            last_id: id.get(),
-            resources: Resources::new(epoch),
-            input: Some(Input::Ready(Pending {
-                id,
-                deadline: Instant::now() + Duration::from_secs(1),
-                operation: Operation::AskBatch(Vec::new()),
-            })),
-            output: Output::Writing {
-                scope: prior,
-                settlement: None,
-            },
-        };
+            Some(id),
+            ControlBody::Request(WireRequest {
+                remaining_ms: 5_000,
+                parent_document: None,
+                operation: WireOperation::Schema { frame: handle },
+            }),
+        )
+        .unwrap();
+        connection.accept(request, received).unwrap();
+        let release = WireControl::new(epoch, None, ControlBody::Release(vec![handle])).unwrap();
+        connection.accept(release, received).unwrap();
+        assert!(connection.resources.frame(handle).unwrap().is_err());
+        assert_eq!(connection.requests.len(), 2);
+        assert_eq!(
+            connection.due(),
+            Some((id, received + Duration::from_secs(5)))
+        );
         assert!(connection.ready().is_none());
+
         assert!(matches!(
             connection.acknowledge(WriteScope::Request(id), Ok(true)),
             Err(WorkerError::Protocol(
@@ -923,7 +985,16 @@ mod tests {
         ));
         assert!(connection.ready().is_none());
         assert!(connection.acknowledge(prior, Ok(true)).unwrap());
-        assert_eq!(connection.ready().map(|pending| pending.id), Some(id));
-        assert!(connection.input.is_none());
+        assert!(!connection.requests.contains_key(&prior_id));
+        let pending = connection.ready().unwrap();
+        assert_eq!(pending.id, id);
+        let Operation::Schema(Ok(frame)) = pending.operation else {
+            panic!("the next record kept its admitted frame pin");
+        };
+        assert_eq!(
+            frame.payload::<&str>(&owner).unwrap(),
+            &"pinned before prior acknowledgement"
+        );
+        assert!(connection.requests.is_empty());
     }
 }
