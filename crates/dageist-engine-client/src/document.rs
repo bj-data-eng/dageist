@@ -68,12 +68,17 @@ pub(crate) enum ChildOperation {
     Question(WireQuery),
 }
 
-struct CallerPort {
+struct CallerPort<'a> {
     state: Arc<CallState>,
     actions: Option<SyncSender<DocumentAction>>,
+    stop: &'a dyn Fn() -> bool,
 }
 
-impl CallerPort {
+impl CallerPort<'_> {
+    fn observe(&self, request: &RequestContext) -> Result<(), Failure> {
+        self.state.observe_caller(request, Some(self.stop))
+    }
+
     fn send(&self, action: DocumentAction) -> Result<(), ()> {
         self.actions
             .as_ref()
@@ -85,7 +90,7 @@ impl CallerPort {
     }
 }
 
-impl Drop for CallerPort {
+impl Drop for CallerPort<'_> {
     fn drop(&mut self) {
         drop(self.actions.take());
         self.state.wake_actor();
@@ -95,8 +100,7 @@ impl Drop for CallerPort {
 impl EngineClient {
     /// Executes a `Plan` on a worker that advertises `Documents`.
     ///
-    /// Returns `Ok(None)` if cooperative stop is already requested before
-    /// admission.
+    /// Returns `Ok(None)` if the Plan stops cooperatively.
     ///
     /// # Errors
     ///
@@ -134,8 +138,9 @@ impl EngineClient {
             deadline,
             request.cancellation_observer(),
         ));
-        let permit = acquire(self, request, &state, None)?
-            .expect("a direct Plan has no queued cooperative stop");
+        let Some(permit) = acquire(self, request, &state, Some(stop))? else {
+            return Ok(None);
+        };
         let (bindings, mut pins) = encode_inputs(bindings)
             .map_err(WorkerFailure::Model)
             .map_err(EngineError::from)?;
@@ -145,9 +150,10 @@ impl EngineClient {
 
         let (walks, incoming) = mpsc::sync_channel(1);
         let (actions, responses) = mpsc::sync_channel(1);
-        let port = CallerPort {
+        let caller = CallerPort {
             state: Arc::clone(&state),
             actions: Some(actions),
+            stop,
         };
         let demand = Demand::document(
             WireOperation::Document(WireDocumentRequest {
@@ -161,13 +167,16 @@ impl EngineClient {
                 actions: responses,
             },
         );
-        state.check_caller(request).map_err(EngineError::from)?;
+        caller.observe(request).map_err(EngineError::from)?;
+        if state.stopped_before_write() {
+            return Ok(None);
+        }
         let terminal = enqueue(self, &state, demand, permit).map_err(EngineError::from)?;
         run_gate(
             request,
             inputs,
             &self.frames,
-            &port,
+            &caller,
             incoming,
             terminal,
             gate,
@@ -179,16 +188,16 @@ fn run_gate<'doc>(
     request: &RequestContext,
     inputs: &Inputs,
     frames: &FrameLeases,
-    caller: &CallerPort,
+    caller: &CallerPort<'_>,
     walks: Receiver<ObservedWalk>,
     terminal: Receiver<Result<Response, Failure>>,
     gate: &mut dyn DocumentGate<'doc>,
 ) -> OperationResult<Option<DocumentExecution>> {
     loop {
-        caller
-            .state
-            .check_caller(request)
-            .map_err(EngineError::from)?;
+        caller.observe(request).map_err(EngineError::from)?;
+        if caller.state.stopped_before_write() {
+            return Ok(None);
+        }
         match terminal.try_recv() {
             Ok(response) => return terminal_document(request, &caller.state, response),
             Err(mpsc::TryRecvError::Disconnected) => {
@@ -198,10 +207,10 @@ fn run_gate<'doc>(
         }
         match walks.recv_timeout(caller.state.wait_interval()) {
             Ok(walk) => {
-                caller
-                    .state
-                    .check_caller(request)
-                    .map_err(EngineError::from)?;
+                caller.observe(request).map_err(EngineError::from)?;
+                if caller.state.stop_requested() {
+                    continue;
+                }
                 let turn = HostedTurn {
                     caller,
                     request,
@@ -222,10 +231,10 @@ fn run_gate<'doc>(
                     input_facts: &facts,
                     questions,
                 });
-                caller
-                    .state
-                    .check_caller(request)
-                    .map_err(EngineError::from)?;
+                caller.observe(request).map_err(EngineError::from)?;
+                if caller.state.stop_requested() {
+                    continue;
+                }
                 let decision = match decision {
                     Ok(StepDecision::Allow(step))
                         if step.index != walk.index
@@ -241,6 +250,10 @@ fn run_gate<'doc>(
                 };
                 let body = WireDecision::from_model(&decision)
                     .map_err(|error| WorkerFailure::Model(error).into());
+                caller.observe(request).map_err(EngineError::from)?;
+                if caller.state.stop_requested() {
+                    continue;
+                }
                 if caller
                     .send(DocumentAction {
                         scope: walk.scope,
@@ -250,11 +263,11 @@ fn run_gate<'doc>(
                     .is_err()
                 {
                     // The actor owns the terminal cause if it closed the turn meanwhile.
-                    return wait_document(request, &caller.state, &terminal);
+                    return wait_document(request, caller, &terminal);
                 }
             }
             Err(RecvTimeoutError::Disconnected) => {
-                return wait_document(request, &caller.state, &terminal);
+                return wait_document(request, caller, &terminal);
             }
             Err(RecvTimeoutError::Timeout) => {}
         }
@@ -263,13 +276,13 @@ fn run_gate<'doc>(
 
 fn wait_document(
     request: &RequestContext,
-    state: &CallState,
+    caller: &CallerPort<'_>,
     terminal: &Receiver<Result<Response, Failure>>,
 ) -> OperationResult<Option<DocumentExecution>> {
     loop {
-        state.check_caller(request).map_err(EngineError::from)?;
-        match terminal.recv_timeout(state.wait_interval()) {
-            Ok(response) => return terminal_document(request, state, response),
+        caller.observe(request).map_err(EngineError::from)?;
+        match terminal.recv_timeout(caller.state.wait_interval()) {
+            Ok(response) => return terminal_document(request, &caller.state, response),
             Err(RecvTimeoutError::Disconnected) => {
                 return Err(QueryError::Engine(WorkerFailure::Shutdown.into()));
             }
@@ -290,6 +303,10 @@ fn terminal_document(
             WorkerFailure::Unexpected("reply for the document plan").into(),
         )),
     }
+}
+
+pub(crate) fn stopped_plan_child() -> EngineError {
+    EngineError::request("executing the document", "the plan was stopped")
 }
 
 fn unsupported(feature: &'static str) -> EngineError {
@@ -338,7 +355,7 @@ impl InputFacts for PlanFacts<'_> {
 }
 
 pub(crate) struct HostedTurn<'a> {
-    caller: &'a CallerPort,
+    caller: &'a CallerPort<'a>,
     request: &'a RequestContext,
     scope: ReplyScope,
     ordinal: u64,
@@ -356,7 +373,10 @@ impl HostedTurn<'_> {
                 "a question must use the request for its document turn",
             ));
         }
-        self.caller.state.check_caller(context)?;
+        self.caller.observe(context)?;
+        if self.caller.state.stop_requested() {
+            return Err(stopped_plan_child());
+        }
         let (reply, result) = mpsc::sync_channel(1);
         self.caller
             .send(DocumentAction {
@@ -366,7 +386,7 @@ impl HostedTurn<'_> {
             })
             .map_err(|()| WorkerFailure::Unexpected("active document question turn"))?;
         loop {
-            self.caller.state.check_caller(context)?;
+            self.caller.observe(context)?;
             match result.recv_timeout(self.caller.state.wait_interval()) {
                 Ok(result) => {
                     self.caller.state.check_caller(context)?;

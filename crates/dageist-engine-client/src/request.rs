@@ -256,7 +256,7 @@ impl CallState {
         self.phase.fetch_or(STOP_CLOSED, Ordering::AcqRel);
     }
 
-    fn observe_caller(
+    pub(crate) fn observe_caller(
         &self,
         context: &RequestContext,
         stop: Option<&dyn Fn() -> bool>,
