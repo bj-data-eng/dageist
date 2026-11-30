@@ -1202,12 +1202,15 @@ async fn write_frame(output: &mut (impl AsyncWrite + Unpin), outgoing: Outgoing)
             if packet.stream_id().is_some() {
                 return Err(WorkerFailure::Unexpected("direct document decision").into());
             }
+            let elapsed = state.remaining_ms() == 0;
             if let Some(failure) = state.latch_failure() {
                 return Err(failure);
             }
-            if state.remaining_ms() == 0 {
+            if elapsed {
                 return Err(Failure::Deadline);
             }
+            // The sole writer already owns this exact turn. The final
+            // observer sample above authorizes publishing its claim.
             claimed.store(true, Ordering::Release);
             write_packet(output, packet).await?;
             Ok(WriteReceipt::Decide(scope, ordinal))
@@ -2063,6 +2066,54 @@ mod tests {
         assert!(request.expect_document_terminal(&terminal).is_ok());
         request.observe_walk(&next).unwrap();
         assert!(request.observe_walk(&next).is_err());
+    }
+
+    #[tokio::test]
+    async fn cancelled_document_cannot_claim_its_queued_first_write() {
+        use dageist_engine_contract::RequestContext;
+        use dageist_engine_contract::wire::{
+            HandleKind, WireDocumentMode, WireDocumentRequest, WireHandle, WireInputs,
+        };
+
+        let scope = reply_scope(7, 1);
+        let original = RequestContext::local();
+        let state = Arc::new(CallState::document(
+            std::time::Instant::now() + Duration::from_secs(10),
+            original.cancellation_observer(),
+        ));
+        let source = WireHandle::new(scope.epoch, std::num::NonZeroU64::MIN, HandleKind::Frame);
+        let request = Arc::new(
+            PreparedRequest::new(
+                scope,
+                WireOperation::Document(WireDocumentRequest {
+                    mode: WireDocumentMode::Plan { source },
+                    steps: Vec::new(),
+                    inputs: WireInputs(Vec::new()),
+                }),
+            )
+            .unwrap(),
+        );
+        let (writes, queued) = mpsc::channel(1);
+        let (completion, written) = oneshot::channel();
+        assert!(
+            writes
+                .try_send(Write {
+                    outgoing: Outgoing::Operation {
+                        request,
+                        state: Arc::clone(&state)
+                    },
+                    completion,
+                })
+                .is_ok()
+        );
+        drop(writes);
+
+        original.cancel();
+        let (output, mut peer) = tokio::io::duplex(1024);
+        write_frames(output, queued, Arc::new(AtomicBool::new(false))).await;
+        assert!(matches!(written.await.unwrap(), Err(Failure::Cancelled)));
+        assert!(!state.may_have_written());
+        assert_eq!(peer.read(&mut [0]).await.unwrap(), 0);
     }
 
     #[tokio::test]

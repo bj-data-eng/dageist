@@ -28,7 +28,8 @@ use crate::pipes::{
 };
 use crate::questions::{Answer, engine_error};
 use crate::request::{
-    CALL_CAPACITY, CallState, Command, DEFAULT_BUDGET, Demand, InputPin, OperationDemand, Response,
+    CALL_CAPACITY, CONTEXT_POLL, CallState, Command, DEFAULT_BUDGET, Demand, InputPin,
+    OperationDemand, Response,
 };
 use crate::{WorkerLaunch, WorkerReadiness};
 
@@ -47,6 +48,7 @@ struct Session {
     write: Option<PendingWrite>,
     grace: Option<TerminalGrace>,
     activity: Arc<Notify>,
+    document_cancellation_poll: Option<Instant>,
 }
 
 struct CallOwner {
@@ -278,7 +280,7 @@ pub(crate) async fn run(
             Event::Command(Some(command)) => command,
         };
 
-        if let Some(failure) = command.state.failure() {
+        if let Some(failure) = command.state.latch_failure() {
             let _ = command.reply.send(Err(failure));
             continue;
         }
@@ -319,7 +321,7 @@ pub(crate) async fn run(
             }
         }
         let current = session.as_mut().expect("an active worker generation");
-        if let Some(failure) = command.state.failure() {
+        if let Some(failure) = command.state.latch_failure() {
             let _ = command.reply.send(Err(failure));
             continue;
         }
@@ -543,6 +545,7 @@ impl Session {
                 write: None,
                 grace: None,
                 activity: Arc::new(Notify::new()),
+                document_cancellation_poll: None,
             }),
             Err(failure) => {
                 let graceful = matches!(&failure, Failure::Backend(cause) if matches!(cause.as_ref(), WorkerFailure::Shutdown));
@@ -639,7 +642,32 @@ impl Session {
         });
     }
 
+    fn poll_document_cancellation(&mut self) {
+        let mut documents = self
+            .calls
+            .values()
+            .filter(|call| call.document.is_some())
+            .peekable();
+        if documents.peek().is_none() {
+            self.document_cancellation_poll = None;
+            return;
+        }
+        let now = Instant::now();
+        if self
+            .document_cancellation_poll
+            .is_some_and(|next| now < next)
+        {
+            return;
+        }
+        for document in documents {
+            document.owner.state.observe_cancellation();
+        }
+        // Only a completed sample moves the absolute next observation.
+        self.document_cancellation_poll = Some(now + CONTEXT_POLL);
+    }
+
     fn advance(&mut self, frames: &FrameLeases) -> Option<Retirement> {
+        self.poll_document_cancellation();
         if let Some(grace) = &self.grace {
             let scope = grace.scope;
             if let Some(failure) = self.calls[&scope].owner.state.latch_failure() {
@@ -846,7 +874,7 @@ impl Session {
                 epoch: scope.epoch,
                 id,
             };
-            let state = Arc::new(CallState::new(parent_state.deadline()));
+            let state = Arc::new(parent_state.document_child());
             let request = Arc::new(PreparedRequest::child(child_scope, operation, turn)?);
             let reservation = self.pipes.expect_reply(&request, Arc::clone(&state))?;
             Ok::<_, WorkerFailure>((request, state, reservation))
@@ -1046,7 +1074,11 @@ impl Session {
         stop: &mut watch::Receiver<bool>,
         frames: &FrameLeases,
     ) -> Event {
-        let deadline = self.next_deadline();
+        let deadline = self
+            .next_deadline()
+            .into_iter()
+            .chain(self.document_cancellation_poll)
+            .min();
         let can_write = self.write.is_none() && self.grace.is_none() && !self.pipes.stdout_closed();
         let can_admit = can_write && self.calls.len() < CALL_CAPACITY;
         let admission = async {

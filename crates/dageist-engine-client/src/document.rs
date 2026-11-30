@@ -127,7 +127,10 @@ impl EngineClient {
         })();
         request.check()?;
         let (handle, bindings) = prepared?;
-        let state = Arc::new(CallState::new(deadline));
+        let state = Arc::new(CallState::document(
+            deadline,
+            request.cancellation_observer(),
+        ));
         let permit = acquire(self, request, &state, None)?
             .expect("a direct Plan has no queued cooperative stop");
         let (bindings, mut pins) = encode_inputs(bindings)

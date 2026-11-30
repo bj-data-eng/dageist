@@ -7,9 +7,9 @@ use std::time::{Duration, Instant};
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{StreamId, WireOperation};
 use dageist_engine_contract::{
-    Block, ColumnDescription, ConnectedColumn, DocumentExecution, EngineError, Frame,
-    InputDescription, InputError, OperationResult, ParquetTable, Preview, RequestContext, Scalar,
-    Schema, Table, TableMetadata, WorkingRows,
+    Block, CancellationObserver, ColumnDescription, ConnectedColumn, DocumentExecution,
+    EngineError, Frame, InputDescription, InputError, OperationResult, ParquetTable, Preview,
+    RequestContext, Scalar, Schema, Table, TableMetadata, WorkingRows,
 };
 use tokio::sync::{Notify, OwnedSemaphorePermit};
 
@@ -19,13 +19,14 @@ use crate::questions::Answer;
 use crate::{EngineClient, WorkerReadiness};
 
 pub(crate) const CALL_CAPACITY: usize = dageist_engine_contract::wire::MAX_OUTSTANDING_REQUESTS;
-const CONTEXT_POLL: Duration = Duration::from_millis(5);
+pub(crate) const CONTEXT_POLL: Duration = Duration::from_millis(5);
 pub(crate) const DEFAULT_BUDGET: Duration = Duration::from_secs(30);
 const SENDING: u8 = 1;
 const CANCELLED: u8 = 2;
 const EXPIRED: u8 = 4;
 const STOP_REQUESTED: u8 = 8;
 const STOP_CLOSED: u8 = 16;
+const CLAIMING: u8 = 32;
 
 pub(crate) enum Demand {
     Ready,
@@ -105,6 +106,7 @@ pub(crate) struct CallState {
     phase: AtomicU8,
     sent_stream: AtomicU64,
     activity: OnceLock<Arc<Notify>>,
+    cancellation: Option<CancellationObserver>,
 }
 
 impl CallState {
@@ -114,6 +116,31 @@ impl CallState {
             phase: AtomicU8::new(0),
             sent_stream: AtomicU64::new(0),
             activity: OnceLock::new(),
+            cancellation: None,
+        }
+    }
+
+    pub(crate) fn document(deadline: Instant, cancellation: CancellationObserver) -> Self {
+        Self {
+            cancellation: Some(cancellation),
+            ..Self::new(deadline)
+        }
+    }
+
+    pub(crate) fn document_child(&self) -> Self {
+        Self {
+            cancellation: self.cancellation.clone(),
+            ..Self::new(self.deadline)
+        }
+    }
+
+    pub(crate) fn observe_cancellation(&self) {
+        if self
+            .cancellation
+            .as_ref()
+            .is_some_and(CancellationObserver::is_cancelled)
+        {
+            self.stop(CANCELLED);
         }
     }
 
@@ -140,6 +167,7 @@ impl CallState {
 
     // Publish expiry before the actor decides whether a first write won the race.
     pub(crate) fn latch_failure(&self) -> Option<Failure> {
+        self.observe_cancellation();
         let failure = self.failure()?;
         if matches!(failure, Failure::Deadline) {
             self.stop(EXPIRED);
@@ -166,23 +194,54 @@ impl CallState {
         if self.remaining_ms() == 0 {
             self.stop(EXPIRED);
         }
+        let first_phase = if self.cancellation.is_some() {
+            CLAIMING
+        } else {
+            SENDING
+        };
         if self
             .phase
-            .compare_exchange(0, SENDING, Ordering::AcqRel, Ordering::Acquire)
+            .compare_exchange(0, first_phase, Ordering::AcqRel, Ordering::Acquire)
             .is_err()
         {
-            if let Some(failure) = self.failure() {
-                return Err(failure);
-            }
-            if self.stopped_before_write() {
-                return Ok(WriteClaim::Stopped);
-            }
-            return Err(WorkerFailure::Unexpected("unsent engine call").into());
+            return self.refused_claim();
         }
+        if first_phase == CLAIMING {
+            return self.commit_document_claim(stream);
+        }
+        Ok(self.record_stream(stream))
+    }
+
+    fn commit_document_claim(&self, stream: Option<StreamId>) -> Result<WriteClaim, Failure> {
+        // The original signal is sampled under an exclusive writer reservation.
+        // Until commit, neither the actor nor the caller sees a sent request.
+        let _ = self.latch_failure();
+        if self
+            .phase
+            .compare_exchange(CLAIMING, SENDING, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
+            self.phase.fetch_and(!CLAIMING, Ordering::AcqRel);
+            return self.refused_claim();
+        }
+        Ok(self.record_stream(stream))
+    }
+
+    fn refused_claim(&self) -> Result<WriteClaim, Failure> {
+        if let Some(failure) = self.failure() {
+            return Err(failure);
+        }
+        if self.stopped_before_write() {
+            return Ok(WriteClaim::Stopped);
+        }
+        Err(WorkerFailure::Unexpected("unsent engine call").into())
+    }
+
+    fn record_stream(&self, stream: Option<StreamId>) -> WriteClaim {
         if let Some(stream) = stream {
             self.sent_stream.store(stream.get(), Ordering::Release);
         }
-        Ok(WriteClaim::Started)
+        WriteClaim::Started
     }
 
     pub(crate) fn stopped_before_write(&self) -> bool {
@@ -358,6 +417,71 @@ pub(crate) fn acquire(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cancellation_after_reservation_prevents_sent_disposition_and_stream_authority() {
+        let request = RequestContext::local();
+        let parent = CallState::document(
+            Instant::now() + DEFAULT_BUDGET,
+            request.cancellation_observer(),
+        );
+        let child = parent.document_child();
+        let stream = StreamId::new(3);
+        for state in [&parent, &child] {
+            assert!(
+                state
+                    .phase
+                    .compare_exchange(0, CLAIMING, Ordering::AcqRel, Ordering::Acquire,)
+                    .is_ok()
+            );
+            assert!(!state.may_have_written());
+        }
+
+        request.cancel();
+        for state in [&parent, &child] {
+            assert!(matches!(
+                state.commit_document_claim(stream),
+                Err(Failure::Cancelled)
+            ));
+            assert_eq!(state.phase.load(Ordering::Acquire), CANCELLED);
+            assert!(!state.may_have_written());
+            assert_eq!(state.sent_stream(), None);
+        }
+    }
+
+    #[test]
+    fn reserved_opening_preserves_an_already_latched_expiry() {
+        let request = RequestContext::local();
+        let state = CallState::document(
+            Instant::now() + DEFAULT_BUDGET,
+            request.cancellation_observer(),
+        );
+        state.phase.store(CLAIMING, Ordering::Release);
+        state.stop(EXPIRED);
+
+        assert!(matches!(
+            state.commit_document_claim(StreamId::new(4)),
+            Err(Failure::Deadline)
+        ));
+        assert_eq!(state.phase.load(Ordering::Acquire), EXPIRED);
+        assert!(!state.may_have_written());
+        assert_eq!(state.sent_stream(), None);
+    }
+
+    #[test]
+    fn cancellation_after_document_claim_preserves_sent_disposition_and_stream_authority() {
+        let request = RequestContext::local();
+        let state = CallState::document(
+            Instant::now() + DEFAULT_BUDGET,
+            request.cancellation_observer(),
+        );
+        let stream = StreamId::new(5);
+        assert!(matches!(state.claim(stream), Ok(WriteClaim::Started)));
+        request.cancel();
+        assert!(matches!(state.latch_failure(), Some(Failure::Cancelled)));
+        assert!(state.may_have_written());
+        assert_eq!(state.sent_stream(), stream);
+    }
 
     #[tokio::test]
     async fn elapsed_claimed_caller_notifies_the_actor_before_returning() {

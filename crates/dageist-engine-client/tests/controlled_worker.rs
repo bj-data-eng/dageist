@@ -82,6 +82,9 @@ fn main() {
         Some(flag) if flag == "--direct-document-children" => {
             a_live_document_borrows_one_child_credit_for_editor_questions()
         }
+        Some(flag) if flag == "--cancel-held-document-gate" => {
+            cancelling_a_held_document_gate_reaps_the_original_worker()
+        }
         Some(flag) if flag == "--direct-document-plan" => {
             portable_plan_uses_the_borrowed_gate_and_exact_parent()
         }
@@ -113,6 +116,7 @@ fn main() {
             blocked_request_checks_handle_grant_order_before_write_receipt()
         }
         None => {
+            cancelling_a_held_document_gate_reaps_the_original_worker();
             portable_plan_uses_the_borrowed_gate_and_exact_parent();
             a_live_document_borrows_one_child_credit_for_editor_questions();
             portable_plan_checks_terminal_authority();
@@ -2592,6 +2596,126 @@ fn a_live_document_borrows_one_child_credit_for_editor_questions() {
     wait_for_worker_exit(&fixture, hello.epoch);
 }
 
+struct HeldCancellationGate<'a> {
+    request: &'a RequestContext,
+    step: &'a StepId,
+    call: &'a Call,
+    caller: thread::ThreadId,
+    entered: std::sync::mpsc::SyncSender<()>,
+    release: std::sync::mpsc::Receiver<Option<Epoch>>,
+    visited: Rc<Cell<bool>>,
+    replacement_while_held: Option<Epoch>,
+}
+
+impl<'doc> DocumentGate<'doc> for HeldCancellationGate<'doc> {
+    fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+        assert_eq!(thread::current().id(), self.caller);
+        assert!(std::ptr::eq(turn.questions.request, self.request));
+        assert_eq!((turn.index, turn.ordinal, turn.id), (0, 0, self.step));
+        assert!(!self.visited.replace(true));
+        self.entered.send(()).unwrap();
+        self.replacement_while_held = self
+            .release
+            .recv_timeout(MARKER_BUDGET)
+            .expect("the cancellation owner releases the borrowed gate");
+
+        // The gate itself gives a normal Allow. Cancellation owns the outcome
+        // and must discard this late action against the retired parent.
+        Ok(StepDecision::Allow(AllowedStep {
+            index: 0,
+            id: self.step,
+            ordinal: 0,
+            call: self.call,
+            links: &[],
+            unjudged: false,
+        }))
+    }
+}
+
+fn cancelling_a_held_document_gate_reaps_the_original_worker() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-document-held-cancellation", TimeZonePolicy::Validate);
+    let original = ready(&client).epoch;
+    let source = scan_fixture(&client);
+    let steps = [StepId::new("head").unwrap()];
+    let call = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
+    let request = context(MARKER_BUDGET * 2);
+    let launch = fixture.launches().into_iter().next().unwrap();
+    assert_eq!(launch.epoch, original);
+    let visited = Rc::new(Cell::new(false));
+
+    thread::scope(|scope| {
+        let (entered, gate_entered) = std::sync::mpsc::sync_channel(1);
+        let (release, resume) = std::sync::mpsc::sync_channel(1);
+        let client = &client;
+        let fixture = &fixture;
+        let request = &request;
+        let cancel = scope.spawn(move || {
+            gate_entered
+                .recv_timeout(MARKER_BUDGET)
+                .expect("the caller must reach a real held editor gate");
+            assert!(Instant::now() < request.deadline().unwrap());
+            request.cancel();
+
+            let lease = worker_lease(fixture, original);
+            let until = Instant::now() + CALL_BUDGET;
+            let replacement = loop {
+                if lease.try_lock().is_ok() {
+                    // Readiness cannot verify a replacement until the supervisor
+                    // has reaped the old process. The gate remains held here.
+                    drop(lease);
+                    let replacement = ready_after_retirement(client).epoch;
+                    assert_ne!(replacement, original);
+                    assert_exited(fixture, &launch);
+                    break Some(replacement);
+                }
+                if Instant::now() >= until {
+                    break None;
+                }
+                thread::park_timeout(Duration::from_millis(5));
+            };
+            release.send(replacement).unwrap();
+        });
+
+        let mut gate = HeldCancellationGate {
+            request,
+            step: &steps[0],
+            call: &call,
+            caller: thread::current().id(),
+            entered,
+            release: resume,
+            visited: Rc::clone(&visited),
+            replacement_while_held: None,
+        };
+        let error = question_failure(client.execute_document(
+            request,
+            &Inputs::new(),
+            DocumentMode::Plan {
+                source: &source,
+                stop: &|| false,
+            },
+            &steps,
+            &mut gate,
+        ));
+        cancel.join().unwrap();
+        assert!(visited.get());
+        assert!(error.is_cancelled());
+        assert!(Instant::now() < request.deadline().unwrap());
+        let replacement = gate
+            .replacement_while_held
+            .expect("cancellation must reap the first worker before the editor gate returns");
+        assert_eq!(ready(client).epoch, replacement);
+        assert_eq!(
+            read_date(client, "fresh after the gate"),
+            "1:fresh after the gate"
+        );
+        assert!(!epoch_marker(&fixture.0, "unexpected-held-gate-action", original).exists());
+        assert_eq!(fixture.launches().len(), 2);
+        client.shutdown().unwrap();
+        wait_for_worker_exit(fixture, replacement);
+    });
+}
+
 fn scan_fixture(client: &EngineClient) -> Frame {
     client
         .scan(
@@ -2774,6 +2898,10 @@ fn worker(scenario: &str, root: &Path) {
         ControlBody::Welcome(welcome),
     );
 
+    if scenario == "frame-document-held-cancellation" {
+        serve_held_document_cancellation(&mut input, &mut output, root, epoch, first);
+        return;
+    }
     if scenario == "frame-document-children" {
         serve_document_child_fixture(&mut input, &mut output, root, epoch);
         return;
@@ -4648,6 +4776,69 @@ fn serve_document_child_fixture(
         assert_eq!(control.epoch(), epoch);
         assert_eq!(control.request_id(), None);
         assert!(matches!(control.into_body(), ControlBody::Release(handles) if handles == [grant]));
+    }
+}
+
+fn serve_held_document_cancellation(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    root: &Path,
+    epoch: Epoch,
+    first: bool,
+) {
+    if !first {
+        let operation = read_request_opening(input, epoch, 1);
+        assert!(matches!(operation, WireOperation::AskBatch(queries)
+            if matches!(queries.as_slice(), [WireQuery::ReadDate { text }] if text == "fresh after the gate")));
+        send_control(
+            output,
+            epoch,
+            RequestId::new(1),
+            ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+                WireResult::Value("1:fresh after the gate".to_owned()),
+            )])),
+        );
+        assert!(
+            read_control(input).is_none(),
+            "the replacement receives only fresh work"
+        );
+        return;
+    }
+
+    assert!(matches!(
+        read_request_opening(input, epoch, 1),
+        WireOperation::Scan { .. }
+    ));
+    let source = WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::Frame);
+    send_control(
+        output,
+        epoch,
+        RequestId::new(1),
+        ControlBody::Reply(WireReply::Scan(WireResult::Value(source))),
+    );
+    let WireOperation::Document(plan) = read_request_opening(input, epoch, 2) else {
+        panic!("expected a parent scope for the held gate");
+    };
+    let step = WireStepId::from_model(&StepId::new("head").unwrap());
+    assert_eq!(plan.mode, WireDocumentMode::Plan { source });
+    assert_eq!(plan.steps.as_slice(), std::slice::from_ref(&step));
+    let schema = Schema::try_from_fields(vec![Field::new("amount", Dtype::Int64)]).unwrap();
+    send_control(
+        output,
+        epoch,
+        RequestId::new(2),
+        ControlBody::Walk(WireWalkTurn {
+            id: step,
+            index: 0,
+            ordinal: 0,
+            schema: WireSchema::from_model(&schema).unwrap(),
+        }),
+    );
+    // The process holds its lease and waits for a real next frame or closure.
+    // It never manufactures a deadline, cancellation terminal, or editor Stop.
+    if read_control(input).is_some() {
+        fs::write(epoch_marker(root, "unexpected-held-gate-action", epoch), []).unwrap();
+        panic!("the held parent emitted an action after cancellation");
     }
 }
 
