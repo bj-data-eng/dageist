@@ -971,6 +971,7 @@ pub fn dageist_engine_contract::wire::WireWorkingRows::bytes_usize(&self) -> cor
 pub fn dageist_engine_contract::wire::WireWorkingRows::from_model(handle: dageist_engine_contract::wire::WireHandle, rows: &dageist_engine_contract::WorkingRows) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
 pub fn dageist_engine_contract::wire::WireWorkingRows::validate(&self) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
 pub const dageist_engine_contract::wire::FRAME_HEADER_LEN: usize
+pub const dageist_engine_contract::wire::MAX_OUTSTANDING_REQUESTS: usize
 pub const dageist_engine_contract::wire::PROTOCOL_VERSION: u16
 pub fn dageist_engine_contract::wire::compatibility_entries() -> impl core::iter::traits::iterator::Iterator<Item = dageist_engine_contract::wire::CompatibilityEntry<'static>>
 pub enum dageist_engine_contract::BuildError

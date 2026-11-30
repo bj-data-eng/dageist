@@ -7,7 +7,7 @@ use dageist_engine_contract::wire::RequestId;
 
 use super::WorkerError;
 
-const MAX_NATIVE_WORK: usize = 8;
+const MAX_NATIVE_WORK: usize = dageist_engine_contract::wire::MAX_OUTSTANDING_REQUESTS;
 const EOF_WRITE_GRACE: Duration = Duration::from_millis(100);
 
 #[derive(Default)]

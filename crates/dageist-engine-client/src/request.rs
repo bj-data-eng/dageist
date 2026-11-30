@@ -17,7 +17,7 @@ use crate::failure::{Failure, WorkerFailure};
 use crate::questions::Answer;
 use crate::{EngineClient, WorkerReadiness};
 
-pub(crate) const CALL_CAPACITY: usize = 8;
+pub(crate) const CALL_CAPACITY: usize = dageist_engine_contract::wire::MAX_OUTSTANDING_REQUESTS;
 const CONTEXT_POLL: Duration = Duration::from_millis(5);
 pub(crate) const DEFAULT_BUDGET: Duration = Duration::from_secs(30);
 const SENDING: u8 = 1;
