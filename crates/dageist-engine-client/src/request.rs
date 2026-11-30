@@ -223,7 +223,7 @@ impl CallState {
         if context.is_cancelled() {
             self.stop(CANCELLED);
         }
-        self.failure().map_or(Ok(()), Err)
+        self.latch_failure().map_or(Ok(()), Err)
     }
 }
 
@@ -332,6 +332,35 @@ fn acquire(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn elapsed_claimed_caller_notifies_the_actor_before_returning() {
+        let mut state = CallState::new(Instant::now() + Duration::from_secs(30));
+        let activity = Arc::new(tokio::sync::Notify::new());
+        state.attach(&activity);
+        assert!(matches!(state.claim(None), Ok(WriteClaim::Started)));
+        assert!(state.may_have_written());
+
+        // Only this fixture owns the state. Model the deadline advancing after the
+        // claim without sleeping or requiring the runtime timer to be ready.
+        state.deadline = Instant::now();
+        let request = RequestContext::new(Some(state.deadline));
+        assert!(matches!(
+            state.check_caller(&request),
+            Err(Failure::Deadline)
+        ));
+        assert!(state.may_have_written());
+
+        let wake_before_followup_is_ready = tokio::select! {
+            biased;
+            () = activity.notified() => true,
+            () = std::future::ready(()) => false,
+        };
+        assert!(
+            wake_before_followup_is_ready,
+            "the actor must learn of the claimed deadline before the caller's follow-up can arrive"
+        );
+    }
 
     #[test]
     fn a_queued_call_pins_its_frame_after_the_caller_cancels() {

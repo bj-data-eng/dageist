@@ -51,6 +51,7 @@ struct CallOwner {
 struct Retirement {
     cause: Failure,
     permit: Option<OwnedSemaphorePermit>,
+    popped_ready: Option<Command>,
 }
 
 impl Retirement {
@@ -58,6 +59,7 @@ impl Retirement {
         Self {
             cause,
             permit: None,
+            popped_ready: None,
         }
     }
 }
@@ -72,6 +74,7 @@ impl CallOwner {
         retirement.map(|cause| Retirement {
             cause,
             permit: Some(self.permit),
+            popped_ready: None,
         })
     }
 }
@@ -120,6 +123,7 @@ pub(crate) async fn run(
                 &frames,
                 &waiting_failure,
                 &sent_failure,
+                retirement.popped_ready.as_ref(),
             );
             close(&mut session, &frames, false).await?;
             // Keep the initiating call's credit through the cohort snapshot and reaping.
@@ -215,6 +219,14 @@ pub(crate) async fn run(
         }
         match command.demand {
             Demand::Ready => {
+                // Expiry can be published between the select's activity check
+                // and its admission poll. A Ready already popped belongs to
+                // that generation's waiting cohort if it must now retire.
+                if let Some(mut failure) = current.advance(&frames) {
+                    failure.popped_ready = Some(command);
+                    retirement = Some(failure);
+                    continue;
+                }
                 let _ = command
                     .reply
                     .send(Ok(Response::Ready(current.ready.clone())));
@@ -323,6 +335,7 @@ fn retire_waiting(
     frames: &FrameLeases,
     waiting_failure: &Failure,
     sent_failure: &Failure,
+    popped_ready: Option<&Command>,
 ) {
     let waiting = inbox.len();
     if let Some(session) = session {
@@ -337,6 +350,9 @@ fn retire_waiting(
         }
     }
     fail_waiting_snapshot(inbox, waiting, waiting_failure);
+    if let Some(ready) = popped_ready {
+        let _ = ready.reply.send(Err(waiting_failure.clone()));
+    }
 }
 
 async fn close(
@@ -1173,6 +1189,12 @@ mod tests {
 
     #[test]
     fn a_completed_retirement_trigger_keeps_its_credit_through_the_full_cohort_snapshot() {
+        for pop_ready in [false, true] {
+            assert_retirement_cohort_credits(pop_ready);
+        }
+    }
+
+    fn assert_retirement_cohort_credits(pop_ready: bool) {
         let (inbox_tx, mut inbox) = mpsc::channel(CALL_CAPACITY);
         let capacity = Arc::new(tokio::sync::Semaphore::new(CALL_CAPACITY));
         let deadline = std::time::Instant::now() + DEFAULT_BUDGET;
@@ -1202,9 +1224,12 @@ mod tests {
 
         let epoch = Epoch::new(7).unwrap();
         let cause = retired(epoch, RequestId::new(1));
-        let retirement = trigger
+        let mut retirement = trigger
             .complete(Err(Failure::Deadline), Some(cause))
             .unwrap();
+        if pop_ready {
+            retirement.popped_ready = Some(inbox.try_recv().unwrap());
+        }
         assert!(matches!(
             trigger_reply.try_recv(),
             Ok(Err(Failure::Deadline))
@@ -1218,6 +1243,7 @@ mod tests {
             &FrameLeases::new(),
             &waiting_failure,
             &waiting_failure,
+            retirement.popped_ready.as_ref(),
         );
         assert!(inbox.is_empty());
         for reply in cohort {
@@ -1227,7 +1253,8 @@ mod tests {
                     && matches!(cause.underlying(), WorkerFailure::GenerationRetired)
             ));
         }
-        assert_eq!(capacity.available_permits(), CALL_CAPACITY - 1);
+        let held = 1 + usize::from(pop_ready);
+        assert_eq!(capacity.available_permits(), CALL_CAPACITY - held);
         drop(retirement);
         assert_eq!(capacity.available_permits(), CALL_CAPACITY);
     }
