@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerLaunch};
 use dageist_engine_contract::polars::{
-    DurationUse, MomentDtype, PolarsQuestions, QueryError, RangeBound, RangeCount, RangeError,
-    RangeRequest,
+    DurationUse, LocalPolarsQuestions, MomentDtype, PolarsQuestions, QueryError, RangeBound,
+    RangeCount, RangeError, RangeRequest,
 };
 use dageist_engine_contract::wire::{Capability, CompatibilityDigest, FrameKind, PROTOCOL_VERSION};
 use dageist_engine_contract::{

@@ -1,6 +1,6 @@
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, MomentDtype, PatternError,
-    PolarsQuestions, QueryError, RangeCount, RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
+    PatternError, QueryError, RangeCount, RangeError, RangeRequest,
 };
 use dageist_engine_contract::wire::{
     ModelError, WireDocumentDtype, WireDtype, WireLiteralValue, WireOperation, WireQuery,
@@ -123,7 +123,7 @@ fn wrong_answer<E>() -> QueryError<E> {
 // Both lanes share the same authored query and typed answer projections.
 macro_rules! use_polars_questions {
     ($route:ty) => {
-        impl PolarsQuestions for $route {
+        impl LocalPolarsQuestions for $route {
             fn literal_dtype(
                 &self,
                 context: &RequestContext,

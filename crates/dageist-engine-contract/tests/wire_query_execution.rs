@@ -3,8 +3,8 @@
 use std::sync::Mutex;
 
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, MomentDtype, PatternError,
-    PolarsQuestions, QueryError, RangeBound, RangeCount, RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
+    PatternError, QueryError, RangeBound, RangeCount, RangeError, RangeRequest,
 };
 use dageist_engine_contract::wire::{
     ModelError, WireDocumentDtype, WireDtype, WireLiteralValue, WireMomentDtype, WirePatternError,
@@ -40,7 +40,7 @@ fn repeat() -> RangeRequest {
     }
 }
 
-impl PolarsQuestions for Questions<'_> {
+impl LocalPolarsQuestions for Questions<'_> {
     fn literal_dtype(
         &self,
         context: &RequestContext,

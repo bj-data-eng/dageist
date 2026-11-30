@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerFailure, WorkerLaunch, WorkerReadiness};
 use dageist_engine_contract::LiteralValue;
-use dageist_engine_contract::polars::{PolarsQuestions, QueryError};
+use dageist_engine_contract::polars::{LocalPolarsQuestions, QueryError};
 use dageist_engine_contract::wire::WireDocumentTurn;
 use dageist_engine_contract::wire::{
     BuildIdentity, Capability, ChunkAddress, ChunkError, CompatibilityDigest, ControlBody,

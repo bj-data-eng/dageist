@@ -2,8 +2,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, MomentDtype, PatternError,
-    PolarsQuestions, QueryError, QuestionContext, RangeCount, RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
+    PatternError, QueryError, QuestionContext, RangeCount, RangeError, RangeRequest,
 };
 use dageist_engine_contract::{
     DocumentDtype, Dtype, Field, InputFacts, InputLiteral, LiteralValue, RefusalSource,
@@ -133,7 +133,7 @@ impl<'a> DurationProbe<'a> {
     }
 }
 
-impl PolarsQuestions for DurationProbe<'_> {
+impl LocalPolarsQuestions for DurationProbe<'_> {
     fn literal_dtype(
         &self,
         request: &RequestContext,

@@ -7,7 +7,7 @@ mod pattern;
 mod range;
 
 pub use duration::{DurationError, DurationUse, MomentDtype};
-pub use interface::{PolarsQuestions, QueryError, QuestionContext};
+pub use interface::{LocalPolarsQuestions, PolarsQuestions, QueryError, QuestionContext};
 pub use literal::{DateReadError, LiteralError};
 pub use pattern::PatternError;
 pub use range::{

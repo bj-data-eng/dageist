@@ -13,7 +13,7 @@ use super::{
 #[derive(Clone, Copy)]
 pub struct QuestionContext<'a> {
     /// The engine answering the operation's questions.
-    pub engine: &'a dyn PolarsQuestions,
+    pub engine: &'a dyn LocalPolarsQuestions,
     /// The request shared by those questions.
     pub request: &'a RequestContext,
 }
@@ -21,7 +21,7 @@ pub struct QuestionContext<'a> {
 impl<'a> QuestionContext<'a> {
     /// Borrows one engine and request for an editor operation.
     #[must_use]
-    pub const fn new(engine: &'a dyn PolarsQuestions, request: &'a RequestContext) -> Self {
+    pub const fn new(engine: &'a dyn LocalPolarsQuestions, request: &'a RequestContext) -> Self {
         Self { engine, request }
     }
 }
@@ -62,7 +62,7 @@ impl<E: Error + 'static> Error for QueryError<E> {
 /// Pure questions whose answers depend only on the inputs and the engine build.
 ///
 /// Each question distinguishes rejection of its input from failure to complete the request.
-pub trait PolarsQuestions: Send + Sync {
+pub trait LocalPolarsQuestions {
     /// Asks for the dtype of an untyped literal in its own schema.
     fn literal_dtype(
         &self,
@@ -115,3 +115,8 @@ pub trait PolarsQuestions: Send + Sync {
         request: &RangeRequest,
     ) -> Result<RangeCount, QueryError<RangeError>>;
 }
+
+/// Pure questions served by an engine that can be shared across threads.
+pub trait PolarsQuestions: LocalPolarsQuestions + Send + Sync {}
+
+impl<T: LocalPolarsQuestions + Send + Sync + ?Sized> PolarsQuestions for T {}

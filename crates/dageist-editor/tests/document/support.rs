@@ -5,8 +5,8 @@ use std::sync::OnceLock;
 
 pub use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, MomentDtype, PatternError,
-    PolarsQuestions, QueryError, RangeCount, RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
+    PatternError, QueryError, RangeCount, RangeError, RangeRequest,
 };
 use dageist_engine_contract::{
     Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
@@ -87,7 +87,7 @@ pub fn storyboard_text() -> String {
     include_str!("../../../dageist-polars/tests/corpus/timing/steps.json").to_owned()
 }
 
-impl PolarsQuestions for FixtureEngine {
+impl LocalPolarsQuestions for FixtureEngine {
     fn literal_dtype(
         &self,
         context: &RequestContext,

@@ -73,7 +73,7 @@ pub fn dageist_engine_client::EngineClient::readiness(&self, context: &dageist_e
 pub fn dageist_engine_client::EngineClient::shutdown(&self) -> core::result::Result<(), dageist_engine_contract::error::EngineError>
 impl core::ops::drop::Drop for dageist_engine_client::EngineClient
 pub fn dageist_engine_client::EngineClient::drop(&mut self)
-impl dageist_engine_contract::polars::interface::PolarsQuestions for dageist_engine_client::EngineClient
+impl dageist_engine_contract::polars::interface::LocalPolarsQuestions for dageist_engine_client::EngineClient
 pub fn dageist_engine_client::EngineClient::check_duration(&self, context: &dageist_engine_contract::request::RequestContext, text: &str, using: dageist_engine_contract::polars::duration::DurationUse, on: &dageist_engine_contract::polars::duration::MomentDtype) -> core::result::Result<(), dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::duration::DurationError>>
 pub fn dageist_engine_client::EngineClient::check_pattern(&self, context: &dageist_engine_contract::request::RequestContext, text: &str) -> core::result::Result<(), dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::pattern::PatternError>>
 pub fn dageist_engine_client::EngineClient::literal_dtype(&self, context: &dageist_engine_contract::request::RequestContext, value: &dageist_engine_contract::scalar::LiteralValue) -> core::result::Result<core::option::Option<dageist_engine_contract::types::Dtype>, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::literal::LiteralError>>
