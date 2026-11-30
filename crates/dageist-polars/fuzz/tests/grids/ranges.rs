@@ -410,19 +410,21 @@ fn a_range_typed_in_gives_the_count_polars_gives_it() {
         cases.iter().filter(|case| case.by_hand.is_some()).count(),
         4
     );
-    let known = [Known::new(
-        Kind::DebugPanic,
-        Pattern::new().is("case", DST_CASE),
-        "Polars date_range.rs assumes every zoned day has 24 hours in a debug assertion; Python Polars 2.2.0 gives five values",
-    )
-    .saying(DST_ASSERTION)];
+    let known = cfg!(debug_assertions).then(|| {
+        Known::new(
+            Kind::DebugPanic,
+            Pattern::new().is("case", DST_CASE),
+            "Polars date_range.rs assumes every zoned day has 24 hours in a debug assertion; Python Polars 2.2.0 gives five values",
+        )
+        .saying(DST_ASSERTION)
+    });
     Grid::<Option<Typed>>::new("range-typed-counts")
         .axis(
             Choices::of("case", cases.into_iter().map(|case| (case.name, case))),
             |point, case| *point = Some(case.clone()),
         )
         .judge(|case| compare_count(case.as_ref().expect("a count case")))
-        .assert_agree(&known, 86);
+        .assert_agree(known.as_slice(), 86);
 }
 
 fn lit(arguments: Value) -> Value {
