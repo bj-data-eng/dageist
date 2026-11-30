@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use dageist::{Bindings, Session};
-use dageist_editor::document::{Document, RowsError};
+use dageist_editor::document::{Document, RowsError, RunError};
 use dageist_engine_contract::WorkingRows;
 use dageist_engine_contract::{EngineContext, Inputs, Preview, Start, StepId, Value};
 use dageist_graph::{Body, File, NodeId, Reference};
@@ -358,10 +358,8 @@ impl PreparedInput {
         document: &Document,
         inputs: &Inputs,
         context: EngineContext<'_>,
-    ) -> Result<RunView, ErrorView> {
-        let report = document
-            .run_on(inputs, &self.working, context)
-            .map_err(ErrorView::from)?;
+    ) -> Result<RunView, RunError> {
+        let report = document.run_on(inputs, &self.working, context)?;
         Ok(RunView::of_report(&report))
     }
 

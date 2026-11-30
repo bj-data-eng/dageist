@@ -18,7 +18,7 @@ use tauri::{WebviewWindow, WebviewWindowBuilder};
 use super::{Workspace, graph_view};
 
 #[cfg(unix)]
-mod recovery;
+pub(crate) mod recovery;
 
 /// Set to rewrite the snapshot instead of checking it.
 const REFRESH: &str = "DAGEIST_REFRESH_GRAPH";
@@ -391,7 +391,7 @@ fn a_size_needs_both_its_width_and_its_height() {
 }
 
 /// Runs git in `repository` and gives what it printed.
-fn git(repository: &std::path::Path, arguments: &[&str]) -> String {
+pub(crate) fn git(repository: &std::path::Path, arguments: &[&str]) -> String {
     let output = std::process::Command::new("git")
         .arg("-C")
         .arg(repository)

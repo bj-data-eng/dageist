@@ -249,6 +249,10 @@ pub(crate) fn worker_failure(error: &EngineError) -> Option<&WorkerFailure> {
         .or_else(|| source.downcast_ref::<Arc<WorkerFailure>>().map(Arc::as_ref))
 }
 
+pub(crate) fn worker_epoch_retired(error: &EngineError) -> bool {
+    worker_failure(error).is_some_and(|failure| failure.retired_epoch().is_some())
+}
+
 fn engine_error_kind(error: &EngineError) -> ErrorKind {
     let failure = worker_failure(error);
     if failure.is_some_and(|failure| failure.retired_epoch().is_some()) {

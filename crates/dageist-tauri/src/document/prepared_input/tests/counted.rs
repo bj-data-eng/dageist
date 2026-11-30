@@ -111,7 +111,7 @@ fn report_errors(failure: &CountedFailure) -> [Value; 2] {
     let warm = prepared
         .run(&document, &bindings.inputs, context)
         .expect_err("prepared report");
-    [cold, warm].map(|error| serde_json::to_value(error).unwrap())
+    [cold, warm.into()].map(|error| serde_json::to_value(error).unwrap())
 }
 
 #[test]

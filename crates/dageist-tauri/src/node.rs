@@ -8,12 +8,12 @@
 //! Tauri can serve the same views. The shapes mirror `NodeView`, `DocumentStateView`, `EditAnswerView` and
 //! `RowsView` in `ui/packages/host/src/contract.ts`.
 
-use dageist::{Bindings, Session};
+use dageist::{Bindings, Session, Workings};
 use dageist_editor::document::{Document, RowsError};
 use dageist_engine_contract::EngineContext;
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QueryError;
-use dageist_engine_contract::{Engine, Frame, WorkingRows};
+use dageist_engine_contract::{Engine, EngineError, Frame, WorkingRows};
 use dageist_engine_contract::{InputKind, Inputs, Origin, StepId};
 use dageist_graph::NodeId;
 use serde::Serialize;
@@ -24,7 +24,7 @@ use crate::document::{
 };
 use crate::graph::{Workspace, known_id};
 use crate::report::{FieldView, RunView, ValuesView};
-use crate::sample_table::{ErrorKind, ErrorView};
+use crate::sample_table::{ErrorKind, ErrorView, worker_epoch_retired};
 
 /// The most rows a preview may hold. A preview is what a step list shows
 /// beside its steps, so it stays a window.
@@ -123,12 +123,28 @@ pub(crate) fn bindings_of(
     node: &NodeId,
     engine: &dyn Engine,
 ) -> Result<Bindings, ErrorView> {
+    from_workings(session, node, || session.work_out(engine))
+}
+
+pub(crate) fn bindings_with_context(
+    session: &Session,
+    node: &NodeId,
+    engine: EngineContext<'_>,
+) -> Result<Bindings, ErrorView> {
+    from_workings(session, node, || session.work_out_with(engine))
+}
+
+fn from_workings(
+    session: &Session,
+    node: &NodeId,
+    work_out: impl FnOnce() -> Result<Workings, EngineError>,
+) -> Result<Bindings, ErrorView> {
     if session.document(node).is_none() {
         return Err(document_error(dageist::DocumentError::NoSuchTransform(
             node.clone(),
         )));
     }
-    let mut workings = session.work_out(engine)?;
+    let mut workings = work_out()?;
     let worked = workings.take(node).unwrap_or_default();
     worked.bindings.ok_or_else(|| {
         let why = worked
@@ -262,8 +278,21 @@ pub fn rows_view(
             .any(|candidate| candidate.id() == &step)
         && let Some(input) = request.ready(workspace, false)
     {
+        let preview = input.preview(document, &Inputs::new(), &step, limit, engine);
+        if !matches!(&preview, Err(RowsError::Engine(error)) if worker_epoch_retired(error)) {
+            return preview_view(preview, &step);
+        }
+        engine.request.check()?;
+        request.invalidate_ready(workspace, &input);
+        let bindings = bindings_with_context(&session, &node, engine)?;
         return preview_view(
-            input.preview(document, &Inputs::new(), &step, limit, engine),
+            document.preview(
+                &bindings.inputs,
+                &working_rows(&bindings.start, engine)?,
+                &step,
+                limit,
+                engine,
+            ),
             &step,
         );
     }

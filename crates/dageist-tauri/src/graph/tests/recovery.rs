@@ -27,36 +27,64 @@ use serde_json::json;
 use super::{Session, Workspace, folder, git, graph_view};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Operation {
+pub(crate) enum Operation {
     Scan(usize),
     Plan(usize),
+    Collect(usize),
+    Count(usize),
+    Preview(usize),
 }
 
 struct WalkState {
     generation: usize,
     interruption: Option<EngineError>,
+    retired_rows: Option<Arc<WorkerFailure>>,
+    before_stale_rows: Option<Box<dyn FnOnce() + Send>>,
     operations: Vec<Operation>,
     scans: Vec<(u64, Option<Instant>)>,
 }
 
 /// Distinct native handle owners read and plan the same saved graph. Only the retirement is
 /// injected. Reusing an earlier frame in a later attempt cannot succeed.
-struct RecoveringEngine {
+pub(crate) struct RecoveringEngine {
     native: [InProcessEngine; 2],
     state: Mutex<WalkState>,
 }
 
 impl RecoveringEngine {
-    fn new(interruption: EngineError) -> Self {
+    fn new(interruption: Option<EngineError>) -> Self {
         Self {
             native: [InProcessEngine::new(), InProcessEngine::new()],
             state: Mutex::new(WalkState {
                 generation: 0,
-                interruption: Some(interruption),
+                interruption,
+                retired_rows: None,
+                before_stale_rows: None,
                 operations: Vec::new(),
                 scans: Vec::new(),
             }),
         }
+    }
+
+    pub(crate) fn preparing_rows() -> Self {
+        Self::new(None)
+    }
+
+    pub(crate) fn retire_rows(&self, retired_rows: Arc<WorkerFailure>) {
+        let mut state = self.state.lock().unwrap();
+        assert_eq!(state.generation, 0);
+        state.generation = 1;
+        state.retired_rows = Some(retired_rows);
+    }
+
+    pub(crate) fn before_stale_rows(&self, observe: impl FnOnce() + Send + 'static) {
+        let mut state = self.state.lock().unwrap();
+        assert!(state.before_stale_rows.is_none());
+        state.before_stale_rows = Some(Box::new(observe));
+    }
+
+    pub(crate) fn take_operations(&self) -> Vec<Operation> {
+        std::mem::take(&mut self.state.lock().unwrap().operations)
     }
 
     fn generation(&self) -> usize {
@@ -69,6 +97,32 @@ impl RecoveringEngine {
             .frame_native(source)
             .expect("the frame came from the current generation");
         native
+    }
+
+    fn rows_owner(&self, source: &WorkingRows) -> OperationResult<(usize, &InProcessEngine)> {
+        let mut state = self.state.lock().unwrap();
+        let native = &self.native[state.generation];
+        if native.working_rows_native(source).is_ok() {
+            return Ok((state.generation, native));
+        }
+        self.native[0]
+            .working_rows_native(source)
+            .expect("the original rows owner");
+        let failure = Arc::clone(
+            state
+                .retired_rows
+                .as_ref()
+                .expect("that generation retired"),
+        );
+        let observe = state.before_stale_rows.take();
+        drop(state);
+        if let Some(observe) = observe {
+            observe();
+        }
+        Err(QueryError::Engine(EngineError::with_backend(
+            "engine subprocess",
+            failure,
+        )))
     }
 }
 
@@ -131,26 +185,71 @@ impl Engine for RecoveringEngine {
         steps: &[StepId],
         gate: &mut dyn DocumentGate<'doc>,
     ) -> OperationResult<Option<DocumentExecution>> {
-        let DocumentMode::Plan { source, .. } = &mode else {
-            panic!("the graph retry fixture supplies plans");
-        };
-        let native = self.frame_owner(source);
-        {
-            let mut state = self.state.lock().unwrap();
-            let generation = state.generation;
-            state.operations.push(Operation::Plan(generation));
-            if let Some(interruption) = state.interruption.take() {
-                state.generation += 1;
-                return Err(QueryError::Engine(interruption));
+        let native = match &mode {
+            DocumentMode::Plan { source, .. } => {
+                let native = self.frame_owner(source);
+                let mut state = self.state.lock().unwrap();
+                let generation = state.generation;
+                state.operations.push(Operation::Plan(generation));
+                if let Some(interruption) = state.interruption.take() {
+                    state.generation += 1;
+                    return Err(QueryError::Engine(interruption));
+                }
+                native
             }
-        }
+            DocumentMode::Counted(source) => {
+                let (generation, native) = self.rows_owner(source)?;
+                self.state
+                    .lock()
+                    .unwrap()
+                    .operations
+                    .push(Operation::Count(generation));
+                native
+            }
+            DocumentMode::Preview { source, .. } => {
+                let (generation, native) = self.rows_owner(source)?;
+                self.state
+                    .lock()
+                    .unwrap()
+                    .operations
+                    .push(Operation::Preview(generation));
+                native
+            }
+        };
         native.execute_document(request, inputs, mode, steps, gate)
     }
 
+    fn working_rows(
+        &self,
+        request: &RequestContext,
+        frame: &Frame,
+        limit: usize,
+        stop: &dyn Fn() -> bool,
+    ) -> OperationResult<Option<WorkingRows>> {
+        let generation = self.generation();
+        let rows = self
+            .frame_owner(frame)
+            .working_rows(request, frame, limit, stop)?;
+        if rows.is_some() {
+            self.state
+                .lock()
+                .unwrap()
+                .operations
+                .push(Operation::Collect(generation));
+        }
+        Ok(rows)
+    }
+
+    fn render_preview(
+        &self,
+        request: &RequestContext,
+        rows: &WorkingRows,
+    ) -> OperationResult<Preview> {
+        let (_, native) = self.rows_owner(rows)?;
+        native.render_preview(request, rows)
+    }
+
     unused_operations! {
-        fn working_rows(_request: &RequestContext, _frame: &Frame, _limit: usize, _stop: &dyn Fn() -> bool)
-            -> OperationResult<Option<WorkingRows>>;
-        fn render_preview(_request: &RequestContext, _rows: &WorkingRows) -> OperationResult<Preview>;
         fn read_column(_request: &RequestContext, _frame: &Frame, _column: &str)
             -> Result<ConnectedColumn, QueryError<InputError>>;
         fn read_parameter(_request: &RequestContext, _dtype: &str, _text: &str)
@@ -282,6 +381,17 @@ fn retirement(root: &Path) -> EngineError {
     error
 }
 
+/// Reuse the supervisor's actual invalidated-epoch marker for the retired handle owner.
+pub(crate) fn retired_worker_failure(root: &Path) -> Arc<WorkerFailure> {
+    let error = retirement(root);
+    let failure = error
+        .source()
+        .unwrap()
+        .downcast_ref::<Arc<WorkerFailure>>()
+        .expect("the supervisor's opaque retirement marker");
+    Arc::clone(failure)
+}
+
 struct Scratch(PathBuf);
 
 impl Scratch {
@@ -357,7 +467,7 @@ fn fixture_graph(root: &Path) -> (Session, [NodeId; 3]) {
     (session, [source, upstream, downstream])
 }
 
-fn saved_files(root: &Path) -> Vec<(String, Vec<u8>)> {
+pub(crate) fn saved_files(root: &Path) -> Vec<(String, Vec<u8>)> {
     git(root, &["ls-files", "-z"])
         .split_terminator('\0')
         .map(|path| (path.to_owned(), fs::read(root.join(path)).unwrap()))
@@ -367,7 +477,7 @@ fn saved_files(root: &Path) -> Vec<(String, Vec<u8>)> {
 #[test]
 fn an_interrupted_graph_walk_retries_from_its_saved_source() {
     let scratch = Scratch::new();
-    let engine = Arc::new(RecoveringEngine::new(retirement(&scratch.0)));
+    let engine = Arc::new(RecoveringEngine::new(Some(retirement(&scratch.0))));
     let (session, nodes) = fixture_graph(&scratch.0);
     let store = scratch.0.join("workspace");
     let saved = session.saved();
