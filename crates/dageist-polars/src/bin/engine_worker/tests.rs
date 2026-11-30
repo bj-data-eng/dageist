@@ -1441,6 +1441,110 @@ mod streams {
     }
 
     #[test]
+    fn cooperative_plan_stop_preserves_an_active_sibling_and_a_frame_lease() {
+        use dageist_engine_contract::StepId;
+        use dageist_engine_contract::wire::{WireDocumentMode, WireDocumentRequest, WireStepId};
+
+        const TEST: &str = "engine_worker::tests::streams::cooperative_plan_stop_preserves_an_active_sibling_and_a_frame_lease";
+        const PLAN: u64 = 3;
+        const SIBLING: u64 = 4;
+        const SIBLING_ENTERED: &str = "the sibling collection reached its native checkpoint";
+        let live = epoch(71);
+        if child_is(TEST) {
+            begin_body();
+            exit_worker(connection_with_observers(live, None, |native| {
+                native.enable_document_plans();
+                native.observe_working_rows(|id, _| {
+                    if id.get() == SIBLING {
+                        let gate = CheckpointLocks::open_in_child(id);
+                        diagnostic(format_args!("{SIBLING_ENTERED}"));
+                        gate.lock()
+                            .expect("release the sibling collection checkpoint");
+                    }
+                });
+            }));
+        }
+
+        let source = three_plan_rows();
+        let gates = CheckpointLocks::new(&source);
+        let sibling_gate = gates.hold(SIBLING);
+        let mut peer = Peer::spawn_with_checkpoints(TEST, &gates);
+        let frame = scan_checkpoint_source(&mut peer, live, &source);
+        peer.control(&operation_request(
+            live,
+            2,
+            WireOperation::Scan {
+                path: NativePath::from_path(&source.0).unwrap(),
+                format: WireFileFormat::Parquet,
+            },
+        ));
+        let retained = scan_handle(peer.receive(), live, 2);
+        assert_ne!(retained.token(), frame.token());
+
+        let step = StepId::new("first").unwrap();
+        peer.control(&operation_request(
+            live,
+            PLAN,
+            WireOperation::Document(WireDocumentRequest {
+                mode: WireDocumentMode::Plan { source: frame },
+                steps: vec![WireStepId::from_model(&step)],
+                inputs: WireInputs(Vec::new()),
+            }),
+        ));
+        let walk = peer.receive();
+        assert_eq!(walk.epoch(), live);
+        assert_eq!(walk.request_id(), RequestId::new(PLAN));
+        let ControlBody::Walk(walk) = walk.into_body() else {
+            panic!("the real Plan must reach its first Walk");
+        };
+        assert_eq!((walk.index, walk.ordinal), (0, 0));
+        assert_eq!(walk.id.into_model().unwrap(), step);
+        assert_eq!(
+            walk.schema.into_model().unwrap().get("a"),
+            Some(&Dtype::Int64)
+        );
+
+        peer.control(&checkpoint_collection(live, SIBLING, retained));
+        await_stderr(&mut peer, SIBLING_ENTERED);
+        peer.control(
+            &WireControl::new(live, RequestId::new(PLAN), ControlBody::StopPlan {}).unwrap(),
+        );
+        let stopped = peer
+            .messages
+            .recv_timeout(Duration::from_secs(5))
+            .expect("a cooperative Plan stop can complete while the sibling is held")
+            .expect("the stopped Plan emits its successful None before EOF");
+        let stopped = WireControl::decode(&stopped).unwrap();
+        assert_eq!(stopped.epoch(), live);
+        assert_eq!(stopped.request_id(), RequestId::new(PLAN));
+        assert!(matches!(
+            stopped.into_body(),
+            ControlBody::Reply(WireReply::Document(WireResult::Value(None)))
+        ));
+        peer.control(
+            &WireControl::new(live, RequestId::new(PLAN), ControlBody::SettlePlan {}).unwrap(),
+        );
+
+        drop(sibling_gate);
+        assert_native_window_and_settle(&mut peer, live, SIBLING);
+        peer.control(&operation_request(
+            live,
+            5,
+            WireOperation::Schema { frame: retained },
+        ));
+        let schema = peer.receive();
+        assert_eq!(schema.epoch(), live);
+        assert_eq!(schema.request_id(), RequestId::new(5));
+        let ControlBody::Reply(WireReply::Schema(WireResult::Value(schema))) = schema.into_body()
+        else {
+            panic!("the earlier Frame lease must remain live in the same worker");
+        };
+        assert_eq!(schema.into_model().unwrap().get("a"), Some(&Dtype::Int64));
+        drop(peer.stdin.take());
+        assert!(peer.finish().status.success());
+    }
+
+    #[test]
     fn native_plan_runs_two_exact_walks_and_publishes_nonempty_rows() {
         use dageist_engine_contract::wire::{
             WireCall, WireContinuation, WireDecision, WireDocumentExecution, WireDocumentMode,

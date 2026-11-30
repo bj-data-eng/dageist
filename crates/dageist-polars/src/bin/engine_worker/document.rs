@@ -16,7 +16,7 @@ use dageist_engine_contract::{
 };
 use dageist_polars::InProcessEngine;
 
-use super::operations::PlanLookup;
+use super::operations::{PlanLookup, StopSignal};
 use super::resources::Resources;
 use super::transport::{FirstWriteClaim, WriteCommand, WriteExpiry};
 use super::{Event, WorkerError, input_bindings, send_event};
@@ -26,6 +26,7 @@ pub(super) struct Plan {
     bindings: Result<(Frame, Inputs), EngineError>,
     named_frames: NamedFrames,
     steps: Vec<StepId>,
+    stop: StopSignal,
     port: Option<Port>,
 }
 
@@ -71,12 +72,17 @@ impl Plan {
             bindings,
             named_frames,
             steps,
+            stop: StopSignal::default(),
             port: None,
         })
     }
 
     pub(super) fn requires_native(&self) -> bool {
-        self.bindings.is_ok()
+        self.bindings.is_ok() && !self.stop.requested()
+    }
+
+    pub(super) fn stop(&self) -> &StopSignal {
+        &self.stop
     }
 
     pub(super) fn take_named_frames(&mut self) -> NamedFrames {
@@ -102,6 +108,9 @@ impl Plan {
         context: &RequestContext,
         policy: TimeZonePolicy,
     ) -> OperationResult<Option<DocumentExecution>> {
+        if self.stop.requested() {
+            return Ok(None);
+        }
         let (source, inputs) = self.bindings.map_err(QueryError::Rejected)?;
         let slots: Vec<_> = self.steps.iter().map(|_| OnceCell::new()).collect();
         let mut gate = Gate {
@@ -120,7 +129,7 @@ impl Plan {
             &inputs,
             DocumentMode::Plan {
                 source: &source,
-                stop: &|| false,
+                stop: &|| self.stop.requested(),
             },
             &self.steps,
             &mut gate,
@@ -152,6 +161,7 @@ impl NamedFrames {
 
 pub(super) enum GateCommand {
     Decide(Decision),
+    PlanStopped,
     Lookup {
         id: RequestId,
         cutoff: Instant,
@@ -239,6 +249,8 @@ impl Gate<'_> {
                 })?;
             match command {
                 GateCommand::Decide(decision) => return Ok(decision),
+                // The native Plan checks the stop flag before using this decision.
+                GateCommand::PlanStopped => return Ok(Decision::Stop),
                 GateCommand::Lookup {
                     id,
                     cutoff,
@@ -291,6 +303,20 @@ impl Conversation {
             turn: None,
             next_ordinal: 0,
         }
+    }
+
+    pub(super) fn close_stopped_turn(&mut self) {
+        if let Some(Turn::Writing { decision, .. }) = &mut self.turn {
+            *decision = None;
+        } else {
+            self.turn = None;
+        }
+    }
+
+    pub(super) fn wake_plan_stop(&self) {
+        // The dispatcher waits for any admitted lookup reply. A queued decision
+        // already wakes the gate, and a closed gate has finished.
+        let _ = self.decisions.try_send(GateCommand::PlanStopped);
     }
 
     pub(super) fn send_lookup(

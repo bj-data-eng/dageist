@@ -201,6 +201,13 @@ impl Operation {
         }
     }
 
+    pub(super) fn plan_stop(&self) -> Option<&StopSignal> {
+        match self {
+            Self::DocumentPlan(plan) => Some(plan.stop()),
+            _ => None,
+        }
+    }
+
     fn requires_native(&self) -> bool {
         if let Self::DocumentPlan(document) = self {
             return document.requires_native();
@@ -469,6 +476,18 @@ pub(super) enum Outcome {
 }
 
 impl Outcome {
+    pub(super) fn plan_retirement(&self) -> Option<WireReply> {
+        let Self::Document(Err(QueryError::Engine(error))) = self else {
+            return None;
+        };
+        (error.is_cancelled() || error.is_deadline_exceeded())
+            .then(|| WireReply::Document(WireResult::Engine(WireEngineError::from_model(error))))
+    }
+
+    pub(super) fn is_cooperatively_stopped_plan(&self) -> bool {
+        matches!(self, Self::Document(Ok(None)))
+    }
+
     pub(super) fn working_rows_retirement(&self) -> Option<WireReply> {
         let Self::Materialized(Err(QueryError::Engine(error))) = self else {
             return None;
@@ -550,6 +569,9 @@ impl NativeRunner {
         if let Err(error) = context.check() {
             if operation.stop().is_some() {
                 return Ok(Outcome::Materialized(Err(QueryError::Engine(error))));
+            }
+            if operation.plan_stop().is_some() {
+                return Ok(Outcome::Document(Err(QueryError::Engine(error))));
             }
             return Ok(Outcome::Reply(operation.expired()));
         }
