@@ -1,24 +1,28 @@
 use std::cell::OnceCell;
+use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
 use std::time::Instant;
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{
     ControlBody, Epoch, RequestId, WireContinuation, WireControl, WireDecision, WireDocumentMode,
-    WireDocumentRequest, WireDocumentTurn, WireStepId, WireWalkTurn,
+    WireDocumentRequest, WireDocumentTurn, WireHandle, WireInput, WireStepId, WireWalkTurn,
 };
 use dageist_engine_contract::{
     AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, Engine, EngineError, Frame,
-    Inputs, OperationResult, RequestContext, StepDecision, StepId, TimeZonePolicy, WalkTurn,
+    InputBinding, Inputs, OperationResult, RequestContext, StepDecision, StepId, TimeZonePolicy,
+    WalkTurn,
 };
 use dageist_polars::InProcessEngine;
 
+use super::operations::PlanLookup;
 use super::resources::Resources;
 use super::transport::{FirstWriteClaim, WriteCommand};
 use super::{Event, WorkerError, input_bindings, send_event};
 
 pub(super) struct Plan {
     bindings: Result<(Frame, Inputs), EngineError>,
+    named_frames: NamedFrames,
     steps: Vec<StepId>,
     port: Option<Port>,
 }
@@ -26,7 +30,7 @@ pub(super) struct Plan {
 struct Port {
     parent: RequestId,
     events: SyncSender<Event>,
-    decisions: Receiver<Decision>,
+    commands: Receiver<GateCommand>,
 }
 
 impl Plan {
@@ -43,11 +47,26 @@ impl Plan {
             .map(WireStepId::into_model)
             .collect::<Result<Vec<_>, _>>()
             .map_err(WorkerError::Model)?;
+        let named = request
+            .inputs
+            .0
+            .iter()
+            .filter_map(|binding| match binding {
+                WireInput::Table { name, frame, .. } => Some((*frame, name.clone())),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
         let frame = resources.frame(source)?;
         let inputs = input_bindings::admit(request.inputs, resources)?;
         let inputs = inputs.map_err(EngineError::backend);
+        let bindings = frame.and_then(|frame| inputs.map(|inputs| (frame, inputs)));
+        let named_frames = match &bindings {
+            Ok((_, inputs)) => NamedFrames::admitted(named, inputs)?,
+            Err(_) => NamedFrames::default(),
+        };
         Ok(Self {
-            bindings: frame.and_then(|frame| inputs.map(|inputs| (frame, inputs))),
+            bindings,
+            named_frames,
             steps,
             port: None,
         })
@@ -57,16 +76,20 @@ impl Plan {
         self.bindings.is_ok()
     }
 
+    pub(super) fn take_named_frames(&mut self) -> NamedFrames {
+        std::mem::take(&mut self.named_frames)
+    }
+
     pub(super) fn connect(
         &mut self,
         parent: RequestId,
         events: SyncSender<Event>,
-        decisions: Receiver<Decision>,
+        commands: Receiver<GateCommand>,
     ) {
         self.port = Some(Port {
             parent,
             events,
-            decisions,
+            commands,
         });
     }
 
@@ -74,6 +97,7 @@ impl Plan {
         self,
         engine: &InProcessEngine,
         context: &RequestContext,
+        policy: TimeZonePolicy,
     ) -> OperationResult<Option<DocumentExecution>> {
         let (source, inputs) = self.bindings.map_err(QueryError::Rejected)?;
         let slots: Vec<_> = self.steps.iter().map(|_| OnceCell::new()).collect();
@@ -81,6 +105,9 @@ impl Plan {
             port: self.port.expect("an admitted Plan has a worker port"),
             steps: &self.steps,
             slots: &slots,
+            engine,
+            context,
+            policy,
             deadline: context
                 .deadline()
                 .expect("a native operation has a deadline"),
@@ -96,6 +123,37 @@ impl Plan {
             &mut gate,
         )
     }
+}
+
+#[derive(Default)]
+pub(super) struct NamedFrames(HashMap<WireHandle, Frame>);
+
+impl NamedFrames {
+    fn admitted(names: Vec<(WireHandle, String)>, inputs: &Inputs) -> Result<Self, WorkerError> {
+        let frames = names
+            .into_iter()
+            .map(|(handle, name)| {
+                let Some(InputBinding::Table(frame)) = inputs.get(&name) else {
+                    return Err(WorkerError::Protocol("admitted named frame is absent"));
+                };
+                Ok((handle, frame.clone()))
+            })
+            .collect::<Result<_, _>>()?;
+        Ok(Self(frames))
+    }
+
+    pub(super) fn schema(&self, handle: WireHandle) -> Option<PlanLookup> {
+        self.0.get(&handle).cloned().map(PlanLookup::Schema)
+    }
+}
+
+pub(super) enum GateCommand {
+    Decide(Decision),
+    Lookup {
+        id: RequestId,
+        cutoff: Instant,
+        operation: PlanLookup,
+    },
 }
 
 pub(super) enum Decision {
@@ -114,12 +172,19 @@ struct Gate<'doc> {
     port: Port,
     steps: &'doc [StepId],
     slots: &'doc [OnceCell<OwnedAdmission>],
+    engine: &'doc InProcessEngine,
+    context: &'doc RequestContext,
+    policy: TimeZonePolicy,
     deadline: Instant,
 }
 
 impl<'doc> DocumentGate<'doc> for Gate<'doc> {
     fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
         let observation = WireWalkTurn::from_model(&turn).map_err(EngineError::backend)?;
+        let scope = WireDocumentTurn {
+            request: self.port.parent,
+            ordinal: observation.ordinal,
+        };
         if !send_event(
             &self.port.events,
             Event::WalkReady {
@@ -129,15 +194,7 @@ impl<'doc> DocumentGate<'doc> for Gate<'doc> {
         ) {
             return Err(EngineError::cancelled("document walk"));
         }
-        let decision = self
-            .port
-            .decisions
-            .recv_timeout(self.deadline.saturating_duration_since(Instant::now()))
-            .map_err(|error| match error {
-                RecvTimeoutError::Timeout => EngineError::deadline_exceeded("document walk"),
-                RecvTimeoutError::Disconnected => EngineError::cancelled("document walk"),
-            })?;
-        match decision {
+        match self.wait_for_decision(scope)? {
             Decision::Allow(admission) => {
                 let slots = self.slots;
                 let steps = self.steps;
@@ -166,6 +223,39 @@ impl<'doc> DocumentGate<'doc> for Gate<'doc> {
     }
 }
 
+impl Gate<'_> {
+    fn wait_for_decision(&self, scope: WireDocumentTurn) -> Result<Decision, EngineError> {
+        loop {
+            let command = self
+                .port
+                .commands
+                .recv_timeout(self.deadline.saturating_duration_since(Instant::now()))
+                .map_err(|error| match error {
+                    RecvTimeoutError::Timeout => EngineError::deadline_exceeded("document walk"),
+                    RecvTimeoutError::Disconnected => EngineError::cancelled("document walk"),
+                })?;
+            match command {
+                GateCommand::Decide(decision) => return Ok(decision),
+                GateCommand::Lookup {
+                    id,
+                    cutoff,
+                    operation,
+                } => {
+                    self.context.check()?;
+                    let context = RequestContext::new(Some(cutoff.min(self.deadline)));
+                    let answer = operation.answer(self.engine, &context, self.policy);
+                    if !send_event(
+                        &self.port.events,
+                        Event::LookupAnswered { scope, id, answer },
+                    ) {
+                        return Err(EngineError::cancelled("document lookup"));
+                    }
+                }
+            }
+        }
+    }
+}
+
 struct WalkAddress {
     ordinal: u64,
     index: u64,
@@ -186,18 +276,33 @@ enum Turn {
 }
 
 pub(super) struct Conversation {
-    decisions: SyncSender<Decision>,
+    decisions: SyncSender<GateCommand>,
     turn: Option<Turn>,
     next_ordinal: u64,
 }
 
 impl Conversation {
-    pub(super) fn new(decisions: SyncSender<Decision>) -> Self {
+    pub(super) fn new(decisions: SyncSender<GateCommand>) -> Self {
         Self {
             decisions,
             turn: None,
             next_ordinal: 0,
         }
+    }
+
+    pub(super) fn send_lookup(
+        &self,
+        id: RequestId,
+        cutoff: Instant,
+        operation: PlanLookup,
+    ) -> Result<(), WorkerError> {
+        self.decisions
+            .try_send(GateCommand::Lookup {
+                id,
+                cutoff,
+                operation,
+            })
+            .map_err(|_| WorkerError::Protocol("document lookup port is unavailable"))
     }
 
     pub(super) fn queue(&mut self, observation: WireWalkTurn) -> Result<(), WorkerError> {
@@ -216,6 +321,44 @@ impl Conversation {
 
     pub(super) fn has_turn(&self) -> bool {
         self.turn.is_some()
+    }
+
+    pub(super) fn walk_acknowledged(&self) -> bool {
+        matches!(self.turn, Some(Turn::Waiting { .. }))
+    }
+
+    pub(super) fn lookup_turn(&self, ordinal: u64, received: Instant) -> Result<(), WorkerError> {
+        let address = self.claimed_walk(received).ok_or(WorkerError::Protocol(
+            "lookup before the document walk write",
+        ))?;
+        if self.decision_parked() {
+            return Err(WorkerError::Protocol("lookup after the document decision"));
+        }
+        if address.ordinal != ordinal {
+            return Err(WorkerError::Protocol("document lookup has the wrong turn"));
+        }
+        Ok(())
+    }
+
+    fn claimed_walk(&self, received: Instant) -> Option<&WalkAddress> {
+        let (address, first) = match self.turn.as_ref()? {
+            Turn::Queued(_) => return None,
+            Turn::Writing { address, claim, .. } => (address, claim.first()?),
+            Turn::Waiting { address, first } => (address, *first),
+        };
+        // A read can be queued before the first physical claim even if the
+        // dispatcher sees it after acknowledgement.
+        (received >= first).then_some(address)
+    }
+
+    fn decision_parked(&self) -> bool {
+        matches!(
+            self.turn,
+            Some(Turn::Writing {
+                decision: Some(_),
+                ..
+            })
+        )
     }
 
     pub(super) fn publish(
@@ -259,27 +402,10 @@ impl Conversation {
         received: Instant,
         cutoff: Instant,
     ) -> Result<(), WorkerError> {
-        let (address, first, parked) = match &mut self.turn {
-            Some(Turn::Writing {
-                address,
-                claim,
-                decision,
-            }) => (&*address, claim.first(), Some(decision)),
-            Some(Turn::Waiting { address, first }) => (&*address, Some(*first), None),
-            _ => {
-                return Err(WorkerError::Protocol(
-                    "decision before the document walk write",
-                ));
-            }
-        };
-        // A read may have been enqueued before the writer's first physical
-        // claim, even when the dispatcher observes it after acknowledgement.
-        if first.is_none_or(|first| received < first) {
-            return Err(WorkerError::Protocol(
-                "decision before the document walk write",
-            ));
-        }
-        if parked.as_ref().is_some_and(|decision| decision.is_some()) {
+        let address = self.claimed_walk(received).ok_or(WorkerError::Protocol(
+            "decision before the document walk write",
+        ))?;
+        if self.decision_parked() {
             return Err(WorkerError::Protocol("duplicate document decision"));
         }
         if address.ordinal != continuation.ordinal {
@@ -322,7 +448,10 @@ impl Conversation {
         if Instant::now() >= cutoff {
             return Ok(());
         }
-        if let Some(parked) = parked {
+        if let Some(Turn::Writing {
+            decision: parked, ..
+        }) = &mut self.turn
+        {
             *parked = Some(decision);
             Ok(())
         } else {
@@ -362,7 +491,7 @@ impl Conversation {
             .ok_or(WorkerError::Protocol("document walk ordinal exhausted"))?;
         self.turn = None;
         self.decisions
-            .try_send(decision)
+            .try_send(GateCommand::Decide(decision))
             .map_err(|_| WorkerError::Protocol("document decision port is unavailable"))
     }
 }
@@ -375,6 +504,56 @@ mod tests {
     use dageist_engine_contract::wire::WireSchema;
 
     use super::*;
+
+    #[test]
+    fn only_admitted_named_frames_survive_as_schema_lookup_pins() {
+        use dageist_engine_contract::HandleOwner;
+        use dageist_engine_contract::wire::{HandleKind, WireInputs};
+
+        use super::super::resources::Resource;
+
+        let epoch = Epoch::new(3).unwrap();
+        let mut resources = Resources::new(epoch);
+        let owner = HandleOwner::new();
+        let mut issue = |payload: &'static str| {
+            let handle = resources.next_handle(HandleKind::Frame).unwrap();
+            resources
+                .publish(
+                    handle,
+                    Resource::Frame(Frame::with_payload(&owner, payload)),
+                )
+                .unwrap();
+            handle
+        };
+        let source = issue("source");
+        let lookup = issue("lookup");
+        let unrelated = issue("unrelated");
+        let mut plan = Plan::admit(
+            WireDocumentRequest {
+                mode: WireDocumentMode::Plan { source },
+                steps: Vec::new(),
+                inputs: WireInputs(vec![WireInput::Table {
+                    name: "lookup".into(),
+                    node: "Lookup".into(),
+                    frame: lookup,
+                }]),
+            },
+            &resources,
+        )
+        .unwrap();
+        let pins = plan.take_named_frames();
+        resources.release(&[lookup]).unwrap();
+        assert!(resources.frame(lookup).unwrap().is_err());
+        let Some(PlanLookup::Schema(frame)) = pins.schema(lookup) else {
+            panic!("an admitted table remains available to its own Plan");
+        };
+        assert_eq!(frame.payload::<&str>(&owner).unwrap(), &"lookup");
+        assert!(pins.schema(source).is_none());
+        assert!(resources.frame(unrelated).unwrap().is_ok());
+        assert!(pins.schema(unrelated).is_none());
+        let foreign = WireHandle::new(Epoch::new(4).unwrap(), lookup.token(), HandleKind::Frame);
+        assert!(pins.schema(foreign).is_none());
+    }
 
     #[test]
     fn a_decision_waits_for_its_own_walk_claim_and_acknowledgement() {
@@ -417,8 +596,27 @@ mod tests {
                 "decision before the document walk write"
             ))
         ));
+        assert!(matches!(
+            conversation.lookup_turn(0, Instant::now()),
+            Err(WorkerError::Protocol(
+                "lookup before the document walk write"
+            ))
+        ));
         assert!(claim.try_begin());
-        let before_first = claim.first().unwrap() - Duration::from_nanos(1);
+        let first = claim.first().unwrap();
+        let before_first = first - Duration::from_nanos(1);
+        assert!(!conversation.walk_acknowledged());
+        assert!(matches!(
+            conversation.lookup_turn(0, before_first),
+            Err(WorkerError::Protocol(
+                "lookup before the document walk write"
+            ))
+        ));
+        assert!(conversation.lookup_turn(0, first).is_ok());
+        assert!(matches!(
+            conversation.lookup_turn(1, first),
+            Err(WorkerError::Protocol("document lookup has the wrong turn"))
+        ));
         assert!(matches!(
             conversation.decide(decision(0), policy, before_first, deadline),
             Err(WorkerError::Protocol(
@@ -439,8 +637,15 @@ mod tests {
             conversation.decide(decision(0), policy, Instant::now(), deadline),
             Err(WorkerError::Protocol("duplicate document decision"))
         ));
+        assert!(matches!(
+            conversation.lookup_turn(0, first),
+            Err(WorkerError::Protocol("lookup after the document decision"))
+        ));
         conversation.acknowledged(scope.ordinal, true).unwrap();
-        assert!(matches!(decisions.try_recv(), Ok(Decision::Stop)));
+        assert!(matches!(
+            decisions.try_recv(),
+            Ok(GateCommand::Decide(Decision::Stop))
+        ));
         assert!(!conversation.has_turn());
         conversation
             .queue(WireWalkTurn {
@@ -460,6 +665,8 @@ mod tests {
         assert!(claim.try_begin());
         let first = claim.first().unwrap();
         conversation.acknowledged(scope.ordinal, true).unwrap();
+        assert!(conversation.walk_acknowledged());
+        assert!(conversation.lookup_turn(1, first).is_ok());
         assert!(matches!(
             conversation.decide(
                 decision(1),
@@ -475,6 +682,9 @@ mod tests {
         conversation
             .decide(decision(1), policy, first, deadline)
             .unwrap();
-        assert!(matches!(decisions.try_recv(), Ok(Decision::Stop)));
+        assert!(matches!(
+            decisions.try_recv(),
+            Ok(GateCommand::Decide(Decision::Stop))
+        ));
     }
 }

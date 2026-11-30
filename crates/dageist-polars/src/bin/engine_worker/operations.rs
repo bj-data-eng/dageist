@@ -17,7 +17,8 @@ use dageist_engine_contract::wire::{
 };
 use dageist_engine_contract::{
     Block, ConnectedColumn, Engine, EngineError, FileFormat, Frame, InputError, Inputs,
-    OperationResult, ParquetTable, RequestContext, SampleSpec, Table, TimeZonePolicy, WorkingRows,
+    OperationResult, ParquetTable, RequestContext, SampleSpec, Schema, Table, TimeZonePolicy,
+    WorkingRows,
 };
 use dageist_polars::{InProcessEngine, PolarsSession};
 
@@ -77,6 +78,30 @@ pub(super) enum Operation {
         length: usize,
         columns: Vec<String>,
     },
+}
+
+pub(super) enum PlanLookup {
+    Schema(Frame),
+    AskBatch(Vec<WireQuery>),
+}
+
+impl PlanLookup {
+    pub(super) fn answer(
+        self,
+        engine: &InProcessEngine,
+        context: &RequestContext,
+        policy: TimeZonePolicy,
+    ) -> Result<WireReply, ModelError> {
+        match self {
+            Self::Schema(frame) => schema_reply(engine.schema(context, &frame)),
+            Self::AskBatch(queries) => {
+                if context.check().is_err() {
+                    return Ok(WireReply::AskBatch(questions::deadline_answers(&queries)));
+                }
+                question_reply(queries, engine, context, policy)
+            }
+        }
+    }
 }
 
 #[derive(Clone, Default)]
@@ -242,23 +267,17 @@ impl Operation {
     ) -> Result<Outcome, ModelError> {
         let reply = match self {
             Self::DocumentPlan(plan) => {
-                return Ok(Outcome::Document(plan.execute(engine, context)));
+                return Ok(Outcome::Document(plan.execute(engine, context, policy)));
             }
-            Self::AskBatch(queries) => WireReply::AskBatch(
-                queries
-                    .into_iter()
-                    .map(|query| query.execute(engine, context, policy))
-                    .collect::<Result<_, _>>()?,
-            ),
+            Self::AskBatch(queries) => question_reply(queries, engine, context, policy)?,
             Self::Scan { path, format } => {
                 return Ok(Outcome::Scanned(engine.scan(context, &path, format)));
             }
-            Self::Schema(frame) => WireReply::Schema(wire_result(
+            Self::Schema(frame) => schema_reply(
                 frame
                     .map_err(QueryError::Rejected)
                     .and_then(|frame| engine.schema(context, &frame)),
-                |schema| WireSchema::from_model(&schema),
-            )?),
+            )?,
             Self::Columns(frame) => WireReply::Columns(wire_result(
                 frame
                     .map_err(QueryError::Rejected)
@@ -432,7 +451,7 @@ pub(super) struct Job {
     pub(super) permit: NativePermit,
     pub(super) operation: Operation,
     pub(super) context: RequestContext,
-    pub(super) decisions: Option<mpsc::Receiver<super::document::Decision>>,
+    pub(super) decisions: Option<mpsc::Receiver<super::document::GateCommand>>,
 }
 
 pub(super) enum Outcome {
@@ -461,6 +480,23 @@ impl Outcome {
 }
 
 type InputResult<T> = Result<T, QueryError<InputError>>;
+
+fn schema_reply(result: OperationResult<Schema>) -> Result<WireReply, ModelError> {
+    wire_result(result, |schema| WireSchema::from_model(&schema)).map(WireReply::Schema)
+}
+
+fn question_reply(
+    queries: Vec<WireQuery>,
+    engine: &InProcessEngine,
+    context: &RequestContext,
+    policy: TimeZonePolicy,
+) -> Result<WireReply, ModelError> {
+    queries
+        .into_iter()
+        .map(|query| query.execute(engine, context, policy))
+        .collect::<Result<_, _>>()
+        .map(WireReply::AskBatch)
+}
 
 fn wire_result<T, W, E>(
     result: OperationResult<T>,

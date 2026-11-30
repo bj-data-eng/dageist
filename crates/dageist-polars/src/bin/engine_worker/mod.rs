@@ -20,6 +20,7 @@ mod dispatch;
 mod document;
 mod input_bindings;
 mod lifecycle;
+mod lookup;
 mod operations;
 mod output;
 mod questions;
@@ -92,6 +93,11 @@ enum Event {
     WalkReady {
         parent: RequestId,
         observation: dageist_engine_contract::wire::WireWalkTurn,
+    },
+    LookupAnswered {
+        scope: dageist_engine_contract::wire::WireDocumentTurn,
+        id: RequestId,
+        answer: Result<dageist_engine_contract::wire::WireReply, ModelError>,
     },
     ArrowBoundary {
         id: RequestId,

@@ -1019,6 +1019,194 @@ mod streams {
     }
 
     #[test]
+    fn native_document_schema_pins_the_lookup_and_accepts_the_next_child() {
+        use dageist_engine_contract::wire::{
+            WireContinuation, WireDecision, WireDocumentExecution, WireDocumentMode,
+            WireDocumentRequest, WireDocumentTurn, WireStepId,
+        };
+        use dageist_engine_contract::{Field, Schema, StepId};
+
+        const TEST: &str = "engine_worker::tests::streams::native_document_schema_pins_the_lookup_and_accepts_the_next_child";
+        const PLAN: u64 = 3;
+        const SCHEMA_CHILD: u64 = 4;
+        const ASK_CHILD: u64 = 5;
+        let live = epoch(59);
+        let parent = WireDocumentTurn {
+            request: RequestId::new(PLAN).unwrap(),
+            ordinal: 0,
+        };
+        if child_is(TEST) {
+            begin_body();
+            let held = HeldAck {
+                scope: transport::WriteScope::Lookup {
+                    turn: parent,
+                    id: RequestId::new(SCHEMA_CHILD).unwrap(),
+                },
+                release_on: |event| {
+                    matches!(event, Event::Received(control, ..)
+                        if control.epoch() == epoch(59)
+                        && control.request_id() == RequestId::new(ASK_CHILD)
+                        && matches!(control.body(), ControlBody::Request(request)
+                            if request.parent_document == Some(WireDocumentTurn {
+                                request: RequestId::new(PLAN).unwrap(),
+                                ordinal: 0,
+                            })
+                            && matches!(&request.operation, WireOperation::AskBatch(_))))
+                },
+            };
+            exit_worker(connection_with_observers(
+                live,
+                Some(held),
+                operations::NativePool::enable_document_plans,
+            ));
+        }
+
+        let main_source = three_plan_rows();
+        let lookup_source = SourceCopy::new();
+        let file = std::fs::File::create(&lookup_source.0).unwrap();
+        let mut rows = polars::df!["lookup_id" => [1_i64, 2], "label" => ["red", "blue"]].unwrap();
+        polars::prelude::ParquetWriter::new(file)
+            .finish(&mut rows)
+            .unwrap();
+        let expected_lookup = Schema::try_from_fields(vec![
+            Field::new("lookup_id", Dtype::Int64),
+            Field::new("label", Dtype::String),
+        ])
+        .unwrap();
+
+        let mut peer = Peer::spawn(TEST);
+        let source = scan_checkpoint_source(&mut peer, live, &main_source);
+        peer.control(&operation_request(
+            live,
+            2,
+            WireOperation::Scan {
+                path: NativePath::from_path(&lookup_source.0).unwrap(),
+                format: WireFileFormat::Parquet,
+            },
+        ));
+        let lookup = scan_handle(peer.receive(), live, 2);
+        let step = StepId::new("lookup-check").unwrap();
+        peer.control(&operation_request(
+            live,
+            PLAN,
+            WireOperation::Document(WireDocumentRequest {
+                mode: WireDocumentMode::Plan { source },
+                steps: vec![WireStepId::from_model(&step)],
+                inputs: WireInputs(vec![WireInput::Table {
+                    name: "lookup".to_owned(),
+                    node: "lookup-node".to_owned(),
+                    frame: lookup,
+                }]),
+            }),
+        ));
+        let walk = peer.receive();
+        assert_eq!(walk.epoch(), live);
+        assert_eq!(walk.request_id(), Some(parent.request));
+        let ControlBody::Walk(walk) = walk.into_body() else {
+            panic!("the admitted Plan must already have produced a real Walk");
+        };
+        assert_eq!((walk.index, walk.ordinal), (0, parent.ordinal));
+        assert_eq!(walk.id.into_model().unwrap(), step);
+        assert_eq!(
+            walk.schema.into_model().unwrap().get("a"),
+            Some(&Dtype::Int64)
+        );
+        peer.control(&release(live, vec![lookup]));
+
+        let child = |id, operation| {
+            WireControl::new(
+                live,
+                RequestId::new(id),
+                ControlBody::Request(WireRequest {
+                    remaining_ms: 5_000,
+                    parent_document: Some(parent),
+                    operation,
+                }),
+            )
+            .unwrap()
+        };
+        peer.control(&child(
+            SCHEMA_CHILD,
+            WireOperation::Schema { frame: lookup },
+        ));
+        let schema_frame = peer
+            .messages
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the named-table Schema child reaches a response before the fixture timeout")
+            .expect("the admitted named-table child emits its Schema before EOF");
+        let schema = WireControl::decode(&schema_frame).unwrap();
+        assert_eq!(schema.epoch(), live);
+        assert_eq!(schema.request_id(), RequestId::new(SCHEMA_CHILD));
+        let ControlBody::Reply(WireReply::Schema(WireResult::Value(schema))) = schema.into_body()
+        else {
+            panic!("expected the actual pinned lookup schema");
+        };
+        assert_eq!(schema.into_model().unwrap(), expected_lookup);
+
+        // The peer has the physical reply but the dispatcher has not received its
+        // ACK. The relay releases that ACK only after admitting this exact opening.
+        let query = WireQuery::LiteralDtype {
+            value: WireLiteralValue::from_model(&LiteralValue::Integer(7)),
+        };
+        peer.control(&child(ASK_CHILD, WireOperation::AskBatch(vec![query])));
+        let ask = peer.receive();
+        assert_eq!(ask.epoch(), live);
+        assert_eq!(ask.request_id(), RequestId::new(ASK_CHILD));
+        let ControlBody::Reply(WireReply::AskBatch(answers)) = ask.into_body() else {
+            panic!("expected the real child AskBatch reply");
+        };
+        let answers: [WireQueryAnswer; 1] = answers.try_into().unwrap();
+        let [WireQueryAnswer::LiteralDtype(WireResult::Value(Some(dtype)))] = answers else {
+            panic!("expected one native literal dtype answer");
+        };
+        assert_eq!(dtype.into_model().unwrap(), Dtype::Int32);
+
+        peer.control(
+            &WireControl::new(
+                live,
+                Some(parent.request),
+                ControlBody::Decide(WireContinuation {
+                    remaining_ms: 5_000,
+                    ordinal: parent.ordinal,
+                    decision: WireDecision::Stop {},
+                }),
+            )
+            .unwrap(),
+        );
+        let report = peer.receive();
+        assert_eq!(report.epoch(), live);
+        assert_eq!(report.request_id(), Some(parent.request));
+        assert!(matches!(
+            report.into_body(),
+            ControlBody::Reply(WireReply::Document(WireResult::Value(Some(
+                WireDocumentExecution::Report { steps, output: None, .. }
+            )))) if steps.is_empty()
+        ));
+
+        peer.control(&operation_request(
+            live,
+            6,
+            WireOperation::Schema { frame: lookup },
+        ));
+        let released = peer.receive();
+        assert_eq!(released.epoch(), live);
+        assert_eq!(released.request_id(), RequestId::new(6));
+        let ControlBody::Reply(WireReply::Schema(WireResult::Rejected(error))) =
+            released.into_body()
+        else {
+            panic!("expected the released frame to be rejected by ordinary Schema");
+        };
+        assert!(
+            error
+                .into_model()
+                .to_string()
+                .contains("unknown or released frame token")
+        );
+        drop(peer.stdin.take());
+        assert!(peer.finish().status.success());
+    }
+
+    #[test]
     fn a_frame_admitted_before_writer_ack_survives_a_release() {
         const TEST: &str =
             "engine_worker::tests::streams::a_frame_admitted_before_writer_ack_survives_a_release";

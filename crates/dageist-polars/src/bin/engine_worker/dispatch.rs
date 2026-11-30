@@ -7,13 +7,14 @@ use std::time::{Duration, Instant};
 
 use dageist_engine_contract::wire::{
     ControlBody, ControlTransfer, Epoch, MAX_OUTSTANDING_REQUESTS, ModelError, RequestId, StreamId,
-    TransferRole, WireControl, WireOperation, WireReply, WireRequest,
+    TransferRole, WireControl, WireDocumentTurn, WireOperation, WireReply, WireRequest,
 };
 use dageist_engine_contract::{RequestContext, TimeZonePolicy};
 
 use super::{
     EVENT_CAPACITY, Event, Lifecycle, ResumeInput, WorkerError,
     document::Conversation,
+    lookup::ActiveDocument,
     next_event,
     operations::{self, Operation, StopSignal},
     output::{DirectCandidate, DirectChoice, ReadyReply},
@@ -74,9 +75,6 @@ fn direct_request(
     let ControlBody::Request(request) = control.into_body() else {
         return Err(WorkerError::Protocol("expected a request"));
     };
-    if request.parent_document.is_some() {
-        return Err(WorkerError::Protocol("document requests are unavailable"));
-    }
     Ok((id, deadline(received, request.remaining_ms)?, request))
 }
 
@@ -162,7 +160,16 @@ enum Publication {
 struct RequestRecord {
     deadline: Instant,
     phase: Phase,
-    document: Option<Box<Conversation>>,
+    document: Option<Box<ActiveDocument>>,
+}
+
+impl RequestRecord {
+    fn cutoff(&self) -> Instant {
+        self.document
+            .as_ref()
+            .and_then(|document| document.lookup_cutoff())
+            .map_or(self.deadline, |cutoff| self.deadline.min(cutoff))
+    }
 }
 
 struct Opening {
@@ -352,6 +359,11 @@ impl Connection {
             _ => {
                 let (id, deadline, request) =
                     direct_request(control, received, self.epoch, self.last_id)?;
+                if let Some(turn) = request.parent_document {
+                    self.accept_lookup(turn, id, received, deadline, request.operation)?;
+                    resume.resume();
+                    return Ok(());
+                }
                 if matches!(request.operation, WireOperation::Document(_))
                     && self.document_policy.is_none()
                 {
@@ -365,6 +377,36 @@ impl Connection {
             }
         }
         resume.resume();
+        Ok(())
+    }
+
+    fn accept_lookup(
+        &mut self,
+        turn: WireDocumentTurn,
+        id: RequestId,
+        received: Instant,
+        deadline: Instant,
+        operation: WireOperation,
+    ) -> Result<(), WorkerError> {
+        if self.document_policy.is_none() {
+            return Err(WorkerError::Protocol("document requests are unavailable"));
+        }
+        let Some(RequestRecord {
+            deadline: parent_deadline,
+            phase: Phase::Active { ready: None, .. },
+            document: Some(document),
+        }) = self.requests.get_mut(&turn.request)
+        else {
+            return Err(WorkerError::Protocol("no active document owns the lookup"));
+        };
+        document.lookup(
+            operation,
+            turn,
+            id,
+            received,
+            deadline.min(*parent_deadline),
+        )?;
+        self.last_id = id.get();
         Ok(())
     }
 
@@ -416,7 +458,7 @@ impl Connection {
         else {
             return Err(WorkerError::Protocol("no active document owns the walk"));
         };
-        document.queue(observation)
+        document.conversation.queue(observation)
     }
 
     fn stop_working_rows(&mut self, control: &WireControl) -> Result<(), WorkerError> {
@@ -498,11 +540,29 @@ impl Connection {
                 .requests
                 .get_mut(&turn.request)
                 .ok_or(WorkerError::Protocol("no document owns the walk receipt"))?;
+            let policy = self
+                .document_policy
+                .ok_or(WorkerError::Protocol("document requests are unavailable"))?;
+            let live = Instant::now() < record.cutoff();
+            record
+                .document
+                .as_mut()
+                .ok_or(WorkerError::Protocol("no document owns the walk receipt"))?
+                .acknowledged_walk(turn.ordinal, live, policy)?;
+        }
+        if let WriteScope::Lookup { turn, id } = scope {
+            let policy = self
+                .document_policy
+                .ok_or(WorkerError::Protocol("document requests are unavailable"))?;
+            let record = self
+                .requests
+                .get_mut(&turn.request)
+                .ok_or(WorkerError::Protocol("no document owns the lookup receipt"))?;
             let document = record
                 .document
                 .as_mut()
-                .ok_or(WorkerError::Protocol("no document owns the walk receipt"))?;
-            document.acknowledged(turn.ordinal, Instant::now() < record.deadline)?;
+                .ok_or(WorkerError::Protocol("no document owns the lookup receipt"))?;
+            document.acknowledged_lookup(turn, id, policy)?;
         }
         if let WriteScope::Request(id) = scope {
             if let Some(arrow) = self.arrow.as_ref().filter(|arrow| arrow.id == id) {
@@ -588,7 +648,7 @@ impl Connection {
         self.requests
             .iter()
             .filter(|(_, record)| record.phase.has_deadline())
-            .map(|(&id, record)| (id, record.deadline))
+            .map(|(&id, record)| (id, record.cutoff()))
             .chain(
                 self.parked
                     .iter()
@@ -622,6 +682,14 @@ impl Connection {
                 WriteExpiry::Withheld => {}
             }
         }
+        if self
+            .requests
+            .get(&id)
+            .and_then(|record| record.document.as_ref())
+            .is_some_and(|document| document.lookup_write_begun())
+        {
+            return Ok(DeadlineAction::Retire(None));
+        }
         let record = self
             .requests
             .remove(&id)
@@ -642,15 +710,35 @@ impl Connection {
         Ok(DeadlineAction::Retire(Some(notice)))
     }
 
+    fn answered_lookup(
+        &mut self,
+        turn: WireDocumentTurn,
+        id: RequestId,
+        answer: Result<WireReply, ModelError>,
+    ) -> Result<(), WorkerError> {
+        let Some(RequestRecord {
+            phase: Phase::Active { ready: None, .. },
+            document: Some(document),
+            ..
+        }) = self.requests.get_mut(&turn.request)
+        else {
+            return Err(WorkerError::Protocol(
+                "no active document owns the lookup answer",
+            ));
+        };
+        document.answered_lookup(self.epoch, turn, id, answer.map_err(WorkerError::Model)?)
+    }
+
     fn answered(
         &mut self,
         id: RequestId,
         answer: Result<operations::Outcome, ModelError>,
     ) -> Result<Option<WireControl>, WorkerError> {
+        let cutoff = self.requests.get(&id).map(RequestRecord::cutoff);
         let Some(RequestRecord {
-            deadline,
             phase: Phase::Active { ready, .. },
             document,
+            ..
         }) = self.requests.get_mut(&id)
         else {
             if self
@@ -672,7 +760,7 @@ impl Connection {
         {
             return reply(self.epoch, id, retiring).map(Some);
         }
-        if Instant::now() >= *deadline {
+        if cutoff.is_some_and(|deadline| Instant::now() >= deadline) {
             let DeadlineAction::Retire(notice) = self.expired(id)? else {
                 unreachable!("a native result has no flushed reply");
             };
@@ -680,7 +768,7 @@ impl Connection {
         }
         if document
             .as_ref()
-            .is_some_and(|document| document.has_turn())
+            .is_some_and(|document| document.conversation.has_turn())
         {
             return Err(WorkerError::Protocol(
                 "document answered with an active walk",
@@ -737,6 +825,9 @@ impl Connection {
             self.writer = Some(send_write(writes, WriteCommand::AdvanceArrow(id))?);
             return Ok(Publication::Started);
         }
+        if self.publish_lookup(writes)? {
+            return Ok(Publication::Started);
+        }
         let id = self
             .requests
             .iter()
@@ -745,7 +836,7 @@ impl Connection {
                     || record
                         .document
                         .as_ref()
-                        .is_some_and(|document| document.queued())
+                        .is_some_and(|document| document.conversation.queued())
             })
             .map(|(&id, _)| id)
             .min_by_key(|id| id.get());
@@ -756,9 +847,11 @@ impl Connection {
         if let Some(document) = record
             .document
             .as_mut()
-            .filter(|document| document.queued())
+            .filter(|document| document.conversation.queued())
         {
-            let command = document.publish(self.epoch, id, record.deadline)?;
+            let command = document
+                .conversation
+                .publish(self.epoch, id, record.deadline)?;
             self.writer = Some(send_write(writes, command)?);
             return Ok(Publication::Started);
         }
@@ -766,10 +859,27 @@ impl Connection {
         self.publish_reply(id, claim, None, writes)
     }
 
+    fn publish_lookup(&mut self, writes: &SyncSender<WriteCommand>) -> Result<bool, WorkerError> {
+        let command = self
+            .requests
+            .values_mut()
+            .filter_map(|record| record.document.as_mut())
+            .find_map(|document| document.publish_lookup());
+        if let Some(command) = command {
+            self.writer = Some(send_write(writes, command)?);
+            Ok(true)
+        } else {
+            Ok(false)
+        }
+    }
+
     fn publish_direct(
         &mut self,
         writes: &SyncSender<WriteCommand>,
     ) -> Result<Publication, WorkerError> {
+        if self.publish_lookup(writes)? {
+            return Ok(Publication::Started);
+        }
         let mut ready_ids: Vec<_> = self
             .requests
             .iter()
@@ -977,14 +1087,16 @@ pub(super) fn serve(
         if let Some(Pending {
             id,
             deadline,
-            operation,
+            mut operation,
         }) = connection.ready()
         {
             let expired = operation.expired();
             let stop = operation.stop().cloned();
-            let (document, decisions) = if matches!(operation, Operation::DocumentPlan(_)) {
+            let (document, decisions) = if let Operation::DocumentPlan(plan) = &mut operation {
                 let (decisions, receiver) = std::sync::mpsc::sync_channel(1);
-                (Some(Box::new(Conversation::new(decisions))), Some(receiver))
+                let document =
+                    ActiveDocument::new(Conversation::new(decisions), plan.take_named_frames());
+                (Some(Box::new(document)), Some(receiver))
             } else {
                 (None, None)
             };
@@ -1042,7 +1154,7 @@ pub(super) fn serve(
                 matches!(
                     record.phase,
                     Phase::Writing { .. } | Phase::AwaitingSettlement(_)
-                )
+                ) || record.document.is_some()
             })
         {
             // Re-run expiry arbitration with the received event still in hand.
@@ -1063,6 +1175,9 @@ pub(super) fn serve(
                 parent,
                 observation,
             } => connection.queue_walk(parent, observation)?,
+            Event::LookupAnswered { scope, id, answer } => {
+                connection.answered_lookup(scope, id, answer)?;
+            }
             Event::Answered { id, answer } => {
                 if let Some(notice) = connection.answered(id, answer)? {
                     return retire(
@@ -1085,7 +1200,7 @@ pub(super) fn serve(
                     check_receipt_scope(expected, scope)?;
                     let id = match scope {
                         WriteScope::Request(id) => id,
-                        WriteScope::Walk(turn) => turn.request,
+                        WriteScope::Walk(turn) | WriteScope::Lookup { turn, .. } => turn.request,
                         WriteScope::Connection => {
                             return Err(WorkerError::Protocol(
                                 "a connection reply cannot expire before writing",
@@ -1295,6 +1410,7 @@ mod tests {
         let arrow = RequestId::new(2).unwrap();
         let plan = RequestId::new(3).unwrap();
         let mut connection = Connection::new(epoch, false);
+        connection.document_policy = Some(TimeZonePolicy::Validate);
         let deadline = Instant::now() + Duration::from_secs(5);
         connection.open(
             arrow,
@@ -1331,7 +1447,10 @@ mod tests {
                 ready: None,
             },
         );
-        connection.requests.get_mut(&plan).unwrap().document = Some(Box::new(document));
+        connection.requests.get_mut(&plan).unwrap().document = Some(Box::new(ActiveDocument::new(
+            document,
+            super::super::document::NamedFrames::default(),
+        )));
         let (sender, writer) = std::sync::mpsc::sync_channel(1);
         assert!(matches!(
             connection.publish_ready(&sender).unwrap(),

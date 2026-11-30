@@ -187,6 +187,10 @@ pub(super) enum WriteScope {
     Connection,
     Request(RequestId),
     Walk(dageist_engine_contract::wire::WireDocumentTurn),
+    Lookup {
+        turn: dageist_engine_contract::wire::WireDocumentTurn,
+        id: RequestId,
+    },
 }
 
 pub(super) enum WriteCommand {
@@ -197,6 +201,12 @@ pub(super) enum WriteCommand {
     },
     Walk {
         scope: dageist_engine_contract::wire::WireDocumentTurn,
+        frame: WireFrame,
+        claim: FirstWriteClaim,
+    },
+    Lookup {
+        turn: dageist_engine_contract::wire::WireDocumentTurn,
+        id: RequestId,
         frame: WireFrame,
         claim: FirstWriteClaim,
     },
@@ -220,7 +230,7 @@ impl WriteCommand {
             Self::Direct { first_write, .. }
             | Self::Packet { first_write, .. }
             | Self::Control(_, first_write) => first_write.clone(),
-            Self::Walk { claim, .. } => Some(claim.clone()),
+            Self::Walk { claim, .. } | Self::Lookup { claim, .. } => Some(claim.clone()),
             Self::Block(..) | Self::AdvanceArrow(_) => {
                 return Err(WorkerError::Protocol(
                     "Arrow output needs its writer cursor",
@@ -234,7 +244,7 @@ impl WriteCommand {
             return Ok(WriteStatus::ExpiredBeforeStart);
         }
         match self {
-            Self::Direct { frame, .. } | Self::Walk { frame, .. } => {
+            Self::Direct { frame, .. } | Self::Walk { frame, .. } | Self::Lookup { frame, .. } => {
                 write_direct(writer, &frame, lifecycle, first_write.as_ref())
             }
             Self::Packet { packet, .. } => {
@@ -253,6 +263,10 @@ impl WriteCommand {
         match self {
             Self::Direct { id, .. } | Self::Packet { id, .. } => WriteScope::Request(*id),
             Self::Walk { scope, .. } => WriteScope::Walk(*scope),
+            Self::Lookup { turn, id, .. } => WriteScope::Lookup {
+                turn: *turn,
+                id: *id,
+            },
             Self::Control(control, _) => control
                 .request_id()
                 .map_or(WriteScope::Connection, WriteScope::Request),
