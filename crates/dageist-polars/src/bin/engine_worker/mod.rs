@@ -16,10 +16,10 @@ use dageist_engine_contract::{TimeZonePolicy, time_zone_policy};
 
 mod build_identity;
 mod dispatch;
-mod frames;
 mod lifecycle;
 mod operations;
 mod questions;
+mod resources;
 mod transport;
 
 #[cfg(test)]

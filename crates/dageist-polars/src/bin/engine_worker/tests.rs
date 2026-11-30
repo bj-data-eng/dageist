@@ -8,8 +8,8 @@ use dageist_engine_contract::wire::{
 
 use super::{
     dispatch::Pending,
-    frames::Frames,
     operations::{MAX_QUESTIONS, Operation},
+    resources::Resources,
 };
 
 use super::*;
@@ -188,7 +188,7 @@ fn admission_checks_epoch_increasing_ids_parent_and_batch_bound() {
     ];
     for (control, expected) in invalid {
         assert!(matches!(
-            Pending::accept(control, now, live, 1, &Frames::new(live)),
+            Pending::accept(control, now, live, 1, &Resources::new(live)),
             Err(WorkerError::Protocol(reason)) if reason == expected
         ));
     }
@@ -198,7 +198,7 @@ fn admission_checks_epoch_increasing_ids_parent_and_batch_bound() {
         now,
         live,
         1,
-        &Frames::new(live),
+        &Resources::new(live),
     )
     .unwrap();
     assert_eq!(pending.deadline, now + Duration::from_secs(1));
@@ -851,7 +851,254 @@ mod streams {
         );
     }
 
+    #[test]
+    fn working_rows_stop_while_ready_behind_a_prior_ack_skips_collection() {
+        check_working_rows_stop(
+            "engine_worker::tests::streams::working_rows_stop_while_ready_behind_a_prior_ack_skips_collection",
+            true,
+        );
+    }
+
+    #[test]
+    fn working_rows_stop_after_native_admission_skips_the_existing_checkpoint() {
+        check_working_rows_stop(
+            "engine_worker::tests::streams::working_rows_stop_after_native_admission_skips_the_existing_checkpoint",
+            false,
+        );
+    }
+
+    const ACTIVE_STOP_MARKER: &str = "test: working rows admitted before collection";
+
+    fn check_working_rows_stop(test: &str, ready: bool) {
+        let live = epoch(if ready { 37 } else { 38 });
+        if child_is(test) {
+            begin_body();
+            exit_worker(if ready {
+                delayed_ack_connection(live, |event| {
+                    matches!(
+                        event,
+                        Event::Received(control, _) if matches!(control.body(), ControlBody::StopWorkingRows {})
+                    )
+                })
+            } else {
+                controlled_connection(live, None, hold_first_working_rows_for_stop)
+            });
+        }
+
+        let source = SourceCopy::new();
+        let mut peer = Peer::spawn(test);
+        peer.control(&operation_request(
+            live,
+            1,
+            WireOperation::Scan {
+                path: NativePath::from_path(&source.0).expect("native fixture path"),
+                format: WireFileFormat::Parquet,
+            },
+        ));
+        let frame = scan_handle(peer.receive(), live, 1);
+        std::fs::remove_file(&source.0).expect("remove only the owned lazy source");
+
+        let working = || WireOperation::WorkingRows { frame, rows: 5 };
+        peer.control(&operation_request(live, 2, working()));
+        if !ready {
+            await_stderr(&mut peer, ACTIVE_STOP_MARKER);
+        }
+        peer.control(&stop(live, 2));
+        let stopped = peer.receive();
+        assert_eq!(stopped.epoch(), live);
+        assert_eq!(stopped.request_id(), RequestId::new(2));
+        assert!(matches!(
+            stopped.into_body(),
+            ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(None)))
+        ));
+
+        peer.control(&operation_request(live, 3, working()));
+        let collected = peer.receive();
+        assert_eq!(collected.epoch(), live);
+        assert_eq!(collected.request_id(), RequestId::new(3));
+        let ControlBody::Reply(WireReply::WorkingRows(WireResult::Rejected(error))) =
+            collected.into_body()
+        else {
+            panic!("without a stop the removed source must fail native collection");
+        };
+        assert!(
+            error
+                .into_model()
+                .to_string()
+                .starts_with("collecting the working rows:")
+        );
+
+        // One exact late signal for the completed no-stop request is harmless.
+        peer.control(&stop(live, 3));
+        peer.control(&request(live, 4, 5_000, None, vec![question()]));
+        let followup = peer.receive();
+        assert_eq!(followup.epoch(), live);
+        assert_eq!(followup.request_id(), RequestId::new(4));
+        assert!(matches!(
+            followup.into_body(),
+            ControlBody::Reply(WireReply::AskBatch(answers)) if matches!(answers.as_slice(),
+                [WireQueryAnswer::ReadDate(WireResult::Value(value))] if value == "2026-03-03")
+        ));
+        drop(peer.stdin.take());
+        assert!(peer.finish().status.success());
+    }
+
+    #[test]
+    fn late_working_rows_stop_ends_at_newer_admission_even_before_prior_ack() {
+        const TEST: &str = "engine_worker::tests::streams::late_working_rows_stop_ends_at_newer_admission_even_before_prior_ack";
+        let live = epoch(39);
+        if child_is(TEST) {
+            begin_body();
+            let held = HeldAck {
+                id: RequestId::new(3).expect("the second working rows request"),
+                release_on: |event| {
+                    matches!(event, Event::Received(control, _)
+                    if control.request_id() == RequestId::new(3)
+                        && matches!(control.body(), ControlBody::StopWorkingRows {}))
+                },
+            };
+            exit_worker(controlled_connection(live, Some(held), |_| {}));
+        }
+
+        let source = SourceCopy::new();
+        let mut peer = Peer::spawn(TEST);
+        peer.control(&operation_request(
+            live,
+            1,
+            WireOperation::Scan {
+                path: NativePath::from_path(&source.0).expect("native fixture path"),
+                format: WireFileFormat::Parquet,
+            },
+        ));
+        let frame = scan_handle(peer.receive(), live, 1);
+        for id in [2, 3] {
+            peer.control(&operation_request(
+                live,
+                id,
+                WireOperation::WorkingRows { frame, rows: 2 },
+            ));
+            let result = peer.receive();
+            assert_eq!(result.epoch(), live);
+            assert_eq!(result.request_id(), RequestId::new(id));
+            assert!(matches!(
+                result.into_body(),
+                ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(Some(_))))
+            ));
+            if id == 2 {
+                // This matching stop is legal before the next request is admitted.
+                peer.control(&stop(live, id));
+            }
+        }
+
+        // The relay queues both controls before it lets the writer acknowledge
+        // request 3. Request 4 is therefore admitted but has not started.
+        peer.control(&request(live, 4, 5_000, None, vec![]));
+        peer.control(&stop(live, 3));
+        let output = peer.finish();
+        assert_eq!(output.status.code(), Some(1));
+        assert!(
+            String::from_utf8_lossy(&output.stderr)
+                .contains("stop does not name an admitted working rows request")
+        );
+    }
+
+    fn stop(epoch: Epoch, id: u64) -> WireControl {
+        WireControl::new(epoch, RequestId::new(id), ControlBody::StopWorkingRows {})
+            .expect("an addressed cooperative stop")
+    }
+
+    fn hold_first_working_rows_for_stop(job: &operations::Job) {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static FIRST: AtomicBool = AtomicBool::new(true);
+        if let Some(stop) = job.operation.stop()
+            && FIRST.swap(false, Ordering::Relaxed)
+        {
+            diagnostic(format_args!("{ACTIVE_STOP_MARKER}"));
+            let deadline = Instant::now() + Duration::from_secs(4);
+            while !stop.requested() {
+                assert!(
+                    Instant::now() < deadline,
+                    "cooperative stop did not reach admitted work"
+                );
+                thread::sleep(Duration::from_millis(2));
+            }
+        }
+    }
+
+    fn await_stderr(peer: &mut Peer, marker: &'static str) {
+        let stderr = peer
+            .child
+            .as_mut()
+            .expect("owned worker")
+            .stderr
+            .take()
+            .expect("owned stderr pipe");
+        let (progress, seen) = mpsc::sync_channel(1);
+        thread::spawn(move || {
+            let mut stderr = BufReader::new(stderr);
+            let mut line = Vec::new();
+            let mut announced = false;
+            loop {
+                line.clear();
+                match stderr.read_until(b'\n', &mut line) {
+                    Ok(0) | Err(_) => return,
+                    Ok(_) if !announced && String::from_utf8_lossy(&line).contains(marker) => {
+                        announced = true;
+                        let _ = progress.send(());
+                    }
+                    Ok(_) => {}
+                }
+            }
+        });
+        seen.recv_timeout(Duration::from_secs(5))
+            .expect("the native lane admitted working rows");
+    }
+
+    struct SourceCopy(std::path::PathBuf);
+
+    impl SourceCopy {
+        fn new() -> Self {
+            use std::time::{SystemTime, UNIX_EPOCH};
+            let path = std::env::temp_dir().join(format!(
+                "dageist-worker-stop-{}-{}.parquet",
+                process::id(),
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .expect("time after epoch")
+                    .as_nanos(),
+            ));
+            let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/corpus/timing/documents.parquet");
+            std::fs::copy(fixture, &path).expect("an owned copy of the fixture");
+            Self(path)
+        }
+    }
+
+    impl Drop for SourceCopy {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
     fn delayed_ack_connection(live: Epoch, unblock: fn(&Event) -> bool) -> Result<(), WorkerError> {
+        let held = HeldAck {
+            id: RequestId::new(1).expect("the first request"),
+            release_on: unblock,
+        };
+        controlled_connection(live, Some(held), |_| {})
+    }
+
+    #[derive(Clone, Copy)]
+    struct HeldAck {
+        id: RequestId,
+        release_on: fn(&Event) -> bool,
+    }
+
+    fn controlled_connection(
+        live: Epoch,
+        held: Option<HeldAck>,
+        before_native: fn(&operations::Job),
+    ) -> Result<(), WorkerError> {
         let lifecycle = Arc::new(Lifecycle::default());
         let (events, incoming) = mpsc::sync_channel(EVENT_CAPACITY);
         let (read_events, read_incoming) = mpsc::sync_channel(EVENT_CAPACITY);
@@ -862,7 +1109,7 @@ mod streams {
         let relay_events = events.clone();
         thread::spawn(move || {
             for event in read_incoming {
-                let ready = unblock(&event);
+                let ready = held.is_some_and(|held| (held.release_on)(&event));
                 if relay_events.send(event).is_err() {
                     return;
                 }
@@ -881,7 +1128,9 @@ mod streams {
             let mut stdout = io::stdout().lock();
             for control in write_rx {
                 let result = transport::write_control(&mut stdout, &control, &write_lifecycle);
-                if control.request_id() == RequestId::new(1) && matches!(result, Ok(true)) {
+                if held.is_some_and(|held| control.request_id() == Some(held.id))
+                    && matches!(result, Ok(true))
+                {
                     delay
                         .recv_timeout(Duration::from_secs(5))
                         .expect("read the next input before acknowledging");
@@ -895,7 +1144,12 @@ mod streams {
         let (jobs, job_rx) = mpsc::sync_channel(1);
         let work_lifecycle = Arc::clone(&lifecycle);
         let native = thread::spawn(move || {
-            operations::run(job_rx, &events, &work_lifecycle, time_zone_policy())
+            operations::run(
+                job_rx.into_iter().inspect(before_native),
+                &events,
+                &work_lifecycle,
+                time_zone_policy(),
+            )
         });
         let result = dispatch::serve(live, &incoming, &jobs, &lifecycle, &writes, false);
         drop(jobs);

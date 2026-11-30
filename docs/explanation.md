@@ -3716,13 +3716,22 @@ dropped. The release has no in-process recovery path for failed execution.
 
 ### The wire and the worker
 
-The subprocess worker serves the seven Polars question methods and the lazy
-frame operations `scan`, `schema`, and `columns`. A scan returns an opaque
-frame whose worker owns the native plan. The client ties its clones to one
-lease. Dropping the last clone queues release of that epoch and token, and
-the worker keeps a pin for any request it has already admitted. A new worker
-starts with an empty registry and uses a new epoch. Tauri and the bridge
-still compose the in-process adapter.
+The subprocess worker serves the seven Polars question methods, the lazy
+frame operations `scan`, `schema`, and `columns`, and the materialization
+and preview of working rows. A scan or materialization returns an opaque
+handle backed by the worker's native resource. The client ties its clones
+to one lease. Dropping the last clone queues release of that epoch and
+token, and the worker keeps a pin for any request it has already admitted.
+A new worker starts with an empty registry and a new epoch. Tauri and the
+bridge still compose the in-process adapter.
+
+A working-row caller can stop before sending the request. When the request
+is already sent, the client sends one stop control for that epoch and
+request. The worker observes it at the existing checkpoint before Polars
+collects. A stop observed there returns `None`. Once the checkpoint passes,
+Polars completes the collection and the worker returns its result. An
+explicit request cancellation or deadline retires the generation after
+transmission, as it does for other operations.
 
 The worker design uses private stdin and stdout pipes. The [shared codec](../crates/dageist-engine-contract/src/wire/mod.rs)
 checks frame bytes independently of the transport. Each frame starts with a

@@ -5,17 +5,17 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{
     Epoch, HandleKind, ModelError, NativePath, WireEngineError, WireHandle, WireOperation,
-    WireReply, WireResult, WireSchema,
+    WirePreview, WireReply, WireResult, WireSchema,
 };
 use dageist_engine_contract::{
-    ColumnDescription, EngineError, FileFormat, Frame, HandleOwner, OperationResult,
-    RequestContext, Schema,
+    ColumnDescription, EngineError, FileFormat, Frame, HandleError, HandleOwner, OperationResult,
+    Preview, RequestContext, Schema, WorkingRows,
 };
 use tokio::sync::Notify;
 
 use crate::EngineClient;
 use crate::failure::{Failure, WorkerFailure};
-use crate::request::{Demand, Response, call};
+use crate::request::{Demand, Response, call, call_with_stop};
 
 const RELEASE_BATCH: usize = 256;
 
@@ -113,14 +113,61 @@ impl FrameLeases {
     }
 
     fn wire_handle(&self, frame: &Frame) -> OperationResult<WireHandle> {
-        let handle = frame
-            .payload::<FrameLease>(&self.owner)
+        self.active_handle(frame.payload(&self.owner))
+    }
+
+    fn rows_handle(&self, rows: &WorkingRows) -> OperationResult<WireHandle> {
+        self.active_handle(rows.payload(&self.owner))
+    }
+
+    fn active_handle(
+        &self,
+        lease: Result<&ResourceLease, HandleError>,
+    ) -> OperationResult<WireHandle> {
+        let handle = lease
             .map_err(|error| QueryError::Rejected(EngineError::backend(error)))?
             .handle;
         if !self.is_current(handle.epoch()) {
-            return Err(QueryError::Engine(Failure::StaleFrame.into()));
+            let failure = if handle.kind() == HandleKind::WorkingRows {
+                Failure::StaleRows
+            } else {
+                Failure::StaleFrame
+            };
+            return Err(QueryError::Engine(failure.into()));
         }
         Ok(handle)
+    }
+
+    fn issue_lease(
+        self: &Arc<Self>,
+        handle: WireHandle,
+        kind: HandleKind,
+        epoch: Epoch,
+        last_token: &mut u64,
+    ) -> Result<ResourceLease, WorkerFailure> {
+        handle.require_kind(kind).map_err(WorkerFailure::Model)?;
+        if handle.epoch() != epoch {
+            return Err(WorkerFailure::Unexpected(if kind == HandleKind::Frame {
+                "frame handle from the active epoch"
+            } else {
+                "working rows handle from the active epoch"
+            }));
+        }
+        if handle.token().get() <= *last_token {
+            return Err(WorkerFailure::Unexpected(if kind == HandleKind::Frame {
+                "new frame handle token"
+            } else {
+                "new working rows handle token"
+            }));
+        }
+        if !self.is_current(epoch) {
+            return Err(WorkerFailure::GenerationRetired);
+        }
+        *last_token = handle.token().get();
+        Ok(ResourceLease {
+            handle,
+            releases: Arc::downgrade(self),
+        })
     }
 
     pub(crate) fn decode_reply(
@@ -130,45 +177,49 @@ impl FrameLeases {
         last_token: &mut u64,
     ) -> Result<(Response, bool), WorkerFailure> {
         match reply {
-            WireReply::Scan(outcome) => {
-                if let WireResult::Value(handle) = &outcome {
-                    handle
-                        .require_kind(HandleKind::Frame)
-                        .map_err(WorkerFailure::Model)?;
-                    if handle.epoch() != epoch {
-                        return Err(WorkerFailure::Unexpected(
-                            "frame handle from the active epoch",
-                        ));
-                    }
-                    if handle.token().get() <= *last_token {
-                        return Err(WorkerFailure::Unexpected("new frame handle token"));
-                    }
-                    if !self.is_current(epoch) {
-                        return Err(WorkerFailure::GenerationRetired);
-                    }
-                }
-                checked(
-                    outcome,
-                    |handle| {
-                        *last_token = handle.token().get();
-                        Ok(Frame::with_payload(
-                            &self.owner,
-                            FrameLease {
-                                handle,
-                                releases: Arc::downgrade(self),
-                            },
-                        ))
-                    },
-                    Response::Frame,
-                )
-            }
-            WireReply::Schema(outcome) => {
-                checked(outcome, WireSchema::into_model, Response::Schema)
-            }
+            WireReply::Scan(outcome) => checked(
+                outcome,
+                |handle| {
+                    let lease = self.issue_lease(handle, HandleKind::Frame, epoch, last_token)?;
+                    Ok(Frame::with_payload(&self.owner, lease))
+                },
+                Response::Frame,
+            ),
+            WireReply::Schema(outcome) => checked(
+                outcome,
+                |schema: WireSchema| schema.into_model().map_err(WorkerFailure::Model),
+                Response::Schema,
+            ),
             WireReply::Columns(outcome) => checked(
                 outcome,
                 |columns| Ok(columns.into_iter().map(ColumnDescription::from).collect()),
                 Response::Columns,
+            ),
+            WireReply::WorkingRows(outcome) => checked(
+                outcome,
+                |rows| {
+                    rows.map(|rows| {
+                        let estimated_bytes = rows.bytes_usize().map_err(WorkerFailure::Model)?;
+                        let lease = self.issue_lease(
+                            rows.handle,
+                            HandleKind::WorkingRows,
+                            epoch,
+                            last_token,
+                        )?;
+                        Ok(WorkingRows::with_payload(
+                            &self.owner,
+                            lease,
+                            estimated_bytes,
+                        ))
+                    })
+                    .transpose()
+                },
+                Response::WorkingRows,
+            ),
+            WireReply::RenderPreview(outcome) => checked(
+                outcome,
+                |preview: WirePreview| preview.into_model().map_err(WorkerFailure::Model),
+                Response::Preview,
             ),
             _ => Err(WorkerFailure::Unexpected("reply for the frame operation")),
         }
@@ -177,23 +228,25 @@ impl FrameLeases {
 
 fn checked<V, T>(
     outcome: WireResult<V, WireEngineError>,
-    decode: impl FnOnce(V) -> Result<T, ModelError>,
+    decode: impl FnOnce(V) -> Result<T, WorkerFailure>,
     respond: impl FnOnce(OperationResult<T>) -> Response,
 ) -> Result<(Response, bool), WorkerFailure> {
-    let outcome = outcome
-        .into_query(decode, |error| Ok(error.into_model()))
-        .map_err(WorkerFailure::Model)?;
+    let outcome = match outcome {
+        WireResult::Value(value) => Ok(decode(value)?),
+        WireResult::Rejected(error) => Err(QueryError::Rejected(error.into_model())),
+        WireResult::Engine(error) => Err(QueryError::Engine(error.into_model())),
+    };
     let retires_worker = matches!(&outcome, Err(QueryError::Engine(error)) if
         error.is_cancelled() || error.is_deadline_exceeded());
     Ok((respond(outcome), retires_worker))
 }
 
-struct FrameLease {
+struct ResourceLease {
     handle: WireHandle,
     releases: Weak<FrameLeases>,
 }
 
-impl Drop for FrameLease {
+impl Drop for ResourceLease {
     fn drop(&mut self) {
         if let Some(releases) = self.releases.upgrade() {
             releases.enqueue(self.handle);
@@ -258,6 +311,58 @@ impl EngineClient {
         }
     }
 
+    /// Materializes up to the requested number of rows using the frame's worker.
+    ///
+    /// A cooperative stop before native collection returns `Ok(None)`. The callback
+    /// runs on the blocking caller's thread.
+    ///
+    /// # Errors
+    ///
+    /// Returns a local handle error, native rejection, caller cancellation or deadline,
+    /// or transport failure.
+    pub fn working_rows(
+        &self,
+        request: &RequestContext,
+        frame: &Frame,
+        rows: usize,
+        stop: &dyn Fn() -> bool,
+    ) -> OperationResult<Option<WorkingRows>> {
+        request.check().map_err(QueryError::Engine)?;
+        let frame = self.frames.wire_handle(frame)?;
+        let response = call_with_stop(self, request, stop, || {
+            let rows = u64::try_from(rows)
+                .map_err(|_| EngineError::request("working rows", "row limit exceeds wire size"))?;
+            Ok(Demand::Operation(Box::new(WireOperation::WorkingRows {
+                frame,
+                rows,
+            })))
+        })
+        .map_err(QueryError::Engine)?;
+        match response {
+            Response::WorkingRows(outcome) => outcome,
+            _ => Err(wrong_reply()),
+        }
+    }
+
+    /// Renders preview cells and displayed columns using the rows' worker.
+    ///
+    /// # Errors
+    ///
+    /// Returns a local handle error, native rejection, caller cancellation or deadline,
+    /// or transport failure.
+    pub fn render_preview(
+        &self,
+        request: &RequestContext,
+        rows: &WorkingRows,
+    ) -> OperationResult<Preview> {
+        request.check().map_err(QueryError::Engine)?;
+        let rows = self.frames.rows_handle(rows)?;
+        match self.frame_operation(request, || Ok(WireOperation::RenderPreview { rows }))? {
+            Response::Preview(outcome) => outcome,
+            _ => Err(wrong_reply()),
+        }
+    }
+
     fn frame_operation(
         &self,
         request: &RequestContext,
@@ -282,7 +387,7 @@ mod tests {
     use std::num::NonZeroU64;
     use std::time::Duration;
 
-    use dageist_engine_contract::HandleError;
+    use dageist_engine_contract::wire::{WireColumnDescription, WireWorkingRows};
 
     use super::*;
 
@@ -464,6 +569,183 @@ mod tests {
             leases.take_releases(FIRST),
             [handle(FIRST, 4, HandleKind::Frame)]
         );
+    }
+
+    fn working_rows_reply(handle: WireHandle, estimated_bytes: u64) -> WireReply {
+        WireReply::WorkingRows(WireResult::Value(Some(WireWorkingRows {
+            handle,
+            estimated_bytes,
+        })))
+    }
+
+    #[test]
+    fn working_rows_and_frames_share_token_order_and_final_clone_release() {
+        let leases = Arc::new(FrameLeases::new());
+        leases.publish(FIRST);
+        let mut last_token = 0;
+        let frame = mint(&leases, FIRST, &mut last_token, 4);
+        for invalid in [
+            handle(FIRST, 5, HandleKind::Frame),
+            handle(NEXT, 5, HandleKind::WorkingRows),
+            handle(FIRST, 4, HandleKind::WorkingRows),
+        ] {
+            assert!(
+                leases
+                    .decode_reply(working_rows_reply(invalid, 512), FIRST, &mut last_token)
+                    .is_err()
+            );
+            assert_eq!(last_token, 4);
+        }
+
+        let rows_token = handle(FIRST, 6, HandleKind::WorkingRows);
+        let (response, retires_worker) = leases
+            .decode_reply(working_rows_reply(rows_token, 512), FIRST, &mut last_token)
+            .unwrap();
+        assert!(!retires_worker);
+        let Response::WorkingRows(Ok(Some(rows))) = response else {
+            panic!("expected a minted working rows lease");
+        };
+        assert_eq!(rows.estimated_bytes(), 512);
+        assert_eq!(leases.rows_handle(&rows).unwrap(), rows_token);
+        let invalid_frame = scan_reply(handle(FIRST, 5, HandleKind::Frame));
+        assert!(
+            leases
+                .decode_reply(invalid_frame, FIRST, &mut last_token)
+                .is_err()
+        );
+
+        let (stopped, retires_worker) = leases
+            .decode_reply(
+                WireReply::WorkingRows(WireResult::Value(None)),
+                FIRST,
+                &mut last_token,
+            )
+            .unwrap();
+        assert!(matches!(stopped, Response::WorkingRows(Ok(None))));
+        assert!(!retires_worker);
+        assert_eq!(last_token, 6);
+
+        let clone = rows.clone();
+        drop(rows);
+        assert!(leases.take_releases(FIRST).is_empty());
+        drop(frame);
+        drop(clone);
+        assert_eq!(
+            leases.take_releases(FIRST),
+            [handle(FIRST, 4, HandleKind::Frame), rows_token]
+        );
+        assert!(leases.take_releases(FIRST).is_empty());
+    }
+
+    #[test]
+    fn abandoned_working_rows_reply_releases_its_token_once() {
+        let leases = Arc::new(FrameLeases::new());
+        leases.publish(FIRST);
+        let token = handle(FIRST, 1, HandleKind::WorkingRows);
+        let (response, _) = leases
+            .decode_reply(working_rows_reply(token, 100), FIRST, &mut 0)
+            .unwrap();
+        assert!(matches!(&response, Response::WorkingRows(Ok(Some(_)))));
+
+        let (reply, receiver) = std::sync::mpsc::sync_channel::<Result<Response, Failure>>(1);
+        drop(receiver);
+        let undelivered = reply
+            .send(Ok(response))
+            .expect_err("caller abandoned the reply");
+        assert!(leases.take_releases(FIRST).is_empty());
+        drop(undelivered.0);
+        assert_eq!(leases.take_releases(FIRST), [token]);
+        assert!(leases.take_releases(FIRST).is_empty());
+    }
+
+    #[test]
+    fn preview_rows_reject_foreign_ownership_and_fail_a_stale_generation() {
+        let leases = Arc::new(FrameLeases::new());
+        leases.publish(FIRST);
+        let token = handle(FIRST, 1, HandleKind::WorkingRows);
+        let (response, _) = leases
+            .decode_reply(working_rows_reply(token, 100), FIRST, &mut 0)
+            .unwrap();
+        let Response::WorkingRows(Ok(Some(rows))) = response else {
+            panic!("expected working rows");
+        };
+
+        let other = FrameLeases::new();
+        other.publish(FIRST);
+        assert!(matches!(
+            other.rows_handle(&rows),
+            Err(QueryError::Rejected(error)) if
+                error.source().and_then(|source| source.downcast_ref::<HandleError>()) ==
+                    Some(&HandleError::ForeignOwner)
+        ));
+        leases.retire(FIRST);
+        leases.publish(NEXT);
+        assert!(matches!(
+            leases.rows_handle(&rows),
+            Err(QueryError::Engine(error)) if
+                error.is_invalid_request() &&
+                    error.to_string() == "engine handle: the working rows belong to an inactive worker generation"
+        ));
+        drop(rows);
+        assert!(leases.take_releases(FIRST).is_empty());
+        assert!(leases.take_releases(NEXT).is_empty());
+    }
+
+    #[test]
+    fn preview_preserves_display_order_and_nulls_and_refuses_a_wrong_width() {
+        let leases = Arc::new(FrameLeases::new());
+        let columns = vec![
+            WireColumnDescription {
+                name: "second".into(),
+                dtype: "String".into(),
+            },
+            WireColumnDescription {
+                name: "first".into(),
+                dtype: "Int64".into(),
+            },
+        ];
+        let preview = WirePreview {
+            columns,
+            rows: vec![vec![None, Some("123".into())], vec![Some("".into()), None]],
+        };
+        let (response, retires_worker) = leases
+            .decode_reply(
+                WireReply::RenderPreview(WireResult::Value(preview.clone())),
+                FIRST,
+                &mut 0,
+            )
+            .unwrap();
+        assert!(!retires_worker);
+        let Response::Preview(Ok(response)) = response else {
+            panic!("expected rendered preview");
+        };
+        assert_eq!(
+            response.columns(),
+            [
+                ColumnDescription::new("second".into(), "String".into()),
+                ColumnDescription::new("first".into(), "Int64".into())
+            ],
+        );
+        assert_eq!(
+            response.rows(),
+            [
+                vec![None, Some("123".to_owned())],
+                vec![Some(String::new()), None]
+            ]
+        );
+
+        let invalid = WirePreview {
+            rows: vec![vec![None]],
+            ..preview
+        };
+        assert!(matches!(
+            leases.decode_reply(
+                WireReply::RenderPreview(WireResult::Value(invalid)),
+                FIRST,
+                &mut 0
+            ),
+            Err(WorkerFailure::Model(_))
+        ));
     }
 
     #[test]

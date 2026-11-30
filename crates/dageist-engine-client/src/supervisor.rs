@@ -12,7 +12,7 @@ use tokio::time::Instant;
 
 use crate::failure::{Failure, WorkerFailure};
 use crate::frames::FrameLeases;
-use crate::pipes::{Outgoing, Pipes};
+use crate::pipes::{Outgoing, Pipes, WorkerWriter, WriteReceipt};
 use crate::questions::Answer;
 use crate::request::{CallState, Command, DEFAULT_BUDGET, Demand, Response};
 use crate::{WorkerLaunch, WorkerReadiness};
@@ -76,10 +76,14 @@ pub(crate) async fn run(
             continue;
         }
         if let Demand::Operation(operation) = &command.demand
-            && let Some(frame_epoch) = bound_epoch(operation)
-            && session.as_ref().map(|session| session.ready.epoch) != Some(frame_epoch)
+            && let Some((bound, stale)) = bound_worker(operation)
+            && session.as_ref().map(|session| session.ready.epoch) != Some(bound)
         {
-            let _ = command.reply.send(Err(Failure::StaleFrame));
+            let _ = command.reply.send(Err(stale));
+            continue;
+        }
+        if command.state.stopped_before_write() {
+            let _ = command.reply.send(Ok(Response::WorkingRows(Ok(None))));
             continue;
         }
         if let Some(failure) = &terminal_failure {
@@ -158,9 +162,12 @@ pub(crate) async fn run(
     close(&mut session, &frames, true).await
 }
 
-fn bound_epoch(operation: &WireOperation) -> Option<Epoch> {
+fn bound_worker(operation: &WireOperation) -> Option<(Epoch, Failure)> {
     match operation {
-        WireOperation::Schema { frame } | WireOperation::Columns { frame } => Some(frame.epoch()),
+        WireOperation::Schema { frame }
+        | WireOperation::Columns { frame }
+        | WireOperation::WorkingRows { frame, .. } => Some((frame.epoch(), Failure::StaleFrame)),
+        WireOperation::RenderPreview { rows } => Some((rows.epoch(), Failure::StaleRows)),
         _ => None,
     }
 }
@@ -168,7 +175,11 @@ fn bound_epoch(operation: &WireOperation) -> Option<Epoch> {
 fn needs_frames(operation: &WireOperation) -> bool {
     matches!(
         operation,
-        WireOperation::Scan { .. } | WireOperation::Schema { .. } | WireOperation::Columns { .. }
+        WireOperation::Scan { .. }
+            | WireOperation::Schema { .. }
+            | WireOperation::Columns { .. }
+            | WireOperation::WorkingRows { .. }
+            | WireOperation::RenderPreview { .. }
     )
 }
 
@@ -270,7 +281,7 @@ impl Session {
         let control = WireControl::new(epoch, None, ControlBody::Release(handles))
             .map_err(WorkerFailure::Control)?;
         let writer = self.pipes.writer();
-        let writing = async { writer.send(Outgoing::Connection(control)).await.map(|_| ()) };
+        let writing = async { writer.send(Outgoing::Control(control)).await.map(|_| ()) };
         finish_release(writing, self.pipes.receive(), stop, DEFAULT_BUDGET)
             .await
             .map_err(|error| error.correlated(epoch, None))
@@ -330,6 +341,8 @@ impl Session {
     ) -> Result<(Response, bool), Failure> {
         let epoch = self.ready.epoch;
         let _expected = self.pipes.expect_reply(epoch, id, Arc::clone(&state))?;
+        let stop_writer = matches!(operation.as_ref(), WireOperation::WorkingRows { .. })
+            .then(|| self.pipes.writer());
         let writing = self.pipes.writer().send(Outgoing::Operation {
             epoch,
             id,
@@ -347,6 +360,7 @@ impl Session {
             }
             result = &mut writing => {
                 let sent = match result {
+                    Ok(WriteReceipt::Stopped) => return Ok((Response::WorkingRows(Ok(None)), false)),
                     Ok(sent) => sent,
                     Err(failure) => {
                         if state.sent_stream().is_some()
@@ -358,12 +372,18 @@ impl Session {
                         return Err(failure);
                     }
                 };
-                let control = receiving.await?;
+                let control = if let Some(writer) = stop_writer {
+                    receive_working_rows_reply(receiving, writer, epoch, id, &state).await?
+                } else {
+                    receiving.await?
+                };
                 check_response_role(&control, &state)?;
                 (sent, control)
             }
         };
-        let operation = sent.ok_or(WorkerFailure::Unexpected("sent worker operation"))?;
+        let WriteReceipt::Operation(operation) = sent else {
+            return Err(WorkerFailure::Unexpected("sent worker operation").into());
+        };
         let ControlBody::Reply(reply) = control.into_body() else {
             return Err(WorkerFailure::Unexpected("worker reply").into());
         };
@@ -381,6 +401,32 @@ impl Session {
             reply => frames
                 .decode_reply(reply, epoch, &mut self.last_frame_token)
                 .map_err(Into::into),
+        }
+    }
+}
+
+async fn receive_working_rows_reply(
+    receiving: impl Future<Output = Result<WireControl, WorkerFailure>>,
+    writer: WorkerWriter,
+    epoch: Epoch,
+    id: RequestId,
+    state: &CallState,
+) -> Result<WireControl, Failure> {
+    tokio::pin!(receiving);
+    tokio::select! {
+        biased;
+        result = &mut receiving => result.map_err(Into::into),
+        () = state.wait_for_stop() => {
+            let stop = WireControl::new(epoch, Some(id), ControlBody::StopWorkingRows {})
+                .map_err(WorkerFailure::Control)?;
+            let writing = async { writer.send(Outgoing::Control(stop)).await.map(|_| ()) };
+            let reading = async {
+                let reply = receiving.await?;
+                check_response_role(&reply, state)?;
+                Ok::<_, Failure>(reply)
+            };
+            let (reply, ()) = tokio::try_join!(reading, writing)?;
+            Ok(reply)
         }
     }
 }
@@ -434,7 +480,7 @@ async fn negotiate(
         }),
     )
     .map_err(WorkerFailure::Control)?;
-    pipes.writer().send(Outgoing::Connection(hello)).await?;
+    pipes.writer().send(Outgoing::Control(hello)).await?;
     let control = pipes.receive().await?;
     if control.epoch() != epoch || control.request_id().is_some() {
         return Err(WorkerFailure::Unexpected("Welcome for the new worker epoch").into());

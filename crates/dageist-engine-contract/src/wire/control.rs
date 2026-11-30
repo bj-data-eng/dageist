@@ -79,7 +79,7 @@ pub enum Capability {
     Questions,
     /// Document transactions and their turns.
     Documents,
-    /// Lazy frame scans and their schema and column metadata.
+    /// Lazy frame scans, their metadata, and working rows and previews.
     Frames,
     /// Stored and materialized tables and blocks.
     Tables,
@@ -169,6 +169,8 @@ pub enum ControlBody {
     Walk(WireWalkTurn),
     /// Accepts, stops or fails the outstanding turn.
     Decide(WireContinuation),
+    /// Cooperatively stop the identified working-row request at its native checkpoint.
+    StopWorkingRows {},
     /// Announces chunks carrying the encoded control message.
     Transfer(ControlStream),
     /// Ends a request whose declared transfer expired during reception.
