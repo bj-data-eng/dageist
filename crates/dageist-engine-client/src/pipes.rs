@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -151,7 +151,7 @@ impl ReplyExpectations {
                 .ok_or(WorkerFailure::Unexpected(
                     "active document parent for a child",
                 ))?;
-            if !matches!(*parent.document_phase()?, DocumentReadPhase::Waiting(ordinal) if ordinal == turn.ordinal)
+            if !matches!(parent.document_read()?.phase, DocumentReadPhase::Waiting(ordinal) if ordinal == turn.ordinal)
                 || expected.values().any(|record| {
                     record
                         .hosted
@@ -234,13 +234,19 @@ impl ReplyExpectations {
             .0
             .lock()
             .map_err(|_| WorkerFailure::Unexpected("worker reply reservation lock"))?;
-        expected
+        let owner = expected
             .get(&scope)
             .filter(|expected| expected.opening.is_some() && expected.state.may_have_written())
-            .and_then(|expected| expected.document.clone())
             .ok_or(WorkerFailure::Unexpected(
                 "walk for the active document parent",
-            ))
+            ))?;
+        let parent = owner.document.clone().ok_or(WorkerFailure::Unexpected(
+            "walk for the active document parent",
+        ))?;
+        if owner.state.latch_failure().is_some() {
+            return Err(scope.fault(WorkerFailure::Unexpected("walk for a live document parent")));
+        }
+        Ok(parent)
     }
 
     fn any_claimed_opening(&self) -> Result<bool, WorkerFailure> {
@@ -301,7 +307,14 @@ pub(crate) enum Outgoing {
 pub(crate) struct PreparedRequest {
     scope: ReplyScope,
     control: WireControl,
-    document: Option<Mutex<DocumentReadPhase>>,
+    document: Option<Mutex<DocumentRead>>,
+}
+
+struct DocumentRead {
+    phase: DocumentReadPhase,
+    // Only a verified eligible ordinal can add an identity. Every completed
+    // Walk advances the existing phase before another transfer can begin.
+    walk_streams: HashSet<StreamId>,
 }
 
 enum DocumentReadPhase {
@@ -339,8 +352,12 @@ impl PreparedRequest {
         operation: WireOperation,
         parent_document: Option<WireDocumentTurn>,
     ) -> Result<Self, WorkerFailure> {
-        let document = matches!(operation, WireOperation::Document(_))
-            .then(|| Mutex::new(DocumentReadPhase::BeforeWalk));
+        let document = matches!(operation, WireOperation::Document(_)).then(|| {
+            Mutex::new(DocumentRead {
+                phase: DocumentReadPhase::BeforeWalk,
+                walk_streams: HashSet::new(),
+            })
+        });
         let control = WireControl::new(
             scope.epoch,
             Some(scope.id),
@@ -358,9 +375,7 @@ impl PreparedRequest {
         })
     }
 
-    fn document_phase(
-        &self,
-    ) -> Result<std::sync::MutexGuard<'_, DocumentReadPhase>, WorkerFailure> {
+    fn document_read(&self) -> Result<std::sync::MutexGuard<'_, DocumentRead>, WorkerFailure> {
         self.document
             .as_ref()
             .ok_or(WorkerFailure::Unexpected("document parent"))?
@@ -368,9 +383,12 @@ impl PreparedRequest {
             .map_err(|_| WorkerFailure::Unexpected("document turn lock"))
     }
 
-    fn observe_walk(&self, turn: &WireWalkTurn) -> Result<(), WorkerFailure> {
-        let mut phase = self.document_phase()?;
-        let expected = match &*phase {
+    fn expected_walk_id(
+        &self,
+        phase: &DocumentReadPhase,
+        ordinal: u64,
+    ) -> Result<&WireStepId, WorkerFailure> {
+        let expected = match phase {
             DocumentReadPhase::BeforeWalk => Some(0),
             DocumentReadPhase::Deciding {
                 ordinal,
@@ -382,14 +400,31 @@ impl PreparedRequest {
         let WireOperation::Document(document) = self.operation() else {
             return Err(WorkerFailure::Unexpected("document parent"));
         };
-        let index = usize::try_from(turn.index).ok();
-        if expected != Some(turn.ordinal)
-            || turn.index != turn.ordinal
-            || index.and_then(|index| document.steps.get(index)) != Some(&turn.id)
-        {
+        let index = usize::try_from(ordinal).ok();
+        if expected != Some(ordinal) {
             return Err(WorkerFailure::Unexpected("exact next document walk"));
         }
-        *phase = DocumentReadPhase::Waiting(turn.ordinal);
+        index
+            .and_then(|index| document.steps.get(index))
+            .ok_or(WorkerFailure::Unexpected("exact next document walk"))
+    }
+
+    fn admit_walk_stream(&self, ordinal: u64, stream: StreamId) -> Result<(), WorkerFailure> {
+        let mut document = self.document_read()?;
+        self.expected_walk_id(&document.phase, ordinal)?;
+        if !document.walk_streams.insert(stream) {
+            return Err(WorkerFailure::Unexpected("distinct document walk stream"));
+        }
+        Ok(())
+    }
+
+    fn observe_walk(&self, turn: &WireWalkTurn) -> Result<(), WorkerFailure> {
+        let mut document = self.document_read()?;
+        let id = self.expected_walk_id(&document.phase, turn.ordinal)?;
+        if turn.index != turn.ordinal || turn.id != *id {
+            return Err(WorkerFailure::Unexpected("exact next document walk"));
+        }
+        document.phase = DocumentReadPhase::Waiting(turn.ordinal);
         Ok(())
     }
 
@@ -397,15 +432,15 @@ impl PreparedRequest {
         &self,
         continuation: &WireContinuation,
     ) -> Result<Arc<AtomicBool>, WorkerFailure> {
-        let mut phase = self.document_phase()?;
-        if !matches!(*phase, DocumentReadPhase::Waiting(ordinal) if ordinal == continuation.ordinal)
+        let mut document = self.document_read()?;
+        if !matches!(document.phase, DocumentReadPhase::Waiting(ordinal) if ordinal == continuation.ordinal)
         {
             return Err(WorkerFailure::Unexpected(
                 "decision for the observed document turn",
             ));
         }
         let claimed = Arc::new(AtomicBool::new(false));
-        *phase = DocumentReadPhase::Deciding {
+        document.phase = DocumentReadPhase::Deciding {
             ordinal: continuation.ordinal,
             decision: match &continuation.decision {
                 WireDecision::Allow { .. } => DocumentDecisionKind::Allow,
@@ -425,8 +460,8 @@ impl PreparedRequest {
             }
         }
 
-        let phase = self.document_phase()?;
-        let decision = match &*phase {
+        let document = self.document_read()?;
+        let decision = match &document.phase {
             DocumentReadPhase::BeforeWalk => None,
             DocumentReadPhase::Deciding {
                 ordinal,
@@ -867,6 +902,23 @@ impl<'a, Input: AsyncRead + Unpin> ReplyReader<'a, Input> {
         }
     }
 
+    fn walk_parent(&self, scope: ReplyScope) -> Result<Arc<PreparedRequest>, WorkerFailure> {
+        if self.block.is_some() {
+            return Err(self.generation_fault(WorkerFailure::Unexpected(
+                "direct reply while a block is active",
+            )));
+        }
+        self.expected_replies
+            .document_for_walk(scope)
+            .map_err(|error| {
+                if error.correlation().is_some() {
+                    error
+                } else {
+                    self.generation_fault(error)
+                }
+            })
+    }
+
     async fn control(&mut self, frame: &WireFrame) -> Result<Option<Incoming>, WorkerFailure> {
         let control = WireControl::decode(frame)
             .map_err(|error| self.generation_fault(WorkerFailure::Control(error)))?;
@@ -883,19 +935,39 @@ impl<'a, Input: AsyncRead + Unpin> ReplyReader<'a, Input> {
             id,
         };
         if let ControlBody::Walk(turn) = control.body() {
-            if self.block.is_some() {
-                return Err(self.generation_fault(WorkerFailure::Unexpected(
-                    "direct reply while a block is active",
-                )));
-            }
-            let parent = self
-                .expected_replies
-                .document_for_walk(scope)
-                .map_err(|error| self.generation_fault(error))?;
+            let parent = self.walk_parent(scope)?;
             parent
                 .observe_walk(turn)
                 .map_err(|error| scope.fault(error))?;
             return Ok(Some(Incoming::Control(control)));
+        }
+        if let ControlBody::Transfer(metadata) = control.body()
+            && let TransferRole::Walk { ordinal } = metadata.role
+        {
+            let parent = self.walk_parent(scope)?;
+            parent
+                .admit_walk_stream(ordinal, metadata.stream)
+                .map_err(|error| scope.fault(error))?;
+            let transfer = ControlTransfer::new(
+                scope.epoch,
+                scope.id,
+                *metadata,
+                TransferRole::Walk { ordinal },
+            )
+            .map_err(|error| scope.fault(WorkerFailure::Transfer(error)))?;
+            let incoming = read_control_transfer(self.input, transfer)
+                .await
+                .map_err(|error| scope.fault(error))?;
+            let Some(Incoming::Control(complete)) = &incoming else {
+                return Err(scope.fault(WorkerFailure::Unexpected("completed document walk")));
+            };
+            let ControlBody::Walk(turn) = complete.body() else {
+                return Err(scope.fault(WorkerFailure::Unexpected("completed document walk")));
+            };
+            parent
+                .observe_walk(turn)
+                .map_err(|error| scope.fault(error))?;
+            return Ok(incoming);
         }
 
         let opened = self
@@ -2011,6 +2083,85 @@ mod tests {
             WriteReceipt::Hello(Epoch::new(1).unwrap())
         );
     }
+    #[tokio::test]
+    async fn walk_transfer_rejects_before_reading_chunks_without_a_live_exact_parent() {
+        use dageist_engine_contract::wire::{
+            ControlStream, HandleKind, WireDocumentMode, WireDocumentRequest, WireHandle,
+            WireInputs,
+        };
+        use dageist_engine_contract::{RequestContext, StepId};
+
+        let scope = reply_scope(7, 2);
+        let original = WireHandle::new(scope.epoch, std::num::NonZeroU64::MIN, HandleKind::Frame);
+        let prepared = Arc::new(
+            PreparedRequest::new(
+                scope,
+                WireOperation::Document(WireDocumentRequest {
+                    mode: WireDocumentMode::Plan { source: original },
+                    steps: vec![WireStepId::from_model(&StepId::new("step").unwrap())],
+                    inputs: WireInputs(vec![]),
+                }),
+            )
+            .unwrap(),
+        );
+        for (called, claimed, cancelled, ordinal, attributed) in [
+            (scope, false, false, 0, None),
+            (reply_scope(8, 2), true, false, 0, None),
+            (reply_scope(7, 3), true, false, 0, None),
+            (scope, true, false, 1, Some(scope.id)),
+            (scope, true, true, 0, Some(scope.id)),
+        ] {
+            let context = RequestContext::local();
+            let state = Arc::new(CallState::document(
+                std::time::Instant::now() + Duration::from_secs(10),
+                context.cancellation_observer(),
+            ));
+            let expectations = ReplyExpectations::default();
+            let _reservation = expectations
+                .reserve_with_document(
+                    scope,
+                    Arc::clone(&state),
+                    prepared.operation(),
+                    Some(Arc::clone(&prepared)),
+                    None,
+                )
+                .unwrap();
+            if claimed {
+                assert!(matches!(state.claim(None), Ok(WriteClaim::Started)));
+            }
+            if cancelled {
+                context.cancel();
+            }
+            let frame = WireControl::new(
+                called.epoch,
+                Some(called.id),
+                ControlBody::Transfer(ControlStream {
+                    stream: StreamId::new(42).unwrap(),
+                    length: 128,
+                    remaining_ms: None,
+                    role: TransferRole::Walk { ordinal },
+                }),
+            )
+            .unwrap()
+            .encode()
+            .unwrap();
+            let (mut writer, mut input) = tokio::io::duplex(1024);
+            write_duplex_frame(&mut writer, &frame).await;
+            let result = tokio::time::timeout(
+                Duration::from_secs(1),
+                read_reply(&mut input, &expectations, scope.epoch),
+            )
+            .await
+            .expect("a rejected declaration cannot wait for its first chunk");
+            let Err(fault) = result else {
+                panic!("an inadmissible Walk must not publish");
+            };
+            assert_eq!(fault.correlation(), Some((scope.epoch, attributed)));
+            assert!(matches!(fault.underlying(), WorkerFailure::Unexpected(_)));
+            assert!(expectations.0.lock().unwrap()[&scope].opening.is_some());
+        }
+    }
+
     #[test]
     fn document_advance_requires_the_current_decide_first_claim() {
         use dageist_engine_contract::wire::{
@@ -2042,6 +2193,8 @@ mod tests {
         let terminal = ControlBody::Reply(WireReply::Document(WireResult::Rejected(
             WireEngineError::from_model(&EngineError::request("document fixture", "refused")),
         )));
+        let first_stream = StreamId::new(10).unwrap();
+        request.admit_walk_stream(0, first_stream).unwrap();
         request.observe_walk(&first).unwrap();
         assert!(request.expect_document_terminal(&terminal).is_err());
         assert!(request.observe_walk(&next).is_err());
@@ -2061,9 +2214,19 @@ mod tests {
             })
             .unwrap();
         assert!(request.observe_walk(&next).is_err());
+        assert!(
+            request
+                .admit_walk_stream(1, StreamId::new(1).unwrap())
+                .is_err()
+        );
         assert!(request.expect_document_terminal(&terminal).is_err());
         claimed.store(true, Ordering::Release);
         assert!(request.expect_document_terminal(&terminal).is_ok());
+        assert!(request.admit_walk_stream(1, first_stream).is_err());
+        // A distinct lower ID is still admissible under the wire grammar.
+        request
+            .admit_walk_stream(1, StreamId::new(1).unwrap())
+            .unwrap();
         request.observe_walk(&next).unwrap();
         assert!(request.observe_walk(&next).is_err());
     }

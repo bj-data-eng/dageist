@@ -85,6 +85,9 @@ fn main() {
         Some(flag) if flag == "--cancel-held-document-gate" => {
             cancelling_a_held_document_gate_reaps_the_original_worker()
         }
+        Some(flag) if flag == "--multipart-document-walk" => {
+            a_multipart_walk_reaches_its_exact_borrowed_gate()
+        }
         Some(flag) if flag == "--direct-document-plan" => {
             portable_plan_uses_the_borrowed_gate_and_exact_parent()
         }
@@ -116,6 +119,7 @@ fn main() {
             blocked_request_checks_handle_grant_order_before_write_receipt()
         }
         None => {
+            a_multipart_walk_reaches_its_exact_borrowed_gate();
             cancelling_a_held_document_gate_reaps_the_original_worker();
             portable_plan_uses_the_borrowed_gate_and_exact_parent();
             a_live_document_borrows_one_child_credit_for_editor_questions();
@@ -2716,6 +2720,117 @@ fn cancelling_a_held_document_gate_reaps_the_original_worker() {
     });
 }
 
+const MULTIPART_WALK_FIELD_TAIL: &str = "last authenticated column bytes";
+
+fn multipart_walk_field_prefix_len() -> usize {
+    FrameKind::Control.payload_limit() + WireChunk::data_limit() / 2
+}
+
+struct MultipartWalkGate<'a> {
+    caller: thread::ThreadId,
+    request: &'a RequestContext,
+    step: &'a StepId,
+    final_release: &'a Path,
+    visited: Rc<Cell<bool>>,
+}
+
+impl<'doc> DocumentGate<'doc> for MultipartWalkGate<'doc> {
+    fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+        assert_eq!(thread::current().id(), self.caller);
+        assert!(std::ptr::eq(turn.questions.request, self.request));
+        assert_eq!((turn.index, turn.ordinal, turn.id), (0, 0, self.step));
+        assert!(
+            self.final_release.exists(),
+            "no gate before the last chunk can be sent"
+        );
+        let [field] = turn.schema.fields() else {
+            panic!("expected one large-schema field");
+        };
+        assert_eq!(field.dtype(), &Dtype::Int64);
+        let prefix = field
+            .name()
+            .strip_suffix(MULTIPART_WALK_FIELD_TAIL)
+            .expect("the gate receives the field's bytes from the final chunk");
+        assert_eq!(prefix.len(), multipart_walk_field_prefix_len());
+        assert!(prefix.bytes().all(|byte| byte == b'x'));
+        assert!(!self.visited.replace(true));
+
+        // A small typed terminal isolates peer-to-client Walk reassembly from
+        // the separately owned streamed Document report support.
+        Err(EngineError::request(
+            "multipart Walk fixture",
+            "schema reached the borrowed gate",
+        ))
+    }
+}
+
+fn a_multipart_walk_reaches_its_exact_borrowed_gate() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-document-multipart-walk", TimeZonePolicy::Validate);
+    let hello = ready(&client);
+    assert!(hello.welcome.capabilities.contains(&Capability::Documents));
+    let epoch = hello.epoch;
+    let source = scan_fixture(&client);
+    let steps = [StepId::new("wide").unwrap()];
+    let request = context(MARKER_BUDGET * 2);
+    let visited = Rc::new(Cell::new(false));
+    let partial = epoch_marker(&fixture.0, "walk-held-last", epoch);
+    let release = epoch_marker(&fixture.0, "walk-release-last", epoch);
+
+    thread::scope(|scope| {
+        let fixture = &fixture;
+        let release = &release;
+        let send_last = scope.spawn(move || {
+            let lease = worker_lease(fixture, epoch);
+            let deadline = Instant::now() + MARKER_BUDGET;
+            while !partial.exists() {
+                // A normal behavior RED may retire the old peer after the
+                // declaration, before it can finish sending the prefix.
+                if lease.try_lock().is_ok() {
+                    return;
+                }
+                assert!(
+                    Instant::now() < deadline,
+                    "peer did not reach its withheld last chunk"
+                );
+                thread::park_timeout(Duration::from_millis(5));
+            }
+            fs::write(release, []).unwrap();
+        });
+        let result = client.execute_document(
+            &request,
+            &Inputs::new(),
+            DocumentMode::Plan {
+                source: &source,
+                stop: &|| false,
+            },
+            &steps,
+            &mut MultipartWalkGate {
+                caller: thread::current().id(),
+                request: &request,
+                step: &steps[0],
+                final_release: release,
+                visited: Rc::clone(&visited),
+            },
+        );
+        send_last.join().unwrap();
+        let error = question_failure(result);
+        assert_eq!(
+            error.to_string(),
+            "multipart Walk fixture: schema reached the borrowed gate"
+        );
+        assert!(visited.get());
+    });
+    assert_eq!(ready(&client).epoch, epoch);
+    assert_eq!(
+        read_date(&client, "ordinary request after multipart Walk"),
+        "3:ordinary request after multipart Walk"
+    );
+    assert_eq!(fixture.launches().len(), 1);
+    client.shutdown().unwrap();
+    wait_for_worker_exit(&fixture, epoch);
+}
+
 fn scan_fixture(client: &EngineClient) -> Frame {
     client
         .scan(
@@ -2900,6 +3015,10 @@ fn worker(scenario: &str, root: &Path) {
 
     if scenario == "frame-document-held-cancellation" {
         serve_held_document_cancellation(&mut input, &mut output, root, epoch, first);
+        return;
+    }
+    if scenario == "frame-document-multipart-walk" {
+        serve_multipart_walk_fixture(&mut input, &mut output, root, epoch);
         return;
     }
     if scenario == "frame-document-children" {
@@ -4840,6 +4959,121 @@ fn serve_held_document_cancellation(
         fs::write(epoch_marker(root, "unexpected-held-gate-action", epoch), []).unwrap();
         panic!("the held parent emitted an action after cancellation");
     }
+}
+
+fn serve_multipart_walk_fixture(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    root: &Path,
+    epoch: Epoch,
+) {
+    assert!(matches!(
+        read_request_opening(input, epoch, 1),
+        WireOperation::Scan { .. }
+    ));
+    let source = WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::Frame);
+    send_control(
+        output,
+        epoch,
+        RequestId::new(1),
+        ControlBody::Reply(WireReply::Scan(WireResult::Value(source))),
+    );
+
+    let WireOperation::Document(plan) = read_request_opening(input, epoch, 2) else {
+        panic!("expected the claimed Plan parent");
+    };
+    let step = WireStepId::from_model(&StepId::new("wide").unwrap());
+    assert_eq!(plan.mode, WireDocumentMode::Plan { source });
+    assert_eq!(plan.steps.as_slice(), std::slice::from_ref(&step));
+    assert!(plan.inputs.0.is_empty());
+    let parent = RequestId::new(2).unwrap();
+    let stream = StreamId::new(71).unwrap();
+    let mut name = "x".repeat(multipart_walk_field_prefix_len());
+    name.push_str(MULTIPART_WALK_FIELD_TAIL);
+    let schema = Schema::try_from_fields(vec![Field::new(name, Dtype::Int64)]).unwrap();
+    let walk = WireControl::new(
+        epoch,
+        Some(parent),
+        ControlBody::Walk(WireWalkTurn {
+            id: step,
+            index: 0,
+            ordinal: 0,
+            schema: WireSchema::from_model(&schema).unwrap(),
+        }),
+    )
+    .unwrap();
+    let mut packet = ControlPacket::encode(&walk, stream).unwrap();
+    assert_eq!(packet.stream_id(), Some(stream));
+    let announcement = packet.next_frame().unwrap().unwrap();
+    let control = WireControl::decode(&announcement).unwrap();
+    assert_eq!(
+        (control.epoch(), control.request_id()),
+        (epoch, Some(parent))
+    );
+    let ControlBody::Transfer(metadata) = control.into_body() else {
+        panic!("the large schema must use an actual transfer");
+    };
+    assert_eq!(metadata.stream, stream);
+    assert_eq!(metadata.role, TransferRole::Walk { ordinal: 0 });
+    assert_eq!(metadata.remaining_ms, None);
+
+    write_frame(output, &announcement);
+    let mut pending = packet.next_frame().unwrap().unwrap();
+    let mut count = 0;
+    while let Some(next) = packet.next_frame().unwrap() {
+        write_frame(output, &pending);
+        pending = next;
+        count += 1;
+    }
+    assert!(count > 0);
+    let tail = MULTIPART_WALK_FIELD_TAIL.as_bytes();
+    assert!(
+        WireChunk::decode(&pending)
+            .unwrap()
+            .bytes()
+            .windows(tail.len())
+            .any(|bytes| bytes == tail)
+    );
+    fs::write(epoch_marker(root, "walk-held-last", epoch), []).unwrap();
+    wait_for_path(&epoch_marker(root, "walk-release-last", epoch));
+    write_frame(output, &pending);
+
+    let decide = read_control(input).expect("the caller's exact decision for its reassembled Walk");
+    assert_eq!((decide.epoch(), decide.request_id()), (epoch, Some(parent)));
+    let ControlBody::Decide(decide) = decide.into_body() else {
+        panic!("the caller answers the exact Walk");
+    };
+    assert_eq!(decide.ordinal, 0);
+    assert!(
+        decide.remaining_ms > 0
+            && u128::from(decide.remaining_ms) <= (MARKER_BUDGET * 2).as_millis()
+    );
+    let WireDecision::Engine { error } = decide.decision else {
+        panic!("expected the caller's authored typed Engine decision");
+    };
+    assert_eq!(
+        error.clone().into_model().to_string(),
+        "multipart Walk fixture: schema reached the borrowed gate"
+    );
+    send_control(
+        output,
+        epoch,
+        Some(parent),
+        ControlBody::Reply(WireReply::Document(WireResult::Engine(error))),
+    );
+
+    let later = read_request_opening(input, epoch, 3);
+    assert!(matches!(later, WireOperation::AskBatch(questions) if
+        matches!(questions.as_slice(), [WireQuery::ReadDate { text }] if text == "ordinary request after multipart Walk")));
+    send_control(
+        output,
+        epoch,
+        RequestId::new(3),
+        ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+            WireResult::Value("3:ordinary request after multipart Walk".to_owned()),
+        )])),
+    );
+    assert!(read_control(input).is_none());
 }
 
 fn read_control(input: &mut impl Read) -> Option<WireControl> {
