@@ -1,0 +1,132 @@
+//! A blocking client for questions served by a supervised Dageist engine process.
+
+#![forbid(unsafe_code)]
+#![deny(clippy::dbg_macro, clippy::print_stderr, clippy::print_stdout)]
+
+mod failure;
+mod pipes;
+mod questions;
+mod request;
+mod supervisor;
+
+use std::ffi::OsString;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+
+use dageist_engine_contract::wire::{CompatibilityDigest, Epoch, Welcome};
+use dageist_engine_contract::{EngineError, RequestContext, TimeZonePolicy};
+use tokio::sync::{Semaphore, mpsc, watch};
+
+use failure::Failure;
+pub use failure::WorkerFailure;
+use request::{Command, Demand, Response, call};
+
+/// The executable and application-owned configuration for an engine worker.
+#[derive(Clone, Debug)]
+pub struct WorkerLaunch {
+    /// Absolute path to the executable to launch.
+    pub executable: PathBuf,
+    /// Arguments passed directly to the executable.
+    pub arguments: Vec<OsString>,
+    /// Absolute path to the application's private Polars spill cache.
+    pub spill_root: PathBuf,
+    /// Compatibility digest computed by the application's composition root.
+    pub compatibility: CompatibilityDigest,
+    /// Policy to apply and verify when exchanging authored or runtime dtypes.
+    pub time_zone_policy: TimeZonePolicy,
+}
+
+/// Identity and features reported by a successfully negotiated worker.
+#[derive(Clone, Debug)]
+pub struct WorkerReadiness {
+    /// Generation owned by this running worker.
+    pub epoch: Epoch,
+    /// Version, compatibility and capabilities verified at startup.
+    pub welcome: Welcome,
+}
+
+/// Blocking access to one supervised worker.
+///
+/// The worker starts on demand. Calls share a bounded queue and the supervisor
+/// reaps a failed worker before admitting work to its replacement.
+#[derive(Debug)]
+pub struct EngineClient {
+    commands: mpsc::Sender<Command>,
+    capacity: Arc<Semaphore>,
+    shutdown: watch::Sender<bool>,
+    thread: Mutex<Option<JoinHandle<Result<(), Failure>>>>,
+}
+
+impl EngineClient {
+    /// Create the supervisor with the supplied worker configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a request error for a relative executable or spill path, or an
+    /// engine error if the supervisor runtime or thread cannot be created.
+    pub fn new(launch: WorkerLaunch) -> Result<Self, EngineError> {
+        if !launch.executable.is_absolute() || !launch.spill_root.is_absolute() {
+            return Err(EngineError::request(
+                "engine worker configuration",
+                "the executable and spill cache paths must be absolute",
+            ));
+        }
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(|error| WorkerFailure::Io("create engine supervisor runtime", error))
+            .map_err(Failure::from)?;
+        let (commands, inbox) = mpsc::channel(request::CALL_CAPACITY);
+        let (shutdown, stop) = watch::channel(false);
+        let thread = std::thread::Builder::new()
+            .name("dageist-engine-supervisor".into())
+            .spawn(move || runtime.block_on(supervisor::run(launch, inbox, stop)))
+            .map_err(|error| WorkerFailure::Io("start engine supervisor thread", error))
+            .map_err(Failure::from)?;
+        Ok(Self {
+            commands,
+            capacity: Arc::new(Semaphore::new(request::CALL_CAPACITY)),
+            shutdown,
+            thread: Mutex::new(Some(thread)),
+        })
+    }
+
+    /// Wait for a worker to complete its verified handshake.
+    ///
+    /// # Errors
+    ///
+    /// Returns a typed failure if the caller stops waiting, the worker fails to
+    /// start, or its handshake is incompatible with the application.
+    pub fn readiness(&self, context: &RequestContext) -> Result<WorkerReadiness, EngineError> {
+        match call(self, context, || Ok(Demand::Ready))? {
+            Response::Ready(ready) => Ok(ready),
+            Response::Question(_) => Err(WorkerFailure::Unexpected("readiness response").into()),
+        }
+    }
+
+    /// Close the worker's input, allow its exit, and reap it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an engine error if the supervisor cannot finish cleanup.
+    pub fn shutdown(&self) -> Result<(), EngineError> {
+        self.shutdown.send_replace(true);
+        let mut thread = self
+            .thread
+            .lock()
+            .map_err(|_| WorkerFailure::Unexpected("supervisor shutdown lock"))?;
+        if let Some(thread) = thread.take() {
+            thread
+                .join()
+                .map_err(|_| WorkerFailure::Unexpected("supervisor thread exit"))??;
+        }
+        Ok(())
+    }
+}
+
+impl Drop for EngineClient {
+    fn drop(&mut self) {
+        let _ = self.shutdown();
+    }
+}

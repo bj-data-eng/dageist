@@ -3,16 +3,17 @@
 use serde::{Deserialize, Serialize};
 
 use crate::polars::{
-    DateParts, DurationUse, MomentDtype, RangeAmbiguity, RangeBound, RangeClosed, RangeCount,
-    RangeRequest, TemporalConstant, TemporalRange, TimeParts,
+    DateParts, DurationUse, MomentDtype, PolarsQuestions, RangeAmbiguity, RangeBound, RangeClosed,
+    RangeCount, RangeRequest, TemporalConstant, TemporalRange, TimeParts,
 };
+use crate::{EngineError, RequestContext, TimeZonePolicy};
 
 use super::model::{Postorder, check_depth, required_option};
 use super::numbers::decode_decimal;
 use super::{
     ModelError, WireDateReadError, WireDocumentDtype, WireDtype, WireDurationError,
-    WireLiteralError, WireLiteralValue, WirePatternError, WireRangeError, WireResult, WireScalar,
-    WireTimeUnit,
+    WireEngineError, WireLiteralError, WireLiteralValue, WirePatternError, WireRangeError,
+    WireResult, WireScalar, WireTimeUnit,
 };
 
 /// One pure question, in the order it is submitted with its batch.
@@ -77,6 +78,81 @@ pub enum WireQueryAnswer {
     CheckDuration(WireResult<(), WireDurationError>),
     /// The exact count, or unknown.
     RangeCount(WireResult<WireRangeCount, WireRangeError>),
+}
+
+impl WireQuery {
+    /// Validates the wire arguments and asks the matching engine question.
+    ///
+    /// # Errors
+    ///
+    /// Returns a model error if the wire arguments are invalid under the supplied timezone
+    /// policy or the engine answer cannot be encoded. Domain refusals and operational failures
+    /// remain in the typed answer.
+    pub fn execute(
+        self,
+        questions: &dyn PolarsQuestions,
+        context: &RequestContext,
+        policy: TimeZonePolicy,
+    ) -> Result<WireQueryAnswer, ModelError> {
+        Ok(match self {
+            Self::LiteralDtype { value } => WireQueryAnswer::LiteralDtype(WireResult::from_query(
+                questions.literal_dtype(context, &value.into_model()?),
+                |dtype| dtype.as_ref().map(WireDtype::from_model).transpose(),
+                |error| Ok(WireLiteralError::from_model(&error)),
+            )?),
+            Self::TypedLiteral { value, dtype } => {
+                let value = value.into_model()?;
+                let dtype = dtype.into_model(policy)?;
+                WireQueryAnswer::TypedLiteral(WireResult::from_query(
+                    questions.typed_literal(context, &value, &dtype),
+                    |scalar| WireScalar::from_model(&scalar),
+                    |error| Ok(WireLiteralError::from_model(&error)),
+                )?)
+            }
+            Self::ReadDate { text } => WireQueryAnswer::ReadDate(WireResult::from_query(
+                questions.read_date(context, &text),
+                Ok,
+                |error| Ok(WireDateReadError::from_model(&error)),
+            )?),
+            Self::CheckPattern { text } => WireQueryAnswer::CheckPattern(WireResult::from_query(
+                questions.check_pattern(context, &text),
+                Ok,
+                |error| Ok(WirePatternError::from_model(&error)),
+            )?),
+            Self::PatternGroups { text } => WireQueryAnswer::PatternGroups(WireResult::from_query(
+                questions.pattern_groups(context, &text),
+                Ok,
+                |error| Ok(WirePatternError::from_model(&error)),
+            )?),
+            Self::CheckDuration { text, using, on } => {
+                WireQueryAnswer::CheckDuration(WireResult::from_query(
+                    questions.check_duration(context, &text, using.into(), &on.into()),
+                    Ok,
+                    |error| Ok(WireDurationError::from_model(&error)),
+                )?)
+            }
+            Self::RangeCount(request) => WireQueryAnswer::RangeCount(WireResult::from_query(
+                questions.range_count(context, &request.into_model()?),
+                |count| Ok(count.into()),
+                |error| WireRangeError::from_model(&error),
+            )?),
+        })
+    }
+
+    /// The matching operational failure for a question whose request has expired.
+    #[must_use]
+    pub fn deadline_answer(&self) -> WireQueryAnswer {
+        let error = WireEngineError::from_model(&EngineError::deadline_exceeded("engine request"));
+        match self {
+            Self::LiteralDtype { .. } => WireQueryAnswer::LiteralDtype(WireResult::Engine(error)),
+            Self::TypedLiteral { .. } => WireQueryAnswer::TypedLiteral(WireResult::Engine(error)),
+            Self::ReadDate { .. } => WireQueryAnswer::ReadDate(WireResult::Engine(error)),
+            Self::CheckPattern { .. } => WireQueryAnswer::CheckPattern(WireResult::Engine(error)),
+            Self::PatternGroups { .. } => WireQueryAnswer::PatternGroups(WireResult::Engine(error)),
+            Self::CheckDuration { .. } => WireQueryAnswer::CheckDuration(WireResult::Engine(error)),
+            Self::RangeCount(_) => WireQueryAnswer::RangeCount(WireResult::Engine(error)),
+        }
+    }
 }
 
 impl WireQueryAnswer {

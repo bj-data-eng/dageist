@@ -1,0 +1,186 @@
+use std::error::Error;
+use std::fmt::{self, Display, Formatter};
+use std::io;
+use std::process::ExitStatus;
+use std::sync::Arc;
+
+use dageist_engine_contract::EngineError;
+use dageist_engine_contract::wire::{ControlError, Epoch, FrameError, ModelError, RequestId};
+
+/// The cause of an engine error reported by the worker supervisor.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum WorkerFailure {
+    /// A failure associated with a specific worker generation.
+    Correlated {
+        /// The affected worker generation.
+        epoch: Epoch,
+        /// The affected request when one was active.
+        request: Option<RequestId>,
+        /// The original typed failure.
+        cause: Arc<WorkerFailure>,
+    },
+    /// The worker or an owned pipe operation failed.
+    Io(&'static str, io::Error),
+    /// A worker could not be confirmed reaped.
+    Cleanup(io::Error),
+    /// A pipe frame did not match the shared framing contract.
+    Frame(FrameError),
+    /// A control message could not be encoded or decoded.
+    Control(ControlError),
+    /// A reply failed conversion to an engine value.
+    Model(ModelError),
+    /// The worker declared an incompatible protocol version.
+    Version(u16),
+    /// The worker's compatibility digest differed from the expected digest.
+    Compatibility,
+    /// The worker did not adopt the requested time-zone policy.
+    TimeZonePolicy,
+    /// The worker did not advertise the questions capability.
+    QuestionsUnavailable,
+    /// The first verified Welcome exceeded the startup budget.
+    StartupDeadline,
+    /// The worker closed its output.
+    Exited {
+        /// Process status if the operating system has already reported it.
+        status: Option<ExitStatus>,
+        /// Bounded tail of stderr from this worker generation.
+        stderr: Vec<u8>,
+    },
+    /// The worker sent an unexpected message or correlation identity.
+    Unexpected(&'static str),
+    /// A worker generation was retired.
+    GenerationRetired,
+    /// The supervisor has shut down.
+    Shutdown,
+    /// A correlation identifier could not be allocated.
+    IdentityExhausted,
+}
+
+impl WorkerFailure {
+    /// The affected worker generation and optional request.
+    #[must_use]
+    pub const fn correlation(&self) -> Option<(Epoch, Option<RequestId>)> {
+        match self {
+            Self::Correlated { epoch, request, .. } => Some((*epoch, *request)),
+            _ => None,
+        }
+    }
+
+    /// The original failure without the worker correlation wrapper.
+    #[must_use]
+    pub fn underlying(&self) -> &Self {
+        match self {
+            Self::Correlated { cause, .. } => cause,
+            other => other,
+        }
+    }
+
+    pub(crate) fn prevents_replacement(&self) -> bool {
+        matches!(
+            self.underlying(),
+            Self::Cleanup(_)
+                | Self::Version(_)
+                | Self::Compatibility
+                | Self::TimeZonePolicy
+                | Self::QuestionsUnavailable
+        )
+    }
+}
+
+impl Display for WorkerFailure {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Correlated {
+                epoch,
+                request,
+                cause,
+            } => {
+                write!(formatter, "worker epoch {}", epoch.get())?;
+                if let Some(request) = request {
+                    write!(formatter, " request {}", request.get())?;
+                }
+                write!(formatter, ": {cause}")
+            }
+            Self::Io(action, error) => write!(formatter, "{action}: {error}"),
+            Self::Cleanup(error) => write!(formatter, "reap engine worker: {error}"),
+            Self::Frame(error) => write!(formatter, "worker frame: {error}"),
+            Self::Control(error) => write!(formatter, "worker control message: {error}"),
+            Self::Model(error) => write!(formatter, "worker reply value: {error}"),
+            Self::Version(version) => write!(formatter, "incompatible worker version {version}"),
+            Self::Compatibility => formatter.write_str("incompatible worker catalogue or wire"),
+            Self::TimeZonePolicy => formatter.write_str("worker time-zone policy differs"),
+            Self::QuestionsUnavailable => {
+                formatter.write_str("worker cannot answer engine questions")
+            }
+            Self::StartupDeadline => formatter.write_str("worker missed its startup deadline"),
+            Self::Exited {
+                status: Some(status),
+                ..
+            } => write!(formatter, "worker exited with {status}"),
+            Self::Exited { status: None, .. } => formatter.write_str("worker closed its output"),
+            Self::Unexpected(expected) => write!(formatter, "expected {expected}"),
+            Self::GenerationRetired => formatter.write_str("worker generation retired"),
+            Self::Shutdown => formatter.write_str("engine supervisor has shut down"),
+            Self::IdentityExhausted => {
+                formatter.write_str("worker correlation identifiers exhausted")
+            }
+        }
+    }
+}
+
+impl Error for WorkerFailure {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Correlated { cause, .. } => Some(cause.as_ref()),
+            Self::Io(_, error) | Self::Cleanup(error) => Some(error),
+            Self::Frame(error) => Some(error),
+            Self::Control(error) => Some(error),
+            Self::Model(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<WorkerFailure> for EngineError {
+    fn from(cause: WorkerFailure) -> Self {
+        Self::with_backend("engine subprocess", cause)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub(crate) enum Failure {
+    Cancelled,
+    Deadline,
+    Backend(Arc<WorkerFailure>),
+}
+
+impl Failure {
+    pub(crate) fn correlated(self, epoch: Epoch, request: Option<RequestId>) -> Self {
+        match self {
+            Self::Backend(cause) => WorkerFailure::Correlated {
+                epoch,
+                request,
+                cause,
+            }
+            .into(),
+            failure => failure,
+        }
+    }
+}
+
+impl From<WorkerFailure> for Failure {
+    fn from(cause: WorkerFailure) -> Self {
+        Self::Backend(Arc::new(cause))
+    }
+}
+
+impl From<Failure> for EngineError {
+    fn from(failure: Failure) -> Self {
+        match failure {
+            Failure::Cancelled => Self::cancelled("engine request"),
+            Failure::Deadline => Self::deadline_exceeded("engine request"),
+            Failure::Backend(cause) => Self::with_backend("engine subprocess", cause),
+        }
+    }
+}

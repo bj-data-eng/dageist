@@ -233,7 +233,8 @@ under the Apache License 2.0 or the MIT License.
 * License: [MIT License](licenses/crc/LICENSE-MIT)
 * Homepage: [crc](https://github.com/mrhooray/crc-rs)
 
-The engine contract uses sha2 0.11.0 and the fuzz framework uses sha2 0.10.9.
+The engine contract and Polars adapter use sha2 0.11.0, and the fuzz framework
+uses sha2 0.10.9.
 RustCrypto Developers distribute both under the Apache License 2.0 or the MIT
 License.
 
@@ -241,6 +242,11 @@ License.
 * License: [MIT License for 0.11.0](licenses/sha2/LICENSE-MIT-0.11.0)
 * License: [MIT License for 0.10.9](licenses/sha2/LICENSE-MIT)
 * Homepage: [sha2](https://github.com/RustCrypto/hashes)
+
+The engine client uses Tokio 1.54.1 from the Tokio Contributors.
+
+* License: [MIT License](licenses/tokio/LICENSE)
+* Homepage: [Tokio](https://tokio.rs)
 
 This product depends on gix 0.90.0, gix-pack 0.77.0, gix-hash 0.28.1,
 gix-object 0.66.1, gix-utils 0.5.3 and gix-zlib 0.4.1 from the gitoxide project,

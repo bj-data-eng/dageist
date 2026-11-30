@@ -1,9 +1,9 @@
-use std::num::NonZeroU64;
+use std::{cell::Cell, num::NonZeroU64};
 
 use dageist_engine_contract::TimeZonePolicy;
 use dageist_engine_contract::wire::{
     CompatibilityDigest, ControlBody, ControlError, Epoch, FrameKind, HandleKind, Hello, RequestId,
-    WireControl, WireFrame, WireHandle, WireOperation, WireRequest,
+    WireControl, WireFrame, WireHandle, WireOperation, WireQuery, WireRequest,
 };
 
 #[test]
@@ -24,6 +24,12 @@ fn hello_has_exact_named_fields_and_hex_identity() {
         r#"","time_zone_policy":"validate"}}}"#,
     );
     let frame = control.encode().unwrap();
+    assert_eq!(
+        frame,
+        control
+            .encode_request_with_budget(|| panic!("hello sampled a request budget"))
+            .unwrap()
+    );
     assert_eq!(frame.header().kind(), FrameKind::Control);
     assert_eq!(String::from_utf8_lossy(frame.payload()), expected);
     let round_trip = WireControl::decode(&frame).unwrap();
@@ -101,6 +107,69 @@ fn body_limits_apply_before_json_decoding_and_serialization_growth() {
     ));
     let payload = control.encode_payload(100).unwrap();
     assert!(WireControl::decode_payload(&payload, payload.len()).is_ok());
+}
+
+#[test]
+fn request_budget_is_sampled_once_and_keeps_canonical_bytes() {
+    let text = "x".repeat(256 * 1024);
+    let control = date_request(text.clone(), 1);
+    let budget = Cell::new(300);
+    let encode = || {
+        control
+            .encode_request_with_budget(|| budget.replace(budget.get() - 100))
+            .unwrap()
+    };
+
+    let first = encode();
+    assert_eq!(budget.get(), 200);
+    assert_eq!(first, date_request(text.clone(), 300).encode().unwrap());
+    assert_eq!(encode(), date_request(text, 200).encode().unwrap());
+    assert_eq!(budget.get(), 100);
+    assert!(matches!(control.body(), ControlBody::Request(request) if request.remaining_ms == 1));
+}
+
+#[test]
+fn request_budget_respects_the_actual_payload_limit() {
+    let limit = FrameKind::Control.payload_limit();
+    let envelope = date_request(String::new(), 0)
+        .encode()
+        .unwrap()
+        .payload()
+        .len();
+    let oversized = date_request("x".repeat(limit - envelope + 1), 0);
+    assert!(matches!(
+        oversized.encode_request_with_budget(|| panic!("oversized operation sampled a budget")),
+        Err(ControlError::PayloadLimit { limit: bound, .. }) if bound == limit
+    ));
+    drop(oversized);
+
+    let exact = date_request("x".repeat(limit - envelope), u64::MAX);
+    assert_eq!(
+        exact
+            .encode_request_with_budget(|| 9)
+            .unwrap()
+            .payload()
+            .len(),
+        limit
+    );
+    assert!(matches!(
+        exact.encode_request_with_budget(|| 10),
+        Err(ControlError::PayloadLimit { limit: bound, attempted })
+            if bound == limit && attempted == limit + 1
+    ));
+}
+
+fn date_request(text: String, remaining_ms: u64) -> WireControl {
+    WireControl::new(
+        Epoch::new(39).unwrap(),
+        RequestId::new(5),
+        ControlBody::Request(WireRequest {
+            remaining_ms,
+            parent_document: RequestId::new(4),
+            operation: WireOperation::AskBatch(vec![WireQuery::ReadDate { text }]),
+        }),
+    )
+    .unwrap()
 }
 
 #[test]
