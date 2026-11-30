@@ -263,6 +263,7 @@ pub(crate) async fn run(
     mut inbox: mpsc::Receiver<Command>,
     mut stop: watch::Receiver<bool>,
     frames: Arc<FrameLeases>,
+    attempt: watch::Sender<Arc<()>>,
 ) -> Result<(), Failure> {
     let mut session: Option<Session> = None;
     let mut replacing = false;
@@ -361,7 +362,7 @@ pub(crate) async fn run(
             }
         };
 
-        if let Some(failure) = command.state.latch_failure() {
+        if let Some(failure) = command.admission_failure() {
             let _ = command.reply.send(Err(failure));
             continue;
         }
@@ -384,12 +385,26 @@ pub(crate) async fn run(
             let _ = command.reply.send(Ok(kind.stopped()));
             continue;
         }
+        let mut retrying = false;
         if let Some(failure) = &terminal_failure {
-            let _ = command.reply.send(Err(Failure::clone(failure)));
-            continue;
+            if session.is_none()
+                && command.demand.retry_attempt_is(&attempt.borrow())
+                && !matches!(failure, Failure::Backend(cause) if cause.prevents_replacement())
+            {
+                terminal_failure = None;
+                retrying = true;
+            } else {
+                let _ = command.reply.send(Err(Failure::clone(failure)));
+                continue;
+            }
         }
         if session.is_none() {
-            match Session::open(&launch, &mut stop, replacing).await {
+            let opened = Session::open(&launch, &mut stop, replacing).await;
+            if retrying {
+                // A caller queued during this attempt cannot reset a later latch.
+                attempt.send_replace(Arc::new(()));
+            }
+            match opened {
                 Ok(opened) => {
                     frames.publish(opened.ready.epoch);
                     session = Some(opened);
@@ -408,12 +423,12 @@ pub(crate) async fn run(
             }
         }
         let current = session.as_mut().expect("an active worker generation");
-        if let Some(failure) = command.state.latch_failure() {
+        if let Some(failure) = command.admission_failure() {
             let _ = command.reply.send(Err(failure));
             continue;
         }
         match command.demand {
-            Demand::Ready => {
+            Demand::Ready | Demand::Retry { .. } => {
                 // Expiry can be published between the select's activity check
                 // and its admission poll. A Ready already popped belongs to
                 // that generation's waiting cohort if it must now retire.

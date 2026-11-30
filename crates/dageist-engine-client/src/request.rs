@@ -30,10 +30,25 @@ const CLAIMING: u8 = 32;
 
 pub(crate) enum Demand {
     Ready,
+    Retry {
+        attempt: Arc<()>,
+        cancellation: CancellationObserver,
+    },
     Operation(OperationDemand),
 }
 
 impl Demand {
+    pub(crate) fn retry(attempt: Arc<()>, context: &RequestContext) -> Self {
+        Self::Retry {
+            attempt,
+            cancellation: context.cancellation_observer(),
+        }
+    }
+
+    pub(crate) fn retry_attempt_is(&self, current: &Arc<()>) -> bool {
+        matches!(self, Self::Retry { attempt, .. } if Arc::ptr_eq(attempt, current))
+    }
+
     pub(crate) fn operation(wire: WireOperation, pins: Vec<InputPin>) -> Self {
         Self::Operation(OperationDemand {
             wire: Box::new(wire),
@@ -94,6 +109,16 @@ pub(crate) struct Command {
     pub(crate) state: Arc<CallState>,
     pub(crate) reply: SyncSender<Result<Response, Failure>>,
     pub(crate) _permit: OwnedSemaphorePermit,
+}
+
+impl Command {
+    pub(crate) fn admission_failure(&self) -> Option<Failure> {
+        if matches!(&self.demand, Demand::Retry { cancellation, .. } if cancellation.is_cancelled())
+        {
+            return Some(Failure::Cancelled);
+        }
+        self.state.latch_failure()
+    }
 }
 
 pub(crate) enum WriteClaim {
@@ -513,6 +538,48 @@ mod tests {
     }
 
     #[test]
+    fn a_delayed_retry_cannot_claim_the_next_attempt() {
+        let request = RequestContext::local();
+        let failed = Arc::new(());
+        let delayed = Demand::retry(Arc::clone(&failed), &request);
+        assert!(delayed.retry_attempt_is(&failed));
+
+        let current = Arc::new(());
+        assert!(!delayed.retry_attempt_is(&current));
+        let fresh = Demand::retry(Arc::clone(&current), &request);
+        assert!(fresh.retry_attempt_is(&current));
+    }
+
+    #[test]
+    fn a_queued_retry_observes_cancellation_before_admission() {
+        let request = RequestContext::local();
+        let state = Arc::new(CallState::new(Instant::now() + DEFAULT_BUDGET));
+        let (outbox, mut inbox) = tokio::sync::mpsc::channel(1);
+        let (reply, _answer) = mpsc::sync_channel(1);
+        let permit = Arc::new(tokio::sync::Semaphore::new(1))
+            .try_acquire_owned()
+            .unwrap();
+        assert!(
+            outbox
+                .try_send(Command {
+                    demand: Demand::retry(Arc::new(()), &request),
+                    state,
+                    reply,
+                    _permit: permit,
+                })
+                .is_ok()
+        );
+
+        request.cancel();
+        let queued = inbox.try_recv().unwrap();
+        assert!(queued.state.failure().is_none(), "the caller did not poll");
+        assert!(
+            matches!(queued.admission_failure(), Some(Failure::Cancelled)),
+            "a queued Retry must observe cancellation before clearing a terminal latch"
+        );
+    }
+
+    #[test]
     fn a_queued_call_pins_its_frame_after_the_caller_cancels() {
         use std::num::NonZeroU64;
         use std::sync::Mutex;
@@ -533,11 +600,13 @@ mod tests {
 
         let (commands, mut inbox) = tokio::sync::mpsc::channel(CALL_CAPACITY);
         let (shutdown, _stop) = watch::channel(false);
+        let (_attempt, retry_attempt) = watch::channel(Arc::new(()));
         let client = EngineClient {
             commands,
             frames: Arc::clone(&frames),
             capacity: Arc::new(Semaphore::new(CALL_CAPACITY)),
             shutdown,
+            retry_attempt,
             thread: Mutex::new(None),
         };
         let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));

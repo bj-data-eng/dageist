@@ -170,6 +170,11 @@ fn main() {
         Some(flag) if flag == "--healthy-eof" => healthy_requests(),
         Some(flag) if flag == "--healthy-idle" => healthy_idle_reaps_and_reopens(),
         Some(flag) if flag == "--retired-epoch" => retired_epoch_preserves_the_truncated_reply(),
+        Some(flag) if flag == "--explicit-retry" => {
+            replacement_failure_is_terminal();
+            explicit_retry_recovers_after_automatic_replacement_stops();
+            terminal_incompatibilities();
+        }
         Some(flag) if flag == "--stale-frame" => stale_frame_use_and_drop_never_restart_worker(),
         Some(flag) if flag == "--stale-working-rows" => stale_working_rows_never_restart_worker(),
         Some(flag) if flag == "--stale-column" => stale_connected_inputs_never_restart_worker(),
@@ -209,6 +214,7 @@ fn main() {
             retired_epoch_preserves_the_truncated_reply();
             protocol_fuzz::run();
             replacement_failure_is_terminal();
+            explicit_retry_recovers_after_automatic_replacement_stops();
             replacement_cancellation_retires_its_generation();
             silent_startup_is_bounded();
             sent_cancellation_reaps();
@@ -464,8 +470,11 @@ fn terminal_incompatibilities() {
     for scenario in ["version", "compatibility", "policy", "no-questions"] {
         let fixture = Fixture::new();
         let client = fixture.client(scenario, TimeZonePolicy::Validate);
-        for _ in 0..2 {
-            let error = client.readiness(&context(CALL_BUDGET)).unwrap_err();
+        for error in [
+            client.readiness(&context(CALL_BUDGET)).unwrap_err(),
+            client.readiness(&context(CALL_BUDGET)).unwrap_err(),
+            client.retry(&context(CALL_BUDGET)).unwrap_err(),
+        ] {
             let failure = worker_failure(&error).underlying();
             assert!(
                 matches!(
@@ -578,11 +587,16 @@ fn retired_epoch_preserves_the_truncated_reply() {
 fn replacement_failure_is_terminal() {
     let fixture = Fixture::new();
     let client = fixture.client("exit-twice", TimeZonePolicy::Validate);
-    let original = ready(&client);
+    let epochs = exhaust_replacement(&client);
+    assert_terminal_launches(&fixture, &client, epochs);
+}
+
+fn exhaust_replacement(client: &EngineClient) -> [Epoch; 2] {
+    let original = ready(client);
     let first = question_failure(client.read_date(&context(CALL_BUDGET), "original request"));
     assert_first_request_exit(&first, 41, original.epoch);
 
-    let replacement = ready_after_retirement(&client);
+    let replacement = ready_after_retirement(client);
     assert_ne!(replacement.epoch, original.epoch);
     let second = question_failure(client.read_date(&context(CALL_BUDGET), "replacement request"));
     assert_first_request_exit(&second, 42, replacement.epoch);
@@ -592,7 +606,62 @@ fn replacement_failure_is_terminal() {
     let question = question_failure(client.read_date(&context(CALL_BUDGET), "later request"));
     assert_first_request_exit(&question, 42, replacement.epoch);
 
-    assert_terminal_launches(&fixture, &client, [original.epoch, replacement.epoch]);
+    [original.epoch, replacement.epoch]
+}
+
+fn explicit_retry_recovers_after_automatic_replacement_stops() {
+    let fixture = Fixture::new();
+    let client = fixture.client("exit-twice", TimeZonePolicy::Validate);
+    let epochs = exhaust_replacement(&client);
+    let launches = fixture.launches();
+    assert_eq!(
+        launches
+            .iter()
+            .map(|launch| launch.epoch)
+            .collect::<Vec<_>>(),
+        epochs
+    );
+    for launch in &launches {
+        assert_exited(&fixture, launch);
+    }
+
+    let cancelled = context(CALL_BUDGET);
+    cancelled.cancel();
+    assert!(client.retry(&cancelled).unwrap_err().is_cancelled());
+    let expired = RequestContext::new(Some(Instant::now()));
+    assert!(client.retry(&expired).unwrap_err().is_deadline_exceeded());
+    assert_eq!(fixture.launches().len(), 2);
+
+    let go = std::sync::Barrier::new(3);
+    let replacement = thread::scope(|scope| {
+        let retry = || {
+            go.wait();
+            client
+                .retry(&context(CALL_BUDGET))
+                .expect("an explicit replacement")
+        };
+        let first = scope.spawn(retry);
+        let second = scope.spawn(retry);
+        go.wait();
+        let first = first.join().unwrap();
+        assert_eq!(second.join().unwrap().epoch, first.epoch);
+        first
+    });
+    assert!(!epochs.contains(&replacement.epoch));
+    assert_eq!(
+        client.retry(&context(CALL_BUDGET)).unwrap().epoch,
+        replacement.epoch,
+        "explicit retry leaves a healthy worker in place"
+    );
+    assert_eq!(
+        read_date(&client, "after explicit retry"),
+        "1:after explicit retry"
+    );
+    let launches = fixture.launches();
+    assert_eq!(launches.len(), 3);
+    assert_eq!(launches[2].epoch, replacement.epoch);
+    client.shutdown().unwrap();
+    assert_exited(&fixture, &launches[2]);
 }
 
 fn replacement_cancellation_retires_its_generation() {
@@ -3839,6 +3908,12 @@ fn worker(scenario: &str, root: &Path) {
         .unwrap();
     writeln!(launches, "{} {}", epoch.get(), process::id()).unwrap();
     drop(launches);
+    let terminal_fixture = scenario == "exit-twice"
+        && fs::read_to_string(root.join("launches"))
+            .unwrap()
+            .lines()
+            .count()
+            <= 2;
 
     if scenario == "environment" {
         assert_eq!(
@@ -4076,7 +4151,7 @@ fn worker(scenario: &str, root: &Path) {
         let reply = ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
             WireResult::Value(format!("{}:{text}", id.get())),
         )]));
-        if scenario == "exit-twice" || (first && scenario == "exit-then-stall") {
+        if terminal_fixture || (first && scenario == "exit-then-stall") {
             process::exit(if first { 41 } else { 42 });
         }
         if first && scenario == "duplicate-reply" && id.get() == 2 {

@@ -63,6 +63,7 @@ pub struct EngineClient {
     frames: Arc<FrameLeases>,
     capacity: Arc<Semaphore>,
     shutdown: watch::Sender<bool>,
+    retry_attempt: watch::Receiver<Arc<()>>,
     thread: Mutex<Option<JoinHandle<Result<(), Failure>>>>,
 }
 
@@ -87,11 +88,14 @@ impl EngineClient {
             .map_err(Failure::from)?;
         let (commands, inbox) = mpsc::channel(request::CALL_CAPACITY);
         let (shutdown, stop) = watch::channel(false);
+        let (attempt, retry_attempt) = watch::channel(Arc::new(()));
         let frames = Arc::new(FrameLeases::new());
         let worker_frames = Arc::clone(&frames);
         let thread = std::thread::Builder::new()
             .name("dageist-engine-supervisor".into())
-            .spawn(move || runtime.block_on(supervisor::run(launch, inbox, stop, worker_frames)))
+            .spawn(move || {
+                runtime.block_on(supervisor::run(launch, inbox, stop, worker_frames, attempt))
+            })
             .map_err(|error| WorkerFailure::Io("start engine supervisor thread", error))
             .map_err(Failure::from)?;
         Ok(Self {
@@ -99,6 +103,7 @@ impl EngineClient {
             frames,
             capacity: Arc::new(Semaphore::new(request::CALL_CAPACITY)),
             shutdown,
+            retry_attempt,
             thread: Mutex::new(Some(thread)),
         })
     }
@@ -111,6 +116,22 @@ impl EngineClient {
     /// start, or its handshake is incompatible with the application.
     pub fn readiness(&self, context: &RequestContext) -> Result<WorkerReadiness, EngineError> {
         match call(self, context, || Ok(Demand::Ready))? {
+            Response::Ready(ready) => Ok(ready),
+            _ => Err(WorkerFailure::Unexpected("readiness response").into()),
+        }
+    }
+
+    /// Explicitly attempts to recover the worker after automatic replacement stops.
+    ///
+    /// A ready worker stays in place. A retryable terminal failure gives
+    /// this group of callers one replacement attempt.
+    ///
+    /// # Errors
+    ///
+    /// Returns a typed request or startup failure if the worker cannot be reached.
+    pub fn retry(&self, context: &RequestContext) -> Result<WorkerReadiness, EngineError> {
+        let observed = Arc::clone(&self.retry_attempt.borrow());
+        match call(self, context, || Ok(Demand::retry(observed, context)))? {
             Response::Ready(ready) => Ok(ready),
             _ => Err(WorkerFailure::Unexpected("readiness response").into()),
         }

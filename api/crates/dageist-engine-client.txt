@@ -72,6 +72,7 @@ pub fn dageist_engine_client::EngineClient::execute_document<'doc>(&self, reques
 impl dageist_engine_client::EngineClient
 pub fn dageist_engine_client::EngineClient::new(launch: dageist_engine_client::WorkerLaunch) -> core::result::Result<Self, dageist_engine_contract::error::EngineError>
 pub fn dageist_engine_client::EngineClient::readiness(&self, context: &dageist_engine_contract::request::RequestContext) -> core::result::Result<dageist_engine_client::WorkerReadiness, dageist_engine_contract::error::EngineError>
+pub fn dageist_engine_client::EngineClient::retry(&self, context: &dageist_engine_contract::request::RequestContext) -> core::result::Result<dageist_engine_client::WorkerReadiness, dageist_engine_contract::error::EngineError>
 pub fn dageist_engine_client::EngineClient::shutdown(&self) -> core::result::Result<(), dageist_engine_contract::error::EngineError>
 impl core::ops::drop::Drop for dageist_engine_client::EngineClient
 pub fn dageist_engine_client::EngineClient::drop(&mut self)
