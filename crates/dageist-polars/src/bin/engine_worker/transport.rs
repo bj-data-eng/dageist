@@ -186,12 +186,23 @@ pub(super) enum WriteStatus {
 pub(super) enum WriteScope {
     Connection,
     Request(RequestId),
+    Walk(dageist_engine_contract::wire::WireDocumentTurn),
 }
 
 pub(super) enum WriteCommand {
     Direct {
         id: RequestId,
         frame: WireFrame,
+        first_write: Option<FirstWriteClaim>,
+    },
+    Walk {
+        scope: dageist_engine_contract::wire::WireDocumentTurn,
+        frame: WireFrame,
+        claim: FirstWriteClaim,
+    },
+    Packet {
+        id: RequestId,
+        packet: ControlPacket,
         first_write: Option<FirstWriteClaim>,
     },
     Control(WireControl, Option<FirstWriteClaim>),
@@ -206,7 +217,10 @@ impl WriteCommand {
         lifecycle: &Lifecycle,
     ) -> Result<WriteStatus, WorkerError> {
         let first_write = match &self {
-            Self::Direct { first_write, .. } | Self::Control(_, first_write) => first_write.clone(),
+            Self::Direct { first_write, .. }
+            | Self::Packet { first_write, .. }
+            | Self::Control(_, first_write) => first_write.clone(),
+            Self::Walk { claim, .. } => Some(claim.clone()),
             Self::Block(..) | Self::AdvanceArrow(_) => {
                 return Err(WorkerError::Protocol(
                     "Arrow output needs its writer cursor",
@@ -220,8 +234,11 @@ impl WriteCommand {
             return Ok(WriteStatus::ExpiredBeforeStart);
         }
         match self {
-            Self::Direct { frame, .. } => {
+            Self::Direct { frame, .. } | Self::Walk { frame, .. } => {
                 write_direct(writer, &frame, lifecycle, first_write.as_ref())
+            }
+            Self::Packet { packet, .. } => {
+                write_packet(writer, packet, lifecycle, first_write.as_ref())
             }
             Self::Control(control, _) => {
                 let packet = encode_control(&control)?;
@@ -234,7 +251,8 @@ impl WriteCommand {
 
     pub(super) fn scope(&self) -> WriteScope {
         match self {
-            Self::Direct { id, .. } => WriteScope::Request(*id),
+            Self::Direct { id, .. } | Self::Packet { id, .. } => WriteScope::Request(*id),
+            Self::Walk { scope, .. } => WriteScope::Walk(*scope),
             Self::Control(control, _) => control
                 .request_id()
                 .map_or(WriteScope::Connection, WriteScope::Request),
@@ -396,9 +414,13 @@ impl Writer {
                 Some(cursor) if cursor.address.request() == id => cursor.advance(writer, lifecycle),
                 _ => Err(WorkerError::Protocol("Arrow advance has the wrong scope")),
             },
-            WriteCommand::Control(..) if self.arrow.is_some() => Err(WorkerError::Protocol(
-                "cannot open a control packet while Arrow is active",
-            )),
+            WriteCommand::Control(..) | WriteCommand::Walk { .. } | WriteCommand::Packet { .. }
+                if self.arrow.is_some() =>
+            {
+                Err(WorkerError::Protocol(
+                    "cannot open a control packet while Arrow is active",
+                ))
+            }
             command => command.write(writer, lifecycle).map(ArrowProgress::Written),
         };
         match progress {

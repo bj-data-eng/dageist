@@ -26,6 +26,11 @@ pub(super) struct ReadyReply {
 enum ReadyBody {
     Control(WireControl),
     Grant(Resource),
+    DocumentReport {
+        source: dageist_engine_contract::wire::WireSchema,
+        steps: Vec<dageist_engine_contract::wire::WireNativeStep>,
+        output: Option<dageist_engine_contract::Frame>,
+    },
     Block {
         block: Block,
         build_duration: Duration,
@@ -48,6 +53,36 @@ impl ReadyReply {
         let control = |body| reply(epoch, id, body).map(ReadyBody::Control);
         let body = match outcome {
             Outcome::Reply(body) => control(body)?,
+            Outcome::Document(result) => match result {
+                Ok(Some(dageist_engine_contract::DocumentExecution::Report {
+                    source,
+                    steps,
+                    output,
+                })) => {
+                    let source = dageist_engine_contract::wire::WireSchema::from_model(&source)
+                        .map_err(WorkerError::Model)?;
+                    let steps = steps
+                        .iter()
+                        .map(dageist_engine_contract::wire::WireNativeStep::from_model)
+                        .collect::<Result<_, _>>()
+                        .map_err(WorkerError::Model)?;
+                    ReadyBody::DocumentReport {
+                        source,
+                        steps,
+                        output,
+                    }
+                }
+                Ok(Some(dageist_engine_contract::DocumentExecution::Preview { .. })) => {
+                    return Err(WorkerError::Protocol("a Plan returned Preview"));
+                }
+                Ok(None) => control(WireReply::Document(WireResult::Value(None)))?,
+                Err(QueryError::Rejected(error)) => control(WireReply::Document(
+                    WireResult::Rejected(WireEngineError::from_model(&error)),
+                ))?,
+                Err(QueryError::Engine(error)) => control(WireReply::Document(
+                    WireResult::Engine(WireEngineError::from_model(&error)),
+                ))?,
+            },
             Outcome::Scanned(result) => resource_reply(
                 result,
                 Resource::Frame,
@@ -116,7 +151,7 @@ impl ReadyReply {
                     Some(handle),
                 )
             }
-            ReadyBody::Block { .. } => return Ok(None),
+            ReadyBody::Block { .. } | ReadyBody::DocumentReport { .. } => return Ok(None),
         };
         match encoded {
             Ok(frame) => Ok(Some(DirectCandidate { frame, grant })),
@@ -188,6 +223,42 @@ impl ReadyReply {
                 }
                 resources.publish(handle, resource)?;
                 WriteCommand::Control(control, first_write)
+            }
+            ReadyBody::DocumentReport {
+                source,
+                steps,
+                output,
+            } => {
+                let resource = output.map(Resource::Frame);
+                let handle = resource
+                    .as_ref()
+                    .map(|resource| resources.next_handle(resource.kind()))
+                    .transpose()?;
+                let body = dageist_engine_contract::wire::WireDocumentExecution::Report {
+                    source,
+                    steps,
+                    output: handle,
+                };
+                let control = reply(
+                    self.epoch,
+                    self.id,
+                    WireReply::Document(WireResult::Value(Some(body))),
+                )?;
+                let stream = dageist_engine_contract::wire::StreamId::new(self.id.get())
+                    .expect("a nonzero stream");
+                let packet = dageist_engine_contract::wire::ControlPacket::encode(&control, stream)
+                    .map_err(WorkerError::Transfer)?;
+                if expired() {
+                    return Ok(None);
+                }
+                if let Some(resource) = resource {
+                    resources.publish(handle.expect("a document output has a token"), resource)?;
+                }
+                WriteCommand::Packet {
+                    id: self.id,
+                    packet,
+                    first_write,
+                }
             }
             ReadyBody::Block {
                 block,

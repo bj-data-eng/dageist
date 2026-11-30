@@ -17,6 +17,7 @@ use dageist_engine_contract::{TimeZonePolicy, time_zone_policy};
 
 mod build_identity;
 mod dispatch;
+mod document;
 mod input_bindings;
 mod lifecycle;
 mod operations;
@@ -87,6 +88,10 @@ enum Event {
     Answered {
         id: RequestId,
         answer: Result<operations::Outcome, ModelError>,
+    },
+    WalkReady {
+        parent: RequestId,
+        observation: dageist_engine_contract::wire::WireWalkTurn,
     },
     ArrowBoundary {
         id: RequestId,
@@ -219,6 +224,7 @@ fn run_connection(
         lifecycle,
         &writes,
         true,
+        None,
     );
     drop(events);
     if lifecycle.native_running() {

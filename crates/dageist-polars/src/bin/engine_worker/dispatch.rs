@@ -5,14 +5,16 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
 use std::time::{Duration, Instant};
 
-use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::wire::{
     ControlBody, ControlTransfer, Epoch, MAX_OUTSTANDING_REQUESTS, ModelError, RequestId, StreamId,
-    TransferRole, WireControl, WireReply, WireRequest,
+    TransferRole, WireControl, WireOperation, WireReply, WireRequest,
 };
+use dageist_engine_contract::{RequestContext, TimeZonePolicy};
 
 use super::{
-    EVENT_CAPACITY, Event, Lifecycle, ResumeInput, WorkerError, next_event,
+    EVENT_CAPACITY, Event, Lifecycle, ResumeInput, WorkerError,
+    document::Conversation,
+    next_event,
     operations::{self, Operation, StopSignal},
     output::{DirectCandidate, DirectChoice, ReadyReply},
     resources::Resources,
@@ -37,7 +39,7 @@ impl Pending {
         resources: &Resources,
     ) -> Result<Self, WorkerError> {
         let (id, deadline, request) = direct_request(control, received, epoch, last_id)?;
-        Self::from_request(id, deadline, request, resources)
+        Self::from_request(id, deadline, request, resources, false)
     }
 
     fn from_request(
@@ -45,8 +47,12 @@ impl Pending {
         deadline: Instant,
         request: WireRequest,
         resources: &Resources,
+        document_plans: bool,
     ) -> Result<Self, WorkerError> {
         if request.parent_document.is_some() {
+            return Err(WorkerError::Protocol("document requests are unavailable"));
+        }
+        if matches!(request.operation, WireOperation::Document(_)) && !document_plans {
             return Err(WorkerError::Protocol("document requests are unavailable"));
         }
         let operation = Operation::admit(request.operation, resources)?;
@@ -156,6 +162,7 @@ enum Publication {
 struct RequestRecord {
     deadline: Instant,
     phase: Phase,
+    document: Option<Box<Conversation>>,
 }
 
 struct Opening {
@@ -195,6 +202,7 @@ struct Connection {
     writer: Option<WriteScope>,
     arrow: Option<ArrowOutput>,
     parked: Option<ParkedOpening>,
+    document_policy: Option<TimeZonePolicy>,
 }
 
 impl Connection {
@@ -207,6 +215,7 @@ impl Connection {
             writer: writing_welcome.then_some(WriteScope::Connection),
             arrow: None,
             parked: None,
+            document_policy: None,
         }
     }
 
@@ -274,7 +283,13 @@ impl Connection {
         let Opening { id, deadline, body } = opening;
         match body {
             OpeningBody::Direct { request, resume } => {
-                let pending = Pending::from_request(id, deadline, request, &self.resources)?;
+                let pending = Pending::from_request(
+                    id,
+                    deadline,
+                    request,
+                    &self.resources,
+                    self.document_policy.is_some(),
+                )?;
                 self.open(id, deadline, Phase::Queued(pending.operation));
                 resume.resume();
             }
@@ -296,7 +311,14 @@ impl Connection {
 
     fn open(&mut self, id: RequestId, deadline: Instant, phase: Phase) {
         self.last_id = id.get();
-        let previous = self.requests.insert(id, RequestRecord { deadline, phase });
+        let previous = self.requests.insert(
+            id,
+            RequestRecord {
+                deadline,
+                phase,
+                document: None,
+            },
+        );
         debug_assert!(previous.is_none());
     }
 
@@ -306,6 +328,11 @@ impl Connection {
         received: Instant,
         resume: ResumeInput,
     ) -> Result<(), WorkerError> {
+        if matches!(control.body(), ControlBody::Decide(_)) {
+            self.decide_document(control, received)?;
+            resume.resume();
+            return Ok(());
+        }
         match control.body() {
             ControlBody::StopWorkingRows {} => self.stop_working_rows(&control)?,
             ControlBody::SettleWorkingRows {} => self.settle_working_rows(&control, received)?,
@@ -325,6 +352,11 @@ impl Connection {
             _ => {
                 let (id, deadline, request) =
                     direct_request(control, received, self.epoch, self.last_id)?;
+                if matches!(request.operation, WireOperation::Document(_))
+                    && self.document_policy.is_none()
+                {
+                    return Err(WorkerError::Protocol("document requests are unavailable"));
+                }
                 return self.open_or_park(Opening {
                     id,
                     deadline,
@@ -334,6 +366,57 @@ impl Connection {
         }
         resume.resume();
         Ok(())
+    }
+
+    fn decide_document(
+        &mut self,
+        control: WireControl,
+        received: Instant,
+    ) -> Result<(), WorkerError> {
+        let policy = self
+            .document_policy
+            .ok_or(WorkerError::Protocol("document requests are unavailable"))?;
+        if control.epoch() != self.epoch {
+            return Err(WorkerError::Protocol(
+                "document decision has the wrong epoch",
+            ));
+        }
+        let parent = control
+            .request_id()
+            .ok_or(WorkerError::Protocol("expected a document parent"))?;
+        let record = self
+            .requests
+            .get_mut(&parent)
+            .ok_or(WorkerError::Protocol("no document owns the decision"))?;
+        let document = record
+            .document
+            .as_mut()
+            .ok_or(WorkerError::Protocol("no document owns the decision"))?;
+        let ControlBody::Decide(continuation) = control.into_body() else {
+            return Err(WorkerError::Protocol("expected a document decision"));
+        };
+        let cutoff = record
+            .deadline
+            .min(deadline(received, continuation.remaining_ms)?);
+        document.decide(continuation, policy, received, cutoff)?;
+        record.deadline = cutoff;
+        Ok(())
+    }
+
+    fn queue_walk(
+        &mut self,
+        parent: RequestId,
+        observation: dageist_engine_contract::wire::WireWalkTurn,
+    ) -> Result<(), WorkerError> {
+        let Some(RequestRecord {
+            phase: Phase::Active { ready: None, .. },
+            document: Some(document),
+            ..
+        }) = self.requests.get_mut(&parent)
+        else {
+            return Err(WorkerError::Protocol("no active document owns the walk"));
+        };
+        document.queue(observation)
     }
 
     fn stop_working_rows(&mut self, control: &WireControl) -> Result<(), WorkerError> {
@@ -410,6 +493,17 @@ impl Connection {
                 return Err(WorkerError::Protocol("unexpected skipped stdout reply"));
             }
         }
+        if let WriteScope::Walk(turn) = scope {
+            let record = self
+                .requests
+                .get_mut(&turn.request)
+                .ok_or(WorkerError::Protocol("no document owns the walk receipt"))?;
+            let document = record
+                .document
+                .as_mut()
+                .ok_or(WorkerError::Protocol("no document owns the walk receipt"))?;
+            document.acknowledged(turn.ordinal, Instant::now() < record.deadline)?;
+        }
         if let WriteScope::Request(id) = scope {
             if let Some(arrow) = self.arrow.as_ref().filter(|arrow| arrow.id == id) {
                 if !arrow.next_is_final {
@@ -478,7 +572,13 @@ impl Connection {
         let ControlBody::Request(request) = control.into_body() else {
             return Err(WorkerError::Protocol("expected a reassembled request"));
         };
-        let pending = Pending::from_request(id, record.deadline, request, &self.resources)?;
+        let pending = Pending::from_request(
+            id,
+            record.deadline,
+            request,
+            &self.resources,
+            self.document_policy.is_some(),
+        )?;
         record.phase = Phase::Queued(pending.operation);
         resume.resume();
         Ok(())
@@ -550,6 +650,7 @@ impl Connection {
         let Some(RequestRecord {
             deadline,
             phase: Phase::Active { ready, .. },
+            document,
         }) = self.requests.get_mut(&id)
         else {
             if self
@@ -576,6 +677,14 @@ impl Connection {
                 unreachable!("a native result has no flushed reply");
             };
             return Ok(notice);
+        }
+        if document
+            .as_ref()
+            .is_some_and(|document| document.has_turn())
+        {
+            return Err(WorkerError::Protocol(
+                "document answered with an active walk",
+            ));
         }
         *ready = Some(Box::new(ReadyReply::new(
             self.epoch,
@@ -631,12 +740,28 @@ impl Connection {
         let id = self
             .requests
             .iter()
-            .filter(|(_, record)| matches!(record.phase, Phase::Active { ready: Some(_), .. }))
+            .filter(|(_, record)| {
+                matches!(record.phase, Phase::Active { ready: Some(_), .. })
+                    || record
+                        .document
+                        .as_ref()
+                        .is_some_and(|document| document.queued())
+            })
             .map(|(&id, _)| id)
             .min_by_key(|id| id.get());
         let Some(id) = id else {
             return Ok(Publication::None);
         };
+        let record = self.requests.get_mut(&id).expect("selected live request");
+        if let Some(document) = record
+            .document
+            .as_mut()
+            .filter(|document| document.queued())
+        {
+            let command = document.publish(self.epoch, id, record.deadline)?;
+            self.writer = Some(send_write(writes, command)?);
+            return Ok(Publication::Started);
+        }
         let claim = FirstWriteClaim::new(self.requests[&id].deadline);
         self.publish_reply(id, claim, None, writes)
     }
@@ -721,6 +846,7 @@ impl Connection {
             id,
             RequestRecord {
                 deadline: record.deadline,
+                document: None,
                 phase: Phase::Writing {
                     deadline: Some(WritingDeadline { claim, expired }),
                     settlement,
@@ -771,6 +897,7 @@ impl Connection {
         let RequestRecord {
             deadline,
             phase: Phase::Queued(operation),
+            ..
         } = self.requests.remove(&id).expect("the queued request")
         else {
             unreachable!("selected queued input");
@@ -809,8 +936,10 @@ pub(super) fn serve(
     lifecycle: &Arc<Lifecycle>,
     writes: &SyncSender<WriteCommand>,
     writing_welcome: bool,
+    document_policy: Option<TimeZonePolicy>,
 ) -> Result<(), WorkerError> {
     let mut connection = Connection::new(epoch, writing_welcome);
+    connection.document_policy = document_policy;
     let mut inbox = EventInbox::new(events);
     loop {
         let due = connection.due();
@@ -853,6 +982,12 @@ pub(super) fn serve(
         {
             let expired = operation.expired();
             let stop = operation.stop().cloned();
+            let (document, decisions) = if matches!(operation, Operation::DocumentPlan(_)) {
+                let (decisions, receiver) = std::sync::mpsc::sync_channel(1);
+                (Some(Box::new(Conversation::new(decisions))), Some(receiver))
+            } else {
+                (None, None)
+            };
             let ready = if operation.is_empty_batch() {
                 Some(Box::new(ReadyReply::new(
                     epoch,
@@ -867,6 +1002,7 @@ pub(super) fn serve(
                     permit,
                     operation,
                     context: RequestContext::new(Some(deadline)),
+                    decisions,
                 })?;
                 None
             };
@@ -875,9 +1011,14 @@ pub(super) fn serve(
                 stop,
                 ready,
             };
-            connection
-                .requests
-                .insert(id, RequestRecord { deadline, phase });
+            connection.requests.insert(
+                id,
+                RequestRecord {
+                    deadline,
+                    phase,
+                    document,
+                },
+            );
             continue;
         }
 
@@ -918,6 +1059,10 @@ pub(super) fn serve(
                 connection.reserve(control, received, approve)?;
             }
             Event::Reassembled(control, resume) => connection.completed(control, resume)?,
+            Event::WalkReady {
+                parent,
+                observation,
+            } => connection.queue_walk(parent, observation)?,
             Event::Answered { id, answer } => {
                 if let Some(notice) = connection.answered(id, answer)? {
                     return retire(
@@ -938,10 +1083,14 @@ pub(super) fn serve(
                         .writer
                         .ok_or(WorkerError::Protocol("unexpected stdout acknowledgement"))?;
                     check_receipt_scope(expected, scope)?;
-                    let WriteScope::Request(id) = scope else {
-                        return Err(WorkerError::Protocol(
-                            "a connection reply cannot expire before writing",
-                        ));
+                    let id = match scope {
+                        WriteScope::Request(id) => id,
+                        WriteScope::Walk(turn) => turn.request,
+                        WriteScope::Connection => {
+                            return Err(WorkerError::Protocol(
+                                "a connection reply cannot expire before writing",
+                            ));
+                        }
                     };
                     if connection.retire_expired(id, &mut inbox, writes, true)? {
                         return Ok(());
@@ -1136,6 +1285,75 @@ fn retire(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_queued_walk_follows_the_final_arrow_acknowledgement() {
+        use dageist_engine_contract::wire::{WireSchema, WireStepId, WireWalkTurn};
+        use dageist_engine_contract::{Schema, StepId};
+
+        let epoch = Epoch::new(1).unwrap();
+        let arrow = RequestId::new(2).unwrap();
+        let plan = RequestId::new(3).unwrap();
+        let mut connection = Connection::new(epoch, false);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        connection.open(
+            arrow,
+            deadline,
+            Phase::Writing {
+                deadline: None,
+                settlement: None,
+            },
+        );
+        connection.arrow = Some(ArrowOutput {
+            id: arrow,
+            next_is_final: true,
+            offer_direct: true,
+        });
+        let (decisions, _native) = std::sync::mpsc::sync_channel(1);
+        let mut document = Conversation::new(decisions);
+        document
+            .queue(WireWalkTurn {
+                index: 0,
+                id: WireStepId::from_model(&StepId::new("first").unwrap()),
+                ordinal: 0,
+                schema: WireSchema::from_model(&Schema::try_from_fields(Vec::new()).unwrap())
+                    .unwrap(),
+            })
+            .unwrap();
+        connection.open(
+            plan,
+            deadline,
+            Phase::Active {
+                expired: WireReply::Document(dageist_engine_contract::wire::WireResult::Value(
+                    None,
+                )),
+                stop: None,
+                ready: None,
+            },
+        );
+        connection.requests.get_mut(&plan).unwrap().document = Some(Box::new(document));
+        let (sender, writer) = std::sync::mpsc::sync_channel(1);
+        assert!(matches!(
+            connection.publish_ready(&sender).unwrap(),
+            Publication::Started
+        ));
+        assert!(matches!(writer.try_recv(), Ok(WriteCommand::AdvanceArrow(id)) if id == arrow));
+        assert!(matches!(
+            connection.publish_ready(&sender).unwrap(),
+            Publication::None
+        ));
+        connection
+            .acknowledge(WriteScope::Request(arrow), Ok(WriteStatus::Flushed))
+            .unwrap();
+        assert!(matches!(
+            connection.publish_ready(&sender).unwrap(),
+            Publication::Started
+        ));
+        assert!(
+            matches!(writer.try_recv(), Ok(WriteCommand::Walk { scope, .. }) if scope.request == plan && scope.ordinal == 0)
+        );
+        assert_eq!(connection.requests[&plan].deadline, deadline);
+    }
 
     #[test]
     fn a_zero_budget_reserves_the_id_without_granting_chunk_retention() {
@@ -1338,6 +1556,7 @@ mod tests {
                     lifecycle,
                     &writes,
                     false,
+                    None,
                 )
             });
             let request = WireControl::new(

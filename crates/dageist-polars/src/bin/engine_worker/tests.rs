@@ -314,6 +314,7 @@ fn serve_to_buffer(
             lifecycle,
             &writes,
             false,
+            None,
         )
         .unwrap();
     });
@@ -782,6 +783,242 @@ mod streams {
     }
 
     #[test]
+    fn native_plan_emits_its_first_walk_after_a_real_scan() {
+        use dageist_engine_contract::wire::{
+            WireContinuation, WireDecision, WireDocumentExecution, WireDocumentMode,
+            WireDocumentRequest, WireStepId,
+        };
+        use dageist_engine_contract::{Field, Schema, StepId};
+
+        const TEST: &str =
+            "engine_worker::tests::streams::native_plan_emits_its_first_walk_after_a_real_scan";
+        let live = epoch(57);
+        if child_is(TEST) {
+            begin_body();
+            exit_worker(connection_with_observers(
+                live,
+                None,
+                operations::NativePool::enable_document_plans,
+            ));
+        }
+
+        let source = three_plan_rows();
+        let expected_schema = Schema::try_from_fields(vec![Field::new("a", Dtype::Int64)]).unwrap();
+
+        let mut peer = Peer::spawn(TEST);
+        let frame = scan_checkpoint_source(&mut peer, live, &source);
+
+        let plan = 2;
+        let first_step = StepId::new("first").unwrap();
+        peer.control(&operation_request(
+            live,
+            plan,
+            WireOperation::Document(WireDocumentRequest {
+                mode: WireDocumentMode::Plan { source: frame },
+                steps: vec![WireStepId::from_model(&first_step)],
+                inputs: WireInputs(Vec::new()),
+            }),
+        ));
+        let first = peer
+            .messages
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the native Plan reaches the first Walk before the fixture timeout")
+            .expect("the native Plan emits its first Walk before EOF");
+        let first = WireControl::decode(&first).unwrap();
+        assert_eq!(first.epoch(), live);
+        assert_eq!(first.request_id(), RequestId::new(plan));
+        let ControlBody::Walk(first) = first.into_body() else {
+            panic!("expected the first actual native Plan Walk");
+        };
+        assert_eq!((first.index, first.ordinal), (0, 0));
+        assert_eq!(first.id.into_model().unwrap(), first_step);
+        assert_eq!(first.schema.into_model().unwrap(), expected_schema);
+
+        peer.control(
+            &WireControl::new(
+                live,
+                RequestId::new(plan),
+                ControlBody::Decide(WireContinuation {
+                    remaining_ms: 5_000,
+                    ordinal: 0,
+                    decision: WireDecision::Stop {},
+                }),
+            )
+            .unwrap(),
+        );
+        let result = peer.receive();
+        assert_eq!(result.epoch(), live);
+        assert_eq!(result.request_id(), RequestId::new(plan));
+        let ControlBody::Reply(WireReply::Document(WireResult::Value(Some(
+            WireDocumentExecution::Report {
+                source,
+                steps,
+                output,
+            },
+        )))) = result.into_body()
+        else {
+            panic!("editor Stop must return the ordinary Plan report");
+        };
+        assert_eq!(source.into_model().unwrap(), expected_schema);
+        assert!(steps.is_empty());
+        assert!(output.is_none());
+        drop(peer.stdin.take());
+        assert!(peer.finish().status.success());
+    }
+
+    #[test]
+    fn native_plan_runs_two_exact_walks_and_publishes_nonempty_rows() {
+        use dageist_engine_contract::wire::{
+            WireCall, WireContinuation, WireDecision, WireDocumentExecution, WireDocumentMode,
+            WireDocumentRequest, WireDocumentTurn, WireNativeOutcome, WireStepId,
+        };
+        use dageist_engine_contract::{Call, Given, StepId, Value};
+
+        const TEST: &str = "engine_worker::tests::streams::native_plan_runs_two_exact_walks_and_publishes_nonempty_rows";
+        let live = epoch(58);
+        let parent = RequestId::new(2).unwrap();
+        if child_is(TEST) {
+            begin_body();
+            let held = HeldAck {
+                scope: transport::WriteScope::Walk(WireDocumentTurn {
+                    request: parent,
+                    ordinal: 0,
+                }),
+                release_on: |event| matches!(event, Event::Received(control, ..) if matches!(control.body(), ControlBody::Decide(continuation) if continuation.ordinal == 0)),
+            };
+            exit_worker(connection_with_observers(
+                live,
+                Some(held),
+                operations::NativePool::enable_document_plans,
+            ));
+        }
+
+        let source = three_plan_rows();
+        let mut peer = Peer::spawn(TEST);
+        let frame = scan_checkpoint_source(&mut peer, live, &source);
+        let steps = [
+            StepId::new("head").unwrap(),
+            StepId::new("reverse").unwrap(),
+        ];
+        peer.control(&operation_request(
+            live,
+            parent.get(),
+            WireOperation::Document(WireDocumentRequest {
+                mode: WireDocumentMode::Plan { source: frame },
+                steps: steps.iter().map(WireStepId::from_model).collect(),
+                inputs: WireInputs(Vec::new()),
+            }),
+        ));
+
+        let calls = [
+            Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]),
+            Call::from_parts("LazyFrame.reverse", Vec::new()),
+        ];
+        for (index, (step, call)) in steps.iter().zip(calls).enumerate() {
+            let ordinal = u64::try_from(index).unwrap();
+            let observed = peer.receive();
+            assert_eq!(observed.epoch(), live);
+            assert_eq!(observed.request_id(), Some(parent));
+            let ControlBody::Walk(turn) = observed.into_body() else {
+                panic!("expected the next exact native Plan Walk");
+            };
+            assert_eq!((turn.index, turn.ordinal), (ordinal, ordinal));
+            assert_eq!(&turn.id.into_model().unwrap(), step);
+            assert_eq!(
+                turn.schema.into_model().unwrap().get("a"),
+                Some(&Dtype::Int64)
+            );
+            peer.control(
+                &WireControl::new(
+                    live,
+                    Some(parent),
+                    ControlBody::Decide(WireContinuation {
+                        ordinal,
+                        remaining_ms: 5_000,
+                        decision: WireDecision::Allow {
+                            index: ordinal,
+                            id: WireStepId::from_model(step),
+                            ordinal,
+                            call: WireCall::from_model(&call).unwrap(),
+                            links: Vec::new(),
+                            unjudged: false,
+                        },
+                    }),
+                )
+                .unwrap(),
+            );
+        }
+
+        let result = peer.receive();
+        assert_eq!(result.epoch(), live);
+        assert_eq!(result.request_id(), Some(parent));
+        let ControlBody::Reply(WireReply::Document(WireResult::Value(Some(
+            WireDocumentExecution::Report {
+                source,
+                steps: observed,
+                output: Some(output),
+            },
+        )))) = result.into_body()
+        else {
+            panic!("expected the native Plan report and Frame lease");
+        };
+        assert_eq!(source.into_model().unwrap().get("a"), Some(&Dtype::Int64));
+        assert_eq!(observed.len(), 2);
+        for (index, (observed, expected)) in observed.into_iter().zip(steps).enumerate() {
+            assert_eq!(observed.index, u64::try_from(index).unwrap());
+            assert_eq!(observed.id.into_model().unwrap(), expected);
+            assert!(matches!(observed.outcome, WireNativeOutcome::Valid { .. }));
+        }
+        assert_eq!(output.epoch(), live);
+        assert_eq!(output.kind(), HandleKind::Frame);
+
+        peer.control(&operation_request(
+            live,
+            3,
+            WireOperation::WorkingRows {
+                frame: output,
+                rows: 10,
+            },
+        ));
+        let materialized = peer.receive();
+        assert_eq!(materialized.request_id(), RequestId::new(3));
+        let ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(Some(rows)))) =
+            materialized.into_body()
+        else {
+            panic!("expected collected rows from the granted Plan frame");
+        };
+        peer.control(&settle(live, 3));
+        peer.control(&operation_request(
+            live,
+            4,
+            WireOperation::RenderPreview { rows: rows.handle },
+        ));
+        let preview = peer.receive();
+        assert_eq!(preview.request_id(), RequestId::new(4));
+        let ControlBody::Reply(WireReply::RenderPreview(WireResult::Value(preview))) =
+            preview.into_body()
+        else {
+            panic!("expected a preview of the native Plan output");
+        };
+        assert_eq!(
+            preview.into_model().unwrap().rows(),
+            &[vec![Some("2".to_owned())], vec![Some("1".to_owned())]]
+        );
+        drop(peer.stdin.take());
+        assert!(peer.finish().status.success());
+    }
+
+    fn three_plan_rows() -> SourceCopy {
+        let source = SourceCopy::new();
+        let mut rows = polars::df!["a" => [1_i64, 2, 3]].unwrap();
+        let file = std::fs::File::create(&source.0).unwrap();
+        polars::prelude::ParquetWriter::new(file)
+            .finish(&mut rows)
+            .unwrap();
+        source
+    }
+
+    #[test]
     fn a_frame_admitted_before_writer_ack_survives_a_release() {
         const TEST: &str =
             "engine_worker::tests::streams::a_frame_admitted_before_writer_ack_survives_a_release";
@@ -875,7 +1112,9 @@ mod streams {
         if child_is(TEST) {
             begin_body();
             let held = HeldAck {
-                id: RequestId::new(2).expect("the connected column request"),
+                scope: transport::WriteScope::Request(
+                    RequestId::new(2).expect("the connected column request"),
+                ),
                 release_on: |event| {
                     matches!(event, Event::Received(control, ..)
                     if matches!(control.body(), ControlBody::Release(_)))
@@ -1066,7 +1305,9 @@ mod streams {
         if child_is(TEST) {
             begin_body();
             let held = HeldAck {
-                id: RequestId::new(1).expect("the initial table open"),
+                scope: transport::WriteScope::Request(
+                    RequestId::new(1).expect("the initial table open"),
+                ),
                 release_on: |event| {
                     matches!(event, Event::Received(control, ..)
                     if matches!(control.body(), ControlBody::Release(_)))
@@ -1177,7 +1418,9 @@ mod streams {
         if child_is(TEST) {
             begin_body();
             let held = HeldAck {
-                id: RequestId::new(1).expect("the initial table open"),
+                scope: transport::WriteScope::Request(
+                    RequestId::new(1).expect("the initial table open"),
+                ),
                 release_on: |event| {
                     matches!(event, Event::Received(control, ..)
                         if matches!(control.body(), ControlBody::Release(_)))
@@ -1502,6 +1745,7 @@ mod streams {
                     &lifecycle,
                     &writes,
                     false,
+                    None,
                 )
             });
 
@@ -1793,6 +2037,7 @@ mod streams {
                     &dispatcher_lifecycle,
                     &writes,
                     false,
+                    None,
                 )
             });
             let submit = |id, operation| {
@@ -2241,7 +2486,7 @@ mod streams {
         if child_is(test) {
             begin_body();
             let held = ready.then_some(HeldAck {
-                id: RequestId::new(1).unwrap(),
+                scope: transport::WriteScope::Request(RequestId::new(1).unwrap()),
                 release_on: |event| matches!(event, Event::Received(control, ..) if matches!(control.body(), ControlBody::StopWorkingRows {})),
             });
             exit_worker(controlled_connection(
@@ -2316,7 +2561,9 @@ mod streams {
         if child_is(TEST) {
             begin_body();
             let held = HeldAck {
-                id: RequestId::new(3).expect("the second working rows request"),
+                scope: transport::WriteScope::Request(
+                    RequestId::new(3).expect("the second working rows request"),
+                ),
                 release_on: |event| {
                     matches!(event, Event::Received(control, ..)
                     if control.request_id() == RequestId::new(4)
@@ -2563,7 +2810,9 @@ mod streams {
         if child_is(TEST) {
             begin_body();
             let held = HeldAck {
-                id: RequestId::new(HELD).expect("the held working rows request"),
+                scope: transport::WriteScope::Request(
+                    RequestId::new(HELD).expect("the held working rows request"),
+                ),
                 release_on: |event| {
                     // This received opening is enqueued before the relay unblocks the ACK.
                     matches!(event, Event::Received(control, ..)
@@ -2919,7 +3168,7 @@ mod streams {
 
     fn delayed_ack_connection(live: Epoch, unblock: fn(&Event) -> bool) -> Result<(), WorkerError> {
         let held = HeldAck {
-            id: RequestId::new(1).expect("the first request"),
+            scope: transport::WriteScope::Request(RequestId::new(1).expect("the first request")),
             release_on: unblock,
         };
         controlled_connection(live, Some(held), |_| {})
@@ -2927,7 +3176,7 @@ mod streams {
 
     #[derive(Clone, Copy)]
     struct HeldAck {
-        id: RequestId,
+        scope: transport::WriteScope,
         release_on: fn(&Event) -> bool,
     }
 
@@ -2995,11 +3244,13 @@ mod streams {
             let mut writer = transport::Writer::default();
             for command in write_rx {
                 let event = write(&mut writer, &mut stdout, command, &write_lifecycle);
-                if held.is_some_and(|held| matches!(&event,
-                    Event::Written { scope: transport::WriteScope::Request(id), written: Ok(transport::WriteStatus::Flushed) }
-                    if *id == held.id))
-                {
-                    delay.recv_timeout(Duration::from_secs(5))
+                if held.is_some_and(|held| {
+                    matches!(&event,
+                    Event::Written { scope, written: Ok(transport::WriteStatus::Flushed) }
+                    if *scope == held.scope)
+                }) {
+                    delay
+                        .recv_timeout(Duration::from_secs(5))
                         .expect("read the next input before acknowledging");
                 }
                 let keeps_writing = matches!(
@@ -3019,6 +3270,7 @@ mod streams {
         });
         let mut native = operations::NativePool::new(events, time_zone_policy());
         configure_native(&mut native);
+        let document_policy = native.document_policy();
         let result = dispatch::serve(
             live,
             &incoming,
@@ -3026,6 +3278,7 @@ mod streams {
             &lifecycle,
             &writes,
             false,
+            document_policy,
         );
         drop(incoming);
         if lifecycle.native_running() {
