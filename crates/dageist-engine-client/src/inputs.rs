@@ -85,17 +85,11 @@ impl EngineClient {
         request.check()?;
         let inputs = prepare_inputs(&self.frames, inputs);
         request.check()?;
-        let inputs = inputs?;
+        let inputs = inputs.map_err(input_handle_error)?;
         match self.input_operation(request, || {
-            let mut wire = Vec::with_capacity(inputs.len());
-            let mut pins = Vec::new();
-            for input in inputs {
-                let (binding, pin) = input.encode()?;
-                wire.push(binding);
-                pins.extend(pin);
-            }
+            let (inputs, pins) = encode_inputs(inputs)?;
             Ok(Demand::operation(
-                WireOperation::DescribeInputs(WireInputs(wire)),
+                WireOperation::DescribeInputs(inputs),
                 pins,
             ))
         })? {
@@ -127,7 +121,7 @@ fn wrong_reply() -> QueryError<InputError> {
     QueryError::Engine(WorkerFailure::Unexpected("reply for the input operation").into())
 }
 
-struct PreparedInput<'a> {
+pub(crate) struct PreparedInput<'a> {
     name: &'a str,
     binding: PreparedBinding<'a>,
 }
@@ -146,17 +140,17 @@ enum PreparedBinding<'a> {
     },
 }
 
-fn prepare_inputs<'a>(
+pub(crate) fn prepare_inputs<'a>(
     frames: &FrameLeases,
     inputs: &'a Inputs,
-) -> Result<Vec<PreparedInput<'a>>, QueryError<InputError>> {
+) -> Result<Vec<PreparedInput<'a>>, QueryError<EngineError>> {
     inputs
         .iter()
         .map(|(name, origin, binding)| {
             let binding = match (origin, binding) {
                 (Origin::Node(node), InputBinding::Table(frame)) => PreparedBinding::Table {
                     node,
-                    frame: frames.wire_handle(frame).map_err(input_handle_error)?,
+                    frame: frames.wire_handle(frame)?,
                     pin: frame.clone(),
                 },
                 (Origin::Parameter, InputBinding::Value(value)) => PreparedBinding::Value(value),
@@ -166,13 +160,13 @@ fn prepare_inputs<'a>(
                             node: node.clone(),
                             column: column.clone(),
                         },
-                        column: frames.column_handle(values).map_err(input_handle_error)?,
+                        column: frames.column_handle(values)?,
                         pin: values.clone(),
                     }
                 }
                 (Origin::Parameter, InputBinding::List(values)) => PreparedBinding::List {
                     origin: WireListOrigin::Parameter,
-                    column: frames.column_handle(values).map_err(input_handle_error)?,
+                    column: frames.column_handle(values)?,
                     pin: values.clone(),
                 },
                 _ => {
@@ -184,6 +178,19 @@ fn prepare_inputs<'a>(
             Ok(PreparedInput { name, binding })
         })
         .collect()
+}
+
+pub(crate) fn encode_inputs(
+    inputs: Vec<PreparedInput<'_>>,
+) -> Result<(WireInputs, Vec<InputPin>), ModelError> {
+    let mut wire = Vec::with_capacity(inputs.len());
+    let mut pins = Vec::new();
+    for input in inputs {
+        let (binding, pin) = input.encode()?;
+        wire.push(binding);
+        pins.extend(pin);
+    }
+    Ok((WireInputs(wire), pins))
 }
 
 impl PreparedInput<'_> {

@@ -27,11 +27,20 @@ use dageist_engine_contract::wire::{
     WireReply, WireRequest, WireResult, WireScalar, WireSchema, WireTableMetadata, WireTableRef,
     WireWorkingRows,
 };
+use dageist_engine_contract::wire::{
+    WireDecision, WireDocumentExecution, WireDocumentMode, WireNativeOutcome, WireNativeStep,
+    WireStepId, WireStepRefusal, WireStepRows, WireWalkTurn,
+};
 use dageist_engine_contract::{
     ColumnDescription, ColumnInfo, ConnectedColumn, Dtype, EngineError, Field, FileFormat,
     FirstValues, Frame, HandleError, HandleOwner, InputDescription, InputError, InputKind, Inputs,
     ListOrigin, Origin, ParquetTable, RequestContext, Scalar, ScalarValue, Schema, Table,
     TableMetadata, TableRef, TimeZonePolicy,
+};
+
+use dageist_engine_contract::{
+    AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, Given, InputLiteral,
+    NativeOutcome, Place, RunCause, StepDecision, StepId, StepRefusal, StepRows, Value, WalkTurn,
 };
 
 const CHILD: &str = "--dageist-controlled-child";
@@ -68,6 +77,16 @@ fn main() {
             worker(scenario.to_str().expect("ASCII scenario"), &root);
         }
         Some(flag) if flag == ENV_TEST => environment_controls(),
+        Some(flag) if flag == "--direct-document-plan" => {
+            portable_plan_uses_the_borrowed_gate_and_exact_parent()
+        }
+        Some(flag) if flag == "--direct-document-terminals" => {
+            if let Some(scenario) = arguments.next() {
+                verify_document_plan(PlanFixture::from_name(scenario.to_str().unwrap()));
+            } else {
+                portable_plan_checks_terminal_authority();
+            }
+        }
         Some(flag) if flag == "--parallel-retirement" => {
             later_active_deadline_retires_earlier_request();
             native_retirement_stays_with_its_exact_claim();
@@ -89,6 +108,8 @@ fn main() {
             blocked_request_checks_handle_grant_order_before_write_receipt()
         }
         None => {
+            portable_plan_uses_the_borrowed_gate_and_exact_parent();
+            portable_plan_checks_terminal_authority();
             healthy_requests();
             inherited_environment_controls();
             terminal_incompatibilities();
@@ -2155,6 +2176,282 @@ fn assert_parallel_retirement(error: EngineError, epoch: Epoch, initiating_reque
     );
 }
 
+struct BorrowedPlanGate<'a> {
+    steps: &'a [StepId; 2],
+    calls: &'a [Call; 2],
+    schema: &'a Schema,
+    request: &'a RequestContext,
+    caller: thread::ThreadId,
+    visits: Rc<Cell<usize>>,
+    scenario: PlanFixture,
+}
+
+impl<'doc> DocumentGate<'doc> for BorrowedPlanGate<'doc> {
+    fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+        assert_eq!(thread::current().id(), self.caller);
+        let index = self.visits.get();
+        assert_eq!((turn.index, turn.ordinal), (index, index));
+        assert_eq!(turn.id, &self.steps[index]);
+        assert_eq!(turn.schema, self.schema);
+        assert!(std::ptr::eq(turn.questions.request, self.request));
+        assert_eq!(
+            turn.input_facts.literal("limit"),
+            Some(InputLiteral::Value(&Dtype::Int64))
+        );
+        assert!(turn.input_facts.table_schema("missing")?.is_none());
+        self.visits.set(index + 1);
+
+        if index == 0 && self.scenario.gate_engine() {
+            return Err(EngineError::request(
+                "fixture editor",
+                "gate engine failure",
+            ));
+        }
+        if index == 1 && self.scenario == PlanFixture::Stop {
+            return Ok(StepDecision::Stop);
+        }
+        Ok(StepDecision::Allow(AllowedStep {
+            index,
+            ordinal: index,
+            id: &self.steps[index],
+            call: &self.calls[index],
+            links: &[],
+            unjudged: false,
+        }))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PlanFixture {
+    Complete,
+    Stop,
+    Empty,
+    Refusal,
+    Rejected,
+    Deadline,
+    EngineDecision,
+    BeforeWalk,
+    AfterAllow,
+    RefusalThenValid,
+    AfterEngine,
+}
+
+impl PlanFixture {
+    fn from_name(name: &str) -> Self {
+        [
+            Self::Complete,
+            Self::Stop,
+            Self::Empty,
+            Self::Refusal,
+            Self::Rejected,
+            Self::Deadline,
+            Self::EngineDecision,
+            Self::BeforeWalk,
+            Self::AfterAllow,
+            Self::RefusalThenValid,
+            Self::AfterEngine,
+        ]
+        .into_iter()
+        .find(|case| case.name() == name)
+        .expect("known direct document fixture")
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Complete => "frame-document-plan",
+            Self::Stop => "frame-document-editor-stop",
+            Self::Empty => "frame-document-empty",
+            Self::Refusal => "frame-document-refusal",
+            Self::Rejected => "frame-document-rejected",
+            Self::Deadline => "frame-document-deadline",
+            Self::EngineDecision => "frame-document-gate-engine",
+            Self::BeforeWalk => "frame-document-premature-report",
+            Self::AfterAllow => "frame-document-truncated-report",
+            Self::RefusalThenValid => "frame-document-after-refusal",
+            Self::AfterEngine => "frame-document-report-after-engine",
+        }
+    }
+
+    fn malformed(self) -> bool {
+        matches!(
+            self,
+            Self::BeforeWalk | Self::AfterAllow | Self::RefusalThenValid | Self::AfterEngine
+        )
+    }
+
+    fn gate_engine(self) -> bool {
+        matches!(self, Self::EngineDecision | Self::AfterEngine)
+    }
+
+    fn produces_output(self) -> bool {
+        matches!(self, Self::Complete | Self::Empty)
+    }
+}
+
+fn portable_plan_uses_the_borrowed_gate_and_exact_parent() {
+    verify_document_plan(PlanFixture::Complete);
+    verify_document_plan(PlanFixture::Stop);
+}
+
+fn portable_plan_checks_terminal_authority() {
+    for scenario in [
+        PlanFixture::BeforeWalk,
+        PlanFixture::AfterAllow,
+        PlanFixture::RefusalThenValid,
+        PlanFixture::AfterEngine,
+        PlanFixture::Empty,
+        PlanFixture::Refusal,
+        PlanFixture::Rejected,
+        PlanFixture::Deadline,
+        PlanFixture::EngineDecision,
+    ] {
+        verify_document_plan(scenario);
+    }
+}
+
+fn verify_document_plan(scenario: PlanFixture) {
+    let fixture = Fixture::new();
+    let client = fixture.client(scenario.name(), TimeZonePolicy::Validate);
+    let hello = ready(&client);
+    assert!(hello.welcome.capabilities.contains(&Capability::Documents));
+    let source = scan_fixture(&client);
+    let source_schema = Schema::try_from_fields(vec![Field::new("a", Dtype::Int64)]).unwrap();
+    let steps = [
+        StepId::new("head").unwrap(),
+        StepId::new("reverse").unwrap(),
+    ];
+    let calls = [
+        Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]),
+        Call::from_parts("LazyFrame.reverse", vec![]),
+    ];
+    let mut inputs = Inputs::new();
+    inputs
+        .add_parameter(
+            "limit",
+            Scalar::new(Dtype::Int64, ScalarValue::Integer(2)).unwrap(),
+        )
+        .unwrap();
+    let request = context(CALL_BUDGET);
+    let visits = Rc::new(Cell::new(0));
+    let mut gate = BorrowedPlanGate {
+        steps: &steps,
+        calls: &calls,
+        schema: &source_schema,
+        request: &request,
+        caller: thread::current().id(),
+        visits: Rc::clone(&visits),
+        scenario,
+    };
+    let report = client.execute_document(
+        &request,
+        &inputs,
+        DocumentMode::Plan {
+            source: &source,
+            stop: &|| false,
+        },
+        if scenario == PlanFixture::Empty {
+            &[]
+        } else {
+            &steps
+        },
+        &mut gate,
+    );
+    let expected_visits = match scenario {
+        PlanFixture::Complete | PlanFixture::Stop | PlanFixture::RefusalThenValid => 2,
+        PlanFixture::Empty
+        | PlanFixture::BeforeWalk
+        | PlanFixture::Rejected
+        | PlanFixture::Deadline => 0,
+        _ => 1,
+    };
+    assert_eq!(visits.get(), expected_visits, "{scenario:?}");
+    if scenario.malformed() {
+        let error = question_failure(report);
+        let failure = worker_failure(&error);
+        assert_eq!(
+            failure.correlation(),
+            Some((hello.epoch, RequestId::new(2)))
+        );
+        assert!(matches!(
+            failure.underlying(),
+            WorkerFailure::Model(ModelError::Shape {
+                model: "document report",
+                ..
+            })
+        ));
+        wait_for_worker_exit(&fixture, hello.epoch);
+        client.shutdown().unwrap();
+        assert_eq!(fixture.launches().len(), 1);
+        return;
+    }
+    if scenario == PlanFixture::Deadline {
+        assert!(question_failure(report).is_deadline_exceeded());
+        wait_for_worker_exit(&fixture, hello.epoch);
+        client.shutdown().unwrap();
+        assert_eq!(fixture.launches().len(), 1);
+        return;
+    }
+
+    let output = match (scenario, report) {
+        (PlanFixture::Rejected, Err(QueryError::Rejected(error))) => {
+            assert_eq!(error.to_string(), "fixture plan: rejected source");
+            None
+        }
+        (PlanFixture::EngineDecision, Err(QueryError::Engine(error))) => {
+            assert_eq!(error.to_string(), "fixture editor: gate engine failure");
+            None
+        }
+        (
+            scenario,
+            Ok(Some(DocumentExecution::Report {
+                source: reported_schema,
+                steps: observed,
+                output,
+            })),
+        ) => {
+            assert_eq!(reported_schema, source_schema);
+            let expected_observations = match scenario {
+                PlanFixture::Complete => 2,
+                PlanFixture::Stop | PlanFixture::Refusal => 1,
+                PlanFixture::Empty => 0,
+                _ => panic!("unexpected Report for {scenario:?}"),
+            };
+            assert_eq!(observed.len(), expected_observations);
+            for (index, step) in observed.into_iter().enumerate() {
+                assert_eq!((step.index, &step.id), (index, &steps[index]));
+                assert!(step.expressions.is_empty());
+                assert!(matches!(step.rows, StepRows::NotCounted));
+                if scenario == PlanFixture::Refusal {
+                    let NativeOutcome::Refused(refusal) = step.outcome else {
+                        panic!("the final native refusal must remain in the report");
+                    };
+                    assert_eq!(refusal.place().step_id(), Some(&steps[0]));
+                    assert!(
+                        matches!(refusal.cause(), RunCause::UnknownTable(name) if name == "absent")
+                    );
+                } else {
+                    assert!(
+                        matches!(step.outcome, NativeOutcome::Valid { schema, changes }
+                        if schema == source_schema && changes.is_empty())
+                    );
+                }
+            }
+            assert_eq!(output.is_some(), scenario.produces_output());
+            output
+        }
+        (scenario, report) => panic!("unexpected {scenario:?} terminal {report:?}"),
+    };
+    let followup = output.as_ref().unwrap_or(&source);
+    assert_eq!(
+        client.schema(&context(CALL_BUDGET), followup).unwrap(),
+        source_schema
+    );
+    assert_eq!(ready(&client).epoch, hello.epoch);
+    client.shutdown().unwrap();
+    assert_eq!(fixture.launches().len(), 1);
+    wait_for_worker_exit(&fixture, hello.epoch);
+}
+
 fn scan_fixture(client: &EngineClient) -> Frame {
     client
         .scan(
@@ -2312,6 +2609,9 @@ fn worker(scenario: &str, root: &Path) {
     if frame_fixture {
         welcome.capabilities.push(Capability::Frames);
     }
+    if scenario.starts_with("frame-document-") {
+        welcome.capabilities.push(Capability::Documents);
+    }
     if scenario.starts_with("frame-table-") {
         welcome.capabilities.push(Capability::Tables);
     }
@@ -2334,6 +2634,15 @@ fn worker(scenario: &str, root: &Path) {
         ControlBody::Welcome(welcome),
     );
 
+    if scenario.starts_with("frame-document-") {
+        serve_document_plan_fixture(
+            &mut input,
+            &mut output,
+            epoch,
+            PlanFixture::from_name(scenario),
+        );
+        return;
+    }
     if matches!(scenario, "held-request" | "frame-stop-queued") {
         serve_held_opening_fixture(
             &mut input,
@@ -3761,6 +4070,221 @@ fn malformed_reply_transfer(
     }
     // The peer must diagnose invalid metadata without waiting for chunks or EOF.
     wait_for_path(&epoch_marker(root, "release", epoch));
+}
+
+fn serve_document_plan_fixture(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    epoch: Epoch,
+    scenario: PlanFixture,
+) {
+    let mut read = |id| {
+        let control = read_control(input).expect("next exact Plan control");
+        assert_eq!(control.epoch(), epoch);
+        assert_eq!(control.request_id(), RequestId::new(id));
+        control.into_body()
+    };
+    let ControlBody::Request(scan) = read(1) else {
+        panic!("expected the source scan");
+    };
+    assert!(scan.parent_document.is_none());
+    assert!(matches!(scan.operation, WireOperation::Scan { .. }));
+    let source = WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::Frame);
+    send_control(
+        output,
+        epoch,
+        RequestId::new(1),
+        ControlBody::Reply(WireReply::Scan(WireResult::Value(source))),
+    );
+
+    let ControlBody::Request(plan) = read(2) else {
+        panic!("expected one top-level Plan parent");
+    };
+    assert!(plan.parent_document.is_none());
+    let mut budget = plan.remaining_ms;
+    assert!(budget > 0 && u128::from(budget) <= CALL_BUDGET.as_millis());
+    let WireOperation::Document(document) = plan.operation else {
+        panic!("expected the document operation");
+    };
+    assert_eq!(document.mode, WireDocumentMode::Plan { source });
+    let steps = if scenario == PlanFixture::Empty {
+        &[][..]
+    } else {
+        &["head", "reverse"][..]
+    };
+    assert_eq!(document.steps.len(), steps.len());
+    for (actual, expected) in document.steps.into_iter().zip(steps) {
+        assert_eq!(actual.into_model().unwrap().as_str(), *expected);
+    }
+    let [WireInput::Value { name, value }] = document.inputs.0.as_slice() else {
+        panic!("expected the typed Plan binding");
+    };
+    assert_eq!(name, "limit");
+    let value = value.clone().into_model().unwrap();
+    assert_eq!(value.dtype(), &Dtype::Int64);
+    assert!(matches!(value.value(), ScalarValue::Integer(2)));
+
+    let schema = Schema::try_from_fields(vec![Field::new("a", Dtype::Int64)]).unwrap();
+    let wire_schema = WireSchema::from_model(&schema).unwrap();
+    let mut observed = Vec::new();
+    let grant = WireHandle::new(epoch, NonZeroU64::new(2).unwrap(), HandleKind::Frame);
+    let terminal = match scenario {
+        PlanFixture::Deadline => Some(WireResult::Engine(WireEngineError::from_model(
+            &EngineError::deadline_exceeded("fixture plan"),
+        ))),
+        PlanFixture::Rejected => Some(WireResult::Rejected(WireEngineError::from_model(
+            &EngineError::request("fixture plan", "rejected source"),
+        ))),
+        PlanFixture::Empty | PlanFixture::BeforeWalk => {
+            Some(WireResult::Value(Some(WireDocumentExecution::Report {
+                source: wire_schema.clone(),
+                steps: vec![],
+                output: (scenario == PlanFixture::Empty).then_some(grant),
+            })))
+        }
+        _ => None,
+    };
+    let terminal = if let Some(terminal) = terminal {
+        terminal
+    } else {
+        for (ordinal, &name) in (0..).zip(steps) {
+            let id = WireStepId::from_model(&StepId::new(name).unwrap());
+            send_control(
+                output,
+                epoch,
+                RequestId::new(2),
+                ControlBody::Walk(WireWalkTurn {
+                    id: id.clone(),
+                    index: ordinal,
+                    ordinal,
+                    schema: wire_schema.clone(),
+                }),
+            );
+            let ControlBody::Decide(decide) = read(2) else {
+                panic!("the active Plan expects its next Decide");
+            };
+            assert_eq!(decide.ordinal, ordinal);
+            assert!(decide.remaining_ms > 0 && decide.remaining_ms <= budget);
+            budget = decide.remaining_ms;
+            if scenario == PlanFixture::Stop && ordinal == 1 {
+                assert_eq!(decide.decision, WireDecision::Stop {});
+                break;
+            }
+
+            if scenario.gate_engine() && ordinal == 0 {
+                let WireDecision::Engine { error } = decide.decision else {
+                    panic!("expected the editor's engine decision");
+                };
+                assert_eq!(
+                    error.into_model().to_string(),
+                    "fixture editor: gate engine failure"
+                );
+                break;
+            }
+
+            let WireDecision::Allow {
+                index,
+                id: allowed,
+                ordinal: continued,
+                call,
+                links,
+                unjudged,
+            } = decide.decision
+            else {
+                panic!("expected the exact admitted Plan turn");
+            };
+            assert_eq!((index, allowed, continued), (ordinal, id.clone(), ordinal));
+            assert!(links.is_empty() && !unjudged);
+            let call = call.into_model(TimeZonePolicy::Validate).unwrap();
+            if ordinal == 0 {
+                assert_eq!(call.entry_id(), "LazyFrame.head");
+                assert_eq!(call.arguments().len(), 1);
+                assert_eq!(call.argument("n"), Some(&Value::Integer(2)));
+            } else {
+                assert_eq!(call.entry_id(), "LazyFrame.reverse");
+                assert!(call.arguments().is_empty());
+            }
+            let outcome = if matches!(
+                scenario,
+                PlanFixture::Refusal | PlanFixture::RefusalThenValid
+            ) && ordinal == 0
+            {
+                let step = id.clone().into_model().unwrap();
+                let refusal = StepRefusal::new(
+                    Place::of_step(0, Some(step)),
+                    RunCause::UnknownTable("absent".to_owned()),
+                );
+                WireNativeOutcome::Refused {
+                    refusal: WireStepRefusal::from_model(&refusal).unwrap(),
+                }
+            } else {
+                WireNativeOutcome::Valid {
+                    schema: wire_schema.clone(),
+                    changes: vec![],
+                }
+            };
+            observed.push(WireNativeStep {
+                index: ordinal,
+                id,
+                expressions: vec![],
+                outcome,
+                rows: WireStepRows::NotCounted {},
+            });
+            if matches!(scenario, PlanFixture::AfterAllow | PlanFixture::Refusal) {
+                break;
+            }
+        }
+        if scenario == PlanFixture::EngineDecision {
+            WireResult::Engine(WireEngineError::from_model(&EngineError::request(
+                "fixture editor",
+                "gate engine failure",
+            )))
+        } else {
+            WireResult::Value(Some(WireDocumentExecution::Report {
+                source: wire_schema.clone(),
+                steps: observed,
+                output: (scenario == PlanFixture::Complete).then_some(grant),
+            }))
+        }
+    };
+    send_control(
+        output,
+        epoch,
+        RequestId::new(2),
+        ControlBody::Reply(WireReply::Document(terminal)),
+    );
+    if scenario.malformed() || scenario == PlanFixture::Deadline {
+        assert!(
+            read_control(input).is_none(),
+            "a retiring Plan sends no follow-up control"
+        );
+        return;
+    }
+
+    let ControlBody::Request(followup) = read(3) else {
+        panic!("the ordinary direct Plan terminal must allow a same-epoch schema request");
+    };
+    let WireOperation::Schema { frame } = followup.operation else {
+        panic!("expected the follow-up schema on the proper lease");
+    };
+    assert_eq!(
+        frame,
+        if scenario.produces_output() {
+            grant
+        } else {
+            source
+        }
+    );
+    send_control(
+        output,
+        epoch,
+        RequestId::new(3),
+        ControlBody::Reply(WireReply::Schema(WireResult::Value(wire_schema))),
+    );
+    assert!(
+        read_control(input).is_none(),
+        "scoped fixture followed by shutdown"
+    );
 }
 
 fn read_control(input: &mut impl Read) -> Option<WireControl> {

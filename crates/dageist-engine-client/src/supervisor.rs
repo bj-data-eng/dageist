@@ -8,11 +8,13 @@ use std::time::Duration;
 
 use dageist_engine_contract::wire::{
     Capability, ControlBody, Epoch, Hello, PROTOCOL_VERSION, RequestId, Welcome, WireControl,
-    WireHandle, WireInput, WireInputs, WireOperation, WireReply, WireTableRef,
+    WireDocumentMode, WireHandle, WireInput, WireInputs, WireOperation, WireReply, WireTableRef,
+    WireWalkTurn,
 };
 use tokio::sync::{Notify, OwnedSemaphorePermit, mpsc, watch};
 use tokio::time::Instant;
 
+use crate::document::{Decision, DocumentPort, ObservedWalk};
 use crate::failure::{Failure, WorkerFailure};
 use crate::frames::FrameLeases;
 use crate::pipes::{
@@ -86,6 +88,41 @@ struct CallRecord {
     observed: Option<Response>,
     phase: WritePhase,
     _pins: Vec<InputPin>,
+    document: Option<DocumentCall>,
+}
+
+struct DocumentCall {
+    port: DocumentPort,
+    walk: Option<ObservedWalk>,
+    awaiting: Option<u64>,
+    decision: Option<Decision>,
+    deciding: Option<u64>,
+}
+
+impl DocumentCall {
+    fn new(port: DocumentPort) -> Self {
+        Self {
+            port,
+            walk: None,
+            awaiting: None,
+            decision: None,
+            deciding: None,
+        }
+    }
+
+    fn receipt_cleared(&self) -> bool {
+        self.deciding.is_none()
+    }
+
+    fn acknowledge(&mut self, ordinal: u64) -> Result<(), Failure> {
+        if self.deciding != Some(ordinal) {
+            return Err(
+                WorkerFailure::Unexpected("receipt for the active document decision").into(),
+            );
+        }
+        self.deciding = None;
+        Ok(())
+    }
 }
 
 pub(crate) async fn run(
@@ -278,19 +315,38 @@ fn stale_binding(operation: &WireOperation, current: Option<Epoch>) -> Option<Fa
             table: WireTableRef::Window(table) | WireTableRef::Stored(table),
             ..
         } => stale(*table, Failure::StaleTable),
-        WireOperation::DescribeInputs(WireInputs(bindings)) => {
-            bindings.iter().find_map(|binding| match binding {
-                WireInput::Table { frame, .. } => stale(*frame, Failure::StaleFrame),
-                WireInput::List { column, .. } => stale(*column, Failure::StaleColumn),
-                WireInput::Value { .. } => None,
-            })
+        WireOperation::Document(document) => {
+            let source = match document.mode {
+                WireDocumentMode::Plan { source } => stale(source, Failure::StaleFrame),
+                WireDocumentMode::Counted { source } | WireDocumentMode::Preview { source, .. } => {
+                    stale(source, Failure::StaleRows)
+                }
+            };
+            source.or_else(|| stale_inputs(&document.inputs, current))
         }
+        WireOperation::DescribeInputs(inputs) => stale_inputs(inputs, current),
         _ => None,
     }
 }
 
+fn stale_inputs(WireInputs(bindings): &WireInputs, current: Option<Epoch>) -> Option<Failure> {
+    bindings.iter().find_map(|binding| match binding {
+        WireInput::Table { frame, .. } if Some(frame.epoch()) != current => {
+            Some(Failure::StaleFrame)
+        }
+        WireInput::List { column, .. } if Some(column.epoch()) != current => {
+            Some(Failure::StaleColumn)
+        }
+        _ => None,
+    })
+}
+
 fn required_capability(operation: &WireOperation) -> Option<(Capability, WorkerFailure)> {
     match operation {
+        WireOperation::Document(_) => {
+            Some((Capability::Documents, WorkerFailure::DocumentsUnavailable))
+        }
+
         WireOperation::Scan { .. }
         | WireOperation::Schema { .. }
         | WireOperation::Columns { .. }
@@ -448,7 +504,11 @@ impl Session {
     ) -> Option<Retirement> {
         let epoch = self.ready.epoch;
         let id = RequestId::new(self.next_request);
-        let OperationDemand { wire, pins } = operation;
+        let OperationDemand {
+            wire,
+            pins,
+            document,
+        } = operation;
         let prepared = (|| {
             let id = id.ok_or(WorkerFailure::IdentityExhausted)?;
             let scope = ReplyScope { epoch, id };
@@ -484,6 +544,7 @@ impl Session {
                 phase: WritePhase::Opening,
                 observed: None,
                 _pins: pins,
+                document: document.map(DocumentCall::new),
             },
         );
         self.start_write(WriteRole::Opening(scope), outgoing);
@@ -525,6 +586,9 @@ impl Session {
             return Some(self.generation_retirement(WorkerFailure::ReleaseDeadline.into()));
         }
 
+        if let Some((scope, failure)) = self.handoff_documents() {
+            return self.fail_call(scope, failure, frames);
+        }
         while let Some(scope) = self
             .calls
             .iter()
@@ -568,7 +632,107 @@ impl Session {
                     signal,
                 },
             );
+            return None;
         }
+        self.schedule_decision(frames)
+    }
+
+    fn handoff_documents(&mut self) -> Option<(ReplyScope, Failure)> {
+        for (&scope, call) in &mut self.calls {
+            let Some(document) = &mut call.document else {
+                continue;
+            };
+            // An unclaimed opening stays owned until its writer reports it.
+            if call.phase != WritePhase::Open || call.observed.is_some() {
+                continue;
+            }
+            if document.receipt_cleared()
+                && let Some(walk) = document.walk.take()
+            {
+                if document.awaiting.replace(walk.ordinal).is_some() {
+                    return Some((
+                        scope,
+                        WorkerFailure::Unexpected("one active document turn").into(),
+                    ));
+                }
+                if document.port.walks.try_send(walk).is_err() {
+                    return Some((scope, Failure::Cancelled));
+                }
+            }
+            if document.decision.is_none() {
+                match document.port.decisions.try_recv() {
+                    Ok(decision) => document.decision = Some(decision),
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                        return Some((scope, Failure::Cancelled));
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Empty) => {}
+                }
+            }
+        }
+        None
+    }
+
+    fn schedule_decision(&mut self, frames: &FrameLeases) -> Option<Retirement> {
+        let scope = self
+            .calls
+            .iter()
+            .filter(|(_, call)| {
+                call.document
+                    .as_ref()
+                    .is_some_and(|doc| doc.decision.is_some())
+            })
+            .map(|(&scope, _)| scope)
+            .min_by_key(|scope| scope.id.get())?;
+        let call = self.calls.get_mut(&scope).expect("the document parent");
+        let doc = call.document.as_mut().expect("the document conversation");
+        let action = doc.decision.take().expect("the pending document action");
+        if action.scope != scope || doc.awaiting.take() != Some(action.ordinal) {
+            let fault = WorkerFailure::Unexpected("decision for the active document turn").into();
+            return self.fail_call(scope, fault, frames);
+        }
+        let continuation = match action.into_continuation() {
+            Ok(continuation) => continuation,
+            Err(failure) => return self.fail_call(scope, failure, frames),
+        };
+        let claimed = match call.request.prepare_decision(&continuation) {
+            Ok(claimed) => claimed,
+            Err(failure) => return self.fail_call(scope, failure.into(), frames),
+        };
+        let ordinal = continuation.ordinal;
+        doc.deciding = Some(ordinal);
+        let state = Arc::clone(&call.owner.state);
+        self.start_write(
+            WriteRole::Decide(scope, ordinal),
+            Outgoing::DocumentDecision {
+                scope,
+                continuation: Box::new(continuation),
+                state,
+                claimed,
+            },
+        );
+        None
+    }
+
+    fn observe_walk(
+        &mut self,
+        scope: ReplyScope,
+        turn: WireWalkTurn,
+        frames: &FrameLeases,
+    ) -> Option<Retirement> {
+        let observed = match ObservedWalk::decode(scope, turn) {
+            Ok(observed) => observed,
+            Err(fault) => return self.fail_call(scope, fault.into(), frames),
+        };
+        let doc = self
+            .calls
+            .get_mut(&scope)
+            .and_then(|call| call.document.as_mut())
+            .expect("the reader verified the document parent");
+        if doc.walk.is_some() {
+            let failure = WorkerFailure::Unexpected("one pending document walk");
+            return self.fail_call(scope, failure.into(), frames);
+        }
+        doc.walk = Some(observed);
         None
     }
 
@@ -647,6 +811,15 @@ impl Session {
                 epoch: *epoch,
                 id: *id,
             }),
+        };
+        let incoming = match incoming {
+            Incoming::Control(control) if matches!(control.body(), ControlBody::Walk(_)) => {
+                let ControlBody::Walk(turn) = control.into_body() else {
+                    unreachable!("a checked Walk control");
+                };
+                return self.observe_walk(scope.expect("a checked Walk scope"), turn, frames);
+            }
+            incoming => incoming,
         };
         let Some((scope, call)) =
             scope.and_then(|scope| self.calls.get_mut(&scope).map(|call| (scope, call)))
@@ -742,7 +915,10 @@ impl Session {
     fn written(&mut self, result: Receipt, frames: &FrameLeases) -> Option<Retirement> {
         let role = self.write.take().expect("an outstanding worker write").role;
         let scope = match role {
-            WriteRole::Opening(scope) | WriteRole::Stop(scope) | WriteRole::Settle(scope) => scope,
+            WriteRole::Opening(scope)
+            | WriteRole::Stop(scope)
+            | WriteRole::Settle(scope)
+            | WriteRole::Decide(scope, _) => scope,
             WriteRole::Release(_) => {
                 return result
                     .and_then(|receipt| {
@@ -784,6 +960,17 @@ impl Session {
                     Err(failure) => Err(failure),
                 }
             }
+            (WriteRole::Decide(_, ordinal), Ok(receipt)) => receipt
+                .require(
+                    WriteReceipt::Decide(scope, ordinal),
+                    "sent document decision",
+                )
+                .and_then(|()| {
+                    call.document
+                        .as_mut()
+                        .expect("the document receipt owner")
+                        .acknowledge(ordinal)
+                }),
             (WriteRole::Opening(_), Err(failure)) => {
                 if let Failure::Backend(cause) = &failure
                     && matches!(cause.as_ref(), WorkerFailure::Io(..))
@@ -887,7 +1074,12 @@ impl CallRecord {
     }
 
     fn ready_to_finish(&self) -> bool {
-        self.observed.is_some() && matches!(self.phase, WritePhase::Open | WritePhase::Stopped)
+        self.observed.is_some()
+            && matches!(self.phase, WritePhase::Open | WritePhase::Stopped)
+            && self
+                .document
+                .as_ref()
+                .is_none_or(DocumentCall::receipt_cleared)
     }
 
     fn next_signal(&self) -> Option<WorkingRowsSignal> {
@@ -919,6 +1111,7 @@ enum WriteRole {
     Opening(ReplyScope),
     Stop(ReplyScope),
     Settle(ReplyScope),
+    Decide(ReplyScope, u64),
     Release(Instant),
 }
 
@@ -1146,6 +1339,19 @@ mod tests {
     use std::future::ready;
 
     use super::*;
+
+    #[test]
+    fn an_earlier_decide_receipt_cannot_unlock_the_pending_document_result() {
+        let (walks, _walk) = std::sync::mpsc::sync_channel(1);
+        let (_decision, decisions) = std::sync::mpsc::sync_channel(1);
+        let mut document = DocumentCall::new(DocumentPort { walks, decisions });
+        document.deciding = Some(2);
+        assert!(!document.receipt_cleared());
+        assert!(document.acknowledge(1).is_err());
+        assert!(!document.receipt_cleared());
+        document.acknowledge(2).unwrap();
+        assert!(document.receipt_cleared());
+    }
 
     #[test]
     fn retirement_snapshot_discards_only_the_observed_queued_calls() {

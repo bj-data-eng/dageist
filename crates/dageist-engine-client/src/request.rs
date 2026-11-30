@@ -7,12 +7,13 @@ use std::time::{Duration, Instant};
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{StreamId, WireOperation};
 use dageist_engine_contract::{
-    Block, ColumnDescription, ConnectedColumn, EngineError, Frame, InputDescription, InputError,
-    OperationResult, ParquetTable, Preview, RequestContext, Scalar, Schema, Table, TableMetadata,
-    WorkingRows,
+    Block, ColumnDescription, ConnectedColumn, DocumentExecution, EngineError, Frame,
+    InputDescription, InputError, OperationResult, ParquetTable, Preview, RequestContext, Scalar,
+    Schema, Table, TableMetadata, WorkingRows,
 };
 use tokio::sync::{Notify, OwnedSemaphorePermit};
 
+use crate::document::DocumentPort;
 use crate::failure::{Failure, WorkerFailure};
 use crate::questions::Answer;
 use crate::{EngineClient, WorkerReadiness};
@@ -36,6 +37,19 @@ impl Demand {
         Self::Operation(OperationDemand {
             wire: Box::new(wire),
             pins,
+            document: None,
+        })
+    }
+
+    pub(crate) fn document(
+        wire: WireOperation,
+        pins: Vec<InputPin>,
+        document: DocumentPort,
+    ) -> Self {
+        Self::Operation(OperationDemand {
+            wire: Box::new(wire),
+            pins,
+            document: Some(document),
         })
     }
 }
@@ -43,6 +57,7 @@ impl Demand {
 pub(crate) struct OperationDemand {
     pub(crate) wire: Box<WireOperation>,
     pub(crate) pins: Vec<InputPin>,
+    pub(crate) document: Option<DocumentPort>,
 }
 
 /// A neutral handle kept alive by its queued or admitted call.
@@ -61,6 +76,7 @@ pub(crate) enum Response {
     Schema(OperationResult<Schema>),
     Columns(OperationResult<Vec<ColumnDescription>>),
     WorkingRows(OperationResult<Option<WorkingRows>>),
+    Document(OperationResult<Option<DocumentExecution>>),
     Preview(OperationResult<Preview>),
     ReadColumn(Result<ConnectedColumn, QueryError<InputError>>),
     ReadParameter(Result<Scalar, QueryError<InputError>>),
@@ -112,7 +128,7 @@ impl CallState {
         assert!(self.activity.set(Arc::clone(activity)).is_ok());
     }
 
-    fn wake_actor(&self) {
+    pub(crate) fn wake_actor(&self) {
         if let Some(activity) = self.activity.get() {
             activity.notify_one();
         }
@@ -215,11 +231,11 @@ impl CallState {
         u64::try_from(remaining.as_millis()).unwrap_or(u64::MAX)
     }
 
-    fn wait_interval(&self) -> Duration {
+    pub(crate) fn wait_interval(&self) -> Duration {
         CONTEXT_POLL.min(self.deadline.saturating_duration_since(Instant::now()))
     }
 
-    fn check_caller(&self, context: &RequestContext) -> Result<(), Failure> {
+    pub(crate) fn check_caller(&self, context: &RequestContext) -> Result<(), Failure> {
         if context.is_cancelled() {
             self.stop(CANCELLED);
         }
@@ -272,21 +288,7 @@ fn call_impl(
     if state.stopped_before_write() {
         return no_work(&state, context);
     }
-    let (reply, response) = mpsc::sync_channel(1);
-    client
-        .commands
-        .try_send(Command {
-            demand,
-            state: Arc::clone(&state),
-            reply,
-            _permit: permit,
-        })
-        .map_err(|error| match error {
-            tokio::sync::mpsc::error::TrySendError::Closed(_) => WorkerFailure::Shutdown,
-            tokio::sync::mpsc::error::TrySendError::Full(_) => {
-                WorkerFailure::Unexpected("available worker request queue slot")
-            }
-        })?;
+    let response = enqueue(client, &state, demand, permit)?;
     loop {
         state.observe_caller(context, stop)?;
         if state.stopped_before_write() {
@@ -303,12 +305,36 @@ fn call_impl(
     }
 }
 
+pub(crate) fn enqueue(
+    client: &EngineClient,
+    state: &Arc<CallState>,
+    demand: Demand,
+    permit: OwnedSemaphorePermit,
+) -> Result<mpsc::Receiver<Result<Response, Failure>>, Failure> {
+    let (reply, response) = mpsc::sync_channel(1);
+    client
+        .commands
+        .try_send(Command {
+            demand,
+            state: Arc::clone(state),
+            reply,
+            _permit: permit,
+        })
+        .map_err(|error| match error {
+            tokio::sync::mpsc::error::TrySendError::Closed(_) => WorkerFailure::Shutdown,
+            tokio::sync::mpsc::error::TrySendError::Full(_) => {
+                WorkerFailure::Unexpected("available worker request queue slot")
+            }
+        })?;
+    Ok(response)
+}
+
 fn no_work(state: &CallState, context: &RequestContext) -> Result<Response, EngineError> {
     state.check_caller(context)?;
     Ok(Response::WorkingRows(Ok(None)))
 }
 
-fn acquire(
+pub(crate) fn acquire(
     client: &EngineClient,
     context: &RequestContext,
     state: &CallState,

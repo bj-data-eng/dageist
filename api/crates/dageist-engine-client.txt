@@ -19,6 +19,7 @@ pub dageist_engine_client::WorkerFailure::Correlated
 pub dageist_engine_client::WorkerFailure::Correlated::cause: alloc::sync::Arc<dageist_engine_client::WorkerFailure>
 pub dageist_engine_client::WorkerFailure::Correlated::epoch: dageist_engine_contract::wire::identifiers::Epoch
 pub dageist_engine_client::WorkerFailure::Correlated::request: core::option::Option<dageist_engine_contract::wire::identifiers::RequestId>
+pub dageist_engine_client::WorkerFailure::DocumentsUnavailable
 pub dageist_engine_client::WorkerFailure::Encode(dageist_engine_contract::wire::transfers::TransferError)
 pub dageist_engine_client::WorkerFailure::Exited
 pub dageist_engine_client::WorkerFailure::Exited::status: core::option::Option<std::process::ExitStatus>
@@ -64,6 +65,8 @@ impl dageist_engine_client::EngineClient
 pub fn dageist_engine_client::EngineClient::describe_inputs(&self, request: &dageist_engine_contract::request::RequestContext, inputs: &dageist_engine_contract::inputs::Inputs) -> core::result::Result<alloc::vec::Vec<dageist_engine_contract::inputs::InputDescription>, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::inputs::InputError>>
 pub fn dageist_engine_client::EngineClient::read_column(&self, request: &dageist_engine_contract::request::RequestContext, frame: &dageist_engine_contract::handles::Frame, column: &str) -> core::result::Result<dageist_engine_contract::handles::ConnectedColumn, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::inputs::InputError>>
 pub fn dageist_engine_client::EngineClient::read_parameter(&self, request: &dageist_engine_contract::request::RequestContext, dtype: &str, text: &str) -> core::result::Result<dageist_engine_contract::scalar::Scalar, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::inputs::InputError>>
+impl dageist_engine_client::EngineClient
+pub fn dageist_engine_client::EngineClient::execute_document<'doc>(&self, request: &dageist_engine_contract::request::RequestContext, inputs: &dageist_engine_contract::inputs::Inputs, mode: dageist_engine_contract::execution::DocumentMode<'_>, steps: &[dageist_engine_contract::location::StepId], gate: &mut dyn dageist_engine_contract::execution::DocumentGate<'doc>) -> dageist_engine_contract::engine::OperationResult<core::option::Option<dageist_engine_contract::execution::DocumentExecution>>
 impl dageist_engine_client::EngineClient
 pub fn dageist_engine_client::EngineClient::new(launch: dageist_engine_client::WorkerLaunch) -> core::result::Result<Self, dageist_engine_contract::error::EngineError>
 pub fn dageist_engine_client::EngineClient::readiness(&self, context: &dageist_engine_contract::request::RequestContext) -> core::result::Result<dageist_engine_client::WorkerReadiness, dageist_engine_contract::error::EngineError>
