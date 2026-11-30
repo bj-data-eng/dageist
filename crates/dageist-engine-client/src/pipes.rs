@@ -35,6 +35,7 @@ const TIME_ZONE_ENV: &str = "POLARS_IGNORE_TIMEZONE_PARSE_ERROR";
 pub(crate) struct Pipes {
     child: Child,
     stdout: mpsc::Receiver<Result<Incoming, WorkerFailure>>,
+    stdout_eof: Option<tokio::time::Instant>,
     expected_replies: ReplyExpectations,
     stdin: mpsc::Sender<Write>,
     stderr_tail: Arc<Mutex<VecDeque<u8>>>,
@@ -361,6 +362,7 @@ impl Pipes {
         Ok(Self {
             child,
             stdout: read,
+            stdout_eof: None,
             stdin: write,
             reader: tokio::spawn(read_replies(stdout, controls, expected_replies.clone())),
             expected_replies,
@@ -384,25 +386,30 @@ impl Pipes {
     }
 
     pub(crate) async fn receive(&mut self) -> Result<Incoming, WorkerFailure> {
-        match self.stdout.recv().await {
-            Some(frame) => frame,
+        let deadline = match self.stdout_eof {
+            Some(deadline) => deadline,
             None => {
-                let deadline = tokio::time::Instant::now() + EXIT_DIAGNOSTIC_BUDGET;
-                let status = match tokio::time::timeout_at(deadline, self.child.wait()).await {
-                    Ok(status) => Some(status.map_err(WorkerFailure::Cleanup)?),
-                    Err(_) => None,
-                };
-                if status.is_some() {
-                    finish_diagnostics(&mut self.stderr, deadline).await;
+                if let Some(frame) = self.stdout.recv().await {
+                    return frame;
                 }
-                let stderr = self
-                    .stderr_tail
-                    .lock()
-                    .map(|tail| tail.iter().copied().collect())
-                    .unwrap_or_default();
-                Err(WorkerFailure::Exited { status, stderr })
+                let deadline = tokio::time::Instant::now() + EXIT_DIAGNOSTIC_BUDGET;
+                // A different actor event may stop polling this future while
+                // the worker's exit status or stderr is still arriving.
+                self.stdout_eof = Some(deadline);
+                deadline
             }
-        }
+        };
+        let status = match tokio::time::timeout_at(deadline, self.child.wait()).await {
+            Ok(status) => Some(status.map_err(WorkerFailure::Cleanup)?),
+            Err(_) => None,
+        };
+        finish_diagnostics(&mut self.stderr, deadline).await;
+        let stderr = self
+            .stderr_tail
+            .lock()
+            .map(|tail| tail.iter().copied().collect())
+            .unwrap_or_default();
+        Err(WorkerFailure::Exited { status, stderr })
     }
 
     pub(crate) async fn close(mut self, graceful: bool) -> Result<(), WorkerFailure> {
@@ -418,11 +425,10 @@ impl Pipes {
         };
         self.reader.abort();
         let _ = self.reader.await;
-        finish_diagnostics(
-            &mut self.stderr,
-            tokio::time::Instant::now() + EXIT_DIAGNOSTIC_BUDGET,
-        )
-        .await;
+        let deadline = self
+            .stdout_eof
+            .unwrap_or_else(|| tokio::time::Instant::now() + EXIT_DIAGNOSTIC_BUDGET);
+        finish_diagnostics(&mut self.stderr, deadline).await;
         reaped.map_err(WorkerFailure::Cleanup)
     }
 }

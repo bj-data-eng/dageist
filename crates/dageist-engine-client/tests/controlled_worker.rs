@@ -72,6 +72,9 @@ fn main() {
         Some(flag) if flag == "--early-wrong-answer" => {
             blocked_request_validates_exact_early_answer()
         }
+        Some(flag) if flag == "--early-duplicate-column-grant" => {
+            blocked_request_checks_handle_grant_order_before_write_receipt()
+        }
         None => {
             healthy_requests();
             inherited_environment_controls();
@@ -91,6 +94,7 @@ fn main() {
             interrupted_streamed_reply();
             blocked_request_checks_early_response_scope();
             blocked_request_validates_exact_early_answer();
+            blocked_request_checks_handle_grant_order_before_write_receipt();
             frame_operations_and_last_clone_release();
             frame_capability_is_required();
             foreign_frame_never_starts_worker();
@@ -690,6 +694,41 @@ fn blocked_request_validates_exact_early_answer() {
     assert!(epoch_marker(&fixture.0, "response-before-drain", initial.epoch).exists());
     assert!(!epoch_marker(&fixture.0, "received-transfer", initial.epoch).exists());
     check_replacement(&fixture, &client, initial.epoch);
+}
+
+fn blocked_request_checks_handle_grant_order_before_write_receipt() {
+    let fixture = Fixture::new();
+    let client = fixture.client(
+        "frame-early-duplicate-column-grant",
+        TimeZonePolicy::Validate,
+    );
+    let initial = ready(&client);
+    let frame = scan_fixture(&client);
+    let column = large_text();
+    let request = context(Duration::from_secs(5));
+
+    let error = question_failure(client.read_column(&request, &frame, &column));
+    let expired = error.is_deadline_exceeded();
+    if expired {
+        assert!(
+            epoch_marker(&fixture.0, "duplicate-column-grant-flushed", initial.epoch).exists(),
+            "the worker must flush its reply while the request body is held"
+        );
+    }
+    assert!(
+        !expired,
+        "the duplicate grant must be rejected while the request writer is blocked"
+    );
+    let failure = worker_failure(&error);
+    assert_eq!(
+        failure.correlation(),
+        Some((initial.epoch, RequestId::new(2)))
+    );
+    assert!(matches!(
+        failure.underlying(),
+        WorkerFailure::Unexpected("new connected column handle token")
+    ));
+    wait_for_worker_exit(&fixture, initial.epoch);
 }
 
 fn large_text() -> String {
@@ -2180,6 +2219,25 @@ fn serve_frame_fixture(
                 drop(records);
                 fs::write(epoch_marker(root, "release-observed", epoch), []).unwrap();
             }
+            ControlBody::Transfer(metadata) if scenario == "frame-early-duplicate-column-grant" => {
+                let id = request_id.expect("correlated column request");
+                assert_eq!(id.get(), 2);
+                assert_eq!(next_token, 2, "the preceding scan must issue token 1");
+                observe_started_request_chunk(input, metadata);
+                let handle = WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::ConnectedColumn);
+                let reply = WireReply::ReadColumn(WireResult::Value(WireConnectedColumn {
+                    handle,
+                    dtype: WireDtype::from_model(&Dtype::UInt16).unwrap(),
+                }));
+                send_control(output, epoch, Some(id), ControlBody::Reply(reply));
+                fs::write(
+                    epoch_marker(root, "duplicate-column-grant-flushed", epoch),
+                    [],
+                )
+                .unwrap();
+                wait_for_path(&epoch_marker(root, "release", epoch));
+                return;
+            }
             ControlBody::Request(request) => {
                 let id = request_id.expect("correlated frame request");
                 if scenario == "frame-stop-local" {
@@ -2903,6 +2961,13 @@ fn respond_before_draining_request(
     metadata: ControlStream,
     response: ControlBody,
 ) {
+    observe_started_request_chunk(input, metadata);
+    fs::write(epoch_marker(root, "response-before-drain", epoch), []).unwrap();
+    send_control(output, epoch, Some(request), response);
+    wait_for_path(&epoch_marker(root, "release", epoch));
+}
+
+fn observe_started_request_chunk(input: &mut impl Read, metadata: ControlStream) {
     assert!(metadata.remaining_ms.is_some_and(|ms| ms > 0));
     assert!(metadata.length > FrameKind::Control.payload_limit() as u64);
     // The writer has begun a large chunk. Leave its body and all subsequent chunks unread
@@ -2917,9 +2982,6 @@ fn respond_before_draining_request(
     input
         .read_exact(&mut [0])
         .expect("request chunk body has begun");
-    fs::write(epoch_marker(root, "response-before-drain", epoch), []).unwrap();
-    send_control(output, epoch, Some(request), response);
-    wait_for_path(&epoch_marker(root, "release", epoch));
 }
 
 fn write_transferred_reply(

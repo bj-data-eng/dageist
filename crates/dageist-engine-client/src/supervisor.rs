@@ -67,6 +67,7 @@ struct CallRecord {
     owner: CallOwner,
     request: Arc<PreparedRequest>,
     reservation: ReplyReservation,
+    observed: Option<Response>,
     _pins: Vec<InputPin>,
 }
 
@@ -424,12 +425,13 @@ impl Session {
                 owner,
                 request,
                 reservation,
+                observed: None,
                 _pins: pins,
             },
         );
         let call = self
             .calls
-            .get(&scope)
+            .get_mut(&scope)
             .expect("the admitted call is present");
         let (outcome, retirement) = execute_call(
             &mut self.pipes,
@@ -454,18 +456,19 @@ impl Session {
 
 async fn execute_call(
     pipes: &mut Pipes,
-    call: &CallRecord,
+    call: &mut CallRecord,
     stop: &mut watch::Receiver<bool>,
     frames: &Arc<FrameLeases>,
     last_frame_token: &mut u64,
 ) -> (Result<Response, Failure>, Option<Failure>) {
     let ReplyScope { epoch, id } = call.request.scope();
-    let state = &call.owner.state;
+    let state = Arc::clone(&call.owner.state);
     let result = tokio::select! {
         biased;
         () = stopped(stop) => {
             let failure = Failure::from(WorkerFailure::Shutdown)
                 .correlated(epoch, state.may_have_written().then_some(id));
+            frames.retire(epoch);
             return (Err(failure), None);
         }
 
@@ -477,7 +480,8 @@ async fn execute_call(
         return (Err(failure), retirement);
     }
     match result {
-        Ok((answer, retires_worker)) => {
+        Ok(retires_worker) => {
+            let answer = call.observed.take().expect("the checked reply is present");
             (Ok(answer), retires_worker.then(|| retired(epoch, Some(id))))
         }
         Err(failure) => {
@@ -493,66 +497,181 @@ async fn execute_call(
     }
 }
 
+// The reader publishes in wire order. A reply becomes the record's observation
+// before a writer receipt can make it available to the caller.
 async fn exchange(
     pipes: &mut Pipes,
-    call: &CallRecord,
+    call: &mut CallRecord,
     frames: &Arc<FrameLeases>,
     last_frame_token: &mut u64,
-) -> Result<(Response, bool), Failure> {
+) -> Result<bool, Failure> {
     let request = &call.request;
     let state = &call.owner.state;
     let scope = request.scope();
-    let epoch = scope.epoch;
-    if matches!(request.operation(), WireOperation::WorkingRows { .. }) {
-        return exchange_working_rows(pipes, call, frames, last_frame_token).await;
-    }
-    let expected = &call.reservation;
-    let writing = pipes.writer().send(Outgoing::Operation {
+    let working_rows = matches!(request.operation(), WireOperation::WorkingRows { .. });
+    let writer = pipes.writer();
+    let opening = writer.clone().send(Outgoing::Operation {
         request: Arc::clone(request),
         state: Arc::clone(state),
     });
-    let receiving = pipes.receive();
-    tokio::pin!(writing, receiving);
-    let control = tokio::select! {
-        biased;
-        response = &mut receiving => {
-            let control = response?;
-            validate_request_reply(&control, request, state)?;
-            writing.await?.require(WriteReceipt::Open(scope), "sent worker operation")?;
-            control
+    let stopping = write_working_rows_signal(writer.clone(), scope, state, WorkingRowsSignal::Stop);
+    let settling = write_working_rows_signal(writer, scope, state, WorkingRowsSignal::Settle);
+    tokio::pin!(opening, stopping, settling);
+    let mut phase = WritePhase::Opening;
+    let mut grace: Option<TerminalGrace> = None;
+
+    loop {
+        let observed = call.observed.is_some();
+        if observed && matches!(phase, WritePhase::Open | WritePhase::Stopped) {
+            if !working_rows {
+                return Ok(false);
+            }
+            phase = WritePhase::Settling;
         }
-        result = &mut writing => {
-            match result {
-                Ok(WriteReceipt::Stopped(stopped)) if stopped == scope => {
-                    return Ok((Response::WorkingRows(Ok(None)), false));
+        let grace_deadline = grace.as_ref().map(|grace| grace.deadline);
+        tokio::select! {
+            biased;
+            result = &mut settling, if phase == WritePhase::Settling => {
+                result?;
+                return Ok(false);
+            }
+            // An ordinary response already on the record retains the preceding
+            // write gate. While settling, an extra worker message is invalid.
+            incoming = pipes.receive(), if !observed || phase == WritePhase::Settling => {
+                if phase == WritePhase::Settling {
+                    return Err(match incoming {
+                        Ok(_) => WorkerFailure::Unexpected("no reply to working rows settlement"),
+                        Err(error) => error,
+                    }.into());
                 }
-                Ok(sent) => sent.require(WriteReceipt::Open(scope), "sent worker operation")?,
-                Err(failure) => {
-                    if let Some((expected, received)) = expected.unfinished_block()
-                        && let Failure::Backend(cause) = &failure
-                        && matches!(cause.as_ref(), WorkerFailure::Io(..))
-                    {
-                        return Err(WorkerFailure::BlockIncomplete {
-                            expected,
-                            received,
-                            cause: Some(Arc::clone(cause)),
-                        }.into());
+                if working_rows {
+                    state.close_stop();
+                }
+                let outcome = incoming.map_err(Failure::from).and_then(|incoming| {
+                    decode_call_reply(incoming, request, state, frames, last_frame_token)
+                });
+                if let Some(grace) = grace.take() {
+                    match (grace.kind, outcome) {
+                        (GraceKind::StreamedOpen, Err(Failure::Deadline)) => {
+                            return Err(Failure::Deadline);
+                        }
+                        (GraceKind::WorkingRowsStop, Ok((answer, true))) => {
+                            call.observed = Some(answer);
+                            return Ok(true);
+                        }
+                        (_, Ok((answer, _))) => {
+                            // Retire the epoch before releasing any observed grant.
+                            call.observed = Some(answer);
+                            return Err(grace.failure);
+                        }
+                        _ => return Err(grace.failure),
                     }
-                    if state.sent_stream().is_some()
-                        && matches!(&failure, Failure::Backend(cause) if matches!(cause.as_ref(), WorkerFailure::Io(..)))
-                        && let Ok(Ok(control)) = tokio::time::timeout(TERMINAL_REPLY_GRACE, &mut receiving).await
-                    {
-                        check_response_role(&control, state)?;
-                    }
-                    return Err(failure);
+                }
+                let (answer, retires) = outcome?;
+                call.observed = Some(answer);
+                if retires {
+                    return Ok(true);
                 }
             }
-            let control = receiving.await?;
-            validate_request_reply(&control, request, state)?;
-            control
+            result = &mut opening, if phase == WritePhase::Opening && grace.is_none() => {
+                match result {
+                    Ok(WriteReceipt::Stopped(stopped))
+                        if stopped == scope && working_rows && !observed =>
+                    {
+                        call.observed = Some(Response::WorkingRows(Ok(None)));
+                        return Ok(false);
+                    }
+                    Ok(receipt) => {
+                        receipt.require(WriteReceipt::Open(scope), "sent worker operation")?;
+                        phase = WritePhase::Open;
+                    }
+                    Err(failure) => {
+                        if let Failure::Backend(cause) = &failure
+                            && matches!(cause.as_ref(), WorkerFailure::Io(..))
+                        {
+                            if let Some((expected, received)) = call.reservation.unfinished_block() {
+                                return Err(WorkerFailure::BlockIncomplete {
+                                    expected,
+                                    received,
+                                    cause: Some(Arc::clone(cause)),
+                                }.into());
+                            }
+                            if !observed && state.sent_stream().is_some() {
+                                grace = Some(TerminalGrace::new(GraceKind::StreamedOpen, failure));
+                                continue;
+                            }
+                        }
+                        return Err(failure);
+                    }
+                }
+            }
+            result = &mut stopping, if phase == WritePhase::Stopping && grace.is_none() => {
+                match result {
+                    Ok(()) => phase = WritePhase::Stopped,
+                    Err(failure) if !observed => {
+                        grace = Some(TerminalGrace::new(GraceKind::WorkingRowsStop, failure));
+                    }
+                    Err(failure) => return Err(failure),
+                }
+            }
+            () = state.wait_for_stop(), if working_rows && phase == WritePhase::Open => {
+                phase = WritePhase::Stopping;
+            }
+            () = wait_for_grace(grace_deadline) => {
+                return Err(grace.expect("an expired grace is present").failure);
+            }
         }
-    };
-    let control = match control {
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WritePhase {
+    Opening,
+    Open,
+    Stopping,
+    Stopped,
+    Settling,
+}
+
+enum GraceKind {
+    StreamedOpen,
+    WorkingRowsStop,
+}
+
+struct TerminalGrace {
+    kind: GraceKind,
+    deadline: Instant,
+    failure: Failure,
+}
+
+impl TerminalGrace {
+    fn new(kind: GraceKind, failure: Failure) -> Self {
+        // execute_call also continues to poll the original request deadline.
+        Self {
+            kind,
+            deadline: Instant::now() + TERMINAL_REPLY_GRACE,
+            failure,
+        }
+    }
+}
+
+async fn wait_for_grace(deadline: Option<Instant>) {
+    if let Some(deadline) = deadline {
+        tokio::time::sleep_until(deadline).await;
+    } else {
+        pending().await
+    }
+}
+
+fn decode_call_reply(
+    incoming: Incoming,
+    request: &PreparedRequest,
+    state: &CallState,
+    frames: &Arc<FrameLeases>,
+    last_frame_token: &mut u64,
+) -> Result<(Response, bool), Failure> {
+    validate_request_reply(&incoming, request, state)?;
+    let control = match incoming {
         Incoming::Control(control) => control,
         Incoming::Block { block, .. } => {
             return Ok((Response::Block(Ok(block.into_model())), false));
@@ -570,116 +689,8 @@ async fn exchange(
             Ok((Response::Question(Box::new(answer)), retire))
         }
         reply => frames
-            .decode_reply(reply, epoch, last_frame_token)
+            .decode_reply(reply, request.scope().epoch, last_frame_token)
             .map_err(Into::into),
-    }
-}
-
-async fn exchange_working_rows(
-    pipes: &mut Pipes,
-    call: &CallRecord,
-    frames: &Arc<FrameLeases>,
-    last_frame_token: &mut u64,
-) -> Result<(Response, bool), Failure> {
-    let request = &call.request;
-    let state = &call.owner.state;
-    let scope = request.scope();
-    let writer = pipes.writer();
-    let outcome = {
-        let writing = writer.clone().send(Outgoing::Operation {
-            request: Arc::clone(request),
-            state: Arc::clone(state),
-        });
-        let reading = async {
-            let received = pipes.receive().await;
-            state.close_stop();
-            let received = received?;
-            validate_request_reply(&received, request, state)?;
-            let Incoming::Control(control) = received else {
-                return Err(WorkerFailure::Unexpected("worker working rows reply").into());
-            };
-            let ControlBody::Reply(reply) = control.into_body() else {
-                return Err(WorkerFailure::Unexpected("worker working rows reply").into());
-            };
-            frames
-                .decode_reply(reply, scope.epoch, last_frame_token)
-                .map_err(Into::into)
-        };
-        tokio::pin!(writing, reading);
-        tokio::select! {
-            biased;
-            result = &mut reading => {
-                let outcome = result?;
-                if outcome.1 {
-                    return Ok(outcome);
-                }
-                writing.await?.require(WriteReceipt::Open(scope), "sent worker operation")?;
-                outcome
-            }
-            written = &mut writing => match written? {
-                WriteReceipt::Stopped(stopped) if stopped == scope => {
-                    return Ok((Response::WorkingRows(Ok(None)), false));
-                }
-                opened => {
-                    opened.require(WriteReceipt::Open(scope), "sent worker operation")?;
-                    receive_working_rows_reply(reading, writer.clone(), scope, state).await?
-                }
-            }
-        }
-    };
-    if outcome.1 {
-        return Ok(outcome);
-    }
-
-    let settling = write_working_rows_signal(writer, scope, state, WorkingRowsSignal::Settle);
-    tokio::select! {
-        biased;
-        written = settling => written?,
-        result = pipes.receive() => return Err(match result {
-            Ok(_) => WorkerFailure::Unexpected("no reply to working rows settlement"),
-            Err(error) => error,
-        }.into()),
-    }
-    Ok(outcome)
-}
-
-async fn receive_working_rows_reply(
-    receiving: impl Future<Output = Result<(Response, bool), Failure>>,
-    writer: WorkerWriter,
-    scope: ReplyScope,
-    state: &Arc<CallState>,
-) -> Result<(Response, bool), Failure> {
-    tokio::pin!(receiving);
-    tokio::select! {
-        biased;
-        result = &mut receiving => result,
-        () = state.wait_for_stop() => {
-            let writing = write_working_rows_signal(writer, scope, state, WorkingRowsSignal::Stop);
-            tokio::pin!(writing);
-            tokio::select! {
-                biased;
-                result = &mut receiving => {
-                    let outcome = result?;
-                    if !outcome.1 {
-                        writing.await?;
-                    }
-                    Ok(outcome)
-                }
-                written = &mut writing => {
-                    match written {
-                        Ok(()) => receiving.await,
-                        Err(failure) => {
-                            if let Ok(Ok(outcome)) = tokio::time::timeout(TERMINAL_REPLY_GRACE, receiving).await
-                                && outcome.1
-                            {
-                                return Ok(outcome);
-                            }
-                            Err(failure)
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
