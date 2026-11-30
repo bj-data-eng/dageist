@@ -1042,6 +1042,7 @@ name = "dageist-engine-client"
 version = "0.1.0"
 dependencies = [
  "dageist-engine-contract",
+ "dageist-fuzz",
  "tokio",
 ]
 

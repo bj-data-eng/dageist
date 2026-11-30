@@ -51,6 +51,9 @@ use dageist_engine_contract::{
 
 use dageist_engine_contract::DocumentDtype;
 
+#[path = "controlled_worker/protocol_fuzz.rs"]
+mod protocol_fuzz;
+
 const CHILD: &str = "--dageist-controlled-child";
 const ENV_TEST: &str = "--dageist-controlled-env-test";
 const COMPATIBILITY: CompatibilityDigest = CompatibilityDigest::from_bytes([0x4c; 32]);
@@ -85,6 +88,7 @@ fn main() {
             worker(scenario.to_str().expect("ASCII scenario"), &root);
         }
         Some(flag) if flag == ENV_TEST => environment_controls(),
+        Some(flag) if flag == "--generated-protocol" => protocol_fuzz::run(),
         Some(flag) if flag == "--direct-document-children" => {
             a_live_document_borrows_one_child_credit_for_editor_questions()
         }
@@ -195,6 +199,7 @@ fn main() {
             terminal_incompatibilities();
             transient_bad_welcome();
             corrupt_output_retires_generation();
+            protocol_fuzz::run();
             replacement_failure_is_terminal();
             replacement_cancellation_retires_its_generation();
             silent_startup_is_bounded();
@@ -3970,6 +3975,10 @@ fn worker(scenario: &str, root: &Path) {
         if id.get() == 1 && (first || scenario == "exit-then-stall") {
             fs::write(epoch_marker(root, "request", epoch), []).unwrap();
             match scenario {
+                "generated-protocol" => {
+                    protocol_fuzz::respond(&mut output, root, epoch, id, text, reply);
+                    continue;
+                }
                 "stream-echo" => {
                     write_transferred_reply(&mut output, root, epoch, id, reply);
                     continue;
