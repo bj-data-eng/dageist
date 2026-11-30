@@ -80,8 +80,13 @@ enum ReplyOpening {
 struct OpenedReply {
     opening: ReplyOpening,
     sent_stream: Option<StreamId>,
-    document: Option<Arc<PreparedRequest>>,
+    document: Option<OpenedDocument>,
     hosted: Option<WireDocumentTurn>,
+}
+
+struct OpenedDocument {
+    request: Arc<PreparedRequest>,
+    state: Arc<CallState>,
 }
 
 struct ExpectedBlock {
@@ -220,7 +225,10 @@ impl ReplyExpectations {
                 expected.opening.take().map(|opening| OpenedReply {
                     opening,
                     sent_stream: expected.state.sent_stream(),
-                    document: expected.document.clone(),
+                    document: expected.document.as_ref().map(|request| OpenedDocument {
+                        request: Arc::clone(request),
+                        state: Arc::clone(&expected.state),
+                    }),
                     hosted: expected.hosted,
                 })
             })
@@ -312,9 +320,8 @@ pub(crate) struct PreparedRequest {
 
 struct DocumentRead {
     phase: DocumentReadPhase,
-    // Only a verified eligible ordinal can add an identity. Every completed
-    // Walk advances the existing phase before another transfer can begin.
-    walk_streams: HashSet<StreamId>,
+    // Inbound identities are bounded by the eligible Walks and one terminal.
+    streams: HashSet<StreamId>,
 }
 
 enum DocumentReadPhase {
@@ -355,7 +362,7 @@ impl PreparedRequest {
         let document = matches!(operation, WireOperation::Document(_)).then(|| {
             Mutex::new(DocumentRead {
                 phase: DocumentReadPhase::BeforeWalk,
-                walk_streams: HashSet::new(),
+                streams: HashSet::new(),
             })
         });
         let control = WireControl::new(
@@ -412,7 +419,7 @@ impl PreparedRequest {
     fn admit_walk_stream(&self, ordinal: u64, stream: StreamId) -> Result<(), WorkerFailure> {
         let mut document = self.document_read()?;
         self.expected_walk_id(&document.phase, ordinal)?;
-        if !document.walk_streams.insert(stream) {
+        if !document.streams.insert(stream) {
             return Err(WorkerFailure::Unexpected("distinct document walk stream"));
         }
         Ok(())
@@ -452,6 +459,17 @@ impl PreparedRequest {
         Ok(claimed)
     }
 
+    fn admit_document_terminal_stream(&self, stream: StreamId) -> Result<(), WorkerFailure> {
+        let mut document = self.document_read()?;
+        terminal_decision(&document.phase)?;
+        if !document.streams.insert(stream) {
+            return Err(WorkerFailure::Unexpected(
+                "distinct document terminal stream",
+            ));
+        }
+        Ok(())
+    }
+
     fn expect_document_terminal(&self, body: &ControlBody) -> Result<(), WorkerFailure> {
         if let ControlBody::Reply(WireReply::Document(WireResult::Engine(error))) = body {
             let error = error.clone().into_model();
@@ -461,19 +479,7 @@ impl PreparedRequest {
         }
 
         let document = self.document_read()?;
-        let decision = match &document.phase {
-            DocumentReadPhase::BeforeWalk => None,
-            DocumentReadPhase::Deciding {
-                ordinal,
-                decision,
-                claimed,
-            } if claimed.load(Ordering::Acquire) => Some((*ordinal, *decision)),
-            _ => {
-                return Err(WorkerFailure::Unexpected(
-                    "terminal after the document decision claim",
-                ));
-            }
-        };
+        let decision = terminal_decision(&document.phase)?;
         if let ControlBody::Reply(WireReply::Document(WireResult::Value(report))) = body {
             let WireOperation::Document(document) = self.operation() else {
                 return Err(WorkerFailure::Unexpected("document parent"));
@@ -506,6 +512,22 @@ impl PreparedRequest {
 
     pub(crate) fn parent(&self) -> Option<WireDocumentTurn> {
         self.request().parent_document
+    }
+}
+
+fn terminal_decision(
+    phase: &DocumentReadPhase,
+) -> Result<Option<(u64, DocumentDecisionKind)>, WorkerFailure> {
+    match phase {
+        DocumentReadPhase::BeforeWalk => Ok(None),
+        DocumentReadPhase::Deciding {
+            ordinal,
+            decision,
+            claimed,
+        } if claimed.load(Ordering::Acquire) => Ok(Some((*ordinal, *decision))),
+        _ => Err(WorkerFailure::Unexpected(
+            "terminal after the document decision claim",
+        )),
     }
 }
 
@@ -977,11 +999,11 @@ impl<'a, Input: AsyncRead + Unpin> ReplyReader<'a, Input> {
         if opened.hosted.is_some() && matches!(control.body(), ControlBody::Transfer(_)) {
             return Err(scope.fault(WorkerFailure::Unexpected("direct document child reply")));
         }
-        if let Some(parent) = &opened.document {
-            if matches!(control.body(), ControlBody::Transfer(_)) {
-                return Err(scope.fault(WorkerFailure::Unexpected("direct document terminal")));
-            }
+        if let Some(parent) = &opened.document
+            && !matches!(control.body(), ControlBody::Transfer(_))
+        {
             parent
+                .request
                 .expect_document_terminal(control.body())
                 .map_err(|error| scope.fault(error))?;
         }
@@ -1026,9 +1048,32 @@ impl<'a, Input: AsyncRead + Unpin> ReplyReader<'a, Input> {
                 let transfer =
                     ControlTransfer::new(scope.epoch, scope.id, *metadata, TransferRole::Reply)
                         .map_err(|error| scope.fault(WorkerFailure::Transfer(error)))?;
-                read_control_transfer(self.input, transfer)
+                if let Some(parent) = &opened.document {
+                    if parent.state.latch_failure().is_some() {
+                        return Err(scope.fault(WorkerFailure::Unexpected(
+                            "terminal for a live document parent",
+                        )));
+                    }
+                    parent
+                        .request
+                        .admit_document_terminal_stream(metadata.stream)
+                        .map_err(|error| scope.fault(error))?;
+                }
+                let incoming = read_control_transfer(self.input, transfer)
                     .await
-                    .map_err(|error| scope.fault(error))
+                    .map_err(|error| scope.fault(error))?;
+                if let Some(parent) = &opened.document {
+                    let Some(Incoming::Control(complete)) = &incoming else {
+                        return Err(
+                            scope.fault(WorkerFailure::Unexpected("completed document terminal"))
+                        );
+                    };
+                    parent
+                        .request
+                        .expect_document_terminal(complete.body())
+                        .map_err(|error| scope.fault(error))?;
+                }
+                Ok(incoming)
             }
             _ => Ok(Some(Incoming::Control(control))),
         }
@@ -2083,6 +2128,166 @@ mod tests {
             WriteReceipt::Hello(Epoch::new(1).unwrap())
         );
     }
+    #[tokio::test]
+    async fn document_terminal_transfer_uses_claimed_phase_and_distinct_inbound_stream() {
+        use dageist_engine_contract::wire::{
+            ChunkAddress, ControlStream, HandleKind, WireChunk, WireDocumentMode,
+            WireDocumentRequest, WireHandle, WireInputs, WireSchema,
+        };
+        use dageist_engine_contract::{Schema, StepId};
+
+        let scope = reply_scope(7, 2);
+        let source = WireHandle::new(scope.epoch, std::num::NonZeroU64::MIN, HandleKind::Frame);
+        let id = WireStepId::from_model(&StepId::new("step").unwrap());
+        let schema = WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap();
+        let parent = Arc::new(
+            PreparedRequest::new(
+                scope,
+                WireOperation::Document(WireDocumentRequest {
+                    mode: WireDocumentMode::Plan { source },
+                    steps: vec![id.clone()],
+                    inputs: WireInputs(vec![]),
+                }),
+            )
+            .unwrap(),
+        );
+        let walk_stream = StreamId::new(7).unwrap();
+        let fresh_stream = StreamId::new(2).unwrap();
+        parent.admit_walk_stream(0, walk_stream).unwrap();
+        parent
+            .observe_walk(&WireWalkTurn {
+                id,
+                index: 0,
+                ordinal: 0,
+                schema: schema.clone(),
+            })
+            .unwrap();
+        let decision = parent
+            .prepare_decision(&WireContinuation {
+                remaining_ms: 0,
+                ordinal: 0,
+                decision: WireDecision::Stop {},
+            })
+            .unwrap();
+
+        for (claimed, stream, fault) in [
+            (
+                false,
+                fresh_stream,
+                "terminal after the document decision claim",
+            ),
+            (true, walk_stream, "distinct document terminal stream"),
+        ] {
+            decision.store(claimed, Ordering::Release);
+            let expectations = ReplyExpectations::default();
+            let state = reply_state();
+            state.claim(None).unwrap();
+            let _reservation = expectations
+                .reserve_with_document(
+                    scope,
+                    state,
+                    parent.operation(),
+                    Some(Arc::clone(&parent)),
+                    None,
+                )
+                .unwrap();
+            let frame = WireControl::new(
+                scope.epoch,
+                Some(scope.id),
+                ControlBody::Transfer(ControlStream {
+                    stream,
+                    length: 128,
+                    remaining_ms: None,
+                    role: TransferRole::Reply,
+                }),
+            )
+            .unwrap()
+            .encode()
+            .unwrap();
+            let (mut writer, mut input) = tokio::io::duplex(1024);
+            write_duplex_frame(&mut writer, &frame).await;
+            let Err(error) = tokio::time::timeout(
+                Duration::from_secs(1),
+                read_reply(&mut input, &expectations, scope.epoch),
+            )
+            .await
+            .expect("faulty terminal header cannot consume bytes") else {
+                panic!("expected rejection of the terminal declaration");
+            };
+            assert_eq!(error.correlation(), Some((scope.epoch, Some(scope.id))));
+            assert!(
+                matches!(error.underlying(), WorkerFailure::Unexpected(actual) if *actual == fault)
+            );
+        }
+
+        // This declaration is authorized, but the completed Report tries to
+        // publish a Frame after Stop. The ordinary causal validator must run
+        // before handing any reassembled result to the supervisor.
+        let expectations = ReplyExpectations::default();
+        let state = reply_state();
+        state.claim(None).unwrap();
+        let _reservation = expectations
+            .reserve_with_document(
+                scope,
+                state,
+                parent.operation(),
+                Some(Arc::clone(&parent)),
+                None,
+            )
+            .unwrap();
+        let forged_output = WireHandle::new(
+            scope.epoch,
+            std::num::NonZeroU64::new(2).unwrap(),
+            HandleKind::Frame,
+        );
+        let result = WireControl::new(
+            scope.epoch,
+            Some(scope.id),
+            ControlBody::Reply(WireReply::Document(WireResult::Value(Some(
+                WireDocumentExecution::Report {
+                    source: schema,
+                    steps: vec![],
+                    output: Some(forged_output),
+                },
+            )))),
+        )
+        .unwrap()
+        .encode()
+        .unwrap();
+        let frame = WireControl::new(
+            scope.epoch,
+            Some(scope.id),
+            ControlBody::Transfer(ControlStream {
+                stream: fresh_stream,
+                length: u64::try_from(result.payload().len()).unwrap(),
+                remaining_ms: None,
+                role: TransferRole::Reply,
+            }),
+        )
+        .unwrap()
+        .encode()
+        .unwrap();
+        let chunk = WireChunk::encode(
+            ChunkAddress::new(scope.epoch, scope.id, fresh_stream, 0),
+            result.payload(),
+        )
+        .unwrap();
+        let (mut writer, mut input) = tokio::io::duplex(1024);
+        write_duplex_frame(&mut writer, &frame).await;
+        write_duplex_frame(&mut writer, &chunk).await;
+        let Err(error) = read_reply(&mut input, &expectations, scope.epoch).await else {
+            panic!("Stop cannot authorize a transferred Frame grant");
+        };
+        assert_eq!(error.correlation(), Some((scope.epoch, Some(scope.id))));
+        assert!(matches!(
+            error.underlying(),
+            WorkerFailure::Model(ModelError::Shape {
+                model: "document report",
+                ..
+            })
+        ));
+    }
+
     #[tokio::test]
     async fn walk_transfer_rejects_before_reading_chunks_without_a_live_exact_parent() {
         use dageist_engine_contract::wire::{

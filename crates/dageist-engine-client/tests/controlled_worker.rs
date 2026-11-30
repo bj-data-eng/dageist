@@ -45,6 +45,10 @@ use dageist_engine_contract::{
     NativeOutcome, Place, RunCause, StepDecision, StepId, StepRefusal, StepRows, Value, WalkTurn,
 };
 
+use dageist_engine_contract::{
+    Expression, ExpressionDtypes, NativeStep, Resolution, Segment, Start,
+};
+
 const CHILD: &str = "--dageist-controlled-child";
 const ENV_TEST: &str = "--dageist-controlled-env-test";
 const COMPATIBILITY: CompatibilityDigest = CompatibilityDigest::from_bytes([0x4c; 32]);
@@ -88,6 +92,9 @@ fn main() {
         Some(flag) if flag == "--multipart-document-walk" => {
             a_multipart_walk_reaches_its_exact_borrowed_gate()
         }
+        Some(flag) if flag == "--multipart-document-terminal" => {
+            a_multipart_document_terminal_preserves_the_ordered_report_and_output()
+        }
         Some(flag) if flag == "--direct-document-plan" => {
             portable_plan_uses_the_borrowed_gate_and_exact_parent()
         }
@@ -119,6 +126,7 @@ fn main() {
             blocked_request_checks_handle_grant_order_before_write_receipt()
         }
         None => {
+            a_multipart_document_terminal_preserves_the_ordered_report_and_output();
             a_multipart_walk_reaches_its_exact_borrowed_gate();
             cancelling_a_held_document_gate_reaps_the_original_worker();
             portable_plan_uses_the_borrowed_gate_and_exact_parent();
@@ -2726,6 +2734,22 @@ fn multipart_walk_field_prefix_len() -> usize {
     FrameKind::Control.payload_limit() + WireChunk::data_limit() / 2
 }
 
+fn multipart_walk_field() -> Field {
+    let mut name = "x".repeat(multipart_walk_field_prefix_len());
+    name.push_str(MULTIPART_WALK_FIELD_TAIL);
+    Field::new(name, Dtype::Int64)
+}
+
+fn assert_multipart_walk_field(field: &Field) {
+    assert_eq!(field.dtype(), &Dtype::Int64);
+    let prefix = field
+        .name()
+        .strip_suffix(MULTIPART_WALK_FIELD_TAIL)
+        .expect("the large field retains its authenticated final bytes");
+    assert_eq!(prefix.len(), multipart_walk_field_prefix_len());
+    assert!(prefix.bytes().all(|byte| byte == b'x'));
+}
+
 struct MultipartWalkGate<'a> {
     caller: thread::ThreadId,
     request: &'a RequestContext,
@@ -2746,13 +2770,7 @@ impl<'doc> DocumentGate<'doc> for MultipartWalkGate<'doc> {
         let [field] = turn.schema.fields() else {
             panic!("expected one large-schema field");
         };
-        assert_eq!(field.dtype(), &Dtype::Int64);
-        let prefix = field
-            .name()
-            .strip_suffix(MULTIPART_WALK_FIELD_TAIL)
-            .expect("the gate receives the field's bytes from the final chunk");
-        assert_eq!(prefix.len(), multipart_walk_field_prefix_len());
-        assert!(prefix.bytes().all(|byte| byte == b'x'));
+        assert_multipart_walk_field(field);
         assert!(!self.visited.replace(true));
 
         // A small typed terminal isolates peer-to-client Walk reassembly from
@@ -2826,6 +2844,168 @@ fn a_multipart_walk_reaches_its_exact_borrowed_gate() {
         read_date(&client, "ordinary request after multipart Walk"),
         "3:ordinary request after multipart Walk"
     );
+    assert_eq!(fixture.launches().len(), 1);
+    client.shutdown().unwrap();
+    wait_for_worker_exit(&fixture, epoch);
+}
+
+fn amount_schema() -> Schema {
+    Schema::try_from_fields(vec![Field::new("amount", Dtype::Int64)]).unwrap()
+}
+
+fn multipart_terminal_plan_calls() -> [Call; 2] {
+    let col = Start::Call(Call::from_parts(
+        "polars.col",
+        vec![Given::new(
+            "name",
+            Value::Columns(vec!["amount".to_owned()]),
+        )],
+    ));
+    [
+        Call::from_parts(
+            "LazyFrame.select",
+            vec![Given::new(
+                "exprs",
+                Value::Many(vec![Value::Expression(Expression::from_parts(col, vec![]))]),
+            )],
+        ),
+        Call::from_parts("LazyFrame.reverse", vec![]),
+    ]
+}
+
+struct MultipartTerminalGate<'a> {
+    caller: thread::ThreadId,
+    request: &'a RequestContext,
+    steps: &'a [StepId; 2],
+    calls: &'a [Call; 2],
+    narrow: &'a Schema,
+    visited: Rc<Cell<usize>>,
+}
+
+impl<'doc> DocumentGate<'doc> for MultipartTerminalGate<'doc> {
+    fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+        assert_eq!(thread::current().id(), self.caller);
+        assert!(std::ptr::eq(turn.questions.request, self.request));
+        let index = self.visited.get();
+        assert_eq!(
+            (turn.index, turn.ordinal, turn.id),
+            (index, index, &self.steps[index])
+        );
+        if index == 0 {
+            let [wide, amount] = turn.schema.fields() else {
+                panic!("the source Walk has its two fields, in order");
+            };
+            assert_multipart_walk_field(wide);
+            assert_eq!(amount, &self.narrow.fields()[0]);
+        } else {
+            assert_eq!(turn.schema, self.narrow);
+        }
+        self.visited.set(index + 1);
+        Ok(StepDecision::Allow(AllowedStep {
+            index,
+            ordinal: index,
+            id: &self.steps[index],
+            call: &self.calls[index],
+            links: &[],
+            unjudged: false,
+        }))
+    }
+}
+
+fn a_multipart_document_terminal_preserves_the_ordered_report_and_output() {
+    let fixture = Fixture::new();
+    let client = fixture.client(
+        "frame-document-multipart-terminal",
+        TimeZonePolicy::Validate,
+    );
+    let hello = ready(&client);
+    assert!(hello.welcome.capabilities.contains(&Capability::Documents));
+    let epoch = hello.epoch;
+    let source = scan_fixture(&client);
+    let steps = ["select", "reverse-after-multipart"].map(|step| StepId::new(step).unwrap());
+    let calls = multipart_terminal_plan_calls();
+    let request = context(MARKER_BUDGET * 2);
+    let visited = Rc::new(Cell::new(0));
+    let narrow = amount_schema();
+
+    let result = thread::scope(|scope| {
+        let fixture = &fixture;
+        let send_last = scope.spawn(move || {
+            let held = epoch_marker(&fixture.0, "terminal-held-last", epoch);
+            let lease = worker_lease(fixture, epoch);
+            let deadline = Instant::now() + MARKER_BUDGET;
+            while !held.exists() {
+                if lease.try_lock().is_ok() {
+                    return;
+                }
+                assert!(
+                    Instant::now() < deadline,
+                    "peer did not reach the last terminal chunk"
+                );
+                thread::park_timeout(Duration::from_millis(5));
+            }
+            fs::write(epoch_marker(&fixture.0, "terminal-release-last", epoch), []).unwrap();
+        });
+        let result = client.execute_document(
+            &request,
+            &Inputs::new(),
+            DocumentMode::Plan {
+                source: &source,
+                stop: &|| false,
+            },
+            &steps,
+            &mut MultipartTerminalGate {
+                caller: thread::current().id(),
+                request: &request,
+                steps: &steps,
+                calls: &calls,
+                narrow: &narrow,
+                visited: Rc::clone(&visited),
+            },
+        );
+        send_last.join().unwrap();
+        result
+    });
+    assert_eq!(visited.get(), 2);
+    let Some(DocumentExecution::Report {
+        source: reported,
+        steps: observed,
+        output: Some(output),
+    }) = result.expect("the exact terminal report follows both accepted Walk turns")
+    else {
+        panic!("the complete Plan returns its ordered report and Frame grant");
+    };
+    let [wide, amount] = reported.fields() else {
+        panic!("the report retains the complete original schema");
+    };
+    assert_multipart_walk_field(wide);
+    assert_eq!(amount, &narrow.fields()[0]);
+    let [first, second] = observed.as_slice() else {
+        panic!("the report preserves both admitted observations");
+    };
+    for (index, step) in [first, second].into_iter().enumerate() {
+        assert_eq!((step.index, &step.id), (index, &steps[index]));
+        assert!(matches!(step.rows, StepRows::NotCounted));
+        assert!(
+            matches!(&step.outcome, NativeOutcome::Valid { schema, changes } if schema == &narrow && changes.is_empty())
+        );
+    }
+    let [column] = first.expressions.as_slice() else {
+        panic!("the report preserves the selected column's typed observation");
+    };
+    assert_eq!(
+        column.place(),
+        &Place::of_step(0, Some(steps[0].clone()))
+            .then(Segment::Parameter("exprs".to_owned()))
+            .then(Segment::Item(0)),
+    );
+    assert!(matches!(column.start(), Resolution::Dtype(Dtype::Int64)));
+    assert!(column.links().is_empty() && second.expressions.is_empty());
+    assert_eq!(
+        client.schema(&context(CALL_BUDGET), &output).unwrap(),
+        narrow
+    );
+    assert_eq!(ready(&client).epoch, epoch);
     assert_eq!(fixture.launches().len(), 1);
     client.shutdown().unwrap();
     wait_for_worker_exit(&fixture, epoch);
@@ -3015,6 +3195,10 @@ fn worker(scenario: &str, root: &Path) {
 
     if scenario == "frame-document-held-cancellation" {
         serve_held_document_cancellation(&mut input, &mut output, root, epoch, first);
+        return;
+    }
+    if scenario == "frame-document-multipart-terminal" {
+        serve_multipart_terminal_fixture(&mut input, &mut output, root, epoch);
         return;
     }
     if scenario == "frame-document-multipart-walk" {
@@ -4988,9 +5172,7 @@ fn serve_multipart_walk_fixture(
     assert!(plan.inputs.0.is_empty());
     let parent = RequestId::new(2).unwrap();
     let stream = StreamId::new(71).unwrap();
-    let mut name = "x".repeat(multipart_walk_field_prefix_len());
-    name.push_str(MULTIPART_WALK_FIELD_TAIL);
-    let schema = Schema::try_from_fields(vec![Field::new(name, Dtype::Int64)]).unwrap();
+    let schema = Schema::try_from_fields(vec![multipart_walk_field()]).unwrap();
     let walk = WireControl::new(
         epoch,
         Some(parent),
@@ -5002,30 +5184,7 @@ fn serve_multipart_walk_fixture(
         }),
     )
     .unwrap();
-    let mut packet = ControlPacket::encode(&walk, stream).unwrap();
-    assert_eq!(packet.stream_id(), Some(stream));
-    let announcement = packet.next_frame().unwrap().unwrap();
-    let control = WireControl::decode(&announcement).unwrap();
-    assert_eq!(
-        (control.epoch(), control.request_id()),
-        (epoch, Some(parent))
-    );
-    let ControlBody::Transfer(metadata) = control.into_body() else {
-        panic!("the large schema must use an actual transfer");
-    };
-    assert_eq!(metadata.stream, stream);
-    assert_eq!(metadata.role, TransferRole::Walk { ordinal: 0 });
-    assert_eq!(metadata.remaining_ms, None);
-
-    write_frame(output, &announcement);
-    let mut pending = packet.next_frame().unwrap().unwrap();
-    let mut count = 0;
-    while let Some(next) = packet.next_frame().unwrap() {
-        write_frame(output, &pending);
-        pending = next;
-        count += 1;
-    }
-    assert!(count > 0);
+    let pending = write_multipart_prefix(output, &walk, stream, TransferRole::Walk { ordinal: 0 });
     let tail = MULTIPART_WALK_FIELD_TAIL.as_bytes();
     assert!(
         WireChunk::decode(&pending)
@@ -5072,6 +5231,196 @@ fn serve_multipart_walk_fixture(
         ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
             WireResult::Value("3:ordinary request after multipart Walk".to_owned()),
         )])),
+    );
+    assert!(read_control(input).is_none());
+}
+
+fn write_multipart_prefix(
+    output: &mut impl Write,
+    control: &WireControl,
+    stream: StreamId,
+    role: TransferRole,
+) -> WireFrame {
+    let mut packet = ControlPacket::encode(control, stream).unwrap();
+    assert_eq!(packet.stream_id(), Some(stream));
+    let announcement = packet.next_frame().unwrap().unwrap();
+    let declared = WireControl::decode(&announcement).unwrap();
+    assert_eq!(
+        (declared.epoch(), declared.request_id()),
+        (control.epoch(), control.request_id())
+    );
+    let ControlBody::Transfer(metadata) = declared.into_body() else {
+        panic!("the large control must use an actual transfer");
+    };
+    assert_eq!(metadata.stream, stream);
+    assert_eq!(metadata.role, role);
+    assert_eq!(metadata.remaining_ms, None);
+    assert!(metadata.length > u64::try_from(FrameKind::Control.payload_limit()).unwrap());
+    write_frame(output, &announcement);
+    let mut pending = packet.next_frame().unwrap().unwrap();
+    let mut count = 0;
+    while let Some(next) = packet.next_frame().unwrap() {
+        write_frame(output, &pending);
+        pending = next;
+        count += 1;
+    }
+    assert!(count > 0);
+    pending
+}
+
+fn serve_multipart_terminal_fixture(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    root: &Path,
+    epoch: Epoch,
+) {
+    assert!(matches!(
+        read_request_opening(input, epoch, 1),
+        WireOperation::Scan { .. }
+    ));
+    let source = WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::Frame);
+    send_control(
+        output,
+        epoch,
+        RequestId::new(1),
+        ControlBody::Reply(WireReply::Scan(WireResult::Value(source))),
+    );
+    let WireOperation::Document(plan) = read_request_opening(input, epoch, 2) else {
+        panic!("expected the claimed Plan parent");
+    };
+    assert_eq!(plan.mode, WireDocumentMode::Plan { source });
+    let steps = ["select", "reverse-after-multipart"].map(|step| StepId::new(step).unwrap());
+    assert_eq!(plan.steps, steps.each_ref().map(WireStepId::from_model),);
+    assert!(plan.inputs.0.is_empty());
+    let parent = RequestId::new(2).unwrap();
+    let walk_stream = StreamId::new(71).unwrap();
+    let terminal_stream = StreamId::new(parent.get()).unwrap();
+    assert_ne!(walk_stream, terminal_stream);
+    let narrow = amount_schema();
+    let wide =
+        Schema::try_from_fields(vec![multipart_walk_field(), narrow.fields()[0].clone()]).unwrap();
+    let calls = multipart_terminal_plan_calls();
+
+    for (index, step) in steps.iter().enumerate() {
+        let ordinal = u64::try_from(index).unwrap();
+        let schema = if index == 0 { &wide } else { &narrow };
+        let walk = WireControl::new(
+            epoch,
+            Some(parent),
+            ControlBody::Walk(WireWalkTurn {
+                id: WireStepId::from_model(step),
+                index: ordinal,
+                ordinal,
+                schema: WireSchema::from_model(schema).unwrap(),
+            }),
+        )
+        .unwrap();
+        if index == 0 {
+            let last =
+                write_multipart_prefix(output, &walk, walk_stream, TransferRole::Walk { ordinal });
+            write_frame(output, &last);
+        } else {
+            write_frame(output, &walk.encode().unwrap());
+        }
+
+        let control = read_control(input).expect("exact Decide for the published Walk");
+        assert_eq!(
+            (control.epoch(), control.request_id()),
+            (epoch, Some(parent))
+        );
+        let ControlBody::Decide(decide) = control.into_body() else {
+            panic!("expected a normal authored Plan decision");
+        };
+        assert_eq!(decide.ordinal, ordinal);
+        assert!(
+            decide.remaining_ms > 0
+                && u128::from(decide.remaining_ms) <= (MARKER_BUDGET * 2).as_millis()
+        );
+        let WireDecision::Allow {
+            index: reported,
+            id,
+            ordinal: allowed,
+            call,
+            links,
+            unjudged,
+        } = decide.decision
+        else {
+            panic!("expected Allow for each planned step");
+        };
+        assert_eq!(
+            (reported, id.into_model().unwrap(), allowed),
+            (ordinal, step.clone(), ordinal)
+        );
+        assert_eq!(
+            call.into_model(TimeZonePolicy::Validate).unwrap(),
+            calls[index]
+        );
+        assert!(links.is_empty() && !unjudged);
+    }
+
+    let output_handle = WireHandle::new(epoch, NonZeroU64::new(2).unwrap(), HandleKind::Frame);
+    let observed = steps
+        .iter()
+        .enumerate()
+        .map(|(index, step)| {
+            let expressions = if index == 0 {
+                vec![ExpressionDtypes::new(
+                    Place::of_step(0, Some(step.clone()))
+                        .then(Segment::Parameter("exprs".to_owned()))
+                        .then(Segment::Item(0)),
+                    Resolution::Dtype(Dtype::Int64),
+                    vec![],
+                )]
+            } else {
+                vec![]
+            };
+            WireNativeStep::from_model(&NativeStep {
+                index,
+                id: step.clone(),
+                expressions,
+                outcome: NativeOutcome::Valid {
+                    schema: narrow.clone(),
+                    changes: vec![],
+                },
+                rows: StepRows::NotCounted,
+            })
+            .unwrap()
+        })
+        .collect();
+    let control = WireControl::new(
+        epoch,
+        Some(parent),
+        ControlBody::Reply(WireReply::Document(WireResult::Value(Some(
+            WireDocumentExecution::Report {
+                source: WireSchema::from_model(&wide).unwrap(),
+                steps: observed,
+                output: Some(output_handle),
+            },
+        )))),
+    )
+    .unwrap();
+    let last = write_multipart_prefix(output, &control, terminal_stream, TransferRole::Reply);
+    let step_tail = steps[1].as_str().as_bytes();
+    assert!(
+        WireChunk::decode(&last)
+            .unwrap()
+            .bytes()
+            .windows(step_tail.len())
+            .any(|bytes| bytes == step_tail)
+    );
+    fs::write(epoch_marker(root, "terminal-held-last", epoch), []).unwrap();
+    wait_for_path(&epoch_marker(root, "terminal-release-last", epoch));
+    write_frame(output, &last);
+
+    let later = read_request_opening(input, epoch, 3);
+    assert!(matches!(later, WireOperation::Schema { frame } if frame == output_handle));
+    send_control(
+        output,
+        epoch,
+        RequestId::new(3),
+        ControlBody::Reply(WireReply::Schema(WireResult::Value(
+            WireSchema::from_model(&narrow).unwrap(),
+        ))),
     );
     assert!(read_control(input).is_none());
 }
