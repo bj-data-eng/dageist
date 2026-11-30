@@ -61,6 +61,8 @@ pub struct WalkTurn<'a> {
     pub schema: &'a Schema,
     /// The typed facts of the connected inputs.
     pub input_facts: &'a dyn InputFacts,
+    /// Questions scoped to the engine and request executing this turn.
+    pub questions: QuestionContext<'a>,
 }
 
 /// Calls the editor has admitted, borrowed from its document snapshot.
