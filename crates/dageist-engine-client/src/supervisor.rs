@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use dageist_engine_contract::wire::{
     Capability, ControlBody, Epoch, Hello, PROTOCOL_VERSION, RequestId, Welcome, WireControl,
-    WireHandle, WireOperation, WireReply,
+    WireHandle, WireInput, WireInputs, WireOperation, WireReply,
 };
 use tokio::sync::{mpsc, watch};
 use tokio::time::Instant;
@@ -76,8 +76,10 @@ pub(crate) async fn run(
             continue;
         }
         if let Demand::Operation(operation) = &command.demand
-            && let Some((bound, stale)) = bound_worker(operation)
-            && session.as_ref().map(|session| session.ready.epoch) != Some(bound)
+            && let Some(stale) = stale_binding(
+                operation,
+                session.as_ref().map(|session| session.ready.epoch),
+            )
         {
             let _ = command.reply.send(Err(stale));
             continue;
@@ -162,12 +164,21 @@ pub(crate) async fn run(
     close(&mut session, &frames, true).await
 }
 
-fn bound_worker(operation: &WireOperation) -> Option<(Epoch, Failure)> {
+fn stale_binding(operation: &WireOperation, current: Option<Epoch>) -> Option<Failure> {
+    let stale = |handle: WireHandle, failure| (Some(handle.epoch()) != current).then_some(failure);
     match operation {
         WireOperation::Schema { frame }
         | WireOperation::Columns { frame }
-        | WireOperation::WorkingRows { frame, .. } => Some((frame.epoch(), Failure::StaleFrame)),
-        WireOperation::RenderPreview { rows } => Some((rows.epoch(), Failure::StaleRows)),
+        | WireOperation::WorkingRows { frame, .. }
+        | WireOperation::ReadColumn { frame, .. } => stale(*frame, Failure::StaleFrame),
+        WireOperation::RenderPreview { rows } => stale(*rows, Failure::StaleRows),
+        WireOperation::DescribeInputs(WireInputs(bindings)) => {
+            bindings.iter().find_map(|binding| match binding {
+                WireInput::Table { frame, .. } => stale(*frame, Failure::StaleFrame),
+                WireInput::List { column, .. } => stale(*column, Failure::StaleColumn),
+                WireInput::Value { .. } => None,
+            })
+        }
         _ => None,
     }
 }
@@ -180,6 +191,9 @@ fn needs_frames(operation: &WireOperation) -> bool {
             | WireOperation::Columns { .. }
             | WireOperation::WorkingRows { .. }
             | WireOperation::RenderPreview { .. }
+            | WireOperation::ReadColumn { .. }
+            | WireOperation::ReadParameter { .. }
+            | WireOperation::DescribeInputs(_)
     )
 }
 

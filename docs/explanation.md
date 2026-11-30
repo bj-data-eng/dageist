@@ -3964,6 +3964,13 @@ The entire engine fuzz package moves to `crates/dageist-polars/fuzz/`. Its `test
 
 Tests for frames, client state and transport belong to `dageist-engine-client` and use controlled non-Polars workers for process failures and deadline/restart scenarios. Protocol and data shape checks belong to the contract. The host checks the user-visible state when an engine stops, and the real worker is exercised in an integration suite with the adapter. Across the move, preserve the original suites' acceptance direction, exact oracle depth, fixed seed, per-grid counts, measured table bytes and generated host fixture bytes. Each package must pass its owning checks. [Host test and fixture commands](how-to.md#refresh-the-catalogue-snapshot), [API and release checks](how-to.md#check-the-api-tool), [measurement method](#measuring-the-boundary)
 
+The worker uses the native engine to read connected columns, parse scalar
+parameters and describe inputs. It pins referenced frames and connected
+columns when it admits an input description, so release can proceed even
+while an earlier reply is being written. Descriptions follow binding-name
+order and keep each binding's origin and role. The client checks that
+correspondence before returning a description to its caller.
+
 ### Measuring the boundary
 
 Use the same [edit driver](../crates/dageist-tauri/tests/measure_edits.py)

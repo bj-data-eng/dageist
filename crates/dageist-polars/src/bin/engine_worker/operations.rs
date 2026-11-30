@@ -7,16 +7,18 @@ use std::sync::mpsc::SyncSender;
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{
-    ModelError, WireColumnDescription, WireEngineError, WireOperation, WirePreview, WireQuery,
-    WireReply, WireResult, WireSchema,
+    ModelError, WireColumnDescription, WireEngineError, WireInputDescription, WireInputError,
+    WireOperation, WirePreview, WireQuery, WireReply, WireResult, WireScalar, WireSchema,
 };
 use dageist_engine_contract::{
-    Engine, EngineError, FileFormat, Frame, OperationResult, RequestContext, TimeZonePolicy,
-    WorkingRows,
+    ConnectedColumn, Engine, EngineError, FileFormat, Frame, InputError, Inputs, OperationResult,
+    RequestContext, TimeZonePolicy, WorkingRows,
 };
 use dageist_polars::{InProcessEngine, PolarsSession};
 
-use super::{Event, Lifecycle, WorkerError, questions, resources::Resources, send_event};
+use super::{
+    Event, Lifecycle, WorkerError, input_bindings, questions, resources::Resources, send_event,
+};
 
 pub(super) const MAX_QUESTIONS: usize = 256;
 
@@ -34,6 +36,15 @@ pub(super) enum Operation {
         stop: StopSignal,
     },
     RenderPreview(Result<WorkingRows, EngineError>),
+    ReadColumn {
+        frame: Result<Frame, InputError>,
+        column: String,
+    },
+    ReadParameter {
+        dtype: String,
+        text: String,
+    },
+    DescribeInputs(Result<Inputs, InputError>),
 }
 
 #[derive(Clone, Default)]
@@ -80,6 +91,14 @@ impl Operation {
             WireOperation::RenderPreview { rows } => {
                 Ok(Self::RenderPreview(frames.working_rows(rows)?))
             }
+            WireOperation::ReadColumn { frame, column } => Ok(Self::ReadColumn {
+                frame: frames.frame(frame)?.map_err(InputError::Unreadable),
+                column,
+            }),
+            WireOperation::ReadParameter { dtype, text } => Ok(Self::ReadParameter { dtype, text }),
+            WireOperation::DescribeInputs(inputs) => {
+                Ok(Self::DescribeInputs(input_bindings::admit(inputs, frames)?))
+            }
             _ => Err(WorkerError::Protocol(
                 "the worker does not support this operation",
             )),
@@ -106,6 +125,9 @@ impl Operation {
                 | Self::Columns(Ok(_))
                 | Self::WorkingRows { frame: Ok(_), .. }
                 | Self::RenderPreview(Ok(_))
+                | Self::ReadColumn { frame: Ok(_), .. }
+                | Self::ReadParameter { .. }
+                | Self::DescribeInputs(Ok(_))
         )
     }
 
@@ -117,6 +139,13 @@ impl Operation {
             Self::Columns(_) => WireReply::Columns(WireResult::Engine(deadline_error())),
             Self::WorkingRows { .. } => {
                 WireReply::WorkingRows(WireResult::Engine(deadline_error()))
+            }
+            Self::ReadColumn { .. } => WireReply::ReadColumn(WireResult::Engine(deadline_error())),
+            Self::ReadParameter { .. } => {
+                WireReply::ReadParameter(WireResult::Engine(deadline_error()))
+            }
+            Self::DescribeInputs(_) => {
+                WireReply::DescribeInputs(WireResult::Engine(deadline_error()))
             }
             Self::RenderPreview(_) => {
                 WireReply::RenderPreview(WireResult::Engine(deadline_error()))
@@ -165,6 +194,27 @@ impl Operation {
                     .and_then(|rows| engine.render_preview(context, &rows)),
                 |preview| Ok::<_, ModelError>(WirePreview::from_model(&preview)),
             )?),
+            Self::ReadColumn { frame, column } => {
+                let read = frame
+                    .map_err(QueryError::Rejected)
+                    .and_then(|frame| engine.read_column(context, &frame, &column));
+                return Ok(Outcome::Connected(read));
+            }
+            Self::ReadParameter { dtype, text } => WireReply::ReadParameter(wire_input_result(
+                engine.read_parameter(context, &dtype, &text),
+                |scalar| WireScalar::from_model(&scalar),
+            )?),
+            Self::DescribeInputs(inputs) => WireReply::DescribeInputs(wire_input_result(
+                inputs
+                    .map_err(QueryError::Rejected)
+                    .and_then(|inputs| engine.describe_inputs(context, &inputs)),
+                |descriptions| {
+                    descriptions
+                        .iter()
+                        .map(WireInputDescription::from_model)
+                        .collect()
+                },
+            )?),
         };
         Ok(Outcome::Reply(reply))
     }
@@ -183,6 +233,7 @@ pub(super) enum Outcome {
     Reply(WireReply),
     Scanned(OperationResult<Frame>),
     Materialized(OperationResult<Option<WorkingRows>>),
+    Connected(InputResult<ConnectedColumn>),
 }
 
 impl Outcome {
@@ -196,19 +247,38 @@ impl Outcome {
                 rows.map(|rows| frames.issue_rows(rows)).transpose()
             })
             .map(WireReply::WorkingRows),
+            Self::Connected(result) => {
+                wire_input_result(result, |column| frames.issue_column(column))
+                    .map(WireReply::ReadColumn)
+            }
         }
     }
 }
+
+type InputResult<T> = Result<T, QueryError<InputError>>;
 
 fn wire_result<T, W, E>(
     result: OperationResult<T>,
     success: impl FnOnce(T) -> Result<W, E>,
 ) -> Result<WireResult<W, WireEngineError>, E> {
+    wire_query_result(result, success, WireEngineError::from_model)
+}
+
+fn wire_input_result<T, W, E>(
+    result: InputResult<T>,
+    success: impl FnOnce(T) -> Result<W, E>,
+) -> Result<WireResult<W, WireInputError>, E> {
+    wire_query_result(result, success, WireInputError::from_model)
+}
+
+fn wire_query_result<T, W, E, Rejected, WireRejected>(
+    result: Result<T, QueryError<Rejected>>,
+    success: impl FnOnce(T) -> Result<W, E>,
+    rejected: impl FnOnce(&Rejected) -> WireRejected,
+) -> Result<WireResult<W, WireRejected>, E> {
     match result {
         Ok(value) => success(value).map(WireResult::Value),
-        Err(QueryError::Rejected(error)) => {
-            Ok(WireResult::Rejected(WireEngineError::from_model(&error)))
-        }
+        Err(QueryError::Rejected(error)) => Ok(WireResult::Rejected(rejected(&error))),
         Err(QueryError::Engine(error)) => {
             Ok(WireResult::Engine(WireEngineError::from_model(&error)))
         }

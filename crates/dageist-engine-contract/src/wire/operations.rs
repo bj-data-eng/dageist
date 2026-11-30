@@ -290,6 +290,46 @@ pub enum WireInput {
 #[serde(transparent)]
 pub struct WireInputs(pub Vec<WireInput>);
 
+impl WireInput {
+    fn name(&self) -> &str {
+        match self {
+            Self::Table { name, .. } | Self::Value { name, .. } | Self::List { name, .. } => name,
+        }
+    }
+
+    fn matches_description(&self, description: &WireInputDescription) -> bool {
+        if self.name() != description.name {
+            return false;
+        }
+        match (self, &description.origin, &description.kind) {
+            (Self::Table { node, .. }, WireOrigin::Node(actual), WireInputKind::Table(_)) => {
+                node == actual
+            }
+            (Self::Value { .. }, WireOrigin::Parameter, WireInputKind::Value { .. })
+            | (
+                Self::List {
+                    origin: WireListOrigin::Parameter,
+                    ..
+                },
+                WireOrigin::Parameter,
+                WireInputKind::List { .. },
+            ) => true,
+            (
+                Self::List {
+                    origin: WireListOrigin::Column { node, column },
+                    ..
+                },
+                WireOrigin::Column {
+                    node: actual_node,
+                    column: actual_column,
+                },
+                WireInputKind::List { .. },
+            ) => node == actual_node && column == actual_column,
+            _ => false,
+        }
+    }
+}
+
 impl WireInputs {
     /// Checks unique names and the expected handle kinds without reading any backend data.
     ///
@@ -318,6 +358,27 @@ impl WireInputs {
             }
         }
         Ok(())
+    }
+
+    fn validate_descriptions(
+        &self,
+        descriptions: &[WireInputDescription],
+    ) -> Result<(), ModelError> {
+        let mut bindings: Vec<_> = self.0.iter().collect();
+        bindings.sort_unstable_by(|left, right| left.name().cmp(right.name()));
+        if bindings.len() == descriptions.len()
+            && bindings
+                .iter()
+                .zip(descriptions)
+                .all(|(binding, description)| binding.matches_description(description))
+        {
+            Ok(())
+        } else {
+            Err(ModelError::shape(
+                "input descriptions",
+                "one description per binding in name order with matching origin and role",
+            ))
+        }
     }
 }
 
@@ -881,6 +942,12 @@ impl WireReply {
     /// When the operation differs or a batch has a different count or type of answers.
     pub fn validate_for(&self, operation: &WireOperation) -> Result<(), ModelError> {
         match (operation, self) {
+            (WireOperation::DescribeInputs(inputs), Self::DescribeInputs(result)) => {
+                if let WireResult::Value(descriptions) = result {
+                    inputs.validate_descriptions(descriptions)?;
+                }
+                Ok(())
+            }
             (WireOperation::Scan { .. }, Self::Scan(_))
             | (WireOperation::Schema { .. }, Self::Schema(_))
             | (WireOperation::Columns { .. }, Self::Columns(_))
@@ -889,7 +956,6 @@ impl WireReply {
             | (WireOperation::RenderPreview { .. }, Self::RenderPreview(_))
             | (WireOperation::ReadColumn { .. }, Self::ReadColumn(_))
             | (WireOperation::ReadParameter { .. }, Self::ReadParameter(_))
-            | (WireOperation::DescribeInputs(_), Self::DescribeInputs(_))
             | (WireOperation::GenerateSample { .. }, Self::GenerateSample(_))
             | (WireOperation::LoadKeys { .. }, Self::LoadKeys(_))
             | (WireOperation::OpenParquet { .. }, Self::OpenParquet(_))

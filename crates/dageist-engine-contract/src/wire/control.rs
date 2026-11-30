@@ -79,7 +79,7 @@ pub enum Capability {
     Questions,
     /// Document transactions and their turns.
     Documents,
-    /// Lazy frame scans, their metadata, and working rows and previews.
+    /// Frame metadata, working rows, previews and connected inputs.
     Frames,
     /// Stored and materialized tables and blocks.
     Tables,

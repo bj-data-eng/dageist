@@ -3,14 +3,17 @@
 use std::collections::BTreeMap;
 use std::num::NonZeroU64;
 
-use dageist_engine_contract::wire::{Epoch, HandleKind, WireHandle, WireWorkingRows};
-use dageist_engine_contract::{EngineError, Frame, WorkingRows};
+use dageist_engine_contract::wire::{
+    Epoch, HandleKind, WireConnectedColumn, WireHandle, WireWorkingRows,
+};
+use dageist_engine_contract::{ConnectedColumn, EngineError, Frame, WorkingRows};
 
 use super::WorkerError;
 
 enum Resource {
     Frame(Frame),
     WorkingRows(WorkingRows),
+    ConnectedColumn(ConnectedColumn),
 }
 
 impl Resource {
@@ -18,6 +21,7 @@ impl Resource {
         match self {
             Self::Frame(_) => HandleKind::Frame,
             Self::WorkingRows(_) => HandleKind::WorkingRows,
+            Self::ConnectedColumn(_) => HandleKind::ConnectedColumn,
         }
     }
 }
@@ -50,13 +54,23 @@ impl Resources {
         Ok(wire)
     }
 
+    pub(super) fn issue_column(
+        &mut self,
+        column: ConnectedColumn,
+    ) -> Result<WireConnectedColumn, WorkerError> {
+        let handle = self.next_handle(HandleKind::ConnectedColumn)?;
+        let wire = WireConnectedColumn::from_model(handle, &column).map_err(WorkerError::Model)?;
+        self.insert(handle, Resource::ConnectedColumn(column));
+        Ok(wire)
+    }
+
     pub(super) fn frame(
         &self,
         handle: WireHandle,
     ) -> Result<Result<Frame, EngineError>, WorkerError> {
         self.resolve(handle, HandleKind::Frame, |resource| match resource {
             Resource::Frame(frame) => Some(frame.clone()),
-            Resource::WorkingRows(_) => None,
+            Resource::WorkingRows(_) | Resource::ConnectedColumn(_) => None,
         })
     }
 
@@ -66,14 +80,31 @@ impl Resources {
     ) -> Result<Result<WorkingRows, EngineError>, WorkerError> {
         self.resolve(handle, HandleKind::WorkingRows, |resource| match resource {
             Resource::WorkingRows(rows) => Some(rows.clone()),
-            Resource::Frame(_) => None,
+            Resource::Frame(_) | Resource::ConnectedColumn(_) => None,
         })
+    }
+
+    pub(super) fn column(
+        &self,
+        handle: WireHandle,
+    ) -> Result<Result<ConnectedColumn, EngineError>, WorkerError> {
+        self.resolve(
+            handle,
+            HandleKind::ConnectedColumn,
+            |resource| match resource {
+                Resource::ConnectedColumn(column) => Some(column.clone()),
+                Resource::Frame(_) | Resource::WorkingRows(_) => None,
+            },
+        )
     }
 
     pub(super) fn release(&mut self, handles: &[WireHandle]) -> Result<(), WorkerError> {
         for &handle in handles {
             self.check(handle)?;
-            if !matches!(handle.kind(), HandleKind::Frame | HandleKind::WorkingRows) {
+            if !matches!(
+                handle.kind(),
+                HandleKind::Frame | HandleKind::WorkingRows | HandleKind::ConnectedColumn
+            ) {
                 return Err(WorkerError::Protocol(
                     "release names an unsupported resource kind",
                 ));
@@ -136,7 +167,13 @@ impl Resources {
             None => {
                 let (context, resource) = match kind {
                     HandleKind::Frame => ("frame handle", "frame"),
-                    _ => ("working rows handle", "working rows"),
+                    HandleKind::WorkingRows => ("working rows handle", "working rows"),
+                    HandleKind::ConnectedColumn => ("connected column handle", "connected column"),
+                    _ => {
+                        return Err(WorkerError::Protocol(
+                            "the worker does not support this resource kind",
+                        ));
+                    }
                 };
                 Ok(Err(EngineError::request(
                     context,

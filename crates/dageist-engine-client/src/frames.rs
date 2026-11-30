@@ -4,12 +4,12 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{
-    Epoch, HandleKind, ModelError, NativePath, WireEngineError, WireHandle, WireOperation,
-    WirePreview, WireReply, WireResult, WireSchema,
+    Epoch, HandleKind, ModelError, NativePath, WireEngineError, WireHandle, WireInputDescription,
+    WireInputError, WireOperation, WirePreview, WireReply, WireResult, WireScalar, WireSchema,
 };
 use dageist_engine_contract::{
-    ColumnDescription, EngineError, FileFormat, Frame, HandleError, HandleOwner, OperationResult,
-    Preview, RequestContext, Schema, WorkingRows,
+    ColumnDescription, ConnectedColumn, EngineError, FileFormat, Frame, HandleError, HandleOwner,
+    OperationResult, Preview, RequestContext, Schema, WorkingRows,
 };
 use tokio::sync::Notify;
 
@@ -112,28 +112,28 @@ impl FrameLeases {
         }
     }
 
-    fn wire_handle(&self, frame: &Frame) -> OperationResult<WireHandle> {
-        self.active_handle(frame.payload(&self.owner))
+    pub(crate) fn wire_handle(&self, frame: &Frame) -> OperationResult<WireHandle> {
+        self.active_handle(frame.payload(&self.owner), Failure::StaleFrame)
     }
 
     fn rows_handle(&self, rows: &WorkingRows) -> OperationResult<WireHandle> {
-        self.active_handle(rows.payload(&self.owner))
+        self.active_handle(rows.payload(&self.owner), Failure::StaleRows)
+    }
+
+    pub(crate) fn column_handle(&self, column: &ConnectedColumn) -> OperationResult<WireHandle> {
+        self.active_handle(column.payload(&self.owner), Failure::StaleColumn)
     }
 
     fn active_handle(
         &self,
         lease: Result<&ResourceLease, HandleError>,
+        stale: Failure,
     ) -> OperationResult<WireHandle> {
         let handle = lease
             .map_err(|error| QueryError::Rejected(EngineError::backend(error)))?
             .handle;
         if !self.is_current(handle.epoch()) {
-            let failure = if handle.kind() == HandleKind::WorkingRows {
-                Failure::StaleRows
-            } else {
-                Failure::StaleFrame
-            };
-            return Err(QueryError::Engine(failure.into()));
+            return Err(QueryError::Engine(stale.into()));
         }
         Ok(handle)
     }
@@ -145,20 +145,27 @@ impl FrameLeases {
         epoch: Epoch,
         last_token: &mut u64,
     ) -> Result<ResourceLease, WorkerFailure> {
+        let (expected_epoch, expected_token) = match kind {
+            HandleKind::Frame => (
+                "frame handle from the active epoch",
+                "new frame handle token",
+            ),
+            HandleKind::WorkingRows => (
+                "working rows handle from the active epoch",
+                "new working rows handle token",
+            ),
+            HandleKind::ConnectedColumn => (
+                "connected column handle from the active epoch",
+                "new connected column handle token",
+            ),
+            _ => return Err(WorkerFailure::Unexpected("leased handle kind")),
+        };
         handle.require_kind(kind).map_err(WorkerFailure::Model)?;
         if handle.epoch() != epoch {
-            return Err(WorkerFailure::Unexpected(if kind == HandleKind::Frame {
-                "frame handle from the active epoch"
-            } else {
-                "working rows handle from the active epoch"
-            }));
+            return Err(WorkerFailure::Unexpected(expected_epoch));
         }
         if handle.token().get() <= *last_token {
-            return Err(WorkerFailure::Unexpected(if kind == HandleKind::Frame {
-                "new frame handle token"
-            } else {
-                "new working rows handle token"
-            }));
+            return Err(WorkerFailure::Unexpected(expected_token));
         }
         if !self.is_current(epoch) {
             return Err(WorkerFailure::GenerationRetired);
@@ -221,6 +228,40 @@ impl FrameLeases {
                 |preview: WirePreview| preview.into_model().map_err(WorkerFailure::Model),
                 Response::Preview,
             ),
+            WireReply::ReadColumn(outcome) => checked_reply(
+                outcome,
+                |column| {
+                    let dtype = column.dtype.into_model().map_err(WorkerFailure::Model)?;
+                    let lease = self.issue_lease(
+                        column.handle,
+                        HandleKind::ConnectedColumn,
+                        epoch,
+                        last_token,
+                    )?;
+                    Ok(ConnectedColumn::with_payload(&self.owner, lease, dtype))
+                },
+                WireInputError::into_model,
+                Response::ReadColumn,
+            ),
+            WireReply::ReadParameter(outcome) => checked_reply(
+                outcome,
+                |value: WireScalar| value.into_model().map_err(WorkerFailure::Model),
+                WireInputError::into_model,
+                Response::ReadParameter,
+            ),
+            WireReply::DescribeInputs(outcome) => checked_reply(
+                outcome,
+                |descriptions| {
+                    descriptions
+                        .into_iter()
+                        .map(|description: WireInputDescription| {
+                            description.into_model().map_err(WorkerFailure::Model)
+                        })
+                        .collect()
+                },
+                WireInputError::into_model,
+                Response::DescribeInputs,
+            ),
             _ => Err(WorkerFailure::Unexpected("reply for the frame operation")),
         }
     }
@@ -231,9 +272,18 @@ fn checked<V, T>(
     decode: impl FnOnce(V) -> Result<T, WorkerFailure>,
     respond: impl FnOnce(OperationResult<T>) -> Response,
 ) -> Result<(Response, bool), WorkerFailure> {
+    checked_reply(outcome, decode, WireEngineError::into_model, respond)
+}
+
+fn checked_reply<V, T, W, E>(
+    outcome: WireResult<V, W>,
+    decode: impl FnOnce(V) -> Result<T, WorkerFailure>,
+    reject: impl FnOnce(W) -> E,
+    respond: impl FnOnce(Result<T, QueryError<E>>) -> Response,
+) -> Result<(Response, bool), WorkerFailure> {
     let outcome = match outcome {
         WireResult::Value(value) => Ok(decode(value)?),
-        WireResult::Rejected(error) => Err(QueryError::Rejected(error.into_model())),
+        WireResult::Rejected(error) => Err(QueryError::Rejected(reject(error))),
         WireResult::Engine(error) => Err(QueryError::Engine(error.into_model())),
     };
     let retires_worker = matches!(&outcome, Err(QueryError::Engine(error)) if
@@ -387,7 +437,10 @@ mod tests {
     use std::num::NonZeroU64;
     use std::time::Duration;
 
-    use dageist_engine_contract::wire::{WireColumnDescription, WireWorkingRows};
+    use dageist_engine_contract::Dtype;
+    use dageist_engine_contract::wire::{
+        WireColumnDescription, WireConnectedColumn, WireDtype, WireWorkingRows,
+    };
 
     use super::*;
 
@@ -746,6 +799,88 @@ mod tests {
             ),
             Err(WorkerFailure::Model(_))
         ));
+    }
+
+    fn column_reply(handle: WireHandle, dtype: &Dtype) -> WireReply {
+        WireReply::ReadColumn(WireResult::Value(WireConnectedColumn {
+            handle,
+            dtype: WireDtype::from_model(dtype).unwrap(),
+        }))
+    }
+
+    #[test]
+    fn connected_column_uses_the_shared_token_order_and_last_clone_release() {
+        let leases = Arc::new(FrameLeases::new());
+        leases.publish(FIRST);
+        let mut last_token = 0;
+        let frame = mint(&leases, FIRST, &mut last_token, 4);
+        let dtype = Dtype::List(Box::new(Dtype::Int16));
+        for invalid in [
+            handle(FIRST, 5, HandleKind::WorkingRows),
+            handle(NEXT, 5, HandleKind::ConnectedColumn),
+            handle(FIRST, 4, HandleKind::ConnectedColumn),
+        ] {
+            assert!(
+                leases
+                    .decode_reply(column_reply(invalid, &dtype), FIRST, &mut last_token)
+                    .is_err()
+            );
+            assert_eq!(last_token, 4);
+        }
+
+        let token = handle(FIRST, 6, HandleKind::ConnectedColumn);
+        let (response, retires_worker) = leases
+            .decode_reply(column_reply(token, &dtype), FIRST, &mut last_token)
+            .unwrap();
+        assert!(!retires_worker);
+        let Response::ReadColumn(Ok(column)) = response else {
+            panic!("expected a connected column lease");
+        };
+        assert_eq!(column.dtype(), &dtype);
+        assert_eq!(leases.column_handle(&column).unwrap(), token);
+        assert_eq!(last_token, 6);
+        let invalid_frame = scan_reply(handle(FIRST, 5, HandleKind::Frame));
+        assert!(
+            leases
+                .decode_reply(invalid_frame, FIRST, &mut last_token)
+                .is_err()
+        );
+
+        let clone = column.clone();
+        drop(column);
+        assert!(leases.take_releases(FIRST).is_empty());
+        drop(frame);
+        drop(clone);
+        assert_eq!(
+            leases.take_releases(FIRST),
+            [handle(FIRST, 4, HandleKind::Frame), token]
+        );
+        assert!(leases.take_releases(FIRST).is_empty());
+    }
+
+    #[test]
+    fn abandoned_connected_column_reply_releases_its_token_once() {
+        let leases = Arc::new(FrameLeases::new());
+        leases.publish(FIRST);
+        let token = handle(FIRST, 1, HandleKind::ConnectedColumn);
+        let (response, retires_worker) = leases
+            .decode_reply(column_reply(token, &Dtype::String), FIRST, &mut 0)
+            .unwrap();
+        assert!(!retires_worker);
+        assert!(matches!(
+            &response,
+            Response::ReadColumn(Ok(column)) if leases.column_handle(column).unwrap() == token
+        ));
+
+        let (reply, receiver) = std::sync::mpsc::sync_channel::<Result<Response, Failure>>(1);
+        drop(receiver);
+        let undelivered = reply
+            .send(Ok(response))
+            .expect_err("caller abandoned the reply");
+        assert!(leases.take_releases(FIRST).is_empty());
+        drop(undelivered.0);
+        assert_eq!(leases.take_releases(FIRST), [token]);
+        assert!(leases.take_releases(FIRST).is_empty());
     }
 
     #[test]

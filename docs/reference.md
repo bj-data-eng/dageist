@@ -6,6 +6,7 @@ describes their encoding and how the client and worker use them.
 The [client crate](../crates/dageist-engine-client/src/lib.rs) owns blocking questions,
 lazy frame calls, working-row preparation, previews and subprocess supervision. The [worker executable](../crates/dageist-polars/src/bin/dageist-polars-engine.rs)
 lives in the adapter package.
+The worker also reads connected columns and parameters and describes input bindings.
 
 ## Packages And Workspace
 

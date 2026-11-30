@@ -3,10 +3,11 @@ use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
 use std::time::{Duration, Instant};
 
+use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{StreamId, WireOperation};
 use dageist_engine_contract::{
-    ColumnDescription, EngineError, Frame, OperationResult, Preview, RequestContext, Schema,
-    WorkingRows,
+    ColumnDescription, ConnectedColumn, EngineError, Frame, InputDescription, InputError,
+    OperationResult, Preview, RequestContext, Scalar, Schema, WorkingRows,
 };
 use tokio::sync::{Notify, OwnedSemaphorePermit};
 
@@ -35,6 +36,9 @@ pub(crate) enum Response {
     Columns(OperationResult<Vec<ColumnDescription>>),
     WorkingRows(OperationResult<Option<WorkingRows>>),
     Preview(OperationResult<Preview>),
+    ReadColumn(Result<ConnectedColumn, QueryError<InputError>>),
+    ReadParameter(Result<Scalar, QueryError<InputError>>),
+    DescribeInputs(Result<Vec<InputDescription>, QueryError<InputError>>),
 }
 
 pub(crate) struct Command {

@@ -414,7 +414,7 @@ fn every_operation_pairs_with_its_typed_success_and_preserves_the_tags() {
             json!({"read_parameter":{"value":scalar}}),
         ),
         (
-            json!({"describe_inputs":[]}),
+            json!({"describe_inputs": [{"list":{"name":"n","origin":"parameter","column":wire_handle("connected_column")}}]}),
             json!({"describe_inputs":{"value":[{"name":"n","origin":"parameter","kind":{"list":{"dtype":"Int64","values":{"shown":["1",null],"more":7}}}}]}}),
         ),
         (
@@ -556,4 +556,105 @@ fn temporal_arguments_keep_the_model_depth_boundary_without_deep_json() {
         WireRangeRequest::from_model(&range(Box::new(clock(start)))),
         Err(ModelError::TooDeep { limit: 128 })
     ));
+}
+
+#[test]
+fn input_description_success_must_match_the_bindings_in_native_name_order() {
+    use dageist_engine_contract::wire::{
+        WireFirstValues, WireInput, WireInputDescription, WireInputKind, WireListOrigin,
+        WireOrigin, WireScalar,
+    };
+    use dageist_engine_contract::{Dtype, Scalar, ScalarValue};
+
+    let column = handle(HandleKind::ConnectedColumn);
+    let scalar = Scalar::new(Dtype::String, ScalarValue::String("north".into())).unwrap();
+    let operation = WireOperation::DescribeInputs(WireInputs(vec![
+        WireInput::Table {
+            name: "table".into(),
+            node: "orders".into(),
+            frame: handle(HandleKind::Frame),
+        },
+        WireInput::Value {
+            name: "value".into(),
+            value: WireScalar::from_model(&scalar).unwrap(),
+        },
+        WireInput::List {
+            name: "parameter".into(),
+            origin: WireListOrigin::Parameter,
+            column,
+        },
+        WireInput::List {
+            name: "column".into(),
+            origin: WireListOrigin::Column {
+                node: "orders".into(),
+                column: "region".into(),
+            },
+            column,
+        },
+    ]));
+    operation.validate().unwrap();
+
+    let list_kind = WireInputKind::List {
+        dtype: "String".into(),
+        values: WireFirstValues {
+            shown: vec![Some("north".into()), None],
+            more: 0,
+        },
+    };
+    let expected = vec![
+        WireInputDescription {
+            name: "column".into(),
+            origin: WireOrigin::Column {
+                node: "orders".into(),
+                column: "region".into(),
+            },
+            kind: list_kind.clone(),
+        },
+        WireInputDescription {
+            name: "parameter".into(),
+            origin: WireOrigin::Parameter,
+            kind: list_kind,
+        },
+        WireInputDescription {
+            name: "table".into(),
+            origin: WireOrigin::Node("orders".into()),
+            kind: WireInputKind::Table(Vec::new()),
+        },
+        WireInputDescription {
+            name: "value".into(),
+            origin: WireOrigin::Parameter,
+            kind: WireInputKind::Value {
+                dtype: "String".into(),
+                value: Some("north".into()),
+            },
+        },
+    ];
+    let validate =
+        |items| WireReply::DescribeInputs(WireResult::Value(items)).validate_for(&operation);
+    validate(expected.clone()).unwrap();
+
+    let mut out_of_order = expected.clone();
+    out_of_order.swap(0, 1);
+    assert!(validate(out_of_order).is_err(), "out-of-order reply");
+    let mut missing = expected.clone();
+    missing.pop();
+    assert!(validate(missing).is_err(), "missing binding");
+    let mut wrong_name = expected.clone();
+    wrong_name[1].name = "replacement".into();
+    assert!(validate(wrong_name).is_err(), "wrong binding name");
+    let mut wrong_origin = expected.clone();
+    wrong_origin[0].origin = WireOrigin::Column {
+        node: "orders".into(),
+        column: "different".into(),
+    };
+    assert!(validate(wrong_origin).is_err(), "wrong column origin");
+    let mut wrong_node = expected.clone();
+    wrong_node[2].origin = WireOrigin::Node("different".into());
+    assert!(validate(wrong_node).is_err(), "wrong table origin");
+    let mut wrong_role = expected;
+    wrong_role[1].kind = wrong_role[3].kind.clone();
+    assert!(
+        validate(wrong_role).is_err(),
+        "parameter list replaced by a value"
+    );
 }
