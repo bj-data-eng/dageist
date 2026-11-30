@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -17,7 +17,7 @@ use tokio::task::JoinHandle;
 use crate::WorkerLaunch;
 use crate::block_stream::{BlockAssembly, ReceivedBlock};
 use crate::failure::{Failure, WorkerFailure};
-use crate::request::{CallState, WriteClaim};
+use crate::request::{CALL_CAPACITY, CallState, WriteClaim};
 
 const STDERR_CAP: usize = 64 * 1024;
 const EXIT_DIAGNOSTIC_BUDGET: Duration = Duration::from_millis(50);
@@ -34,7 +34,7 @@ const TIME_ZONE_ENV: &str = "POLARS_IGNORE_TIMEZONE_PARSE_ERROR";
 pub(crate) struct Pipes {
     child: Child,
     stdout: mpsc::Receiver<Result<Incoming, WorkerFailure>>,
-    expected_reply: ReplyExpectation,
+    expected_replies: ReplyExpectations,
     stdin: mpsc::Sender<Write>,
     stderr_tail: Arc<Mutex<VecDeque<u8>>>,
     reader: JoinHandle<()>,
@@ -44,14 +44,27 @@ pub(crate) struct Pipes {
 
 pub(crate) enum Incoming {
     Control(WireControl),
-    Block(ReceivedBlock),
+    Block {
+        epoch: Epoch,
+        id: RequestId,
+        block: ReceivedBlock,
+    },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct ReplyScope {
+    epoch: Epoch,
+    id: RequestId,
 }
 
 struct ExpectedReply {
-    epoch: Epoch,
-    id: RequestId,
     state: Arc<CallState>,
-    block: Option<ExpectedBlock>,
+    opening: Option<ReplyOpening>,
+}
+
+enum ReplyOpening {
+    Control,
+    Block(ExpectedBlock),
 }
 
 struct ExpectedBlock {
@@ -78,10 +91,82 @@ impl BlockProgress {
     }
 }
 
-type ReplyExpectation = Arc<Mutex<Option<ExpectedReply>>>;
+#[derive(Clone, Default)]
+struct ReplyExpectations(Arc<Mutex<HashMap<ReplyScope, ExpectedReply>>>);
+
+impl ReplyExpectations {
+    fn reserve(
+        &self,
+        scope: ReplyScope,
+        state: Arc<CallState>,
+        operation: &WireOperation,
+    ) -> Result<ReplyReservation, WorkerFailure> {
+        let mut expected = self
+            .0
+            .lock()
+            .map_err(|_| WorkerFailure::Unexpected("worker reply reservation lock"))?;
+        if expected.contains_key(&scope) {
+            return Err(WorkerFailure::Unexpected(
+                "one reservation for each worker request",
+            ));
+        }
+        if expected.len() >= CALL_CAPACITY {
+            return Err(WorkerFailure::Unexpected(
+                "bounded worker reply reservations",
+            ));
+        }
+        let (opening, block) = match operation {
+            WireOperation::Block {
+                table,
+                length,
+                columns,
+                ..
+            } => {
+                let progress = Arc::new(BlockProgress::default());
+                let block = ExpectedBlock {
+                    row_limit: *length,
+                    // Stored reads use lazy Polars expressions that can expand column selectors.
+                    projection_width: (matches!(table, WireTableRef::Window(_))
+                        && !columns.is_empty())
+                    .then_some(columns.len()),
+                    progress: Arc::clone(&progress),
+                };
+                (ReplyOpening::Block(block), Some(progress))
+            }
+            _ => (ReplyOpening::Control, None),
+        };
+        expected.insert(
+            scope,
+            ExpectedReply {
+                state,
+                opening: Some(opening),
+            },
+        );
+        Ok(ReplyReservation {
+            expected: self.clone(),
+            scope,
+            block,
+        })
+    }
+
+    fn open(&self, scope: ReplyScope) -> Result<ReplyOpening, WorkerFailure> {
+        let mut expected = self
+            .0
+            .lock()
+            .map_err(|_| WorkerFailure::Unexpected("worker reply reservation lock"))?;
+        expected
+            .get_mut(&scope)
+            .filter(|expected| expected.state.may_have_written())
+            .and_then(|expected| expected.opening.take())
+            .ok_or(WorkerFailure::Unexpected(
+                "reply for the active worker request",
+            ))
+    }
+}
 
 pub(crate) struct ReplyReservation {
-    expected: ReplyExpectation,
+    expected: ReplyExpectations,
+    scope: ReplyScope,
     block: Option<Arc<BlockProgress>>,
 }
 
@@ -93,8 +178,8 @@ impl ReplyReservation {
 
 impl Drop for ReplyReservation {
     fn drop(&mut self) {
-        if let Ok(mut expected) = self.expected.lock() {
-            expected.take();
+        if let Ok(mut expected) = self.expected.0.lock() {
+            expected.remove(&self.scope);
         }
     }
 }
@@ -198,14 +283,14 @@ impl Pipes {
             .ok_or(WorkerFailure::Unexpected("piped worker diagnostics"))?;
         let (write, write_requests) = mpsc::channel(1);
         let (controls, read) = mpsc::channel(1);
-        let expected_reply = Arc::new(Mutex::new(None));
+        let expected_replies = ReplyExpectations::default();
         let stderr_tail = Arc::new(Mutex::new(VecDeque::with_capacity(STDERR_CAP)));
         Ok(Self {
             child,
             stdout: read,
             stdin: write,
-            reader: tokio::spawn(read_replies(stdout, controls, Arc::clone(&expected_reply))),
-            expected_reply,
+            reader: tokio::spawn(read_replies(stdout, controls, expected_replies.clone())),
+            expected_replies,
             writer: tokio::spawn(write_frames(stdin, write_requests)),
             stderr: Some(tokio::spawn(drain_stderr(stderr, Arc::clone(&stderr_tail)))),
             stderr_tail,
@@ -223,41 +308,8 @@ impl Pipes {
         state: Arc<CallState>,
         operation: &WireOperation,
     ) -> Result<ReplyReservation, WorkerFailure> {
-        let mut expected = self
-            .expected_reply
-            .lock()
-            .map_err(|_| WorkerFailure::Unexpected("worker reply reservation lock"))?;
-        if expected.is_some() {
-            return Err(WorkerFailure::Unexpected(
-                "one active worker reply reservation",
-            ));
-        }
-        let block = match operation {
-            WireOperation::Block {
-                table,
-                length,
-                columns,
-                ..
-            } => Some(ExpectedBlock {
-                row_limit: *length,
-                // Stored reads use lazy Polars expressions that can expand column selectors.
-                projection_width: (matches!(table, WireTableRef::Window(_)) && !columns.is_empty())
-                    .then_some(columns.len()),
-                progress: Arc::new(BlockProgress::default()),
-            }),
-            _ => None,
-        };
-        let reservation = ReplyReservation {
-            expected: Arc::clone(&self.expected_reply),
-            block: block.as_ref().map(|block| Arc::clone(&block.progress)),
-        };
-        *expected = Some(ExpectedReply {
-            epoch,
-            id,
-            state,
-            block,
-        });
-        Ok(reservation)
+        self.expected_replies
+            .reserve(ReplyScope { epoch, id }, state, operation)
     }
 
     pub(crate) async fn receive(&mut self) -> Result<Incoming, WorkerFailure> {
@@ -319,10 +371,10 @@ async fn finish_diagnostics(task: &mut Option<JoinHandle<()>>, deadline: tokio::
 async fn read_replies(
     mut input: ChildStdout,
     output: mpsc::Sender<Result<Incoming, WorkerFailure>>,
-    expected_reply: ReplyExpectation,
+    expected_replies: ReplyExpectations,
 ) {
     loop {
-        let reply = match read_reply(&mut input, &expected_reply).await {
+        let reply = match read_reply(&mut input, &expected_replies).await {
             Ok(Some(reply)) => reply,
             Ok(None) => break,
             Err(error) => {
@@ -338,7 +390,7 @@ async fn read_replies(
 
 async fn read_reply(
     input: &mut (impl AsyncRead + Unpin),
-    expected_reply: &ReplyExpectation,
+    expected_replies: &ReplyExpectations,
 ) -> Result<Option<Incoming>, WorkerFailure> {
     let Some(frame) = read_frame(input, ExpectedFrame::Control).await? else {
         return Ok(None);
@@ -347,29 +399,23 @@ async fn read_reply(
     let Some(id) = control.request_id() else {
         return Ok(Some(Incoming::Control(control)));
     };
-    let expected = expected_reply
-        .lock()
-        .map_err(|_| WorkerFailure::Unexpected("worker reply reservation lock"))?
-        .take_if(|expected| expected.epoch == control.epoch() && expected.id == id);
-    let Some(expected) = expected.filter(|expected| expected.state.may_have_written()) else {
-        return Err(WorkerFailure::Unexpected(
-            "reply for the active worker request",
-        ));
-    };
+    let epoch = control.epoch();
+    let opening = expected_replies.open(ReplyScope { epoch, id })?;
     if let ControlBody::Reply(WireReply::Block(WireResult::Value(metadata))) = control.body() {
-        let block = expected.block.ok_or(WorkerFailure::Unexpected(
-            "block reply for the active block request",
-        ))?;
-        return read_block(input, expected.epoch, expected.id, *metadata, block)
+        let ReplyOpening::Block(block) = opening else {
+            return Err(WorkerFailure::Unexpected(
+                "block reply for the active block request",
+            ));
+        };
+        return read_block(input, epoch, id, *metadata, block)
             .await
-            .map(|block| Some(Incoming::Block(block)));
+            .map(|block| Some(Incoming::Block { epoch, id, block }));
     }
     let ControlBody::Transfer(metadata) = control.body() else {
         return Ok(Some(Incoming::Control(control)));
     };
-    let mut transfer =
-        ControlTransfer::new(expected.epoch, expected.id, *metadata, TransferRole::Reply)
-            .map_err(WorkerFailure::Transfer)?;
+    let mut transfer = ControlTransfer::new(epoch, id, *metadata, TransferRole::Reply)
+        .map_err(WorkerFailure::Transfer)?;
     loop {
         let Some(frame) = read_frame(input, ExpectedFrame::ControlChunk).await? else {
             transfer.finish().map_err(WorkerFailure::Transfer)?;
@@ -578,11 +624,58 @@ async fn drain_stderr(mut stderr: ChildStderr, tail: Arc<Mutex<VecDeque<u8>>>) {
 #[cfg(test)]
 mod tests {
     use std::future::poll_fn;
+    use std::num::NonZeroU64;
     use std::task::Poll;
 
-    use dageist_engine_contract::wire::{CompatibilityDigest, Hello, PROTOCOL_VERSION};
+    use dageist_engine_contract::wire::{
+        CompatibilityDigest, HandleKind, Hello, PROTOCOL_VERSION, WireHandle,
+    };
 
     use super::*;
+
+    fn reply_scope(epoch: u64, id: u64) -> ReplyScope {
+        ReplyScope {
+            epoch: Epoch::new(epoch).unwrap(),
+            id: RequestId::new(id).unwrap(),
+        }
+    }
+
+    fn reply_state() -> Arc<CallState> {
+        Arc::new(CallState::new(
+            std::time::Instant::now() + Duration::from_secs(5),
+        ))
+    }
+
+    fn block_operation(epoch: Epoch) -> WireOperation {
+        WireOperation::Block {
+            table: WireTableRef::Window(WireHandle::new(
+                epoch,
+                NonZeroU64::new(1).unwrap(),
+                HandleKind::Table,
+            )),
+            offset: 0,
+            length: 1,
+            columns: vec!["value".to_owned()],
+        }
+    }
+
+    async fn read_direct_reply(
+        expectations: &ReplyExpectations,
+        scope: ReplyScope,
+    ) -> Result<Option<Incoming>, WorkerFailure> {
+        let frame = WireControl::new(
+            scope.epoch,
+            Some(scope.id),
+            ControlBody::Reply(WireReply::AskBatch(Vec::new())),
+        )
+        .unwrap()
+        .encode()
+        .unwrap();
+        let (mut sender, mut reader) = tokio::io::duplex(1024);
+        sender.write_all(&frame.header().encode()).await.unwrap();
+        sender.write_all(frame.payload()).await.unwrap();
+        read_reply(&mut reader, expectations).await
+    }
 
     #[tokio::test]
     async fn writer_waits_for_an_occupied_command_slot() {
@@ -646,72 +739,53 @@ mod tests {
             (false, true, "reply for the active worker request"),
             (true, false, "block reply for the active block request"),
         ] {
-            let state = Arc::new(CallState::new(
-                std::time::Instant::now() + Duration::from_secs(5),
-            ));
+            let state = reply_state();
+            let operation = if expects_block {
+                block_operation(epoch)
+            } else {
+                WireOperation::AskBatch(Vec::new())
+            };
+            let expectations = ReplyExpectations::default();
+            let reservation = expectations
+                .reserve(ReplyScope { epoch, id }, Arc::clone(&state), &operation)
+                .unwrap();
             if claimed {
                 state.claim(None).unwrap();
             }
-            let progress = Arc::new(BlockProgress::default());
-            let block = expects_block.then(|| ExpectedBlock {
-                row_limit: 1,
-                projection_width: Some(1),
-                progress: Arc::clone(&progress),
-            });
-            let expectation = Arc::new(Mutex::new(Some(ExpectedReply {
-                epoch,
-                id,
-                state,
-                block,
-            })));
             let (mut sender, mut reader) = tokio::io::duplex(1024);
             sender.write_all(&header.header().encode()).await.unwrap();
             sender.write_all(header.payload()).await.unwrap();
             let result = tokio::time::timeout(
                 Duration::from_secs(1),
-                read_reply(&mut reader, &expectation),
+                read_reply(&mut reader, &expectations),
             )
             .await
             .expect("the unclaimed header must fail before reading a body");
             assert!(matches!(result, Err(WorkerFailure::Unexpected(actual)) if actual == message));
-            assert!(progress.unfinished().is_none());
+            assert!(reservation.unfinished_block().is_none());
         }
     }
 
     #[tokio::test]
     async fn direct_reply_requires_the_first_write_claim_before_publication() {
-        let epoch = Epoch::new(1).unwrap();
-        let id = RequestId::new(1).unwrap();
-        let frame = WireControl::new(
-            epoch,
-            Some(id),
-            ControlBody::Reply(dageist_engine_contract::wire::WireReply::AskBatch(
-                Vec::new(),
-            )),
-        )
-        .unwrap()
-        .encode()
-        .unwrap();
+        let scope = reply_scope(1, 1);
         for claimed in [false, true] {
-            let state = Arc::new(CallState::new(
-                std::time::Instant::now() + Duration::from_secs(5),
-            ));
+            let state = reply_state();
+            let expectations = ReplyExpectations::default();
+            let _reservation = expectations
+                .reserve(
+                    scope,
+                    Arc::clone(&state),
+                    &WireOperation::AskBatch(Vec::new()),
+                )
+                .unwrap();
             if claimed {
                 state.claim(None).unwrap();
             }
-            let expectation = Arc::new(Mutex::new(Some(ExpectedReply {
-                epoch,
-                id,
-                state,
-                block: None,
-            })));
-            let (mut sender, mut reader) = tokio::io::duplex(1024);
-            sender.write_all(&frame.header().encode()).await.unwrap();
-            sender.write_all(frame.payload()).await.unwrap();
-            let result = read_reply(&mut reader, &expectation).await;
+            let result = read_direct_reply(&expectations, scope).await;
             if claimed {
                 assert!(
-                    matches!(result, Ok(Some(Incoming::Control(control))) if control.request_id() == Some(id))
+                    matches!(result, Ok(Some(Incoming::Control(control))) if control.request_id() == Some(scope.id))
                 );
             } else {
                 assert!(matches!(
@@ -721,7 +795,111 @@ mod tests {
                     ))
                 ));
             }
-            assert!(expectation.lock().unwrap().is_none());
         }
+    }
+
+    #[tokio::test]
+    async fn independently_reserved_replies_claim_out_of_order_and_open_once() {
+        let expectations = ReplyExpectations::default();
+        let first = reply_scope(7, 21);
+        let second = reply_scope(7, 22);
+        let first_state = reply_state();
+        let second_state = reply_state();
+        let operation = WireOperation::AskBatch(Vec::new());
+        let first_reservation = expectations
+            .reserve(first, Arc::clone(&first_state), &operation)
+            .unwrap();
+        let second_reservation = expectations
+            .reserve(second, Arc::clone(&second_state), &operation)
+            .unwrap();
+        second_state.claim(None).unwrap();
+
+        for unavailable in [first, reply_scope(8, 22), reply_scope(7, 23)] {
+            assert!(matches!(
+                read_direct_reply(&expectations, unavailable).await,
+                Err(WorkerFailure::Unexpected(
+                    "reply for the active worker request"
+                ))
+            ));
+        }
+        let later = read_direct_reply(&expectations, second).await.unwrap();
+        assert!(matches!(
+            later,
+            Some(Incoming::Control(control)) if
+                control.epoch() == second.epoch && control.request_id() == Some(second.id)
+        ));
+        assert!(matches!(
+            read_direct_reply(&expectations, second).await,
+            Err(WorkerFailure::Unexpected(
+                "reply for the active worker request"
+            ))
+        ));
+        assert!(matches!(
+            expectations.reserve(second, reply_state(), &operation),
+            Err(WorkerFailure::Unexpected(
+                "one reservation for each worker request"
+            ))
+        ));
+        drop(second_reservation);
+
+        first_state.claim(None).unwrap();
+        let earlier = read_direct_reply(&expectations, first).await.unwrap();
+        assert!(matches!(
+            earlier,
+            Some(Incoming::Control(control)) if
+                control.epoch() == first.epoch && control.request_id() == Some(first.id)
+        ));
+        drop(first_reservation);
+    }
+
+    #[test]
+    fn an_open_block_uses_capacity_until_its_own_reservation_drops() {
+        let expectations = ReplyExpectations::default();
+        let block = reply_scope(7, 1);
+        let state = reply_state();
+        let reservation = expectations
+            .reserve(block, Arc::clone(&state), &block_operation(block.epoch))
+            .unwrap();
+        state.claim(None).unwrap();
+        let ReplyOpening::Block(opening) = expectations.open(block).unwrap() else {
+            panic!("the block request owns its dimension limits");
+        };
+        assert_eq!(opening.row_limit, 1);
+        assert_eq!(opening.projection_width, Some(1));
+        assert!(matches!(
+            expectations.open(block),
+            Err(WorkerFailure::Unexpected(
+                "reply for the active worker request"
+            ))
+        ));
+
+        let capacity = u64::try_from(CALL_CAPACITY).unwrap();
+        let operation = WireOperation::AskBatch(Vec::new());
+        let other_reservations = (2..=capacity)
+            .map(|id| {
+                expectations
+                    .reserve(reply_scope(7, id), reply_state(), &operation)
+                    .unwrap()
+            })
+            .collect::<Vec<_>>();
+        let next = reply_scope(7, capacity + 1);
+        assert!(matches!(
+            expectations.reserve(next, reply_state(), &operation),
+            Err(WorkerFailure::Unexpected(
+                "bounded worker reply reservations"
+            ))
+        ));
+
+        drop(reservation);
+        let _next = expectations
+            .reserve(next, reply_state(), &operation)
+            .unwrap();
+        assert!(matches!(
+            expectations.reserve(reply_scope(7, 2), reply_state(), &operation),
+            Err(WorkerFailure::Unexpected(
+                "one reservation for each worker request"
+            ))
+        ));
+        assert_eq!(other_reservations.len(), CALL_CAPACITY - 1);
     }
 }

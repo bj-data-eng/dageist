@@ -422,8 +422,14 @@ impl Session {
         };
         let control = match control {
             Incoming::Control(control) => control,
-            Incoming::Block(block) => {
-                if !matches!(operation.as_ref(), WireOperation::Block { .. }) {
+            Incoming::Block {
+                epoch: reply_epoch,
+                id: reply_id,
+                block,
+            } => {
+                if (reply_epoch, reply_id) != (epoch, id)
+                    || !matches!(operation.as_ref(), WireOperation::Block { .. })
+                {
                     return Err(WorkerFailure::Unexpected("reply for the block operation").into());
                 }
                 return Ok((Response::Block(Ok(block.into_model())), false));
