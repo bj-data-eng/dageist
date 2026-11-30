@@ -1,5 +1,7 @@
 //! Selects the stock subprocess for both host jobs.
 
+use std::ffi::OsString;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -9,9 +11,45 @@ use dageist_engine_contract::wire::Capability;
 use dageist_engine_contract::{EngineError, RequestContext, time_zone_policy};
 
 pub(crate) fn stock_launch(cache: &Path) -> Result<WorkerLaunch, EngineError> {
-    let host = std::env::current_exe()
+    #[cfg(not(feature = "embedded-polars"))]
+    let configured = std::env::var_os("DAGEIST_POLARS_ENGINE");
+    #[cfg(feature = "embedded-polars")]
+    let configured = None;
+    stock_launch_with(cache, configured)
+}
+
+fn stock_launch_with(
+    cache: &Path,
+    configured: Option<OsString>,
+) -> Result<WorkerLaunch, EngineError> {
+    let executable = development_worker(configured, std::env::current_exe)?;
+    Ok(WorkerLaunch {
+        executable,
+        arguments: Vec::new(),
+        spill_root: cache.join("engine-spill"),
+        compatibility: dageist_catalog::compatibility_digest(),
+        time_zone_policy: time_zone_policy(),
+    })
+}
+
+fn development_worker(
+    configured: Option<OsString>,
+    current_exe: impl FnOnce() -> io::Result<PathBuf>,
+) -> Result<PathBuf, EngineError> {
+    if let Some(configured) = configured {
+        let path = PathBuf::from(configured);
+        return if path.is_absolute() {
+            Ok(path)
+        } else {
+            Err(EngineError::request(
+                "find the stock engine worker",
+                "DAGEIST_POLARS_ENGINE must be an absolute path",
+            ))
+        };
+    }
+    let host = current_exe()
         .map_err(|error| EngineError::io("find the running host executable", error))?;
-    let executable = measure_worker(&host).ok_or_else(|| {
+    measure_worker(&host).ok_or_else(|| {
         EngineError::request(
             "find the stock engine worker",
             format!(
@@ -19,13 +57,6 @@ pub(crate) fn stock_launch(cache: &Path) -> Result<WorkerLaunch, EngineError> {
                 host.display()
             ),
         )
-    })?;
-    Ok(WorkerLaunch {
-        executable,
-        arguments: Vec::new(),
-        spill_root: cache.join("engine-spill"),
-        compatibility: dageist_catalog::compatibility_digest(),
-        time_zone_policy: time_zone_policy(),
     })
 }
 
@@ -79,6 +110,27 @@ mod tests {
     }
 
     #[test]
+    fn an_absolute_development_worker_overrides_the_measure_peer() {
+        let configured = std::env::temp_dir().join("explicit-worker");
+        let chosen = development_worker(Some(configured.clone().into_os_string()), || {
+            Err(io::Error::other("the host path is unavailable"))
+        })
+        .expect("the configured worker does not require the host path");
+        assert_eq!(chosen, configured);
+    }
+
+    #[test]
+    fn a_relative_or_empty_development_worker_does_not_select_the_measure_peer() {
+        let host = std::env::temp_dir().join("target/debug/dageist");
+        for configured in ["relative-worker", ""] {
+            let rejected = development_worker(Some(configured.into()), || Ok(host.clone()))
+                .expect_err("a configured worker path must be absolute");
+            assert!(rejected.is_invalid_request());
+            assert!(rejected.to_string().contains("DAGEIST_POLARS_ENGINE"));
+        }
+    }
+
+    #[test]
     fn the_stock_launch_adopts_the_process_time_zone_policy() {
         let expected = if std::env::var("POLARS_IGNORE_TIMEZONE_PARSE_ERROR").as_deref() == Ok("1")
         {
@@ -86,7 +138,7 @@ mod tests {
         } else {
             TimeZonePolicy::Validate
         };
-        let launch = stock_launch(&std::env::temp_dir())
+        let launch = stock_launch_with(&std::env::temp_dir(), None)
             .expect("the test executable has a profile ancestor");
         assert_eq!(launch.time_zone_policy, expected);
     }
