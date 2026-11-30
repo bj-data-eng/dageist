@@ -3,7 +3,8 @@ use std::process::{Child, Command, Output, Stdio};
 use std::time::Duration;
 
 use dageist_engine_contract::wire::{
-    Hello, RequestId, WireOperation, WireQuery, WireQueryAnswer, WireReply, WireRequest, WireResult,
+    Hello, RequestId, TransferRole, WireDocumentTurn, WireOperation, WireQuery, WireQueryAnswer,
+    WireReply, WireRequest, WireResult,
 };
 
 use super::{
@@ -50,7 +51,10 @@ fn request(
         RequestId::new(id),
         ControlBody::Request(WireRequest {
             remaining_ms,
-            parent_document,
+            parent_document: parent_document.map(|request| WireDocumentTurn {
+                request,
+                ordinal: 0,
+            }),
             operation: WireOperation::AskBatch(questions),
         }),
     )
@@ -656,6 +660,7 @@ mod streams {
                     stream: StreamId::new(1).expect("a stream"),
                     length: u64::try_from(FrameKind::Control.payload_limit()).unwrap() + 1,
                     remaining_ms: Some(30_000),
+                    role: TransferRole::Request,
                 }),
             )
             .expect("a valid transfer declaration");

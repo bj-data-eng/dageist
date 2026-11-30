@@ -3451,6 +3451,7 @@ fn hide_block_header_in_transfer(
             stream,
             length: u64::try_from(json.len()).unwrap(),
             remaining_ms: None,
+            role: TransferRole::Reply,
         }),
     );
     let reference = WireChunk::encode(ChunkAddress::new(epoch, request, stream, 0), b" ").unwrap();
@@ -3714,6 +3715,7 @@ fn malformed_reply_transfer(
         stream,
         length: FrameKind::Control.payload_limit() as u64 + 1,
         remaining_ms: (scenario == "stream-role").then_some(1_000),
+        role: TransferRole::Reply,
     };
     send_control(
         output,

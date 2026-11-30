@@ -1451,6 +1451,7 @@ mod tests {
                 stream: second_arrow,
                 length: 8 * 1024 * 1024 + 1,
                 remaining_ms: None,
+                role: TransferRole::Reply,
             }),
         )
         .unwrap()

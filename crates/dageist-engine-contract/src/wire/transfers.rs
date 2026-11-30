@@ -2,21 +2,64 @@
 
 use std::{error::Error, fmt};
 
-use super::control::reserve_payload;
+use serde::{Deserialize, Serialize};
+
+use super::control::{check_parent, reserve_payload};
 use super::{
     ChunkAddress, ChunkError, ControlBody, ControlError, ControlStream, Epoch, FrameKind,
-    RequestId, StreamId, WireChunk, WireControl, WireFrame,
+    RequestId, StreamId, WireChunk, WireControl, WireDocumentTurn, WireFrame,
 };
 
 const TRANSFER_LIMIT: usize = 64 * 1024 * 1024;
 
-/// The inner control role authorized by the receiving endpoint.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The exact message role expected by a control transfer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum TransferRole {
-    /// A top-level operation, carrying its remaining worker budget.
+    /// An unrelated top-level request.
     Request,
-    /// A reply to an already admitted operation.
+    /// A terminal reply to a top-level request.
     Reply,
+    /// A request borrowed by an active document turn.
+    ChildRequest {
+        /// Exact parent document turn of the child request.
+        parent: WireDocumentTurn,
+    },
+    /// The terminal reply to an exact child request.
+    ChildReply {
+        /// Exact parent document turn recorded for the child.
+        parent: WireDocumentTurn,
+    },
+    /// The worker's observation of one step in the parent document.
+    Walk {
+        /// Turn ordinal in the document named by the envelope.
+        ordinal: u64,
+    },
+    /// The editor's continuation for a specific turn in the parent document.
+    Decide {
+        /// Turn ordinal in the document named by the envelope.
+        ordinal: u64,
+    },
+}
+
+impl TransferRole {
+    fn request(parent: Option<WireDocumentTurn>) -> Self {
+        parent.map_or(Self::Request, |parent| Self::ChildRequest { parent })
+    }
+
+    pub(super) const fn parent(self) -> Option<WireDocumentTurn> {
+        match self {
+            Self::ChildRequest { parent } | Self::ChildReply { parent } => Some(parent),
+            _ => None,
+        }
+    }
+
+    const fn needs_budget(self) -> bool {
+        matches!(
+            self,
+            Self::Request | Self::ChildRequest { .. } | Self::Decide { .. }
+        )
+    }
 }
 
 /// A control payload ready to send as one frame or a declaration followed by binary chunks.
@@ -45,46 +88,122 @@ impl ControlPacket {
     /// Refuses invalid encoding, a payload beyond its carrying limit, or an oversized
     /// body whose role requires direct framing.
     pub fn encode(control: &WireControl, stream: StreamId) -> Result<Self, TransferError> {
-        let (limit, remaining_ms) = match control.body() {
-            ControlBody::Request(request) => (TRANSFER_LIMIT, Some(request.remaining_ms)),
-            ControlBody::Reply(_) => (TRANSFER_LIMIT, None),
-            _ => (FrameKind::Control.payload_limit(), None),
+        let scope = match control.body() {
+            ControlBody::Request(request) => Some((
+                TransferRole::request(request.parent_document),
+                Some(request.remaining_ms),
+            )),
+            ControlBody::Reply(_) => Some((TransferRole::Reply, None)),
+            ControlBody::Walk(turn) => Some((
+                TransferRole::Walk {
+                    ordinal: turn.ordinal,
+                },
+                None,
+            )),
+            ControlBody::Decide(continuation) => Some((
+                TransferRole::Decide {
+                    ordinal: continuation.ordinal,
+                },
+                Some(continuation.remaining_ms),
+            )),
+            _ => None,
         };
+        Self::encode_scoped(control, stream, scope)
+    }
+
+    /// Encodes a reply for a child whose parent turn is known to the caller.
+    ///
+    /// Direct replies keep their normal child request address. Streamed replies
+    /// also declare the parent turn before bytes follow.
+    ///
+    /// # Errors
+    /// Returns an error for a non-reply control, a self-parenting address, or an
+    /// unrepresentable packet.
+    pub fn encode_child_reply(
+        control: &WireControl,
+        stream: StreamId,
+        parent: WireDocumentTurn,
+    ) -> Result<Self, TransferError> {
+        let role = TransferRole::ChildReply { parent };
+        if !matches!(control.body(), ControlBody::Reply(_)) {
+            return Err(TransferError::WrongRole(role));
+        }
+        check_parent(Some(parent), control.request_id()).map_err(TransferError::Control)?;
+        Self::encode_scoped(control, stream, Some((role, None)))
+    }
+
+    fn encode_scoped(
+        control: &WireControl,
+        stream: StreamId,
+        scope: Option<(TransferRole, Option<u64>)>,
+    ) -> Result<Self, TransferError> {
+        let limit = scope.map_or(FrameKind::Control.payload_limit(), |_| TRANSFER_LIMIT);
         let bytes = control
             .encode_payload(limit)
             .map_err(TransferError::Control)?;
-        Self::from_encoded(control, stream, bytes, remaining_ms)
+        Self::from_encoded(control, stream, bytes, scope)
     }
 
-    /// Encodes a request, sampling its live budget once after bounded operation serialization.
+    /// Encodes a request, sampling its remaining budget after encoding its operation.
     ///
-    /// The sampled value appears in both the inner request and any stream declaration.
+    /// The same sampled budget appears in the request and in a possible
+    /// transfer declaration.
     ///
     /// # Errors
-    ///
-    /// Refuses a body other than a request, an invalid encoding, or a payload beyond
-    /// the aggregate limit including the sampled budget digits.
+    /// Returns an error if the control is not a request or cannot be encoded.
     pub fn encode_request(
         control: &WireControl,
         stream: StreamId,
         remaining_ms: impl FnOnce() -> u64,
     ) -> Result<Self, TransferError> {
-        if !matches!(control.body(), ControlBody::Request(_)) {
+        let ControlBody::Request(request) = control.body() else {
             return Err(TransferError::WrongRole(TransferRole::Request));
-        }
+        };
+        let role = TransferRole::request(request.parent_document);
+        Self::encode_budgeted(control, stream, role, remaining_ms)
+    }
+
+    /// Encodes a document decision, sampling its remaining budget after encoding the decision.
+    ///
+    /// The same sampled budget appears in the decision and in a possible
+    /// transfer declaration.
+    ///
+    /// # Errors
+    /// Returns an error if the control is not a decision or cannot be encoded.
+    pub fn encode_decide(
+        control: &WireControl,
+        stream: StreamId,
+        remaining_ms: impl FnOnce() -> u64,
+    ) -> Result<Self, TransferError> {
+        let ControlBody::Decide(continuation) = control.body() else {
+            return Err(TransferError::ExpectedDecision);
+        };
+        let role = TransferRole::Decide {
+            ordinal: continuation.ordinal,
+        };
+        Self::encode_budgeted(control, stream, role, remaining_ms)
+    }
+
+    fn encode_budgeted(
+        control: &WireControl,
+        stream: StreamId,
+        role: TransferRole,
+        remaining_ms: impl FnOnce() -> u64,
+    ) -> Result<Self, TransferError> {
         let (bytes, budget) = control
             .encode_payload_with_budget(TRANSFER_LIMIT, remaining_ms)
             .map_err(TransferError::Control)?;
-        Self::from_encoded(control, stream, bytes, budget)
+        Self::from_encoded(control, stream, bytes, Some((role, budget)))
     }
 
     fn from_encoded(
         control: &WireControl,
         stream: StreamId,
         bytes: Vec<u8>,
-        remaining_ms: Option<u64>,
+        scope: Option<(TransferRole, Option<u64>)>,
     ) -> Result<Self, TransferError> {
-        if bytes.len() <= FrameKind::Control.payload_limit() {
+        let limit = FrameKind::Control.payload_limit();
+        if bytes.len() <= limit {
             let frame = WireFrame::new(FrameKind::Control, bytes)
                 .map_err(ControlError::Frame)
                 .map_err(TransferError::Control)?;
@@ -93,10 +212,11 @@ impl ControlPacket {
                 outgoing: None,
             });
         }
-        if matches!(control.body(), ControlBody::Request(request) if request.parent_document.is_some())
-        {
-            return Err(TransferError::NestedRequest);
-        }
+        let (role, remaining_ms) =
+            scope.ok_or(TransferError::Control(ControlError::PayloadLimit {
+                limit,
+                attempted: bytes.len(),
+            }))?;
         let epoch = control.epoch();
         let request =
             control
@@ -112,6 +232,7 @@ impl ControlPacket {
                 stream,
                 length,
                 remaining_ms,
+                role,
             }),
         )
         .and_then(|declaration| declaration.encode())
@@ -167,7 +288,6 @@ pub struct ControlTransfer {
     epoch: Epoch,
     request: RequestId,
     metadata: ControlStream,
-    role: TransferRole,
     length: usize,
     ordinal: u32,
     bytes: Option<Vec<u8>>,
@@ -191,14 +311,20 @@ impl ControlTransfer {
             .ok()
             .filter(|length| (1..=TRANSFER_LIMIT).contains(length))
             .ok_or(TransferError::InvalidLength(metadata.length))?;
-        if metadata.remaining_ms.is_some() != (role == TransferRole::Request) {
+        if metadata.role != role {
+            return Err(TransferError::DeclarationRole {
+                expected: role,
+                actual: metadata.role,
+            });
+        }
+        check_parent(role.parent(), Some(id)).map_err(TransferError::Control)?;
+        if metadata.remaining_ms.is_some() != role.needs_budget() {
             return Err(TransferError::BudgetRole(role));
         }
         Ok(Self {
             epoch,
             request: id,
             metadata,
-            role,
             length,
             ordinal: 0,
             bytes: Some(Vec::new()),
@@ -251,19 +377,36 @@ impl ControlTransfer {
         if control.epoch() != self.epoch || control.request_id() != Some(self.request) {
             return Err(TransferError::InnerAddress);
         }
-        match (self.role, control.body()) {
-            (TransferRole::Request, ControlBody::Request(request)) => {
-                if request.parent_document.is_some() {
-                    return Err(TransferError::NestedRequest);
+        let role = self.metadata.role;
+        let budget = match (role, control.body()) {
+            (
+                TransferRole::Request | TransferRole::ChildRequest { .. },
+                ControlBody::Request(request),
+            ) => {
+                if TransferRole::request(request.parent_document) != role {
+                    return Err(TransferError::InnerScope);
                 }
-                if self.metadata.remaining_ms != Some(request.remaining_ms) {
-                    return Err(TransferError::BudgetMismatch);
-                }
-                Ok(())
+                Some(request.remaining_ms)
             }
-            (TransferRole::Reply, ControlBody::Reply(_)) => Ok(()),
-            _ => Err(TransferError::WrongRole(self.role)),
+            (TransferRole::Reply | TransferRole::ChildReply { .. }, ControlBody::Reply(_)) => None,
+            (TransferRole::Walk { ordinal }, ControlBody::Walk(turn)) => {
+                if turn.ordinal != ordinal {
+                    return Err(TransferError::InnerScope);
+                }
+                None
+            }
+            (TransferRole::Decide { ordinal }, ControlBody::Decide(continuation)) => {
+                if continuation.ordinal != ordinal {
+                    return Err(TransferError::InnerScope);
+                }
+                Some(continuation.remaining_ms)
+            }
+            _ => return Err(TransferError::WrongRole(role)),
+        };
+        if budget != self.metadata.remaining_ms {
+            return Err(TransferError::BudgetMismatch);
         }
+        Ok(())
     }
 
     /// Checks the outcome when no more chunks are available.
@@ -301,8 +444,17 @@ pub enum TransferError {
     BudgetMismatch,
     /// The control body does not have the admitted role.
     WrongRole(TransferRole),
-    /// A transferred request must be top-level in this protocol stage.
-    NestedRequest,
+    /// A decision encoder was given a different kind of control.
+    ExpectedDecision,
+    /// The declared role differs from the one expected by the receiver.
+    DeclarationRole {
+        /// The receiver's exact expected role and scope.
+        expected: TransferRole,
+        /// The role named by the declaration.
+        actual: TransferRole,
+    },
+    /// The encoded inner control names a different parent or turn.
+    InnerScope,
     /// The completed control has another epoch or request ID.
     InnerAddress,
     /// The next chunk has another address or ordinal.
@@ -346,14 +498,24 @@ impl fmt::Display for TransferError {
             Self::BudgetRole(TransferRole::Request) => {
                 f.write_str("request transfer requires a remaining budget")
             }
-            Self::BudgetRole(TransferRole::Reply) => {
+            Self::BudgetRole(TransferRole::Reply | TransferRole::ChildReply { .. }) => {
                 f.write_str("reply transfer requires a null remaining budget")
             }
+            Self::BudgetRole(role) => {
+                let expected = if role.needs_budget() { "a" } else { "a null" };
+                write!(f, "{role:?} transfer requires {expected} remaining budget")
+            }
             Self::BudgetMismatch => {
-                f.write_str("the request budget differs from the transfer declaration")
+                f.write_str("the control budget differs from the transfer declaration")
             }
             Self::WrongRole(role) => write!(f, "control transfer requires a {role:?} body"),
-            Self::NestedRequest => f.write_str("control transfer requires a top-level request"),
+            Self::ExpectedDecision => f.write_str("expected a document decision control"),
+            Self::DeclarationRole { expected, actual } => {
+                write!(f, "expected transfer role {expected:?}, got {actual:?}")
+            }
+            Self::InnerScope => {
+                f.write_str("the completed control differs from the transfer parent or turn")
+            }
             Self::InnerAddress => {
                 f.write_str("the completed control differs from the transfer address")
             }

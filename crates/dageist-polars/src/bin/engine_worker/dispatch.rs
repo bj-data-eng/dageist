@@ -1152,6 +1152,7 @@ mod tests {
                 stream,
                 length: u64::try_from(FrameKind::Control.payload_limit()).unwrap() + 1,
                 remaining_ms: Some(0),
+                role: TransferRole::Request,
             }),
         )
         .expect("a correlated declaration");

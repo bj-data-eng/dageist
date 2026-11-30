@@ -10,7 +10,7 @@ use super::model::required_option;
 use super::numbers::{decode_hex, encode_hex};
 use super::{
     CompatibilityDigest, Epoch, FrameError, FrameKind, ModelError, RequestId, StreamId,
-    WireDecision, WireFrame, WireHandle, WireOperation, WireReply, WireWalkTurn,
+    TransferRole, WireDecision, WireFrame, WireHandle, WireOperation, WireReply, WireWalkTurn,
 };
 
 /// The negotiation protocol version, independent of the frame header version.
@@ -115,6 +115,26 @@ pub struct Welcome {
     pub build: BuildIdentity,
 }
 
+/// The exact parent document turn that owns a child operation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WireDocumentTurn {
+    /// Parent document request ID in the same epoch as the child.
+    pub request: RequestId,
+    /// Ordinal of the pending turn in that parent.
+    pub ordinal: u64,
+}
+
+pub(super) fn check_parent(
+    parent: Option<WireDocumentTurn>,
+    request: Option<RequestId>,
+) -> Result<(), ControlError> {
+    if parent.is_some_and(|parent| Some(parent.request) == request) {
+        return Err(ControlError::ParentIsRequest);
+    }
+    Ok(())
+}
+
 /// The application operation and timing facts of an initial request.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -123,7 +143,7 @@ pub struct WireRequest {
     pub remaining_ms: u64,
     /// The suspended document for a nested pure question or schema request, if any.
     #[serde(deserialize_with = "required_option")]
-    pub parent_document: Option<RequestId>,
+    pub parent_document: Option<WireDocumentTurn>,
     /// The requested engine operation.
     pub operation: WireOperation,
 }
@@ -134,6 +154,8 @@ pub struct WireRequest {
 pub struct WireContinuation {
     /// The remaining budget at the sender, in milliseconds.
     pub remaining_ms: u64,
+    /// Ordinal of the parent document turn being answered.
+    pub ordinal: u64,
     /// The decision for the outstanding turn.
     pub decision: WireDecision,
 }
@@ -149,6 +171,8 @@ pub struct ControlStream {
     /// The request's remaining worker budget, or null for a reply.
     #[serde(deserialize_with = "required_option")]
     pub remaining_ms: Option<u64>,
+    /// The control body and document scope declared before any chunks follow.
+    pub role: TransferRole,
 }
 
 /// One closed kind of control message.
@@ -230,9 +254,7 @@ impl WireControl {
             }
             ControlBody::Request(request_body) => {
                 if let Some(parent) = request_body.parent_document {
-                    if Some(parent) == request {
-                        return Err(ControlError::ParentIsRequest);
-                    }
+                    check_parent(Some(parent), request)?;
                     if !matches!(
                         &request_body.operation,
                         WireOperation::AskBatch(_) | WireOperation::Schema { .. }
@@ -241,11 +263,24 @@ impl WireControl {
                     }
                 }
             }
-            ControlBody::Transfer(stream) if stream.length == 0 => {
-                return Err(ControlError::Model(ModelError::invalid(
-                    "control stream length",
-                    "an encoded control object is nonempty",
-                )));
+            ControlBody::Decide(continuation) => {
+                if let WireDecision::Allow { ordinal, .. } = &continuation.decision
+                    && *ordinal != continuation.ordinal
+                {
+                    return Err(ControlError::DecisionOrdinal {
+                        continuation: continuation.ordinal,
+                        allowed: *ordinal,
+                    });
+                }
+            }
+            ControlBody::Transfer(stream) => {
+                check_parent(stream.role.parent(), request)?;
+                if stream.length == 0 {
+                    return Err(ControlError::Model(ModelError::invalid(
+                        "control stream length",
+                        "an encoded control object is nonempty",
+                    )));
+                }
             }
             _ => {}
         }
@@ -304,7 +339,12 @@ impl WireControl {
         remaining_ms: impl FnOnce() -> u64,
     ) -> Result<WireFrame, ControlError> {
         let kind = FrameKind::Control;
-        let (payload, _) = self.encode_payload_with_budget(kind.payload_limit(), remaining_ms)?;
+        let payload = if matches!(&self.body, ControlBody::Request(_)) {
+            self.encode_payload_with_budget(kind.payload_limit(), remaining_ms)?
+                .0
+        } else {
+            self.encode_payload(kind.payload_limit())?
+        };
         WireFrame::new(kind, payload).map_err(ControlError::Frame)
     }
 
@@ -313,29 +353,32 @@ impl WireControl {
         limit: usize,
         remaining_ms: impl FnOnce() -> u64,
     ) -> Result<(Vec<u8>, Option<u64>), ControlError> {
-        let ControlBody::Request(request) = &self.body else {
-            return self.encode_payload(limit).map(|payload| (payload, None));
+        let body = match &self.body {
+            ControlBody::Request(request) => BudgetedBody::Request(RequestEncodingFields {
+                remaining_ms: 0,
+                parent_document: request.parent_document,
+                operation: &request.operation,
+            }),
+            ControlBody::Decide(continuation) => BudgetedBody::Decide(DecisionEncodingFields {
+                remaining_ms: 0,
+                ordinal: continuation.ordinal,
+                decision: &continuation.decision,
+            }),
+            _ => return self.encode_payload(limit).map(|payload| (payload, None)),
         };
         let mut payload = encode_control_payload(
-            &RequestEncoding {
+            &BudgetedEncoding {
                 epoch: self.epoch,
                 id: self.id,
-                body: RequestEncodingBody {
-                    request: RequestEncodingFields {
-                        remaining_ms: 0,
-                        parent_document: request.parent_document,
-                        operation: &request.operation,
-                    },
-                },
+                body,
             },
             limit,
         )?;
-        // The budget field precedes the operation and already has room for one digit.
         let marker = br#""remaining_ms":0"#;
         let offset = payload
             .windows(marker.len())
             .position(|bytes| bytes == marker)
-            .expect("request encoding writes a zero budget")
+            .expect("budgeted encoding writes a zero budget")
             + marker.len()
             - 1;
         let budget = remaining_ms();
@@ -396,22 +439,31 @@ impl WireControl {
 }
 
 #[derive(Serialize)]
-struct RequestEncoding<'a> {
+struct BudgetedEncoding<'a> {
     epoch: Epoch,
     id: u64,
-    body: RequestEncodingBody<'a>,
+    body: BudgetedBody<'a>,
 }
 
 #[derive(Serialize)]
-struct RequestEncodingBody<'a> {
-    request: RequestEncodingFields<'a>,
+#[serde(rename_all = "snake_case")]
+enum BudgetedBody<'a> {
+    Request(RequestEncodingFields<'a>),
+    Decide(DecisionEncodingFields<'a>),
 }
 
 #[derive(Serialize)]
 struct RequestEncodingFields<'a> {
     remaining_ms: u64,
-    parent_document: Option<RequestId>,
+    parent_document: Option<WireDocumentTurn>,
     operation: &'a WireOperation,
+}
+
+#[derive(Serialize)]
+struct DecisionEncodingFields<'a> {
+    remaining_ms: u64,
+    ordinal: u64,
+    decision: &'a WireDecision,
 }
 
 fn encode_control_payload(value: &impl Serialize, limit: usize) -> Result<Vec<u8>, ControlError> {
@@ -487,6 +539,13 @@ pub enum ControlError {
     ParentIsRequest,
     /// This operation cannot be nested under a document.
     UnexpectedParent,
+    /// An allowed step names a different turn from its continuation.
+    DecisionOrdinal {
+        /// Turn addressed by the continuation.
+        continuation: u64,
+        /// Turn addressed by the allowed step.
+        allowed: u64,
+    },
     /// A capability appears twice in the welcome.
     RepeatedCapability(Capability),
     /// The attempted payload exceeds the selected bound.
@@ -518,6 +577,13 @@ impl fmt::Display for ControlError {
             Self::UnexpectedParent => {
                 f.write_str("only a question batch or schema request may have a parent document")
             }
+            Self::DecisionOrdinal {
+                continuation,
+                allowed,
+            } => write!(
+                f,
+                "decision for turn {allowed} differs from continuation turn {continuation}"
+            ),
             Self::RepeatedCapability(capability) => {
                 write!(f, "the welcome repeats capability {capability:?}")
             }
