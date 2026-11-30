@@ -93,7 +93,10 @@ impl Drop for CallerPort {
 }
 
 impl EngineClient {
-    /// Executes a document with the editor gate borrowed on the calling thread.
+    /// Executes a `Plan` on a worker that advertises `Documents`.
+    ///
+    /// Returns `Ok(None)` if cooperative stop is already requested before
+    /// admission.
     ///
     /// # Errors
     ///

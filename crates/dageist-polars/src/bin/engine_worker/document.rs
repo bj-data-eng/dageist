@@ -5,8 +5,9 @@ use std::time::Instant;
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{
-    ControlBody, Epoch, RequestId, WireContinuation, WireControl, WireDecision, WireDocumentMode,
-    WireDocumentRequest, WireDocumentTurn, WireHandle, WireInput, WireStepId, WireWalkTurn,
+    ControlBody, Epoch, RequestId, StreamId, WireContinuation, WireControl, WireDecision,
+    WireDocumentMode, WireDocumentRequest, WireDocumentTurn, WireHandle, WireInput, WireStepId,
+    WireWalkTurn,
 };
 use dageist_engine_contract::{
     AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, Engine, EngineError, Frame,
@@ -21,6 +22,7 @@ use super::transport::{FirstWriteClaim, WriteCommand, WriteExpiry};
 use super::{Event, WorkerError, input_bindings, send_event};
 
 pub(super) struct Plan {
+    pub(super) opening_stream: Option<StreamId>,
     bindings: Result<(Frame, Inputs), EngineError>,
     named_frames: NamedFrames,
     steps: Vec<StepId>,
@@ -65,6 +67,7 @@ impl Plan {
             Err(_) => NamedFrames::default(),
         };
         Ok(Self {
+            opening_stream: None,
             bindings,
             named_frames,
             steps,

@@ -742,7 +742,7 @@ impl Connection {
         if let Some(child) = scope.child {
             self.last_id = child.get();
         } else {
-            document.retain_decision_stream(metadata.stream)?;
+            document.retain_input_stream(metadata.stream)?;
             *parent_deadline = cutoff;
         }
         // An announcement can follow the physical write before its local
@@ -809,10 +809,13 @@ impl Connection {
             resume.resume();
             return Ok(());
         }
-        let Some((&id, record)) = self
-            .requests
-            .iter_mut()
-            .find(|(_, record)| matches!(record.phase, Phase::Receiving(_)))
+        let Some((id, opening_stream, record)) =
+            self.requests
+                .iter_mut()
+                .find_map(|(&id, record)| match record.phase {
+                    Phase::Receiving(stream) => Some((id, stream, record)),
+                    _ => None,
+                })
         else {
             return Err(WorkerError::Protocol("no transfer is reserved"));
         };
@@ -824,13 +827,16 @@ impl Connection {
         let ControlBody::Request(request) = control.into_body() else {
             return Err(WorkerError::Protocol("expected a reassembled request"));
         };
-        let pending = Pending::from_request(
+        let mut pending = Pending::from_request(
             id,
             record.deadline,
             request,
             &self.resources,
             self.document_policy.is_some(),
         )?;
+        if let Operation::DocumentPlan(plan) = &mut pending.operation {
+            plan.opening_stream = Some(opening_stream);
+        }
         record.phase = Phase::Queued(pending.operation);
         resume.resume();
         Ok(())
@@ -1305,8 +1311,11 @@ pub(super) fn serve(
             let stop = operation.stop().cloned();
             let (document, decisions) = if let Operation::DocumentPlan(plan) = &mut operation {
                 let (decisions, receiver) = std::sync::mpsc::sync_channel(1);
-                let document =
+                let mut document =
                     ActiveDocument::new(Conversation::new(decisions), plan.take_named_frames());
+                if let Some(stream) = plan.opening_stream.take() {
+                    document.retain_input_stream(stream)?;
+                }
                 (Some(Box::new(document)), Some(receiver))
             } else {
                 (None, None)

@@ -22,7 +22,7 @@ pub(super) struct ActiveDocument {
     lookup: Option<Lookup>,
     parked: Option<Action>,
     last_answer: Option<(WireDocumentTurn, Instant)>,
-    decision_streams: HashSet<StreamId>,
+    input_streams: HashSet<StreamId>,
 }
 
 struct LookupRequest {
@@ -62,7 +62,7 @@ impl ActiveDocument {
             lookup: None,
             parked: None,
             last_answer: None,
-            decision_streams: HashSet::new(),
+            input_streams: HashSet::new(),
         }
     }
 
@@ -126,10 +126,10 @@ impl ActiveDocument {
         Ok(())
     }
 
-    pub(super) fn retain_decision_stream(&mut self, stream: StreamId) -> Result<(), WorkerError> {
-        // Admission allows only one transfer per editor turn, so this lives
-        // under the bound of the parent's authored step list.
-        if !self.decision_streams.insert(stream) {
+    pub(super) fn retain_input_stream(&mut self, stream: StreamId) -> Result<(), WorkerError> {
+        // The optional opening and one decision per authored turn bound
+        // the stream history of this Plan.
+        if !self.input_streams.insert(stream) {
             return Err(WorkerError::Protocol("document decision stream was reused"));
         }
         Ok(())

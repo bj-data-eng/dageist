@@ -1593,6 +1593,119 @@ mod streams {
     }
 
     #[test]
+    fn a_multipart_plan_reserves_its_actual_opening_stream() {
+        use dageist_engine_contract::StepId;
+        use dageist_engine_contract::wire::{
+            TransferRole, WireContinuation, WireDecision, WireDocumentExecution, WireDocumentMode,
+            WireDocumentRequest, WireStepId,
+        };
+
+        const TEST: &str =
+            "engine_worker::tests::streams::a_multipart_plan_reserves_its_actual_opening_stream";
+        let live = epoch(65);
+        let parent = RequestId::new(2).unwrap();
+        let opening_stream = StreamId::new(44).unwrap();
+        if child_is(TEST) {
+            begin_body();
+            exit_worker(connection_with_observers(
+                live,
+                None,
+                operations::NativePool::enable_document_plans,
+            ));
+        }
+
+        // A compatible peer can choose a stream independently of the
+        // request ID. The bounded receiver also accepts a one-chunk packet.
+        let packet = |control: WireControl, role: TransferRole, stream, remaining_ms| {
+            let frame = control.encode().unwrap();
+            let declaration = WireControl::new(
+                live,
+                Some(parent),
+                ControlBody::Transfer(ControlStream {
+                    stream,
+                    role,
+                    length: u64::try_from(frame.payload().len()).unwrap(),
+                    remaining_ms: Some(remaining_ms),
+                }),
+            )
+            .unwrap();
+            let body =
+                WireChunk::encode(ChunkAddress::new(live, parent, stream, 0), frame.payload())
+                    .unwrap();
+            (declaration, body)
+        };
+
+        let source = three_plan_rows();
+        let step = StepId::new("opening-stream").unwrap();
+        let fresh_stream = StreamId::new(17).unwrap();
+        for stream in [fresh_stream, opening_stream] {
+            let mut peer = Peer::spawn(TEST);
+            let frame = scan_checkpoint_source(&mut peer, live, &source);
+            let request = operation_request(
+                live,
+                parent.get(),
+                WireOperation::Document(WireDocumentRequest {
+                    mode: WireDocumentMode::Plan { source: frame },
+                    steps: vec![WireStepId::from_model(&step)],
+                    inputs: WireInputs(Vec::new()),
+                }),
+            );
+            let (declaration, body) = packet(request, TransferRole::Request, opening_stream, 5_000);
+            peer.control(&declaration);
+            peer.frame(&body);
+            let walk = peer.receive();
+            assert_eq!(walk.epoch(), live);
+            assert_eq!(walk.request_id(), Some(parent));
+            let ControlBody::Walk(walk) = walk.into_body() else {
+                panic!("the multipart Plan must reach its real native Walk");
+            };
+            assert_eq!(walk.ordinal, 0);
+            assert_eq!(walk.id.into_model().unwrap(), step);
+
+            let decide = WireControl::new(
+                live,
+                Some(parent),
+                ControlBody::Decide(WireContinuation {
+                    remaining_ms: 1_000,
+                    ordinal: 0,
+                    decision: WireDecision::Stop {},
+                }),
+            )
+            .unwrap();
+            let (declaration, body) =
+                packet(decide, TransferRole::Decide { ordinal: 0 }, stream, 1_000);
+            peer.control(&declaration);
+            if stream == fresh_stream {
+                peer.frame(&body);
+                let terminal = peer.receive();
+                assert_eq!(terminal.epoch(), live);
+                assert_eq!(terminal.request_id(), Some(parent));
+                assert!(matches!(terminal.into_body(),
+                    ControlBody::Reply(WireReply::Document(WireResult::Value(Some(
+                        WireDocumentExecution::Report { steps, output: None, .. }
+                    )))) if steps.is_empty()
+                ));
+                drop(peer.stdin.take());
+                assert!(peer.finish().status.success());
+            } else {
+                assert!(
+                    peer.messages
+                        .recv_timeout(Duration::from_secs(4))
+                        .unwrap()
+                        .is_none(),
+                    "reused opening stream must be rejected before reading its Decide body"
+                );
+                let output = peer.finish();
+                assert_eq!(output.status.code(), Some(1));
+                assert!(
+                    String::from_utf8_lossy(&output.stderr)
+                        .contains("document decision stream was reused")
+                );
+            }
+        }
+    }
+
+    #[test]
     fn native_plan_streams_the_complete_admitted_named_schema() {
         use dageist_engine_contract::wire::{
             TransferRole, WireCall, WireContinuation, WireDecision, WireDocumentExecution,
