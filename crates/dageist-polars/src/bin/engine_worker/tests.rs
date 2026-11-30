@@ -153,7 +153,11 @@ fn only_hello_can_negotiate_and_incompatibility_reports_actual_identity() {
         assert_eq!(welcome.time_zone_policy, policy);
         assert_eq!(
             welcome.capabilities,
-            [Capability::Questions, Capability::Frames]
+            [
+                Capability::Questions,
+                Capability::Frames,
+                Capability::Tables
+            ]
         );
     }
 }
@@ -454,7 +458,7 @@ mod streams {
     use dageist_engine_contract::wire::{
         ControlPacket, ControlStream, FrameKind, HandleKind, NativePath, StreamId, WireFileFormat,
         WireFrame, WireHandle, WireInput, WireInputError, WireInputs, WireListOrigin,
-        WireLiteralValue, WireScalar,
+        WireLiteralValue, WireScalar, WireTableRef,
     };
     use dageist_engine_contract::{Dtype, InputKind, LiteralValue, Origin, Scalar, ScalarValue};
 
@@ -996,6 +1000,161 @@ mod streams {
         assert_eq!(value.into_model().unwrap().dtype(), &Dtype::Int64);
         drop(peer.stdin.take());
         assert!(peer.finish().status.success());
+    }
+
+    #[test]
+    fn table_metadata_pins_each_exact_variant_before_prior_ack_and_release() {
+        const TEST: &str = "engine_worker::tests::streams::table_metadata_pins_each_exact_variant_before_prior_ack_and_release";
+        let live = epoch(42);
+        if child_is(TEST) {
+            begin_body();
+            let held = HeldAck {
+                id: RequestId::new(1).expect("the initial table open"),
+                release_on: |event| {
+                    matches!(event, Event::Received(control, _)
+                    if matches!(control.body(), ControlBody::Release(_)))
+                },
+            };
+            exit_worker(controlled_connection(live, Some(held), |_| {}));
+        }
+
+        let source = SourceCopy::new();
+        let directory = source.0.with_extension("published");
+        std::fs::create_dir(&directory).expect("an owned table directory");
+        let directory = TableFixture(directory);
+        std::fs::rename(&source.0, directory.0.join("part-00.parquet"))
+            .expect("publish the owned fixture copy");
+        let path = NativePath::from_path(&directory.0).expect("the local table path");
+        for window in [true, false] {
+            let mut peer = Peer::spawn(TEST);
+            peer.control(&operation_request(live, 1, table_open(&path, window)));
+            let table = opened_table(peer.receive(), live, 1, window);
+            let table_ref: fn(WireHandle) -> WireTableRef = if window {
+                WireTableRef::Window
+            } else {
+                WireTableRef::Stored
+            };
+            let metadata = || WireOperation::TableMetadata {
+                table: table_ref(table),
+            };
+
+            // Both controls are queued before releasing the previous acknowledgement.
+            peer.control(&operation_request(live, 2, metadata()));
+            peer.control(&release(live, vec![table, table]));
+            let reply = peer.receive();
+            assert_eq!(reply.epoch(), live);
+            assert_eq!(reply.request_id(), RequestId::new(2));
+            let ControlBody::Reply(WireReply::TableMetadata(WireResult::Value(metadata))) =
+                reply.into_body()
+            else {
+                panic!("the admitted table must remain pinned across Release");
+            };
+            let metadata = metadata.into_model().expect("native table metadata");
+            assert_eq!(metadata.height, 7);
+            assert_eq!(
+                metadata
+                    .columns
+                    .iter()
+                    .map(|column| (column.name.as_str(), column.numeric))
+                    .collect::<Vec<_>>(),
+                [
+                    ("document_id", false),
+                    ("timestamp", false),
+                    ("step_to", false),
+                    ("owner", false),
+                    ("row_days", true),
+                ],
+            );
+
+            peer.control(&operation_request(
+                live,
+                3,
+                WireOperation::TableMetadata {
+                    table: table_ref(table),
+                },
+            ));
+            let reply = peer.receive();
+            assert_eq!(reply.epoch(), live);
+            assert_eq!(reply.request_id(), RequestId::new(3));
+            let ControlBody::Reply(WireReply::TableMetadata(WireResult::Rejected(error))) =
+                reply.into_body()
+            else {
+                panic!("a raw released table token must receive a scoped rejection");
+            };
+            let name = if window {
+                "window table"
+            } else {
+                "stored table"
+            };
+            assert!(
+                error
+                    .into_model()
+                    .to_string()
+                    .contains(&format!("unknown or released {name} token"))
+            );
+
+            // The other table variant remains available on this same connection.
+            peer.control(&operation_request(live, 4, table_open(&path, !window)));
+            let other = opened_table(peer.receive(), live, 4, !window);
+            assert!(other.token() > table.token());
+
+            // The declared kind fits the wire role but disagrees with the live token.
+            let crossed = WireHandle::new(live, other.token(), table.kind());
+            peer.control(&operation_request(
+                live,
+                5,
+                WireOperation::TableMetadata {
+                    table: table_ref(crossed),
+                },
+            ));
+            let output = peer.finish();
+            assert_eq!(output.status.code(), Some(1));
+            assert!(String::from_utf8_lossy(&output.stderr).contains("handle kind"));
+        }
+    }
+
+    fn table_open(path: &NativePath, window: bool) -> WireOperation {
+        if window {
+            WireOperation::LoadKeys {
+                directory: path.clone(),
+                key_column: "document_id".into(),
+                keys: 99,
+            }
+        } else {
+            WireOperation::OpenParquet {
+                directory: path.clone(),
+            }
+        }
+    }
+
+    fn opened_table(control: WireControl, epoch: Epoch, id: u64, window: bool) -> WireHandle {
+        assert_eq!(control.epoch(), epoch);
+        assert_eq!(control.request_id(), RequestId::new(id));
+        let handle = match (window, control.into_body()) {
+            (true, ControlBody::Reply(WireReply::LoadKeys(WireResult::Value(handle))))
+            | (false, ControlBody::Reply(WireReply::OpenParquet(WireResult::Value(handle)))) => {
+                handle
+            }
+            _ => panic!("expected the corresponding native table success"),
+        };
+        assert_eq!(handle.epoch(), epoch);
+        assert_eq!(
+            handle.kind(),
+            if window {
+                HandleKind::Table
+            } else {
+                HandleKind::ParquetTable
+            }
+        );
+        handle
+    }
+
+    struct TableFixture(std::path::PathBuf);
+
+    impl Drop for TableFixture {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
     }
 
     fn operation_request(epoch: Epoch, id: u64, operation: WireOperation) -> WireControl {

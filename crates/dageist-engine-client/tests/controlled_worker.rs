@@ -19,17 +19,19 @@ use dageist_engine_contract::polars::{PolarsQuestions, QueryError};
 use dageist_engine_contract::wire::{
     BuildIdentity, Capability, ChunkAddress, ChunkError, CompatibilityDigest, ControlBody,
     ControlPacket, ControlStream, ControlTransfer, Epoch, FRAME_HEADER_LEN, FrameError,
-    FrameHeader, FrameKind, HandleKind, PROTOCOL_VERSION, RequestId, StreamId, TransferError,
-    TransferRole, Welcome, WireChunk, WireColumnDescription, WireConnectedColumn, WireControl,
-    WireDtype, WireEngineError, WireFileFormat, WireFirstValues, WireFrame, WireHandle, WireInput,
-    WireInputDescription, WireInputKind, WireInputs, WireListOrigin, WireOperation, WireOrigin,
-    WirePreview, WireQuery, WireQueryAnswer, WireReply, WireRequest, WireResult, WireScalar,
-    WireSchema, WireWorkingRows,
+    FrameHeader, FrameKind, HandleKind, ModelError, PROTOCOL_VERSION, RequestId, StreamId,
+    TransferError, TransferRole, Welcome, WireChunk, WireColumnDescription, WireColumnInfo,
+    WireConnectedColumn, WireControl, WireDtype, WireEngineError, WireFileFormat, WireFirstValues,
+    WireFrame, WireHandle, WireInput, WireInputDescription, WireInputKind, WireInputs,
+    WireListOrigin, WireOperation, WireOrigin, WirePreview, WireQuery, WireQueryAnswer, WireReply,
+    WireRequest, WireResult, WireScalar, WireSchema, WireTableMetadata, WireTableRef,
+    WireWorkingRows,
 };
 use dageist_engine_contract::{
-    ColumnDescription, ConnectedColumn, Dtype, EngineError, Field, FileFormat, FirstValues, Frame,
-    HandleError, HandleOwner, InputDescription, InputError, InputKind, Inputs, ListOrigin, Origin,
-    RequestContext, Scalar, ScalarValue, Schema, TimeZonePolicy,
+    ColumnDescription, ColumnInfo, ConnectedColumn, Dtype, EngineError, Field, FileFormat,
+    FirstValues, Frame, HandleError, HandleOwner, InputDescription, InputError, InputKind, Inputs,
+    ListOrigin, Origin, ParquetTable, RequestContext, Scalar, ScalarValue, Schema, Table,
+    TableMetadata, TableRef, TimeZonePolicy,
 };
 
 const CHILD: &str = "--dageist-controlled-child";
@@ -51,6 +53,10 @@ const STDERR_SUFFIX: &[u8] = b"\0\xffend";
 const FRAME_PATH: &str = "controlled dataframe.parquet";
 const REJECTED_FRAME_PATH: &str = "refused controlled dataframe.parquet";
 const FIXTURE_PARAMETER: &str = "170141183460469231731687303715884105727";
+const WINDOW_DIRECTORY: &str = "controlled window cache";
+const STORED_DIRECTORY: &str = "controlled stored cache";
+const TABLE_KEY_COLUMN: &str = "source_key";
+const TABLE_KEYS: u32 = 7;
 
 fn main() {
     let mut arguments = env::args_os().skip(1);
@@ -93,6 +99,11 @@ fn main() {
             malformed_input_descriptions_retire_generation();
             foreign_connected_inputs_never_start_worker();
             stale_connected_inputs_never_restart_worker();
+            table_reads_preserve_roles_and_release_last_clones();
+            table_capability_is_required();
+            foreign_tables_never_start_worker();
+            stale_tables_never_restart_worker();
+            malformed_table_grants_retire_generation();
         }
         Some(other) => panic!("unexpected test argument {other:?}"),
     }
@@ -1172,6 +1183,260 @@ fn named_handles(frame: &Frame, column: ConnectedColumn) -> (Inputs, Inputs) {
     (table, list)
 }
 
+fn table_reads_preserve_roles_and_release_last_clones() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-table-healthy", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    assert_eq!(
+        initial.welcome.capabilities,
+        [
+            Capability::Questions,
+            Capability::Frames,
+            Capability::Tables
+        ]
+    );
+    let frame = scan_fixture(&client);
+    let refusal = question_rejection(client.load_keys(
+        &context(CALL_BUDGET),
+        Path::new(WINDOW_DIRECTORY),
+        "missing_key",
+        TABLE_KEYS,
+    ));
+    assert!(refusal.is_invalid_request());
+
+    let window = load_fixture_window(&client);
+    let stored = open_fixture_stored(&client);
+    let retained_window = window.clone();
+    let retained_stored = stored.clone();
+    drop((window, stored));
+    let window_metadata = client
+        .table_metadata(&context(CALL_BUDGET), TableRef::Window(&retained_window))
+        .unwrap();
+    assert_eq!(
+        window_metadata,
+        TableMetadata {
+            height: 4,
+            columns: vec![
+                ColumnInfo {
+                    name: "z".to_owned(),
+                    data_type: "str".to_owned(),
+                    numeric: false
+                },
+                ColumnInfo {
+                    name: "a".to_owned(),
+                    data_type: "i64".to_owned(),
+                    numeric: true
+                },
+            ],
+        }
+    );
+    let stored_metadata = client
+        .table_metadata(&context(CALL_BUDGET), TableRef::Stored(&retained_stored))
+        .unwrap();
+    assert_eq!(
+        stored_metadata,
+        TableMetadata {
+            height: 41,
+            columns: vec![
+                ColumnInfo {
+                    name: "z".to_owned(),
+                    data_type: "u64".to_owned(),
+                    numeric: true
+                },
+                ColumnInfo {
+                    name: "a".to_owned(),
+                    data_type: "bool".to_owned(),
+                    numeric: false
+                },
+                ColumnInfo {
+                    name: "dates".to_owned(),
+                    data_type: "date".to_owned(),
+                    numeric: false
+                },
+            ],
+        }
+    );
+    assert_eq!(ready(&client).epoch, initial.epoch);
+    assert!(!fixture.0.join("frame-releases").exists());
+    drop(retained_window);
+    wait_for_path(&epoch_marker(&fixture.0, "released-2", initial.epoch));
+    drop(retained_stored);
+    wait_for_path(&epoch_marker(&fixture.0, "released-3", initial.epoch));
+    drop(frame);
+    wait_for_path(&epoch_marker(&fixture.0, "released-1", initial.epoch));
+    client.shutdown().unwrap();
+    assert_eq!(fixture.launches().len(), 1);
+    assert_eq!(
+        fs::read_to_string(fixture.0.join("frame-releases")).unwrap(),
+        "2\n3\n1\n"
+    );
+}
+
+fn table_capability_is_required() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-healthy", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    for error in [
+        question_failure(client.load_keys(
+            &context(CALL_BUDGET),
+            Path::new(WINDOW_DIRECTORY),
+            TABLE_KEY_COLUMN,
+            TABLE_KEYS,
+        )),
+        question_failure(client.open_parquet(&context(CALL_BUDGET), Path::new(STORED_DIRECTORY))),
+    ] {
+        assert!(matches!(
+            worker_failure(&error).underlying(),
+            WorkerFailure::TablesUnavailable
+        ));
+    }
+    let frame = scan_fixture(&client);
+    assert_eq!(ready(&client).epoch, initial.epoch);
+    drop(frame);
+    wait_for_path(&epoch_marker(&fixture.0, "released-1", initial.epoch));
+    client.shutdown().unwrap();
+    assert_eq!(fixture.launches().len(), 1);
+}
+
+fn foreign_tables_never_start_worker() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-table-healthy", TimeZonePolicy::Validate);
+    let owner = HandleOwner::new();
+    let window = Table::with_payload(&owner, ());
+    let stored = ParquetTable::with_payload(&owner, ());
+    for table in [TableRef::Window(&window), TableRef::Stored(&stored)] {
+        let error = question_rejection(client.table_metadata(&context(CALL_BUDGET), table));
+        assert!(matches!(
+            error
+                .source()
+                .and_then(|source| source.downcast_ref::<HandleError>()),
+            Some(HandleError::ForeignOwner)
+        ));
+    }
+    drop((window, stored));
+    client.shutdown().unwrap();
+    assert!(!fixture.0.join("launches").exists());
+}
+
+fn stale_tables_never_restart_worker() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-table-stale", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    let window = load_fixture_window(&client);
+    let stored = open_fixture_stored(&client);
+    let error =
+        question_failure(client.table_metadata(&context(CALL_BUDGET), TableRef::Window(&window)));
+    let failure = worker_failure(&error);
+    assert!(matches!(failure.underlying(), WorkerFailure::Unexpected(_)));
+    assert_eq!(
+        failure.correlation(),
+        Some((initial.epoch, RequestId::new(3)))
+    );
+    wait_for_worker_exit(&fixture, initial.epoch);
+    for table in [TableRef::Window(&window), TableRef::Stored(&stored)] {
+        let error = question_failure(client.table_metadata(&context(CALL_BUDGET), table));
+        assert!(error.is_invalid_request());
+    }
+    drop((window, stored));
+    client.shutdown().unwrap();
+    let launches = fixture.launches();
+    assert_eq!(launches.len(), 1);
+    assert_exited(&fixture, &launches[0]);
+    assert!(!fixture.0.join("frame-releases").exists());
+}
+
+fn malformed_table_grants_retire_generation() {
+    for scenario in [
+        "frame-table-window-wrong-kind",
+        "frame-table-stored-wrong-kind",
+        "frame-table-wrong-operation",
+        "frame-table-stored-reused",
+        "frame-table-window-lower",
+        "frame-table-stored-wrong-epoch",
+    ] {
+        let fixture = Fixture::new();
+        let client = fixture.client(scenario, TimeZonePolicy::Validate);
+        let initial = ready(&client);
+        let frame = (scenario == "frame-table-window-lower").then(|| scan_fixture(&client));
+        let prior_stored =
+            (scenario == "frame-table-window-lower").then(|| open_fixture_stored(&client));
+        let prior_window =
+            (scenario == "frame-table-stored-reused").then(|| load_fixture_window(&client));
+        let error = if matches!(
+            scenario,
+            "frame-table-window-wrong-kind"
+                | "frame-table-wrong-operation"
+                | "frame-table-window-lower"
+        ) {
+            question_failure(client.load_keys(
+                &context(CALL_BUDGET),
+                Path::new(WINDOW_DIRECTORY),
+                TABLE_KEY_COLUMN,
+                TABLE_KEYS,
+            ))
+        } else {
+            question_failure(
+                client.open_parquet(&context(CALL_BUDGET), Path::new(STORED_DIRECTORY)),
+            )
+        };
+        let failure = worker_failure(&error);
+        assert!(
+            matches!(
+                (scenario, failure.underlying()),
+                (
+                    "frame-table-window-wrong-kind" | "frame-table-stored-wrong-kind",
+                    WorkerFailure::Model(_)
+                ) | (
+                    "frame-table-wrong-operation",
+                    WorkerFailure::Model(ModelError::Shape { .. })
+                ) | (
+                    "frame-table-stored-reused",
+                    WorkerFailure::Unexpected("new stored table handle token")
+                ) | (
+                    "frame-table-window-lower",
+                    WorkerFailure::Unexpected("new window table handle token")
+                ) | (
+                    "frame-table-stored-wrong-epoch",
+                    WorkerFailure::Unexpected("stored table handle from the active epoch")
+                )
+            ),
+            "{scenario}: {failure:?}"
+        );
+        let sent_id = match scenario {
+            "frame-table-window-lower" => 3,
+            "frame-table-stored-reused" => 2,
+            _ => 1,
+        };
+        assert_eq!(
+            failure.correlation(),
+            Some((initial.epoch, RequestId::new(sent_id)))
+        );
+        wait_for_worker_exit(&fixture, initial.epoch);
+        drop((frame, prior_stored, prior_window));
+        client.shutdown().unwrap();
+        let launches = fixture.launches();
+        assert_eq!(launches.len(), 1);
+        assert_exited(&fixture, &launches[0]);
+    }
+}
+
+fn load_fixture_window(client: &EngineClient) -> Table {
+    client
+        .load_keys(
+            &context(CALL_BUDGET),
+            Path::new(WINDOW_DIRECTORY),
+            TABLE_KEY_COLUMN,
+            TABLE_KEYS,
+        )
+        .unwrap()
+}
+
+fn open_fixture_stored(client: &EngineClient) -> ParquetTable {
+    client
+        .open_parquet(&context(CALL_BUDGET), Path::new(STORED_DIRECTORY))
+        .unwrap()
+}
+
 fn scan_fixture(client: &EngineClient) -> Frame {
     client
         .scan(
@@ -1328,6 +1593,9 @@ fn worker(scenario: &str, root: &Path) {
     let frame_fixture = scenario.starts_with("frame-");
     if frame_fixture {
         welcome.capabilities.push(Capability::Frames);
+    }
+    if scenario.starts_with("frame-table-") {
+        welcome.capabilities.push(Capability::Tables);
     }
     match scenario {
         "version" => welcome.version += 1,
@@ -1676,11 +1944,82 @@ fn serve_frame_fixture(
                     WireOperation::DescribeInputs(inputs) => WireReply::DescribeInputs(
                         WireResult::Value(fixture_describe_inputs(inputs, epoch, &live, scenario)),
                     ),
+                    WireOperation::LoadKeys {
+                        directory,
+                        key_column,
+                        keys,
+                    } => {
+                        assert_eq!(directory.into_path().unwrap(), Path::new(WINDOW_DIRECTORY));
+                        assert_eq!(keys, TABLE_KEYS);
+                        if key_column == "missing_key" {
+                            let error = EngineError::request("fixture table", "missing key");
+                            WireReply::LoadKeys(WireResult::Rejected(WireEngineError::from_model(
+                                &error,
+                            )))
+                        } else {
+                            assert_eq!(key_column, TABLE_KEY_COLUMN);
+                            let token = if scenario == "frame-table-window-lower" {
+                                1
+                            } else {
+                                next_token
+                            };
+                            next_token += 1;
+                            let kind = if matches!(
+                                scenario,
+                                "frame-table-window-wrong-kind" | "frame-table-wrong-operation"
+                            ) {
+                                HandleKind::ParquetTable
+                            } else {
+                                HandleKind::Table
+                            };
+                            live.insert(token, kind);
+                            let granted = WireResult::Value(WireHandle::new(
+                                epoch,
+                                NonZeroU64::new(token).unwrap(),
+                                kind,
+                            ));
+                            if scenario == "frame-table-wrong-operation" {
+                                WireReply::OpenParquet(granted)
+                            } else {
+                                WireReply::LoadKeys(granted)
+                            }
+                        }
+                    }
+                    WireOperation::OpenParquet { directory } => {
+                        assert_eq!(directory.into_path().unwrap(), Path::new(STORED_DIRECTORY));
+                        let token = if scenario == "frame-table-stored-reused" {
+                            1
+                        } else {
+                            next_token
+                        };
+                        next_token += 1;
+                        let kind = if scenario == "frame-table-stored-wrong-kind" {
+                            HandleKind::Table
+                        } else {
+                            HandleKind::ParquetTable
+                        };
+                        let grant_epoch = if scenario == "frame-table-stored-wrong-epoch" {
+                            Epoch::new(epoch.get() + 1).unwrap()
+                        } else {
+                            epoch
+                        };
+                        live.insert(token, kind);
+                        WireReply::OpenParquet(WireResult::Value(WireHandle::new(
+                            grant_epoch,
+                            NonZeroU64::new(token).unwrap(),
+                            kind,
+                        )))
+                    }
+                    WireOperation::TableMetadata { table } => WireReply::TableMetadata(
+                        WireResult::Value(table_fixture_metadata(table, epoch, &live)),
+                    ),
                     _ => panic!("unexpected frame fixture operation"),
                 };
-                if matches!(scenario, "frame-stale" | "frame-inputs-stale")
-                    && matches!(&reply, WireReply::Schema(_))
-                {
+                if matches!(
+                    (scenario, &reply),
+                    ("frame-stale" | "frame-inputs-stale", WireReply::Schema(_))
+                        | ("frame-table-stale", WireReply::TableMetadata(_))
+                ) {
                     let wrong_request = RequestId::new(id.get() + 1).unwrap();
                     send_control(
                         output,
@@ -1699,6 +2038,41 @@ fn serve_frame_fixture(
             }
             _ => panic!("unexpected frame fixture control"),
         }
+    }
+}
+
+fn table_fixture_metadata(
+    table: WireTableRef,
+    epoch: Epoch,
+    live: &BTreeMap<u64, HandleKind>,
+) -> WireTableMetadata {
+    let (height, columns): (u64, &[(&str, &str, bool)]) = match table {
+        WireTableRef::Window(handle) => {
+            active_resource_token(handle, epoch, HandleKind::Table, live);
+            (4, &[("z", "str", false), ("a", "i64", true)])
+        }
+        WireTableRef::Stored(handle) => {
+            active_resource_token(handle, epoch, HandleKind::ParquetTable, live);
+            (
+                41,
+                &[
+                    ("z", "u64", true),
+                    ("a", "bool", false),
+                    ("dates", "date", false),
+                ],
+            )
+        }
+    };
+    WireTableMetadata {
+        height,
+        columns: columns
+            .iter()
+            .map(|&(name, data_type, numeric)| WireColumnInfo {
+                name: name.to_owned(),
+                data_type: data_type.to_owned(),
+                numeric,
+            })
+            .collect(),
     }
 }
 

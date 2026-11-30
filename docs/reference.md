@@ -7,6 +7,7 @@ The [client crate](../crates/dageist-engine-client/src/lib.rs) owns blocking que
 lazy frame calls, working-row preparation, previews and subprocess supervision. The [worker executable](../crates/dageist-polars/src/bin/dageist-polars-engine.rs)
 lives in the adapter package.
 The worker also reads connected columns and parameters and describes input bindings.
+It opens keyed table windows and stored Parquet tables and reports their metadata.
 
 ## Packages And Workspace
 

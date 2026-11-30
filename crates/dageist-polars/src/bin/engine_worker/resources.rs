@@ -4,9 +4,11 @@ use std::collections::BTreeMap;
 use std::num::NonZeroU64;
 
 use dageist_engine_contract::wire::{
-    Epoch, HandleKind, WireConnectedColumn, WireHandle, WireWorkingRows,
+    Epoch, HandleKind, WireConnectedColumn, WireHandle, WireTableRef, WireWorkingRows,
 };
-use dageist_engine_contract::{ConnectedColumn, EngineError, Frame, WorkingRows};
+use dageist_engine_contract::{
+    ConnectedColumn, EngineError, Frame, ParquetTable, Table, TableRef, WorkingRows,
+};
 
 use super::WorkerError;
 
@@ -14,6 +16,7 @@ enum Resource {
     Frame(Frame),
     WorkingRows(WorkingRows),
     ConnectedColumn(ConnectedColumn),
+    Table(PinnedTable),
 }
 
 impl Resource {
@@ -22,6 +25,29 @@ impl Resource {
             Self::Frame(_) => HandleKind::Frame,
             Self::WorkingRows(_) => HandleKind::WorkingRows,
             Self::ConnectedColumn(_) => HandleKind::ConnectedColumn,
+            Self::Table(table) => table.kind(),
+        }
+    }
+}
+
+#[derive(Clone)]
+pub(super) enum PinnedTable {
+    Window(Table),
+    Stored(ParquetTable),
+}
+
+impl PinnedTable {
+    fn kind(&self) -> HandleKind {
+        match self {
+            Self::Window(_) => HandleKind::Table,
+            Self::Stored(_) => HandleKind::ParquetTable,
+        }
+    }
+
+    pub(super) fn as_ref(&self) -> TableRef<'_> {
+        match self {
+            Self::Window(table) => TableRef::Window(table),
+            Self::Stored(table) => TableRef::Stored(table),
         }
     }
 }
@@ -64,13 +90,33 @@ impl Resources {
         Ok(wire)
     }
 
+    pub(super) fn issue_table(&mut self, table: PinnedTable) -> Result<WireHandle, WorkerError> {
+        let handle = self.next_handle(table.kind())?;
+        self.insert(handle, Resource::Table(table));
+        Ok(handle)
+    }
+
+    pub(super) fn table(
+        &self,
+        table: WireTableRef,
+    ) -> Result<Result<PinnedTable, EngineError>, WorkerError> {
+        let (handle, kind) = match table {
+            WireTableRef::Window(handle) => (handle, HandleKind::Table),
+            WireTableRef::Stored(handle) => (handle, HandleKind::ParquetTable),
+        };
+        self.resolve(handle, kind, |resource| match resource {
+            Resource::Table(table) => Some(table.clone()),
+            _ => None,
+        })
+    }
+
     pub(super) fn frame(
         &self,
         handle: WireHandle,
     ) -> Result<Result<Frame, EngineError>, WorkerError> {
         self.resolve(handle, HandleKind::Frame, |resource| match resource {
             Resource::Frame(frame) => Some(frame.clone()),
-            Resource::WorkingRows(_) | Resource::ConnectedColumn(_) => None,
+            _ => None,
         })
     }
 
@@ -80,7 +126,7 @@ impl Resources {
     ) -> Result<Result<WorkingRows, EngineError>, WorkerError> {
         self.resolve(handle, HandleKind::WorkingRows, |resource| match resource {
             Resource::WorkingRows(rows) => Some(rows.clone()),
-            Resource::Frame(_) | Resource::ConnectedColumn(_) => None,
+            _ => None,
         })
     }
 
@@ -93,7 +139,7 @@ impl Resources {
             HandleKind::ConnectedColumn,
             |resource| match resource {
                 Resource::ConnectedColumn(column) => Some(column.clone()),
-                Resource::Frame(_) | Resource::WorkingRows(_) => None,
+                _ => None,
             },
         )
     }
@@ -103,7 +149,11 @@ impl Resources {
             self.check(handle)?;
             if !matches!(
                 handle.kind(),
-                HandleKind::Frame | HandleKind::WorkingRows | HandleKind::ConnectedColumn
+                HandleKind::Frame
+                    | HandleKind::WorkingRows
+                    | HandleKind::ConnectedColumn
+                    | HandleKind::Table
+                    | HandleKind::ParquetTable
             ) {
                 return Err(WorkerError::Protocol(
                     "release names an unsupported resource kind",
@@ -169,11 +219,8 @@ impl Resources {
                     HandleKind::Frame => ("frame handle", "frame"),
                     HandleKind::WorkingRows => ("working rows handle", "working rows"),
                     HandleKind::ConnectedColumn => ("connected column handle", "connected column"),
-                    _ => {
-                        return Err(WorkerError::Protocol(
-                            "the worker does not support this resource kind",
-                        ));
-                    }
+                    HandleKind::Table => ("window table handle", "window table"),
+                    HandleKind::ParquetTable => ("stored table handle", "stored table"),
                 };
                 Ok(Err(EngineError::request(
                     context,
@@ -246,5 +293,61 @@ mod tests {
         resources
             .release(&[rows.handle, crossed])
             .expect("no live resource at this token");
+    }
+
+    #[test]
+    fn table_tokens_keep_exact_live_roles_and_allow_released_lookup_rejections() {
+        let epoch = Epoch::new(1).expect("an epoch");
+        let foreign = Epoch::new(2).expect("another epoch");
+        let owner = HandleOwner::new();
+        let mut resources = Resources::new(epoch);
+        let window = resources
+            .issue_table(PinnedTable::Window(Table::with_payload(&owner, "window")))
+            .expect("a window token");
+        let stored = resources
+            .issue_table(PinnedTable::Stored(ParquetTable::with_payload(
+                &owner, "stored",
+            )))
+            .expect("a stored token");
+        assert_eq!(stored.token().get(), window.token().get() + 1);
+        assert_eq!(window.kind(), HandleKind::Table);
+        assert_eq!(stored.kind(), HandleKind::ParquetTable);
+        assert!(resources.table(WireTableRef::Window(stored)).is_err());
+        let crossed = WireHandle::new(epoch, stored.token(), HandleKind::Table);
+        assert!(resources.table(WireTableRef::Window(crossed)).is_err());
+        let other_epoch = WireHandle::new(foreign, stored.token(), HandleKind::ParquetTable);
+        assert!(resources.table(WireTableRef::Stored(other_epoch)).is_err());
+
+        let window_pin = resources
+            .table(WireTableRef::Window(window))
+            .unwrap()
+            .expect("a native pin");
+        let stored_pin = resources
+            .table(WireTableRef::Stored(stored))
+            .unwrap()
+            .expect("a native pin");
+        resources
+            .release(&[stored, window])
+            .expect("a mixed release");
+        assert!(
+            resources
+                .table(WireTableRef::Window(window))
+                .unwrap()
+                .is_err()
+        );
+        assert!(
+            resources
+                .table(WireTableRef::Stored(stored))
+                .unwrap()
+                .is_err()
+        );
+        let TableRef::Window(window) = window_pin.as_ref() else {
+            panic!("the window pin must keep its role");
+        };
+        let TableRef::Stored(stored) = stored_pin.as_ref() else {
+            panic!("the stored pin must keep its role");
+        };
+        assert_eq!(window.payload::<&str>(&owner), Ok(&"window"));
+        assert_eq!(stored.payload::<&str>(&owner), Ok(&"stored"));
     }
 }

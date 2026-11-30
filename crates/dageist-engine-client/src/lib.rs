@@ -10,6 +10,7 @@ mod pipes;
 mod questions;
 mod request;
 mod supervisor;
+mod tables;
 
 use std::ffi::OsString;
 use std::path::PathBuf;

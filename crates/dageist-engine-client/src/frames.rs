@@ -6,10 +6,11 @@ use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{
     Epoch, HandleKind, ModelError, NativePath, WireEngineError, WireHandle, WireInputDescription,
     WireInputError, WireOperation, WirePreview, WireReply, WireResult, WireScalar, WireSchema,
+    WireTableMetadata, WireTableRef,
 };
 use dageist_engine_contract::{
     ColumnDescription, ConnectedColumn, EngineError, FileFormat, Frame, HandleError, HandleOwner,
-    OperationResult, Preview, RequestContext, Schema, WorkingRows,
+    OperationResult, ParquetTable, Preview, RequestContext, Schema, Table, TableRef, WorkingRows,
 };
 use tokio::sync::Notify;
 
@@ -124,6 +125,17 @@ impl FrameLeases {
         self.active_handle(column.payload(&self.owner), Failure::StaleColumn)
     }
 
+    pub(crate) fn table_handle(&self, table: TableRef<'_>) -> OperationResult<WireTableRef> {
+        match table {
+            TableRef::Window(table) => self
+                .active_handle(table.payload(&self.owner), Failure::StaleTable)
+                .map(WireTableRef::Window),
+            TableRef::Stored(table) => self
+                .active_handle(table.payload(&self.owner), Failure::StaleTable)
+                .map(WireTableRef::Stored),
+        }
+    }
+
     fn active_handle(
         &self,
         lease: Result<&ResourceLease, HandleError>,
@@ -158,7 +170,14 @@ impl FrameLeases {
                 "connected column handle from the active epoch",
                 "new connected column handle token",
             ),
-            _ => return Err(WorkerFailure::Unexpected("leased handle kind")),
+            HandleKind::Table => (
+                "window table handle from the active epoch",
+                "new window table handle token",
+            ),
+            HandleKind::ParquetTable => (
+                "stored table handle from the active epoch",
+                "new stored table handle token",
+            ),
         };
         handle.require_kind(kind).map_err(WorkerFailure::Model)?;
         if handle.epoch() != epoch {
@@ -261,6 +280,28 @@ impl FrameLeases {
                 },
                 WireInputError::into_model,
                 Response::DescribeInputs,
+            ),
+            WireReply::LoadKeys(outcome) => checked(
+                outcome,
+                |handle| {
+                    let lease = self.issue_lease(handle, HandleKind::Table, epoch, last_token)?;
+                    Ok(Table::with_payload(&self.owner, lease))
+                },
+                Response::LoadKeys,
+            ),
+            WireReply::OpenParquet(outcome) => checked(
+                outcome,
+                |handle| {
+                    let lease =
+                        self.issue_lease(handle, HandleKind::ParquetTable, epoch, last_token)?;
+                    Ok(ParquetTable::with_payload(&self.owner, lease))
+                },
+                Response::OpenParquet,
+            ),
+            WireReply::TableMetadata(outcome) => checked(
+                outcome,
+                |table: WireTableMetadata| table.into_model().map_err(WorkerFailure::Model),
+                Response::TableMetadata,
             ),
             _ => Err(WorkerFailure::Unexpected("reply for the frame operation")),
         }
@@ -881,6 +922,49 @@ mod tests {
         drop(undelivered.0);
         assert_eq!(leases.take_releases(FIRST), [token]);
         assert!(leases.take_releases(FIRST).is_empty());
+    }
+
+    #[test]
+    fn abandoned_table_replies_release_the_exact_window_and_stored_tokens() {
+        let leases = Arc::new(FrameLeases::new());
+        leases.publish(FIRST);
+        let window = handle(FIRST, 1, HandleKind::Table);
+        let stored = handle(FIRST, 2, HandleKind::ParquetTable);
+        let mut last_token = 0;
+
+        for (token, reply) in [
+            (window, WireReply::LoadKeys(WireResult::Value(window))),
+            (stored, WireReply::OpenParquet(WireResult::Value(stored))),
+        ] {
+            let (response, retires_worker) =
+                leases.decode_reply(reply, FIRST, &mut last_token).unwrap();
+            assert!(!retires_worker);
+            match (&response, token.kind()) {
+                (Response::LoadKeys(Ok(table)), HandleKind::Table) => {
+                    assert_eq!(
+                        leases.table_handle(TableRef::Window(table)).unwrap(),
+                        WireTableRef::Window(token)
+                    );
+                }
+                (Response::OpenParquet(Ok(table)), HandleKind::ParquetTable) => {
+                    assert_eq!(
+                        leases.table_handle(TableRef::Stored(table)).unwrap(),
+                        WireTableRef::Stored(token)
+                    );
+                }
+                _ => panic!("unexpected table grant role"),
+            }
+
+            let (reply, receiver) = std::sync::mpsc::sync_channel::<Result<Response, Failure>>(1);
+            drop(receiver);
+            let undelivered = reply
+                .send(Ok(response))
+                .expect_err("caller abandoned the reply");
+            assert!(leases.take_releases(FIRST).is_empty());
+            drop(undelivered.0);
+            assert_eq!(leases.take_releases(FIRST), [token]);
+            assert!(leases.take_releases(FIRST).is_empty());
+        }
     }
 
     #[test]

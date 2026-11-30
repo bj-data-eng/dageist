@@ -222,7 +222,11 @@ fn negotiate(
             version: PROTOCOL_VERSION,
             compatibility,
             time_zone_policy: policy,
-            capabilities: vec![Capability::Questions, Capability::Frames],
+            capabilities: vec![
+                Capability::Questions,
+                Capability::Frames,
+                Capability::Tables,
+            ],
             build: build_identity::identity(compatibility),
         }),
     )

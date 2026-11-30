@@ -9,15 +9,18 @@ use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{
     ModelError, WireColumnDescription, WireEngineError, WireInputDescription, WireInputError,
     WireOperation, WirePreview, WireQuery, WireReply, WireResult, WireScalar, WireSchema,
+    WireTableMetadata,
 };
 use dageist_engine_contract::{
     ConnectedColumn, Engine, EngineError, FileFormat, Frame, InputError, Inputs, OperationResult,
-    RequestContext, TimeZonePolicy, WorkingRows,
+    ParquetTable, RequestContext, Table, TimeZonePolicy, WorkingRows,
 };
 use dageist_polars::{InProcessEngine, PolarsSession};
 
 use super::{
-    Event, Lifecycle, WorkerError, input_bindings, questions, resources::Resources, send_event,
+    Event, Lifecycle, WorkerError, input_bindings, questions,
+    resources::{PinnedTable, Resources},
+    send_event,
 };
 
 pub(super) const MAX_QUESTIONS: usize = 256;
@@ -45,6 +48,15 @@ pub(super) enum Operation {
         text: String,
     },
     DescribeInputs(Result<Inputs, InputError>),
+    LoadKeys {
+        directory: PathBuf,
+        key_column: String,
+        keys: u32,
+    },
+    OpenParquet {
+        directory: PathBuf,
+    },
+    TableMetadata(Result<PinnedTable, EngineError>),
 }
 
 #[derive(Clone, Default)]
@@ -99,6 +111,19 @@ impl Operation {
             WireOperation::DescribeInputs(inputs) => {
                 Ok(Self::DescribeInputs(input_bindings::admit(inputs, frames)?))
             }
+            WireOperation::LoadKeys {
+                directory,
+                key_column,
+                keys,
+            } => Ok(Self::LoadKeys {
+                directory: directory.into_path().map_err(WorkerError::Model)?,
+                key_column,
+                keys,
+            }),
+            WireOperation::OpenParquet { directory } => Ok(Self::OpenParquet {
+                directory: directory.into_path().map_err(WorkerError::Model)?,
+            }),
+            WireOperation::TableMetadata { table } => Ok(Self::TableMetadata(frames.table(table)?)),
             _ => Err(WorkerError::Protocol(
                 "the worker does not support this operation",
             )),
@@ -128,6 +153,9 @@ impl Operation {
                 | Self::ReadColumn { frame: Ok(_), .. }
                 | Self::ReadParameter { .. }
                 | Self::DescribeInputs(Ok(_))
+                | Self::LoadKeys { .. }
+                | Self::OpenParquet { .. }
+                | Self::TableMetadata(Ok(_))
         )
     }
 
@@ -149,6 +177,13 @@ impl Operation {
             }
             Self::RenderPreview(_) => {
                 WireReply::RenderPreview(WireResult::Engine(deadline_error()))
+            }
+            Self::LoadKeys { .. } => WireReply::LoadKeys(WireResult::Engine(deadline_error())),
+            Self::OpenParquet { .. } => {
+                WireReply::OpenParquet(WireResult::Engine(deadline_error()))
+            }
+            Self::TableMetadata(_) => {
+                WireReply::TableMetadata(WireResult::Engine(deadline_error()))
             }
         }
     }
@@ -215,6 +250,29 @@ impl Operation {
                         .collect()
                 },
             )?),
+            Self::LoadKeys {
+                directory,
+                key_column,
+                keys,
+            } => {
+                return Ok(Outcome::LoadedKeys(engine.load_keys(
+                    context,
+                    &directory,
+                    &key_column,
+                    keys,
+                )));
+            }
+            Self::OpenParquet { directory } => {
+                return Ok(Outcome::OpenedParquet(
+                    engine.open_parquet(context, &directory),
+                ));
+            }
+            Self::TableMetadata(table) => WireReply::TableMetadata(wire_result(
+                table
+                    .map_err(QueryError::Rejected)
+                    .and_then(|table| engine.table_metadata(context, table.as_ref())),
+                |metadata| WireTableMetadata::from_model(&metadata),
+            )?),
         };
         Ok(Outcome::Reply(reply))
     }
@@ -234,6 +292,8 @@ pub(super) enum Outcome {
     Scanned(OperationResult<Frame>),
     Materialized(OperationResult<Option<WorkingRows>>),
     Connected(InputResult<ConnectedColumn>),
+    LoadedKeys(OperationResult<Table>),
+    OpenedParquet(OperationResult<ParquetTable>),
 }
 
 impl Outcome {
@@ -251,6 +311,14 @@ impl Outcome {
                 wire_input_result(result, |column| frames.issue_column(column))
                     .map(WireReply::ReadColumn)
             }
+            Self::LoadedKeys(result) => wire_result(result, |table| {
+                frames.issue_table(PinnedTable::Window(table))
+            })
+            .map(WireReply::LoadKeys),
+            Self::OpenedParquet(result) => wire_result(result, |table| {
+                frames.issue_table(PinnedTable::Stored(table))
+            })
+            .map(WireReply::OpenParquet),
         }
     }
 }

@@ -7,7 +7,8 @@ use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{StreamId, WireOperation};
 use dageist_engine_contract::{
     ColumnDescription, ConnectedColumn, EngineError, Frame, InputDescription, InputError,
-    OperationResult, Preview, RequestContext, Scalar, Schema, WorkingRows,
+    OperationResult, ParquetTable, Preview, RequestContext, Scalar, Schema, Table, TableMetadata,
+    WorkingRows,
 };
 use tokio::sync::{Notify, OwnedSemaphorePermit};
 
@@ -39,6 +40,9 @@ pub(crate) enum Response {
     ReadColumn(Result<ConnectedColumn, QueryError<InputError>>),
     ReadParameter(Result<Scalar, QueryError<InputError>>),
     DescribeInputs(Result<Vec<InputDescription>, QueryError<InputError>>),
+    LoadKeys(OperationResult<Table>),
+    OpenParquet(OperationResult<ParquetTable>),
+    TableMetadata(OperationResult<TableMetadata>),
 }
 
 pub(crate) struct Command {
@@ -192,7 +196,16 @@ pub(crate) fn call(
     context: &RequestContext,
     demand: impl FnOnce() -> Result<Demand, EngineError>,
 ) -> Result<Response, EngineError> {
-    call_impl(client, context, None, demand)
+    call_with_budget(client, context, DEFAULT_BUDGET, demand)
+}
+
+pub(crate) fn call_with_budget(
+    client: &EngineClient,
+    context: &RequestContext,
+    fallback_budget: Duration,
+    demand: impl FnOnce() -> Result<Demand, EngineError>,
+) -> Result<Response, EngineError> {
+    call_impl(client, context, None, fallback_budget, demand)
 }
 
 pub(crate) fn call_with_stop(
@@ -201,18 +214,19 @@ pub(crate) fn call_with_stop(
     stop: &dyn Fn() -> bool,
     demand: impl FnOnce() -> Result<Demand, EngineError>,
 ) -> Result<Response, EngineError> {
-    call_impl(client, context, Some(stop), demand)
+    call_impl(client, context, Some(stop), DEFAULT_BUDGET, demand)
 }
 
 fn call_impl(
     client: &EngineClient,
     context: &RequestContext,
     stop: Option<&dyn Fn() -> bool>,
+    fallback_budget: Duration,
     demand: impl FnOnce() -> Result<Demand, EngineError>,
 ) -> Result<Response, EngineError> {
     let deadline = context
         .deadline()
-        .unwrap_or_else(|| Instant::now() + DEFAULT_BUDGET);
+        .unwrap_or_else(|| Instant::now() + fallback_budget);
     let state = Arc::new(CallState::new(deadline));
     let Some(permit) = acquire(client, context, &state, stop)? else {
         return no_work(&state, context);
