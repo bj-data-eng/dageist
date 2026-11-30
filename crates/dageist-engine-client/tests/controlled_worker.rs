@@ -69,6 +69,9 @@ fn main() {
         }
         Some(flag) if flag == ENV_TEST => environment_controls(),
         Some(flag) if flag == "--queued-working-stop" => working_rows_stop_while_queued(),
+        Some(flag) if flag == "--early-wrong-answer" => {
+            blocked_request_validates_exact_early_answer()
+        }
         None => {
             healthy_requests();
             inherited_environment_controls();
@@ -87,6 +90,7 @@ fn main() {
             streamed_reply_faults();
             interrupted_streamed_reply();
             blocked_request_checks_early_response_scope();
+            blocked_request_validates_exact_early_answer();
             frame_operations_and_last_clone_release();
             frame_capability_is_required();
             foreign_frame_never_starts_worker();
@@ -657,6 +661,35 @@ fn blocked_request_checks_early_response_scope() {
         assert!(!epoch_marker(&fixture.0, "received-transfer", initial.epoch).exists());
         check_replacement(&fixture, &client, initial.epoch);
     }
+}
+
+fn blocked_request_validates_exact_early_answer() {
+    let fixture = Fixture::new();
+    let client = fixture.client("stream-early-wrong-answer", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    let request = context(CALL_BUDGET);
+    let error = question_failure(client.read_date(&request, &large_text()));
+
+    assert!(
+        !error.is_deadline_exceeded(),
+        "a malformed reply must fail while the request writer is blocked"
+    );
+    let failure = worker_failure(&error);
+    assert_eq!(
+        failure.correlation(),
+        Some((initial.epoch, RequestId::new(1)))
+    );
+    assert!(matches!(
+        failure.underlying(),
+        WorkerFailure::Model(ModelError::Shape {
+            model: "question answer",
+            expected: "the requested question",
+        })
+    ));
+    assert!(Instant::now() < request.deadline().unwrap());
+    assert!(epoch_marker(&fixture.0, "response-before-drain", initial.epoch).exists());
+    assert!(!epoch_marker(&fixture.0, "received-transfer", initial.epoch).exists());
+    check_replacement(&fixture, &client, initial.epoch);
 }
 
 fn large_text() -> String {
@@ -1997,6 +2030,11 @@ fn worker(scenario: &str, root: &Path) {
                         parent_document: None,
                         operation: WireOperation::AskBatch(vec![]),
                     })),
+                    "stream-early-wrong-answer" => {
+                        Some(ControlBody::Reply(WireReply::AskBatch(vec![
+                            WireQueryAnswer::CheckPattern(WireResult::Value(())),
+                        ])))
+                    }
                     _ => None,
                 };
                 if let Some(response) = early_response {

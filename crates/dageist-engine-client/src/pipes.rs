@@ -10,7 +10,7 @@ use dageist_engine_contract::wire::{
     WireBlockStream, WireControl, WireFrame, WireOperation, WireReply, WireRequest, WireResult,
     WireTableRef,
 };
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
@@ -52,10 +52,10 @@ pub(crate) enum Incoming {
     },
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-struct ReplyScope {
-    epoch: Epoch,
-    id: RequestId,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct ReplyScope {
+    pub(crate) epoch: Epoch,
+    pub(crate) id: RequestId,
 }
 
 struct ExpectedReply {
@@ -208,28 +208,80 @@ impl Drop for ReplyReservation {
 pub(crate) enum Outgoing {
     Control(WireControl),
     WorkingRowsSignal {
-        epoch: Epoch,
-        id: RequestId,
+        scope: ReplyScope,
         state: Arc<CallState>,
         signal: WorkingRowsSignal,
     },
     Operation {
-        epoch: Epoch,
-        id: RequestId,
-        operation: Box<WireOperation>,
+        request: Arc<PreparedRequest>,
         state: Arc<CallState>,
     },
 }
 
+pub(crate) struct PreparedRequest {
+    scope: ReplyScope,
+    control: WireControl,
+}
+
+impl PreparedRequest {
+    pub(crate) fn new(scope: ReplyScope, operation: WireOperation) -> Result<Self, WorkerFailure> {
+        let control = WireControl::new(
+            scope.epoch,
+            Some(scope.id),
+            ControlBody::Request(WireRequest {
+                remaining_ms: 0,
+                parent_document: None,
+                operation,
+            }),
+        )
+        .map_err(WorkerFailure::Control)?;
+        Ok(Self { scope, control })
+    }
+
+    pub(crate) fn scope(&self) -> ReplyScope {
+        self.scope
+    }
+
+    pub(crate) fn operation(&self) -> &WireOperation {
+        let ControlBody::Request(request) = self.control.body() else {
+            unreachable!("a prepared request owns a request control");
+        };
+        &request.operation
+    }
+}
+
+#[derive(Clone, Copy)]
 pub(crate) enum WorkingRowsSignal {
     Stop,
     Settle,
 }
 
+impl WorkingRowsSignal {
+    pub(crate) fn receipt(self, scope: ReplyScope) -> WriteReceipt {
+        match self {
+            Self::Stop => WriteReceipt::Stop(scope),
+            Self::Settle => WriteReceipt::Settle(scope),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum WriteReceipt {
-    Control,
-    Operation(Box<WireOperation>),
-    Stopped,
+    Hello(Epoch),
+    Release(Epoch),
+    Open(ReplyScope),
+    Stop(ReplyScope),
+    Settle(ReplyScope),
+    Stopped(ReplyScope),
+}
+
+impl WriteReceipt {
+    pub(crate) fn require(self, expected: Self, description: &'static str) -> Result<(), Failure> {
+        if self == expected {
+            return Ok(());
+        }
+        Err(WorkerFailure::Unexpected(description).into())
+    }
 }
 
 type WriteOutcome = Result<WriteReceipt, Failure>;
@@ -324,13 +376,11 @@ impl Pipes {
 
     pub(crate) fn expect_reply(
         &self,
-        epoch: Epoch,
-        id: RequestId,
+        request: &PreparedRequest,
         state: Arc<CallState>,
-        operation: &WireOperation,
     ) -> Result<ReplyReservation, WorkerFailure> {
         self.expected_replies
-            .reserve(ReplyScope { epoch, id }, state, operation)
+            .reserve(request.scope(), state, request.operation())
     }
 
     pub(crate) async fn receive(&mut self) -> Result<Incoming, WorkerFailure> {
@@ -740,12 +790,22 @@ async fn write_frames(mut output: ChildStdin, mut requests: mpsc::Receiver<Write
     }
 }
 
-async fn write_frame(output: &mut ChildStdin, outgoing: Outgoing) -> WriteOutcome {
-    let (control, state, stream) = match outgoing {
-        Outgoing::Control(control) => (control, None, StreamId::new(1)),
+async fn write_frame(output: &mut (impl AsyncWrite + Unpin), outgoing: Outgoing) -> WriteOutcome {
+    match outgoing {
+        Outgoing::Control(control) => {
+            let epoch = control.epoch();
+            let receipt = match control.body() {
+                ControlBody::Hello(_) => WriteReceipt::Hello(epoch),
+                ControlBody::Release(_) => WriteReceipt::Release(epoch),
+                _ => return Err(WorkerFailure::Unexpected("connection write").into()),
+            };
+            let stream = StreamId::new(1).ok_or(WorkerFailure::IdentityExhausted)?;
+            let packet = ControlPacket::encode(&control, stream).map_err(WorkerFailure::Encode)?;
+            write_packet(output, packet).await?;
+            Ok(receipt)
+        }
         Outgoing::WorkingRowsSignal {
-            epoch,
-            id,
+            scope,
             state,
             signal,
         } => {
@@ -753,7 +813,7 @@ async fn write_frame(output: &mut ChildStdin, outgoing: Outgoing) -> WriteOutcom
                 WorkingRowsSignal::Stop => ControlBody::StopWorkingRows {},
                 WorkingRowsSignal::Settle => ControlBody::SettleWorkingRows {},
             };
-            let frame = WireControl::new(epoch, Some(id), body)
+            let frame = WireControl::new(scope.epoch, Some(scope.id), body)
                 .and_then(|control| control.encode())
                 .map_err(WorkerFailure::Control)?;
             if let Some(failure) = state.failure() {
@@ -763,54 +823,43 @@ async fn write_frame(output: &mut ChildStdin, outgoing: Outgoing) -> WriteOutcom
                 return Err(WorkerFailure::Unexpected("a written working rows request").into());
             }
             write_wire_frame(output, &frame).await?;
-            return Ok(WriteReceipt::Control);
+            Ok(signal.receipt(scope))
         }
-        Outgoing::Operation {
-            epoch,
-            id,
-            operation,
-            state,
-        } => {
+        Outgoing::Operation { request, state } => {
+            let scope = request.scope();
             if let Some(failure) = state.failure() {
                 return Err(failure);
             }
             if state.stopped_before_write() {
-                return Ok(WriteReceipt::Stopped);
+                return Ok(WriteReceipt::Stopped(scope));
             }
-            let control = WireControl::new(
-                epoch,
-                Some(id),
-                ControlBody::Request(WireRequest {
-                    remaining_ms: 0,
-                    parent_document: None,
-                    operation: *operation,
-                }),
-            )
-            .map_err(WorkerFailure::Control)?;
-            (control, Some(state), StreamId::new(id.get()))
+            let stream = StreamId::new(scope.id.get()).ok_or(WorkerFailure::IdentityExhausted)?;
+            let packet =
+                ControlPacket::encode_request(&request.control, stream, || state.remaining_ms())
+                    .map_err(WorkerFailure::Encode)?;
+            if matches!(state.claim(packet.stream_id())?, WriteClaim::Stopped) {
+                return Ok(WriteReceipt::Stopped(scope));
+            }
+            write_packet(output, packet).await?;
+            Ok(WriteReceipt::Open(scope))
         }
-    };
-    let stream = stream.ok_or(WorkerFailure::IdentityExhausted)?;
-    let mut packet = match &state {
-        Some(state) => ControlPacket::encode_request(&control, stream, || state.remaining_ms()),
-        None => ControlPacket::encode(&control, stream),
     }
-    .map_err(WorkerFailure::Encode)?;
-    if let Some(state) = state
-        && matches!(state.claim(packet.stream_id())?, WriteClaim::Stopped)
-    {
-        return Ok(WriteReceipt::Stopped);
-    }
+}
+
+async fn write_packet(
+    output: &mut (impl AsyncWrite + Unpin),
+    mut packet: ControlPacket,
+) -> Result<(), WorkerFailure> {
     while let Some(frame) = packet.next_frame().map_err(WorkerFailure::Encode)? {
         write_wire_frame(output, &frame).await?;
     }
-    Ok(match control.into_body() {
-        ControlBody::Request(request) => WriteReceipt::Operation(Box::new(request.operation)),
-        _ => WriteReceipt::Control,
-    })
+    Ok(())
 }
 
-async fn write_wire_frame(output: &mut ChildStdin, frame: &WireFrame) -> Result<(), WorkerFailure> {
+async fn write_wire_frame(
+    output: &mut (impl AsyncWrite + Unpin),
+    frame: &WireFrame,
+) -> Result<(), WorkerFailure> {
     output
         .write_all(&frame.header().encode())
         .await
@@ -1409,6 +1458,90 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn opening_stop_and_settle_receipts_keep_the_exact_wire_scope_and_role() {
+        let scope = reply_scope(7, 12);
+        let state = reply_state();
+        let frame = WireHandle::new(scope.epoch, NonZeroU64::new(4).unwrap(), HandleKind::Frame);
+        let request = Arc::new(
+            PreparedRequest::new(scope, WireOperation::WorkingRows { frame, rows: 3 }).unwrap(),
+        );
+        let expectations = ReplyExpectations::default();
+        let _reservation = expectations
+            .reserve(request.scope(), Arc::clone(&state), request.operation())
+            .unwrap();
+        let (mut output, mut peer) = tokio::io::duplex(1024);
+
+        let opened = write_frame(
+            &mut output,
+            Outgoing::Operation {
+                request: Arc::clone(&request),
+                state: Arc::clone(&state),
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(opened, WriteReceipt::Open(scope));
+        assert!(state.may_have_written());
+        let sent = read_frame(&mut peer, ExpectedFrame::Control)
+            .await
+            .map_err(FrameReadError::into_failure)
+            .unwrap()
+            .unwrap();
+        let control = WireControl::decode(&sent).unwrap();
+        assert_eq!(
+            (control.epoch(), control.request_id()),
+            (scope.epoch, Some(scope.id))
+        );
+        assert!(matches!(
+            control.body(),
+            ControlBody::Request(WireRequest { operation: WireOperation::WorkingRows { frame: actual, rows: 3 }, .. })
+                if *actual == frame
+        ));
+
+        for (signal, expected) in [
+            (WorkingRowsSignal::Stop, WriteReceipt::Stop(scope)),
+            (WorkingRowsSignal::Settle, WriteReceipt::Settle(scope)),
+        ] {
+            let receipt = write_frame(
+                &mut output,
+                Outgoing::WorkingRowsSignal {
+                    scope,
+                    state: Arc::clone(&state),
+                    signal,
+                },
+            )
+            .await
+            .unwrap();
+            assert_eq!(receipt, expected);
+            let sent = read_frame(&mut peer, ExpectedFrame::Control)
+                .await
+                .map_err(FrameReadError::into_failure)
+                .unwrap()
+                .unwrap();
+            let control = WireControl::decode(&sent).unwrap();
+            assert_eq!(
+                (control.epoch(), control.request_id()),
+                (scope.epoch, Some(scope.id))
+            );
+            assert!(matches!(
+                (receipt, control.body()),
+                (WriteReceipt::Stop(_), ControlBody::StopWorkingRows {})
+                    | (WriteReceipt::Settle(_), ControlBody::SettleWorkingRows {})
+            ));
+            assert!(receipt.require(opened, "opening receipt").is_err());
+        }
+
+        assert!(
+            WriteReceipt::Settle(scope)
+                .require(
+                    WriteReceipt::Settle(reply_scope(7, 13)),
+                    "settlement receipt"
+                )
+                .is_err()
+        );
+    }
+
+    #[tokio::test]
     async fn writer_waits_for_an_occupied_command_slot() {
         let hello = || {
             Outgoing::Control(
@@ -1447,10 +1580,18 @@ mod tests {
         drop(commands.recv().await.unwrap());
         let release = async {
             let command = commands.recv().await.unwrap();
-            assert!(command.completion.send(Ok(WriteReceipt::Control)).is_ok());
+            assert!(
+                command
+                    .completion
+                    .send(Ok(WriteReceipt::Hello(Epoch::new(1).unwrap())))
+                    .is_ok()
+            );
         };
         let (written, ()) = tokio::join!(next, release);
-        assert!(matches!(written.unwrap(), WriteReceipt::Control));
+        assert_eq!(
+            written.unwrap(),
+            WriteReceipt::Hello(Epoch::new(1).unwrap())
+        );
     }
     #[tokio::test]
     async fn block_header_cannot_start_assembly_without_a_claimed_block_request() {
