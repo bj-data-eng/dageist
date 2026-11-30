@@ -12,7 +12,7 @@ use std::fmt;
 use dageist_catalog::Laziness;
 
 use crate::catalog::english;
-use dageist_engine_contract::polars::{QueryError, QuestionContext};
+use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
     AllowedStep, ColumnChange, DocumentExecution, DocumentGate, DocumentMode, EngineContext,
     EngineError, ExpressionDtypes, Frame, Inputs, NativeOutcome, Place, RunCause, Schema,
@@ -306,7 +306,7 @@ impl Document {
         context: EngineContext<'_>,
     ) -> Result<Option<Report>, RunError> {
         let ids: Vec<_> = self.steps().iter().map(|step| step.id().clone()).collect();
-        let mut gate = EditorGate::new(self.steps(), context.questions(), true);
+        let mut gate = EditorGate::new(self.steps(), true);
         let native = context
             .engine
             .execute_document(context.request, inputs, mode, &ids, &mut gate)
@@ -342,7 +342,7 @@ impl Document {
             .ok_or_else(|| RowsError::NoSuchStep(through.clone()))?;
         let steps = &self.steps()[..=last];
         let ids: Vec<_> = steps.iter().map(|step| step.id().clone()).collect();
-        let mut gate = EditorGate::new(steps, context.questions(), false);
+        let mut gate = EditorGate::new(steps, false);
         let native = context
             .engine
             .execute_document(
@@ -399,19 +399,17 @@ fn invalid_execution(reason: &'static str) -> EngineError {
     EngineError::request("executing the document", reason)
 }
 
-struct EditorGate<'doc, 'request> {
+struct EditorGate<'doc> {
     steps: &'doc [Step],
-    questions: QuestionContext<'request>,
     walks: Option<Vec<Walk>>,
     next: usize,
     terminal: Option<Halt>,
 }
 
-impl<'doc, 'request> EditorGate<'doc, 'request> {
-    fn new(steps: &'doc [Step], questions: QuestionContext<'request>, report: bool) -> Self {
+impl<'doc> EditorGate<'doc> {
+    fn new(steps: &'doc [Step], report: bool) -> Self {
         Self {
             steps,
-            questions,
             walks: report.then(|| Vec::with_capacity(steps.len())),
             next: 0,
             terminal: None,
@@ -509,7 +507,7 @@ impl<'doc, 'request> EditorGate<'doc, 'request> {
     }
 }
 
-impl<'doc> DocumentGate<'doc> for EditorGate<'doc, '_> {
+impl<'doc> DocumentGate<'doc> for EditorGate<'doc> {
     fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
         let step = self
             .steps
@@ -519,7 +517,7 @@ impl<'doc> DocumentGate<'doc> for EditorGate<'doc, '_> {
             })
             .filter(|_| self.terminal.is_none())
             .ok_or_else(|| invalid_execution("the engine requested an unexpected walk turn"))?;
-        let walk = step.walk(turn.index, turn.schema, turn.input_facts, self.questions)?;
+        let walk = step.walk(turn.index, turn.schema, turn.input_facts, turn.questions)?;
         let unjudged = walk.not_known().is_some();
         self.terminal = if let Some(path) = step.first_hole() {
             let base = Place::of_step(turn.index, Some(step.id().clone()));
@@ -556,3 +554,6 @@ enum Halt {
     Refused(StepRefusal),
     Incomplete(Place),
 }
+
+#[cfg(test)]
+mod tests;

@@ -3610,6 +3610,9 @@ A duration is checked as Offset, Cut or Round against a Date or a Datetime with 
 
 ### Running a document
 
+Each native turn carries the schema, input facts and question context for its
+current request. The editor uses the turn's provider when validating a step.
+
 The core and host call a synchronous, object-safe `Send + Sync` engine
 interface from `dageist-engine-contract`. They pass the engine explicitly.
 `dageist-editor` owns the walk and assembles the report. `dageist-catalog`

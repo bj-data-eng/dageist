@@ -1,0 +1,211 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Instant;
+
+use dageist_engine_contract::polars::{
+    DateReadError, DurationError, DurationUse, LiteralError, MomentDtype, PatternError,
+    PolarsQuestions, QueryError, QuestionContext, RangeCount, RangeError, RangeRequest,
+};
+use dageist_engine_contract::{
+    DocumentDtype, Dtype, Field, InputFacts, InputLiteral, LiteralValue, RefusalSource,
+    RequestContext, Rule, Scalar, TimeUnit,
+};
+
+use super::{
+    Document, DocumentGate, EditorGate, EngineError, Halt, Schema, StepDecision, WalkTurn,
+};
+
+#[test]
+fn gate_uses_the_provider_and_request_of_each_turn() {
+    let document = duration_document();
+    let step = &document.steps()[0];
+    let schema = duration_schema();
+    for refuses in [true, false] {
+        let request = RequestContext::local();
+        let provider = DurationProbe::new(&request, refuses);
+        let mut gate = EditorGate::new(document.steps(), true);
+        let decision = gate
+            .decide(WalkTurn {
+                index: 0,
+                id: step.id(),
+                ordinal: 0,
+                schema: &schema,
+                input_facts: &EmptyFacts,
+                questions: QuestionContext::new(&provider, &request),
+            })
+            .unwrap();
+        match (refuses, decision) {
+            (true, StepDecision::Stop) => {
+                assert!(matches!(gate.terminal, Some(Halt::Refused(_))));
+                let walk = &gate.walks.as_ref().unwrap()[0];
+                let refusal = walk.refusal().unwrap().refusal();
+                assert_eq!(refusal.source(), RefusalSource::Rule(Rule::DurationIsValid));
+                assert!(refusal.reason().contains("turn duration refused"));
+            }
+            (false, StepDecision::Allow(allowed)) => {
+                assert_eq!(
+                    (allowed.index, allowed.ordinal, allowed.id),
+                    (0, 0, step.id())
+                );
+                assert!(std::ptr::eq(allowed.call, step.call()));
+            }
+            _ => panic!("gate decision must reflect the turn provider's duration answer"),
+        }
+        assert!(provider.checks.load(Ordering::Relaxed) > 0);
+    }
+}
+
+#[test]
+fn gate_observes_an_expired_turn_before_asking_questions() {
+    let document = duration_document();
+    let expired = RequestContext::new(Some(Instant::now()));
+    let provider = DurationProbe::new(&expired, false);
+    let mut gate = EditorGate::new(document.steps(), true);
+    let Err(error) = gate.decide(WalkTurn {
+        index: 0,
+        id: document.steps()[0].id(),
+        ordinal: 0,
+        schema: &duration_schema(),
+        input_facts: &EmptyFacts,
+        questions: QuestionContext::new(&provider, &expired),
+    }) else {
+        panic!("an expired turn must fail before its duration question");
+    };
+    assert!(error.is_deadline_exceeded());
+    assert_eq!(provider.checks.load(Ordering::Relaxed), 0);
+}
+
+fn duration_document() -> Document {
+    Document::read(
+        r#"{
+            "version": 1,
+            "steps": [{
+                "id": "truncate_moment",
+                "call": {"entry": "LazyFrame.select", "arguments": {
+                    "exprs": {"many": [{"expression": {
+                        "start": {"entry": "polars.col", "arguments": {"name": {"columns": ["moment"]}}},
+                        "then": [{"entry": "Expr.dt.truncate", "arguments": {
+                            "every": {"expression": {
+                                "start": {"entry": "polars.lit", "arguments": {"value": {"string": "2d12h"}}},
+                                "then": []
+                            }}
+                        }}]
+                    }}]}
+                }}
+            }]
+        }"#,
+    )
+    .unwrap()
+}
+
+fn duration_schema() -> Schema {
+    Schema::try_from_fields(vec![Field::new(
+        "moment",
+        Dtype::Datetime(TimeUnit::Microseconds, Some("UTC".to_owned())),
+    )])
+    .unwrap()
+}
+
+struct EmptyFacts;
+
+impl InputFacts for EmptyFacts {
+    fn literal(&self, _name: &str) -> Option<InputLiteral<'_>> {
+        None
+    }
+
+    fn table_schema(&self, _name: &str) -> Result<Option<Schema>, EngineError> {
+        Ok(None)
+    }
+}
+
+struct DurationProbe<'a> {
+    request: &'a RequestContext,
+    refuses: bool,
+    checks: AtomicUsize,
+}
+
+impl<'a> DurationProbe<'a> {
+    fn new(request: &'a RequestContext, refuses: bool) -> Self {
+        Self {
+            request,
+            refuses,
+            checks: AtomicUsize::new(0),
+        }
+    }
+}
+
+impl PolarsQuestions for DurationProbe<'_> {
+    fn literal_dtype(
+        &self,
+        request: &RequestContext,
+        value: &LiteralValue,
+    ) -> Result<Option<Dtype>, QueryError<LiteralError>> {
+        assert!(std::ptr::eq(request, self.request));
+        assert!(matches!(value, LiteralValue::String(text) if text == "2d12h"));
+        Ok(Some(Dtype::String))
+    }
+
+    fn typed_literal(
+        &self,
+        _request: &RequestContext,
+        _value: &LiteralValue,
+        _dtype: &DocumentDtype,
+    ) -> Result<Scalar, QueryError<LiteralError>> {
+        panic!("unexpected typed literal question");
+    }
+
+    fn read_date(
+        &self,
+        _request: &RequestContext,
+        _text: &str,
+    ) -> Result<String, QueryError<DateReadError>> {
+        panic!("unexpected date question");
+    }
+
+    fn check_pattern(
+        &self,
+        _request: &RequestContext,
+        _text: &str,
+    ) -> Result<(), QueryError<PatternError>> {
+        panic!("unexpected pattern question");
+    }
+
+    fn pattern_groups(
+        &self,
+        _request: &RequestContext,
+        _text: &str,
+    ) -> Result<Vec<String>, QueryError<PatternError>> {
+        panic!("unexpected pattern groups question");
+    }
+
+    fn check_duration(
+        &self,
+        request: &RequestContext,
+        text: &str,
+        using: DurationUse,
+        on: &MomentDtype,
+    ) -> Result<(), QueryError<DurationError>> {
+        assert!(std::ptr::eq(request, self.request));
+        assert_eq!(text, "2d12h");
+        assert_eq!(using, DurationUse::Cut);
+        assert_eq!(
+            on,
+            &MomentDtype::Datetime(TimeUnit::Microseconds, Some("UTC".to_owned()))
+        );
+        self.checks.fetch_add(1, Ordering::Relaxed);
+        if self.refuses {
+            Err(QueryError::Rejected(DurationError::new(
+                "turn duration refused".to_owned(),
+            )))
+        } else {
+            Ok(())
+        }
+    }
+
+    fn range_count(
+        &self,
+        _request: &RequestContext,
+        _range: &RangeRequest,
+    ) -> Result<RangeCount, QueryError<RangeError>> {
+        panic!("unexpected range question");
+    }
+}

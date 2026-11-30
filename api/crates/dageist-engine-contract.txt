@@ -1584,6 +1584,7 @@ pub dageist_engine_contract::WalkTurn::id: &'a dageist_engine_contract::StepId
 pub dageist_engine_contract::WalkTurn::index: usize
 pub dageist_engine_contract::WalkTurn::input_facts: &'a dyn dageist_engine_contract::InputFacts
 pub dageist_engine_contract::WalkTurn::ordinal: usize
+pub dageist_engine_contract::WalkTurn::questions: dageist_engine_contract::polars::QuestionContext<'a>
 pub dageist_engine_contract::WalkTurn::schema: &'a dageist_engine_contract::Schema
 pub struct dageist_engine_contract::WorkingRows
 impl dageist_engine_contract::WorkingRows

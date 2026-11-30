@@ -155,6 +155,7 @@ pub(crate) fn execute_native<'doc>(
             ordinal: index,
             schema: input_schema,
             input_facts: &facts,
+            questions,
         });
         if stopped() {
             return Ok(None);
