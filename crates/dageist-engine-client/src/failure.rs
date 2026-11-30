@@ -235,7 +235,7 @@ pub(crate) enum Failure {
 impl Failure {
     pub(crate) fn correlated(self, epoch: Epoch, request: Option<RequestId>) -> Self {
         match self {
-            Self::Backend(cause) => WorkerFailure::Correlated {
+            Self::Backend(cause) if cause.correlation().is_none() => WorkerFailure::Correlated {
                 epoch,
                 request,
                 cause,
