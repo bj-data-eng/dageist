@@ -36,7 +36,7 @@ pub(super) const MAX_QUESTIONS: usize = 256;
 pub(super) type WorkingRowsObserver = fn(RequestId, &RequestContext);
 
 pub(super) enum Operation {
-    DocumentPlan(Box<super::document::Plan>),
+    Document(Box<super::document::Execution>),
     AskBatch(Vec<WireQuery>),
     Scan {
         path: PathBuf,
@@ -120,8 +120,8 @@ impl StopSignal {
 impl Operation {
     pub(super) fn admit(operation: WireOperation, frames: &Resources) -> Result<Self, WorkerError> {
         match operation {
-            WireOperation::Document(request) => Ok(Self::DocumentPlan(Box::new(
-                super::document::Plan::admit(request, frames)?,
+            WireOperation::Document(request) => Ok(Self::Document(Box::new(
+                super::document::Execution::admit(request, frames)?,
             ))),
             WireOperation::AskBatch(questions) => {
                 if questions.len() > MAX_QUESTIONS {
@@ -203,13 +203,13 @@ impl Operation {
 
     pub(super) fn plan_stop(&self) -> Option<&StopSignal> {
         match self {
-            Self::DocumentPlan(plan) => Some(plan.stop()),
+            Self::Document(document) => document.plan_stop(),
             _ => None,
         }
     }
 
     fn requires_native(&self) -> bool {
-        if let Self::DocumentPlan(document) = self {
+        if let Self::Document(document) = self {
             return document.requires_native();
         }
         matches!(
@@ -233,7 +233,7 @@ impl Operation {
 
     pub(super) fn expired(&self) -> WireReply {
         match self {
-            Self::DocumentPlan(_) => WireReply::Document(WireResult::Engine(deadline_error())),
+            Self::Document(_) => WireReply::Document(WireResult::Engine(deadline_error())),
             Self::AskBatch(queries) => WireReply::AskBatch(questions::deadline_answers(queries)),
             Self::Scan { .. } => WireReply::Scan(WireResult::Engine(deadline_error())),
             Self::Schema(_) => WireReply::Schema(WireResult::Engine(deadline_error())),
@@ -273,8 +273,8 @@ impl Operation {
         #[cfg(test)] checkpoint: Option<(RequestId, WorkingRowsObserver)>,
     ) -> Result<Outcome, ModelError> {
         let reply = match self {
-            Self::DocumentPlan(plan) => {
-                return Ok(Outcome::Document(plan.execute(engine, context, policy)));
+            Self::Document(document) => {
+                return Ok(Outcome::Document(document.execute(engine, context, policy)));
             }
             Self::AskBatch(queries) => question_reply(queries, engine, context, policy)?,
             Self::Scan { path, format } => {
@@ -476,7 +476,7 @@ pub(super) enum Outcome {
 }
 
 impl Outcome {
-    pub(super) fn plan_retirement(&self) -> Option<WireReply> {
+    pub(super) fn document_retirement(&self) -> Option<WireReply> {
         let Self::Document(Err(QueryError::Engine(error))) = self else {
             return None;
         };
@@ -570,7 +570,7 @@ impl NativeRunner {
             if operation.stop().is_some() {
                 return Ok(Outcome::Materialized(Err(QueryError::Engine(error))));
             }
-            if operation.plan_stop().is_some() {
+            if matches!(operation, Operation::Document(_)) {
                 return Ok(Outcome::Document(Err(QueryError::Engine(error))));
             }
             return Ok(Outcome::Reply(operation.expired()));
@@ -641,13 +641,13 @@ impl NativePool {
     }
 
     pub(super) fn launch(&mut self, mut job: Job) -> Result<(), WorkerError> {
-        if let Operation::DocumentPlan(plan) = &mut job.operation {
-            plan.connect(
+        if let Operation::Document(document) = &mut job.operation {
+            document.connect(
                 job.permit.request_id(),
                 self.events.clone(),
                 job.decisions
                     .take()
-                    .expect("a Plan job owns its decision port"),
+                    .expect("a document job owns its decision port"),
             );
         }
         let slot = job.permit.slot();

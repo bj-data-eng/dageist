@@ -5,14 +5,14 @@ use std::time::Instant;
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{
-    ControlBody, Epoch, RequestId, StreamId, WireContinuation, WireControl, WireDecision,
-    WireDocumentMode, WireDocumentRequest, WireDocumentTurn, WireHandle, WireInput, WireStepId,
-    WireWalkTurn,
+    ControlBody, Epoch, ModelError, RequestId, StreamId, WireContinuation, WireControl,
+    WireDecision, WireDocumentMode, WireDocumentRequest, WireDocumentTurn, WireHandle, WireInput,
+    WireStepId, WireWalkTurn,
 };
 use dageist_engine_contract::{
     AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, Engine, EngineError, Frame,
     InputBinding, Inputs, OperationResult, RequestContext, StepDecision, StepId, TimeZonePolicy,
-    WalkTurn,
+    WalkTurn, WorkingRows,
 };
 use dageist_polars::InProcessEngine;
 
@@ -21,13 +21,19 @@ use super::resources::Resources;
 use super::transport::{FirstWriteClaim, WriteCommand, WriteExpiry};
 use super::{Event, WorkerError, input_bindings, send_event};
 
-pub(super) struct Plan {
+pub(super) struct Execution {
     pub(super) opening_stream: Option<StreamId>,
-    bindings: Result<(Frame, Inputs), EngineError>,
+    bindings: Result<(Source, Inputs), EngineError>,
     named_frames: NamedFrames,
     steps: Vec<StepId>,
-    stop: StopSignal,
+    plan_stop: Option<StopSignal>,
     port: Option<Port>,
+}
+
+enum Source {
+    Plan(Frame),
+    Counted(WorkingRows),
+    Preview { rows: WorkingRows, limit: usize },
 }
 
 struct Port {
@@ -36,14 +42,11 @@ struct Port {
     commands: Receiver<GateCommand>,
 }
 
-impl Plan {
+impl Execution {
     pub(super) fn admit(
         request: WireDocumentRequest,
         resources: &Resources,
     ) -> Result<Self, WorkerError> {
-        let WireDocumentMode::Plan { source } = request.mode else {
-            return Err(WorkerError::Protocol("only document Plan is available"));
-        };
         let steps = request
             .steps
             .into_iter()
@@ -59,10 +62,32 @@ impl Plan {
                 _ => None,
             })
             .collect::<Vec<_>>();
-        let frame = resources.frame(source)?;
+        let (source, plan_stop) = match request.mode {
+            WireDocumentMode::Plan { source } => (
+                resources.frame(source)?.map(Source::Plan),
+                Some(StopSignal::default()),
+            ),
+            WireDocumentMode::Counted { source } => {
+                (resources.working_rows(source)?.map(Source::Counted), None)
+            }
+            WireDocumentMode::Preview { source, limit } => {
+                let limit = usize::try_from(limit).map_err(|_| {
+                    WorkerError::Model(ModelError::Invalid {
+                        field: "document preview limit",
+                        detail: "does not fit the receiving platform".to_owned(),
+                    })
+                })?;
+                (
+                    resources
+                        .working_rows(source)?
+                        .map(|rows| Source::Preview { rows, limit }),
+                    None,
+                )
+            }
+        };
         let inputs = input_bindings::admit(request.inputs, resources)?;
         let inputs = inputs.map_err(EngineError::backend);
-        let bindings = frame.and_then(|frame| inputs.map(|inputs| (frame, inputs)));
+        let bindings = source.and_then(|source| inputs.map(|inputs| (source, inputs)));
         let named_frames = match &bindings {
             Ok((_, inputs)) => NamedFrames::admitted(named, inputs)?,
             Err(_) => NamedFrames::default(),
@@ -72,17 +97,21 @@ impl Plan {
             bindings,
             named_frames,
             steps,
-            stop: StopSignal::default(),
+            plan_stop,
             port: None,
         })
     }
 
     pub(super) fn requires_native(&self) -> bool {
-        self.bindings.is_ok() && !self.stop.requested()
+        self.bindings.is_ok() && !self.stopped()
     }
 
-    pub(super) fn stop(&self) -> &StopSignal {
-        &self.stop
+    pub(super) fn plan_stop(&self) -> Option<&StopSignal> {
+        self.plan_stop.as_ref()
+    }
+
+    fn stopped(&self) -> bool {
+        self.plan_stop().is_some_and(StopSignal::requested)
     }
 
     pub(super) fn take_named_frames(&mut self) -> NamedFrames {
@@ -108,13 +137,25 @@ impl Plan {
         context: &RequestContext,
         policy: TimeZonePolicy,
     ) -> OperationResult<Option<DocumentExecution>> {
-        if self.stop.requested() {
+        if self.stopped() {
             return Ok(None);
         }
         let (source, inputs) = self.bindings.map_err(QueryError::Rejected)?;
+        let stopped = || self.plan_stop.as_ref().is_some_and(StopSignal::requested);
+        let mode = match &source {
+            Source::Plan(source) => DocumentMode::Plan {
+                source,
+                stop: &stopped,
+            },
+            Source::Counted(source) => DocumentMode::Counted(source),
+            Source::Preview { rows, limit } => DocumentMode::Preview {
+                source: rows,
+                limit: *limit,
+            },
+        };
         let slots: Vec<_> = self.steps.iter().map(|_| OnceCell::new()).collect();
         let mut gate = Gate {
-            port: self.port.expect("an admitted Plan has a worker port"),
+            port: self.port.expect("an admitted document has a worker port"),
             steps: &self.steps,
             slots: &slots,
             engine,
@@ -124,16 +165,7 @@ impl Plan {
                 .deadline()
                 .expect("a native operation has a deadline"),
         };
-        engine.execute_document(
-            context,
-            &inputs,
-            DocumentMode::Plan {
-                source: &source,
-                stop: &|| self.stop.requested(),
-            },
-            &self.steps,
-            &mut gate,
-        )
+        engine.execute_document(context, &inputs, mode, &self.steps, &mut gate)
     }
 }
 
@@ -584,7 +616,7 @@ mod tests {
         let source = issue("source");
         let lookup = issue("lookup");
         let unrelated = issue("unrelated");
-        let mut plan = Plan::admit(
+        let mut plan = Execution::admit(
             WireDocumentRequest {
                 mode: WireDocumentMode::Plan { source },
                 steps: Vec::new(),

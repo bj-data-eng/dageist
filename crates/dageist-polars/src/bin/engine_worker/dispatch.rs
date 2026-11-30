@@ -912,8 +912,8 @@ impl Connection {
             &self.resources,
             self.document_policy.is_some(),
         )?;
-        if let Operation::DocumentPlan(plan) = &mut pending.operation {
-            plan.opening_stream = Some(opening_stream);
+        if let Operation::Document(execution) = &mut pending.operation {
+            execution.opening_stream = Some(opening_stream);
         }
         record.phase = Phase::Queued(pending.operation);
         resume.resume();
@@ -1061,7 +1061,7 @@ impl Connection {
             return Ok(notice);
         }
         if let Ok(outcome) = &answer {
-            if let Some(retiring) = outcome.plan_retirement() {
+            if let Some(retiring) = outcome.document_retirement() {
                 return reply(self.epoch, id, retiring).map(Some);
             }
             let stopped = outcome.is_cooperatively_stopped_plan();
@@ -1393,11 +1393,13 @@ pub(super) fn serve(
         {
             let expired = operation.expired();
             let stop = operation.plan_stop().or_else(|| operation.stop()).cloned();
-            let (document, decisions) = if let Operation::DocumentPlan(plan) = &mut operation {
+            let (document, decisions) = if let Operation::Document(execution) = &mut operation {
                 let (decisions, receiver) = std::sync::mpsc::sync_channel(1);
-                let mut document =
-                    ActiveDocument::new(Conversation::new(decisions), plan.take_named_frames());
-                if let Some(stream) = plan.opening_stream.take() {
+                let mut document = ActiveDocument::new(
+                    Conversation::new(decisions),
+                    execution.take_named_frames(),
+                );
+                if let Some(stream) = execution.opening_stream.take() {
                     document.retain_input_stream(stream)?;
                 }
                 if stop.as_ref().is_some_and(StopSignal::requested) {
