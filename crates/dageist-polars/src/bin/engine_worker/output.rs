@@ -110,34 +110,48 @@ impl ReadyReply {
         self,
         resources: &mut Resources,
         first_write: Option<FirstWriteClaim>,
-    ) -> Result<WriteCommand, WorkerError> {
-        if let Some(direct) = self.direct_candidate(resources)? {
+    ) -> Result<Option<WriteCommand>, WorkerError> {
+        let expired = || first_write.as_ref().is_some_and(FirstWriteClaim::expired);
+        if expired() {
+            return Ok(None);
+        }
+        let direct = self.direct_candidate(resources)?;
+        if expired() {
+            return Ok(None);
+        }
+        if let Some(direct) = direct {
             if let ReadyBody::Grant(resource) = self.body {
                 let handle = direct
                     .grant
                     .expect("a direct resource candidate has its token");
                 resources.publish(handle, resource)?;
             }
-            return Ok(WriteCommand::Direct {
+            return Ok(Some(WriteCommand::Direct {
                 id: self.id,
                 frame: direct.frame,
                 first_write,
-            });
+            }));
         }
-        match self.body {
-            ReadyBody::Control(control) => Ok(WriteCommand::Control(control, first_write)),
+        let command = match self.body {
+            ReadyBody::Control(control) => WriteCommand::Control(control, first_write),
             ReadyBody::Grant(resource) => {
                 let handle = resources.next_handle(resource.kind())?;
                 let control = grant_control(self.epoch, self.id, handle, &resource)?;
+                if expired() {
+                    return Ok(None);
+                }
                 resources.publish(handle, resource)?;
-                Ok(WriteCommand::Control(control, first_write))
+                WriteCommand::Control(control, first_write)
             }
             ReadyBody::Block {
                 block,
                 build_duration,
-            } => BlockPacket::new(self.epoch, self.id, block, build_duration)
-                .map(WriteCommand::Block),
-        }
+            } => WriteCommand::Block(
+                BlockPacket::new(self.epoch, self.id, block, build_duration)?,
+                first_write,
+            ),
+        };
+        Ok(Some(command))
     }
 }
 
@@ -233,7 +247,8 @@ mod tests {
         assert!(resources.frame(previewed).unwrap().is_err());
         assert!(resources.release(&[previewed]).is_err());
 
-        let selected_second = selected_frame(second.select(&mut resources, None).unwrap(), 2);
+        let selected_second =
+            selected_frame(second.select(&mut resources, None).unwrap().unwrap(), 2);
         assert_eq!(selected_second, previewed);
         assert!(
             resources
@@ -243,12 +258,37 @@ mod tests {
                 )
                 .is_err()
         );
-        let selected_first = selected_frame(first.select(&mut resources, None).unwrap(), 1);
+        let selected_first =
+            selected_frame(first.select(&mut resources, None).unwrap().unwrap(), 1);
         assert_eq!(selected_first.token().get(), 2);
         let second = resources.frame(selected_second).unwrap().unwrap();
         let first = resources.frame(selected_first).unwrap().unwrap();
         assert_eq!(second.payload::<&str>(&owner).unwrap(), &"second");
         assert_eq!(first.payload::<&str>(&owner).unwrap(), &"first");
+    }
+
+    #[test]
+    fn an_expired_ready_grant_is_not_selected_or_minted() {
+        use std::time::Instant;
+
+        use dageist_engine_contract::wire::HandleKind;
+
+        let epoch = Epoch::new(1).unwrap();
+        let owner = HandleOwner::new();
+        let mut resources = Resources::new(epoch);
+        let prospective = resources.next_handle(HandleKind::Frame).unwrap();
+        let claim = FirstWriteClaim::new(Instant::now());
+        assert!(
+            scan(epoch, 1, &owner, "expired")
+                .select(&mut resources, Some(claim))
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(
+            resources.next_handle(HandleKind::Frame).unwrap(),
+            prospective
+        );
+        assert!(resources.frame(prospective).unwrap().is_err());
     }
 
     #[test]
@@ -260,6 +300,7 @@ mod tests {
             let handle = selected_frame(
                 scan(epoch, id, &owner, "existing")
                     .select(&mut resources, None)
+                    .unwrap()
                     .unwrap(),
                 id,
             );
@@ -298,14 +339,15 @@ mod tests {
         drop(boundary);
 
         let other = scan(epoch, 12, &owner, "first selected");
-        let ninth = selected_frame(other.select(&mut resources, None).unwrap(), 12);
+        let ninth = selected_frame(other.select(&mut resources, None).unwrap().unwrap(), 12);
         assert_eq!(ninth.token().get(), 9);
         assert!(large.direct_candidate(&resources).unwrap().is_none());
         let candidate_ten = resources.next_handle(candidate_nine.kind()).unwrap();
         assert_eq!(candidate_ten.token().get(), 10);
         assert!(resources.release(&[candidate_ten]).is_err());
 
-        let WriteCommand::Control(control, None) = large.select(&mut resources, None).unwrap()
+        let WriteCommand::Control(control, None) =
+            large.select(&mut resources, None).unwrap().unwrap()
         else {
             panic!("the ten-digit-boundary grant needs the contiguous control route");
         };

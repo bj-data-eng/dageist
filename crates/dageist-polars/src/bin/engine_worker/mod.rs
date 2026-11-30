@@ -90,7 +90,7 @@ enum Event {
     },
     Written {
         scope: transport::WriteScope,
-        written: Result<bool, WorkerError>,
+        written: Result<transport::WriteStatus, WorkerError>,
     },
 }
 

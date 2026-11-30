@@ -1290,7 +1290,7 @@ mod streams {
         let (commands, incoming) = mpsc::sync_channel(1);
         let (events, outgoing) = mpsc::sync_channel(2);
         commands
-            .send(transport::WriteCommand::Block(packet))
+            .send(transport::WriteCommand::Block(packet, None))
             .unwrap();
         drop(commands);
         struct CheckedSink<'a> {
@@ -1318,7 +1318,7 @@ mod streams {
         };
         transport::run_writer(&mut sink, incoming, &events, &Lifecycle::default());
         assert!(matches!(outgoing.try_recv(), Ok(Event::Written {
-            scope: transport::WriteScope::Request(written_id), written: Ok(true)
+            scope: transport::WriteScope::Request(written_id), written: Ok(transport::WriteStatus::Flushed)
         }) if written_id == id));
         assert!(matches!(
             outgoing.try_recv(),
@@ -1371,6 +1371,95 @@ mod streams {
             assert_eq!(chunk.bytes(), bytes);
         }
         *description
+    }
+
+    #[test]
+    fn ordinary_started_block_deadline_retires_without_a_second_terminal() {
+        const TEST: &str = "engine_worker::tests::streams::ordinary_started_block_deadline_retires_without_a_second_terminal";
+        let epoch = epoch(59);
+        let id = RequestId::new(2).unwrap();
+        if child_is(TEST) {
+            begin_body();
+            exit_worker(connection_with_writer(
+                epoch,
+                None,
+                |_| {},
+                move |stdout, command, lifecycle| {
+                    if command.scope() == transport::WriteScope::Request(id) {
+                        command.write(
+                            &mut HoldBlockBody {
+                                output: stdout,
+                                header_flushed: false,
+                            },
+                            lifecycle,
+                        )
+                    } else {
+                        command.write(stdout, lifecycle)
+                    }
+                },
+            ));
+        }
+
+        let directory = TableFixture::new();
+        let path = NativePath::from_path(&directory.0).unwrap();
+        let mut peer = Peer::spawn(TEST);
+        peer.control(&operation_request(epoch, 1, table_open(&path, false)));
+        let table = opened_table(peer.receive(), epoch, 1, false);
+        let block = WireControl::new(
+            epoch,
+            Some(id),
+            ControlBody::Request(WireRequest {
+                remaining_ms: 1_000,
+                parent_document: None,
+                operation: WireOperation::Block {
+                    table: WireTableRef::Stored(table),
+                    offset: 0,
+                    length: 3,
+                    columns: Vec::new(),
+                },
+            }),
+        )
+        .unwrap();
+        peer.control(&block);
+        let opened = peer.receive();
+        assert_eq!(opened.epoch(), epoch);
+        assert_eq!(opened.request_id(), Some(id));
+        let ControlBody::Reply(WireReply::Block(WireResult::Value(metadata))) = opened.into_body()
+        else {
+            panic!("the real native Block must start a successful Arrow output");
+        };
+        assert_eq!(metadata.rows(), 3);
+        assert!(metadata.length() > 0);
+        assert!(
+            peer.messages
+                .recv_timeout(Duration::from_secs(4))
+                .expect("the worker must enforce the original output deadline")
+                .is_none()
+        );
+        // Peer retains stdin until the child has exited. No portable client timer is involved.
+        assert!(peer.finish().status.success());
+    }
+
+    struct HoldBlockBody<W> {
+        output: W,
+        header_flushed: bool,
+    }
+
+    impl<W: Write> Write for HoldBlockBody<W> {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if self.header_flushed {
+                loop {
+                    thread::park();
+                }
+            }
+            self.output.write(bytes)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            self.output.flush()?;
+            self.header_flushed = true;
+            Ok(())
+        }
     }
 
     fn table_open(path: &NativePath, window: bool) -> WireOperation {
@@ -2200,6 +2289,26 @@ mod streams {
         held: Option<HeldAck>,
         configure_native: impl FnOnce(&mut operations::NativePool),
     ) -> Result<(), WorkerError> {
+        connection_with_writer(
+            live,
+            held,
+            configure_native,
+            |stdout, command, lifecycle| command.write(stdout, lifecycle),
+        )
+    }
+
+    fn connection_with_writer(
+        live: Epoch,
+        held: Option<HeldAck>,
+        configure_native: impl FnOnce(&mut operations::NativePool),
+        mut write: impl FnMut(
+            &mut io::StdoutLock<'_>,
+            transport::WriteCommand,
+            &Lifecycle,
+        ) -> Result<transport::WriteStatus, WorkerError>
+        + Send
+        + 'static,
+    ) -> Result<(), WorkerError> {
         let lifecycle = Arc::new(Lifecycle::default());
         let (events, incoming) = mpsc::sync_channel(EVENT_CAPACITY);
         let (read_events, read_incoming) = mpsc::sync_channel(EVENT_CAPACITY);
@@ -2229,9 +2338,9 @@ mod streams {
             let mut stdout = io::stdout().lock();
             for command in write_rx {
                 let scope = command.scope();
-                let written = command.write(&mut stdout, &write_lifecycle);
+                let written = write(&mut stdout, command, &write_lifecycle);
                 if held.is_some_and(|held| scope == transport::WriteScope::Request(held.id))
-                    && matches!(written, Ok(true))
+                    && matches!(written, Ok(transport::WriteStatus::Flushed))
                 {
                     delay
                         .recv_timeout(Duration::from_secs(5))
