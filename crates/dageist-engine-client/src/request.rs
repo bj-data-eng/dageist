@@ -1,7 +1,7 @@
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use dageist_engine_contract::polars::QueryError;
@@ -88,8 +88,7 @@ pub(crate) struct CallState {
     deadline: Instant,
     phase: AtomicU8,
     sent_stream: AtomicU64,
-    wake: Notify,
-    stop_wake: Notify,
+    activity: OnceLock<Arc<Notify>>,
 }
 
 impl CallState {
@@ -98,14 +97,38 @@ impl CallState {
             deadline,
             phase: AtomicU8::new(0),
             sent_stream: AtomicU64::new(0),
-            wake: Notify::new(),
-            stop_wake: Notify::new(),
+            activity: OnceLock::new(),
         }
     }
 
     fn stop(&self, reason: u8) {
-        self.phase.fetch_or(reason, Ordering::AcqRel);
-        self.wake.notify_one();
+        let previous = self.phase.fetch_or(reason, Ordering::AcqRel);
+        if previous & reason == 0 {
+            self.wake_actor();
+        }
+    }
+
+    pub(crate) fn attach(&self, activity: &Arc<Notify>) {
+        assert!(self.activity.set(Arc::clone(activity)).is_ok());
+    }
+
+    fn wake_actor(&self) {
+        if let Some(activity) = self.activity.get() {
+            activity.notify_one();
+        }
+    }
+
+    pub(crate) fn deadline(&self) -> Instant {
+        self.deadline
+    }
+
+    // Publish expiry before the actor decides whether a first write won the race.
+    pub(crate) fn latch_failure(&self) -> Option<Failure> {
+        let failure = self.failure()?;
+        if matches!(failure, Failure::Deadline) {
+            self.stop(EXPIRED);
+        }
+        self.failure()
     }
 
     pub(crate) fn failure(&self) -> Option<Failure> {
@@ -150,13 +173,7 @@ impl CallState {
         self.phase.load(Ordering::Acquire) & (STOP_REQUESTED | SENDING) == STOP_REQUESTED
     }
 
-    pub(crate) async fn wait_for_stop(&self) {
-        while !self.stop_requested() {
-            self.stop_wake.notified().await;
-        }
-    }
-
-    fn stop_requested(&self) -> bool {
+    pub(crate) fn stop_requested(&self) -> bool {
         self.phase.load(Ordering::Acquire) & STOP_REQUESTED != 0
     }
 
@@ -183,7 +200,7 @@ impl CallState {
                     })
                     .is_ok()
             {
-                self.stop_wake.notify_one();
+                self.wake_actor();
             }
         }
         Ok(())
@@ -196,24 +213,6 @@ impl CallState {
     pub(crate) fn remaining_ms(&self) -> u64 {
         let remaining = self.deadline.saturating_duration_since(Instant::now());
         u64::try_from(remaining.as_millis()).unwrap_or(u64::MAX)
-    }
-
-    pub(crate) async fn ended(&self) -> Failure {
-        loop {
-            if let Some(failure) = self.failure() {
-                let flag = if matches!(failure, Failure::Cancelled) {
-                    CANCELLED
-                } else {
-                    EXPIRED
-                };
-                self.stop(flag);
-                return failure;
-            }
-            tokio::select! {
-                () = self.wake.notified() => {}
-                () = tokio::time::sleep_until(self.deadline.into()) => {}
-            }
-        }
     }
 
     fn wait_interval(&self) -> Duration {

@@ -1,5 +1,6 @@
 use std::collections::{HashMap, VecDeque};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -11,7 +12,7 @@ use dageist_engine_contract::wire::{
     WireTableRef,
 };
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
-use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command};
+use tokio::process::{Child, ChildStderr, ChildStdout, Command};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
@@ -36,6 +37,7 @@ pub(crate) struct Pipes {
     child: Child,
     stdout: mpsc::Receiver<Result<Incoming, WorkerFailure>>,
     stdout_eof: Option<tokio::time::Instant>,
+    stop_writes: Arc<AtomicBool>,
     expected_replies: ReplyExpectations,
     stdin: mpsc::Sender<Write>,
     stderr_tail: Arc<Mutex<VecDeque<u8>>>,
@@ -312,7 +314,7 @@ impl WorkerWriter {
 }
 
 impl Pipes {
-    pub(crate) fn spawn(launch: &WorkerLaunch) -> Result<Self, WorkerFailure> {
+    pub(crate) fn spawn(launch: &WorkerLaunch, epoch: Epoch) -> Result<Self, WorkerFailure> {
         let mut spill = std::fs::DirBuilder::new();
         spill.recursive(true);
         #[cfg(unix)]
@@ -359,14 +361,25 @@ impl Pipes {
         let (controls, read) = mpsc::channel(1);
         let expected_replies = ReplyExpectations::default();
         let stderr_tail = Arc::new(Mutex::new(VecDeque::with_capacity(STDERR_CAP)));
+        let stop_writes = Arc::new(AtomicBool::new(false));
         Ok(Self {
             child,
             stdout: read,
             stdout_eof: None,
             stdin: write,
-            reader: tokio::spawn(read_replies(stdout, controls, expected_replies.clone())),
+            reader: tokio::spawn(read_replies(
+                stdout,
+                controls,
+                expected_replies.clone(),
+                epoch,
+            )),
             expected_replies,
-            writer: tokio::spawn(write_frames(stdin, write_requests)),
+            writer: tokio::spawn(write_frames(
+                stdin,
+                write_requests,
+                Arc::clone(&stop_writes),
+            )),
+            stop_writes,
             stderr: Some(tokio::spawn(drain_stderr(stderr, Arc::clone(&stderr_tail)))),
             stderr_tail,
         })
@@ -385,22 +398,32 @@ impl Pipes {
             .reserve(request.scope(), state, request.operation())
     }
 
+    pub(crate) fn stdout_closed(&self) -> bool {
+        self.stdout_eof.is_some()
+    }
+
     pub(crate) async fn receive(&mut self) -> Result<Incoming, WorkerFailure> {
-        let deadline = match self.stdout_eof {
-            Some(deadline) => deadline,
-            None => {
-                if let Some(frame) = self.stdout.recv().await {
-                    return frame;
-                }
-                let deadline = tokio::time::Instant::now() + EXIT_DIAGNOSTIC_BUDGET;
-                // A different actor event may stop polling this future while
-                // the worker's exit status or stderr is still arriving.
-                self.stdout_eof = Some(deadline);
-                deadline
+        loop {
+            if let Some(result) = self.receive_event().await {
+                return result;
             }
+        }
+    }
+
+    // A new EOF returns immediately so the actor stops dispatching before it
+    // polls any other ready event. Subsequent reads share the diagnostic cutoff.
+    pub(crate) async fn receive_event(&mut self) -> Option<Result<Incoming, WorkerFailure>> {
+        let Some(deadline) = self.stdout_eof else {
+            if let Some(frame) = self.stdout.recv().await {
+                return Some(frame);
+            }
+            self.stdout_eof = Some(tokio::time::Instant::now() + EXIT_DIAGNOSTIC_BUDGET);
+            self.stop_writes.store(true, Ordering::Release);
+            return None;
         };
         let status = match tokio::time::timeout_at(deadline, self.child.wait()).await {
-            Ok(status) => Some(status.map_err(WorkerFailure::Cleanup)?),
+            Ok(Ok(status)) => Some(status),
+            Ok(Err(error)) => return Some(Err(WorkerFailure::Cleanup(error))),
             Err(_) => None,
         };
         finish_diagnostics(&mut self.stderr, deadline).await;
@@ -409,7 +432,7 @@ impl Pipes {
             .lock()
             .map(|tail| tail.iter().copied().collect())
             .unwrap_or_default();
-        Err(WorkerFailure::Exited { status, stderr })
+        Some(Err(WorkerFailure::Exited { status, stderr }))
     }
 
     pub(crate) async fn close(mut self, graceful: bool) -> Result<(), WorkerFailure> {
@@ -449,8 +472,9 @@ async fn read_replies(
     mut input: ChildStdout,
     output: mpsc::Sender<Result<Incoming, WorkerFailure>>,
     expected_replies: ReplyExpectations,
+    epoch: Epoch,
 ) {
-    let mut reader = ReplyReader::new(&mut input, &expected_replies);
+    let mut reader = ReplyReader::new(&mut input, &expected_replies, epoch);
     loop {
         let reply = match reader.next_reply().await {
             Ok(Some(reply)) => reply,
@@ -470,13 +494,17 @@ async fn read_replies(
 async fn read_reply(
     input: &mut (impl AsyncRead + Unpin),
     expected_replies: &ReplyExpectations,
+    epoch: Epoch,
 ) -> Result<Option<Incoming>, WorkerFailure> {
-    ReplyReader::new(input, expected_replies).next_reply().await
+    ReplyReader::new(input, expected_replies, epoch)
+        .next_reply()
+        .await
 }
 
 struct ReplyReader<'a, Input> {
     input: &'a mut Input,
     expected_replies: &'a ReplyExpectations,
+    epoch: Epoch,
     block: Option<ActiveBlock>,
 }
 
@@ -487,10 +515,11 @@ struct ActiveBlock {
 }
 
 impl<'a, Input: AsyncRead + Unpin> ReplyReader<'a, Input> {
-    fn new(input: &'a mut Input, expected_replies: &'a ReplyExpectations) -> Self {
+    fn new(input: &'a mut Input, expected_replies: &'a ReplyExpectations, epoch: Epoch) -> Self {
         Self {
             input,
             expected_replies,
+            epoch,
             block: None,
         }
     }
@@ -524,6 +553,7 @@ impl<'a, Input: AsyncRead + Unpin> ReplyReader<'a, Input> {
 
     fn frame_failure(&self, error: FrameReadError) -> WorkerFailure {
         let Some(block) = &self.block else {
+            // An incomplete or unauthenticated frame has no decoded scope.
             return error.into_failure();
         };
         match error {
@@ -538,27 +568,24 @@ impl<'a, Input: AsyncRead + Unpin> ReplyReader<'a, Input> {
             FrameReadError::Other(error @ WorkerFailure::BlockChunk(ChunkError::WrongKind)) => {
                 block.scope.fault(error)
             }
-            error => self.unknown_scope(error.into_failure()),
+            error => self.generation_fault(error.into_failure()),
         }
     }
 
-    fn unknown_scope(&self, error: WorkerFailure) -> WorkerFailure {
-        match &self.block {
-            Some(block) => WorkerFailure::Correlated {
-                epoch: block.scope.epoch,
-                request: None,
-                cause: Arc::new(error),
-            },
-            None => error,
+    fn generation_fault(&self, error: WorkerFailure) -> WorkerFailure {
+        WorkerFailure::Correlated {
+            epoch: self.epoch,
+            request: None,
+            cause: Arc::new(error),
         }
     }
 
     async fn control(&mut self, frame: &WireFrame) -> Result<Option<Incoming>, WorkerFailure> {
         let control = WireControl::decode(frame)
-            .map_err(|error| self.unknown_scope(WorkerFailure::Control(error)))?;
+            .map_err(|error| self.generation_fault(WorkerFailure::Control(error)))?;
         let Some(id) = control.request_id() else {
             if self.block.is_some() {
-                return Err(self.unknown_scope(WorkerFailure::Unexpected(
+                return Err(self.generation_fault(WorkerFailure::Unexpected(
                     "scoped reply while a block is active",
                 )));
             }
@@ -571,10 +598,10 @@ impl<'a, Input: AsyncRead + Unpin> ReplyReader<'a, Input> {
         let opened = self
             .expected_replies
             .open(scope)
-            .map_err(|error| self.unknown_scope(error))?;
+            .map_err(|error| self.generation_fault(error))?;
         match control.body() {
             ControlBody::TransferExpired { stream } => {
-                // The serial supervisor already checks expiry against its own write.
+                // The supervisor checks expiry against the exact admitted write.
                 if self.block.is_some() && opened.sent_stream != Some(*stream) {
                     return Err(scope.fault(WorkerFailure::Unexpected(
                         "expiry for the written request stream",
@@ -587,9 +614,9 @@ impl<'a, Input: AsyncRead + Unpin> ReplyReader<'a, Input> {
                     return Err(scope.fault(WorkerFailure::Unexpected("one active block reply")));
                 }
                 let ReplyOpening::Block(block) = opened.opening else {
-                    return Err(WorkerFailure::Unexpected(
+                    return Err(scope.fault(WorkerFailure::Unexpected(
                         "block reply for the active block request",
-                    ));
+                    )));
                 };
                 self.start_block(scope, *metadata, block)?;
                 Ok(None)
@@ -612,8 +639,10 @@ impl<'a, Input: AsyncRead + Unpin> ReplyReader<'a, Input> {
             ControlBody::Transfer(metadata) => {
                 let transfer =
                     ControlTransfer::new(scope.epoch, scope.id, *metadata, TransferRole::Reply)
-                        .map_err(WorkerFailure::Transfer)?;
-                read_control_transfer(self.input, transfer).await
+                        .map_err(|error| scope.fault(WorkerFailure::Transfer(error)))?;
+                read_control_transfer(self.input, transfer)
+                    .await
+                    .map_err(|error| scope.fault(error))
             }
             _ => Ok(Some(Incoming::Control(control))),
         }
@@ -784,8 +813,15 @@ async fn read_frame(
         .map_err(|error| WorkerFailure::Frame(error).into())
 }
 
-async fn write_frames(mut output: ChildStdin, mut requests: mpsc::Receiver<Write>) {
+async fn write_frames(
+    mut output: impl AsyncWrite + Unpin,
+    mut requests: mpsc::Receiver<Write>,
+    stop_writes: Arc<AtomicBool>,
+) {
     while let Some(request) = requests.recv().await {
+        if stop_writes.load(Ordering::Acquire) {
+            break;
+        }
         let result = write_frame(&mut output, request.outgoing).await;
         let pipe_failed = matches!(&result, Err(Failure::Backend(error)) if
             matches!(error.as_ref(), WorkerFailure::Io(..)));
@@ -933,6 +969,7 @@ mod tests {
 
     async fn read_direct_reply(
         expectations: &ReplyExpectations,
+        epoch: Epoch,
         scope: ReplyScope,
     ) -> Result<Option<Incoming>, WorkerFailure> {
         let frame = WireControl::new(
@@ -946,7 +983,7 @@ mod tests {
         let (mut sender, mut reader) = tokio::io::duplex(1024);
         sender.write_all(&frame.header().encode()).await.unwrap();
         sender.write_all(frame.payload()).await.unwrap();
-        read_reply(&mut reader, expectations).await
+        read_reply(&mut reader, expectations, epoch).await
     }
 
     async fn write_duplex_frame(sender: &mut tokio::io::DuplexStream, frame: &WireFrame) {
@@ -1014,7 +1051,7 @@ mod tests {
             write_duplex_frame(&mut sender, frame).await;
         }
 
-        let mut reader = ReplyReader::new(&mut input, &expectations);
+        let mut reader = ReplyReader::new(&mut input, &expectations, block.epoch);
         let early = tokio::time::timeout(Duration::from_secs(3), reader.next_reply())
             .await
             .expect("the direct reply cannot wait for the terminal Arrow chunk")
@@ -1142,7 +1179,7 @@ mod tests {
             let (mut sender, mut input) = tokio::io::duplex(1024);
             start_duplex_block(&mut sender, block, arrow).await;
             write_duplex_frame(&mut sender, &duplex_date_reply(forged)).await;
-            let mut reader = ReplyReader::new(&mut input, &expectations);
+            let mut reader = ReplyReader::new(&mut input, &expectations, block.epoch);
             let Err(error) = tokio::time::timeout(Duration::from_secs(3), reader.next_reply())
                 .await
                 .unwrap()
@@ -1173,7 +1210,7 @@ mod tests {
         let (mut sender, mut input) = tokio::io::duplex(1024);
         start_duplex_block(&mut sender, block, StreamId::new(4).unwrap()).await;
         write_duplex_frame(&mut sender, &duplex_date_reply(later)).await;
-        let mut reader = ReplyReader::new(&mut input, &expectations);
+        let mut reader = ReplyReader::new(&mut input, &expectations, block.epoch);
         assert!(matches!(
             tokio::time::timeout(Duration::from_secs(3), reader.next_reply()).await.unwrap().unwrap(),
             Some(Incoming::Control(control)) if control.epoch() == later.epoch && control.request_id() == Some(later.id)
@@ -1231,7 +1268,7 @@ mod tests {
             }
             drop(sender);
 
-            let mut reader = ReplyReader::new(&mut input, &expectations);
+            let mut reader = ReplyReader::new(&mut input, &expectations, block.epoch);
             let Err(error) = tokio::time::timeout(Duration::from_secs(3), reader.next_reply())
                 .await
                 .unwrap()
@@ -1312,7 +1349,7 @@ mod tests {
             start_duplex_block(&mut sender, block, StreamId::new(4).unwrap()).await;
             write_duplex_frame(&mut sender, &frame).await;
 
-            let mut reader = ReplyReader::new(&mut input, &expectations);
+            let mut reader = ReplyReader::new(&mut input, &expectations, block.epoch);
             let Err(error) = tokio::time::timeout(Duration::from_secs(3), reader.next_reply())
                 .await
                 .unwrap()
@@ -1361,7 +1398,7 @@ mod tests {
             let (mut sender, mut input) = tokio::io::duplex(1024);
             start_duplex_block(&mut sender, block, StreamId::new(4).unwrap()).await;
             write_duplex_frame(&mut sender, &expiry).await;
-            let mut reader = ReplyReader::new(&mut input, &expectations);
+            let mut reader = ReplyReader::new(&mut input, &expectations, block.epoch);
             let result = tokio::time::timeout(Duration::from_secs(3), reader.next_reply())
                 .await
                 .unwrap();
@@ -1448,7 +1485,7 @@ mod tests {
             let (mut sender, mut input) = tokio::io::duplex(1024);
             start_duplex_block(&mut sender, block, StreamId::new(4).unwrap()).await;
             write_duplex_frame(&mut sender, &frame).await;
-            let mut reader = ReplyReader::new(&mut input, &expectations);
+            let mut reader = ReplyReader::new(&mut input, &expectations, block.epoch);
             let Err(error) = tokio::time::timeout(Duration::from_secs(3), reader.next_reply())
                 .await
                 .unwrap()
@@ -1600,6 +1637,35 @@ mod tests {
         );
     }
     #[tokio::test]
+    async fn stdout_eof_latch_prevents_a_queued_opening_from_claiming() {
+        let scope = reply_scope(7, 1);
+        let state = reply_state();
+        let request = Arc::new(PreparedRequest::new(scope, promised_date_question()).unwrap());
+        let (writes, queued) = mpsc::channel(1);
+        let (completion, written) = oneshot::channel();
+        assert!(
+            writes
+                .try_send(Write {
+                    outgoing: Outgoing::Operation {
+                        request,
+                        state: Arc::clone(&state),
+                    },
+                    completion,
+                })
+                .is_ok()
+        );
+
+        let stop_writes = Arc::new(AtomicBool::new(false));
+        let (output, mut peer) = tokio::io::duplex(1024);
+        // The request is in the writer queue when the actor observes stdout EOF.
+        stop_writes.store(true, Ordering::Release);
+        write_frames(output, queued, stop_writes).await;
+        assert!(written.await.is_err());
+        assert!(!state.may_have_written());
+        assert_eq!(peer.read(&mut [0]).await.unwrap(), 0);
+    }
+
+    #[tokio::test]
     async fn block_header_cannot_start_assembly_without_a_claimed_block_request() {
         let epoch = Epoch::new(1).unwrap();
         let id = RequestId::new(1).unwrap();
@@ -1635,13 +1701,33 @@ mod tests {
             sender.write_all(header.payload()).await.unwrap();
             let result = tokio::time::timeout(
                 Duration::from_secs(1),
-                read_reply(&mut reader, &expectations),
+                read_reply(&mut reader, &expectations, epoch),
             )
             .await
             .expect("the unclaimed header must fail before reading a body");
-            assert!(matches!(result, Err(WorkerFailure::Unexpected(actual)) if actual == message));
+            let Err(fault) = result else {
+                panic!("an ineligible header opened a block");
+            };
+            assert!(
+                matches!(fault.underlying(), WorkerFailure::Unexpected(actual) if *actual == message)
+            );
+            assert_eq!(fault.correlation(), Some((epoch, claimed.then_some(id))));
             assert!(reservation.unfinished_block().is_none());
         }
+    }
+
+    fn assert_generation_opening_rejection(
+        result: Result<Option<Incoming>, WorkerFailure>,
+        epoch: Epoch,
+    ) {
+        let Err(fault) = result else {
+            panic!("an unavailable opening accepted a reply");
+        };
+        assert_eq!(fault.correlation(), Some((epoch, None)));
+        assert!(matches!(
+            fault.underlying(),
+            WorkerFailure::Unexpected("reply for the active worker request")
+        ));
     }
 
     #[tokio::test]
@@ -1660,18 +1746,13 @@ mod tests {
             if claimed {
                 state.claim(None).unwrap();
             }
-            let result = read_direct_reply(&expectations, scope).await;
+            let result = read_direct_reply(&expectations, scope.epoch, scope).await;
             if claimed {
                 assert!(
                     matches!(result, Ok(Some(Incoming::Control(control))) if control.request_id() == Some(scope.id))
                 );
             } else {
-                assert!(matches!(
-                    result,
-                    Err(WorkerFailure::Unexpected(
-                        "reply for the active worker request"
-                    ))
-                ));
+                assert_generation_opening_rejection(result, scope.epoch);
             }
         }
     }
@@ -1693,25 +1774,23 @@ mod tests {
         second_state.claim(None).unwrap();
 
         for unavailable in [first, reply_scope(8, 22), reply_scope(7, 23)] {
-            assert!(matches!(
-                read_direct_reply(&expectations, unavailable).await,
-                Err(WorkerFailure::Unexpected(
-                    "reply for the active worker request"
-                ))
-            ));
+            assert_generation_opening_rejection(
+                read_direct_reply(&expectations, first.epoch, unavailable).await,
+                first.epoch,
+            );
         }
-        let later = read_direct_reply(&expectations, second).await.unwrap();
+        let later = read_direct_reply(&expectations, first.epoch, second)
+            .await
+            .unwrap();
         assert!(matches!(
             later,
             Some(Incoming::Control(control)) if
                 control.epoch() == second.epoch && control.request_id() == Some(second.id)
         ));
-        assert!(matches!(
-            read_direct_reply(&expectations, second).await,
-            Err(WorkerFailure::Unexpected(
-                "reply for the active worker request"
-            ))
-        ));
+        assert_generation_opening_rejection(
+            read_direct_reply(&expectations, first.epoch, second).await,
+            first.epoch,
+        );
         assert!(matches!(
             expectations.reserve(second, reply_state(), &operation),
             Err(WorkerFailure::Unexpected(
@@ -1721,7 +1800,9 @@ mod tests {
         drop(second_reservation);
 
         first_state.claim(None).unwrap();
-        let earlier = read_direct_reply(&expectations, first).await.unwrap();
+        let earlier = read_direct_reply(&expectations, first.epoch, first)
+            .await
+            .unwrap();
         assert!(matches!(
             earlier,
             Some(Incoming::Control(control)) if
