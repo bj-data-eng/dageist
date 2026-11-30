@@ -1,11 +1,11 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{ModelError, NativePath, WireOperation, WireTableRef};
 use dageist_engine_contract::{
-    Block, EngineError, OperationResult, ParquetTable, RequestContext, Table, TableMetadata,
-    TableRef,
+    Block, EngineError, OperationResult, ParquetTable, RequestContext, SampleSpec, Table,
+    TableMetadata, TableRef,
 };
 
 use crate::EngineClient;
@@ -13,8 +13,34 @@ use crate::failure::WorkerFailure;
 use crate::request::{DEFAULT_BUDGET, Demand, Response, call_with_budget};
 
 const TABLE_READ_BUDGET: Duration = Duration::from_secs(60);
+const SAMPLE_GENERATION_BUDGET: Duration = Duration::from_secs(120);
 
 impl EngineClient {
+    /// Writes the sample to the directory and returns the generated paths in order.
+    ///
+    /// Uses a 120-second budget when the request has no explicit deadline.
+    ///
+    /// # Errors
+    ///
+    /// Returns the worker's input rejection, caller cancellation or deadline, or a
+    /// transport failure.
+    pub fn generate_sample(
+        &self,
+        request: &RequestContext,
+        directory: &Path,
+        spec: SampleSpec,
+    ) -> OperationResult<Vec<PathBuf>> {
+        match self.table_operation(request, SAMPLE_GENERATION_BUDGET, || {
+            Ok(WireOperation::GenerateSample {
+                directory: NativePath::from_path(directory)?,
+                spec: spec.into(),
+            })
+        })? {
+            Response::GenerateSample(outcome) => outcome,
+            _ => Err(wrong_reply()),
+        }
+    }
+
     /// Loads every row of the first requested distinct values of the key column.
     ///
     /// # Errors

@@ -281,6 +281,17 @@ impl FrameLeases {
                 WireInputError::into_model,
                 Response::DescribeInputs,
             ),
+            WireReply::GenerateSample(outcome) => checked(
+                outcome,
+                |paths| {
+                    paths
+                        .into_iter()
+                        .map(NativePath::into_path)
+                        .collect::<Result<_, _>>()
+                        .map_err(WorkerFailure::Model)
+                },
+                Response::GenerateSample,
+            ),
             WireReply::LoadKeys(outcome) => checked(
                 outcome,
                 |handle| {
@@ -970,6 +981,61 @@ mod tests {
             assert_eq!(leases.take_releases(FIRST), [token]);
             assert!(leases.take_releases(FIRST).is_empty());
         }
+    }
+
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn generated_paths_preserve_native_units_and_reject_foreign_units() {
+        use std::{ffi::OsString, path::PathBuf};
+
+        #[cfg(unix)]
+        let (wire, expected, foreign) = {
+            use std::os::unix::ffi::OsStringExt as _;
+
+            let units = vec![b'p', 0xff];
+            (
+                NativePath::Unix(units.clone()),
+                OsString::from_vec(units),
+                NativePath::Windows(vec![0x70]),
+            )
+        };
+        #[cfg(windows)]
+        let (wire, expected, foreign) = {
+            use std::os::windows::ffi::OsStringExt as _;
+
+            let units = vec![0x70, 0xd800];
+            (
+                NativePath::Windows(units.clone()),
+                OsString::from_wide(&units),
+                NativePath::Unix(vec![b'p']),
+            )
+        };
+
+        let leases = Arc::new(FrameLeases::new());
+        let plain = PathBuf::from("plain.parquet");
+        let plain_wire = NativePath::from_path(&plain).unwrap();
+        let mut last_token = 13;
+        let (response, retires_worker) = leases
+            .decode_reply(
+                WireReply::GenerateSample(WireResult::Value(vec![plain_wire.clone(), wire])),
+                FIRST,
+                &mut last_token,
+            )
+            .unwrap();
+        assert!(!retires_worker);
+        assert!(matches!(
+            response,
+            Response::GenerateSample(Ok(paths)) if paths == [plain, PathBuf::from(expected)]
+        ));
+        assert!(matches!(
+            leases.decode_reply(
+                WireReply::GenerateSample(WireResult::Value(vec![plain_wire, foreign])),
+                FIRST,
+                &mut last_token,
+            ),
+            Err(WorkerFailure::Model(_))
+        ));
+        assert_eq!(last_token, 13);
     }
 
     #[test]

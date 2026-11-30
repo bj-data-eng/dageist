@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
@@ -40,6 +41,7 @@ pub(crate) enum Response {
     ReadColumn(Result<ConnectedColumn, QueryError<InputError>>),
     ReadParameter(Result<Scalar, QueryError<InputError>>),
     DescribeInputs(Result<Vec<InputDescription>, QueryError<InputError>>),
+    GenerateSample(OperationResult<Vec<PathBuf>>),
     LoadKeys(OperationResult<Table>),
     OpenParquet(OperationResult<ParquetTable>),
     TableMetadata(OperationResult<TableMetadata>),

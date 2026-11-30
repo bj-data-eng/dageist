@@ -15,10 +15,10 @@ use dageist_engine_contract::wire::{Capability, CompatibilityDigest, FrameKind, 
 use dageist_engine_contract::{
     Block, ColumnDescription, ColumnInfo, ConnectedColumn, DocumentDtype, Dtype, Engine,
     EngineError, FileFormat, FirstValues, Frame, InputDescription, InputError, InputKind, Inputs,
-    ListOrigin, LiteralValue, Origin, RequestContext, Scalar, ScalarValue, TableMetadata, TableRef,
-    TimeUnit, TimeZonePolicy,
+    ListOrigin, LiteralValue, Origin, RequestContext, SampleSpec, Scalar, ScalarValue,
+    TableMetadata, TableRef, TimeUnit, TimeZonePolicy,
 };
-use dageist_polars::InProcessEngine;
+use dageist_polars::{DOCUMENT_COLUMNS, InProcessEngine, documents_generated};
 use polars::prelude::{
     IpcStreamReader, NamedFrom, ParquetReader, ParquetWriter, SerReader, Series, df,
 };
@@ -1123,6 +1123,280 @@ fn assert_multichunk_arrow_block(
         ROWS,
         &["payload"],
     );
+}
+
+#[test]
+fn native_worker_sample_generation_matches_replacement_and_empty_native_output() {
+    let spill = SpillRoot::new("sample-generation");
+    let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    let local = InProcessEngine::new();
+    let native = spill.0.join("native");
+    let remote = spill.0.join("remote");
+    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let ready = worker.readiness(&startup).expect("a verified Welcome");
+    assert!(ready.welcome.capabilities.contains(&Capability::Tables));
+
+    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(60)));
+    let full = SampleSpec {
+        keys: 12,
+        filler_columns: 3,
+    };
+    let full = assert_generated_sample(&local, &worker, &request, &native, &remote, full);
+    let smaller = SampleSpec {
+        keys: 3,
+        filler_columns: 1,
+    };
+    let smaller = assert_generated_sample(&local, &worker, &request, &native, &remote, smaller);
+    assert!(smaller.height < full.height);
+    assert!(smaller.columns.len() < full.columns.len());
+
+    let empty = SampleSpec {
+        keys: 0,
+        filler_columns: 0,
+    };
+    agrees(
+        "zero-key generation",
+        local.generate_sample(&request, &native, empty),
+        worker.generate_sample(&request, &remote, empty),
+        Vec::new(),
+    );
+    for directory in [&native, &remote] {
+        assert!(!documents_generated(directory));
+        assert!(
+            generated_names(directory).is_empty(),
+            "zero keys leave an empty directory"
+        );
+    }
+    assert_eq!(
+        worker
+            .readiness(&request)
+            .expect("worker remains available")
+            .epoch,
+        ready.epoch
+    );
+    worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
+fn assert_generated_sample(
+    local: &InProcessEngine,
+    worker: &EngineClient,
+    request: &RequestContext,
+    native: &Path,
+    remote: &Path,
+    spec: SampleSpec,
+) -> TableMetadata {
+    let native_paths = local
+        .generate_sample(request, native, spec)
+        .expect("generate in process");
+    let remote_paths = worker
+        .generate_sample(request, remote, spec)
+        .expect("generate in the worker");
+    let expected_files = [PathBuf::from("documents-0000.parquet")];
+    for (root, paths) in [(native, &native_paths), (remote, &remote_paths)] {
+        let relative: Vec<_> = paths
+            .iter()
+            .map(|path| {
+                path.strip_prefix(root)
+                    .expect("a path under this destination")
+                    .to_path_buf()
+            })
+            .collect();
+        assert_eq!(relative, expected_files);
+        assert_eq!(generated_names(root), expected_files);
+        assert!(documents_generated(root));
+    }
+
+    let native_data =
+        ParquetReader::new(fs::File::open(&native_paths[0]).expect("native sample data"))
+            .finish()
+            .expect("read native Parquet");
+    let worker_data =
+        ParquetReader::new(fs::File::open(&remote_paths[0]).expect("worker sample data"))
+            .finish()
+            .expect("read worker Parquet");
+    assert!(
+        worker_data.equals_missing(&native_data),
+        "generated rows differ"
+    );
+
+    let native_table = local
+        .open_parquet(request, native)
+        .expect("open the native sample");
+    let remote_table = worker
+        .open_parquet(request, remote)
+        .expect("open the worker sample");
+    let metadata = local
+        .table_metadata(request, TableRef::Stored(&native_table))
+        .expect("native sample metadata");
+    assert_eq!(
+        worker
+            .table_metadata(request, TableRef::Stored(&remote_table))
+            .expect("remote sample metadata"),
+        metadata
+    );
+    assert_eq!(metadata.height, native_data.height());
+    assert_eq!(
+        metadata.columns.len(),
+        DOCUMENT_COLUMNS.len() + usize::from(spec.filler_columns)
+    );
+    let mut names = metadata.columns.iter().map(|column| column.name.as_str());
+    assert!(
+        names
+            .by_ref()
+            .take(DOCUMENT_COLUMNS.len())
+            .eq(DOCUMENT_COLUMNS)
+    );
+    let filler_names: Vec<_> = (1..=spec.filler_columns)
+        .map(|index| format!("measure_{index:03}"))
+        .collect();
+    assert!(names.eq(filler_names.iter().map(String::as_str)));
+    metadata
+}
+
+fn generated_names(directory: &Path) -> Vec<PathBuf> {
+    let mut names: Vec<_> = fs::read_dir(directory)
+        .expect("the generated directory")
+        .map(|entry| PathBuf::from(entry.expect("a generated entry").file_name()))
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn native_worker_generation_respects_a_held_destination_lock() {
+    use std::error::Error;
+    use std::sync::Arc;
+
+    use dageist_engine_client::WorkerFailure;
+
+    let spill = SpillRoot::new("sample-lock");
+    let destination = spill.0.join("shared");
+    let stage = spill.0.join("shared.partial");
+    let neighbor = spill.0.join("neighbor.partial");
+    let local = InProcessEngine::new();
+    let request = RequestContext::local();
+    let original = SampleSpec {
+        keys: 8,
+        filler_columns: 2,
+    };
+    let paths = local
+        .generate_sample(&request, &destination, original)
+        .expect("a published native sample");
+    let published = &paths[0];
+    let prior = fs::read(published).expect("the published bytes");
+    let prior_names = generated_names(&destination);
+    assert!(documents_generated(&destination));
+    fs::create_dir(&stage).expect("an interrupted generation's staging directory");
+    let staged = stage.join("unready");
+    fs::write(&staged, b"unready sample").expect("the abandoned staged bytes");
+    fs::create_dir(&neighbor).expect("an unrelated staging directory");
+    let unrelated = neighbor.join("keep");
+    fs::write(&unrelated, b"another destination").expect("the unrelated bytes");
+    let lock = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(spill.0.join("shared.lock"))
+        .expect("the same lockfile used by the native generator");
+    lock.try_lock()
+        .expect("hold the generation lock independently of the worker");
+
+    let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let ready = worker
+        .readiness(&startup)
+        .expect("a ready worker before contention");
+    let replacement = SampleSpec {
+        keys: 2,
+        filler_columns: 1,
+    };
+    let cancelled = RequestContext::local();
+    cancelled.cancel();
+    assert!(matches!(
+        worker.generate_sample(&cancelled, &destination, replacement),
+        Err(QueryError::Engine(error)) if error.is_cancelled() && !error.is_deadline_exceeded()
+    ));
+    assert_eq!(
+        worker
+            .readiness(&request)
+            .expect("an unsent cancellation preserves readiness")
+            .epoch,
+        ready.epoch
+    );
+    let expiry = RequestContext::new(Some(Instant::now() + Duration::from_secs(2)));
+    assert!(matches!(
+        worker.generate_sample(&expiry, &destination, replacement),
+        Err(QueryError::Engine(error)) if error.is_deadline_exceeded() && !error.is_cancelled()
+    ));
+
+    let restart = RequestContext::new(Some(Instant::now() + Duration::from_secs(10)));
+    // The deadline may return to the caller before the supervisor settles the retired epoch.
+    let recovered = loop {
+        match worker.readiness(&restart) {
+            Ok(ready) => break ready,
+            Err(error) => {
+                let retired = error
+                    .source()
+                    .and_then(|cause| {
+                        cause
+                            .downcast_ref::<WorkerFailure>()
+                            .or_else(|| cause.downcast_ref::<Arc<WorkerFailure>>().map(Arc::as_ref))
+                    })
+                    .is_some_and(|cause| {
+                        matches!(cause.underlying(), WorkerFailure::GenerationRetired)
+                    });
+                assert!(retired, "restarting the native worker: {error}");
+            }
+        }
+    };
+    assert_ne!(
+        recovered.epoch, ready.epoch,
+        "the blocked request was dispatched"
+    );
+    assert_eq!(generated_names(&destination), prior_names);
+    assert_eq!(
+        fs::read(published).expect("the old ready file is present"),
+        prior
+    );
+    assert_eq!(generated_names(&stage), [PathBuf::from("unready")]);
+    assert_eq!(
+        fs::read(&staged).expect("the old stage was untouched"),
+        b"unready sample"
+    );
+    assert_eq!(
+        fs::read(&unrelated).expect("the neighbor was untouched"),
+        b"another destination"
+    );
+
+    drop(lock);
+    let written = worker
+        .generate_sample(&request, &destination, replacement)
+        .expect("generation now acquires the lock");
+    assert_eq!(&written, &paths);
+    assert!(documents_generated(&destination));
+    assert!(
+        !stage.exists(),
+        "the next writer recovered its own abandoned stage"
+    );
+    assert_ne!(
+        fs::read(published).expect("the replacement was published"),
+        prior
+    );
+    assert_eq!(
+        fs::read(&unrelated).expect("the neighbor stays untouched"),
+        b"another destination"
+    );
+    assert_eq!(
+        worker
+            .readiness(&request)
+            .expect("the replacement remains available")
+            .epoch,
+        recovered.epoch
+    );
+    worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
 }
 
 fn agrees<T: Debug + Eq, E: Debug>(
