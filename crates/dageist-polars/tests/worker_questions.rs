@@ -11,6 +11,7 @@ use dageist_engine_contract::polars::{
     DurationUse, LocalPolarsQuestions, MomentDtype, PolarsQuestions, QueryError, RangeBound,
     RangeCount, RangeError, RangeRequest,
 };
+use dageist_engine_contract::sample::{DOCUMENT_COLUMNS, documents_generated};
 use dageist_engine_contract::wire::{Capability, CompatibilityDigest, FrameKind, PROTOCOL_VERSION};
 use dageist_engine_contract::{
     Block, ColumnDescription, ColumnInfo, ConnectedColumn, DocumentDtype, Dtype, Engine,
@@ -18,7 +19,7 @@ use dageist_engine_contract::{
     ListOrigin, LiteralValue, Origin, RequestContext, SampleSpec, Scalar, ScalarValue,
     TableMetadata, TableRef, TimeUnit, TimeZonePolicy,
 };
-use dageist_polars::{DOCUMENT_COLUMNS, InProcessEngine, documents_generated};
+use dageist_polars::InProcessEngine;
 use polars::prelude::{
     IpcStreamReader, NamedFrom, ParquetReader, ParquetWriter, SerReader, Series, df,
 };

@@ -18,9 +18,9 @@ use std::time::{Duration, Instant};
 
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QueryError;
+use dageist_engine_contract::sample::{DOCUMENT_COLUMNS, documents_generated};
 use dageist_engine_contract::{ColumnInfo, EngineError};
 use dageist_engine_contract::{Engine, ParquetTable, SampleSpec, Table, TableRef};
-use dageist_polars::documents_generated;
 use serde::Serialize;
 use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, Runtime, State};
@@ -308,7 +308,7 @@ impl Sample {
     /// The sample the application serves, kept in the folder of `cache` that its
     /// size names, so that a different size gets its own folder.
     pub fn in_cache(cache: &Path) -> Self {
-        let columns = dageist_polars::DOCUMENT_COLUMNS.len() + usize::from(SAMPLE.filler_columns);
+        let columns = DOCUMENT_COLUMNS.len() + usize::from(SAMPLE.filler_columns);
         let name = format!("documents-{}-keys-{columns}-columns", SAMPLE.keys);
         Self::new(cache.join(name), SAMPLE)
     }
@@ -490,7 +490,7 @@ mod tests {
         keys: 40,
         filler_columns: 4,
     };
-    const SMALL_COLUMNS: usize = dageist_polars::DOCUMENT_COLUMNS.len() + 4;
+    const SMALL_COLUMNS: usize = dageist_engine_contract::sample::DOCUMENT_COLUMNS.len() + 4;
 
     struct SampleDirectory {
         root: PathBuf,

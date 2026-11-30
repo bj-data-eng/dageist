@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 use polars::prelude::*;
 
 use dageist_engine_contract::polars::QueryError;
+use dageist_engine_contract::sample::partition_file_name;
 use dageist_engine_contract::{EngineError, OperationResult, RequestContext, SampleSpec};
 
 /// The most step rows one key can have.
@@ -33,18 +34,6 @@ const STEPS: [&str; 8] = [
 const WORKFLOWS: [&str; 4] = ["Standard", "Expedited", "Appeal", "Manual"];
 const DOCTYPES: [&str; 6] = [
     "Contract", "Invoice", "Referral", "Appeal", "Letter", "Form",
-];
-
-/// The document columns every generated table starts with.
-pub const DOCUMENT_COLUMNS: [&str; 8] = [
-    "document_id",
-    "timestamp",
-    "step_from",
-    "step_to",
-    "workflow_from",
-    "workflow_to",
-    "doctype",
-    "date_of_receipt",
 ];
 
 fn seeded(value: Expr, seed: u64) -> Expr {
@@ -188,10 +177,6 @@ fn documents_for_keys(
         .select(columns))
 }
 
-fn file_name(index: usize) -> String {
-    format!("documents-{index:04}.parquet")
-}
-
 fn sample_siblings(directory: &Path) -> Result<(PathBuf, PathBuf), EngineError> {
     let name = directory.file_name().ok_or_else(|| {
         EngineError::request(
@@ -262,16 +247,6 @@ fn remove_directory(directory: &Path) -> Result<(), EngineError> {
         Err(source) if source.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(source) => Err(EngineError::io("clearing a sample directory", source)),
     }
-}
-
-/// Reports whether `directory` holds a generated documents table.
-///
-/// A new table appears in `directory` only once it is complete, so this is
-/// not true for a table that is still being written into an empty place or
-/// whose writing was interrupted.
-#[must_use]
-pub fn documents_generated(directory: &Path) -> bool {
-    directory.join(file_name(0)).is_file()
 }
 
 /// Writes a generated documents table as Parquet files in `directory` and
@@ -349,7 +324,7 @@ fn write_staged_documents(staging: &Path, spec: SampleSpec) -> Result<Vec<String
         let mut frame = documents_for_keys(first_key, key_count, spec.filler_columns)
             .and_then(LazyFrame::collect)
             .map_err(|source| EngineError::with_backend("generating sample documents", source))?;
-        let name = file_name(names.len());
+        let name = partition_file_name(names.len());
         let file = File::create(staging.join(&name))
             .map_err(|source| EngineError::io("creating a sample file", source))?;
         ParquetWriter::new(file)
@@ -363,6 +338,7 @@ fn write_staged_documents(staging: &Path, spec: SampleSpec) -> Result<Vec<String
 
 #[cfg(test)]
 mod tests {
+    use dageist_engine_contract::sample::documents_generated;
     use std::cell::Cell;
     use std::io::{BufRead, BufReader};
     use std::process::{Child, Command, Stdio};
@@ -574,7 +550,7 @@ mod tests {
         lease.try_lock().expect("the same file is now unlocked");
         lease.unlock().unwrap();
         let ready = generate_documents(&directory, spec(1)).expect("recover the real stale stage");
-        assert_eq!(ready, [directory.join(file_name(0))]);
+        assert_eq!(ready, [directory.join(partition_file_name(0))]);
         assert!(documents_generated(&directory));
         assert!(!stage.exists());
         assert!(!directory.join("interrupted").exists());

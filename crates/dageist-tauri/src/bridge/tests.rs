@@ -548,7 +548,7 @@ fn the_sample_commands_keep_the_open_table_between_requests() {
     let shape = opened.json();
     assert_eq!(
         shape["columns"].as_array().expect("columns").len(),
-        dageist_polars::DOCUMENT_COLUMNS.len() + 4
+        dageist_engine_contract::sample::DOCUMENT_COLUMNS.len() + 4
     );
     assert_eq!(
         shape["columns"][0],

@@ -17,6 +17,7 @@ mod operation;
 pub mod polars;
 mod refusal;
 mod request;
+pub mod sample;
 mod scalar;
 mod timezone;
 mod types;
