@@ -1,9 +1,9 @@
 //! The worker's serial native operation lane.
 
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::SyncSender;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use dageist_engine_contract::polars::QueryError;
@@ -426,27 +426,48 @@ fn wire_query_result<T, W, E, Rejected, WireRejected>(
     }
 }
 
+struct NativeRunner {
+    engine: InProcessEngine,
+    session: OnceLock<PolarsSession>,
+    policy: TimeZonePolicy,
+}
+
+impl NativeRunner {
+    fn new(policy: TimeZonePolicy) -> Self {
+        Self {
+            engine: InProcessEngine::new(),
+            session: OnceLock::new(),
+            policy,
+        }
+    }
+
+    fn answer(
+        &self,
+        operation: Operation,
+        context: &RequestContext,
+    ) -> Result<Outcome, ModelError> {
+        if let Err(error) = context.check() {
+            if operation.stop().is_some() {
+                return Ok(Outcome::Materialized(Err(QueryError::Engine(error))));
+            }
+            return Ok(Outcome::Reply(operation.expired()));
+        }
+        if operation.requires_native() {
+            let _ = self.session.get_or_init(PolarsSession::start);
+        }
+        operation.execute(&self.engine, context, self.policy)
+    }
+}
+
 pub(super) fn run(
     jobs: impl IntoIterator<Item = Job>,
     events: &SyncSender<Event>,
     lifecycle: &Lifecycle,
     policy: TimeZonePolicy,
 ) {
-    let engine = InProcessEngine::new();
-    let mut session = None;
+    let runner = NativeRunner::new(policy);
     for job in jobs {
-        let answer = if let Err(error) = job.context.check() {
-            if job.operation.stop().is_some() {
-                Ok(Outcome::Materialized(Err(QueryError::Engine(error))))
-            } else {
-                Ok(Outcome::Reply(job.operation.expired()))
-            }
-        } else {
-            if session.is_none() && job.operation.requires_native() {
-                session = Some(PolarsSession::start());
-            }
-            job.operation.execute(&engine, &job.context, policy)
-        };
+        let answer = runner.answer(job.operation, &job.context);
         let id = job.permit.request_id();
         drop(job.permit);
         if !send_event(events, lifecycle, Event::Answered { id, answer }) {
@@ -464,6 +485,22 @@ mod tests {
     use dageist_engine_contract::wire::WireSampleSpec;
 
     use super::*;
+
+    #[test]
+    fn a_preexpired_native_operation_does_not_start_the_runner_session() {
+        let runner = NativeRunner::new(TimeZonePolicy::Validate);
+        let operation = Operation::Scan {
+            path: PathBuf::from("unused-expired-path.parquet"),
+            format: FileFormat::Parquet,
+        };
+        let context = RequestContext::new(Some(Instant::now()));
+        let answer = runner.answer(operation, &context).unwrap();
+        let Outcome::Reply(WireReply::Scan(WireResult::Engine(error))) = answer else {
+            panic!("an expired scan must keep its typed terminal");
+        };
+        assert!(error.into_model().is_deadline_exceeded());
+        assert!(runner.session.get().is_none());
+    }
 
     fn generate_sample(resources: &Resources) -> Operation {
         Operation::admit(
