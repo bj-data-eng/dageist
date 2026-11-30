@@ -202,21 +202,41 @@ struct ArrowOutput {
     offer_direct: bool,
 }
 
-struct DecisionTransfer {
+struct DocumentTransferScope {
     turn: WireDocumentTurn,
+    child: Option<RequestId>,
+}
+
+impl DocumentTransferScope {
+    fn address(&self) -> RequestId {
+        self.child.unwrap_or(self.turn.request)
+    }
+
+    fn role(&self) -> TransferRole {
+        match self.child {
+            Some(_) => TransferRole::ChildRequest { parent: self.turn },
+            None => TransferRole::Decide {
+                ordinal: self.turn.ordinal,
+            },
+        }
+    }
+}
+
+struct DocumentTransfer {
+    scope: DocumentTransferScope,
     stream: StreamId,
     received: Instant,
     cutoff: Instant,
-    approval: Option<DecisionApproval>,
+    approval: Option<DocumentTransferApproval>,
 }
 
-struct DecisionApproval {
+struct DocumentTransferApproval {
     after: Option<WriteScope>,
     transfer: ControlTransfer,
     send: SyncSender<ControlTransfer>,
 }
 
-impl DecisionTransfer {
+impl DocumentTransfer {
     fn approve(&mut self, receipt: Option<WriteScope>) -> Result<(), WorkerError> {
         if Instant::now() < self.cutoff
             && let Some(approval) = self.approval.take_if(|approval| approval.after == receipt)
@@ -238,7 +258,7 @@ struct Connection {
     writer: Option<WriteScope>,
     arrow: Option<ArrowOutput>,
     parked: Option<ParkedOpening>,
-    decision_transfer: Option<DecisionTransfer>,
+    document_transfer: Option<DocumentTransfer>,
     document_policy: Option<TimeZonePolicy>,
 }
 
@@ -252,7 +272,7 @@ impl Connection {
             writer: writing_welcome.then_some(WriteScope::Connection),
             arrow: None,
             parked: None,
-            decision_transfer: None,
+            document_transfer: None,
             document_policy: None,
         }
     }
@@ -391,7 +411,8 @@ impl Connection {
                 let (id, deadline, request) =
                     direct_request(control, received, self.epoch, self.last_id)?;
                 if let Some(turn) = request.parent_document {
-                    self.accept_lookup(turn, id, received, deadline, request.operation)?;
+                    self.queue_lookup(turn, id, received, deadline, request.operation)?;
+                    self.last_id = id.get();
                     resume.resume();
                     return Ok(());
                 }
@@ -411,7 +432,7 @@ impl Connection {
         Ok(())
     }
 
-    fn accept_lookup(
+    fn queue_lookup(
         &mut self,
         turn: WireDocumentTurn,
         id: RequestId,
@@ -436,9 +457,7 @@ impl Connection {
             id,
             received,
             deadline.min(*parent_deadline),
-        )?;
-        self.last_id = id.get();
-        Ok(())
+        )
     }
 
     fn decide_document(
@@ -617,7 +636,7 @@ impl Connection {
                 self.requests.remove(&id);
             }
         }
-        if let Some(transfer) = &mut self.decision_transfer {
+        if let Some(transfer) = &mut self.document_transfer {
             transfer.approve(Some(scope))?;
         }
         self.writer = None;
@@ -634,8 +653,31 @@ impl Connection {
             return Err(WorkerError::Protocol("expected a transfer declaration"));
         };
         let metadata = *metadata;
-        if let TransferRole::Decide { ordinal } = metadata.role {
-            return self.reserve_decision(&control, ordinal, metadata, received, approve);
+        match metadata.role {
+            TransferRole::Decide { ordinal } => {
+                if control.epoch() != self.epoch {
+                    return Err(WorkerError::Protocol(
+                        "document decision has the wrong epoch",
+                    ));
+                }
+                let request = control
+                    .request_id()
+                    .ok_or(WorkerError::Protocol("expected a document parent"))?;
+                let scope = DocumentTransferScope {
+                    turn: WireDocumentTurn { request, ordinal },
+                    child: None,
+                };
+                return self.reserve_document(scope, metadata, received, approve);
+            }
+            TransferRole::ChildRequest { parent } => {
+                let child = next_id(&control, self.epoch, self.last_id)?;
+                let scope = DocumentTransferScope {
+                    turn: parent,
+                    child: Some(child),
+                };
+                return self.reserve_document(scope, metadata, received, approve);
+            }
+            _ => {}
         }
         let id = next_id(&control, self.epoch, self.last_id)?;
         let transfer = ControlTransfer::new(self.epoch, id, metadata, TransferRole::Request)
@@ -654,10 +696,9 @@ impl Connection {
         })
     }
 
-    fn reserve_decision(
+    fn reserve_document(
         &mut self,
-        control: &WireControl,
-        ordinal: u64,
+        scope: DocumentTransferScope,
         metadata: ControlStream,
         received: Instant,
         approve: SyncSender<ControlTransfer>,
@@ -665,12 +706,7 @@ impl Connection {
         if self.document_policy.is_none() {
             return Err(WorkerError::Protocol("document requests are unavailable"));
         }
-        if control.epoch() != self.epoch {
-            return Err(WorkerError::Protocol(
-                "document decision has the wrong epoch",
-            ));
-        }
-        if self.decision_transfer.is_some()
+        if self.document_transfer.is_some()
             || self.parked.is_some()
             || self
                 .requests
@@ -681,73 +717,95 @@ impl Connection {
                 "another control while a request is reserved",
             ));
         }
-        let parent = control
-            .request_id()
-            .ok_or(WorkerError::Protocol("expected a document parent"))?;
+        let turn = scope.turn;
         let Some(RequestRecord {
             deadline: parent_deadline,
             phase: Phase::Active { ready: None, .. },
             document: Some(document),
-        }) = self.requests.get_mut(&parent)
+        }) = self.requests.get_mut(&turn.request)
         else {
-            return Err(WorkerError::Protocol("no document owns the decision"));
+            return Err(WorkerError::Protocol(
+                "no active document owns the transfer",
+            ));
         };
-        document.validate_decision_opening(ordinal, received)?;
-        let transfer = ControlTransfer::new(
-            self.epoch,
-            parent,
-            metadata,
-            TransferRole::Decide { ordinal },
-        )
-        .map_err(WorkerError::Transfer)?;
+        if scope.child.is_some() {
+            document.validate_lookup_opening(turn.ordinal, received)?;
+        } else {
+            document.validate_decision_opening(turn.ordinal, received)?;
+        }
+        let transfer = ControlTransfer::new(self.epoch, scope.address(), metadata, scope.role())
+            .map_err(WorkerError::Transfer)?;
         let remaining_ms = metadata.remaining_ms.ok_or(WorkerError::Protocol(
-            "a decision transfer needs a deadline",
+            "a document transfer needs a deadline",
         ))?;
         let cutoff = (*parent_deadline).min(deadline(received, remaining_ms)?);
-        document.retain_decision_stream(metadata.stream)?;
-        *parent_deadline = cutoff;
-        let turn = WireDocumentTurn {
-            request: parent,
-            ordinal,
-        };
+        if let Some(child) = scope.child {
+            self.last_id = child.get();
+        } else {
+            document.retain_decision_stream(metadata.stream)?;
+            *parent_deadline = cutoff;
+        }
         // An announcement can follow the physical write before its local
         // receipt. Leave body reads parked until that exact receipt is handled.
         let after = self.writer.filter(|scope| match scope {
             WriteScope::Walk(owner) | WriteScope::Lookup { turn: owner, .. } => *owner == turn,
             _ => false,
         });
-        let mut reserved = DecisionTransfer {
-            turn,
+        let mut reserved = DocumentTransfer {
+            scope,
             stream: metadata.stream,
             received,
             cutoff,
-            approval: Some(DecisionApproval {
+            approval: Some(DocumentTransferApproval {
                 after,
                 transfer,
                 send: approve,
             }),
         };
         reserved.approve(None)?;
-        self.decision_transfer = Some(reserved);
+        self.document_transfer = Some(reserved);
         Ok(())
     }
 
     fn completed(&mut self, control: WireControl, resume: ResumeInput) -> Result<(), WorkerError> {
-        if let Some(transfer) = self.decision_transfer.take() {
+        if let Some(transfer) = self.document_transfer.take() {
             if transfer.approval.is_some() {
                 return Err(WorkerError::Protocol(
-                    "decision transfer body was not approved",
+                    "document transfer body was not approved",
                 ));
             }
             if control.epoch() != self.epoch
-                || control.request_id() != Some(transfer.turn.request)
-                || !matches!(control.body(), ControlBody::Decide(decision) if decision.ordinal == transfer.turn.ordinal)
+                || control.request_id() != Some(transfer.scope.address())
             {
                 return Err(WorkerError::Protocol(
-                    "reassembled decision has the wrong scope",
+                    "reassembled document control has the wrong scope",
                 ));
             }
-            self.decide_document(control, transfer.received)?;
+            let turn = transfer.scope.turn;
+            match (transfer.scope.child, control.body()) {
+                (Some(child), ControlBody::Request(request))
+                    if request.parent_document == Some(turn) =>
+                {
+                    let ControlBody::Request(request) = control.into_body() else {
+                        unreachable!("checked reassembled lookup");
+                    };
+                    self.queue_lookup(
+                        turn,
+                        child,
+                        transfer.received,
+                        transfer.cutoff,
+                        request.operation,
+                    )?;
+                }
+                (None, ControlBody::Decide(decision)) if decision.ordinal == turn.ordinal => {
+                    self.decide_document(control, transfer.received)?;
+                }
+                _ => {
+                    return Err(WorkerError::Protocol(
+                        "reassembled document control has the wrong scope",
+                    ));
+                }
+            }
             resume.resume();
             return Ok(());
         }
@@ -787,6 +845,11 @@ impl Connection {
                 self.parked
                     .iter()
                     .map(|parked| (parked.opening.id, parked.opening.deadline)),
+            )
+            .chain(
+                self.document_transfer
+                    .iter()
+                    .map(|transfer| (transfer.scope.turn.request, transfer.cutoff)),
             )
             .min_by_key(|(id, due)| (*due, id.get()))
     }
@@ -834,10 +897,10 @@ impl Connection {
             .remove(&id)
             .ok_or(WorkerError::Protocol("no request has a deadline"))?;
         if let Some(transfer) = self
-            .decision_transfer
-            .take_if(|transfer| transfer.turn.request == id)
+            .document_transfer
+            .take_if(|transfer| transfer.scope.turn.request == id)
         {
-            let notice = transfer_expired(self.epoch, id, transfer.stream)?;
+            let notice = transfer_expired(self.epoch, transfer.scope.address(), transfer.stream)?;
             return Ok(DeadlineAction::Retire(Some(notice)));
         }
         let notice = match record.phase {
@@ -1657,7 +1720,7 @@ mod tests {
         let (approve, reader) = mpsc::sync_channel(1);
         let announced = Instant::now();
         connection.reserve(declaration, announced, approve).unwrap();
-        let reserved = connection.decision_transfer.as_ref().unwrap();
+        let reserved = connection.document_transfer.as_ref().unwrap();
         assert_eq!(
             (reserved.stream, reserved.received, reserved.cutoff),
             (stream, announced, due)

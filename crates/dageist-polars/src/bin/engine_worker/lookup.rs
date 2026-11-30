@@ -74,8 +74,7 @@ impl ActiveDocument {
         received: Instant,
         cutoff: Instant,
     ) -> Result<(), WorkerError> {
-        self.conversation.lookup_turn(turn.ordinal, received)?;
-        self.after_last_answer(turn.ordinal, received)?;
+        self.validate_lookup_opening(turn.ordinal, received)?;
         let operation = match operation {
             WireOperation::Schema { frame } => {
                 self.named_frames
@@ -93,13 +92,23 @@ impl ActiveDocument {
             _ => return Err(WorkerError::Protocol("unsupported document lookup")),
         };
         let request = LookupRequest { turn, id, cutoff };
-        if self.lookup.is_some() {
-            self.after_answer_started(received)?;
-        }
         if self.lookup.is_some() || !self.conversation.walk_acknowledged() {
             return self.park(Action::Lookup(request, operation));
         }
         self.start_lookup(request, operation)
+    }
+
+    pub(super) fn validate_lookup_opening(
+        &self,
+        ordinal: u64,
+        received: Instant,
+    ) -> Result<(), WorkerError> {
+        self.conversation.lookup_turn(ordinal, received)?;
+        self.after_last_answer(ordinal, received)?;
+        if self.lookup.is_some() {
+            self.after_answer_started(received)?;
+        }
+        self.ensure_unparked()
     }
 
     pub(super) fn validate_decision_opening(

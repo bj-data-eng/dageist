@@ -1875,6 +1875,318 @@ mod streams {
     }
 
     #[test]
+    fn native_plan_streams_a_large_typed_literal_lookup_in_both_directions() {
+        use dageist_engine_contract::wire::{
+            TransferRole, WireCall, WireContinuation, WireDecision, WireDocumentDtype,
+            WireDocumentExecution, WireDocumentMode, WireDocumentRequest, WireDocumentTurn,
+            WireNativeOutcome, WireStepId,
+        };
+        use dageist_engine_contract::{
+            AllowedStep, Call, DocumentDtype, DocumentExecution, DocumentGate, DocumentMode,
+            Engine, EngineError, Field, FileFormat, Given, Inputs, RequestContext, Schema,
+            StepDecision, StepId, Value, WalkTurn,
+        };
+        use dageist_polars::{InProcessEngine, PolarsSession};
+
+        const TEST: &str = "engine_worker::tests::streams::native_plan_streams_a_large_typed_literal_lookup_in_both_directions";
+        const PLAN: u64 = 2;
+        const ASK_CHILD: u64 = 3;
+        const SUFFIX: &str = "é:checked-end";
+        let live = epoch(64);
+        let parent = WireDocumentTurn {
+            request: RequestId::new(PLAN).unwrap(),
+            ordinal: 0,
+        };
+        let child = RequestId::new(ASK_CHILD).unwrap();
+        if child_is(TEST) {
+            begin_body();
+            let held = HeldAck {
+                scope: transport::WriteScope::Walk(parent),
+                release_on: |event| {
+                    matches!(event, Event::Announced(control, ..)
+                    if control.epoch() == epoch(64)
+                    && control.request_id() == RequestId::new(ASK_CHILD)
+                    && matches!(control.body(), ControlBody::Transfer(metadata)
+                        if metadata.role == TransferRole::ChildRequest { parent: WireDocumentTurn {
+                            request: RequestId::new(PLAN).unwrap(),
+                            ordinal: 0,
+                        }}))
+                },
+            };
+            exit_worker(connection_with_observers(
+                live,
+                Some(held),
+                operations::NativePool::enable_document_plans,
+            ));
+        }
+
+        struct LiteralGate<'doc> {
+            step: &'doc StepId,
+            schema: &'doc Schema,
+            call: &'doc Call,
+            dtype: &'doc DocumentDtype,
+            literal: &'doc LiteralValue,
+            asked: bool,
+        }
+
+        impl<'doc> DocumentGate<'doc> for LiteralGate<'doc> {
+            fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+                assert!(!self.asked);
+                assert_eq!((turn.index, turn.ordinal), (0, 0));
+                assert_eq!(turn.id, self.step);
+                assert_eq!(turn.schema, self.schema);
+                let answer = turn
+                    .questions
+                    .engine
+                    .typed_literal(turn.questions.request, self.literal, self.dtype)
+                    .expect("native Polars accepts the authored typed literal");
+                let LiteralValue::String(expected) = self.literal else {
+                    unreachable!("this fixture has one String literal");
+                };
+                assert_eq!(answer.dtype(), &Dtype::String);
+                assert!(matches!(answer.value(), ScalarValue::String(text)
+                    if text == expected && text.ends_with(SUFFIX)));
+                self.asked = true;
+                Ok(StepDecision::Allow(AllowedStep {
+                    index: 0,
+                    id: self.step,
+                    ordinal: 0,
+                    call: self.call,
+                    links: &[],
+                    unjudged: false,
+                }))
+            }
+        }
+
+        let source = three_plan_rows();
+        let schema = Schema::try_from_fields(vec![Field::new("a", Dtype::Int64)]).unwrap();
+        let step = StepId::new("literal-head").unwrap();
+        let call = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
+        let expected_rows = [vec![Some("1".to_owned())], vec![Some("2".to_owned())]];
+        let dtype = DocumentDtype::new(Dtype::String).unwrap();
+
+        // Lambda contributes two UTF-8 bytes. The final accented and ASCII
+        // characters survive the same ordinary typed literal probe.
+        let mut text = "λ".repeat(FrameKind::Control.payload_limit() / 2);
+        text.push_str(SUFFIX);
+        let literal = LiteralValue::String(text);
+        {
+            let _session = PolarsSession::start();
+            let engine = InProcessEngine::new();
+            let request = RequestContext::local();
+            let frame = engine
+                .scan(&request, &source.0, FileFormat::Parquet)
+                .unwrap();
+            let mut gate = LiteralGate {
+                step: &step,
+                schema: &schema,
+                call: &call,
+                dtype: &dtype,
+                literal: &literal,
+                asked: false,
+            };
+            let Some(DocumentExecution::Report {
+                source,
+                steps,
+                output: Some(output),
+            }) = engine
+                .execute_document(
+                    &request,
+                    &Inputs::default(),
+                    DocumentMode::Plan {
+                        source: &frame,
+                        stop: &|| false,
+                    },
+                    std::slice::from_ref(&step),
+                    &mut gate,
+                )
+                .unwrap()
+            else {
+                panic!("expected the native Plan to finish after its literal question");
+            };
+            assert!(gate.asked);
+            assert_eq!(source, schema);
+            assert_eq!(steps.len(), 1);
+            let rows = engine
+                .working_rows(&request, &output, 10, &|| false)
+                .unwrap()
+                .unwrap();
+            assert_eq!(
+                engine.render_preview(&request, &rows).unwrap().rows(),
+                &expected_rows
+            );
+        }
+
+        let mut peer = Peer::spawn(TEST);
+        let frame = scan_checkpoint_source(&mut peer, live, &source);
+        let plan = WireControl::new(
+            live,
+            Some(parent.request),
+            ControlBody::Request(WireRequest {
+                remaining_ms: 30_000,
+                parent_document: None,
+                operation: WireOperation::Document(WireDocumentRequest {
+                    mode: WireDocumentMode::Plan { source: frame },
+                    steps: vec![WireStepId::from_model(&step)],
+                    inputs: WireInputs(Vec::new()),
+                }),
+            }),
+        )
+        .unwrap();
+        peer.control(&plan);
+        let observation = peer.receive();
+        assert_eq!(observation.epoch(), live);
+        assert_eq!(observation.request_id(), Some(parent.request));
+        let ControlBody::Walk(walk) = observation.into_body() else {
+            panic!("expected an ordinary small Plan Walk");
+        };
+        assert_eq!((walk.index, walk.ordinal), (0, parent.ordinal));
+        assert_eq!(walk.id.into_model().unwrap(), step);
+        assert_eq!(walk.schema.into_model().unwrap(), schema);
+
+        let request = WireControl::new(
+            live,
+            Some(child),
+            ControlBody::Request(WireRequest {
+                remaining_ms: 15_000,
+                parent_document: Some(parent),
+                operation: WireOperation::AskBatch(vec![WireQuery::TypedLiteral {
+                    value: WireLiteralValue::from_model(&literal),
+                    dtype: WireDocumentDtype::from_model(&dtype).unwrap(),
+                }]),
+            }),
+        )
+        .unwrap();
+        let stream = StreamId::new(70).unwrap();
+        let mut packet = ControlPacket::encode_request(&request, stream, || 15_000).unwrap();
+        drop(request);
+        assert_eq!(packet.stream_id(), Some(stream));
+        let announced = packet.next_frame().unwrap().unwrap();
+        let control = WireControl::decode(&announced).unwrap();
+        assert_eq!(control.epoch(), live);
+        assert_eq!(control.request_id(), Some(child));
+        let ControlBody::Transfer(metadata) = control.into_body() else {
+            panic!("expected the oversized child request declaration");
+        };
+        assert_eq!(metadata.role, TransferRole::ChildRequest { parent });
+        assert_eq!(metadata.remaining_ms, Some(15_000));
+        assert!(metadata.length > FrameKind::Control.payload_limit() as u64);
+        peer.frame(&announced);
+        while let Some(chunk) = packet.next_frame().unwrap() {
+            let stdin = peer.stdin.as_mut().unwrap();
+            stdin
+                .write_all(&chunk.header().encode())
+                .and_then(|()| stdin.write_all(chunk.payload()))
+                .expect("the native Plan accepts each oversized ChildRequest chunk");
+        }
+
+        let answered = peer.receive();
+        assert_eq!(answered.epoch(), live);
+        assert_eq!(answered.request_id(), Some(child));
+        let ControlBody::Transfer(metadata) = answered.into_body() else {
+            panic!("the complete typed literal must produce a multipart child reply");
+        };
+        let role = TransferRole::ChildReply { parent };
+        assert_eq!(metadata.role, role);
+        assert_eq!(metadata.remaining_ms, None);
+        assert!(metadata.length > FrameKind::Control.payload_limit() as u64);
+        let mut transfer = ControlTransfer::new(live, child, metadata, role).unwrap();
+        let reply = loop {
+            if let Some(control) = transfer.push(&peer.receive_frame()).unwrap() {
+                break control;
+            }
+        };
+        let ControlBody::Reply(WireReply::AskBatch(answers)) = reply.into_body() else {
+            panic!("expected the ordinary child's typed question answer");
+        };
+        let [WireQueryAnswer::TypedLiteral(WireResult::Value(value))] =
+            <[WireQueryAnswer; 1]>::try_from(answers).expect("one worker question answer")
+        else {
+            panic!("expected a successful typed literal");
+        };
+        let result = value.into_model().unwrap();
+        let LiteralValue::String(expected) = literal else {
+            unreachable!("this fixture has one String literal");
+        };
+        assert_eq!(result.dtype(), &Dtype::String);
+        assert!(matches!(result.value(), ScalarValue::String(text)
+            if text.ends_with(SUFFIX) && text.as_bytes() == expected.as_bytes()));
+        drop(result);
+        drop(expected);
+
+        peer.control(
+            &WireControl::new(
+                live,
+                Some(parent.request),
+                ControlBody::Decide(WireContinuation {
+                    remaining_ms: 15_000,
+                    ordinal: parent.ordinal,
+                    decision: WireDecision::Allow {
+                        index: 0,
+                        id: WireStepId::from_model(&step),
+                        ordinal: parent.ordinal,
+                        call: WireCall::from_model(&call).unwrap(),
+                        links: Vec::new(),
+                        unjudged: false,
+                    },
+                }),
+            )
+            .unwrap(),
+        );
+        let report = peer.receive();
+        assert_eq!(report.epoch(), live);
+        assert_eq!(report.request_id(), Some(parent.request));
+        let ControlBody::Reply(WireReply::Document(WireResult::Value(Some(
+            WireDocumentExecution::Report {
+                source,
+                steps,
+                output: Some(output),
+            },
+        )))) = report.into_body()
+        else {
+            panic!("expected the same Plan to finish normally after its large lookup");
+        };
+        assert_eq!(source.into_model().unwrap(), schema);
+        assert_eq!(steps.len(), 1);
+        assert_eq!(steps[0].index, 0);
+        assert_eq!(steps[0].id.clone().into_model().unwrap(), step);
+        assert!(matches!(steps[0].outcome, WireNativeOutcome::Valid { .. }));
+        assert_eq!(output.kind(), HandleKind::Frame);
+
+        peer.control(&operation_request(
+            live,
+            4,
+            WireOperation::WorkingRows {
+                frame: output,
+                rows: 10,
+            },
+        ));
+        let materialized = peer.receive();
+        assert_eq!(materialized.request_id(), RequestId::new(4));
+        let ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(Some(rows)))) =
+            materialized.into_body()
+        else {
+            panic!("expected actual native Plan output rows");
+        };
+        peer.control(&settle(live, 4));
+        peer.control(&operation_request(
+            live,
+            5,
+            WireOperation::RenderPreview { rows: rows.handle },
+        ));
+        let preview = peer.receive();
+        assert_eq!(preview.request_id(), RequestId::new(5));
+        let ControlBody::Reply(WireReply::RenderPreview(WireResult::Value(preview))) =
+            preview.into_body()
+        else {
+            panic!("expected the usual Plan preview");
+        };
+        assert_eq!(preview.into_model().unwrap().rows(), &expected_rows);
+        drop(peer.stdin.take());
+        assert!(peer.finish().status.success());
+    }
+
+    #[test]
     fn native_document_schema_pins_the_lookup_and_accepts_the_next_child() {
         use dageist_engine_contract::wire::{
             WireContinuation, WireDecision, WireDocumentExecution, WireDocumentMode,
