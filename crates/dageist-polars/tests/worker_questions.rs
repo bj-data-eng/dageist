@@ -2155,3 +2155,156 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
     assert_eq!(worker.readiness(&ready).unwrap().epoch, initial.epoch);
     worker.shutdown().unwrap();
 }
+
+#[test]
+fn native_worker_reaps_a_cancelled_admitted_document_and_replaces_its_leases() {
+    use std::error::Error;
+    use std::sync::Arc;
+
+    use dageist_engine_client::WorkerFailure;
+    use dageist_engine_contract::{
+        AllowedStep, Call, DocumentGate, DocumentMode, Field, Preview, Schema, StepDecision,
+        StepId, WalkTurn,
+    };
+
+    struct CancelAtWalk<'a> {
+        request: &'a RequestContext,
+        step: &'a StepId,
+        call: &'a Call,
+        schema: &'a Schema,
+        admitted: bool,
+    }
+
+    impl<'doc> DocumentGate<'doc> for CancelAtWalk<'doc> {
+        fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+            assert_eq!((turn.index, turn.ordinal, turn.id), (0, 0, self.step));
+            assert_eq!(turn.schema, self.schema);
+            assert_eq!(turn.questions.request.id(), self.request.id());
+            assert!(!std::mem::replace(&mut self.admitted, true));
+            self.request.cancel();
+            // The gate would accept. The caller cancellation owns the terminal.
+            Ok(StepDecision::Allow(AllowedStep {
+                index: 0,
+                ordinal: 0,
+                id: self.step,
+                call: self.call,
+                links: &[],
+                unjudged: false,
+            }))
+        }
+    }
+
+    fn failure(error: &EngineError) -> Option<&WorkerFailure> {
+        let source = error.source()?;
+        source
+            .downcast_ref::<WorkerFailure>()
+            .or_else(|| source.downcast_ref::<Arc<WorkerFailure>>().map(Arc::as_ref))
+    }
+
+    let with_deadline =
+        |seconds| RequestContext::new(Some(Instant::now() + Duration::from_secs(seconds)));
+    let spill = SpillRoot::new("cancel-admitted-document");
+    let source = spill.0.join("values.csv");
+    fs::write(&source, b"value\n1\n2\n3\n").unwrap();
+    let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    let original = worker.readiness(&with_deadline(5)).unwrap();
+    let schema = Schema::try_from_fields(vec![Field::new("value", Dtype::Int64)]).unwrap();
+    let expected = Preview::new(
+        vec![ColumnDescription::new(
+            "value".to_owned(),
+            "Int64".to_owned(),
+        )],
+        [1, 2].map(|value| vec![Some(value.to_string())]).to_vec(),
+    );
+
+    let collect = |request: &RequestContext| {
+        let frame = worker.scan(request, &source, FileFormat::Csv).unwrap();
+        assert_eq!(worker.schema(request, &frame).unwrap(), schema);
+        let rows = worker
+            .working_rows(request, &frame, 2, &|| false)
+            .unwrap()
+            .expect("two native rows were collected");
+        assert_eq!(worker.render_preview(request, &rows).unwrap(), expected);
+        (frame, rows)
+    };
+    let (old_frame, old_rows) = collect(&with_deadline(10));
+    assert_eq!(
+        worker.readiness(&with_deadline(5)).unwrap().epoch,
+        original.epoch
+    );
+    let steps = [StepId::new("reverse").unwrap()];
+    let call = Call::from_parts("LazyFrame.reverse", vec![]);
+    let request = with_deadline(10);
+    let mut gate = CancelAtWalk {
+        request: &request,
+        step: &steps[0],
+        call: &call,
+        schema: &schema,
+        admitted: false,
+    };
+    let result = worker.execute_document(
+        &request,
+        &Inputs::new(),
+        DocumentMode::Plan {
+            source: &old_frame,
+            stop: &|| false,
+        },
+        &steps,
+        &mut gate,
+    );
+    assert!(
+        gate.admitted,
+        "the stock worker reached its exact native Plan turn"
+    );
+    assert!(matches!(
+        result,
+        Err(QueryError::Engine(error)) if error.is_cancelled() && !error.is_deadline_exceeded()
+    ));
+
+    // Readiness for a different epoch is reachable only after the original process is reaped.
+    let restart = with_deadline(10);
+    let replacement = loop {
+        restart.check().expect("bounded retirement and replacement");
+        match worker.readiness(&restart) {
+            Ok(ready) if ready.epoch != original.epoch => break ready,
+            Ok(_) => {}
+            Err(error) => assert!(
+                failure(&error).is_some_and(|cause| {
+                    cause.retired_epoch() == Some(original.epoch)
+                        && matches!(cause.underlying(), WorkerFailure::GenerationRetired)
+                }),
+                "replacement interrupted: {error}"
+            ),
+        }
+        std::thread::park_timeout(Duration::from_millis(5));
+    };
+    assert_eq!(replacement.welcome.build, original.welcome.build);
+
+    let check = with_deadline(10);
+    for stale in [
+        worker.schema(&check, &old_frame).map(drop),
+        worker.render_preview(&check, &old_rows).map(drop),
+    ] {
+        let Err(QueryError::Engine(error)) = stale else {
+            panic!("retained original handles are refused");
+        };
+        let cause = failure(&error).expect("typed retired lease failure");
+        assert_eq!(cause.retired_epoch(), Some(original.epoch));
+        assert_eq!(cause.correlation(), Some((original.epoch, None)));
+        assert!(matches!(
+            cause.underlying(),
+            WorkerFailure::GenerationRetired
+        ));
+    }
+    drop((old_frame, old_rows));
+    assert_eq!(
+        worker.read_date(&check, "29.02.2024").unwrap(),
+        "2024-02-29"
+    );
+    drop(collect(&check));
+    assert_eq!(worker.readiness(&check).unwrap().epoch, replacement.epoch);
+    worker
+        .shutdown()
+        .expect("close the replacement's pipes and reap it");
+    assert!(worker.readiness(&with_deadline(5)).is_err());
+}
