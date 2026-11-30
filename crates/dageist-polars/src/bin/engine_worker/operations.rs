@@ -8,13 +8,13 @@ use std::time::{Duration, Instant};
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{
-    Epoch, ModelError, RequestId, WireColumnDescription, WireEngineError, WireInputDescription,
-    WireInputError, WireOperation, WirePreview, WireQuery, WireReply, WireResult, WireScalar,
-    WireSchema, WireTableMetadata,
+    Epoch, ModelError, NativePath, RequestId, WireColumnDescription, WireEngineError,
+    WireInputDescription, WireInputError, WireOperation, WirePreview, WireQuery, WireReply,
+    WireResult, WireScalar, WireSchema, WireTableMetadata,
 };
 use dageist_engine_contract::{
     Block, ConnectedColumn, Engine, EngineError, FileFormat, Frame, InputError, Inputs,
-    OperationResult, ParquetTable, RequestContext, Table, TimeZonePolicy, WorkingRows,
+    OperationResult, ParquetTable, RequestContext, SampleSpec, Table, TimeZonePolicy, WorkingRows,
 };
 use dageist_polars::{InProcessEngine, PolarsSession};
 
@@ -52,6 +52,10 @@ pub(super) enum Operation {
         text: String,
     },
     DescribeInputs(Result<Inputs, InputError>),
+    GenerateSample {
+        directory: PathBuf,
+        spec: SampleSpec,
+    },
     LoadKeys {
         directory: PathBuf,
         key_column: String,
@@ -121,6 +125,10 @@ impl Operation {
             WireOperation::DescribeInputs(inputs) => {
                 Ok(Self::DescribeInputs(input_bindings::admit(inputs, frames)?))
             }
+            WireOperation::GenerateSample { directory, spec } => Ok(Self::GenerateSample {
+                directory: directory.into_path().map_err(WorkerError::Model)?,
+                spec: spec.into(),
+            }),
             WireOperation::LoadKeys {
                 directory,
                 key_column,
@@ -174,6 +182,7 @@ impl Operation {
                 | Self::ReadColumn { frame: Ok(_), .. }
                 | Self::ReadParameter { .. }
                 | Self::DescribeInputs(Ok(_))
+                | Self::GenerateSample { .. }
                 | Self::LoadKeys { .. }
                 | Self::OpenParquet { .. }
                 | Self::TableMetadata(Ok(_))
@@ -199,6 +208,9 @@ impl Operation {
             }
             Self::RenderPreview(_) => {
                 WireReply::RenderPreview(WireResult::Engine(deadline_error()))
+            }
+            Self::GenerateSample { .. } => {
+                WireReply::GenerateSample(WireResult::Engine(deadline_error()))
             }
             Self::LoadKeys { .. } => WireReply::LoadKeys(WireResult::Engine(deadline_error())),
             Self::OpenParquet { .. } => {
@@ -270,6 +282,15 @@ impl Operation {
                     descriptions
                         .iter()
                         .map(WireInputDescription::from_model)
+                        .collect()
+                },
+            )?),
+            Self::GenerateSample { directory, spec } => WireReply::GenerateSample(wire_result(
+                engine.generate_sample(context, &directory, spec),
+                |paths| {
+                    paths
+                        .iter()
+                        .map(|path| NativePath::from_path(path))
                         .collect()
                 },
             )?),
@@ -454,5 +475,68 @@ pub(super) fn run(
         if !send_event(events, lifecycle, Event::Answered(answer)) {
             return;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use dageist_engine_contract::wire::WireSampleSpec;
+
+    use super::*;
+
+    fn generate_sample(resources: &Resources) -> Operation {
+        Operation::admit(
+            WireOperation::GenerateSample {
+                directory: NativePath::from_path(Path::new("")).expect("native path"),
+                spec: WireSampleSpec {
+                    keys: 1,
+                    filler_columns: 2,
+                },
+            },
+            resources,
+        )
+        .expect("admit the native sample operation")
+    }
+
+    #[test]
+    fn generate_sample_preserves_the_native_rejection() {
+        let resources = Resources::new(Epoch::new(1).unwrap());
+        let engine = InProcessEngine::new();
+        let outcome = generate_sample(&resources)
+            .execute(&engine, &RequestContext::local(), TimeZonePolicy::Validate)
+            .expect("encode the native result");
+        let Outcome::Reply(WireReply::GenerateSample(WireResult::Rejected(error))) = outcome else {
+            panic!("expected a rejected sample destination");
+        };
+        let error = error.into_model();
+        assert!(error.is_invalid_request());
+        assert_eq!(
+            error.to_string(),
+            "generating sample documents: the sample directory has no name"
+        );
+    }
+
+    #[test]
+    fn generate_sample_preserves_the_worker_request_context_and_reply_kind() {
+        let resources = Resources::new(Epoch::new(1).unwrap());
+        let engine = InProcessEngine::new();
+        let request = RequestContext::local();
+        request.cancel();
+        let outcome = generate_sample(&resources)
+            .execute(&engine, &request, TimeZonePolicy::Validate)
+            .expect("encode the native result");
+        let Outcome::Reply(WireReply::GenerateSample(WireResult::Engine(error))) = outcome else {
+            panic!("expected a cancelled sample request");
+        };
+        assert!(error.into_model().is_cancelled());
+
+        let WireReply::GenerateSample(WireResult::Engine(error)) =
+            generate_sample(&resources).expired()
+        else {
+            panic!("expected a sample deadline reply");
+        };
+        assert!(error.into_model().is_deadline_exceeded());
     }
 }
