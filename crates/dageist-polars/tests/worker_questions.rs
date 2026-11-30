@@ -12,8 +12,9 @@ use dageist_engine_contract::polars::{
 };
 use dageist_engine_contract::wire::{Capability, CompatibilityDigest, FrameKind, PROTOCOL_VERSION};
 use dageist_engine_contract::{
-    DocumentDtype, Dtype, Engine, FileFormat, LiteralValue, RequestContext, Scalar, ScalarValue,
-    TimeUnit, TimeZonePolicy,
+    ColumnDescription, ConnectedColumn, DocumentDtype, Dtype, Engine, EngineError, FileFormat,
+    FirstValues, Frame, InputDescription, InputError, InputKind, Inputs, ListOrigin, LiteralValue,
+    Origin, RequestContext, Scalar, ScalarValue, TimeUnit, TimeZonePolicy,
 };
 use dageist_polars::InProcessEngine;
 use polars::prelude::{NamedFrom, ParquetReader, ParquetWriter, SerReader, Series};
@@ -373,6 +374,302 @@ fn native_worker_materializes_rows_and_renders_the_same_preview() {
     worker
         .shutdown()
         .expect("close the pipes and reap the worker");
+}
+
+#[test]
+fn native_worker_reads_connected_inputs_and_preserves_their_descriptions() {
+    let spill = SpillRoot::new("connected-inputs");
+    let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    let local = InProcessEngine::new();
+    let empty = Inputs::new();
+    let native_empty = local.describe_inputs(&RequestContext::local(), &empty);
+    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    agrees(
+        "empty input descriptions before readiness",
+        native_empty,
+        worker.describe_inputs(&startup, &empty),
+        Vec::new(),
+    );
+    let ready = worker.readiness(&startup).expect("the verified Welcome");
+
+    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(30)));
+    input_parameters(&local, &worker, &request);
+    let local_cutoff = local
+        .read_parameter(&request, "Date", "2024-02-29")
+        .expect("native date");
+    let remote_cutoff = worker
+        .read_parameter(&request, "Date", "2024-02-29")
+        .expect("remote date");
+    let leap_day = Scalar::new(Dtype::Date, ScalarValue::Date(19_782)).expect("the expected date");
+    assert_eq!(local_cutoff, leap_day);
+    assert_eq!(remote_cutoff, leap_day);
+    let mut value_only = Inputs::new();
+    value_only
+        .add_parameter("cutoff", remote_cutoff.clone())
+        .expect("one parameter");
+    let expected_cutoff = InputDescription::new(
+        "cutoff",
+        Origin::Parameter,
+        InputKind::Value {
+            dtype: "Date".into(),
+            value: Some("2024-02-29".into()),
+        },
+    );
+    agrees(
+        "value-only input descriptions",
+        local.describe_inputs(&request, &value_only),
+        worker.describe_inputs(&request, &value_only),
+        vec![expected_cutoff.clone()],
+    );
+
+    let source = spill.0.join("documents-with-null.parquet");
+    write_documents_with_missing_owner(&source);
+    let native_frame = local
+        .scan(&request, &source, FileFormat::Parquet)
+        .expect("native scan");
+    let remote_frame = worker
+        .scan(&request, &source, FileFormat::Parquet)
+        .expect("remote scan");
+    let local_owners = local
+        .read_column(&request, &native_frame, "owner")
+        .expect("native owners");
+    let remote_owners = worker
+        .read_column(&request, &remote_frame, "owner")
+        .expect("remote owners");
+    let local_times = local
+        .read_column(&request, &native_frame, "timestamp")
+        .expect("native times");
+    let remote_times = worker
+        .read_column(&request, &remote_frame, "timestamp")
+        .expect("remote times");
+    assert_eq!(local_owners.dtype(), &Dtype::String);
+    assert_eq!(remote_owners.dtype(), local_owners.dtype());
+    assert_eq!(
+        local_times.dtype(),
+        &Dtype::Datetime(TimeUnit::Microseconds, None)
+    );
+    assert_eq!(remote_times.dtype(), local_times.dtype());
+
+    let expected = connected_descriptions(expected_cutoff);
+    let native_inputs = connected_inputs(&native_frame, local_cutoff, local_owners, local_times);
+    let remote_inputs = connected_inputs(&remote_frame, remote_cutoff, remote_owners, remote_times);
+    agrees(
+        "mixed inputs in name order",
+        local.describe_inputs(&request, &native_inputs),
+        worker.describe_inputs(&request, &remote_inputs),
+        expected.clone(),
+    );
+
+    let missing = input_refusal(
+        "missing column",
+        local.read_column(&request, &native_frame, "absent_owner"),
+        worker.read_column(&request, &remote_frame, "absent_owner"),
+    );
+    let message = missing.to_string();
+    assert!(
+        message.starts_with("reading the column: ") && message.contains("absent_owner"),
+        "{message}"
+    );
+    assert!(!missing.is_invalid_request());
+
+    let unreadable = spill.0.join("truncated.parquet");
+    fs::write(&unreadable, b"PAR1").expect("write a Parquet header without a footer");
+    let bad_local = local
+        .scan(&request, &unreadable, FileFormat::Parquet)
+        .expect("local lazy scan");
+    let bad_remote = worker
+        .scan(&request, &unreadable, FileFormat::Parquet)
+        .expect("remote lazy scan");
+    let invalid = input_refusal(
+        "unreadable column source",
+        local.read_column(&request, &bad_local, "owner"),
+        worker.read_column(&request, &bad_remote, "owner"),
+    );
+    assert!(
+        invalid.to_string().starts_with("reading the column: "),
+        "{invalid}"
+    );
+    assert!(!invalid.is_invalid_request());
+
+    agrees(
+        "read back the same list and table references after refusals",
+        local.describe_inputs(&request, &native_inputs),
+        worker.describe_inputs(&request, &remote_inputs),
+        expected,
+    );
+    assert_eq!(
+        worker
+            .readiness(&request)
+            .expect("worker remains available")
+            .epoch,
+        ready.epoch
+    );
+    drop((remote_inputs, remote_frame, bad_remote));
+    worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
+fn input_parameters(local: &InProcessEngine, worker: &EngineClient, request: &RequestContext) {
+    for (spelling, text, dtype, value) in [
+        ("Int64", " -42 ", Dtype::Int64, ScalarValue::Integer(-42)),
+        (
+            "Float64",
+            "-0.0",
+            Dtype::Float64,
+            ScalarValue::Float64((-0.0_f64).to_bits()),
+        ),
+        (
+            "Boolean",
+            "true",
+            Dtype::Boolean,
+            ScalarValue::Boolean(true),
+        ),
+        (
+            "String",
+            "  pending  ",
+            Dtype::String,
+            ScalarValue::String("  pending  ".into()),
+        ),
+    ] {
+        agrees(
+            spelling,
+            local.read_parameter(request, spelling, text),
+            worker.read_parameter(request, spelling, text),
+            Scalar::new(dtype, value).expect("the expected scalar"),
+        );
+    }
+    for (dtype, text, expected) in [
+        ("Int64", "1.5", r#""1.5" is not a whole number"#),
+        ("Float64", "NaN", r#""NaN" is not a number"#),
+        ("Boolean", "yes", r#""yes" is neither true nor false"#),
+        ("Date", "not a date", r#""not a date" is not a date"#),
+        (
+            "UInt64",
+            "1",
+            r#""UInt64" is not a dtype a parameter may have: Int64, Float64, Boolean, String, Date"#,
+        ),
+    ] {
+        let error = input_refusal(
+            dtype,
+            local.read_parameter(request, dtype, text),
+            worker.read_parameter(request, dtype, text),
+        );
+        assert_eq!(error.to_string(), expected, "{dtype}");
+        assert!(error.is_invalid_request(), "{dtype}");
+    }
+}
+
+fn input_refusal<T: Debug>(
+    probe: &str,
+    local: Result<T, QueryError<InputError>>,
+    worker: Result<T, QueryError<InputError>>,
+) -> EngineError {
+    let Err(QueryError::Rejected(InputError::Unreadable(local))) = local else {
+        panic!("{probe} must be an unreadable input in process: {local:?}");
+    };
+    let Err(QueryError::Rejected(InputError::Unreadable(worker))) = worker else {
+        panic!("{probe} must be an unreadable input over the pipe: {worker:?}");
+    };
+    assert_eq!(worker.to_string(), local.to_string(), "{probe}");
+    assert_eq!(
+        worker.is_invalid_request(),
+        local.is_invalid_request(),
+        "{probe}"
+    );
+    assert!(
+        !worker.is_cancelled() && !worker.is_deadline_exceeded(),
+        "{probe}"
+    );
+    worker
+}
+
+fn connected_inputs(
+    frame: &Frame,
+    cutoff: Scalar,
+    owners: ConnectedColumn,
+    timestamps: ConnectedColumn,
+) -> Inputs {
+    let mut inputs = Inputs::new();
+    inputs
+        .add_frame("z_table", "Documents alias", frame)
+        .expect("a table alias");
+    inputs
+        .add_list("owners_parameter", ListOrigin::Parameter, owners.clone())
+        .expect("a list alias");
+    inputs.add_parameter("cutoff", cutoff).expect("a date");
+    inputs
+        .add_column("timestamps", "Documents", "timestamp", timestamps)
+        .expect("a datetime list");
+    inputs
+        .add_column("owners_column", "Documents", "owner", owners)
+        .expect("a string list");
+    inputs
+        .add_frame("a_table", "Documents", frame)
+        .expect("a table");
+    inputs
+}
+
+fn connected_descriptions(cutoff: InputDescription) -> Vec<InputDescription> {
+    let columns = [
+        ("document_id", "String"),
+        ("timestamp", "Datetime(us)"),
+        ("step_to", "String"),
+        ("owner", "String"),
+        ("row_days", "Int64"),
+    ]
+    .map(|(name, dtype)| ColumnDescription::new(name.into(), dtype.into()))
+    .to_vec();
+    let list = |dtype: &str, top: [Option<&str>; 4]| InputKind::List {
+        dtype: dtype.into(),
+        values: FirstValues::new(
+            top.into_iter()
+                .map(|value| value.map(str::to_owned))
+                .collect(),
+            3,
+        ),
+    };
+    let owners = list(
+        "String",
+        [
+            Some("Company A"),
+            None,
+            Some("Company B"),
+            Some("Company A"),
+        ],
+    );
+    let column = |name: &str| Origin::Column {
+        node: "Documents".into(),
+        column: name.into(),
+    };
+    vec![
+        InputDescription::new(
+            "a_table",
+            Origin::Node("Documents".into()),
+            InputKind::Table(columns.clone()),
+        ),
+        cutoff,
+        InputDescription::new("owners_column", column("owner"), owners.clone()),
+        InputDescription::new("owners_parameter", Origin::Parameter, owners),
+        InputDescription::new(
+            "timestamps",
+            column("timestamp"),
+            list(
+                "Datetime(us)",
+                [
+                    Some("2026-03-02 13:30:00"),
+                    Some("2026-03-05 07:50:00"),
+                    Some("2026-03-06 10:00:00"),
+                    Some("2026-03-02 09:15:00"),
+                ],
+            ),
+        ),
+        InputDescription::new(
+            "z_table",
+            Origin::Node("Documents alias".into()),
+            InputKind::Table(columns),
+        ),
+    ]
 }
 
 fn agrees<T: Debug + Eq, E: Debug>(

@@ -20,13 +20,16 @@ use dageist_engine_contract::wire::{
     BuildIdentity, Capability, ChunkAddress, ChunkError, CompatibilityDigest, ControlBody,
     ControlPacket, ControlStream, ControlTransfer, Epoch, FRAME_HEADER_LEN, FrameError,
     FrameHeader, FrameKind, HandleKind, PROTOCOL_VERSION, RequestId, StreamId, TransferError,
-    TransferRole, Welcome, WireChunk, WireColumnDescription, WireControl, WireEngineError,
-    WireFileFormat, WireFrame, WireHandle, WireOperation, WirePreview, WireQuery, WireQueryAnswer,
-    WireReply, WireRequest, WireResult, WireSchema, WireWorkingRows,
+    TransferRole, Welcome, WireChunk, WireColumnDescription, WireConnectedColumn, WireControl,
+    WireDtype, WireEngineError, WireFileFormat, WireFirstValues, WireFrame, WireHandle, WireInput,
+    WireInputDescription, WireInputKind, WireInputs, WireListOrigin, WireOperation, WireOrigin,
+    WirePreview, WireQuery, WireQueryAnswer, WireReply, WireRequest, WireResult, WireScalar,
+    WireSchema, WireWorkingRows,
 };
 use dageist_engine_contract::{
-    Dtype, EngineError, Field, FileFormat, Frame, HandleError, HandleOwner, RequestContext, Schema,
-    TimeZonePolicy,
+    ColumnDescription, ConnectedColumn, Dtype, EngineError, Field, FileFormat, FirstValues, Frame,
+    HandleError, HandleOwner, InputDescription, InputError, InputKind, Inputs, ListOrigin, Origin,
+    RequestContext, Scalar, ScalarValue, Schema, TimeZonePolicy,
 };
 
 const CHILD: &str = "--dageist-controlled-child";
@@ -47,6 +50,7 @@ const STDERR_LIMIT: usize = 64 * 1024;
 const STDERR_SUFFIX: &[u8] = b"\0\xffend";
 const FRAME_PATH: &str = "controlled dataframe.parquet";
 const REJECTED_FRAME_PATH: &str = "refused controlled dataframe.parquet";
+const FIXTURE_PARAMETER: &str = "170141183460469231731687303715884105727";
 
 fn main() {
     let mut arguments = env::args_os().skip(1);
@@ -85,6 +89,10 @@ fn main() {
             working_rows_stop_before_write();
             working_rows_stop_while_queued();
             working_rows_stop_across_checkpoint();
+            connected_inputs_preserve_order_and_lease();
+            malformed_input_descriptions_retire_generation();
+            foreign_connected_inputs_never_start_worker();
+            stale_connected_inputs_never_restart_worker();
         }
         Some(other) => panic!("unexpected test argument {other:?}"),
     }
@@ -978,6 +986,192 @@ fn working_rows_stop_across_checkpoint() {
     }
 }
 
+fn connected_inputs_preserve_order_and_lease() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-inputs-ordered", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    let (frame, column, inputs) = mixed_inputs(&client);
+    let retained = column.clone();
+    drop(column);
+
+    let described = client
+        .describe_inputs(&context(CALL_BUDGET), &inputs)
+        .unwrap();
+    let values = FirstValues::new(vec![Some("7".to_owned()), None], 2);
+    assert_eq!(
+        described,
+        [
+            InputDescription::new(
+                "a_value",
+                Origin::Parameter,
+                InputKind::Value {
+                    dtype: "i128".to_owned(),
+                    value: Some(FIXTURE_PARAMETER.to_owned()),
+                }
+            ),
+            InputDescription::new(
+                "m_column",
+                Origin::Column {
+                    node: "source-node".to_owned(),
+                    column: "z".to_owned(),
+                },
+                InputKind::List {
+                    dtype: "u16".to_owned(),
+                    values: values.clone()
+                }
+            ),
+            InputDescription::new(
+                "n_alias",
+                Origin::Parameter,
+                InputKind::List {
+                    dtype: "u16".to_owned(),
+                    values,
+                }
+            ),
+            InputDescription::new(
+                "z_table",
+                Origin::Node("source-node".to_owned()),
+                InputKind::Table(vec![
+                    ColumnDescription::new("z".to_owned(), "u16".to_owned()),
+                    ColumnDescription::new("a".to_owned(), "list[date]".to_owned()),
+                ])
+            ),
+        ]
+    );
+    assert_eq!(ready(&client).epoch, initial.epoch);
+    drop(inputs);
+    assert!(!epoch_marker(&fixture.0, "released-2", initial.epoch).exists());
+    drop(retained);
+    wait_for_path(&epoch_marker(&fixture.0, "released-2", initial.epoch));
+    drop(frame);
+    wait_for_path(&epoch_marker(&fixture.0, "released-1", initial.epoch));
+    client.shutdown().unwrap();
+    assert_eq!(fixture.launches().len(), 1);
+    assert_eq!(
+        fs::read_to_string(fixture.0.join("frame-releases")).unwrap(),
+        "2\n1\n"
+    );
+}
+
+fn malformed_input_descriptions_retire_generation() {
+    for scenario in [
+        "frame-inputs-disordered",
+        "frame-inputs-wrong-origin",
+        "frame-inputs-wrong-role",
+    ] {
+        let fixture = Fixture::new();
+        let client = fixture.client(scenario, TimeZonePolicy::Validate);
+        let initial = ready(&client);
+        let (frame, column, inputs) = mixed_inputs(&client);
+        let error = question_failure(client.describe_inputs(&context(CALL_BUDGET), &inputs));
+        let failure = worker_failure(&error);
+        assert!(
+            matches!(failure.underlying(), WorkerFailure::Model(_)),
+            "{scenario}: {failure:?}"
+        );
+        assert_eq!(
+            failure.correlation(),
+            Some((initial.epoch, RequestId::new(4)))
+        );
+        drop((inputs, column, frame));
+        client.shutdown().unwrap();
+        let launches = fixture.launches();
+        assert_eq!(launches.len(), 1);
+        assert_exited(&fixture, &launches[0]);
+    }
+}
+
+fn foreign_connected_inputs_never_start_worker() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-inputs-ordered", TimeZonePolicy::Validate);
+    let foreign_owner = HandleOwner::new();
+    let frame = Frame::with_payload(&foreign_owner, ());
+    let column = ConnectedColumn::with_payload(&foreign_owner, (), Dtype::UInt16);
+    let (table, list) = named_handles(&frame, column);
+    for error in [
+        question_rejection(client.read_column(&context(CALL_BUDGET), &frame, "z")),
+        question_rejection(client.describe_inputs(&context(CALL_BUDGET), &table)),
+        question_rejection(client.describe_inputs(&context(CALL_BUDGET), &list)),
+    ] {
+        let InputError::Unreadable(error) = error else {
+            panic!("expected foreign ownership rejection: {error:?}");
+        };
+        assert!(matches!(
+            error
+                .source()
+                .and_then(|source| source.downcast_ref::<HandleError>()),
+            Some(HandleError::ForeignOwner)
+        ));
+    }
+    drop((table, list, frame));
+    client.shutdown().unwrap();
+    assert!(!fixture.0.join("launches").exists());
+}
+
+fn stale_connected_inputs_never_restart_worker() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-inputs-stale", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    let frame = scan_fixture(&client);
+    let column = client
+        .read_column(&context(CALL_BUDGET), &frame, "z")
+        .unwrap();
+    let (table, list) = named_handles(&frame, column);
+    let error = question_failure(client.schema(&context(CALL_BUDGET), &frame));
+    let fault = worker_failure(&error);
+    assert!(matches!(fault.underlying(), WorkerFailure::Unexpected(_)));
+    assert_eq!(
+        fault.correlation(),
+        Some((initial.epoch, RequestId::new(3)))
+    );
+    wait_for_worker_exit(&fixture, initial.epoch);
+
+    for error in [
+        question_failure(client.read_column(&context(CALL_BUDGET), &frame, "z")),
+        question_failure(client.describe_inputs(&context(CALL_BUDGET), &table)),
+        question_failure(client.describe_inputs(&context(CALL_BUDGET), &list)),
+    ] {
+        assert!(error.is_invalid_request());
+    }
+    drop((table, list, frame));
+    client.shutdown().unwrap();
+    let launches = fixture.launches();
+    assert_eq!(launches.len(), 1);
+    assert_exited(&fixture, &launches[0]);
+    assert!(!fixture.0.join("frame-releases").exists());
+}
+
+fn mixed_inputs(client: &EngineClient) -> (Frame, ConnectedColumn, Inputs) {
+    let frame = scan_fixture(client);
+    let column = client
+        .read_column(&context(CALL_BUDGET), &frame, "z")
+        .unwrap();
+    assert_eq!(column.dtype(), &Dtype::UInt16);
+    let scalar = client
+        .read_parameter(&context(CALL_BUDGET), "Int128", FIXTURE_PARAMETER)
+        .unwrap();
+    assert_eq!(scalar.dtype(), &Dtype::Int128);
+    assert_eq!(scalar.value(), &ScalarValue::Integer(i128::MAX));
+    let mut inputs = Inputs::new();
+    inputs.add_frame("z_table", "source-node", &frame).unwrap();
+    inputs
+        .add_list("n_alias", ListOrigin::Parameter, column.clone())
+        .unwrap();
+    inputs
+        .add_column("m_column", "source-node", "z", column.clone())
+        .unwrap();
+    inputs.add_parameter("a_value", scalar).unwrap();
+    (frame, column, inputs)
+}
+
+fn named_handles(frame: &Frame, column: ConnectedColumn) -> (Inputs, Inputs) {
+    let mut table = Inputs::new();
+    table.add_frame("table", "source-node", frame).unwrap();
+    let mut list = Inputs::new();
+    list.add_column("list", "source-node", "z", column).unwrap();
+    (table, list)
+}
+
 fn scan_fixture(client: &EngineClient) -> Frame {
     client
         .scan(
@@ -1456,9 +1650,37 @@ fn serve_frame_fixture(
                             ],
                         }))
                     }
+                    WireOperation::ReadColumn { frame, column } => {
+                        active_resource_token(frame, epoch, HandleKind::Frame, &live);
+                        assert_eq!(column, "z");
+                        let token = NonZeroU64::new(next_token).unwrap();
+                        next_token += 1;
+                        assert!(
+                            live.insert(token.get(), HandleKind::ConnectedColumn)
+                                .is_none()
+                        );
+                        WireReply::ReadColumn(WireResult::Value(WireConnectedColumn {
+                            handle: WireHandle::new(epoch, token, HandleKind::ConnectedColumn),
+                            dtype: WireDtype::from_model(&Dtype::UInt16).unwrap(),
+                        }))
+                    }
+                    WireOperation::ReadParameter { dtype, text } => {
+                        assert_eq!(dtype, "Int128");
+                        assert_eq!(text, FIXTURE_PARAMETER);
+                        let parameter =
+                            Scalar::new(Dtype::Int128, ScalarValue::Integer(i128::MAX)).unwrap();
+                        WireReply::ReadParameter(WireResult::Value(
+                            WireScalar::from_model(&parameter).unwrap(),
+                        ))
+                    }
+                    WireOperation::DescribeInputs(inputs) => WireReply::DescribeInputs(
+                        WireResult::Value(fixture_describe_inputs(inputs, epoch, &live, scenario)),
+                    ),
                     _ => panic!("unexpected frame fixture operation"),
                 };
-                if scenario == "frame-stale" && matches!(&reply, WireReply::Schema(_)) {
+                if matches!(scenario, "frame-stale" | "frame-inputs-stale")
+                    && matches!(&reply, WireReply::Schema(_))
+                {
                     let wrong_request = RequestId::new(id.get() + 1).unwrap();
                     send_control(
                         output,
@@ -1478,6 +1700,104 @@ fn serve_frame_fixture(
             _ => panic!("unexpected frame fixture control"),
         }
     }
+}
+
+fn fixture_describe_inputs(
+    inputs: WireInputs,
+    epoch: Epoch,
+    live: &BTreeMap<u64, HandleKind>,
+    scenario: &str,
+) -> Vec<WireInputDescription> {
+    let [parameter, list, alias, table]: [WireInput; 4] = inputs.0.try_into().unwrap();
+    let WireInput::Value { name, value } = parameter else {
+        panic!("expected the parameter first");
+    };
+    assert_eq!(name, "a_value");
+    let value = value.into_model().unwrap();
+    assert_eq!(value.dtype(), &Dtype::Int128);
+    assert_eq!(value.value(), &ScalarValue::Integer(i128::MAX));
+    let WireInput::List {
+        name,
+        origin: WireListOrigin::Column {
+            node,
+            column: field,
+        },
+        column,
+    } = list
+    else {
+        panic!("expected the connected column before its alias");
+    };
+    assert_eq!(
+        (name.as_str(), node.as_str(), field.as_str()),
+        ("m_column", "source-node", "z")
+    );
+    assert_eq!(
+        active_resource_token(column, epoch, HandleKind::ConnectedColumn, live),
+        2
+    );
+    let WireInput::List {
+        name,
+        origin: WireListOrigin::Parameter,
+        column: alias,
+    } = alias
+    else {
+        panic!("expected a parameter-origin alias of the same list");
+    };
+    assert_eq!(name, "n_alias");
+    assert_eq!(alias, column);
+    let WireInput::Table { name, node, frame } = table else {
+        panic!("expected the table last");
+    };
+    assert_eq!((name.as_str(), node.as_str()), ("z_table", "source-node"));
+    assert_eq!(
+        active_resource_token(frame, epoch, HandleKind::Frame, live),
+        1
+    );
+
+    let list_kind = || WireInputKind::List {
+        dtype: "u16".to_owned(),
+        values: WireFirstValues {
+            shown: vec![Some("7".to_owned()), None],
+            more: 2,
+        },
+    };
+    let mut reply = vec![
+        WireInputDescription {
+            name: "a_value".to_owned(),
+            origin: WireOrigin::Parameter,
+            kind: WireInputKind::Value {
+                dtype: "i128".to_owned(),
+                value: Some(FIXTURE_PARAMETER.to_owned()),
+            },
+        },
+        WireInputDescription {
+            name: "m_column".to_owned(),
+            origin: WireOrigin::Column {
+                node: "source-node".to_owned(),
+                column: "z".to_owned(),
+            },
+            kind: list_kind(),
+        },
+        WireInputDescription {
+            name: "n_alias".to_owned(),
+            origin: WireOrigin::Parameter,
+            kind: list_kind(),
+        },
+        WireInputDescription {
+            name: "z_table".to_owned(),
+            origin: WireOrigin::Node("source-node".to_owned()),
+            kind: WireInputKind::Table(fixture_columns()),
+        },
+    ];
+    match scenario {
+        "frame-inputs-disordered" => reply.swap(0, 1),
+        "frame-inputs-wrong-origin" => {
+            reply[3].origin = WireOrigin::Node("another-node".to_owned())
+        }
+        "frame-inputs-wrong-role" => reply[0].kind = list_kind(),
+        _ => {}
+    }
+    reply
 }
 
 fn fixture_columns() -> Vec<WireColumnDescription> {

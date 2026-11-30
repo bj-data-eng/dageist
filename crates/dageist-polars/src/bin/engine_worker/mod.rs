@@ -16,6 +16,7 @@ use dageist_engine_contract::{TimeZonePolicy, time_zone_policy};
 
 mod build_identity;
 mod dispatch;
+mod input_bindings;
 mod lifecycle;
 mod operations;
 mod questions;

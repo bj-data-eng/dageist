@@ -451,11 +451,12 @@ mod streams {
     use std::io::{BufRead as _, BufReader};
     use std::process::ChildStdin;
 
-    use dageist_engine_contract::LiteralValue;
     use dageist_engine_contract::wire::{
         ControlPacket, ControlStream, FrameKind, HandleKind, NativePath, StreamId, WireFileFormat,
-        WireFrame, WireHandle, WireLiteralValue,
+        WireFrame, WireHandle, WireInput, WireInputError, WireInputs, WireListOrigin,
+        WireLiteralValue, WireScalar,
     };
+    use dageist_engine_contract::{Dtype, InputKind, LiteralValue, Origin, Scalar, ScalarValue};
 
     use super::*;
 
@@ -802,6 +803,197 @@ mod streams {
             followup.into_body(),
             ControlBody::Reply(WireReply::AskBatch(_))
         ));
+        drop(peer.stdin.take());
+        assert!(peer.finish().status.success());
+    }
+
+    #[test]
+    fn describe_inputs_pins_all_bindings_before_a_prior_ack_and_release() {
+        const TEST: &str = "engine_worker::tests::streams::describe_inputs_pins_all_bindings_before_a_prior_ack_and_release";
+        let live = epoch(41);
+        if child_is(TEST) {
+            begin_body();
+            let held = HeldAck {
+                id: RequestId::new(2).expect("the connected column request"),
+                release_on: |event| {
+                    matches!(event, Event::Received(control, _)
+                    if matches!(control.body(), ControlBody::Release(_)))
+                },
+            };
+            exit_worker(controlled_connection(live, Some(held), |_| {}));
+        }
+
+        let source = SourceCopy::new();
+        let mut peer = Peer::spawn(TEST);
+        peer.control(&operation_request(
+            live,
+            1,
+            WireOperation::Scan {
+                path: NativePath::from_path(&source.0).expect("native fixture path"),
+                format: WireFileFormat::Parquet,
+            },
+        ));
+        let frame = scan_handle(peer.receive(), live, 1);
+        peer.control(&operation_request(
+            live,
+            2,
+            WireOperation::ReadColumn {
+                frame,
+                column: "document_id".into(),
+            },
+        ));
+        let column = peer.receive();
+        assert_eq!(column.epoch(), live);
+        assert_eq!(column.request_id(), RequestId::new(2));
+        let ControlBody::Reply(WireReply::ReadColumn(WireResult::Value(column))) =
+            column.into_body()
+        else {
+            panic!("expected the fixture's connected document IDs");
+        };
+        assert_eq!(column.handle.kind(), HandleKind::ConnectedColumn);
+        assert!(column.handle.token() > frame.token());
+        assert_eq!(column.dtype.into_model().unwrap(), Dtype::String);
+
+        let scalar = Scalar::new(Dtype::String, ScalarValue::String("pinned".into()))
+            .expect("a document scalar");
+        let table = |name: &str, node: &str| WireInput::Table {
+            name: name.into(),
+            node: node.into(),
+            frame,
+        };
+        let list = |name: &str, origin| WireInput::List {
+            name: name.into(),
+            origin,
+            column: column.handle,
+        };
+        let bindings = WireInputs(vec![
+            table("z_table", "orders again"),
+            list("y_list", WireListOrigin::Parameter),
+            WireInput::Value {
+                name: "a_value".into(),
+                value: WireScalar::from_model(&scalar).unwrap(),
+            },
+            table("b_table", "orders"),
+            list(
+                "c_list",
+                WireListOrigin::Column {
+                    node: "orders".into(),
+                    column: "document_id".into(),
+                },
+            ),
+        ]);
+
+        // The relay delivers both events before releasing the previous ack.
+        // All aliases must pin their resources while the registry still owns them.
+        peer.control(&operation_request(
+            live,
+            3,
+            WireOperation::DescribeInputs(bindings),
+        ));
+        peer.control(&release(live, vec![column.handle, frame, column.handle]));
+        let reply = peer.receive();
+        assert_eq!(reply.epoch(), live);
+        assert_eq!(reply.request_id(), RequestId::new(3));
+        let ControlBody::Reply(WireReply::DescribeInputs(WireResult::Value(described))) =
+            reply.into_body()
+        else {
+            panic!("the admitted mixed input pins must survive Release");
+        };
+        let described = described
+            .into_iter()
+            .map(|input| input.into_model().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            described
+                .iter()
+                .map(|input| input.name())
+                .collect::<Vec<_>>(),
+            ["a_value", "b_table", "c_list", "y_list", "z_table"],
+        );
+        assert_eq!(described[0].origin(), &Origin::Parameter);
+        assert!(
+            matches!(described[0].kind(), InputKind::Value { value: Some(value), .. } if value == "pinned")
+        );
+        assert_eq!(described[1].origin(), &Origin::Node("orders".into()));
+        assert_eq!(described[1].kind(), described[4].kind());
+        assert!(matches!(described[1].kind(), InputKind::Table(columns)
+            if columns.first().is_some_and(|column| column.name() == "document_id")));
+        assert_eq!(
+            described[2].origin(),
+            &Origin::Column {
+                node: "orders".into(),
+                column: "document_id".into(),
+            }
+        );
+        assert_eq!(described[2].kind(), described[3].kind());
+        assert_eq!(described[3].origin(), &Origin::Parameter);
+        assert_eq!(described[4].origin(), &Origin::Node("orders again".into()));
+
+        peer.control(&operation_request(
+            live,
+            4,
+            WireOperation::DescribeInputs(WireInputs(vec![list(
+                "released",
+                WireListOrigin::Parameter,
+            )])),
+        ));
+        let reply = peer.receive();
+        assert_eq!(reply.epoch(), live);
+        assert_eq!(reply.request_id(), RequestId::new(4));
+        let ControlBody::Reply(WireReply::DescribeInputs(WireResult::Rejected(
+            WireInputError::Unreadable { error },
+        ))) = reply.into_body()
+        else {
+            panic!("expected a scoped rejection for the released column");
+        };
+        assert!(
+            error
+                .into_model()
+                .to_string()
+                .contains("unknown or released connected column token")
+        );
+
+        peer.control(&operation_request(
+            live,
+            5,
+            WireOperation::ReadColumn {
+                frame,
+                column: "document_id".into(),
+            },
+        ));
+        let reply = peer.receive();
+        assert_eq!(reply.epoch(), live);
+        assert_eq!(reply.request_id(), RequestId::new(5));
+        let ControlBody::Reply(WireReply::ReadColumn(WireResult::Rejected(
+            WireInputError::Unreadable { error },
+        ))) = reply.into_body()
+        else {
+            panic!("expected a scoped rejection for the released frame");
+        };
+        assert!(
+            error
+                .into_model()
+                .to_string()
+                .contains("unknown or released frame token")
+        );
+
+        peer.control(&operation_request(
+            live,
+            6,
+            WireOperation::ReadParameter {
+                dtype: "Int64".into(),
+                text: "17".into(),
+            },
+        ));
+        let reply = peer.receive();
+        assert_eq!(reply.epoch(), live);
+        assert_eq!(reply.request_id(), RequestId::new(6));
+        let ControlBody::Reply(WireReply::ReadParameter(WireResult::Value(value))) =
+            reply.into_body()
+        else {
+            panic!("expected a parameter value on the same epoch");
+        };
+        assert_eq!(value.into_model().unwrap().dtype(), &Dtype::Int64);
         drop(peer.stdin.take());
         assert!(peer.finish().status.success());
     }

@@ -5,6 +5,7 @@
 
 mod failure;
 mod frames;
+mod inputs;
 mod pipes;
 mod questions;
 mod request;
