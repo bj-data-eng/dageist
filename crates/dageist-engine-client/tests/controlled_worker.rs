@@ -168,6 +168,10 @@ fn main() {
         }
         Some(flag) if flag == "--reply-correlation" => corrupt_output_retires_generation(),
         Some(flag) if flag == "--retired-epoch" => retired_epoch_preserves_the_truncated_reply(),
+        Some(flag) if flag == "--stale-frame" => stale_frame_use_and_drop_never_restart_worker(),
+        Some(flag) if flag == "--stale-working-rows" => stale_working_rows_never_restart_worker(),
+        Some(flag) if flag == "--stale-column" => stale_connected_inputs_never_restart_worker(),
+        Some(flag) if flag == "--stale-tables" => stale_tables_never_restart_worker(),
         Some(flag) if flag == "--queued-working-stop" => working_rows_stop_while_queued(),
         Some(flag) if flag == "--unsent-held-opening" => unsent_deadline_leaves_worker_healthy(),
         Some(flag) if flag == "--early-wrong-answer" => {
@@ -222,6 +226,7 @@ fn main() {
             foreign_frame_never_starts_worker();
             invalid_frame_replies_retire_generation();
             stale_frame_use_and_drop_never_restart_worker();
+            stale_working_rows_never_restart_worker();
             working_rows_stop_before_write();
             working_rows_stop_while_queued();
             working_rows_stop_across_checkpoint();
@@ -1101,8 +1106,8 @@ fn stale_frame_use_and_drop_never_restart_worker() {
 
     let stale_schema = question_failure(client.schema(&context(CALL_BUDGET), &frame));
     let stale_columns = question_failure(client.columns(&context(CALL_BUDGET), &frame));
-    assert!(stale_schema.is_invalid_request());
-    assert!(stale_columns.is_invalid_request());
+    assert_stale_handle(&stale_schema, initial.epoch, "frame");
+    assert_stale_handle(&stale_columns, initial.epoch, "frame");
     drop(frame);
     assert_eq!(fixture.launches().len(), 1);
     client.shutdown().unwrap();
@@ -1110,6 +1115,47 @@ fn stale_frame_use_and_drop_never_restart_worker() {
     assert_eq!(launches.len(), 1);
     assert_exited(&fixture, &launches[0]);
     assert!(!fixture.0.join("frame-releases").exists());
+}
+
+fn stale_working_rows_never_restart_worker() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-stale", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    let frame = scan_fixture(&client);
+    let rows = client
+        .working_rows(&context(CALL_BUDGET), &frame, 3, &|| false)
+        .unwrap()
+        .unwrap();
+    let preview = client.render_preview(&context(CALL_BUDGET), &rows).unwrap();
+    assert_eq!(preview.rows().len(), 2);
+
+    let cause = question_failure(client.schema(&context(CALL_BUDGET), &frame));
+    let failure = worker_failure(&cause);
+    assert!(matches!(failure.underlying(), WorkerFailure::Unexpected(_)));
+    assert_eq!(failure.correlation(), Some((initial.epoch, None)));
+    assert_eq!(failure.retired_epoch(), Some(initial.epoch));
+    let stale = question_failure(client.render_preview(&context(CALL_BUDGET), &rows));
+    assert_stale_handle(&stale, initial.epoch, "working rows");
+    drop((rows, frame));
+    client.shutdown().unwrap();
+    let launches = fixture.launches();
+    assert_eq!(launches.len(), 1);
+    assert_exited(&fixture, &launches[0]);
+    assert!(!fixture.0.join("frame-releases").exists());
+}
+
+fn assert_stale_handle(error: &EngineError, epoch: Epoch, kind: &str) {
+    assert!(
+        error.source().is_some(),
+        "stale {kind} must carry the retired worker epoch: {error:?}"
+    );
+    let failure = worker_failure(error);
+    assert_eq!(failure.retired_epoch(), Some(epoch));
+    assert_eq!(failure.correlation(), Some((epoch, None)));
+    assert!(matches!(
+        failure.underlying(),
+        WorkerFailure::GenerationRetired
+    ));
 }
 
 fn working_rows_stop_before_write() {
@@ -1553,12 +1599,13 @@ fn stale_connected_inputs_never_restart_worker() {
     assert_eq!(fault.correlation(), Some((initial.epoch, None)));
     wait_for_worker_exit(&fixture, initial.epoch);
 
+    let stale_column = question_failure(client.describe_inputs(&context(CALL_BUDGET), &list));
+    assert_stale_handle(&stale_column, initial.epoch, "connected column");
     for error in [
         question_failure(client.read_column(&context(CALL_BUDGET), &frame, "z")),
         question_failure(client.describe_inputs(&context(CALL_BUDGET), &table)),
-        question_failure(client.describe_inputs(&context(CALL_BUDGET), &list)),
     ] {
-        assert!(error.is_invalid_request());
+        assert_stale_handle(&error, initial.epoch, "connected frame");
     }
     drop((table, list, frame));
     client.shutdown().unwrap();
@@ -1748,7 +1795,7 @@ fn stale_tables_never_restart_worker() {
     wait_for_worker_exit(&fixture, initial.epoch);
     for table in [TableRef::Window(&window), TableRef::Stored(&stored)] {
         let error = question_failure(client.table_metadata(&context(CALL_BUDGET), table));
-        assert!(error.is_invalid_request());
+        assert_stale_handle(&error, initial.epoch, "table");
     }
     drop((window, stored));
     client.shutdown().unwrap();
@@ -2101,7 +2148,7 @@ fn unsolicited_block_does_not_claim_a_reply() {
     wait_for_worker_exit(&fixture, initial.epoch);
     let error =
         question_failure(client.table_metadata(&context(CALL_BUDGET), TableRef::Window(&window)));
-    assert!(error.is_invalid_request());
+    assert_stale_handle(&error, initial.epoch, "table");
     drop(window);
     client.shutdown().unwrap();
     let launches = fixture.launches();
@@ -2277,7 +2324,7 @@ fn native_retirement_stays_with_its_exact_claim() {
     wait_for_worker_exit(&fixture, epoch);
     assert_eq!(working_rows_trace(&fixture.0), "3 retiring reply\n");
     let stale = question_failure(client.working_rows(&context(CALL_BUDGET), &frame, 1, &|| false));
-    assert!(stale.is_invalid_request());
+    assert_stale_handle(&stale, epoch, "frame");
     assert_eq!(fixture.launches().len(), 1);
     drop(frame);
     check_replacement(&fixture, &client, epoch);
@@ -4544,7 +4591,7 @@ fn serve_frame_fixture(
                         }
                         let reply = match (scenario, rows) {
                             ("frame-stop-active", 3) => WireResult::Value(None),
-                            ("frame-stop-late" | "frame-stop-ordinary", 3) => {
+                            ("frame-stale" | "frame-stop-late" | "frame-stop-ordinary", 3) => {
                                 let token = NonZeroU64::new(next_token).unwrap();
                                 next_token += 1;
                                 assert!(

@@ -334,8 +334,9 @@ pub(crate) async fn run(
         }
         if let Demand::Operation(operation) = &command.demand
             && let Some(stale) = stale_binding(
-                &operation.wire,
+                operation,
                 session.as_ref().map(|session| session.ready.epoch),
+                &frames,
             )
         {
             let _ = command.reply.send(Err(stale));
@@ -427,9 +428,23 @@ pub(crate) async fn run(
     close(&mut session, &frames, true).await
 }
 
-fn stale_binding(operation: &WireOperation, current: Option<Epoch>) -> Option<Failure> {
-    let stale = |handle: WireHandle, failure| (Some(handle.epoch()) != current).then_some(failure);
-    match operation {
+fn stale_binding(
+    operation: &OperationDemand,
+    current: Option<Epoch>,
+    frames: &FrameLeases,
+) -> Option<Failure> {
+    let stale = |handle: WireHandle, fallback| {
+        (Some(handle.epoch()) != current)
+            .then(|| frames.stale_binding_failure(handle, &operation.pins, fallback))
+    };
+    let stale_inputs = |WireInputs(bindings): &WireInputs| {
+        bindings.iter().find_map(|binding| match binding {
+            WireInput::Table { frame, .. } => stale(*frame, Failure::StaleFrame),
+            WireInput::List { column, .. } => stale(*column, Failure::StaleColumn),
+            WireInput::Value { .. } => None,
+        })
+    };
+    match operation.wire.as_ref() {
         WireOperation::Schema { frame }
         | WireOperation::Columns { frame }
         | WireOperation::WorkingRows { frame, .. }
@@ -449,23 +464,11 @@ fn stale_binding(operation: &WireOperation, current: Option<Epoch>) -> Option<Fa
                     stale(source, Failure::StaleRows)
                 }
             };
-            source.or_else(|| stale_inputs(&document.inputs, current))
+            source.or_else(|| stale_inputs(&document.inputs))
         }
-        WireOperation::DescribeInputs(inputs) => stale_inputs(inputs, current),
+        WireOperation::DescribeInputs(inputs) => stale_inputs(inputs),
         _ => None,
     }
-}
-
-fn stale_inputs(WireInputs(bindings): &WireInputs, current: Option<Epoch>) -> Option<Failure> {
-    bindings.iter().find_map(|binding| match binding {
-        WireInput::Table { frame, .. } if Some(frame.epoch()) != current => {
-            Some(Failure::StaleFrame)
-        }
-        WireInput::List { column, .. } if Some(column.epoch()) != current => {
-            Some(Failure::StaleColumn)
-        }
-        _ => None,
-    })
 }
 
 fn required_capability(operation: &WireOperation) -> Option<(Capability, WorkerFailure)> {
@@ -524,7 +527,7 @@ fn retire_waiting(
     let mut waiting_failure = waiting_failure.clone();
     if let Some(session) = session {
         let epoch = session.ready.epoch;
-        frames.retire(epoch);
+        frames.retire_failed(epoch);
         waiting_failure = waiting_failure.after_retirement(epoch);
         let sent_failure = sent_failure.clone().after_retirement(epoch);
         for (_, mut call) in session.calls.drain() {
@@ -666,7 +669,7 @@ impl Session {
             Ok(prepared) => prepared,
             Err(error) => {
                 let failure = Failure::from(error).correlated(epoch, id);
-                frames.retire(epoch);
+                frames.retire_failed(epoch);
                 return owner.complete(Err(failure.clone().after_retirement(epoch)), Some(failure));
             }
         };
@@ -1536,7 +1539,7 @@ impl Session {
         frames: &FrameLeases,
     ) -> Option<Retirement> {
         let outcome = if retirement.is_some() {
-            frames.retire(scope.epoch);
+            frames.retire_failed(scope.epoch);
             outcome.map_err(|failure| failure.after_retirement(scope.epoch))
         } else {
             if outcome.is_ok() {
