@@ -160,7 +160,8 @@ fn only_hello_can_negotiate_and_incompatibility_reports_actual_identity() {
             [
                 Capability::Questions,
                 Capability::Frames,
-                Capability::Tables
+                Capability::Tables,
+                Capability::Documents
             ]
         );
     }
