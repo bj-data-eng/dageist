@@ -224,7 +224,7 @@ fn healthy_empty_batch_and_idle_eof_never_start_the_native_lane() {
         .unwrap();
     event_tx.send(Event::InputEnded).unwrap();
     let mut output = Vec::new();
-    let lifecycle = Lifecycle::default();
+    let lifecycle = Arc::new(Lifecycle::default());
     serve_to_buffer(live, &events, &event_tx, &job_tx, &lifecycle, &mut output);
     assert!(!lifecycle.native_running());
     assert!(jobs.try_recv().is_err());
@@ -249,7 +249,7 @@ fn zero_budget_returns_typed_deadline_before_starting_native_work() {
         ))
         .unwrap();
     let mut output = Vec::new();
-    let lifecycle = Lifecycle::default();
+    let lifecycle = Arc::new(Lifecycle::default());
     serve_to_buffer(live, &events, &event_tx, &job_tx, &lifecycle, &mut output);
     assert!(!lifecycle.native_running());
     assert!(jobs.try_recv().is_err());
@@ -261,7 +261,7 @@ fn a_local_deadline_retires_a_job_that_has_not_returned() {
     let live = epoch(3);
     let (event_tx, events) = mpsc::sync_channel(EVENT_CAPACITY);
     let (job_tx, jobs) = mpsc::sync_channel(1);
-    let lifecycle = Lifecycle::default();
+    let lifecycle = Arc::new(Lifecycle::default());
     let mut output = Vec::new();
     let frame = request(live, 1, 1_000, None, vec![question()]);
     event_tx
@@ -276,7 +276,10 @@ fn a_local_deadline_retires_a_job_that_has_not_returned() {
             .unwrap_err()
             .is_deadline_exceeded()
     );
+    assert_eq!(dispatched.permit.request_id(), RequestId::new(1).unwrap());
     assert!(lifecycle.native_running());
+    drop(dispatched);
+    assert!(!lifecycle.native_running());
     assert_deadline_reply(&output);
 }
 
@@ -285,7 +288,7 @@ fn serve_to_buffer(
     events: &Receiver<Event>,
     sender: &SyncSender<Event>,
     jobs: &SyncSender<operations::Job>,
-    lifecycle: &Lifecycle,
+    lifecycle: &Arc<Lifecycle>,
     output: &mut Vec<u8>,
 ) {
     thread::scope(|threads| {
@@ -334,8 +337,11 @@ fn closing_the_real_stdin_pipe_during_native_work_exits_the_child() {
     const TEST: &str =
         "engine_worker::tests::closing_the_real_stdin_pipe_during_native_work_exits_the_child";
     if child_is(TEST) {
-        let lifecycle = Lifecycle::default();
-        assert!(lifecycle.start_native());
+        let lifecycle = Arc::new(Lifecycle::default());
+        let _permit = lifecycle
+            .start_native(RequestId::new(1).unwrap())
+            .unwrap()
+            .expect("the native request owns its permit");
         let (events, _received) = mpsc::sync_channel(EVENT_CAPACITY);
         // The child's stdout is the libtest harness. The stdin path is the real worker reader.
         read_stdin(&events, &lifecycle);

@@ -19,7 +19,9 @@ use dageist_engine_contract::{
 use dageist_polars::{InProcessEngine, PolarsSession};
 
 use super::{
-    Event, Lifecycle, WorkerError, input_bindings, questions,
+    Event, Lifecycle, WorkerError, input_bindings,
+    lifecycle::NativePermit,
+    questions,
     resources::{PinnedTable, Resources},
     send_event,
 };
@@ -365,6 +367,7 @@ fn deadline_error() -> WireEngineError {
 }
 
 pub(super) struct Job {
+    pub(super) permit: NativePermit,
     pub(super) operation: Operation,
     pub(super) context: RequestContext,
 }
@@ -444,8 +447,9 @@ pub(super) fn run(
             }
             job.operation.execute(&engine, &job.context, policy)
         };
-        lifecycle.finish_native();
-        if !send_event(events, lifecycle, Event::Answered(answer)) {
+        let id = job.permit.request_id();
+        drop(job.permit);
+        if !send_event(events, lifecycle, Event::Answered { id, answer }) {
             return;
         }
     }

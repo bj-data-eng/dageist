@@ -3,6 +3,11 @@
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 
+use dageist_engine_contract::wire::RequestId;
+
+use super::WorkerError;
+
+const MAX_NATIVE_WORK: usize = 8;
 const EOF_WRITE_GRACE: Duration = Duration::from_millis(100);
 
 #[derive(Default)]
@@ -14,8 +19,14 @@ pub(super) struct Lifecycle {
 #[derive(Default)]
 struct State {
     input_end: Option<InputEnd>,
-    native_running: bool,
+    native_work: [Option<RequestId>; MAX_NATIVE_WORK],
     write_in_flight: bool,
+}
+
+impl State {
+    fn native_running(&self) -> bool {
+        self.native_work.iter().any(Option::is_some)
+    }
 }
 
 pub(super) enum InputEnd {
@@ -35,22 +46,37 @@ impl Lifecycle {
         self.state.lock().expect("the worker lifecycle lock")
     }
 
-    pub(super) fn start_native(&self) -> bool {
+    pub(super) fn start_native(
+        self: &Arc<Self>,
+        id: RequestId,
+    ) -> Result<Option<NativePermit>, WorkerError> {
         let mut state = self.state();
         if state.input_end.is_some() {
-            return false;
+            return Ok(None);
         }
-        debug_assert!(!state.native_running);
-        state.native_running = true;
-        true
-    }
-
-    pub(super) fn finish_native(&self) {
-        self.state().native_running = false;
+        if state.native_work.contains(&Some(id)) {
+            return Err(WorkerError::Protocol(
+                "native work already claimed this request",
+            ));
+        }
+        let Some((slot, entry)) = state
+            .native_work
+            .iter_mut()
+            .enumerate()
+            .find(|(_, entry)| entry.is_none())
+        else {
+            return Err(WorkerError::Protocol("native work limit exceeded"));
+        };
+        *entry = Some(id);
+        Ok(Some(NativePermit {
+            lifecycle: Arc::clone(self),
+            id,
+            slot,
+        }))
     }
 
     pub(super) fn native_running(&self) -> bool {
-        self.state().native_running
+        self.state().native_running()
     }
 
     pub(super) fn start_write(&self) -> Option<WritePermit<'_>> {
@@ -66,7 +92,7 @@ impl Lifecycle {
     fn mark_input_end(&self, end: InputEnd) -> TerminalPhase {
         let mut state = self.state();
         state.input_end = Some(end);
-        if state.native_running {
+        if state.native_running() {
             TerminalPhase::Native
         } else if state.write_in_flight {
             TerminalPhase::Writing
@@ -99,6 +125,25 @@ impl Lifecycle {
     }
 }
 
+pub(super) struct NativePermit {
+    lifecycle: Arc<Lifecycle>,
+    id: RequestId,
+    slot: usize,
+}
+
+impl NativePermit {
+    pub(super) const fn request_id(&self) -> RequestId {
+        self.id
+    }
+}
+
+impl Drop for NativePermit {
+    fn drop(&mut self) {
+        let active = self.lifecycle.state().native_work[self.slot].take();
+        debug_assert_eq!(active, Some(self.id));
+    }
+}
+
 pub(super) struct WritePermit<'a>(&'a Lifecycle);
 
 impl Drop for WritePermit<'_> {
@@ -114,10 +159,65 @@ mod tests {
 
     #[test]
     fn eof_rejects_new_writes_and_native_jobs() {
-        let lifecycle = Lifecycle::default();
+        let lifecycle = Arc::new(Lifecycle::default());
         assert!(!lifecycle.input_end_requires_exit(InputEnd::Eof));
         assert!(lifecycle.start_write().is_none());
-        assert!(!lifecycle.start_native());
+        assert!(lifecycle.start_native(request(1)).unwrap().is_none());
+    }
+
+    #[test]
+    fn exact_native_claims_reject_duplicates_and_are_bounded() {
+        let lifecycle = Arc::new(Lifecycle::default());
+        let first = lifecycle.start_native(request(1)).unwrap().unwrap();
+        assert_eq!(first.request_id(), request(1));
+        assert!(matches!(
+            lifecycle.start_native(request(1)),
+            Err(WorkerError::Protocol(
+                "native work already claimed this request"
+            ))
+        ));
+
+        let mut claims: Vec<_> = (2..=8)
+            .map(|id| lifecycle.start_native(request(id)).unwrap().unwrap())
+            .collect();
+        assert!(matches!(
+            lifecycle.start_native(request(9)),
+            Err(WorkerError::Protocol("native work limit exceeded"))
+        ));
+        drop(first);
+        let next = lifecycle.start_native(request(9)).unwrap().unwrap();
+        assert_eq!(next.request_id(), request(9));
+        claims.clear();
+        assert!(lifecycle.native_running());
+        drop(next);
+        assert!(!lifecycle.native_running());
+    }
+
+    #[test]
+    fn a_remaining_native_claim_forces_retirement_even_with_a_writer() {
+        let lifecycle = Arc::new(Lifecycle::default());
+        let first = lifecycle.start_native(request(1)).unwrap().unwrap();
+        let second = lifecycle.start_native(request(2)).unwrap().unwrap();
+        let writing = lifecycle.start_write().expect("an open pipe");
+        drop(first);
+        assert!(lifecycle.native_running());
+        assert_eq!(
+            lifecycle.mark_input_end(InputEnd::Failed("truncated input".into())),
+            TerminalPhase::Native,
+        );
+        drop(second);
+        drop(writing);
+        assert!(!lifecycle.native_running());
+        assert!(lifecycle.start_native(request(3)).unwrap().is_none());
+        assert!(lifecycle.start_write().is_none());
+        assert_eq!(
+            lifecycle.input_failure().as_deref(),
+            Some("truncated input")
+        );
+    }
+
+    fn request(id: u64) -> RequestId {
+        RequestId::new(id).unwrap()
     }
 
     #[test]

@@ -1,5 +1,6 @@
 //! Serial question admission and deadlines, independent of both pipe threads.
 
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
 use std::time::{Duration, Instant};
 
@@ -369,7 +370,7 @@ pub(super) fn serve(
     epoch: Epoch,
     events: &Receiver<Event>,
     jobs: &SyncSender<operations::Job>,
-    lifecycle: &Lifecycle,
+    lifecycle: &Arc<Lifecycle>,
     writes: &SyncSender<WriteCommand>,
     writing_welcome: bool,
 ) -> Result<(), WorkerError> {
@@ -417,19 +418,19 @@ pub(super) fn serve(
                 )?;
                 connection.output = Output::Writing(None);
             } else {
-                if !lifecycle.start_native() {
+                let Some(permit) = lifecycle.start_native(pending.id)? else {
                     return Ok(());
-                }
+                };
                 let expired = pending.operation.expired();
                 let stop = pending.operation.stop().cloned();
                 if jobs
                     .send(operations::Job {
+                        permit,
                         operation: pending.operation,
                         context: RequestContext::new(Some(pending.deadline)),
                     })
                     .is_err()
                 {
-                    lifecycle.finish_native();
                     return Err(WorkerError::Protocol("native operation thread closed"));
                 }
                 connection.output = Output::Computing(Computing {
@@ -459,11 +460,16 @@ pub(super) fn serve(
                 connection.reserve(control, received, approve)?;
             }
             Event::Reassembled(control) => connection.completed(control)?,
-            Event::Answered(answers) => {
+            Event::Answered { id, answer } => {
                 let Output::Computing(work) = connection.output else {
                     return Err(WorkerError::Protocol("unexpected native answer"));
                 };
-                if let Ok(answer) = &answers
+                if id != work.id {
+                    return Err(WorkerError::Protocol(
+                        "native answer has the wrong request ID",
+                    ));
+                }
+                if let Ok(answer) = &answer
                     && let Some(retiring) = answer.working_rows_retirement()
                 {
                     return retire(events, writes, false, reply(epoch, work.id, retiring)?);
@@ -471,7 +477,7 @@ pub(super) fn serve(
                 if Instant::now() >= work.deadline {
                     return retire(events, writes, false, reply(epoch, work.id, work.expired)?);
                 }
-                let ready = ReadyReply::new(epoch, work.id, answers.map_err(WorkerError::Model)?)?;
+                let ready = ReadyReply::new(epoch, work.id, answer.map_err(WorkerError::Model)?)?;
                 connection.output = Output::Ready(work, ready);
             }
             Event::Written(written) => {
@@ -705,7 +711,7 @@ mod tests {
 
         let epoch = Epoch::new(1).unwrap();
         let id = RequestId::new(1).unwrap();
-        let lifecycle = &Lifecycle::default();
+        let lifecycle = &Arc::new(Lifecycle::default());
         let (events, incoming) = mpsc::sync_channel(4);
         let (jobs, tasks) = mpsc::sync_channel(1);
         let (writes, outgoing) = mpsc::sync_channel(1);
@@ -728,14 +734,16 @@ mod tests {
             events
                 .send(Event::Received(request, Instant::now()))
                 .unwrap();
-            tasks
+            let job = tasks
                 .recv_timeout(Duration::from_secs(2))
                 .expect("native job is admitted");
-            lifecycle.finish_native();
+            let completed_id = job.permit.request_id();
+            drop(job);
             events
-                .send(Event::Answered(Ok(operations::Outcome::Materialized(Ok(
-                    None,
-                )))))
+                .send(Event::Answered {
+                    id: completed_id,
+                    answer: Ok(operations::Outcome::Materialized(Ok(None))),
+                })
                 .unwrap();
             let WriteCommand::Direct(terminal, Some(claim)) = outgoing
                 .recv_timeout(Duration::from_secs(2))

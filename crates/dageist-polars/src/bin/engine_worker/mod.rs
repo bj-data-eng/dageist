@@ -10,7 +10,7 @@ use std::time::Instant;
 
 use dageist_engine_contract::wire::{
     Capability, CompatibilityDigest, ControlBody, ControlError, ControlTransfer, Epoch, FrameError,
-    ModelError, PROTOCOL_VERSION, TransferError, Welcome, WireControl,
+    ModelError, PROTOCOL_VERSION, RequestId, TransferError, Welcome, WireControl,
 };
 use dageist_engine_contract::{TimeZonePolicy, time_zone_policy};
 
@@ -64,7 +64,10 @@ enum Event {
     Announced(WireControl, Instant, SyncSender<ControlTransfer>),
     Reassembled(WireControl),
     InputEnded,
-    Answered(Result<operations::Outcome, ModelError>),
+    Answered {
+        id: RequestId,
+        answer: Result<operations::Outcome, ModelError>,
+    },
     Written(Result<bool, WorkerError>),
 }
 
