@@ -6,22 +6,32 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::SyncSender;
 use std::time::Duration;
 
+use dageist_engine_contract::EngineError;
+use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{
     Capability, ControlBody, Epoch, Hello, PROTOCOL_VERSION, RequestId, Welcome, WireControl,
-    WireHandle, WireInput, WireInputs, WireOperation, WireReply, WireTableRef,
+    WireDocumentMode, WireHandle, WireInput, WireInputs, WireOperation, WireReply, WireTableRef,
+    WireWalkTurn,
+};
+use dageist_engine_contract::wire::{
+    StreamId, WireContinuation, WireDocumentTurn, WireEngineError,
 };
 use tokio::sync::{Notify, OwnedSemaphorePermit, mpsc, watch};
 use tokio::time::Instant;
 
+use crate::document::{
+    ChildOperation, ChildRequest, DocumentAction, DocumentPort, ObservedWalk, TurnAction,
+};
 use crate::failure::{Failure, WorkerFailure};
 use crate::frames::FrameLeases;
 use crate::pipes::{
-    Incoming, Outgoing, Pipes, PreparedRequest, ReplyReservation, ReplyScope, WorkingRowsSignal,
-    WriteReceipt,
+    DecisionClaim, Incoming, Outgoing, Pipes, PreparedRequest, ReplyReservation, ReplyScope,
+    WorkingRowsSignal, WriteReceipt,
 };
-use crate::questions::Answer;
+use crate::questions::{Answer, engine_error};
 use crate::request::{
-    CALL_CAPACITY, CallState, Command, DEFAULT_BUDGET, Demand, InputPin, OperationDemand, Response,
+    CALL_CAPACITY, CONTEXT_POLL, CallState, Command, DEFAULT_BUDGET, Demand, InputPin,
+    OperationDemand, Response,
 };
 use crate::{WorkerLaunch, WorkerReadiness};
 
@@ -40,6 +50,7 @@ struct Session {
     write: Option<PendingWrite>,
     grace: Option<TerminalGrace>,
     activity: Arc<Notify>,
+    document_cancellation_poll: Option<Instant>,
 }
 
 struct CallOwner {
@@ -51,6 +62,7 @@ struct CallOwner {
 struct Retirement {
     cause: Failure,
     permit: Option<OwnedSemaphorePermit>,
+    popped_ready: Option<Command>,
 }
 
 impl Retirement {
@@ -58,6 +70,7 @@ impl Retirement {
         Self {
             cause,
             permit: None,
+            popped_ready: None,
         }
     }
 }
@@ -72,6 +85,7 @@ impl CallOwner {
         retirement.map(|cause| Retirement {
             cause,
             permit: Some(self.permit),
+            popped_ready: None,
         })
     }
 }
@@ -83,6 +97,130 @@ struct CallRecord {
     observed: Option<Response>,
     phase: WritePhase,
     _pins: Vec<InputPin>,
+    document: Option<DocumentCall>,
+}
+
+struct DocumentCall {
+    port: DocumentPort,
+    walk: Option<ObservedWalk>,
+    awaiting: Option<u64>,
+    action: Option<DocumentAction>,
+    child: Option<DocumentChild>,
+    deciding: Option<PendingDecision>,
+}
+
+struct PendingDecision {
+    ordinal: u64,
+    claim: Arc<DecisionClaim>,
+}
+
+struct DocumentChild {
+    request: Arc<PreparedRequest>,
+    state: Arc<CallState>,
+    reply: SyncSender<Result<Response, EngineError>>,
+    reservation: ReplyReservation,
+    progress: ChildProgress,
+}
+
+#[derive(Default)]
+struct ChildProgress {
+    opened: bool,
+    observed: Option<Response>,
+}
+
+impl ChildProgress {
+    fn acknowledge(
+        &mut self,
+        scope: ReplyScope,
+        turn: WireDocumentTurn,
+        stream: Option<StreamId>,
+        receipt: WriteReceipt,
+    ) -> Result<(), Failure> {
+        receipt.require(
+            WriteReceipt::OpenChild(scope, turn, stream),
+            "sent document child",
+        )?;
+        self.opened = true;
+        Ok(())
+    }
+
+    fn take_ready(&mut self) -> Option<Response> {
+        if self.opened {
+            self.observed.take()
+        } else {
+            None
+        }
+    }
+}
+
+impl DocumentCall {
+    fn new(port: DocumentPort) -> Self {
+        Self {
+            port,
+            walk: None,
+            awaiting: None,
+            action: None,
+            child: None,
+            deciding: None,
+        }
+    }
+
+    fn finish_child(&mut self) {
+        let Some(response) = self
+            .child
+            .as_mut()
+            .and_then(|child| child.progress.take_ready())
+        else {
+            return;
+        };
+        let child = self.child.take().expect("the completed child");
+        drop(child.reservation);
+        let _ = child.reply.send(Ok(response));
+    }
+
+    fn fail_children(&mut self, make_error: impl Fn() -> EngineError) {
+        if let Some(child) = self.child.take() {
+            let _ = child.reply.send(Err(make_error()));
+        }
+        for action in [self.action.take(), self.port.actions.try_recv().ok()]
+            .into_iter()
+            .flatten()
+        {
+            if let TurnAction::Child(child) = action.action {
+                let _ = child.reply.send(Err(make_error()));
+            }
+        }
+    }
+
+    fn receipt_cleared(&self) -> bool {
+        self.deciding.is_none()
+    }
+
+    fn pending_decision(&self, ordinal: u64) -> Option<&PendingDecision> {
+        self.deciding
+            .as_ref()
+            .filter(|decision| decision.ordinal == ordinal)
+    }
+
+    fn acknowledge(
+        &mut self,
+        scope: ReplyScope,
+        ordinal: u64,
+        receipt: WriteReceipt,
+    ) -> Result<(), Failure> {
+        let publication = self
+            .pending_decision(ordinal)
+            .and_then(|decision| decision.claim.publication())
+            .ok_or(WorkerFailure::Unexpected(
+                "receipt for the active document decision",
+            ))?;
+        receipt.require(
+            WriteReceipt::Decide(scope, ordinal, publication),
+            "sent document decision",
+        )?;
+        self.deciding = None;
+        Ok(())
+    }
 }
 
 pub(crate) async fn run(
@@ -120,6 +258,7 @@ pub(crate) async fn run(
                 &frames,
                 &waiting_failure,
                 &sent_failure,
+                retirement.popped_ready.as_ref(),
             );
             close(&mut session, &frames, false).await?;
             // Keep the initiating call's credit through the cohort snapshot and reaping.
@@ -168,7 +307,7 @@ pub(crate) async fn run(
             Event::Command(Some(command)) => command,
         };
 
-        if let Some(failure) = command.state.failure() {
+        if let Some(failure) = command.state.latch_failure() {
             let _ = command.reply.send(Err(failure));
             continue;
         }
@@ -209,12 +348,20 @@ pub(crate) async fn run(
             }
         }
         let current = session.as_mut().expect("an active worker generation");
-        if let Some(failure) = command.state.failure() {
+        if let Some(failure) = command.state.latch_failure() {
             let _ = command.reply.send(Err(failure));
             continue;
         }
         match command.demand {
             Demand::Ready => {
+                // Expiry can be published between the select's activity check
+                // and its admission poll. A Ready already popped belongs to
+                // that generation's waiting cohort if it must now retire.
+                if let Some(mut failure) = current.advance(&frames) {
+                    failure.popped_ready = Some(command);
+                    retirement = Some(failure);
+                    continue;
+                }
                 let _ = command
                     .reply
                     .send(Ok(Response::Ready(current.ready.clone())));
@@ -241,9 +388,12 @@ pub(crate) async fn run(
     if let Some(current) = &mut session {
         let epoch = current.ready.epoch;
         frames.retire(epoch);
-        for (scope, call) in current.calls.drain() {
+        for (scope, mut call) in current.calls.drain() {
             let id = call.owner.state.may_have_written().then_some(scope.id);
             let failure = Failure::clone(&shutdown).correlated(epoch, id);
+            if let Some(document) = &mut call.document {
+                document.fail_children(|| failure.clone().into());
+            }
             let _ = call.owner.reply.send(Err(failure));
         }
     }
@@ -266,19 +416,38 @@ fn stale_binding(operation: &WireOperation, current: Option<Epoch>) -> Option<Fa
             table: WireTableRef::Window(table) | WireTableRef::Stored(table),
             ..
         } => stale(*table, Failure::StaleTable),
-        WireOperation::DescribeInputs(WireInputs(bindings)) => {
-            bindings.iter().find_map(|binding| match binding {
-                WireInput::Table { frame, .. } => stale(*frame, Failure::StaleFrame),
-                WireInput::List { column, .. } => stale(*column, Failure::StaleColumn),
-                WireInput::Value { .. } => None,
-            })
+        WireOperation::Document(document) => {
+            let source = match document.mode {
+                WireDocumentMode::Plan { source } => stale(source, Failure::StaleFrame),
+                WireDocumentMode::Counted { source } | WireDocumentMode::Preview { source, .. } => {
+                    stale(source, Failure::StaleRows)
+                }
+            };
+            source.or_else(|| stale_inputs(&document.inputs, current))
         }
+        WireOperation::DescribeInputs(inputs) => stale_inputs(inputs, current),
         _ => None,
     }
 }
 
+fn stale_inputs(WireInputs(bindings): &WireInputs, current: Option<Epoch>) -> Option<Failure> {
+    bindings.iter().find_map(|binding| match binding {
+        WireInput::Table { frame, .. } if Some(frame.epoch()) != current => {
+            Some(Failure::StaleFrame)
+        }
+        WireInput::List { column, .. } if Some(column.epoch()) != current => {
+            Some(Failure::StaleColumn)
+        }
+        _ => None,
+    })
+}
+
 fn required_capability(operation: &WireOperation) -> Option<(Capability, WorkerFailure)> {
     match operation {
+        WireOperation::Document(_) => {
+            Some((Capability::Documents, WorkerFailure::DocumentsUnavailable))
+        }
+
         WireOperation::Scan { .. }
         | WireOperation::Schema { .. }
         | WireOperation::Columns { .. }
@@ -323,20 +492,27 @@ fn retire_waiting(
     frames: &FrameLeases,
     waiting_failure: &Failure,
     sent_failure: &Failure,
+    popped_ready: Option<&Command>,
 ) {
     let waiting = inbox.len();
     if let Some(session) = session {
         frames.retire(session.ready.epoch);
-        for (_, call) in session.calls.drain() {
+        for (_, mut call) in session.calls.drain() {
             let failure = if call.owner.state.may_have_written() {
                 sent_failure
             } else {
                 waiting_failure
             };
+            if let Some(document) = &mut call.document {
+                document.fail_children(|| failure.clone().into());
+            }
             let _ = call.owner.reply.send(Err(failure.clone()));
         }
     }
     fail_waiting_snapshot(inbox, waiting, waiting_failure);
+    if let Some(ready) = popped_ready {
+        let _ = ready.reply.send(Err(waiting_failure.clone()));
+    }
 }
 
 async fn close(
@@ -396,6 +572,7 @@ impl Session {
                 write: None,
                 grace: None,
                 activity: Arc::new(Notify::new()),
+                document_cancellation_poll: None,
             }),
             Err(failure) => {
                 let graceful = matches!(&failure, Failure::Backend(cause) if matches!(cause.as_ref(), WorkerFailure::Shutdown));
@@ -424,6 +601,12 @@ impl Session {
         }
     }
 
+    fn take_request_id(&mut self) -> Option<RequestId> {
+        let id = RequestId::new(self.next_request)?;
+        self.next_request = self.next_request.checked_add(1).unwrap_or(0);
+        Some(id)
+    }
+
     fn admit(
         &mut self,
         operation: OperationDemand,
@@ -431,12 +614,15 @@ impl Session {
         frames: &FrameLeases,
     ) -> Option<Retirement> {
         let epoch = self.ready.epoch;
-        let id = RequestId::new(self.next_request);
-        let OperationDemand { wire, pins } = operation;
+        let id = self.take_request_id();
+        let OperationDemand {
+            wire,
+            pins,
+            document,
+        } = operation;
         let prepared = (|| {
             let id = id.ok_or(WorkerFailure::IdentityExhausted)?;
             let scope = ReplyScope { epoch, id };
-            self.next_request = self.next_request.checked_add(1).unwrap_or(0);
             if self.calls.len() >= CALL_CAPACITY || self.calls.contains_key(&scope) {
                 return Err(WorkerFailure::Unexpected("bounded scoped engine calls"));
             }
@@ -468,6 +654,7 @@ impl Session {
                 phase: WritePhase::Opening,
                 observed: None,
                 _pins: pins,
+                document: document.map(DocumentCall::new),
             },
         );
         self.start_write(WriteRole::Opening(scope), outgoing);
@@ -482,7 +669,32 @@ impl Session {
         });
     }
 
+    fn poll_document_cancellation(&mut self) {
+        let mut documents = self
+            .calls
+            .values()
+            .filter(|call| call.document.is_some())
+            .peekable();
+        if documents.peek().is_none() {
+            self.document_cancellation_poll = None;
+            return;
+        }
+        let now = Instant::now();
+        if self
+            .document_cancellation_poll
+            .is_some_and(|next| now < next)
+        {
+            return;
+        }
+        for document in documents {
+            document.owner.state.observe_cancellation();
+        }
+        // Only a completed sample moves the absolute next observation.
+        self.document_cancellation_poll = Some(now + CONTEXT_POLL);
+    }
+
     fn advance(&mut self, frames: &FrameLeases) -> Option<Retirement> {
+        self.poll_document_cancellation();
         if let Some(grace) = &self.grace {
             let scope = grace.scope;
             if let Some(failure) = self.calls[&scope].owner.state.latch_failure() {
@@ -509,6 +721,9 @@ impl Session {
             return Some(self.generation_retirement(WorkerFailure::ReleaseDeadline.into()));
         }
 
+        if let Some((scope, failure)) = self.handoff_documents() {
+            return self.fail_call(scope, failure, frames);
+        }
         while let Some(scope) = self
             .calls
             .iter()
@@ -552,7 +767,352 @@ impl Session {
                     signal,
                 },
             );
+            return None;
         }
+        self.schedule_document_action(frames)
+    }
+
+    fn handoff_documents(&mut self) -> Option<(ReplyScope, Failure)> {
+        for (&scope, call) in &mut self.calls {
+            let Some(document) = &mut call.document else {
+                continue;
+            };
+            // An unclaimed opening stays owned until its writer reports it.
+            if call.phase != WritePhase::Open || call.observed.is_some() {
+                continue;
+            }
+            if document.receipt_cleared()
+                && let Some(walk) = document.walk.take()
+            {
+                if document.awaiting.replace(walk.ordinal).is_some() {
+                    return Some((
+                        scope,
+                        WorkerFailure::Unexpected("one active document turn").into(),
+                    ));
+                }
+                if document.port.walks.try_send(walk).is_err() {
+                    return Some((scope, Failure::Cancelled));
+                }
+            }
+            if document.action.is_none() {
+                match document.port.actions.try_recv() {
+                    Ok(action) => document.action = Some(action),
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                        return Some((scope, Failure::Cancelled));
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Empty) => {}
+                }
+            }
+        }
+        None
+    }
+
+    fn schedule_document_action(&mut self, frames: &FrameLeases) -> Option<Retirement> {
+        let scope = self
+            .calls
+            .iter()
+            .filter(|(_, call)| {
+                call.document
+                    .as_ref()
+                    .is_some_and(|doc| doc.action.is_some() && doc.child.is_none())
+            })
+            .map(|(&scope, _)| scope)
+            .min_by_key(|scope| scope.id.get())?;
+        let call = self.calls.get_mut(&scope).expect("the document parent");
+        let doc = call.document.as_mut().expect("the document conversation");
+        let action = doc.action.take().expect("the pending document action");
+        if action.scope != scope || doc.awaiting != Some(action.ordinal) {
+            let fault = WorkerFailure::Unexpected("action for the active document turn").into();
+            return self.fail_call(scope, fault, frames);
+        }
+        match action.action {
+            TurnAction::Child(request) => self.open_child(scope, action.ordinal, request, frames),
+            TurnAction::Decide(body) => {
+                doc.awaiting = None;
+                let decision = match body {
+                    Ok(decision) => decision,
+                    Err(failure) => return self.fail_call(scope, failure, frames),
+                };
+                let ordinal = action.ordinal;
+                let continuation = WireContinuation {
+                    remaining_ms: 0,
+                    ordinal,
+                    decision,
+                };
+                let claimed = match call.request.prepare_decision(&continuation) {
+                    Ok(claimed) => claimed,
+                    Err(failure) => return self.fail_call(scope, failure.into(), frames),
+                };
+                doc.deciding = Some(PendingDecision {
+                    ordinal,
+                    claim: Arc::clone(&claimed),
+                });
+                let state = Arc::clone(&call.owner.state);
+                self.start_write(
+                    WriteRole::Decide(scope, ordinal),
+                    Outgoing::DocumentDecision {
+                        scope,
+                        continuation: Box::new(continuation),
+                        state,
+                        claimed,
+                    },
+                );
+                None
+            }
+        }
+    }
+
+    fn open_child(
+        &mut self,
+        scope: ReplyScope,
+        ordinal: u64,
+        child: ChildRequest,
+        frames: &FrameLeases,
+    ) -> Option<Retirement> {
+        let call = self.calls.get(&scope).expect("the child's document parent");
+        let operation = match child.operation {
+            ChildOperation::Question(query) => Ok(WireOperation::AskBatch(vec![query])),
+            ChildOperation::Schema { name, frame } => {
+                let WireOperation::Document(document) = call.request.operation() else {
+                    unreachable!("a child belongs to a document request");
+                };
+                if document.inputs.0.iter().any(|binding| {
+                    matches!(
+                        binding, WireInput::Table { name: table, frame: handle, .. }
+                            if *table == name && *handle == frame
+                    )
+                }) {
+                    Ok(WireOperation::Schema { frame })
+                } else {
+                    Err(WorkerFailure::Unexpected(
+                        "named table bound to the document",
+                    ))
+                }
+            }
+        };
+        let parent_state = Arc::clone(&call.owner.state);
+        let turn = WireDocumentTurn {
+            request: scope.id,
+            ordinal,
+        };
+        let prepared = (|| {
+            let operation = operation?;
+            let id = self
+                .take_request_id()
+                .ok_or(WorkerFailure::IdentityExhausted)?;
+            let child_scope = ReplyScope {
+                epoch: scope.epoch,
+                id,
+            };
+            let state = Arc::new(parent_state.document_child());
+            let request = Arc::new(PreparedRequest::child(child_scope, operation, turn)?);
+            let reservation = self.pipes.expect_reply(&request, Arc::clone(&state))?;
+            Ok::<_, WorkerFailure>((request, state, reservation))
+        })();
+        let (request, state, reservation) = match prepared {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                let failure = Failure::from(error).correlated(scope.epoch, Some(scope.id));
+                let _ = child.reply.send(Err(failure.clone().into()));
+                return self.fail_call(scope, failure, frames);
+            }
+        };
+        let child_scope = request.scope();
+        let doc = self
+            .calls
+            .get_mut(&scope)
+            .expect("the child's document parent")
+            .document
+            .as_mut()
+            .expect("the child's document turn");
+        doc.child = Some(DocumentChild {
+            request: Arc::clone(&request),
+            state: Arc::clone(&state),
+            reply: child.reply,
+            reservation,
+            progress: ChildProgress::default(),
+        });
+        self.start_write(
+            WriteRole::Child(child_scope, turn),
+            Outgoing::DocumentChild {
+                request,
+                state,
+                parent_state,
+            },
+        );
+        None
+    }
+
+    fn child_owner(&self, child: ReplyScope) -> Option<ReplyScope> {
+        self.calls.iter().find_map(|(&scope, call)| {
+            let owned = call.document.as_ref()?.child.as_ref()?;
+            (owned.request.scope() == child).then_some(scope)
+        })
+    }
+
+    fn observe_child(
+        &mut self,
+        parent: ReplyScope,
+        incoming: Incoming,
+        frames: &Arc<FrameLeases>,
+    ) -> Option<Retirement> {
+        let call = self
+            .calls
+            .get_mut(&parent)
+            .expect("the child's document parent");
+        if let Some(failure) = call.owner.state.latch_failure()
+            && self.grace.is_none()
+        {
+            return self.fail_call(parent, failure, frames);
+        }
+        let doc = call.document.as_mut().expect("the child's document turn");
+        let child = doc.child.as_mut().expect("the reserved document child");
+        let scope = child.request.scope();
+        let expiry_notice = transfer_expiry(&incoming);
+        let outcome = decode_call_reply(
+            incoming,
+            &child.request,
+            &child.state,
+            frames,
+            &mut self.last_frame_token,
+        );
+        let (response, retires) = match outcome {
+            Ok(outcome) => outcome,
+            Err(Failure::Deadline) => {
+                if let Some(grace) = &self.grace
+                    && !grace.kind.matches_expiry(scope, expiry_notice)
+                {
+                    return None;
+                }
+                self.grace = None;
+                return self.expire_child_transfer(parent, scope, frames);
+            }
+            Err(_) if self.grace.is_some() => return self.finish_grace(frames),
+            Err(failure) => {
+                return self.fail_call(
+                    parent,
+                    failure.correlated(scope.epoch, Some(scope.id)),
+                    frames,
+                );
+            }
+        };
+        if retires && self.grace.is_none() {
+            let error = match &response {
+                Response::Question(answer) => answer.engine_error(),
+                Response::Schema(outcome) => engine_error(outcome),
+                _ => None,
+            }
+            .expect("a typed retiring child error");
+            let error = WireEngineError::from_model(error).into_model();
+            let child = doc.child.take().expect("the retiring child");
+            let retired = self.finish_call(
+                parent,
+                Ok(Response::Document(Err(QueryError::Engine(error)))),
+                Some(retired(scope.epoch, Some(scope.id))),
+                frames,
+            );
+            let _ = child.reply.send(Ok(response));
+            return retired;
+        }
+        child.progress.observed = Some(response);
+        if let Some(grace) = &self.grace {
+            return if grace.kind.is_stream_attempt(scope) {
+                self.finish_grace(frames)
+            } else {
+                None
+            };
+        }
+        doc.finish_child();
+        None
+    }
+
+    fn expire_child_transfer(
+        &mut self,
+        parent: ReplyScope,
+        child: ReplyScope,
+        frames: &FrameLeases,
+    ) -> Option<Retirement> {
+        if let Some(failure) = self.calls[&parent].owner.state.latch_failure() {
+            return self.fail_call(parent, failure, frames);
+        }
+        self.finish_call(
+            parent,
+            Err(Failure::Deadline),
+            Some(retired(child.epoch, Some(child.id))),
+            frames,
+        )
+    }
+
+    fn child_opened(
+        &mut self,
+        scope: ReplyScope,
+        turn: WireDocumentTurn,
+        result: Receipt,
+        frames: &FrameLeases,
+    ) -> Option<Retirement> {
+        let parent = ReplyScope {
+            epoch: scope.epoch,
+            id: turn.request,
+        };
+        let call = self
+            .calls
+            .get_mut(&parent)
+            .expect("the child's document parent");
+        if let Some(failure) = call.owner.state.latch_failure() {
+            return self.fail_call(parent, failure, frames);
+        }
+        let doc = call.document.as_mut().expect("the child's document turn");
+        let child = doc.child.as_mut().expect("the reserved document child");
+        assert_eq!(child.request.scope(), scope);
+        let stream = child.state.sent_stream();
+        let receipt = result.and_then(|receipt| {
+            if !child.state.may_have_written() {
+                return Err(WorkerFailure::Unexpected("claimed document child write").into());
+            }
+            child.progress.acknowledge(scope, turn, stream, receipt)
+        });
+        if let Err(failure) = receipt {
+            let failure = failure.correlated(scope.epoch, Some(scope.id));
+            if child.progress.observed.is_none()
+                && let Some(stream) = stream
+                && matches!(&failure, Failure::Backend(cause) if matches!(cause.underlying(), WorkerFailure::Io(..)))
+            {
+                self.grace = Some(TerminalGrace::new(
+                    parent,
+                    GraceKind::StreamedWrite {
+                        attempt: scope,
+                        stream,
+                    },
+                    failure,
+                ));
+                return None;
+            }
+            return self.fail_call(parent, failure, frames);
+        }
+        doc.finish_child();
+        None
+    }
+
+    fn observe_walk(
+        &mut self,
+        scope: ReplyScope,
+        turn: WireWalkTurn,
+        frames: &FrameLeases,
+    ) -> Option<Retirement> {
+        let observed = match ObservedWalk::decode(scope, turn) {
+            Ok(observed) => observed,
+            Err(fault) => return self.fail_call(scope, fault.into(), frames),
+        };
+        let doc = self
+            .calls
+            .get_mut(&scope)
+            .and_then(|call| call.document.as_mut())
+            .expect("the reader verified the document parent");
+        if doc.walk.is_some() {
+            let failure = WorkerFailure::Unexpected("one pending document walk");
+            return self.fail_call(scope, failure.into(), frames);
+        }
+        doc.walk = Some(observed);
         None
     }
 
@@ -592,7 +1152,11 @@ impl Session {
         stop: &mut watch::Receiver<bool>,
         frames: &FrameLeases,
     ) -> Event {
-        let deadline = self.next_deadline();
+        let deadline = self
+            .next_deadline()
+            .into_iter()
+            .chain(self.document_cancellation_poll)
+            .min();
         let can_write = self.write.is_none() && self.grace.is_none() && !self.pipes.stdout_closed();
         let can_admit = can_write && self.calls.len() < CALL_CAPACITY;
         let admission = async {
@@ -632,6 +1196,18 @@ impl Session {
                 id: *id,
             }),
         };
+        let incoming = match incoming {
+            Incoming::Control(control) if matches!(control.body(), ControlBody::Walk(_)) => {
+                let ControlBody::Walk(turn) = control.into_body() else {
+                    unreachable!("a checked Walk control");
+                };
+                return self.observe_walk(scope.expect("a checked Walk scope"), turn, frames);
+            }
+            incoming => incoming,
+        };
+        if let Some(parent) = scope.and_then(|scope| self.child_owner(scope)) {
+            return self.observe_child(parent, incoming, frames);
+        }
         let Some((scope, call)) =
             scope.and_then(|scope| self.calls.get_mut(&scope).map(|call| (scope, call)))
         else {
@@ -650,6 +1226,7 @@ impl Session {
         if call.working_rows() {
             call.owner.state.close_stop();
         }
+        let expiry_notice = transfer_expiry(&incoming);
         let result = decode_call_reply(
             incoming,
             &call.request,
@@ -670,7 +1247,7 @@ impl Session {
             }
             let kind = grace.kind;
             return match (kind, result) {
-                (GraceKind::StreamedOpen, Err(Failure::Deadline)) => {
+                (kind, Err(Failure::Deadline)) if kind.matches_expiry(scope, expiry_notice) => {
                     self.grace = None;
                     self.fail_call(scope, Failure::Deadline, frames)
                 }
@@ -709,12 +1286,20 @@ impl Session {
             None => {
                 // Only unframed transport faults lack an explicit scope.
                 self.calls.iter().next().and_then(|(&scope, call)| {
-                    (self.calls.len() == 1 && call.owner.state.may_have_written()).then_some(scope)
+                    (self.calls.len() == 1
+                        && call.owner.state.may_have_written()
+                        && call.document.as_ref().is_none_or(|doc| doc.child.is_none()))
+                    .then_some(scope)
                 })
             }
         };
-        if let Some(scope) = scope.filter(|scope| self.calls.contains_key(scope)) {
-            return self.fail_call(scope, error.into(), frames);
+        if let Some(scope) = scope {
+            if self.calls.contains_key(&scope) {
+                return self.fail_call(scope, error.into(), frames);
+            }
+            if let Some(parent) = self.child_owner(scope) {
+                return self.fail_call(parent, error.into(), frames);
+            }
         }
         Some(self.generation_retirement(error.into()))
     }
@@ -726,7 +1311,13 @@ impl Session {
     fn written(&mut self, result: Receipt, frames: &FrameLeases) -> Option<Retirement> {
         let role = self.write.take().expect("an outstanding worker write").role;
         let scope = match role {
-            WriteRole::Opening(scope) | WriteRole::Stop(scope) | WriteRole::Settle(scope) => scope,
+            WriteRole::Child(scope, turn) => {
+                return self.child_opened(scope, turn, result, frames);
+            }
+            WriteRole::Opening(scope)
+            | WriteRole::Stop(scope)
+            | WriteRole::Settle(scope)
+            | WriteRole::Decide(scope, _) => scope,
             WriteRole::Release(_) => {
                 return result
                     .and_then(|receipt| {
@@ -768,6 +1359,32 @@ impl Session {
                     Err(failure) => Err(failure),
                 }
             }
+            (WriteRole::Decide(_, ordinal), Ok(receipt)) => call
+                .document
+                .as_mut()
+                .expect("the document receipt owner")
+                .acknowledge(scope, ordinal, receipt),
+            (WriteRole::Decide(_, ordinal), Err(failure)) => {
+                if !observed
+                    && matches!(&failure, Failure::Backend(cause) if matches!(cause.as_ref(), WorkerFailure::Io(..)))
+                    && let Some(stream) = call
+                        .document
+                        .as_ref()
+                        .and_then(|document| document.pending_decision(ordinal))
+                        .and_then(|decision| decision.claim.publication().flatten())
+                {
+                    self.grace = Some(TerminalGrace::new(
+                        scope,
+                        GraceKind::StreamedWrite {
+                            attempt: scope,
+                            stream,
+                        },
+                        failure,
+                    ));
+                    return None;
+                }
+                Err(failure)
+            }
             (WriteRole::Opening(_), Err(failure)) => {
                 if let Failure::Backend(cause) = &failure
                     && matches!(cause.as_ref(), WorkerFailure::Io(..))
@@ -780,9 +1397,15 @@ impl Session {
                         };
                         return self.fail_call(scope, failure.into(), frames);
                     }
-                    if !observed && call.owner.state.sent_stream().is_some() {
-                        self.grace =
-                            Some(TerminalGrace::new(scope, GraceKind::StreamedOpen, failure));
+                    if !observed && let Some(stream) = call.owner.state.sent_stream() {
+                        self.grace = Some(TerminalGrace::new(
+                            scope,
+                            GraceKind::StreamedWrite {
+                                attempt: scope,
+                                stream,
+                            },
+                            failure,
+                        ));
                         return None;
                     }
                 }
@@ -797,7 +1420,9 @@ impl Session {
                 return None;
             }
             (_, Err(failure)) => Err(failure),
-            (WriteRole::Release(_), Ok(_)) => unreachable!("a request writer role"),
+            (WriteRole::Release(_) | WriteRole::Child(..), Ok(_)) => {
+                unreachable!("a public writer role")
+            }
         };
         result
             .err()
@@ -860,7 +1485,17 @@ impl Session {
         } else if outcome.is_ok() {
             self.completed_operation = true;
         }
-        let call = self.calls.remove(&scope).expect("the call being completed");
+        let mut call = self.calls.remove(&scope).expect("the call being completed");
+        if let Some(document) = &mut call.document {
+            match &outcome {
+                Err(failure) => document.fail_children(|| failure.clone().into()),
+                Ok(Response::Document(Err(QueryError::Engine(error)))) if retirement.is_some() => {
+                    let error = WireEngineError::from_model(error);
+                    document.fail_children(|| error.clone().into_model());
+                }
+                _ => {}
+            }
+        }
         call.owner.complete(outcome, retirement)
     }
 }
@@ -871,7 +1506,12 @@ impl CallRecord {
     }
 
     fn ready_to_finish(&self) -> bool {
-        self.observed.is_some() && matches!(self.phase, WritePhase::Open | WritePhase::Stopped)
+        self.observed.is_some()
+            && matches!(self.phase, WritePhase::Open | WritePhase::Stopped)
+            && self
+                .document
+                .as_ref()
+                .is_none_or(DocumentCall::receipt_cleared)
     }
 
     fn next_signal(&self) -> Option<WorkingRowsSignal> {
@@ -903,6 +1543,8 @@ enum WriteRole {
     Opening(ReplyScope),
     Stop(ReplyScope),
     Settle(ReplyScope),
+    Decide(ReplyScope, u64),
+    Child(ReplyScope, WireDocumentTurn),
     Release(Instant),
 }
 
@@ -967,8 +1609,31 @@ async fn transport_event(pipes: &mut Pipes, write: Option<&mut PendingWrite>) ->
 
 #[derive(Clone, Copy)]
 enum GraceKind {
-    StreamedOpen,
+    StreamedWrite {
+        attempt: ReplyScope,
+        stream: StreamId,
+    },
     WorkingRowsStop,
+}
+
+impl GraceKind {
+    fn matches_expiry(self, scope: ReplyScope, notice: Option<StreamId>) -> bool {
+        matches!(self, Self::StreamedWrite { attempt, stream } if attempt == scope && notice == Some(stream))
+    }
+
+    fn is_stream_attempt(self, scope: ReplyScope) -> bool {
+        matches!(self, Self::StreamedWrite { attempt, .. } if attempt == scope)
+    }
+}
+
+fn transfer_expiry(incoming: &Incoming) -> Option<StreamId> {
+    match incoming {
+        Incoming::Control(control) => match control.body() {
+            ControlBody::TransferExpired { stream } => Some(*stream),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 struct TerminalGrace {
@@ -1049,7 +1714,7 @@ fn validate_request_reply(
                     .map_err(WorkerFailure::Model)?;
                 return Ok(());
             }
-            check_response_role(reply, state)
+            check_response_role(reply, request, state)
         }
         Incoming::Block { epoch, id, .. }
             if (*epoch, *id) == (scope.epoch, scope.id)
@@ -1063,13 +1728,17 @@ fn validate_request_reply(
     }
 }
 
-fn check_response_role(reply: &Incoming, state: &CallState) -> Result<(), Failure> {
+fn check_response_role(
+    reply: &Incoming,
+    request: &PreparedRequest,
+    state: &CallState,
+) -> Result<(), Failure> {
     let Incoming::Control(control) = reply else {
         return Ok(());
     };
     match control.body() {
         ControlBody::TransferExpired { stream } => {
-            if state.sent_stream() != Some(*stream) {
+            if request.active_outgoing_stream(state.sent_stream())? != Some(*stream) {
                 return Err(
                     WorkerFailure::Unexpected("expiry for the written request stream").into(),
                 );
@@ -1132,6 +1801,147 @@ mod tests {
     use super::*;
 
     #[test]
+    fn hosted_child_grace_requires_the_child_attempt_and_stream() {
+        let epoch = Epoch::new(7).unwrap();
+        let parent = ReplyScope {
+            epoch,
+            id: RequestId::new(3).unwrap(),
+        };
+        let child = ReplyScope {
+            epoch,
+            id: RequestId::new(5).unwrap(),
+        };
+        let stream = StreamId::new(5).unwrap();
+        let grace = TerminalGrace::new(
+            parent,
+            GraceKind::StreamedWrite {
+                attempt: child,
+                stream,
+            },
+            WorkerFailure::Unexpected("controlled writer fault").into(),
+        );
+
+        assert_eq!(grace.scope, parent);
+        assert!(!grace.kind.matches_expiry(parent, Some(stream)));
+        assert!(!grace.kind.matches_expiry(child, StreamId::new(4)));
+        assert!(grace.kind.matches_expiry(child, Some(stream)));
+    }
+
+    #[test]
+    fn an_early_child_result_requires_its_exact_opening_receipt() {
+        let epoch = Epoch::new(7).unwrap();
+        let child = ReplyScope {
+            epoch,
+            id: RequestId::new(9).unwrap(),
+        };
+        let parent = WireDocumentTurn {
+            request: RequestId::new(8).unwrap(),
+            ordinal: 1,
+        };
+        let sibling_turn = WireDocumentTurn {
+            ordinal: 0,
+            ..parent
+        };
+        let stream = StreamId::new(9);
+        let mut progress = ChildProgress::default();
+        let schema = dageist_engine_contract::Schema::try_from_fields(vec![]).unwrap();
+        progress.observed = Some(Response::Schema(Ok(schema.clone())));
+
+        assert!(progress.take_ready().is_none());
+        assert!(
+            progress
+                .acknowledge(child, parent, stream, WriteReceipt::Open(child))
+                .is_err()
+        );
+        assert!(
+            progress
+                .acknowledge(
+                    child,
+                    parent,
+                    stream,
+                    WriteReceipt::OpenChild(child, sibling_turn, stream)
+                )
+                .is_err()
+        );
+        assert!(
+            progress
+                .acknowledge(
+                    child,
+                    parent,
+                    stream,
+                    WriteReceipt::OpenChild(child, parent, None)
+                )
+                .is_err()
+        );
+        assert!(
+            progress
+                .acknowledge(
+                    child,
+                    parent,
+                    stream,
+                    WriteReceipt::OpenChild(child, parent, StreamId::new(2))
+                )
+                .is_err()
+        );
+        assert!(progress.take_ready().is_none());
+        progress
+            .acknowledge(
+                child,
+                parent,
+                stream,
+                WriteReceipt::OpenChild(child, parent, stream),
+            )
+            .unwrap();
+        assert!(
+            matches!(progress.take_ready(), Some(Response::Schema(Ok(result))) if result == schema)
+        );
+        assert!(progress.take_ready().is_none());
+    }
+
+    #[test]
+    fn an_earlier_decide_receipt_cannot_unlock_the_pending_document_result() {
+        let (walks, _walk) = std::sync::mpsc::sync_channel(1);
+        let (_action, actions) = std::sync::mpsc::sync_channel(1);
+        let mut document = DocumentCall::new(DocumentPort { walks, actions });
+        let scope = ReplyScope {
+            epoch: Epoch::new(1).unwrap(),
+            id: RequestId::new(2).unwrap(),
+        };
+        let stream = StreamId::new(3);
+        let claim = Arc::new(DecisionClaim::default());
+        document.deciding = Some(PendingDecision {
+            ordinal: 2,
+            claim: Arc::clone(&claim),
+        });
+        assert!(
+            document
+                .acknowledge(scope, 2, WriteReceipt::Decide(scope, 2, stream))
+                .is_err()
+        );
+        claim.commit(stream).unwrap();
+        assert!(
+            document
+                .acknowledge(scope, 1, WriteReceipt::Decide(scope, 1, stream))
+                .is_err()
+        );
+        assert!(
+            document
+                .acknowledge(scope, 2, WriteReceipt::Decide(scope, 2, None))
+                .is_err()
+        );
+        assert!(
+            document
+                .acknowledge(scope, 2, WriteReceipt::Decide(scope, 2, StreamId::new(4)))
+                .is_err()
+        );
+        assert!(!document.receipt_cleared());
+        document
+            .acknowledge(scope, 2, WriteReceipt::Decide(scope, 2, stream))
+            .unwrap();
+        assert!(document.receipt_cleared());
+    }
+
+    #[test]
     fn retirement_snapshot_discards_only_the_observed_queued_calls() {
         let (inbox_tx, mut inbox) = mpsc::channel(CALL_CAPACITY);
         let capacity = Arc::new(tokio::sync::Semaphore::new(CALL_CAPACITY));
@@ -1173,6 +1983,12 @@ mod tests {
 
     #[test]
     fn a_completed_retirement_trigger_keeps_its_credit_through_the_full_cohort_snapshot() {
+        for pop_ready in [false, true] {
+            assert_retirement_cohort_credits(pop_ready);
+        }
+    }
+
+    fn assert_retirement_cohort_credits(pop_ready: bool) {
         let (inbox_tx, mut inbox) = mpsc::channel(CALL_CAPACITY);
         let capacity = Arc::new(tokio::sync::Semaphore::new(CALL_CAPACITY));
         let deadline = std::time::Instant::now() + DEFAULT_BUDGET;
@@ -1202,9 +2018,12 @@ mod tests {
 
         let epoch = Epoch::new(7).unwrap();
         let cause = retired(epoch, RequestId::new(1));
-        let retirement = trigger
+        let mut retirement = trigger
             .complete(Err(Failure::Deadline), Some(cause))
             .unwrap();
+        if pop_ready {
+            retirement.popped_ready = Some(inbox.try_recv().unwrap());
+        }
         assert!(matches!(
             trigger_reply.try_recv(),
             Ok(Err(Failure::Deadline))
@@ -1218,6 +2037,7 @@ mod tests {
             &FrameLeases::new(),
             &waiting_failure,
             &waiting_failure,
+            retirement.popped_ready.as_ref(),
         );
         assert!(inbox.is_empty());
         for reply in cohort {
@@ -1227,7 +2047,8 @@ mod tests {
                     && matches!(cause.underlying(), WorkerFailure::GenerationRetired)
             ));
         }
-        assert_eq!(capacity.available_permits(), CALL_CAPACITY - 1);
+        let held = 1 + usize::from(pop_ready);
+        assert_eq!(capacity.available_permits(), CALL_CAPACITY - held);
         drop(retirement);
         assert_eq!(capacity.available_permits(), CALL_CAPACITY);
     }

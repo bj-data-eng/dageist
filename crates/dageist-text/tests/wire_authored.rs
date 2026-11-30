@@ -35,6 +35,7 @@ fn authored_call_at_its_document_depth_limit_crosses_the_wire() {
         RequestId::new(1),
         ControlBody::Decide(WireContinuation {
             remaining_ms: 1000,
+            ordinal: 0,
             decision,
         }),
     )

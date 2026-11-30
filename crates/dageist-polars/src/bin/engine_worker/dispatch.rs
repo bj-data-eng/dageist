@@ -5,14 +5,18 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
 use std::time::{Duration, Instant};
 
-use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::wire::{
-    ControlBody, ControlTransfer, Epoch, MAX_OUTSTANDING_REQUESTS, ModelError, RequestId, StreamId,
-    TransferRole, WireControl, WireReply, WireRequest,
+    ControlBody, ControlStream, ControlTransfer, Epoch, MAX_OUTSTANDING_REQUESTS, ModelError,
+    RequestId, StreamId, TransferRole, WireControl, WireDocumentTurn, WireOperation, WireReply,
+    WireRequest,
 };
+use dageist_engine_contract::{RequestContext, TimeZonePolicy};
 
 use super::{
-    EVENT_CAPACITY, Event, Lifecycle, ResumeInput, WorkerError, next_event,
+    EVENT_CAPACITY, Event, Lifecycle, ResumeInput, WorkerError,
+    document::Conversation,
+    lookup::ActiveDocument,
+    next_event,
     operations::{self, Operation, StopSignal},
     output::{DirectCandidate, DirectChoice, ReadyReply},
     resources::Resources,
@@ -37,7 +41,7 @@ impl Pending {
         resources: &Resources,
     ) -> Result<Self, WorkerError> {
         let (id, deadline, request) = direct_request(control, received, epoch, last_id)?;
-        Self::from_request(id, deadline, request, resources)
+        Self::from_request(id, deadline, request, resources, false)
     }
 
     fn from_request(
@@ -45,8 +49,12 @@ impl Pending {
         deadline: Instant,
         request: WireRequest,
         resources: &Resources,
+        document_plans: bool,
     ) -> Result<Self, WorkerError> {
         if request.parent_document.is_some() {
+            return Err(WorkerError::Protocol("document requests are unavailable"));
+        }
+        if matches!(request.operation, WireOperation::Document(_)) && !document_plans {
             return Err(WorkerError::Protocol("document requests are unavailable"));
         }
         let operation = Operation::admit(request.operation, resources)?;
@@ -68,9 +76,6 @@ fn direct_request(
     let ControlBody::Request(request) = control.into_body() else {
         return Err(WorkerError::Protocol("expected a request"));
     };
-    if request.parent_document.is_some() {
-        return Err(WorkerError::Protocol("document requests are unavailable"));
-    }
     Ok((id, deadline(received, request.remaining_ms)?, request))
 }
 
@@ -156,6 +161,16 @@ enum Publication {
 struct RequestRecord {
     deadline: Instant,
     phase: Phase,
+    document: Option<Box<ActiveDocument>>,
+}
+
+impl RequestRecord {
+    fn cutoff(&self) -> Instant {
+        self.document
+            .as_ref()
+            .and_then(|document| document.lookup_cutoff())
+            .map_or(self.deadline, |cutoff| self.deadline.min(cutoff))
+    }
 }
 
 struct Opening {
@@ -187,6 +202,54 @@ struct ArrowOutput {
     offer_direct: bool,
 }
 
+struct DocumentTransferScope {
+    turn: WireDocumentTurn,
+    child: Option<RequestId>,
+}
+
+impl DocumentTransferScope {
+    fn address(&self) -> RequestId {
+        self.child.unwrap_or(self.turn.request)
+    }
+
+    fn role(&self) -> TransferRole {
+        match self.child {
+            Some(_) => TransferRole::ChildRequest { parent: self.turn },
+            None => TransferRole::Decide {
+                ordinal: self.turn.ordinal,
+            },
+        }
+    }
+}
+
+struct DocumentTransfer {
+    scope: DocumentTransferScope,
+    stream: StreamId,
+    received: Instant,
+    cutoff: Instant,
+    approval: Option<DocumentTransferApproval>,
+}
+
+struct DocumentTransferApproval {
+    after: Option<WriteScope>,
+    transfer: ControlTransfer,
+    send: SyncSender<ControlTransfer>,
+}
+
+impl DocumentTransfer {
+    fn approve(&mut self, receipt: Option<WriteScope>) -> Result<(), WorkerError> {
+        if Instant::now() < self.cutoff
+            && let Some(approval) = self.approval.take_if(|approval| approval.after == receipt)
+        {
+            approval
+                .send
+                .try_send(approval.transfer)
+                .map_err(|_| WorkerError::Protocol("transfer receiver closed"))?;
+        }
+        Ok(())
+    }
+}
+
 struct Connection {
     epoch: Epoch,
     last_id: u64,
@@ -195,6 +258,8 @@ struct Connection {
     writer: Option<WriteScope>,
     arrow: Option<ArrowOutput>,
     parked: Option<ParkedOpening>,
+    document_transfer: Option<DocumentTransfer>,
+    document_policy: Option<TimeZonePolicy>,
 }
 
 impl Connection {
@@ -207,6 +272,8 @@ impl Connection {
             writer: writing_welcome.then_some(WriteScope::Connection),
             arrow: None,
             parked: None,
+            document_transfer: None,
+            document_policy: None,
         }
     }
 
@@ -274,7 +341,13 @@ impl Connection {
         let Opening { id, deadline, body } = opening;
         match body {
             OpeningBody::Direct { request, resume } => {
-                let pending = Pending::from_request(id, deadline, request, &self.resources)?;
+                let pending = Pending::from_request(
+                    id,
+                    deadline,
+                    request,
+                    &self.resources,
+                    self.document_policy.is_some(),
+                )?;
                 self.open(id, deadline, Phase::Queued(pending.operation));
                 resume.resume();
             }
@@ -296,7 +369,14 @@ impl Connection {
 
     fn open(&mut self, id: RequestId, deadline: Instant, phase: Phase) {
         self.last_id = id.get();
-        let previous = self.requests.insert(id, RequestRecord { deadline, phase });
+        let previous = self.requests.insert(
+            id,
+            RequestRecord {
+                deadline,
+                phase,
+                document: None,
+            },
+        );
         debug_assert!(previous.is_none());
     }
 
@@ -306,6 +386,11 @@ impl Connection {
         received: Instant,
         resume: ResumeInput,
     ) -> Result<(), WorkerError> {
+        if matches!(control.body(), ControlBody::Decide(_)) {
+            self.decide_document(control, received)?;
+            resume.resume();
+            return Ok(());
+        }
         match control.body() {
             ControlBody::StopWorkingRows {} => self.stop_working_rows(&control)?,
             ControlBody::SettleWorkingRows {} => self.settle_working_rows(&control, received)?,
@@ -325,6 +410,17 @@ impl Connection {
             _ => {
                 let (id, deadline, request) =
                     direct_request(control, received, self.epoch, self.last_id)?;
+                if let Some(turn) = request.parent_document {
+                    self.queue_lookup(turn, id, received, deadline, request.operation)?;
+                    self.last_id = id.get();
+                    resume.resume();
+                    return Ok(());
+                }
+                if matches!(request.operation, WireOperation::Document(_))
+                    && self.document_policy.is_none()
+                {
+                    return Err(WorkerError::Protocol("document requests are unavailable"));
+                }
                 return self.open_or_park(Opening {
                     id,
                     deadline,
@@ -334,6 +430,85 @@ impl Connection {
         }
         resume.resume();
         Ok(())
+    }
+
+    fn queue_lookup(
+        &mut self,
+        turn: WireDocumentTurn,
+        id: RequestId,
+        received: Instant,
+        deadline: Instant,
+        operation: WireOperation,
+    ) -> Result<(), WorkerError> {
+        if self.document_policy.is_none() {
+            return Err(WorkerError::Protocol("document requests are unavailable"));
+        }
+        let Some(RequestRecord {
+            deadline: parent_deadline,
+            phase: Phase::Active { ready: None, .. },
+            document: Some(document),
+        }) = self.requests.get_mut(&turn.request)
+        else {
+            return Err(WorkerError::Protocol("no active document owns the lookup"));
+        };
+        document.lookup(
+            operation,
+            turn,
+            id,
+            received,
+            deadline.min(*parent_deadline),
+        )
+    }
+
+    fn decide_document(
+        &mut self,
+        control: WireControl,
+        received: Instant,
+    ) -> Result<(), WorkerError> {
+        let policy = self
+            .document_policy
+            .ok_or(WorkerError::Protocol("document requests are unavailable"))?;
+        if control.epoch() != self.epoch {
+            return Err(WorkerError::Protocol(
+                "document decision has the wrong epoch",
+            ));
+        }
+        let parent = control
+            .request_id()
+            .ok_or(WorkerError::Protocol("expected a document parent"))?;
+        let record = self
+            .requests
+            .get_mut(&parent)
+            .ok_or(WorkerError::Protocol("no document owns the decision"))?;
+        let document = record
+            .document
+            .as_mut()
+            .ok_or(WorkerError::Protocol("no document owns the decision"))?;
+        let ControlBody::Decide(continuation) = control.into_body() else {
+            return Err(WorkerError::Protocol("expected a document decision"));
+        };
+        let cutoff = record
+            .deadline
+            .min(deadline(received, continuation.remaining_ms)?);
+        document.decide(continuation, policy, received, cutoff)?;
+        record.deadline = cutoff;
+        Ok(())
+    }
+
+    fn queue_walk(
+        &mut self,
+        parent: RequestId,
+        observation: dageist_engine_contract::wire::WireWalkTurn,
+    ) -> Result<(), WorkerError> {
+        let Some(RequestRecord {
+            phase: Phase::Active { ready: None, .. },
+            document: Some(document),
+            ..
+        }) = self.requests.get_mut(&parent)
+        else {
+            return Err(WorkerError::Protocol("no active document owns the walk"));
+        };
+        document.conversation.queue(observation)
     }
 
     fn stop_working_rows(&mut self, control: &WireControl) -> Result<(), WorkerError> {
@@ -410,6 +585,35 @@ impl Connection {
                 return Err(WorkerError::Protocol("unexpected skipped stdout reply"));
             }
         }
+        if let WriteScope::Walk(turn) = scope {
+            let record = self
+                .requests
+                .get_mut(&turn.request)
+                .ok_or(WorkerError::Protocol("no document owns the walk receipt"))?;
+            let policy = self
+                .document_policy
+                .ok_or(WorkerError::Protocol("document requests are unavailable"))?;
+            let live = Instant::now() < record.cutoff();
+            record
+                .document
+                .as_mut()
+                .ok_or(WorkerError::Protocol("no document owns the walk receipt"))?
+                .acknowledged_walk(turn.ordinal, live, policy)?;
+        }
+        if let WriteScope::Lookup { turn, id } = scope {
+            let policy = self
+                .document_policy
+                .ok_or(WorkerError::Protocol("document requests are unavailable"))?;
+            let record = self
+                .requests
+                .get_mut(&turn.request)
+                .ok_or(WorkerError::Protocol("no document owns the lookup receipt"))?;
+            let document = record
+                .document
+                .as_mut()
+                .ok_or(WorkerError::Protocol("no document owns the lookup receipt"))?;
+            document.acknowledged_lookup(turn, id, policy)?;
+        }
         if let WriteScope::Request(id) = scope {
             if let Some(arrow) = self.arrow.as_ref().filter(|arrow| arrow.id == id) {
                 if !arrow.next_is_final {
@@ -432,6 +636,9 @@ impl Connection {
                 self.requests.remove(&id);
             }
         }
+        if let Some(transfer) = &mut self.document_transfer {
+            transfer.approve(Some(scope))?;
+        }
         self.writer = None;
         Ok(true)
     }
@@ -442,10 +649,37 @@ impl Connection {
         received: Instant,
         approve: SyncSender<ControlTransfer>,
     ) -> Result<(), WorkerError> {
-        let id = next_id(&control, self.epoch, self.last_id)?;
-        let ControlBody::Transfer(metadata) = control.into_body() else {
+        let ControlBody::Transfer(metadata) = control.body() else {
             return Err(WorkerError::Protocol("expected a transfer declaration"));
         };
+        let metadata = *metadata;
+        match metadata.role {
+            TransferRole::Decide { ordinal } => {
+                if control.epoch() != self.epoch {
+                    return Err(WorkerError::Protocol(
+                        "document decision has the wrong epoch",
+                    ));
+                }
+                let request = control
+                    .request_id()
+                    .ok_or(WorkerError::Protocol("expected a document parent"))?;
+                let scope = DocumentTransferScope {
+                    turn: WireDocumentTurn { request, ordinal },
+                    child: None,
+                };
+                return self.reserve_document(scope, metadata, received, approve);
+            }
+            TransferRole::ChildRequest { parent } => {
+                let child = next_id(&control, self.epoch, self.last_id)?;
+                let scope = DocumentTransferScope {
+                    turn: parent,
+                    child: Some(child),
+                };
+                return self.reserve_document(scope, metadata, received, approve);
+            }
+            _ => {}
+        }
+        let id = next_id(&control, self.epoch, self.last_id)?;
         let transfer = ControlTransfer::new(self.epoch, id, metadata, TransferRole::Request)
             .map_err(WorkerError::Transfer)?;
         let remaining_ms = metadata
@@ -462,11 +696,126 @@ impl Connection {
         })
     }
 
+    fn reserve_document(
+        &mut self,
+        scope: DocumentTransferScope,
+        metadata: ControlStream,
+        received: Instant,
+        approve: SyncSender<ControlTransfer>,
+    ) -> Result<(), WorkerError> {
+        if self.document_policy.is_none() {
+            return Err(WorkerError::Protocol("document requests are unavailable"));
+        }
+        if self.document_transfer.is_some()
+            || self.parked.is_some()
+            || self
+                .requests
+                .values()
+                .any(|record| matches!(record.phase, Phase::Receiving(_)))
+        {
+            return Err(WorkerError::Protocol(
+                "another control while a request is reserved",
+            ));
+        }
+        let turn = scope.turn;
+        let Some(RequestRecord {
+            deadline: parent_deadline,
+            phase: Phase::Active { ready: None, .. },
+            document: Some(document),
+        }) = self.requests.get_mut(&turn.request)
+        else {
+            return Err(WorkerError::Protocol(
+                "no active document owns the transfer",
+            ));
+        };
+        if scope.child.is_some() {
+            document.validate_lookup_opening(turn.ordinal, received)?;
+        } else {
+            document.validate_decision_opening(turn.ordinal, received)?;
+        }
+        let transfer = ControlTransfer::new(self.epoch, scope.address(), metadata, scope.role())
+            .map_err(WorkerError::Transfer)?;
+        let remaining_ms = metadata.remaining_ms.ok_or(WorkerError::Protocol(
+            "a document transfer needs a deadline",
+        ))?;
+        let cutoff = (*parent_deadline).min(deadline(received, remaining_ms)?);
+        if let Some(child) = scope.child {
+            self.last_id = child.get();
+        } else {
+            document.retain_input_stream(metadata.stream)?;
+            *parent_deadline = cutoff;
+        }
+        // An announcement can follow the physical write before its local
+        // receipt. Leave body reads parked until that exact receipt is handled.
+        let after = self.writer.filter(|scope| match scope {
+            WriteScope::Walk(owner) | WriteScope::Lookup { turn: owner, .. } => *owner == turn,
+            _ => false,
+        });
+        let mut reserved = DocumentTransfer {
+            scope,
+            stream: metadata.stream,
+            received,
+            cutoff,
+            approval: Some(DocumentTransferApproval {
+                after,
+                transfer,
+                send: approve,
+            }),
+        };
+        reserved.approve(None)?;
+        self.document_transfer = Some(reserved);
+        Ok(())
+    }
+
     fn completed(&mut self, control: WireControl, resume: ResumeInput) -> Result<(), WorkerError> {
-        let Some((&id, record)) = self
-            .requests
-            .iter_mut()
-            .find(|(_, record)| matches!(record.phase, Phase::Receiving(_)))
+        if let Some(transfer) = self.document_transfer.take() {
+            if transfer.approval.is_some() {
+                return Err(WorkerError::Protocol(
+                    "document transfer body was not approved",
+                ));
+            }
+            if control.epoch() != self.epoch
+                || control.request_id() != Some(transfer.scope.address())
+            {
+                return Err(WorkerError::Protocol(
+                    "reassembled document control has the wrong scope",
+                ));
+            }
+            let turn = transfer.scope.turn;
+            match (transfer.scope.child, control.body()) {
+                (Some(child), ControlBody::Request(request))
+                    if request.parent_document == Some(turn) =>
+                {
+                    let ControlBody::Request(request) = control.into_body() else {
+                        unreachable!("checked reassembled lookup");
+                    };
+                    self.queue_lookup(
+                        turn,
+                        child,
+                        transfer.received,
+                        transfer.cutoff,
+                        request.operation,
+                    )?;
+                }
+                (None, ControlBody::Decide(decision)) if decision.ordinal == turn.ordinal => {
+                    self.decide_document(control, transfer.received)?;
+                }
+                _ => {
+                    return Err(WorkerError::Protocol(
+                        "reassembled document control has the wrong scope",
+                    ));
+                }
+            }
+            resume.resume();
+            return Ok(());
+        }
+        let Some((id, opening_stream, record)) =
+            self.requests
+                .iter_mut()
+                .find_map(|(&id, record)| match record.phase {
+                    Phase::Receiving(stream) => Some((id, stream, record)),
+                    _ => None,
+                })
         else {
             return Err(WorkerError::Protocol("no transfer is reserved"));
         };
@@ -478,7 +827,16 @@ impl Connection {
         let ControlBody::Request(request) = control.into_body() else {
             return Err(WorkerError::Protocol("expected a reassembled request"));
         };
-        let pending = Pending::from_request(id, record.deadline, request, &self.resources)?;
+        let mut pending = Pending::from_request(
+            id,
+            record.deadline,
+            request,
+            &self.resources,
+            self.document_policy.is_some(),
+        )?;
+        if let Operation::DocumentPlan(plan) = &mut pending.operation {
+            plan.opening_stream = Some(opening_stream);
+        }
         record.phase = Phase::Queued(pending.operation);
         resume.resume();
         Ok(())
@@ -488,11 +846,16 @@ impl Connection {
         self.requests
             .iter()
             .filter(|(_, record)| record.phase.has_deadline())
-            .map(|(&id, record)| (id, record.deadline))
+            .map(|(&id, record)| (id, record.cutoff()))
             .chain(
                 self.parked
                     .iter()
                     .map(|parked| (parked.opening.id, parked.opening.deadline)),
+            )
+            .chain(
+                self.document_transfer
+                    .iter()
+                    .map(|transfer| (transfer.scope.turn.request, transfer.cutoff)),
             )
             .min_by_key(|(id, due)| (*due, id.get()))
     }
@@ -522,10 +885,30 @@ impl Connection {
                 WriteExpiry::Withheld => {}
             }
         }
+        if self
+            .requests
+            .get(&id)
+            .and_then(|record| record.document.as_ref())
+            .is_some_and(|document| {
+                document.conversation.expire_walk_write() == Some(WriteExpiry::Begun)
+                    || document.lookup_write_begun()
+            })
+        {
+            return Ok(DeadlineAction::Retire(None));
+        }
+        // A flushed Walk or lookup answer is an intermediate writer boundary.
+        // The parent still needs its typed terminal after the exact receipt.
         let record = self
             .requests
             .remove(&id)
             .ok_or(WorkerError::Protocol("no request has a deadline"))?;
+        if let Some(transfer) = self
+            .document_transfer
+            .take_if(|transfer| transfer.scope.turn.request == id)
+        {
+            let notice = transfer_expired(self.epoch, transfer.scope.address(), transfer.stream)?;
+            return Ok(DeadlineAction::Retire(Some(notice)));
+        }
         let notice = match record.phase {
             Phase::Receiving(stream) => transfer_expired(self.epoch, id, stream)?,
             Phase::Queued(operation) => reply(self.epoch, id, operation.expired())?,
@@ -542,14 +925,36 @@ impl Connection {
         Ok(DeadlineAction::Retire(Some(notice)))
     }
 
+    fn answered_lookup(
+        &mut self,
+        turn: WireDocumentTurn,
+        id: RequestId,
+        answer: Result<WireReply, ModelError>,
+    ) -> Result<(), WorkerError> {
+        let Some(RequestRecord {
+            phase: Phase::Active { ready: None, .. },
+            document: Some(document),
+            ..
+        }) = self.requests.get_mut(&turn.request)
+        else {
+            return Err(WorkerError::Protocol(
+                "no active document owns the lookup answer",
+            ));
+        };
+        document.answered_lookup(self.epoch, turn, id, answer.map_err(WorkerError::Model)?)
+    }
+
     fn answered(
         &mut self,
         id: RequestId,
         answer: Result<operations::Outcome, ModelError>,
+        now: Instant,
     ) -> Result<Option<WireControl>, WorkerError> {
+        let cutoff = self.requests.get(&id).map(RequestRecord::cutoff);
         let Some(RequestRecord {
-            deadline,
             phase: Phase::Active { ready, .. },
+            document,
+            ..
         }) = self.requests.get_mut(&id)
         else {
             if self
@@ -571,11 +976,19 @@ impl Connection {
         {
             return reply(self.epoch, id, retiring).map(Some);
         }
-        if Instant::now() >= *deadline {
+        if cutoff.is_some_and(|deadline| now >= deadline) {
             let DeadlineAction::Retire(notice) = self.expired(id)? else {
                 unreachable!("a native result has no flushed reply");
             };
             return Ok(notice);
+        }
+        if document
+            .as_ref()
+            .is_some_and(|document| document.conversation.has_turn())
+        {
+            return Err(WorkerError::Protocol(
+                "document answered with an active walk",
+            ));
         }
         *ready = Some(Box::new(ReadyReply::new(
             self.epoch,
@@ -628,23 +1041,62 @@ impl Connection {
             self.writer = Some(send_write(writes, WriteCommand::AdvanceArrow(id))?);
             return Ok(Publication::Started);
         }
+        if self.publish_lookup(writes)? {
+            return Ok(Publication::Started);
+        }
         let id = self
             .requests
             .iter()
-            .filter(|(_, record)| matches!(record.phase, Phase::Active { ready: Some(_), .. }))
+            .filter(|(_, record)| {
+                matches!(record.phase, Phase::Active { ready: Some(_), .. })
+                    || record
+                        .document
+                        .as_ref()
+                        .is_some_and(|document| document.conversation.queued())
+            })
             .map(|(&id, _)| id)
             .min_by_key(|id| id.get());
         let Some(id) = id else {
             return Ok(Publication::None);
         };
+        let record = self.requests.get_mut(&id).expect("selected live request");
+        if let Some(document) = record
+            .document
+            .as_mut()
+            .filter(|document| document.conversation.queued())
+        {
+            let command = document
+                .conversation
+                .publish(self.epoch, id, record.deadline)?;
+            self.writer = Some(send_write(writes, command)?);
+            return Ok(Publication::Started);
+        }
         let claim = FirstWriteClaim::new(self.requests[&id].deadline);
         self.publish_reply(id, claim, None, writes)
+    }
+
+    fn publish_lookup(&mut self, writes: &SyncSender<WriteCommand>) -> Result<bool, WorkerError> {
+        let direct_only = self.arrow.is_some();
+        for document in self
+            .requests
+            .values_mut()
+            .filter_map(|record| record.document.as_mut())
+        {
+            if let Some(command) = document.publish_lookup(direct_only)? {
+                self.writer = Some(send_write(writes, command)?);
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     fn publish_direct(
         &mut self,
         writes: &SyncSender<WriteCommand>,
     ) -> Result<Publication, WorkerError> {
+        if self.publish_lookup(writes)? {
+            return Ok(Publication::Started);
+        }
         let mut ready_ids: Vec<_> = self
             .requests
             .iter()
@@ -721,6 +1173,7 @@ impl Connection {
             id,
             RequestRecord {
                 deadline: record.deadline,
+                document: None,
                 phase: Phase::Writing {
                     deadline: Some(WritingDeadline { claim, expired }),
                     settlement,
@@ -771,6 +1224,7 @@ impl Connection {
         let RequestRecord {
             deadline,
             phase: Phase::Queued(operation),
+            ..
         } = self.requests.remove(&id).expect("the queued request")
         else {
             unreachable!("selected queued input");
@@ -809,8 +1263,10 @@ pub(super) fn serve(
     lifecycle: &Arc<Lifecycle>,
     writes: &SyncSender<WriteCommand>,
     writing_welcome: bool,
+    document_policy: Option<TimeZonePolicy>,
 ) -> Result<(), WorkerError> {
     let mut connection = Connection::new(epoch, writing_welcome);
+    connection.document_policy = document_policy;
     let mut inbox = EventInbox::new(events);
     loop {
         let due = connection.due();
@@ -848,11 +1304,22 @@ pub(super) fn serve(
         if let Some(Pending {
             id,
             deadline,
-            operation,
+            mut operation,
         }) = connection.ready()
         {
             let expired = operation.expired();
             let stop = operation.stop().cloned();
+            let (document, decisions) = if let Operation::DocumentPlan(plan) = &mut operation {
+                let (decisions, receiver) = std::sync::mpsc::sync_channel(1);
+                let mut document =
+                    ActiveDocument::new(Conversation::new(decisions), plan.take_named_frames());
+                if let Some(stream) = plan.opening_stream.take() {
+                    document.retain_input_stream(stream)?;
+                }
+                (Some(Box::new(document)), Some(receiver))
+            } else {
+                (None, None)
+            };
             let ready = if operation.is_empty_batch() {
                 Some(Box::new(ReadyReply::new(
                     epoch,
@@ -867,6 +1334,7 @@ pub(super) fn serve(
                     permit,
                     operation,
                     context: RequestContext::new(Some(deadline)),
+                    decisions,
                 })?;
                 None
             };
@@ -875,9 +1343,14 @@ pub(super) fn serve(
                 stop,
                 ready,
             };
-            connection
-                .requests
-                .insert(id, RequestRecord { deadline, phase });
+            connection.requests.insert(
+                id,
+                RequestRecord {
+                    deadline,
+                    phase,
+                    document,
+                },
+            );
             continue;
         }
 
@@ -901,7 +1374,7 @@ pub(super) fn serve(
                 matches!(
                     record.phase,
                     Phase::Writing { .. } | Phase::AwaitingSettlement(_)
-                )
+                ) || record.document.is_some()
             })
         {
             // Re-run expiry arbitration with the received event still in hand.
@@ -918,8 +1391,15 @@ pub(super) fn serve(
                 connection.reserve(control, received, approve)?;
             }
             Event::Reassembled(control, resume) => connection.completed(control, resume)?,
+            Event::WalkReady {
+                parent,
+                observation,
+            } => connection.queue_walk(parent, observation)?,
+            Event::LookupAnswered { scope, id, answer } => {
+                connection.answered_lookup(scope, id, answer)?;
+            }
             Event::Answered { id, answer } => {
-                if let Some(notice) = connection.answered(id, answer)? {
+                if let Some(notice) = connection.answered(id, answer, Instant::now())? {
                     return retire(
                         &mut inbox,
                         writes,
@@ -938,10 +1418,14 @@ pub(super) fn serve(
                         .writer
                         .ok_or(WorkerError::Protocol("unexpected stdout acknowledgement"))?;
                     check_receipt_scope(expected, scope)?;
-                    let WriteScope::Request(id) = scope else {
-                        return Err(WorkerError::Protocol(
-                            "a connection reply cannot expire before writing",
-                        ));
+                    let id = match scope {
+                        WriteScope::Request(id) => id,
+                        WriteScope::Walk(turn) | WriteScope::Lookup { turn, .. } => turn.request,
+                        WriteScope::Connection => {
+                            return Err(WorkerError::Protocol(
+                                "a connection reply cannot expire before writing",
+                            ));
+                        }
                     };
                     if connection.retire_expired(id, &mut inbox, writes, true)? {
                         return Ok(());
@@ -1138,6 +1622,343 @@ mod tests {
     use super::*;
 
     #[test]
+    fn successive_decide_transfers_reject_a_reused_stream_before_approval() {
+        use super::super::document::{GateCommand, NamedFrames};
+        use dageist_engine_contract::wire::{
+            ChunkAddress, WireCall, WireChunk, WireContinuation, WireDecision, WireResult,
+            WireSchema, WireStepId, WireWalkTurn,
+        };
+        use dageist_engine_contract::{Call, Schema, StepId};
+        use std::sync::mpsc;
+
+        let epoch = Epoch::new(1).unwrap();
+        let parent = RequestId::new(2).unwrap();
+        let due = Instant::now() + Duration::from_secs(15);
+        let mut connection = Connection::new(epoch, false);
+        connection.document_policy = Some(TimeZonePolicy::Validate);
+        let (decisions, native) = mpsc::sync_channel(1);
+        connection.open(
+            parent,
+            due,
+            Phase::Active {
+                expired: WireReply::Document(WireResult::Value(None)),
+                stop: None,
+                ready: None,
+            },
+        );
+        connection.requests.get_mut(&parent).unwrap().document = Some(Box::new(
+            ActiveDocument::new(Conversation::new(decisions), NamedFrames::default()),
+        ));
+        let (writes, writer) = mpsc::sync_channel(1);
+        let step = StepId::new("step").unwrap();
+        let begin_turn = |connection: &mut Connection, ordinal| {
+            connection
+                .queue_walk(
+                    parent,
+                    WireWalkTurn {
+                        index: ordinal,
+                        id: WireStepId::from_model(&step),
+                        ordinal,
+                        schema: WireSchema::from_model(&Schema::default()).unwrap(),
+                    },
+                )
+                .unwrap();
+            assert!(matches!(
+                connection.publish_ready(&writes).unwrap(),
+                Publication::Started
+            ));
+            let command = writer.try_recv().unwrap();
+            let scope = WriteScope::Walk(WireDocumentTurn {
+                request: parent,
+                ordinal,
+            });
+            assert_eq!(command.scope(), scope);
+            let written = command.write(&mut Vec::new(), &Lifecycle::default());
+            assert!(matches!(written, Ok(WriteStatus::Flushed)));
+            (scope, written)
+        };
+
+        let allow = WireDecision::Allow {
+            index: 0,
+            id: WireStepId::from_model(&step),
+            ordinal: 0,
+            call: WireCall::from_model(&Call::from_parts("LazyFrame.head", Vec::new())).unwrap(),
+            links: Vec::new(),
+            unjudged: false,
+        };
+        let decision = |ordinal, decision| {
+            WireControl::new(
+                epoch,
+                Some(parent),
+                ControlBody::Decide(WireContinuation {
+                    ordinal,
+                    remaining_ms: 15_000,
+                    decision,
+                }),
+            )
+            .unwrap()
+        };
+        let declare = |ordinal, stream, payload_len| {
+            let stream = StreamId::new(stream).unwrap();
+            let metadata = ControlStream {
+                stream,
+                role: TransferRole::Decide { ordinal },
+                length: u64::try_from(payload_len).unwrap(),
+                remaining_ms: Some(15_000),
+            };
+            let announcement =
+                WireControl::new(epoch, Some(parent), ControlBody::Transfer(metadata)).unwrap();
+            (stream, announcement)
+        };
+        let complete = |connection: &mut Connection,
+                        mut transfer: ControlTransfer,
+                        stream,
+                        frame: &dageist_engine_contract::wire::WireFrame| {
+            let chunk =
+                WireChunk::encode(ChunkAddress::new(epoch, parent, stream, 0), frame.payload())
+                    .unwrap();
+            let assembled = transfer.push(&chunk).unwrap().unwrap();
+            let (resume, ready) = ResumeInput::pause();
+            connection.completed(assembled, resume).unwrap();
+            assert_eq!(ready.try_recv(), Ok(()));
+        };
+
+        let (first_receipt, written) = begin_turn(&mut connection, 0);
+        let first = decision(0, allow).encode().unwrap();
+        let (stream, declaration) = declare(0, 44, first.payload().len());
+        let (approve, reader) = mpsc::sync_channel(1);
+        let announced = Instant::now();
+        connection.reserve(declaration, announced, approve).unwrap();
+        let reserved = connection.document_transfer.as_ref().unwrap();
+        assert_eq!(
+            (reserved.stream, reserved.received, reserved.cutoff),
+            (stream, announced, due)
+        );
+        assert!(matches!(reader.try_recv(), Err(mpsc::TryRecvError::Empty)));
+        assert!(
+            connection
+                .acknowledge(
+                    WriteScope::Walk(WireDocumentTurn {
+                        request: parent,
+                        ordinal: 1
+                    }),
+                    Ok(WriteStatus::Flushed),
+                )
+                .is_err()
+        );
+        assert!(matches!(reader.try_recv(), Err(mpsc::TryRecvError::Empty)));
+        assert!(connection.acknowledge(first_receipt, written).unwrap());
+        complete(&mut connection, reader.try_recv().unwrap(), stream, &first);
+        assert!(matches!(native.try_recv(), Ok(GateCommand::Decide(_))));
+
+        let (second_receipt, written) = begin_turn(&mut connection, 1);
+        assert!(connection.acknowledge(second_receipt, written).unwrap());
+        let next = decision(1, WireDecision::Stop {}).encode().unwrap();
+        let (_, repeated) = declare(1, 44, next.payload().len());
+        let (approve, reader) = mpsc::sync_channel(1);
+        assert!(matches!(
+            connection.reserve(repeated, Instant::now(), approve),
+            Err(WorkerError::Protocol("document decision stream was reused"))
+        ));
+        assert!(matches!(
+            reader.try_recv(),
+            Err(mpsc::TryRecvError::Disconnected)
+        ));
+        assert!(matches!(native.try_recv(), Err(mpsc::TryRecvError::Empty)));
+
+        let (lower, declaration) = declare(1, 17, next.payload().len());
+        let (approve, reader) = mpsc::sync_channel(1);
+        connection
+            .reserve(declaration, Instant::now(), approve)
+            .unwrap();
+        complete(&mut connection, reader.try_recv().unwrap(), lower, &next);
+        assert!(matches!(native.try_recv(), Ok(GateCommand::Decide(_))));
+        assert_eq!(connection.last_id, parent.get());
+    }
+
+    #[test]
+    fn a_native_answer_at_cutoff_waits_for_the_flushed_walk_receipt() {
+        use std::sync::mpsc;
+
+        use dageist_engine_contract::polars::QueryError;
+        use dageist_engine_contract::wire::{
+            WireEngineError, WireResult, WireSchema, WireStepId, WireWalkTurn,
+        };
+        use dageist_engine_contract::{EngineError, Schema, StepId};
+
+        let epoch = Epoch::new(1).unwrap();
+        let parent = RequestId::new(2).unwrap();
+        let turn = WireDocumentTurn {
+            request: parent,
+            ordinal: 0,
+        };
+        let due = Instant::now() + Duration::from_secs(5);
+        let mut connection = Connection::new(epoch, false);
+        connection.document_policy = Some(TimeZonePolicy::Validate);
+        let (decisions, _native) = mpsc::sync_channel(1);
+        let mut document = Conversation::new(decisions);
+        document
+            .queue(WireWalkTurn {
+                index: 0,
+                id: WireStepId::from_model(&StepId::new("first").unwrap()),
+                ordinal: 0,
+                schema: WireSchema::from_model(&Schema::default()).unwrap(),
+            })
+            .unwrap();
+        connection.open(
+            parent,
+            due,
+            Phase::Active {
+                expired: WireReply::Document(WireResult::Engine(WireEngineError::from_model(
+                    &EngineError::deadline_exceeded("engine request"),
+                ))),
+                stop: None,
+                ready: None,
+            },
+        );
+        connection.requests.get_mut(&parent).unwrap().document = Some(Box::new(
+            ActiveDocument::new(document, super::super::document::NamedFrames::default()),
+        ));
+        let (writes, writer) = mpsc::sync_channel(1);
+        assert!(matches!(
+            connection.publish_ready(&writes).unwrap(),
+            Publication::Started
+        ));
+        assert_eq!(connection.due(), Some((parent, due)));
+        let mut frames = Vec::new();
+        let command = writer.recv().unwrap();
+        assert_eq!(command.scope(), WriteScope::Walk(turn));
+        assert_eq!(
+            command.write(&mut frames, &Lifecycle::default()).unwrap(),
+            WriteStatus::Flushed,
+        );
+        // The native Plan may time out while the completed Walk's receipt
+        // is still in transit. The parent cutoff must remain armed.
+        assert_eq!(connection.due(), Some((parent, due)));
+        let wrong = WireDocumentTurn { ordinal: 1, ..turn };
+        assert!(
+            connection
+                .acknowledge(WriteScope::Walk(wrong), Ok(WriteStatus::Flushed))
+                .is_err()
+        );
+        assert_eq!(connection.writer, Some(WriteScope::Walk(turn)));
+        let answer = operations::Outcome::Document(Err(QueryError::Engine(
+            EngineError::deadline_exceeded("document walk"),
+        )));
+        let notice = connection
+            .answered(parent, Ok(answer), due)
+            .unwrap()
+            .unwrap();
+        assert!(connection.due().is_none());
+        assert_eq!(connection.writer, Some(WriteScope::Walk(turn)));
+        assert!(writer.try_recv().is_err());
+
+        let (events, inbound) = mpsc::sync_channel(2);
+        for scope in [WriteScope::Walk(turn), WriteScope::Request(parent)] {
+            events
+                .send(Event::Written {
+                    scope,
+                    written: Ok(WriteStatus::Flushed),
+                })
+                .unwrap();
+        }
+        retire(
+            &mut EventInbox::new(&inbound),
+            &writes,
+            connection.writer,
+            None,
+            notice,
+        )
+        .unwrap();
+        let WriteCommand::Control(terminal, None) = writer.try_recv().unwrap() else {
+            panic!("expected the typed Plan retirement control after the Walk receipt");
+        };
+        assert_eq!(terminal.epoch(), epoch);
+        assert_eq!(terminal.request_id(), Some(parent));
+        let ControlBody::Reply(WireReply::Document(WireResult::Engine(error))) =
+            terminal.into_body()
+        else {
+            panic!("expected the original Plan deadline");
+        };
+        let error = error.into_model();
+        assert!(error.is_deadline_exceeded());
+        assert_eq!(error.to_string(), "engine request: deadline exceeded");
+    }
+
+    #[test]
+    fn a_queued_walk_follows_the_final_arrow_acknowledgement() {
+        use dageist_engine_contract::wire::{WireSchema, WireStepId, WireWalkTurn};
+        use dageist_engine_contract::{Schema, StepId};
+
+        let epoch = Epoch::new(1).unwrap();
+        let arrow = RequestId::new(2).unwrap();
+        let plan = RequestId::new(3).unwrap();
+        let mut connection = Connection::new(epoch, false);
+        connection.document_policy = Some(TimeZonePolicy::Validate);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        connection.open(
+            arrow,
+            deadline,
+            Phase::Writing {
+                deadline: None,
+                settlement: None,
+            },
+        );
+        connection.arrow = Some(ArrowOutput {
+            id: arrow,
+            next_is_final: true,
+            offer_direct: true,
+        });
+        let (decisions, _native) = std::sync::mpsc::sync_channel(1);
+        let mut document = Conversation::new(decisions);
+        document
+            .queue(WireWalkTurn {
+                index: 0,
+                id: WireStepId::from_model(&StepId::new("first").unwrap()),
+                ordinal: 0,
+                schema: WireSchema::from_model(&Schema::try_from_fields(Vec::new()).unwrap())
+                    .unwrap(),
+            })
+            .unwrap();
+        connection.open(
+            plan,
+            deadline,
+            Phase::Active {
+                expired: WireReply::Document(dageist_engine_contract::wire::WireResult::Value(
+                    None,
+                )),
+                stop: None,
+                ready: None,
+            },
+        );
+        connection.requests.get_mut(&plan).unwrap().document = Some(Box::new(ActiveDocument::new(
+            document,
+            super::super::document::NamedFrames::default(),
+        )));
+        let (sender, writer) = std::sync::mpsc::sync_channel(1);
+        assert!(matches!(
+            connection.publish_ready(&sender).unwrap(),
+            Publication::Started
+        ));
+        assert!(matches!(writer.try_recv(), Ok(WriteCommand::AdvanceArrow(id)) if id == arrow));
+        assert!(matches!(
+            connection.publish_ready(&sender).unwrap(),
+            Publication::None
+        ));
+        connection
+            .acknowledge(WriteScope::Request(arrow), Ok(WriteStatus::Flushed))
+            .unwrap();
+        assert!(matches!(
+            connection.publish_ready(&sender).unwrap(),
+            Publication::Started
+        ));
+        assert!(
+            matches!(writer.try_recv(), Ok(WriteCommand::Walk { scope, .. }) if scope.request == plan && scope.ordinal == 0)
+        );
+        assert_eq!(connection.requests[&plan].deadline, deadline);
+    }
+
+    #[test]
     fn a_zero_budget_reserves_the_id_without_granting_chunk_retention() {
         use dageist_engine_contract::wire::{ControlStream, FrameKind};
         use std::sync::mpsc::{self, TryRecvError};
@@ -1152,6 +1973,7 @@ mod tests {
                 stream,
                 length: u64::try_from(FrameKind::Control.payload_limit()).unwrap() + 1,
                 remaining_ms: Some(0),
+                role: TransferRole::Request,
             }),
         )
         .expect("a correlated declaration");
@@ -1337,6 +2159,7 @@ mod tests {
                     lifecycle,
                     &writes,
                     false,
+                    None,
                 )
             });
             let request = WireControl::new(

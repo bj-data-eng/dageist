@@ -65,6 +65,8 @@ pub enum WorkerFailure {
     TimeZonePolicy,
     /// The worker did not advertise the questions capability.
     QuestionsUnavailable,
+    /// The worker did not advertise the document capability.
+    DocumentsUnavailable,
     /// The worker did not advertise the lazy frame capability.
     FramesUnavailable,
     /// The worker did not advertise the table-read capability.
@@ -175,6 +177,7 @@ impl Display for WorkerFailure {
             Self::QuestionsUnavailable => {
                 formatter.write_str("worker cannot answer engine questions")
             }
+            Self::DocumentsUnavailable => formatter.write_str("worker cannot execute documents"),
             Self::FramesUnavailable => formatter.write_str("worker cannot serve lazy frames"),
             Self::TablesUnavailable => formatter.write_str("worker cannot serve table reads"),
             Self::ReleaseDeadline => {

@@ -186,6 +186,11 @@ pub(super) enum WriteStatus {
 pub(super) enum WriteScope {
     Connection,
     Request(RequestId),
+    Walk(dageist_engine_contract::wire::WireDocumentTurn),
+    Lookup {
+        turn: dageist_engine_contract::wire::WireDocumentTurn,
+        id: RequestId,
+    },
 }
 
 pub(super) enum WriteCommand {
@@ -194,9 +199,30 @@ pub(super) enum WriteCommand {
         frame: WireFrame,
         first_write: Option<FirstWriteClaim>,
     },
+    Walk {
+        scope: dageist_engine_contract::wire::WireDocumentTurn,
+        control: WireControl,
+        claim: FirstWriteClaim,
+    },
+    Lookup {
+        turn: dageist_engine_contract::wire::WireDocumentTurn,
+        id: RequestId,
+        output: LookupOutput,
+        claim: FirstWriteClaim,
+    },
+    Packet {
+        id: RequestId,
+        packet: ControlPacket,
+        first_write: Option<FirstWriteClaim>,
+    },
     Control(WireControl, Option<FirstWriteClaim>),
     Block(BlockPacket, Option<FirstWriteClaim>),
     AdvanceArrow(RequestId),
+}
+
+pub(super) enum LookupOutput {
+    Direct(WireFrame),
+    Control(WireControl),
 }
 
 impl WriteCommand {
@@ -206,7 +232,10 @@ impl WriteCommand {
         lifecycle: &Lifecycle,
     ) -> Result<WriteStatus, WorkerError> {
         let first_write = match &self {
-            Self::Direct { first_write, .. } | Self::Control(_, first_write) => first_write.clone(),
+            Self::Direct { first_write, .. }
+            | Self::Packet { first_write, .. }
+            | Self::Control(_, first_write) => first_write.clone(),
+            Self::Walk { claim, .. } | Self::Lookup { claim, .. } => Some(claim.clone()),
             Self::Block(..) | Self::AdvanceArrow(_) => {
                 return Err(WorkerError::Protocol(
                     "Arrow output needs its writer cursor",
@@ -220,13 +249,37 @@ impl WriteCommand {
             return Ok(WriteStatus::ExpiredBeforeStart);
         }
         match self {
-            Self::Direct { frame, .. } => {
-                write_direct(writer, &frame, lifecycle, first_write.as_ref())
+            Self::Direct { frame, .. }
+            | Self::Lookup {
+                output: LookupOutput::Direct(frame),
+                ..
+            } => write_direct(writer, &frame, lifecycle, first_write.as_ref()),
+            Self::Lookup {
+                turn,
+                id,
+                output: LookupOutput::Control(control),
+                ..
+            } => {
+                let stream = StreamId::new(id.get()).expect("a nonzero child stream");
+                let packet = ControlPacket::encode_child_reply(&control, stream, turn)
+                    .map_err(WorkerError::Transfer)?;
+                drop(control);
+                write_packet(writer, packet, lifecycle, first_write.as_ref(), true)
+            }
+            Self::Packet { packet, .. } => {
+                write_packet(writer, packet, lifecycle, first_write.as_ref(), false)
             }
             Self::Control(control, _) => {
                 let packet = encode_control(&control)?;
                 drop(control);
-                write_packet(writer, packet, lifecycle, first_write.as_ref())
+                write_packet(writer, packet, lifecycle, first_write.as_ref(), false)
+            }
+            Self::Walk { scope, control, .. } => {
+                let stream = walk_stream(scope)?;
+                let packet =
+                    ControlPacket::encode(&control, stream).map_err(WorkerError::Transfer)?;
+                drop(control);
+                write_packet(writer, packet, lifecycle, first_write.as_ref(), true)
             }
             Self::Block(..) | Self::AdvanceArrow(_) => unreachable!("handled before control write"),
         }
@@ -234,7 +287,12 @@ impl WriteCommand {
 
     pub(super) fn scope(&self) -> WriteScope {
         match self {
-            Self::Direct { id, .. } => WriteScope::Request(*id),
+            Self::Direct { id, .. } | Self::Packet { id, .. } => WriteScope::Request(*id),
+            Self::Walk { scope, .. } => WriteScope::Walk(*scope),
+            Self::Lookup { turn, id, .. } => WriteScope::Lookup {
+                turn: *turn,
+                id: *id,
+            },
             Self::Control(control, _) => control
                 .request_id()
                 .map_or(WriteScope::Connection, WriteScope::Request),
@@ -396,7 +454,13 @@ impl Writer {
                 Some(cursor) if cursor.address.request() == id => cursor.advance(writer, lifecycle),
                 _ => Err(WorkerError::Protocol("Arrow advance has the wrong scope")),
             },
-            WriteCommand::Control(..) if self.arrow.is_some() => Err(WorkerError::Protocol(
+            WriteCommand::Control(..)
+            | WriteCommand::Walk { .. }
+            | WriteCommand::Packet { .. }
+            | WriteCommand::Lookup {
+                output: LookupOutput::Control(_),
+                ..
+            } if self.arrow.is_some() => Err(WorkerError::Protocol(
                 "cannot open a control packet while Arrow is active",
             )),
             command => command.write(writer, lifecycle).map(ArrowProgress::Written),
@@ -451,13 +515,31 @@ pub(super) fn write_control(
     control: &WireControl,
     lifecycle: &Lifecycle,
 ) -> Result<bool, WorkerError> {
-    Ok(write_packet(writer, encode_control(control)?, lifecycle, None)? == WriteStatus::Flushed)
+    Ok(
+        write_packet(writer, encode_control(control)?, lifecycle, None, false)?
+            == WriteStatus::Flushed,
+    )
 }
 
 fn encode_control(control: &WireControl) -> Result<ControlPacket, WorkerError> {
     let stream =
         StreamId::new(control.request_id().map_or(1, RequestId::get)).expect("a nonzero stream ID");
     ControlPacket::encode(control, stream).map_err(WorkerError::Transfer)
+}
+
+fn walk_stream(
+    scope: dageist_engine_contract::wire::WireDocumentTurn,
+) -> Result<StreamId, WorkerError> {
+    // The ordinary terminal uses the parent request ID as its stream. Skip
+    // that identity while mapping each successive Walk ordinal.
+    scope
+        .ordinal
+        .checked_add(1)
+        .and_then(|at| at.checked_add(u64::from(at >= scope.request.get())))
+        .and_then(StreamId::new)
+        .ok_or(WorkerError::Protocol(
+            "document walk stream identity exhausted",
+        ))
 }
 
 fn write_direct(
@@ -482,14 +564,19 @@ fn write_packet(
     mut packet: ControlPacket,
     lifecycle: &Lifecycle,
     first_write: Option<&FirstWriteClaim>,
+    check_stream_cutoff: bool,
 ) -> Result<WriteStatus, WorkerError> {
     let Some(_writing) = lifecycle.start_write() else {
         return Ok(WriteStatus::InputClosed);
     };
     let mut waiting = first_write;
     while let Some(frame) = packet.next_frame().map_err(WorkerError::Transfer)? {
-        if waiting.take().is_some_and(|claim| !claim.try_begin()) {
-            return Ok(WriteStatus::ExpiredBeforeStart);
+        if let Some(claim) = waiting.take() {
+            if !claim.try_begin() {
+                return Ok(WriteStatus::ExpiredBeforeStart);
+            }
+        } else if check_stream_cutoff && first_write.is_some_and(FirstWriteClaim::expired) {
+            return Ok(WriteStatus::ExpiredAfterStart);
         }
         write_frame(writer, &frame)?;
     }

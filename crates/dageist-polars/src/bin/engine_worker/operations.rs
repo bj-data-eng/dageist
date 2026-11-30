@@ -17,7 +17,8 @@ use dageist_engine_contract::wire::{
 };
 use dageist_engine_contract::{
     Block, ConnectedColumn, Engine, EngineError, FileFormat, Frame, InputError, Inputs,
-    OperationResult, ParquetTable, RequestContext, SampleSpec, Table, TimeZonePolicy, WorkingRows,
+    OperationResult, ParquetTable, RequestContext, SampleSpec, Schema, Table, TimeZonePolicy,
+    WorkingRows,
 };
 use dageist_polars::{InProcessEngine, PolarsSession};
 
@@ -35,6 +36,7 @@ pub(super) const MAX_QUESTIONS: usize = 256;
 pub(super) type WorkingRowsObserver = fn(RequestId, &RequestContext);
 
 pub(super) enum Operation {
+    DocumentPlan(Box<super::document::Plan>),
     AskBatch(Vec<WireQuery>),
     Scan {
         path: PathBuf,
@@ -78,6 +80,30 @@ pub(super) enum Operation {
     },
 }
 
+pub(super) enum PlanLookup {
+    Schema(Frame),
+    AskBatch(Vec<WireQuery>),
+}
+
+impl PlanLookup {
+    pub(super) fn answer(
+        self,
+        engine: &InProcessEngine,
+        context: &RequestContext,
+        policy: TimeZonePolicy,
+    ) -> Result<WireReply, ModelError> {
+        match self {
+            Self::Schema(frame) => schema_reply(engine.schema(context, &frame)),
+            Self::AskBatch(queries) => {
+                if context.check().is_err() {
+                    return Ok(WireReply::AskBatch(questions::deadline_answers(&queries)));
+                }
+                question_reply(queries, engine, context, policy)
+            }
+        }
+    }
+}
+
 #[derive(Clone, Default)]
 pub(super) struct StopSignal(Arc<AtomicBool>);
 
@@ -94,6 +120,9 @@ impl StopSignal {
 impl Operation {
     pub(super) fn admit(operation: WireOperation, frames: &Resources) -> Result<Self, WorkerError> {
         match operation {
+            WireOperation::Document(request) => Ok(Self::DocumentPlan(Box::new(
+                super::document::Plan::admit(request, frames)?,
+            ))),
             WireOperation::AskBatch(questions) => {
                 if questions.len() > MAX_QUESTIONS {
                     return Err(WorkerError::Protocol("AskBatch has too many questions"));
@@ -158,9 +187,6 @@ impl Operation {
                 length: block_index("block length", length)?,
                 columns,
             }),
-            _ => Err(WorkerError::Protocol(
-                "the worker does not support this operation",
-            )),
         }
     }
 
@@ -176,6 +202,9 @@ impl Operation {
     }
 
     fn requires_native(&self) -> bool {
+        if let Self::DocumentPlan(document) = self {
+            return document.requires_native();
+        }
         matches!(
             self,
             Self::AskBatch(_)
@@ -197,6 +226,7 @@ impl Operation {
 
     pub(super) fn expired(&self) -> WireReply {
         match self {
+            Self::DocumentPlan(_) => WireReply::Document(WireResult::Engine(deadline_error())),
             Self::AskBatch(queries) => WireReply::AskBatch(questions::deadline_answers(queries)),
             Self::Scan { .. } => WireReply::Scan(WireResult::Engine(deadline_error())),
             Self::Schema(_) => WireReply::Schema(WireResult::Engine(deadline_error())),
@@ -236,21 +266,18 @@ impl Operation {
         #[cfg(test)] checkpoint: Option<(RequestId, WorkingRowsObserver)>,
     ) -> Result<Outcome, ModelError> {
         let reply = match self {
-            Self::AskBatch(queries) => WireReply::AskBatch(
-                queries
-                    .into_iter()
-                    .map(|query| query.execute(engine, context, policy))
-                    .collect::<Result<_, _>>()?,
-            ),
+            Self::DocumentPlan(plan) => {
+                return Ok(Outcome::Document(plan.execute(engine, context, policy)));
+            }
+            Self::AskBatch(queries) => question_reply(queries, engine, context, policy)?,
             Self::Scan { path, format } => {
                 return Ok(Outcome::Scanned(engine.scan(context, &path, format)));
             }
-            Self::Schema(frame) => WireReply::Schema(wire_result(
+            Self::Schema(frame) => schema_reply(
                 frame
                     .map_err(QueryError::Rejected)
                     .and_then(|frame| engine.schema(context, &frame)),
-                |schema| WireSchema::from_model(&schema),
-            )?),
+            )?,
             Self::Columns(frame) => WireReply::Columns(wire_result(
                 frame
                     .map_err(QueryError::Rejected)
@@ -377,6 +404,7 @@ fn block_index(field: &'static str, index: u64) -> Result<usize, WorkerError> {
 
 pub(super) fn parked_deadline(operation: &WireOperation) -> Result<WireReply, WorkerError> {
     Ok(match operation {
+        WireOperation::Document(_) => WireReply::Document(WireResult::Engine(deadline_error())),
         WireOperation::AskBatch(queries) => {
             if queries.len() > MAX_QUESTIONS {
                 return Err(WorkerError::Protocol("AskBatch has too many questions"));
@@ -412,11 +440,6 @@ pub(super) fn parked_deadline(operation: &WireOperation) -> Result<WireReply, Wo
             WireReply::TableMetadata(WireResult::Engine(deadline_error()))
         }
         WireOperation::Block { .. } => WireReply::Block(WireResult::Engine(deadline_error())),
-        _ => {
-            return Err(WorkerError::Protocol(
-                "the worker does not support this operation",
-            ));
-        }
     })
 }
 
@@ -428,10 +451,12 @@ pub(super) struct Job {
     pub(super) permit: NativePermit,
     pub(super) operation: Operation,
     pub(super) context: RequestContext,
+    pub(super) decisions: Option<mpsc::Receiver<super::document::GateCommand>>,
 }
 
 pub(super) enum Outcome {
     Reply(WireReply),
+    Document(OperationResult<Option<dageist_engine_contract::DocumentExecution>>),
     Scanned(OperationResult<Frame>),
     Materialized(OperationResult<Option<WorkingRows>>),
     Connected(InputResult<ConnectedColumn>),
@@ -455,6 +480,23 @@ impl Outcome {
 }
 
 type InputResult<T> = Result<T, QueryError<InputError>>;
+
+fn schema_reply(result: OperationResult<Schema>) -> Result<WireReply, ModelError> {
+    wire_result(result, |schema| WireSchema::from_model(&schema)).map(WireReply::Schema)
+}
+
+fn question_reply(
+    queries: Vec<WireQuery>,
+    engine: &InProcessEngine,
+    context: &RequestContext,
+    policy: TimeZonePolicy,
+) -> Result<WireReply, ModelError> {
+    queries
+        .into_iter()
+        .map(|query| query.execute(engine, context, policy))
+        .collect::<Result<_, _>>()
+        .map(WireReply::AskBatch)
+}
 
 fn wire_result<T, W, E>(
     result: OperationResult<T>,
@@ -530,6 +572,8 @@ struct NativeLane {
 }
 
 pub(super) struct NativePool {
+    #[cfg(test)]
+    document_policy: Option<TimeZonePolicy>,
     runner: Arc<NativeRunner>,
     events: SyncSender<Event>,
     lanes: [Option<NativeLane>; MAX_OUTSTANDING_REQUESTS],
@@ -542,6 +586,8 @@ pub(super) struct NativePool {
 impl NativePool {
     pub(super) fn new(events: SyncSender<Event>, policy: TimeZonePolicy) -> Self {
         Self {
+            #[cfg(test)]
+            document_policy: None,
             runner: Arc::new(NativeRunner::new(policy)),
             events,
             lanes: std::array::from_fn(|_| None),
@@ -562,7 +608,26 @@ impl NativePool {
         self.working_rows_checkpoint = Some(observer);
     }
 
-    pub(super) fn launch(&mut self, job: Job) -> Result<(), WorkerError> {
+    #[cfg(test)]
+    pub(super) fn enable_document_plans(&mut self) {
+        self.document_policy = Some(self.runner.policy);
+    }
+
+    #[cfg(test)]
+    pub(super) fn document_policy(&self) -> Option<TimeZonePolicy> {
+        self.document_policy
+    }
+
+    pub(super) fn launch(&mut self, mut job: Job) -> Result<(), WorkerError> {
+        if let Operation::DocumentPlan(plan) = &mut job.operation {
+            plan.connect(
+                job.permit.request_id(),
+                self.events.clone(),
+                job.decisions
+                    .take()
+                    .expect("a Plan job owns its decision port"),
+            );
+        }
         let slot = job.permit.slot();
         let lane = &mut self.lanes[slot];
         if lane.is_none() {

@@ -4,13 +4,14 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{
-    Epoch, HandleKind, ModelError, NativePath, WireEngineError, WireHandle, WireInputDescription,
-    WireInputError, WireOperation, WirePreview, WireReply, WireResult, WireScalar, WireSchema,
-    WireTableMetadata, WireTableRef,
+    Epoch, HandleKind, ModelError, NativePath, WireDocumentExecution, WireEngineError, WireHandle,
+    WireInputDescription, WireInputError, WireNativeStep, WireOperation, WirePreview, WireReply,
+    WireResult, WireScalar, WireSchema, WireTableMetadata, WireTableRef,
 };
 use dageist_engine_contract::{
-    ColumnDescription, ConnectedColumn, EngineError, FileFormat, Frame, HandleError, HandleOwner,
-    OperationResult, ParquetTable, Preview, RequestContext, Schema, Table, TableRef, WorkingRows,
+    ColumnDescription, ConnectedColumn, DocumentExecution, EngineError, FileFormat, Frame,
+    HandleError, HandleOwner, OperationResult, ParquetTable, Preview, RequestContext, Schema,
+    Table, TableRef, WorkingRows,
 };
 use tokio::sync::Notify;
 
@@ -241,6 +242,46 @@ impl FrameLeases {
                     .transpose()
                 },
                 Response::WorkingRows,
+            ),
+            WireReply::Document(outcome) => checked(
+                outcome,
+                |document| {
+                    document
+                        .map(|document| {
+                            let WireDocumentExecution::Report {
+                                source,
+                                steps,
+                                output,
+                            } = document
+                            else {
+                                return Err(WorkerFailure::Unexpected("document Plan report"));
+                            };
+                            let source = source.into_model().map_err(WorkerFailure::Model)?;
+                            let steps = steps
+                                .into_iter()
+                                .map(WireNativeStep::into_model)
+                                .collect::<Result<_, _>>()
+                                .map_err(WorkerFailure::Model)?;
+                            let output = output
+                                .map(|handle| {
+                                    let lease = self.issue_lease(
+                                        handle,
+                                        HandleKind::Frame,
+                                        epoch,
+                                        last_token,
+                                    )?;
+                                    Ok::<_, WorkerFailure>(Frame::with_payload(&self.owner, lease))
+                                })
+                                .transpose()?;
+                            Ok(DocumentExecution::Report {
+                                source,
+                                steps,
+                                output,
+                            })
+                        })
+                        .transpose()
+                },
+                Response::Document,
             ),
             WireReply::RenderPreview(outcome) => checked(
                 outcome,

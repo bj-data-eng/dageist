@@ -3,7 +3,7 @@ use std::{cell::Cell, num::NonZeroU64};
 use dageist_engine_contract::TimeZonePolicy;
 use dageist_engine_contract::wire::{
     CompatibilityDigest, ControlBody, ControlError, Epoch, FrameKind, HandleKind, Hello, RequestId,
-    WireControl, WireFrame, WireHandle, WireOperation, WireQuery, WireRequest,
+    WireControl, WireDocumentTurn, WireFrame, WireHandle, WireOperation, WireQuery, WireRequest,
 };
 
 #[test]
@@ -67,7 +67,10 @@ fn malformed_root_and_wrong_frame_kind_do_not_enter_the_message_model() {
 fn nested_requests_keep_parent_and_own_ids_separate() {
     let epoch = Epoch::new(39).unwrap();
     let request = RequestId::new(5).unwrap();
-    let parent = RequestId::new(4).unwrap();
+    let parent = WireDocumentTurn {
+        request: RequestId::new(4).unwrap(),
+        ordinal: 2,
+    };
     let issue = |parent_document| {
         ControlBody::Request(WireRequest {
             remaining_ms: 1,
@@ -83,7 +86,14 @@ fn nested_requests_keep_parent_and_own_ids_separate() {
         matches!(decoded.into_body(), ControlBody::Request(body) if body.parent_document == Some(parent))
     );
     assert!(matches!(
-        WireControl::new(epoch, Some(request), issue(Some(request))),
+        WireControl::new(
+            epoch,
+            Some(request),
+            issue(Some(WireDocumentTurn {
+                request,
+                ordinal: 2
+            }))
+        ),
         Err(ControlError::ParentIsRequest)
     ));
     assert!(matches!(
@@ -165,7 +175,10 @@ fn date_request(text: String, remaining_ms: u64) -> WireControl {
         RequestId::new(5),
         ControlBody::Request(WireRequest {
             remaining_ms,
-            parent_document: RequestId::new(4),
+            parent_document: Some(WireDocumentTurn {
+                request: RequestId::new(4).unwrap(),
+                ordinal: 0,
+            }),
             operation: WireOperation::AskBatch(vec![WireQuery::ReadDate { text }]),
         }),
     )

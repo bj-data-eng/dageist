@@ -205,6 +205,9 @@ pub dageist_engine_contract::wire::ControlBody::Welcome(dageist_engine_contract:
 pub enum dageist_engine_contract::wire::ControlError
 pub dageist_engine_contract::wire::ControlError::Correlation
 pub dageist_engine_contract::wire::ControlError::Correlation::expects_id: bool
+pub dageist_engine_contract::wire::ControlError::DecisionOrdinal
+pub dageist_engine_contract::wire::ControlError::DecisionOrdinal::allowed: u64
+pub dageist_engine_contract::wire::ControlError::DecisionOrdinal::continuation: u64
 pub dageist_engine_contract::wire::ControlError::ExpectedObject
 pub dageist_engine_contract::wire::ControlError::Frame(dageist_engine_contract::wire::FrameError)
 pub dageist_engine_contract::wire::ControlError::Json(serde_json::error::Error)
@@ -292,6 +295,10 @@ pub dageist_engine_contract::wire::TransferError::ChunkAddress
 pub dageist_engine_contract::wire::TransferError::ChunkAddress::actual: dageist_engine_contract::wire::ChunkAddress
 pub dageist_engine_contract::wire::TransferError::ChunkAddress::expected: dageist_engine_contract::wire::ChunkAddress
 pub dageist_engine_contract::wire::TransferError::Control(dageist_engine_contract::wire::ControlError)
+pub dageist_engine_contract::wire::TransferError::DeclarationRole
+pub dageist_engine_contract::wire::TransferError::DeclarationRole::actual: dageist_engine_contract::wire::TransferRole
+pub dageist_engine_contract::wire::TransferError::DeclarationRole::expected: dageist_engine_contract::wire::TransferRole
+pub dageist_engine_contract::wire::TransferError::ExpectedDecision
 pub dageist_engine_contract::wire::TransferError::ExtraBytes
 pub dageist_engine_contract::wire::TransferError::ExtraBytes::attempted: usize
 pub dageist_engine_contract::wire::TransferError::ExtraBytes::expected: usize
@@ -299,9 +306,9 @@ pub dageist_engine_contract::wire::TransferError::Incomplete
 pub dageist_engine_contract::wire::TransferError::Incomplete::expected: usize
 pub dageist_engine_contract::wire::TransferError::Incomplete::received: usize
 pub dageist_engine_contract::wire::TransferError::InnerAddress
+pub dageist_engine_contract::wire::TransferError::InnerScope
 pub dageist_engine_contract::wire::TransferError::InvalidLength(u64)
 pub dageist_engine_contract::wire::TransferError::LengthOverflow
-pub dageist_engine_contract::wire::TransferError::NestedRequest
 pub dageist_engine_contract::wire::TransferError::OrdinalOverflow
 pub dageist_engine_contract::wire::TransferError::WrongRole(dageist_engine_contract::wire::TransferRole)
 impl core::error::Error for dageist_engine_contract::wire::TransferError
@@ -309,8 +316,16 @@ pub fn dageist_engine_contract::wire::TransferError::source(&self) -> core::opti
 impl core::fmt::Display for dageist_engine_contract::wire::TransferError
 pub fn dageist_engine_contract::wire::TransferError::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_engine_contract::wire::TransferRole
+pub dageist_engine_contract::wire::TransferRole::ChildReply
+pub dageist_engine_contract::wire::TransferRole::ChildReply::parent: dageist_engine_contract::wire::WireDocumentTurn
+pub dageist_engine_contract::wire::TransferRole::ChildRequest
+pub dageist_engine_contract::wire::TransferRole::ChildRequest::parent: dageist_engine_contract::wire::WireDocumentTurn
+pub dageist_engine_contract::wire::TransferRole::Decide
+pub dageist_engine_contract::wire::TransferRole::Decide::ordinal: u64
 pub dageist_engine_contract::wire::TransferRole::Reply
 pub dageist_engine_contract::wire::TransferRole::Request
+pub dageist_engine_contract::wire::TransferRole::Walk
+pub dageist_engine_contract::wire::TransferRole::Walk::ordinal: u64
 pub enum dageist_engine_contract::wire::WireBuildError
 pub dageist_engine_contract::wire::WireBuildError::Missing
 pub dageist_engine_contract::wire::WireBuildError::Missing::parameter: alloc::string::String
@@ -730,12 +745,15 @@ pub fn dageist_engine_contract::wire::CompatibilityEntry<'a>::new(domain: dageis
 pub struct dageist_engine_contract::wire::ControlPacket
 impl dageist_engine_contract::wire::ControlPacket
 pub fn dageist_engine_contract::wire::ControlPacket::encode(control: &dageist_engine_contract::wire::WireControl, stream: dageist_engine_contract::wire::StreamId) -> core::result::Result<Self, dageist_engine_contract::wire::TransferError>
+pub fn dageist_engine_contract::wire::ControlPacket::encode_child_reply(control: &dageist_engine_contract::wire::WireControl, stream: dageist_engine_contract::wire::StreamId, parent: dageist_engine_contract::wire::WireDocumentTurn) -> core::result::Result<Self, dageist_engine_contract::wire::TransferError>
+pub fn dageist_engine_contract::wire::ControlPacket::encode_decide(control: &dageist_engine_contract::wire::WireControl, stream: dageist_engine_contract::wire::StreamId, remaining_ms: impl core::ops::function::FnOnce() -> u64) -> core::result::Result<Self, dageist_engine_contract::wire::TransferError>
 pub fn dageist_engine_contract::wire::ControlPacket::encode_request(control: &dageist_engine_contract::wire::WireControl, stream: dageist_engine_contract::wire::StreamId, remaining_ms: impl core::ops::function::FnOnce() -> u64) -> core::result::Result<Self, dageist_engine_contract::wire::TransferError>
 pub fn dageist_engine_contract::wire::ControlPacket::next_frame(&mut self) -> core::result::Result<core::option::Option<dageist_engine_contract::wire::WireFrame>, dageist_engine_contract::wire::TransferError>
 pub fn dageist_engine_contract::wire::ControlPacket::stream_id(&self) -> core::option::Option<dageist_engine_contract::wire::StreamId>
 pub struct dageist_engine_contract::wire::ControlStream
 pub dageist_engine_contract::wire::ControlStream::length: u64
 pub dageist_engine_contract::wire::ControlStream::remaining_ms: core::option::Option<u64>
+pub dageist_engine_contract::wire::ControlStream::role: dageist_engine_contract::wire::TransferRole
 pub dageist_engine_contract::wire::ControlStream::stream: dageist_engine_contract::wire::StreamId
 pub struct dageist_engine_contract::wire::ControlTransfer
 impl dageist_engine_contract::wire::ControlTransfer
@@ -811,6 +829,7 @@ pub fn dageist_engine_contract::wire::WireConnectedColumn::from_model(handle: da
 pub fn dageist_engine_contract::wire::WireConnectedColumn::validate(&self) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
 pub struct dageist_engine_contract::wire::WireContinuation
 pub dageist_engine_contract::wire::WireContinuation::decision: dageist_engine_contract::wire::WireDecision
+pub dageist_engine_contract::wire::WireContinuation::ordinal: u64
 pub dageist_engine_contract::wire::WireContinuation::remaining_ms: u64
 pub struct dageist_engine_contract::wire::WireControl
 impl dageist_engine_contract::wire::WireControl
@@ -838,6 +857,9 @@ pub dageist_engine_contract::wire::WireDocumentRequest::mode: dageist_engine_con
 pub dageist_engine_contract::wire::WireDocumentRequest::steps: alloc::vec::Vec<dageist_engine_contract::wire::WireStepId>
 impl dageist_engine_contract::wire::WireDocumentRequest
 pub fn dageist_engine_contract::wire::WireDocumentRequest::validate(&self) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WireDocumentTurn
+pub dageist_engine_contract::wire::WireDocumentTurn::ordinal: u64
+pub dageist_engine_contract::wire::WireDocumentTurn::request: dageist_engine_contract::wire::RequestId
 pub struct dageist_engine_contract::wire::WireDtype
 impl dageist_engine_contract::wire::WireDtype
 pub fn dageist_engine_contract::wire::WireDtype::from_model(dtype: &dageist_engine_contract::Dtype) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
@@ -919,7 +941,7 @@ pub fn dageist_engine_contract::wire::WireRefusal::from_model(refusal: &dageist_
 pub fn dageist_engine_contract::wire::WireRefusal::into_model(self) -> dageist_engine_contract::Refusal
 pub struct dageist_engine_contract::wire::WireRequest
 pub dageist_engine_contract::wire::WireRequest::operation: dageist_engine_contract::wire::WireOperation
-pub dageist_engine_contract::wire::WireRequest::parent_document: core::option::Option<dageist_engine_contract::wire::RequestId>
+pub dageist_engine_contract::wire::WireRequest::parent_document: core::option::Option<dageist_engine_contract::wire::WireDocumentTurn>
 pub dageist_engine_contract::wire::WireRequest::remaining_ms: u64
 pub struct dageist_engine_contract::wire::WireSampleSpec
 pub dageist_engine_contract::wire::WireSampleSpec::filler_columns: u16
@@ -1315,6 +1337,9 @@ pub fn dageist_engine_contract::Call::argument(&self, parameter: &str) -> core::
 pub fn dageist_engine_contract::Call::arguments(&self) -> &[dageist_engine_contract::Given]
 pub fn dageist_engine_contract::Call::entry_id(&self) -> &str
 pub fn dageist_engine_contract::Call::from_parts(entry_id: impl core::convert::Into<alloc::borrow::Cow<'static, str>>, arguments: alloc::vec::Vec<dageist_engine_contract::Given>) -> Self
+pub struct dageist_engine_contract::CancellationObserver
+impl dageist_engine_contract::CancellationObserver
+pub fn dageist_engine_contract::CancellationObserver::is_cancelled(&self) -> bool
 pub struct dageist_engine_contract::ColumnChange
 impl dageist_engine_contract::ColumnChange
 pub const fn dageist_engine_contract::ColumnChange::change(&self) -> dageist_engine_contract::Change
@@ -1509,6 +1534,7 @@ pub fn dageist_engine_contract::Refusal::fmt(&self, formatter: &mut core::fmt::F
 pub struct dageist_engine_contract::RequestContext
 impl dageist_engine_contract::RequestContext
 pub fn dageist_engine_contract::RequestContext::cancel(&self)
+pub fn dageist_engine_contract::RequestContext::cancellation_observer(&self) -> dageist_engine_contract::CancellationObserver
 pub fn dageist_engine_contract::RequestContext::check(&self) -> core::result::Result<(), dageist_engine_contract::EngineError>
 pub const fn dageist_engine_contract::RequestContext::deadline(&self) -> core::option::Option<std::time::Instant>
 pub const fn dageist_engine_contract::RequestContext::id(&self) -> u64

@@ -30,7 +30,7 @@ pub use compatibility::{
 };
 pub use control::{
     BuildIdentity, Capability, ControlBody, ControlError, ControlStream, Hello, PROTOCOL_VERSION,
-    Welcome, WireContinuation, WireControl, WireRequest,
+    Welcome, WireContinuation, WireControl, WireDocumentTurn, WireRequest,
 };
 pub use diagnostics::{
     WireBuildError, WireCalendarUnit, WireDateReadError, WireDurationError, WireEngineError,

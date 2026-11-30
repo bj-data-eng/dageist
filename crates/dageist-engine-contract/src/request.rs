@@ -1,5 +1,6 @@
 //! Request identity, deadlines and cooperative cancellation.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
 
@@ -10,7 +11,21 @@ use crate::EngineError;
 pub struct RequestContext {
     id: u64,
     deadline: Option<Instant>,
-    cancelled: AtomicBool,
+    cancelled: Arc<AtomicBool>,
+}
+
+/// A read-only view of a request's explicit cancellation.
+#[derive(Clone, Debug)]
+pub struct CancellationObserver {
+    cancelled: Arc<AtomicBool>,
+}
+
+impl CancellationObserver {
+    /// Whether the request has been explicitly cancelled.
+    #[must_use]
+    pub fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::Acquire)
+    }
 }
 
 impl RequestContext {
@@ -21,7 +36,7 @@ impl RequestContext {
         Self {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             deadline,
-            cancelled: AtomicBool::new(false),
+            cancelled: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -41,6 +56,14 @@ impl RequestContext {
     #[must_use]
     pub const fn deadline(&self) -> Option<Instant> {
         self.deadline
+    }
+
+    /// Shares this request's cancellation state with an observer that can outlive the borrow.
+    #[must_use]
+    pub fn cancellation_observer(&self) -> CancellationObserver {
+        CancellationObserver {
+            cancelled: Arc::clone(&self.cancelled),
+        }
     }
 
     /// Cancels this request and all questions using it.
@@ -71,5 +94,23 @@ impl RequestContext {
             return Err(EngineError::deadline_exceeded("engine request"));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn owned_observer_reads_the_original_request_cancellation() {
+        let request = RequestContext::local();
+        let observer = request.cancellation_observer();
+        let cloned = observer.clone();
+        assert!(!observer.is_cancelled());
+        std::thread::scope(|scope| scope.spawn(|| request.cancel()).join().unwrap());
+        assert!(request.is_cancelled());
+        drop(request);
+        assert!(observer.is_cancelled());
+        assert!(cloned.is_cancelled());
     }
 }

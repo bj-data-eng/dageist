@@ -6,9 +6,12 @@ use dageist_engine_contract::wire::{
     ModelError, WireDocumentDtype, WireDtype, WireLiteralValue, WireOperation, WireQuery,
     WireQueryAnswer, WireRangeRequest, WireScalar,
 };
-use dageist_engine_contract::{DocumentDtype, Dtype, LiteralValue, RequestContext, Scalar};
+use dageist_engine_contract::{
+    DocumentDtype, Dtype, EngineError, LiteralValue, RequestContext, Scalar,
+};
 
 use crate::EngineClient;
+use crate::document::HostedTurn;
 use crate::failure::WorkerFailure;
 use crate::request::{Demand, Response, call};
 
@@ -22,7 +25,26 @@ pub(crate) enum Answer {
     RangeCount(Result<RangeCount, QueryError<RangeError>>),
 }
 
+pub(crate) fn engine_error<T, E>(outcome: &Result<T, QueryError<E>>) -> Option<&EngineError> {
+    match outcome {
+        Err(QueryError::Engine(error)) => Some(error),
+        _ => None,
+    }
+}
+
 impl Answer {
+    pub(crate) fn engine_error(&self) -> Option<&EngineError> {
+        match self {
+            Self::LiteralDtype(outcome) => engine_error(outcome),
+            Self::TypedLiteral(outcome) => engine_error(outcome),
+            Self::ReadDate(outcome) => engine_error(outcome),
+            Self::CheckPattern(outcome) => engine_error(outcome),
+            Self::PatternGroups(outcome) => engine_error(outcome),
+            Self::CheckDuration(outcome) => engine_error(outcome),
+            Self::RangeCount(outcome) => engine_error(outcome),
+        }
+    }
+
     pub(crate) fn decode(answer: WireQueryAnswer) -> Result<(Self, bool), ModelError> {
         match answer {
             WireQueryAnswer::LiteralDtype(outcome) => checked(
@@ -83,10 +105,14 @@ impl EngineClient {
             ))
         })
         .map_err(QueryError::Engine)?;
-        match response {
-            Response::Question(answer) => Ok(*answer),
-            _ => Err(wrong_answer()),
-        }
+        question_answer(response).map_err(QueryError::Engine)
+    }
+}
+
+pub(crate) fn question_answer(response: Response) -> Result<Answer, EngineError> {
+    match response {
+        Response::Question(answer) => Ok(*answer),
+        _ => Err(WorkerFailure::Unexpected("reply for this question").into()),
     }
 }
 
@@ -94,107 +120,115 @@ fn wrong_answer<E>() -> QueryError<E> {
     QueryError::Engine(WorkerFailure::Unexpected("reply for this question").into())
 }
 
-impl PolarsQuestions for EngineClient {
-    fn literal_dtype(
-        &self,
-        context: &RequestContext,
-        value: &LiteralValue,
-    ) -> Result<Option<Dtype>, QueryError<LiteralError>> {
-        match self.question(context, || {
-            Ok(WireQuery::LiteralDtype {
-                value: WireLiteralValue::from_model(value),
-            })
-        })? {
-            Answer::LiteralDtype(outcome) => outcome,
-            _ => Err(wrong_answer()),
-        }
-    }
+// Both lanes share the same authored query and typed answer projections.
+macro_rules! use_polars_questions {
+    ($route:ty) => {
+        impl PolarsQuestions for $route {
+            fn literal_dtype(
+                &self,
+                context: &RequestContext,
+                value: &LiteralValue,
+            ) -> Result<Option<Dtype>, QueryError<LiteralError>> {
+                match self.question(context, || {
+                    Ok(WireQuery::LiteralDtype {
+                        value: WireLiteralValue::from_model(value),
+                    })
+                })? {
+                    Answer::LiteralDtype(outcome) => outcome,
+                    _ => Err(wrong_answer()),
+                }
+            }
 
-    fn typed_literal(
-        &self,
-        context: &RequestContext,
-        value: &LiteralValue,
-        dtype: &DocumentDtype,
-    ) -> Result<Scalar, QueryError<LiteralError>> {
-        match self.question(context, || {
-            Ok(WireQuery::TypedLiteral {
-                value: WireLiteralValue::from_model(value),
-                dtype: WireDocumentDtype::from_model(dtype)?,
-            })
-        })? {
-            Answer::TypedLiteral(outcome) => outcome,
-            _ => Err(wrong_answer()),
-        }
-    }
+            fn typed_literal(
+                &self,
+                context: &RequestContext,
+                value: &LiteralValue,
+                dtype: &DocumentDtype,
+            ) -> Result<Scalar, QueryError<LiteralError>> {
+                match self.question(context, || {
+                    Ok(WireQuery::TypedLiteral {
+                        value: WireLiteralValue::from_model(value),
+                        dtype: WireDocumentDtype::from_model(dtype)?,
+                    })
+                })? {
+                    Answer::TypedLiteral(outcome) => outcome,
+                    _ => Err(wrong_answer()),
+                }
+            }
 
-    fn read_date(
-        &self,
-        context: &RequestContext,
-        text: &str,
-    ) -> Result<String, QueryError<DateReadError>> {
-        match self.question(context, || Ok(WireQuery::ReadDate { text: text.into() }))? {
-            Answer::ReadDate(outcome) => outcome,
-            _ => Err(wrong_answer()),
-        }
-    }
+            fn read_date(
+                &self,
+                context: &RequestContext,
+                text: &str,
+            ) -> Result<String, QueryError<DateReadError>> {
+                match self.question(context, || Ok(WireQuery::ReadDate { text: text.into() }))? {
+                    Answer::ReadDate(outcome) => outcome,
+                    _ => Err(wrong_answer()),
+                }
+            }
 
-    fn check_pattern(
-        &self,
-        context: &RequestContext,
-        text: &str,
-    ) -> Result<(), QueryError<PatternError>> {
-        match self.question(context, || {
-            Ok(WireQuery::CheckPattern { text: text.into() })
-        })? {
-            Answer::CheckPattern(outcome) => outcome,
-            _ => Err(wrong_answer()),
-        }
-    }
+            fn check_pattern(
+                &self,
+                context: &RequestContext,
+                text: &str,
+            ) -> Result<(), QueryError<PatternError>> {
+                match self.question(context, || {
+                    Ok(WireQuery::CheckPattern { text: text.into() })
+                })? {
+                    Answer::CheckPattern(outcome) => outcome,
+                    _ => Err(wrong_answer()),
+                }
+            }
 
-    fn pattern_groups(
-        &self,
-        context: &RequestContext,
-        text: &str,
-    ) -> Result<Vec<String>, QueryError<PatternError>> {
-        match self.question(context, || {
-            Ok(WireQuery::PatternGroups { text: text.into() })
-        })? {
-            Answer::PatternGroups(outcome) => outcome,
-            _ => Err(wrong_answer()),
-        }
-    }
+            fn pattern_groups(
+                &self,
+                context: &RequestContext,
+                text: &str,
+            ) -> Result<Vec<String>, QueryError<PatternError>> {
+                match self.question(context, || {
+                    Ok(WireQuery::PatternGroups { text: text.into() })
+                })? {
+                    Answer::PatternGroups(outcome) => outcome,
+                    _ => Err(wrong_answer()),
+                }
+            }
 
-    fn check_duration(
-        &self,
-        context: &RequestContext,
-        text: &str,
-        using: DurationUse,
-        on: &MomentDtype,
-    ) -> Result<(), QueryError<DurationError>> {
-        match self.question(context, || {
-            Ok(WireQuery::CheckDuration {
-                text: text.into(),
-                using: using.into(),
-                on: on.into(),
-            })
-        })? {
-            Answer::CheckDuration(outcome) => outcome,
-            _ => Err(wrong_answer()),
-        }
-    }
+            fn check_duration(
+                &self,
+                context: &RequestContext,
+                text: &str,
+                using: DurationUse,
+                on: &MomentDtype,
+            ) -> Result<(), QueryError<DurationError>> {
+                match self.question(context, || {
+                    Ok(WireQuery::CheckDuration {
+                        text: text.into(),
+                        using: using.into(),
+                        on: on.into(),
+                    })
+                })? {
+                    Answer::CheckDuration(outcome) => outcome,
+                    _ => Err(wrong_answer()),
+                }
+            }
 
-    fn range_count(
-        &self,
-        context: &RequestContext,
-        request: &RangeRequest,
-    ) -> Result<RangeCount, QueryError<RangeError>> {
-        match self.question(context, || {
-            Ok(WireQuery::RangeCount(WireRangeRequest::from_model(
-                request,
-            )?))
-        })? {
-            Answer::RangeCount(outcome) => outcome,
-            _ => Err(wrong_answer()),
+            fn range_count(
+                &self,
+                context: &RequestContext,
+                request: &RangeRequest,
+            ) -> Result<RangeCount, QueryError<RangeError>> {
+                match self.question(context, || {
+                    Ok(WireQuery::RangeCount(WireRangeRequest::from_model(
+                        request,
+                    )?))
+                })? {
+                    Answer::RangeCount(outcome) => outcome,
+                    _ => Err(wrong_answer()),
+                }
+            }
         }
-    }
+    };
 }
+
+use_polars_questions!(EngineClient);
+use_polars_questions!(HostedTurn<'_>);
