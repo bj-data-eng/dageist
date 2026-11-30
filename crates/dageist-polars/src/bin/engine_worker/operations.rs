@@ -1,31 +1,56 @@
 //! The worker's serial native operation lane.
 
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, SyncSender};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::SyncSender;
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{
-    ModelError, WireColumnDescription, WireEngineError, WireOperation, WireQuery, WireReply,
-    WireResult, WireSchema,
+    ModelError, WireColumnDescription, WireEngineError, WireOperation, WirePreview, WireQuery,
+    WireReply, WireResult, WireSchema,
 };
 use dageist_engine_contract::{
     Engine, EngineError, FileFormat, Frame, OperationResult, RequestContext, TimeZonePolicy,
+    WorkingRows,
 };
 use dageist_polars::{InProcessEngine, PolarsSession};
 
-use super::{Event, Lifecycle, WorkerError, frames::Frames, questions, send_event};
+use super::{Event, Lifecycle, WorkerError, questions, resources::Resources, send_event};
 
 pub(super) const MAX_QUESTIONS: usize = 256;
 
 pub(super) enum Operation {
     AskBatch(Vec<WireQuery>),
-    Scan { path: PathBuf, format: FileFormat },
+    Scan {
+        path: PathBuf,
+        format: FileFormat,
+    },
     Schema(Result<Frame, EngineError>),
     Columns(Result<Frame, EngineError>),
+    WorkingRows {
+        frame: Result<Frame, EngineError>,
+        rows: usize,
+        stop: StopSignal,
+    },
+    RenderPreview(Result<WorkingRows, EngineError>),
+}
+
+#[derive(Clone, Default)]
+pub(super) struct StopSignal(Arc<AtomicBool>);
+
+impl StopSignal {
+    pub(super) fn request(&self) -> bool {
+        !self.0.swap(true, Ordering::AcqRel)
+    }
+
+    pub(super) fn requested(&self) -> bool {
+        self.0.load(Ordering::Acquire)
+    }
 }
 
 impl Operation {
-    pub(super) fn admit(operation: WireOperation, frames: &Frames) -> Result<Self, WorkerError> {
+    pub(super) fn admit(operation: WireOperation, frames: &Resources) -> Result<Self, WorkerError> {
         match operation {
             WireOperation::AskBatch(questions) => {
                 if questions.len() > MAX_QUESTIONS {
@@ -37,8 +62,24 @@ impl Operation {
                 path: path.into_path().map_err(WorkerError::Model)?,
                 format: format.into(),
             }),
-            WireOperation::Schema { frame } => Ok(Self::Schema(frames.resolve(frame)?)),
-            WireOperation::Columns { frame } => Ok(Self::Columns(frames.resolve(frame)?)),
+            WireOperation::Schema { frame } => Ok(Self::Schema(frames.frame(frame)?)),
+            WireOperation::Columns { frame } => Ok(Self::Columns(frames.frame(frame)?)),
+            WireOperation::WorkingRows { frame, rows } => {
+                let rows = usize::try_from(rows).map_err(|_| {
+                    WorkerError::Model(ModelError::Invalid {
+                        field: "working row count",
+                        detail: "does not fit the receiving platform".to_owned(),
+                    })
+                })?;
+                Ok(Self::WorkingRows {
+                    frame: frames.frame(frame)?,
+                    rows,
+                    stop: StopSignal::default(),
+                })
+            }
+            WireOperation::RenderPreview { rows } => {
+                Ok(Self::RenderPreview(frames.working_rows(rows)?))
+            }
             _ => Err(WorkerError::Protocol(
                 "the worker does not support this operation",
             )),
@@ -49,10 +90,22 @@ impl Operation {
         matches!(self, Self::AskBatch(questions) if questions.is_empty())
     }
 
+    pub(super) fn stop(&self) -> Option<&StopSignal> {
+        match self {
+            Self::WorkingRows { stop, .. } => Some(stop),
+            _ => None,
+        }
+    }
+
     fn requires_native(&self) -> bool {
         matches!(
             self,
-            Self::AskBatch(_) | Self::Scan { .. } | Self::Schema(Ok(_)) | Self::Columns(Ok(_))
+            Self::AskBatch(_)
+                | Self::Scan { .. }
+                | Self::Schema(Ok(_))
+                | Self::Columns(Ok(_))
+                | Self::WorkingRows { frame: Ok(_), .. }
+                | Self::RenderPreview(Ok(_))
         )
     }
 
@@ -62,6 +115,12 @@ impl Operation {
             Self::Scan { .. } => WireReply::Scan(WireResult::Engine(deadline_error())),
             Self::Schema(_) => WireReply::Schema(WireResult::Engine(deadline_error())),
             Self::Columns(_) => WireReply::Columns(WireResult::Engine(deadline_error())),
+            Self::WorkingRows { .. } => {
+                WireReply::WorkingRows(WireResult::Engine(deadline_error()))
+            }
+            Self::RenderPreview(_) => {
+                WireReply::RenderPreview(WireResult::Engine(deadline_error()))
+            }
         }
     }
 
@@ -95,6 +154,17 @@ impl Operation {
                     Ok::<_, ModelError>(columns.iter().map(WireColumnDescription::from).collect())
                 },
             )?),
+            Self::WorkingRows { frame, rows, stop } => {
+                let resolved = frame.map_err(QueryError::Rejected).and_then(|frame| {
+                    engine.working_rows(context, &frame, rows, &|| stop.requested())
+                });
+                return Ok(Outcome::Materialized(resolved));
+            }
+            Self::RenderPreview(rows) => WireReply::RenderPreview(wire_result(
+                rows.map_err(QueryError::Rejected)
+                    .and_then(|rows| engine.render_preview(context, &rows)),
+                |preview| Ok::<_, ModelError>(WirePreview::from_model(&preview)),
+            )?),
         };
         Ok(Outcome::Reply(reply))
     }
@@ -112,15 +182,20 @@ pub(super) struct Job {
 pub(super) enum Outcome {
     Reply(WireReply),
     Scanned(OperationResult<Frame>),
+    Materialized(OperationResult<Option<WorkingRows>>),
 }
 
 impl Outcome {
-    pub(super) fn into_reply(self, frames: &mut Frames) -> Result<WireReply, WorkerError> {
+    pub(super) fn into_reply(self, frames: &mut Resources) -> Result<WireReply, WorkerError> {
         match self {
             Self::Reply(reply) => Ok(reply),
             Self::Scanned(result) => {
-                wire_result(result, |frame| frames.issue(frame)).map(WireReply::Scan)
+                wire_result(result, |frame| frames.issue_frame(frame)).map(WireReply::Scan)
             }
+            Self::Materialized(result) => wire_result(result, |rows| {
+                rows.map(|rows| frames.issue_rows(rows)).transpose()
+            })
+            .map(WireReply::WorkingRows),
         }
     }
 }
@@ -141,14 +216,14 @@ fn wire_result<T, W, E>(
 }
 
 pub(super) fn run(
-    jobs: Receiver<Job>,
+    jobs: impl IntoIterator<Item = Job>,
     events: &SyncSender<Event>,
     lifecycle: &Lifecycle,
     policy: TimeZonePolicy,
 ) {
     let engine = InProcessEngine::new();
     let mut session = None;
-    while let Ok(job) = jobs.recv() {
+    for job in jobs {
         let answer = if job.context.check().is_err() {
             Ok(Outcome::Reply(job.operation.expired()))
         } else {

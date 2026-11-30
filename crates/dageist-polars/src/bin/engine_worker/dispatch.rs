@@ -10,10 +10,9 @@ use dageist_engine_contract::wire::{
 };
 
 use super::{
-    Event, Lifecycle, WorkerError,
-    frames::Frames,
-    next_event,
-    operations::{self, Operation},
+    Event, Lifecycle, WorkerError, next_event,
+    operations::{self, Operation, StopSignal},
+    resources::Resources,
 };
 
 pub(super) const TERMINAL_WRITE_GRACE: Duration = Duration::from_secs(1);
@@ -30,7 +29,7 @@ impl Pending {
         received: Instant,
         epoch: Epoch,
         last_id: u64,
-        frames: &Frames,
+        resources: &Resources,
     ) -> Result<Self, WorkerError> {
         let id = next_id(&control, epoch, last_id)?;
         let ControlBody::Request(request) = control.into_body() else {
@@ -40,7 +39,7 @@ impl Pending {
             id,
             deadline(received, request.remaining_ms)?,
             request,
-            frames,
+            resources,
         )
     }
 
@@ -48,12 +47,12 @@ impl Pending {
         id: RequestId,
         deadline: Instant,
         request: WireRequest,
-        frames: &Frames,
+        resources: &Resources,
     ) -> Result<Self, WorkerError> {
         if request.parent_document.is_some() {
             return Err(WorkerError::Protocol("document requests are unavailable"));
         }
-        let operation = Operation::admit(request.operation, frames)?;
+        let operation = Operation::admit(request.operation, resources)?;
         Ok(Self {
             id,
             deadline,
@@ -85,6 +84,7 @@ struct Computing {
     id: RequestId,
     deadline: Instant,
     expired: WireReply,
+    stop: Option<StopSignal>,
 }
 
 enum Output {
@@ -107,7 +107,8 @@ enum Input {
 struct Connection {
     epoch: Epoch,
     last_id: u64,
-    frames: Frames,
+    late_stop: Option<RequestId>,
+    resources: Resources,
     input: Option<Input>,
     output: Output,
 }
@@ -128,6 +129,9 @@ impl Connection {
     }
 
     fn accept(&mut self, control: WireControl, received: Instant) -> Result<(), WorkerError> {
+        if matches!(control.body(), ControlBody::StopWorkingRows {}) {
+            return self.stop_working_rows(&control);
+        }
         if let ControlBody::Release(handles) = control.body() {
             if control.epoch() != self.epoch {
                 return Err(WorkerError::Protocol("release has the wrong epoch"));
@@ -138,13 +142,41 @@ impl Connection {
             if matches!(self.input, Some(Input::Receiving(_))) {
                 return Err(WorkerError::Protocol("release while a transfer is active"));
             }
-            return self.frames.release(handles);
+            return self.resources.release(handles);
         }
         self.available()?;
-        let pending = Pending::accept(control, received, self.epoch, self.last_id, &self.frames)?;
+        let pending =
+            Pending::accept(control, received, self.epoch, self.last_id, &self.resources)?;
+        self.late_stop = None;
         self.last_id = pending.id.get();
         self.input = Some(Input::Ready(pending));
         Ok(())
+    }
+
+    fn stop_working_rows(&mut self, control: &WireControl) -> Result<(), WorkerError> {
+        if control.epoch() != self.epoch {
+            return Err(WorkerError::Protocol("stop has the wrong epoch"));
+        }
+        let id = control
+            .request_id()
+            .ok_or(WorkerError::Protocol("stop needs a request ID"))?;
+        if let Some(Input::Ready(pending)) = &self.input
+            && pending.id == id
+        {
+            return mark_stop(pending.operation.stop());
+        }
+        if let Output::Computing(work) = &self.output
+            && work.id == id
+        {
+            return mark_stop(work.stop.as_ref());
+        }
+        if self.late_stop == Some(id) {
+            self.late_stop = None;
+            return Ok(());
+        }
+        Err(WorkerError::Protocol(
+            "stop does not name an admitted working rows request",
+        ))
     }
 
     fn reserve(
@@ -164,6 +196,7 @@ impl Connection {
             .remaining_ms
             .ok_or(WorkerError::Protocol("a request transfer needs a deadline"))?;
         let deadline = deadline(received, remaining_ms)?;
+        self.late_stop = None;
         self.last_id = id.get();
         self.input = Some(Input::Receiving(Receiving {
             id,
@@ -191,7 +224,7 @@ impl Connection {
             return Err(WorkerError::Protocol("expected a reassembled request"));
         };
         let pending =
-            Pending::from_request(receiving.id, receiving.deadline, request, &self.frames)?;
+            Pending::from_request(receiving.id, receiving.deadline, request, &self.resources)?;
         self.input = Some(Input::Ready(pending));
         Ok(())
     }
@@ -237,6 +270,16 @@ impl Connection {
     }
 }
 
+fn mark_stop(stop: Option<&StopSignal>) -> Result<(), WorkerError> {
+    let stop = stop.ok_or(WorkerError::Protocol("only working rows can be stopped"))?;
+    if !stop.request() {
+        return Err(WorkerError::Protocol(
+            "working rows has already received a stop",
+        ));
+    }
+    Ok(())
+}
+
 pub(super) fn serve(
     epoch: Epoch,
     events: &Receiver<Event>,
@@ -248,7 +291,8 @@ pub(super) fn serve(
     let mut connection = Connection {
         epoch,
         last_id: 0,
-        frames: Frames::new(epoch),
+        late_stop: None,
+        resources: Resources::new(epoch),
         input: None,
         output: if writing_welcome {
             Output::Writing
@@ -274,6 +318,7 @@ pub(super) fn serve(
                     return Ok(());
                 }
                 let expired = pending.operation.expired();
+                let stop = pending.operation.stop().cloned();
                 if jobs
                     .send(operations::Job {
                         operation: pending.operation,
@@ -288,6 +333,7 @@ pub(super) fn serve(
                     id: pending.id,
                     deadline: pending.deadline,
                     expired,
+                    stop,
                 });
             }
             continue;
@@ -312,8 +358,9 @@ pub(super) fn serve(
                 }
                 let body = answers
                     .map_err(WorkerError::Model)?
-                    .into_reply(&mut connection.frames)?;
+                    .into_reply(&mut connection.resources)?;
                 send_control(writes, reply(epoch, work.id, body)?)?;
+                connection.late_stop = work.stop.filter(|stop| !stop.requested()).map(|_| work.id);
                 connection.output = Output::Writing;
             }
             Event::Written(written) => {
@@ -411,7 +458,8 @@ mod tests {
         let mut connection = Connection {
             epoch,
             last_id: 0,
-            frames: Frames::new(epoch),
+            late_stop: None,
+            resources: Resources::new(epoch),
             input: None,
             output: Output::Idle,
         };
@@ -430,13 +478,56 @@ mod tests {
     }
 
     #[test]
+    fn only_an_exact_once_only_stop_marks_admitted_work() {
+        use dageist_engine_contract::EngineError;
+
+        let epoch = Epoch::new(1).expect("an epoch");
+        let other = Epoch::new(2).expect("another epoch");
+        let id = RequestId::new(3).expect("a request");
+        let next = RequestId::new(4).expect("another request");
+        let flag = StopSignal::default();
+        let input = Pending {
+            id: next,
+            deadline: Instant::now() + Duration::from_secs(1),
+            operation: Operation::WorkingRows {
+                frame: Err(EngineError::request(
+                    "test",
+                    "the stop does not resolve a frame",
+                )),
+                rows: 1,
+                stop: flag.clone(),
+            },
+        };
+        let mut connection = Connection {
+            epoch,
+            last_id: next.get(),
+            late_stop: Some(id),
+            resources: Resources::new(epoch),
+            input: Some(Input::Ready(input)),
+            output: Output::Writing,
+        };
+        let control = |epoch, id| {
+            WireControl::new(epoch, Some(id), ControlBody::StopWorkingRows {})
+                .expect("a correlated stop")
+        };
+        assert!(connection.stop_working_rows(&control(other, next)).is_err());
+        assert!(connection.stop_working_rows(&control(epoch, id)).is_ok());
+        assert!(connection.stop_working_rows(&control(epoch, id)).is_err());
+        assert!(!flag.requested());
+        assert!(connection.stop_working_rows(&control(epoch, next)).is_ok());
+        assert!(flag.requested());
+        assert!(connection.stop_working_rows(&control(epoch, next)).is_err());
+    }
+
+    #[test]
     fn a_ready_input_is_ineligible_until_prior_stdout_acknowledgement() {
         let epoch = Epoch::new(1).expect("an epoch");
         let id = RequestId::new(3).expect("a request");
         let mut connection = Connection {
             epoch,
             last_id: id.get(),
-            frames: Frames::new(epoch),
+            late_stop: None,
+            resources: Resources::new(epoch),
             input: Some(Input::Ready(Pending {
                 id,
                 deadline: Instant::now() + Duration::from_secs(1),

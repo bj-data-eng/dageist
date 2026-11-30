@@ -193,3 +193,25 @@ fn decoding_an_envelope_preserves_the_value_for_operation_validation() {
         "a schema read requires a frame"
     );
 }
+
+#[test]
+fn cooperative_working_rows_stop_has_the_original_request_id() {
+    let epoch = Epoch::new(4).unwrap();
+    let request = RequestId::new(3).unwrap();
+    assert!(WireControl::new(epoch, None, ControlBody::StopWorkingRows {}).is_err());
+    let stop = WireControl::new(epoch, Some(request), ControlBody::StopWorkingRows {}).unwrap();
+    let frame = stop.encode().unwrap();
+    assert_eq!(
+        frame.payload(),
+        br#"{"epoch":4,"id":3,"body":{"stop_working_rows":{}}}"#
+    );
+    let decoded = WireControl::decode(&frame).unwrap();
+    assert_eq!(
+        (decoded.epoch(), decoded.request_id()),
+        (epoch, Some(request))
+    );
+    assert!(matches!(
+        decoded.into_body(),
+        ControlBody::StopWorkingRows {}
+    ));
+}

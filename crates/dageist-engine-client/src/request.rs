@@ -5,7 +5,8 @@ use std::time::{Duration, Instant};
 
 use dageist_engine_contract::wire::{StreamId, WireOperation};
 use dageist_engine_contract::{
-    ColumnDescription, EngineError, Frame, OperationResult, RequestContext, Schema,
+    ColumnDescription, EngineError, Frame, OperationResult, Preview, RequestContext, Schema,
+    WorkingRows,
 };
 use tokio::sync::{Notify, OwnedSemaphorePermit};
 
@@ -19,6 +20,7 @@ pub(crate) const DEFAULT_BUDGET: Duration = Duration::from_secs(30);
 const SENDING: u8 = 1;
 const CANCELLED: u8 = 2;
 const EXPIRED: u8 = 4;
+const STOP_REQUESTED: u8 = 8;
 
 pub(crate) enum Demand {
     Ready,
@@ -31,6 +33,8 @@ pub(crate) enum Response {
     Frame(OperationResult<Frame>),
     Schema(OperationResult<Schema>),
     Columns(OperationResult<Vec<ColumnDescription>>),
+    WorkingRows(OperationResult<Option<WorkingRows>>),
+    Preview(OperationResult<Preview>),
 }
 
 pub(crate) struct Command {
@@ -40,11 +44,17 @@ pub(crate) struct Command {
     pub(crate) _permit: OwnedSemaphorePermit,
 }
 
+pub(crate) enum WriteClaim {
+    Started,
+    Stopped,
+}
+
 pub(crate) struct CallState {
     deadline: Instant,
     phase: AtomicU8,
     sent_stream: AtomicU64,
     wake: Notify,
+    stop_wake: Notify,
 }
 
 impl CallState {
@@ -54,6 +64,7 @@ impl CallState {
             phase: AtomicU8::new(0),
             sent_stream: AtomicU64::new(0),
             wake: Notify::new(),
+            stop_wake: Notify::new(),
         }
     }
 
@@ -77,18 +88,58 @@ impl CallState {
         self.phase.load(Ordering::Acquire) & SENDING != 0
     }
 
-    pub(crate) fn claim(&self, stream: Option<StreamId>) -> Result<(), Failure> {
+    pub(crate) fn claim(&self, stream: Option<StreamId>) -> Result<WriteClaim, Failure> {
         if self.remaining_ms() == 0 {
             self.stop(EXPIRED);
         }
-        self.phase
+        if self
+            .phase
             .compare_exchange(0, SENDING, Ordering::AcqRel, Ordering::Acquire)
-            .map_err(|_| {
-                self.failure()
-                    .unwrap_or_else(|| WorkerFailure::Unexpected("unsent engine call").into())
-            })?;
+            .is_err()
+        {
+            if let Some(failure) = self.failure() {
+                return Err(failure);
+            }
+            if self.stopped_before_write() {
+                return Ok(WriteClaim::Stopped);
+            }
+            return Err(WorkerFailure::Unexpected("unsent engine call").into());
+        }
         if let Some(stream) = stream {
             self.sent_stream.store(stream.get(), Ordering::Release);
+        }
+        Ok(WriteClaim::Started)
+    }
+
+    pub(crate) fn stopped_before_write(&self) -> bool {
+        self.phase.load(Ordering::Acquire) & (STOP_REQUESTED | SENDING) == STOP_REQUESTED
+    }
+
+    pub(crate) async fn wait_for_stop(&self) {
+        while !self.stop_requested() {
+            self.stop_wake.notified().await;
+        }
+    }
+
+    fn stop_requested(&self) -> bool {
+        self.phase.load(Ordering::Acquire) & STOP_REQUESTED != 0
+    }
+
+    fn observe_caller(
+        &self,
+        context: &RequestContext,
+        stop: Option<&dyn Fn() -> bool>,
+    ) -> Result<(), Failure> {
+        self.check_caller(context)?;
+        if !self.stop_requested()
+            && let Some(stop) = stop
+        {
+            let requested = stop();
+            self.check_caller(context)?;
+            if requested {
+                self.phase.fetch_or(STOP_REQUESTED, Ordering::AcqRel);
+                self.stop_wake.notify_one();
+            }
         }
         Ok(())
     }
@@ -137,13 +188,36 @@ pub(crate) fn call(
     context: &RequestContext,
     demand: impl FnOnce() -> Result<Demand, EngineError>,
 ) -> Result<Response, EngineError> {
+    call_impl(client, context, None, demand)
+}
+
+pub(crate) fn call_with_stop(
+    client: &EngineClient,
+    context: &RequestContext,
+    stop: &dyn Fn() -> bool,
+    demand: impl FnOnce() -> Result<Demand, EngineError>,
+) -> Result<Response, EngineError> {
+    call_impl(client, context, Some(stop), demand)
+}
+
+fn call_impl(
+    client: &EngineClient,
+    context: &RequestContext,
+    stop: Option<&dyn Fn() -> bool>,
+    demand: impl FnOnce() -> Result<Demand, EngineError>,
+) -> Result<Response, EngineError> {
     let deadline = context
         .deadline()
         .unwrap_or_else(|| Instant::now() + DEFAULT_BUDGET);
     let state = Arc::new(CallState::new(deadline));
-    let permit = acquire(client, context, &state)?;
+    let Some(permit) = acquire(client, context, &state, stop)? else {
+        return no_work(&state, context);
+    };
     let demand = demand()?;
-    state.check_caller(context)?;
+    state.observe_caller(context, stop)?;
+    if state.stopped_before_write() {
+        return no_work(&state, context);
+    }
     let (reply, response) = mpsc::sync_channel(1);
     client
         .commands
@@ -160,7 +234,10 @@ pub(crate) fn call(
             }
         })?;
     loop {
-        state.check_caller(context)?;
+        state.observe_caller(context, stop)?;
+        if state.stopped_before_write() {
+            return no_work(&state, context);
+        }
         match response.recv_timeout(state.wait_interval()) {
             Ok(result) => {
                 state.check_caller(context)?;
@@ -172,18 +249,27 @@ pub(crate) fn call(
     }
 }
 
+fn no_work(state: &CallState, context: &RequestContext) -> Result<Response, EngineError> {
+    state.check_caller(context)?;
+    Ok(Response::WorkingRows(Ok(None)))
+}
+
 fn acquire(
     client: &EngineClient,
     context: &RequestContext,
     state: &CallState,
-) -> Result<OwnedSemaphorePermit, EngineError> {
+    stop: Option<&dyn Fn() -> bool>,
+) -> Result<Option<OwnedSemaphorePermit>, EngineError> {
     loop {
-        state.check_caller(context)?;
+        state.observe_caller(context, stop)?;
         if *client.shutdown.borrow() {
             return Err(WorkerFailure::Shutdown.into());
         }
+        if state.stopped_before_write() {
+            return Ok(None);
+        }
         if let Ok(permit) = Arc::clone(&client.capacity).try_acquire_owned() {
-            return Ok(permit);
+            return Ok(Some(permit));
         }
         std::thread::park_timeout(state.wait_interval());
     }

@@ -2,7 +2,7 @@
 
 use std::fmt::{Debug, Display};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerLaunch};
@@ -16,6 +16,7 @@ use dageist_engine_contract::{
     TimeUnit, TimeZonePolicy,
 };
 use dageist_polars::InProcessEngine;
+use polars::prelude::{NamedFrom, ParquetReader, ParquetWriter, SerReader, Series};
 
 dageist_polars::declare_polars_allocator!();
 
@@ -119,11 +120,7 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
 
     let local = InProcessEngine::new();
     let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(30)));
-    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join("corpus")
-        .join("timing")
-        .join("documents.parquet");
+    let source = document_source();
     let in_process = local
         .scan(&request, &source, FileFormat::Parquet)
         .expect("plan the corpus scan in process");
@@ -215,6 +212,164 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
         ready.epoch
     );
     drop((remote, bad_remote));
+    worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
+fn document_source() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("corpus")
+        .join("timing")
+        .join("documents.parquet")
+}
+
+fn write_documents_with_missing_owner(path: &Path) {
+    let source = fs::File::open(document_source()).expect("the timing corpus");
+    let mut documents = ParquetReader::new(source)
+        .finish()
+        .expect("the timing rows");
+    // Keep the corpus order and dtypes, with one null amid the displayed owners.
+    let owners = documents
+        .column("owner")
+        .expect("owners")
+        .str()
+        .expect("text owners")
+        .iter()
+        .enumerate()
+        .map(|(index, value)| if index == 1 { None } else { value })
+        .collect::<Vec<_>>();
+    let owners = Series::new("owner".into(), owners);
+    documents
+        .replace("owner", owners.into())
+        .expect("the same owner column with one null");
+    ParquetWriter::new(fs::File::create(path).expect("a test-owned Parquet file"))
+        .finish(&mut documents)
+        .expect("write the working rows fixture");
+}
+
+#[test]
+fn native_worker_materializes_rows_and_renders_the_same_preview() {
+    const LIMIT: usize = 3;
+    let spill = SpillRoot::new("working-rows");
+    let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let ready = worker.readiness(&startup).expect("a verified Welcome");
+    assert!(ready.welcome.capabilities.contains(&Capability::Frames));
+
+    let source = spill.0.join("documents-with-null.parquet");
+    write_documents_with_missing_owner(&source);
+    let local = InProcessEngine::new();
+    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(30)));
+    let in_process = local
+        .scan(&request, &source, FileFormat::Parquet)
+        .expect("a native scan");
+    let remote = worker
+        .scan(&request, &source, FileFormat::Parquet)
+        .expect("a remote scan");
+
+    assert!(
+        local
+            .working_rows(&request, &in_process, LIMIT, &|| true)
+            .expect("cooperative native stop")
+            .is_none()
+    );
+    assert!(
+        worker
+            .working_rows(&request, &remote, LIMIT, &|| true)
+            .expect("cooperative worker stop")
+            .is_none()
+    );
+    let cancelled = RequestContext::local();
+    cancelled.cancel();
+    for result in [
+        local.working_rows(&cancelled, &in_process, LIMIT, &|| true),
+        worker.working_rows(&cancelled, &remote, LIMIT, &|| true),
+    ] {
+        assert!(matches!(
+            result,
+            Err(QueryError::Engine(error)) if error.is_cancelled() && !error.is_deadline_exceeded()
+        ));
+    }
+
+    let local_rows = local
+        .working_rows(&request, &in_process, LIMIT, &|| false)
+        .expect("native materialization")
+        .expect("the native rows");
+    let remote_rows = worker
+        .working_rows(&request, &remote, LIMIT, &|| false)
+        .expect("worker materialization")
+        .expect("the remote rows");
+    let estimated = local
+        .working_rows_native(&local_rows)
+        .expect("the native row buffers")
+        .estimated_size(true);
+    assert!(estimated > 0);
+    assert_eq!(local_rows.estimated_bytes(), estimated);
+    assert_eq!(remote_rows.estimated_bytes(), estimated);
+
+    let local_preview = local
+        .render_preview(&request, &local_rows)
+        .expect("native preview");
+    let remote_preview = worker
+        .render_preview(&request, &remote_rows)
+        .expect("worker preview");
+    assert_eq!(remote_preview, local_preview);
+    let columns: Vec<_> = remote_preview
+        .columns()
+        .iter()
+        .map(|column| (column.name(), column.dtype()))
+        .collect();
+    assert_eq!(
+        columns,
+        [
+            ("document_id", "String"),
+            ("timestamp", "Datetime(us)"),
+            ("step_to", "String"),
+            ("owner", "String"),
+            ("row_days", "Int64"),
+        ]
+    );
+    let cells: Vec<Vec<_>> = remote_preview
+        .rows()
+        .iter()
+        .map(|row| row.iter().map(Option::as_deref).collect())
+        .collect();
+    assert_eq!(
+        cells,
+        [
+            vec![
+                Some("A-1002"),
+                Some("2026-03-02 13:30:00"),
+                Some("Intake"),
+                Some("Company A"),
+                Some("0")
+            ],
+            vec![
+                Some("A-1001"),
+                Some("2026-03-05 07:50:00"),
+                Some("Pending"),
+                None,
+                Some("2")
+            ],
+            vec![
+                Some("A-1002"),
+                Some("2026-03-06 10:00:00"),
+                Some("Complete"),
+                Some("Company B"),
+                Some("2")
+            ],
+        ]
+    );
+    assert_eq!(
+        worker
+            .readiness(&request)
+            .expect("the worker is still available")
+            .epoch,
+        ready.epoch
+    );
+    drop((remote_rows, remote));
     worker
         .shutdown()
         .expect("close the pipes and reap the worker");

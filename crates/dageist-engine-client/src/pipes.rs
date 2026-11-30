@@ -16,7 +16,7 @@ use tokio::task::JoinHandle;
 
 use crate::WorkerLaunch;
 use crate::failure::{Failure, WorkerFailure};
-use crate::request::CallState;
+use crate::request::{CallState, WriteClaim};
 
 const STDERR_CAP: usize = 64 * 1024;
 const EXIT_DIAGNOSTIC_BUDGET: Duration = Duration::from_millis(50);
@@ -60,7 +60,7 @@ impl Drop for ReplyReservation {
 }
 
 pub(crate) enum Outgoing {
-    Connection(WireControl),
+    Control(WireControl),
     Operation {
         epoch: Epoch,
         id: RequestId,
@@ -69,7 +69,13 @@ pub(crate) enum Outgoing {
     },
 }
 
-type WriteOutcome = Result<Option<Box<WireOperation>>, Failure>;
+pub(crate) enum WriteReceipt {
+    Control,
+    Operation(Box<WireOperation>),
+    Stopped,
+}
+
+type WriteOutcome = Result<WriteReceipt, Failure>;
 
 struct Write {
     outgoing: Outgoing,
@@ -339,12 +345,9 @@ async fn write_frames(mut output: ChildStdin, mut requests: mpsc::Receiver<Write
     }
 }
 
-async fn write_frame(
-    output: &mut ChildStdin,
-    outgoing: Outgoing,
-) -> Result<Option<Box<WireOperation>>, Failure> {
+async fn write_frame(output: &mut ChildStdin, outgoing: Outgoing) -> WriteOutcome {
     let (control, state, stream) = match outgoing {
-        Outgoing::Connection(control) => (control, None, StreamId::new(1)),
+        Outgoing::Control(control) => (control, None, StreamId::new(1)),
         Outgoing::Operation {
             epoch,
             id,
@@ -353,6 +356,9 @@ async fn write_frame(
         } => {
             if let Some(failure) = state.failure() {
                 return Err(failure);
+            }
+            if state.stopped_before_write() {
+                return Ok(WriteReceipt::Stopped);
             }
             let control = WireControl::new(
                 epoch,
@@ -373,8 +379,10 @@ async fn write_frame(
         None => ControlPacket::encode(&control, stream),
     }
     .map_err(WorkerFailure::Encode)?;
-    if let Some(state) = state {
-        state.claim(packet.stream_id())?;
+    if let Some(state) = state
+        && matches!(state.claim(packet.stream_id())?, WriteClaim::Stopped)
+    {
+        return Ok(WriteReceipt::Stopped);
     }
     while let Some(frame) = packet.next_frame().map_err(WorkerFailure::Encode)? {
         output
@@ -391,8 +399,8 @@ async fn write_frame(
             .map_err(|error| WorkerFailure::Io("flush worker frame", error))?;
     }
     Ok(match control.into_body() {
-        ControlBody::Request(request) => Some(Box::new(request.operation)),
-        _ => None,
+        ControlBody::Request(request) => WriteReceipt::Operation(Box::new(request.operation)),
+        _ => WriteReceipt::Control,
     })
 }
 
@@ -421,7 +429,7 @@ mod tests {
     #[tokio::test]
     async fn writer_waits_for_an_occupied_command_slot() {
         let hello = || {
-            Outgoing::Connection(
+            Outgoing::Control(
                 WireControl::new(
                     Epoch::new(1).unwrap(),
                     None,
@@ -457,10 +465,10 @@ mod tests {
         drop(commands.recv().await.unwrap());
         let release = async {
             let command = commands.recv().await.unwrap();
-            assert!(command.completion.send(Ok(None)).is_ok());
+            assert!(command.completion.send(Ok(WriteReceipt::Control)).is_ok());
         };
         let (written, ()) = tokio::join!(next, release);
-        assert!(written.unwrap().is_none());
+        assert!(matches!(written.unwrap(), WriteReceipt::Control));
     }
     #[tokio::test]
     async fn direct_reply_requires_the_first_write_claim_before_publication() {

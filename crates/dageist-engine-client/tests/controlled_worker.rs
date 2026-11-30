@@ -1,4 +1,5 @@
-use std::collections::BTreeSet;
+use std::cell::Cell;
+use std::collections::BTreeMap;
 use std::env;
 use std::error::Error;
 use std::ffi::{OsStr, OsString};
@@ -7,6 +8,7 @@ use std::io::{self, Read, Write};
 use std::num::NonZeroU64;
 use std::path::{Path, PathBuf};
 use std::process::{self, Command, Stdio};
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
@@ -19,8 +21,8 @@ use dageist_engine_contract::wire::{
     ControlPacket, ControlStream, ControlTransfer, Epoch, FRAME_HEADER_LEN, FrameError,
     FrameHeader, FrameKind, HandleKind, PROTOCOL_VERSION, RequestId, StreamId, TransferError,
     TransferRole, Welcome, WireChunk, WireColumnDescription, WireControl, WireEngineError,
-    WireFileFormat, WireFrame, WireHandle, WireOperation, WireQuery, WireQueryAnswer, WireReply,
-    WireRequest, WireResult, WireSchema,
+    WireFileFormat, WireFrame, WireHandle, WireOperation, WirePreview, WireQuery, WireQueryAnswer,
+    WireReply, WireRequest, WireResult, WireSchema, WireWorkingRows,
 };
 use dageist_engine_contract::{
     Dtype, EngineError, Field, FileFormat, Frame, HandleError, HandleOwner, RequestContext, Schema,
@@ -56,6 +58,7 @@ fn main() {
             worker(scenario.to_str().expect("ASCII scenario"), &root);
         }
         Some(flag) if flag == ENV_TEST => environment_controls(),
+        Some(flag) if flag == "--queued-working-stop" => working_rows_stop_while_queued(),
         None => {
             healthy_requests();
             inherited_environment_controls();
@@ -79,6 +82,9 @@ fn main() {
             foreign_frame_never_starts_worker();
             invalid_frame_replies_retire_generation();
             stale_frame_use_and_drop_never_restart_worker();
+            working_rows_stop_before_write();
+            working_rows_stop_while_queued();
+            working_rows_stop_across_checkpoint();
         }
         Some(other) => panic!("unexpected test argument {other:?}"),
     }
@@ -796,6 +802,182 @@ fn stale_frame_use_and_drop_never_restart_worker() {
     assert!(!fixture.0.join("frame-releases").exists());
 }
 
+fn working_rows_stop_before_write() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-stop-local", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    let frame = scan_fixture(&client);
+    let request = context(CALL_BUDGET);
+    let calls = Cell::new(0);
+    let stop = || {
+        calls.set(calls.get() + 1);
+        true
+    };
+    assert!(
+        client
+            .working_rows(&request, &frame, 3, &stop)
+            .unwrap()
+            .is_none()
+    );
+    assert!(calls.get() > 0);
+
+    let cancelled_request = context(CALL_BUDGET);
+    let cancel_and_stop = || {
+        cancelled_request.cancel();
+        true
+    };
+    let error =
+        question_failure(client.working_rows(&cancelled_request, &frame, 3, &cancel_and_stop));
+    assert!(cancelled_request.is_cancelled());
+    assert!(error.is_cancelled());
+
+    // The fake does not admit WorkingRows in this mode. A real round trip also
+    // detects unexpected request bytes left behind by either return.
+    assert_eq!(
+        client
+            .schema(&context(CALL_BUDGET), &frame)
+            .unwrap()
+            .fields()
+            .len(),
+        2
+    );
+    assert_eq!(ready(&client).epoch, initial.epoch);
+    drop(frame);
+    wait_for_path(&epoch_marker(&fixture.0, "released-1", initial.epoch));
+    client.shutdown().unwrap();
+    assert!(!epoch_marker(&fixture.0, "unexpected-working-stop", initial.epoch).exists());
+    assert_eq!(fixture.launches().len(), 1);
+}
+
+fn working_rows_stop_while_queued() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-stop-queued", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    let frame = scan_fixture(&client);
+    thread::scope(|scope| {
+        let active = scope.spawn(|| client.schema(&context(CALL_BUDGET), &frame));
+        wait_for_path(&epoch_marker(&fixture.0, "held-schema", initial.epoch));
+        let calls = Cell::new(0);
+        let stop = || {
+            let poll = calls.get() + 1;
+            calls.set(poll);
+            // This fixture has a free command permit. The two pre-enqueue polls
+            // stay false. The third poll is in the receive loop after try_send.
+            poll >= 3
+        };
+        let result = client.working_rows(&context(CALL_BUDGET), &frame, 3, &stop);
+        fs::write(epoch_marker(&fixture.0, "finish-schema", initial.epoch), []).unwrap();
+        assert!(result.unwrap().is_none());
+        assert_eq!(calls.get(), 3);
+        assert_eq!(active.join().unwrap().unwrap().fields().len(), 2);
+    });
+    assert_eq!(
+        client.columns(&context(CALL_BUDGET), &frame).unwrap().len(),
+        2
+    );
+    assert_eq!(ready(&client).epoch, initial.epoch);
+    drop(frame);
+    wait_for_path(&epoch_marker(&fixture.0, "released-1", initial.epoch));
+    client.shutdown().unwrap();
+    assert_eq!(fixture.launches().len(), 1);
+    assert_eq!(
+        fs::read_to_string(fixture.0.join("queued-stop-requests")).unwrap(),
+        "1 scan\n2 schema\n3 columns\n"
+    );
+    assert_eq!(
+        fs::read_to_string(fixture.0.join("frame-releases")).unwrap(),
+        "1\n"
+    );
+    assert!(!epoch_marker(&fixture.0, "unexpected-working-stop", initial.epoch).exists());
+}
+
+fn working_rows_stop_across_checkpoint() {
+    for (scenario, marker, expect_rows) in [
+        ("frame-stop-active", "before-working-checkpoint", false),
+        ("frame-stop-late", "after-working-checkpoint", true),
+    ] {
+        let fixture = Fixture::new();
+        let client = fixture.client(scenario, TimeZonePolicy::Validate);
+        let initial = ready(&client);
+        let frame = scan_fixture(&client);
+        let path = epoch_marker(&fixture.0, marker, initial.epoch);
+        let calling_thread = thread::current().id();
+        let calls = Rc::new(Cell::new((0, 0)));
+        let callback_calls = Rc::clone(&calls);
+        let stop = move || {
+            assert_eq!(thread::current().id(), calling_thread);
+            let (before, after) = callback_calls.get();
+            let observed = path.exists();
+            callback_calls.set(if observed {
+                (before, after + 1)
+            } else {
+                (before + 1, after)
+            });
+            observed
+        };
+        let request = context(CALL_BUDGET);
+        let rows = client.working_rows(&request, &frame, 3, &stop).unwrap();
+        let (before, after) = calls.get();
+        assert!(
+            before > 0 && after > 0,
+            "callback must observe the transition on the caller"
+        );
+        assert_eq!(
+            fs::read_to_string(epoch_marker(
+                &fixture.0,
+                "working-stop-observed",
+                initial.epoch
+            ))
+            .unwrap(),
+            "2\n"
+        );
+        assert_eq!(rows.is_some(), expect_rows);
+        if let Some(rows) = rows {
+            assert_eq!(rows.estimated_bytes(), 4_096);
+            let retained = rows.clone();
+            drop(rows);
+            let preview = client
+                .render_preview(&context(CALL_BUDGET), &retained)
+                .unwrap();
+            let columns: Vec<_> = preview
+                .columns()
+                .iter()
+                .map(|column| (column.name(), column.dtype()))
+                .collect();
+            assert_eq!(columns, [("z", "u16"), ("a", "list[date]")]);
+            assert_eq!(
+                preview.rows(),
+                &[
+                    vec![Some("7".to_owned()), None],
+                    vec![Some("21".to_owned()), Some("[2026-01-01]".to_owned())],
+                ]
+            );
+            assert!(!epoch_marker(&fixture.0, "released-2", initial.epoch).exists());
+            drop(retained);
+            wait_for_path(&epoch_marker(&fixture.0, "released-2", initial.epoch));
+        } else {
+            // An extra StopWorkingRows would arrive before this round trip and
+            // the fake rejects that control outside the matching request.
+            assert_eq!(
+                client
+                    .schema(&context(CALL_BUDGET), &frame)
+                    .unwrap()
+                    .fields()
+                    .len(),
+                2
+            );
+        }
+        assert_eq!(ready(&client).epoch, initial.epoch);
+        drop(frame);
+        wait_for_path(&epoch_marker(&fixture.0, "released-1", initial.epoch));
+        client.shutdown().unwrap();
+        assert!(!epoch_marker(&fixture.0, "unexpected-working-stop", initial.epoch).exists());
+        let released = fs::read_to_string(fixture.0.join("frame-releases")).unwrap();
+        assert_eq!(released, if expect_rows { "2\n1\n" } else { "1\n" });
+        assert_eq!(fixture.launches().len(), 1);
+    }
+}
+
 fn scan_fixture(client: &EngineClient) -> Frame {
     client
         .scan(
@@ -1129,7 +1311,7 @@ fn serve_frame_fixture(
 ) {
     let mut next_request = 1;
     let mut next_token = 1;
-    let mut live = BTreeSet::new();
+    let mut live = BTreeMap::new();
     while let Some(control) = read_control(input) {
         assert_eq!(control.epoch(), epoch);
         let request_id = control.request_id();
@@ -1143,19 +1325,45 @@ fn serve_frame_fixture(
                     .open(root.join("frame-releases"))
                     .unwrap();
                 for handle in handles {
-                    let token = active_frame_token(handle, epoch, &live);
-                    assert!(live.remove(&token));
+                    let token = active_resource_token(handle, epoch, handle.kind(), &live);
+                    assert_eq!(live.remove(&token), Some(handle.kind()));
                     writeln!(records, "{token}").unwrap();
+                    fs::write(epoch_marker(root, &format!("released-{token}"), epoch), []).unwrap();
                 }
                 drop(records);
                 fs::write(epoch_marker(root, "release-observed", epoch), []).unwrap();
             }
             ControlBody::Request(request) => {
                 let id = request_id.expect("correlated frame request");
+                if scenario == "frame-stop-local" {
+                    assert!(
+                        id.get() >= next_request,
+                        "never reuse an earlier request ID"
+                    );
+                    next_request = id.get();
+                }
                 assert_eq!(id.get(), next_request);
                 next_request += 1;
                 assert!(request.parent_document.is_none());
                 assert!(request.remaining_ms > 0);
+                if scenario == "frame-stop-queued" {
+                    let operation = match &request.operation {
+                        WireOperation::Scan { .. } => "scan",
+                        WireOperation::Schema { .. } => "schema",
+                        WireOperation::Columns { .. } => "columns",
+                        _ => panic!("the queued WorkingRows must send no bytes"),
+                    };
+                    let mut requests = OpenOptions::new()
+                        .append(true)
+                        .create(true)
+                        .open(root.join("queued-stop-requests"))
+                        .unwrap();
+                    writeln!(requests, "{} {operation}", id.get()).unwrap();
+                    if operation == "schema" {
+                        fs::write(epoch_marker(root, "held-schema", epoch), []).unwrap();
+                        wait_for_path(&epoch_marker(root, "finish-schema", epoch));
+                    }
+                }
                 let reply = match request.operation {
                     WireOperation::Scan { path, format } => {
                         assert_eq!(format, WireFileFormat::Parquet);
@@ -1173,7 +1381,7 @@ fn serve_frame_fixture(
                                 next_token
                             };
                             next_token += 1;
-                            live.insert(token);
+                            live.insert(token, HandleKind::Frame);
                             let handle_epoch = if scenario == "frame-wrong-epoch" {
                                 Epoch::new(epoch.get() + 1).unwrap()
                             } else {
@@ -1193,7 +1401,7 @@ fn serve_frame_fixture(
                         }
                     }
                     WireOperation::Schema { frame } => {
-                        active_frame_token(frame, epoch, &live);
+                        active_resource_token(frame, epoch, HandleKind::Frame, &live);
                         let schema = Schema::try_from_fields(vec![
                             Field::new("z", Dtype::UInt16),
                             Field::new("a", Dtype::List(Box::new(Dtype::Date))),
@@ -1204,15 +1412,49 @@ fn serve_frame_fixture(
                         ))
                     }
                     WireOperation::Columns { frame } => {
-                        active_frame_token(frame, epoch, &live);
-                        let columns = [("z", "u16"), ("a", "list[date]")]
-                            .into_iter()
-                            .map(|(name, dtype)| WireColumnDescription {
-                                name: name.to_owned(),
-                                dtype: dtype.to_owned(),
+                        active_resource_token(frame, epoch, HandleKind::Frame, &live);
+                        WireReply::Columns(WireResult::Value(fixture_columns()))
+                    }
+                    WireOperation::WorkingRows { frame, rows } => {
+                        active_resource_token(frame, epoch, HandleKind::Frame, &live);
+                        assert_eq!(rows, 3);
+                        let checkpoint = match scenario {
+                            "frame-stop-active" => "before-working-checkpoint",
+                            "frame-stop-late" => "after-working-checkpoint",
+                            _ => panic!("unexpected working-rows bytes in {scenario}"),
+                        };
+                        fs::write(epoch_marker(root, checkpoint, epoch), []).unwrap();
+                        let stop = read_control(input).expect("stop on the active request");
+                        assert_eq!(stop.epoch(), epoch);
+                        assert_eq!(stop.request_id(), Some(id));
+                        assert!(matches!(stop.into_body(), ControlBody::StopWorkingRows {}));
+                        fs::write(
+                            epoch_marker(root, "working-stop-observed", epoch),
+                            format!("{}\n", id.get()),
+                        )
+                        .unwrap();
+                        let rows = if scenario == "frame-stop-late" {
+                            let token = NonZeroU64::new(next_token).unwrap();
+                            next_token += 1;
+                            assert!(live.insert(token.get(), HandleKind::WorkingRows).is_none());
+                            Some(WireWorkingRows {
+                                handle: WireHandle::new(epoch, token, HandleKind::WorkingRows),
+                                estimated_bytes: 4_096,
                             })
-                            .collect();
-                        WireReply::Columns(WireResult::Value(columns))
+                        } else {
+                            None
+                        };
+                        WireReply::WorkingRows(WireResult::Value(rows))
+                    }
+                    WireOperation::RenderPreview { rows } => {
+                        active_resource_token(rows, epoch, HandleKind::WorkingRows, &live);
+                        WireReply::RenderPreview(WireResult::Value(WirePreview {
+                            columns: fixture_columns(),
+                            rows: vec![
+                                vec![Some("7".to_owned()), None],
+                                vec![Some("21".to_owned()), Some("[2026-01-01]".to_owned())],
+                            ],
+                        }))
                     }
                     _ => panic!("unexpected frame fixture operation"),
                 };
@@ -1229,18 +1471,38 @@ fn serve_frame_fixture(
                 }
                 send_control(output, epoch, Some(id), ControlBody::Reply(reply));
             }
+            ControlBody::StopWorkingRows {} => {
+                fs::write(epoch_marker(root, "unexpected-working-stop", epoch), []).unwrap();
+                panic!("stop outside its active working-rows request");
+            }
             _ => panic!("unexpected frame fixture control"),
         }
     }
 }
 
-fn active_frame_token(handle: WireHandle, epoch: Epoch, live: &BTreeSet<u64>) -> u64 {
+fn fixture_columns() -> Vec<WireColumnDescription> {
+    [("z", "u16"), ("a", "list[date]")]
+        .into_iter()
+        .map(|(name, dtype)| WireColumnDescription {
+            name: name.to_owned(),
+            dtype: dtype.to_owned(),
+        })
+        .collect()
+}
+
+fn active_resource_token(
+    handle: WireHandle,
+    epoch: Epoch,
+    kind: HandleKind,
+    live: &BTreeMap<u64, HandleKind>,
+) -> u64 {
     assert_eq!(handle.epoch(), epoch);
-    assert_eq!(handle.kind(), HandleKind::Frame);
+    assert_eq!(handle.kind(), kind);
     let token = handle.token().get();
-    assert!(
-        live.contains(&token),
-        "unknown or released frame token {token}"
+    assert_eq!(
+        live.get(&token),
+        Some(&kind),
+        "unknown or released token {token}"
     );
     token
 }

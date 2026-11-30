@@ -170,6 +170,7 @@ pub(crate) enum Failure {
     Cancelled,
     Deadline,
     StaleFrame,
+    StaleRows,
     Backend(Arc<WorkerFailure>),
 }
 
@@ -201,6 +202,10 @@ impl From<Failure> for EngineError {
             Failure::StaleFrame => Self::request(
                 "engine handle",
                 "the frame belongs to an inactive worker generation",
+            ),
+            Failure::StaleRows => Self::request(
+                "engine handle",
+                "the working rows belong to an inactive worker generation",
             ),
             Failure::Backend(cause) => Self::with_backend("engine subprocess", cause),
         }
