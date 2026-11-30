@@ -13,7 +13,9 @@ use dageist_engine_contract::wire::{
     WireDocumentMode, WireHandle, WireInput, WireInputs, WireOperation, WireReply, WireTableRef,
     WireWalkTurn,
 };
-use dageist_engine_contract::wire::{WireContinuation, WireDocumentTurn, WireEngineError};
+use dageist_engine_contract::wire::{
+    StreamId, WireContinuation, WireDocumentTurn, WireEngineError,
+};
 use tokio::sync::{Notify, OwnedSemaphorePermit, mpsc, watch};
 use tokio::time::Instant;
 
@@ -23,8 +25,8 @@ use crate::document::{
 use crate::failure::{Failure, WorkerFailure};
 use crate::frames::FrameLeases;
 use crate::pipes::{
-    Incoming, Outgoing, Pipes, PreparedRequest, ReplyReservation, ReplyScope, WorkingRowsSignal,
-    WriteReceipt,
+    DecisionClaim, Incoming, Outgoing, Pipes, PreparedRequest, ReplyReservation, ReplyScope,
+    WorkingRowsSignal, WriteReceipt,
 };
 use crate::questions::{Answer, engine_error};
 use crate::request::{
@@ -104,7 +106,12 @@ struct DocumentCall {
     awaiting: Option<u64>,
     action: Option<DocumentAction>,
     child: Option<DocumentChild>,
-    deciding: Option<u64>,
+    deciding: Option<PendingDecision>,
+}
+
+struct PendingDecision {
+    ordinal: u64,
+    claim: Arc<DecisionClaim>,
 }
 
 struct DocumentChild {
@@ -185,12 +192,28 @@ impl DocumentCall {
         self.deciding.is_none()
     }
 
-    fn acknowledge(&mut self, ordinal: u64) -> Result<(), Failure> {
-        if self.deciding != Some(ordinal) {
-            return Err(
-                WorkerFailure::Unexpected("receipt for the active document decision").into(),
-            );
-        }
+    fn pending_decision(&self, ordinal: u64) -> Option<&PendingDecision> {
+        self.deciding
+            .as_ref()
+            .filter(|decision| decision.ordinal == ordinal)
+    }
+
+    fn acknowledge(
+        &mut self,
+        scope: ReplyScope,
+        ordinal: u64,
+        receipt: WriteReceipt,
+    ) -> Result<(), Failure> {
+        let publication = self
+            .pending_decision(ordinal)
+            .and_then(|decision| decision.claim.publication())
+            .ok_or(WorkerFailure::Unexpected(
+                "receipt for the active document decision",
+            ))?;
+        receipt.require(
+            WriteReceipt::Decide(scope, ordinal, publication),
+            "sent document decision",
+        )?;
         self.deciding = None;
         Ok(())
     }
@@ -816,7 +839,10 @@ impl Session {
                     Ok(claimed) => claimed,
                     Err(failure) => return self.fail_call(scope, failure.into(), frames),
                 };
-                doc.deciding = Some(ordinal);
+                doc.deciding = Some(PendingDecision {
+                    ordinal,
+                    claim: Arc::clone(&claimed),
+                });
                 let state = Arc::clone(&call.owner.state);
                 self.start_write(
                     WriteRole::Decide(scope, ordinal),
@@ -1148,6 +1174,13 @@ impl Session {
         if call.working_rows() {
             call.owner.state.close_stop();
         }
+        let expiry_notice = match &incoming {
+            Incoming::Control(control) => match control.body() {
+                ControlBody::TransferExpired { stream } => Some(*stream),
+                _ => None,
+            },
+            _ => None,
+        };
         let result = decode_call_reply(
             incoming,
             &call.request,
@@ -1168,7 +1201,9 @@ impl Session {
             }
             let kind = grace.kind;
             return match (kind, result) {
-                (GraceKind::StreamedOpen, Err(Failure::Deadline)) => {
+                (GraceKind::StreamedWrite(stream), Err(Failure::Deadline))
+                    if expiry_notice == Some(stream) =>
+                {
                     self.grace = None;
                     self.fail_call(scope, Failure::Deadline, frames)
                 }
@@ -1280,17 +1315,29 @@ impl Session {
                     Err(failure) => Err(failure),
                 }
             }
-            (WriteRole::Decide(_, ordinal), Ok(receipt)) => receipt
-                .require(
-                    WriteReceipt::Decide(scope, ordinal),
-                    "sent document decision",
-                )
-                .and_then(|()| {
-                    call.document
-                        .as_mut()
-                        .expect("the document receipt owner")
-                        .acknowledge(ordinal)
-                }),
+            (WriteRole::Decide(_, ordinal), Ok(receipt)) => call
+                .document
+                .as_mut()
+                .expect("the document receipt owner")
+                .acknowledge(scope, ordinal, receipt),
+            (WriteRole::Decide(_, ordinal), Err(failure)) => {
+                if !observed
+                    && matches!(&failure, Failure::Backend(cause) if matches!(cause.as_ref(), WorkerFailure::Io(..)))
+                    && let Some(stream) = call
+                        .document
+                        .as_ref()
+                        .and_then(|document| document.pending_decision(ordinal))
+                        .and_then(|decision| decision.claim.publication().flatten())
+                {
+                    self.grace = Some(TerminalGrace::new(
+                        scope,
+                        GraceKind::StreamedWrite(stream),
+                        failure,
+                    ));
+                    return None;
+                }
+                Err(failure)
+            }
             (WriteRole::Opening(_), Err(failure)) => {
                 if let Failure::Backend(cause) = &failure
                     && matches!(cause.as_ref(), WorkerFailure::Io(..))
@@ -1303,9 +1350,12 @@ impl Session {
                         };
                         return self.fail_call(scope, failure.into(), frames);
                     }
-                    if !observed && call.owner.state.sent_stream().is_some() {
-                        self.grace =
-                            Some(TerminalGrace::new(scope, GraceKind::StreamedOpen, failure));
+                    if !observed && let Some(stream) = call.owner.state.sent_stream() {
+                        self.grace = Some(TerminalGrace::new(
+                            scope,
+                            GraceKind::StreamedWrite(stream),
+                            failure,
+                        ));
                         return None;
                     }
                 }
@@ -1509,7 +1559,7 @@ async fn transport_event(pipes: &mut Pipes, write: Option<&mut PendingWrite>) ->
 
 #[derive(Clone, Copy)]
 enum GraceKind {
-    StreamedOpen,
+    StreamedWrite(StreamId),
     WorkingRowsStop,
 }
 
@@ -1591,7 +1641,7 @@ fn validate_request_reply(
                     .map_err(WorkerFailure::Model)?;
                 return Ok(());
             }
-            check_response_role(reply, state)
+            check_response_role(reply, request, state)
         }
         Incoming::Block { epoch, id, .. }
             if (*epoch, *id) == (scope.epoch, scope.id)
@@ -1605,13 +1655,17 @@ fn validate_request_reply(
     }
 }
 
-fn check_response_role(reply: &Incoming, state: &CallState) -> Result<(), Failure> {
+fn check_response_role(
+    reply: &Incoming,
+    request: &PreparedRequest,
+    state: &CallState,
+) -> Result<(), Failure> {
     let Incoming::Control(control) = reply else {
         return Ok(());
     };
     match control.body() {
         ControlBody::TransferExpired { stream } => {
-            if state.sent_stream() != Some(*stream) {
+            if request.active_outgoing_stream(state.sent_stream())? != Some(*stream) {
                 return Err(
                     WorkerFailure::Unexpected("expiry for the written request stream").into(),
                 );
@@ -1718,11 +1772,41 @@ mod tests {
         let (walks, _walk) = std::sync::mpsc::sync_channel(1);
         let (_action, actions) = std::sync::mpsc::sync_channel(1);
         let mut document = DocumentCall::new(DocumentPort { walks, actions });
-        document.deciding = Some(2);
+        let scope = ReplyScope {
+            epoch: Epoch::new(1).unwrap(),
+            id: RequestId::new(2).unwrap(),
+        };
+        let stream = StreamId::new(3);
+        let claim = Arc::new(DecisionClaim::default());
+        document.deciding = Some(PendingDecision {
+            ordinal: 2,
+            claim: Arc::clone(&claim),
+        });
+        assert!(
+            document
+                .acknowledge(scope, 2, WriteReceipt::Decide(scope, 2, stream))
+                .is_err()
+        );
+        claim.commit(stream).unwrap();
+        assert!(
+            document
+                .acknowledge(scope, 1, WriteReceipt::Decide(scope, 1, stream))
+                .is_err()
+        );
+        assert!(
+            document
+                .acknowledge(scope, 2, WriteReceipt::Decide(scope, 2, None))
+                .is_err()
+        );
+        assert!(
+            document
+                .acknowledge(scope, 2, WriteReceipt::Decide(scope, 2, StreamId::new(4)))
+                .is_err()
+        );
         assert!(!document.receipt_cleared());
-        assert!(document.acknowledge(1).is_err());
-        assert!(!document.receipt_cleared());
-        document.acknowledge(2).unwrap();
+        document
+            .acknowledge(scope, 2, WriteReceipt::Decide(scope, 2, stream))
+            .unwrap();
         assert!(document.receipt_cleared());
     }
 

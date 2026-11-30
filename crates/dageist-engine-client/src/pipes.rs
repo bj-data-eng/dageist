@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use dageist_engine_contract::TimeZonePolicy;
@@ -304,12 +304,27 @@ pub(crate) enum Outgoing {
         scope: ReplyScope,
         continuation: Box<WireContinuation>,
         state: Arc<CallState>,
-        claimed: Arc<AtomicBool>,
+        claimed: Arc<DecisionClaim>,
     },
     Operation {
         request: Arc<PreparedRequest>,
         state: Arc<CallState>,
     },
+}
+
+#[derive(Default)]
+pub(crate) struct DecisionClaim(OnceLock<Option<StreamId>>);
+
+impl DecisionClaim {
+    pub(crate) fn publication(&self) -> Option<Option<StreamId>> {
+        self.0.get().copied()
+    }
+
+    pub(crate) fn commit(&self, stream: Option<StreamId>) -> Result<(), WorkerFailure> {
+        self.0
+            .set(stream)
+            .map_err(|_| WorkerFailure::Unexpected("one document decision claim"))
+    }
 }
 
 pub(crate) struct PreparedRequest {
@@ -330,7 +345,7 @@ enum DocumentReadPhase {
     Deciding {
         ordinal: u64,
         decision: DocumentDecisionKind,
-        claimed: Arc<AtomicBool>,
+        claimed: Arc<DecisionClaim>,
     },
 }
 
@@ -401,7 +416,7 @@ impl PreparedRequest {
                 ordinal,
                 decision: DocumentDecisionKind::Allow,
                 claimed,
-            } if claimed.load(Ordering::Acquire) => ordinal.checked_add(1),
+            } if claimed.publication().is_some() => ordinal.checked_add(1),
             _ => None,
         };
         let WireOperation::Document(document) = self.operation() else {
@@ -438,7 +453,7 @@ impl PreparedRequest {
     pub(crate) fn prepare_decision(
         &self,
         continuation: &WireContinuation,
-    ) -> Result<Arc<AtomicBool>, WorkerFailure> {
+    ) -> Result<Arc<DecisionClaim>, WorkerFailure> {
         let mut document = self.document_read()?;
         if !matches!(document.phase, DocumentReadPhase::Waiting(ordinal) if ordinal == continuation.ordinal)
         {
@@ -446,7 +461,7 @@ impl PreparedRequest {
                 "decision for the observed document turn",
             ));
         }
-        let claimed = Arc::new(AtomicBool::new(false));
+        let claimed = Arc::new(DecisionClaim::default());
         document.phase = DocumentReadPhase::Deciding {
             ordinal: continuation.ordinal,
             decision: match &continuation.decision {
@@ -510,6 +525,21 @@ impl PreparedRequest {
         &self.request().operation
     }
 
+    pub(crate) fn active_outgoing_stream(
+        &self,
+        opening: Option<StreamId>,
+    ) -> Result<Option<StreamId>, WorkerFailure> {
+        if self.document.is_none() {
+            return Ok(opening);
+        }
+        let document = self.document_read()?;
+        Ok(match &document.phase {
+            DocumentReadPhase::BeforeWalk => opening,
+            DocumentReadPhase::Waiting(_) => None,
+            DocumentReadPhase::Deciding { claimed, .. } => claimed.publication().flatten(),
+        })
+    }
+
     pub(crate) fn parent(&self) -> Option<WireDocumentTurn> {
         self.request().parent_document
     }
@@ -524,7 +554,7 @@ fn terminal_decision(
             ordinal,
             decision,
             claimed,
-        } if claimed.load(Ordering::Acquire) => Ok(Some((*ordinal, *decision))),
+        } if claimed.publication().is_some() => Ok(Some((*ordinal, *decision))),
         _ => Err(WorkerFailure::Unexpected(
             "terminal after the document decision claim",
         )),
@@ -612,7 +642,7 @@ pub(crate) enum WriteReceipt {
     OpenChild(ReplyScope, WireDocumentTurn),
     Stop(ReplyScope),
     Settle(ReplyScope),
-    Decide(ReplyScope, u64),
+    Decide(ReplyScope, u64, Option<StreamId>),
     Stopped(ReplyScope),
 }
 
@@ -1010,10 +1040,19 @@ impl<'a, Input: AsyncRead + Unpin> ReplyReader<'a, Input> {
         match control.body() {
             ControlBody::TransferExpired { stream } => {
                 // The supervisor checks expiry against the exact admitted write.
-                if self.block.is_some() && opened.sent_stream != Some(*stream) {
-                    return Err(scope.fault(WorkerFailure::Unexpected(
-                        "expiry for the written request stream",
-                    )));
+                if self.block.is_some() {
+                    let expected = match &opened.document {
+                        Some(parent) => parent
+                            .request
+                            .active_outgoing_stream(opened.sent_stream)
+                            .map_err(|error| scope.fault(error))?,
+                        None => opened.sent_stream,
+                    };
+                    if expected != Some(*stream) {
+                        return Err(scope.fault(WorkerFailure::Unexpected(
+                            "expiry for the written request stream",
+                        )));
+                    }
                 }
                 Ok(Some(Incoming::Control(control)))
             }
@@ -1311,14 +1350,9 @@ async fn write_frame(output: &mut (impl AsyncWrite + Unpin), outgoing: Outgoing)
                 ControlBody::Decide(*continuation),
             )
             .map_err(WorkerFailure::Control)?;
-            // This checkpoint only admits direct continuations. Stream identity
-            // belongs to the later scoped transfer lane.
-            let stream = StreamId::new(scope.id.get()).ok_or(WorkerFailure::IdentityExhausted)?;
+            let stream = decision_stream(scope.id, ordinal)?;
             let packet = ControlPacket::encode_decide(&control, stream, || state.remaining_ms())
                 .map_err(WorkerFailure::Encode)?;
-            if packet.stream_id().is_some() {
-                return Err(WorkerFailure::Unexpected("direct document decision").into());
-            }
             let elapsed = state.remaining_ms() == 0;
             if let Some(failure) = state.latch_failure() {
                 return Err(failure);
@@ -1328,9 +1362,10 @@ async fn write_frame(output: &mut (impl AsyncWrite + Unpin), outgoing: Outgoing)
             }
             // The sole writer already owns this exact turn. The final
             // observer sample above authorizes publishing its claim.
-            claimed.store(true, Ordering::Release);
+            let stream = packet.stream_id();
+            claimed.commit(stream)?;
             write_packet(output, packet).await?;
-            Ok(WriteReceipt::Decide(scope, ordinal))
+            Ok(WriteReceipt::Decide(scope, ordinal, stream))
         }
         Outgoing::Operation { request, state } => {
             write_operation(output, &request, &state, None).await
@@ -1341,6 +1376,15 @@ async fn write_frame(output: &mut (impl AsyncWrite + Unpin), outgoing: Outgoing)
             parent_state,
         } => write_operation(output, &request, &state, Some(&parent_state)).await,
     }
+}
+
+fn decision_stream(parent: RequestId, ordinal: u64) -> Result<StreamId, WorkerFailure> {
+    // The initial Request reserves the stream whose number is the parent ID.
+    ordinal
+        .checked_add(1)
+        .and_then(|stream| stream.checked_add(u64::from(stream >= parent.get())))
+        .and_then(StreamId::new)
+        .ok_or(WorkerFailure::IdentityExhausted)
 }
 
 async fn write_operation(
@@ -2128,6 +2172,18 @@ mod tests {
             WriteReceipt::Hello(Epoch::new(1).unwrap())
         );
     }
+    #[test]
+    fn successive_decision_streams_skip_the_reserved_parent_opening() {
+        let parent = RequestId::new(2).unwrap();
+        assert_eq!(decision_stream(parent, 0).unwrap().get(), 1);
+        assert_eq!(decision_stream(parent, 1).unwrap().get(), 3);
+        assert_eq!(decision_stream(parent, 2).unwrap().get(), 4);
+        assert!(matches!(
+            decision_stream(parent, u64::MAX),
+            Err(WorkerFailure::IdentityExhausted)
+        ));
+    }
+
     #[tokio::test]
     async fn document_terminal_transfer_uses_claimed_phase_and_distinct_inbound_stream() {
         use dageist_engine_contract::wire::{
@@ -2178,7 +2234,9 @@ mod tests {
             ),
             (true, walk_stream, "distinct document terminal stream"),
         ] {
-            decision.store(claimed, Ordering::Release);
+            if claimed {
+                decision.commit(None).unwrap();
+            }
             let expectations = ReplyExpectations::default();
             let state = reply_state();
             state.claim(None).unwrap();
@@ -2398,9 +2456,12 @@ mod tests {
         let terminal = ControlBody::Reply(WireReply::Document(WireResult::Rejected(
             WireEngineError::from_model(&EngineError::request("document fixture", "refused")),
         )));
+        let initial = StreamId::new(scope.id.get());
+        assert_eq!(request.active_outgoing_stream(initial).unwrap(), initial);
         let first_stream = StreamId::new(10).unwrap();
         request.admit_walk_stream(0, first_stream).unwrap();
         request.observe_walk(&first).unwrap();
+        assert_eq!(request.active_outgoing_stream(initial).unwrap(), None);
         assert!(request.expect_document_terminal(&terminal).is_err());
         assert!(request.observe_walk(&next).is_err());
         let claimed = request
@@ -2425,7 +2486,15 @@ mod tests {
                 .is_err()
         );
         assert!(request.expect_document_terminal(&terminal).is_err());
-        claimed.store(true, Ordering::Release);
+        assert_eq!(request.active_outgoing_stream(initial).unwrap(), None);
+        let outbound = decision_stream(scope.id, 0).unwrap();
+        claimed.commit(Some(outbound)).unwrap();
+        assert_eq!(
+            request
+                .active_outgoing_stream(StreamId::new(scope.id.get()))
+                .unwrap(),
+            Some(outbound)
+        );
         assert!(request.expect_document_terminal(&terminal).is_ok());
         assert!(request.admit_walk_stream(1, first_stream).is_err());
         // A distinct lower ID is still admissible under the wire grammar.
@@ -2433,6 +2502,12 @@ mod tests {
             .admit_walk_stream(1, StreamId::new(1).unwrap())
             .unwrap();
         request.observe_walk(&next).unwrap();
+        assert_eq!(
+            request
+                .active_outgoing_stream(StreamId::new(scope.id.get()))
+                .unwrap(),
+            None
+        );
         assert!(request.observe_walk(&next).is_err());
     }
 

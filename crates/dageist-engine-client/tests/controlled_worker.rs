@@ -92,6 +92,12 @@ fn main() {
         Some(flag) if flag == "--multipart-document-walk" => {
             a_multipart_walk_reaches_its_exact_borrowed_gate()
         }
+        Some(flag) if flag == "--multipart-document-decide" => {
+            a_multipart_decide_sends_the_full_authored_utf8_selection()
+        }
+        Some(flag) if flag == "--multipart-document-decide-expiry" => {
+            an_expiry_must_match_the_active_multipart_decide()
+        }
         Some(flag) if flag == "--multipart-document-terminal" => {
             a_multipart_document_terminal_preserves_the_ordered_report_and_output()
         }
@@ -126,6 +132,8 @@ fn main() {
             blocked_request_checks_handle_grant_order_before_write_receipt()
         }
         None => {
+            a_multipart_decide_sends_the_full_authored_utf8_selection();
+            an_expiry_must_match_the_active_multipart_decide();
             a_multipart_document_terminal_preserves_the_ordered_report_and_output();
             a_multipart_walk_reaches_its_exact_borrowed_gate();
             cancelling_a_held_document_gate_reaps_the_original_worker();
@@ -3011,6 +3019,176 @@ fn a_multipart_document_terminal_preserves_the_ordered_report_and_output() {
     wait_for_worker_exit(&fixture, epoch);
 }
 
+fn multipart_selected_column() -> String {
+    const UNIT: &str = "δ-färg-列-";
+    let count = (FrameKind::Control.payload_limit() + WireChunk::data_limit() / 2) / UNIT.len() + 1;
+    let mut name = UNIT.repeat(count);
+    name.push_str("-nämn-slut-列");
+    name
+}
+
+fn multipart_select_call(name: &str) -> Call {
+    let col = Start::Call(Call::from_parts(
+        "polars.col",
+        vec![Given::new("name", Value::Columns(vec![name.to_owned()]))],
+    ));
+    let alias = Call::from_parts(
+        "Expr.alias",
+        vec![Given::new("name", Value::String("kept".to_owned()))],
+    );
+    Call::from_parts(
+        "LazyFrame.select",
+        vec![Given::new(
+            "exprs",
+            Value::Many(vec![Value::Expression(Expression::from_parts(
+                col,
+                vec![alias],
+            ))]),
+        )],
+    )
+}
+
+struct MultipartDecideGate<'a> {
+    caller: thread::ThreadId,
+    request: &'a RequestContext,
+    step: &'a StepId,
+    call: &'a Call,
+    name: &'a str,
+    visited: Rc<Cell<bool>>,
+}
+
+impl<'doc> DocumentGate<'doc> for MultipartDecideGate<'doc> {
+    fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+        assert_eq!(thread::current().id(), self.caller);
+        assert!(std::ptr::eq(turn.questions.request, self.request));
+        assert_eq!((turn.index, turn.ordinal, turn.id), (0, 0, self.step));
+        let [field] = turn.schema.fields() else {
+            panic!("the Walk exposes the single authored column");
+        };
+        assert_eq!(field.dtype(), &Dtype::Int64);
+        assert!(field.name().as_bytes() == self.name.as_bytes());
+        assert!(!self.visited.replace(true));
+        Ok(StepDecision::Allow(AllowedStep {
+            index: 0,
+            ordinal: 0,
+            id: self.step,
+            call: self.call,
+            links: &[],
+            unjudged: false,
+        }))
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MultipartDecideFixture {
+    Report,
+    Deadline,
+    WrongStream,
+}
+
+impl MultipartDecideFixture {
+    fn scenario(self) -> &'static str {
+        match self {
+            Self::Report => "frame-document-multipart-decide",
+            Self::Deadline => "frame-document-multipart-decide-expiry",
+            Self::WrongStream => "frame-document-multipart-decide-wrong-stream",
+        }
+    }
+}
+
+fn a_multipart_decide_sends_the_full_authored_utf8_selection() {
+    check_multipart_decide(MultipartDecideFixture::Report);
+}
+
+fn an_expiry_must_match_the_active_multipart_decide() {
+    check_multipart_decide(MultipartDecideFixture::Deadline);
+    check_multipart_decide(MultipartDecideFixture::WrongStream);
+}
+
+fn check_multipart_decide(case: MultipartDecideFixture) {
+    let fixture = Fixture::new();
+    let client = fixture.client(case.scenario(), TimeZonePolicy::Validate);
+    let hello = ready(&client);
+    assert!(hello.welcome.capabilities.contains(&Capability::Documents));
+    let epoch = hello.epoch;
+    let source = scan_fixture(&client);
+    let steps = [StepId::new("large-select").unwrap()];
+    let name = multipart_selected_column();
+    assert!(name.len() > FrameKind::Control.payload_limit());
+    let call = multipart_select_call(&name);
+    let request = context(MARKER_BUDGET * 2);
+    let visited = Rc::new(Cell::new(false));
+    let result = client.execute_document(
+        &request,
+        &Inputs::new(),
+        DocumentMode::Plan {
+            source: &source,
+            stop: &|| false,
+        },
+        &steps,
+        &mut MultipartDecideGate {
+            caller: thread::current().id(),
+            request: &request,
+            step: &steps[0],
+            call: &call,
+            name: &name,
+            visited: Rc::clone(&visited),
+        },
+    );
+    assert!(
+        visited.get(),
+        "the real borrowed gate first receives the multipart Walk"
+    );
+    if case != MultipartDecideFixture::Report {
+        let error = question_failure(result);
+        assert!(epoch_marker(&fixture.0, "multipart-decide-body-started", epoch).exists());
+        assert!(Instant::now() < request.deadline().unwrap());
+        if case == MultipartDecideFixture::Deadline {
+            assert!(error.is_deadline_exceeded());
+        } else {
+            let failure = worker_failure(&error);
+            assert_eq!(failure.correlation(), Some((epoch, RequestId::new(2))));
+            assert!(matches!(
+                failure.underlying(),
+                WorkerFailure::Unexpected("expiry for the written request stream")
+            ));
+        }
+        wait_for_worker_exit(&fixture, epoch);
+        assert_eq!(fixture.launches().len(), 1);
+        client.shutdown().unwrap();
+        return;
+    }
+
+    let Some(DocumentExecution::Report {
+        source: actual,
+        steps: observed,
+        output: Some(output),
+    }) = result.expect("the peer reads the full multipart Decide and completes this Plan")
+    else {
+        panic!("expected the complete Plan with its output Frame");
+    };
+    let [original] = actual.fields() else {
+        panic!("the terminal preserves the original field");
+    };
+    assert_eq!(original.dtype(), &Dtype::Int64);
+    assert!(original.name().as_bytes() == name.as_bytes());
+    let [step] = observed.as_slice() else {
+        panic!("the report contains the one authored admission");
+    };
+    assert_eq!((step.index, &step.id), (0, &steps[0]));
+    assert!(matches!(step.rows, StepRows::NotCounted));
+    let narrow = Schema::try_from_fields(vec![Field::new("kept", Dtype::Int64)]).unwrap();
+    assert!(matches!(&step.outcome, NativeOutcome::Valid { schema, .. } if schema == &narrow));
+    assert_eq!(
+        client.schema(&context(CALL_BUDGET), &output).unwrap(),
+        narrow
+    );
+    assert_eq!(ready(&client).epoch, epoch);
+    assert_eq!(fixture.launches().len(), 1);
+    client.shutdown().unwrap();
+    wait_for_worker_exit(&fixture, epoch);
+}
+
 fn scan_fixture(client: &EngineClient) -> Frame {
     client
         .scan(
@@ -3195,6 +3373,17 @@ fn worker(scenario: &str, root: &Path) {
 
     if scenario == "frame-document-held-cancellation" {
         serve_held_document_cancellation(&mut input, &mut output, root, epoch, first);
+        return;
+    }
+    if let Some(case) = [
+        MultipartDecideFixture::Report,
+        MultipartDecideFixture::Deadline,
+        MultipartDecideFixture::WrongStream,
+    ]
+    .into_iter()
+    .find(|case| case.scenario() == scenario)
+    {
+        serve_multipart_decide_fixture(&mut input, &mut output, root, epoch, case);
         return;
     }
     if scenario == "frame-document-multipart-terminal" {
@@ -5421,6 +5610,189 @@ fn serve_multipart_terminal_fixture(
         ControlBody::Reply(WireReply::Schema(WireResult::Value(
             WireSchema::from_model(&narrow).unwrap(),
         ))),
+    );
+    assert!(read_control(input).is_none());
+}
+
+fn serve_multipart_decide_fixture(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    root: &Path,
+    epoch: Epoch,
+    case: MultipartDecideFixture,
+) {
+    assert!(matches!(
+        read_request_opening(input, epoch, 1),
+        WireOperation::Scan { .. }
+    ));
+    let source = WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::Frame);
+    send_control(
+        output,
+        epoch,
+        RequestId::new(1),
+        ControlBody::Reply(WireReply::Scan(WireResult::Value(source))),
+    );
+    let parent = RequestId::new(2).unwrap();
+    let opening = read_control(input).expect("one claimed Plan opening");
+    assert_eq!(
+        (opening.epoch(), opening.request_id()),
+        (epoch, Some(parent))
+    );
+    let ControlBody::Request(opening) = opening.into_body() else {
+        panic!("expected the exact direct Plan opening");
+    };
+    assert!(opening.parent_document.is_none());
+    assert!(opening.remaining_ms > 0);
+    let original_budget = opening.remaining_ms;
+    let WireOperation::Document(plan) = opening.operation else {
+        panic!("expected the Plan operation");
+    };
+    assert_eq!(plan.mode, WireDocumentMode::Plan { source });
+    assert!(plan.inputs.0.is_empty());
+    let step = StepId::new("large-select").unwrap();
+    let wire_step = WireStepId::from_model(&step);
+    assert_eq!(plan.steps.as_slice(), std::slice::from_ref(&wire_step));
+    let name = multipart_selected_column();
+    let wide = Schema::try_from_fields(vec![Field::new(name.clone(), Dtype::Int64)]).unwrap();
+    let wide = WireSchema::from_model(&wide).unwrap();
+    let walk = WireControl::new(
+        epoch,
+        Some(parent),
+        ControlBody::Walk(WireWalkTurn {
+            index: 0,
+            ordinal: 0,
+            id: wire_step,
+            schema: wide.clone(),
+        }),
+    )
+    .unwrap();
+    let terminal_stream = StreamId::new(parent.get()).unwrap();
+    let walk_frame = write_multipart_prefix(
+        output,
+        &walk,
+        StreamId::new(71).unwrap(),
+        TransferRole::Walk { ordinal: 0 },
+    );
+    write_frame(output, &walk_frame);
+
+    let Some(announcement) = read_control(input) else {
+        // A direct-only baseline closes without opening a transfer.
+        return;
+    };
+    assert_eq!(
+        (announcement.epoch(), announcement.request_id()),
+        (epoch, Some(parent))
+    );
+    let ControlBody::Transfer(metadata) = announcement.into_body() else {
+        panic!("the authored selection must declare a multipart Decide");
+    };
+    assert_eq!(metadata.role, TransferRole::Decide { ordinal: 0 });
+    assert_ne!(
+        metadata.stream, terminal_stream,
+        "the parent opening stream ID is reserved"
+    );
+    assert!(metadata.length > u64::try_from(FrameKind::Control.payload_limit()).unwrap());
+    let budget = metadata
+        .remaining_ms
+        .expect("the Decide carries its remaining budget");
+    assert!(budget > 0 && budget <= original_budget);
+    if case != MultipartDecideFixture::Report {
+        let _ = observe_started_request_chunk(input, metadata);
+        fs::write(
+            epoch_marker(root, "multipart-decide-body-started", epoch),
+            [],
+        )
+        .unwrap();
+        let stream = if case == MultipartDecideFixture::Deadline {
+            metadata.stream
+        } else {
+            terminal_stream
+        };
+        send_control(
+            output,
+            epoch,
+            Some(parent),
+            ControlBody::TransferExpired { stream },
+        );
+        // Keep the stdin body held until the host retires this process.
+        wait_for_path(&epoch_marker(
+            root,
+            "multipart-decide-unexpected-release",
+            epoch,
+        ));
+        return;
+    }
+
+    let mut transfer =
+        ControlTransfer::new(epoch, parent, metadata, TransferRole::Decide { ordinal: 0 }).unwrap();
+    let mut count = 0;
+    let complete = loop {
+        let next = read_frame(input).expect("every decision chunk arrives");
+        count += 1;
+        if let Some(complete) = transfer.push(&next).unwrap() {
+            break complete;
+        }
+    };
+    assert!(count > 1);
+    let ControlBody::Decide(complete) = complete.into_body() else {
+        panic!("the authenticated multipart payload is a Decide");
+    };
+    assert_eq!((complete.ordinal, complete.remaining_ms), (0, budget));
+    let WireDecision::Allow {
+        index,
+        id,
+        ordinal,
+        call,
+        links,
+        unjudged,
+    } = complete.decision
+    else {
+        panic!("expected the actual UTF-8 selection admission");
+    };
+    assert_eq!(
+        (index, id.into_model().unwrap(), ordinal),
+        (0, step.clone(), 0)
+    );
+    assert!(links.is_empty() && !unjudged);
+    let call = call.into_model(TimeZonePolicy::Validate).unwrap();
+    let expected = multipart_select_call(&name);
+    assert!(
+        call == expected,
+        "the exact authored call and all UTF-8 selection bytes arrive"
+    );
+
+    let narrow = Schema::try_from_fields(vec![Field::new("kept", Dtype::Int64)]).unwrap();
+    let narrow = WireSchema::from_model(&narrow).unwrap();
+    let output_handle = WireHandle::new(epoch, NonZeroU64::new(2).unwrap(), HandleKind::Frame);
+    let report = WireDocumentExecution::Report {
+        source: wide,
+        steps: vec![WireNativeStep {
+            index: 0,
+            id: WireStepId::from_model(&step),
+            expressions: vec![],
+            outcome: WireNativeOutcome::Valid {
+                schema: narrow.clone(),
+                changes: vec![],
+            },
+            rows: WireStepRows::NotCounted {},
+        }],
+        output: Some(output_handle),
+    };
+    let control = WireControl::new(
+        epoch,
+        Some(parent),
+        ControlBody::Reply(WireReply::Document(WireResult::Value(Some(report)))),
+    )
+    .unwrap();
+    let last = write_multipart_prefix(output, &control, terminal_stream, TransferRole::Reply);
+    write_frame(output, &last);
+    let schema = read_request_opening(input, epoch, 3);
+    assert!(matches!(schema, WireOperation::Schema { frame } if frame == output_handle));
+    send_control(
+        output,
+        epoch,
+        RequestId::new(3),
+        ControlBody::Reply(WireReply::Schema(WireResult::Value(narrow))),
     );
     assert!(read_control(input).is_none());
 }
