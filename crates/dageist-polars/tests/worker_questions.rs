@@ -1,4 +1,4 @@
-//! Parity between the supervised native worker and the in-process questions.
+//! Parity between the supervised native worker and the in-process engine.
 
 use std::fmt::{Debug, Display};
 use std::fs;
@@ -10,10 +10,10 @@ use dageist_engine_contract::polars::{
     DurationUse, MomentDtype, PolarsQuestions, QueryError, RangeBound, RangeCount, RangeError,
     RangeRequest,
 };
-use dageist_engine_contract::wire::{Capability, FrameKind, PROTOCOL_VERSION};
+use dageist_engine_contract::wire::{Capability, CompatibilityDigest, FrameKind, PROTOCOL_VERSION};
 use dageist_engine_contract::{
-    DocumentDtype, Dtype, LiteralValue, RequestContext, Scalar, ScalarValue, TimeUnit,
-    TimeZonePolicy,
+    DocumentDtype, Dtype, Engine, FileFormat, LiteralValue, RequestContext, Scalar, ScalarValue,
+    TimeUnit, TimeZonePolicy,
 };
 use dageist_polars::InProcessEngine;
 
@@ -27,9 +27,9 @@ fn memory_a_program_allocates_is_counted_by_polars() {
 struct SpillRoot(PathBuf);
 
 impl SpillRoot {
-    fn new() -> Self {
+    fn new(test: &str) -> Self {
         let path =
-            std::env::temp_dir().join(format!("dageist-worker-questions-{}", std::process::id()));
+            std::env::temp_dir().join(format!("dageist-worker-{test}-{}", std::process::id()));
         fs::create_dir(&path).expect("a new private worker spill directory");
         Self(path)
     }
@@ -41,19 +41,22 @@ impl Drop for SpillRoot {
     }
 }
 
-#[test]
-fn native_worker_negotiates_and_matches_all_seven_questions() {
-    let spill = SpillRoot::new();
-    let compatibility = dageist_catalog::compatibility_digest();
-    let policy = TimeZonePolicy::Validate;
-    let worker = EngineClient::new(WorkerLaunch {
+fn launch_worker(spill: &SpillRoot, compatibility: CompatibilityDigest) -> EngineClient {
+    EngineClient::new(WorkerLaunch {
         executable: PathBuf::from(env!("CARGO_BIN_EXE_dageist-polars-engine")),
         arguments: Vec::new(),
         spill_root: spill.0.clone(),
         compatibility,
-        time_zone_policy: policy,
+        time_zone_policy: TimeZonePolicy::Validate,
     })
-    .expect("a client for the native worker");
+    .expect("a client for the native worker")
+}
+
+#[test]
+fn native_worker_negotiates_and_matches_all_seven_questions() {
+    let spill = SpillRoot::new("questions");
+    let compatibility = dageist_catalog::compatibility_digest();
+    let worker = launch_worker(&spill, compatibility);
 
     let startup_end = Instant::now() + Duration::from_secs(5);
     let startup_context = RequestContext::new(Some(startup_end));
@@ -62,8 +65,11 @@ fn native_worker_negotiates_and_matches_all_seven_questions() {
         .expect("a verified Welcome within the five-second startup budget");
     assert_eq!(ready.welcome.version, PROTOCOL_VERSION);
     assert_eq!(ready.welcome.compatibility, compatibility);
-    assert_eq!(ready.welcome.time_zone_policy, policy);
-    assert_eq!(ready.welcome.capabilities, [Capability::Questions]);
+    assert_eq!(ready.welcome.time_zone_policy, TimeZonePolicy::Validate);
+    assert_eq!(
+        ready.welcome.capabilities,
+        [Capability::Questions, Capability::Frames]
+    );
     assert_ne!(ready.welcome.build.as_bytes(), &[0; 32]);
 
     let in_process = InProcessEngine::new();
@@ -101,6 +107,117 @@ fn native_worker_negotiates_and_matches_all_seven_questions() {
         "the supervisor is closed"
     );
     fs::remove_dir_all(&spill.0).expect("remove the disposable spill directory after shutdown");
+}
+
+#[test]
+fn native_worker_resolves_frames_and_preserves_schema_rejections() {
+    let spill = SpillRoot::new("frames");
+    let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let ready = worker.readiness(&startup).expect("a verified Welcome");
+    assert!(ready.welcome.capabilities.contains(&Capability::Frames));
+
+    let local = InProcessEngine::new();
+    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(30)));
+    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("corpus")
+        .join("timing")
+        .join("documents.parquet");
+    let in_process = local
+        .scan(&request, &source, FileFormat::Parquet)
+        .expect("plan the corpus scan in process");
+    let remote = worker
+        .scan(&request, &source, FileFormat::Parquet)
+        .expect("plan the corpus scan in the worker");
+    let schema = local.schema(&request, &in_process).expect("corpus schema");
+    assert_eq!(
+        worker.schema(&request, &remote).expect("remote schema"),
+        schema
+    );
+    let columns = worker.columns(&request, &remote).expect("remote columns");
+    assert_eq!(
+        columns,
+        local
+            .columns(&request, &in_process)
+            .expect("corpus columns")
+    );
+    let words: Vec<_> = columns
+        .iter()
+        .map(|column| (column.name(), column.dtype()))
+        .collect();
+    assert_eq!(
+        words,
+        [
+            ("document_id", "String"),
+            ("timestamp", "Datetime(us)"),
+            ("step_to", "String"),
+            ("owner", "String"),
+            ("row_days", "Int64"),
+        ]
+    );
+
+    let truncated = spill.0.join("truncated.parquet");
+    fs::write(&truncated, b"PAR1").expect("write a Parquet header without a footer");
+    let bad_native = local
+        .scan(&request, &truncated, FileFormat::Parquet)
+        .expect("planning a lazy scan does not read its footer");
+    let bad_remote = worker
+        .scan(&request, &truncated, FileFormat::Parquet)
+        .expect("the worker also plans the lazy scan");
+    for (operation, native, worker) in [
+        (
+            "schema",
+            local.schema(&request, &bad_native).map(drop),
+            worker.schema(&request, &bad_remote).map(drop),
+        ),
+        (
+            "columns",
+            local.columns(&request, &bad_native).map(drop),
+            worker.columns(&request, &bad_remote).map(drop),
+        ),
+    ] {
+        let Err(QueryError::Rejected(native)) = native else {
+            panic!("{operation} must reject the file in process: {native:?}");
+        };
+        let Err(QueryError::Rejected(worker)) = worker else {
+            panic!("{operation} must reject the file over the pipe: {worker:?}");
+        };
+        let message = native.to_string();
+        assert!(
+            message.starts_with("working out the columns: "),
+            "{message}"
+        );
+        assert_eq!(worker.to_string(), message, "{operation}");
+        assert!(
+            !worker.is_cancelled()
+                && !worker.is_deadline_exceeded()
+                && !worker.is_invalid_request()
+        );
+    }
+
+    let expired = RequestContext::new(Some(Instant::now()));
+    assert!(matches!(
+        worker.schema(&expired, &remote),
+        Err(QueryError::Engine(error)) if error.is_deadline_exceeded()
+    ));
+    assert_eq!(
+        worker
+            .schema(&request, &remote)
+            .expect("same frame after rejections"),
+        schema
+    );
+    assert_eq!(
+        worker
+            .readiness(&request)
+            .expect("the worker is still available")
+            .epoch,
+        ready.epoch
+    );
+    drop((remote, bad_remote));
+    worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
 }
 
 fn agrees<T: Debug + Eq, E: Debug>(

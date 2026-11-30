@@ -5,19 +5,23 @@ use std::time::{Duration, Instant};
 
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::wire::{
-    ControlBody, ControlTransfer, Epoch, RequestId, StreamId, TransferRole, WireControl,
-    WireOperation, WireQuery, WireQueryAnswer, WireReply,
+    ControlBody, ControlTransfer, Epoch, RequestId, StreamId, TransferRole, WireControl, WireReply,
+    WireRequest,
 };
 
-use super::{Event, Lifecycle, WorkerError, next_event, questions};
+use super::{
+    Event, Lifecycle, WorkerError,
+    frames::Frames,
+    next_event,
+    operations::{self, Operation},
+};
 
-pub(super) const MAX_QUESTIONS: usize = 256;
 pub(super) const TERMINAL_WRITE_GRACE: Duration = Duration::from_secs(1);
 
 pub(super) struct Pending {
     id: RequestId,
     pub(super) deadline: Instant,
-    pub(super) questions: Vec<WireQuery>,
+    pub(super) operation: Operation,
 }
 
 impl Pending {
@@ -26,32 +30,34 @@ impl Pending {
         received: Instant,
         epoch: Epoch,
         last_id: u64,
+        frames: &Frames,
     ) -> Result<Self, WorkerError> {
         let id = next_id(&control, epoch, last_id)?;
         let ControlBody::Request(request) = control.into_body() else {
             return Err(WorkerError::Protocol("expected a request"));
         };
-        Self::from_request(id, deadline(received, request.remaining_ms)?, request)
+        Self::from_request(
+            id,
+            deadline(received, request.remaining_ms)?,
+            request,
+            frames,
+        )
     }
 
     fn from_request(
         id: RequestId,
         deadline: Instant,
-        request: dageist_engine_contract::wire::WireRequest,
+        request: WireRequest,
+        frames: &Frames,
     ) -> Result<Self, WorkerError> {
         if request.parent_document.is_some() {
             return Err(WorkerError::Protocol("document requests are unavailable"));
         }
-        let WireOperation::AskBatch(questions) = request.operation else {
-            return Err(WorkerError::Protocol("only AskBatch is available"));
-        };
-        if questions.len() > MAX_QUESTIONS {
-            return Err(WorkerError::Protocol("AskBatch has too many questions"));
-        }
+        let operation = Operation::admit(request.operation, frames)?;
         Ok(Self {
             id,
             deadline,
-            questions,
+            operation,
         })
     }
 }
@@ -78,7 +84,7 @@ fn deadline(received: Instant, remaining_ms: u64) -> Result<Instant, WorkerError
 struct Computing {
     id: RequestId,
     deadline: Instant,
-    expired: Vec<WireQueryAnswer>,
+    expired: WireReply,
 }
 
 enum Output {
@@ -101,6 +107,7 @@ enum Input {
 struct Connection {
     epoch: Epoch,
     last_id: u64,
+    frames: Frames,
     input: Option<Input>,
     output: Output,
 }
@@ -121,8 +128,20 @@ impl Connection {
     }
 
     fn accept(&mut self, control: WireControl, received: Instant) -> Result<(), WorkerError> {
+        if let ControlBody::Release(handles) = control.body() {
+            if control.epoch() != self.epoch {
+                return Err(WorkerError::Protocol("release has the wrong epoch"));
+            }
+            if matches!(self.output, Output::Computing(_)) {
+                return Err(WorkerError::Protocol("release while a request is active"));
+            }
+            if matches!(self.input, Some(Input::Receiving(_))) {
+                return Err(WorkerError::Protocol("release while a transfer is active"));
+            }
+            return self.frames.release(handles);
+        }
         self.available()?;
-        let pending = Pending::accept(control, received, self.epoch, self.last_id)?;
+        let pending = Pending::accept(control, received, self.epoch, self.last_id, &self.frames)?;
         self.last_id = pending.id.get();
         self.input = Some(Input::Ready(pending));
         Ok(())
@@ -171,7 +190,8 @@ impl Connection {
         let ControlBody::Request(request) = control.into_body() else {
             return Err(WorkerError::Protocol("expected a reassembled request"));
         };
-        let pending = Pending::from_request(receiving.id, receiving.deadline, request)?;
+        let pending =
+            Pending::from_request(receiving.id, receiving.deadline, request, &self.frames)?;
         self.input = Some(Input::Ready(pending));
         Ok(())
     }
@@ -198,11 +218,9 @@ impl Connection {
                 },
             )
             .map_err(WorkerError::Control),
-            Some(Input::Ready(pending)) => reply(
-                self.epoch,
-                pending.id,
-                questions::deadline_answers(&pending.questions),
-            ),
+            Some(Input::Ready(pending)) => {
+                reply(self.epoch, pending.id, pending.operation.expired())
+            }
             None => Err(WorkerError::Protocol("no request has a deadline")),
         }
     }
@@ -222,7 +240,7 @@ impl Connection {
 pub(super) fn serve(
     epoch: Epoch,
     events: &Receiver<Event>,
-    jobs: &SyncSender<questions::Job>,
+    jobs: &SyncSender<operations::Job>,
     lifecycle: &Lifecycle,
     writes: &SyncSender<WireControl>,
     writing_welcome: bool,
@@ -230,6 +248,7 @@ pub(super) fn serve(
     let mut connection = Connection {
         epoch,
         last_id: 0,
+        frames: Frames::new(epoch),
         input: None,
         output: if writing_welcome {
             Output::Writing
@@ -244,23 +263,26 @@ pub(super) fn serve(
             return retire(events, writes, writing, connection.expired()?);
         }
         if let Some(pending) = connection.ready() {
-            if pending.questions.is_empty() {
-                send_control(writes, reply(epoch, pending.id, Vec::new())?)?;
+            if pending.operation.is_empty_batch() {
+                send_control(
+                    writes,
+                    reply(epoch, pending.id, WireReply::AskBatch(Vec::new()))?,
+                )?;
                 connection.output = Output::Writing;
             } else {
                 if !lifecycle.start_native() {
                     return Ok(());
                 }
-                let expired = questions::deadline_answers(&pending.questions);
+                let expired = pending.operation.expired();
                 if jobs
-                    .send(questions::Job {
-                        questions: pending.questions,
+                    .send(operations::Job {
+                        operation: pending.operation,
                         context: RequestContext::new(Some(pending.deadline)),
                     })
                     .is_err()
                 {
                     lifecycle.finish_native();
-                    return Err(WorkerError::Protocol("native question thread closed"));
+                    return Err(WorkerError::Protocol("native operation thread closed"));
                 }
                 connection.output = Output::Computing(Computing {
                     id: pending.id,
@@ -288,10 +310,10 @@ pub(super) fn serve(
                 if Instant::now() >= work.deadline {
                     return retire(events, writes, false, reply(epoch, work.id, work.expired)?);
                 }
-                send_control(
-                    writes,
-                    reply(epoch, work.id, answers.map_err(WorkerError::Query)?)?,
-                )?;
+                let body = answers
+                    .map_err(WorkerError::Model)?
+                    .into_reply(&mut connection.frames)?;
+                send_control(writes, reply(epoch, work.id, body)?)?;
                 connection.output = Output::Writing;
             }
             Event::Written(written) => {
@@ -310,14 +332,9 @@ pub(super) fn serve(
 pub(super) fn reply(
     epoch: Epoch,
     id: RequestId,
-    answers: Vec<WireQueryAnswer>,
+    reply: WireReply,
 ) -> Result<WireControl, WorkerError> {
-    WireControl::new(
-        epoch,
-        Some(id),
-        ControlBody::Reply(WireReply::AskBatch(answers)),
-    )
-    .map_err(WorkerError::Control)
+    WireControl::new(epoch, Some(id), ControlBody::Reply(reply)).map_err(WorkerError::Control)
 }
 
 pub(super) fn send_control(
@@ -394,6 +411,7 @@ mod tests {
         let mut connection = Connection {
             epoch,
             last_id: 0,
+            frames: Frames::new(epoch),
             input: None,
             output: Output::Idle,
         };
@@ -418,10 +436,11 @@ mod tests {
         let mut connection = Connection {
             epoch,
             last_id: id.get(),
+            frames: Frames::new(epoch),
             input: Some(Input::Ready(Pending {
                 id,
                 deadline: Instant::now() + Duration::from_secs(1),
-                questions: Vec::new(),
+                operation: Operation::AskBatch(Vec::new()),
             })),
             output: Output::Writing,
         };

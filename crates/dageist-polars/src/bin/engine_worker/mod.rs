@@ -10,13 +10,15 @@ use std::time::Instant;
 
 use dageist_engine_contract::wire::{
     Capability, CompatibilityDigest, ControlBody, ControlError, ControlTransfer, Epoch, FrameError,
-    ModelError, PROTOCOL_VERSION, TransferError, Welcome, WireControl, WireQueryAnswer,
+    ModelError, PROTOCOL_VERSION, TransferError, Welcome, WireControl,
 };
 use dageist_engine_contract::{TimeZonePolicy, time_zone_policy};
 
 mod build_identity;
 mod dispatch;
+mod frames;
 mod lifecycle;
+mod operations;
 mod questions;
 mod transport;
 
@@ -34,7 +36,7 @@ enum WorkerError {
     Frame(FrameError),
     Control(ControlError),
     Transfer(TransferError),
-    Query(ModelError),
+    Model(ModelError),
     Protocol(&'static str),
     LoggingEnvironment(&'static str),
     FatalInput(Arc<str>),
@@ -47,7 +49,7 @@ impl fmt::Display for WorkerError {
             Self::Frame(error) => error.fmt(formatter),
             Self::Control(error) => error.fmt(formatter),
             Self::Transfer(error) => error.fmt(formatter),
-            Self::Query(error) => error.fmt(formatter),
+            Self::Model(error) => error.fmt(formatter),
             Self::Protocol(message) => formatter.write_str(message),
             Self::LoggingEnvironment(key) => write!(formatter, "the launcher must remove {key}"),
             Self::FatalInput(message) => formatter.write_str(message),
@@ -60,7 +62,7 @@ enum Event {
     Announced(WireControl, Instant, SyncSender<ControlTransfer>),
     Reassembled(WireControl),
     InputEnded,
-    Answered(Result<Vec<WireQueryAnswer>, ModelError>),
+    Answered(Result<operations::Outcome, ModelError>),
     Written(Result<bool, WorkerError>),
 }
 
@@ -175,9 +177,9 @@ fn run_connection(
     let (jobs, job_rx) = mpsc::sync_channel(1);
     let work_lifecycle = Arc::clone(lifecycle);
     let native = thread::Builder::new()
-        .name("engine-questions".to_owned())
-        .spawn(move || questions::run(job_rx, &events_tx, &work_lifecycle, policy))
-        .map_err(|error| WorkerError::Io("starting the native question thread", error))?;
+        .name("engine-native".to_owned())
+        .spawn(move || operations::run(job_rx, &events_tx, &work_lifecycle, policy))
+        .map_err(|error| WorkerError::Io("starting the native operation thread", error))?;
 
     let result = dispatch::serve(epoch, events, &jobs, lifecycle, &writes, true);
     drop(jobs);
@@ -187,7 +189,7 @@ fn run_connection(
     }
     native
         .join()
-        .map_err(|_| WorkerError::Protocol("native question thread panicked"))?;
+        .map_err(|_| WorkerError::Protocol("native operation thread panicked"))?;
     result
 }
 
@@ -219,7 +221,7 @@ fn negotiate(
             version: PROTOCOL_VERSION,
             compatibility,
             time_zone_policy: policy,
-            capabilities: vec![Capability::Questions],
+            capabilities: vec![Capability::Questions, Capability::Frames],
             build: build_identity::identity(compatibility),
         }),
     )

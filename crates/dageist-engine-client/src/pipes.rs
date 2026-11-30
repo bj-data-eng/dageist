@@ -9,7 +9,7 @@ use dageist_engine_contract::wire::{
     FrameHeader, FrameKind, RequestId, StreamId, TransferError, TransferRole, WireControl,
     WireFrame, WireOperation, WireRequest,
 };
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command};
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
@@ -60,8 +60,8 @@ impl Drop for ReplyReservation {
 }
 
 pub(crate) enum Outgoing {
-    Hello(WireControl),
-    Question {
+    Connection(WireControl),
+    Operation {
         epoch: Epoch,
         id: RequestId,
         operation: Box<WireOperation>,
@@ -254,28 +254,27 @@ async fn read_controls(
 }
 
 async fn read_control(
-    input: &mut ChildStdout,
+    input: &mut (impl AsyncRead + Unpin),
     expected_reply: &ReplyExpectation,
 ) -> Result<Option<WireControl>, WorkerFailure> {
     let Some(frame) = read_frame(input, FrameKind::Control).await? else {
         return Ok(None);
     };
     let control = WireControl::decode(&frame).map_err(WorkerFailure::Control)?;
-    let expected = if let Some(id) = control.request_id() {
-        expected_reply
-            .lock()
-            .map_err(|_| WorkerFailure::Unexpected("worker reply reservation lock"))?
-            .take_if(|expected| expected.epoch == control.epoch() && expected.id == id)
-    } else {
-        None
+    let Some(id) = control.request_id() else {
+        return Ok(Some(control));
+    };
+    let expected = expected_reply
+        .lock()
+        .map_err(|_| WorkerFailure::Unexpected("worker reply reservation lock"))?
+        .take_if(|expected| expected.epoch == control.epoch() && expected.id == id);
+    let Some(expected) = expected.filter(|expected| expected.state.may_have_written()) else {
+        return Err(WorkerFailure::Unexpected(
+            "reply for the active worker request",
+        ));
     };
     let ControlBody::Transfer(metadata) = control.body() else {
         return Ok(Some(control));
-    };
-    let Some(expected) = expected.filter(|expected| expected.state.may_have_written()) else {
-        return Err(WorkerFailure::Unexpected(
-            "a transfer for the active worker request",
-        ));
     };
     let mut transfer =
         ControlTransfer::new(expected.epoch, expected.id, *metadata, TransferRole::Reply)
@@ -292,7 +291,7 @@ async fn read_control(
 }
 
 async fn read_frame(
-    input: &mut ChildStdout,
+    input: &mut (impl AsyncRead + Unpin),
     expected: FrameKind,
 ) -> Result<Option<WireFrame>, WorkerFailure> {
     let mut header = [0_u8; FRAME_HEADER_LEN];
@@ -345,8 +344,8 @@ async fn write_frame(
     outgoing: Outgoing,
 ) -> Result<Option<Box<WireOperation>>, Failure> {
     let (control, state, stream) = match outgoing {
-        Outgoing::Hello(control) => (control, None, StreamId::new(1)),
-        Outgoing::Question {
+        Outgoing::Connection(control) => (control, None, StreamId::new(1)),
+        Outgoing::Operation {
             epoch,
             id,
             operation,
@@ -422,7 +421,7 @@ mod tests {
     #[tokio::test]
     async fn writer_waits_for_an_occupied_command_slot() {
         let hello = || {
-            Outgoing::Hello(
+            Outgoing::Connection(
                 WireControl::new(
                     Epoch::new(1).unwrap(),
                     None,
@@ -462,5 +461,44 @@ mod tests {
         };
         let (written, ()) = tokio::join!(next, release);
         assert!(written.unwrap().is_none());
+    }
+    #[tokio::test]
+    async fn direct_reply_requires_the_first_write_claim_before_publication() {
+        let epoch = Epoch::new(1).unwrap();
+        let id = RequestId::new(1).unwrap();
+        let frame = WireControl::new(
+            epoch,
+            Some(id),
+            ControlBody::Reply(dageist_engine_contract::wire::WireReply::AskBatch(
+                Vec::new(),
+            )),
+        )
+        .unwrap()
+        .encode()
+        .unwrap();
+        for claimed in [false, true] {
+            let state = Arc::new(CallState::new(
+                std::time::Instant::now() + Duration::from_secs(5),
+            ));
+            if claimed {
+                state.claim(None).unwrap();
+            }
+            let expectation = Arc::new(Mutex::new(Some(ExpectedReply { epoch, id, state })));
+            let (mut sender, mut reader) = tokio::io::duplex(1024);
+            sender.write_all(&frame.header().encode()).await.unwrap();
+            sender.write_all(frame.payload()).await.unwrap();
+            let result = read_control(&mut reader, &expectation).await;
+            if claimed {
+                assert!(matches!(result, Ok(Some(control)) if control.request_id() == Some(id)));
+            } else {
+                assert!(matches!(
+                    result,
+                    Err(WorkerFailure::Unexpected(
+                        "reply for the active worker request"
+                    ))
+                ));
+            }
+            assert!(expectation.lock().unwrap().is_none());
+        }
     }
 }

@@ -1,9 +1,10 @@
-//! A blocking client for questions served by a supervised Dageist engine process.
+//! A blocking client for a supervised Dageist engine process.
 
 #![forbid(unsafe_code)]
 #![deny(clippy::dbg_macro, clippy::print_stderr, clippy::print_stdout)]
 
 mod failure;
+mod frames;
 mod pipes;
 mod questions;
 mod request;
@@ -20,6 +21,7 @@ use tokio::sync::{Semaphore, mpsc, watch};
 
 use failure::Failure;
 pub use failure::WorkerFailure;
+use frames::FrameLeases;
 use request::{Command, Demand, Response, call};
 
 /// The executable and application-owned configuration for an engine worker.
@@ -53,6 +55,7 @@ pub struct WorkerReadiness {
 #[derive(Debug)]
 pub struct EngineClient {
     commands: mpsc::Sender<Command>,
+    frames: Arc<FrameLeases>,
     capacity: Arc<Semaphore>,
     shutdown: watch::Sender<bool>,
     thread: Mutex<Option<JoinHandle<Result<(), Failure>>>>,
@@ -79,13 +82,16 @@ impl EngineClient {
             .map_err(Failure::from)?;
         let (commands, inbox) = mpsc::channel(request::CALL_CAPACITY);
         let (shutdown, stop) = watch::channel(false);
+        let frames = Arc::new(FrameLeases::new());
+        let worker_frames = Arc::clone(&frames);
         let thread = std::thread::Builder::new()
             .name("dageist-engine-supervisor".into())
-            .spawn(move || runtime.block_on(supervisor::run(launch, inbox, stop)))
+            .spawn(move || runtime.block_on(supervisor::run(launch, inbox, stop, worker_frames)))
             .map_err(|error| WorkerFailure::Io("start engine supervisor thread", error))
             .map_err(Failure::from)?;
         Ok(Self {
             commands,
+            frames,
             capacity: Arc::new(Semaphore::new(request::CALL_CAPACITY)),
             shutdown,
             thread: Mutex::new(Some(thread)),
@@ -101,7 +107,7 @@ impl EngineClient {
     pub fn readiness(&self, context: &RequestContext) -> Result<WorkerReadiness, EngineError> {
         match call(self, context, || Ok(Demand::Ready))? {
             Response::Ready(ready) => Ok(ready),
-            Response::Question(_) => Err(WorkerFailure::Unexpected("readiness response").into()),
+            _ => Err(WorkerFailure::Unexpected("readiness response").into()),
         }
     }
 
