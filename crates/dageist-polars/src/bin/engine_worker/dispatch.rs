@@ -686,10 +686,15 @@ impl Connection {
             .requests
             .get(&id)
             .and_then(|record| record.document.as_ref())
-            .is_some_and(|document| document.lookup_write_begun())
+            .is_some_and(|document| {
+                document.conversation.expire_walk_write() == Some(WriteExpiry::Begun)
+                    || document.lookup_write_begun()
+            })
         {
             return Ok(DeadlineAction::Retire(None));
         }
+        // A flushed Walk or lookup answer is an intermediate writer boundary.
+        // The parent still needs its typed terminal after the exact receipt.
         let record = self
             .requests
             .remove(&id)
@@ -733,6 +738,7 @@ impl Connection {
         &mut self,
         id: RequestId,
         answer: Result<operations::Outcome, ModelError>,
+        now: Instant,
     ) -> Result<Option<WireControl>, WorkerError> {
         let cutoff = self.requests.get(&id).map(RequestRecord::cutoff);
         let Some(RequestRecord {
@@ -760,7 +766,7 @@ impl Connection {
         {
             return reply(self.epoch, id, retiring).map(Some);
         }
-        if cutoff.is_some_and(|deadline| Instant::now() >= deadline) {
+        if cutoff.is_some_and(|deadline| now >= deadline) {
             let DeadlineAction::Retire(notice) = self.expired(id)? else {
                 unreachable!("a native result has no flushed reply");
             };
@@ -1179,7 +1185,7 @@ pub(super) fn serve(
                 connection.answered_lookup(scope, id, answer)?;
             }
             Event::Answered { id, answer } => {
-                if let Some(notice) = connection.answered(id, answer)? {
+                if let Some(notice) = connection.answered(id, answer, Instant::now())? {
                     return retire(
                         &mut inbox,
                         writes,
@@ -1400,6 +1406,115 @@ fn retire(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_native_answer_at_cutoff_waits_for_the_flushed_walk_receipt() {
+        use std::sync::mpsc;
+
+        use dageist_engine_contract::polars::QueryError;
+        use dageist_engine_contract::wire::{
+            WireEngineError, WireResult, WireSchema, WireStepId, WireWalkTurn,
+        };
+        use dageist_engine_contract::{EngineError, Schema, StepId};
+
+        let epoch = Epoch::new(1).unwrap();
+        let parent = RequestId::new(2).unwrap();
+        let turn = WireDocumentTurn {
+            request: parent,
+            ordinal: 0,
+        };
+        let due = Instant::now() + Duration::from_secs(5);
+        let mut connection = Connection::new(epoch, false);
+        connection.document_policy = Some(TimeZonePolicy::Validate);
+        let (decisions, _native) = mpsc::sync_channel(1);
+        let mut document = Conversation::new(decisions);
+        document
+            .queue(WireWalkTurn {
+                index: 0,
+                id: WireStepId::from_model(&StepId::new("first").unwrap()),
+                ordinal: 0,
+                schema: WireSchema::from_model(&Schema::default()).unwrap(),
+            })
+            .unwrap();
+        connection.open(
+            parent,
+            due,
+            Phase::Active {
+                expired: WireReply::Document(WireResult::Engine(WireEngineError::from_model(
+                    &EngineError::deadline_exceeded("engine request"),
+                ))),
+                stop: None,
+                ready: None,
+            },
+        );
+        connection.requests.get_mut(&parent).unwrap().document = Some(Box::new(
+            ActiveDocument::new(document, super::super::document::NamedFrames::default()),
+        ));
+        let (writes, writer) = mpsc::sync_channel(1);
+        assert!(matches!(
+            connection.publish_ready(&writes).unwrap(),
+            Publication::Started
+        ));
+        assert_eq!(connection.due(), Some((parent, due)));
+        let mut frames = Vec::new();
+        let command = writer.recv().unwrap();
+        assert_eq!(command.scope(), WriteScope::Walk(turn));
+        assert_eq!(
+            command.write(&mut frames, &Lifecycle::default()).unwrap(),
+            WriteStatus::Flushed,
+        );
+        // The native Plan may time out while the completed Walk's receipt
+        // is still in transit. The parent cutoff must remain armed.
+        assert_eq!(connection.due(), Some((parent, due)));
+        let wrong = WireDocumentTurn { ordinal: 1, ..turn };
+        assert!(
+            connection
+                .acknowledge(WriteScope::Walk(wrong), Ok(WriteStatus::Flushed))
+                .is_err()
+        );
+        assert_eq!(connection.writer, Some(WriteScope::Walk(turn)));
+        let answer = operations::Outcome::Document(Err(QueryError::Engine(
+            EngineError::deadline_exceeded("document walk"),
+        )));
+        let notice = connection
+            .answered(parent, Ok(answer), due)
+            .unwrap()
+            .unwrap();
+        assert!(connection.due().is_none());
+        assert_eq!(connection.writer, Some(WriteScope::Walk(turn)));
+        assert!(writer.try_recv().is_err());
+
+        let (events, inbound) = mpsc::sync_channel(2);
+        for scope in [WriteScope::Walk(turn), WriteScope::Request(parent)] {
+            events
+                .send(Event::Written {
+                    scope,
+                    written: Ok(WriteStatus::Flushed),
+                })
+                .unwrap();
+        }
+        retire(
+            &mut EventInbox::new(&inbound),
+            &writes,
+            connection.writer,
+            None,
+            notice,
+        )
+        .unwrap();
+        let WriteCommand::Control(terminal, None) = writer.try_recv().unwrap() else {
+            panic!("expected the typed Plan retirement control after the Walk receipt");
+        };
+        assert_eq!(terminal.epoch(), epoch);
+        assert_eq!(terminal.request_id(), Some(parent));
+        let ControlBody::Reply(WireReply::Document(WireResult::Engine(error))) =
+            terminal.into_body()
+        else {
+            panic!("expected the original Plan deadline");
+        };
+        let error = error.into_model();
+        assert!(error.is_deadline_exceeded());
+        assert_eq!(error.to_string(), "engine request: deadline exceeded");
+    }
 
     #[test]
     fn a_queued_walk_follows_the_final_arrow_acknowledgement() {

@@ -867,6 +867,324 @@ mod streams {
     }
 
     #[test]
+    fn native_plan_sends_the_ordered_large_schema_as_a_walk_packet() {
+        use dageist_engine_contract::wire::{
+            TransferRole, WireCall, WireContinuation, WireDecision, WireDocumentExecution,
+            WireDocumentMode, WireDocumentRequest, WireNativeOutcome, WireStepId, WireWalkTurn,
+        };
+        use dageist_engine_contract::{
+            Call, DocumentExecution, DocumentGate, DocumentMode, Engine, EngineError, FileFormat,
+            Given, Inputs, RequestContext, Schema, StepDecision, StepId, Value, WalkTurn,
+        };
+        use dageist_polars::InProcessEngine;
+
+        const TEST: &str = "engine_worker::tests::streams::native_plan_sends_the_ordered_large_schema_as_a_walk_packet";
+        let live = epoch(60);
+        if child_is(TEST) {
+            begin_body();
+            exit_worker(connection_with_observers(
+                live,
+                None,
+                operations::NativePool::enable_document_plans,
+            ));
+        }
+
+        struct StopAtWideSchema<'a> {
+            epoch: Epoch,
+            parent: RequestId,
+            step: &'a StepId,
+            schema: &'a Schema,
+            saw_walk: bool,
+        }
+
+        impl<'doc> DocumentGate<'doc> for StopAtWideSchema<'_> {
+            fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+                assert!(!self.saw_walk);
+                self.saw_walk = true;
+                assert_eq!((turn.index, turn.ordinal), (0, 0));
+                assert_eq!(turn.id, self.step);
+                assert_eq!(turn.schema, self.schema);
+                let walk = WireControl::new(
+                    self.epoch,
+                    Some(self.parent),
+                    ControlBody::Walk(WireWalkTurn::from_model(&turn).unwrap()),
+                )
+                .unwrap();
+                assert!(matches!(
+                    walk.encode(),
+                    Err(ControlError::PayloadLimit { limit, .. })
+                        if limit == FrameKind::Control.payload_limit()
+                ));
+                Ok(StepDecision::Stop)
+            }
+        }
+
+        let (source, expected) = wide_plan_source();
+
+        let parent = RequestId::new(2).unwrap();
+        let step = StepId::new("wide-schema").unwrap();
+        {
+            let engine = InProcessEngine::new();
+            let request = RequestContext::local();
+            let scanned = engine
+                .scan(&request, &source.0, FileFormat::Parquet)
+                .unwrap();
+            let mut gate = StopAtWideSchema {
+                epoch: live,
+                parent,
+                step: &step,
+                schema: &expected,
+                saw_walk: false,
+            };
+            let Some(DocumentExecution::Report {
+                source,
+                steps,
+                output,
+            }) = engine
+                .execute_document(
+                    &request,
+                    &Inputs::default(),
+                    DocumentMode::Plan {
+                        source: &scanned,
+                        stop: &|| false,
+                    },
+                    std::slice::from_ref(&step),
+                    &mut gate,
+                )
+                .unwrap()
+            else {
+                panic!("expected the stopped in-process Plan report");
+            };
+            assert!(gate.saw_walk);
+            assert_eq!(source, expected);
+            assert!(steps.is_empty());
+            assert!(output.is_none());
+        }
+
+        let next = StepId::new("still-wide").unwrap();
+        let mut peer = Peer::spawn(TEST);
+        let frame = scan_checkpoint_source(&mut peer, live, &source);
+        peer.control(
+            &WireControl::new(
+                live,
+                Some(parent),
+                ControlBody::Request(WireRequest {
+                    remaining_ms: 30_000,
+                    parent_document: None,
+                    operation: WireOperation::Document(WireDocumentRequest {
+                        mode: WireDocumentMode::Plan { source: frame },
+                        steps: [&step, &next]
+                            .into_iter()
+                            .map(WireStepId::from_model)
+                            .collect(),
+                        inputs: WireInputs(Vec::new()),
+                    }),
+                }),
+            )
+            .unwrap(),
+        );
+
+        let receive_packet = |peer: &Peer, role: TransferRole| {
+            let read = || {
+                peer.messages
+                    .recv_timeout(Duration::from_secs(15))
+                    .expect("the native Plan packet frame arrives before the fixture deadline")
+                    .expect("the native Plan emits the packet before EOF")
+            };
+            let announced = WireControl::decode(&read()).unwrap();
+            assert_eq!(announced.epoch(), live);
+            assert_eq!(announced.request_id(), Some(parent));
+            let ControlBody::Transfer(metadata) = announced.into_body() else {
+                panic!("expected a multipart Plan control");
+            };
+            assert_eq!(metadata.role, role);
+            assert!(metadata.length > FrameKind::Control.payload_limit() as u64);
+            let mut packet = ControlTransfer::new(live, parent, metadata, role).unwrap();
+            loop {
+                if let Some(control) = packet.push(&read()).unwrap() {
+                    return (metadata.stream, control);
+                }
+            }
+        };
+        let first_call =
+            Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(1))]);
+        let mut streams = Vec::new();
+        for (ordinal, step) in [(0, &step), (1, &next)] {
+            let (stream, walk) = receive_packet(&peer, TransferRole::Walk { ordinal });
+            streams.push(stream);
+            let ControlBody::Walk(walk) = walk.into_body() else {
+                panic!("expected the reassembled native Plan Walk");
+            };
+            assert_eq!((walk.index, walk.ordinal), (ordinal, ordinal));
+            assert_eq!(&walk.id.into_model().unwrap(), step);
+            assert_eq!(walk.schema.into_model().unwrap(), expected);
+
+            let decision = if ordinal == 0 {
+                WireDecision::Allow {
+                    index: ordinal,
+                    id: WireStepId::from_model(step),
+                    ordinal,
+                    call: WireCall::from_model(&first_call).unwrap(),
+                    links: Vec::new(),
+                    unjudged: false,
+                }
+            } else {
+                WireDecision::Stop {}
+            };
+            peer.control(
+                &WireControl::new(
+                    live,
+                    Some(parent),
+                    ControlBody::Decide(WireContinuation {
+                        remaining_ms: 15_000,
+                        ordinal,
+                        decision,
+                    }),
+                )
+                .unwrap(),
+            );
+        }
+        // The terminal report also carries the full source schema. All three
+        // packets share the parent request, and their stream IDs differ.
+        let (terminal, report) = receive_packet(&peer, TransferRole::Reply);
+        streams.push(terminal);
+        assert_eq!(
+            streams
+                .into_iter()
+                .collect::<std::collections::HashSet<_>>()
+                .len(),
+            3
+        );
+        let ControlBody::Reply(WireReply::Document(WireResult::Value(Some(
+            WireDocumentExecution::Report {
+                source,
+                steps,
+                output,
+            },
+        )))) = report.into_body()
+        else {
+            panic!("expected the stopped worker Plan report");
+        };
+        assert_eq!(source.into_model().unwrap(), expected);
+        assert_eq!(steps.len(), 1);
+        assert_eq!(steps[0].index, 0);
+        assert_eq!(steps[0].id.clone().into_model().unwrap(), step);
+        assert!(matches!(steps[0].outcome, WireNativeOutcome::Valid { .. }));
+        assert!(output.is_none());
+        drop(peer.stdin.take());
+        assert!(peer.finish().status.success());
+    }
+
+    fn wide_plan_source() -> (SourceCopy, dageist_engine_contract::Schema) {
+        use dageist_engine_contract::{Field, Schema};
+        use polars::prelude::{DataFrame, IntoColumn, NamedFrom, ParquetWriter, Series};
+
+        // A valid Parquet schema just above the wire boundary, using one ordinary row.
+        let padding = "s".repeat(FrameKind::Control.payload_limit() / 32);
+        let names: Vec<_> = (0..32)
+            .map(|index| format!("f{index:02}-{padding}"))
+            .collect();
+        let expected = Schema::try_from_fields(
+            std::iter::once(Field::new("n", Dtype::Int64))
+                .chain(
+                    names
+                        .iter()
+                        .map(|name| Field::new(name.as_str(), Dtype::String)),
+                )
+                .collect(),
+        )
+        .unwrap();
+        let columns = std::iter::once(Series::new("n".into(), [7_i64]).into_column())
+            .chain(
+                names
+                    .iter()
+                    .map(|name| Series::new(name.as_str().into(), ["sample"]).into_column()),
+            )
+            .collect();
+        let source = SourceCopy::new();
+        ParquetWriter::new(std::fs::File::create(&source.0).unwrap())
+            .finish(&mut DataFrame::new(1, columns).unwrap())
+            .unwrap();
+        (source, expected)
+    }
+
+    #[test]
+    fn a_started_walk_packet_retires_at_its_original_cutoff() {
+        use dageist_engine_contract::StepId;
+        use dageist_engine_contract::wire::{
+            TransferRole, WireDocumentMode, WireDocumentRequest, WireDocumentTurn, WireStepId,
+        };
+
+        const TEST: &str =
+            "engine_worker::tests::streams::a_started_walk_packet_retires_at_its_original_cutoff";
+        let live = epoch(61);
+        let parent = RequestId::new(2).unwrap();
+        let turn = WireDocumentTurn {
+            request: parent,
+            ordinal: 0,
+        };
+        if child_is(TEST) {
+            begin_body();
+            exit_worker(connection_with_writer(
+                live,
+                None,
+                operations::NativePool::enable_document_plans,
+                move |writer, stdout, command, lifecycle| {
+                    if command.scope() == transport::WriteScope::Walk(turn) {
+                        writer.handle(
+                            command,
+                            &mut HoldAfterFirstFrame {
+                                output: stdout,
+                                header_flushed: false,
+                            },
+                            lifecycle,
+                        )
+                    } else {
+                        writer.handle(command, stdout, lifecycle)
+                    }
+                },
+            ));
+        }
+
+        let (source, _) = wide_plan_source();
+        let mut peer = Peer::spawn(TEST);
+        let frame = scan_checkpoint_source(&mut peer, live, &source);
+        peer.control(
+            &WireControl::new(
+                live,
+                Some(parent),
+                ControlBody::Request(WireRequest {
+                    remaining_ms: 4_000,
+                    parent_document: None,
+                    operation: WireOperation::Document(WireDocumentRequest {
+                        mode: WireDocumentMode::Plan { source: frame },
+                        steps: vec![WireStepId::from_model(&StepId::new("held-walk").unwrap())],
+                        inputs: WireInputs(Vec::new()),
+                    }),
+                }),
+            )
+            .unwrap(),
+        );
+        let announced = peer.receive();
+        assert_eq!(announced.epoch(), live);
+        assert_eq!(announced.request_id(), Some(parent));
+        let ControlBody::Transfer(metadata) = announced.into_body() else {
+            panic!("expected the real Walk to start writing its packet");
+        };
+        assert_eq!(metadata.role, TransferRole::Walk { ordinal: 0 });
+        assert!(metadata.length > FrameKind::Control.payload_limit() as u64);
+        assert!(
+            peer.messages
+                .recv_timeout(Duration::from_secs(6))
+                .expect("the worker enforces the Plan cutoff with a held writer")
+                .is_none()
+        );
+        // The peer keeps stdin open; neither EOF nor a portable-client timer
+        // can retire this worker. No stale body or second terminal was read.
+        assert!(peer.finish().status.success());
+    }
+
+    #[test]
     fn native_plan_runs_two_exact_walks_and_publishes_nonempty_rows() {
         use dageist_engine_contract::wire::{
             WireCall, WireContinuation, WireDecision, WireDocumentExecution, WireDocumentMode,
@@ -2475,7 +2793,7 @@ mod streams {
                     {
                         writer.handle(
                             command,
-                            &mut HoldBlockBody {
+                            &mut HoldAfterFirstFrame {
                                 output: stdout,
                                 header_flushed: false,
                             },
@@ -2528,12 +2846,12 @@ mod streams {
         assert!(peer.finish().status.success());
     }
 
-    struct HoldBlockBody<W> {
+    struct HoldAfterFirstFrame<W> {
         output: W,
         header_flushed: bool,
     }
 
-    impl<W: Write> Write for HoldBlockBody<W> {
+    impl<W: Write> Write for HoldAfterFirstFrame<W> {
         fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
             if self.header_flushed {
                 loop {

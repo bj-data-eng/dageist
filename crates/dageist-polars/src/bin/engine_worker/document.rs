@@ -17,7 +17,7 @@ use dageist_polars::InProcessEngine;
 
 use super::operations::PlanLookup;
 use super::resources::Resources;
-use super::transport::{FirstWriteClaim, WriteCommand};
+use super::transport::{FirstWriteClaim, WriteCommand, WriteExpiry};
 use super::{Event, WorkerError, input_bindings, send_event};
 
 pub(super) struct Plan {
@@ -323,6 +323,17 @@ impl Conversation {
         self.turn.is_some()
     }
 
+    pub(super) fn expire_walk_write(&self) -> Option<WriteExpiry> {
+        self.walk_claim().map(|claim| claim.expire(false))
+    }
+
+    fn walk_claim(&self) -> Option<&FirstWriteClaim> {
+        match &self.turn {
+            Some(Turn::Writing { claim, .. }) => Some(claim),
+            _ => None,
+        }
+    }
+
     pub(super) fn walk_acknowledged(&self) -> bool {
         matches!(self.turn, Some(Turn::Waiting { .. }))
     }
@@ -379,8 +390,7 @@ impl Conversation {
             request: parent,
             ordinal: address.ordinal,
         };
-        let frame = WireControl::new(epoch, Some(parent), ControlBody::Walk(observation))
-            .and_then(|control| control.encode())
+        let control = WireControl::new(epoch, Some(parent), ControlBody::Walk(observation))
             .map_err(WorkerError::Control)?;
         let claim = FirstWriteClaim::new(deadline);
         self.turn = Some(Turn::Writing {
@@ -390,7 +400,7 @@ impl Conversation {
         });
         Ok(WriteCommand::Walk {
             scope,
-            frame,
+            control,
             claim,
         })
     }
