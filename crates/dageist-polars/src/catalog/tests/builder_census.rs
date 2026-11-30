@@ -370,7 +370,7 @@ fn every_builder_reads_only_its_declared_arguments() {
                 let result = invoke(entry, build, &frames, omitted, &mut invoked);
                 if parameter.default() == ParameterDefault::Required {
                     assert!(
-                        matches!(result, Err(BuildError::Missing { parameter }) if parameter == name),
+                        matches!(&result, Err(BuildError::Missing { parameter }) if parameter.as_ref() == name),
                         "{:?} without required {name}: {result:?}",
                         entry.id(),
                     );

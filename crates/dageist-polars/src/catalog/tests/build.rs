@@ -558,11 +558,11 @@ fn sort_refuses_a_list_of_directions_that_does_not_match_its_keys() {
     let error = step("LazyFrame.sort", sample(), &given).err().unwrap();
     assert!(
         matches!(
-            error,
+            &error,
             BuildError::WrongKind {
-                parameter: "descending",
+                parameter,
                 ..
-            }
+            } if parameter.as_ref() == "descending"
         ),
         "{error}"
     );
@@ -909,28 +909,30 @@ fn a_missing_required_argument_names_the_parameter() {
 
 #[test]
 fn an_argument_of_the_wrong_kind_names_the_parameter_and_what_was_given() {
-    let wrong = |error: BuildError| match error {
-        BuildError::WrongKind {
-            parameter,
-            expected,
-            found,
-        } => (parameter, expected, found),
-        other => panic!("not a wrong kind: {other}"),
-    };
+    fn wrong(error: &BuildError) -> (&str, &str, &str) {
+        match error {
+            BuildError::WrongKind {
+                parameter,
+                expected,
+                found,
+            } => (parameter.as_ref(), expected.as_ref(), found.as_ref()),
+            other => panic!("not a wrong kind: {other}"),
+        }
+    }
     let integer = Arguments::new().with("other", Argument::Integer(1));
     assert_eq!(
-        wrong(method("Expr.eq", col("i"), &integer).unwrap_err()),
+        wrong(&method("Expr.eq", col("i"), &integer).unwrap_err()),
         ("other", "an expression", "a whole number")
     );
     let not_a_flag = Arguments::new().with("ignore_nulls", text("yes"));
     assert_eq!(
-        wrong(method("Expr.first", col("i"), &not_a_flag).unwrap_err()),
+        wrong(&method("Expr.first", col("i"), &not_a_flag).unwrap_err()),
         ("ignore_nulls", "a flag", "text")
     );
     let not_a_table = Arguments::new().with("other", Argument::Integer(1));
     assert_eq!(
         wrong(
-            step("LazyFrame.join", sample(), &not_a_table)
+            &step("LazyFrame.join", sample(), &not_a_table)
                 .err()
                 .unwrap()
         ),
@@ -940,7 +942,7 @@ fn an_argument_of_the_wrong_kind_names_the_parameter_and_what_was_given() {
         Arguments::new().with("mapping", pairs(vec![(columns(&["a", "b"]), text("c"))]));
     assert_eq!(
         wrong(
-            step("LazyFrame.rename", sample(), &two_names)
+            &step("LazyFrame.rename", sample(), &two_names)
                 .err()
                 .unwrap()
         ),
@@ -956,18 +958,18 @@ fn a_word_that_is_not_one_of_the_choices_is_refused() {
         .with("how", choice("outer"));
     let error = step("LazyFrame.join", sample(), &given).err().unwrap();
     assert!(
-        matches!(&error, BuildError::UnknownChoice { parameter: "how", word } if word == "outer"),
+        matches!(&error, BuildError::UnknownChoice { parameter, word } if parameter.as_ref() == "how" && word == "outer"),
         "{error}"
     );
     let given = Arguments::new().with("mapping_strategy", choice("explode_all"));
     let error = method("Expr.over", col("i"), &given).unwrap_err();
     assert!(
         matches!(
-            error,
+            &error,
             BuildError::UnknownChoice {
-                parameter: "mapping_strategy",
+                parameter,
                 ..
-            }
+            } if parameter.as_ref() == "mapping_strategy"
         ),
         "{error}"
     );

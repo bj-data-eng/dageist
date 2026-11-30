@@ -264,7 +264,7 @@ fn a_negative_number_of_rows_is_refused_as_python_refuses_it() {
     .err()
     .expect("a negative number of rows");
     assert!(
-        matches!(error, BuildError::OutOfRange { parameter: "n", .. }),
+        matches!(&error, BuildError::OutOfRange { parameter, .. } if parameter.as_ref() == "n"),
         "{error}"
     );
 }
@@ -280,10 +280,10 @@ fn a_quantile_needs_its_share() {
     .expect("no share");
     assert!(
         matches!(
-            error,
+            &error,
             BuildError::Missing {
-                parameter: "quantile"
-            }
+                parameter
+            } if parameter.as_ref() == "quantile"
         ),
         "{error}"
     );

@@ -104,9 +104,9 @@ fn a_whole_number_a_float_cannot_hold_exactly_stays_whole_for_the_model_to_refus
     assert!(matches!(
         error.problem(),
         EditProblem::Refused(Cause::Arguments(BuildError::WrongKind {
-            parameter: "abs_tol",
+            parameter,
             ..
-        }))
+        })) if parameter.as_ref() == "abs_tol"
     ));
     assert_eq!(error.place(), &abs_tol);
 }

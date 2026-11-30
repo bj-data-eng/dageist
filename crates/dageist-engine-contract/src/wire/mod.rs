@@ -4,10 +4,58 @@
 //! with bytes that match its declared length and checksum. Pipe endpoints own
 //! reading and writing the bytes.
 
+mod calls;
+mod chunks;
 mod compatibility;
+mod control;
+mod diagnostics;
+mod document;
+mod dtypes;
 mod frame;
+mod identifiers;
+mod locations;
+mod manifest;
+mod model;
+mod numbers;
+mod operations;
+mod queries;
+mod results;
+mod scalars;
 
+pub use calls::WireCall;
+pub use chunks::{ChunkAddress, ChunkError, WireBlockStream, WireChunk};
 pub use compatibility::{
     CompatibilityDigest, CompatibilityDomain, CompatibilityEntry, ManifestError,
 };
+pub use control::{
+    BuildIdentity, Capability, ControlBody, ControlError, ControlStream, Hello, PROTOCOL_VERSION,
+    Welcome, WireContinuation, WireControl, WireRequest,
+};
+pub use diagnostics::{
+    WireBuildError, WireCalendarUnit, WireDateReadError, WireDurationError, WireEngineError,
+    WireInputError, WireIoKind, WireLiteralError, WirePatternError, WireRangeEndpoint,
+    WireRangeError, WireRefusal, WireRunCause, WireTimeZoneError,
+};
+pub use document::{
+    WireColumnChange, WireColumnValues, WireDecision, WireDocumentExecution, WireDocumentMode,
+    WireDocumentRequest, WireExpressionDtypes, WireNativeOutcome, WireNativeStep, WireStepRefusal,
+    WireStepRows, WireWalkTurn,
+};
+pub use dtypes::{WireDocumentDtype, WireDtype, WireSchema, WireTimeUnit};
 pub use frame::{FRAME_HEADER_LEN, FrameError, FrameHeader, FrameKind, WireFrame};
+pub use identifiers::{Epoch, HandleKind, RequestId, StreamId, WireHandle};
+pub use locations::{WirePlace, WireStepId};
+pub use manifest::compatibility_entries;
+pub use model::ModelError;
+pub use operations::{
+    NativePath, WireColumnDescription, WireColumnInfo, WireConnectedColumn, WireFileFormat,
+    WireFirstValues, WireInput, WireInputDescription, WireInputKind, WireInputs, WireListOrigin,
+    WireOperation, WireOrigin, WirePreview, WireReply, WireSampleSpec, WireTableMetadata,
+    WireTableRef, WireWorkingRows,
+};
+pub use queries::{
+    WireDurationUse, WireMomentDtype, WireQuery, WireQueryAnswer, WireRangeBound, WireRangeCount,
+    WireRangeRequest, WireTemporalRange,
+};
+pub use results::WireResult;
+pub use scalars::{WireLiteralValue, WireScalar};

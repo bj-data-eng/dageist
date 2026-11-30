@@ -527,7 +527,7 @@ impl Builder<'_> {
                 | BuildError::NotAPattern { parameter, .. }
                 | BuildError::NotADuration { parameter, .. }
                 | BuildError::NotATimeZone { parameter, .. }
-                | BuildError::Repeated { parameter } => Some((*parameter).to_owned()),
+                | BuildError::Repeated { parameter } => Some(parameter.to_string()),
                 BuildError::UnknownParameter { parameter } => Some(parameter.clone()),
                 BuildError::OutOfOrder { .. } | BuildError::Polars(_) => None,
             };
@@ -574,8 +574,8 @@ impl Builder<'_> {
     /// document cannot hold one, so this is not reached.
     fn misplaced<T>(&self, entry: &Entry) -> Result<T, Stop> {
         self.built(Err(BuildError::OutOfOrder {
-            expected: "a call that can stand here",
-            found: entry.id().as_str(),
+            expected: "a call that can stand here".into(),
+            found: entry.id().as_str().into(),
         }))
     }
 
@@ -716,7 +716,10 @@ impl Builder<'_> {
                     self.questions
                         .engine
                         .check_pattern(self.questions.request, text),
-                    |error| BuildError::NotAPattern { parameter, error },
+                    |error| BuildError::NotAPattern {
+                        parameter: parameter.into(),
+                        error,
+                    },
                 )?;
             }
         }
@@ -848,7 +851,10 @@ impl Builder<'_> {
                             using,
                             &moment,
                         ),
-                        |error| BuildError::NotADuration { parameter, error },
+                        |error| BuildError::NotADuration {
+                            parameter: parameter.into(),
+                            error,
+                        },
                     )?;
                 }
             }

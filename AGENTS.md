@@ -85,6 +85,7 @@ and current source establishes behavior.
 | Fuzz framework front door, provenance and verification guidance | [crates/dageist-fuzz/src/lib.rs](crates/dageist-fuzz/src/lib.rs), [README](crates/dageist-fuzz/README.md), [crate guide](crates/dageist-fuzz/AGENTS.md) |
 | Catalogue entries, parameter kinds, rules and measured classes | [crates/dageist-catalog/src/lib.rs](crates/dageist-catalog/src/lib.rs), [allowed/](crates/dageist-catalog/src/allowed/mod.rs) |
 | Native builders and words shown by the step editor | [crates/dageist-polars/src/catalog/](crates/dageist-polars/src/catalog/mod.rs), [en.toml](crates/dageist-editor/src/catalog/en.toml) |
+| Engine frames, messages and compatibility digest | [contract wire module](crates/dageist-engine-contract/src/wire/mod.rs), [catalogue compatibility composition](crates/dageist-catalog/src/engine_compatibility.rs) |
 | The step document, its editing and its validation walk | [crates/dageist-editor/src/document/](crates/dageist-editor/src/document/mod.rs) |
 | The notation of a step document's text form, its tree with line and column spans and its printing, without Polars | [crates/dageist-syntax/src/](crates/dageist-syntax/src/lib.rs); its fuzz target [tests/notation_fuzz/](crates/dageist-syntax/tests/notation_fuzz/main.rs) |
 | Native document execution and counted replay | [crates/dageist-polars/src/execution.rs](crates/dageist-polars/src/execution.rs) |

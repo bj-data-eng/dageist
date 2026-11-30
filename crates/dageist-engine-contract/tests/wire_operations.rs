@@ -1,0 +1,559 @@
+//! Independent wire grammar and role controls for ordinary and pure operations.
+
+use std::num::NonZeroU64;
+
+use dageist_engine_contract::polars::{
+    DateParts, DurationUse, MomentDtype, RangeAmbiguity, RangeBound, RangeClosed, RangeCount,
+    RangeRequest, TemporalConstant, TemporalRange, TimeParts,
+};
+use dageist_engine_contract::wire::{
+    Epoch, HandleKind, ModelError, NativePath, WireHandle, WireInputs, WireMomentDtype,
+    WireOperation, WirePreview, WireQuery, WireQueryAnswer, WireRangeCount, WireRangeRequest,
+    WireReply, WireResult,
+};
+use dageist_engine_contract::{ColumnDescription, Dtype, LiteralValue, Preview, TimeUnit};
+use serde_json::{Value, json};
+
+fn handle(kind: HandleKind) -> WireHandle {
+    WireHandle::new(Epoch::new(8).unwrap(), NonZeroU64::new(9).unwrap(), kind)
+}
+
+fn wire_handle(kind: &str) -> Value {
+    json!({"epoch":8,"token":9,"kind":kind})
+}
+
+#[test]
+fn every_operation_uses_a_closed_tag_and_preserves_its_fields() {
+    let frame = wire_handle("frame");
+    let rows = wire_handle("working_rows");
+    let window = json!({"window":wire_handle("table")});
+    let stored = json!({"stored":wire_handle("parquet_table")});
+    let path = json!({"unix":[47, 97, 255, 0]});
+    let cases = [
+        json!({"scan":{"path":path,"format":"csv"}}),
+        json!({"schema":{"frame":frame}}),
+        json!({"columns":{"frame":frame}}),
+        json!({"working_rows":{"frame":frame,"rows":10_000}}),
+        json!({"render_preview":{"rows":rows}}),
+        json!({"read_column":{"frame":frame,"column":"dates"}}),
+        json!({"read_parameter":{"dtype":"Date","text":"2026-03-12"}}),
+        json!({"describe_inputs":[{"table":{"name":"right","node":"other","frame":frame}}]}),
+        json!({"generate_sample":{"directory":path,"spec":{"keys":123,"filler_columns":5}}}),
+        json!({"load_keys":{"directory":path,"key_column":"id","keys":50_000}}),
+        json!({"open_parquet":{"directory":path}}),
+        json!({"table_metadata":{"table":window}}),
+        json!({"block":{"table":stored,"offset":42,"length":100,"columns":["y","x"]}}),
+        json!({"ask_batch":[{"read_date":{"text":"2026-03-12"}}]}),
+    ];
+    for expected in cases {
+        let operation: WireOperation = serde_json::from_value(expected.clone()).unwrap();
+        operation.validate().unwrap();
+        assert_eq!(serde_json::to_value(operation).unwrap(), expected);
+    }
+}
+
+#[test]
+fn closed_records_reject_unknown_duplicate_missing_and_incompatible_roles() {
+    let bad = [
+        r#"{"schema":{"frame":{"epoch":8,"token":9,"kind":"frame"},"extra":1}}"#,
+        r#"{"working_rows":{"frame":{"epoch":8,"token":9,"kind":"frame"},"rows":1,"rows":2}}"#,
+        r#"{"read_column":{"frame":{"epoch":8,"token":9,"kind":"frame"}}}"#,
+        r#"{"scan":{"path":{"unix":[256]},"format":"csv"}}"#,
+        r#"{"load_keys":{"directory":{"windows":[65536]},"key_column":"id","keys":1}}"#,
+        r#"{"working_rows":{"frame":{"epoch":8,"token":9,"kind":"frame"},"rows":-1}}"#,
+        r#"{"unknown":{}}"#,
+    ];
+    for payload in bad {
+        assert!(
+            serde_json::from_str::<WireOperation>(payload).is_err(),
+            "{payload}"
+        );
+    }
+
+    let wrong_frame = WireOperation::Schema {
+        frame: handle(HandleKind::Table),
+    };
+    assert!(matches!(
+        wrong_frame.validate(),
+        Err(ModelError::Invalid {
+            field: "handle kind",
+            ..
+        })
+    ));
+    let wrong_column: WireInputs = serde_json::from_value(json!([
+        {"list":{"name":"right","origin":"parameter","column":wire_handle("frame")}}
+    ]))
+    .unwrap();
+    assert!(wrong_column.validate().is_err());
+
+    let wrong_table: WireOperation = serde_json::from_value(json!({
+        "table_metadata":{"table":{"stored":wire_handle("table")}}
+    }))
+    .unwrap();
+    assert!(wrong_table.validate().is_err());
+}
+
+#[test]
+fn input_bindings_keep_order_and_distinguish_list_origins_and_duplicate_names() {
+    let bindings = json!([
+        {"table":{"name":"z","node":"Totals","frame":wire_handle("frame")}},
+        {"list":{"name":"a","origin":{"column":{"node":"Dates","column":"day"}},"column":wire_handle("connected_column")}},
+        {"list":{"name":"b","origin":"parameter","column":wire_handle("connected_column")}}
+    ]);
+    let inputs: WireInputs = serde_json::from_value(bindings.clone()).unwrap();
+    inputs.validate().unwrap();
+    assert_eq!(serde_json::to_value(&inputs).unwrap(), bindings);
+    let mut repeated = inputs;
+    repeated.0.swap(0, 1);
+    let duplicate: WireInputs = serde_json::from_value(json!([
+        {"table":{"name":"z","node":"One","frame":wire_handle("frame")}},
+        {"list":{"name":"z","origin":"parameter","column":wire_handle("connected_column")}}
+    ]))
+    .unwrap();
+    assert!(duplicate.validate().is_err());
+    assert_eq!(serde_json::to_value(&repeated).unwrap()[0], bindings[1]);
+}
+
+#[test]
+fn working_row_estimates_and_reply_operation_are_verified_without_registry_access() {
+    let requested = WireOperation::WorkingRows {
+        frame: handle(HandleKind::Frame),
+        rows: 12,
+    };
+    let reply: WireReply = serde_json::from_value(json!({
+        "working_rows":{"value":{"handle":wire_handle("working_rows"),"estimated_bytes":12_345}}
+    }))
+    .unwrap();
+    reply.validate_for(&requested).unwrap();
+    let WireReply::WorkingRows(WireResult::Value(Some(rows))) = reply else {
+        panic!("a held working window");
+    };
+    assert_eq!(rows.bytes_usize().unwrap(), 12_345);
+
+    let wrong: WireReply = serde_json::from_value(json!({
+        "working_rows":{"value":{"handle":wire_handle("frame"),"estimated_bytes":0}}
+    }))
+    .unwrap();
+    assert!(wrong.validate().is_err());
+
+    let stopped = WireReply::WorkingRows(WireResult::Value(None));
+    stopped.validate_for(&requested).unwrap();
+    assert!(
+        stopped
+            .validate_for(&WireOperation::Schema {
+                frame: handle(HandleKind::Frame)
+            })
+            .is_err()
+    );
+}
+
+#[test]
+fn preview_rows_keep_column_order_nulls_and_empty_strings() {
+    let preview = Preview::new(
+        vec![
+            ColumnDescription::new("z".into(), "String".into()),
+            ColumnDescription::new("a".into(), "Int64".into()),
+        ],
+        vec![
+            vec![None, Some("".to_owned())],
+            vec![Some("raw\ntext".to_owned()), Some("2".to_owned())],
+        ],
+    );
+    let wire = WirePreview::from_model(&preview);
+    assert_eq!(
+        serde_json::to_value(&wire).unwrap(),
+        json!({
+            "columns":[{"name":"z","dtype":"String"},{"name":"a","dtype":"Int64"}],
+            "rows":[[null,""],["raw\ntext","2"]]
+        })
+    );
+    assert_eq!(wire.into_model().unwrap(), preview);
+    let malformed: WirePreview = serde_json::from_value(json!({
+        "columns":[{"name":"only","dtype":"String"}], "rows":[[null,"stray"]]
+    }))
+    .unwrap();
+    assert!(malformed.into_model().is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn unix_paths_preserve_raw_bytes_and_reject_windows_units() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+    use std::path::Path;
+
+    let path = Path::new(OsStr::from_bytes(b"/tmp/path-\xff\0"));
+    let wire = NativePath::from_path(path).unwrap();
+    assert_eq!(wire.clone().into_path().unwrap(), path);
+    assert_eq!(
+        serde_json::to_value(&wire).unwrap(),
+        json!({
+            "unix":[47,116,109,112,47,112,97,116,104,45,255,0]
+        })
+    );
+    assert!(NativePath::Windows(vec![0xd800, 0]).into_path().is_err());
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_paths_preserve_isolated_surrogates_and_reject_unix_units() {
+    use std::ffi::OsString;
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    use std::path::PathBuf;
+
+    let path = PathBuf::from(OsString::from_wide(&[67, 58, 92, 0xd800, 0]));
+    let wire = NativePath::from_path(&path).unwrap();
+    assert_eq!(
+        serde_json::to_value(&wire).unwrap(),
+        json!({"windows":[67,58,92,55296,0]})
+    );
+    let found: Vec<_> = wire
+        .into_path()
+        .unwrap()
+        .as_os_str()
+        .encode_wide()
+        .collect();
+    assert_eq!(found, [67, 58, 92, 0xd800, 0]);
+    assert!(NativePath::Unix(vec![255, 0]).into_path().is_err());
+}
+
+#[test]
+fn question_batch_keeps_heterogeneous_answer_positions_and_types() {
+    let request = WireOperation::AskBatch(vec![
+        WireQuery::ReadDate {
+            text: "2026-03-12".into(),
+        },
+        WireQuery::CheckPattern { text: "(x)".into() },
+        WireQuery::PatternGroups { text: "(x)".into() },
+        WireQuery::CheckDuration {
+            text: "3h".into(),
+            using: DurationUse::Cut.into(),
+            on: WireMomentDtype::from(&MomentDtype::Datetime(
+                TimeUnit::Milliseconds,
+                Some("UTC".into()),
+            )),
+        },
+        WireQuery::RangeCount(
+            WireRangeRequest::from_model(&RangeRequest::Repeat {
+                count: RangeBound::Constant(3),
+            })
+            .unwrap(),
+        ),
+    ]);
+    let answers = || {
+        vec![
+            WireQueryAnswer::ReadDate(WireResult::Value("2026-03-12".into())),
+            WireQueryAnswer::CheckPattern(WireResult::Value(())),
+            WireQueryAnswer::PatternGroups(WireResult::Value(vec!["1".into()])),
+            WireQueryAnswer::CheckDuration(WireResult::Value(())),
+            WireQueryAnswer::RangeCount(WireResult::Value(WireRangeCount::Exact(3))),
+        ]
+    };
+    WireReply::AskBatch(answers())
+        .validate_for(&request)
+        .unwrap();
+    let mut wrong_order = answers();
+    wrong_order.swap(1, 3); // Both return unit, so payload validation cannot detect the swap.
+    assert!(
+        WireReply::AskBatch(wrong_order)
+            .validate_for(&request)
+            .is_err()
+    );
+    let mut short = answers();
+    short.pop();
+    assert!(WireReply::AskBatch(short).validate_for(&request).is_err());
+}
+
+fn constant(number: i64) -> Box<TemporalConstant> {
+    Box::new(TemporalConstant::Literal {
+        value: LiteralValue::Integer(number),
+        dtype: None,
+        allow_object: false,
+    })
+}
+
+#[test]
+fn every_range_request_round_trips_with_precise_bounds_and_temporal_parts() {
+    let date = || DateParts {
+        year: constant(2026),
+        month: constant(3),
+        day: constant(12),
+    };
+    let time = || TimeParts {
+        hour: Some(constant(5)),
+        minute: None,
+        second: Some(constant(20)),
+        microsecond: Some(constant(7)),
+    };
+    let temporal = |start, end| TemporalRange {
+        start,
+        end,
+        interval: Some("2h".into()),
+        closed: Some(RangeClosed::Right),
+        eager: true,
+    };
+    let cases = [
+        RangeRequest::Integer {
+            start: RangeBound::Constant(i64::MIN),
+            end: RangeBound::Constant(i64::MAX),
+            step: Some(-1),
+            dtype: Some(Dtype::Int128),
+        },
+        RangeRequest::LinearSpace {
+            samples: RangeBound::Dynamic,
+        },
+        RangeRequest::Repeat {
+            count: RangeBound::Omitted,
+        },
+        RangeRequest::Date(temporal(
+            RangeBound::Constant(Box::new(TemporalConstant::Date(date()))),
+            RangeBound::Omitted,
+        )),
+        RangeRequest::Time(temporal(
+            RangeBound::Dynamic,
+            RangeBound::Constant(Box::new(TemporalConstant::Time(time()))),
+        )),
+        RangeRequest::Datetime {
+            range: temporal(
+                RangeBound::Constant(Box::new(TemporalConstant::Datetime {
+                    date: date(),
+                    time: time(),
+                    time_unit: Some(TimeUnit::Nanoseconds),
+                    time_zone: Some("raw unvalidated zone".into()),
+                    ambiguous: Some(RangeAmbiguity::Latest),
+                })),
+                RangeBound::Constant(constant(0)),
+            ),
+            time_unit: None,
+            time_zone: Some("Europe/Amsterdam".into()),
+        },
+    ];
+    for original in cases {
+        let wire = WireRangeRequest::from_model(&original).unwrap();
+        let encoded = serde_json::to_string(&wire).unwrap();
+        let decoded: WireRangeRequest = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(decoded.into_model().unwrap(), original);
+    }
+    assert_eq!(
+        RangeCount::from(WireRangeCount::Unknown),
+        RangeCount::Unknown
+    );
+    assert_eq!(
+        RangeCount::from(WireRangeCount::Exact(u64::MAX)),
+        RangeCount::Exact(u64::MAX)
+    );
+}
+
+#[test]
+fn a_range_rejects_a_noncanonical_integer_or_a_truncated_temporal_constant() {
+    let imprecise: WireRangeRequest = serde_json::from_value(json!({
+        "repeat":{"count":{"constant":"01"}}
+    }))
+    .unwrap();
+    assert!(imprecise.into_model().is_err());
+    let malformed: WireRangeRequest = serde_json::from_value(json!({
+        "date":{
+            "start":{"constant":{"nodes":[{"date":{}}]}},
+            "end":"omitted","interval":null,"closed":null,"eager":false
+        }
+    }))
+    .unwrap();
+    assert!(malformed.into_model().is_err());
+}
+
+#[test]
+fn every_operation_pairs_with_its_typed_success_and_preserves_the_tags() {
+    use std::time::Duration;
+
+    use dageist_engine_contract::wire::{StreamId, WireBlockStream, WireDtype, WireScalar};
+    use dageist_engine_contract::{Scalar, ScalarValue};
+
+    let frame = wire_handle("frame");
+    let rows = wire_handle("working_rows");
+    let window = wire_handle("table");
+    let stored = wire_handle("parquet_table");
+    let path = json!({"unix":[47,97]});
+    let column = json!({"name":"i","dtype":"Int64"});
+    let schema = json!({"fields":[]});
+    let working = json!({"handle":rows,"estimated_bytes":128});
+    let column_meta = json!({"handle":wire_handle("connected_column"), "dtype":WireDtype::from_model(&Dtype::Int64).unwrap()});
+    let scalar = Scalar::new(Dtype::Int64, ScalarValue::Integer(42)).unwrap();
+    let scalar = serde_json::to_value(WireScalar::from_model(&scalar).unwrap()).unwrap();
+    let block = WireBlockStream::new(StreamId::new(5).unwrap(), 512, 3, 1, Duration::new(2, 7));
+    let cases = [
+        (
+            json!({"scan":{"path":path,"format":"parquet"}}),
+            json!({"scan":{"value":frame}}),
+        ),
+        (
+            json!({"schema":{"frame":frame}}),
+            json!({"schema":{"value":schema}}),
+        ),
+        (
+            json!({"columns":{"frame":frame}}),
+            json!({"columns":{"value":[column]}}),
+        ),
+        (
+            json!({"working_rows":{"frame":frame,"rows":2}}),
+            json!({"working_rows":{"value":working}}),
+        ),
+        (
+            json!({"document":{"mode":{"kind":"plan","source":frame},"steps":[],"inputs":[]}}),
+            json!({"document":{"value":{"kind":"report","source":schema,"steps":[],"output":frame}}}),
+        ),
+        (
+            json!({"render_preview":{"rows":rows}}),
+            json!({"render_preview":{"value":{"columns":[column],"rows":[[null],["1"]]}}}),
+        ),
+        (
+            json!({"read_column":{"frame":frame,"column":"i"}}),
+            json!({"read_column":{"value":column_meta}}),
+        ),
+        (
+            json!({"read_parameter":{"dtype":"Int64","text":"42"}}),
+            json!({"read_parameter":{"value":scalar}}),
+        ),
+        (
+            json!({"describe_inputs":[]}),
+            json!({"describe_inputs":{"value":[{"name":"n","origin":"parameter","kind":{"list":{"dtype":"Int64","values":{"shown":["1",null],"more":7}}}}]}}),
+        ),
+        (
+            json!({"generate_sample":{"directory":path,"spec":{"keys":3,"filler_columns":1}}}),
+            json!({"generate_sample":{"value":[path]}}),
+        ),
+        (
+            json!({"load_keys":{"directory":path,"key_column":"id","keys":3}}),
+            json!({"load_keys":{"value":window}}),
+        ),
+        (
+            json!({"open_parquet":{"directory":path}}),
+            json!({"open_parquet":{"value":stored}}),
+        ),
+        (
+            json!({"table_metadata":{"table":{"window":window}}}),
+            json!({"table_metadata":{"value":{"height":3,"columns":[{"name":"i","data_type":"i64","numeric":true}]}}}),
+        ),
+        (
+            json!({"block":{"table":{"stored":stored},"offset":0,"length":3,"columns":["i"]}}),
+            json!({"block":{"value":block}}),
+        ),
+    ];
+    for (sent, received) in cases {
+        let operation: WireOperation = serde_json::from_value(sent).unwrap();
+        operation.validate().unwrap();
+        let reply: WireReply = serde_json::from_value(received.clone()).unwrap();
+        reply.validate_for(&operation).unwrap();
+        assert_eq!(serde_json::to_value(reply).unwrap(), received);
+    }
+}
+
+#[test]
+fn pure_reply_rejections_and_engine_faults_survive_their_operation_tags() {
+    use dageist_engine_contract::polars::{LiteralError, PatternError};
+    use dageist_engine_contract::wire::{
+        WireDocumentDtype, WireDtype, WireEngineError, WireLiteralError, WireLiteralValue,
+        WirePatternError,
+    };
+    use dageist_engine_contract::{DocumentDtype, EngineError};
+
+    let literal = || WireLiteralValue::from_model(&LiteralValue::float(-0.0).unwrap());
+    let dtype =
+        WireDocumentDtype::from_model(&DocumentDtype::new(Dtype::Float64).unwrap()).unwrap();
+    let batch = WireOperation::AskBatch(vec![
+        WireQuery::LiteralDtype { value: literal() },
+        WireQuery::TypedLiteral {
+            value: literal(),
+            dtype,
+        },
+        WireQuery::CheckPattern { text: "[".into() },
+    ]);
+    let reply = WireReply::AskBatch(vec![
+        WireQueryAnswer::LiteralDtype(WireResult::Value(Some(
+            WireDtype::from_model(&Dtype::Float64).unwrap(),
+        ))),
+        WireQueryAnswer::TypedLiteral(WireResult::Rejected(WireLiteralError::from_model(
+            &LiteralError::new("strict cast refused".into()),
+        ))),
+        WireQueryAnswer::CheckPattern(WireResult::Engine(WireEngineError::from_model(
+            &EngineError::cancelled("question"),
+        ))),
+    ]);
+    let received: WireReply = serde_json::from_value(serde_json::to_value(reply).unwrap()).unwrap();
+    received.validate_for(&batch).unwrap();
+    let WireReply::AskBatch(answers) = received else {
+        panic!("batch");
+    };
+    for (index, found) in answers.into_iter().enumerate() {
+        match (index, found) {
+            (0, WireQueryAnswer::LiteralDtype(WireResult::Value(Some(dtype)))) => {
+                assert_eq!(dtype.into_model().unwrap(), Dtype::Float64)
+            }
+            (1, WireQueryAnswer::TypedLiteral(WireResult::Rejected(error))) => {
+                assert_eq!(error.into_model().reason(), "strict cast refused")
+            }
+            (2, WireQueryAnswer::CheckPattern(WireResult::Engine(error))) => {
+                assert!(error.into_model().is_cancelled())
+            }
+            (_, actual) => panic!("unexpected answer {actual:?}"),
+        }
+    }
+    let rejected = WireQueryAnswer::CheckPattern(WireResult::Rejected(
+        WirePatternError::from_model(&PatternError::new("expected ]".into())),
+    ));
+    assert_eq!(
+        serde_json::to_value(rejected).unwrap(),
+        json!({"check_pattern":{"rejected":{"message":"expected ]"}}})
+    );
+}
+
+#[test]
+fn temporal_arguments_keep_the_model_depth_boundary_without_deep_json() {
+    let clock = |hour| {
+        TemporalConstant::Time(TimeParts {
+            hour: Some(hour),
+            ..TimeParts::default()
+        })
+    };
+    let mut value = constant(1);
+    for _ in 1..128 {
+        value = Box::new(clock(value));
+    }
+    let range = |start| {
+        RangeRequest::Time(TemporalRange {
+            start: RangeBound::Constant(start),
+            end: RangeBound::Dynamic,
+            interval: None,
+            closed: None,
+            eager: false,
+        })
+    };
+    let supported = range(value);
+    let wire = WireRangeRequest::from_model(&supported).unwrap();
+    let data = serde_json::to_vec(&wire).unwrap();
+    let decoded: WireRangeRequest = serde_json::from_slice(&data).unwrap();
+    assert_eq!(decoded.into_model().unwrap(), supported);
+
+    let mut added = serde_json::to_value(wire).unwrap();
+    added["time"]["start"]["constant"]["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "time":{"clock":{"hour":true,"minute":false,"second":false,"microsecond":false}}
+        }));
+    let decoded: WireRangeRequest = serde_json::from_value(added).unwrap();
+    assert!(matches!(
+        decoded.into_model(),
+        Err(ModelError::TooDeep { limit: 128 })
+    ));
+    let RangeRequest::Time(TemporalRange {
+        start: RangeBound::Constant(start),
+        ..
+    }) = supported
+    else {
+        panic!("time range");
+    };
+    assert!(matches!(
+        WireRangeRequest::from_model(&range(Box::new(clock(start)))),
+        Err(ModelError::TooDeep { limit: 128 })
+    ));
+}

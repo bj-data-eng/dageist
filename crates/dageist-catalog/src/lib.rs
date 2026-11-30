@@ -7,6 +7,7 @@ pub mod choices;
 mod comparison;
 mod counting;
 mod defaults;
+mod engine_compatibility;
 mod entries;
 mod left_out;
 mod omitted;
@@ -979,3 +980,5 @@ pub fn entry(id: &str) -> Option<&'static Entry> {
         .ok()
         .map(|at| &entries::ENTRIES[at])
 }
+
+pub use engine_compatibility::compatibility_digest;

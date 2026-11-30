@@ -3716,42 +3716,48 @@ dropped. The release has no in-process recovery path for failed execution.
 
 ### The wire and the worker
 
-The worker uses private stdin and stdout pipes. The [shared codec](../crates/dageist-engine-contract/src/wire/mod.rs)
+The worker design uses private stdin and stdout pipes. The [shared codec](../crates/dageist-engine-contract/src/wire/mod.rs)
 checks frame bytes independently of the transport. Each frame starts with a
 20-byte header.
 It contains the eight bytes `DAGEIST` followed by NUL, a kind byte, a reserved
 zero byte, a 16-bit framing version, a 32-bit payload length and a 32-bit CRC-32C
-of the payload. Integers are big-endian. JSON control frames carry the epoch,
-operation and correlation ID. ID zero marks connection-level control messages.
-Binary chunks carry the epoch, request and stream IDs and an ordinal. A
-control message specifies the expected stream size and metadata. One writer emits and flushes each whole frame. The reader
-checks its marker, version, kind, size and checksum before dispatch. Partial,
-stray, out-of-order or invalid bytes invalidate the generation. The reader
-does not seek past them.
+of the payload. Integers are big-endian. A JSON control frame has the named fields `epoch`, `id` and `body`. The
+body has one tag, such as `request`, `reply`, `walk` or `decide`. ID zero
+marks connection-level messages. A document's schema read or batch of
+questions has its own request ID and names the document request it serves.
+The receiver checks IDs and message roles before converting the body into
+the shared engine types. The checked conversions preserve integer widths,
+float bits, field order, native path units and typed error reasons. The wire
+carries wide integers as decimal strings and floats as hexadecimal bit
+strings. Nested calls, types and values travel in bounded postorder lists,
+so the JSON nesting stays shallow across the supported document depths.
 
-Start with an 8 MiB control-frame allowance and 1 MiB binary chunks, using the
-existing bridge's body and drain-byte bounds as size references. Check size
-before allocating. Reassemble streams in order with checked size arithmetic,
-bounded outstanding frames and backpressure. Publish a block after the checked
-stream is complete. The transport checks at #268 exercise the largest accepted
-documents and blocks, including large individual values, and adjust the control
-encoding or chunking wherever a valid existing workload would exceed a bound.
-[Bridge body limit](../crates/dageist-tauri/src/bridge/http.rs)
+The control frame admits up to 8 MiB and a binary chunk frame up to 1 MiB,
+including its 28-byte chunk prefix. The prefix holds the nonzero epoch,
+request and stream IDs followed by a 32-bit ordinal. A control message
+specifies the expected stream size and metadata. A single writer emits
+and flushes each whole frame. The reader verifies the header, length and
+checksum before dispatch. Partial, stray, out-of-order or invalid bytes
+invalidate the generation. The reader does not seek past them. A larger
+control message or block is reassembled in order with checked size
+arithmetic, bounded buffering and backpressure, then decoded or published
+when complete. The transport checks exercise large documents and blocks,
+including large individual values.
 
-The application sends the first Hello with its protocol version,
-generation and expected compatibility digest. The worker replies with
-its protocol version, capabilities, computed digest and build identity
-for that same generation. The SHA-256
-compatibility hash covers the versioned wire and contract, catalogue data,
-rules and measured tables. It hashes a sorted, domain-tagged, length-delimited
-manifest of those inputs. The build identity covers the Polars pin, adapter
-builders and effective features, profile and settings that can change answers.
-The client admits work after validating Hello. Compatible builds may have
-different identities. Pure cached answers include the build identity, while
-graph-derived cached results include the epoch, document content and input
-identity. The checks change each identity input independently. Use compatible
-checksum and digest implementations already locked by the workspace after the
-dependency edges are approved.
+The application sends the first Hello with its protocol version, epoch,
+expected compatibility digest and time-zone policy. The worker responds
+with a Welcome carrying its protocol version, capabilities, digest, build
+identity and the same epoch and time-zone policy. The client admits work
+after validating Welcome. The stock catalogue supplies the compatibility
+digest to both ends. Its SHA-256 input is a sorted, domain-tagged,
+length-delimited manifest of explicit wire and contract sources, their
+relevant dependency pins, catalogue data, shared rules and the four
+measured tables. Editor walk rules and user-facing catalogue words stay
+outside this manifest. The build identity covers the Polars pin, adapter
+builders, effective features, profile and settings that can change
+answers. Compatible builds may have different build identities. Pure
+cached answers include the build identity. Graph-derived cached results
+include the epoch, document content and input identity.
 
 A Tokio supervisor task owns the child, readiness and correlation IDs.
 Blocking callers use bounded plain channels. Tauri dispatches synchronous
@@ -3762,15 +3768,10 @@ The worker accepts concurrent requests subject to bounded admission. Its single
 frame writer can interleave bounded block chunks with other replies. Workspace
 and table-selection mutexes are released before waiting on the engine.
 
-The application composition root and the Polars builder compute their
-compatibility digest from the same manifest defined above. The pinned
-Polars release and executable artifact identify the build separately. Pass the expected digest to the
-contract-only client constructor. Editor walk rules and user-facing
-catalogue words do not enter that digest. The supervisor allocates a new
-nonzero generation before it launches each child. It sends that generation
-in its Hello. The child's Hello reply echoes the generation. The child
-accepts only that generation for the lifetime of the pipe. A replacement receives a new
-generation.
+Pass the expected digest to the contract-only client constructor. The
+supervisor allocates a fresh nonzero epoch before it launches a child and
+sends it in Hello. The child echoes it in Welcome and accepts only that
+epoch for the lifetime of the pipe.
 
 Encode the remaining deadline as unsigned milliseconds. The caller owns
 one absolute deadline on its own monotonic clock and checks it even when a

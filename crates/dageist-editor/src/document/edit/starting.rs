@@ -115,9 +115,9 @@ fn value_of(
 
 fn wrong_kind(parameter: &'static str, expected: &'static str) -> Refusal {
     Refusal::new(Cause::Arguments(BuildError::WrongKind {
-        parameter,
-        expected,
-        found: "something else",
+        parameter: parameter.into(),
+        expected: expected.into(),
+        found: "something else".into(),
     }))
 }
 

@@ -11,7 +11,7 @@ use std::fmt;
 use std::str::FromStr;
 
 use super::types::{Dtype, TimeUnit};
-use crate::timezone::{ResolvedTimeZone, resolve_time_zone, time_zone_policy};
+use crate::timezone::{ResolvedTimeZone, TimeZonePolicy, resolve_time_zone, time_zone_policy};
 
 /// How many `List` a dtype may nest, as in `List(List(Int64))`, which is two.
 /// A text with more is no dtype of the document.
@@ -124,6 +124,13 @@ impl DocumentDtype {
         self.unchecked_time_zone
     }
 
+    pub(crate) fn parse_with_policy(
+        written: &str,
+        policy: TimeZonePolicy,
+    ) -> Result<Self, DtypeError> {
+        parse(written, 0, policy)
+    }
+
     /// The structural dtype, by value.
     #[must_use]
     pub fn into_dtype(self) -> Dtype {
@@ -149,7 +156,7 @@ impl FromStr for DocumentDtype {
     type Err = DtypeError;
 
     fn from_str(written: &str) -> Result<Self, Self::Err> {
-        parse(written, 0)
+        Self::parse_with_policy(written, time_zone_policy())
     }
 }
 
@@ -231,7 +238,7 @@ fn text(dtype: &Dtype, lists: usize) -> Option<String> {
 }
 
 /// `lists` is how many `List` are open around `written`.
-fn parse(written: &str, lists: usize) -> Result<DocumentDtype, DtypeError> {
+fn parse(written: &str, lists: usize, policy: TimeZonePolicy) -> Result<DocumentDtype, DtypeError> {
     let unknown = || DtypeError::Unknown(written.to_owned());
     if let Some(dtype) = simple(written) {
         return Ok(DocumentDtype::without_unchecked_time_zone(dtype));
@@ -246,7 +253,7 @@ fn parse(written: &str, lists: usize) -> Result<DocumentDtype, DtypeError> {
         let DocumentDtype {
             dtype,
             unchecked_time_zone,
-        } = parse(inner, lists + 1)?;
+        } = parse(inner, lists + 1, policy)?;
         return Ok(DocumentDtype {
             dtype: Dtype::List(Box::new(dtype)),
             unchecked_time_zone,
@@ -267,7 +274,7 @@ fn parse(written: &str, lists: usize) -> Result<DocumentDtype, DtypeError> {
         .and_then(|rest| rest.split_once("', time_zone="))
     {
         let unit = unit_named(unit).ok_or_else(unknown)?;
-        let zone = zone_named(zone, written)?;
+        let zone = zone_named(zone, written, policy)?;
         let unchecked_time_zone = zone.as_ref().is_some_and(ResolvedTimeZone::is_unchecked);
         return Ok(DocumentDtype {
             dtype: Dtype::Datetime(unit, zone.map(ResolvedTimeZone::into_name)),
@@ -278,7 +285,11 @@ fn parse(written: &str, lists: usize) -> Result<DocumentDtype, DtypeError> {
 }
 
 /// The zone of a `Datetime`: `None`, or a name between single quotes.
-fn zone_named(zone: &str, written: &str) -> Result<Option<ResolvedTimeZone>, DtypeError> {
+fn zone_named(
+    zone: &str,
+    written: &str,
+    policy: TimeZonePolicy,
+) -> Result<Option<ResolvedTimeZone>, DtypeError> {
     if zone == "None" {
         return Ok(None);
     }
@@ -287,11 +298,10 @@ fn zone_named(zone: &str, written: &str) -> Result<Option<ResolvedTimeZone>, Dty
         .and_then(|rest| rest.strip_suffix('\''))
         .filter(|name| !name.contains('\''))
         .ok_or_else(|| DtypeError::Unknown(written.to_owned()))?;
-    let canonical =
-        resolve_time_zone(name, time_zone_policy()).map_err(|source| DtypeError::TimeZone {
-            zone: name.to_owned(),
-            source: TimeZoneDiagnostic(source.diagnostic().to_owned()),
-        })?;
+    let canonical = resolve_time_zone(name, policy).map_err(|source| DtypeError::TimeZone {
+        zone: name.to_owned(),
+        source: TimeZoneDiagnostic(source.diagnostic().to_owned()),
+    })?;
     match canonical {
         Some(zone) if zone.as_str() == name => Ok(Some(zone)),
         Some(zone) => Err(DtypeError::ZoneNotCanonical {

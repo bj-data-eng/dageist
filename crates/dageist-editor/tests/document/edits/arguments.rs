@@ -994,9 +994,9 @@ fn an_argument_of_the_wrong_kind_is_refused_at_the_item_it_was_put_in() {
     assert!(matches!(
         error.problem(),
         EditProblem::Refused(Cause::Arguments(BuildError::WrongKind {
-            parameter: "columns",
+            parameter,
             ..
-        }))
+        })) if parameter.as_ref() == "columns"
     ));
     assert_eq!(
         error.place(),

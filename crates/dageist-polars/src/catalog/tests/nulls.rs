@@ -161,11 +161,11 @@ fn a_limit_python_cannot_take_as_an_unsigned_32_bit_number_is_out_of_range() {
             let error = method(id, col("x"), &given).unwrap_err();
             assert!(
                 matches!(
-                    error,
+                    &error,
                     BuildError::OutOfRange {
-                        parameter: "limit",
+                        parameter,
                         ..
-                    }
+                    } if parameter.as_ref() == "limit"
                 ),
                 "{id} {limit}"
             );
@@ -355,7 +355,7 @@ fn a_cast_to_a_dtype_gives_that_dtype_and_must_give_it() {
     let missing = method("Expr.cast", col("i"), &none()).unwrap_err();
     assert!(matches!(
         missing,
-        BuildError::Missing { parameter: "dtype" }
+        BuildError::Missing { parameter } if parameter.as_ref() == "dtype"
     ));
     for dtype in [DataType::String, DataType::Float32, DataType::UInt8] {
         let given = Arguments::new().with("dtype", Argument::Dtype(dtype.clone()));
@@ -435,7 +435,7 @@ fn a_replacement_swaps_the_values_it_lists_and_keeps_the_dtype() {
     assert_eq!(out.column("out").unwrap().dtype(), &DataType::Int64);
     let without = Arguments::new().with("old", number(2));
     let error = method("Expr.replace", col("x"), &without).unwrap_err();
-    assert!(matches!(error, BuildError::Missing { parameter: "new" }));
+    assert!(matches!(&error, BuildError::Missing { parameter } if parameter.as_ref() == "new"));
 }
 
 #[test]

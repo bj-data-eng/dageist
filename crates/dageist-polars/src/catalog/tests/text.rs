@@ -301,9 +301,9 @@ fn a_fill_character_is_one_character_as_python_takes_it() {
                 matches!(
                     refused,
                     Err(BuildError::OutOfRange {
-                        parameter: "fill_char",
+                        parameter,
                         ..
-                    })
+                    }) if parameter.as_ref() == "fill_char"
                 ),
                 "{id} with {wrong:?}"
             );
@@ -543,9 +543,9 @@ fn a_pattern_that_a_flag_makes_plain_text_is_never_refused_for_being_no_regular_
     assert!(matches!(
         contains(false),
         Err(BuildError::NotAPattern {
-            parameter: "pattern",
+            parameter,
             ..
-        })
+        }) if parameter.as_ref() == "pattern"
     ));
     let found = run(words.lazy().select([contains(true).unwrap().alias("out")]));
     let found: Vec<Option<bool>> = found

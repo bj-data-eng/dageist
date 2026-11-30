@@ -187,11 +187,11 @@ fn a_when_alone_is_not_an_expression() {
     let error = when.clone().into_expr().unwrap_err();
     assert!(
         matches!(
-            error,
+            &error,
             BuildError::OutOfOrder {
-                expected: "then",
-                found: "when"
-            }
+                expected,
+                found
+            } if expected.as_ref() == "then" && found.as_ref() == "when"
         ),
         "{error}"
     );
@@ -200,11 +200,11 @@ fn a_when_alone_is_not_an_expression() {
     let error = chained.into_expr().unwrap_err();
     assert!(
         matches!(
-            error,
+            &error,
             BuildError::OutOfOrder {
-                expected: "then",
-                found: "chained when"
-            }
+                expected,
+                found
+            } if expected.as_ref() == "then" && found.as_ref() == "chained when"
         ),
         "{error}"
     );
@@ -297,10 +297,10 @@ fn a_then_without_a_value_names_the_parameter() {
     let error = link("When.then", when, Vec::new()).err().unwrap();
     assert!(
         matches!(
-            error,
+            &error,
             BuildError::Missing {
-                parameter: "statement"
-            }
+                parameter
+            } if parameter.as_ref() == "statement"
         ),
         "{error}"
     );
@@ -359,7 +359,7 @@ fn a_link_after_a_state_it_cannot_follow_is_refused_with_the_state_it_needs() {
             assert!(
                 matches!(
                     &error,
-                    BuildError::OutOfOrder { expected: wanted, found } if *wanted == expected && found == state
+                    BuildError::OutOfOrder { expected: wanted, found } if wanted.as_ref() == expected && found.as_ref() == *state
                 ),
                 "{id} after {state}: {error}"
             );
@@ -377,12 +377,12 @@ fn text_for_a_value_is_refused_before_it_is_built() {
         .expect("text is not an expression");
     assert!(
         matches!(
-            error,
+            &error,
             BuildError::WrongKind {
-                parameter: "statement",
-                expected: "an expression",
-                found: "text"
-            }
+                parameter,
+                expected,
+                found
+            } if parameter.as_ref() == "statement" && expected.as_ref() == "an expression" && found.as_ref() == "text"
         ),
         "{error}"
     );
