@@ -216,7 +216,7 @@ pub fn run_view(
     let working = working_rows(&bindings.start, engine)?;
     let report = document
         .run_on(&bindings.inputs, &working, engine)
-        .map_err(|error| failed("running the document", error))?;
+        .map_err(ErrorView::from)?;
     Ok(RunView::of_report(&report))
 }
 

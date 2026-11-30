@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { bridgeHost } from './bridge';
+import { decodeFailure } from './failure';
 import { tauriHost } from './tauri';
 
 // The host rejects a failed command with its kind beside its message. The view decides on the
@@ -47,6 +48,12 @@ async function rejection(promise: Promise<unknown>): Promise<unknown> {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+it('decodes an engineStopped failure with its original message', () => {
+  const failure = { kind: 'engineStopped', message: 'the worker stopped' };
+
+  expect(decodeFailure(failure)).toEqual(failure);
 });
 
 describe.each(KINDS)('a command that fails with the kind %s', (kind) => {

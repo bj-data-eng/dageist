@@ -361,7 +361,7 @@ impl PreparedInput {
     ) -> Result<RunView, ErrorView> {
         let report = document
             .run_on(inputs, &self.working, context)
-            .map_err(|error| ErrorView::new(format!("running the document: {error}")))?;
+            .map_err(ErrorView::from)?;
         Ok(RunView::of_report(&report))
     }
 
@@ -379,6 +379,8 @@ impl PreparedInput {
 
 #[cfg(all(test, unix))]
 pub(in crate::document) mod tests {
+    mod counted;
+
     use std::fs;
     use std::sync::{Mutex, MutexGuard, PoisonError};
 

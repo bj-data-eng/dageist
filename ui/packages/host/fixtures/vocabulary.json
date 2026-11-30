@@ -50,7 +50,16 @@
   "conditionStates": ["when", "then", "chainedWhen", "chainedThen"],
   "valueShapes": ["one", "many", "counted"],
   "changes": ["added", "replaced"],
-  "errorKinds": ["noSuchStep", "notRun", "refused", "limit", "stale", "unknownName", "failed"],
+  "errorKinds": [
+    "noSuchStep",
+    "notRun",
+    "refused",
+    "limit",
+    "stale",
+    "unknownName",
+    "failed",
+    "engineStopped"
+  ],
   "applies": ["expression", "frame", "grouped", "function", "condition"],
   "valueTypes": ["integer", "float", "string", "date", "any"],
   "settings": [

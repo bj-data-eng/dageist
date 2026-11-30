@@ -461,6 +461,7 @@ export function rowsFailure(kind: ErrorKind, message: string, step: PreparedStep
       return 'The steps changed; this will be asked again.';
     case 'unknownName':
     case 'failed':
+    case 'engineStopped':
       return message;
     default:
       return kind satisfies never;
