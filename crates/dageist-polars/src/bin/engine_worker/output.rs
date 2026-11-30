@@ -1,5 +1,6 @@
 //! Ready native results and dispatcher-owned reply publication.
 
+use std::cell::Cell;
 use std::time::Duration;
 
 use dageist_engine_contract::Block;
@@ -19,6 +20,7 @@ pub(super) struct ReadyReply {
     epoch: Epoch,
     id: RequestId,
     body: ReadyBody,
+    exceeds_direct_limit: Cell<bool>,
 }
 
 enum ReadyBody {
@@ -87,13 +89,24 @@ impl ReadyReply {
                 build_duration,
             },
         };
-        Ok(Self { epoch, id, body })
+        Ok(Self {
+            epoch,
+            id,
+            body,
+            exceeds_direct_limit: Cell::new(false),
+        })
     }
 
     fn direct_candidate(
         &self,
         resources: &Resources,
     ) -> Result<Option<DirectCandidate>, WorkerError> {
+        if self.exceeds_direct_limit.get() {
+            if let ReadyBody::Grant(resource) = &self.body {
+                let _ = resources.next_handle(resource.kind())?;
+            }
+            return Ok(None);
+        }
         let (encoded, grant) = match &self.body {
             ReadyBody::Control(control) => (control.encode(), None),
             ReadyBody::Grant(resource) => {
@@ -107,7 +120,12 @@ impl ReadyReply {
         };
         match encoded {
             Ok(frame) => Ok(Some(DirectCandidate { frame, grant })),
-            Err(ControlError::PayloadLimit { .. }) => Ok(None),
+            Err(ControlError::PayloadLimit { .. }) => {
+                // The reply is immutable, and a later prospective token cannot
+                // occupy fewer decimal digits in its encoding.
+                self.exceeds_direct_limit.set(true);
+                Ok(None)
+            }
             Err(error) => Err(WorkerError::Transfer(TransferError::Control(error))),
         }
     }
@@ -361,6 +379,7 @@ mod tests {
         let large = column(direct_limit - overhead);
         let boundary = large.direct_candidate(&resources).unwrap().unwrap();
         assert_eq!(boundary.frame.payload().len(), direct_limit);
+        assert!(!large.exceeds_direct_limit.get());
         let candidate_nine = boundary.grant.unwrap();
         assert_eq!(candidate_nine.token().get(), 9);
         assert!(resources.release(&[candidate_nine]).is_err());
@@ -369,6 +388,8 @@ mod tests {
         let other = scan(epoch, 12, &owner, "first selected");
         let ninth = selected_frame(other.select(&mut resources, None).unwrap().unwrap(), 12);
         assert_eq!(ninth.token().get(), 9);
+        assert!(large.direct_candidate(&resources).unwrap().is_none());
+        assert!(large.exceeds_direct_limit.get());
         assert!(large.direct_candidate(&resources).unwrap().is_none());
         let candidate_ten = resources.next_handle(candidate_nine.kind()).unwrap();
         assert_eq!(candidate_ten.token().get(), 10);
