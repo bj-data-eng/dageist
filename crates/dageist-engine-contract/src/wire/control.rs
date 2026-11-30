@@ -171,6 +171,8 @@ pub enum ControlBody {
     Decide(WireContinuation),
     /// Cooperatively stop the identified working-row request at its native checkpoint.
     StopWorkingRows {},
+    /// Finish the exact working-row request's cooperative stop scope.
+    SettleWorkingRows {},
     /// Announces chunks carrying the encoded control message.
     Transfer(ControlStream),
     /// Ends a request whose declared transfer expired during reception.
