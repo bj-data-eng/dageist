@@ -138,6 +138,7 @@ fn window(workspace: Workspace) -> WebviewWindow<MockRuntime> {
         .manage(workspace)
         .invoke_handler(tauri::generate_handler![
             super::graph,
+            crate::startup::retry_engine,
             super::edit_graph,
             super::place_node,
         ])
@@ -149,7 +150,11 @@ fn window(workspace: Workspace) -> WebviewWindow<MockRuntime> {
 }
 
 /// Calls `command` as the view's IPC does on `workspace`.
-fn invoke(workspace: Workspace, command: &str, arguments: Value) -> Result<Value, Value> {
+pub(crate) fn invoke(
+    workspace: Workspace,
+    command: &str,
+    arguments: Value,
+) -> Result<Value, Value> {
     let request = InvokeRequest {
         cmd: command.into(),
         callback: CallbackFn(0),

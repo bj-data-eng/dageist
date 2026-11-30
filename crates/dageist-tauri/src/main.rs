@@ -56,6 +56,7 @@ fn open_application(context: tauri::Context, workspace: graph::Workspace) -> i32
             identity::core_identity,
             catalogue::operation_catalogue,
             graph::graph,
+            startup::retry_engine,
             graph::edit_graph,
             graph::place_node,
             graph::open_workspace,
@@ -127,7 +128,7 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let workspace = match graph::Workspace::sample(
+    let workspace = match graph::Workspace::sample_with_worker(
         &data,
         document::first_revision(SystemTime::now()),
         worker,

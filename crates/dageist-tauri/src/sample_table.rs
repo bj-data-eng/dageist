@@ -209,6 +209,11 @@ impl ErrorView {
             message: message.into(),
         }
     }
+
+    pub(crate) fn with_context(mut self, operation: &str) -> Self {
+        self.message = format!("{operation}: {}", self.message);
+        self
+    }
 }
 
 impl From<QueryError<EngineError>> for ErrorView {

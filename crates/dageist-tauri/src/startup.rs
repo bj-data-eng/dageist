@@ -6,9 +6,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use dageist_engine_client::{EngineClient, WorkerFailure, WorkerLaunch};
+use dageist_engine_client::{EngineClient, WorkerFailure, WorkerLaunch, WorkerReadiness};
 use dageist_engine_contract::wire::Capability;
 use dageist_engine_contract::{EngineError, RequestContext, time_zone_policy};
+
+use crate::graph::Workspace;
+use crate::sample_table::ErrorView;
 
 pub(crate) fn stock_launch(cache: &Path) -> Result<WorkerLaunch, EngineError> {
     #[cfg(not(feature = "embedded-polars"))]
@@ -70,8 +73,15 @@ fn measure_worker(host: &Path) -> Option<PathBuf> {
 
 pub(crate) fn start_worker(launch: WorkerLaunch) -> Result<Arc<EngineClient>, EngineError> {
     let client = EngineClient::new(launch)?;
-    let context = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
-    let ready = client.readiness(&context)?;
+    require_host_capabilities(&client.readiness(&startup_context())?)?;
+    Ok(Arc::new(client))
+}
+
+fn startup_context() -> RequestContext {
+    RequestContext::new(Some(Instant::now() + Duration::from_secs(5)))
+}
+
+fn require_host_capabilities(ready: &WorkerReadiness) -> Result<(), EngineError> {
     for (capability, missing) in [
         (Capability::Questions, WorkerFailure::QuestionsUnavailable),
         (Capability::Frames, WorkerFailure::FramesUnavailable),
@@ -87,7 +97,22 @@ pub(crate) fn start_worker(launch: WorkerLaunch) -> Result<Arc<EngineClient>, En
             .into());
         }
     }
-    Ok(Arc::new(client))
+    Ok(())
+}
+
+pub(crate) fn retry_engine_view(worker: &EngineClient) -> Result<(), ErrorView> {
+    worker
+        .retry(&startup_context())
+        .and_then(|ready| require_host_capabilities(&ready))
+        .map_err(|error| ErrorView::from(error).with_context("retrying the engine"))
+}
+
+#[tauri::command]
+pub(crate) async fn retry_engine(workspace: tauri::State<'_, Workspace>) -> Result<(), ErrorView> {
+    let worker = Arc::clone(workspace.supervised_engine()?);
+    tauri::async_runtime::spawn_blocking(move || retry_engine_view(&worker))
+        .await
+        .map_err(|error| ErrorView::new(format!("retrying the engine: {error}")))?
 }
 
 #[cfg(test)]
