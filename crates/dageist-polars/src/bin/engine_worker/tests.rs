@@ -1593,6 +1593,288 @@ mod streams {
     }
 
     #[test]
+    fn native_plan_streams_the_complete_admitted_named_schema() {
+        use dageist_engine_contract::wire::{
+            TransferRole, WireCall, WireContinuation, WireDecision, WireDocumentExecution,
+            WireDocumentMode, WireDocumentRequest, WireDocumentTurn, WireNativeOutcome, WireStepId,
+        };
+        use dageist_engine_contract::{
+            AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, Engine, EngineError,
+            Field, FileFormat, Given, Inputs, RequestContext, Schema, StepDecision, StepId, Value,
+            WalkTurn,
+        };
+        use dageist_polars::{InProcessEngine, PolarsSession};
+
+        const TEST: &str =
+            "engine_worker::tests::streams::native_plan_streams_the_complete_admitted_named_schema";
+        const PLAN: u64 = 3;
+        const SCHEMA_CHILD: u64 = 4;
+        let live = epoch(63);
+        let parent = WireDocumentTurn {
+            request: RequestId::new(PLAN).unwrap(),
+            ordinal: 0,
+        };
+        let child = RequestId::new(SCHEMA_CHILD).unwrap();
+        if child_is(TEST) {
+            begin_body();
+            let held = HeldAck {
+                scope: transport::WriteScope::Lookup {
+                    turn: parent,
+                    id: child,
+                },
+                release_on: |event| {
+                    matches!(event, Event::Received(control, ..)
+                        if control.epoch() == epoch(63)
+                        && control.request_id() == RequestId::new(PLAN)
+                        && matches!(control.body(), ControlBody::Decide(decision)
+                            if decision.ordinal == 0))
+                },
+            };
+            exit_worker(connection_with_observers(
+                live,
+                Some(held),
+                operations::NativePool::enable_document_plans,
+            ));
+        }
+
+        struct NamedSchemaGate<'doc> {
+            step: &'doc StepId,
+            source: &'doc Schema,
+            named: &'doc Schema,
+            call: &'doc Call,
+            saw_turn: bool,
+        }
+
+        impl<'doc> DocumentGate<'doc> for NamedSchemaGate<'doc> {
+            fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+                assert!(!self.saw_turn);
+                assert_eq!((turn.index, turn.ordinal), (0, 0));
+                assert_eq!(turn.id, self.step);
+                assert_eq!(turn.schema, self.source);
+                assert_eq!(
+                    turn.input_facts.table_schema("lookup")?.as_ref(),
+                    Some(self.named)
+                );
+                self.saw_turn = true;
+                Ok(StepDecision::Allow(AllowedStep {
+                    index: 0,
+                    id: self.step,
+                    ordinal: 0,
+                    call: self.call,
+                    links: &[],
+                    unjudged: false,
+                }))
+            }
+        }
+
+        let main_source = three_plan_rows();
+        let (lookup_source, expected_named) = wide_plan_source();
+        let expected_source = Schema::try_from_fields(vec![Field::new("a", Dtype::Int64)]).unwrap();
+        let step = StepId::new("lookup-head").unwrap();
+        let call = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
+        let expected_rows = [vec![Some("1".to_owned())], vec![Some("2".to_owned())]];
+
+        // Establish the local result through the same name and ordinary Plan gate.
+        // Both local handles belong to the one adapter in this Polars session.
+        {
+            let _session = PolarsSession::start();
+            let engine = InProcessEngine::new();
+            let request = RequestContext::local();
+            let source = engine
+                .scan(&request, &main_source.0, FileFormat::Parquet)
+                .unwrap();
+            let lookup = engine
+                .scan(&request, &lookup_source.0, FileFormat::Parquet)
+                .unwrap();
+            let mut inputs = Inputs::default();
+            inputs.add_frame("lookup", "lookup-node", &lookup).unwrap();
+            let mut gate = NamedSchemaGate {
+                step: &step,
+                source: &expected_source,
+                named: &expected_named,
+                call: &call,
+                saw_turn: false,
+            };
+            let Some(DocumentExecution::Report {
+                source,
+                steps,
+                output: Some(output),
+            }) = engine
+                .execute_document(
+                    &request,
+                    &inputs,
+                    DocumentMode::Plan {
+                        source: &source,
+                        stop: &|| false,
+                    },
+                    std::slice::from_ref(&step),
+                    &mut gate,
+                )
+                .unwrap()
+            else {
+                panic!("expected the in-process Plan to finish normally");
+            };
+            assert!(gate.saw_turn);
+            assert_eq!(source, expected_source);
+            assert_eq!(steps.len(), 1);
+            let rows = engine
+                .working_rows(&request, &output, 10, &|| false)
+                .unwrap()
+                .unwrap();
+            let preview = engine.render_preview(&request, &rows).unwrap();
+            assert_eq!(preview.rows(), &expected_rows);
+        }
+
+        let mut peer = Peer::spawn(TEST);
+        let source = scan_checkpoint_source(&mut peer, live, &main_source);
+        peer.control(&operation_request(
+            live,
+            2,
+            WireOperation::Scan {
+                path: NativePath::from_path(&lookup_source.0).unwrap(),
+                format: WireFileFormat::Parquet,
+            },
+        ));
+        let lookup = scan_handle(peer.receive(), live, 2);
+        let plan = WireControl::new(
+            live,
+            Some(parent.request),
+            ControlBody::Request(WireRequest {
+                remaining_ms: 30_000,
+                parent_document: None,
+                operation: WireOperation::Document(WireDocumentRequest {
+                    mode: WireDocumentMode::Plan { source },
+                    steps: vec![WireStepId::from_model(&step)],
+                    inputs: WireInputs(vec![WireInput::Table {
+                        name: "lookup".to_owned(),
+                        node: "lookup-node".to_owned(),
+                        frame: lookup,
+                    }]),
+                }),
+            }),
+        )
+        .unwrap();
+        peer.control(&plan);
+        let walk = peer.receive();
+        assert_eq!(walk.epoch(), live);
+        assert_eq!(walk.request_id(), Some(parent.request));
+        let ControlBody::Walk(walk) = walk.into_body() else {
+            panic!("expected the real Plan's small direct Walk");
+        };
+        assert_eq!((walk.index, walk.ordinal), (0, parent.ordinal));
+        assert_eq!(walk.id.into_model().unwrap(), step);
+        assert_eq!(walk.schema.into_model().unwrap(), expected_source);
+        // The Plan has admitted the named input. The child uses its private pin.
+        peer.control(&release(live, vec![lookup]));
+
+        let request = WireControl::new(
+            live,
+            Some(child),
+            ControlBody::Request(WireRequest {
+                remaining_ms: 15_000,
+                parent_document: Some(parent),
+                operation: WireOperation::Schema { frame: lookup },
+            }),
+        )
+        .unwrap();
+        peer.control(&request);
+        let announced = peer.receive();
+        assert_eq!(announced.epoch(), live);
+        assert_eq!(announced.request_id(), Some(child));
+        let ControlBody::Transfer(metadata) = announced.into_body() else {
+            panic!("the ordinary named Schema child must produce a multipart reply");
+        };
+        let role = TransferRole::ChildReply { parent };
+        assert_eq!(metadata.role, role);
+        assert_eq!(metadata.remaining_ms, None);
+        assert!(metadata.length > FrameKind::Control.payload_limit() as u64);
+        let mut transfer = ControlTransfer::new(live, child, metadata, role).unwrap();
+        let reply = loop {
+            if let Some(control) = transfer.push(&peer.receive_frame()).unwrap() {
+                break control;
+            }
+        };
+        let ControlBody::Reply(WireReply::Schema(WireResult::Value(schema))) = reply.into_body()
+        else {
+            panic!("expected the checked named Schema result from the same worker");
+        };
+        assert_eq!(schema.into_model().unwrap(), expected_named);
+
+        // This exact Decide releases the held local lookup receipt. It follows the
+        // complete physical answer and must continue the already admitted Plan.
+        let decision = WireControl::new(
+            live,
+            Some(parent.request),
+            ControlBody::Decide(WireContinuation {
+                remaining_ms: 15_000,
+                ordinal: parent.ordinal,
+                decision: WireDecision::Allow {
+                    index: 0,
+                    id: WireStepId::from_model(&step),
+                    ordinal: parent.ordinal,
+                    call: WireCall::from_model(&call).unwrap(),
+                    links: Vec::new(),
+                    unjudged: false,
+                },
+            }),
+        )
+        .unwrap();
+        peer.control(&decision);
+        let report = peer.receive();
+        assert_eq!(report.epoch(), live);
+        assert_eq!(report.request_id(), Some(parent.request));
+        let ControlBody::Reply(WireReply::Document(WireResult::Value(Some(
+            WireDocumentExecution::Report {
+                source,
+                steps,
+                output: Some(output),
+            },
+        )))) = report.into_body()
+        else {
+            panic!("expected normal Plan completion in the same worker");
+        };
+        assert_eq!(source.into_model().unwrap(), expected_source);
+        assert_eq!(steps.len(), 1);
+        assert_eq!(steps[0].index, 0);
+        assert_eq!(steps[0].id.clone().into_model().unwrap(), step);
+        assert!(matches!(steps[0].outcome, WireNativeOutcome::Valid { .. }));
+        assert_eq!(output.epoch(), live);
+        assert_eq!(output.kind(), HandleKind::Frame);
+
+        peer.control(&operation_request(
+            live,
+            5,
+            WireOperation::WorkingRows {
+                frame: output,
+                rows: 10,
+            },
+        ));
+        let materialized = peer.receive();
+        assert_eq!(materialized.request_id(), RequestId::new(5));
+        let ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(Some(rows)))) =
+            materialized.into_body()
+        else {
+            panic!("expected actual native output rows");
+        };
+        peer.control(&settle(live, 5));
+        peer.control(&operation_request(
+            live,
+            6,
+            WireOperation::RenderPreview { rows: rows.handle },
+        ));
+        let preview = peer.receive();
+        assert_eq!(preview.request_id(), RequestId::new(6));
+        let ControlBody::Reply(WireReply::RenderPreview(WireResult::Value(preview))) =
+            preview.into_body()
+        else {
+            panic!("expected the normal native Plan preview");
+        };
+        assert_eq!(preview.into_model().unwrap().rows(), &expected_rows);
+        drop(peer.stdin.take());
+        assert!(peer.finish().status.success());
+    }
+
+    #[test]
     fn native_document_schema_pins_the_lookup_and_accepts_the_next_child() {
         use dageist_engine_contract::wire::{
             WireContinuation, WireDecision, WireDocumentExecution, WireDocumentMode,

@@ -48,6 +48,16 @@ pub(super) enum DirectChoice {
     Expired,
 }
 
+pub(super) fn capped_direct_frame(
+    encoded: Result<WireFrame, ControlError>,
+) -> Result<Option<WireFrame>, WorkerError> {
+    match encoded {
+        Ok(frame) => Ok(Some(frame)),
+        Err(ControlError::PayloadLimit { .. }) => Ok(None),
+        Err(error) => Err(WorkerError::Transfer(TransferError::Control(error))),
+    }
+}
+
 impl ReadyReply {
     pub(super) fn new(epoch: Epoch, id: RequestId, outcome: Outcome) -> Result<Self, WorkerError> {
         let control = |body| reply(epoch, id, body).map(ReadyBody::Control);
@@ -153,16 +163,13 @@ impl ReadyReply {
             }
             ReadyBody::Block { .. } | ReadyBody::DocumentReport { .. } => return Ok(None),
         };
-        match encoded {
-            Ok(frame) => Ok(Some(DirectCandidate { frame, grant })),
-            Err(ControlError::PayloadLimit { .. }) => {
-                // The reply is immutable, and a later prospective token cannot
-                // occupy fewer decimal digits in its encoding.
-                self.exceeds_direct_limit.set(true);
-                Ok(None)
-            }
-            Err(error) => Err(WorkerError::Transfer(TransferError::Control(error))),
+        let frame = capped_direct_frame(encoded)?;
+        if frame.is_none() {
+            // The reply is immutable, and a later prospective token cannot
+            // occupy fewer decimal digits in its encoding.
+            self.exceeds_direct_limit.set(true);
         }
+        Ok(frame.map(|frame| DirectCandidate { frame, grant }))
     }
 
     pub(super) fn preview_direct(

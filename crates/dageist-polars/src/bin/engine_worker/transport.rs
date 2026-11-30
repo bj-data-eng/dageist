@@ -207,7 +207,7 @@ pub(super) enum WriteCommand {
     Lookup {
         turn: dageist_engine_contract::wire::WireDocumentTurn,
         id: RequestId,
-        frame: WireFrame,
+        output: LookupOutput,
         claim: FirstWriteClaim,
     },
     Packet {
@@ -218,6 +218,11 @@ pub(super) enum WriteCommand {
     Control(WireControl, Option<FirstWriteClaim>),
     Block(BlockPacket, Option<FirstWriteClaim>),
     AdvanceArrow(RequestId),
+}
+
+pub(super) enum LookupOutput {
+    Direct(WireFrame),
+    Control(WireControl),
 }
 
 impl WriteCommand {
@@ -244,8 +249,22 @@ impl WriteCommand {
             return Ok(WriteStatus::ExpiredBeforeStart);
         }
         match self {
-            Self::Direct { frame, .. } | Self::Lookup { frame, .. } => {
-                write_direct(writer, &frame, lifecycle, first_write.as_ref())
+            Self::Direct { frame, .. }
+            | Self::Lookup {
+                output: LookupOutput::Direct(frame),
+                ..
+            } => write_direct(writer, &frame, lifecycle, first_write.as_ref()),
+            Self::Lookup {
+                turn,
+                id,
+                output: LookupOutput::Control(control),
+                ..
+            } => {
+                let stream = StreamId::new(id.get()).expect("a nonzero child stream");
+                let packet = ControlPacket::encode_child_reply(&control, stream, turn)
+                    .map_err(WorkerError::Transfer)?;
+                drop(control);
+                write_packet(writer, packet, lifecycle, first_write.as_ref(), true)
             }
             Self::Packet { packet, .. } => {
                 write_packet(writer, packet, lifecycle, first_write.as_ref(), false)
@@ -435,13 +454,15 @@ impl Writer {
                 Some(cursor) if cursor.address.request() == id => cursor.advance(writer, lifecycle),
                 _ => Err(WorkerError::Protocol("Arrow advance has the wrong scope")),
             },
-            WriteCommand::Control(..) | WriteCommand::Walk { .. } | WriteCommand::Packet { .. }
-                if self.arrow.is_some() =>
-            {
-                Err(WorkerError::Protocol(
-                    "cannot open a control packet while Arrow is active",
-                ))
-            }
+            WriteCommand::Control(..)
+            | WriteCommand::Walk { .. }
+            | WriteCommand::Packet { .. }
+            | WriteCommand::Lookup {
+                output: LookupOutput::Control(_),
+                ..
+            } if self.arrow.is_some() => Err(WorkerError::Protocol(
+                "cannot open a control packet while Arrow is active",
+            )),
             command => command.write(writer, lifecycle).map(ArrowProgress::Written),
         };
         match progress {
@@ -543,7 +564,7 @@ fn write_packet(
     mut packet: ControlPacket,
     lifecycle: &Lifecycle,
     first_write: Option<&FirstWriteClaim>,
-    check_walk_cutoff: bool,
+    check_stream_cutoff: bool,
 ) -> Result<WriteStatus, WorkerError> {
     let Some(_writing) = lifecycle.start_write() else {
         return Ok(WriteStatus::InputClosed);
@@ -554,7 +575,7 @@ fn write_packet(
             if !claim.try_begin() {
                 return Ok(WriteStatus::ExpiredBeforeStart);
             }
-        } else if check_walk_cutoff && first_write.is_some_and(FirstWriteClaim::expired) {
+        } else if check_stream_cutoff && first_write.is_some_and(FirstWriteClaim::expired) {
             return Ok(WriteStatus::ExpiredAfterStart);
         }
         write_frame(writer, &frame)?;

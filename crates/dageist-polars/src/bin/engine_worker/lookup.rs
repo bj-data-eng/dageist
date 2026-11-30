@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use dageist_engine_contract::TimeZonePolicy;
 use dageist_engine_contract::wire::{
-    Epoch, RequestId, StreamId, WireContinuation, WireDocumentTurn, WireFrame, WireOperation,
+    Epoch, RequestId, StreamId, WireContinuation, WireControl, WireDocumentTurn, WireOperation,
     WireReply,
 };
 
@@ -13,7 +13,8 @@ use super::WorkerError;
 use super::dispatch::reply;
 use super::document::{Conversation, NamedFrames};
 use super::operations::{MAX_QUESTIONS, PlanLookup};
-use super::transport::{FirstWriteClaim, WriteCommand, WriteExpiry};
+use super::output::capped_direct_frame;
+use super::transport::{FirstWriteClaim, LookupOutput, WriteCommand, WriteExpiry};
 
 pub(super) struct ActiveDocument {
     pub(super) conversation: Conversation,
@@ -37,7 +38,10 @@ struct Lookup {
 
 enum LookupPhase {
     Computing,
-    Ready(WireFrame),
+    Ready {
+        control: WireControl,
+        exceeds_direct_limit: bool,
+    },
     Writing(FirstWriteClaim),
 }
 
@@ -246,30 +250,57 @@ impl ActiveDocument {
                 "unexpected native document lookup answer",
             ));
         };
-        let frame = reply(epoch, id, answer)?
-            .encode()
-            .map_err(WorkerError::Control)?;
-        lookup.phase = LookupPhase::Ready(frame);
+        lookup.phase = LookupPhase::Ready {
+            control: reply(epoch, id, answer)?,
+            exceeds_direct_limit: false,
+        };
         Ok(())
     }
 
-    pub(super) fn publish_lookup(&mut self) -> Option<WriteCommand> {
-        let lookup = self.lookup.as_mut()?;
-        let LookupPhase::Ready(_) = &lookup.phase else {
-            return None;
+    pub(super) fn publish_lookup(
+        &mut self,
+        direct_only: bool,
+    ) -> Result<Option<WriteCommand>, WorkerError> {
+        let Some(lookup) = self.lookup.as_mut() else {
+            return Ok(None);
+        };
+        let LookupPhase::Ready {
+            control,
+            exceeds_direct_limit,
+        } = &mut lookup.phase
+        else {
+            return Ok(None);
+        };
+        let direct = if direct_only {
+            if *exceeds_direct_limit {
+                return Ok(None);
+            }
+            let Some(frame) = capped_direct_frame(control.encode())? else {
+                // The queued answer is immutable. Its direct fit can only be
+                // rejected once, regardless of how many Arrow gaps remain.
+                *exceeds_direct_limit = true;
+                return Ok(None);
+            };
+            Some(frame)
+        } else {
+            None
         };
         let claim = FirstWriteClaim::new(lookup.request.cutoff);
-        let LookupPhase::Ready(frame) =
+        let LookupPhase::Ready { control, .. } =
             std::mem::replace(&mut lookup.phase, LookupPhase::Writing(claim.clone()))
         else {
             unreachable!("selected ready lookup")
         };
-        Some(WriteCommand::Lookup {
+        let output = match direct {
+            Some(frame) => LookupOutput::Direct(frame),
+            None => LookupOutput::Control(control),
+        };
+        Ok(Some(WriteCommand::Lookup {
             turn: lookup.request.turn,
             id: lookup.request.id,
-            frame,
+            output,
             claim,
-        })
+        }))
     }
 
     pub(super) fn acknowledged_lookup(
@@ -331,6 +362,77 @@ mod tests {
     use crate::engine_worker::document::GateCommand;
 
     #[test]
+    fn arrow_gaps_remember_only_lookup_replies_that_do_not_fit() {
+        use dageist_engine_contract::wire::{ControlBody, FrameKind, WireQueryAnswer, WireResult};
+
+        let epoch = Epoch::new(1).unwrap();
+        let turn = WireDocumentTurn {
+            request: RequestId::new(1).unwrap(),
+            ordinal: 0,
+        };
+        let id = RequestId::new(2).unwrap();
+        let cutoff = Instant::now() + Duration::from_secs(10);
+        let (sender, _native) = sync_channel(1);
+        let mut document = ActiveDocument::new(Conversation::new(sender), NamedFrames::default());
+        let computing = || Lookup {
+            request: LookupRequest { turn, id, cutoff },
+            phase: LookupPhase::Computing,
+        };
+        document.lookup = Some(computing());
+        let large = "s".repeat(FrameKind::Control.payload_limit());
+        document
+            .answered_lookup(
+                epoch,
+                turn,
+                id,
+                WireReply::AskBatch(vec![WireQueryAnswer::PatternGroups(WireResult::Value(
+                    vec![large],
+                ))]),
+            )
+            .unwrap();
+        assert!(matches!(
+            document.lookup.as_ref().map(|lookup| &lookup.phase),
+            Some(LookupPhase::Ready {
+                exceeds_direct_limit: false,
+                ..
+            })
+        ));
+        for _ in 0..2 {
+            assert!(document.publish_lookup(true).unwrap().is_none());
+            assert!(matches!(
+                document.lookup.as_ref().map(|lookup| &lookup.phase),
+                Some(LookupPhase::Ready {
+                    exceeds_direct_limit: true,
+                    ..
+                })
+            ));
+        }
+        let selected = document.publish_lookup(false).unwrap().unwrap();
+        assert!(matches!(
+            selected,
+            WriteCommand::Lookup { output: LookupOutput::Control(control), .. }
+                if matches!(control.body(), ControlBody::Reply(WireReply::AskBatch(_)))
+        ));
+
+        document.lookup = Some(computing());
+        document
+            .answered_lookup(epoch, turn, id, WireReply::AskBatch(Vec::new()))
+            .unwrap();
+        let Some(WriteCommand::Lookup {
+            output: LookupOutput::Direct(frame),
+            ..
+        }) = document.publish_lookup(true).unwrap()
+        else {
+            panic!("the Arrow gap must carry the already-encoded direct frame");
+        };
+        let small = WireControl::decode(&frame).unwrap();
+        assert_eq!(small.request_id(), Some(id));
+        assert!(
+            matches!(small.into_body(), ControlBody::Reply(WireReply::AskBatch(answers)) if answers.is_empty())
+        );
+    }
+
+    #[test]
     fn an_acknowledged_answer_still_bounds_received_times_for_the_same_turn() {
         let epoch = Epoch::new(1).unwrap();
         let turn = WireDocumentTurn {
@@ -377,7 +479,8 @@ mod tests {
         document
             .answered_lookup(epoch, turn, id, WireReply::AskBatch(Vec::new()))
             .unwrap();
-        let WriteCommand::Lookup { claim, .. } = document.publish_lookup().unwrap() else {
+        let WriteCommand::Lookup { claim, .. } = document.publish_lookup(false).unwrap().unwrap()
+        else {
             panic!("expected the child lookup output");
         };
         assert!(claim.try_begin());

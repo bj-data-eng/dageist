@@ -1007,17 +1007,18 @@ impl Connection {
     }
 
     fn publish_lookup(&mut self, writes: &SyncSender<WriteCommand>) -> Result<bool, WorkerError> {
-        let command = self
+        let direct_only = self.arrow.is_some();
+        for document in self
             .requests
             .values_mut()
             .filter_map(|record| record.document.as_mut())
-            .find_map(|document| document.publish_lookup());
-        if let Some(command) = command {
-            self.writer = Some(send_write(writes, command)?);
-            Ok(true)
-        } else {
-            Ok(false)
+        {
+            if let Some(command) = document.publish_lookup(direct_only)? {
+                self.writer = Some(send_write(writes, command)?);
+                return Ok(true);
+            }
         }
+        Ok(false)
     }
 
     fn publish_direct(
