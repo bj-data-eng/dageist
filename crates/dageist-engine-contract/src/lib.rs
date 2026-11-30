@@ -21,6 +21,7 @@ mod scalar;
 mod timezone;
 mod types;
 mod values;
+pub mod wire;
 
 pub use build_error::BuildError;
 pub use call::{Call, Expression, Given, Start, Value};

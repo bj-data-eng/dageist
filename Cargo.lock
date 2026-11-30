@@ -1042,6 +1042,9 @@ name = "dageist-engine-contract"
 version = "0.1.0"
 dependencies = [
  "chrono-tz",
+ "crc",
+ "dageist-fuzz",
+ "sha2 0.11.0",
 ]
 
 [[package]]

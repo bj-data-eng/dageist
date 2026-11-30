@@ -14,3 +14,8 @@ workspace = true
 [dependencies]
 # The local resolver uses the database of the pinned Polars release.
 chrono-tz = { version = "=0.10.4", default-features = false }
+crc = "=2.1.0"
+sha2 = { version = "=0.11.0", default-features = false }
+
+[dev-dependencies]
+dageist-fuzz = { path = "../dageist-fuzz", features = ["property"] }
