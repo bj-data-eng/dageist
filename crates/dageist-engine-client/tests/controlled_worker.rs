@@ -49,6 +49,8 @@ use dageist_engine_contract::{
     Expression, ExpressionDtypes, NativeStep, Resolution, Segment, Start,
 };
 
+use dageist_engine_contract::DocumentDtype;
+
 const CHILD: &str = "--dageist-controlled-child";
 const ENV_TEST: &str = "--dageist-controlled-env-test";
 const COMPATIBILITY: CompatibilityDigest = CompatibilityDigest::from_bytes([0x4c; 32]);
@@ -101,6 +103,12 @@ fn main() {
         Some(flag) if flag == "--multipart-document-terminal" => {
             a_multipart_document_terminal_preserves_the_ordered_report_and_output()
         }
+        Some(flag) if flag == "--multipart-document-typed-literal" => {
+            a_hosted_typed_literal_round_trips_its_oversized_value()
+        }
+        Some(flag) if flag == "--multipart-document-child-expiry" => {
+            an_expiry_must_match_the_active_multipart_child()
+        }
         Some(flag) if flag == "--multipart-document-lookup" => {
             a_multipart_named_lookup_returns_to_the_original_plan_gate()
         }
@@ -135,6 +143,8 @@ fn main() {
             blocked_request_checks_handle_grant_order_before_write_receipt()
         }
         None => {
+            a_hosted_typed_literal_round_trips_its_oversized_value();
+            an_expiry_must_match_the_active_multipart_child();
             a_multipart_named_lookup_returns_to_the_original_plan_gate();
             a_multipart_decide_sends_the_full_authored_utf8_selection();
             an_expiry_must_match_the_active_multipart_decide();
@@ -3321,6 +3331,189 @@ fn a_multipart_named_lookup_returns_to_the_original_plan_gate() {
     wait_for_worker_exit(&fixture, epoch);
 }
 
+fn oversized_typed_literal() -> LiteralValue {
+    const UNIT: &str = "χαίρε — 列 — café — ";
+    let repeats =
+        (FrameKind::Control.payload_limit() + WireChunk::data_limit() / 2) / UNIT.len() + 1;
+    let mut text = UNIT.repeat(repeats);
+    text.push_str("last typed literal bytes: λ芬\n\"end\"");
+    LiteralValue::String(text)
+}
+
+fn typed_lookup_schema() -> Schema {
+    Schema::try_from_fields(vec![Field::new("category", Dtype::String)]).unwrap()
+}
+
+struct MultipartTypedLiteralGate<'a> {
+    caller: thread::ThreadId,
+    request: &'a RequestContext,
+    step: &'a StepId,
+    call: &'a Call,
+    literal: &'a LiteralValue,
+    queried: Rc<Cell<bool>>,
+}
+
+impl<'doc> DocumentGate<'doc> for MultipartTypedLiteralGate<'doc> {
+    fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+        assert_eq!(thread::current().id(), self.caller);
+        assert!(std::ptr::eq(turn.questions.request, self.request));
+        assert_eq!((turn.index, turn.ordinal, turn.id), (0, 0, self.step));
+        assert_eq!(turn.schema, &amount_schema());
+        let lookup = turn
+            .input_facts
+            .table_schema("lookup")?
+            .expect("the named lookup is available");
+        assert_eq!(lookup, typed_lookup_schema());
+        let dtype = DocumentDtype::new(
+            lookup
+                .get("category")
+                .expect("the lookup's string column")
+                .clone(),
+        )
+        .unwrap();
+        assert!(!self.queried.replace(true));
+        let result = turn
+            .questions
+            .engine
+            .typed_literal(turn.questions.request, self.literal, &dtype)
+            .map_err(|error| match error {
+                QueryError::Engine(error) => error,
+                QueryError::Rejected(error) => {
+                    EngineError::request("typed literal fixture", error.to_string())
+                }
+            })?;
+        assert_eq!(result.dtype(), &Dtype::String);
+        let (ScalarValue::String(returned), LiteralValue::String(expected)) =
+            (result.value(), self.literal)
+        else {
+            panic!("the authored String remains a typed string");
+        };
+        assert!(
+            returned.as_bytes() == expected.as_bytes(),
+            "the exact complete typed UTF-8 value returns"
+        );
+        Ok(StepDecision::Allow(AllowedStep {
+            index: 0,
+            ordinal: 0,
+            id: self.step,
+            call: self.call,
+            links: &[],
+            unjudged: false,
+        }))
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MultipartTypedChildFixture {
+    Report,
+    Deadline,
+    WrongStream,
+}
+
+impl MultipartTypedChildFixture {
+    fn scenario(self) -> &'static str {
+        match self {
+            Self::Report => "frame-document-multipart-literal",
+            Self::Deadline => "frame-document-multipart-child-expiry",
+            Self::WrongStream => "frame-document-multipart-child-wrong-stream",
+        }
+    }
+}
+
+fn a_hosted_typed_literal_round_trips_its_oversized_value() {
+    check_multipart_typed_child(MultipartTypedChildFixture::Report);
+}
+
+fn an_expiry_must_match_the_active_multipart_child() {
+    check_multipart_typed_child(MultipartTypedChildFixture::Deadline);
+    check_multipart_typed_child(MultipartTypedChildFixture::WrongStream);
+}
+
+fn check_multipart_typed_child(case: MultipartTypedChildFixture) {
+    let fixture = Fixture::new();
+    let client = fixture.client(case.scenario(), TimeZonePolicy::Validate);
+    let hello = ready(&client);
+    assert!(hello.welcome.capabilities.contains(&Capability::Documents));
+    let epoch = hello.epoch;
+    let source = scan_fixture(&client);
+    let lookup = scan_fixture(&client);
+    let mut inputs = Inputs::new();
+    inputs.add_frame("lookup", "Lookup", &lookup).unwrap();
+    let steps = [StepId::new("literal-head").unwrap()];
+    let call = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
+    let request = context(MARKER_BUDGET * 2);
+    let literal = oversized_typed_literal();
+    let queried = Rc::new(Cell::new(false));
+
+    let result = client.execute_document(
+        &request,
+        &inputs,
+        DocumentMode::Plan {
+            source: &source,
+            stop: &|| false,
+        },
+        &steps,
+        &mut MultipartTypedLiteralGate {
+            caller: thread::current().id(),
+            request: &request,
+            step: &steps[0],
+            call: &call,
+            literal: &literal,
+            queried: Rc::clone(&queried),
+        },
+    );
+    assert!(
+        queried.get(),
+        "the real gate reaches its typed literal after the named Schema"
+    );
+    if case != MultipartTypedChildFixture::Report {
+        let error = question_failure(result);
+        assert!(epoch_marker(&fixture.0, "multipart-child-body-started", epoch).exists());
+        assert!(Instant::now() < request.deadline().unwrap());
+        if case == MultipartTypedChildFixture::Deadline {
+            assert!(error.is_deadline_exceeded());
+        } else {
+            let failure = worker_failure(&error);
+            assert_eq!(failure.correlation(), Some((epoch, RequestId::new(5))));
+            assert!(matches!(
+                failure.underlying(),
+                WorkerFailure::Unexpected("expiry for the written request stream")
+            ));
+        }
+        wait_for_worker_exit(&fixture, epoch);
+        assert_eq!(fixture.launches().len(), 1);
+        client.shutdown().unwrap();
+        return;
+    }
+
+    let Some(DocumentExecution::Report {
+        source: reported,
+        steps: observed,
+        output: Some(output),
+    }) = result.expect("the oversized child request and result complete the ordinary Plan")
+    else {
+        panic!("expected the ordinary Plan report and Frame");
+    };
+    let schema = amount_schema();
+    assert_eq!(reported, schema);
+    let [step] = observed.as_slice() else {
+        panic!("the report contains the one admitted step");
+    };
+    assert_eq!((step.index, &step.id), (0, &steps[0]));
+    assert!(matches!(step.rows, StepRows::NotCounted));
+    assert!(
+        matches!(&step.outcome, NativeOutcome::Valid { schema: output, .. } if output == &schema)
+    );
+    assert_eq!(
+        client.schema(&context(CALL_BUDGET), &output).unwrap(),
+        schema
+    );
+    assert_eq!(ready(&client).epoch, epoch);
+    assert_eq!(fixture.launches().len(), 1);
+    client.shutdown().unwrap();
+    wait_for_worker_exit(&fixture, epoch);
+}
+
 fn scan_fixture(client: &EngineClient) -> Frame {
     client
         .scan(
@@ -3516,6 +3709,17 @@ fn worker(scenario: &str, root: &Path) {
     .find(|case| case.scenario() == scenario)
     {
         serve_multipart_decide_fixture(&mut input, &mut output, root, epoch, case);
+        return;
+    }
+    if let Some(case) = [
+        MultipartTypedChildFixture::Report,
+        MultipartTypedChildFixture::Deadline,
+        MultipartTypedChildFixture::WrongStream,
+    ]
+    .into_iter()
+    .find(|case| case.scenario() == scenario)
+    {
+        serve_multipart_typed_literal_fixture(&mut input, &mut output, root, epoch, case);
         return;
     }
     if scenario == "frame-document-multipart-lookup" {
@@ -6096,6 +6300,247 @@ fn serve_multipart_lookup_fixture(
         epoch,
         RequestId::new(5),
         ControlBody::Reply(WireReply::Schema(WireResult::Value(narrow))),
+    );
+    assert!(read_control(input).is_none());
+}
+
+fn serve_multipart_typed_literal_fixture(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    root: &Path,
+    epoch: Epoch,
+    case: MultipartTypedChildFixture,
+) {
+    let source = WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::Frame);
+    let lookup = WireHandle::new(epoch, NonZeroU64::new(2).unwrap(), HandleKind::Frame);
+    for (number, frame) in [(1, source), (2, lookup)] {
+        assert!(matches!(
+            read_request_opening(input, epoch, number),
+            WireOperation::Scan { .. }
+        ));
+        send_control(
+            output,
+            epoch,
+            RequestId::new(number),
+            ControlBody::Reply(WireReply::Scan(WireResult::Value(frame))),
+        );
+    }
+    let parent = RequestId::new(3).unwrap();
+    let opening = read_control(input).expect("the exact hosted Plan opening");
+    assert_eq!(
+        (opening.epoch(), opening.request_id()),
+        (epoch, Some(parent))
+    );
+    let ControlBody::Request(opening) = opening.into_body() else {
+        panic!("expected the top-level Plan request");
+    };
+    assert!(opening.parent_document.is_none() && opening.remaining_ms > 0);
+    let WireOperation::Document(plan) = opening.operation else {
+        panic!("expected the document operation");
+    };
+    assert_eq!(plan.mode, WireDocumentMode::Plan { source });
+    let step = WireStepId::from_model(&StepId::new("literal-head").unwrap());
+    assert_eq!(plan.steps.as_slice(), std::slice::from_ref(&step));
+    assert!(matches!(plan.inputs.0.as_slice(),
+        [WireInput::Table { name, node, frame }] if name == "lookup" && node == "Lookup" && *frame == lookup));
+    let turn = WireDocumentTurn {
+        request: parent,
+        ordinal: 0,
+    };
+    let schema = WireSchema::from_model(&amount_schema()).unwrap();
+    send_control(
+        output,
+        epoch,
+        Some(parent),
+        ControlBody::Walk(WireWalkTurn {
+            id: step.clone(),
+            index: 0,
+            ordinal: 0,
+            schema: schema.clone(),
+        }),
+    );
+
+    let metadata_lookup = read_control(input).expect("the named lookup opens first");
+    assert_eq!(
+        (metadata_lookup.epoch(), metadata_lookup.request_id()),
+        (epoch, RequestId::new(4))
+    );
+    let ControlBody::Request(metadata_lookup) = metadata_lookup.into_body() else {
+        panic!("expected the exact named Schema child request");
+    };
+    assert_eq!(metadata_lookup.parent_document, Some(turn));
+    assert!(
+        metadata_lookup.remaining_ms > 0 && metadata_lookup.remaining_ms <= opening.remaining_ms
+    );
+    assert!(
+        matches!(metadata_lookup.operation, WireOperation::Schema { frame } if frame == lookup)
+    );
+    send_control(
+        output,
+        epoch,
+        RequestId::new(4),
+        ControlBody::Reply(WireReply::Schema(WireResult::Value(
+            WireSchema::from_model(&typed_lookup_schema()).unwrap(),
+        ))),
+    );
+
+    let child = RequestId::new(5).unwrap();
+    let Some(opened) = read_control(input) else {
+        // Direct-only baseline rejects the large child before opening it.
+        return;
+    };
+    assert_eq!((opened.epoch(), opened.request_id()), (epoch, Some(child)));
+    let ControlBody::Transfer(metadata) = opened.into_body() else {
+        panic!("expected the multipart TypedLiteral child declaration");
+    };
+    assert_eq!(metadata.role, TransferRole::ChildRequest { parent: turn });
+    let budget = metadata
+        .remaining_ms
+        .expect("the child samples the original parent budget");
+    assert!(budget > 0 && budget <= metadata_lookup.remaining_ms);
+    assert!(metadata.length > u64::try_from(FrameKind::Control.payload_limit()).unwrap());
+    assert_eq!(metadata.stream, StreamId::new(child.get()).unwrap());
+    if case != MultipartTypedChildFixture::Report {
+        let _ = observe_started_request_chunk(input, metadata);
+        fs::write(
+            epoch_marker(root, "multipart-child-body-started", epoch),
+            [],
+        )
+        .unwrap();
+        let stream = if case == MultipartTypedChildFixture::Deadline {
+            metadata.stream
+        } else {
+            StreamId::new(4).unwrap()
+        };
+        send_control(
+            output,
+            epoch,
+            Some(child),
+            ControlBody::TransferExpired { stream },
+        );
+        // Leave remaining stdin unread until the host handles the exact notice.
+        wait_for_path(&epoch_marker(
+            root,
+            "multipart-child-unexpected-release",
+            epoch,
+        ));
+        return;
+    }
+
+    let mut transfer = ControlTransfer::new(
+        epoch,
+        child,
+        metadata,
+        TransferRole::ChildRequest { parent: turn },
+    )
+    .unwrap();
+    let mut chunks = 0;
+    let request = loop {
+        let frame = read_frame(input).expect("all consecutive child chunks");
+        chunks += 1;
+        if let Some(control) = transfer.push(&frame).unwrap() {
+            break control;
+        }
+    };
+    assert!(chunks > 1);
+    let ControlBody::Request(request) = request.into_body() else {
+        panic!("the authenticated child payload is a request");
+    };
+    assert_eq!(request.parent_document, Some(turn));
+    assert_eq!(request.remaining_ms, budget);
+    let WireOperation::AskBatch(queries) = request.operation else {
+        panic!("expected the hosted typed question");
+    };
+    let Ok([WireQuery::TypedLiteral { value, dtype }]) = <[WireQuery; 1]>::try_from(queries) else {
+        panic!("expected a real typed literal question");
+    };
+    assert_eq!(
+        dtype.into_model(TimeZonePolicy::Validate).unwrap(),
+        DocumentDtype::new(Dtype::String).unwrap()
+    );
+    let LiteralValue::String(received) = value.into_model().unwrap() else {
+        panic!("expected the full authored UTF-8 string");
+    };
+    let LiteralValue::String(expected) = oversized_typed_literal() else {
+        unreachable!("fixture string")
+    };
+    assert!(
+        received.as_bytes() == expected.as_bytes(),
+        "the complete child literal arrives byte-for-byte"
+    );
+    drop(expected);
+    let answer = Scalar::new(Dtype::String, ScalarValue::String(received)).unwrap();
+    let reply = WireControl::new(
+        epoch,
+        Some(child),
+        ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::TypedLiteral(
+            WireResult::Value(WireScalar::from_model(&answer).unwrap()),
+        )])),
+    )
+    .unwrap();
+    let role = TransferRole::ChildReply { parent: turn };
+    let stream = StreamId::new(57).unwrap();
+    let packet = ControlPacket::encode_child_reply(&reply, stream, turn).unwrap();
+    let last = write_multipart_packet_prefix(output, &reply, packet, stream, role);
+    write_frame(output, &last);
+
+    let decision = read_control(input).expect("the completed typed query resumes the same parent");
+    assert_eq!(
+        (decision.epoch(), decision.request_id()),
+        (epoch, Some(parent))
+    );
+    let ControlBody::Decide(decision) = decision.into_body() else {
+        panic!("expected Decide for the parent");
+    };
+    assert_eq!(decision.ordinal, turn.ordinal);
+    assert!(decision.remaining_ms > 0 && decision.remaining_ms <= budget);
+    let WireDecision::Allow {
+        index,
+        id,
+        ordinal,
+        call,
+        links,
+        unjudged,
+    } = decision.decision
+    else {
+        panic!("the typed result reaches the borrowed gate and allows its step");
+    };
+    assert_eq!((index, id, ordinal), (0, step.clone(), 0));
+    assert!(links.is_empty() && !unjudged);
+    let call = call.into_model(TimeZonePolicy::Validate).unwrap();
+    assert_eq!(call.entry_id(), "LazyFrame.head");
+    assert_eq!(call.arguments().len(), 1);
+    assert_eq!(call.argument("n"), Some(&Value::Integer(2)));
+
+    let grant = WireHandle::new(epoch, NonZeroU64::new(3).unwrap(), HandleKind::Frame);
+    let report = WireDocumentExecution::Report {
+        source: schema.clone(),
+        steps: vec![WireNativeStep {
+            index: 0,
+            id: step,
+            expressions: vec![],
+            outcome: WireNativeOutcome::Valid {
+                schema: schema.clone(),
+                changes: vec![],
+            },
+            rows: WireStepRows::NotCounted {},
+        }],
+        output: Some(grant),
+    };
+    send_control(
+        output,
+        epoch,
+        Some(parent),
+        ControlBody::Reply(WireReply::Document(WireResult::Value(Some(report)))),
+    );
+    assert!(
+        matches!(read_request_opening(input, epoch, 6), WireOperation::Schema { frame } if frame == grant)
+    );
+    send_control(
+        output,
+        epoch,
+        RequestId::new(6),
+        ControlBody::Reply(WireReply::Schema(WireResult::Value(schema))),
     );
     assert!(read_control(input).is_none());
 }

@@ -672,7 +672,7 @@ pub(crate) enum WriteReceipt {
     Hello(Epoch),
     Release(Epoch),
     Open(ReplyScope),
-    OpenChild(ReplyScope, WireDocumentTurn),
+    OpenChild(ReplyScope, WireDocumentTurn, Option<StreamId>),
     Stop(ReplyScope),
     Settle(ReplyScope),
     Decide(ReplyScope, u64, Option<StreamId>),
@@ -1439,20 +1439,18 @@ async fn write_operation(
     let stream = StreamId::new(scope.id.get()).ok_or(WorkerFailure::IdentityExhausted)?;
     let packet = ControlPacket::encode_request(&request.control, stream, || state.remaining_ms())
         .map_err(WorkerFailure::Encode)?;
+    let transfer = packet.stream_id();
     let receipt = match parent_state {
         Some(parent_state) => {
-            if packet.stream_id().is_some() {
-                return Err(WorkerFailure::Unexpected("direct document child request").into());
-            }
             if let Some(failure) = parent_state.latch_failure() {
                 return Err(failure);
             }
             let parent = request.parent().expect("the exact document child owner");
-            WriteReceipt::OpenChild(scope, parent)
+            WriteReceipt::OpenChild(scope, parent, transfer)
         }
         None => WriteReceipt::Open(scope),
     };
-    if matches!(state.claim(packet.stream_id())?, WriteClaim::Stopped) {
+    if matches!(state.claim(transfer)?, WriteClaim::Stopped) {
         return Ok(WriteReceipt::Stopped(scope));
     }
     write_packet(output, packet).await?;

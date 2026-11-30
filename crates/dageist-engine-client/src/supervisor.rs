@@ -133,9 +133,13 @@ impl ChildProgress {
         &mut self,
         scope: ReplyScope,
         turn: WireDocumentTurn,
+        stream: Option<StreamId>,
         receipt: WriteReceipt,
     ) -> Result<(), Failure> {
-        receipt.require(WriteReceipt::OpenChild(scope, turn), "sent document child")?;
+        receipt.require(
+            WriteReceipt::OpenChild(scope, turn, stream),
+            "sent document child",
+        )?;
         self.opened = true;
         Ok(())
     }
@@ -964,6 +968,7 @@ impl Session {
         let doc = call.document.as_mut().expect("the child's document turn");
         let child = doc.child.as_mut().expect("the reserved document child");
         let scope = child.request.scope();
+        let expiry_notice = transfer_expiry(&incoming);
         let outcome = decode_call_reply(
             incoming,
             &child.request,
@@ -973,6 +978,15 @@ impl Session {
         );
         let (response, retires) = match outcome {
             Ok(outcome) => outcome,
+            Err(Failure::Deadline) => {
+                if let Some(grace) = &self.grace
+                    && !grace.kind.matches_expiry(scope, expiry_notice)
+                {
+                    return None;
+                }
+                self.grace = None;
+                return self.expire_child_transfer(parent, scope, frames);
+            }
             Err(_) if self.grace.is_some() => return self.finish_grace(frames),
             Err(failure) => {
                 return self.fail_call(
@@ -1001,10 +1015,32 @@ impl Session {
             return retired;
         }
         child.progress.observed = Some(response);
-        if self.grace.is_none() {
-            doc.finish_child();
+        if let Some(grace) = &self.grace {
+            return if grace.kind.is_stream_attempt(scope) {
+                self.finish_grace(frames)
+            } else {
+                None
+            };
         }
+        doc.finish_child();
         None
+    }
+
+    fn expire_child_transfer(
+        &mut self,
+        parent: ReplyScope,
+        child: ReplyScope,
+        frames: &FrameLeases,
+    ) -> Option<Retirement> {
+        if let Some(failure) = self.calls[&parent].owner.state.latch_failure() {
+            return self.fail_call(parent, failure, frames);
+        }
+        self.finish_call(
+            parent,
+            Err(Failure::Deadline),
+            Some(retired(child.epoch, Some(child.id))),
+            frames,
+        )
     }
 
     fn child_opened(
@@ -1028,14 +1064,30 @@ impl Session {
         let doc = call.document.as_mut().expect("the child's document turn");
         let child = doc.child.as_mut().expect("the reserved document child");
         assert_eq!(child.request.scope(), scope);
-        if let Err(failure) =
-            result.and_then(|receipt| child.progress.acknowledge(scope, turn, receipt))
-        {
-            return self.fail_call(
-                parent,
-                failure.correlated(scope.epoch, Some(scope.id)),
-                frames,
-            );
+        let stream = child.state.sent_stream();
+        let receipt = result.and_then(|receipt| {
+            if !child.state.may_have_written() {
+                return Err(WorkerFailure::Unexpected("claimed document child write").into());
+            }
+            child.progress.acknowledge(scope, turn, stream, receipt)
+        });
+        if let Err(failure) = receipt {
+            let failure = failure.correlated(scope.epoch, Some(scope.id));
+            if child.progress.observed.is_none()
+                && let Some(stream) = stream
+                && matches!(&failure, Failure::Backend(cause) if matches!(cause.underlying(), WorkerFailure::Io(..)))
+            {
+                self.grace = Some(TerminalGrace::new(
+                    parent,
+                    GraceKind::StreamedWrite {
+                        attempt: scope,
+                        stream,
+                    },
+                    failure,
+                ));
+                return None;
+            }
+            return self.fail_call(parent, failure, frames);
         }
         doc.finish_child();
         None
@@ -1174,13 +1226,7 @@ impl Session {
         if call.working_rows() {
             call.owner.state.close_stop();
         }
-        let expiry_notice = match &incoming {
-            Incoming::Control(control) => match control.body() {
-                ControlBody::TransferExpired { stream } => Some(*stream),
-                _ => None,
-            },
-            _ => None,
-        };
+        let expiry_notice = transfer_expiry(&incoming);
         let result = decode_call_reply(
             incoming,
             &call.request,
@@ -1201,9 +1247,7 @@ impl Session {
             }
             let kind = grace.kind;
             return match (kind, result) {
-                (GraceKind::StreamedWrite(stream), Err(Failure::Deadline))
-                    if expiry_notice == Some(stream) =>
-                {
+                (kind, Err(Failure::Deadline)) if kind.matches_expiry(scope, expiry_notice) => {
                     self.grace = None;
                     self.fail_call(scope, Failure::Deadline, frames)
                 }
@@ -1331,7 +1375,10 @@ impl Session {
                 {
                     self.grace = Some(TerminalGrace::new(
                         scope,
-                        GraceKind::StreamedWrite(stream),
+                        GraceKind::StreamedWrite {
+                            attempt: scope,
+                            stream,
+                        },
                         failure,
                     ));
                     return None;
@@ -1353,7 +1400,10 @@ impl Session {
                     if !observed && let Some(stream) = call.owner.state.sent_stream() {
                         self.grace = Some(TerminalGrace::new(
                             scope,
-                            GraceKind::StreamedWrite(stream),
+                            GraceKind::StreamedWrite {
+                                attempt: scope,
+                                stream,
+                            },
                             failure,
                         ));
                         return None;
@@ -1559,8 +1609,31 @@ async fn transport_event(pipes: &mut Pipes, write: Option<&mut PendingWrite>) ->
 
 #[derive(Clone, Copy)]
 enum GraceKind {
-    StreamedWrite(StreamId),
+    StreamedWrite {
+        attempt: ReplyScope,
+        stream: StreamId,
+    },
     WorkingRowsStop,
+}
+
+impl GraceKind {
+    fn matches_expiry(self, scope: ReplyScope, notice: Option<StreamId>) -> bool {
+        matches!(self, Self::StreamedWrite { attempt, stream } if attempt == scope && notice == Some(stream))
+    }
+
+    fn is_stream_attempt(self, scope: ReplyScope) -> bool {
+        matches!(self, Self::StreamedWrite { attempt, .. } if attempt == scope)
+    }
+}
+
+fn transfer_expiry(incoming: &Incoming) -> Option<StreamId> {
+    match incoming {
+        Incoming::Control(control) => match control.body() {
+            ControlBody::TransferExpired { stream } => Some(*stream),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 struct TerminalGrace {
@@ -1728,6 +1801,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn hosted_child_grace_requires_the_child_attempt_and_stream() {
+        let epoch = Epoch::new(7).unwrap();
+        let parent = ReplyScope {
+            epoch,
+            id: RequestId::new(3).unwrap(),
+        };
+        let child = ReplyScope {
+            epoch,
+            id: RequestId::new(5).unwrap(),
+        };
+        let stream = StreamId::new(5).unwrap();
+        let grace = TerminalGrace::new(
+            parent,
+            GraceKind::StreamedWrite {
+                attempt: child,
+                stream,
+            },
+            WorkerFailure::Unexpected("controlled writer fault").into(),
+        );
+
+        assert_eq!(grace.scope, parent);
+        assert!(!grace.kind.matches_expiry(parent, Some(stream)));
+        assert!(!grace.kind.matches_expiry(child, StreamId::new(4)));
+        assert!(grace.kind.matches_expiry(child, Some(stream)));
+    }
+
+    #[test]
     fn an_early_child_result_requires_its_exact_opening_receipt() {
         let epoch = Epoch::new(7).unwrap();
         let child = ReplyScope {
@@ -1742,6 +1842,7 @@ mod tests {
             ordinal: 0,
             ..parent
         };
+        let stream = StreamId::new(9);
         let mut progress = ChildProgress::default();
         let schema = dageist_engine_contract::Schema::try_from_fields(vec![]).unwrap();
         progress.observed = Some(Response::Schema(Ok(schema.clone())));
@@ -1749,17 +1850,47 @@ mod tests {
         assert!(progress.take_ready().is_none());
         assert!(
             progress
-                .acknowledge(child, parent, WriteReceipt::Open(child))
+                .acknowledge(child, parent, stream, WriteReceipt::Open(child))
                 .is_err()
         );
         assert!(
             progress
-                .acknowledge(child, parent, WriteReceipt::OpenChild(child, sibling_turn))
+                .acknowledge(
+                    child,
+                    parent,
+                    stream,
+                    WriteReceipt::OpenChild(child, sibling_turn, stream)
+                )
+                .is_err()
+        );
+        assert!(
+            progress
+                .acknowledge(
+                    child,
+                    parent,
+                    stream,
+                    WriteReceipt::OpenChild(child, parent, None)
+                )
+                .is_err()
+        );
+        assert!(
+            progress
+                .acknowledge(
+                    child,
+                    parent,
+                    stream,
+                    WriteReceipt::OpenChild(child, parent, StreamId::new(2))
+                )
                 .is_err()
         );
         assert!(progress.take_ready().is_none());
         progress
-            .acknowledge(child, parent, WriteReceipt::OpenChild(child, parent))
+            .acknowledge(
+                child,
+                parent,
+                stream,
+                WriteReceipt::OpenChild(child, parent, stream),
+            )
             .unwrap();
         assert!(
             matches!(progress.take_ready(), Some(Response::Schema(Ok(result))) if result == schema)
