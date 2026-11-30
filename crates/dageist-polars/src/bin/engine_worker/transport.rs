@@ -80,8 +80,18 @@ pub(super) fn read_transfer(
 
 pub(super) type FirstWriteClaim = Arc<OnceLock<Instant>>;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum WriteScope {
+    Connection,
+    Request(RequestId),
+}
+
 pub(super) enum WriteCommand {
-    Direct(WireFrame, Option<FirstWriteClaim>),
+    Direct {
+        id: RequestId,
+        frame: WireFrame,
+        first_write: Option<FirstWriteClaim>,
+    },
     Control(WireControl, Option<FirstWriteClaim>),
     Block(BlockPacket),
 }
@@ -93,9 +103,9 @@ impl WriteCommand {
         lifecycle: &Lifecycle,
     ) -> Result<bool, WorkerError> {
         match self {
-            Self::Direct(frame, first_write) => {
-                write_direct(writer, &frame, lifecycle, first_write)
-            }
+            Self::Direct {
+                frame, first_write, ..
+            } => write_direct(writer, &frame, lifecycle, first_write),
             Self::Control(control, first_write) => {
                 let packet = encode_control(&control)?;
                 drop(control);
@@ -105,12 +115,13 @@ impl WriteCommand {
         }
     }
 
-    #[cfg(test)]
-    pub(super) fn request_id(&self) -> Option<RequestId> {
+    pub(super) fn scope(&self) -> WriteScope {
         match self {
-            Self::Direct(frame, _) => WireControl::decode(frame).ok()?.request_id(),
-            Self::Control(control, _) => control.request_id(),
-            Self::Block(packet) => Some(packet.address.request()),
+            Self::Direct { id, .. } => WriteScope::Request(*id),
+            Self::Control(control, _) => control
+                .request_id()
+                .map_or(WriteScope::Connection, WriteScope::Request),
+            Self::Block(packet) => WriteScope::Request(packet.address.request()),
         }
     }
 }
@@ -185,9 +196,10 @@ pub(super) fn run_writer(
     lifecycle: &Lifecycle,
 ) {
     while let Ok(command) = commands.recv() {
-        let result = command.write(writer, lifecycle);
-        let written = matches!(result, Ok(true));
-        if !send_event(events, lifecycle, Event::Written(result)) || !written {
+        let scope = command.scope();
+        let written = command.write(writer, lifecycle);
+        let keep_writing = matches!(written, Ok(true));
+        if !send_event(events, lifecycle, Event::Written { scope, written }) || !keep_writing {
             return;
         }
     }

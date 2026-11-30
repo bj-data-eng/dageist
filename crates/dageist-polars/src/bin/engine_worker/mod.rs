@@ -68,7 +68,10 @@ enum Event {
         id: RequestId,
         answer: Result<operations::Outcome, ModelError>,
     },
-    Written(Result<bool, WorkerError>),
+    Written {
+        scope: transport::WriteScope,
+        written: Result<bool, WorkerError>,
+    },
 }
 
 pub(super) fn main() -> ExitCode {
@@ -173,9 +176,13 @@ fn run_connection(
             );
         })
         .map_err(|error| WorkerError::Io("starting the stdout writer", error))?;
-    dispatch::send_control(&writes, welcome)?;
+    let welcome_scope = dispatch::send_control(&writes, welcome)?;
     if let Some(mismatch) = mismatch {
-        dispatch::wait_for_write(events, Instant::now() + dispatch::TERMINAL_WRITE_GRACE)?;
+        dispatch::wait_for_write(
+            events,
+            Instant::now() + dispatch::TERMINAL_WRITE_GRACE,
+            welcome_scope,
+        )?;
         return Err(WorkerError::Protocol(mismatch));
     }
 

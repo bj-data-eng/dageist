@@ -1285,7 +1285,9 @@ mod streams {
             outgoing: &outgoing,
         };
         transport::run_writer(&mut sink, incoming, &events, &Lifecycle::default());
-        assert!(matches!(outgoing.try_recv(), Ok(Event::Written(Ok(true)))));
+        assert!(matches!(outgoing.try_recv(), Ok(Event::Written {
+            scope: transport::WriteScope::Request(written_id), written: Ok(true)
+        }) if written_id == id));
         assert!(matches!(
             outgoing.try_recv(),
             Err(mpsc::TryRecvError::Empty)
@@ -1785,14 +1787,20 @@ mod streams {
         thread::spawn(move || {
             let mut stdout = io::stdout().lock();
             for command in write_rx {
-                let id = command.request_id();
-                let result = command.write(&mut stdout, &write_lifecycle);
-                if held.is_some_and(|held| id == Some(held.id)) && matches!(result, Ok(true)) {
+                let scope = command.scope();
+                let written = command.write(&mut stdout, &write_lifecycle);
+                if held.is_some_and(|held| scope == transport::WriteScope::Request(held.id))
+                    && matches!(written, Ok(true))
+                {
                     delay
                         .recv_timeout(Duration::from_secs(5))
                         .expect("read the next input before acknowledging");
                 }
-                if !send_event(&write_events, &write_lifecycle, Event::Written(result)) {
+                if !send_event(
+                    &write_events,
+                    &write_lifecycle,
+                    Event::Written { scope, written },
+                ) {
                     return;
                 }
             }

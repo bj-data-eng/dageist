@@ -15,7 +15,7 @@ use super::{
     operations::{self, Operation, StopSignal},
     output::ReadyReply,
     resources::Resources,
-    transport::{FirstWriteClaim, WriteCommand},
+    transport::{FirstWriteClaim, WriteCommand, WriteScope},
 };
 
 pub(super) const TERMINAL_WRITE_GRACE: Duration = Duration::from_secs(1);
@@ -101,7 +101,10 @@ enum Output {
     Idle,
     Computing(Computing),
     Ready(Computing, ReadyReply),
-    Writing(Option<WorkingRowsScope>),
+    Writing {
+        scope: WriteScope,
+        settlement: Option<WorkingRowsScope>,
+    },
     AwaitingSettlement(WorkingRowsScope),
 }
 
@@ -113,9 +116,20 @@ impl Output {
         }
     }
 
+    fn writing_scope(&self) -> Option<WriteScope> {
+        match self {
+            Self::Writing { scope, .. } => Some(*scope),
+            _ => None,
+        }
+    }
+
     fn settlement(&self) -> Option<&WorkingRowsScope> {
         match self {
-            Self::Writing(Some(scope)) | Self::AwaitingSettlement(scope) => Some(scope),
+            Self::Writing {
+                settlement: Some(scope),
+                ..
+            }
+            | Self::AwaitingSettlement(scope) => Some(scope),
             _ => None,
         }
     }
@@ -240,22 +254,29 @@ impl Connection {
                 "settlement arrived before the working rows reply write",
             ));
         }
-        self.output = if matches!(self.output, Output::Writing(_)) {
-            Output::Writing(None)
-        } else {
-            Output::Idle
-        };
+        self.output = self
+            .output
+            .writing_scope()
+            .map_or(Output::Idle, |scope| Output::Writing {
+                scope,
+                settlement: None,
+            });
         Ok(())
     }
 
-    fn acknowledge(&mut self, written: Result<bool, WorkerError>) -> Result<bool, WorkerError> {
-        let Output::Writing(scope) = &mut self.output else {
+    fn acknowledge(
+        &mut self,
+        receipt: WriteScope,
+        written: Result<bool, WorkerError>,
+    ) -> Result<bool, WorkerError> {
+        let Output::Writing { scope, settlement } = &mut self.output else {
             return Err(WorkerError::Protocol("unexpected stdout acknowledgement"));
         };
+        check_receipt_scope(*scope, receipt)?;
         if !written? {
             return Ok(false);
         }
-        self.output = scope
+        self.output = settlement
             .take()
             .map_or(Output::Idle, Output::AwaitingSettlement);
         Ok(true)
@@ -380,7 +401,10 @@ pub(super) fn serve(
         resources: Resources::new(epoch),
         input: None,
         output: if writing_welcome {
-            Output::Writing(None)
+            Output::Writing {
+                scope: WriteScope::Connection,
+                settlement: None,
+            }
         } else {
             Output::Idle
         },
@@ -392,31 +416,34 @@ pub(super) fn serve(
                 // The terminal is already queued or written. Never send a second one.
                 return Ok(());
             }
-            let writing = matches!(connection.output, Output::Writing(_));
+            let writing = connection.output.writing_scope();
             return retire(events, writes, writing, connection.expired()?);
         }
         if let Output::Ready(work, ready) = connection.output {
-            let scope = work.stop.map(|stop| WorkingRowsScope {
+            let settlement = work.stop.map(|stop| WorkingRowsScope {
                 id: work.id,
                 deadline: work.deadline,
                 stop,
                 first_write: FirstWriteClaim::default(),
             });
-            let first_write = scope.as_ref().map(|scope| scope.first_write.clone());
-            send_write(
+            let first_write = settlement.as_ref().map(|scope| scope.first_write.clone());
+            let scope = send_write(
                 writes,
                 ready.select(&mut connection.resources, first_write)?,
             )?;
-            connection.output = Output::Writing(scope);
+            connection.output = Output::Writing { scope, settlement };
             continue;
         }
         if let Some(pending) = connection.ready() {
             if pending.operation.is_empty_batch() {
-                send_control(
+                let scope = send_control(
                     writes,
                     reply(epoch, pending.id, WireReply::AskBatch(Vec::new()))?,
                 )?;
-                connection.output = Output::Writing(None);
+                connection.output = Output::Writing {
+                    scope,
+                    settlement: None,
+                };
             } else {
                 let Some(permit) = lifecycle.start_native(pending.id)? else {
                     return Ok(());
@@ -472,16 +499,16 @@ pub(super) fn serve(
                 if let Ok(answer) = &answer
                     && let Some(retiring) = answer.working_rows_retirement()
                 {
-                    return retire(events, writes, false, reply(epoch, work.id, retiring)?);
+                    return retire(events, writes, None, reply(epoch, work.id, retiring)?);
                 }
                 if Instant::now() >= work.deadline {
-                    return retire(events, writes, false, reply(epoch, work.id, work.expired)?);
+                    return retire(events, writes, None, reply(epoch, work.id, work.expired)?);
                 }
                 let ready = ReadyReply::new(epoch, work.id, answer.map_err(WorkerError::Model)?)?;
                 connection.output = Output::Ready(work, ready);
             }
-            Event::Written(written) => {
-                if !connection.acknowledge(written)? {
+            Event::Written { scope, written } => {
+                if !connection.acknowledge(scope, written)? {
                     return Ok(());
                 }
             }
@@ -500,14 +527,19 @@ pub(super) fn reply(
 pub(super) fn send_control(
     writes: &SyncSender<WriteCommand>,
     control: WireControl,
-) -> Result<(), WorkerError> {
+) -> Result<WriteScope, WorkerError> {
     send_write(writes, WriteCommand::Control(control, None))
 }
 
-fn send_write(writes: &SyncSender<WriteCommand>, command: WriteCommand) -> Result<(), WorkerError> {
+fn send_write(
+    writes: &SyncSender<WriteCommand>,
+    command: WriteCommand,
+) -> Result<WriteScope, WorkerError> {
+    let scope = command.scope();
     writes
         .try_send(command)
-        .map_err(|_| WorkerError::Protocol("stdout writer is unavailable"))
+        .map_err(|_| WorkerError::Protocol("stdout writer is unavailable"))?;
+    Ok(scope)
 }
 
 fn receive(events: &Receiver<Event>, due: Option<Instant>) -> Result<Option<Event>, WorkerError> {
@@ -523,10 +555,26 @@ fn receive(events: &Receiver<Event>, due: Option<Instant>) -> Result<Option<Even
     }
 }
 
-pub(super) fn wait_for_write(events: &Receiver<Event>, due: Instant) -> Result<bool, WorkerError> {
+fn check_receipt_scope(expected: WriteScope, receipt: WriteScope) -> Result<(), WorkerError> {
+    if receipt != expected {
+        return Err(WorkerError::Protocol(
+            "stdout acknowledgement has the wrong scope",
+        ));
+    }
+    Ok(())
+}
+
+pub(super) fn wait_for_write(
+    events: &Receiver<Event>,
+    due: Instant,
+    expected: WriteScope,
+) -> Result<bool, WorkerError> {
     while Instant::now() < due {
         match receive(events, Some(due))? {
-            Some(Event::Written(written)) => return written,
+            Some(Event::Written { scope, written }) => {
+                check_receipt_scope(expected, scope)?;
+                return written;
+            }
             Some(Event::InputEnded) => return Ok(false),
             Some(_) => {}
             None => break,
@@ -538,15 +586,17 @@ pub(super) fn wait_for_write(events: &Receiver<Event>, due: Instant) -> Result<b
 fn retire(
     events: &Receiver<Event>,
     writes: &SyncSender<WriteCommand>,
-    writing: bool,
+    writing: Option<WriteScope>,
     notice: WireControl,
 ) -> Result<(), WorkerError> {
     let due = Instant::now() + TERMINAL_WRITE_GRACE;
-    if writing && !wait_for_write(events, due)? {
+    if let Some(scope) = writing
+        && !wait_for_write(events, due, scope)?
+    {
         return Ok(());
     }
-    send_control(writes, notice)?;
-    wait_for_write(events, due)?;
+    let terminal = send_control(writes, notice)?;
+    wait_for_write(events, due, terminal)?;
     Ok(())
 }
 
@@ -646,16 +696,20 @@ mod tests {
                     .is_err()
             );
             let first_write = FirstWriteClaim::default();
-            connection.output = Output::Writing(Some(WorkingRowsScope {
-                id,
-                deadline,
-                stop: StopSignal::default(),
-                first_write: first_write.clone(),
-            }));
+            let scope = WriteScope::Request(id);
+            connection.output = Output::Writing {
+                scope,
+                settlement: Some(WorkingRowsScope {
+                    id,
+                    deadline,
+                    stop: StopSignal::default(),
+                    first_write: first_write.clone(),
+                }),
+            };
             let claimed = early + Duration::from_nanos(1);
             first_write.set(claimed).unwrap();
             if ack_first {
-                assert!(connection.acknowledge(Ok(true)).unwrap());
+                assert!(connection.acknowledge(scope, Ok(true)).unwrap());
             }
             assert_eq!(connection.due(), Some(deadline));
             assert!(
@@ -695,7 +749,7 @@ mod tests {
             );
             if !ack_first {
                 assert!(connection.ready().is_none());
-                assert!(connection.acknowledge(Ok(true)).unwrap());
+                assert!(connection.acknowledge(scope, Ok(true)).unwrap());
             }
             assert_eq!(connection.ready().map(|pending| pending.id), Some(next));
         }
@@ -745,13 +799,18 @@ mod tests {
                     answer: Ok(operations::Outcome::Materialized(Ok(None))),
                 })
                 .unwrap();
-            let WriteCommand::Direct(terminal, Some(claim)) = outgoing
+            let WriteCommand::Direct {
+                id: written_id,
+                frame: terminal,
+                first_write: Some(claim),
+            } = outgoing
                 .recv_timeout(Duration::from_secs(2))
                 .expect("the terminal is queued")
             else {
                 panic!("the terminal reply needs its first-write claim");
             };
             let terminal = WireControl::decode(&terminal).unwrap();
+            assert_eq!(written_id, id);
             assert_eq!(terminal.request_id(), Some(id));
             assert!(matches!(
                 terminal.body(),
@@ -773,8 +832,73 @@ mod tests {
     }
 
     #[test]
+    fn retirement_checks_the_prior_and_terminal_receipt_scopes() {
+        use std::sync::mpsc;
+
+        use dageist_engine_contract::EngineError;
+        use dageist_engine_contract::wire::{WireEngineError, WireResult};
+
+        let epoch = Epoch::new(1).unwrap();
+        let previous = WriteScope::Request(RequestId::new(1).unwrap());
+        let expired = RequestId::new(2).unwrap();
+        let terminal = WriteScope::Request(expired);
+        let connection = WriteScope::Connection;
+        for (prior_receipt, terminal_receipt, sends_terminal, succeeds) in [
+            (terminal, terminal, false, false),
+            (previous, connection, true, false),
+            (previous, terminal, true, true),
+        ] {
+            let (events, inbound) = mpsc::sync_channel(2);
+            let (writes, outbound) = mpsc::sync_channel(1);
+            for scope in [prior_receipt, terminal_receipt] {
+                events
+                    .send(Event::Written {
+                        scope,
+                        written: Ok(true),
+                    })
+                    .unwrap();
+            }
+            let notice = reply(
+                epoch,
+                expired,
+                WireReply::Schema(WireResult::Engine(WireEngineError::from_model(
+                    &EngineError::deadline_exceeded("engine request"),
+                ))),
+            )
+            .unwrap();
+            let result = retire(&inbound, &writes, Some(previous), notice);
+            if succeeds {
+                result.unwrap();
+            } else {
+                assert!(matches!(
+                    result,
+                    Err(WorkerError::Protocol(
+                        "stdout acknowledgement has the wrong scope"
+                    ))
+                ));
+            }
+            if sends_terminal {
+                let command = outbound.try_recv().unwrap();
+                assert_eq!(command.scope(), terminal);
+                let WriteCommand::Control(control, None) = command else {
+                    panic!("expected the existing typed retirement control");
+                };
+                let ControlBody::Reply(WireReply::Schema(WireResult::Engine(error))) =
+                    control.into_body()
+                else {
+                    panic!("expected the original typed deadline");
+                };
+                assert!(error.into_model().is_deadline_exceeded());
+            } else {
+                assert!(outbound.try_recv().is_err());
+            }
+        }
+    }
+
+    #[test]
     fn a_ready_input_is_ineligible_until_prior_stdout_acknowledgement() {
         let epoch = Epoch::new(1).expect("an epoch");
+        let prior = WriteScope::Request(RequestId::new(2).unwrap());
         let id = RequestId::new(3).expect("a request");
         let mut connection = Connection {
             epoch,
@@ -785,10 +909,20 @@ mod tests {
                 deadline: Instant::now() + Duration::from_secs(1),
                 operation: Operation::AskBatch(Vec::new()),
             })),
-            output: Output::Writing(None),
+            output: Output::Writing {
+                scope: prior,
+                settlement: None,
+            },
         };
         assert!(connection.ready().is_none());
-        assert!(connection.acknowledge(Ok(true)).unwrap());
+        assert!(matches!(
+            connection.acknowledge(WriteScope::Request(id), Ok(true)),
+            Err(WorkerError::Protocol(
+                "stdout acknowledgement has the wrong scope"
+            ))
+        ));
+        assert!(connection.ready().is_none());
+        assert!(connection.acknowledge(prior, Ok(true)).unwrap());
         assert_eq!(connection.ready().map(|pending| pending.id), Some(id));
         assert!(connection.input.is_none());
     }

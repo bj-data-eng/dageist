@@ -118,7 +118,11 @@ impl ReadyReply {
                     .expect("a direct resource candidate has its token");
                 resources.publish(handle, resource)?;
             }
-            return Ok(WriteCommand::Direct(direct.frame, first_write));
+            return Ok(WriteCommand::Direct {
+                id: self.id,
+                frame: direct.frame,
+                first_write,
+            });
         }
         match self.body {
             ReadyBody::Control(control) => Ok(WriteCommand::Control(control, first_write)),
@@ -194,11 +198,17 @@ mod tests {
     }
 
     fn selected_frame(command: WriteCommand, id: u64) -> WireHandle {
-        let WriteCommand::Direct(frame, None) = command else {
+        let WriteCommand::Direct {
+            id: command_id,
+            frame,
+            first_write: None,
+        } = command
+        else {
             panic!("a scan grant must fit directly");
         };
         let control = WireControl::decode(&frame).unwrap();
-        assert_eq!(control.request_id(), RequestId::new(id));
+        assert_eq!(Some(command_id), RequestId::new(id));
+        assert_eq!(control.request_id(), Some(command_id));
         let ControlBody::Reply(WireReply::Scan(WireResult::Value(handle))) = control.into_body()
         else {
             panic!("expected the selected scan grant");
