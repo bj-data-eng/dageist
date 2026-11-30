@@ -1495,6 +1495,7 @@ mod streams {
             ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(None)))
         ));
 
+        peer.control(&settle(live, 2));
         peer.control(&operation_request(live, 3, working()));
         let collected = peer.receive();
         assert_eq!(collected.epoch(), live);
@@ -1513,6 +1514,7 @@ mod streams {
 
         // One exact late signal for the completed no-stop request is harmless.
         peer.control(&stop(live, 3));
+        peer.control(&settle(live, 3));
         peer.control(&request(live, 4, 5_000, None, vec![question()]));
         let followup = peer.receive();
         assert_eq!(followup.epoch(), live);
@@ -1527,8 +1529,8 @@ mod streams {
     }
 
     #[test]
-    fn late_working_rows_stop_ends_at_newer_admission_even_before_prior_ack() {
-        const TEST: &str = "engine_worker::tests::streams::late_working_rows_stop_ends_at_newer_admission_even_before_prior_ack";
+    fn working_rows_settlement_admits_next_request_before_ack_and_closes_late_stop() {
+        const TEST: &str = "engine_worker::tests::streams::working_rows_settlement_admits_next_request_before_ack_and_closes_late_stop";
         let live = epoch(39);
         if child_is(TEST) {
             begin_body();
@@ -1536,8 +1538,8 @@ mod streams {
                 id: RequestId::new(3).expect("the second working rows request"),
                 release_on: |event| {
                     matches!(event, Event::Received(control, _)
-                    if control.request_id() == RequestId::new(3)
-                        && matches!(control.body(), ControlBody::StopWorkingRows {}))
+                    if control.request_id() == RequestId::new(4)
+                        && matches!(control.body(), ControlBody::Request(_)))
                 },
             };
             exit_worker(controlled_connection(live, Some(held), |_| {}));
@@ -1567,15 +1569,19 @@ mod streams {
                 result.into_body(),
                 ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(Some(_))))
             ));
-            if id == 2 {
-                // This matching stop is legal before the next request is admitted.
-                peer.control(&stop(live, id));
-            }
+            // A matching late stop is harmless until this exact scope settles.
+            peer.control(&stop(live, id));
+            peer.control(&settle(live, id));
         }
 
-        // The relay queues both controls before it lets the writer acknowledge
-        // request 3. Request 4 is therefore admitted but has not started.
+        // The relay queues settlement and the next request before releasing request 3's ACK.
         peer.control(&request(live, 4, 5_000, None, vec![]));
+        let followup = peer.receive();
+        assert_eq!(followup.epoch(), live);
+        assert_eq!(followup.request_id(), RequestId::new(4));
+        assert!(
+            matches!(followup.into_body(), ControlBody::Reply(WireReply::AskBatch(answers)) if answers.is_empty())
+        );
         peer.control(&stop(live, 3));
         let output = peer.finish();
         assert_eq!(output.status.code(), Some(1));
@@ -1583,6 +1589,69 @@ mod streams {
             String::from_utf8_lossy(&output.stderr)
                 .contains("stop does not name an admitted working rows request")
         );
+    }
+
+    #[test]
+    fn working_rows_unsettled_and_retiring_terminals_close_without_a_second_reply() {
+        const TEST: &str = "engine_worker::tests::streams::working_rows_unsettled_and_retiring_terminals_close_without_a_second_reply";
+        let live = epoch(46);
+        if child_is(TEST) {
+            begin_body();
+            exit_worker(controlled_connection(live, None, |job| {
+                if matches!(
+                    job.operation,
+                    operations::Operation::WorkingRows { rows: 2, .. }
+                ) {
+                    job.context.cancel();
+                }
+            }));
+        }
+
+        let unused = WireHandle::new(live, std::num::NonZeroU64::MIN, HandleKind::Frame);
+        // A typed rejection keeps its settlement scope. Expiry and cancellation retire directly.
+        for (rows, remaining_ms) in [(1, 350), (1, 0), (2, 5_000)] {
+            let mut peer = Peer::spawn(TEST);
+            peer.control(
+                &WireControl::new(
+                    live,
+                    RequestId::new(1),
+                    ControlBody::Request(WireRequest {
+                        remaining_ms,
+                        parent_document: None,
+                        operation: WireOperation::WorkingRows {
+                            frame: unused,
+                            rows,
+                        },
+                    }),
+                )
+                .unwrap(),
+            );
+            let terminal = peer.receive();
+            assert_eq!(terminal.epoch(), live);
+            assert_eq!(terminal.request_id(), RequestId::new(1));
+            match (rows, remaining_ms, terminal.into_body()) {
+                (1, 350, ControlBody::Reply(WireReply::WorkingRows(WireResult::Rejected(_)))) => {}
+                (1, 0, ControlBody::Reply(WireReply::WorkingRows(WireResult::Engine(error)))) => {
+                    assert!(error.into_model().is_deadline_exceeded());
+                }
+                (2, _, ControlBody::Reply(WireReply::WorkingRows(WireResult::Engine(error)))) => {
+                    assert!(error.into_model().is_cancelled());
+                }
+                _ => panic!("expected the corresponding typed WorkingRows terminal"),
+            }
+            assert!(
+                peer.messages
+                    .recv_timeout(Duration::from_secs(5))
+                    .unwrap()
+                    .is_none()
+            );
+            assert!(peer.finish().status.success());
+        }
+    }
+
+    fn settle(epoch: Epoch, id: u64) -> WireControl {
+        WireControl::new(epoch, RequestId::new(id), ControlBody::SettleWorkingRows {})
+            .expect("an addressed settlement")
     }
 
     fn stop(epoch: Epoch, id: u64) -> WireControl {

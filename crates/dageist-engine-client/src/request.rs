@@ -24,6 +24,7 @@ const SENDING: u8 = 1;
 const CANCELLED: u8 = 2;
 const EXPIRED: u8 = 4;
 const STOP_REQUESTED: u8 = 8;
+const STOP_CLOSED: u8 = 16;
 
 pub(crate) enum Demand {
     Ready,
@@ -136,19 +137,29 @@ impl CallState {
         self.phase.load(Ordering::Acquire) & STOP_REQUESTED != 0
     }
 
+    pub(crate) fn close_stop(&self) {
+        self.phase.fetch_or(STOP_CLOSED, Ordering::AcqRel);
+    }
+
     fn observe_caller(
         &self,
         context: &RequestContext,
         stop: Option<&dyn Fn() -> bool>,
     ) -> Result<(), Failure> {
         self.check_caller(context)?;
-        if !self.stop_requested()
+        if self.phase.load(Ordering::Acquire) & (STOP_REQUESTED | STOP_CLOSED) == 0
             && let Some(stop) = stop
         {
             let requested = stop();
             self.check_caller(context)?;
-            if requested {
-                self.phase.fetch_or(STOP_REQUESTED, Ordering::AcqRel);
+            if requested
+                && self
+                    .phase
+                    .try_update(Ordering::AcqRel, Ordering::Acquire, |phase| {
+                        (phase & STOP_CLOSED == 0).then_some(phase | STOP_REQUESTED)
+                    })
+                    .is_ok()
+            {
                 self.stop_wake.notify_one();
             }
         }
@@ -293,5 +304,33 @@ fn acquire(
             return Ok(Some(permit));
         }
         std::thread::park_timeout(state.wait_interval());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_terminal_reply_closes_stop_while_the_callback_is_running() {
+        let state = CallState::new(Instant::now() + Duration::from_secs(5));
+        assert!(matches!(state.claim(None).unwrap(), WriteClaim::Started));
+        let context = RequestContext::local();
+        state
+            .observe_caller(
+                &context,
+                Some(&|| {
+                    state.close_stop();
+                    true
+                }),
+            )
+            .unwrap();
+        assert!(!state.stop_requested());
+        state
+            .observe_caller(
+                &context,
+                Some(&|| panic!("terminal reply closed the callback")),
+            )
+            .unwrap();
     }
 }

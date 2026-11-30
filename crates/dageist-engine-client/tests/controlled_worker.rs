@@ -95,6 +95,9 @@ fn main() {
             working_rows_stop_before_write();
             working_rows_stop_while_queued();
             working_rows_stop_across_checkpoint();
+            ordinary_working_rows_settle_before_followup();
+            retiring_working_rows_keep_their_terminal_cause();
+            hard_stop_on_sent_working_rows_omits_settlement();
             connected_inputs_preserve_order_and_lease();
             malformed_input_descriptions_retire_generation();
             foreign_connected_inputs_never_start_worker();
@@ -868,7 +871,14 @@ fn working_rows_stop_before_write() {
     drop(frame);
     wait_for_path(&epoch_marker(&fixture.0, "released-1", initial.epoch));
     client.shutdown().unwrap();
+    assert!(!epoch_marker(&fixture.0, "unexpected-working-settle", initial.epoch).exists());
     assert!(!epoch_marker(&fixture.0, "unexpected-working-stop", initial.epoch).exists());
+    let trace = working_rows_trace(&fixture.0);
+    let operations: Vec<_> = trace
+        .lines()
+        .map(|line| line.split_once(' ').unwrap().1)
+        .collect();
+    assert_eq!(operations, ["scan", "schema"]);
     assert_eq!(fixture.launches().len(), 1);
 }
 
@@ -902,6 +912,7 @@ fn working_rows_stop_while_queued() {
     drop(frame);
     wait_for_path(&epoch_marker(&fixture.0, "released-1", initial.epoch));
     client.shutdown().unwrap();
+    assert!(!epoch_marker(&fixture.0, "unexpected-working-settle", initial.epoch).exists());
     assert_eq!(fixture.launches().len(), 1);
     assert_eq!(
         fs::read_to_string(fixture.0.join("queued-stop-requests")).unwrap(),
@@ -997,8 +1008,124 @@ fn working_rows_stop_across_checkpoint() {
         assert!(!epoch_marker(&fixture.0, "unexpected-working-stop", initial.epoch).exists());
         let released = fs::read_to_string(fixture.0.join("frame-releases")).unwrap();
         assert_eq!(released, if expect_rows { "2\n1\n" } else { "1\n" });
+        let followup = if expect_rows { "preview" } else { "schema" };
+        assert_eq!(
+            working_rows_trace(&fixture.0),
+            format!("1 scan\n2 working\n2 stop\n2 reply\n2 settle\n3 {followup}\n")
+        );
         assert_eq!(fixture.launches().len(), 1);
     }
+}
+
+fn ordinary_working_rows_settle_before_followup() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-stop-ordinary", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    let frame = scan_fixture(&client);
+    let rows = client
+        .working_rows(&context(CALL_BUDGET), &frame, 3, &|| false)
+        .unwrap()
+        .unwrap();
+    assert_eq!(rows.estimated_bytes(), 4_096);
+    let rejection =
+        question_rejection(client.working_rows(&context(CALL_BUDGET), &frame, 2, &|| false));
+    assert!(rejection.is_invalid_request());
+    assert_eq!(
+        client
+            .schema(&context(CALL_BUDGET), &frame)
+            .unwrap()
+            .fields()
+            .len(),
+        2
+    );
+    assert_eq!(ready(&client).epoch, initial.epoch);
+    drop(rows);
+    wait_for_path(&epoch_marker(&fixture.0, "released-2", initial.epoch));
+    drop(frame);
+    wait_for_path(&epoch_marker(&fixture.0, "released-1", initial.epoch));
+    client.shutdown().unwrap();
+    assert_eq!(
+        working_rows_trace(&fixture.0),
+        "1 scan\n2 working\n2 reply\n2 settle\n3 working\n3 reply\n3 settle\n4 schema\n"
+    );
+    assert_eq!(fixture.launches().len(), 1);
+}
+
+fn retiring_working_rows_keep_their_terminal_cause() {
+    for (scenario, expected) in [
+        (
+            "frame-stop-peer-cancel",
+            EngineError::cancelled("fixture WorkingRows"),
+        ),
+        (
+            "frame-stop-peer-deadline",
+            EngineError::deadline_exceeded("fixture WorkingRows"),
+        ),
+    ] {
+        let fixture = Fixture::new();
+        let client = fixture.client(scenario, TimeZonePolicy::Validate);
+        let initial = ready(&client);
+        let frame = scan_fixture(&client);
+        let request = context(CALL_BUDGET);
+        let error = question_failure(client.working_rows(&request, &frame, 3, &|| false));
+        assert_eq!(error.is_cancelled(), expected.is_cancelled());
+        assert_eq!(
+            error.is_deadline_exceeded(),
+            expected.is_deadline_exceeded()
+        );
+        assert_eq!(error.to_string(), expected.to_string());
+        assert!(!request.is_cancelled());
+        assert!(Instant::now() < request.deadline().unwrap());
+        wait_for_worker_exit(&fixture, initial.epoch);
+        drop(frame);
+        client.shutdown().unwrap();
+        let launches = fixture.launches();
+        assert_eq!(launches.len(), 1);
+        assert_exited(&fixture, &launches[0]);
+        assert_eq!(
+            working_rows_trace(&fixture.0),
+            "1 scan\n2 working\n2 retiring reply\n"
+        );
+    }
+}
+
+fn hard_stop_on_sent_working_rows_omits_settlement() {
+    for cancel in [true, false] {
+        let fixture = Fixture::new();
+        let client = fixture.client("frame-stop-caller-retire", TimeZonePolicy::Validate);
+        let initial = ready(&client);
+        let frame = scan_fixture(&client);
+        let request = context(if cancel {
+            CALL_BUDGET
+        } else {
+            Duration::from_secs(2)
+        });
+        thread::scope(|scope| {
+            let active = scope.spawn(|| client.working_rows(&request, &frame, 3, &|| false));
+            wait_for_path(&epoch_marker(&fixture.0, "held-working", initial.epoch));
+            assert!(Instant::now() < request.deadline().unwrap());
+            if cancel {
+                request.cancel();
+            }
+            let error = question_failure(active.join().unwrap());
+            if cancel {
+                assert!(error.is_cancelled());
+            } else {
+                assert!(error.is_deadline_exceeded());
+            }
+        });
+        wait_for_worker_exit(&fixture, initial.epoch);
+        drop(frame);
+        client.shutdown().unwrap();
+        let launches = fixture.launches();
+        assert_eq!(launches.len(), 1);
+        assert_exited(&fixture, &launches[0]);
+        assert_eq!(working_rows_trace(&fixture.0), "1 scan\n2 working\n");
+    }
+}
+
+fn working_rows_trace(root: &Path) -> String {
+    fs::read_to_string(root.join("working-rows-trace")).unwrap()
 }
 
 fn connected_inputs_preserve_order_and_lease() {
@@ -2028,6 +2155,17 @@ fn serve_frame_fixture(
                 next_request += 1;
                 assert!(request.parent_document.is_none());
                 assert!(request.remaining_ms > 0);
+                if scenario.starts_with("frame-stop-") {
+                    let event = match &request.operation {
+                        WireOperation::Scan { .. } => "scan",
+                        WireOperation::Schema { .. } => "schema",
+                        WireOperation::Columns { .. } => "columns",
+                        WireOperation::WorkingRows { .. } => "working",
+                        WireOperation::RenderPreview { .. } => "preview",
+                        _ => panic!("unexpected working-rows fixture operation"),
+                    };
+                    record_working_rows_event(root, id, event);
+                }
                 if scenario == "frame-stop-queued" {
                     let operation = match &request.operation {
                         WireOperation::Scan { .. } => "scan",
@@ -2099,34 +2237,79 @@ fn serve_frame_fixture(
                     }
                     WireOperation::WorkingRows { frame, rows } => {
                         active_resource_token(frame, epoch, HandleKind::Frame, &live);
-                        assert_eq!(rows, 3);
-                        let checkpoint = match scenario {
-                            "frame-stop-active" => "before-working-checkpoint",
-                            "frame-stop-late" => "after-working-checkpoint",
+                        if scenario == "frame-stop-caller-retire" {
+                            assert_eq!(rows, 3);
+                            fs::write(epoch_marker(root, "held-working", epoch), []).unwrap();
+                            observe_retiring_working_rows_input(input, root, id);
+                            return;
+                        }
+                        if matches!(scenario, "frame-stop-active" | "frame-stop-late") {
+                            let checkpoint = if scenario == "frame-stop-active" {
+                                "before-working-checkpoint"
+                            } else {
+                                "after-working-checkpoint"
+                            };
+                            fs::write(epoch_marker(root, checkpoint, epoch), []).unwrap();
+                            assert!(matches!(
+                                read_working_rows_control(input, epoch, id),
+                                ControlBody::StopWorkingRows {}
+                            ));
+                            record_working_rows_event(root, id, "stop");
+                            fs::write(
+                                epoch_marker(root, "working-stop-observed", epoch),
+                                format!("{}\n", id.get()),
+                            )
+                            .unwrap();
+                        }
+                        let reply = match (scenario, rows) {
+                            ("frame-stop-active", 3) => WireResult::Value(None),
+                            ("frame-stop-late" | "frame-stop-ordinary", 3) => {
+                                let token = NonZeroU64::new(next_token).unwrap();
+                                next_token += 1;
+                                assert!(
+                                    live.insert(token.get(), HandleKind::WorkingRows).is_none()
+                                );
+                                WireResult::Value(Some(WireWorkingRows {
+                                    handle: WireHandle::new(epoch, token, HandleKind::WorkingRows),
+                                    estimated_bytes: 4_096,
+                                }))
+                            }
+                            ("frame-stop-ordinary", 2) => {
+                                WireResult::Rejected(WireEngineError::from_model(
+                                    &EngineError::request("fixture WorkingRows", "window rejected"),
+                                ))
+                            }
+                            ("frame-stop-peer-cancel", 3) => {
+                                WireResult::Engine(WireEngineError::from_model(
+                                    &EngineError::cancelled("fixture WorkingRows"),
+                                ))
+                            }
+                            ("frame-stop-peer-deadline", 3) => {
+                                WireResult::Engine(WireEngineError::from_model(
+                                    &EngineError::deadline_exceeded("fixture WorkingRows"),
+                                ))
+                            }
                             _ => panic!("unexpected working-rows bytes in {scenario}"),
                         };
-                        fs::write(epoch_marker(root, checkpoint, epoch), []).unwrap();
-                        let stop = read_control(input).expect("stop on the active request");
-                        assert_eq!(stop.epoch(), epoch);
-                        assert_eq!(stop.request_id(), Some(id));
-                        assert!(matches!(stop.into_body(), ControlBody::StopWorkingRows {}));
-                        fs::write(
-                            epoch_marker(root, "working-stop-observed", epoch),
-                            format!("{}\n", id.get()),
-                        )
-                        .unwrap();
-                        let rows = if scenario == "frame-stop-late" {
-                            let token = NonZeroU64::new(next_token).unwrap();
-                            next_token += 1;
-                            assert!(live.insert(token.get(), HandleKind::WorkingRows).is_none());
-                            Some(WireWorkingRows {
-                                handle: WireHandle::new(epoch, token, HandleKind::WorkingRows),
-                                estimated_bytes: 4_096,
-                            })
-                        } else {
-                            None
-                        };
-                        WireReply::WorkingRows(WireResult::Value(rows))
+                        let retiring = matches!(&reply, WireResult::Engine(_));
+                        let event = if retiring { "retiring reply" } else { "reply" };
+                        record_working_rows_event(root, id, event);
+                        send_control(
+                            output,
+                            epoch,
+                            Some(id),
+                            ControlBody::Reply(WireReply::WorkingRows(reply)),
+                        );
+                        if retiring {
+                            observe_retiring_working_rows_input(input, root, id);
+                            return;
+                        }
+                        assert!(matches!(
+                            read_working_rows_control(input, epoch, id),
+                            ControlBody::SettleWorkingRows {}
+                        ));
+                        record_working_rows_event(root, id, "settle");
+                        continue;
                     }
                     WireOperation::RenderPreview { rows } => {
                         active_resource_token(rows, epoch, HandleKind::WorkingRows, &live);
@@ -2287,10 +2470,46 @@ fn serve_frame_fixture(
             }
             ControlBody::StopWorkingRows {} => {
                 fs::write(epoch_marker(root, "unexpected-working-stop", epoch), []).unwrap();
+                if let Some(id) = request_id {
+                    record_working_rows_event(root, id, "unexpected stop");
+                }
                 panic!("stop outside its active working-rows request");
+            }
+            ControlBody::SettleWorkingRows {} => {
+                fs::write(epoch_marker(root, "unexpected-working-settle", epoch), []).unwrap();
+                if let Some(id) = request_id {
+                    record_working_rows_event(root, id, "unexpected settle");
+                }
+                panic!("settlement outside its active working-rows request");
             }
             _ => panic!("unexpected frame fixture control"),
         }
+    }
+}
+
+fn record_working_rows_event(root: &Path, id: RequestId, event: &str) {
+    let mut trace = OpenOptions::new()
+        .append(true)
+        .create(true)
+        .open(root.join("working-rows-trace"))
+        .unwrap();
+    writeln!(trace, "{} {event}", id.get()).unwrap();
+}
+
+fn read_working_rows_control(input: &mut impl Read, epoch: Epoch, id: RequestId) -> ControlBody {
+    let notice = read_control(input).expect("control for the active working-rows request");
+    assert_eq!(notice.epoch(), epoch);
+    assert_eq!(notice.request_id(), Some(id));
+    notice.into_body()
+}
+
+fn observe_retiring_working_rows_input(input: &mut impl Read, root: &Path, id: RequestId) {
+    if input
+        .read(&mut [0])
+        .expect("look for input after retiring working rows")
+        != 0
+    {
+        record_working_rows_event(root, id, "unexpected after retirement");
     }
 }
 

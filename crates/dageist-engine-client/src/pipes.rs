@@ -101,12 +101,23 @@ impl Drop for ReplyReservation {
 
 pub(crate) enum Outgoing {
     Control(WireControl),
+    WorkingRowsSignal {
+        epoch: Epoch,
+        id: RequestId,
+        state: Arc<CallState>,
+        signal: WorkingRowsSignal,
+    },
     Operation {
         epoch: Epoch,
         id: RequestId,
         operation: Box<WireOperation>,
         state: Arc<CallState>,
     },
+}
+
+pub(crate) enum WorkingRowsSignal {
+    Stop,
+    Settle,
 }
 
 pub(crate) enum WriteReceipt {
@@ -122,6 +133,7 @@ struct Write {
     completion: oneshot::Sender<WriteOutcome>,
 }
 
+#[derive(Clone)]
 pub(crate) struct WorkerWriter(mpsc::Sender<Write>);
 
 impl WorkerWriter {
@@ -468,6 +480,28 @@ async fn write_frames(mut output: ChildStdin, mut requests: mpsc::Receiver<Write
 async fn write_frame(output: &mut ChildStdin, outgoing: Outgoing) -> WriteOutcome {
     let (control, state, stream) = match outgoing {
         Outgoing::Control(control) => (control, None, StreamId::new(1)),
+        Outgoing::WorkingRowsSignal {
+            epoch,
+            id,
+            state,
+            signal,
+        } => {
+            let body = match signal {
+                WorkingRowsSignal::Stop => ControlBody::StopWorkingRows {},
+                WorkingRowsSignal::Settle => ControlBody::SettleWorkingRows {},
+            };
+            let frame = WireControl::new(epoch, Some(id), body)
+                .and_then(|control| control.encode())
+                .map_err(WorkerFailure::Control)?;
+            if let Some(failure) = state.failure() {
+                return Err(failure);
+            }
+            if !state.may_have_written() {
+                return Err(WorkerFailure::Unexpected("a written working rows request").into());
+            }
+            write_wire_frame(output, &frame).await?;
+            return Ok(WriteReceipt::Control);
+        }
         Outgoing::Operation {
             epoch,
             id,
@@ -505,23 +539,27 @@ async fn write_frame(output: &mut ChildStdin, outgoing: Outgoing) -> WriteOutcom
         return Ok(WriteReceipt::Stopped);
     }
     while let Some(frame) = packet.next_frame().map_err(WorkerFailure::Encode)? {
-        output
-            .write_all(&frame.header().encode())
-            .await
-            .map_err(|error| WorkerFailure::Io("write worker frame header", error))?;
-        output
-            .write_all(frame.payload())
-            .await
-            .map_err(|error| WorkerFailure::Io("write worker frame payload", error))?;
-        output
-            .flush()
-            .await
-            .map_err(|error| WorkerFailure::Io("flush worker frame", error))?;
+        write_wire_frame(output, &frame).await?;
     }
     Ok(match control.into_body() {
         ControlBody::Request(request) => WriteReceipt::Operation(Box::new(request.operation)),
         _ => WriteReceipt::Control,
     })
+}
+
+async fn write_wire_frame(output: &mut ChildStdin, frame: &WireFrame) -> Result<(), WorkerFailure> {
+    output
+        .write_all(&frame.header().encode())
+        .await
+        .map_err(|error| WorkerFailure::Io("write worker frame header", error))?;
+    output
+        .write_all(frame.payload())
+        .await
+        .map_err(|error| WorkerFailure::Io("write worker frame payload", error))?;
+    output
+        .flush()
+        .await
+        .map_err(|error| WorkerFailure::Io("flush worker frame", error))
 }
 
 async fn drain_stderr(mut stderr: ChildStderr, tail: Arc<Mutex<VecDeque<u8>>>) {

@@ -12,13 +12,13 @@ use tokio::time::Instant;
 
 use crate::failure::{Failure, WorkerFailure};
 use crate::frames::FrameLeases;
-use crate::pipes::{Incoming, Outgoing, Pipes, WorkerWriter, WriteReceipt};
+use crate::pipes::{Incoming, Outgoing, Pipes, WorkerWriter, WorkingRowsSignal, WriteReceipt};
 use crate::questions::Answer;
 use crate::request::{CallState, Command, DEFAULT_BUDGET, Demand, Response};
 use crate::{WorkerLaunch, WorkerReadiness};
 
 const STARTUP_BUDGET: Duration = Duration::from_secs(5);
-const TRANSFER_NOTICE_GRACE: Duration = Duration::from_millis(50);
+const TERMINAL_REPLY_GRACE: Duration = Duration::from_millis(50);
 static NEXT_EPOCH: AtomicU64 = AtomicU64::new(1);
 
 struct Session {
@@ -364,12 +364,15 @@ impl Session {
         state: Arc<CallState>,
         frames: &Arc<FrameLeases>,
     ) -> Result<(Response, bool), Failure> {
+        if let WireOperation::WorkingRows { frame, rows } = operation.as_ref() {
+            return self
+                .exchange_working_rows(id, *frame, *rows, state, frames)
+                .await;
+        }
         let epoch = self.ready.epoch;
         let expected = self
             .pipes
             .expect_reply(epoch, id, Arc::clone(&state), &operation)?;
-        let stop_writer = matches!(operation.as_ref(), WireOperation::WorkingRows { .. })
-            .then(|| self.pipes.writer());
         let writing = self.pipes.writer().send(Outgoing::Operation {
             epoch,
             id,
@@ -402,18 +405,14 @@ impl Session {
                         }
                         if state.sent_stream().is_some()
                             && matches!(&failure, Failure::Backend(cause) if matches!(cause.as_ref(), WorkerFailure::Io(..)))
-                            && let Ok(Ok(control)) = tokio::time::timeout(TRANSFER_NOTICE_GRACE, &mut receiving).await
+                            && let Ok(Ok(control)) = tokio::time::timeout(TERMINAL_REPLY_GRACE, &mut receiving).await
                         {
                             check_response_role(&control, &state)?;
                         }
                         return Err(failure);
                     }
                 };
-                let control = if let Some(writer) = stop_writer {
-                    receive_working_rows_reply(receiving, writer, epoch, id, &state).await?
-                } else {
-                    receiving.await?
-                };
+                let control = receiving.await?;
                 check_response_role(&control, &state)?;
                 (sent, control)
             }
@@ -449,32 +448,146 @@ impl Session {
                 .map_err(Into::into),
         }
     }
+
+    async fn exchange_working_rows(
+        &mut self,
+        id: RequestId,
+        frame: WireHandle,
+        rows: u64,
+        state: Arc<CallState>,
+        frames: &Arc<FrameLeases>,
+    ) -> Result<(Response, bool), Failure> {
+        let epoch = self.ready.epoch;
+        let operation = || WireOperation::WorkingRows { frame, rows };
+        let _expected = self
+            .pipes
+            .expect_reply(epoch, id, Arc::clone(&state), &operation())?;
+        let writer = self.pipes.writer();
+        let outcome = {
+            let writing = writer.clone().send(Outgoing::Operation {
+                epoch,
+                id,
+                operation: Box::new(operation()),
+                state: Arc::clone(&state),
+            });
+            let reading = async {
+                let received = self.pipes.receive().await;
+                state.close_stop();
+                let received = received?;
+                check_response_role(&received, &state)?;
+                let Incoming::Control(control) = received else {
+                    return Err(WorkerFailure::Unexpected("worker working rows reply").into());
+                };
+                let ControlBody::Reply(reply) = control.into_body() else {
+                    return Err(WorkerFailure::Unexpected("worker working rows reply").into());
+                };
+                reply
+                    .validate_for(&operation())
+                    .map_err(WorkerFailure::Model)?;
+                frames
+                    .decode_reply(reply, epoch, &mut self.last_frame_token)
+                    .map_err(Into::into)
+            };
+            tokio::pin!(writing, reading);
+            tokio::select! {
+                biased;
+                result = &mut reading => {
+                    let outcome = result?;
+                    if outcome.1 {
+                        return Ok(outcome);
+                    }
+                    if !matches!(writing.await?, WriteReceipt::Operation(_)) {
+                        return Err(WorkerFailure::Unexpected("sent worker operation").into());
+                    }
+                    outcome
+                }
+                written = &mut writing => match written? {
+                    WriteReceipt::Stopped => return Ok((Response::WorkingRows(Ok(None)), false)),
+                    WriteReceipt::Operation(_) => {
+                        receive_working_rows_reply(reading, writer.clone(), epoch, id, &state).await?
+                    }
+                    WriteReceipt::Control => return Err(WorkerFailure::Unexpected("sent worker operation").into()),
+                }
+            }
+        };
+        if outcome.1 {
+            return Ok(outcome);
+        }
+
+        let settling =
+            write_working_rows_signal(writer, epoch, id, &state, WorkingRowsSignal::Settle);
+        tokio::select! {
+            biased;
+            written = settling => written?,
+            result = self.pipes.receive() => return Err(match result {
+                Ok(_) => WorkerFailure::Unexpected("no reply to working rows settlement"),
+                Err(error) => error,
+            }.into()),
+        }
+        Ok(outcome)
+    }
 }
 
 async fn receive_working_rows_reply(
-    receiving: impl Future<Output = Result<Incoming, WorkerFailure>>,
+    receiving: impl Future<Output = Result<(Response, bool), Failure>>,
     writer: WorkerWriter,
     epoch: Epoch,
     id: RequestId,
-    state: &CallState,
-) -> Result<Incoming, Failure> {
+    state: &Arc<CallState>,
+) -> Result<(Response, bool), Failure> {
     tokio::pin!(receiving);
     tokio::select! {
         biased;
-        result = &mut receiving => result.map_err(Into::into),
+        result = &mut receiving => result,
         () = state.wait_for_stop() => {
-            let stop = WireControl::new(epoch, Some(id), ControlBody::StopWorkingRows {})
-                .map_err(WorkerFailure::Control)?;
-            let writing = async { writer.send(Outgoing::Control(stop)).await.map(|_| ()) };
-            let reading = async {
-                let reply = receiving.await?;
-                check_response_role(&reply, state)?;
-                Ok::<_, Failure>(reply)
-            };
-            let (reply, ()) = tokio::try_join!(reading, writing)?;
-            Ok(reply)
+            let writing = write_working_rows_signal(writer, epoch, id, state, WorkingRowsSignal::Stop);
+            tokio::pin!(writing);
+            tokio::select! {
+                biased;
+                result = &mut receiving => {
+                    let outcome = result?;
+                    if !outcome.1 {
+                        writing.await?;
+                    }
+                    Ok(outcome)
+                }
+                written = &mut writing => {
+                    match written {
+                        Ok(()) => receiving.await,
+                        Err(failure) => {
+                            if let Ok(Ok(outcome)) = tokio::time::timeout(TERMINAL_REPLY_GRACE, receiving).await
+                                && outcome.1
+                            {
+                                return Ok(outcome);
+                            }
+                            Err(failure)
+                        }
+                    }
+                }
+            }
         }
     }
+}
+
+async fn write_working_rows_signal(
+    writer: WorkerWriter,
+    epoch: Epoch,
+    id: RequestId,
+    state: &Arc<CallState>,
+    signal: WorkingRowsSignal,
+) -> Result<(), Failure> {
+    let receipt = writer
+        .send(Outgoing::WorkingRowsSignal {
+            epoch,
+            id,
+            state: Arc::clone(state),
+            signal,
+        })
+        .await?;
+    if !matches!(receipt, WriteReceipt::Control) {
+        return Err(WorkerFailure::Unexpected("sent working rows control").into());
+    }
+    Ok(())
 }
 
 async fn finish_release(
