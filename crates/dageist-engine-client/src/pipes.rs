@@ -711,8 +711,7 @@ fn validate_document_report(
     {
         return Err(fault());
     }
-    if counted
-        && let Some((last, preceding)) = observed.split_last()
+    if let Some((last, preceding)) = observed.split_last()
         && let WireNativeOutcome::Refused { refusal } = &last.outcome
         && !refusal_matches_step(refusal, planned, preceding.len())?
     {
@@ -2952,11 +2951,12 @@ mod tests {
         assert!(!validates(&observed, true));
     }
 
-    fn counted_refusal_report_with_place(
+    fn report_refusal_with_place(
         place: dageist_engine_contract::Place,
-    ) -> Result<(), WorkerFailure> {
+        counted: bool,
+    ) -> Result<dageist_engine_contract::Place, WorkerFailure> {
         use dageist_engine_contract::wire::WireSchema;
-        use dageist_engine_contract::{RunCause, Schema, StepId, StepRefusal};
+        use dageist_engine_contract::{NativeOutcome, RunCause, Schema, StepId, StepRefusal};
 
         let planned =
             ["first", "second"].map(|name| WireStepId::from_model(&StepId::new(name).unwrap()));
@@ -2975,10 +2975,14 @@ mod tests {
                     schema,
                     changes: vec![],
                 },
-                rows: WireStepRows::Counted {
-                    received: 0,
-                    kept: 0,
-                    first: vec![],
+                rows: if counted {
+                    WireStepRows::Counted {
+                        received: 0,
+                        kept: 0,
+                        first: vec![],
+                    }
+                } else {
+                    WireStepRows::NotCounted {}
                 },
             },
             WireNativeStep {
@@ -2994,11 +2998,18 @@ mod tests {
             &observed,
             false,
             Some((1, DocumentDecisionKind::Allow)),
-            true,
-        )
+            counted,
+        )?;
+        let [_, refused] = observed;
+        let NativeOutcome::Refused(refusal) =
+            refused.into_model().map_err(WorkerFailure::Model)?.outcome
+        else {
+            panic!("the decoded report retains its refusal");
+        };
+        Ok(refusal.place().clone())
     }
 
-    fn counted_refusal_place(index: usize, id: &str) -> dageist_engine_contract::Place {
+    fn report_refusal_place(index: usize, id: &str) -> dageist_engine_contract::Place {
         use dageist_engine_contract::{Place, Segment, StepId};
         Place::of_step(index, Some(StepId::new(id).unwrap()))
             .then(Segment::Parameter("exprs".to_owned()))
@@ -3007,9 +3018,9 @@ mod tests {
 
     #[test]
     fn counted_refusal_cannot_name_the_wrong_step_index() {
-        assert!(counted_refusal_report_with_place(counted_refusal_place(1, "second")).is_ok());
+        assert!(report_refusal_with_place(report_refusal_place(1, "second"), true).is_ok());
         assert!(matches!(
-            counted_refusal_report_with_place(counted_refusal_place(0, "second")),
+            report_refusal_with_place(report_refusal_place(0, "second"), true),
             Err(WorkerFailure::Model(ModelError::Shape {
                 model: "document report",
                 ..
@@ -3019,14 +3030,45 @@ mod tests {
 
     #[test]
     fn counted_refusal_cannot_name_the_wrong_stable_step_id() {
-        assert!(counted_refusal_report_with_place(counted_refusal_place(1, "second")).is_ok());
+        assert!(report_refusal_with_place(report_refusal_place(1, "second"), true).is_ok());
         assert!(matches!(
-            counted_refusal_report_with_place(counted_refusal_place(1, "first")),
+            report_refusal_with_place(report_refusal_place(1, "first"), true),
             Err(WorkerFailure::Model(ModelError::Shape {
                 model: "document report",
                 ..
             }))
         ));
+    }
+
+    #[test]
+    fn plan_refusal_cannot_name_the_wrong_step_index() {
+        assert!(matches!(
+            report_refusal_with_place(report_refusal_place(0, "second"), false),
+            Err(WorkerFailure::Model(ModelError::Shape {
+                model: "document report",
+                ..
+            }))
+        ));
+    }
+
+    #[test]
+    fn plan_refusal_cannot_name_the_wrong_stable_step_id() {
+        assert!(matches!(
+            report_refusal_with_place(report_refusal_place(1, "first"), false),
+            Err(WorkerFailure::Model(ModelError::Shape {
+                model: "document report",
+                ..
+            }))
+        ));
+    }
+
+    #[test]
+    fn plan_refusal_preserves_a_valid_nested_path() {
+        let expected = report_refusal_place(1, "second");
+        assert_eq!(
+            report_refusal_with_place(expected.clone(), false).unwrap(),
+            expected
+        );
     }
 
     #[test]
@@ -3170,7 +3212,7 @@ mod tests {
                 .await;
             }
             // Consider the result only after the claim in both paths. The reader must
-            // retain a genuine preclaim rejection despite later client-side scheduling.
+            // retain a actual preclaim rejection despite later client-side scheduling.
             if exact_claim_first {
                 assert!(matches!(
                     observed,
