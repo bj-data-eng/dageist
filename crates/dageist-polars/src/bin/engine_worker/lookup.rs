@@ -1,10 +1,12 @@
 //! A single ordinary lookup slot belonging to a live document walk.
 
+use std::collections::HashSet;
 use std::time::Instant;
 
 use dageist_engine_contract::TimeZonePolicy;
 use dageist_engine_contract::wire::{
-    Epoch, RequestId, WireContinuation, WireDocumentTurn, WireFrame, WireOperation, WireReply,
+    Epoch, RequestId, StreamId, WireContinuation, WireDocumentTurn, WireFrame, WireOperation,
+    WireReply,
 };
 
 use super::WorkerError;
@@ -19,6 +21,7 @@ pub(super) struct ActiveDocument {
     lookup: Option<Lookup>,
     parked: Option<Action>,
     last_answer: Option<(WireDocumentTurn, Instant)>,
+    decision_streams: HashSet<StreamId>,
 }
 
 struct LookupRequest {
@@ -55,6 +58,7 @@ impl ActiveDocument {
             lookup: None,
             parked: None,
             last_answer: None,
+            decision_streams: HashSet::new(),
         }
     }
 
@@ -94,6 +98,30 @@ impl ActiveDocument {
         self.start_lookup(request, operation)
     }
 
+    pub(super) fn validate_decision_opening(
+        &self,
+        ordinal: u64,
+        received: Instant,
+    ) -> Result<(), WorkerError> {
+        self.after_last_answer(ordinal, received)?;
+        self.conversation
+            .validate_decision_turn(ordinal, received)?;
+        if self.lookup.is_some() || self.parked.is_some() {
+            self.after_answer_started(received)?;
+            self.ensure_unparked()?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn retain_decision_stream(&mut self, stream: StreamId) -> Result<(), WorkerError> {
+        // Admission allows only one transfer per editor turn, so this lives
+        // under the bound of the parent's authored step list.
+        if !self.decision_streams.insert(stream) {
+            return Err(WorkerError::Protocol("document decision stream was reused"));
+        }
+        Ok(())
+    }
+
     pub(super) fn decide(
         &mut self,
         continuation: WireContinuation,
@@ -118,12 +146,17 @@ impl ActiveDocument {
     }
 
     fn park(&mut self, action: Action) -> Result<(), WorkerError> {
+        self.ensure_unparked()?;
+        self.parked = Some(action);
+        Ok(())
+    }
+
+    fn ensure_unparked(&self) -> Result<(), WorkerError> {
         if self.parked.is_some() {
             return Err(WorkerError::Protocol(
                 "a document action already awaits a write receipt",
             ));
         }
-        self.parked = Some(action);
         Ok(())
     }
 

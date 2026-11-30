@@ -1185,6 +1185,262 @@ mod streams {
     }
 
     #[test]
+    fn native_plan_consumes_the_large_utf8_decision_before_planning_it() {
+        use dageist_engine_contract::wire::{
+            TransferRole, WireCall, WireContinuation, WireDecision, WireDocumentExecution,
+            WireDocumentMode, WireDocumentRequest, WireNativeOutcome, WireStepId,
+        };
+        use dageist_engine_contract::{
+            AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, Engine, EngineError,
+            Expression, Field, FileFormat, Given, Inputs, RequestContext, Schema, Start,
+            StepDecision, StepId, Value, WalkTurn,
+        };
+        use dageist_polars::InProcessEngine;
+
+        const TEST: &str = "engine_worker::tests::streams::native_plan_consumes_the_large_utf8_decision_before_planning_it";
+        let live = epoch(62);
+        if child_is(TEST) {
+            begin_body();
+            exit_worker(connection_with_observers(
+                live,
+                None,
+                operations::NativePool::enable_document_plans,
+            ));
+        }
+
+        struct LiteralGate<'doc> {
+            step: &'doc StepId,
+            schema: &'doc Schema,
+            call: &'doc Call,
+            saw_walk: bool,
+        }
+
+        impl<'doc> DocumentGate<'doc> for LiteralGate<'doc> {
+            fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+                assert!(!self.saw_walk);
+                self.saw_walk = true;
+                assert_eq!((turn.index, turn.ordinal), (0, 0));
+                assert_eq!(turn.id, self.step);
+                assert_eq!(turn.schema, self.schema);
+                Ok(StepDecision::Allow(AllowedStep {
+                    index: 0,
+                    id: self.step,
+                    ordinal: 0,
+                    call: self.call,
+                    links: &[],
+                    unjudged: false,
+                }))
+            }
+        }
+
+        // The strings have equal lengths and differ only in their last UTF-8 byte.
+        let repeated = "λ".repeat(FrameKind::Control.payload_limit() / 2);
+        let literal = format!("{repeated}é");
+        let unequal = format!("{repeated}ê");
+        assert_eq!(literal.len(), unequal.len());
+        assert_ne!(literal.as_bytes().last(), unequal.as_bytes().last());
+        let source = SourceCopy::new();
+        let mut rows = polars::df!["text" => [literal.as_str(), unequal.as_str()]].unwrap();
+        polars::prelude::ParquetWriter::new(std::fs::File::create(&source.0).unwrap())
+            .finish(&mut rows)
+            .unwrap();
+        drop(rows);
+        drop(repeated);
+        drop(unequal);
+
+        let rhs = Value::Expression(Expression::from_parts(
+            Start::Call(Call::from_parts(
+                "polars.lit",
+                vec![Given::new("value", Value::String(literal))],
+            )),
+            Vec::new(),
+        ));
+        let comparison = Value::Expression(Expression::from_parts(
+            Start::Call(Call::from_parts(
+                "polars.col",
+                vec![Given::new("name", Value::Columns(vec!["text".to_owned()]))],
+            )),
+            vec![Call::from_parts("Expr.eq", vec![Given::new("other", rhs)])],
+        ));
+        let call = Call::from_parts(
+            "LazyFrame.select",
+            vec![Given::new("exprs", Value::Many(vec![comparison]))],
+        );
+        let step = StepId::new("literal-equality").unwrap();
+        let schema = Schema::try_from_fields(vec![Field::new("text", Dtype::String)]).unwrap();
+        {
+            let engine = InProcessEngine::new();
+            let request = RequestContext::local();
+            let scanned = engine
+                .scan(&request, &source.0, FileFormat::Parquet)
+                .unwrap();
+            let mut gate = LiteralGate {
+                step: &step,
+                schema: &schema,
+                call: &call,
+                saw_walk: false,
+            };
+            let Some(DocumentExecution::Report {
+                source,
+                steps,
+                output: Some(output),
+            }) = engine
+                .execute_document(
+                    &request,
+                    &Inputs::default(),
+                    DocumentMode::Plan {
+                        source: &scanned,
+                        stop: &|| false,
+                    },
+                    std::slice::from_ref(&step),
+                    &mut gate,
+                )
+                .unwrap()
+            else {
+                panic!("expected an ordinary native Plan with the equality output");
+            };
+            assert!(gate.saw_walk);
+            assert_eq!(source, schema);
+            assert_eq!(steps.len(), 1);
+            let rows = engine
+                .working_rows(&request, &output, 2, &|| false)
+                .unwrap()
+                .unwrap();
+            let native = engine.working_rows_native(&rows).unwrap();
+            let values = native.column("text").unwrap().bool().unwrap();
+            assert_eq!(values.iter().collect::<Vec<_>>(), [Some(true), Some(false)]);
+        }
+
+        let mut peer = Peer::spawn(TEST);
+        let frame = scan_checkpoint_source(&mut peer, live, &source);
+        let parent = RequestId::new(2).unwrap();
+        peer.control(
+            &WireControl::new(
+                live,
+                Some(parent),
+                ControlBody::Request(WireRequest {
+                    remaining_ms: 30_000,
+                    parent_document: None,
+                    operation: WireOperation::Document(WireDocumentRequest {
+                        mode: WireDocumentMode::Plan { source: frame },
+                        steps: vec![WireStepId::from_model(&step)],
+                        inputs: WireInputs(Vec::new()),
+                    }),
+                }),
+            )
+            .unwrap(),
+        );
+        let first = peer.receive();
+        assert_eq!(first.epoch(), live);
+        assert_eq!(first.request_id(), Some(parent));
+        let ControlBody::Walk(walk) = first.into_body() else {
+            panic!("expected the small, direct native Plan Walk");
+        };
+        assert_eq!((walk.index, walk.ordinal), (0, 0));
+        assert_eq!(walk.id.into_model().unwrap(), step);
+        assert_eq!(walk.schema.into_model().unwrap(), schema);
+
+        let decision = WireControl::new(
+            live,
+            Some(parent),
+            ControlBody::Decide(WireContinuation {
+                remaining_ms: 15_000,
+                ordinal: 0,
+                decision: WireDecision::Allow {
+                    index: 0,
+                    id: WireStepId::from_model(&step),
+                    ordinal: 0,
+                    call: WireCall::from_model(&call).unwrap(),
+                    links: Vec::new(),
+                    unjudged: false,
+                },
+            }),
+        )
+        .unwrap();
+        let stream = StreamId::new(44).unwrap();
+        let mut packet = ControlPacket::encode(&decision, stream).unwrap();
+        assert_eq!(packet.stream_id(), Some(stream));
+        let announcement = packet.next_frame().unwrap().unwrap();
+        let announced = WireControl::decode(&announcement).unwrap();
+        assert_eq!(announced.epoch(), live);
+        assert_eq!(announced.request_id(), Some(parent));
+        let ControlBody::Transfer(metadata) = announced.into_body() else {
+            panic!("expected a multipart Decide declaration");
+        };
+        assert_eq!(metadata.role, TransferRole::Decide { ordinal: 0 });
+        assert_eq!(metadata.remaining_ms, Some(15_000));
+        assert!(metadata.length > FrameKind::Control.payload_limit() as u64);
+        peer.frame(&announcement);
+        while let Some(chunk) = packet.next_frame().unwrap() {
+            let stdin = peer.stdin.as_mut().unwrap();
+            stdin
+                .write_all(&chunk.header().encode())
+                .and_then(|()| stdin.write_all(chunk.payload()))
+                .expect("the admitted native Plan accepts each large Decide chunk");
+        }
+
+        let terminal = peer.receive();
+        assert_eq!(terminal.epoch(), live);
+        assert_eq!(terminal.request_id(), Some(parent));
+        let ControlBody::Reply(WireReply::Document(WireResult::Value(Some(
+            WireDocumentExecution::Report {
+                source,
+                steps,
+                output: Some(output),
+            },
+        )))) = terminal.into_body()
+        else {
+            panic!("expected the same native Plan to return its literal-equality frame");
+        };
+        assert_eq!(source.into_model().unwrap(), schema);
+        assert_eq!(steps.len(), 1);
+        assert_eq!(steps[0].index, 0);
+        assert_eq!(steps[0].id.clone().into_model().unwrap(), step);
+        assert!(matches!(steps[0].outcome, WireNativeOutcome::Valid { .. }));
+        assert_eq!(output.kind(), HandleKind::Frame);
+
+        peer.control(&operation_request(
+            live,
+            3,
+            WireOperation::WorkingRows {
+                frame: output,
+                rows: 2,
+            },
+        ));
+        let materialized = peer.receive();
+        assert_eq!(materialized.request_id(), RequestId::new(3));
+        let ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(Some(rows)))) =
+            materialized.into_body()
+        else {
+            panic!("expected the worker to collect the literal-equality Plan");
+        };
+        peer.control(&settle(live, 3));
+        peer.control(&operation_request(
+            live,
+            4,
+            WireOperation::RenderPreview { rows: rows.handle },
+        ));
+        let preview = peer.receive();
+        assert_eq!(preview.request_id(), RequestId::new(4));
+        let ControlBody::Reply(WireReply::RenderPreview(WireResult::Value(preview))) =
+            preview.into_body()
+        else {
+            panic!("expected the boolean Plan preview");
+        };
+        let preview = preview.into_model().unwrap();
+        assert_eq!(preview.columns()[0].name(), "text");
+        assert_eq!(
+            preview.rows(),
+            &[
+                vec![Some("true".to_owned())],
+                vec![Some("false".to_owned())]
+            ]
+        );
+        drop(peer.stdin.take());
+        assert!(peer.finish().status.success());
+    }
+
+    #[test]
     fn native_plan_runs_two_exact_walks_and_publishes_nonempty_rows() {
         use dageist_engine_contract::wire::{
             WireCall, WireContinuation, WireDecision, WireDocumentExecution, WireDocumentMode,

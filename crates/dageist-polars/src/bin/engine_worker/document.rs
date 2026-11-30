@@ -405,6 +405,33 @@ impl Conversation {
         })
     }
 
+    pub(super) fn validate_decision_turn(
+        &self,
+        ordinal: u64,
+        received: Instant,
+    ) -> Result<(), WorkerError> {
+        self.decision_address(ordinal, received).map(|_| ())
+    }
+
+    fn decision_address(
+        &self,
+        ordinal: u64,
+        received: Instant,
+    ) -> Result<&WalkAddress, WorkerError> {
+        let address = self.claimed_walk(received).ok_or(WorkerError::Protocol(
+            "decision before the document walk write",
+        ))?;
+        if self.decision_parked() {
+            return Err(WorkerError::Protocol("duplicate document decision"));
+        }
+        if address.ordinal != ordinal {
+            return Err(WorkerError::Protocol(
+                "document decision has the wrong turn",
+            ));
+        }
+        Ok(address)
+    }
+
     pub(super) fn decide(
         &mut self,
         continuation: WireContinuation,
@@ -412,17 +439,7 @@ impl Conversation {
         received: Instant,
         cutoff: Instant,
     ) -> Result<(), WorkerError> {
-        let address = self.claimed_walk(received).ok_or(WorkerError::Protocol(
-            "decision before the document walk write",
-        ))?;
-        if self.decision_parked() {
-            return Err(WorkerError::Protocol("duplicate document decision"));
-        }
-        if address.ordinal != continuation.ordinal {
-            return Err(WorkerError::Protocol(
-                "document decision has the wrong turn",
-            ));
-        }
+        let address = self.decision_address(continuation.ordinal, received)?;
         let decision = match continuation.decision {
             WireDecision::Allow {
                 index,
