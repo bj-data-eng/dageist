@@ -220,11 +220,12 @@ fn healthy_empty_batch_and_idle_eof_never_start_the_native_lane() {
         .send(Event::Received(
             request(live, 1, 2_000, None, vec![]),
             Instant::now(),
+            ResumeInput::detached(),
         ))
         .unwrap();
     event_tx.send(Event::InputEnded).unwrap();
     let mut output = Vec::new();
-    let lifecycle = Lifecycle::default();
+    let lifecycle = Arc::new(Lifecycle::default());
     serve_to_buffer(live, &events, &event_tx, &job_tx, &lifecycle, &mut output);
     assert!(!lifecycle.native_running());
     assert!(jobs.try_recv().is_err());
@@ -246,10 +247,11 @@ fn zero_budget_returns_typed_deadline_before_starting_native_work() {
         .send(Event::Received(
             request(live, 1, 0, None, vec![question()]),
             Instant::now(),
+            ResumeInput::detached(),
         ))
         .unwrap();
     let mut output = Vec::new();
-    let lifecycle = Lifecycle::default();
+    let lifecycle = Arc::new(Lifecycle::default());
     serve_to_buffer(live, &events, &event_tx, &job_tx, &lifecycle, &mut output);
     assert!(!lifecycle.native_running());
     assert!(jobs.try_recv().is_err());
@@ -261,11 +263,15 @@ fn a_local_deadline_retires_a_job_that_has_not_returned() {
     let live = epoch(3);
     let (event_tx, events) = mpsc::sync_channel(EVENT_CAPACITY);
     let (job_tx, jobs) = mpsc::sync_channel(1);
-    let lifecycle = Lifecycle::default();
+    let lifecycle = Arc::new(Lifecycle::default());
     let mut output = Vec::new();
     let frame = request(live, 1, 1_000, None, vec![question()]);
     event_tx
-        .send(Event::Received(frame, Instant::now()))
+        .send(Event::Received(
+            frame,
+            Instant::now(),
+            ResumeInput::detached(),
+        ))
         .unwrap();
     serve_to_buffer(live, &events, &event_tx, &job_tx, &lifecycle, &mut output);
     let dispatched = jobs.try_recv().expect("the native job was dispatched");
@@ -276,7 +282,10 @@ fn a_local_deadline_retires_a_job_that_has_not_returned() {
             .unwrap_err()
             .is_deadline_exceeded()
     );
+    assert_eq!(dispatched.permit.request_id(), RequestId::new(1).unwrap());
     assert!(lifecycle.native_running());
+    drop(dispatched);
+    assert!(!lifecycle.native_running());
     assert_deadline_reply(&output);
 }
 
@@ -285,13 +294,24 @@ fn serve_to_buffer(
     events: &Receiver<Event>,
     sender: &SyncSender<Event>,
     jobs: &SyncSender<operations::Job>,
-    lifecycle: &Lifecycle,
+    lifecycle: &Arc<Lifecycle>,
     output: &mut Vec<u8>,
 ) {
     thread::scope(|threads| {
         let (writes, written) = mpsc::sync_channel(1);
         threads.spawn(move || transport::run_writer(output, written, sender, lifecycle));
-        dispatch::serve(epoch, events, jobs, lifecycle, &writes, false).unwrap();
+        dispatch::serve(
+            epoch,
+            events,
+            |job| {
+                jobs.try_send(job)
+                    .map_err(|_| WorkerError::Protocol("native test lane unavailable"))
+            },
+            lifecycle,
+            &writes,
+            false,
+        )
+        .unwrap();
     });
 }
 
@@ -334,8 +354,11 @@ fn closing_the_real_stdin_pipe_during_native_work_exits_the_child() {
     const TEST: &str =
         "engine_worker::tests::closing_the_real_stdin_pipe_during_native_work_exits_the_child";
     if child_is(TEST) {
-        let lifecycle = Lifecycle::default();
-        assert!(lifecycle.start_native());
+        let lifecycle = Arc::new(Lifecycle::default());
+        let _permit = lifecycle
+            .start_native(RequestId::new(1).unwrap())
+            .unwrap()
+            .expect("the native request owns its permit");
         let (events, _received) = mpsc::sync_channel(EVENT_CAPACITY);
         // The child's stdout is the libtest harness. The stdin path is the real worker reader.
         read_stdin(&events, &lifecycle);
@@ -423,15 +446,19 @@ fn child_is(name: &str) -> bool {
     std::env::var(CHILD_BODY).as_deref() == Ok(name)
 }
 
-fn test_child(name: &str) -> Child {
-    Command::new(std::env::current_exe().expect("the test executable"))
+fn test_command(name: &str) -> Command {
+    let mut command = Command::new(std::env::current_exe().expect("the test executable"));
+    command
         .args(["--exact", name, "--nocapture", "--test-threads", "1"])
         .env(CHILD_BODY, name)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("test child starts")
+        .stderr(Stdio::piped());
+    command
+}
+
+fn test_child(name: &str) -> Child {
+    test_command(name).spawn().expect("test child starts")
 }
 
 fn wait_for_test_child(child: Child) -> Output {
@@ -484,7 +511,18 @@ mod streams {
 
     impl Peer {
         fn spawn(test: &str) -> Self {
-            let mut child = test_child(test);
+            Self::from_child(test_child(test))
+        }
+
+        fn spawn_with_checkpoints(test: &str, gates: &CheckpointLocks) -> Self {
+            let child = test_command(test)
+                .env(CheckpointLocks::ENV, &gates.0)
+                .spawn()
+                .expect("test child starts with checkpoint locks");
+            Self::from_child(child)
+        }
+
+        fn from_child(mut child: Child) -> Self {
             let stdin = child.stdin.take();
             let mut stdout = BufReader::new(child.stdout.take().expect("child stdout"));
             let (sender, messages) = mpsc::sync_channel(4);
@@ -708,7 +746,7 @@ mod streams {
         if child_is(TEST) {
             begin_body();
             exit_worker(delayed_ack_connection(live, |event| {
-                matches!(event, Event::Reassembled(_))
+                matches!(event, Event::Reassembled(..))
             }));
         }
         let mut peer = Peer::spawn(TEST);
@@ -748,7 +786,7 @@ mod streams {
             exit_worker(delayed_ack_connection(live, |event| {
                 matches!(
                     event,
-                    Event::Received(control, _) if matches!(control.body(), ControlBody::Release(_))
+                    Event::Received(control, ..) if matches!(control.body(), ControlBody::Release(_))
                 )
             }));
         }
@@ -834,7 +872,7 @@ mod streams {
             let held = HeldAck {
                 id: RequestId::new(2).expect("the connected column request"),
                 release_on: |event| {
-                    matches!(event, Event::Received(control, _)
+                    matches!(event, Event::Received(control, ..)
                     if matches!(control.body(), ControlBody::Release(_)))
                 },
             };
@@ -1025,7 +1063,7 @@ mod streams {
             let held = HeldAck {
                 id: RequestId::new(1).expect("the initial table open"),
                 release_on: |event| {
-                    matches!(event, Event::Received(control, _)
+                    matches!(event, Event::Received(control, ..)
                     if matches!(control.body(), ControlBody::Release(_)))
                 },
             };
@@ -1136,7 +1174,7 @@ mod streams {
             let held = HeldAck {
                 id: RequestId::new(1).expect("the initial table open"),
                 release_on: |event| {
-                    matches!(event, Event::Received(control, _)
+                    matches!(event, Event::Received(control, ..)
                         if matches!(control.body(), ControlBody::Release(_)))
                 },
             };
@@ -1249,42 +1287,67 @@ mod streams {
         let block = Block::from_ipc(4, 2, payload);
         let build_duration = Duration::from_micros(15);
         let packet = transport::BlockPacket::new(live, id, block.clone(), build_duration).unwrap();
-        let (commands, incoming) = mpsc::sync_channel(1);
-        let (events, outgoing) = mpsc::sync_channel(2);
-        commands
-            .send(transport::WriteCommand::Block(packet))
-            .unwrap();
-        drop(commands);
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
         struct CheckedSink<'a> {
             bytes: Vec<u8>,
-            outgoing: &'a Receiver<Event>,
+            flushes: &'a AtomicUsize,
         }
-
         impl Write for CheckedSink<'_> {
             fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
                 self.bytes.write(bytes)
             }
-
             fn flush(&mut self) -> io::Result<()> {
-                assert!(matches!(
-                    self.outgoing.try_recv(),
-                    Err(mpsc::TryRecvError::Empty)
-                ));
+                self.flushes.fetch_add(1, Ordering::Relaxed);
                 Ok(())
             }
         }
 
-        let mut sink = CheckedSink {
-            bytes: Vec::new(),
-            outgoing: &outgoing,
-        };
-        transport::run_writer(&mut sink, incoming, &events, &Lifecycle::default());
-        assert!(matches!(outgoing.try_recv(), Ok(Event::Written(Ok(true)))));
+        let flushes = AtomicUsize::new(0);
+        let (events, outgoing) = mpsc::sync_channel(2);
+        let raw = thread::scope(|scope| {
+            let (commands, incoming) = mpsc::sync_channel(1);
+            let writer_events = &events;
+            let observed_flushes = &flushes;
+            let writer = scope.spawn(move || {
+                let mut sink = CheckedSink {
+                    bytes: Vec::new(),
+                    flushes: observed_flushes,
+                };
+                transport::run_writer(&mut sink, incoming, writer_events, &Lifecycle::default());
+                sink.bytes
+            });
+            commands
+                .send(transport::WriteCommand::Block(packet, None))
+                .unwrap();
+            for (complete_frames, final_turn) in [(2, false), (3, true)] {
+                assert!(
+                    matches!(outgoing.recv_timeout(Duration::from_secs(3)).unwrap(),
+                    Event::ArrowBoundary { id: current, next_is_final } if current == id && next_is_final == final_turn)
+                );
+                assert_eq!(flushes.load(Ordering::Relaxed), complete_frames);
+                assert!(matches!(
+                    outgoing.try_recv(),
+                    Err(mpsc::TryRecvError::Empty)
+                ));
+                commands
+                    .send(transport::WriteCommand::AdvanceArrow(id))
+                    .unwrap();
+            }
+            assert!(
+                matches!(outgoing.recv_timeout(Duration::from_secs(3)).unwrap(), Event::Written {
+                scope: transport::WriteScope::Request(written_id), written: Ok(transport::WriteStatus::Flushed),
+            } if written_id == id)
+            );
+            assert_eq!(flushes.load(Ordering::Relaxed), 4);
+            drop(commands);
+            writer.join().unwrap()
+        });
         assert!(matches!(
             outgoing.try_recv(),
             Err(mpsc::TryRecvError::Empty)
         ));
-        let mut bytes = sink.bytes.as_slice();
+        let mut bytes = raw.as_slice();
         let header = WireControl::decode(&read_peer_frame(&mut bytes).unwrap()).unwrap();
         let description = assert_block_frames(
             &header,
@@ -1295,6 +1358,630 @@ mod streams {
         );
         assert_eq!(description.build_duration(), build_duration);
         assert!(bytes.is_empty());
+    }
+
+    #[test]
+    fn one_ready_direct_per_arrow_turn_and_each_terminal_has_its_own_ack() {
+        use std::io::{self, Write};
+        use std::sync::mpsc::Receiver;
+        use std::sync::{Arc, mpsc};
+        use std::thread;
+        use std::time::{Duration, Instant};
+
+        use dageist_engine_contract::wire::{
+            ControlBody, ControlTransfer, FrameKind, NativePath, RequestId, TransferRole,
+            WireChunk, WireControl, WireEngineError, WireFrame, WireOperation, WireQuery,
+            WireQueryAnswer, WireReply, WireRequest, WireResult, WireTableMetadata, WireTableRef,
+        };
+        use dageist_engine_contract::{Block, EngineError, HandleOwner, ParquetTable};
+
+        let (_, test) = concat!(
+            module_path!(),
+            "::one_ready_direct_per_arrow_turn_and_each_terminal_has_its_own_ack"
+        )
+        .split_once("::")
+        .expect("the unit test path is prefixed by the crate name");
+        const WAIT: Duration = Duration::from_secs(3);
+        const COMPLETED: &str = "dageist writer interleave fixture completed";
+        if !child_is(test) {
+            let result = wait_for_test_child_with_budget(test_child(test), Duration::from_secs(8));
+            assert!(
+                result.status.success(),
+                "{}",
+                String::from_utf8_lossy(&result.stderr)
+            );
+            assert!(
+                String::from_utf8_lossy(&result.stdout)
+                    .lines()
+                    .any(|line| line == COMPLETED),
+                "the intended child fixture did not run to completion"
+            );
+            return;
+        }
+
+        enum Observation {
+            Frame(WireFrame),
+            Ack(RequestId),
+        }
+
+        struct HeldSink {
+            pending: Vec<u8>,
+            observed: mpsc::SyncSender<Observation>,
+            release: Receiver<()>,
+            block_id: RequestId,
+        }
+
+        impl Write for HeldSink {
+            fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+                self.pending.write(bytes)
+            }
+
+            fn flush(&mut self) -> io::Result<()> {
+                if self.pending.is_empty() {
+                    return Ok(());
+                }
+                let mut bytes = std::io::Cursor::new(std::mem::take(&mut self.pending));
+                let frame = read_peer_frame(&mut bytes).expect("one fully framed flush");
+                assert_eq!(
+                    usize::try_from(bytes.position()).unwrap(),
+                    bytes.get_ref().len()
+                );
+                let first_body_frame = frame.header().kind() == FrameKind::BinaryChunk
+                    && WireChunk::decode(&frame).is_ok_and(|chunk| {
+                        chunk.address().request() == self.block_id && chunk.address().ordinal() == 0
+                    });
+                self.observed.send(Observation::Frame(frame)).unwrap();
+                if first_body_frame {
+                    self.release
+                        .recv_timeout(WAIT)
+                        .expect("ready replies were staged");
+                }
+                Ok(())
+            }
+        }
+
+        let live = epoch(46);
+        let [grant, block_id, large, b, c, d] =
+            [1, 2, 3, 4, 5, 6].map(|id| RequestId::new(id).unwrap());
+        let limit = WireChunk::data_limit();
+        let mut bytes = vec![17; limit];
+        bytes.extend(std::iter::repeat_n(31, limit));
+        bytes.extend_from_slice(&[193, 7, 215]);
+        let expected = Block::from_ipc(4, 2, bytes);
+        let build_duration = Duration::from_micros(15);
+        let observations = thread::scope(|scope| {
+            let lifecycle = Arc::new(Lifecycle::default());
+            let (events, incoming) = mpsc::sync_channel(EVENT_CAPACITY);
+            let (writes, writer_input) = mpsc::sync_channel(1);
+            let (writer_events, writer_output) = mpsc::sync_channel(EVENT_CAPACITY);
+            let (observed, observations) = mpsc::sync_channel(32);
+            let (resume, release) = mpsc::sync_channel(1);
+            let (jobs, accepted) = mpsc::sync_channel::<operations::Job>(8);
+
+            let writer_observer = observed.clone();
+            let writer_lifecycle = lifecycle.clone();
+            let writer = scope.spawn(move || {
+                let mut sink = HeldSink {
+                    pending: Vec::new(),
+                    observed: writer_observer,
+                    release,
+                    block_id,
+                };
+                transport::run_writer(&mut sink, writer_input, &writer_events, &writer_lifecycle);
+            });
+            let forwarded = events.clone();
+            let relay = scope.spawn(move || {
+                while let Ok(event) = writer_output.recv() {
+                    if let Event::Written {
+                        scope: transport::WriteScope::Request(id),
+                        written,
+                        ..
+                    } = &event
+                    {
+                        assert!(matches!(written, Ok(transport::WriteStatus::Flushed)));
+                        observed.send(Observation::Ack(*id)).unwrap();
+                    }
+                    if forwarded.send(event).is_err() {
+                        break;
+                    }
+                }
+            });
+            let dispatcher = scope.spawn(move || {
+                dispatch::serve(
+                    live,
+                    &incoming,
+                    |job| {
+                        jobs.send(job).expect("the test completes admitted jobs");
+                        Ok(())
+                    },
+                    &lifecycle,
+                    &writes,
+                    false,
+                )
+            });
+
+            let submit = |id, operation| {
+                let control = WireControl::new(
+                    live,
+                    Some(id),
+                    ControlBody::Request(WireRequest {
+                        remaining_ms: 12_000,
+                        parent_document: None,
+                        operation,
+                    }),
+                )
+                .unwrap();
+                let (resume, processed) = mpsc::sync_channel(1);
+                events
+                    .send(Event::Received(
+                        control,
+                        Instant::now(),
+                        ResumeInput(resume),
+                    ))
+                    .unwrap();
+                processed
+                    .recv_timeout(WAIT)
+                    .expect("the dispatcher processes the opening");
+            };
+            let complete = |id, answer| {
+                let job = accepted
+                    .recv_timeout(WAIT)
+                    .expect("a real dispatcher admission");
+                assert_eq!(job.permit.request_id(), id);
+                drop(job);
+                events
+                    .send(Event::Answered {
+                        id,
+                        answer: Ok(answer),
+                    })
+                    .unwrap();
+            };
+            let receive = || {
+                observations
+                    .recv_timeout(WAIT)
+                    .expect("a writer observation")
+            };
+
+            submit(
+                grant,
+                WireOperation::OpenParquet {
+                    directory: NativePath::from_path(std::path::Path::new("writer-fixture"))
+                        .unwrap(),
+                },
+            );
+            complete(
+                grant,
+                operations::Outcome::OpenedParquet(Ok(ParquetTable::with_payload(
+                    &HandleOwner::new(),
+                    (),
+                ))),
+            );
+            let Observation::Frame(frame) = receive() else {
+                panic!("the table grant flushes before its ACK");
+            };
+            let control = WireControl::decode(&frame).unwrap();
+            assert_eq!((control.epoch(), control.request_id()), (live, Some(grant)));
+            let ControlBody::Reply(WireReply::OpenParquet(WireResult::Value(table))) =
+                control.into_body()
+            else {
+                panic!("the Dispatcher must mint a Stored table");
+            };
+            assert!(matches!(receive(), Observation::Ack(id) if id == grant));
+
+            submit(
+                block_id,
+                WireOperation::Block {
+                    table: WireTableRef::Stored(table),
+                    offset: 0,
+                    length: 4,
+                    columns: vec!["a".to_owned(), "b".to_owned()],
+                },
+            );
+            submit(
+                large,
+                WireOperation::AskBatch(vec![WireQuery::PatternGroups {
+                    text: "(x)".to_owned(),
+                }]),
+            );
+            for id in [b, c, d] {
+                submit(
+                    id,
+                    WireOperation::TableMetadata {
+                        table: WireTableRef::Stored(table),
+                    },
+                );
+            }
+            complete(
+                block_id,
+                operations::Outcome::Block {
+                    block: expected.clone(),
+                    build_duration,
+                },
+            );
+
+            let header = receive();
+            let first_chunk = receive();
+            assert!(
+                matches!(&header, Observation::Frame(frame) if frame.header().kind() == FrameKind::Control)
+            );
+            assert!(
+                matches!(&first_chunk, Observation::Frame(frame) if frame.header().kind() == FrameKind::BinaryChunk)
+            );
+            let large_text = "x".repeat(FrameKind::Control.payload_limit());
+            complete(
+                large,
+                operations::Outcome::Reply(WireReply::AskBatch(vec![
+                    WireQueryAnswer::PatternGroups(WireResult::Value(vec![large_text])),
+                ])),
+            );
+            for id in [b, c, d] {
+                let outcome = if id == c {
+                    WireResult::Rejected(WireEngineError::from_model(&EngineError::request(
+                        "fixture metadata",
+                        "refused",
+                    )))
+                } else {
+                    WireResult::Value(WireTableMetadata {
+                        height: id.get(),
+                        columns: vec![],
+                    })
+                };
+                complete(
+                    id,
+                    operations::Outcome::Reply(WireReply::TableMetadata(outcome)),
+                );
+            }
+            // All four Answered sends have finished before the writer can report its boundary.
+            resume.send(()).unwrap();
+
+            let mut captured = vec![header, first_chunk];
+            let mut acks = 0;
+            while acks < 5 {
+                let observation = receive();
+                acks += usize::from(matches!(&observation, Observation::Ack(_)));
+                captured.push(observation);
+            }
+            events.send(Event::InputEnded).unwrap();
+            dispatcher.join().unwrap().unwrap();
+            writer.join().unwrap();
+            relay.join().unwrap();
+            captured.extend(observations.try_iter());
+            captured
+        });
+
+        let mut frames = Vec::new();
+        let mut acks = Vec::new();
+        for observation in observations {
+            match observation {
+                Observation::Frame(frame) => frames.push(frame),
+                Observation::Ack(id) => acks.push((id, frames.len())),
+            }
+        }
+        assert_eq!(acks.len(), 5);
+        let ack_after = |id, flush| {
+            let mut recorded = acks.iter().filter(|&&(seen, _)| seen == id);
+            let (_, visible_frames) = recorded.next().expect("one ACK for the exact request");
+            assert!(
+                *visible_frames >= flush,
+                "ACK precedes that request's terminal flush"
+            );
+            assert!(recorded.next().is_none());
+        };
+
+        let mut frames = frames.into_iter();
+        let header = WireControl::decode(&frames.next().unwrap()).unwrap();
+        let chunk_zero = frames.next().unwrap();
+        let check_direct = |control: WireControl| {
+            assert_eq!(control.epoch(), live);
+            let id = control.request_id().unwrap();
+            assert!([b, c, d].contains(&id));
+            let ControlBody::Reply(WireReply::TableMetadata(result)) = control.into_body() else {
+                panic!("the direct turn keeps its exact operation");
+            };
+            match result {
+                WireResult::Rejected(error) if id == c => {
+                    assert!(error.into_model().is_invalid_request())
+                }
+                WireResult::Value(metadata) if id != c => assert_eq!(metadata.height, id.get()),
+                _ => panic!("unexpected direct terminal for this scope"),
+            }
+            id
+        };
+        let first_frame = frames.next().expect("direct before chunk one");
+        assert_eq!(
+            first_frame.header().kind(),
+            FrameKind::Control,
+            "a ready direct reply must take a turn before Arrow chunk one"
+        );
+        let first = check_direct(WireControl::decode(&first_frame).unwrap());
+        let chunk_one = frames.next().unwrap();
+        let second = check_direct(
+            WireControl::decode(&frames.next().expect("direct before chunk two")).unwrap(),
+        );
+        let chunk_two = frames.next().unwrap();
+        assert_ne!(first, second);
+        let mut arrow_chunks = [chunk_zero, chunk_one, chunk_two].into_iter();
+        let metadata = assert_block_frames(
+            &header,
+            || arrow_chunks.next().unwrap(),
+            live,
+            block_id,
+            &expected,
+        );
+        assert_eq!(metadata.build_duration(), build_duration);
+        assert!(arrow_chunks.next().is_none());
+        ack_after(first, 3);
+        ack_after(second, 5);
+        ack_after(block_id, 6);
+        let order = |id| acks.iter().position(|&(seen, _)| seen == id).unwrap();
+        assert!(order(first) < order(block_id));
+        assert!(order(second) < order(block_id));
+
+        let mut flushed = 6;
+        let mut remaining_direct = false;
+        let mut saw_large = false;
+        while let Some(wire) = frames.next() {
+            flushed += 1;
+            let control = WireControl::decode(&wire)
+                .expect("the delayed outputs start at a control boundary");
+            if let ControlBody::Transfer(metadata) = control.body() {
+                assert!(!saw_large);
+                assert_eq!((control.epoch(), control.request_id()), (live, Some(large)));
+                let mut transfer =
+                    ControlTransfer::new(live, large, *metadata, TransferRole::Reply).unwrap();
+                loop {
+                    flushed += 1;
+                    let chunk = frames
+                        .next()
+                        .expect("the delayed large output is contiguous");
+                    if let Some(reply) = transfer.push(&chunk).unwrap() {
+                        assert_eq!((reply.epoch(), reply.request_id()), (live, Some(large)));
+                        assert!(matches!(
+                            reply.into_body(),
+                            ControlBody::Reply(WireReply::AskBatch(_))
+                        ));
+                        break;
+                    }
+                }
+                saw_large = true;
+                ack_after(large, flushed);
+            } else {
+                let last = check_direct(control);
+                assert!(!remaining_direct && last != first && last != second);
+                remaining_direct = true;
+                ack_after(last, flushed);
+            }
+        }
+        assert!(saw_large && remaining_direct);
+        writeln!(std::io::stdout().lock(), "\n{COMPLETED}")
+            .expect("write the tested child completion marker");
+    }
+
+    #[test]
+    fn a_large_ready_grant_stays_unminted_through_an_arrow_turn() {
+        use dageist_engine_contract::wire::{
+            ControlTransfer, NativePath, TransferRole, WireFileFormat, WireTableRef,
+        };
+        use dageist_engine_contract::{
+            Block, ConnectedColumn, Dtype, Frame, HandleOwner, ParquetTable,
+        };
+
+        const WAIT: Duration = Duration::from_secs(3);
+        let live = epoch(47);
+        let [frame_id, stored_id, arrow, large, small] =
+            [1, 2, 3, 4, 5].map(|id| RequestId::new(id).unwrap());
+        let owner = HandleOwner::new();
+        thread::scope(|scope| {
+            let lifecycle = Arc::new(Lifecycle::default());
+            let dispatcher_lifecycle = lifecycle.clone();
+            let (events, inbox) = mpsc::sync_channel(EVENT_CAPACITY);
+            let (writes, selected) = mpsc::sync_channel(1);
+            let (jobs, admitted) = mpsc::sync_channel::<operations::Job>(8);
+            let dispatcher = scope.spawn(move || {
+                dispatch::serve(
+                    live,
+                    &inbox,
+                    |job| {
+                        jobs.send(job).unwrap();
+                        Ok(())
+                    },
+                    &dispatcher_lifecycle,
+                    &writes,
+                    false,
+                )
+            });
+            let submit = |id, operation| {
+                let control = WireControl::new(
+                    live,
+                    Some(id),
+                    ControlBody::Request(WireRequest {
+                        remaining_ms: 12_000,
+                        parent_document: None,
+                        operation,
+                    }),
+                )
+                .unwrap();
+                let (resume, processed) = mpsc::sync_channel(1);
+                events
+                    .send(Event::Received(
+                        control,
+                        Instant::now(),
+                        ResumeInput(resume),
+                    ))
+                    .unwrap();
+                processed.recv_timeout(WAIT).unwrap();
+            };
+            let complete = |id, answer| {
+                let job = admitted.recv_timeout(WAIT).unwrap();
+                assert_eq!(job.permit.request_id(), id);
+                drop(job);
+                events
+                    .send(Event::Answered {
+                        id,
+                        answer: Ok(answer),
+                    })
+                    .unwrap();
+            };
+            let acknowledge = |event: Event, expected_id| {
+                assert!(matches!(&event, Event::Written {
+                    scope: transport::WriteScope::Request(id), written: Ok(transport::WriteStatus::Flushed), ..
+                } if *id == expected_id));
+                events.send(event).unwrap();
+            };
+            let mut writer = transport::Writer::default();
+            let mut selected_output = || {
+                let command = selected.recv_timeout(WAIT).unwrap();
+                let mut bytes = Vec::new();
+                let receipt = writer.handle(command, &mut bytes, &lifecycle);
+                (receipt, std::io::Cursor::new(bytes))
+            };
+            let path = || NativePath::from_path(std::path::Path::new("grant-fixture")).unwrap();
+            let scan = || WireOperation::Scan {
+                path: path(),
+                format: WireFileFormat::Parquet,
+            };
+
+            submit(frame_id, scan());
+            complete(
+                frame_id,
+                operations::Outcome::Scanned(Ok(Frame::with_payload(&owner, ()))),
+            );
+            let (receipt, mut bytes) = selected_output();
+            let control = WireControl::decode(&read_peer_frame(&mut bytes).unwrap()).unwrap();
+            let ControlBody::Reply(WireReply::Scan(WireResult::Value(frame))) = control.into_body()
+            else {
+                panic!("expected the input Frame grant");
+            };
+            assert_eq!(frame.token().get(), 1);
+            acknowledge(receipt, frame_id);
+
+            submit(stored_id, WireOperation::OpenParquet { directory: path() });
+            complete(
+                stored_id,
+                operations::Outcome::OpenedParquet(Ok(ParquetTable::with_payload(&owner, ()))),
+            );
+            let (receipt, mut bytes) = selected_output();
+            let control = WireControl::decode(&read_peer_frame(&mut bytes).unwrap()).unwrap();
+            let ControlBody::Reply(WireReply::OpenParquet(WireResult::Value(table))) =
+                control.into_body()
+            else {
+                panic!("expected the input Stored table grant");
+            };
+            assert_eq!(table.token().get(), 2);
+            acknowledge(receipt, stored_id);
+
+            submit(
+                arrow,
+                WireOperation::Block {
+                    table: WireTableRef::Stored(table),
+                    offset: 0,
+                    length: 1,
+                    columns: vec![],
+                },
+            );
+            complete(
+                arrow,
+                operations::Outcome::Block {
+                    block: Block::from_ipc(1, 1, vec![42; WireChunk::data_limit() + 1]),
+                    build_duration: Duration::ZERO,
+                },
+            );
+            let (boundary, mut bytes) = selected_output();
+            assert!(
+                matches!(&boundary, Event::ArrowBoundary { id, next_is_final: true } if *id == arrow)
+            );
+            let header = WireControl::decode(&read_peer_frame(&mut bytes).unwrap()).unwrap();
+            assert_eq!(header.request_id(), Some(arrow));
+            let first = read_peer_frame(&mut bytes).unwrap();
+            assert_eq!(WireChunk::decode(&first).unwrap().address().ordinal(), 0);
+            assert!(read_peer_frame(&mut bytes).is_none());
+
+            submit(
+                large,
+                WireOperation::ReadColumn {
+                    frame,
+                    column: "a".to_owned(),
+                },
+            );
+            submit(small, scan());
+            let display_len = FrameKind::Control.payload_limit();
+            complete(
+                large,
+                operations::Outcome::Connected(Ok(ConnectedColumn::with_payload(
+                    &owner,
+                    (),
+                    Dtype::Unclassified {
+                        name: "large".to_owned(),
+                        display: "x".repeat(display_len),
+                    },
+                ))),
+            );
+            complete(
+                small,
+                operations::Outcome::Scanned(Ok(Frame::with_payload(&owner, ()))),
+            );
+            events.send(boundary).unwrap();
+
+            let (receipt, mut bytes) = selected_output();
+            let reply = WireControl::decode(&read_peer_frame(&mut bytes).unwrap()).unwrap();
+            assert_eq!((reply.epoch(), reply.request_id()), (live, Some(small)));
+            let ControlBody::Reply(WireReply::Scan(WireResult::Value(next_frame))) =
+                reply.into_body()
+            else {
+                panic!("the small Scan should take the only direct turn");
+            };
+            assert_eq!(next_frame.token().get(), 3);
+            assert!(read_peer_frame(&mut bytes).is_none());
+            acknowledge(receipt, small);
+
+            let (receipt, mut bytes) = selected_output();
+            let final_chunk = read_peer_frame(&mut bytes).unwrap();
+            let actual = WireChunk::decode(&final_chunk).unwrap();
+            assert_eq!(
+                (
+                    actual.address().request(),
+                    actual.address().ordinal(),
+                    actual.bytes()
+                ),
+                (arrow, 1, &[42][..])
+            );
+            assert!(read_peer_frame(&mut bytes).is_none());
+            acknowledge(receipt, arrow);
+
+            let (receipt, mut bytes) = selected_output();
+            let announced = WireControl::decode(&read_peer_frame(&mut bytes).unwrap()).unwrap();
+            assert_eq!(
+                (announced.epoch(), announced.request_id()),
+                (live, Some(large))
+            );
+            let ControlBody::Transfer(metadata) = announced.into_body() else {
+                panic!("the large grant waits and transfers as one body");
+            };
+            let mut transfer =
+                ControlTransfer::new(live, large, metadata, TransferRole::Reply).unwrap();
+            let reply = loop {
+                let chunk = read_peer_frame(&mut bytes).expect("the large grant is contiguous");
+                if let Some(reply) = transfer.push(&chunk).unwrap() {
+                    break reply;
+                }
+            };
+            assert!(read_peer_frame(&mut bytes).is_none());
+            let ControlBody::Reply(WireReply::ReadColumn(WireResult::Value(column))) =
+                reply.into_body()
+            else {
+                panic!("the delayed grant keeps its column role");
+            };
+            assert_eq!(column.handle.token().get(), 4);
+            let Dtype::Unclassified { name, display } = column.dtype.into_model().unwrap() else {
+                panic!("the delayed grant keeps its dtype");
+            };
+            assert_eq!(name, "large");
+            assert_eq!(display.len(), display_len);
+            assert!(display.as_bytes().iter().all(|&byte| byte == b'x'));
+            acknowledge(receipt, large);
+            events.send(Event::InputEnded).unwrap();
+            dispatcher.join().unwrap().unwrap();
+        });
     }
 
     fn assert_block_frames(
@@ -1331,6 +2018,98 @@ mod streams {
             assert_eq!(chunk.bytes(), bytes);
         }
         *description
+    }
+
+    #[test]
+    fn ordinary_started_block_deadline_retires_without_a_second_terminal() {
+        const TEST: &str = "engine_worker::tests::streams::ordinary_started_block_deadline_retires_without_a_second_terminal";
+        let epoch = epoch(59);
+        let id = RequestId::new(2).unwrap();
+        if child_is(TEST) {
+            begin_body();
+            exit_worker(connection_with_writer(
+                epoch,
+                None,
+                |_| {},
+                move |writer, stdout, command, lifecycle| {
+                    if matches!(&command, transport::WriteCommand::Block(..))
+                        && command.scope() == transport::WriteScope::Request(id)
+                    {
+                        writer.handle(
+                            command,
+                            &mut HoldBlockBody {
+                                output: stdout,
+                                header_flushed: false,
+                            },
+                            lifecycle,
+                        )
+                    } else {
+                        writer.handle(command, stdout, lifecycle)
+                    }
+                },
+            ));
+        }
+
+        let directory = TableFixture::new();
+        let path = NativePath::from_path(&directory.0).unwrap();
+        let mut peer = Peer::spawn(TEST);
+        peer.control(&operation_request(epoch, 1, table_open(&path, false)));
+        let table = opened_table(peer.receive(), epoch, 1, false);
+        let block = WireControl::new(
+            epoch,
+            Some(id),
+            ControlBody::Request(WireRequest {
+                remaining_ms: 1_000,
+                parent_document: None,
+                operation: WireOperation::Block {
+                    table: WireTableRef::Stored(table),
+                    offset: 0,
+                    length: 3,
+                    columns: Vec::new(),
+                },
+            }),
+        )
+        .unwrap();
+        peer.control(&block);
+        let opened = peer.receive();
+        assert_eq!(opened.epoch(), epoch);
+        assert_eq!(opened.request_id(), Some(id));
+        let ControlBody::Reply(WireReply::Block(WireResult::Value(metadata))) = opened.into_body()
+        else {
+            panic!("the real native Block must start a successful Arrow output");
+        };
+        assert_eq!(metadata.rows(), 3);
+        assert!(metadata.length() > 0);
+        assert!(
+            peer.messages
+                .recv_timeout(Duration::from_secs(4))
+                .expect("the worker must enforce the original output deadline")
+                .is_none()
+        );
+        // Peer retains stdin until the child has exited. No portable client timer is involved.
+        assert!(peer.finish().status.success());
+    }
+
+    struct HoldBlockBody<W> {
+        output: W,
+        header_flushed: bool,
+    }
+
+    impl<W: Write> Write for HoldBlockBody<W> {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if self.header_flushed {
+                loop {
+                    thread::park();
+                }
+            }
+            self.output.write(bytes)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            self.output.flush()?;
+            self.header_flushed = true;
+            Ok(())
+        }
     }
 
     fn table_open(path: &NativePath, window: bool) -> WireOperation {
@@ -1435,9 +2214,9 @@ mod streams {
     }
 
     #[test]
-    fn working_rows_stop_while_ready_behind_a_prior_ack_skips_collection() {
+    fn working_rows_stop_while_a_prior_ack_is_held_skips_collection() {
         check_working_rows_stop(
-            "engine_worker::tests::streams::working_rows_stop_while_ready_behind_a_prior_ack_skips_collection",
+            "engine_worker::tests::streams::working_rows_stop_while_a_prior_ack_is_held_skips_collection",
             true,
         );
     }
@@ -1456,16 +2235,15 @@ mod streams {
         let live = epoch(if ready { 37 } else { 38 });
         if child_is(test) {
             begin_body();
-            exit_worker(if ready {
-                delayed_ack_connection(live, |event| {
-                    matches!(
-                        event,
-                        Event::Received(control, _) if matches!(control.body(), ControlBody::StopWorkingRows {})
-                    )
-                })
-            } else {
-                controlled_connection(live, None, hold_first_working_rows_for_stop)
+            let held = ready.then_some(HeldAck {
+                id: RequestId::new(1).unwrap(),
+                release_on: |event| matches!(event, Event::Received(control, ..) if matches!(control.body(), ControlBody::StopWorkingRows {})),
             });
+            exit_worker(controlled_connection(
+                live,
+                held,
+                hold_first_working_rows_for_stop,
+            ));
         }
 
         let source = SourceCopy::new();
@@ -1483,9 +2261,7 @@ mod streams {
 
         let working = || WireOperation::WorkingRows { frame, rows: 5 };
         peer.control(&operation_request(live, 2, working()));
-        if !ready {
-            await_stderr(&mut peer, ACTIVE_STOP_MARKER);
-        }
+        await_stderr(&mut peer, ACTIVE_STOP_MARKER);
         peer.control(&stop(live, 2));
         let stopped = peer.receive();
         assert_eq!(stopped.epoch(), live);
@@ -1537,7 +2313,7 @@ mod streams {
             let held = HeldAck {
                 id: RequestId::new(3).expect("the second working rows request"),
                 release_on: |event| {
-                    matches!(event, Event::Received(control, _)
+                    matches!(event, Event::Received(control, ..)
                     if control.request_id() == RequestId::new(4)
                         && matches!(control.body(), ControlBody::Request(_)))
                 },
@@ -1649,6 +2425,410 @@ mod streams {
         }
     }
 
+    #[test]
+    fn held_sample_allows_later_working_rows_to_finish_in_same_epoch() {
+        use std::fs::{self, OpenOptions};
+        use std::path::PathBuf;
+
+        use dageist_engine_contract::wire::WireSampleSpec;
+
+        const TEST: &str = "engine_worker::tests::streams::held_sample_allows_later_working_rows_to_finish_in_same_epoch";
+        const SAMPLE_STARTED: &str = "overlap sample entered native runner";
+        const SCAN: u64 = 1;
+        const SAMPLE: u64 = 2;
+        const ROWS: u64 = 3;
+
+        struct SampleRoot(PathBuf);
+
+        impl Drop for SampleRoot {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+
+        let live = epoch(47);
+        if child_is(TEST) {
+            begin_body();
+            exit_worker(controlled_connection(live, None, |job| {
+                if matches!(&job.operation, operations::Operation::GenerateSample { .. }) {
+                    diagnostic(format_args!("{SAMPLE_STARTED}"));
+                }
+            }));
+        }
+
+        let source = SourceCopy::new();
+        let root = source.0.with_extension("sample-output");
+        fs::create_dir(&root).expect("create an owned sample fixture directory");
+        let root = SampleRoot(root);
+        let destination = root.0.join("generated");
+        let partial = root.0.join("generated.partial");
+        let lock_file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(root.0.join("generated.lock"))
+            .expect("create the generation lock file");
+        lock_file.try_lock().expect("hold the destination lock");
+
+        let mut peer = Peer::spawn(TEST);
+        peer.control(&operation_request(
+            live,
+            SCAN,
+            WireOperation::Scan {
+                path: NativePath::from_path(&source.0).expect("native source path"),
+                format: WireFileFormat::Parquet,
+            },
+        ));
+        let frame = scan_handle(peer.receive(), live, SCAN);
+
+        let sample = WireControl::new(
+            live,
+            RequestId::new(SAMPLE),
+            ControlBody::Request(WireRequest {
+                // The earlier job outlives both bounded fixture waits before lock release.
+                remaining_ms: 20_000,
+                parent_document: None,
+                operation: WireOperation::GenerateSample {
+                    directory: NativePath::from_path(&destination)
+                        .expect("native sample destination"),
+                    spec: WireSampleSpec {
+                        keys: 2,
+                        filler_columns: 0,
+                    },
+                },
+            }),
+        )
+        .expect("an addressed sample generation request");
+        peer.control(&sample);
+        await_stderr(&mut peer, SAMPLE_STARTED);
+        assert!(!destination.try_exists().expect("inspect the destination"));
+        assert!(!partial.try_exists().expect("inspect the partial directory"));
+
+        peer.control(&operation_request(
+            live,
+            ROWS,
+            WireOperation::WorkingRows { frame, rows: 2 },
+        ));
+        let later = peer.receive();
+        assert_eq!(later.epoch(), live);
+        assert_eq!(later.request_id(), RequestId::new(ROWS));
+        let ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(Some(rows)))) =
+            later.into_body()
+        else {
+            panic!("the later native collection must complete while the sample lock is held");
+        };
+        assert_eq!(rows.handle.kind(), HandleKind::WorkingRows);
+        assert!(
+            rows.estimated_bytes > 0,
+            "collect a nonempty Parquet window"
+        );
+        peer.control(&settle(live, ROWS));
+        assert!(!destination.try_exists().expect("inspect the destination"));
+        assert!(!partial.try_exists().expect("inspect the partial directory"));
+        drop(lock_file);
+
+        let earlier = peer.receive();
+        assert_eq!(earlier.epoch(), live);
+        assert_eq!(earlier.request_id(), RequestId::new(SAMPLE));
+        let ControlBody::Reply(WireReply::GenerateSample(WireResult::Value(paths))) =
+            earlier.into_body()
+        else {
+            panic!("sample generation must complete after the destination lock is released");
+        };
+        let [path]: [NativePath; 1] = paths.try_into().expect("two keys produce one sample part");
+        let path = path.into_path().expect("the native sample path");
+        assert_eq!(path, destination.join("documents-0000.parquet"));
+        assert!(path.is_file());
+        assert!(!partial.try_exists().expect("inspect the partial directory"));
+
+        peer.control(&release(live, vec![rows.handle, frame]));
+        drop(peer.stdin.take());
+        assert!(peer.finish().status.success());
+    }
+
+    #[test]
+    fn full_credit_accepts_the_next_opening_after_the_held_settled_reply_ack() {
+        const TEST: &str = "engine_worker::tests::streams::full_credit_accepts_the_next_opening_after_the_held_settled_reply_ack";
+        const SCAN: u64 = 1;
+        const HELD: u64 = 2;
+        const CREDIT_LIMIT: u64 = 8;
+        const NEXT: u64 = HELD + CREDIT_LIMIT;
+
+        let live = epoch(48);
+        if child_is(TEST) {
+            begin_body();
+            let held = HeldAck {
+                id: RequestId::new(HELD).expect("the held working rows request"),
+                release_on: |event| {
+                    // This received opening is enqueued before the relay unblocks the ACK.
+                    matches!(event, Event::Received(control, ..)
+                        if control.request_id() == RequestId::new(NEXT)
+                            && matches!(control.body(), ControlBody::Request(_)))
+                },
+            };
+            exit_worker(controlled_connection(live, Some(held), |_| {}));
+        }
+
+        let source = SourceCopy::new();
+        let mut peer = Peer::spawn(TEST);
+        peer.control(&operation_request(
+            live,
+            SCAN,
+            WireOperation::Scan {
+                path: NativePath::from_path(&source.0).expect("native source path"),
+                format: WireFileFormat::Parquet,
+            },
+        ));
+        let frame = scan_handle(peer.receive(), live, SCAN);
+        peer.control(&operation_request(
+            live,
+            HELD,
+            WireOperation::WorkingRows { frame, rows: 2 },
+        ));
+        let first = peer.receive();
+        assert_eq!(first.epoch(), live);
+        assert_eq!(first.request_id(), RequestId::new(HELD));
+        let ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(Some(held_rows)))) =
+            first.into_body()
+        else {
+            panic!("the first working rows reply must be visible while its local ACK is held");
+        };
+        assert!(held_rows.estimated_bytes > 0);
+        peer.control(&settle(live, HELD));
+
+        // The writer cannot acknowledge any of these seven requests behind HELD.
+        for id in HELD + 1..NEXT {
+            peer.control(&request(live, id, 5_000, None, vec![]));
+        }
+        peer.control(&operation_request(
+            live,
+            NEXT,
+            WireOperation::WorkingRows { frame, rows: 2 },
+        ));
+
+        let mut replies = Vec::new();
+        let mut handles = vec![held_rows.handle, frame];
+        for _ in HELD + 1..=NEXT {
+            let terminal = peer.receive();
+            assert_eq!(terminal.epoch(), live);
+            let id = terminal
+                .request_id()
+                .expect("addressed terminal reply")
+                .get();
+            replies.push(id);
+            if id == NEXT {
+                let ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(Some(rows)))) =
+                    terminal.into_body()
+                else {
+                    panic!("the pending opening must run when the held reply frees credit");
+                };
+                assert_eq!(rows.estimated_bytes, held_rows.estimated_bytes);
+                handles.push(rows.handle);
+                peer.control(&settle(live, NEXT));
+            } else {
+                assert!(matches!(
+                    terminal.into_body(),
+                    ControlBody::Reply(WireReply::AskBatch(answers)) if answers.is_empty()
+                ));
+            }
+        }
+        replies.sort_unstable();
+        assert_eq!(replies, (HELD + 1..=NEXT).collect::<Vec<_>>());
+
+        peer.control(&release(live, handles));
+        drop(peer.stdin.take());
+        assert!(peer.finish().status.success());
+    }
+
+    #[test]
+    fn a_later_collection_completes_while_the_first_is_in_its_native_checkpoint() {
+        const TEST: &str = "engine_worker::tests::streams::a_later_collection_completes_while_the_first_is_in_its_native_checkpoint";
+        const FIRST: u64 = 2;
+        const LATER: u64 = 3;
+        const FIRST_ENTERED: &str = "first collection reached its native checkpoint";
+        let live = epoch(49);
+        if child_is(TEST) {
+            begin_body();
+            exit_worker(connection_with_observers(live, None, |native| {
+                native.observe_working_rows(|id, _| {
+                    if id.get() == FIRST {
+                        let gate = CheckpointLocks::open_in_child(id);
+                        diagnostic(format_args!("{FIRST_ENTERED}"));
+                        gate.lock()
+                            .expect("release the first collection checkpoint");
+                    }
+                });
+            }));
+        }
+
+        let source = SourceCopy::new();
+        let gates = CheckpointLocks::new(&source);
+        let first_gate = gates.hold(FIRST);
+        let mut peer = Peer::spawn_with_checkpoints(TEST, &gates);
+        let frame = scan_checkpoint_source(&mut peer, live, &source);
+
+        peer.control(&checkpoint_collection(live, FIRST, frame));
+        await_stderr(&mut peer, FIRST_ENTERED);
+        peer.control(&checkpoint_collection(live, LATER, frame));
+        assert_native_window_and_settle(&mut peer, live, LATER);
+
+        drop(first_gate);
+        assert_native_window_and_settle(&mut peer, live, FIRST);
+        drop(peer.stdin.take());
+        assert!(peer.finish().status.success());
+    }
+
+    #[test]
+    fn native_cancellation_retires_another_live_collection_without_its_reply() {
+        use std::sync::atomic::{AtomicU8, Ordering};
+
+        const TEST: &str = "engine_worker::tests::streams::native_cancellation_retires_another_live_collection_without_its_reply";
+        const CANCEL: u64 = 2;
+        const OTHER: u64 = 3;
+        const BOTH_ENTERED: &str = "both collections reached their native checkpoints";
+        static ARRIVED: AtomicU8 = AtomicU8::new(0);
+        let live = epoch(50);
+        if child_is(TEST) {
+            begin_body();
+            exit_worker(connection_with_observers(live, None, |native| {
+                native.observe_working_rows(|id, request| {
+                    let bit = match id.get() {
+                        CANCEL => 1,
+                        OTHER => 2,
+                        _ => panic!("unexpected checkpoint request {id:?}"),
+                    };
+                    let gate = CheckpointLocks::open_in_child(id);
+                    let arrived = ARRIVED.fetch_or(bit, Ordering::AcqRel);
+                    if arrived != 3 && (arrived | bit) == 3 {
+                        diagnostic(format_args!("{BOTH_ENTERED}"));
+                    }
+                    gate.lock().expect("release a native collection checkpoint");
+                    if id.get() == CANCEL {
+                        request.cancel();
+                    }
+                });
+            }));
+        }
+
+        let source = SourceCopy::new();
+        let gates = CheckpointLocks::new(&source);
+        let cancel_gate = gates.hold(CANCEL);
+        let other_gate = gates.hold(OTHER);
+        let mut peer = Peer::spawn_with_checkpoints(TEST, &gates);
+        let frame = scan_checkpoint_source(&mut peer, live, &source);
+
+        peer.control(&checkpoint_collection(live, CANCEL, frame));
+        peer.control(&checkpoint_collection(live, OTHER, frame));
+        await_stderr(&mut peer, BOTH_ENTERED);
+        drop(cancel_gate);
+
+        let reply = peer.receive();
+        assert_eq!(reply.epoch(), live);
+        assert_eq!(reply.request_id(), RequestId::new(CANCEL));
+        let ControlBody::Reply(WireReply::WorkingRows(WireResult::Engine(error))) =
+            reply.into_body()
+        else {
+            panic!("the exact cancelled collection must retire with its typed error");
+        };
+        let error = error.into_model();
+        assert!(error.is_cancelled());
+        assert_eq!(error.to_string(), "engine request: cancelled");
+        assert!(
+            peer.messages
+                .recv_timeout(Duration::from_secs(5))
+                .expect("the cancelled worker closes its output")
+                .is_none(),
+            "the other live collection must have no terminal reply"
+        );
+
+        // The connection must retire without a Settle, an input EOF, or release of OTHER.
+        assert!(peer.finish().status.success());
+        drop(other_gate);
+    }
+
+    fn scan_checkpoint_source(peer: &mut Peer, live: Epoch, source: &SourceCopy) -> WireHandle {
+        const SCAN: u64 = 1;
+        peer.control(&operation_request(
+            live,
+            SCAN,
+            WireOperation::Scan {
+                path: NativePath::from_path(&source.0).expect("native source path"),
+                format: WireFileFormat::Parquet,
+            },
+        ));
+        scan_handle(peer.receive(), live, SCAN)
+    }
+
+    fn checkpoint_collection(live: Epoch, id: u64, frame: WireHandle) -> WireControl {
+        WireControl::new(
+            live,
+            RequestId::new(id),
+            ControlBody::Request(WireRequest {
+                // Gate release and cancellation, rather than deadline, decide this outcome.
+                remaining_ms: 30_000,
+                parent_document: None,
+                operation: WireOperation::WorkingRows { frame, rows: 2 },
+            }),
+        )
+        .expect("an addressed collection request")
+    }
+
+    fn assert_native_window_and_settle(peer: &mut Peer, live: Epoch, id: u64) {
+        let reply = peer.receive();
+        assert_eq!(reply.epoch(), live);
+        assert_eq!(reply.request_id(), RequestId::new(id));
+        let ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(Some(rows)))) =
+            reply.into_body()
+        else {
+            panic!("expected a successfully collected native window");
+        };
+        assert!(
+            rows.estimated_bytes > 0,
+            "collect a nonempty Parquet window"
+        );
+        peer.control(&settle(live, id));
+    }
+
+    struct CheckpointLocks(std::path::PathBuf);
+
+    impl CheckpointLocks {
+        const ENV: &str = "DAGEIST_TEST_WORKER_CHECKPOINT_LOCKS";
+
+        fn new(source: &SourceCopy) -> Self {
+            let directory = source.0.with_extension("native-checkpoints");
+            std::fs::create_dir(&directory).expect("create a private checkpoint directory");
+            Self(directory)
+        }
+
+        fn hold(&self, id: u64) -> std::fs::File {
+            let file = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create_new(true)
+                .open(self.0.join(id.to_string()))
+                .expect("create a private checkpoint lock");
+            file.try_lock().expect("hold the checkpoint lock");
+            file
+        }
+
+        fn open_in_child(id: RequestId) -> std::fs::File {
+            let directory = std::path::PathBuf::from(
+                std::env::var_os(Self::ENV).expect("worker checkpoint directory"),
+            );
+            std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(directory.join(id.get().to_string()))
+                .expect("open the existing checkpoint lock")
+        }
+    }
+
+    impl Drop for CheckpointLocks {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
     fn settle(epoch: Epoch, id: u64) -> WireControl {
         WireControl::new(epoch, RequestId::new(id), ControlBody::SettleWorkingRows {})
             .expect("an addressed settlement")
@@ -1751,6 +2931,35 @@ mod streams {
         held: Option<HeldAck>,
         before_native: fn(&operations::Job),
     ) -> Result<(), WorkerError> {
+        connection_with_observers(live, held, |native| native.observe_jobs(before_native))
+    }
+
+    fn connection_with_observers(
+        live: Epoch,
+        held: Option<HeldAck>,
+        configure_native: impl FnOnce(&mut operations::NativePool),
+    ) -> Result<(), WorkerError> {
+        connection_with_writer(
+            live,
+            held,
+            configure_native,
+            |writer, stdout, command, lifecycle| writer.handle(command, stdout, lifecycle),
+        )
+    }
+
+    fn connection_with_writer(
+        live: Epoch,
+        held: Option<HeldAck>,
+        configure_native: impl FnOnce(&mut operations::NativePool),
+        mut write: impl FnMut(
+            &mut transport::Writer,
+            &mut io::StdoutLock<'_>,
+            transport::WriteCommand,
+            &Lifecycle,
+        ) -> Event
+        + Send
+        + 'static,
+    ) -> Result<(), WorkerError> {
         let lifecycle = Arc::new(Lifecycle::default());
         let (events, incoming) = mpsc::sync_channel(EVENT_CAPACITY);
         let (read_events, read_incoming) = mpsc::sync_channel(EVENT_CAPACITY);
@@ -1778,33 +2987,46 @@ mod streams {
         let write_lifecycle = Arc::clone(&lifecycle);
         thread::spawn(move || {
             let mut stdout = io::stdout().lock();
+            let mut writer = transport::Writer::default();
             for command in write_rx {
-                let id = command.request_id();
-                let result = command.write(&mut stdout, &write_lifecycle);
-                if held.is_some_and(|held| id == Some(held.id)) && matches!(result, Ok(true)) {
-                    delay
-                        .recv_timeout(Duration::from_secs(5))
+                let event = write(&mut writer, &mut stdout, command, &write_lifecycle);
+                if held.is_some_and(|held| matches!(&event,
+                    Event::Written { scope: transport::WriteScope::Request(id), written: Ok(transport::WriteStatus::Flushed) }
+                    if *id == held.id))
+                {
+                    delay.recv_timeout(Duration::from_secs(5))
                         .expect("read the next input before acknowledging");
                 }
-                if !send_event(&write_events, &write_lifecycle, Event::Written(result)) {
+                let keeps_writing = matches!(
+                    &event,
+                    Event::ArrowBoundary { .. }
+                        | Event::Written {
+                            written: Ok(transport::WriteStatus::Flushed
+                                | transport::WriteStatus::ExpiredBeforeStart
+                                | transport::WriteStatus::ExpiredAfterStart),
+                            ..
+                        }
+                );
+                if !send_event(&write_events, event) || !keeps_writing {
                     return;
                 }
             }
         });
-
-        let (jobs, job_rx) = mpsc::sync_channel(1);
-        let work_lifecycle = Arc::clone(&lifecycle);
-        let native = thread::spawn(move || {
-            operations::run(
-                job_rx.into_iter().inspect(before_native),
-                &events,
-                &work_lifecycle,
-                time_zone_policy(),
-            )
-        });
-        let result = dispatch::serve(live, &incoming, &jobs, &lifecycle, &writes, false);
-        drop(jobs);
-        native.join().expect("native questions stop");
+        let mut native = operations::NativePool::new(events, time_zone_policy());
+        configure_native(&mut native);
+        let result = dispatch::serve(
+            live,
+            &incoming,
+            |job| native.launch(job),
+            &lifecycle,
+            &writes,
+            false,
+        );
+        drop(incoming);
+        if lifecycle.native_running() {
+            exit_worker(terminal_result(&lifecycle, result));
+        }
+        native.join()?;
         terminal_result(&lifecycle, result)
     }
 }

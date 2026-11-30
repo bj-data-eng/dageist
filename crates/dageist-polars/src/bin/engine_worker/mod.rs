@@ -4,13 +4,14 @@ use std::fmt;
 use std::io::{self, Write as _};
 use std::process::{self, ExitCode};
 use std::sync::Arc;
-use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
+use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::thread;
 use std::time::Instant;
 
 use dageist_engine_contract::wire::{
     Capability, CompatibilityDigest, ControlBody, ControlError, ControlTransfer, Epoch, FrameError,
-    ModelError, PROTOCOL_VERSION, TransferError, Welcome, WireControl,
+    MAX_OUTSTANDING_REQUESTS, ModelError, PROTOCOL_VERSION, RequestId, TransferError, Welcome,
+    WireControl,
 };
 use dageist_engine_contract::{TimeZonePolicy, time_zone_policy};
 
@@ -19,6 +20,7 @@ mod dispatch;
 mod input_bindings;
 mod lifecycle;
 mod operations;
+mod output;
 mod questions;
 mod resources;
 mod transport;
@@ -28,7 +30,8 @@ mod tests;
 
 use lifecycle::{InputEnd, Lifecycle};
 
-const EVENT_CAPACITY: usize = 4;
+// One completion per open request, plus one ingress, writer receipt and input end.
+const EVENT_CAPACITY: usize = MAX_OUTSTANDING_REQUESTS + 3;
 const PANIC_EXIT_STATUS: i32 = 70;
 
 #[derive(Debug)]
@@ -58,13 +61,41 @@ impl fmt::Display for WorkerError {
     }
 }
 
+struct ResumeInput(SyncSender<()>);
+
+impl ResumeInput {
+    fn pause() -> (Self, Receiver<()>) {
+        let (resume, wait) = mpsc::sync_channel(1);
+        (Self(resume), wait)
+    }
+
+    fn resume(self) {
+        let _ = self.0.try_send(());
+    }
+
+    #[cfg(test)]
+    fn detached() -> Self {
+        Self::pause().0
+    }
+}
+
 enum Event {
-    Received(WireControl, Instant),
+    Received(WireControl, Instant, ResumeInput),
     Announced(WireControl, Instant, SyncSender<ControlTransfer>),
-    Reassembled(WireControl),
+    Reassembled(WireControl, ResumeInput),
     InputEnded,
-    Answered(Result<operations::Outcome, ModelError>),
-    Written(Result<bool, WorkerError>),
+    Answered {
+        id: RequestId,
+        answer: Result<operations::Outcome, ModelError>,
+    },
+    ArrowBoundary {
+        id: RequestId,
+        next_is_final: bool,
+    },
+    Written {
+        scope: transport::WriteScope,
+        written: Result<transport::WriteStatus, WorkerError>,
+    },
 }
 
 pub(super) fn main() -> ExitCode {
@@ -137,17 +168,17 @@ fn run() -> Result<(), WorkerError> {
         .spawn(move || read_stdin(&read_events, &read_lifecycle))
         .map_err(|error| WorkerError::Io("starting the stdin reader", error))?;
 
-    let result = run_connection(&events, events_tx, &lifecycle);
+    let result = run_connection(events, events_tx, &lifecycle);
     terminal_result(&lifecycle, result)
 }
 
 fn run_connection(
-    events: &Receiver<Event>,
+    events: Receiver<Event>,
     events_tx: SyncSender<Event>,
     lifecycle: &Arc<Lifecycle>,
 ) -> Result<(), WorkerError> {
-    let first = match next_event(events)? {
-        Event::Received(control, _) => control,
+    let (first, resumed) = match next_event(&events)? {
+        Event::Received(control, _, resume) => (control, resume),
         Event::InputEnded => return Ok(()),
         _ => return Err(WorkerError::Protocol("first control must be Hello")),
     };
@@ -169,28 +200,32 @@ fn run_connection(
             );
         })
         .map_err(|error| WorkerError::Io("starting the stdout writer", error))?;
-    dispatch::send_control(&writes, welcome)?;
+    let welcome_scope = dispatch::send_control(&writes, welcome)?;
     if let Some(mismatch) = mismatch {
-        dispatch::wait_for_write(events, Instant::now() + dispatch::TERMINAL_WRITE_GRACE)?;
+        dispatch::wait_for_write(
+            &events,
+            Instant::now() + dispatch::TERMINAL_WRITE_GRACE,
+            welcome_scope,
+        )?;
         return Err(WorkerError::Protocol(mismatch));
     }
 
-    let (jobs, job_rx) = mpsc::sync_channel(1);
-    let work_lifecycle = Arc::clone(lifecycle);
-    let native = thread::Builder::new()
-        .name("engine-native".to_owned())
-        .spawn(move || operations::run(job_rx, &events_tx, &work_lifecycle, policy))
-        .map_err(|error| WorkerError::Io("starting the native operation thread", error))?;
-
-    let result = dispatch::serve(epoch, events, &jobs, lifecycle, &writes, true);
-    drop(jobs);
+    resumed.resume();
+    let mut native = operations::NativePool::new(events_tx, policy);
+    let result = dispatch::serve(
+        epoch,
+        &events,
+        |job| native.launch(job),
+        lifecycle,
+        &writes,
+        true,
+    );
+    drop(events);
     if lifecycle.native_running() {
         // A native call is synchronous. Force retirement so session cleanup does not race it.
         exit_worker(terminal_result(lifecycle, result));
     }
-    native
-        .join()
-        .map_err(|_| WorkerError::Protocol("native operation thread panicked"))?;
+    native.join()?;
     result
 }
 
@@ -235,7 +270,7 @@ fn negotiate(
 }
 
 fn read_stdin(events: &SyncSender<Event>, lifecycle: &Lifecycle) {
-    let end = match read_input(&mut io::stdin().lock(), events, lifecycle) {
+    let end = match read_input(&mut io::stdin().lock(), events) {
         Ok(Some(end)) => end,
         Ok(None) => return,
         Err(error) => InputEnd::Failed(error.to_string().into()),
@@ -243,47 +278,36 @@ fn read_stdin(events: &SyncSender<Event>, lifecycle: &Lifecycle) {
     if lifecycle.input_end_requires_exit(end) {
         exit_worker(terminal_result(lifecycle, Ok(())));
     }
-    send_event(events, lifecycle, Event::InputEnded);
+    send_event(events, Event::InputEnded);
 }
 
 fn read_input(
     input: &mut impl io::Read,
     events: &SyncSender<Event>,
-    lifecycle: &Lifecycle,
 ) -> Result<Option<InputEnd>, WorkerError> {
     while let Some((control, received)) = transport::read_control(input)? {
+        let (resume, wait) = ResumeInput::pause();
         let event = if matches!(control.body(), ControlBody::Transfer(_)) {
             let (approve, grant) = mpsc::sync_channel(1);
-            if !send_event(
-                events,
-                lifecycle,
-                Event::Announced(control, received, approve),
-            ) {
+            if !send_event(events, Event::Announced(control, received, approve)) {
                 return Ok(None);
             }
             let Ok(transfer) = grant.recv() else {
                 return Ok(None);
             };
-            Event::Reassembled(transport::read_transfer(input, transfer)?)
+            Event::Reassembled(transport::read_transfer(input, transfer)?, resume)
         } else {
-            Event::Received(control, received)
+            Event::Received(control, received, resume)
         };
-        if !send_event(events, lifecycle, event) {
+        if !send_event(events, event) || wait.recv().is_err() {
             return Ok(None);
         }
     }
     Ok(Some(InputEnd::Eof))
 }
 
-fn send_event(events: &SyncSender<Event>, lifecycle: &Lifecycle, event: Event) -> bool {
-    match events.try_send(event) {
-        Ok(()) => true,
-        Err(TrySendError::Disconnected(_)) => false,
-        Err(TrySendError::Full(_)) => exit_worker(terminal_result(
-            lifecycle,
-            Err(WorkerError::Protocol("the control event queue is full")),
-        )),
-    }
+fn send_event(events: &SyncSender<Event>, event: Event) -> bool {
+    events.send(event).is_ok()
 }
 
 fn next_event(events: &Receiver<Event>) -> Result<Event, WorkerError> {

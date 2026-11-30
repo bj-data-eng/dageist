@@ -61,3 +61,6 @@ pub use queries::{
 pub use results::WireResult;
 pub use scalars::{WireLiteralValue, WireScalar};
 pub use transfers::{ControlPacket, ControlTransfer, TransferError, TransferRole};
+
+/// Maximum number of outstanding top-level requests for a worker generation.
+pub const MAX_OUTSTANDING_REQUESTS: usize = 8;

@@ -2,7 +2,7 @@
 
 use std::io::{self, Read, Write};
 use std::sync::mpsc::{Receiver, SyncSender};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use dageist_engine_contract::Block;
@@ -78,11 +78,125 @@ pub(super) fn read_transfer(
     }
 }
 
-pub(super) type FirstWriteClaim = Arc<OnceLock<Instant>>;
+#[derive(Clone)]
+pub(super) struct FirstWriteClaim {
+    deadline: Instant,
+    progress: Arc<Mutex<WriteProgress>>,
+}
+
+#[derive(Clone, Copy)]
+enum WriteProgress {
+    Waiting,
+    Withheld,
+    Begun {
+        first: Instant,
+        flushed: Option<Instant>,
+    },
+}
+
+#[derive(PartialEq, Eq)]
+pub(super) enum WriteExpiry {
+    Withheld,
+    Begun,
+    Flushed,
+}
+
+impl FirstWriteClaim {
+    pub(super) fn new(deadline: Instant) -> Self {
+        Self {
+            deadline,
+            progress: Arc::new(Mutex::new(WriteProgress::Waiting)),
+        }
+    }
+
+    fn progress(&self) -> MutexGuard<'_, WriteProgress> {
+        self.progress.lock().expect("the terminal write claim")
+    }
+
+    pub(super) fn expired(&self) -> bool {
+        Instant::now() >= self.deadline
+    }
+
+    pub(super) fn first(&self) -> Option<Instant> {
+        match *self.progress() {
+            WriteProgress::Begun { first, .. } => Some(first),
+            _ => None,
+        }
+    }
+
+    fn may_prepare(&self) -> bool {
+        let mut progress = self.progress();
+        if matches!(*progress, WriteProgress::Waiting) && self.expired() {
+            *progress = WriteProgress::Withheld;
+        }
+        matches!(*progress, WriteProgress::Waiting)
+    }
+
+    pub(super) fn try_begin(&self) -> bool {
+        let mut progress = self.progress();
+        if !matches!(*progress, WriteProgress::Waiting) {
+            return false;
+        }
+        let now = Instant::now();
+        if now >= self.deadline {
+            *progress = WriteProgress::Withheld;
+            return false;
+        }
+        *progress = WriteProgress::Begun {
+            first: now,
+            flushed: None,
+        };
+        true
+    }
+
+    fn flush_completed(&self) {
+        if let WriteProgress::Begun { flushed, .. } = &mut *self.progress() {
+            *flushed = Some(Instant::now());
+        }
+    }
+
+    pub(super) fn flushed_in_time(&self) -> bool {
+        matches!(*self.progress(), WriteProgress::Begun { flushed: Some(at), .. } if at < self.deadline)
+    }
+
+    pub(super) fn expire(&self, must_settle: bool) -> WriteExpiry {
+        let mut progress = self.progress();
+        match *progress {
+            WriteProgress::Waiting | WriteProgress::Withheld => {
+                *progress = WriteProgress::Withheld;
+                WriteExpiry::Withheld
+            }
+            WriteProgress::Begun {
+                flushed: Some(at), ..
+            } if !must_settle && at < self.deadline => WriteExpiry::Flushed,
+            WriteProgress::Begun { .. } => WriteExpiry::Begun,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum WriteStatus {
+    Flushed,
+    InputClosed,
+    ExpiredBeforeStart,
+    ExpiredAfterStart,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum WriteScope {
+    Connection,
+    Request(RequestId),
+}
 
 pub(super) enum WriteCommand {
+    Direct {
+        id: RequestId,
+        frame: WireFrame,
+        first_write: Option<FirstWriteClaim>,
+    },
     Control(WireControl, Option<FirstWriteClaim>),
-    Block(BlockPacket),
+    Block(BlockPacket, Option<FirstWriteClaim>),
+    AdvanceArrow(RequestId),
 }
 
 impl WriteCommand {
@@ -90,22 +204,42 @@ impl WriteCommand {
         self,
         writer: &mut impl Write,
         lifecycle: &Lifecycle,
-    ) -> Result<bool, WorkerError> {
+    ) -> Result<WriteStatus, WorkerError> {
+        let first_write = match &self {
+            Self::Direct { first_write, .. } | Self::Control(_, first_write) => first_write.clone(),
+            Self::Block(..) | Self::AdvanceArrow(_) => {
+                return Err(WorkerError::Protocol(
+                    "Arrow output needs its writer cursor",
+                ));
+            }
+        };
+        if first_write
+            .as_ref()
+            .is_some_and(|claim| !claim.may_prepare())
+        {
+            return Ok(WriteStatus::ExpiredBeforeStart);
+        }
         match self {
-            Self::Control(control, first_write) => {
+            Self::Direct { frame, .. } => {
+                write_direct(writer, &frame, lifecycle, first_write.as_ref())
+            }
+            Self::Control(control, _) => {
                 let packet = encode_control(&control)?;
                 drop(control);
-                write_packet(writer, packet, lifecycle, first_write)
+                write_packet(writer, packet, lifecycle, first_write.as_ref())
             }
-            Self::Block(packet) => packet.write(writer, lifecycle),
+            Self::Block(..) | Self::AdvanceArrow(_) => unreachable!("handled before control write"),
         }
     }
 
-    #[cfg(test)]
-    pub(super) fn request_id(&self) -> Option<RequestId> {
+    pub(super) fn scope(&self) -> WriteScope {
         match self {
-            Self::Control(control, _) => control.request_id(),
-            Self::Block(packet) => Some(packet.address.request()),
+            Self::Direct { id, .. } => WriteScope::Request(*id),
+            Self::Control(control, _) => control
+                .request_id()
+                .map_or(WriteScope::Connection, WriteScope::Request),
+            Self::Block(packet, _) => WriteScope::Request(packet.address.request()),
+            Self::AdvanceArrow(id) => WriteScope::Request(*id),
         }
     }
 }
@@ -117,6 +251,10 @@ pub(super) struct BlockPacket {
 }
 
 impl BlockPacket {
+    pub(super) fn first_is_final(&self) -> bool {
+        self.ipc.len() <= WireChunk::data_limit()
+    }
+
     pub(super) fn new(
         epoch: Epoch,
         id: RequestId,
@@ -146,30 +284,139 @@ impl BlockPacket {
         })
     }
 
-    fn write(self, writer: &mut impl Write, lifecycle: &Lifecycle) -> Result<bool, WorkerError> {
+    fn open(
+        self,
+        writer: &mut impl Write,
+        lifecycle: &Lifecycle,
+        first_write: Option<FirstWriteClaim>,
+    ) -> Result<ArrowProgress, WorkerError> {
+        if first_write
+            .as_ref()
+            .is_some_and(|claim| !claim.may_prepare())
+        {
+            return Ok(ArrowProgress::Written(WriteStatus::ExpiredBeforeStart));
+        }
         let header = self.header.encode().map_err(WorkerError::Control)?;
         let Some(_writing) = lifecycle.start_write() else {
-            return Ok(false);
+            return Ok(ArrowProgress::Written(WriteStatus::InputClosed));
         };
-        write_frame(writer, &header)?;
-        let address = self.address;
-        for (ordinal, bytes) in self.ipc.chunks(WireChunk::data_limit()).enumerate() {
-            // The length check includes the largest representable chunk ordinal.
-            let ordinal = u32::try_from(ordinal).expect("validated block chunk ordinal");
-            let chunk = WireChunk::encode(
-                ChunkAddress::new(
-                    address.epoch(),
-                    address.request(),
-                    address.stream(),
-                    ordinal,
-                ),
-                bytes,
-            )
-            .map_err(TransferError::Chunk)
-            .map_err(WorkerError::Transfer)?;
-            write_frame(writer, &chunk)?;
+        if first_write.as_ref().is_some_and(|claim| !claim.try_begin()) {
+            return Ok(ArrowProgress::Written(WriteStatus::ExpiredBeforeStart));
         }
-        Ok(true)
+        write_frame(writer, &header)?;
+        ArrowCursor {
+            address: self.address,
+            ipc: self.ipc,
+            offset: 0,
+            first_write,
+        }
+        .write_chunk(writer)
+    }
+}
+
+struct ArrowCursor {
+    address: ChunkAddress,
+    ipc: Vec<u8>,
+    offset: usize,
+    first_write: Option<FirstWriteClaim>,
+}
+
+impl ArrowCursor {
+    fn advance(
+        self,
+        writer: &mut impl Write,
+        lifecycle: &Lifecycle,
+    ) -> Result<ArrowProgress, WorkerError> {
+        let Some(_writing) = lifecycle.start_write() else {
+            return Ok(ArrowProgress::Written(WriteStatus::InputClosed));
+        };
+        self.write_chunk(writer)
+    }
+
+    fn write_chunk(mut self, writer: &mut impl Write) -> Result<ArrowProgress, WorkerError> {
+        let end = self.offset + (self.ipc.len() - self.offset).min(WireChunk::data_limit());
+        // The representation check includes the largest legal final ordinal.
+        let ordinal = u32::try_from(self.offset / WireChunk::data_limit())
+            .expect("validated block chunk ordinal");
+        let chunk = WireChunk::encode(
+            ChunkAddress::new(
+                self.address.epoch(),
+                self.address.request(),
+                self.address.stream(),
+                ordinal,
+            ),
+            &self.ipc[self.offset..end],
+        )
+        .map_err(TransferError::Chunk)
+        .map_err(WorkerError::Transfer)?;
+        if self
+            .first_write
+            .as_ref()
+            .is_some_and(FirstWriteClaim::expired)
+        {
+            return Ok(ArrowProgress::Written(WriteStatus::ExpiredAfterStart));
+        }
+        write_frame(writer, &chunk)?;
+        self.offset = end;
+        if self.offset == self.ipc.len() {
+            finish_write(self.first_write.as_ref());
+            return Ok(ArrowProgress::Written(WriteStatus::Flushed));
+        }
+        Ok(ArrowProgress::Boundary(self))
+    }
+}
+
+enum ArrowProgress {
+    Boundary(ArrowCursor),
+    Written(WriteStatus),
+}
+
+#[derive(Default)]
+pub(super) struct Writer {
+    arrow: Option<ArrowCursor>,
+}
+
+impl Writer {
+    pub(super) fn handle(
+        &mut self,
+        command: WriteCommand,
+        writer: &mut impl Write,
+        lifecycle: &Lifecycle,
+    ) -> Event {
+        let scope = command.scope();
+        let progress = match command {
+            WriteCommand::Block(packet, first_write) => {
+                if self.arrow.is_some() {
+                    Err(WorkerError::Protocol("another Arrow reply is already open"))
+                } else {
+                    packet.open(writer, lifecycle, first_write)
+                }
+            }
+            WriteCommand::AdvanceArrow(id) => match self.arrow.take() {
+                Some(cursor) if cursor.address.request() == id => cursor.advance(writer, lifecycle),
+                _ => Err(WorkerError::Protocol("Arrow advance has the wrong scope")),
+            },
+            WriteCommand::Control(..) if self.arrow.is_some() => Err(WorkerError::Protocol(
+                "cannot open a control packet while Arrow is active",
+            )),
+            command => command.write(writer, lifecycle).map(ArrowProgress::Written),
+        };
+        match progress {
+            Ok(ArrowProgress::Boundary(cursor)) => {
+                let id = cursor.address.request();
+                let next_is_final = cursor.ipc.len() - cursor.offset <= WireChunk::data_limit();
+                self.arrow = Some(cursor);
+                Event::ArrowBoundary { id, next_is_final }
+            }
+            Ok(ArrowProgress::Written(status)) => Event::Written {
+                scope,
+                written: Ok(status),
+            },
+            Err(error) => Event::Written {
+                scope,
+                written: Err(error),
+            },
+        }
     }
 }
 
@@ -179,10 +426,20 @@ pub(super) fn run_writer(
     events: &SyncSender<Event>,
     lifecycle: &Lifecycle,
 ) {
+    let mut output = Writer::default();
     while let Ok(command) = commands.recv() {
-        let result = command.write(writer, lifecycle);
-        let written = matches!(result, Ok(true));
-        if !send_event(events, lifecycle, Event::Written(result)) || !written {
+        let event = output.handle(command, writer, lifecycle);
+        let keep_writing = matches!(
+            event,
+            Event::ArrowBoundary { .. }
+                | Event::Written {
+                    written: Ok(WriteStatus::Flushed
+                        | WriteStatus::ExpiredBeforeStart
+                        | WriteStatus::ExpiredAfterStart),
+                    ..
+                }
+        );
+        if !send_event(events, event) || !keep_writing {
             return;
         }
     }
@@ -194,7 +451,7 @@ pub(super) fn write_control(
     control: &WireControl,
     lifecycle: &Lifecycle,
 ) -> Result<bool, WorkerError> {
-    write_packet(writer, encode_control(control)?, lifecycle, None)
+    Ok(write_packet(writer, encode_control(control)?, lifecycle, None)? == WriteStatus::Flushed)
 }
 
 fn encode_control(control: &WireControl) -> Result<ControlPacket, WorkerError> {
@@ -203,22 +460,47 @@ fn encode_control(control: &WireControl) -> Result<ControlPacket, WorkerError> {
     ControlPacket::encode(control, stream).map_err(WorkerError::Transfer)
 }
 
+fn write_direct(
+    writer: &mut impl Write,
+    frame: &WireFrame,
+    lifecycle: &Lifecycle,
+    first_write: Option<&FirstWriteClaim>,
+) -> Result<WriteStatus, WorkerError> {
+    let Some(_writing) = lifecycle.start_write() else {
+        return Ok(WriteStatus::InputClosed);
+    };
+    if first_write.is_some_and(|claim| !claim.try_begin()) {
+        return Ok(WriteStatus::ExpiredBeforeStart);
+    }
+    write_frame(writer, frame)?;
+    finish_write(first_write);
+    Ok(WriteStatus::Flushed)
+}
+
 fn write_packet(
     writer: &mut impl Write,
     mut packet: ControlPacket,
     lifecycle: &Lifecycle,
-    mut first_write: Option<FirstWriteClaim>,
-) -> Result<bool, WorkerError> {
+    first_write: Option<&FirstWriteClaim>,
+) -> Result<WriteStatus, WorkerError> {
     let Some(_writing) = lifecycle.start_write() else {
-        return Ok(false);
+        return Ok(WriteStatus::InputClosed);
     };
+    let mut waiting = first_write;
     while let Some(frame) = packet.next_frame().map_err(WorkerError::Transfer)? {
-        if let Some(first_write) = first_write.take() {
-            let _ = first_write.get_or_init(Instant::now);
+        if waiting.take().is_some_and(|claim| !claim.try_begin()) {
+            return Ok(WriteStatus::ExpiredBeforeStart);
         }
         write_frame(writer, &frame)?;
     }
-    Ok(true)
+    finish_write(first_write);
+    Ok(WriteStatus::Flushed)
+}
+
+fn finish_write(first_write: Option<&FirstWriteClaim>) {
+    if let Some(claim) = first_write {
+        claim.flush_completed();
+    }
 }
 
 fn write_frame(writer: &mut impl Write, frame: &WireFrame) -> Result<(), WorkerError> {

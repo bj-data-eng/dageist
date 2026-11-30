@@ -1,19 +1,22 @@
 //! Serial question admission and deadlines, independent of both pipe threads.
 
+use std::collections::{HashMap, VecDeque};
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
 use std::time::{Duration, Instant};
 
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::wire::{
-    ControlBody, ControlTransfer, Epoch, RequestId, StreamId, TransferRole, WireControl, WireReply,
-    WireRequest,
+    ControlBody, ControlTransfer, Epoch, MAX_OUTSTANDING_REQUESTS, ModelError, RequestId, StreamId,
+    TransferRole, WireControl, WireReply, WireRequest,
 };
 
 use super::{
-    Event, Lifecycle, WorkerError, next_event,
+    EVENT_CAPACITY, Event, Lifecycle, ResumeInput, WorkerError, next_event,
     operations::{self, Operation, StopSignal},
+    output::{DirectCandidate, DirectChoice, ReadyReply},
     resources::Resources,
-    transport::{FirstWriteClaim, WriteCommand},
+    transport::{FirstWriteClaim, WriteCommand, WriteExpiry, WriteScope, WriteStatus},
 };
 
 pub(super) const TERMINAL_WRITE_GRACE: Duration = Duration::from_secs(1);
@@ -25,6 +28,7 @@ pub(super) struct Pending {
 }
 
 impl Pending {
+    #[cfg(test)]
     pub(super) fn accept(
         control: WireControl,
         received: Instant,
@@ -32,16 +36,8 @@ impl Pending {
         last_id: u64,
         resources: &Resources,
     ) -> Result<Self, WorkerError> {
-        let id = next_id(&control, epoch, last_id)?;
-        let ControlBody::Request(request) = control.into_body() else {
-            return Err(WorkerError::Protocol("expected a request"));
-        };
-        Self::from_request(
-            id,
-            deadline(received, request.remaining_ms)?,
-            request,
-            resources,
-        )
+        let (id, deadline, request) = direct_request(control, received, epoch, last_id)?;
+        Self::from_request(id, deadline, request, resources)
     }
 
     fn from_request(
@@ -60,6 +56,22 @@ impl Pending {
             operation,
         })
     }
+}
+
+fn direct_request(
+    control: WireControl,
+    received: Instant,
+    epoch: Epoch,
+    last_id: u64,
+) -> Result<(RequestId, Instant, WireRequest), WorkerError> {
+    let id = next_id(&control, epoch, last_id)?;
+    let ControlBody::Request(request) = control.into_body() else {
+        return Err(WorkerError::Protocol("expected a request"));
+    };
+    if request.parent_document.is_some() {
+        return Err(WorkerError::Protocol("document requests are unavailable"));
+    }
+    Ok((id, deadline(received, request.remaining_ms)?, request))
 }
 
 fn next_id(control: &WireControl, epoch: Epoch, last_id: u64) -> Result<RequestId, WorkerError> {
@@ -81,99 +93,246 @@ fn deadline(received: Instant, remaining_ms: u64) -> Result<Instant, WorkerError
         .ok_or(WorkerError::Protocol("request deadline is out of range"))
 }
 
-struct Computing {
-    id: RequestId,
-    deadline: Instant,
-    expired: WireReply,
-    stop: Option<StopSignal>,
-}
-
 struct WorkingRowsScope {
-    id: RequestId,
-    deadline: Instant,
     stop: StopSignal,
     first_write: FirstWriteClaim,
 }
 
-enum Output {
-    Idle,
-    Computing(Computing),
-    Writing(Option<WorkingRowsScope>),
+enum Phase {
+    Receiving(StreamId),
+    Queued(Operation),
+    Active {
+        expired: WireReply,
+        stop: Option<StopSignal>,
+        ready: Option<Box<ReadyReply>>,
+    },
+    Writing {
+        deadline: Option<WritingDeadline>,
+        settlement: Option<WorkingRowsScope>,
+    },
     AwaitingSettlement(WorkingRowsScope),
 }
 
-impl Output {
+impl Phase {
     fn settlement(&self) -> Option<&WorkingRowsScope> {
         match self {
-            Self::Writing(Some(scope)) | Self::AwaitingSettlement(scope) => Some(scope),
+            Self::Writing {
+                settlement: Some(scope),
+                ..
+            }
+            | Self::AwaitingSettlement(scope) => Some(scope),
             _ => None,
+        }
+    }
+
+    fn has_deadline(&self) -> bool {
+        match self {
+            Self::Writing { deadline: None, .. } => false,
+            Self::Writing {
+                deadline: Some(deadline),
+                settlement: None,
+            } => !deadline.claim.flushed_in_time(),
+            _ => true,
         }
     }
 }
 
-struct Receiving {
-    id: RequestId,
-    stream: StreamId,
-    deadline: Instant,
+struct WritingDeadline {
+    claim: FirstWriteClaim,
+    expired: WireReply,
 }
 
-enum Input {
-    Receiving(Receiving),
-    Ready(Pending),
+enum DeadlineAction {
+    Retire(Option<WireControl>),
+    Flushed,
+}
+
+enum Publication {
+    None,
+    Started,
+    Expired(WireControl),
+}
+
+struct RequestRecord {
+    deadline: Instant,
+    phase: Phase,
+}
+
+struct Opening {
+    id: RequestId,
+    deadline: Instant,
+    body: OpeningBody,
+}
+
+enum OpeningBody {
+    Direct {
+        request: WireRequest,
+        resume: ResumeInput,
+    },
+    Transfer {
+        stream: StreamId,
+        transfer: ControlTransfer,
+        approve: SyncSender<ControlTransfer>,
+    },
+}
+
+struct ParkedOpening {
+    opening: Opening,
+    expiry: WireControl,
+}
+
+struct ArrowOutput {
+    id: RequestId,
+    next_is_final: bool,
+    offer_direct: bool,
 }
 
 struct Connection {
     epoch: Epoch,
     last_id: u64,
     resources: Resources,
-    input: Option<Input>,
-    output: Output,
+    requests: HashMap<RequestId, RequestRecord>,
+    writer: Option<WriteScope>,
+    arrow: Option<ArrowOutput>,
+    parked: Option<ParkedOpening>,
 }
 
 impl Connection {
-    fn available(&self) -> Result<(), WorkerError> {
-        if matches!(self.output, Output::Computing(_)) {
-            return Err(WorkerError::Protocol(
-                "another control while a request is active",
-            ));
+    fn new(epoch: Epoch, writing_welcome: bool) -> Self {
+        Self {
+            epoch,
+            last_id: 0,
+            resources: Resources::new(epoch),
+            requests: HashMap::new(),
+            writer: writing_welcome.then_some(WriteScope::Connection),
+            arrow: None,
+            parked: None,
         }
-        if self.output.settlement().is_some() {
-            return Err(WorkerError::Protocol(
-                "another request before working rows settled",
-            ));
-        }
-        if self.input.is_some() {
+    }
+
+    fn open_or_park(&mut self, opening: Opening) -> Result<(), WorkerError> {
+        if self.parked.is_some()
+            || self
+                .requests
+                .values()
+                .any(|record| matches!(record.phase, Phase::Receiving(_)))
+        {
             return Err(WorkerError::Protocol(
                 "another control while a request is reserved",
             ));
         }
+        if self.requests.len() < MAX_OUTSTANDING_REQUESTS {
+            return self.admit(opening);
+        }
+        let Some(WriteScope::Request(prior)) = self.writer else {
+            return Err(WorkerError::Protocol("too many outstanding requests"));
+        };
+        // A nonfinal chunk only releases a physical writer turn.
+        if self
+            .arrow
+            .as_ref()
+            .is_some_and(|arrow| arrow.id == prior && !arrow.next_is_final)
+        {
+            return Err(WorkerError::Protocol("too many outstanding requests"));
+        }
+        // This ACK can release credit without another read from the paused input.
+        if !self.requests.get(&prior).is_some_and(|record| {
+            matches!(
+                record.phase,
+                Phase::Writing {
+                    settlement: None,
+                    ..
+                }
+            )
+        }) {
+            return Err(WorkerError::Protocol("too many outstanding requests"));
+        }
+        let expiry = match &opening.body {
+            OpeningBody::Direct { request, .. } => reply(
+                self.epoch,
+                opening.id,
+                operations::parked_deadline(&request.operation)?,
+            )?,
+            OpeningBody::Transfer { stream, .. } => {
+                transfer_expired(self.epoch, opening.id, *stream)?
+            }
+        };
+        self.parked = Some(ParkedOpening { opening, expiry });
         Ok(())
     }
 
-    fn accept(&mut self, control: WireControl, received: Instant) -> Result<(), WorkerError> {
-        if matches!(control.body(), ControlBody::StopWorkingRows {}) {
-            return self.stop_working_rows(&control);
+    fn promote_parked(&mut self) -> Result<(), WorkerError> {
+        if self.requests.len() < MAX_OUTSTANDING_REQUESTS
+            && let Some(parked) = self.parked.take()
+        {
+            self.admit(parked.opening)?;
         }
-        if matches!(control.body(), ControlBody::SettleWorkingRows {}) {
-            return self.settle_working_rows(&control, received);
+        Ok(())
+    }
+
+    fn admit(&mut self, opening: Opening) -> Result<(), WorkerError> {
+        let Opening { id, deadline, body } = opening;
+        match body {
+            OpeningBody::Direct { request, resume } => {
+                let pending = Pending::from_request(id, deadline, request, &self.resources)?;
+                self.open(id, deadline, Phase::Queued(pending.operation));
+                resume.resume();
+            }
+            OpeningBody::Transfer {
+                stream,
+                transfer,
+                approve,
+            } => {
+                self.open(id, deadline, Phase::Receiving(stream));
+                if Instant::now() < deadline {
+                    approve
+                        .try_send(transfer)
+                        .map_err(|_| WorkerError::Protocol("transfer receiver closed"))?;
+                }
+            }
         }
-        if let ControlBody::Release(handles) = control.body() {
-            if control.epoch() != self.epoch {
-                return Err(WorkerError::Protocol("release has the wrong epoch"));
+        Ok(())
+    }
+
+    fn open(&mut self, id: RequestId, deadline: Instant, phase: Phase) {
+        self.last_id = id.get();
+        let previous = self.requests.insert(id, RequestRecord { deadline, phase });
+        debug_assert!(previous.is_none());
+    }
+
+    fn accept(
+        &mut self,
+        control: WireControl,
+        received: Instant,
+        resume: ResumeInput,
+    ) -> Result<(), WorkerError> {
+        match control.body() {
+            ControlBody::StopWorkingRows {} => self.stop_working_rows(&control)?,
+            ControlBody::SettleWorkingRows {} => self.settle_working_rows(&control, received)?,
+            ControlBody::Release(handles) => {
+                if control.epoch() != self.epoch {
+                    return Err(WorkerError::Protocol("release has the wrong epoch"));
+                }
+                if self
+                    .requests
+                    .values()
+                    .any(|record| matches!(record.phase, Phase::Receiving(_)))
+                {
+                    return Err(WorkerError::Protocol("release while a transfer is active"));
+                }
+                self.resources.release(handles)?;
             }
-            if matches!(self.output, Output::Computing(_)) {
-                return Err(WorkerError::Protocol("release while a request is active"));
+            _ => {
+                let (id, deadline, request) =
+                    direct_request(control, received, self.epoch, self.last_id)?;
+                return self.open_or_park(Opening {
+                    id,
+                    deadline,
+                    body: OpeningBody::Direct { request, resume },
+                });
             }
-            if matches!(self.input, Some(Input::Receiving(_))) {
-                return Err(WorkerError::Protocol("release while a transfer is active"));
-            }
-            return self.resources.release(handles);
         }
-        self.available()?;
-        let pending =
-            Pending::accept(control, received, self.epoch, self.last_id, &self.resources)?;
-        self.last_id = pending.id.get();
-        self.input = Some(Input::Ready(pending));
+        resume.resume();
         Ok(())
     }
 
@@ -184,24 +343,20 @@ impl Connection {
         let id = control
             .request_id()
             .ok_or(WorkerError::Protocol("stop needs a request ID"))?;
-        if let Some(Input::Ready(pending)) = &self.input
-            && pending.id == id
-        {
-            return mark_stop(pending.operation.stop());
+        match self.requests.get(&id).map(|record| &record.phase) {
+            Some(Phase::Queued(operation)) => mark_stop(operation.stop()),
+            Some(Phase::Active { stop, .. }) => mark_stop(stop.as_ref()),
+            Some(
+                Phase::Writing {
+                    settlement: Some(scope),
+                    ..
+                }
+                | Phase::AwaitingSettlement(scope),
+            ) => mark_stop(Some(&scope.stop)),
+            _ => Err(WorkerError::Protocol(
+                "stop does not name an admitted working rows request",
+            )),
         }
-        if let Output::Computing(work) = &self.output
-            && work.id == id
-        {
-            return mark_stop(work.stop.as_ref());
-        }
-        if let Some(scope) = self.output.settlement()
-            && scope.id == id
-        {
-            return mark_stop(Some(&scope.stop));
-        }
-        Err(WorkerError::Protocol(
-            "stop does not name an admitted working rows request",
-        ))
     }
 
     fn settle_working_rows(
@@ -212,42 +367,72 @@ impl Connection {
         if control.epoch() != self.epoch {
             return Err(WorkerError::Protocol("settlement has the wrong epoch"));
         }
-        let Some(scope) = self
-            .output
-            .settlement()
-            .filter(|scope| control.request_id() == Some(scope.id))
-        else {
+        let missing_scope =
+            || WorkerError::Protocol("settlement does not name unsettled working rows");
+        let id = control.request_id().ok_or_else(missing_scope)?;
+        let record = self.requests.get_mut(&id).ok_or_else(missing_scope)?;
+        let scope = record.phase.settlement().ok_or_else(missing_scope)?;
+        if received >= record.deadline {
             return Err(WorkerError::Protocol(
-                "settlement does not name unsettled working rows",
+                "settlement arrived after its request deadline",
             ));
-        };
+        }
         if !scope
             .first_write
-            .get()
-            .is_some_and(|claimed| *claimed <= received)
+            .first()
+            .is_some_and(|claimed| claimed <= received)
         {
             return Err(WorkerError::Protocol(
                 "settlement arrived before the working rows reply write",
             ));
         }
-        self.output = if matches!(self.output, Output::Writing(_)) {
-            Output::Writing(None)
+        if let Phase::Writing { settlement, .. } = &mut record.phase {
+            *settlement = None;
         } else {
-            Output::Idle
-        };
+            self.requests.remove(&id);
+        }
         Ok(())
     }
 
-    fn acknowledge(&mut self, written: Result<bool, WorkerError>) -> Result<bool, WorkerError> {
-        let Output::Writing(scope) = &mut self.output else {
-            return Err(WorkerError::Protocol("unexpected stdout acknowledgement"));
-        };
-        if !written? {
-            return Ok(false);
+    fn acknowledge(
+        &mut self,
+        receipt: WriteScope,
+        written: Result<WriteStatus, WorkerError>,
+    ) -> Result<bool, WorkerError> {
+        let scope = self
+            .writer
+            .ok_or(WorkerError::Protocol("unexpected stdout acknowledgement"))?;
+        check_receipt_scope(scope, receipt)?;
+        match written? {
+            WriteStatus::Flushed => {}
+            WriteStatus::InputClosed | WriteStatus::ExpiredAfterStart => return Ok(false),
+            WriteStatus::ExpiredBeforeStart => {
+                return Err(WorkerError::Protocol("unexpected skipped stdout reply"));
+            }
         }
-        self.output = scope
-            .take()
-            .map_or(Output::Idle, Output::AwaitingSettlement);
+        if let WriteScope::Request(id) = scope {
+            if let Some(arrow) = self.arrow.as_ref().filter(|arrow| arrow.id == id) {
+                if !arrow.next_is_final {
+                    return Err(WorkerError::Protocol(
+                        "a nonfinal Arrow turn cannot acknowledge the reply",
+                    ));
+                }
+                self.arrow = None;
+            }
+            let record = self
+                .requests
+                .get_mut(&id)
+                .ok_or(WorkerError::Protocol("no request owns the stdout write"))?;
+            let Phase::Writing { settlement, .. } = &mut record.phase else {
+                return Err(WorkerError::Protocol("no request owns the stdout write"));
+            };
+            if let Some(settlement) = settlement.take() {
+                record.phase = Phase::AwaitingSettlement(settlement);
+            } else {
+                self.requests.remove(&id);
+            }
+        }
+        self.writer = None;
         Ok(true)
     }
 
@@ -257,7 +442,6 @@ impl Connection {
         received: Instant,
         approve: SyncSender<ControlTransfer>,
     ) -> Result<(), WorkerError> {
-        self.available()?;
         let id = next_id(&control, self.epoch, self.last_id)?;
         let ControlBody::Transfer(metadata) = control.into_body() else {
             return Err(WorkerError::Protocol("expected a transfer declaration"));
@@ -267,26 +451,26 @@ impl Connection {
         let remaining_ms = metadata
             .remaining_ms
             .ok_or(WorkerError::Protocol("a request transfer needs a deadline"))?;
-        let deadline = deadline(received, remaining_ms)?;
-        self.last_id = id.get();
-        self.input = Some(Input::Receiving(Receiving {
+        self.open_or_park(Opening {
             id,
-            stream: metadata.stream,
-            deadline,
-        }));
-        if Instant::now() >= deadline {
-            return Ok(());
-        }
-        approve
-            .send(transfer)
-            .map_err(|_| WorkerError::Protocol("transfer receiver closed"))
+            deadline: deadline(received, remaining_ms)?,
+            body: OpeningBody::Transfer {
+                stream: metadata.stream,
+                transfer,
+                approve,
+            },
+        })
     }
 
-    fn completed(&mut self, control: WireControl) -> Result<(), WorkerError> {
-        let Some(Input::Receiving(receiving)) = self.input.take() else {
+    fn completed(&mut self, control: WireControl, resume: ResumeInput) -> Result<(), WorkerError> {
+        let Some((&id, record)) = self
+            .requests
+            .iter_mut()
+            .find(|(_, record)| matches!(record.phase, Phase::Receiving(_)))
+        else {
             return Err(WorkerError::Protocol("no transfer is reserved"));
         };
-        if control.epoch() != self.epoch || control.request_id() != Some(receiving.id) {
+        if control.epoch() != self.epoch || control.request_id() != Some(id) {
             return Err(WorkerError::Protocol(
                 "reassembled control has the wrong correlation",
             ));
@@ -294,54 +478,318 @@ impl Connection {
         let ControlBody::Request(request) = control.into_body() else {
             return Err(WorkerError::Protocol("expected a reassembled request"));
         };
-        let pending =
-            Pending::from_request(receiving.id, receiving.deadline, request, &self.resources)?;
-        self.input = Some(Input::Ready(pending));
+        let pending = Pending::from_request(id, record.deadline, request, &self.resources)?;
+        record.phase = Phase::Queued(pending.operation);
+        resume.resume();
         Ok(())
     }
 
-    fn due(&self) -> Option<Instant> {
-        if let Some(scope) = self.output.settlement() {
-            return Some(scope.deadline);
-        }
-        match (&self.output, &self.input) {
-            (Output::Computing(work), _) => Some(work.deadline),
-            (_, Some(Input::Receiving(receiving))) => Some(receiving.deadline),
-            (_, Some(Input::Ready(pending))) => Some(pending.deadline),
-            _ => None,
-        }
+    fn due(&self) -> Option<(RequestId, Instant)> {
+        self.requests
+            .iter()
+            .filter(|(_, record)| record.phase.has_deadline())
+            .map(|(&id, record)| (id, record.deadline))
+            .chain(
+                self.parked
+                    .iter()
+                    .map(|parked| (parked.opening.id, parked.opening.deadline)),
+            )
+            .min_by_key(|(id, due)| (*due, id.get()))
     }
 
-    fn expired(self) -> Result<WireControl, WorkerError> {
-        if let Output::Computing(work) = self.output {
-            return reply(self.epoch, work.id, work.expired);
+    fn expired(&mut self, id: RequestId) -> Result<DeadlineAction, WorkerError> {
+        if self
+            .parked
+            .as_ref()
+            .is_some_and(|parked| parked.opening.id == id)
+        {
+            return Ok(DeadlineAction::Retire(
+                self.parked.take().map(|parked| parked.expiry),
+            ));
         }
-        match self.input {
-            Some(Input::Receiving(transfer)) => WireControl::new(
-                self.epoch,
-                Some(transfer.id),
-                ControlBody::TransferExpired {
-                    stream: transfer.stream,
+        if let Some(RequestRecord {
+            phase:
+                Phase::Writing {
+                    deadline: Some(deadline),
+                    settlement,
                 },
-            )
-            .map_err(WorkerError::Control),
-            Some(Input::Ready(pending)) => {
-                reply(self.epoch, pending.id, pending.operation.expired())
+            ..
+        }) = self.requests.get(&id)
+        {
+            match deadline.claim.expire(settlement.is_some()) {
+                WriteExpiry::Begun => return Ok(DeadlineAction::Retire(None)),
+                WriteExpiry::Flushed => return Ok(DeadlineAction::Flushed),
+                WriteExpiry::Withheld => {}
             }
-            None => Err(WorkerError::Protocol("no request has a deadline")),
+        }
+        let record = self
+            .requests
+            .remove(&id)
+            .ok_or(WorkerError::Protocol("no request has a deadline"))?;
+        let notice = match record.phase {
+            Phase::Receiving(stream) => transfer_expired(self.epoch, id, stream)?,
+            Phase::Queued(operation) => reply(self.epoch, id, operation.expired())?,
+            Phase::Active { expired, .. } => reply(self.epoch, id, expired)?,
+            Phase::AwaitingSettlement(_) => return Ok(DeadlineAction::Retire(None)),
+            Phase::Writing {
+                deadline: Some(deadline),
+                ..
+            } => reply(self.epoch, id, deadline.expired)?,
+            Phase::Writing { deadline: None, .. } => {
+                return Err(WorkerError::Protocol("no request has a deadline"));
+            }
+        };
+        Ok(DeadlineAction::Retire(Some(notice)))
+    }
+
+    fn answered(
+        &mut self,
+        id: RequestId,
+        answer: Result<operations::Outcome, ModelError>,
+    ) -> Result<Option<WireControl>, WorkerError> {
+        let Some(RequestRecord {
+            deadline,
+            phase: Phase::Active { ready, .. },
+        }) = self.requests.get_mut(&id)
+        else {
+            if self
+                .requests
+                .values()
+                .any(|record| matches!(record.phase, Phase::Active { ready: None, .. }))
+            {
+                return Err(WorkerError::Protocol(
+                    "native answer has the wrong request ID",
+                ));
+            }
+            return Err(WorkerError::Protocol("unexpected native answer"));
+        };
+        if ready.is_some() {
+            return Err(WorkerError::Protocol("unexpected native answer"));
+        }
+        if let Ok(outcome) = &answer
+            && let Some(retiring) = outcome.working_rows_retirement()
+        {
+            return reply(self.epoch, id, retiring).map(Some);
+        }
+        if Instant::now() >= *deadline {
+            let DeadlineAction::Retire(notice) = self.expired(id)? else {
+                unreachable!("a native result has no flushed reply");
+            };
+            return Ok(notice);
+        }
+        *ready = Some(Box::new(ReadyReply::new(
+            self.epoch,
+            id,
+            answer.map_err(WorkerError::Model)?,
+        )?));
+        Ok(None)
+    }
+
+    fn arrow_boundary(&mut self, id: RequestId, next_is_final: bool) -> Result<(), WorkerError> {
+        check_receipt_scope(
+            self.writer
+                .ok_or(WorkerError::Protocol("unexpected Arrow boundary"))?,
+            WriteScope::Request(id),
+        )?;
+        let Some(arrow) = self
+            .arrow
+            .as_mut()
+            .filter(|arrow| arrow.id == id && !arrow.next_is_final)
+        else {
+            return Err(WorkerError::Protocol(
+                "Arrow boundary has the wrong scope or turn",
+            ));
+        };
+        arrow.next_is_final = next_is_final;
+        arrow.offer_direct = true;
+        self.writer = None;
+        Ok(())
+    }
+
+    fn publish_ready(
+        &mut self,
+        writes: &SyncSender<WriteCommand>,
+    ) -> Result<Publication, WorkerError> {
+        if self.writer.is_some() {
+            return Ok(Publication::None);
+        }
+        if let Some(arrow) = &self.arrow {
+            let id = arrow.id;
+            if arrow.offer_direct {
+                let direct = self.publish_direct(writes)?;
+                if !matches!(direct, Publication::None) {
+                    self.arrow
+                        .as_mut()
+                        .expect("the open Arrow reply")
+                        .offer_direct = false;
+                    return Ok(direct);
+                }
+            }
+            self.writer = Some(send_write(writes, WriteCommand::AdvanceArrow(id))?);
+            return Ok(Publication::Started);
+        }
+        let id = self
+            .requests
+            .iter()
+            .filter(|(_, record)| matches!(record.phase, Phase::Active { ready: Some(_), .. }))
+            .map(|(&id, _)| id)
+            .min_by_key(|id| id.get());
+        let Some(id) = id else {
+            return Ok(Publication::None);
+        };
+        let claim = FirstWriteClaim::new(self.requests[&id].deadline);
+        self.publish_reply(id, claim, None, writes)
+    }
+
+    fn publish_direct(
+        &mut self,
+        writes: &SyncSender<WriteCommand>,
+    ) -> Result<Publication, WorkerError> {
+        let mut ready_ids: Vec<_> = self
+            .requests
+            .iter()
+            .filter(|(_, record)| matches!(record.phase, Phase::Active { ready: Some(_), .. }))
+            .map(|(&id, _)| id)
+            .collect();
+        ready_ids.sort_unstable_by_key(|id| id.get());
+        for id in ready_ids {
+            let record = &self.requests[&id];
+            let Phase::Active {
+                ready: Some(ready), ..
+            } = &record.phase
+            else {
+                unreachable!("selected ready output");
+            };
+            let claim = FirstWriteClaim::new(record.deadline);
+            match ready.preview_direct(&self.resources, Some(&claim))? {
+                DirectChoice::Fits(direct) => {
+                    return self.publish_reply(id, claim, Some(direct), writes);
+                }
+                DirectChoice::Deferred => {}
+                DirectChoice::Expired => {
+                    let DeadlineAction::Retire(Some(notice)) = self.expired(id)? else {
+                        unreachable!("an unpublished reply has a typed terminal");
+                    };
+                    return Ok(Publication::Expired(notice));
+                }
+            }
+        }
+        Ok(Publication::None)
+    }
+
+    fn publish_reply(
+        &mut self,
+        id: RequestId,
+        claim: FirstWriteClaim,
+        direct: Option<DirectCandidate>,
+        writes: &SyncSender<WriteCommand>,
+    ) -> Result<Publication, WorkerError> {
+        let record = self.requests.remove(&id).expect("the selected request");
+        let Phase::Active {
+            stop,
+            ready: Some(ready),
+            expired,
+        } = record.phase
+        else {
+            unreachable!("selected native output");
+        };
+        if claim.expired() {
+            return reply(self.epoch, id, expired).map(Publication::Expired);
+        }
+        let command = match direct {
+            Some(direct) => {
+                Some((*ready).commit_direct(&mut self.resources, direct, Some(claim.clone()))?)
+            }
+            None => (*ready).select(&mut self.resources, Some(claim.clone()))?,
+        };
+        let Some(command) = command else {
+            return reply(self.epoch, id, expired).map(Publication::Expired);
+        };
+        if let WriteCommand::Block(packet, _) = &command {
+            self.arrow = Some(ArrowOutput {
+                id,
+                next_is_final: packet.first_is_final(),
+                offer_direct: false,
+            });
+        }
+        let settlement = stop.map(|stop| WorkingRowsScope {
+            stop,
+            first_write: claim.clone(),
+        });
+        self.writer = Some(send_write(writes, command)?);
+        self.requests.insert(
+            id,
+            RequestRecord {
+                deadline: record.deadline,
+                phase: Phase::Writing {
+                    deadline: Some(WritingDeadline { claim, expired }),
+                    settlement,
+                },
+            },
+        );
+        Ok(Publication::Started)
+    }
+
+    fn retire_expired(
+        &mut self,
+        id: RequestId,
+        inbox: &mut EventInbox<'_>,
+        writes: &SyncSender<WriteCommand>,
+        writer_at_boundary: bool,
+    ) -> Result<bool, WorkerError> {
+        match self.expired(id)? {
+            DeadlineAction::Retire(Some(notice)) => {
+                let writing = if writer_at_boundary {
+                    None
+                } else {
+                    self.writer
+                };
+                retire(
+                    inbox,
+                    writes,
+                    writing,
+                    self.arrow.as_ref().map(|arrow| arrow.id),
+                    notice,
+                )?;
+                Ok(true)
+            }
+            DeadlineAction::Retire(None) => Ok(true),
+            DeadlineAction::Flushed => Ok(false),
         }
     }
 
     fn ready(&mut self) -> Option<Pending> {
-        if matches!(self.output, Output::Idle)
-            && matches!(self.input, Some(Input::Ready(_)))
-            && let Some(Input::Ready(pending)) = self.input.take()
-        {
-            Some(pending)
-        } else {
-            None
+        if self.writer == Some(WriteScope::Connection) {
+            return None;
         }
+        let id = self
+            .requests
+            .iter()
+            .filter(|(_, record)| matches!(record.phase, Phase::Queued(_)))
+            .map(|(&id, _)| id)
+            .min_by_key(|id| id.get())?;
+        let RequestRecord {
+            deadline,
+            phase: Phase::Queued(operation),
+        } = self.requests.remove(&id).expect("the queued request")
+        else {
+            unreachable!("selected queued input");
+        };
+        Some(Pending {
+            id,
+            deadline,
+            operation,
+        })
     }
+}
+
+fn transfer_expired(
+    epoch: Epoch,
+    id: RequestId,
+    stream: StreamId,
+) -> Result<WireControl, WorkerError> {
+    WireControl::new(epoch, Some(id), ControlBody::TransferExpired { stream })
+        .map_err(WorkerError::Control)
 }
 
 fn mark_stop(stop: Option<&StopSignal>) -> Result<(), WorkerError> {
@@ -357,111 +805,152 @@ fn mark_stop(stop: Option<&StopSignal>) -> Result<(), WorkerError> {
 pub(super) fn serve(
     epoch: Epoch,
     events: &Receiver<Event>,
-    jobs: &SyncSender<operations::Job>,
-    lifecycle: &Lifecycle,
+    mut launch: impl FnMut(operations::Job) -> Result<(), WorkerError>,
+    lifecycle: &Arc<Lifecycle>,
     writes: &SyncSender<WriteCommand>,
     writing_welcome: bool,
 ) -> Result<(), WorkerError> {
-    let mut connection = Connection {
-        epoch,
-        last_id: 0,
-        resources: Resources::new(epoch),
-        input: None,
-        output: if writing_welcome {
-            Output::Writing(None)
-        } else {
-            Output::Idle
-        },
-    };
+    let mut connection = Connection::new(epoch, writing_welcome);
+    let mut inbox = EventInbox::new(events);
     loop {
         let due = connection.due();
-        if due.is_some_and(|deadline| Instant::now() >= deadline) {
-            if connection.output.settlement().is_some() {
-                // The terminal is already queued or written. Never send a second one.
+        if let Some((id, deadline)) = due
+            && Instant::now() >= deadline
+        {
+            if connection
+                .requests
+                .get(&id)
+                .is_some_and(|record| record.phase.settlement().is_some())
+                && let Some(Event::Received(control, received, resume)) =
+                    inbox.timely_settlement(epoch, id, deadline)
+            {
+                connection.accept(control, received, resume)?;
+                continue;
+            }
+            if connection.retire_expired(id, &mut inbox, writes, false)? {
                 return Ok(());
             }
-            let writing = matches!(connection.output, Output::Writing(_));
-            return retire(events, writes, writing, connection.expired()?);
         }
-        if let Some(pending) = connection.ready() {
-            if pending.operation.is_empty_batch() {
-                send_control(
+        connection.promote_parked()?;
+        match connection.publish_ready(writes)? {
+            Publication::None => {}
+            Publication::Started => continue,
+            Publication::Expired(notice) => {
+                return retire(
+                    &mut inbox,
                     writes,
-                    reply(epoch, pending.id, WireReply::AskBatch(Vec::new()))?,
-                )?;
-                connection.output = Output::Writing(None);
-            } else {
-                if !lifecycle.start_native() {
-                    return Ok(());
-                }
-                let expired = pending.operation.expired();
-                let stop = pending.operation.stop().cloned();
-                if jobs
-                    .send(operations::Job {
-                        operation: pending.operation,
-                        context: RequestContext::new(Some(pending.deadline)),
-                    })
-                    .is_err()
-                {
-                    lifecycle.finish_native();
-                    return Err(WorkerError::Protocol("native operation thread closed"));
-                }
-                connection.output = Output::Computing(Computing {
-                    id: pending.id,
-                    deadline: pending.deadline,
-                    expired,
-                    stop,
-                });
+                    None,
+                    connection.arrow.as_ref().map(|arrow| arrow.id),
+                    notice,
+                );
             }
+        }
+        if let Some(Pending {
+            id,
+            deadline,
+            operation,
+        }) = connection.ready()
+        {
+            let expired = operation.expired();
+            let stop = operation.stop().cloned();
+            let ready = if operation.is_empty_batch() {
+                Some(Box::new(ReadyReply::new(
+                    epoch,
+                    id,
+                    operations::Outcome::Reply(WireReply::AskBatch(Vec::new())),
+                )?))
+            } else {
+                let Some(permit) = lifecycle.start_native(id)? else {
+                    return Ok(());
+                };
+                launch(operations::Job {
+                    permit,
+                    operation,
+                    context: RequestContext::new(Some(deadline)),
+                })?;
+                None
+            };
+            let phase = Phase::Active {
+                expired,
+                stop,
+                ready,
+            };
+            connection
+                .requests
+                .insert(id, RequestRecord { deadline, phase });
             continue;
         }
 
-        let Some(event) = receive(events, due)? else {
+        let Some(event) = inbox.next(due.map(|(_, deadline)| deadline))? else {
             continue;
         };
-        if connection
-            .output
-            .settlement()
-            .is_some_and(|scope| Instant::now() >= scope.deadline)
+        if let Event::Written {
+            scope,
+            written: Err(error),
+        } = event
         {
-            return Ok(());
+            let expected = connection
+                .writer
+                .ok_or(WorkerError::Protocol("unexpected stdout acknowledgement"))?;
+            check_receipt_scope(expected, scope)?;
+            return Err(error);
+        }
+        if let Some((id, deadline)) = due
+            && Instant::now() >= deadline
+            && connection.requests.get(&id).is_some_and(|record| {
+                matches!(
+                    record.phase,
+                    Phase::Writing { .. } | Phase::AwaitingSettlement(_)
+                )
+            })
+        {
+            // Re-run expiry arbitration with the received event still in hand.
+            // Retirement may need this exact writer receipt to reach a safe boundary.
+            inbox.pending.push_front(event);
+            continue;
         }
         match event {
             Event::InputEnded => return Ok(()),
-            Event::Received(control, received) => connection.accept(control, received)?,
+            Event::Received(control, received, resume) => {
+                connection.accept(control, received, resume)?
+            }
             Event::Announced(control, received, approve) => {
                 connection.reserve(control, received, approve)?;
             }
-            Event::Reassembled(control) => connection.completed(control)?,
-            Event::Answered(answers) => {
-                let Output::Computing(work) = connection.output else {
-                    return Err(WorkerError::Protocol("unexpected native answer"));
-                };
-                if let Ok(answer) = &answers
-                    && let Some(retiring) = answer.working_rows_retirement()
-                {
-                    return retire(events, writes, false, reply(epoch, work.id, retiring)?);
+            Event::Reassembled(control, resume) => connection.completed(control, resume)?,
+            Event::Answered { id, answer } => {
+                if let Some(notice) = connection.answered(id, answer)? {
+                    return retire(
+                        &mut inbox,
+                        writes,
+                        connection.writer,
+                        connection.arrow.as_ref().map(|arrow| arrow.id),
+                        notice,
+                    );
                 }
-                if Instant::now() >= work.deadline {
-                    return retire(events, writes, false, reply(epoch, work.id, work.expired)?);
-                }
-                let scope = work.stop.map(|stop| WorkingRowsScope {
-                    id: work.id,
-                    deadline: work.deadline,
-                    stop,
-                    first_write: FirstWriteClaim::default(),
-                });
-                let command = answers.map_err(WorkerError::Model)?.into_write(
-                    &mut connection.resources,
-                    epoch,
-                    work.id,
-                    scope.as_ref().map(|scope| scope.first_write.clone()),
-                )?;
-                send_write(writes, command)?;
-                connection.output = Output::Writing(scope);
             }
-            Event::Written(written) => {
-                if !connection.acknowledge(written)? {
+            Event::ArrowBoundary { id, next_is_final } => {
+                connection.arrow_boundary(id, next_is_final)?
+            }
+            Event::Written { scope, written } => {
+                if matches!(written, Ok(WriteStatus::ExpiredBeforeStart)) {
+                    let expected = connection
+                        .writer
+                        .ok_or(WorkerError::Protocol("unexpected stdout acknowledgement"))?;
+                    check_receipt_scope(expected, scope)?;
+                    let WriteScope::Request(id) = scope else {
+                        return Err(WorkerError::Protocol(
+                            "a connection reply cannot expire before writing",
+                        ));
+                    };
+                    if connection.retire_expired(id, &mut inbox, writes, true)? {
+                        return Ok(());
+                    }
+                    return Err(WorkerError::Protocol(
+                        "a skipped stdout reply was already flushed",
+                    ));
+                }
+                if !connection.acknowledge(scope, written)? {
                     return Ok(());
                 }
             }
@@ -480,14 +969,19 @@ pub(super) fn reply(
 pub(super) fn send_control(
     writes: &SyncSender<WriteCommand>,
     control: WireControl,
-) -> Result<(), WorkerError> {
+) -> Result<WriteScope, WorkerError> {
     send_write(writes, WriteCommand::Control(control, None))
 }
 
-fn send_write(writes: &SyncSender<WriteCommand>, command: WriteCommand) -> Result<(), WorkerError> {
+fn send_write(
+    writes: &SyncSender<WriteCommand>,
+    command: WriteCommand,
+) -> Result<WriteScope, WorkerError> {
+    let scope = command.scope();
     writes
         .try_send(command)
-        .map_err(|_| WorkerError::Protocol("stdout writer is unavailable"))
+        .map_err(|_| WorkerError::Protocol("stdout writer is unavailable"))?;
+    Ok(scope)
 }
 
 fn receive(events: &Receiver<Event>, due: Option<Instant>) -> Result<Option<Event>, WorkerError> {
@@ -503,30 +997,139 @@ fn receive(events: &Receiver<Event>, due: Option<Instant>) -> Result<Option<Even
     }
 }
 
-pub(super) fn wait_for_write(events: &Receiver<Event>, due: Instant) -> Result<bool, WorkerError> {
-    while Instant::now() < due {
-        match receive(events, Some(due))? {
-            Some(Event::Written(written)) => return written,
-            Some(Event::InputEnded) => return Ok(false),
-            Some(_) => {}
-            None => break,
+fn check_receipt_scope(expected: WriteScope, receipt: WriteScope) -> Result<(), WorkerError> {
+    if receipt != expected {
+        return Err(WorkerError::Protocol(
+            "stdout acknowledgement has the wrong scope",
+        ));
+    }
+    Ok(())
+}
+
+struct EventInbox<'a> {
+    events: &'a Receiver<Event>,
+    pending: VecDeque<Event>,
+}
+
+impl<'a> EventInbox<'a> {
+    fn new(events: &'a Receiver<Event>) -> Self {
+        Self {
+            events,
+            pending: VecDeque::new(),
         }
     }
-    Err(WorkerError::Protocol("timed out flushing terminal control"))
+
+    fn next(&mut self, due: Option<Instant>) -> Result<Option<Event>, WorkerError> {
+        if let Some(event) = self.pending.pop_front() {
+            return Ok(Some(event));
+        }
+        receive(self.events, due)
+    }
+
+    fn timely_settlement(&mut self, epoch: Epoch, id: RequestId, due: Instant) -> Option<Event> {
+        let qualifies = |event: &Event| {
+            matches!(event,
+                Event::Received(control, received, _)
+                    if *received < due && control.epoch() == epoch && control.request_id() == Some(id)
+                        && matches!(control.body(), ControlBody::SettleWorkingRows {})
+            )
+        };
+        if let Some(index) = self.pending.iter().position(qualifies) {
+            return self.pending.remove(index);
+        }
+        // Do not wait for the reader. At most the admitted mailbox is retained, and
+        // every other event remains in its original relative order.
+        while self.pending.len() < EVENT_CAPACITY {
+            let Ok(event) = self.events.try_recv() else {
+                break;
+            };
+            if qualifies(&event) {
+                return Some(event);
+            }
+            self.pending.push_back(event);
+        }
+        None
+    }
+
+    fn wait_for_write(
+        &mut self,
+        due: Instant,
+        expected: WriteScope,
+        arrow_boundary: bool,
+    ) -> Result<bool, WorkerError> {
+        while Instant::now() < due {
+            match self.next(Some(due))? {
+                Some(Event::Written { scope, written }) => {
+                    check_receipt_scope(expected, scope)?;
+                    return written.map(|status| {
+                        matches!(
+                            status,
+                            WriteStatus::Flushed
+                                | WriteStatus::ExpiredBeforeStart
+                                | WriteStatus::ExpiredAfterStart
+                        )
+                    });
+                }
+                Some(Event::ArrowBoundary { id, .. }) => {
+                    check_receipt_scope(expected, WriteScope::Request(id))?;
+                    if !arrow_boundary {
+                        return Err(WorkerError::Protocol("unexpected Arrow boundary"));
+                    }
+                    return Ok(true);
+                }
+                Some(Event::InputEnded) => return Ok(false),
+                Some(_) => {}
+                None => break,
+            }
+        }
+        Err(WorkerError::Protocol("timed out flushing terminal control"))
+    }
+}
+
+pub(super) fn wait_for_write(
+    events: &Receiver<Event>,
+    due: Instant,
+    expected: WriteScope,
+) -> Result<bool, WorkerError> {
+    EventInbox::new(events).wait_for_write(due, expected, false)
 }
 
 fn retire(
-    events: &Receiver<Event>,
+    inbox: &mut EventInbox<'_>,
     writes: &SyncSender<WriteCommand>,
-    writing: bool,
+    writing: Option<WriteScope>,
+    arrow: Option<RequestId>,
     notice: WireControl,
 ) -> Result<(), WorkerError> {
     let due = Instant::now() + TERMINAL_WRITE_GRACE;
-    if writing && !wait_for_write(events, due)? {
+    if let Some(scope) = writing
+        && !inbox.wait_for_write(
+            due,
+            scope,
+            arrow.is_some_and(|id| scope == WriteScope::Request(id)),
+        )?
+    {
         return Ok(());
     }
-    send_control(writes, notice)?;
-    wait_for_write(events, due)?;
+    let terminal = if arrow.is_some() {
+        // A direct terminal can pass at a completed Arrow frame boundary. Do not
+        // convert it to a contiguous control transfer while the body is open.
+        let id = notice.request_id().ok_or(WorkerError::Protocol(
+            "Arrow retirement needs a request scope",
+        ))?;
+        let frame = notice.encode().map_err(WorkerError::Control)?;
+        send_write(
+            writes,
+            WriteCommand::Direct {
+                id,
+                frame,
+                first_write: None,
+            },
+        )?
+    } else {
+        send_control(writes, notice)?
+    };
+    inbox.wait_for_write(due, terminal, false)?;
     Ok(())
 }
 
@@ -552,20 +1155,16 @@ mod tests {
             }),
         )
         .expect("a correlated declaration");
-        let mut connection = Connection {
-            epoch,
-            last_id: 0,
-            resources: Resources::new(epoch),
-            input: None,
-            output: Output::Idle,
-        };
+        let mut connection = Connection::new(epoch, false);
         let (approve, grant) = mpsc::sync_channel(1);
         connection
             .reserve(declared, Instant::now(), approve)
             .expect("a reserved transfer");
         assert!(matches!(grant.try_recv(), Err(TryRecvError::Disconnected)));
         assert_eq!(connection.last_id, id.get());
-        let notice = connection.expired().expect("a terminal notice");
+        let DeadlineAction::Retire(Some(notice)) = connection.expired(id).unwrap() else {
+            panic!("a terminal notice")
+        };
         assert_eq!(notice.request_id(), Some(id));
         assert!(matches!(
             notice.into_body(),
@@ -602,14 +1201,11 @@ mod tests {
 
         for ack_first in [false, true] {
             let deadline = Instant::now() + Duration::from_secs(1);
-            let mut connection = Connection {
-                epoch,
-                last_id: id.get(),
-                resources: Resources::new(epoch),
-                input: None,
-                output: Output::Computing(Computing {
-                    id,
-                    deadline,
+            let mut connection = Connection::new(epoch, false);
+            connection.open(
+                id,
+                deadline,
+                Phase::Active {
                     expired: Operation::WorkingRows {
                         frame: Err(EngineError::request("test", "an unused frame")),
                         rows: 0,
@@ -617,27 +1213,48 @@ mod tests {
                     }
                     .expired(),
                     stop: Some(StopSignal::default()),
-                }),
-            };
+                    ready: None,
+                },
+            );
             let early = Instant::now();
             assert!(
                 connection
                     .settle_working_rows(&settle(epoch, id), early)
                     .is_err()
             );
-            let first_write = FirstWriteClaim::default();
-            connection.output = Output::Writing(Some(WorkingRowsScope {
-                id,
-                deadline,
-                stop: StopSignal::default(),
-                first_write: first_write.clone(),
-            }));
-            let claimed = early + Duration::from_nanos(1);
-            first_write.set(claimed).unwrap();
+            let first_write = FirstWriteClaim::new(deadline);
+            let scope = WriteScope::Request(id);
+            connection.writer = Some(scope);
+            connection.requests.get_mut(&id).unwrap().phase = Phase::Writing {
+                deadline: Some(WritingDeadline {
+                    claim: first_write.clone(),
+                    expired: WireReply::AskBatch(Vec::new()),
+                }),
+                settlement: Some(WorkingRowsScope {
+                    stop: StopSignal::default(),
+                    first_write: first_write.clone(),
+                }),
+            };
+            let command = WriteCommand::Control(
+                reply(epoch, id, WireReply::AskBatch(Vec::new())).unwrap(),
+                Some(first_write.clone()),
+            );
+            assert_eq!(
+                command
+                    .write(&mut Vec::new(), &Lifecycle::default())
+                    .unwrap(),
+                WriteStatus::Flushed
+            );
+            let claimed = first_write.first().unwrap();
+            let early = claimed - Duration::from_nanos(1);
             if ack_first {
-                assert!(connection.acknowledge(Ok(true)).unwrap());
+                assert!(
+                    connection
+                        .acknowledge(scope, Ok(WriteStatus::Flushed))
+                        .unwrap()
+                );
             }
-            assert_eq!(connection.due(), Some(deadline));
+            assert_eq!(connection.due(), Some((id, deadline)));
             assert!(
                 connection
                     .settle_working_rows(&settle(epoch, id), early)
@@ -653,30 +1270,43 @@ mod tests {
                     .settle_working_rows(&settle(epoch, next), claimed)
                     .is_err()
             );
-            assert!(connection.accept(next_request(), Instant::now()).is_err());
+            let next_received = Instant::now();
+            connection
+                .accept(next_request(), next_received, ResumeInput::detached())
+                .unwrap();
             assert!(connection.stop_working_rows(&stop(other, id)).is_err());
             assert!(connection.stop_working_rows(&stop(epoch, next)).is_err());
             assert!(connection.stop_working_rows(&stop(epoch, id)).is_ok());
             assert!(connection.stop_working_rows(&stop(epoch, id)).is_err());
 
-            connection.accept(settle(epoch, id), claimed).unwrap();
-            assert!(connection.due().is_none());
+            connection
+                .accept(settle(epoch, id), claimed, ResumeInput::detached())
+                .unwrap();
+            assert_eq!(
+                connection.due(),
+                Some((next, next_received + Duration::from_secs(5)))
+            );
+            assert_eq!(connection.requests.contains_key(&id), !ack_first);
             assert!(connection.stop_working_rows(&stop(epoch, id)).is_err());
             assert!(
                 connection
                     .settle_working_rows(&settle(epoch, id), claimed)
                     .is_err()
             );
-            connection.accept(next_request(), Instant::now()).unwrap();
             assert!(
                 connection
                     .settle_working_rows(&settle(epoch, next), claimed)
                     .is_err()
             );
             if !ack_first {
-                assert!(connection.ready().is_none());
-                assert!(connection.acknowledge(Ok(true)).unwrap());
+                assert!(connection.requests.contains_key(&id));
+                assert!(
+                    connection
+                        .acknowledge(scope, Ok(WriteStatus::Flushed))
+                        .unwrap()
+                );
             }
+            assert!(!connection.requests.contains_key(&id));
             assert_eq!(connection.ready().map(|pending| pending.id), Some(next));
         }
     }
@@ -691,13 +1321,24 @@ mod tests {
 
         let epoch = Epoch::new(1).unwrap();
         let id = RequestId::new(1).unwrap();
-        let lifecycle = &Lifecycle::default();
+        let lifecycle = &Arc::new(Lifecycle::default());
         let (events, incoming) = mpsc::sync_channel(4);
         let (jobs, tasks) = mpsc::sync_channel(1);
         let (writes, outgoing) = mpsc::sync_channel(1);
         thread::scope(move |scope| {
-            let dispatch =
-                scope.spawn(move || serve(epoch, &incoming, &jobs, lifecycle, &writes, false));
+            let dispatch = scope.spawn(move || {
+                serve(
+                    epoch,
+                    &incoming,
+                    |job| {
+                        jobs.try_send(job)
+                            .map_err(|_| WorkerError::Protocol("native test lane unavailable"))
+                    },
+                    lifecycle,
+                    &writes,
+                    false,
+                )
+            });
             let request = WireControl::new(
                 epoch,
                 Some(id),
@@ -712,33 +1353,51 @@ mod tests {
             )
             .unwrap();
             events
-                .send(Event::Received(request, Instant::now()))
+                .send(Event::Received(
+                    request,
+                    Instant::now(),
+                    ResumeInput::detached(),
+                ))
                 .unwrap();
-            tasks
+            let job = tasks
                 .recv_timeout(Duration::from_secs(2))
                 .expect("native job is admitted");
-            lifecycle.finish_native();
+            let completed_id = job.permit.request_id();
+            drop(job);
             events
-                .send(Event::Answered(Ok(operations::Outcome::Materialized(Ok(
-                    None,
-                )))))
+                .send(Event::Answered {
+                    id: completed_id,
+                    answer: Ok(operations::Outcome::Materialized(Ok(None))),
+                })
                 .unwrap();
-            let WriteCommand::Control(terminal, Some(claim)) = outgoing
+            let WriteCommand::Direct {
+                id: written_id,
+                frame: terminal,
+                first_write: Some(claim),
+            } = outgoing
                 .recv_timeout(Duration::from_secs(2))
                 .expect("the terminal is queued")
             else {
                 panic!("the terminal reply needs its first-write claim");
             };
+            let terminal = WireControl::decode(&terminal).unwrap();
+            assert_eq!(written_id, id);
             assert_eq!(terminal.request_id(), Some(id));
             assert!(matches!(
                 terminal.body(),
                 ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(None)))
             ));
-            assert!(claim.get().is_none());
+            assert!(claim.first().is_none());
 
             let early =
                 WireControl::new(epoch, Some(id), ControlBody::SettleWorkingRows {}).unwrap();
-            events.send(Event::Received(early, Instant::now())).unwrap();
+            events
+                .send(Event::Received(
+                    early,
+                    Instant::now(),
+                    ResumeInput::detached(),
+                ))
+                .unwrap();
             let _ = events.send(Event::InputEnded);
             assert!(matches!(
                 dispatch.join().unwrap(),
@@ -750,23 +1409,792 @@ mod tests {
     }
 
     #[test]
-    fn a_ready_input_is_ineligible_until_prior_stdout_acknowledgement() {
-        let epoch = Epoch::new(1).expect("an epoch");
-        let id = RequestId::new(3).expect("a request");
-        let mut connection = Connection {
-            epoch,
-            last_id: id.get(),
-            resources: Resources::new(epoch),
-            input: Some(Input::Ready(Pending {
-                id,
-                deadline: Instant::now() + Duration::from_secs(1),
-                operation: Operation::AskBatch(Vec::new()),
-            })),
-            output: Output::Writing(None),
+    fn retirement_checks_the_prior_and_terminal_receipt_scopes() {
+        use std::sync::mpsc;
+
+        use dageist_engine_contract::EngineError;
+        use dageist_engine_contract::wire::{WireEngineError, WireResult};
+
+        let epoch = Epoch::new(1).unwrap();
+        let previous = WriteScope::Request(RequestId::new(1).unwrap());
+        let expired = RequestId::new(2).unwrap();
+        let terminal = WriteScope::Request(expired);
+        let connection = WriteScope::Connection;
+        for (prior_receipt, terminal_receipt, sends_terminal, succeeds) in [
+            (terminal, terminal, false, false),
+            (previous, connection, true, false),
+            (previous, terminal, true, true),
+        ] {
+            let (events, inbound) = mpsc::sync_channel(2);
+            let (writes, outbound) = mpsc::sync_channel(1);
+            for scope in [prior_receipt, terminal_receipt] {
+                events
+                    .send(Event::Written {
+                        scope,
+                        written: Ok(WriteStatus::Flushed),
+                    })
+                    .unwrap();
+            }
+            let notice = reply(
+                epoch,
+                expired,
+                WireReply::Schema(WireResult::Engine(WireEngineError::from_model(
+                    &EngineError::deadline_exceeded("engine request"),
+                ))),
+            )
+            .unwrap();
+            let result = retire(
+                &mut EventInbox::new(&inbound),
+                &writes,
+                Some(previous),
+                None,
+                notice,
+            );
+            if succeeds {
+                result.unwrap();
+            } else {
+                assert!(matches!(
+                    result,
+                    Err(WorkerError::Protocol(
+                        "stdout acknowledgement has the wrong scope"
+                    ))
+                ));
+            }
+            if sends_terminal {
+                let command = outbound.try_recv().unwrap();
+                assert_eq!(command.scope(), terminal);
+                let WriteCommand::Control(control, None) = command else {
+                    panic!("expected the existing typed retirement control");
+                };
+                let ControlBody::Reply(WireReply::Schema(WireResult::Engine(error))) =
+                    control.into_body()
+                else {
+                    panic!("expected the original typed deadline");
+                };
+                assert!(error.into_model().is_deadline_exceeded());
+            } else {
+                assert!(outbound.try_recv().is_err());
+            }
+        }
+    }
+
+    #[test]
+    fn expiry_withholds_an_unclaimed_reply_and_preserves_its_typed_terminal() {
+        use dageist_engine_contract::EngineError;
+        use dageist_engine_contract::wire::{WireEngineError, WireResult};
+
+        let epoch = Epoch::new(1).unwrap();
+        let id = RequestId::new(1).unwrap();
+        let scope = WriteScope::Request(id);
+        let deadline = Instant::now();
+        let claim = FirstWriteClaim::new(deadline);
+        let mut connection = Connection::new(epoch, false);
+        connection.open(
+            id,
+            deadline,
+            Phase::Writing {
+                deadline: Some(WritingDeadline {
+                    claim: claim.clone(),
+                    expired: WireReply::Schema(WireResult::Engine(WireEngineError::from_model(
+                        &EngineError::deadline_exceeded("engine request"),
+                    ))),
+                }),
+                settlement: None,
+            },
+        );
+        connection.writer = Some(scope);
+        let original = WriteCommand::Control(
+            reply(epoch, id, WireReply::AskBatch(Vec::new())).unwrap(),
+            Some(claim.clone()),
+        );
+        let DeadlineAction::Retire(Some(notice)) = connection.expired(id).unwrap() else {
+            panic!("an unclaimed reply has a typed retirement terminal");
         };
+        assert_eq!(notice.request_id(), Some(id));
+        let ControlBody::Reply(WireReply::Schema(WireResult::Engine(error))) = notice.into_body()
+        else {
+            panic!("the request keeps its typed deadline");
+        };
+        assert!(error.into_model().is_deadline_exceeded());
+        let mut wire = Vec::new();
+        assert_eq!(
+            original.write(&mut wire, &Lifecycle::default()).unwrap(),
+            WriteStatus::ExpiredBeforeStart
+        );
+        assert!(wire.is_empty());
+        assert!(claim.first().is_none());
+    }
+
+    #[test]
+    fn timely_settlement_is_found_behind_other_events_without_reordering_them() {
+        use std::sync::mpsc;
+
+        let epoch = Epoch::new(1).unwrap();
+        let id = RequestId::new(1).unwrap();
+        let later = RequestId::new(2).unwrap();
+        let scope = WriteScope::Request(id);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let claim = FirstWriteClaim::new(deadline);
+        let mut connection = Connection::new(epoch, false);
+        connection.open(
+            id,
+            deadline,
+            Phase::Writing {
+                deadline: Some(WritingDeadline {
+                    claim: claim.clone(),
+                    expired: WireReply::AskBatch(Vec::new()),
+                }),
+                settlement: Some(WorkingRowsScope {
+                    stop: StopSignal::default(),
+                    first_write: claim.clone(),
+                }),
+            },
+        );
+        connection.writer = Some(scope);
+        let command = WriteCommand::Control(
+            reply(epoch, id, WireReply::AskBatch(Vec::new())).unwrap(),
+            Some(claim.clone()),
+        );
+        assert_eq!(
+            command
+                .write(&mut Vec::new(), &Lifecycle::default())
+                .unwrap(),
+            WriteStatus::Flushed
+        );
+        let received = claim.first().unwrap();
+        let (sender, events) = mpsc::sync_channel(EVENT_CAPACITY);
+        let mut inbox = EventInbox::new(&events);
+        let settled =
+            || WireControl::new(epoch, Some(id), ControlBody::SettleWorkingRows {}).unwrap();
+        let (resume, wait) = ResumeInput::pause();
+        sender
+            .send(Event::Answered {
+                id: later,
+                answer: Ok(operations::Outcome::Reply(WireReply::AskBatch(Vec::new()))),
+            })
+            .unwrap();
+        sender
+            .send(Event::Written {
+                scope,
+                written: Ok(WriteStatus::Flushed),
+            })
+            .unwrap();
+        sender
+            .send(Event::Received(settled(), received, resume))
+            .unwrap();
+
+        let Some(Event::Received(control, stamped, resume)) =
+            inbox.timely_settlement(epoch, id, deadline)
+        else {
+            panic!("the already queued timely settlement must be found")
+        };
+        assert_eq!(stamped, received);
+        connection.accept(control, stamped, resume).unwrap();
+        assert_eq!(wait.try_recv(), Ok(()));
+        assert_eq!(connection.due(), None);
+        assert!(connection.requests.contains_key(&id));
+        assert!(
+            matches!(inbox.next(None).unwrap(), Some(Event::Answered { id, .. }) if id == later)
+        );
+        let Some(Event::Written { scope, written }) = inbox.next(None).unwrap() else {
+            panic!("the original ACK stays after the unrelated completion")
+        };
+        assert!(connection.acknowledge(scope, written).unwrap());
+        assert!(!connection.requests.contains_key(&id));
+        sender
+            .send(Event::Received(
+                settled(),
+                deadline,
+                ResumeInput::detached(),
+            ))
+            .unwrap();
+        assert!(inbox.timely_settlement(epoch, id, deadline).is_none());
+        assert!(
+            matches!(inbox.next(None).unwrap(), Some(Event::Received(_, received, _)) if received == deadline)
+        );
+    }
+
+    #[test]
+    fn a_timely_settlement_keeps_the_original_deadline_for_an_incomplete_write() {
+        let epoch = Epoch::new(1).unwrap();
+        let id = RequestId::new(1).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let claim = FirstWriteClaim::new(deadline);
+        assert!(claim.try_begin());
+        let mut connection = Connection::new(epoch, false);
+        connection.open(
+            id,
+            deadline,
+            Phase::Writing {
+                deadline: Some(WritingDeadline {
+                    claim: claim.clone(),
+                    expired: WireReply::AskBatch(Vec::new()),
+                }),
+                settlement: Some(WorkingRowsScope {
+                    stop: StopSignal::default(),
+                    first_write: claim.clone(),
+                }),
+            },
+        );
+        connection.writer = Some(WriteScope::Request(id));
+        let control = WireControl::new(epoch, Some(id), ControlBody::SettleWorkingRows {}).unwrap();
+        connection
+            .accept(control, claim.first().unwrap(), ResumeInput::detached())
+            .unwrap();
+        assert!(
+            connection
+                .requests
+                .get(&id)
+                .unwrap()
+                .phase
+                .settlement()
+                .is_none()
+        );
+        assert_eq!(connection.due(), Some((id, deadline)));
+        assert!(matches!(
+            connection.expired(id).unwrap(),
+            DeadlineAction::Retire(None)
+        ));
+    }
+
+    #[test]
+    fn retirement_uses_an_in_hand_writer_error_without_waiting_for_another_receipt() {
+        use std::sync::mpsc;
+
+        let epoch = Epoch::new(1).unwrap();
+        let id = RequestId::new(1).unwrap();
+        let scope = WriteScope::Request(id);
+        let deadline = Instant::now();
+        let claim = FirstWriteClaim::new(deadline);
+        let mut connection = Connection::new(epoch, false);
+        connection.open(
+            id,
+            deadline,
+            Phase::Writing {
+                deadline: Some(WritingDeadline {
+                    claim,
+                    expired: WireReply::AskBatch(Vec::new()),
+                }),
+                settlement: None,
+            },
+        );
+        connection.writer = Some(scope);
+        let (_sender, events) = mpsc::sync_channel(EVENT_CAPACITY);
+        let (writes, commands) = mpsc::sync_channel(1);
+        let mut inbox = EventInbox::new(&events);
+        inbox.pending.push_front(Event::Written {
+            scope,
+            written: Err(WorkerError::Protocol("synthetic writer failure")),
+        });
+        assert!(matches!(
+            connection.retire_expired(id, &mut inbox, &writes, false),
+            Err(WorkerError::Protocol("synthetic writer failure"))
+        ));
+        assert!(commands.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_timely_ordinary_flush_disarms_its_deadline_but_ack_releases_credit() {
+        let epoch = Epoch::new(1).unwrap();
+        let id = RequestId::new(1).unwrap();
+        let scope = WriteScope::Request(id);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let claim = FirstWriteClaim::new(deadline);
+        let mut connection = Connection::new(epoch, false);
+        connection.open(
+            id,
+            deadline,
+            Phase::Writing {
+                deadline: Some(WritingDeadline {
+                    claim: claim.clone(),
+                    expired: WireReply::AskBatch(Vec::new()),
+                }),
+                settlement: None,
+            },
+        );
+        connection.writer = Some(scope);
+        let command = WriteCommand::Control(
+            reply(epoch, id, WireReply::AskBatch(Vec::new())).unwrap(),
+            Some(claim),
+        );
+        assert_eq!(connection.due(), Some((id, deadline)));
+        let mut wire = Vec::new();
+        assert_eq!(
+            command.write(&mut wire, &Lifecycle::default()).unwrap(),
+            WriteStatus::Flushed
+        );
+        assert!(!wire.is_empty());
+        assert_eq!(connection.due(), None);
+        assert!(matches!(
+            connection.expired(id).unwrap(),
+            DeadlineAction::Flushed
+        ));
+        assert!(connection.requests.contains_key(&id));
+        assert!(
+            connection
+                .acknowledge(scope, Ok(WriteStatus::Flushed))
+                .unwrap()
+        );
+        assert!(!connection.requests.contains_key(&id));
+    }
+
+    #[test]
+    fn nonfinal_arrow_turn_holds_credit_and_keeps_the_original_deadline() {
+        use dageist_engine_contract::wire::WireOperation;
+        use std::sync::mpsc::{self, TryRecvError};
+
+        let epoch = Epoch::new(1).unwrap();
+        let first = RequestId::new(1).unwrap();
+        let scope = WriteScope::Request(first);
+        let next = RequestId::new(u64::try_from(MAX_OUTSTANDING_REQUESTS).unwrap() + 1).unwrap();
+        let now = Instant::now();
+        let deadline = now + Duration::from_secs(5);
+        let mut connection = full_credit(epoch, deadline, None);
+        let claim = FirstWriteClaim::new(deadline);
+        assert!(claim.try_begin());
+        connection.requests.get_mut(&first).unwrap().phase = Phase::Writing {
+            deadline: Some(WritingDeadline {
+                claim,
+                expired: WireReply::AskBatch(Vec::new()),
+            }),
+            settlement: None,
+        };
+        connection.arrow = Some(ArrowOutput {
+            id: first,
+            next_is_final: false,
+            offer_direct: false,
+        });
+        let opening = || {
+            WireControl::new(
+                epoch,
+                Some(next),
+                ControlBody::Request(WireRequest {
+                    remaining_ms: 10_000,
+                    parent_document: None,
+                    operation: WireOperation::AskBatch(Vec::new()),
+                }),
+            )
+            .unwrap()
+        };
+        assert!(
+            connection
+                .acknowledge(scope, Ok(WriteStatus::Flushed))
+                .is_err()
+        );
+        assert!(
+            connection
+                .accept(opening(), now, ResumeInput::detached())
+                .is_err()
+        );
+        connection.arrow_boundary(first, true).unwrap();
+        assert!(connection.writer.is_none());
+        assert_eq!(connection.requests.len(), MAX_OUTSTANDING_REQUESTS);
+        assert_eq!(connection.due(), Some((first, deadline)));
+
+        let (writes, commands) = mpsc::sync_channel(1);
+        assert!(matches!(
+            connection.publish_ready(&writes).unwrap(),
+            Publication::Started
+        ));
+        assert!(matches!(commands.try_recv(), Ok(WriteCommand::AdvanceArrow(id)) if id == first));
+        let (resume, wait) = ResumeInput::pause();
+        connection.accept(opening(), now, resume).unwrap();
+        assert!(matches!(wait.try_recv(), Err(TryRecvError::Empty)));
+        assert!(
+            connection
+                .acknowledge(scope, Ok(WriteStatus::Flushed))
+                .unwrap()
+        );
+        assert!(connection.arrow.is_none());
+        connection.promote_parked().unwrap();
+        assert_eq!(wait.try_recv(), Ok(()));
+        assert!(connection.requests.contains_key(&next));
+    }
+
+    #[test]
+    fn typed_retirement_uses_a_matching_arrow_boundary_without_acking_its_body() {
+        use std::sync::mpsc;
+
+        use dageist_engine_contract::EngineError;
+        use dageist_engine_contract::wire::WireResult;
+        let epoch = Epoch::new(1).unwrap();
+        let arrow = RequestId::new(1).unwrap();
+        let expired = RequestId::new(2).unwrap();
+        let operation = Operation::Schema(Err(EngineError::request("test", "unused frame")));
+        let notice = reply(epoch, expired, operation.expired()).unwrap();
+        let (events, incoming) = mpsc::sync_channel(2);
+        let (writes, outgoing) = mpsc::sync_channel(1);
+        events
+            .send(Event::ArrowBoundary {
+                id: arrow,
+                next_is_final: false,
+            })
+            .unwrap();
+        events
+            .send(Event::Written {
+                scope: WriteScope::Request(expired),
+                written: Ok(WriteStatus::Flushed),
+            })
+            .unwrap();
+        retire(
+            &mut EventInbox::new(&incoming),
+            &writes,
+            Some(WriteScope::Request(arrow)),
+            Some(arrow),
+            notice,
+        )
+        .unwrap();
+        let WriteCommand::Direct {
+            id,
+            frame,
+            first_write: None,
+        } = outgoing.try_recv().unwrap()
+        else {
+            panic!("an independent retirement must use a direct control on open Arrow");
+        };
+        assert_eq!(id, expired);
+        let terminal = WireControl::decode(&frame).unwrap();
+        assert_eq!(terminal.request_id(), Some(expired));
+        let ControlBody::Reply(WireReply::Schema(WireResult::Engine(error))) = terminal.into_body()
+        else {
+            panic!("the independent terminal keeps its typed deadline");
+        };
+        assert!(error.into_model().is_deadline_exceeded());
+        assert!(outgoing.try_recv().is_err());
+    }
+
+    fn full_credit(
+        epoch: Epoch,
+        deadline: Instant,
+        settlement: Option<WorkingRowsScope>,
+    ) -> Connection {
+        let mut connection = Connection::new(epoch, false);
+        let first = RequestId::new(1).unwrap();
+        let output_deadline = settlement.as_ref().map(|scope| WritingDeadline {
+            claim: scope.first_write.clone(),
+            expired: WireReply::AskBatch(Vec::new()),
+        });
+        connection.open(
+            first,
+            deadline,
+            Phase::Writing {
+                deadline: output_deadline,
+                settlement,
+            },
+        );
+        connection.writer = Some(WriteScope::Request(first));
+        for id in 2..=u64::try_from(MAX_OUTSTANDING_REQUESTS).unwrap() {
+            connection.open(
+                RequestId::new(id).unwrap(),
+                deadline,
+                Phase::Active {
+                    expired: WireReply::AskBatch(Vec::new()),
+                    stop: None,
+                    ready: None,
+                },
+            );
+        }
+        connection
+    }
+
+    #[test]
+    fn full_credit_parks_only_after_settle_and_pins_only_after_the_exact_ack() {
+        use super::super::resources::Resource;
+        use dageist_engine_contract::wire::{HandleKind, WireOperation};
+        use dageist_engine_contract::{Frame, HandleOwner};
+        use std::sync::mpsc::TryRecvError;
+
+        let epoch = Epoch::new(1).unwrap();
+        let first = RequestId::new(1).unwrap();
+        let next = RequestId::new(u64::try_from(MAX_OUTSTANDING_REQUESTS).unwrap() + 1).unwrap();
+        let received = Instant::now();
+        let first_write = FirstWriteClaim::new(received + Duration::from_secs(10));
+        assert!(first_write.try_begin());
+        let claimed = first_write.first().unwrap();
+        let mut connection = full_credit(
+            epoch,
+            received + Duration::from_secs(10),
+            Some(WorkingRowsScope {
+                stop: StopSignal::default(),
+                first_write,
+            }),
+        );
+        let handle = connection.resources.next_handle(HandleKind::Frame).unwrap();
+        let opening = || {
+            WireControl::new(
+                epoch,
+                Some(next),
+                ControlBody::Request(WireRequest {
+                    remaining_ms: 5_000,
+                    parent_document: None,
+                    operation: WireOperation::Schema { frame: handle },
+                }),
+            )
+            .unwrap()
+        };
+        assert!(matches!(
+            connection.accept(opening(), received, ResumeInput::detached()),
+            Err(WorkerError::Protocol("too many outstanding requests"))
+        ));
+        assert!(connection.parked.is_none());
+
+        let settle =
+            WireControl::new(epoch, Some(first), ControlBody::SettleWorkingRows {}).unwrap();
+        connection
+            .accept(settle, claimed, ResumeInput::detached())
+            .unwrap();
+        let (resume, wait) = ResumeInput::pause();
+        connection.accept(opening(), received, resume).unwrap();
+        assert_eq!(connection.requests.len(), MAX_OUTSTANDING_REQUESTS);
+        assert!(!connection.requests.contains_key(&next));
+        assert_eq!(connection.last_id, next.get() - 1);
+        assert_eq!(
+            connection.due(),
+            Some((next, received + Duration::from_secs(5)))
+        );
+        connection.promote_parked().unwrap();
+        assert!(
+            connection
+                .acknowledge(WriteScope::Request(next), Ok(WriteStatus::Flushed))
+                .is_err()
+        );
+        assert!(matches!(wait.try_recv(), Err(TryRecvError::Empty)));
+
+        assert!(
+            connection
+                .acknowledge(WriteScope::Request(first), Ok(WriteStatus::Flushed))
+                .unwrap()
+        );
+        // If the dispatcher had resolved the prospective token earlier, the job would be a typed rejection.
+        let owner = HandleOwner::new();
+        connection
+            .resources
+            .publish(
+                handle,
+                Resource::Frame(Frame::with_payload(&owner, "after ACK")),
+            )
+            .unwrap();
+        connection.promote_parked().unwrap();
+        assert_eq!(wait.try_recv(), Ok(()));
+        assert_eq!(connection.requests.len(), MAX_OUTSTANDING_REQUESTS);
+        assert!(connection.parked.is_none());
+        let pending = connection.ready().unwrap();
+        assert_eq!(pending.id, next);
+        assert_eq!(pending.deadline, received + Duration::from_secs(5));
+        let Operation::Schema(Ok(frame)) = pending.operation else {
+            panic!("pin on admission")
+        };
+        assert_eq!(frame.payload::<&str>(&owner).unwrap(), &"after ACK");
+    }
+
+    #[test]
+    fn full_credit_defers_the_transfer_body_then_pins_only_on_completion() {
+        use std::sync::mpsc::{self, TryRecvError};
+
+        use dageist_engine_contract::wire::{ControlPacket, FrameKind, HandleKind, WireOperation};
+        use dageist_engine_contract::{Frame, HandleOwner};
+
+        use super::super::resources::Resource;
+
+        let epoch = Epoch::new(1).unwrap();
+        let prior = WriteScope::Request(RequestId::new(1).unwrap());
+        let next = RequestId::new(u64::try_from(MAX_OUTSTANDING_REQUESTS).unwrap() + 1).unwrap();
+        let received = Instant::now();
+        let mut connection = full_credit(epoch, received + Duration::from_secs(10), None);
+        let handle = connection.resources.next_handle(HandleKind::Frame).unwrap();
+        let column_len = FrameKind::Control.payload_limit();
+        let stream = StreamId::new(17).unwrap();
+        let request = WireControl::new(
+            epoch,
+            Some(next),
+            ControlBody::Request(WireRequest {
+                remaining_ms: 5_000,
+                parent_document: None,
+                operation: WireOperation::ReadColumn {
+                    frame: handle,
+                    column: "c".repeat(column_len),
+                },
+            }),
+        )
+        .unwrap();
+        let mut packet = ControlPacket::encode(&request, stream).unwrap();
+        drop(request);
+        let declaration = WireControl::decode(&packet.next_frame().unwrap().unwrap()).unwrap();
+        let (approve, grant) = mpsc::sync_channel(1);
+        connection.reserve(declaration, received, approve).unwrap();
+        assert!(matches!(grant.try_recv(), Err(TryRecvError::Empty)));
+        assert_eq!(connection.requests.len(), MAX_OUTSTANDING_REQUESTS);
+        assert!(!connection.requests.contains_key(&next));
+        assert_eq!(
+            connection.due(),
+            Some((next, received + Duration::from_secs(5)))
+        );
+        connection.promote_parked().unwrap();
+        assert!(
+            connection
+                .acknowledge(WriteScope::Request(next), Ok(WriteStatus::Flushed))
+                .is_err()
+        );
+        assert!(matches!(grant.try_recv(), Err(TryRecvError::Empty)));
+
+        assert!(
+            connection
+                .acknowledge(prior, Ok(WriteStatus::Flushed))
+                .unwrap()
+        );
+        connection.promote_parked().unwrap();
+        let mut transfer = grant
+            .try_recv()
+            .expect("the exact prior ACK now permits the body");
+        assert!(
+            matches!(connection.requests.get(&next).unwrap().phase, Phase::Receiving(found) if found == stream)
+        );
         assert!(connection.ready().is_none());
-        assert!(connection.acknowledge(Ok(true)).unwrap());
-        assert_eq!(connection.ready().map(|pending| pending.id), Some(id));
-        assert!(connection.input.is_none());
+        assert!(connection.resources.frame(handle).unwrap().is_err());
+        // A still-prospective frame at grant time distinguishes body approval from pinning.
+        let owner = HandleOwner::new();
+        connection
+            .resources
+            .publish(
+                handle,
+                Resource::Frame(Frame::with_payload(&owner, "after body grant")),
+            )
+            .unwrap();
+        let assembled = loop {
+            let frame = packet.next_frame().unwrap().expect("a transfer chunk");
+            if let Some(assembled) = transfer.push(&frame).unwrap() {
+                break assembled;
+            }
+        };
+        assert!(packet.next_frame().unwrap().is_none());
+        let (resume, wait) = ResumeInput::pause();
+        connection.completed(assembled, resume).unwrap();
+        assert_eq!(wait.try_recv(), Ok(()));
+        let release = WireControl::new(epoch, None, ControlBody::Release(vec![handle])).unwrap();
+        connection
+            .accept(release, received, ResumeInput::detached())
+            .unwrap();
+        let pending = connection.ready().unwrap();
+        assert_eq!(pending.id, next);
+        assert_eq!(pending.deadline, received + Duration::from_secs(5));
+        let Operation::ReadColumn {
+            frame: Ok(frame),
+            column,
+        } = pending.operation
+        else {
+            panic!("the completed operation now owns its frame pin");
+        };
+        assert_eq!(column.len(), column_len);
+        assert_eq!(frame.payload::<&str>(&owner).unwrap(), &"after body grant");
+    }
+
+    #[test]
+    fn parked_direct_expiry_is_typed_and_wakes_the_input() {
+        use dageist_engine_contract::wire::WireOperation;
+        use std::sync::mpsc::TryRecvError;
+
+        let epoch = Epoch::new(1).unwrap();
+        let next = RequestId::new(u64::try_from(MAX_OUTSTANDING_REQUESTS).unwrap() + 1).unwrap();
+        let received = Instant::now();
+        let mut connection = full_credit(epoch, received + Duration::from_secs(10), None);
+        let opening = WireControl::new(
+            epoch,
+            Some(next),
+            ControlBody::Request(WireRequest {
+                remaining_ms: 0,
+                parent_document: None,
+                operation: WireOperation::AskBatch(Vec::new()),
+            }),
+        )
+        .unwrap();
+        let (resume, wait) = ResumeInput::pause();
+        connection.accept(opening, received, resume).unwrap();
+        assert_eq!(connection.due(), Some((next, received)));
+        let DeadlineAction::Retire(Some(notice)) = connection.expired(next).unwrap() else {
+            panic!("a parked terminal notice")
+        };
+        assert_eq!(notice.request_id(), Some(next));
+        assert!(
+            matches!(notice.into_body(), ControlBody::Reply(WireReply::AskBatch(answers)) if answers.is_empty())
+        );
+        assert!(matches!(wait.try_recv(), Err(TryRecvError::Disconnected)));
+        assert_eq!(connection.requests.len(), MAX_OUTSTANDING_REQUESTS);
+    }
+
+    #[test]
+    fn the_next_record_pins_and_computes_before_the_exact_prior_write_ack() {
+        use dageist_engine_contract::wire::{HandleKind, WireOperation};
+        use dageist_engine_contract::{Frame, HandleOwner};
+
+        use super::super::resources::Resource;
+
+        let epoch = Epoch::new(1).unwrap();
+        let prior_id = RequestId::new(2).unwrap();
+        let prior = WriteScope::Request(prior_id);
+        let id = RequestId::new(3).unwrap();
+        let received = Instant::now();
+        let owner = HandleOwner::new();
+        let frame = Frame::with_payload(&owner, "pinned before prior acknowledgement");
+        let mut connection = Connection::new(epoch, false);
+        let handle = connection.resources.next_handle(HandleKind::Frame).unwrap();
+        connection
+            .resources
+            .publish(handle, Resource::Frame(frame))
+            .unwrap();
+        connection.open(
+            prior_id,
+            received,
+            Phase::Writing {
+                deadline: None,
+                settlement: None,
+            },
+        );
+        connection.writer = Some(prior);
+        let request = WireControl::new(
+            epoch,
+            Some(id),
+            ControlBody::Request(WireRequest {
+                remaining_ms: 5_000,
+                parent_document: None,
+                operation: WireOperation::Schema { frame: handle },
+            }),
+        )
+        .unwrap();
+        connection
+            .accept(request, received, ResumeInput::detached())
+            .unwrap();
+        let release = WireControl::new(epoch, None, ControlBody::Release(vec![handle])).unwrap();
+        connection
+            .accept(release, received, ResumeInput::detached())
+            .unwrap();
+        assert!(connection.resources.frame(handle).unwrap().is_err());
+        assert_eq!(connection.requests.len(), 2);
+        assert_eq!(
+            connection.due(),
+            Some((id, received + Duration::from_secs(5)))
+        );
+        let pending = connection.ready().unwrap();
+        assert_eq!(pending.id, id);
+        let Operation::Schema(Ok(frame)) = pending.operation else {
+            panic!("the next record kept its admitted frame pin");
+        };
+        assert_eq!(
+            frame.payload::<&str>(&owner).unwrap(),
+            &"pinned before prior acknowledgement"
+        );
+
+        assert!(matches!(
+            connection.acknowledge(WriteScope::Request(id), Ok(WriteStatus::Flushed)),
+            Err(WorkerError::Protocol(
+                "stdout acknowledgement has the wrong scope"
+            ))
+        ));
+        assert!(connection.requests.contains_key(&prior_id));
+        assert!(
+            connection
+                .acknowledge(prior, Ok(WriteStatus::Flushed))
+                .unwrap()
+        );
+        assert!(connection.requests.is_empty());
     }
 }
