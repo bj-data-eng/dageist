@@ -17,6 +17,9 @@ use tauri::{WebviewWindow, WebviewWindowBuilder};
 
 use super::{Workspace, graph_view};
 
+#[cfg(unix)]
+mod recovery;
+
 /// Set to rewrite the snapshot instead of checking it.
 const REFRESH: &str = "DAGEIST_REFRESH_GRAPH";
 

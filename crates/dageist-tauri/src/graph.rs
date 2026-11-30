@@ -16,8 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use dageist::{Problem, Session, Workings};
-use dageist_engine_contract::Engine;
-use dageist_engine_contract::EngineError;
+use dageist_engine_contract::{Engine, EngineContext, EngineError, RequestContext};
 use dageist_graph::{
     Body, Edit, File, Fit, Format, Frame, InputKind, InputName, Kind, Name, NodeId, Parameter,
     ParameterName, Place, Reference, Size, Slot,
@@ -27,7 +26,7 @@ use tauri::State;
 
 use crate::document::preparations::Preparations;
 use crate::report::FieldView;
-use crate::sample_table::{ErrorKind, ErrorView};
+use crate::sample_table::{ErrorKind, ErrorView, worker_failure};
 
 /// Where the host saves the session's edits.
 #[derive(Debug)]
@@ -777,7 +776,16 @@ fn graph_view_of(session: &Session, workings: &Workings) -> GraphView {
 /// The graph the host holds, worked out, as the canvas draws it.
 pub fn graph_view(workspace: &Workspace) -> Result<GraphView, ErrorView> {
     let session = workspace.snapshot();
-    let workings = session.work_out(workspace.engine())?;
+    let request = RequestContext::local();
+    let context = EngineContext::new(workspace.engine(), &request);
+    let workings = match session.work_out_with(context) {
+        Err(error)
+            if worker_failure(&error).is_some_and(|failure| failure.retired_epoch().is_some()) =>
+        {
+            session.work_out_with(context)?
+        }
+        outcome => outcome?,
+    };
     Ok(graph_view_of(&session, &workings))
 }
 

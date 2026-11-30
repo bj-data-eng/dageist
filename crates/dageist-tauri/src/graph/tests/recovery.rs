@@ -1,0 +1,433 @@
+use std::error::Error;
+use std::fs;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use dageist_engine_client::{EngineClient, WorkerFailure, WorkerLaunch};
+use dageist_engine_contract::polars::{
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
+    PatternError, QueryError, RangeCount, RangeError, RangeRequest,
+};
+use dageist_engine_contract::wire::{
+    BuildIdentity, Capability, ControlBody, FRAME_HEADER_LEN, FrameHeader, PROTOCOL_VERSION,
+    Welcome, WireControl, WireOperation, WireQuery,
+};
+use dageist_engine_contract::{
+    Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
+    DocumentMode, Dtype, Engine, EngineError, FileFormat, Frame, InputDescription, InputError,
+    Inputs, LiteralValue, OperationResult, ParquetTable, Preview, RequestContext, SampleSpec,
+    Scalar, Schema, StepId, Table, TableMetadata, TableRef, TimeZonePolicy, WorkingRows,
+};
+use dageist_graph::{Edit, File, Format, Kind, NodeId};
+use dageist_polars::InProcessEngine;
+use serde_json::json;
+
+use super::{Session, Workspace, folder, git, graph_view};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Operation {
+    Scan(usize),
+    Plan(usize),
+}
+
+struct WalkState {
+    generation: usize,
+    interruption: Option<EngineError>,
+    operations: Vec<Operation>,
+    scans: Vec<(u64, Option<Instant>)>,
+}
+
+/// Distinct native handle owners read and plan the same saved graph. Only the retirement is
+/// injected. Reusing an earlier frame in a later attempt cannot succeed.
+struct RecoveringEngine {
+    native: [InProcessEngine; 2],
+    state: Mutex<WalkState>,
+}
+
+impl RecoveringEngine {
+    fn new(interruption: EngineError) -> Self {
+        Self {
+            native: [InProcessEngine::new(), InProcessEngine::new()],
+            state: Mutex::new(WalkState {
+                generation: 0,
+                interruption: Some(interruption),
+                operations: Vec::new(),
+                scans: Vec::new(),
+            }),
+        }
+    }
+
+    fn generation(&self) -> usize {
+        self.state.lock().unwrap().generation
+    }
+
+    fn frame_owner(&self, source: &Frame) -> &InProcessEngine {
+        let native = &self.native[self.generation()];
+        native
+            .frame_native(source)
+            .expect("the frame came from the current generation");
+        native
+    }
+}
+
+macro_rules! unused_operations {
+    ($(fn $name:ident($($argument:ident: $ty:ty),*) -> $result:ty;)*) => {
+        $(fn $name(&self, $($argument: $ty),*) -> $result {
+            panic!(concat!("unexpected graph retry operation: ", stringify!($name)));
+        })*
+    };
+}
+
+impl LocalPolarsQuestions for RecoveringEngine {
+    unused_operations! {
+        fn literal_dtype(_request: &RequestContext, _value: &LiteralValue)
+            -> Result<Option<Dtype>, QueryError<LiteralError>>;
+        fn typed_literal(_request: &RequestContext, _value: &LiteralValue, _dtype: &DocumentDtype)
+            -> Result<Scalar, QueryError<LiteralError>>;
+        fn read_date(_request: &RequestContext, _text: &str) -> Result<String, QueryError<DateReadError>>;
+        fn check_pattern(_request: &RequestContext, _text: &str) -> Result<(), QueryError<PatternError>>;
+        fn pattern_groups(_request: &RequestContext, _text: &str) -> Result<Vec<String>, QueryError<PatternError>>;
+        fn check_duration(_request: &RequestContext, _text: &str, _using: DurationUse, _on: &MomentDtype)
+            -> Result<(), QueryError<DurationError>>;
+        fn range_count(_request: &RequestContext, _range: &RangeRequest)
+            -> Result<RangeCount, QueryError<RangeError>>;
+    }
+}
+
+impl Engine for RecoveringEngine {
+    fn scan(
+        &self,
+        request: &RequestContext,
+        path: &Path,
+        format: FileFormat,
+    ) -> OperationResult<Frame> {
+        let generation = self.generation();
+        let frame = self.native[generation].scan(request, path, format)?;
+        let mut state = self.state.lock().unwrap();
+        state.operations.push(Operation::Scan(generation));
+        state.scans.push((request.id(), request.deadline()));
+        Ok(frame)
+    }
+
+    fn schema(&self, request: &RequestContext, frame: &Frame) -> OperationResult<Schema> {
+        self.frame_owner(frame).schema(request, frame)
+    }
+
+    fn columns(
+        &self,
+        request: &RequestContext,
+        frame: &Frame,
+    ) -> OperationResult<Vec<ColumnDescription>> {
+        self.frame_owner(frame).columns(request, frame)
+    }
+
+    fn execute_document<'doc>(
+        &self,
+        request: &RequestContext,
+        inputs: &Inputs,
+        mode: DocumentMode<'_>,
+        steps: &[StepId],
+        gate: &mut dyn DocumentGate<'doc>,
+    ) -> OperationResult<Option<DocumentExecution>> {
+        let DocumentMode::Plan { source, .. } = &mode else {
+            panic!("the graph retry fixture supplies plans");
+        };
+        let native = self.frame_owner(source);
+        {
+            let mut state = self.state.lock().unwrap();
+            let generation = state.generation;
+            state.operations.push(Operation::Plan(generation));
+            if let Some(interruption) = state.interruption.take() {
+                state.generation += 1;
+                return Err(QueryError::Engine(interruption));
+            }
+        }
+        native.execute_document(request, inputs, mode, steps, gate)
+    }
+
+    unused_operations! {
+        fn working_rows(_request: &RequestContext, _frame: &Frame, _limit: usize, _stop: &dyn Fn() -> bool)
+            -> OperationResult<Option<WorkingRows>>;
+        fn render_preview(_request: &RequestContext, _rows: &WorkingRows) -> OperationResult<Preview>;
+        fn read_column(_request: &RequestContext, _frame: &Frame, _column: &str)
+            -> Result<ConnectedColumn, QueryError<InputError>>;
+        fn read_parameter(_request: &RequestContext, _dtype: &str, _text: &str)
+            -> Result<Scalar, QueryError<InputError>>;
+        fn describe_inputs(_request: &RequestContext, _inputs: &Inputs)
+            -> Result<Vec<InputDescription>, QueryError<InputError>>;
+        fn generate_sample(_request: &RequestContext, _directory: &Path, _spec: SampleSpec)
+            -> OperationResult<Vec<PathBuf>>;
+        fn load_keys(_request: &RequestContext, _directory: &Path, _key: &str, _keys: u32)
+            -> OperationResult<Table>;
+        fn open_parquet(_request: &RequestContext, _directory: &Path)
+            -> OperationResult<ParquetTable>;
+        fn table_metadata(_request: &RequestContext, _table: TableRef<'_>)
+            -> OperationResult<TableMetadata>;
+        fn block(_request: &RequestContext, _table: TableRef<'_>, _offset: usize,
+            _length: usize, _columns: &[String]) -> OperationResult<Block>;
+    }
+}
+
+const PEER_FLAG: &str = "DAGEIST_TEST_GRAPH_RETIREMENT_PEER";
+const PEER_TEST: &str = "graph::tests::recovery::a_peer_that_exits_after_admitting_a_question";
+const PEER_QUESTION: &str = "2024-03-29";
+
+fn read_control(input: &mut impl Read) -> WireControl {
+    let mut bytes = [0; FRAME_HEADER_LEN];
+    input.read_exact(&mut bytes).expect("a client frame header");
+    let header = FrameHeader::decode(bytes).expect("a valid header");
+    let mut payload = vec![0; header.payload_len()];
+    input
+        .read_exact(&mut payload)
+        .expect("a client frame payload");
+    WireControl::decode(&header.finish(payload).unwrap()).expect("a valid client control")
+}
+
+#[test]
+#[ignore = "runs only as the owned retirement peer"]
+fn a_peer_that_exits_after_admitting_a_question() {
+    if std::env::var_os(PEER_FLAG).is_none() {
+        return;
+    }
+    let mut input = std::io::stdin().lock();
+    let opening = read_control(&mut input);
+    let epoch = opening.epoch();
+    let ControlBody::Hello(hello) = opening.into_body() else {
+        panic!("the worker first receives Hello");
+    };
+    assert_eq!(hello.version, PROTOCOL_VERSION);
+    let welcome = WireControl::new(
+        epoch,
+        None,
+        ControlBody::Welcome(Welcome {
+            version: PROTOCOL_VERSION,
+            compatibility: hello.compatibility,
+            time_zone_policy: hello.time_zone_policy,
+            capabilities: vec![Capability::Questions],
+            build: BuildIdentity::from_bytes([1; 32]),
+        }),
+    )
+    .unwrap()
+    .encode()
+    .unwrap();
+    // Descriptor 3 is the supervisor's stdout pipe. The test harness prints on stderr.
+    let mut output = fs::OpenOptions::new()
+        .write(true)
+        .open("/dev/fd/3")
+        .unwrap();
+    output.write_all(&welcome.header().encode()).unwrap();
+    output.write_all(welcome.payload()).unwrap();
+    output.flush().unwrap();
+
+    let operation = read_control(&mut input);
+    assert_eq!(operation.epoch(), epoch);
+    assert!(operation.request_id().is_some());
+    let ControlBody::Request(request) = operation.into_body() else {
+        panic!("the ready worker receives a request");
+    };
+    let WireOperation::AskBatch(queries) = request.operation else {
+        panic!("the caller asks one question");
+    };
+    assert!(matches!(queries.as_slice(), [WireQuery::ReadDate { text }] if text == PEER_QUESTION));
+    // Exit normally without replying to the admitted operation.
+}
+
+fn retirement(root: &Path) -> EngineError {
+    let script = format!("{PEER_FLAG}=1 exec \"$@\" 3>&1 1>&2");
+    let client = EngineClient::new(WorkerLaunch {
+        executable: PathBuf::from("/bin/sh"),
+        arguments: vec![
+            "-c".into(),
+            script.into(),
+            "retirement-peer".into(),
+            std::env::current_exe().unwrap().into_os_string(),
+            PEER_TEST.into(),
+            "--exact".into(),
+            "--ignored".into(),
+            "--nocapture".into(),
+        ],
+        spill_root: root.join("spill"),
+        compatibility: dageist_catalog::compatibility_digest(),
+        time_zone_policy: TimeZonePolicy::Validate,
+    })
+    .expect("a supervisor for the owned peer");
+    let ready = client
+        .readiness(&RequestContext::new(Some(
+            Instant::now() + Duration::from_secs(10),
+        )))
+        .expect("the owned peer answers Hello");
+    let answer = client.read_date(
+        &RequestContext::new(Some(Instant::now() + Duration::from_secs(10))),
+        PEER_QUESTION,
+    );
+    client.shutdown().expect("the owned peer is reaped");
+    let Err(QueryError::Engine(error)) = answer else {
+        panic!("the owned peer exits with an admitted question");
+    };
+    let failure = error
+        .source()
+        .and_then(|source| {
+            source
+                .downcast_ref::<WorkerFailure>()
+                .or_else(|| source.downcast_ref::<Arc<WorkerFailure>>().map(Arc::as_ref))
+        })
+        .expect("the exact typed worker failure");
+    assert_eq!(failure.retired_epoch(), Some(ready.epoch));
+    assert!(matches!(
+        failure.underlying(),
+        WorkerFailure::Exited { status, .. } if status.is_none_or(|status| status.success())
+    ));
+    error
+}
+
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new() -> Self {
+        let root = folder();
+        fs::create_dir(&root).expect("the test owns a fresh folder");
+        Self(root)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn graph_edit(session: &mut Session, edit: Edit) -> Option<NodeId> {
+    session
+        .edit_graph(session.graph_revision(), &edit)
+        .expect("the current graph revision")
+        .expect("the fixture edit is valid")
+}
+
+fn fixture_graph(root: &Path) -> (Session, [NodeId; 3]) {
+    let mut session = Session::new(1);
+    let mut add = |kind, follows| {
+        graph_edit(
+            &mut session,
+            Edit::Add {
+                id: NodeId::mint(),
+                kind,
+                follows,
+                name: None,
+            },
+        )
+        .expect("added node")
+    };
+    let source = add(Kind::Source, None);
+    let upstream = add(Kind::Transform, Some(source.clone()));
+    let downstream = add(Kind::Transform, Some(upstream.clone()));
+    let path = root.join("source.csv");
+    fs::write(&path, "value\n1\n2\n3\n").expect("test-owned CSV");
+    graph_edit(
+        &mut session,
+        Edit::SetFile {
+            node: source.clone(),
+            file: Some(File {
+                path: path.to_str().unwrap().to_owned(),
+                format: Format::Csv,
+            }),
+        },
+    );
+    for node in [&upstream, &downstream] {
+        let revision = session.document(node).expect("a transform").1;
+        let document = super::Document::read(
+            &json!({
+                "version": 1,
+                "steps": [{
+                    "id": "step",
+                    "call": { "entry": "LazyFrame.reverse", "arguments": {} },
+                }],
+            })
+            .to_string(),
+        )
+        .expect("one well-formed step");
+        session
+            .edit_document(node, revision, |_| {
+                Ok::<_, std::convert::Infallible>(document)
+            })
+            .expect("the current document revision")
+            .expect("the valid document edit");
+    }
+    (session, [source, upstream, downstream])
+}
+
+fn saved_files(root: &Path) -> Vec<(String, Vec<u8>)> {
+    git(root, &["ls-files", "-z"])
+        .split_terminator('\0')
+        .map(|path| (path.to_owned(), fs::read(root.join(path)).unwrap()))
+        .collect()
+}
+
+#[test]
+fn an_interrupted_graph_walk_retries_from_its_saved_source() {
+    let scratch = Scratch::new();
+    let engine = Arc::new(RecoveringEngine::new(retirement(&scratch.0)));
+    let (session, nodes) = fixture_graph(&scratch.0);
+    let store = scratch.0.join("workspace");
+    let saved = session.saved();
+    let kept = dageist::workspace::Workspace::create(
+        &store,
+        &saved,
+        dageist::unsigned_author(),
+        dageist::workspace::Options::default(),
+    )
+    .expect("the test workspace is saved");
+    let head = git(&store, &["rev-parse", "HEAD"]);
+    let files = saved_files(&store);
+    assert!(!files.is_empty());
+    let workspace = Workspace::kept(session.clone(), kept, engine.clone());
+
+    let result = graph_view(&workspace);
+    let after = workspace.snapshot();
+    assert_eq!(after.saved(), saved);
+    assert_eq!(after.graph_revision(), session.graph_revision());
+    assert_eq!(after.layout_revision(), session.layout_revision());
+    for node in &nodes[1..] {
+        assert_eq!(after.document(node), session.document(node));
+    }
+    assert_eq!(git(&store, &["rev-parse", "HEAD"]), head);
+    assert_eq!(git(&store, &["status", "--porcelain"]), "");
+    assert_eq!(saved_files(&store), files);
+
+    let graph =
+        serde_json::to_value(result.expect("the retired graph walk restarts from its source"))
+            .expect("the graph view");
+    assert_eq!(graph["revision"], session.graph_revision());
+    assert_eq!(graph["layoutRevision"], session.layout_revision());
+    let viewed = graph["nodes"].as_array().expect("the graph's nodes");
+    assert_eq!(viewed.len(), nodes.len());
+    for (view, expected) in viewed.iter().zip(nodes) {
+        assert_eq!(view["id"], expected.as_str());
+        assert_eq!(view["problems"], json!([]));
+        assert_eq!(
+            view["columns"],
+            json!([{ "name": "value", "dtype": "Int64" }])
+        );
+    }
+    let state = engine.state.lock().unwrap();
+    assert_eq!(
+        state.operations,
+        [
+            Operation::Scan(0),
+            Operation::Plan(0),
+            Operation::Scan(1),
+            Operation::Plan(1),
+            Operation::Plan(1),
+        ]
+    );
+    let [first, retry] = state.scans.as_slice() else {
+        panic!("there is one source scan per walk attempt");
+    };
+    assert_eq!(
+        first, retry,
+        "the retry retains the graph request and deadline"
+    );
+    drop(state);
+    workspace.close().expect("the recovered workspace closes");
+}

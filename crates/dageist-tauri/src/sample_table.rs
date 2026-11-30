@@ -242,12 +242,15 @@ impl From<RunError> for ErrorView {
     }
 }
 
+pub(crate) fn worker_failure(error: &EngineError) -> Option<&WorkerFailure> {
+    let source = error.source()?;
+    source
+        .downcast_ref::<WorkerFailure>()
+        .or_else(|| source.downcast_ref::<Arc<WorkerFailure>>().map(Arc::as_ref))
+}
+
 fn engine_error_kind(error: &EngineError) -> ErrorKind {
-    let failure = error.source().and_then(|source| {
-        source
-            .downcast_ref::<WorkerFailure>()
-            .or_else(|| source.downcast_ref::<Arc<WorkerFailure>>().map(Arc::as_ref))
-    });
+    let failure = worker_failure(error);
     if failure.is_some_and(|failure| failure.retired_epoch().is_some()) {
         return ErrorKind::EngineStopped;
     }
