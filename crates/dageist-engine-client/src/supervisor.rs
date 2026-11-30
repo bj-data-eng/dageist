@@ -37,6 +37,7 @@ use crate::request::{
 use crate::{WorkerLaunch, WorkerReadiness};
 
 const STARTUP_BUDGET: Duration = Duration::from_secs(5);
+const WORKER_IDLE_BUDGET: Duration = Duration::from_secs(60);
 const TERMINAL_REPLY_GRACE: Duration = Duration::from_millis(50);
 static NEXT_EPOCH: AtomicU64 = AtomicU64::new(1);
 
@@ -52,6 +53,24 @@ struct Session {
     grace: Option<TerminalGrace>,
     activity: Arc<Notify>,
     document_cancellation_poll: Option<Instant>,
+    idle_cutoff: IdleCutoff,
+}
+
+#[derive(Default)]
+struct IdleCutoff(Option<Instant>);
+
+impl IdleCutoff {
+    fn observe(&mut self, now: Instant, eligible: bool) -> Option<Instant> {
+        if !eligible {
+            self.0 = None;
+            return None;
+        }
+        Some(*self.0.get_or_insert(now + WORKER_IDLE_BUDGET))
+    }
+
+    fn reached(&self, now: Instant) -> bool {
+        self.0.is_some_and(|cutoff| now >= cutoff)
+    }
 }
 
 struct CallOwner {
@@ -306,6 +325,15 @@ pub(crate) async fn run(
         let command = match event {
             Event::Shutdown | Event::Command(None) => break,
             Event::Changed => continue,
+            Event::Idle => {
+                let current = session.as_ref().expect("an active worker may become idle");
+                if current.idle_cutoff.reached(Instant::now()) && current.can_idle(&inbox, &frames)
+                {
+                    close(&mut session, &frames, true).await?;
+                    replacing = false;
+                }
+                continue;
+            }
             Event::Read(result) => {
                 retirement = session
                     .as_mut()
@@ -325,7 +353,12 @@ pub(crate) async fn run(
                 retirement = current.queue_release(&frames);
                 continue;
             }
-            Event::Command(Some(command)) => command,
+            Event::Command(Some(command)) => {
+                if let Some(current) = &mut session {
+                    current.idle_cutoff = IdleCutoff::default();
+                }
+                command
+            }
         };
 
         if let Some(failure) = command.state.latch_failure() {
@@ -606,6 +639,7 @@ impl Session {
                 grace: None,
                 activity: Arc::new(Notify::new()),
                 document_cancellation_poll: None,
+                idle_cutoff: IdleCutoff::default(),
             }),
             Err(failure) => {
                 let graceful = matches!(&failure, Failure::Backend(cause) if matches!(cause.as_ref(), WorkerFailure::Shutdown));
@@ -1196,6 +1230,17 @@ impl Session {
             .min()
     }
 
+    fn can_write(&self) -> bool {
+        self.write.is_none() && self.grace.is_none() && !self.pipes.stdout_closed()
+    }
+
+    fn can_idle(&self, inbox: &mpsc::Receiver<Command>, frames: &FrameLeases) -> bool {
+        self.calls.is_empty()
+            && self.can_write()
+            && inbox.is_empty()
+            && frames.is_quiescent(self.ready.epoch)
+    }
+
     async fn next_event(
         &mut self,
         inbox: &mut mpsc::Receiver<Command>,
@@ -1207,7 +1252,9 @@ impl Session {
             .into_iter()
             .chain(self.document_cancellation_poll)
             .min();
-        let can_write = self.write.is_none() && self.grace.is_none() && !self.pipes.stdout_closed();
+        let can_idle = self.can_idle(inbox, frames);
+        let idle_at = self.idle_cutoff.observe(Instant::now(), can_idle);
+        let can_write = self.can_write();
         let can_admit = can_write && self.calls.len() < CALL_CAPACITY;
         let admission = async {
             tokio::select! {
@@ -1221,6 +1268,7 @@ impl Session {
             stop,
             &self.activity,
             deadline,
+            idle_at,
             transport_event(&mut self.pipes, self.write.as_mut()),
             admission,
         )
@@ -1639,6 +1687,7 @@ struct PendingWrite {
 enum Event {
     Shutdown,
     Changed,
+    Idle,
     Read(Result<Incoming, WorkerFailure>),
     Written(Receipt),
     Release,
@@ -1649,6 +1698,7 @@ async fn next_actor_event(
     stop: &mut watch::Receiver<bool>,
     activity: &Notify,
     deadline: Option<Instant>,
+    idle_at: Option<Instant>,
     transport: impl Future<Output = Event>,
     admission: impl Future<Output = Event>,
 ) -> Event {
@@ -1659,6 +1709,7 @@ async fn next_actor_event(
         () = wait_until(deadline) => Event::Changed,
         event = transport => event,
         event = admission => event,
+        () = wait_until(idle_at) => Event::Idle,
     }
 }
 
@@ -2134,11 +2185,92 @@ mod tests {
         assert_eq!(capacity.available_permits(), CALL_CAPACITY);
     }
 
+    #[test]
+    fn idle_cutoff_requires_a_continuous_minute() {
+        let start = Instant::now();
+        let mut idle = IdleCutoff::default();
+        let first = start + Duration::from_secs(60);
+        assert_eq!(idle.observe(start, true), Some(first));
+        assert!(!idle.reached(first - Duration::from_millis(1)));
+        assert!(idle.reached(first));
+
+        assert_eq!(idle.observe(first, false), None);
+        assert!(!idle.reached(first));
+        let later = first + Duration::from_secs(1);
+        let cutoff = later + Duration::from_secs(60);
+        assert_eq!(idle.observe(later, true), Some(cutoff));
+        assert_eq!(
+            idle.observe(first + Duration::from_secs(10), true),
+            Some(cutoff)
+        );
+        assert!(!idle.reached(cutoff - Duration::from_millis(1)));
+        assert!(idle.reached(cutoff));
+    }
+
+    #[tokio::test]
+    async fn expired_idle_cutoff_waits_for_admission_and_observed_transport() {
+        let (_stop, mut receiver) = watch::channel(false);
+        let activity = Notify::new();
+        let expired = Some(Instant::now() - Duration::from_secs(1));
+        let capacity = Arc::new(tokio::sync::Semaphore::new(1));
+        let (reply, _result) = std::sync::mpsc::sync_channel(1);
+        let command = Command {
+            demand: Demand::Ready,
+            state: Arc::new(CallState::new(std::time::Instant::now() + DEFAULT_BUDGET)),
+            reply,
+            _permit: capacity.try_acquire_owned().unwrap(),
+        };
+        let event = next_actor_event(
+            &mut receiver,
+            &activity,
+            None,
+            expired,
+            pending(),
+            ready(Event::Command(Some(command))),
+        )
+        .await;
+        assert!(matches!(event, Event::Command(Some(_))));
+
+        let event = next_actor_event(
+            &mut receiver,
+            &activity,
+            None,
+            expired,
+            ready(Event::Read(Err(WorkerFailure::Exited {
+                status: None,
+                stderr: Vec::new(),
+            }))),
+            pending(),
+        )
+        .await;
+        assert!(matches!(
+            event,
+            Event::Read(Err(WorkerFailure::Exited { .. }))
+        ));
+
+        let event = tokio::time::timeout(
+            Duration::from_secs(2),
+            next_actor_event(
+                &mut receiver,
+                &activity,
+                None,
+                expired,
+                pending(),
+                pending(),
+            ),
+        )
+        .await;
+        assert!(
+            matches!(event, Ok(Event::Idle)),
+            "an elapsed idle cutoff must be selected once transport and the inbox are quiet"
+        );
+    }
+
     #[tokio::test]
     async fn stalled_release_observes_supervisor_shutdown() {
         let (stop, mut receiver) = watch::channel(false);
         let activity = Notify::new();
-        let release = next_actor_event(&mut receiver, &activity, None, pending(), pending());
+        let release = next_actor_event(&mut receiver, &activity, None, None, pending(), pending());
         let shutdown = async { stop.send_replace(true) };
         let (result, _) = tokio::join!(release, shutdown);
         assert!(matches!(result, Event::Shutdown));
@@ -2156,6 +2288,7 @@ mod tests {
             &mut receiver,
             &activity,
             Some(Instant::now() + DEFAULT_BUDGET),
+            None,
             ready(eof),
             pending(),
         )
@@ -2169,6 +2302,7 @@ mod tests {
             &mut receiver,
             &activity,
             Some(Instant::now()),
+            None,
             pending(),
             pending(),
         )

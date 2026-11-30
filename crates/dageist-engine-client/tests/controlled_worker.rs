@@ -167,6 +167,8 @@ fn main() {
             mixed_arrow_waits_for_a_later_public_frame_grant()
         }
         Some(flag) if flag == "--reply-correlation" => corrupt_output_retires_generation(),
+        Some(flag) if flag == "--healthy-eof" => healthy_requests(),
+        Some(flag) if flag == "--healthy-idle" => healthy_idle_reaps_and_reopens(),
         Some(flag) if flag == "--retired-epoch" => retired_epoch_preserves_the_truncated_reply(),
         Some(flag) if flag == "--stale-frame" => stale_frame_use_and_drop_never_restart_worker(),
         Some(flag) if flag == "--stale-working-rows" => stale_working_rows_never_restart_worker(),
@@ -376,7 +378,39 @@ fn healthy_requests() {
     client.shutdown().unwrap();
     let launches = fixture.launches();
     assert_eq!(launches[0].epoch, initial.epoch);
+    assert!(epoch_marker(&fixture.0, "stdin-eof", initial.epoch).is_file());
     assert_exited(&fixture, &launches[0]);
+}
+
+fn healthy_idle_reaps_and_reopens() {
+    let fixture = Fixture::new();
+    let client = fixture.client("healthy", TimeZonePolicy::Validate);
+    let first = ready(&client);
+    let request_started = Instant::now();
+    assert_eq!(read_date(&client, "before idle"), "1:before idle");
+
+    let idle_budget = Duration::from_secs(60);
+    wait_for_path_until(
+        &epoch_marker(&fixture.0, "stdin-eof", first.epoch),
+        request_started + idle_budget + MARKER_BUDGET,
+    );
+    assert!(request_started.elapsed() >= idle_budget);
+    wait_for_worker_exit(&fixture, first.epoch);
+    assert_eq!(fixture.launches().len(), 1, "an idle close stays stopped");
+
+    assert_eq!(read_date(&client, "after idle"), "1:after idle");
+    let next = ready(&client);
+    assert!(next.epoch.get() > first.epoch.get());
+    assert_eq!(read_date(&client, "same new worker"), "2:same new worker");
+    let launches = fixture.launches();
+    assert_eq!(launches.len(), 2);
+    assert_eq!(launches[0].epoch, first.epoch);
+    assert_eq!(launches[1].epoch, next.epoch);
+    assert_exited(&fixture, &launches[0]);
+
+    client.shutdown().unwrap();
+    assert!(epoch_marker(&fixture.0, "stdin-eof", next.epoch).is_file());
+    assert_exited(&fixture, &launches[1]);
 }
 
 fn inherited_environment_controls() {
@@ -3766,7 +3800,10 @@ fn epoch_marker(root: &Path, marker: &str, epoch: Epoch) -> PathBuf {
 }
 
 fn wait_for_path(path: &Path) {
-    let deadline = Instant::now() + MARKER_BUDGET;
+    wait_for_path_until(path, Instant::now() + MARKER_BUDGET);
+}
+
+fn wait_for_path_until(path: &Path, deadline: Instant) {
     while !path.exists() {
         assert!(
             Instant::now() < deadline,
@@ -4129,6 +4166,9 @@ fn worker(scenario: &str, root: &Path) {
             }
         }
         send_control(&mut output, epoch, Some(id), reply);
+    }
+    if scenario == "healthy" {
+        fs::write(epoch_marker(root, "stdin-eof", epoch), []).unwrap();
     }
 }
 

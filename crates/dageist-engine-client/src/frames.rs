@@ -33,6 +33,7 @@ pub(crate) struct FrameLeases {
 struct EpochLeases {
     epoch: Epoch,
     pending: VecDeque<WireHandle>,
+    live: u64,
     retired_by_failure: Arc<AtomicBool>,
 }
 
@@ -57,6 +58,7 @@ impl FrameLeases {
         let previous = current.replace(EpochLeases {
             epoch,
             pending: VecDeque::new(),
+            live: 0,
             retired_by_failure: Arc::new(AtomicBool::new(false)),
         });
         drop(current);
@@ -87,6 +89,12 @@ impl FrameLeases {
         self.current()
             .as_ref()
             .is_some_and(|active| active.epoch == epoch)
+    }
+
+    pub(crate) fn is_quiescent(&self, epoch: Epoch) -> bool {
+        self.current().as_ref().is_some_and(|active| {
+            active.epoch == epoch && active.live == 0 && active.pending.is_empty()
+        })
     }
 
     pub(crate) async fn wait_for_releases(&self) {
@@ -120,6 +128,7 @@ impl FrameLeases {
         else {
             return;
         };
+        active.live -= 1;
         let was_empty = active.pending.is_empty();
         active.pending.push_back(handle);
         drop(current);
@@ -224,10 +233,12 @@ impl FrameLeases {
         if handle.token().get() <= *last_token {
             return Err(WorkerFailure::Unexpected(expected_token));
         }
-        let current = self.current();
-        let Some(active) = current.as_ref().filter(|active| active.epoch == epoch) else {
+        let mut current = self.current();
+        let Some(active) = current.as_mut().filter(|active| active.epoch == epoch) else {
             return Err(WorkerFailure::GenerationRetired);
         };
+        // The strictly increasing nonzero tokens bound the number of issued live resources.
+        active.live += 1;
         *last_token = handle.token().get();
         Ok(ResourceLease {
             handle,
@@ -704,6 +715,50 @@ mod tests {
         drop(undelivered.0);
         assert_eq!(leases.take_releases(FIRST), [token]);
         assert!(leases.take_releases(FIRST).is_empty());
+    }
+
+    #[test]
+    fn quiescence_requires_final_pin_and_pending_release_to_clear() {
+        let leases = Arc::new(FrameLeases::new());
+        leases.publish(FIRST);
+        assert!(leases.is_quiescent(FIRST));
+        let mut last_token = 0;
+        let live = mint(&leases, FIRST, &mut last_token, 1);
+        let handle = leases.wire_handle(&live).unwrap();
+        let pin = InputPin::Frame {
+            _lease: live.clone(),
+        };
+        drop(live);
+        assert!(
+            !leases.is_quiescent(FIRST),
+            "a dependency pin keeps the worker live"
+        );
+        drop(pin);
+        assert!(
+            !leases.is_quiescent(FIRST),
+            "the final drop leaves a pending release"
+        );
+        assert_eq!(leases.take_releases(FIRST), vec![handle]);
+        assert!(leases.is_quiescent(FIRST));
+    }
+
+    #[test]
+    fn old_epoch_drop_cannot_clear_a_live_replacement() {
+        let leases = Arc::new(FrameLeases::new());
+        leases.publish(FIRST);
+        let mut last_token = 0;
+        let old = mint(&leases, FIRST, &mut last_token, 1);
+        leases.retire(FIRST);
+        let next = Epoch::new(FIRST.get() + 1).unwrap();
+        leases.publish(next);
+        last_token = 0;
+        let live = mint(&leases, next, &mut last_token, 1);
+        drop(old);
+        assert!(!leases.is_quiescent(next));
+        assert!(leases.take_releases(next).is_empty());
+        drop(live);
+        assert_eq!(leases.take_releases(next).len(), 1);
+        assert!(leases.is_quiescent(next));
     }
 
     #[test]
