@@ -81,6 +81,7 @@ pub(super) fn read_transfer(
 pub(super) type FirstWriteClaim = Arc<OnceLock<Instant>>;
 
 pub(super) enum WriteCommand {
+    Direct(WireFrame, Option<FirstWriteClaim>),
     Control(WireControl, Option<FirstWriteClaim>),
     Block(BlockPacket),
 }
@@ -92,6 +93,9 @@ impl WriteCommand {
         lifecycle: &Lifecycle,
     ) -> Result<bool, WorkerError> {
         match self {
+            Self::Direct(frame, first_write) => {
+                write_direct(writer, &frame, lifecycle, first_write)
+            }
             Self::Control(control, first_write) => {
                 let packet = encode_control(&control)?;
                 drop(control);
@@ -104,6 +108,7 @@ impl WriteCommand {
     #[cfg(test)]
     pub(super) fn request_id(&self) -> Option<RequestId> {
         match self {
+            Self::Direct(frame, _) => WireControl::decode(frame).ok()?.request_id(),
             Self::Control(control, _) => control.request_id(),
             Self::Block(packet) => Some(packet.address.request()),
         }
@@ -203,6 +208,20 @@ fn encode_control(control: &WireControl) -> Result<ControlPacket, WorkerError> {
     ControlPacket::encode(control, stream).map_err(WorkerError::Transfer)
 }
 
+fn write_direct(
+    writer: &mut impl Write,
+    frame: &WireFrame,
+    lifecycle: &Lifecycle,
+    first_write: Option<FirstWriteClaim>,
+) -> Result<bool, WorkerError> {
+    let Some(_writing) = lifecycle.start_write() else {
+        return Ok(false);
+    };
+    claim_first_write(first_write);
+    write_frame(writer, frame)?;
+    Ok(true)
+}
+
 fn write_packet(
     writer: &mut impl Write,
     mut packet: ControlPacket,
@@ -213,12 +232,16 @@ fn write_packet(
         return Ok(false);
     };
     while let Some(frame) = packet.next_frame().map_err(WorkerError::Transfer)? {
-        if let Some(first_write) = first_write.take() {
-            let _ = first_write.get_or_init(Instant::now);
-        }
+        claim_first_write(first_write.take());
         write_frame(writer, &frame)?;
     }
     Ok(true)
+}
+
+fn claim_first_write(first_write: Option<FirstWriteClaim>) {
+    if let Some(first_write) = first_write {
+        let _ = first_write.get_or_init(Instant::now);
+    }
 }
 
 fn write_frame(writer: &mut impl Write, frame: &WireFrame) -> Result<(), WorkerError> {

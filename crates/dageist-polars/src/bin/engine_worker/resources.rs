@@ -3,16 +3,14 @@
 use std::collections::BTreeMap;
 use std::num::NonZeroU64;
 
-use dageist_engine_contract::wire::{
-    Epoch, HandleKind, WireConnectedColumn, WireHandle, WireTableRef, WireWorkingRows,
-};
+use dageist_engine_contract::wire::{Epoch, HandleKind, WireHandle, WireTableRef};
 use dageist_engine_contract::{
     ConnectedColumn, EngineError, Frame, ParquetTable, Table, TableRef, WorkingRows,
 };
 
 use super::WorkerError;
 
-enum Resource {
+pub(super) enum Resource {
     Frame(Frame),
     WorkingRows(WorkingRows),
     ConnectedColumn(ConnectedColumn),
@@ -20,7 +18,7 @@ enum Resource {
 }
 
 impl Resource {
-    fn kind(&self) -> HandleKind {
+    pub(super) fn kind(&self) -> HandleKind {
         match self {
             Self::Frame(_) => HandleKind::Frame,
             Self::WorkingRows(_) => HandleKind::WorkingRows,
@@ -65,35 +63,6 @@ impl Resources {
             last: 0,
             live: BTreeMap::new(),
         }
-    }
-
-    pub(super) fn issue_frame(&mut self, frame: Frame) -> Result<WireHandle, WorkerError> {
-        let handle = self.next_handle(HandleKind::Frame)?;
-        self.insert(handle, Resource::Frame(frame));
-        Ok(handle)
-    }
-
-    pub(super) fn issue_rows(&mut self, rows: WorkingRows) -> Result<WireWorkingRows, WorkerError> {
-        let handle = self.next_handle(HandleKind::WorkingRows)?;
-        let wire = WireWorkingRows::from_model(handle, &rows).map_err(WorkerError::Model)?;
-        self.insert(handle, Resource::WorkingRows(rows));
-        Ok(wire)
-    }
-
-    pub(super) fn issue_column(
-        &mut self,
-        column: ConnectedColumn,
-    ) -> Result<WireConnectedColumn, WorkerError> {
-        let handle = self.next_handle(HandleKind::ConnectedColumn)?;
-        let wire = WireConnectedColumn::from_model(handle, &column).map_err(WorkerError::Model)?;
-        self.insert(handle, Resource::ConnectedColumn(column));
-        Ok(wire)
-    }
-
-    pub(super) fn issue_table(&mut self, table: PinnedTable) -> Result<WireHandle, WorkerError> {
-        let handle = self.next_handle(table.kind())?;
-        self.insert(handle, Resource::Table(table));
-        Ok(handle)
     }
 
     pub(super) fn table(
@@ -171,7 +140,7 @@ impl Resources {
         Ok(())
     }
 
-    fn next_handle(&self, kind: HandleKind) -> Result<WireHandle, WorkerError> {
+    pub(super) fn next_handle(&self, kind: HandleKind) -> Result<WireHandle, WorkerError> {
         let token = self
             .last
             .checked_add(1)
@@ -180,9 +149,17 @@ impl Resources {
         Ok(WireHandle::new(self.epoch, token, kind))
     }
 
-    fn insert(&mut self, handle: WireHandle, resource: Resource) {
+    pub(super) fn publish(
+        &mut self,
+        handle: WireHandle,
+        resource: Resource,
+    ) -> Result<(), WorkerError> {
+        if handle != self.next_handle(resource.kind())? {
+            return Err(WorkerError::Protocol("stale prospective resource token"));
+        }
         self.last = handle.token().get();
         self.live.insert(handle.token(), resource);
+        Ok(())
     }
 
     fn check(&self, handle: WireHandle) -> Result<Option<&Resource>, WorkerError> {
@@ -234,8 +211,17 @@ impl Resources {
 #[cfg(test)]
 mod tests {
     use dageist_engine_contract::HandleOwner;
+    use dageist_engine_contract::wire::WireWorkingRows;
 
     use super::*;
+
+    impl Resources {
+        fn issue(&mut self, resource: Resource) -> Result<WireHandle, WorkerError> {
+            let handle = self.next_handle(resource.kind())?;
+            self.publish(handle, resource)?;
+            Ok(handle)
+        }
+    }
 
     #[test]
     fn release_validates_the_whole_batch_before_dropping_live_frames() {
@@ -244,7 +230,7 @@ mod tests {
         let owner = HandleOwner::new();
         let mut resources = Resources::new(epoch);
         let issued = resources
-            .issue_frame(Frame::with_payload(&owner, ()))
+            .issue(Resource::Frame(Frame::with_payload(&owner, ())))
             .expect("a handle");
         let wrong_epoch = WireHandle::new(other, issued.token(), HandleKind::Frame);
         let wrong_kind = WireHandle::new(epoch, issued.token(), HandleKind::WorkingRows);
@@ -262,7 +248,7 @@ mod tests {
             .expect("release is idempotent");
         assert!(resources.frame(issued).unwrap().is_err());
         let next = resources
-            .issue_frame(Frame::with_payload(&owner, ()))
+            .issue(Resource::Frame(Frame::with_payload(&owner, ())))
             .expect("another handle");
         assert!(next.token() > issued.token());
     }
@@ -273,11 +259,13 @@ mod tests {
         let owner = HandleOwner::new();
         let mut resources = Resources::new(epoch);
         let frame = resources
-            .issue_frame(Frame::with_payload(&owner, ()))
+            .issue(Resource::Frame(Frame::with_payload(&owner, ())))
             .expect("a frame handle");
-        let rows = resources
-            .issue_rows(WorkingRows::with_payload(&owner, (), 29))
-            .expect("a working rows handle");
+        let rows = WorkingRows::with_payload(&owner, (), 29);
+        let handle = resources
+            .issue(Resource::WorkingRows(rows.clone()))
+            .unwrap();
+        let rows = WireWorkingRows::from_model(handle, &rows).expect("a working rows grant");
         assert_eq!(rows.estimated_bytes, 29);
         assert_eq!(rows.handle.token().get(), frame.token().get() + 1);
         assert_eq!(rows.handle.kind(), HandleKind::WorkingRows);
@@ -302,11 +290,13 @@ mod tests {
         let owner = HandleOwner::new();
         let mut resources = Resources::new(epoch);
         let window = resources
-            .issue_table(PinnedTable::Window(Table::with_payload(&owner, "window")))
+            .issue(Resource::Table(PinnedTable::Window(Table::with_payload(
+                &owner, "window",
+            ))))
             .expect("a window token");
         let stored = resources
-            .issue_table(PinnedTable::Stored(ParquetTable::with_payload(
-                &owner, "stored",
+            .issue(Resource::Table(PinnedTable::Stored(
+                ParquetTable::with_payload(&owner, "stored"),
             )))
             .expect("a stored token");
         assert_eq!(stored.token().get(), window.token().get() + 1);

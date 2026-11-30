@@ -1,0 +1,319 @@
+//! Ready native results and dispatcher-owned reply publication.
+
+use std::time::Duration;
+
+use dageist_engine_contract::Block;
+use dageist_engine_contract::polars::QueryError;
+use dageist_engine_contract::wire::{
+    ControlError, Epoch, RequestId, TransferError, WireConnectedColumn, WireControl,
+    WireEngineError, WireFrame, WireHandle, WireInputError, WireReply, WireResult, WireWorkingRows,
+};
+
+use super::WorkerError;
+use super::dispatch::reply;
+use super::operations::Outcome;
+use super::resources::{PinnedTable, Resource, Resources};
+use super::transport::{BlockPacket, FirstWriteClaim, WriteCommand};
+
+pub(super) struct ReadyReply {
+    epoch: Epoch,
+    id: RequestId,
+    body: ReadyBody,
+}
+
+enum ReadyBody {
+    Control(WireControl),
+    Grant(Resource),
+    Block {
+        block: Block,
+        build_duration: Duration,
+    },
+}
+
+struct DirectCandidate {
+    frame: WireFrame,
+    grant: Option<WireHandle>,
+}
+
+impl ReadyReply {
+    pub(super) fn new(epoch: Epoch, id: RequestId, outcome: Outcome) -> Result<Self, WorkerError> {
+        let control = |body| reply(epoch, id, body).map(ReadyBody::Control);
+        let body = match outcome {
+            Outcome::Reply(body) => control(body)?,
+            Outcome::Scanned(result) => resource_reply(
+                result,
+                Resource::Frame,
+                |body| control(WireReply::Scan(body)),
+                WireEngineError::from_model,
+            )?,
+            Outcome::Materialized(result) => match result.transpose() {
+                Some(result) => resource_reply(
+                    result,
+                    Resource::WorkingRows,
+                    |body| control(WireReply::WorkingRows(body)),
+                    WireEngineError::from_model,
+                )?,
+                None => control(WireReply::WorkingRows(WireResult::Value(None)))?,
+            },
+            Outcome::Connected(result) => resource_reply(
+                result,
+                Resource::ConnectedColumn,
+                |body| control(WireReply::ReadColumn(body)),
+                WireInputError::from_model,
+            )?,
+            Outcome::LoadedKeys(result) => resource_reply(
+                result,
+                |table| Resource::Table(PinnedTable::Window(table)),
+                |body| control(WireReply::LoadKeys(body)),
+                WireEngineError::from_model,
+            )?,
+            Outcome::OpenedParquet(result) => resource_reply(
+                result,
+                |table| Resource::Table(PinnedTable::Stored(table)),
+                |body| control(WireReply::OpenParquet(body)),
+                WireEngineError::from_model,
+            )?,
+            Outcome::Block {
+                block,
+                build_duration,
+            } => ReadyBody::Block {
+                block,
+                build_duration,
+            },
+        };
+        Ok(Self { epoch, id, body })
+    }
+
+    fn direct_candidate(
+        &self,
+        resources: &Resources,
+    ) -> Result<Option<DirectCandidate>, WorkerError> {
+        let (encoded, grant) = match &self.body {
+            ReadyBody::Control(control) => (control.encode(), None),
+            ReadyBody::Grant(resource) => {
+                let handle = resources.next_handle(resource.kind())?;
+                (
+                    grant_control(self.epoch, self.id, handle, resource)?.encode(),
+                    Some(handle),
+                )
+            }
+            ReadyBody::Block { .. } => return Ok(None),
+        };
+        match encoded {
+            Ok(frame) => Ok(Some(DirectCandidate { frame, grant })),
+            Err(ControlError::PayloadLimit { .. }) => Ok(None),
+            Err(error) => Err(WorkerError::Transfer(TransferError::Control(error))),
+        }
+    }
+
+    pub(super) fn select(
+        self,
+        resources: &mut Resources,
+        first_write: Option<FirstWriteClaim>,
+    ) -> Result<WriteCommand, WorkerError> {
+        if let Some(direct) = self.direct_candidate(resources)? {
+            if let ReadyBody::Grant(resource) = self.body {
+                let handle = direct
+                    .grant
+                    .expect("a direct resource candidate has its token");
+                resources.publish(handle, resource)?;
+            }
+            return Ok(WriteCommand::Direct(direct.frame, first_write));
+        }
+        match self.body {
+            ReadyBody::Control(control) => Ok(WriteCommand::Control(control, first_write)),
+            ReadyBody::Grant(resource) => {
+                let handle = resources.next_handle(resource.kind())?;
+                let control = grant_control(self.epoch, self.id, handle, &resource)?;
+                resources.publish(handle, resource)?;
+                Ok(WriteCommand::Control(control, first_write))
+            }
+            ReadyBody::Block {
+                block,
+                build_duration,
+            } => BlockPacket::new(self.epoch, self.id, block, build_duration)
+                .map(WriteCommand::Block),
+        }
+    }
+}
+
+fn resource_reply<T, E, W, R>(
+    result: Result<T, QueryError<E>>,
+    resource: impl FnOnce(T) -> Resource,
+    control: impl FnOnce(WireResult<W, R>) -> Result<ReadyBody, WorkerError>,
+    rejected: impl FnOnce(&E) -> R,
+) -> Result<ReadyBody, WorkerError> {
+    match result {
+        Ok(value) => Ok(ReadyBody::Grant(resource(value))),
+        Err(QueryError::Rejected(error)) => control(WireResult::Rejected(rejected(&error))),
+        Err(QueryError::Engine(error)) => {
+            control(WireResult::Engine(WireEngineError::from_model(&error)))
+        }
+    }
+}
+
+fn grant_control(
+    epoch: Epoch,
+    id: RequestId,
+    handle: WireHandle,
+    resource: &Resource,
+) -> Result<WireControl, WorkerError> {
+    let body = match resource {
+        Resource::Frame(_) => WireReply::Scan(WireResult::Value(handle)),
+        Resource::WorkingRows(rows) => {
+            let grant = WireWorkingRows::from_model(handle, rows).map_err(WorkerError::Model)?;
+            WireReply::WorkingRows(WireResult::Value(Some(grant)))
+        }
+        Resource::ConnectedColumn(column) => {
+            let grant =
+                WireConnectedColumn::from_model(handle, column).map_err(WorkerError::Model)?;
+            WireReply::ReadColumn(WireResult::Value(grant))
+        }
+        Resource::Table(PinnedTable::Window(_)) => WireReply::LoadKeys(WireResult::Value(handle)),
+        Resource::Table(PinnedTable::Stored(_)) => {
+            WireReply::OpenParquet(WireResult::Value(handle))
+        }
+    };
+    reply(epoch, id, body)
+}
+
+#[cfg(test)]
+mod tests {
+    use dageist_engine_contract::wire::{ControlBody, ControlPacket, FrameKind, StreamId};
+    use dageist_engine_contract::{ConnectedColumn, Dtype, Frame, HandleOwner};
+
+    use super::*;
+
+    fn scan(epoch: Epoch, id: u64, owner: &HandleOwner, value: &'static str) -> ReadyReply {
+        ReadyReply::new(
+            epoch,
+            RequestId::new(id).unwrap(),
+            Outcome::Scanned(Ok(Frame::with_payload(owner, value))),
+        )
+        .unwrap()
+    }
+
+    fn selected_frame(command: WriteCommand, id: u64) -> WireHandle {
+        let WriteCommand::Direct(frame, None) = command else {
+            panic!("a scan grant must fit directly");
+        };
+        let control = WireControl::decode(&frame).unwrap();
+        assert_eq!(control.request_id(), RequestId::new(id));
+        let ControlBody::Reply(WireReply::Scan(WireResult::Value(handle))) = control.into_body()
+        else {
+            panic!("expected the selected scan grant");
+        };
+        handle
+    }
+
+    #[test]
+    fn ready_and_previewed_handles_follow_publication_order() {
+        let epoch = Epoch::new(1).unwrap();
+        let owner = HandleOwner::new();
+        let mut resources = Resources::new(epoch);
+        let first = scan(epoch, 1, &owner, "first");
+        let second = scan(epoch, 2, &owner, "second");
+        let previewed = first
+            .direct_candidate(&resources)
+            .unwrap()
+            .unwrap()
+            .grant
+            .unwrap();
+        assert_eq!(previewed.token().get(), 1);
+        assert!(resources.frame(previewed).unwrap().is_err());
+        assert!(resources.release(&[previewed]).is_err());
+
+        let selected_second = selected_frame(second.select(&mut resources, None).unwrap(), 2);
+        assert_eq!(selected_second, previewed);
+        assert!(
+            resources
+                .publish(
+                    previewed,
+                    Resource::Frame(Frame::with_payload(&owner, "stale"))
+                )
+                .is_err()
+        );
+        let selected_first = selected_frame(first.select(&mut resources, None).unwrap(), 1);
+        assert_eq!(selected_first.token().get(), 2);
+        let second = resources.frame(selected_second).unwrap().unwrap();
+        let first = resources.frame(selected_first).unwrap().unwrap();
+        assert_eq!(second.payload::<&str>(&owner).unwrap(), &"second");
+        assert_eq!(first.payload::<&str>(&owner).unwrap(), &"first");
+    }
+
+    #[test]
+    fn direct_eligibility_uses_the_exact_prospective_token_width() {
+        let epoch = Epoch::new(1).unwrap();
+        let owner = HandleOwner::new();
+        let mut resources = Resources::new(epoch);
+        for id in 1..=8 {
+            let handle = selected_frame(
+                scan(epoch, id, &owner, "existing")
+                    .select(&mut resources, None)
+                    .unwrap(),
+                id,
+            );
+            resources.release(&[handle]).unwrap();
+        }
+
+        let column = |display_len| {
+            ReadyReply::new(
+                epoch,
+                RequestId::new(11).unwrap(),
+                Outcome::Connected(Ok(ConnectedColumn::with_payload(
+                    &owner,
+                    (),
+                    Dtype::Unclassified {
+                        name: "test".into(),
+                        display: "x".repeat(display_len),
+                    },
+                ))),
+            )
+            .unwrap()
+        };
+        let overhead = column(0)
+            .direct_candidate(&resources)
+            .unwrap()
+            .unwrap()
+            .frame
+            .payload()
+            .len();
+        let direct_limit = FrameKind::Control.payload_limit();
+        let large = column(direct_limit - overhead);
+        let boundary = large.direct_candidate(&resources).unwrap().unwrap();
+        assert_eq!(boundary.frame.payload().len(), direct_limit);
+        let candidate_nine = boundary.grant.unwrap();
+        assert_eq!(candidate_nine.token().get(), 9);
+        assert!(resources.release(&[candidate_nine]).is_err());
+        drop(boundary);
+
+        let other = scan(epoch, 12, &owner, "first selected");
+        let ninth = selected_frame(other.select(&mut resources, None).unwrap(), 12);
+        assert_eq!(ninth.token().get(), 9);
+        assert!(large.direct_candidate(&resources).unwrap().is_none());
+        let candidate_ten = resources.next_handle(candidate_nine.kind()).unwrap();
+        assert_eq!(candidate_ten.token().get(), 10);
+        assert!(resources.release(&[candidate_ten]).is_err());
+
+        let WriteCommand::Control(control, None) = large.select(&mut resources, None).unwrap()
+        else {
+            panic!("the ten-digit-boundary grant needs the contiguous control route");
+        };
+        let ControlBody::Reply(WireReply::ReadColumn(WireResult::Value(grant))) = control.body()
+        else {
+            panic!("expected the selected column grant");
+        };
+        assert_eq!(grant.handle, candidate_ten);
+        assert_eq!(
+            control.encode_payload(direct_limit + 1).unwrap().len(),
+            direct_limit + 1
+        );
+        assert!(
+            ControlPacket::encode(&control, StreamId::new(11).unwrap())
+                .unwrap()
+                .stream_id()
+                .is_some()
+        );
+        resources.release(&[candidate_ten]).unwrap();
+    }
+}

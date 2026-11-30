@@ -19,6 +19,7 @@ mod dispatch;
 mod input_bindings;
 mod lifecycle;
 mod operations;
+mod output;
 mod questions;
 mod resources;
 mod transport;

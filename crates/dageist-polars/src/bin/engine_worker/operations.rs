@@ -8,9 +8,9 @@ use std::time::{Duration, Instant};
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{
-    Epoch, ModelError, NativePath, RequestId, WireColumnDescription, WireEngineError,
-    WireInputDescription, WireInputError, WireOperation, WirePreview, WireQuery, WireReply,
-    WireResult, WireScalar, WireSchema, WireTableMetadata,
+    ModelError, NativePath, WireColumnDescription, WireEngineError, WireInputDescription,
+    WireInputError, WireOperation, WirePreview, WireQuery, WireReply, WireResult, WireScalar,
+    WireSchema, WireTableMetadata,
 };
 use dageist_engine_contract::{
     Block, ConnectedColumn, Engine, EngineError, FileFormat, Frame, InputError, Inputs,
@@ -19,12 +19,9 @@ use dageist_engine_contract::{
 use dageist_polars::{InProcessEngine, PolarsSession};
 
 use super::{
-    Event, Lifecycle, WorkerError,
-    dispatch::reply,
-    input_bindings, questions,
+    Event, Lifecycle, WorkerError, input_bindings, questions,
     resources::{PinnedTable, Resources},
     send_event,
-    transport::{BlockPacket, FirstWriteClaim, WriteCommand},
 };
 
 pub(super) const MAX_QUESTIONS: usize = 256;
@@ -394,44 +391,6 @@ impl Outcome {
             WireEngineError::from_model(error),
         )))
     }
-
-    pub(super) fn into_write(
-        self,
-        frames: &mut Resources,
-        epoch: Epoch,
-        id: RequestId,
-        first_write: Option<FirstWriteClaim>,
-    ) -> Result<WriteCommand, WorkerError> {
-        let body = match self {
-            Self::Reply(reply) => Ok(reply),
-            Self::Scanned(result) => {
-                wire_result(result, |frame| frames.issue_frame(frame)).map(WireReply::Scan)
-            }
-            Self::Materialized(result) => wire_result(result, |rows| {
-                rows.map(|rows| frames.issue_rows(rows)).transpose()
-            })
-            .map(WireReply::WorkingRows),
-            Self::Connected(result) => {
-                wire_input_result(result, |column| frames.issue_column(column))
-                    .map(WireReply::ReadColumn)
-            }
-            Self::LoadedKeys(result) => wire_result(result, |table| {
-                frames.issue_table(PinnedTable::Window(table))
-            })
-            .map(WireReply::LoadKeys),
-            Self::OpenedParquet(result) => wire_result(result, |table| {
-                frames.issue_table(PinnedTable::Stored(table))
-            })
-            .map(WireReply::OpenParquet),
-            Self::Block {
-                block,
-                build_duration,
-            } => {
-                return BlockPacket::new(epoch, id, block, build_duration).map(WriteCommand::Block);
-            }
-        }?;
-        reply(epoch, id, body).map(|control| WriteCommand::Control(control, first_write))
-    }
 }
 
 type InputResult<T> = Result<T, QueryError<InputError>>;
@@ -494,6 +453,8 @@ pub(super) fn run(
 
 #[cfg(test)]
 mod tests {
+    use dageist_engine_contract::wire::Epoch;
+
     use std::path::Path;
 
     use dageist_engine_contract::wire::WireSampleSpec;

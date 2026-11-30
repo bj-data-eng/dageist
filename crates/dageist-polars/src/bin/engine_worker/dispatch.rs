@@ -12,6 +12,7 @@ use dageist_engine_contract::wire::{
 use super::{
     Event, Lifecycle, WorkerError, next_event,
     operations::{self, Operation, StopSignal},
+    output::ReadyReply,
     resources::Resources,
     transport::{FirstWriteClaim, WriteCommand},
 };
@@ -98,11 +99,19 @@ struct WorkingRowsScope {
 enum Output {
     Idle,
     Computing(Computing),
+    Ready(Computing, ReadyReply),
     Writing(Option<WorkingRowsScope>),
     AwaitingSettlement(WorkingRowsScope),
 }
 
 impl Output {
+    fn work(&self) -> Option<&Computing> {
+        match self {
+            Self::Computing(work) | Self::Ready(work, _) => Some(work),
+            _ => None,
+        }
+    }
+
     fn settlement(&self) -> Option<&WorkingRowsScope> {
         match self {
             Self::Writing(Some(scope)) | Self::AwaitingSettlement(scope) => Some(scope),
@@ -132,7 +141,7 @@ struct Connection {
 
 impl Connection {
     fn available(&self) -> Result<(), WorkerError> {
-        if matches!(self.output, Output::Computing(_)) {
+        if self.output.work().is_some() {
             return Err(WorkerError::Protocol(
                 "another control while a request is active",
             ));
@@ -161,7 +170,7 @@ impl Connection {
             if control.epoch() != self.epoch {
                 return Err(WorkerError::Protocol("release has the wrong epoch"));
             }
-            if matches!(self.output, Output::Computing(_)) {
+            if self.output.work().is_some() {
                 return Err(WorkerError::Protocol("release while a request is active"));
             }
             if matches!(self.input, Some(Input::Receiving(_))) {
@@ -189,7 +198,7 @@ impl Connection {
         {
             return mark_stop(pending.operation.stop());
         }
-        if let Output::Computing(work) = &self.output
+        if let Some(work) = self.output.work()
             && work.id == id
         {
             return mark_stop(work.stop.as_ref());
@@ -304,16 +313,18 @@ impl Connection {
         if let Some(scope) = self.output.settlement() {
             return Some(scope.deadline);
         }
-        match (&self.output, &self.input) {
-            (Output::Computing(work), _) => Some(work.deadline),
-            (_, Some(Input::Receiving(receiving))) => Some(receiving.deadline),
-            (_, Some(Input::Ready(pending))) => Some(pending.deadline),
-            _ => None,
+        if let Some(work) = self.output.work() {
+            return Some(work.deadline);
+        }
+        match &self.input {
+            Some(Input::Receiving(receiving)) => Some(receiving.deadline),
+            Some(Input::Ready(pending)) => Some(pending.deadline),
+            None => None,
         }
     }
 
     fn expired(self) -> Result<WireControl, WorkerError> {
-        if let Output::Computing(work) = self.output {
+        if let Output::Computing(work) | Output::Ready(work, _) = self.output {
             return reply(self.epoch, work.id, work.expired);
         }
         match self.input {
@@ -383,6 +394,21 @@ pub(super) fn serve(
             let writing = matches!(connection.output, Output::Writing(_));
             return retire(events, writes, writing, connection.expired()?);
         }
+        if let Output::Ready(work, ready) = connection.output {
+            let scope = work.stop.map(|stop| WorkingRowsScope {
+                id: work.id,
+                deadline: work.deadline,
+                stop,
+                first_write: FirstWriteClaim::default(),
+            });
+            let first_write = scope.as_ref().map(|scope| scope.first_write.clone());
+            send_write(
+                writes,
+                ready.select(&mut connection.resources, first_write)?,
+            )?;
+            connection.output = Output::Writing(scope);
+            continue;
+        }
         if let Some(pending) = connection.ready() {
             if pending.operation.is_empty_batch() {
                 send_control(
@@ -445,20 +471,8 @@ pub(super) fn serve(
                 if Instant::now() >= work.deadline {
                     return retire(events, writes, false, reply(epoch, work.id, work.expired)?);
                 }
-                let scope = work.stop.map(|stop| WorkingRowsScope {
-                    id: work.id,
-                    deadline: work.deadline,
-                    stop,
-                    first_write: FirstWriteClaim::default(),
-                });
-                let command = answers.map_err(WorkerError::Model)?.into_write(
-                    &mut connection.resources,
-                    epoch,
-                    work.id,
-                    scope.as_ref().map(|scope| scope.first_write.clone()),
-                )?;
-                send_write(writes, command)?;
-                connection.output = Output::Writing(scope);
+                let ready = ReadyReply::new(epoch, work.id, answers.map_err(WorkerError::Model)?)?;
+                connection.output = Output::Ready(work, ready);
             }
             Event::Written(written) => {
                 if !connection.acknowledge(written)? {
@@ -723,12 +737,13 @@ mod tests {
                     None,
                 )))))
                 .unwrap();
-            let WriteCommand::Control(terminal, Some(claim)) = outgoing
+            let WriteCommand::Direct(terminal, Some(claim)) = outgoing
                 .recv_timeout(Duration::from_secs(2))
                 .expect("the terminal is queued")
             else {
                 panic!("the terminal reply needs its first-write claim");
             };
+            let terminal = WireControl::decode(&terminal).unwrap();
             assert_eq!(terminal.request_id(), Some(id));
             assert!(matches!(
                 terminal.body(),
