@@ -2,15 +2,18 @@
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::SyncSender;
+use std::sync::mpsc::{self, SyncSender};
 use std::sync::{Arc, OnceLock};
+use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use dageist_engine_contract::polars::QueryError;
+#[cfg(test)]
+use dageist_engine_contract::wire::RequestId;
 use dageist_engine_contract::wire::{
-    ModelError, NativePath, WireColumnDescription, WireEngineError, WireInputDescription,
-    WireInputError, WireOperation, WirePreview, WireQuery, WireReply, WireResult, WireScalar,
-    WireSchema, WireTableMetadata,
+    MAX_OUTSTANDING_REQUESTS, ModelError, NativePath, WireColumnDescription, WireEngineError,
+    WireInputDescription, WireInputError, WireOperation, WirePreview, WireQuery, WireReply,
+    WireResult, WireScalar, WireSchema, WireTableMetadata,
 };
 use dageist_engine_contract::{
     Block, ConnectedColumn, Engine, EngineError, FileFormat, Frame, InputError, Inputs,
@@ -19,7 +22,7 @@ use dageist_engine_contract::{
 use dageist_polars::{InProcessEngine, PolarsSession};
 
 use super::{
-    Event, Lifecycle, WorkerError, input_bindings,
+    Event, WorkerError, input_bindings,
     lifecycle::NativePermit,
     questions,
     resources::{PinnedTable, Resources},
@@ -27,6 +30,9 @@ use super::{
 };
 
 pub(super) const MAX_QUESTIONS: usize = 256;
+
+#[cfg(test)]
+pub(super) type WorkingRowsObserver = fn(RequestId, &RequestContext);
 
 pub(super) enum Operation {
     AskBatch(Vec<WireQuery>),
@@ -227,6 +233,7 @@ impl Operation {
         engine: &InProcessEngine,
         context: &RequestContext,
         policy: TimeZonePolicy,
+        #[cfg(test)] checkpoint: Option<(RequestId, WorkingRowsObserver)>,
     ) -> Result<Outcome, ModelError> {
         let reply = match self {
             Self::AskBatch(queries) => WireReply::AskBatch(
@@ -254,7 +261,13 @@ impl Operation {
             )?),
             Self::WorkingRows { frame, rows, stop } => {
                 let resolved = frame.map_err(QueryError::Rejected).and_then(|frame| {
-                    engine.working_rows(context, &frame, rows, &|| stop.requested())
+                    engine.working_rows(context, &frame, rows, &|| {
+                        #[cfg(test)]
+                        if let Some((id, observe)) = checkpoint {
+                            observe(id, context);
+                        }
+                        stop.requested()
+                    })
                 });
                 return Ok(Outcome::Materialized(resolved));
             }
@@ -362,6 +375,51 @@ fn block_index(field: &'static str, index: u64) -> Result<usize, WorkerError> {
     })
 }
 
+pub(super) fn parked_deadline(operation: &WireOperation) -> Result<WireReply, WorkerError> {
+    Ok(match operation {
+        WireOperation::AskBatch(queries) => {
+            if queries.len() > MAX_QUESTIONS {
+                return Err(WorkerError::Protocol("AskBatch has too many questions"));
+            }
+            WireReply::AskBatch(questions::deadline_answers(queries))
+        }
+        WireOperation::Scan { .. } => WireReply::Scan(WireResult::Engine(deadline_error())),
+        WireOperation::Schema { .. } => WireReply::Schema(WireResult::Engine(deadline_error())),
+        WireOperation::Columns { .. } => WireReply::Columns(WireResult::Engine(deadline_error())),
+        WireOperation::WorkingRows { .. } => {
+            WireReply::WorkingRows(WireResult::Engine(deadline_error()))
+        }
+        WireOperation::ReadColumn { .. } => {
+            WireReply::ReadColumn(WireResult::Engine(deadline_error()))
+        }
+        WireOperation::ReadParameter { .. } => {
+            WireReply::ReadParameter(WireResult::Engine(deadline_error()))
+        }
+        WireOperation::DescribeInputs(_) => {
+            WireReply::DescribeInputs(WireResult::Engine(deadline_error()))
+        }
+        WireOperation::RenderPreview { .. } => {
+            WireReply::RenderPreview(WireResult::Engine(deadline_error()))
+        }
+        WireOperation::GenerateSample { .. } => {
+            WireReply::GenerateSample(WireResult::Engine(deadline_error()))
+        }
+        WireOperation::LoadKeys { .. } => WireReply::LoadKeys(WireResult::Engine(deadline_error())),
+        WireOperation::OpenParquet { .. } => {
+            WireReply::OpenParquet(WireResult::Engine(deadline_error()))
+        }
+        WireOperation::TableMetadata { .. } => {
+            WireReply::TableMetadata(WireResult::Engine(deadline_error()))
+        }
+        WireOperation::Block { .. } => WireReply::Block(WireResult::Engine(deadline_error())),
+        _ => {
+            return Err(WorkerError::Protocol(
+                "the worker does not support this operation",
+            ));
+        }
+    })
+}
+
 fn deadline_error() -> WireEngineError {
     WireEngineError::from_model(&EngineError::deadline_exceeded("engine request"))
 }
@@ -445,6 +503,7 @@ impl NativeRunner {
         &self,
         operation: Operation,
         context: &RequestContext,
+        #[cfg(test)] checkpoint: Option<(RequestId, WorkingRowsObserver)>,
     ) -> Result<Outcome, ModelError> {
         if let Err(error) = context.check() {
             if operation.stop().is_some() {
@@ -455,24 +514,107 @@ impl NativeRunner {
         if operation.requires_native() {
             let _ = self.session.get_or_init(PolarsSession::start);
         }
-        operation.execute(&self.engine, context, self.policy)
+        operation.execute(
+            &self.engine,
+            context,
+            self.policy,
+            #[cfg(test)]
+            checkpoint,
+        )
     }
 }
 
-pub(super) fn run(
-    jobs: impl IntoIterator<Item = Job>,
-    events: &SyncSender<Event>,
-    lifecycle: &Lifecycle,
-    policy: TimeZonePolicy,
-) {
-    let runner = NativeRunner::new(policy);
-    for job in jobs {
-        let answer = runner.answer(job.operation, &job.context);
-        let id = job.permit.request_id();
-        drop(job.permit);
-        if !send_event(events, lifecycle, Event::Answered { id, answer }) {
-            return;
+struct NativeLane {
+    jobs: SyncSender<Job>,
+    done: JoinHandle<()>,
+}
+
+pub(super) struct NativePool {
+    runner: Arc<NativeRunner>,
+    events: SyncSender<Event>,
+    lanes: [Option<NativeLane>; MAX_OUTSTANDING_REQUESTS],
+    #[cfg(test)]
+    before_native: Option<fn(&Job)>,
+    #[cfg(test)]
+    working_rows_checkpoint: Option<WorkingRowsObserver>,
+}
+
+impl NativePool {
+    pub(super) fn new(events: SyncSender<Event>, policy: TimeZonePolicy) -> Self {
+        Self {
+            runner: Arc::new(NativeRunner::new(policy)),
+            events,
+            lanes: std::array::from_fn(|_| None),
+            #[cfg(test)]
+            before_native: None,
+            #[cfg(test)]
+            working_rows_checkpoint: None,
         }
+    }
+
+    #[cfg(test)]
+    pub(super) fn observe_jobs(&mut self, observer: fn(&Job)) {
+        self.before_native = Some(observer);
+    }
+
+    #[cfg(test)]
+    pub(super) fn observe_working_rows(&mut self, observer: WorkingRowsObserver) {
+        self.working_rows_checkpoint = Some(observer);
+    }
+
+    pub(super) fn launch(&mut self, job: Job) -> Result<(), WorkerError> {
+        let slot = job.permit.slot();
+        let lane = &mut self.lanes[slot];
+        if lane.is_none() {
+            let runner = Arc::clone(&self.runner);
+            let events = self.events.clone();
+            let (jobs, incoming) = mpsc::sync_channel::<Job>(1);
+            #[cfg(test)]
+            let before_native = self.before_native;
+            #[cfg(test)]
+            let working_rows_checkpoint = self.working_rows_checkpoint;
+            let done = thread::Builder::new()
+                .name(format!("engine-native-{slot}"))
+                .spawn(move || {
+                    for job in incoming {
+                        #[cfg(test)]
+                        if let Some(observe) = before_native {
+                            if job.context.check().is_ok() && job.operation.requires_native() {
+                                let _ = runner.session.get_or_init(PolarsSession::start);
+                            }
+                            observe(&job);
+                        }
+                        let id = job.permit.request_id();
+                        let answer = runner.answer(
+                            job.operation,
+                            &job.context,
+                            #[cfg(test)]
+                            working_rows_checkpoint.map(|observe| (id, observe)),
+                        );
+                        drop(job.permit);
+                        if !send_event(&events, Event::Answered { id, answer }) {
+                            return;
+                        }
+                    }
+                })
+                .map_err(|error| WorkerError::Io("starting the native operation thread", error))?;
+            *lane = Some(NativeLane { jobs, done });
+        }
+        lane.as_ref()
+            .expect("the native lane is open")
+            .jobs
+            .try_send(job)
+            .map_err(|_| WorkerError::Protocol("native operation lane is unavailable"))
+    }
+
+    pub(super) fn join(self) -> Result<(), WorkerError> {
+        for lane in self.lanes.into_iter().flatten() {
+            drop(lane.jobs);
+            lane.done
+                .join()
+                .map_err(|_| WorkerError::Protocol("native operation thread panicked"))?;
+        }
+        Ok(())
     }
 }
 
@@ -494,7 +636,7 @@ mod tests {
             format: FileFormat::Parquet,
         };
         let context = RequestContext::new(Some(Instant::now()));
-        let answer = runner.answer(operation, &context).unwrap();
+        let answer = runner.answer(operation, &context, None).unwrap();
         let Outcome::Reply(WireReply::Scan(WireResult::Engine(error))) = answer else {
             panic!("an expired scan must keep its typed terminal");
         };
@@ -521,7 +663,12 @@ mod tests {
         let resources = Resources::new(Epoch::new(1).unwrap());
         let engine = InProcessEngine::new();
         let outcome = generate_sample(&resources)
-            .execute(&engine, &RequestContext::local(), TimeZonePolicy::Validate)
+            .execute(
+                &engine,
+                &RequestContext::local(),
+                TimeZonePolicy::Validate,
+                None,
+            )
             .expect("encode the native result");
         let Outcome::Reply(WireReply::GenerateSample(WireResult::Rejected(error))) = outcome else {
             panic!("expected a rejected sample destination");
@@ -541,7 +688,7 @@ mod tests {
         let request = RequestContext::local();
         request.cancel();
         let outcome = generate_sample(&resources)
-            .execute(&engine, &request, TimeZonePolicy::Validate)
+            .execute(&engine, &request, TimeZonePolicy::Validate, None)
             .expect("encode the native result");
         let Outcome::Reply(WireReply::GenerateSample(WireResult::Engine(error))) = outcome else {
             panic!("expected a cancelled sample request");

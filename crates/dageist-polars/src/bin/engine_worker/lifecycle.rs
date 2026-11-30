@@ -135,6 +135,10 @@ impl NativePermit {
     pub(super) const fn request_id(&self) -> RequestId {
         self.id
     }
+
+    pub(super) const fn slot(&self) -> usize {
+        self.slot
+    }
 }
 
 impl Drop for NativePermit {

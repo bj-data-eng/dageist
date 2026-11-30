@@ -199,7 +199,7 @@ pub(super) fn run_writer(
         let scope = command.scope();
         let written = command.write(writer, lifecycle);
         let keep_writing = matches!(written, Ok(true));
-        if !send_event(events, lifecycle, Event::Written { scope, written }) || !keep_writing {
+        if !send_event(events, Event::Written { scope, written }) || !keep_writing {
             return;
         }
     }
