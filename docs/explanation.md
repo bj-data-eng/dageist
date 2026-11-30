@@ -3739,15 +3739,22 @@ so the JSON nesting stays shallow across the supported document depths.
 
 The control frame admits up to 8 MiB and a binary chunk frame up to 1 MiB,
 including its 28-byte chunk prefix. The prefix holds the nonzero epoch,
-request and stream IDs followed by a 32-bit ordinal. A control message
-specifies the expected stream size and metadata. A single writer emits
-and flushes each whole frame. The reader verifies the header, length and
-checksum before dispatch. Partial, stray, out-of-order or invalid bytes
-invalidate the generation. The reader does not seek past them. A larger
-control message or block is reassembled in order with checked size
-arithmetic, bounded buffering and backpressure, then decoded or published
-when complete. The transport checks exercise large documents and blocks,
-including large individual values.
+request and stream IDs followed by a 32-bit ordinal. A transfer announcement
+specifies the stream and exact encoded byte count. A request announcement
+also carries the same remaining budget as the request inside its stream.
+The receiving worker checks the job’s epoch and order before accepting
+chunks, and its deadline starts at the announcement. The client accepts a
+reply transfer for its active request. Each direction can carry one control
+transfer up to 64 MiB. Each reader checks the frame kind before reading the
+body for that phase, verifies each checksum before retaining sequential
+chunk bytes, and checks the assembled control’s role and identity before
+dispatch. Incomplete, stray, out-of-order or invalid frames invalidate
+the generation. One writer emits and flushes whole frames. A worker whose
+request transfer expires sends a terminal notice with the original epoch,
+request and stream IDs. The caller can receive that notice during a blocked
+write. Large native String values exercise both directions of this path.
+The document and block checks cover each supported large workload before
+switching the host to the worker.
 
 The application sends the first Hello with its protocol version, epoch,
 expected compatibility digest and time-zone policy. The worker responds

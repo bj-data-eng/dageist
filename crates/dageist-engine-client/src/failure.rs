@@ -5,7 +5,9 @@ use std::process::ExitStatus;
 use std::sync::Arc;
 
 use dageist_engine_contract::EngineError;
-use dageist_engine_contract::wire::{ControlError, Epoch, FrameError, ModelError, RequestId};
+use dageist_engine_contract::wire::{
+    ControlError, Epoch, FrameError, ModelError, RequestId, TransferError,
+};
 
 /// The cause of an engine error reported by the worker supervisor.
 #[derive(Debug)]
@@ -28,6 +30,10 @@ pub enum WorkerFailure {
     Frame(FrameError),
     /// A control message could not be encoded or decoded.
     Control(ControlError),
+    /// The local message could not be encoded within transport bounds.
+    Encode(TransferError),
+    /// A received control transfer failed validation.
+    Transfer(TransferError),
     /// A reply failed conversion to an engine value.
     Model(ModelError),
     /// The worker declared an incompatible protocol version.
@@ -106,6 +112,8 @@ impl Display for WorkerFailure {
             Self::Cleanup(error) => write!(formatter, "reap engine worker: {error}"),
             Self::Frame(error) => write!(formatter, "worker frame: {error}"),
             Self::Control(error) => write!(formatter, "worker control message: {error}"),
+            Self::Encode(error) => write!(formatter, "encode worker request: {error}"),
+            Self::Transfer(error) => write!(formatter, "worker control transfer: {error}"),
             Self::Model(error) => write!(formatter, "worker reply value: {error}"),
             Self::Version(version) => write!(formatter, "incompatible worker version {version}"),
             Self::Compatibility => formatter.write_str("incompatible worker catalogue or wire"),
@@ -136,6 +144,7 @@ impl Error for WorkerFailure {
             Self::Io(_, error) | Self::Cleanup(error) => Some(error),
             Self::Frame(error) => Some(error),
             Self::Control(error) => Some(error),
+            Self::Encode(error) | Self::Transfer(error) => Some(error),
             Self::Model(error) => Some(error),
             _ => None,
         }

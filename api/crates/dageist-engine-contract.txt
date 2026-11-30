@@ -196,6 +196,8 @@ pub dageist_engine_contract::wire::ControlBody::Release(alloc::vec::Vec<dageist_
 pub dageist_engine_contract::wire::ControlBody::Reply(dageist_engine_contract::wire::WireReply)
 pub dageist_engine_contract::wire::ControlBody::Request(dageist_engine_contract::wire::WireRequest)
 pub dageist_engine_contract::wire::ControlBody::Transfer(dageist_engine_contract::wire::ControlStream)
+pub dageist_engine_contract::wire::ControlBody::TransferExpired
+pub dageist_engine_contract::wire::ControlBody::TransferExpired::stream: dageist_engine_contract::wire::StreamId
 pub dageist_engine_contract::wire::ControlBody::Walk(dageist_engine_contract::wire::WireWalkTurn)
 pub dageist_engine_contract::wire::ControlBody::Welcome(dageist_engine_contract::wire::Welcome)
 pub enum dageist_engine_contract::wire::ControlError
@@ -279,6 +281,34 @@ pub dageist_engine_contract::wire::NativePath::Windows(alloc::vec::Vec<u16>)
 impl dageist_engine_contract::wire::NativePath
 pub fn dageist_engine_contract::wire::NativePath::from_path(path: &std::path::Path) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
 pub fn dageist_engine_contract::wire::NativePath::into_path(self) -> core::result::Result<std::path::PathBuf, dageist_engine_contract::wire::ModelError>
+pub enum dageist_engine_contract::wire::TransferError
+pub dageist_engine_contract::wire::TransferError::AlreadyComplete
+pub dageist_engine_contract::wire::TransferError::BudgetMismatch
+pub dageist_engine_contract::wire::TransferError::BudgetRole(dageist_engine_contract::wire::TransferRole)
+pub dageist_engine_contract::wire::TransferError::Chunk(dageist_engine_contract::wire::ChunkError)
+pub dageist_engine_contract::wire::TransferError::ChunkAddress
+pub dageist_engine_contract::wire::TransferError::ChunkAddress::actual: dageist_engine_contract::wire::ChunkAddress
+pub dageist_engine_contract::wire::TransferError::ChunkAddress::expected: dageist_engine_contract::wire::ChunkAddress
+pub dageist_engine_contract::wire::TransferError::Control(dageist_engine_contract::wire::ControlError)
+pub dageist_engine_contract::wire::TransferError::ExtraBytes
+pub dageist_engine_contract::wire::TransferError::ExtraBytes::attempted: usize
+pub dageist_engine_contract::wire::TransferError::ExtraBytes::expected: usize
+pub dageist_engine_contract::wire::TransferError::Incomplete
+pub dageist_engine_contract::wire::TransferError::Incomplete::expected: usize
+pub dageist_engine_contract::wire::TransferError::Incomplete::received: usize
+pub dageist_engine_contract::wire::TransferError::InnerAddress
+pub dageist_engine_contract::wire::TransferError::InvalidLength(u64)
+pub dageist_engine_contract::wire::TransferError::LengthOverflow
+pub dageist_engine_contract::wire::TransferError::NestedRequest
+pub dageist_engine_contract::wire::TransferError::OrdinalOverflow
+pub dageist_engine_contract::wire::TransferError::WrongRole(dageist_engine_contract::wire::TransferRole)
+impl core::error::Error for dageist_engine_contract::wire::TransferError
+pub fn dageist_engine_contract::wire::TransferError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Display for dageist_engine_contract::wire::TransferError
+pub fn dageist_engine_contract::wire::TransferError::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum dageist_engine_contract::wire::TransferRole
+pub dageist_engine_contract::wire::TransferRole::Reply
+pub dageist_engine_contract::wire::TransferRole::Request
 pub enum dageist_engine_contract::wire::WireBuildError
 pub dageist_engine_contract::wire::WireBuildError::Missing
 pub dageist_engine_contract::wire::WireBuildError::Missing::parameter: alloc::string::String
@@ -695,9 +725,21 @@ pub const fn dageist_engine_contract::wire::CompatibilityDigest::from_bytes(byte
 pub struct dageist_engine_contract::wire::CompatibilityEntry<'a>
 impl<'a> dageist_engine_contract::wire::CompatibilityEntry<'a>
 pub fn dageist_engine_contract::wire::CompatibilityEntry<'a>::new(domain: dageist_engine_contract::wire::CompatibilityDomain, name: &'a str, contents: &'a [u8]) -> core::result::Result<Self, dageist_engine_contract::wire::ManifestError>
+pub struct dageist_engine_contract::wire::ControlPacket
+impl dageist_engine_contract::wire::ControlPacket
+pub fn dageist_engine_contract::wire::ControlPacket::encode(control: &dageist_engine_contract::wire::WireControl, stream: dageist_engine_contract::wire::StreamId) -> core::result::Result<Self, dageist_engine_contract::wire::TransferError>
+pub fn dageist_engine_contract::wire::ControlPacket::encode_request(control: &dageist_engine_contract::wire::WireControl, stream: dageist_engine_contract::wire::StreamId, remaining_ms: impl core::ops::function::FnOnce() -> u64) -> core::result::Result<Self, dageist_engine_contract::wire::TransferError>
+pub fn dageist_engine_contract::wire::ControlPacket::next_frame(&mut self) -> core::result::Result<core::option::Option<dageist_engine_contract::wire::WireFrame>, dageist_engine_contract::wire::TransferError>
+pub fn dageist_engine_contract::wire::ControlPacket::stream_id(&self) -> core::option::Option<dageist_engine_contract::wire::StreamId>
 pub struct dageist_engine_contract::wire::ControlStream
 pub dageist_engine_contract::wire::ControlStream::length: u64
+pub dageist_engine_contract::wire::ControlStream::remaining_ms: core::option::Option<u64>
 pub dageist_engine_contract::wire::ControlStream::stream: dageist_engine_contract::wire::StreamId
+pub struct dageist_engine_contract::wire::ControlTransfer
+impl dageist_engine_contract::wire::ControlTransfer
+pub fn dageist_engine_contract::wire::ControlTransfer::finish(self) -> core::result::Result<(), dageist_engine_contract::wire::TransferError>
+pub fn dageist_engine_contract::wire::ControlTransfer::new(epoch: dageist_engine_contract::wire::Epoch, id: dageist_engine_contract::wire::RequestId, metadata: dageist_engine_contract::wire::ControlStream, role: dageist_engine_contract::wire::TransferRole) -> core::result::Result<Self, dageist_engine_contract::wire::TransferError>
+pub fn dageist_engine_contract::wire::ControlTransfer::push(&mut self, frame: &dageist_engine_contract::wire::WireFrame) -> core::result::Result<core::option::Option<dageist_engine_contract::wire::WireControl>, dageist_engine_contract::wire::TransferError>
 pub struct dageist_engine_contract::wire::Epoch(_)
 impl dageist_engine_contract::wire::Epoch
 pub const fn dageist_engine_contract::wire::Epoch::get(self) -> u64

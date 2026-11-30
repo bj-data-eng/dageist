@@ -62,6 +62,10 @@ pub struct WireChunk<'a> {
 }
 
 impl<'a> WireChunk<'a> {
+    pub(super) const fn data_limit() -> usize {
+        FrameKind::BinaryChunk.payload_limit() - PREFIX_LEN
+    }
+
     /// Frames one addressed chunk, checking its total payload size before copying data.
     ///
     /// # Errors

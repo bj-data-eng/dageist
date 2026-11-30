@@ -21,6 +21,7 @@ mod operations;
 mod queries;
 mod results;
 mod scalars;
+mod transfers;
 
 pub use calls::WireCall;
 pub use chunks::{ChunkAddress, ChunkError, WireBlockStream, WireChunk};
@@ -59,3 +60,4 @@ pub use queries::{
 };
 pub use results::WireResult;
 pub use scalars::{WireLiteralValue, WireScalar};
+pub use transfers::{ControlPacket, ControlTransfer, TransferError, TransferRole};

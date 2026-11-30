@@ -1,7 +1,12 @@
 use std::io::Read as _;
 use std::process::{Child, Command, Output, Stdio};
+use std::time::Duration;
 
-use dageist_engine_contract::wire::{Hello, WireRequest, WireResult};
+use dageist_engine_contract::wire::{
+    Hello, RequestId, WireOperation, WireQuery, WireReply, WireRequest, WireResult,
+};
+
+use super::dispatch::{MAX_QUESTIONS, Pending};
 
 use super::*;
 
@@ -96,18 +101,14 @@ fn only_hello_can_negotiate_and_incompatibility_reports_actual_identity() {
     let compatibility = CompatibilityDigest::from_bytes([1; 32]);
     let policy = TimeZonePolicy::Validate;
     let greeting = epoch(7);
-    let mut output = Vec::new();
     assert!(matches!(
         negotiate(
             request(greeting, 1, 2_000, None, vec![]),
-            &mut output,
-            &Lifecycle::default(),
             compatibility,
             policy
         ),
         Err(WorkerError::Protocol("first control must be Hello"))
     ));
-    assert!(output.is_empty());
 
     for (version, digest, offered_policy, expected) in [
         (PROTOCOL_VERSION, compatibility, policy, None),
@@ -130,24 +131,14 @@ fn only_hello_can_negotiate_and_incompatibility_reports_actual_identity() {
             Some("incompatible timezone policy"),
         ),
     ] {
-        let mut output = Vec::new();
-        let result = negotiate(
+        let (actual_epoch, control, mismatch) = negotiate(
             hello(greeting, version, digest, offered_policy),
-            &mut output,
-            &Lifecycle::default(),
             compatibility,
             policy,
-        );
-        match expected {
-            Some(expected) => {
-                assert!(matches!(result, Err(WorkerError::Protocol(reason)) if reason == expected))
-            }
-            None => assert_eq!(result.unwrap(), Some(greeting)),
-        }
-        let mut output = output.as_slice();
-        let (control, _) = transport::read_control(&mut output)
-            .unwrap()
-            .expect("Welcome");
+        )
+        .expect("valid Hello shape");
+        assert_eq!(actual_epoch, greeting);
+        assert_eq!(mismatch, expected);
         assert_eq!(control.epoch(), greeting);
         assert_eq!(control.request_id(), None);
         let ControlBody::Welcome(welcome) = control.into_body() else {
@@ -157,7 +148,6 @@ fn only_hello_can_negotiate_and_incompatibility_reports_actual_identity() {
         assert_eq!(welcome.compatibility, compatibility);
         assert_eq!(welcome.time_zone_policy, policy);
         assert_eq!(welcome.capabilities, [Capability::Questions]);
-        assert!(transport::read_control(&mut output).unwrap().is_none());
     }
 }
 
@@ -215,7 +205,7 @@ fn healthy_empty_batch_and_idle_eof_never_start_the_native_lane() {
     event_tx.send(Event::InputEnded).unwrap();
     let mut output = Vec::new();
     let lifecycle = Lifecycle::default();
-    serve(live, &events, &job_tx, &lifecycle, &mut output).unwrap();
+    serve_to_buffer(live, &events, &event_tx, &job_tx, &lifecycle, &mut output);
     assert!(!lifecycle.native_running());
     assert!(jobs.try_recv().is_err());
     let (reply, _) = transport::read_control(&mut output.as_slice())
@@ -240,7 +230,7 @@ fn zero_budget_returns_typed_deadline_before_starting_native_work() {
         .unwrap();
     let mut output = Vec::new();
     let lifecycle = Lifecycle::default();
-    serve(live, &events, &job_tx, &lifecycle, &mut output).unwrap();
+    serve_to_buffer(live, &events, &event_tx, &job_tx, &lifecycle, &mut output);
     assert!(!lifecycle.native_running());
     assert!(jobs.try_recv().is_err());
     assert_deadline_reply(&output);
@@ -257,7 +247,7 @@ fn a_local_deadline_retires_a_job_that_has_not_returned() {
     event_tx
         .send(Event::Received(frame, Instant::now()))
         .unwrap();
-    serve(live, &events, &job_tx, &lifecycle, &mut output).unwrap();
+    serve_to_buffer(live, &events, &event_tx, &job_tx, &lifecycle, &mut output);
     let dispatched = jobs.try_recv().expect("the native job was dispatched");
     assert!(
         dispatched
@@ -268,6 +258,21 @@ fn a_local_deadline_retires_a_job_that_has_not_returned() {
     );
     assert!(lifecycle.native_running());
     assert_deadline_reply(&output);
+}
+
+fn serve_to_buffer(
+    epoch: Epoch,
+    events: &Receiver<Event>,
+    sender: &SyncSender<Event>,
+    jobs: &SyncSender<questions::Job>,
+    lifecycle: &Lifecycle,
+    output: &mut Vec<u8>,
+) {
+    thread::scope(|threads| {
+        let (writes, written) = mpsc::sync_channel(1);
+        threads.spawn(move || transport::run_writer(output, written, sender, lifecycle));
+        dispatch::serve(epoch, events, jobs, lifecycle, &writes, false).unwrap();
+    });
 }
 
 fn assert_deadline_reply(bytes: &[u8]) {
@@ -337,14 +342,14 @@ fn closing_stdin_retires_a_worker_blocked_in_a_real_stdout_reply() {
             "{MARKER}{}",
             "x".repeat(7 * 1024 * 1024),
         )]));
-        write_reply(
-            &mut io::stdout().lock(),
-            &lifecycle,
+        let reply = dispatch::reply(
             epoch(1),
             RequestId::new(1).expect("a request"),
             vec![answer],
         )
-        .expect("the reader kept stdout open");
+        .expect("a reply");
+        transport::write_control(&mut io::stdout().lock(), &reply, &lifecycle)
+            .expect("the reader kept stdout open");
         panic!("stalled stdout write completed");
     }
 
@@ -424,4 +429,326 @@ fn wait_for_test_child_with_budget(mut child: Child, budget: Duration) -> Output
     let _ = child.kill();
     let _ = child.wait();
     panic!("worker test child exceeded {budget:?}");
+}
+
+mod streams {
+    use std::io::{BufRead as _, BufReader};
+    use std::process::ChildStdin;
+
+    use dageist_engine_contract::LiteralValue;
+    use dageist_engine_contract::wire::{
+        ControlPacket, ControlStream, FrameKind, StreamId, WireFrame, WireLiteralValue,
+    };
+
+    use super::*;
+
+    const BEGIN: &[u8] = b"dageist worker stream test wire\n";
+
+    struct Peer {
+        child: Option<Child>,
+        stdin: Option<ChildStdin>,
+        messages: Receiver<Option<WireControl>>,
+    }
+
+    impl Peer {
+        fn spawn(test: &str) -> Self {
+            let mut child = test_child(test);
+            let stdin = child.stdin.take();
+            let mut stdout = BufReader::new(child.stdout.take().expect("child stdout"));
+            let (sender, messages) = mpsc::sync_channel(4);
+            thread::spawn(move || {
+                let mut line = Vec::new();
+                loop {
+                    line.clear();
+                    match stdout.read_until(b'\n', &mut line) {
+                        Ok(0) | Err(_) => return,
+                        Ok(_) if line == BEGIN => break,
+                        Ok(_) => {}
+                    }
+                }
+                while let Ok(Some((control, _))) = transport::read_control(&mut stdout) {
+                    if sender.send(Some(control)).is_err() {
+                        return;
+                    }
+                }
+                let _ = sender.send(None);
+            });
+            Self {
+                child: Some(child),
+                stdin,
+                messages,
+            }
+        }
+
+        fn send(&mut self, bytes: &[u8]) {
+            self.stdin
+                .as_mut()
+                .expect("open stdin")
+                .write_all(bytes)
+                .expect("write to worker");
+        }
+
+        fn frame(&mut self, frame: &WireFrame) {
+            self.send(&frame.header().encode());
+            self.send(frame.payload());
+        }
+
+        fn control(&mut self, control: &WireControl) {
+            self.frame(&control.encode().expect("a direct control"));
+        }
+
+        fn receive(&self) -> WireControl {
+            self.messages
+                .recv_timeout(Duration::from_secs(5))
+                .expect("worker answer before the test timeout")
+                .expect("worker answer before EOF")
+        }
+
+        fn start(&mut self, live: Epoch) {
+            self.control(&hello(
+                live,
+                PROTOCOL_VERSION,
+                dageist_catalog::compatibility_digest(),
+                time_zone_policy(),
+            ));
+            let welcome = self.receive();
+            assert_eq!(welcome.epoch(), live);
+            assert!(matches!(welcome.into_body(), ControlBody::Welcome(_)));
+        }
+
+        fn finish(mut self) -> Output {
+            // The caller controls whether stdin is still held open during wait.
+            wait_for_test_child(self.child.take().expect("owned worker"))
+        }
+    }
+
+    impl Drop for Peer {
+        fn drop(&mut self) {
+            if let Some(child) = &mut self.child {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+    }
+
+    fn begin_body() {
+        let mut output = io::stdout().lock();
+        output.write_all(b"\n").expect("start test wire marker");
+        output.write_all(BEGIN).expect("test wire marker");
+        output.flush().expect("flush test wire marker");
+    }
+
+    fn large_request(live: Epoch, id: u64, remaining_ms: u64, stream: StreamId) -> ControlPacket {
+        let value = LiteralValue::String("g".repeat(8 * 1024 * 1024));
+        let query = WireQuery::LiteralDtype {
+            value: WireLiteralValue::from_model(&value),
+        };
+        let control = request(live, id, remaining_ms, None, vec![query]);
+        let packet = ControlPacket::encode(&control, stream).expect("bounded packet");
+        assert_eq!(packet.stream_id(), Some(stream));
+        packet
+    }
+
+    #[test]
+    fn rejects_wrong_kind_header_before_reading_a_direct_control_body() {
+        wrong_kind_header(
+            "engine_worker::tests::streams::rejects_wrong_kind_header_before_reading_a_direct_control_body",
+            false,
+        );
+    }
+
+    #[test]
+    fn rejects_wrong_kind_header_before_reading_a_granted_transfer_body() {
+        wrong_kind_header(
+            "engine_worker::tests::streams::rejects_wrong_kind_header_before_reading_a_granted_transfer_body",
+            true,
+        );
+    }
+
+    fn wrong_kind_header(test: &str, receiving: bool) {
+        if child_is(test) {
+            begin_body();
+            exit_worker(run());
+        }
+
+        let live = epoch(35);
+        let mut peer = Peer::spawn(test);
+        peer.start(live);
+        let (wrong, diagnostic) = if receiving {
+            let declaration = WireControl::new(
+                live,
+                RequestId::new(1),
+                ControlBody::Transfer(ControlStream {
+                    stream: StreamId::new(1).expect("a stream"),
+                    length: u64::try_from(FrameKind::Control.payload_limit()).unwrap() + 1,
+                    remaining_ms: Some(30_000),
+                }),
+            )
+            .expect("a valid transfer declaration");
+            peer.control(&declaration);
+            (
+                request(live, 2, 30_000, None, vec![])
+                    .encode()
+                    .expect("a control frame"),
+                "a chunk requires a binary frame",
+            )
+        } else {
+            (
+                WireFrame::new(FrameKind::BinaryChunk, vec![0]).expect("a binary frame"),
+                "a control message requires a control frame",
+            )
+        };
+
+        assert!(wrong.header().payload_len() > 0);
+        peer.send(&wrong.header().encode());
+        assert!(peer.stdin.is_some());
+        let output = peer.finish();
+        assert_eq!(output.status.code(), Some(1));
+        assert!(String::from_utf8_lossy(&output.stderr).contains(diagnostic));
+    }
+
+    #[test]
+    fn expires_partial_chunk_without_waiting_for_stdin_eof() {
+        const TEST: &str =
+            "engine_worker::tests::streams::expires_partial_chunk_without_waiting_for_stdin_eof";
+        if child_is(TEST) {
+            begin_body();
+            exit_worker(run());
+        }
+        let live = epoch(31);
+        let stream = StreamId::new(9).expect("nonzero stream ID");
+        let mut packet = large_request(live, 5, 100, stream);
+        let declaration = packet.next_frame().unwrap().expect("the declaration");
+        let chunk = packet.next_frame().unwrap().expect("the first chunk");
+        assert_eq!(chunk.header().kind(), FrameKind::BinaryChunk);
+        let mut peer = Peer::spawn(TEST);
+        peer.start(live);
+        peer.frame(&declaration);
+        let header = chunk.header().encode();
+        peer.send(&header[..header.len() / 2]);
+
+        let notice = peer.receive();
+        assert_eq!(notice.epoch(), live);
+        assert_eq!(notice.request_id(), RequestId::new(5));
+        assert!(matches!(
+            notice.into_body(),
+            ControlBody::TransferExpired { stream: id } if id == stream
+        ));
+        assert!(peer.stdin.is_some());
+        let output = peer.finish();
+        assert!(output.status.success());
+    }
+
+    #[test]
+    fn boundary_eof_during_a_declared_transfer_fails_before_native_dispatch() {
+        const TEST: &str = "engine_worker::tests::streams::boundary_eof_during_a_declared_transfer_fails_before_native_dispatch";
+        if child_is(TEST) {
+            begin_body();
+            exit_worker(run());
+        }
+        let live = epoch(32);
+        let stream = StreamId::new(19).expect("nonzero stream ID");
+        let mut packet = large_request(live, 3, 10_000, stream);
+        let mut peer = Peer::spawn(TEST);
+        peer.start(live);
+        peer.frame(&packet.next_frame().unwrap().expect("the declaration"));
+        drop(peer.stdin.take().expect("owned pipe"));
+        assert!(
+            peer.messages
+                .recv_timeout(Duration::from_secs(5))
+                .expect("worker closes stdout")
+                .is_none()
+        );
+        let output = peer.finish();
+        assert_eq!(output.status.code(), Some(1));
+        assert!(String::from_utf8_lossy(&output.stderr).contains("control transfer"));
+    }
+
+    #[test]
+    fn admits_one_next_transfer_before_the_previous_reply_ack() {
+        const TEST: &str =
+            "engine_worker::tests::streams::admits_one_next_transfer_before_the_previous_reply_ack";
+        let live = epoch(33);
+        if child_is(TEST) {
+            begin_body();
+            exit_worker(delayed_ack_connection(live));
+        }
+        let mut peer = Peer::spawn(TEST);
+        peer.control(&request(live, 1, 5_000, None, vec![question()]));
+        let reply = peer.receive();
+        assert_eq!(reply.request_id(), RequestId::new(1));
+        assert!(matches!(
+            reply.into_body(),
+            ControlBody::Reply(WireReply::AskBatch(answers)) if matches!(answers.as_slice(),
+                [WireQueryAnswer::ReadDate(WireResult::Value(value))] if value == "2026-03-03")
+        ));
+
+        let stream = StreamId::new(20).expect("nonzero stream ID");
+        let mut packet = large_request(live, 2, 5_000, stream);
+        while let Some(frame) = packet.next_frame().expect("bounded packet frames") {
+            peer.frame(&frame);
+        }
+        let reply = peer.receive();
+        assert_eq!(reply.epoch(), live);
+        assert_eq!(reply.request_id(), RequestId::new(2));
+        assert!(matches!(
+            reply.into_body(),
+            ControlBody::Reply(WireReply::AskBatch(answers)) if matches!(answers.as_slice(),
+                [WireQueryAnswer::LiteralDtype(WireResult::Value(Some(_)))])
+        ));
+        drop(peer.stdin.take());
+        assert!(peer.finish().status.success());
+    }
+
+    fn delayed_ack_connection(live: Epoch) -> Result<(), WorkerError> {
+        let lifecycle = Arc::new(Lifecycle::default());
+        let (events, incoming) = mpsc::sync_channel(EVENT_CAPACITY);
+        let (read_events, read_incoming) = mpsc::sync_channel(EVENT_CAPACITY);
+        let (release, delay) = mpsc::sync_channel(1);
+
+        let reader_lifecycle = Arc::clone(&lifecycle);
+        thread::spawn(move || read_stdin(&read_events, &reader_lifecycle));
+        let relay_events = events.clone();
+        thread::spawn(move || {
+            for event in read_incoming {
+                let ready = matches!(event, Event::Reassembled(_));
+                if relay_events.send(event).is_err() {
+                    return;
+                }
+                if ready {
+                    // The real reader could only complete reassembly if the
+                    // dispatcher had already reserved and approved this transfer.
+                    let _ = release.try_send(());
+                }
+            }
+        });
+
+        let (writes, write_rx) = mpsc::sync_channel::<WireControl>(1);
+        let write_events = events.clone();
+        let write_lifecycle = Arc::clone(&lifecycle);
+        thread::spawn(move || {
+            let mut stdout = io::stdout().lock();
+            for control in write_rx {
+                let result = transport::write_control(&mut stdout, &control, &write_lifecycle);
+                if control.request_id() == RequestId::new(1) && matches!(result, Ok(true)) {
+                    delay
+                        .recv_timeout(Duration::from_secs(5))
+                        .expect("read the next transfer before acknowledging");
+                }
+                if !send_event(&write_events, &write_lifecycle, Event::Written(result)) {
+                    return;
+                }
+            }
+        });
+
+        let (jobs, job_rx) = mpsc::sync_channel(1);
+        let work_lifecycle = Arc::clone(&lifecycle);
+        let native = thread::spawn(move || {
+            questions::run(job_rx, &events, &work_lifecycle, time_zone_policy())
+        });
+        let result = dispatch::serve(live, &incoming, &jobs, &lifecycle, &writes, false);
+        drop(jobs);
+        native.join().expect("native questions stop");
+        terminal_result(&lifecycle, result)
+    }
 }
