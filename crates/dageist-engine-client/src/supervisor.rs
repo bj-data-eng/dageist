@@ -1,23 +1,27 @@
+use std::collections::HashMap;
 use std::future::pending;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::SyncSender;
 use std::time::Duration;
 
 use dageist_engine_contract::wire::{
     Capability, ControlBody, Epoch, Hello, PROTOCOL_VERSION, RequestId, Welcome, WireControl,
     WireHandle, WireInput, WireInputs, WireOperation, WireReply, WireTableRef,
 };
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{OwnedSemaphorePermit, mpsc, watch};
 use tokio::time::Instant;
 
 use crate::failure::{Failure, WorkerFailure};
 use crate::frames::FrameLeases;
 use crate::pipes::{
-    Incoming, Outgoing, Pipes, PreparedRequest, ReplyScope, WorkerWriter, WorkingRowsSignal,
-    WriteReceipt,
+    Incoming, Outgoing, Pipes, PreparedRequest, ReplyReservation, ReplyScope, WorkerWriter,
+    WorkingRowsSignal, WriteReceipt,
 };
 use crate::questions::Answer;
-use crate::request::{CallState, Command, DEFAULT_BUDGET, Demand, Response};
+use crate::request::{
+    CALL_CAPACITY, CallState, Command, DEFAULT_BUDGET, Demand, InputPin, OperationDemand, Response,
+};
 use crate::{WorkerLaunch, WorkerReadiness};
 
 const STARTUP_BUDGET: Duration = Duration::from_secs(5);
@@ -31,6 +35,39 @@ struct Session {
     replacement: bool,
     completed_operation: bool,
     last_frame_token: u64,
+    calls: HashMap<ReplyScope, CallRecord>,
+}
+
+struct CallOwner {
+    state: Arc<CallState>,
+    reply: SyncSender<Result<Response, Failure>>,
+    permit: OwnedSemaphorePermit,
+}
+
+struct CallRetirement {
+    cause: Failure,
+    permit: OwnedSemaphorePermit,
+}
+
+impl CallOwner {
+    fn complete(
+        self,
+        outcome: Result<Response, Failure>,
+        retirement: Option<Failure>,
+    ) -> Option<CallRetirement> {
+        let _ = self.reply.send(outcome);
+        retirement.map(|cause| CallRetirement {
+            cause,
+            permit: self.permit,
+        })
+    }
+}
+
+struct CallRecord {
+    owner: CallOwner,
+    request: Arc<PreparedRequest>,
+    reservation: ReplyReservation,
+    _pins: Vec<InputPin>,
 }
 
 pub(crate) async fn run(
@@ -50,7 +87,7 @@ pub(crate) async fn run(
                 if session.as_ref().is_some_and(Session::unproven_replacement) {
                     terminal_failure = Some(result.clone());
                 }
-                fail_waiting(&mut inbox, &result);
+                retire_waiting(session.as_mut(), &mut inbox, &frames, &result);
                 close(&mut session, &frames, false).await?;
                 replacing = true;
                 continue;
@@ -64,7 +101,7 @@ pub(crate) async fn run(
                         if *stop.borrow() {
                             break;
                         }
-                        fail_waiting(&mut inbox, &failure);
+                        retire_waiting(session.as_mut(), &mut inbox, &frames, &failure);
                         close(&mut session, &frames, false).await?;
                         replacing = true;
                     }
@@ -80,7 +117,7 @@ pub(crate) async fn run(
         }
         if let Demand::Operation(operation) = &command.demand
             && let Some(stale) = stale_binding(
-                operation,
+                &operation.wire,
                 session.as_ref().map(|session| session.ready.epoch),
             )
         {
@@ -129,29 +166,31 @@ pub(crate) async fn run(
             }
             Demand::Operation(operation) => {
                 let epoch = current.ready.epoch;
-                if let Some((capability, failure)) = required_capability(&operation)
+                if let Some((capability, failure)) = required_capability(&operation.wire)
                     && !current.ready.welcome.capabilities.contains(&capability)
                 {
                     let failure = Failure::from(failure).correlated(epoch, None);
                     let _ = command.reply.send(Err(failure));
                     continue;
                 }
-                let (outcome, retirement) = current
-                    .execute(operation, &command.state, &mut stop, &frames)
-                    .await;
-                if retirement.is_none() && outcome.is_ok() {
-                    current.completed_operation = true;
-                }
-                let _ = command.reply.send(outcome);
-                if let Some(retirement) = retirement {
+                let owner = CallOwner {
+                    state: command.state,
+                    reply: command.reply,
+                    permit: command._permit,
+                };
+                if let Some(CallRetirement { cause, permit }) =
+                    current.execute(operation, owner, &mut stop, &frames).await
+                {
                     let waiting_failure = if current.unproven_replacement() {
-                        terminal_failure = Some(retirement.clone());
-                        retirement
+                        terminal_failure = Some(cause.clone());
+                        cause
                     } else {
                         retired(epoch, None)
                     };
-                    fail_waiting(&mut inbox, &waiting_failure);
+                    retire_waiting(session.as_mut(), &mut inbox, &frames, &waiting_failure);
                     close(&mut session, &frames, false).await?;
+                    // Keep the triggering call's slot through the cohort snapshot and reaping.
+                    drop(permit);
                     replacing = true;
                 }
             }
@@ -216,11 +255,38 @@ fn retired(epoch: Epoch, id: Option<RequestId>) -> Failure {
 }
 
 fn fail_waiting(inbox: &mut mpsc::Receiver<Command>, failure: &Failure) {
-    for _ in 0..inbox.len() {
+    let waiting = inbox.len();
+    fail_waiting_snapshot(inbox, waiting, failure);
+}
+
+fn fail_waiting_snapshot(inbox: &mut mpsc::Receiver<Command>, waiting: usize, failure: &Failure) {
+    for _ in 0..waiting {
         if let Ok(command) = inbox.try_recv() {
             let _ = command.reply.send(Err(failure.clone()));
         }
     }
+}
+
+fn retire_waiting(
+    session: Option<&mut Session>,
+    inbox: &mut mpsc::Receiver<Command>,
+    frames: &FrameLeases,
+    failure: &Failure,
+) {
+    let waiting = inbox.len();
+    if let Some(session) = session {
+        let epoch = session.ready.epoch;
+        frames.retire(epoch);
+        for (_, call) in session.calls.drain() {
+            let error = if call.owner.state.may_have_written() {
+                retired(epoch, None)
+            } else {
+                failure.clone()
+            };
+            let _ = call.owner.reply.send(Err(error));
+        }
+    }
+    fail_waiting_snapshot(inbox, waiting, failure);
 }
 
 async fn close(
@@ -288,6 +354,7 @@ impl Session {
                 replacement,
                 completed_operation: false,
                 last_frame_token: 0,
+                calls: HashMap::new(),
             }),
             Err(failure) => {
                 let graceful = matches!(&failure, Failure::Backend(cause) if matches!(cause.as_ref(), WorkerFailure::Shutdown));
@@ -322,197 +389,258 @@ impl Session {
 
     async fn execute(
         &mut self,
-        operation: Box<WireOperation>,
-        state: &Arc<CallState>,
+        operation: OperationDemand,
+        owner: CallOwner,
         stop: &mut watch::Receiver<bool>,
         frames: &Arc<FrameLeases>,
-    ) -> (Result<Response, Failure>, Option<Failure>) {
+    ) -> Option<CallRetirement> {
         let epoch = self.ready.epoch;
-        let Some(id) = RequestId::new(self.next_request) else {
-            let failure = Failure::from(WorkerFailure::IdentityExhausted).correlated(epoch, None);
-            return (Err(failure.clone()), Some(failure));
+        let id = RequestId::new(self.next_request);
+        let OperationDemand { wire, pins } = operation;
+        let prepared = (|| {
+            let id = id.ok_or(WorkerFailure::IdentityExhausted)?;
+            let scope = ReplyScope { epoch, id };
+            self.next_request = self.next_request.checked_add(1).unwrap_or(0);
+            if self.calls.len() >= CALL_CAPACITY || self.calls.contains_key(&scope) {
+                return Err(WorkerFailure::Unexpected("bounded scoped engine calls"));
+            }
+            let request = Arc::new(PreparedRequest::new(scope, *wire)?);
+            let reservation = self
+                .pipes
+                .expect_reply(&request, Arc::clone(&owner.state))?;
+            Ok((scope, request, reservation))
+        })();
+        let (scope, request, reservation) = match prepared {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                let failure = Failure::from(error).correlated(epoch, id);
+                frames.retire(epoch);
+                return owner.complete(Err(failure.clone()), Some(failure));
+            }
         };
-        self.next_request = self.next_request.checked_add(1).unwrap_or(0);
-        let result = tokio::select! {
-            biased;
-            () = stopped(stop) => {
-                let failure = Failure::from(WorkerFailure::Shutdown)
-                    .correlated(epoch, state.may_have_written().then_some(id));
-                return (Err(failure), None);
-            }
-
-            failure = state.ended() => Err(failure),
-            result = self.exchange(id, operation, Arc::clone(state), frames) => result,
-        };
-        if let Some(failure) = state.failure() {
-            let retirement = state.may_have_written().then(|| retired(epoch, Some(id)));
-            return (Err(failure), retirement);
+        self.calls.insert(
+            scope,
+            CallRecord {
+                owner,
+                request,
+                reservation,
+                _pins: pins,
+            },
+        );
+        let call = self
+            .calls
+            .get(&scope)
+            .expect("the admitted call is present");
+        let (outcome, retirement) = execute_call(
+            &mut self.pipes,
+            call,
+            stop,
+            frames,
+            &mut self.last_frame_token,
+        )
+        .await;
+        if retirement.is_some() {
+            frames.retire(epoch);
+        } else if outcome.is_ok() {
+            self.completed_operation = true;
         }
-        match result {
-            Ok((answer, retires_worker)) => {
-                (Ok(answer), retires_worker.then(|| retired(epoch, Some(id))))
-            }
-            Err(failure) => {
-                let healthy_unsent = !state.may_have_written()
-                    && matches!(&failure, Failure::Backend(cause) if matches!(cause.as_ref(), WorkerFailure::Encode(_)));
-                let failure = failure.correlated(epoch, Some(id));
-                let retirement = (!healthy_unsent).then(|| match &failure {
-                    Failure::Backend(_) => failure.clone(),
-                    _ => retired(epoch, Some(id)),
-                });
-                (Err(failure), retirement)
-            }
-        }
+        let call = self
+            .calls
+            .remove(&scope)
+            .expect("the settled call is present");
+        call.owner.complete(outcome, retirement)
     }
+}
 
-    async fn exchange(
-        &mut self,
-        id: RequestId,
-        operation: Box<WireOperation>,
-        state: Arc<CallState>,
-        frames: &Arc<FrameLeases>,
-    ) -> Result<(Response, bool), Failure> {
-        let epoch = self.ready.epoch;
-        let scope = ReplyScope { epoch, id };
-        let request = Arc::new(PreparedRequest::new(scope, *operation)?);
-        if matches!(request.operation(), WireOperation::WorkingRows { .. }) {
-            return self.exchange_working_rows(request, state, frames).await;
+async fn execute_call(
+    pipes: &mut Pipes,
+    call: &CallRecord,
+    stop: &mut watch::Receiver<bool>,
+    frames: &Arc<FrameLeases>,
+    last_frame_token: &mut u64,
+) -> (Result<Response, Failure>, Option<Failure>) {
+    let ReplyScope { epoch, id } = call.request.scope();
+    let state = &call.owner.state;
+    let result = tokio::select! {
+        biased;
+        () = stopped(stop) => {
+            let failure = Failure::from(WorkerFailure::Shutdown)
+                .correlated(epoch, state.may_have_written().then_some(id));
+            return (Err(failure), None);
         }
-        let expected = self.pipes.expect_reply(&request, Arc::clone(&state))?;
-        let writing = self.pipes.writer().send(Outgoing::Operation {
-            request: Arc::clone(&request),
-            state: Arc::clone(&state),
-        });
-        let receiving = self.pipes.receive();
-        tokio::pin!(writing, receiving);
-        let control = tokio::select! {
-            biased;
-            response = &mut receiving => {
-                let control = response?;
-                validate_request_reply(&control, &request, &state)?;
-                writing.await?.require(WriteReceipt::Open(scope), "sent worker operation")?;
-                control
-            }
-            result = &mut writing => {
-                match result {
-                    Ok(WriteReceipt::Stopped(stopped)) if stopped == scope => {
-                        return Ok((Response::WorkingRows(Ok(None)), false));
-                    }
-                    Ok(sent) => sent.require(WriteReceipt::Open(scope), "sent worker operation")?,
-                    Err(failure) => {
-                        if let Some((expected, received)) = expected.unfinished_block()
-                            && let Failure::Backend(cause) = &failure
-                            && matches!(cause.as_ref(), WorkerFailure::Io(..))
-                        {
-                            return Err(WorkerFailure::BlockIncomplete {
-                                expected,
-                                received,
-                                cause: Some(Arc::clone(cause)),
-                            }.into());
-                        }
-                        if state.sent_stream().is_some()
-                            && matches!(&failure, Failure::Backend(cause) if matches!(cause.as_ref(), WorkerFailure::Io(..)))
-                            && let Ok(Ok(control)) = tokio::time::timeout(TERMINAL_REPLY_GRACE, &mut receiving).await
-                        {
-                            check_response_role(&control, &state)?;
-                        }
-                        return Err(failure);
-                    }
-                }
-                let control = receiving.await?;
-                validate_request_reply(&control, &request, &state)?;
-                control
-            }
-        };
-        let control = match control {
-            Incoming::Control(control) => control,
-            Incoming::Block { block, .. } => {
-                return Ok((Response::Block(Ok(block.into_model())), false));
-            }
-        };
-        let ControlBody::Reply(reply) = control.into_body() else {
-            return Err(WorkerFailure::Unexpected("worker reply").into());
-        };
-        match reply {
-            WireReply::AskBatch(mut answers) => {
-                let answer = answers
-                    .pop()
-                    .ok_or(WorkerFailure::Unexpected("one engine answer"))?;
-                let (answer, retire) = Answer::decode(answer).map_err(WorkerFailure::Model)?;
-                Ok((Response::Question(Box::new(answer)), retire))
-            }
-            reply => frames
-                .decode_reply(reply, epoch, &mut self.last_frame_token)
-                .map_err(Into::into),
-        }
+
+        failure = state.ended() => Err(failure),
+        result = exchange(pipes, call, frames, last_frame_token) => result,
+    };
+    if let Some(failure) = state.failure() {
+        let retirement = state.may_have_written().then(|| retired(epoch, Some(id)));
+        return (Err(failure), retirement);
     }
-
-    async fn exchange_working_rows(
-        &mut self,
-        request: Arc<PreparedRequest>,
-        state: Arc<CallState>,
-        frames: &Arc<FrameLeases>,
-    ) -> Result<(Response, bool), Failure> {
-        let scope = request.scope();
-        let _expected = self.pipes.expect_reply(&request, Arc::clone(&state))?;
-        let writer = self.pipes.writer();
-        let outcome = {
-            let writing = writer.clone().send(Outgoing::Operation {
-                request: Arc::clone(&request),
-                state: Arc::clone(&state),
+    match result {
+        Ok((answer, retires_worker)) => {
+            (Ok(answer), retires_worker.then(|| retired(epoch, Some(id))))
+        }
+        Err(failure) => {
+            let healthy_unsent = !state.may_have_written()
+                && matches!(&failure, Failure::Backend(cause) if matches!(cause.as_ref(), WorkerFailure::Encode(_)));
+            let failure = failure.correlated(epoch, Some(id));
+            let retirement = (!healthy_unsent).then(|| match &failure {
+                Failure::Backend(_) => failure.clone(),
+                _ => retired(epoch, Some(id)),
             });
-            let reading = async {
-                let received = self.pipes.receive().await;
-                state.close_stop();
-                let received = received?;
-                validate_request_reply(&received, &request, &state)?;
-                let Incoming::Control(control) = received else {
-                    return Err(WorkerFailure::Unexpected("worker working rows reply").into());
-                };
-                let ControlBody::Reply(reply) = control.into_body() else {
-                    return Err(WorkerFailure::Unexpected("worker working rows reply").into());
-                };
-                frames
-                    .decode_reply(reply, scope.epoch, &mut self.last_frame_token)
-                    .map_err(Into::into)
-            };
-            tokio::pin!(writing, reading);
-            tokio::select! {
-                biased;
-                result = &mut reading => {
-                    let outcome = result?;
-                    if outcome.1 {
-                        return Ok(outcome);
-                    }
-                    writing.await?.require(WriteReceipt::Open(scope), "sent worker operation")?;
-                    outcome
+            (Err(failure), retirement)
+        }
+    }
+}
+
+async fn exchange(
+    pipes: &mut Pipes,
+    call: &CallRecord,
+    frames: &Arc<FrameLeases>,
+    last_frame_token: &mut u64,
+) -> Result<(Response, bool), Failure> {
+    let request = &call.request;
+    let state = &call.owner.state;
+    let scope = request.scope();
+    let epoch = scope.epoch;
+    if matches!(request.operation(), WireOperation::WorkingRows { .. }) {
+        return exchange_working_rows(pipes, call, frames, last_frame_token).await;
+    }
+    let expected = &call.reservation;
+    let writing = pipes.writer().send(Outgoing::Operation {
+        request: Arc::clone(request),
+        state: Arc::clone(state),
+    });
+    let receiving = pipes.receive();
+    tokio::pin!(writing, receiving);
+    let control = tokio::select! {
+        biased;
+        response = &mut receiving => {
+            let control = response?;
+            validate_request_reply(&control, request, state)?;
+            writing.await?.require(WriteReceipt::Open(scope), "sent worker operation")?;
+            control
+        }
+        result = &mut writing => {
+            match result {
+                Ok(WriteReceipt::Stopped(stopped)) if stopped == scope => {
+                    return Ok((Response::WorkingRows(Ok(None)), false));
                 }
-                written = &mut writing => match written? {
-                    WriteReceipt::Stopped(stopped) if stopped == scope => {
-                        return Ok((Response::WorkingRows(Ok(None)), false));
+                Ok(sent) => sent.require(WriteReceipt::Open(scope), "sent worker operation")?,
+                Err(failure) => {
+                    if let Some((expected, received)) = expected.unfinished_block()
+                        && let Failure::Backend(cause) = &failure
+                        && matches!(cause.as_ref(), WorkerFailure::Io(..))
+                    {
+                        return Err(WorkerFailure::BlockIncomplete {
+                            expected,
+                            received,
+                            cause: Some(Arc::clone(cause)),
+                        }.into());
                     }
-                    opened => {
-                        opened.require(WriteReceipt::Open(scope), "sent worker operation")?;
-                        receive_working_rows_reply(reading, writer.clone(), scope, &state).await?
+                    if state.sent_stream().is_some()
+                        && matches!(&failure, Failure::Backend(cause) if matches!(cause.as_ref(), WorkerFailure::Io(..)))
+                        && let Ok(Ok(control)) = tokio::time::timeout(TERMINAL_REPLY_GRACE, &mut receiving).await
+                    {
+                        check_response_role(&control, state)?;
                     }
+                    return Err(failure);
                 }
             }
-        };
-        if outcome.1 {
-            return Ok(outcome);
+            let control = receiving.await?;
+            validate_request_reply(&control, request, state)?;
+            control
         }
+    };
+    let control = match control {
+        Incoming::Control(control) => control,
+        Incoming::Block { block, .. } => {
+            return Ok((Response::Block(Ok(block.into_model())), false));
+        }
+    };
+    let ControlBody::Reply(reply) = control.into_body() else {
+        return Err(WorkerFailure::Unexpected("worker reply").into());
+    };
+    match reply {
+        WireReply::AskBatch(mut answers) => {
+            let answer = answers
+                .pop()
+                .ok_or(WorkerFailure::Unexpected("one engine answer"))?;
+            let (answer, retire) = Answer::decode(answer).map_err(WorkerFailure::Model)?;
+            Ok((Response::Question(Box::new(answer)), retire))
+        }
+        reply => frames
+            .decode_reply(reply, epoch, last_frame_token)
+            .map_err(Into::into),
+    }
+}
 
-        let settling = write_working_rows_signal(writer, scope, &state, WorkingRowsSignal::Settle);
+async fn exchange_working_rows(
+    pipes: &mut Pipes,
+    call: &CallRecord,
+    frames: &Arc<FrameLeases>,
+    last_frame_token: &mut u64,
+) -> Result<(Response, bool), Failure> {
+    let request = &call.request;
+    let state = &call.owner.state;
+    let scope = request.scope();
+    let writer = pipes.writer();
+    let outcome = {
+        let writing = writer.clone().send(Outgoing::Operation {
+            request: Arc::clone(request),
+            state: Arc::clone(state),
+        });
+        let reading = async {
+            let received = pipes.receive().await;
+            state.close_stop();
+            let received = received?;
+            validate_request_reply(&received, request, state)?;
+            let Incoming::Control(control) = received else {
+                return Err(WorkerFailure::Unexpected("worker working rows reply").into());
+            };
+            let ControlBody::Reply(reply) = control.into_body() else {
+                return Err(WorkerFailure::Unexpected("worker working rows reply").into());
+            };
+            frames
+                .decode_reply(reply, scope.epoch, last_frame_token)
+                .map_err(Into::into)
+        };
+        tokio::pin!(writing, reading);
         tokio::select! {
             biased;
-            written = settling => written?,
-            result = self.pipes.receive() => return Err(match result {
-                Ok(_) => WorkerFailure::Unexpected("no reply to working rows settlement"),
-                Err(error) => error,
-            }.into()),
+            result = &mut reading => {
+                let outcome = result?;
+                if outcome.1 {
+                    return Ok(outcome);
+                }
+                writing.await?.require(WriteReceipt::Open(scope), "sent worker operation")?;
+                outcome
+            }
+            written = &mut writing => match written? {
+                WriteReceipt::Stopped(stopped) if stopped == scope => {
+                    return Ok((Response::WorkingRows(Ok(None)), false));
+                }
+                opened => {
+                    opened.require(WriteReceipt::Open(scope), "sent worker operation")?;
+                    receive_working_rows_reply(reading, writer.clone(), scope, state).await?
+                }
+            }
         }
-        Ok(outcome)
+    };
+    if outcome.1 {
+        return Ok(outcome);
     }
+
+    let settling = write_working_rows_signal(writer, scope, state, WorkingRowsSignal::Settle);
+    tokio::select! {
+        biased;
+        written = settling => written?,
+        result = pipes.receive() => return Err(match result {
+            Ok(_) => WorkerFailure::Unexpected("no reply to working rows settlement"),
+            Err(error) => error,
+        }.into()),
+    }
+    Ok(outcome)
 }
 
 async fn receive_working_rows_reply(
@@ -692,6 +820,100 @@ mod tests {
     use std::future::ready;
 
     use super::*;
+
+    #[test]
+    fn retirement_snapshot_discards_only_the_observed_queued_calls() {
+        let (inbox_tx, mut inbox) = mpsc::channel(CALL_CAPACITY);
+        let capacity = Arc::new(tokio::sync::Semaphore::new(CALL_CAPACITY));
+        let enqueue = || {
+            let state = Arc::new(CallState::new(std::time::Instant::now() + DEFAULT_BUDGET));
+            let (reply, response) = std::sync::mpsc::sync_channel(1);
+            inbox_tx
+                .try_send(Command {
+                    demand: Demand::operation(WireOperation::AskBatch(Vec::new()), Vec::new()),
+                    state: Arc::clone(&state),
+                    reply,
+                    _permit: Arc::clone(&capacity).try_acquire_owned().unwrap(),
+                })
+                .ok()
+                .unwrap();
+            (state, response)
+        };
+
+        let (discarded, discarded_reply) = enqueue();
+        let waiting = inbox.len();
+        let (later, later_reply) = enqueue();
+        let epoch = Epoch::new(7).unwrap();
+        fail_waiting_snapshot(&mut inbox, waiting, &retired(epoch, None));
+
+        assert!(matches!(
+            discarded_reply.try_recv(),
+            Ok(Err(Failure::Backend(cause))) if cause.correlation() == Some((epoch, None))
+                && matches!(cause.underlying(), WorkerFailure::GenerationRetired)
+        ));
+        assert!(!discarded.may_have_written());
+        assert!(matches!(
+            later_reply.try_recv(),
+            Err(std::sync::mpsc::TryRecvError::Empty)
+        ));
+        let retained = inbox.try_recv().unwrap();
+        assert!(Arc::ptr_eq(&later, &retained.state));
+        assert_eq!(capacity.available_permits(), CALL_CAPACITY - 1);
+    }
+
+    #[test]
+    fn a_completed_retirement_trigger_keeps_its_credit_through_the_full_cohort_snapshot() {
+        let (inbox_tx, mut inbox) = mpsc::channel(CALL_CAPACITY);
+        let capacity = Arc::new(tokio::sync::Semaphore::new(CALL_CAPACITY));
+        let deadline = std::time::Instant::now() + DEFAULT_BUDGET;
+        let (reply, trigger_reply) = std::sync::mpsc::sync_channel(1);
+        let trigger = CallOwner {
+            state: Arc::new(CallState::new(deadline)),
+            reply,
+            permit: Arc::clone(&capacity).try_acquire_owned().unwrap(),
+        };
+        trigger.state.claim(None).unwrap();
+
+        let cohort = (1..CALL_CAPACITY)
+            .map(|_| {
+                let (reply, response) = std::sync::mpsc::sync_channel(1);
+                inbox_tx
+                    .try_send(Command {
+                        demand: Demand::Ready,
+                        state: Arc::new(CallState::new(deadline)),
+                        reply,
+                        _permit: Arc::clone(&capacity).try_acquire_owned().unwrap(),
+                    })
+                    .ok()
+                    .unwrap();
+                response
+            })
+            .collect::<Vec<_>>();
+
+        let epoch = Epoch::new(7).unwrap();
+        let cause = retired(epoch, RequestId::new(1));
+        let retirement = trigger
+            .complete(Err(Failure::Deadline), Some(cause))
+            .unwrap();
+        assert!(matches!(
+            trigger_reply.try_recv(),
+            Ok(Err(Failure::Deadline))
+        ));
+        assert!(Arc::clone(&capacity).try_acquire_owned().is_err());
+
+        retire_waiting(None, &mut inbox, &FrameLeases::new(), &retired(epoch, None));
+        assert!(inbox.is_empty());
+        for reply in cohort {
+            assert!(matches!(
+                reply.try_recv(),
+                Ok(Err(Failure::Backend(cause))) if cause.correlation() == Some((epoch, None))
+                    && matches!(cause.underlying(), WorkerFailure::GenerationRetired)
+            ));
+        }
+        assert_eq!(capacity.available_permits(), CALL_CAPACITY - 1);
+        drop(retirement);
+        assert_eq!(capacity.available_permits(), CALL_CAPACITY);
+    }
 
     #[tokio::test]
     async fn stalled_release_observes_supervisor_shutdown() {

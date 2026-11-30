@@ -10,7 +10,7 @@ use dageist_engine_contract::{
 
 use crate::EngineClient;
 use crate::failure::WorkerFailure;
-use crate::request::{DEFAULT_BUDGET, Demand, Response, call_with_budget};
+use crate::request::{DEFAULT_BUDGET, Demand, InputPin, Response, call_with_budget};
 
 const TABLE_READ_BUDGET: Duration = Duration::from_secs(60);
 const SAMPLE_GENERATION_BUDGET: Duration = Duration::from_secs(120);
@@ -30,7 +30,7 @@ impl EngineClient {
         directory: &Path,
         spec: SampleSpec,
     ) -> OperationResult<Vec<PathBuf>> {
-        match self.table_operation(request, SAMPLE_GENERATION_BUDGET, || {
+        match self.table_operation(request, SAMPLE_GENERATION_BUDGET, None, || {
             Ok(WireOperation::GenerateSample {
                 directory: NativePath::from_path(directory)?,
                 spec: spec.into(),
@@ -54,7 +54,7 @@ impl EngineClient {
         key_column: &str,
         keys: u32,
     ) -> OperationResult<Table> {
-        match self.table_operation(request, TABLE_READ_BUDGET, || {
+        match self.table_operation(request, TABLE_READ_BUDGET, None, || {
             Ok(WireOperation::LoadKeys {
                 directory: NativePath::from_path(directory)?,
                 key_column: key_column.to_owned(),
@@ -77,7 +77,7 @@ impl EngineClient {
         request: &RequestContext,
         directory: &Path,
     ) -> OperationResult<ParquetTable> {
-        match self.table_operation(request, TABLE_READ_BUDGET, || {
+        match self.table_operation(request, TABLE_READ_BUDGET, None, || {
             Ok(WireOperation::OpenParquet {
                 directory: NativePath::from_path(directory)?,
             })
@@ -98,8 +98,8 @@ impl EngineClient {
         request: &RequestContext,
         table: TableRef<'_>,
     ) -> OperationResult<TableMetadata> {
-        let (_pin, table) = self.pin_table(request, table)?;
-        match self.table_operation(request, DEFAULT_BUDGET, || {
+        let (pin, table) = self.pin_table(request, table)?;
+        match self.table_operation(request, DEFAULT_BUDGET, Some(pin), || {
             Ok(WireOperation::TableMetadata { table })
         })? {
             Response::TableMetadata(outcome) => outcome,
@@ -122,8 +122,8 @@ impl EngineClient {
         length: usize,
         columns: &[String],
     ) -> OperationResult<Block> {
-        let (_pin, table) = self.pin_table(request, table)?;
-        match self.table_operation(request, TABLE_READ_BUDGET, || {
+        let (pin, table) = self.pin_table(request, table)?;
+        match self.table_operation(request, TABLE_READ_BUDGET, Some(pin), || {
             Ok(WireOperation::Block {
                 table,
                 offset: wire_count("block offset", offset)?,
@@ -140,44 +140,36 @@ impl EngineClient {
         &self,
         request: &RequestContext,
         table: TableRef<'_>,
-    ) -> OperationResult<(PinnedTable, WireTableRef)> {
+    ) -> OperationResult<(InputPin, WireTableRef)> {
         request.check()?;
+        let handle = self.frames.table_handle(table);
+        request.check()?;
+        let handle = handle?;
         let pin = match table {
-            TableRef::Window(table) => PinnedTable::Window(table.clone()),
-            TableRef::Stored(table) => PinnedTable::Stored(table.clone()),
+            TableRef::Window(table) => InputPin::Table {
+                _lease: table.clone(),
+            },
+            TableRef::Stored(table) => InputPin::ParquetTable {
+                _lease: table.clone(),
+            },
         };
-        let table = self.frames.table_handle(pin.reference());
-        request.check()?;
-        Ok((pin, table?))
+        Ok((pin, handle))
     }
 
     fn table_operation(
         &self,
         request: &RequestContext,
         fallback_budget: Duration,
+        pin: Option<InputPin>,
         operation: impl FnOnce() -> Result<WireOperation, ModelError>,
     ) -> OperationResult<Response> {
         call_with_budget(self, request, fallback_budget, || {
-            Ok(Demand::Operation(Box::new(
+            Ok(Demand::operation(
                 operation().map_err(WorkerFailure::Model)?,
-            )))
+                pin.into_iter().collect(),
+            ))
         })
         .map_err(QueryError::Engine)
-    }
-}
-
-// The owned handle preserves the table lease throughout the blocking operation.
-enum PinnedTable {
-    Window(Table),
-    Stored(ParquetTable),
-}
-
-impl PinnedTable {
-    fn reference(&self) -> TableRef<'_> {
-        match self {
-            Self::Window(table) => TableRef::Window(table),
-            Self::Stored(table) => TableRef::Stored(table),
-        }
     }
 }
 

@@ -28,7 +28,30 @@ const STOP_CLOSED: u8 = 16;
 
 pub(crate) enum Demand {
     Ready,
-    Operation(Box<WireOperation>),
+    Operation(OperationDemand),
+}
+
+impl Demand {
+    pub(crate) fn operation(wire: WireOperation, pins: Vec<InputPin>) -> Self {
+        Self::Operation(OperationDemand {
+            wire: Box::new(wire),
+            pins,
+        })
+    }
+}
+
+pub(crate) struct OperationDemand {
+    pub(crate) wire: Box<WireOperation>,
+    pub(crate) pins: Vec<InputPin>,
+}
+
+/// A neutral handle kept alive by its queued or admitted call.
+pub(crate) enum InputPin {
+    Frame { _lease: Frame },
+    WorkingRows { _lease: WorkingRows },
+    ConnectedColumn { _lease: ConnectedColumn },
+    Table { _lease: Table },
+    ParquetTable { _lease: ParquetTable },
 }
 
 pub(crate) enum Response {
@@ -310,6 +333,66 @@ fn acquire(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_queued_call_pins_its_frame_after_the_caller_cancels() {
+        use std::num::NonZeroU64;
+        use std::sync::Mutex;
+
+        use dageist_engine_contract::wire::{Epoch, HandleKind, WireHandle, WireReply, WireResult};
+        use tokio::sync::{Semaphore, watch};
+
+        let epoch = Epoch::new(91).unwrap();
+        let handle = WireHandle::new(epoch, NonZeroU64::new(1).unwrap(), HandleKind::Frame);
+        let frames = Arc::new(crate::frames::FrameLeases::new());
+        frames.publish(epoch);
+        let (response, _) = frames
+            .decode_reply(WireReply::Scan(WireResult::Value(handle)), epoch, &mut 0)
+            .unwrap();
+        let Response::Frame(Ok(frame)) = response else {
+            panic!("expected a frame lease");
+        };
+
+        let (commands, mut inbox) = tokio::sync::mpsc::channel(CALL_CAPACITY);
+        let (shutdown, _stop) = watch::channel(false);
+        let client = EngineClient {
+            commands,
+            frames: Arc::clone(&frames),
+            capacity: Arc::new(Semaphore::new(CALL_CAPACITY)),
+            shutdown,
+            thread: Mutex::new(None),
+        };
+        let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+        let actor = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()
+            .unwrap();
+
+        std::thread::scope(|scope| {
+            let (client, request) = (&client, &request);
+            let caller = scope.spawn(move || client.schema(request, &frame));
+            let queued = actor.block_on(async {
+                tokio::time::timeout(Duration::from_secs(5), inbox.recv())
+                    .await
+                    .expect("schema command reached the actor")
+                    .expect("actor received a command")
+            });
+            assert!(!queued.state.may_have_written());
+            request.cancel();
+            assert!(matches!(
+                caller.join().unwrap(),
+                Err(QueryError::Engine(error)) if error.is_cancelled()
+            ));
+
+            assert!(
+                frames.take_releases(epoch).is_empty(),
+                "the queued command released its input before the actor discarded it"
+            );
+            drop(queued);
+            assert_eq!(frames.take_releases(epoch), [handle]);
+            assert!(frames.take_releases(epoch).is_empty());
+        });
+    }
 
     #[test]
     fn a_terminal_reply_closes_stop_while_the_callback_is_running() {

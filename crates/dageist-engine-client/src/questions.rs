@@ -77,9 +77,10 @@ impl EngineClient {
         query: impl FnOnce() -> Result<WireQuery, ModelError>,
     ) -> Result<Answer, QueryError<E>> {
         let response = call(self, context, || {
-            Ok(Demand::Operation(Box::new(WireOperation::AskBatch(vec![
-                query().map_err(WorkerFailure::Model)?,
-            ]))))
+            Ok(Demand::operation(
+                WireOperation::AskBatch(vec![query().map_err(WorkerFailure::Model)?]),
+                Vec::new(),
+            ))
         })
         .map_err(QueryError::Engine)?;
         match response {
