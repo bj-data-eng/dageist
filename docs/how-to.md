@@ -978,6 +978,74 @@ another reason is no finding: the allowance is right, but Polars never judged wh
 the tables refused, so it is not counted as agreement, and its outcome names both
 reasons.
 
+## Check The Engine Worker
+
+From the repository root, build the native worker in the default development
+profile:
+
+```sh
+pisct run --timeout-seconds 3600 -- cargo build --offline --locked \
+  -p dageist-polars --bin dageist-polars-engine
+```
+
+With Cargo's default target directory, this writes
+`target/debug/dageist-polars-engine`. If you set `CARGO_TARGET_DIR`, look for
+`debug/dageist-polars-engine` under that directory. The worker speaks the engine
+protocol over its pipes. The integration tests supply those pipes and launch the
+executable themselves.
+
+```sh
+pisct run --timeout-seconds 3600 -- cargo test --offline --locked \
+  -p dageist-polars --test worker_questions
+```
+
+Cargo supplies the path to the binary built by that test command. The tests use
+the portable client to negotiate with the worker and compare its results with the
+in-process engine. To exercise bad worker output and process retirement through
+the client, run the fixed-seed campaign with its controlled worker:
+
+```sh
+pisct run --timeout-seconds 600 -- cargo test --offline --locked \
+  -p dageist-engine-client --test controlled_worker -- --generated-protocol
+```
+
+### Run Quick Grids Through The Worker
+
+Build the worker and prepare the grid test binary with the `measure` profile,
+which builds Polars as its release runs. These commands use Cargo's default
+target directory.
+
+```sh
+pisct run --timeout-seconds 3600 -- cargo build --offline --locked \
+  --profile measure -p dageist-polars --bin dageist-polars-engine
+pisct run --timeout-seconds 3600 -- cargo test --offline --locked \
+  --profile measure -p dageist-polars-fuzz --test grids --no-run
+worker="$PWD/target/measure/dageist-polars-engine"
+```
+
+Set `worker` to the absolute path under your configured target directory if it
+differs. Run the frame-slice and grouped window-key grids separately:
+
+```sh
+env -u DAGEIST_GRID_SAMPLE DAGEIST_GRID_SCALE=quick DAGEIST_GRID_THREADS=4 \
+  DAGEIST_GRID_WORKER="$worker" pisct run --timeout-seconds 600 -- \
+  cargo test --offline --locked --profile measure -p dageist-polars-fuzz \
+  --test grids literal::a_frame_slice_with_or_without_a_length_takes_an_offset_as_polars_does \
+  -- --exact --nocapture
+
+env -u DAGEIST_GRID_SAMPLE DAGEIST_GRID_SCALE=quick DAGEIST_GRID_THREADS=4 \
+  DAGEIST_GRID_WORKER="$worker" pisct run --timeout-seconds 600 -- \
+  cargo test --offline --locked --profile measure -p dageist-polars-fuzz \
+  --test grids kernels::the_key_of_a_window_in_agg_and_in_having_is_what_polars_says \
+  -- --exact --nocapture
+```
+
+Each command checks every cell selected by Quick for that grid. The examples
+use four judging threads and give each prepared check ten minutes. Repeat the
+same checks with `DAGEIST_GRID_WORKER` unset to use the in-process engine alone.
+The [grid procedure](#hold-a-rule-to-polars-with-a-grid) explains how to read the
+tally and thinning details.
+
 ## Hold A Rule To Polars With A Grid
 
 A random campaign draws a literal from a few values and a call from many, so it does not reach every
