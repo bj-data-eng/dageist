@@ -2,29 +2,27 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
 use std::time::Instant;
 
-use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, MomentDtype, PatternError,
-    PolarsQuestions, QueryError, QuestionContext, RangeCount, RangeError, RangeRequest,
-};
+use dageist_engine_contract::polars::{QueryError, QuestionContext};
 use dageist_engine_contract::wire::{
-    WireContinuation, WireDecision, WireDocumentMode, WireDocumentRequest, WireOperation,
-    WireStepId, WireWalkTurn,
+    ModelError, WireDecision, WireDocumentMode, WireDocumentRequest, WireHandle, WireOperation,
+    WireQuery, WireStepId, WireWalkTurn,
 };
 use dageist_engine_contract::{
-    DocumentDtype, DocumentExecution, DocumentGate, DocumentMode, Dtype, EngineError, InputBinding,
-    InputFacts, InputLiteral, Inputs, LiteralValue, OperationResult, RequestContext, Scalar,
-    Schema, StepDecision, StepId, WalkTurn,
+    DocumentExecution, DocumentGate, DocumentMode, EngineError, InputBinding, InputFacts,
+    InputLiteral, Inputs, OperationResult, RequestContext, Schema, StepDecision, StepId, WalkTurn,
 };
 
 use crate::EngineClient;
 use crate::failure::{Failure, WorkerFailure};
+use crate::frames::FrameLeases;
 use crate::inputs::{encode_inputs, prepare_inputs};
 use crate::pipes::ReplyScope;
+use crate::questions::{Answer, question_answer};
 use crate::request::{CallState, DEFAULT_BUDGET, Demand, InputPin, Response, acquire, enqueue};
 
 pub(crate) struct DocumentPort {
     pub(crate) walks: SyncSender<ObservedWalk>,
-    pub(crate) decisions: Receiver<Decision>,
+    pub(crate) actions: Receiver<DocumentAction>,
 }
 
 pub(crate) struct ObservedWalk {
@@ -49,33 +47,38 @@ impl ObservedWalk {
     }
 }
 
-pub(crate) struct Decision {
+pub(crate) struct DocumentAction {
     pub(crate) scope: ReplyScope,
     pub(crate) ordinal: u64,
-    pub(crate) body: Result<WireDecision, Failure>,
+    pub(crate) action: TurnAction,
 }
 
-impl Decision {
-    pub(crate) fn into_continuation(self) -> Result<WireContinuation, Failure> {
-        Ok(WireContinuation {
-            remaining_ms: 0,
-            ordinal: self.ordinal,
-            decision: self.body?,
-        })
-    }
+pub(crate) enum TurnAction {
+    Decide(Result<WireDecision, Failure>),
+    Child(ChildRequest),
+}
+
+pub(crate) struct ChildRequest {
+    pub(crate) operation: ChildOperation,
+    pub(crate) reply: SyncSender<Result<Response, EngineError>>,
+}
+
+pub(crate) enum ChildOperation {
+    Schema { name: String, frame: WireHandle },
+    Question(WireQuery),
 }
 
 struct CallerPort {
     state: Arc<CallState>,
-    decisions: Option<SyncSender<Decision>>,
+    actions: Option<SyncSender<DocumentAction>>,
 }
 
 impl CallerPort {
-    fn send(&self, decision: Decision) -> Result<(), ()> {
-        self.decisions
+    fn send(&self, action: DocumentAction) -> Result<(), ()> {
+        self.actions
             .as_ref()
             .expect("the live caller's document port")
-            .try_send(decision)
+            .try_send(action)
             .map_err(|_| ())?;
         self.state.wake_actor();
         Ok(())
@@ -84,7 +87,7 @@ impl CallerPort {
 
 impl Drop for CallerPort {
     fn drop(&mut self) {
-        drop(self.decisions.take());
+        drop(self.actions.take());
         self.state.wake_actor();
     }
 }
@@ -135,10 +138,10 @@ impl EngineClient {
         });
 
         let (walks, incoming) = mpsc::sync_channel(1);
-        let (decisions, responses) = mpsc::sync_channel(1);
+        let (actions, responses) = mpsc::sync_channel(1);
         let port = CallerPort {
             state: Arc::clone(&state),
-            decisions: Some(decisions),
+            actions: Some(actions),
         };
         let demand = Demand::document(
             WireOperation::Document(WireDocumentRequest {
@@ -149,25 +152,32 @@ impl EngineClient {
             pins,
             DocumentPort {
                 walks,
-                decisions: responses,
+                actions: responses,
             },
         );
         state.check_caller(request).map_err(EngineError::from)?;
         let terminal = enqueue(self, &state, demand, permit).map_err(EngineError::from)?;
-        run_gate(request, inputs, &port, incoming, terminal, gate)
+        run_gate(
+            request,
+            inputs,
+            &self.frames,
+            &port,
+            incoming,
+            terminal,
+            gate,
+        )
     }
 }
 
 fn run_gate<'doc>(
     request: &RequestContext,
     inputs: &Inputs,
+    frames: &FrameLeases,
     caller: &CallerPort,
     walks: Receiver<ObservedWalk>,
     terminal: Receiver<Result<Response, Failure>>,
     gate: &mut dyn DocumentGate<'doc>,
 ) -> OperationResult<Option<DocumentExecution>> {
-    let facts = PlanFacts(inputs);
-    let questions = QuestionContext::new(&NoPlanQuestions, request);
     loop {
         caller
             .state
@@ -186,6 +196,18 @@ fn run_gate<'doc>(
                     .state
                     .check_caller(request)
                     .map_err(EngineError::from)?;
+                let turn = HostedTurn {
+                    caller,
+                    request,
+                    scope: walk.scope,
+                    ordinal: walk.ordinal,
+                };
+                let facts = PlanFacts {
+                    inputs,
+                    frames,
+                    turn: &turn,
+                };
+                let questions = QuestionContext::new(&turn, request);
                 let decision = gate.decide(WalkTurn {
                     index: walk.index,
                     id: &walk.id,
@@ -214,10 +236,10 @@ fn run_gate<'doc>(
                 let body = WireDecision::from_model(&decision)
                     .map_err(|error| WorkerFailure::Model(error).into());
                 if caller
-                    .send(Decision {
+                    .send(DocumentAction {
                         scope: walk.scope,
                         ordinal: walk.ordinal,
-                        body,
+                        action: TurnAction::Decide(body),
                     })
                     .is_err()
                 {
@@ -271,85 +293,98 @@ fn unsupported(feature: &'static str) -> EngineError {
     )
 }
 
-struct PlanFacts<'a>(&'a Inputs);
+struct PlanFacts<'a> {
+    inputs: &'a Inputs,
+    frames: &'a FrameLeases,
+    turn: &'a HostedTurn<'a>,
+}
 
 impl InputFacts for PlanFacts<'_> {
     fn literal(&self, name: &str) -> Option<InputLiteral<'_>> {
-        self.0.literal_fact(name)
+        self.inputs.literal_fact(name)
     }
 
     fn table_schema(&self, name: &str) -> Result<Option<Schema>, EngineError> {
-        if matches!(self.0.get(name), Some(InputBinding::Table(_))) {
-            return Err(unsupported("a document table schema question"));
+        let Some(InputBinding::Table(frame)) = self.inputs.get(name) else {
+            return Ok(None);
+        };
+        self.turn.request.check()?;
+        let frame = self.frames.wire_handle(frame);
+        self.turn.request.check()?;
+        let frame = match frame {
+            Ok(frame) => frame,
+            Err(QueryError::Rejected(_)) => return Ok(None),
+            Err(QueryError::Engine(error)) => return Err(error),
+        };
+        match self.turn.child(
+            self.turn.request,
+            ChildOperation::Schema {
+                name: name.to_owned(),
+                frame,
+            },
+        )? {
+            Response::Schema(Ok(schema)) => Ok(Some(schema)),
+            Response::Schema(Err(QueryError::Rejected(_))) => Ok(None),
+            Response::Schema(Err(QueryError::Engine(error))) => Err(error),
+            _ => Err(WorkerFailure::Unexpected("reply for the document table schema").into()),
         }
-        Ok(None)
     }
 }
 
-struct NoPlanQuestions;
-
-fn no_question<T, E>(request: &RequestContext) -> Result<T, QueryError<E>> {
-    request.check()?;
-    Err(unsupported("a document engine question").into())
+pub(crate) struct HostedTurn<'a> {
+    caller: &'a CallerPort,
+    request: &'a RequestContext,
+    scope: ReplyScope,
+    ordinal: u64,
 }
 
-impl PolarsQuestions for NoPlanQuestions {
-    fn literal_dtype(
+impl HostedTurn<'_> {
+    fn child(
         &self,
-        request: &RequestContext,
-        _: &LiteralValue,
-    ) -> Result<Option<Dtype>, QueryError<LiteralError>> {
-        no_question(request)
+        context: &RequestContext,
+        operation: ChildOperation,
+    ) -> Result<Response, EngineError> {
+        if !std::ptr::eq(context, self.request) {
+            return Err(EngineError::request(
+                "executing the document",
+                "a question must use the request for its document turn",
+            ));
+        }
+        self.caller.state.check_caller(context)?;
+        let (reply, result) = mpsc::sync_channel(1);
+        self.caller
+            .send(DocumentAction {
+                scope: self.scope,
+                ordinal: self.ordinal,
+                action: TurnAction::Child(ChildRequest { operation, reply }),
+            })
+            .map_err(|()| WorkerFailure::Unexpected("active document question turn"))?;
+        loop {
+            self.caller.state.check_caller(context)?;
+            match result.recv_timeout(self.caller.state.wait_interval()) {
+                Ok(result) => {
+                    self.caller.state.check_caller(context)?;
+                    return result;
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return Err(WorkerFailure::Shutdown.into()),
+            }
+        }
     }
 
-    fn typed_literal(
+    pub(crate) fn question<E>(
         &self,
-        request: &RequestContext,
-        _: &LiteralValue,
-        _: &DocumentDtype,
-    ) -> Result<Scalar, QueryError<LiteralError>> {
-        no_question(request)
-    }
-
-    fn read_date(
-        &self,
-        request: &RequestContext,
-        _: &str,
-    ) -> Result<String, QueryError<DateReadError>> {
-        no_question(request)
-    }
-
-    fn check_pattern(
-        &self,
-        request: &RequestContext,
-        _: &str,
-    ) -> Result<(), QueryError<PatternError>> {
-        no_question(request)
-    }
-
-    fn pattern_groups(
-        &self,
-        request: &RequestContext,
-        _: &str,
-    ) -> Result<Vec<String>, QueryError<PatternError>> {
-        no_question(request)
-    }
-
-    fn check_duration(
-        &self,
-        request: &RequestContext,
-        _: &str,
-        _: DurationUse,
-        _: &MomentDtype,
-    ) -> Result<(), QueryError<DurationError>> {
-        no_question(request)
-    }
-
-    fn range_count(
-        &self,
-        request: &RequestContext,
-        _: &RangeRequest,
-    ) -> Result<RangeCount, QueryError<RangeError>> {
-        no_question(request)
+        context: &RequestContext,
+        query: impl FnOnce() -> Result<WireQuery, ModelError>,
+    ) -> Result<Answer, QueryError<E>> {
+        self.caller
+            .state
+            .check_caller(context)
+            .map_err(EngineError::from)?;
+        let query = query()
+            .map_err(WorkerFailure::Model)
+            .map_err(EngineError::from)?;
+        let response = self.child(context, ChildOperation::Question(query))?;
+        question_answer(response).map_err(QueryError::Engine)
     }
 }

@@ -15,7 +15,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerFailure, WorkerLaunch, WorkerReadiness};
+use dageist_engine_contract::LiteralValue;
 use dageist_engine_contract::polars::{PolarsQuestions, QueryError};
+use dageist_engine_contract::wire::WireDocumentTurn;
 use dageist_engine_contract::wire::{
     BuildIdentity, Capability, ChunkAddress, ChunkError, CompatibilityDigest, ControlBody,
     ControlPacket, ControlStream, ControlTransfer, Epoch, FRAME_HEADER_LEN, FrameError,
@@ -77,6 +79,9 @@ fn main() {
             worker(scenario.to_str().expect("ASCII scenario"), &root);
         }
         Some(flag) if flag == ENV_TEST => environment_controls(),
+        Some(flag) if flag == "--direct-document-children" => {
+            a_live_document_borrows_one_child_credit_for_editor_questions()
+        }
         Some(flag) if flag == "--direct-document-plan" => {
             portable_plan_uses_the_borrowed_gate_and_exact_parent()
         }
@@ -109,6 +114,7 @@ fn main() {
         }
         None => {
             portable_plan_uses_the_borrowed_gate_and_exact_parent();
+            a_live_document_borrows_one_child_credit_for_editor_questions();
             portable_plan_checks_terminal_authority();
             healthy_requests();
             inherited_environment_controls();
@@ -2452,6 +2458,140 @@ fn verify_document_plan(scenario: PlanFixture) {
     wait_for_worker_exit(&fixture, hello.epoch);
 }
 
+struct ScopedChildGate<'a> {
+    caller: thread::ThreadId,
+    request: &'a RequestContext,
+    step: &'a StepId,
+    call: &'a Call,
+    lookup: &'a Schema,
+    visited: Rc<Cell<bool>>,
+}
+
+impl<'doc> DocumentGate<'doc> for ScopedChildGate<'doc> {
+    fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+        assert_eq!(thread::current().id(), self.caller);
+        assert!(std::ptr::eq(turn.questions.request, self.request));
+        assert_eq!((turn.index, turn.ordinal, turn.id), (0, 0, self.step));
+        assert!(!self.visited.replace(true));
+        assert!(turn.input_facts.table_schema("unbound")?.is_none());
+
+        let found = turn.input_facts.table_schema("lookup")?;
+        assert_eq!(found.as_ref(), Some(self.lookup));
+        let inferred = turn
+            .questions
+            .engine
+            .literal_dtype(turn.questions.request, &LiteralValue::Integer(7))
+            .expect("the literal question returns to the same borrowed gate");
+        assert_eq!(inferred, Some(Dtype::Int32));
+
+        Ok(StepDecision::Allow(AllowedStep {
+            index: 0,
+            id: self.step,
+            ordinal: 0,
+            call: self.call,
+            links: &[],
+            unjudged: false,
+        }))
+    }
+}
+
+fn a_live_document_borrows_one_child_credit_for_editor_questions() {
+    struct ShutdownOnExit<'a>(&'a EngineClient);
+
+    impl Drop for ShutdownOnExit<'_> {
+        fn drop(&mut self) {
+            let _ = self.0.shutdown();
+        }
+    }
+
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-document-children", TimeZonePolicy::Validate);
+    let hello = ready(&client);
+    assert!(hello.welcome.capabilities.contains(&Capability::Documents));
+    let source = scan_fixture(&client);
+    let lookup = scan_fixture(&client);
+    let steps = [StepId::new("head").unwrap()];
+    let call = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
+    let source_schema = Schema::try_from_fields(vec![Field::new("amount", Dtype::Int64)]).unwrap();
+    let lookup_schema = Schema::try_from_fields(vec![Field::new("code", Dtype::String)]).unwrap();
+    let mut inputs = Inputs::new();
+    inputs.add_frame("lookup", "Lookup", &lookup).unwrap();
+
+    thread::scope(|scope| {
+        let client = &client;
+        let _shutdown = ShutdownOnExit(client);
+        let held: Vec<_> = (0..7)
+            .map(|index| {
+                scope.spawn(move || {
+                    let text = format!("held-for-child-{index}");
+                    let answer = client
+                        .read_date(&context(MARKER_BUDGET * 2), &text)
+                        .unwrap();
+                    assert_eq!(answer, text);
+                })
+            })
+            .collect();
+        wait_for_path(&epoch_marker(
+            &fixture.0,
+            "document-seven-held",
+            hello.epoch,
+        ));
+
+        let request = context(MARKER_BUDGET);
+        let visited = Rc::new(Cell::new(false));
+        let report = client
+            .execute_document(
+                &request,
+                &inputs,
+                DocumentMode::Plan {
+                    source: &source,
+                    stop: &|| false,
+                },
+                &steps,
+                &mut ScopedChildGate {
+                    caller: thread::current().id(),
+                    request: &request,
+                    step: &steps[0],
+                    call: &call,
+                    lookup: &lookup_schema,
+                    visited: Rc::clone(&visited),
+                },
+            )
+            .expect("a parent's two children progress with all eight public credits held");
+        assert!(visited.get());
+
+        let Some(DocumentExecution::Report {
+            source: reported,
+            steps: observed,
+            output: Some(output),
+        }) = report
+        else {
+            panic!("the resumed Plan publishes its normal output");
+        };
+        assert_eq!(reported, source_schema);
+        let [observed] = observed.as_slice() else {
+            panic!("only the admitted step was run");
+        };
+        assert_eq!((observed.index, &observed.id), (0, &steps[0]));
+        assert!(matches!(
+            &observed.outcome,
+            NativeOutcome::Valid { schema, changes } if schema == &source_schema && changes.is_empty()
+        ));
+        assert!(held.iter().all(|call| !call.is_finished()));
+        assert_eq!(
+            client.schema(&context(CALL_BUDGET), &output).unwrap(),
+            source_schema
+        );
+        for call in held {
+            call.join().unwrap();
+        }
+        assert_eq!(ready(client).epoch, hello.epoch);
+        client.shutdown().unwrap();
+    });
+    assert_eq!(fixture.launches().len(), 1);
+    wait_for_worker_exit(&fixture, hello.epoch);
+}
+
 fn scan_fixture(client: &EngineClient) -> Frame {
     client
         .scan(
@@ -2634,6 +2774,10 @@ fn worker(scenario: &str, root: &Path) {
         ControlBody::Welcome(welcome),
     );
 
+    if scenario == "frame-document-children" {
+        serve_document_child_fixture(&mut input, &mut output, root, epoch);
+        return;
+    }
     if scenario.starts_with("frame-document-") {
         serve_document_plan_fixture(
             &mut input,
@@ -4285,6 +4429,226 @@ fn serve_document_plan_fixture(
         read_control(input).is_none(),
         "scoped fixture followed by shutdown"
     );
+}
+
+fn serve_document_child_fixture(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    root: &Path,
+    epoch: Epoch,
+) {
+    fn exact_control(input: &mut impl Read, epoch: Epoch, number: u64) -> ControlBody {
+        let control = read_control(input).expect("exact direct document fixture control");
+        assert_eq!(control.epoch(), epoch);
+        assert_eq!(control.request_id(), RequestId::new(number));
+        control.into_body()
+    }
+
+    fn exact_request(input: &mut impl Read, epoch: Epoch, number: u64) -> WireRequest {
+        let ControlBody::Request(request) = exact_control(input, epoch, number) else {
+            panic!("expected request {number}");
+        };
+        assert!(request.remaining_ms > 0);
+        request
+    }
+
+    let source = WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::Frame);
+    let lookup = WireHandle::new(epoch, NonZeroU64::new(2).unwrap(), HandleKind::Frame);
+    for (number, handle) in [(1, source), (2, lookup)] {
+        let scan = exact_request(input, epoch, number);
+        assert!(scan.parent_document.is_none());
+        assert!(matches!(scan.operation, WireOperation::Scan { .. }));
+        send_control(
+            output,
+            epoch,
+            RequestId::new(number),
+            ControlBody::Reply(WireReply::Scan(WireResult::Value(handle))),
+        );
+    }
+    let mut held = BTreeMap::new();
+    for number in 3..=9 {
+        let request = exact_request(input, epoch, number);
+        assert!(request.parent_document.is_none());
+        let WireOperation::AskBatch(queries) = request.operation else {
+            panic!("each earlier public holder opens one ordinary question");
+        };
+        let [WireQuery::ReadDate { text }] = queries.as_slice() else {
+            panic!("each holder has its own date question");
+        };
+        assert!(
+            held.insert(text.clone(), RequestId::new(number).unwrap())
+                .is_none()
+        );
+    }
+    for index in 0..7 {
+        assert!(held.contains_key(&format!("held-for-child-{index}")));
+    }
+    fs::write(epoch_marker(root, "document-seven-held", epoch), []).unwrap();
+
+    let plan = exact_request(input, epoch, 10);
+    assert!(plan.parent_document.is_none());
+    assert!(u128::from(plan.remaining_ms) <= MARKER_BUDGET.as_millis());
+    let parent = WireDocumentTurn {
+        request: RequestId::new(10).unwrap(),
+        ordinal: 0,
+    };
+    let WireOperation::Document(document) = plan.operation else {
+        panic!("the eighth public credit belongs to the Plan parent");
+    };
+    assert_eq!(document.mode, WireDocumentMode::Plan { source });
+    let step = WireStepId::from_model(&StepId::new("head").unwrap());
+    assert_eq!(document.steps.as_slice(), std::slice::from_ref(&step));
+    assert!(matches!(document.inputs.0.as_slice(),
+        [WireInput::Table { name, node, frame }] if name == "lookup" && node == "Lookup" && *frame == lookup));
+    let source_schema = Schema::try_from_fields(vec![Field::new("amount", Dtype::Int64)]).unwrap();
+    let source_schema = WireSchema::from_model(&source_schema).unwrap();
+    send_control(
+        output,
+        epoch,
+        Some(parent.request),
+        ControlBody::Walk(WireWalkTurn {
+            id: step.clone(),
+            index: 0,
+            ordinal: 0,
+            schema: source_schema.clone(),
+        }),
+    );
+
+    let opening = read_control(input).expect("the first action from the borrowed gate");
+    assert_eq!(opening.epoch(), epoch);
+    if opening.request_id() == Some(parent.request) {
+        let ControlBody::Decide(decide) = opening.into_body() else {
+            panic!("expected the baseline gate's typed decision");
+        };
+        assert_eq!(decide.ordinal, parent.ordinal);
+        let WireDecision::Engine { error } = decide.decision else {
+            panic!("the gate declined without a typed engine cause");
+        };
+        assert_eq!(
+            error.clone().into_model().to_string(),
+            "executing the document: a document table schema question is unavailable"
+        );
+        send_control(
+            output,
+            epoch,
+            Some(parent.request),
+            ControlBody::Reply(WireReply::Document(WireResult::Engine(error))),
+        );
+        assert!(
+            read_control(input).is_none(),
+            "the unsupported Plan returns to its caller"
+        );
+        return;
+    }
+    assert_eq!(opening.request_id(), RequestId::new(11));
+    let ControlBody::Request(schema) = opening.into_body() else {
+        panic!("expected the exact schema child");
+    };
+    assert!(schema.remaining_ms > 0);
+    assert_eq!(schema.parent_document, Some(parent));
+    assert!(schema.remaining_ms <= plan.remaining_ms);
+    assert!(matches!(schema.operation, WireOperation::Schema { frame } if frame == lookup));
+    let lookup_schema = Schema::try_from_fields(vec![Field::new("code", Dtype::String)]).unwrap();
+    send_control(
+        output,
+        epoch,
+        RequestId::new(11),
+        ControlBody::Reply(WireReply::Schema(WireResult::Value(
+            WireSchema::from_model(&lookup_schema).unwrap(),
+        ))),
+    );
+
+    let literal = exact_request(input, epoch, 12);
+    assert_eq!(literal.parent_document, Some(parent));
+    assert!(literal.remaining_ms <= schema.remaining_ms);
+    let WireOperation::AskBatch(queries) = literal.operation else {
+        panic!("the literal question is a hosted child");
+    };
+    let [WireQuery::LiteralDtype { value }] = queries.as_slice() else {
+        panic!("expected one exact literal question");
+    };
+    assert_eq!(
+        value.clone().into_model().unwrap(),
+        LiteralValue::Integer(7)
+    );
+    send_control(
+        output,
+        epoch,
+        RequestId::new(12),
+        ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::LiteralDtype(
+            WireResult::Value(Some(WireDtype::from_model(&Dtype::Int32).unwrap())),
+        )])),
+    );
+
+    let ControlBody::Decide(decide) = exact_control(input, epoch, 10) else {
+        panic!("child completion reopens the same parent turn to Decide");
+    };
+    assert_eq!(decide.ordinal, parent.ordinal);
+    assert!(decide.remaining_ms > 0 && decide.remaining_ms <= literal.remaining_ms);
+    let WireDecision::Allow {
+        index,
+        id,
+        ordinal,
+        call,
+        links,
+        unjudged,
+    } = decide.decision
+    else {
+        panic!("the gate admits the head step after both hosted answers");
+    };
+    assert_eq!((index, id, ordinal), (0, step.clone(), 0));
+    assert!(links.is_empty() && !unjudged);
+    let call = call.into_model(TimeZonePolicy::Validate).unwrap();
+    assert_eq!(call.entry_id(), "LazyFrame.head");
+    assert_eq!(call.arguments().len(), 1);
+    assert_eq!(call.argument("n"), Some(&Value::Integer(2)));
+
+    let grant = WireHandle::new(epoch, NonZeroU64::new(3).unwrap(), HandleKind::Frame);
+    let report = WireDocumentExecution::Report {
+        source: source_schema.clone(),
+        steps: vec![WireNativeStep {
+            index: 0,
+            id: step,
+            expressions: vec![],
+            outcome: WireNativeOutcome::Valid {
+                schema: source_schema.clone(),
+                changes: vec![],
+            },
+            rows: WireStepRows::NotCounted {},
+        }],
+        output: Some(grant),
+    };
+    send_control(
+        output,
+        epoch,
+        Some(parent.request),
+        ControlBody::Reply(WireReply::Document(WireResult::Value(Some(report)))),
+    );
+    let followup = exact_request(input, epoch, 13);
+    assert!(followup.parent_document.is_none());
+    assert!(matches!(followup.operation, WireOperation::Schema { frame } if frame == grant));
+    send_control(
+        output,
+        epoch,
+        RequestId::new(13),
+        ControlBody::Reply(WireReply::Schema(WireResult::Value(source_schema))),
+    );
+    for (text, id) in held {
+        send_control(
+            output,
+            epoch,
+            Some(id),
+            ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+                WireResult::Value(text),
+            )])),
+        );
+    }
+    while let Some(control) = read_control(input) {
+        // The granted output can be released as its final caller clone drops.
+        assert_eq!(control.epoch(), epoch);
+        assert_eq!(control.request_id(), None);
+        assert!(matches!(control.into_body(), ControlBody::Release(handles) if handles == [grant]));
+    }
 }
 
 fn read_control(input: &mut impl Read) -> Option<WireControl> {

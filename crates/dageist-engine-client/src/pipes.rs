@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use dageist_engine_contract::TimeZonePolicy;
+use dageist_engine_contract::wire::WireDocumentTurn;
 use dageist_engine_contract::wire::{
     ChunkError, ControlBody, ControlError, ControlPacket, ControlTransfer, Epoch, FRAME_HEADER_LEN,
     FrameHeader, FrameKind, ModelError, RequestId, StreamId, TransferError, TransferRole,
@@ -68,6 +69,7 @@ struct ExpectedReply {
     state: Arc<CallState>,
     opening: Option<ReplyOpening>,
     document: Option<Arc<PreparedRequest>>,
+    hosted: Option<WireDocumentTurn>,
 }
 
 enum ReplyOpening {
@@ -79,6 +81,7 @@ struct OpenedReply {
     opening: ReplyOpening,
     sent_stream: Option<StreamId>,
     document: Option<Arc<PreparedRequest>>,
+    hosted: Option<WireDocumentTurn>,
 }
 
 struct ExpectedBlock {
@@ -116,7 +119,7 @@ impl ReplyExpectations {
         state: Arc<CallState>,
         operation: &WireOperation,
     ) -> Result<ReplyReservation, WorkerFailure> {
-        self.reserve_with_document(scope, state, operation, None)
+        self.reserve_with_document(scope, state, operation, None, None)
     }
 
     fn reserve_with_document(
@@ -125,6 +128,7 @@ impl ReplyExpectations {
         state: Arc<CallState>,
         operation: &WireOperation,
         document: Option<Arc<PreparedRequest>>,
+        hosted: Option<WireDocumentTurn>,
     ) -> Result<ReplyReservation, WorkerFailure> {
         let mut expected = self
             .0
@@ -135,7 +139,35 @@ impl ReplyExpectations {
                 "one reservation for each worker request",
             ));
         }
-        if expected.len() >= CALL_CAPACITY {
+        if let Some(turn) = hosted {
+            let parent_scope = ReplyScope {
+                epoch: scope.epoch,
+                id: turn.request,
+            };
+            let parent = expected
+                .get(&parent_scope)
+                .filter(|parent| parent.opening.is_some() && parent.state.may_have_written())
+                .and_then(|parent| parent.document.as_deref())
+                .ok_or(WorkerFailure::Unexpected(
+                    "active document parent for a child",
+                ))?;
+            if !matches!(*parent.document_phase()?, DocumentReadPhase::Waiting(ordinal) if ordinal == turn.ordinal)
+                || expected.values().any(|record| {
+                    record
+                        .hosted
+                        .is_some_and(|hosted| hosted.request == turn.request)
+                })
+            {
+                return Err(WorkerFailure::Unexpected(
+                    "one child for the live document turn",
+                ));
+            }
+        } else if expected
+            .values()
+            .filter(|record| record.hosted.is_none())
+            .count()
+            >= CALL_CAPACITY
+        {
             return Err(WorkerFailure::Unexpected(
                 "bounded worker reply reservations",
             ));
@@ -166,6 +198,7 @@ impl ReplyExpectations {
                 state,
                 opening: Some(opening),
                 document,
+                hosted,
             },
         );
         Ok(ReplyReservation {
@@ -188,6 +221,7 @@ impl ReplyExpectations {
                     opening,
                     sent_stream: expected.state.sent_stream(),
                     document: expected.document.clone(),
+                    hosted: expected.hosted,
                 })
             })
             .ok_or(WorkerFailure::Unexpected(
@@ -247,6 +281,11 @@ pub(crate) enum Outgoing {
         state: Arc<CallState>,
         signal: WorkingRowsSignal,
     },
+    DocumentChild {
+        request: Arc<PreparedRequest>,
+        state: Arc<CallState>,
+        parent_state: Arc<CallState>,
+    },
     DocumentDecision {
         scope: ReplyScope,
         continuation: Box<WireContinuation>,
@@ -284,6 +323,22 @@ enum DocumentDecisionKind {
 
 impl PreparedRequest {
     pub(crate) fn new(scope: ReplyScope, operation: WireOperation) -> Result<Self, WorkerFailure> {
+        Self::prepare(scope, operation, None)
+    }
+
+    pub(crate) fn child(
+        scope: ReplyScope,
+        operation: WireOperation,
+        parent: WireDocumentTurn,
+    ) -> Result<Self, WorkerFailure> {
+        Self::prepare(scope, operation, Some(parent))
+    }
+
+    fn prepare(
+        scope: ReplyScope,
+        operation: WireOperation,
+        parent_document: Option<WireDocumentTurn>,
+    ) -> Result<Self, WorkerFailure> {
         let document = matches!(operation, WireOperation::Document(_))
             .then(|| Mutex::new(DocumentReadPhase::BeforeWalk));
         let control = WireControl::new(
@@ -291,7 +346,7 @@ impl PreparedRequest {
             Some(scope.id),
             ControlBody::Request(WireRequest {
                 remaining_ms: 0,
-                parent_document: None,
+                parent_document,
                 operation,
             }),
         )
@@ -403,11 +458,19 @@ impl PreparedRequest {
         self.scope
     }
 
-    pub(crate) fn operation(&self) -> &WireOperation {
+    fn request(&self) -> &WireRequest {
         let ControlBody::Request(request) = self.control.body() else {
             unreachable!("a prepared request owns a request control");
         };
-        &request.operation
+        request
+    }
+
+    pub(crate) fn operation(&self) -> &WireOperation {
+        &self.request().operation
+    }
+
+    pub(crate) fn parent(&self) -> Option<WireDocumentTurn> {
+        self.request().parent_document
     }
 }
 
@@ -489,6 +552,7 @@ pub(crate) enum WriteReceipt {
     Hello(Epoch),
     Release(Epoch),
     Open(ReplyScope),
+    OpenChild(ReplyScope, WireDocumentTurn),
     Stop(ReplyScope),
     Settle(ReplyScope),
     Decide(ReplyScope, u64),
@@ -617,6 +681,7 @@ impl Pipes {
             state,
             request.operation(),
             document,
+            request.parent(),
         )
     }
 
@@ -837,6 +902,9 @@ impl<'a, Input: AsyncRead + Unpin> ReplyReader<'a, Input> {
             .expected_replies
             .open(scope)
             .map_err(|error| self.generation_fault(error))?;
+        if opened.hosted.is_some() && matches!(control.body(), ControlBody::Transfer(_)) {
+            return Err(scope.fault(WorkerFailure::Unexpected("direct document child reply")));
+        }
         if let Some(parent) = &opened.document {
             if matches!(control.body(), ControlBody::Transfer(_)) {
                 return Err(scope.fault(WorkerFailure::Unexpected("direct document terminal")));
@@ -1145,24 +1213,50 @@ async fn write_frame(output: &mut (impl AsyncWrite + Unpin), outgoing: Outgoing)
             Ok(WriteReceipt::Decide(scope, ordinal))
         }
         Outgoing::Operation { request, state } => {
-            let scope = request.scope();
-            if let Some(failure) = state.failure() {
+            write_operation(output, &request, &state, None).await
+        }
+        Outgoing::DocumentChild {
+            request,
+            state,
+            parent_state,
+        } => write_operation(output, &request, &state, Some(&parent_state)).await,
+    }
+}
+
+async fn write_operation(
+    output: &mut (impl AsyncWrite + Unpin),
+    request: &PreparedRequest,
+    state: &CallState,
+    parent_state: Option<&CallState>,
+) -> WriteOutcome {
+    let scope = request.scope();
+    if let Some(failure) = state.failure() {
+        return Err(failure);
+    }
+    if state.stopped_before_write() {
+        return Ok(WriteReceipt::Stopped(scope));
+    }
+    let stream = StreamId::new(scope.id.get()).ok_or(WorkerFailure::IdentityExhausted)?;
+    let packet = ControlPacket::encode_request(&request.control, stream, || state.remaining_ms())
+        .map_err(WorkerFailure::Encode)?;
+    let receipt = match parent_state {
+        Some(parent_state) => {
+            if packet.stream_id().is_some() {
+                return Err(WorkerFailure::Unexpected("direct document child request").into());
+            }
+            if let Some(failure) = parent_state.latch_failure() {
                 return Err(failure);
             }
-            if state.stopped_before_write() {
-                return Ok(WriteReceipt::Stopped(scope));
-            }
-            let stream = StreamId::new(scope.id.get()).ok_or(WorkerFailure::IdentityExhausted)?;
-            let packet =
-                ControlPacket::encode_request(&request.control, stream, || state.remaining_ms())
-                    .map_err(WorkerFailure::Encode)?;
-            if matches!(state.claim(packet.stream_id())?, WriteClaim::Stopped) {
-                return Ok(WriteReceipt::Stopped(scope));
-            }
-            write_packet(output, packet).await?;
-            Ok(WriteReceipt::Open(scope))
+            let parent = request.parent().expect("the exact document child owner");
+            WriteReceipt::OpenChild(scope, parent)
         }
+        None => WriteReceipt::Open(scope),
+    };
+    if matches!(state.claim(packet.stream_id())?, WriteClaim::Stopped) {
+        return Ok(WriteReceipt::Stopped(scope));
     }
+    write_packet(output, packet).await?;
+    Ok(receipt)
 }
 
 async fn write_packet(
