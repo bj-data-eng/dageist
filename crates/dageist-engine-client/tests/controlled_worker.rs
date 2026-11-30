@@ -167,6 +167,7 @@ fn main() {
             mixed_arrow_waits_for_a_later_public_frame_grant()
         }
         Some(flag) if flag == "--reply-correlation" => corrupt_output_retires_generation(),
+        Some(flag) if flag == "--retired-epoch" => retired_epoch_preserves_the_truncated_reply(),
         Some(flag) if flag == "--queued-working-stop" => working_rows_stop_while_queued(),
         Some(flag) if flag == "--unsent-held-opening" => unsent_deadline_leaves_worker_healthy(),
         Some(flag) if flag == "--early-wrong-answer" => {
@@ -199,6 +200,7 @@ fn main() {
             terminal_incompatibilities();
             transient_bad_welcome();
             corrupt_output_retires_generation();
+            retired_epoch_preserves_the_truncated_reply();
             protocol_fuzz::run();
             replacement_failure_is_terminal();
             replacement_cancellation_retires_its_generation();
@@ -452,6 +454,7 @@ fn transient_bad_welcome() {
     assert!(matches!(failure.underlying(), WorkerFailure::Unexpected(_)));
     let original = fixture.launches()[0].epoch;
     assert_eq!(failure.correlation(), Some((original, None)));
+    assert_eq!(failure.retired_epoch(), None);
     check_replacement(&fixture, &client, original);
 }
 
@@ -505,6 +508,34 @@ fn corrupt_output_retires_generation() {
     }
 }
 
+fn retired_epoch_preserves_the_truncated_reply() {
+    let fixture = Fixture::new();
+    let client = fixture.client("truncated", TimeZonePolicy::Validate);
+    let original = ready(&client);
+    let error = question_failure(client.read_date(&context(CALL_BUDGET), "one admitted request"));
+    let failure = worker_failure(&error);
+    let correlation = Some((original.epoch, RequestId::new(1)));
+    assert_eq!(failure.retired_epoch(), Some(original.epoch));
+    assert_eq!(failure.correlation(), correlation);
+    assert!(matches!(
+        failure.underlying(),
+        WorkerFailure::Io(_, error) if error.kind() == io::ErrorKind::UnexpectedEof
+    ));
+
+    let source = failure
+        .source()
+        .and_then(|source| source.downcast_ref::<WorkerFailure>())
+        .expect("retirement retains the underlying worker fault as a typed source");
+    assert_eq!(
+        source.correlation(),
+        correlation,
+        "retirement preserves the original correlated fault as its source"
+    );
+    assert_eq!(failure.to_string(), source.to_string());
+    assert_eq!(error.to_string(), format!("engine subprocess: {source}"));
+    check_replacement(&fixture, &client, original.epoch);
+}
+
 fn replacement_failure_is_terminal() {
     let fixture = Fixture::new();
     let client = fixture.client("exit-twice", TimeZonePolicy::Validate);
@@ -543,6 +574,7 @@ fn replacement_cancellation_retires_its_generation() {
         failure.underlying(),
         WorkerFailure::GenerationRetired
     ));
+    assert_eq!(failure.retired_epoch(), Some(replacement.epoch));
     assert_eq!(
         failure.correlation(),
         Some((replacement.epoch, RequestId::new(1)))
@@ -563,6 +595,7 @@ fn assert_terminal_launches(fixture: &Fixture, client: &EngineClient, epochs: [E
 
 fn assert_first_request_exit(error: &EngineError, expected: i32, epoch: Epoch) {
     let failure = worker_failure(error);
+    assert_eq!(failure.retired_epoch(), Some(epoch));
     assert_eq!(failure.correlation(), Some((epoch, RequestId::new(1))));
     let WorkerFailure::Exited { status, .. } = failure.underlying() else {
         panic!("expected worker exit: {error:?}");
@@ -592,7 +625,7 @@ fn sent_cancellation_reaps() {
     let client = fixture.client("stall", TimeZonePolicy::Validate);
     let initial = ready(&client);
     let error = cancel_sent_question(&fixture, &client, initial.epoch);
-    assert!(error.is_cancelled());
+    assert!(error.is_cancelled() && error.source().is_none());
     check_replacement(&fixture, &client, initial.epoch);
 }
 
@@ -611,7 +644,7 @@ fn sent_deadline_reaps() {
     let client = fixture.client("partial-reply", TimeZonePolicy::Validate);
     let initial = ready(&client);
     let error = question_failure(client.read_date(&context(Duration::from_secs(2)), "in worker"));
-    assert!(error.is_deadline_exceeded());
+    assert!(error.is_deadline_exceeded() && error.source().is_none());
     assert!(epoch_marker(&fixture.0, "request", initial.epoch).exists());
     assert!(epoch_marker(&fixture.0, "partial", initial.epoch).exists());
     check_replacement(&fixture, &client, initial.epoch);
@@ -695,10 +728,9 @@ fn oversized_control_is_rejected_before_writing() {
         let text = "x".repeat(64 * 1024 * 1024);
         question_failure(client.read_date(&context(Duration::from_secs(15)), &text))
     };
-    assert!(matches!(
-        worker_failure(&error).underlying(),
-        WorkerFailure::Encode(_)
-    ));
+    let failure = worker_failure(&error);
+    assert!(matches!(failure.underlying(), WorkerFailure::Encode(_)));
+    assert_eq!(failure.retired_epoch(), None);
     let answer = read_date(&client, "ordinary query after oversized control");
     assert!(matches!(
         answer.as_str(),
@@ -931,7 +963,7 @@ fn frame_operations_and_last_clone_release() {
         Path::new(REJECTED_FRAME_PATH),
         FileFormat::Parquet,
     ));
-    assert!(rejected.is_invalid_request());
+    assert!(rejected.is_invalid_request() && rejected.source().is_none());
 
     let original = scan_fixture(&client);
     let retained = original.clone();
@@ -976,10 +1008,12 @@ fn frame_capability_is_required() {
         Path::new(FRAME_PATH),
         FileFormat::Parquet,
     ));
+    let failure = worker_failure(&error);
     assert!(matches!(
-        worker_failure(&error).underlying(),
+        failure.underlying(),
         WorkerFailure::FramesUnavailable
     ));
+    assert_eq!(failure.retired_epoch(), None);
     assert_eq!(
         read_date(&client, "healthy questions"),
         "1:healthy questions"
@@ -2251,6 +2285,7 @@ fn native_retirement_stays_with_its_exact_claim() {
 
 fn assert_parallel_retirement(error: EngineError, epoch: Epoch, initiating_request: u64) {
     let failure = worker_failure(&error);
+    assert_eq!(failure.retired_epoch(), Some(epoch));
     assert!(matches!(
         failure.underlying(),
         WorkerFailure::GenerationRetired

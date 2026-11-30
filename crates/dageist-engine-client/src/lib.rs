@@ -25,7 +25,7 @@ use dageist_engine_contract::{EngineError, RequestContext, TimeZonePolicy};
 use tokio::sync::{Semaphore, mpsc, watch};
 
 use failure::Failure;
-pub use failure::WorkerFailure;
+pub use failure::{RetiredGeneration, WorkerFailure};
 use frames::FrameLeases;
 use request::{Command, Demand, Response, call};
 

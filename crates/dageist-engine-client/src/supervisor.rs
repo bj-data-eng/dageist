@@ -253,8 +253,8 @@ pub(crate) async fn run(
         if let Some(retirement) = retirement.take() {
             let current = session.as_mut().expect("a worker generation to retire");
             let epoch = current.ready.epoch;
-            let waiting_failure = if current.unproven_replacement() {
-                terminal_failure = Some(retirement.cause.clone());
+            let unproven = current.unproven_replacement();
+            let waiting_failure = if unproven {
                 retirement.cause.clone()
             } else {
                 retired(epoch, None)
@@ -276,7 +276,12 @@ pub(crate) async fn run(
                 &sent_failure,
                 retirement.popped_ready.as_ref(),
             );
-            close(&mut session, &frames, false).await?;
+            if unproven {
+                terminal_failure = Some(waiting_failure.after_retirement(epoch));
+            }
+            close(&mut session, &frames, false)
+                .await
+                .map_err(|failure| failure.after_retirement(epoch))?;
             // Keep the initiating call's credit through the cohort snapshot and reaping.
             drop(retirement);
             replacing = true;
@@ -516,13 +521,17 @@ fn retire_waiting(
     popped_ready: Option<&Command>,
 ) {
     let waiting = inbox.len();
+    let mut waiting_failure = waiting_failure.clone();
     if let Some(session) = session {
-        frames.retire(session.ready.epoch);
+        let epoch = session.ready.epoch;
+        frames.retire(epoch);
+        waiting_failure = waiting_failure.after_retirement(epoch);
+        let sent_failure = sent_failure.clone().after_retirement(epoch);
         for (_, mut call) in session.calls.drain() {
             let failure = if call.owner.state.may_have_written() {
-                sent_failure
+                &sent_failure
             } else {
-                waiting_failure
+                &waiting_failure
             };
             if let Some(document) = &mut call.document {
                 document.fail_children(|| failure.clone().into());
@@ -530,7 +539,7 @@ fn retire_waiting(
             let _ = call.owner.reply.send(Err(failure.clone()));
         }
     }
-    fail_waiting_snapshot(inbox, waiting, waiting_failure);
+    fail_waiting_snapshot(inbox, waiting, &waiting_failure);
     if let Some(ready) = popped_ready {
         let _ = ready.reply.send(Err(waiting_failure.clone()));
     }
@@ -658,7 +667,7 @@ impl Session {
             Err(error) => {
                 let failure = Failure::from(error).correlated(epoch, id);
                 frames.retire(epoch);
-                return owner.complete(Err(failure.clone()), Some(failure));
+                return owner.complete(Err(failure.clone().after_retirement(epoch)), Some(failure));
             }
         };
         owner.state.attach(&self.activity);
@@ -1526,11 +1535,15 @@ impl Session {
         retirement: Option<Failure>,
         frames: &FrameLeases,
     ) -> Option<Retirement> {
-        if retirement.is_some() {
+        let outcome = if retirement.is_some() {
             frames.retire(scope.epoch);
-        } else if outcome.is_ok() {
-            self.completed_operation = true;
-        }
+            outcome.map_err(|failure| failure.after_retirement(scope.epoch))
+        } else {
+            if outcome.is_ok() {
+                self.completed_operation = true;
+            }
+            outcome
+        };
         let mut call = self.calls.remove(&scope).expect("the call being completed");
         if let Some(document) = &mut call.document {
             match &outcome {

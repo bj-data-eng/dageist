@@ -248,6 +248,9 @@ fn engine_error_kind(error: &EngineError) -> ErrorKind {
             .downcast_ref::<WorkerFailure>()
             .or_else(|| source.downcast_ref::<Arc<WorkerFailure>>().map(Arc::as_ref))
     });
+    if failure.is_some_and(|failure| failure.retired_epoch().is_some()) {
+        return ErrorKind::EngineStopped;
+    }
     match failure.map(WorkerFailure::underlying) {
         Some(
             WorkerFailure::Exited { .. }
