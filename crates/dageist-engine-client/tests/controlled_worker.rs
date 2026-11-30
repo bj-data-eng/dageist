@@ -115,6 +115,19 @@ fn main() {
         Some(flag) if flag == "--multipart-document-lookup" => {
             a_multipart_named_lookup_returns_to_the_original_plan_gate()
         }
+        Some(flag) if flag == "--working-document-modes" => {
+            if let Some(case) = arguments.next() {
+                let case = WorkingDocumentFixture::ALL
+                    .into_iter()
+                    .find(|candidate| case == candidate.case())
+                    .expect("known working document mode");
+                a_working_document_preserves_its_mode(case);
+            } else {
+                for case in WorkingDocumentFixture::ALL {
+                    a_working_document_preserves_its_mode(case);
+                }
+            }
+        }
         Some(flag) if flag == "--cooperative-document-plan" => {
             if let Some(case) = arguments.next() {
                 let scenario = CooperativePlanFixture::ALL
@@ -161,6 +174,9 @@ fn main() {
         None => {
             a_hosted_typed_literal_round_trips_its_oversized_value();
             an_expiry_must_match_the_active_multipart_child();
+            for case in WorkingDocumentFixture::ALL {
+                a_working_document_preserves_its_mode(case);
+            }
             for scenario in CooperativePlanFixture::ALL {
                 cooperative_plan_settles(scenario);
             }
@@ -3812,6 +3828,13 @@ fn worker(scenario: &str, root: &Path) {
         serve_cooperative_plan_fixture(&mut input, &mut output, root, epoch, case);
         return;
     }
+    if let Some(case) = WorkingDocumentFixture::ALL
+        .into_iter()
+        .find(|case| case.case() == scenario)
+    {
+        serve_working_document(&mut input, &mut output, epoch, case);
+        return;
+    }
     if scenario.starts_with("frame-document-") {
         serve_document_plan_fixture(
             &mut input,
@@ -7038,6 +7061,546 @@ fn serve_multipart_typed_literal_fixture(
         ControlBody::Reply(WireReply::Schema(WireResult::Value(schema))),
     );
     assert!(read_control(input).is_none());
+}
+
+#[derive(Clone, Copy)]
+enum WorkingDocumentFixture {
+    CountedZero,
+    CountedFailure,
+    PreviewPrefix,
+    PreviewRefusal,
+    PreviewStop,
+}
+
+impl WorkingDocumentFixture {
+    const ALL: [Self; 5] = [
+        Self::CountedZero,
+        Self::CountedFailure,
+        Self::PreviewPrefix,
+        Self::PreviewRefusal,
+        Self::PreviewStop,
+    ];
+
+    fn case(self) -> &'static str {
+        match self {
+            Self::CountedZero => "frame-document-counted-zero",
+            Self::CountedFailure => "frame-document-counted-failure",
+            Self::PreviewPrefix => "frame-document-preview-prefix",
+            Self::PreviewRefusal => "frame-document-preview-refusal",
+            Self::PreviewStop => "frame-document-preview-editor-stop",
+        }
+    }
+
+    fn counted(self) -> bool {
+        matches!(self, Self::CountedZero | Self::CountedFailure)
+    }
+
+    fn source_limit(self) -> u64 {
+        if matches!(self, Self::CountedZero) {
+            0
+        } else {
+            3
+        }
+    }
+
+    fn source_schema(self) -> Schema {
+        use dageist_engine_contract::TimeUnit;
+        if matches!(self, Self::CountedFailure) {
+            Schema::try_from_fields(vec![
+                Field::new("moment", Dtype::Datetime(TimeUnit::Microseconds, None)),
+                Field::new("bad", Dtype::String),
+            ])
+            .unwrap()
+        } else {
+            amount_schema()
+        }
+    }
+
+    fn plan(self) -> ([StepId; 2], [Call; 2]) {
+        let reverse = Call::from_parts("LazyFrame.reverse", vec![]);
+        let head = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
+        let column = |name: &str| {
+            Start::Call(Call::from_parts(
+                "polars.col",
+                vec![Given::new("name", Value::Columns(vec![name.to_owned()]))],
+            ))
+        };
+        let (first_id, first_call) = match self {
+            Self::CountedFailure => {
+                let bad = Expression::from_parts(column("bad"), vec![]);
+                let offset = Expression::from_parts(
+                    column("moment"),
+                    vec![Call::from_parts(
+                        "Expr.dt.offset_by",
+                        vec![Given::new("by", Value::Expression(bad))],
+                    )],
+                );
+                (
+                    "date",
+                    Call::from_parts(
+                        "LazyFrame.with_columns",
+                        vec![Given::new(
+                            "exprs",
+                            Value::Many(vec![Value::Expression(offset)]),
+                        )],
+                    ),
+                )
+            }
+            Self::PreviewRefusal => {
+                let missing = Expression::from_parts(column("absent"), vec![]);
+                (
+                    "missing",
+                    Call::from_parts(
+                        "LazyFrame.select",
+                        vec![Given::new(
+                            "exprs",
+                            Value::Many(vec![Value::Expression(missing)]),
+                        )],
+                    ),
+                )
+            }
+            _ => ("head", head),
+        };
+        (
+            [
+                StepId::new(first_id).unwrap(),
+                StepId::new("reverse").unwrap(),
+            ],
+            [first_call, reverse],
+        )
+    }
+
+    fn selected_steps(self) -> usize {
+        if matches!(self, Self::PreviewPrefix) {
+            1
+        } else {
+            2
+        }
+    }
+
+    fn visits(self) -> usize {
+        if self.counted() { 2 } else { 1 }
+    }
+}
+
+struct WorkingDocumentGate<'doc> {
+    case: WorkingDocumentFixture,
+    steps: &'doc [StepId; 2],
+    calls: &'doc [Call; 2],
+    request: &'doc RequestContext,
+    caller: thread::ThreadId,
+    seen: Rc<Cell<usize>>,
+}
+
+impl<'doc> DocumentGate<'doc> for WorkingDocumentGate<'doc> {
+    fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+        let ordinal = self.seen.get();
+        assert_eq!(thread::current().id(), self.caller);
+        assert!(std::ptr::eq(turn.questions.request, self.request));
+        assert_eq!(
+            (turn.index, turn.ordinal, turn.id),
+            (ordinal, ordinal, &self.steps[ordinal])
+        );
+        assert_eq!(turn.schema, &self.case.source_schema());
+        self.seen.set(ordinal + 1);
+        if matches!(self.case, WorkingDocumentFixture::PreviewStop) {
+            return Ok(StepDecision::Stop);
+        }
+        Ok(StepDecision::Allow(AllowedStep {
+            index: ordinal,
+            ordinal,
+            id: &self.steps[ordinal],
+            call: &self.calls[ordinal],
+            links: &[],
+            unjudged: false,
+        }))
+    }
+}
+
+fn working_document_preview() -> dageist_engine_contract::Preview {
+    use dageist_engine_contract::{ColumnDescription, Preview};
+    Preview::new(
+        vec![ColumnDescription::new("amount".into(), "Int64".into())],
+        vec![vec![Some("7".to_owned())]],
+    )
+}
+
+fn working_document_row_error() -> EngineError {
+    EngineError::backend(io::Error::other("cannot parse the duration in column bad"))
+}
+
+fn working_document_refusal(step: StepId) -> StepRefusal {
+    StepRefusal::new(
+        Place::of_step(0, Some(step)).then(Segment::Start),
+        RunCause::Polars(Arc::new(EngineError::backend(io::Error::other(
+            "column absent was not found",
+        )))),
+    )
+}
+
+fn a_working_document_preserves_its_mode(case: WorkingDocumentFixture) {
+    use dageist_engine_contract::Counted;
+    let fixture = Fixture::new();
+    let client = fixture.client(case.case(), TimeZonePolicy::Validate);
+    let epoch = ready(&client).epoch;
+    let frame = scan_fixture(&client);
+    let source = client
+        .working_rows(
+            &context(CALL_BUDGET),
+            &frame,
+            usize::try_from(case.source_limit()).unwrap(),
+            &|| false,
+        )
+        .unwrap()
+        .unwrap();
+    let request = context(CALL_BUDGET);
+    let (steps, calls) = case.plan();
+    let seen = Rc::new(Cell::new(0));
+    let mut gate = WorkingDocumentGate {
+        case,
+        steps: &steps,
+        calls: &calls,
+        request: &request,
+        caller: thread::current().id(),
+        seen: Rc::clone(&seen),
+    };
+    let result = client.execute_document(
+        &request,
+        &Inputs::new(),
+        if case.counted() {
+            DocumentMode::Counted(&source)
+        } else {
+            DocumentMode::Preview {
+                source: &source,
+                limit: 1,
+            }
+        },
+        &steps[..case.selected_steps()],
+        &mut gate,
+    );
+    let result = match result {
+        Ok(Some(result)) => result,
+        failed => {
+            client.shutdown().unwrap();
+            panic!(
+                "the supported working-row document mode must return a typed terminal: {failed:?}"
+            );
+        }
+    };
+    assert_eq!(seen.get(), case.visits());
+    match (&result, case) {
+        (
+            DocumentExecution::Report {
+                source,
+                steps: observed,
+                output: Some(output),
+            },
+            WorkingDocumentFixture::CountedZero | WorkingDocumentFixture::CountedFailure,
+        ) => {
+            assert_eq!(*source, case.source_schema());
+            assert_eq!(observed.len(), 2);
+            for (index, step) in observed.iter().enumerate() {
+                assert_eq!((step.index, &step.id), (index, &steps[index]));
+                let NativeOutcome::Valid { schema, changes } = &step.outcome else {
+                    panic!("row execution cannot turn accepted planning into a refusal");
+                };
+                assert_eq!(schema, source);
+                if matches!(case, WorkingDocumentFixture::CountedFailure) && index == 0 {
+                    assert_eq!(changes.len(), 1);
+                    assert_eq!(changes[0].name(), "moment");
+                } else {
+                    assert!(changes.is_empty());
+                }
+            }
+            if matches!(case, WorkingDocumentFixture::CountedZero) {
+                for step in observed {
+                    assert!(
+                        matches!(&step.rows, StepRows::Counted(rows) if *rows == Counted::new(0, 0, vec![]))
+                    );
+                }
+            } else {
+                assert!(
+                    matches!(&observed[0].rows, StepRows::Failed(error) if error.to_string() == working_document_row_error().to_string())
+                );
+                assert!(
+                    matches!(&observed[1].rows, StepRows::NotReached { failed } if failed == &steps[0])
+                );
+            }
+            assert_eq!(
+                client.schema(&context(CALL_BUDGET), output).unwrap(),
+                *source
+            );
+        }
+        (
+            DocumentExecution::Preview {
+                rows: Some(rows),
+                refusal: None,
+            },
+            WorkingDocumentFixture::PreviewPrefix,
+        ) => {
+            assert_eq!(rows.estimated_bytes(), 512);
+            assert_eq!(
+                client.render_preview(&context(CALL_BUDGET), rows).unwrap(),
+                working_document_preview()
+            );
+        }
+        (
+            DocumentExecution::Preview {
+                rows: None,
+                refusal: Some(refusal),
+            },
+            WorkingDocumentFixture::PreviewRefusal,
+        ) => {
+            let expected = working_document_refusal(steps[0].clone());
+            assert_eq!(refusal.place(), expected.place());
+            assert!(matches!(refusal.cause(), RunCause::Polars(_)));
+            assert_eq!(refusal.to_string(), expected.to_string());
+            assert_eq!(
+                client
+                    .render_preview(&context(CALL_BUDGET), &source)
+                    .unwrap(),
+                working_document_preview()
+            );
+        }
+        (
+            DocumentExecution::Preview {
+                rows: None,
+                refusal: None,
+            },
+            WorkingDocumentFixture::PreviewStop,
+        ) => {
+            assert_eq!(
+                client
+                    .render_preview(&context(CALL_BUDGET), &source)
+                    .unwrap(),
+                working_document_preview()
+            );
+        }
+        (other, _) => panic!("wrong document outcome {other:?}"),
+    }
+    assert!(Instant::now() < request.deadline().unwrap());
+    assert_eq!(ready(&client).epoch, epoch);
+    client.shutdown().unwrap();
+    assert_eq!(fixture.launches().len(), 1);
+}
+
+fn serve_working_document(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    epoch: Epoch,
+    case: WorkingDocumentFixture,
+) {
+    let read = |input: &mut _, id| {
+        let control = read_control(input).expect("working-document control");
+        assert_eq!(
+            (control.epoch(), control.request_id()),
+            (epoch, RequestId::new(id))
+        );
+        control.into_body()
+    };
+    let frame = WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::Frame);
+    let source = WireHandle::new(epoch, NonZeroU64::new(2).unwrap(), HandleKind::WorkingRows);
+    assert!(matches!(
+        read_request_opening(input, epoch, 1),
+        WireOperation::Scan { .. }
+    ));
+    send_control(
+        output,
+        epoch,
+        RequestId::new(1),
+        ControlBody::Reply(WireReply::Scan(WireResult::Value(frame))),
+    );
+    assert!(
+        matches!(read_request_opening(input, epoch, 2), WireOperation::WorkingRows { frame: actual, rows }
+        if actual == frame && rows == case.source_limit())
+    );
+    send_control(
+        output,
+        epoch,
+        RequestId::new(2),
+        ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(Some(
+            WireWorkingRows {
+                handle: source,
+                estimated_bytes: 4096,
+            },
+        )))),
+    );
+    assert!(matches!(read(input, 2), ControlBody::SettleWorkingRows {}));
+
+    let Some(parent) = read_control(input) else {
+        // Baseline supports working rows and closes after locally refusing the mode.
+        return;
+    };
+    assert_eq!(
+        (parent.epoch(), parent.request_id()),
+        (epoch, RequestId::new(3))
+    );
+    let ControlBody::Request(parent) = parent.into_body() else {
+        panic!("Counted or Preview opens as its own parent");
+    };
+    assert!(parent.parent_document.is_none());
+    assert!(parent.remaining_ms > 0 && u128::from(parent.remaining_ms) <= CALL_BUDGET.as_millis());
+    let WireOperation::Document(document) = parent.operation else {
+        panic!("expected the document mode")
+    };
+    let (steps, calls) = case.plan();
+    let ids = steps.each_ref().map(WireStepId::from_model);
+    assert_eq!(
+        document.mode,
+        if case.counted() {
+            WireDocumentMode::Counted { source }
+        } else {
+            WireDocumentMode::Preview { source, limit: 1 }
+        }
+    );
+    assert_eq!(document.steps, ids[..case.selected_steps()]);
+    assert!(document.inputs.0.is_empty());
+
+    let schema = WireSchema::from_model(&case.source_schema()).unwrap();
+    let mut preceding_budget = parent.remaining_ms;
+    for (index, id) in ids.iter().enumerate().take(case.visits()) {
+        let ordinal = u64::try_from(index).unwrap();
+        send_control(
+            output,
+            epoch,
+            RequestId::new(3),
+            ControlBody::Walk(WireWalkTurn {
+                index: ordinal,
+                ordinal,
+                id: id.clone(),
+                schema: schema.clone(),
+            }),
+        );
+        let ControlBody::Decide(decide) = read(input, 3) else {
+            panic!("expected the exact Decide")
+        };
+        assert_eq!(decide.ordinal, ordinal);
+        assert!(decide.remaining_ms > 0 && decide.remaining_ms <= preceding_budget);
+        preceding_budget = decide.remaining_ms;
+        if matches!(case, WorkingDocumentFixture::PreviewStop) {
+            assert_eq!(decide.decision, WireDecision::Stop {});
+        } else {
+            let WireDecision::Allow {
+                index: decided,
+                ordinal: continuation,
+                id: step,
+                call,
+                links,
+                unjudged,
+            } = decide.decision
+            else {
+                panic!("expected the application to Allow the observed prefix");
+            };
+            assert_eq!((decided, continuation, &step), (ordinal, ordinal, id));
+            assert!(!unjudged && links.is_empty());
+            assert_eq!(
+                call.into_model(TimeZonePolicy::Validate).unwrap(),
+                calls[index]
+            );
+        }
+    }
+    let (terminal, followup_handle) =
+        working_document_terminal(case, epoch, source, schema.clone(), &steps, &ids);
+    send_control(
+        output,
+        epoch,
+        RequestId::new(3),
+        ControlBody::Reply(WireReply::Document(WireResult::Value(Some(terminal)))),
+    );
+    let reply = if case.counted() {
+        assert!(
+            matches!(read_request_opening(input, epoch, 4), WireOperation::Schema { frame } if frame == followup_handle)
+        );
+        WireReply::Schema(WireResult::Value(schema))
+    } else {
+        assert!(
+            matches!(read_request_opening(input, epoch, 4), WireOperation::RenderPreview { rows } if rows == followup_handle)
+        );
+        WireReply::RenderPreview(WireResult::Value(WirePreview::from_model(
+            &working_document_preview(),
+        )))
+    };
+    send_control(output, epoch, RequestId::new(4), ControlBody::Reply(reply));
+    assert!(read_control(input).is_none());
+}
+
+fn working_document_terminal(
+    case: WorkingDocumentFixture,
+    epoch: Epoch,
+    source: WireHandle,
+    schema: WireSchema,
+    steps: &[StepId; 2],
+    ids: &[WireStepId; 2],
+) -> (WireDocumentExecution, WireHandle) {
+    if case.counted() {
+        let output = WireHandle::new(epoch, NonZeroU64::new(3).unwrap(), HandleKind::Frame);
+        let steps = ids
+            .iter()
+            .enumerate()
+            .map(|(index, id)| {
+                let failed = matches!(case, WorkingDocumentFixture::CountedFailure);
+                let rows = match (failed, index) {
+                    (true, 0) => WireStepRows::Failed {
+                        error: WireEngineError::from_model(&working_document_row_error()),
+                    },
+                    (true, _) => WireStepRows::NotReached {
+                        failed: ids[0].clone(),
+                    },
+                    _ => WireStepRows::Counted {
+                        received: 0,
+                        kept: 0,
+                        first: vec![],
+                    },
+                };
+                WireNativeStep {
+                    index: u64::try_from(index).unwrap(),
+                    id: id.clone(),
+                    expressions: vec![],
+                    outcome: WireNativeOutcome::Valid {
+                        schema: schema.clone(),
+                        changes: if failed && index == 0 {
+                            vec![dageist_engine_contract::wire::WireColumnChange::Replaced {
+                                name: "moment".to_owned(),
+                            }]
+                        } else {
+                            vec![]
+                        },
+                    },
+                    rows,
+                }
+            })
+            .collect();
+        (
+            WireDocumentExecution::Report {
+                source: schema,
+                steps,
+                output: Some(output),
+            },
+            output,
+        )
+    } else {
+        let handle = WireHandle::new(epoch, NonZeroU64::new(3).unwrap(), HandleKind::WorkingRows);
+        let (rows, refusal, followup) = match case {
+            WorkingDocumentFixture::PreviewPrefix => (
+                Some(WireWorkingRows {
+                    handle,
+                    estimated_bytes: 512,
+                }),
+                None,
+                handle,
+            ),
+            WorkingDocumentFixture::PreviewRefusal => (
+                None,
+                Some(
+                    WireStepRefusal::from_model(&working_document_refusal(steps[0].clone()))
+                        .unwrap(),
+                ),
+                source,
+            ),
+            _ => (None, None, source),
+        };
+        (WireDocumentExecution::Preview { rows, refusal }, followup)
+    }
 }
 
 fn expect_plan_settle(input: &mut impl Read, epoch: Epoch, request: RequestId) {

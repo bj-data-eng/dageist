@@ -71,12 +71,12 @@ pub(crate) enum ChildOperation {
 struct CallerPort<'a> {
     state: Arc<CallState>,
     actions: Option<SyncSender<DocumentAction>>,
-    stop: &'a dyn Fn() -> bool,
+    stop: Option<&'a dyn Fn() -> bool>,
 }
 
 impl CallerPort<'_> {
     fn observe(&self, request: &RequestContext) -> Result<(), Failure> {
-        self.state.observe_caller(request, Some(self.stop))
+        self.state.observe_caller(request, self.stop)
     }
 
     fn send(&self, action: DocumentAction) -> Result<(), ()> {
@@ -98,7 +98,7 @@ impl Drop for CallerPort<'_> {
 }
 
 impl EngineClient {
-    /// Executes a `Plan` on a worker that advertises `Documents`.
+    /// Executes a document on a worker that advertises `Documents`.
     ///
     /// Returns `Ok(None)` if the Plan stops cooperatively.
     ///
@@ -114,12 +114,11 @@ impl EngineClient {
         steps: &[StepId],
         gate: &mut dyn DocumentGate<'doc>,
     ) -> OperationResult<Option<DocumentExecution>> {
-        let DocumentMode::Plan { source, stop } = mode else {
-            return Err(QueryError::Engine(unsupported(
-                "the requested Document mode",
-            )));
+        let stop = match &mode {
+            DocumentMode::Plan { stop, .. } => Some(*stop),
+            _ => None,
         };
-        if stop() {
+        if stop.is_some_and(|stop| stop()) {
             return Ok(None);
         }
         request.check()?;
@@ -127,26 +126,22 @@ impl EngineClient {
             .deadline()
             .unwrap_or_else(|| Instant::now() + DEFAULT_BUDGET);
         let prepared: OperationResult<_> = (|| {
-            Ok((
-                self.frames.wire_handle(source)?,
-                prepare_inputs(&self.frames, inputs)?,
-            ))
+            let (mode, source_pin) = self.prepare_document_source(&mode)?;
+            Ok((mode, source_pin, prepare_inputs(&self.frames, inputs)?))
         })();
         request.check()?;
-        let (handle, bindings) = prepared?;
+        let (mode, source_pin, bindings) = prepared?;
         let state = Arc::new(CallState::document(
             deadline,
             request.cancellation_observer(),
         ));
-        let Some(permit) = acquire(self, request, &state, Some(stop))? else {
+        let Some(permit) = acquire(self, request, &state, stop)? else {
             return Ok(None);
         };
         let (bindings, mut pins) = encode_inputs(bindings)
             .map_err(WorkerFailure::Model)
             .map_err(EngineError::from)?;
-        pins.push(InputPin::Frame {
-            _lease: source.clone(),
-        });
+        pins.push(source_pin);
 
         let (walks, incoming) = mpsc::sync_channel(1);
         let (actions, responses) = mpsc::sync_channel(1);
@@ -157,7 +152,7 @@ impl EngineClient {
         };
         let demand = Demand::document(
             WireOperation::Document(WireDocumentRequest {
-                mode: WireDocumentMode::Plan { source: handle },
+                mode,
                 steps: steps.iter().map(WireStepId::from_model).collect(),
                 inputs: bindings,
             }),
@@ -181,6 +176,45 @@ impl EngineClient {
             terminal,
             gate,
         )
+    }
+
+    fn prepare_document_source(
+        &self,
+        mode: &DocumentMode<'_>,
+    ) -> OperationResult<(WireDocumentMode, InputPin)> {
+        let (source, preview_limit) = match mode {
+            DocumentMode::Plan { source, .. } => {
+                return Ok((
+                    WireDocumentMode::Plan {
+                        source: self.frames.wire_handle(source)?,
+                    },
+                    InputPin::Frame {
+                        _lease: (*source).clone(),
+                    },
+                ));
+            }
+            DocumentMode::Counted(source) => (source, None),
+            DocumentMode::Preview { source, limit } => (source, Some(limit)),
+        };
+        let handle = self.frames.rows_handle(source)?;
+        let prepared = match preview_limit {
+            None => WireDocumentMode::Counted { source: handle },
+            Some(limit) => WireDocumentMode::Preview {
+                source: handle,
+                limit: u64::try_from(*limit).map_err(|_| {
+                    EngineError::request(
+                        "executing the document",
+                        "preview limit exceeds wire size",
+                    )
+                })?,
+            },
+        };
+        Ok((
+            prepared,
+            InputPin::WorkingRows {
+                _lease: (*source).clone(),
+            },
+        ))
     }
 }
 
@@ -307,13 +341,6 @@ fn terminal_document(
 
 pub(crate) fn stopped_plan_child() -> EngineError {
     EngineError::request("executing the document", "the plan was stopped")
-}
-
-fn unsupported(feature: &'static str) -> EngineError {
-    EngineError::request(
-        "executing the document",
-        format!("{feature} is unavailable"),
-    )
 }
 
 struct PlanFacts<'a> {

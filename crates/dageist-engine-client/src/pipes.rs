@@ -14,7 +14,7 @@ use dageist_engine_contract::wire::{
 };
 use dageist_engine_contract::wire::{
     WireDocumentExecution, WireDocumentMode, WireNativeOutcome, WireNativeStep, WireStepId,
-    WireStepRows,
+    WireStepRefusal, WireStepRows,
 };
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::process::{Child, ChildStderr, ChildStdout, Command};
@@ -562,13 +562,37 @@ impl PreparedRequest {
             let WireOperation::Document(document) = self.operation() else {
                 return Err(WorkerFailure::Unexpected("document parent"));
             };
-            let Some(WireDocumentExecution::Report { steps, output, .. }) = report else {
-                return Err(WorkerFailure::Model(ModelError::Shape {
-                    model: "document reply",
-                    expected: "a report for the direct Plan",
-                }));
-            };
-            validate_plan_report(&document.steps, steps, output.is_some(), decision)?;
+            match (document.mode, report) {
+                (
+                    mode @ (WireDocumentMode::Plan { .. } | WireDocumentMode::Counted { .. }),
+                    Some(WireDocumentExecution::Report { steps, output, .. }),
+                ) => validate_document_report(
+                    &document.steps,
+                    steps,
+                    output.is_some(),
+                    decision,
+                    matches!(mode, WireDocumentMode::Counted { .. }),
+                )?,
+                (
+                    WireDocumentMode::Preview { .. },
+                    Some(WireDocumentExecution::Preview { rows, refusal }),
+                ) => validate_document_preview(
+                    &document.steps,
+                    rows.is_some(),
+                    refusal.as_ref(),
+                    decision,
+                )?,
+                (mode, _) => {
+                    return Err(WorkerFailure::Model(ModelError::Shape {
+                        model: "document reply",
+                        expected: match mode {
+                            WireDocumentMode::Plan { .. } => "a report for the direct Plan",
+                            WireDocumentMode::Counted { .. } => "a report for Counted",
+                            WireDocumentMode::Preview { .. } => "a result for Preview",
+                        },
+                    }));
+                }
+            }
         }
         Ok(())
     }
@@ -624,18 +648,23 @@ fn terminal_decision(
     }
 }
 
-// A native Plan can finish an Allow either with the full valid document or
-// with a refusal at that very step. Only the editor can Stop a valid prefix.
-fn validate_plan_report(
+// A native report ends an Allow with the full valid document or a refusal at
+// that very step. Only the editor's Stop ends a successfully planned prefix.
+fn validate_document_report(
     planned: &[WireStepId],
     observed: &[WireNativeStep],
     has_output: bool,
     last_decision: Option<(u64, DocumentDecisionKind)>,
+    counted: bool,
 ) -> Result<(), WorkerFailure> {
     let fault = || {
         WorkerFailure::Model(ModelError::Shape {
             model: "document report",
-            expected: "observations and output authorized by the Plan's final decision",
+            expected: if counted {
+                "observations and output authorized by the Counted run"
+            } else {
+                "observations and output authorized by the Plan's final decision"
+            },
         })
     };
     let valid = |step: &WireNativeStep| matches!(step.outcome, WireNativeOutcome::Valid { .. });
@@ -671,15 +700,95 @@ fn validate_plan_report(
             .iter()
             .zip(planned)
             .enumerate()
-            .all(|(index, (step, id))| {
-                usize::try_from(step.index) == Ok(index)
-                    && step.id == *id
-                    && matches!(step.rows, WireStepRows::NotCounted {})
-            })
+            .all(|(index, (step, id))| usize::try_from(step.index) == Ok(index) && step.id == *id)
+        || if counted {
+            !valid_counted_rows(observed)
+        } else {
+            !observed
+                .iter()
+                .all(|step| matches!(step.rows, WireStepRows::NotCounted {}))
+        }
+    {
+        return Err(fault());
+    }
+    if counted
+        && let Some((last, preceding)) = observed.split_last()
+        && let WireNativeOutcome::Refused { refusal } = &last.outcome
+        && !refusal_matches_step(refusal, planned, preceding.len())?
     {
         return Err(fault());
     }
     Ok(())
+}
+
+fn valid_counted_rows(observed: &[WireNativeStep]) -> bool {
+    enum Counting<'a> {
+        Active,
+        Failed(&'a WireStepId),
+        Ended,
+    }
+    let mut counting = Counting::Active;
+    for step in observed {
+        if matches!(step.outcome, WireNativeOutcome::Refused { .. }) {
+            return matches!(step.rows, WireStepRows::NotCounted {});
+        }
+        counting = match (counting, &step.rows) {
+            (Counting::Active, WireStepRows::Counted { .. }) => Counting::Active,
+            (Counting::Active, WireStepRows::Failed { .. }) => Counting::Failed(&step.id),
+            (Counting::Failed(expected), WireStepRows::NotReached { failed })
+                if failed == expected =>
+            {
+                Counting::Failed(expected)
+            }
+            // Row preparation can stop at a rebuild refusal even after planning succeeded.
+            (Counting::Active | Counting::Ended, WireStepRows::NotCounted {}) => Counting::Ended,
+            _ => return false,
+        };
+    }
+    true
+}
+
+fn validate_document_preview(
+    planned: &[WireStepId],
+    has_rows: bool,
+    refusal: Option<&WireStepRefusal>,
+    last_decision: Option<(u64, DocumentDecisionKind)>,
+) -> Result<(), WorkerFailure> {
+    let authorized = match (last_decision, has_rows, refusal) {
+        (None, true, None) => planned.is_empty(),
+        (Some((_, DocumentDecisionKind::Stop)), false, None) => true,
+        (Some((ordinal, DocumentDecisionKind::Allow)), true, None) => usize::try_from(ordinal)
+            .ok()
+            .is_some_and(|index| planned.len().checked_sub(1) == Some(index)),
+        (Some((ordinal, DocumentDecisionKind::Allow)), false, Some(refusal)) => {
+            match usize::try_from(ordinal) {
+                Ok(index) => refusal_matches_step(refusal, planned, index)?,
+                Err(_) => false,
+            }
+        }
+        _ => false,
+    };
+    if authorized {
+        Ok(())
+    } else {
+        Err(WorkerFailure::Model(ModelError::Shape {
+            model: "document preview",
+            expected: "rows or a refusal authorized by the Preview's final decision",
+        }))
+    }
+}
+
+fn refusal_matches_step(
+    refusal: &WireStepRefusal,
+    planned: &[WireStepId],
+    index: usize,
+) -> Result<bool, WorkerFailure> {
+    let refusal = refusal.clone().into_model().map_err(WorkerFailure::Model)?;
+    let place = refusal.place();
+    Ok(place.step_index() == Some(index)
+        && place
+            .step_id()
+            .is_some_and(|id| planned.get(index) == Some(&WireStepId::from_model(id))))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2774,6 +2883,213 @@ mod tests {
             None
         );
         assert!(request.observe_walk(&next).is_err());
+    }
+
+    #[test]
+    fn counted_report_keeps_zero_counts_and_the_original_row_failure() {
+        use dageist_engine_contract::wire::{WireEngineError, WireSchema};
+        use dageist_engine_contract::{EngineError, Schema, StepId};
+
+        let planned = ["first", "second", "third"]
+            .map(|id| WireStepId::from_model(&StepId::new(id).unwrap()));
+        let schema = WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap();
+        let mut observed = planned
+            .each_ref()
+            .into_iter()
+            .enumerate()
+            .map(|(index, id)| WireNativeStep {
+                index: u64::try_from(index).unwrap(),
+                id: id.clone(),
+                expressions: vec![],
+                outcome: WireNativeOutcome::Valid {
+                    schema: schema.clone(),
+                    changes: vec![],
+                },
+                rows: WireStepRows::Counted {
+                    received: 0,
+                    kept: 0,
+                    first: vec![],
+                },
+            })
+            .collect::<Vec<_>>();
+        let validates = |steps: &[WireNativeStep], counted| {
+            validate_document_report(
+                &planned,
+                steps,
+                true,
+                Some((2, DocumentDecisionKind::Allow)),
+                counted,
+            )
+            .is_ok()
+        };
+        assert!(validates(&observed, true));
+        assert!(!validates(&observed, false));
+
+        observed[0].rows = WireStepRows::Failed {
+            error: WireEngineError::from_model(&EngineError::request("count", "bad row")),
+        };
+        observed[1].rows = WireStepRows::NotReached {
+            failed: planned[0].clone(),
+        };
+        observed[2].rows = WireStepRows::NotReached {
+            failed: planned[0].clone(),
+        };
+        assert!(validates(&observed, true));
+        observed[2].rows = WireStepRows::NotReached {
+            failed: planned[1].clone(),
+        };
+        assert!(!validates(&observed, true));
+
+        for step in &mut observed {
+            step.rows = WireStepRows::NotCounted {};
+        }
+        assert!(validates(&observed, true));
+        observed[2].rows = WireStepRows::Counted {
+            received: 0,
+            kept: 0,
+            first: vec![],
+        };
+        assert!(!validates(&observed, true));
+    }
+
+    fn counted_refusal_report_with_place(
+        place: dageist_engine_contract::Place,
+    ) -> Result<(), WorkerFailure> {
+        use dageist_engine_contract::wire::WireSchema;
+        use dageist_engine_contract::{RunCause, Schema, StepId, StepRefusal};
+
+        let planned =
+            ["first", "second"].map(|name| WireStepId::from_model(&StepId::new(name).unwrap()));
+        let schema = WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap();
+        let refusal = WireStepRefusal::from_model(&StepRefusal::new(
+            place,
+            RunCause::UnknownTable("absent".to_owned()),
+        ))
+        .unwrap();
+        let observed = [
+            WireNativeStep {
+                index: 0,
+                id: planned[0].clone(),
+                expressions: vec![],
+                outcome: WireNativeOutcome::Valid {
+                    schema,
+                    changes: vec![],
+                },
+                rows: WireStepRows::Counted {
+                    received: 0,
+                    kept: 0,
+                    first: vec![],
+                },
+            },
+            WireNativeStep {
+                index: 1,
+                id: planned[1].clone(),
+                expressions: vec![],
+                outcome: WireNativeOutcome::Refused { refusal },
+                rows: WireStepRows::NotCounted {},
+            },
+        ];
+        validate_document_report(
+            &planned,
+            &observed,
+            false,
+            Some((1, DocumentDecisionKind::Allow)),
+            true,
+        )
+    }
+
+    fn counted_refusal_place(index: usize, id: &str) -> dageist_engine_contract::Place {
+        use dageist_engine_contract::{Place, Segment, StepId};
+        Place::of_step(index, Some(StepId::new(id).unwrap()))
+            .then(Segment::Parameter("exprs".to_owned()))
+            .then(Segment::Start)
+    }
+
+    #[test]
+    fn counted_refusal_cannot_name_the_wrong_step_index() {
+        assert!(counted_refusal_report_with_place(counted_refusal_place(1, "second")).is_ok());
+        assert!(matches!(
+            counted_refusal_report_with_place(counted_refusal_place(0, "second")),
+            Err(WorkerFailure::Model(ModelError::Shape {
+                model: "document report",
+                ..
+            }))
+        ));
+    }
+
+    #[test]
+    fn counted_refusal_cannot_name_the_wrong_stable_step_id() {
+        assert!(counted_refusal_report_with_place(counted_refusal_place(1, "second")).is_ok());
+        assert!(matches!(
+            counted_refusal_report_with_place(counted_refusal_place(1, "first")),
+            Err(WorkerFailure::Model(ModelError::Shape {
+                model: "document report",
+                ..
+            }))
+        ));
+    }
+
+    #[test]
+    fn preview_terminal_is_authorized_only_by_its_selected_prefix() {
+        use dageist_engine_contract::wire::{WireDocumentRequest, WireInputs, WireSchema};
+        use dageist_engine_contract::{Place, RunCause, Schema, StepId, StepRefusal};
+
+        let steps = ["first", "second"].map(|id| StepId::new(id).unwrap());
+        let planned = steps.each_ref().map(WireStepId::from_model);
+        let refusal = |index: usize, step: &StepId| {
+            WireStepRefusal::from_model(&StepRefusal::new(
+                Place::of_step(index, Some(step.clone())),
+                RunCause::UnknownTable("absent".to_owned()),
+            ))
+            .unwrap()
+        };
+        let first = refusal(0, &steps[0]);
+        let first_with_wrong_id = refusal(0, &steps[1]);
+        let first_with_wrong_index = refusal(1, &steps[0]);
+        let early_allow = Some((0, DocumentDecisionKind::Allow));
+        let last_allow = Some((1, DocumentDecisionKind::Allow));
+        assert!(validate_document_preview(&[], true, None, None).is_ok());
+        assert!(validate_document_preview(&planned, true, None, None).is_err());
+        assert!(validate_document_preview(&planned, true, None, early_allow).is_err());
+        assert!(validate_document_preview(&planned, true, None, last_allow).is_ok());
+        assert!(validate_document_preview(&planned, false, None, last_allow).is_err());
+        assert!(validate_document_preview(&planned, false, Some(&first), early_allow).is_ok());
+        assert!(validate_document_preview(&planned, true, Some(&first), early_allow).is_err());
+        for refusal in [&first_with_wrong_id, &first_with_wrong_index] {
+            assert!(
+                validate_document_preview(&planned, false, Some(refusal), early_allow).is_err()
+            );
+        }
+        let editor_stop = Some((0, DocumentDecisionKind::Stop));
+        assert!(validate_document_preview(&planned, false, None, editor_stop).is_ok());
+        assert!(validate_document_preview(&planned, true, None, editor_stop).is_err());
+
+        let scope = reply_scope(7, 3);
+        let source = WireHandle::new(scope.epoch, NonZeroU64::MIN, HandleKind::WorkingRows);
+        let output = WireHandle::new(scope.epoch, NonZeroU64::new(2).unwrap(), HandleKind::Frame);
+        let request = PreparedRequest::new(
+            scope,
+            WireOperation::Document(WireDocumentRequest {
+                mode: WireDocumentMode::Preview { source, limit: 1 },
+                steps: vec![],
+                inputs: WireInputs(vec![]),
+            }),
+        )
+        .unwrap();
+        let report = WireDocumentExecution::Report {
+            source: WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap(),
+            steps: vec![],
+            output: Some(output),
+        };
+        assert!(matches!(
+            request.expect_document_terminal(&ControlBody::Reply(WireReply::Document(
+                WireResult::Value(Some(report))
+            ))),
+            Err(WorkerFailure::Model(ModelError::Shape {
+                model: "document reply",
+                ..
+            }))
+        ));
     }
 
     #[tokio::test]
