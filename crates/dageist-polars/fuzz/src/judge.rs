@@ -58,6 +58,12 @@ impl Connections {
         self
     }
 
+    /// Whether the fixture has no input handles to materialize for either engine.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.tables.is_empty() && self.lists.is_empty()
+    }
+
     fn inputs(&self) -> Inputs {
         let mut inputs = Inputs::new();
         for (name, list) in &self.lists {

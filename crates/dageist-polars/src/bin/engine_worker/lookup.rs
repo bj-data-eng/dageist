@@ -23,6 +23,14 @@ pub(super) struct ActiveDocument {
     parked: Option<Action>,
     last_answer: Option<(WireDocumentTurn, Instant)>,
     input_streams: HashSet<StreamId>,
+    stop: PlanStop,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PlanStop {
+    Running,
+    Draining,
+    Woken,
 }
 
 struct LookupRequest {
@@ -63,7 +71,41 @@ impl ActiveDocument {
             parked: None,
             last_answer: None,
             input_streams: HashSet::new(),
+            stop: PlanStop::Running,
         }
+    }
+
+    pub(super) fn stop_plan(&mut self) {
+        self.stop = PlanStop::Draining;
+        self.parked
+            .take_if(|action| matches!(action, Action::Decision { .. }));
+        self.advance_stop();
+    }
+
+    pub(super) fn is_stopping(&self) -> bool {
+        self.stop != PlanStop::Running
+    }
+
+    pub(super) fn has_owned_turn_work(&self) -> bool {
+        self.conversation.has_turn() || self.lookup.is_some() || self.parked.is_some()
+    }
+
+    fn advance_stop(&mut self) {
+        if !self.is_stopping() {
+            return;
+        }
+        self.conversation.close_stopped_turn();
+        if self.stop == PlanStop::Draining && self.lookup.is_none() && self.parked.is_none() {
+            self.conversation.wake_plan_stop();
+            self.stop = PlanStop::Woken;
+        }
+    }
+
+    fn require_running(&self) -> Result<(), WorkerError> {
+        if self.is_stopping() {
+            return Err(WorkerError::Protocol("document action after Plan stop"));
+        }
+        Ok(())
     }
 
     pub(super) fn lookup(
@@ -103,6 +145,7 @@ impl ActiveDocument {
         ordinal: u64,
         received: Instant,
     ) -> Result<(), WorkerError> {
+        self.require_running()?;
         self.conversation.lookup_turn(ordinal, received)?;
         self.after_last_answer(ordinal, received)?;
         if self.lookup.is_some() {
@@ -116,6 +159,7 @@ impl ActiveDocument {
         ordinal: u64,
         received: Instant,
     ) -> Result<(), WorkerError> {
+        self.require_running()?;
         self.after_last_answer(ordinal, received)?;
         self.conversation
             .validate_decision_turn(ordinal, received)?;
@@ -142,6 +186,7 @@ impl ActiveDocument {
         received: Instant,
         cutoff: Instant,
     ) -> Result<(), WorkerError> {
+        self.require_running()?;
         self.after_last_answer(continuation.ordinal, received)?;
         if self.lookup.is_none() && self.parked.is_none() {
             return self
@@ -239,6 +284,7 @@ impl ActiveDocument {
         self.conversation.acknowledged(ordinal, live)?;
         if live {
             self.resume(policy)?;
+            self.advance_stop();
         }
         Ok(())
     }
@@ -335,7 +381,9 @@ impl ActiveDocument {
             ))?;
         self.last_answer = Some((turn, first));
         self.lookup = None;
-        self.resume(policy)
+        self.resume(policy)?;
+        self.advance_stop();
+        Ok(())
     }
 
     pub(super) fn lookup_write_begun(&self) -> bool {

@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerLaunch};
 use dageist_engine_contract::polars::{
-    DurationUse, MomentDtype, PolarsQuestions, QueryError, RangeBound, RangeCount, RangeError,
-    RangeRequest,
+    DurationUse, LocalPolarsQuestions, MomentDtype, PolarsQuestions, QueryError, RangeBound,
+    RangeCount, RangeError, RangeRequest,
 };
 use dageist_engine_contract::wire::{Capability, CompatibilityDigest, FrameKind, PROTOCOL_VERSION};
 use dageist_engine_contract::{
@@ -77,7 +77,8 @@ fn native_worker_negotiates_and_matches_all_seven_questions() {
         [
             Capability::Questions,
             Capability::Frames,
-            Capability::Tables
+            Capability::Tables,
+            Capability::Documents
         ]
     );
     assert_ne!(ready.welcome.build.as_bytes(), &[0; 32]);
@@ -123,6 +124,7 @@ fn native_worker_negotiates_and_matches_all_seven_questions() {
 fn native_worker_resolves_frames_and_preserves_schema_rejections() {
     let spill = SpillRoot::new("frames");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    let portable: &dyn Engine = &worker;
     let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
     let ready = worker.readiness(&startup).expect("a verified Welcome");
     assert!(ready.welcome.capabilities.contains(&Capability::Frames));
@@ -133,15 +135,15 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
     let in_process = local
         .scan(&request, &source, FileFormat::Parquet)
         .expect("plan the corpus scan in process");
-    let remote = worker
+    let remote = portable
         .scan(&request, &source, FileFormat::Parquet)
         .expect("plan the corpus scan in the worker");
     let schema = local.schema(&request, &in_process).expect("corpus schema");
     assert_eq!(
-        worker.schema(&request, &remote).expect("remote schema"),
+        portable.schema(&request, &remote).expect("remote schema"),
         schema
     );
-    let columns = worker.columns(&request, &remote).expect("remote columns");
+    let columns = portable.columns(&request, &remote).expect("remote columns");
     assert_eq!(
         columns,
         local
@@ -163,24 +165,34 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
         ]
     );
 
+    let literal = LiteralValue::Integer(7);
+    for engine in [&local as &dyn Engine, portable] {
+        assert_eq!(
+            engine
+                .literal_dtype(&request, &literal)
+                .expect("resolve the ordinary typed literal question"),
+            Some(Dtype::Int32),
+        );
+    }
+
     let truncated = spill.0.join("truncated.parquet");
     fs::write(&truncated, b"PAR1").expect("write a Parquet header without a footer");
     let bad_native = local
         .scan(&request, &truncated, FileFormat::Parquet)
         .expect("planning a lazy scan does not read its footer");
-    let bad_remote = worker
+    let bad_remote = portable
         .scan(&request, &truncated, FileFormat::Parquet)
         .expect("the worker also plans the lazy scan");
     for (operation, native, worker) in [
         (
             "schema",
             local.schema(&request, &bad_native).map(drop),
-            worker.schema(&request, &bad_remote).map(drop),
+            portable.schema(&request, &bad_remote).map(drop),
         ),
         (
             "columns",
             local.columns(&request, &bad_native).map(drop),
-            worker.columns(&request, &bad_remote).map(drop),
+            portable.columns(&request, &bad_remote).map(drop),
         ),
     ] {
         let Err(QueryError::Rejected(native)) = native else {
@@ -204,11 +216,11 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
 
     let expired = RequestContext::new(Some(Instant::now()));
     assert!(matches!(
-        worker.schema(&expired, &remote),
+        portable.schema(&expired, &remote),
         Err(QueryError::Engine(error)) if error.is_deadline_exceeded()
     ));
     assert_eq!(
-        worker
+        portable
             .schema(&request, &remote)
             .expect("same frame after rejections"),
         schema
@@ -1741,4 +1753,404 @@ fn native_worker_collects_while_public_sample_generation_is_held() {
         );
     });
     worker.shutdown().expect("reap the native worker");
+}
+
+// Append to crates/dageist-polars/tests/worker_questions.rs at stock Documents
+// activation. Both endpoints use the same Engine::execute_document signature.
+
+#[test]
+fn native_worker_matches_document_modes_and_zero_row_observations() {
+    use std::cell::Cell;
+    use std::thread::{self, ThreadId};
+
+    use dageist_engine_contract::wire::WireNativeStep;
+    use dageist_engine_contract::{
+        AllowedStep, Call, Change, ColumnChange, DocumentExecution, DocumentGate, DocumentMode,
+        Expression, Field, Given, NativeOutcome, Preview, Resolution, Schema, Segment, Start,
+        StepDecision, StepId, StepRows, Value, WalkTurn,
+    };
+
+    struct Gate<'doc> {
+        ids: &'doc [StepId],
+        calls: &'doc [Call],
+        schemas: &'doc [Schema; 3],
+        lookup: &'doc Schema,
+        request: &'doc RequestContext,
+        caller: ThreadId,
+        stop_after_turn: Option<&'doc Cell<bool>>,
+        visited: Vec<StepId>,
+    }
+
+    impl<'doc> DocumentGate<'doc> for Gate<'doc> {
+        fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+            let index = self.visited.len();
+            assert_eq!((turn.index, turn.ordinal), (index, index));
+            assert_eq!(turn.id, &self.ids[index]);
+            assert_eq!(turn.schema, &self.schemas[index]);
+            let questions = turn.questions;
+            assert_eq!(thread::current().id(), self.caller);
+            assert!(std::ptr::eq(questions.request, self.request));
+            if index == 0 {
+                let zero = LiteralValue::Integer(0);
+                assert_eq!(
+                    questions
+                        .engine
+                        .literal_dtype(questions.request, &zero)
+                        .unwrap(),
+                    Some(Dtype::Int32)
+                );
+                assert_eq!(
+                    questions
+                        .engine
+                        .typed_literal(
+                            questions.request,
+                            &zero,
+                            &DocumentDtype::new(Dtype::Int64).unwrap(),
+                        )
+                        .unwrap(),
+                    Scalar::new(Dtype::Int64, ScalarValue::Integer(0)).unwrap()
+                );
+            } else {
+                assert_eq!(
+                    turn.input_facts.table_schema("lookup")?.as_ref(),
+                    Some(self.lookup)
+                );
+            }
+            self.visited.push(turn.id.clone());
+            if let Some(stop) = self.stop_after_turn {
+                stop.set(true);
+            }
+            Ok(StepDecision::Allow(AllowedStep {
+                index,
+                id: &self.ids[index],
+                ordinal: index,
+                call: &self.calls[index],
+                links: &[],
+                unjudged: false,
+            }))
+        }
+    }
+
+    fn schema<const N: usize>(fields: [(&str, Dtype); N]) -> Schema {
+        Schema::try_from_fields(
+            fields
+                .into_iter()
+                .map(|(name, dtype)| Field::new(name, dtype))
+                .collect(),
+        )
+        .unwrap()
+    }
+
+    fn col(name: &str, links: Vec<Call>) -> Value {
+        Value::Expression(Expression::from_parts(
+            Start::Call(Call::from_parts(
+                "polars.col",
+                vec![Given::new("name", Value::Columns(vec![name.to_owned()]))],
+            )),
+            links,
+        ))
+    }
+
+    fn report(
+        execution: DocumentExecution,
+        ids: &[StepId],
+        schemas: &[Schema; 3],
+        count: Option<usize>,
+    ) -> (Frame, Vec<WireNativeStep>) {
+        let DocumentExecution::Report {
+            source,
+            steps,
+            output: Some(output),
+        } = execution
+        else {
+            panic!("the accepted document must return a report with a frame");
+        };
+        assert_eq!(source, schemas[0]);
+        assert_eq!(steps.len(), 2);
+        for (index, step) in steps.iter().enumerate() {
+            assert_eq!((step.index, &step.id), (index, &ids[index]));
+            let NativeOutcome::Valid { schema, changes } = &step.outcome else {
+                panic!("{} must plan successfully", step.id.as_str());
+            };
+            assert_eq!(schema, &schemas[index + 1]);
+            let (name, nonempty) = if index == 0 {
+                ("filled", [Some("10"), Some("0"), Some("300")])
+            } else {
+                ("label", [Some("go"), None, Some("stop")])
+            };
+            assert_eq!(
+                changes,
+                &[ColumnChange::new(name.to_owned(), Change::Added)]
+            );
+            match (count, &step.rows) {
+                (None, StepRows::NotCounted) => {}
+                (Some(count), StepRows::Counted(rows)) => {
+                    assert_eq!((rows.received(), rows.kept()), (count, count));
+                    let [first] = rows.first() else {
+                        panic!("one changed-column observation");
+                    };
+                    assert_eq!(first.name(), name);
+                    let shown: Vec<_> = first
+                        .values()
+                        .shown()
+                        .iter()
+                        .map(Option::as_deref)
+                        .collect();
+                    assert_eq!(shown.as_slice(), &nonempty[..count]);
+                    assert_eq!(first.values().more(), 0);
+                }
+                other => panic!("unexpected row observation: {other:?}"),
+            }
+        }
+        let trace = steps[0]
+            .expressions
+            .iter()
+            .find(|expression| {
+                expression.place().path()
+                    == [
+                        Segment::Parameter("named_exprs".to_owned()),
+                        Segment::Value(0),
+                    ]
+            })
+            .expect("the filled expression's exact place");
+        assert!(matches!(trace.start(), Resolution::Dtype(Dtype::Int64)));
+        assert!(matches!(trace.links(), [Resolution::Dtype(Dtype::Int64)]));
+        let observations = steps
+            .iter()
+            .map(|step| WireNativeStep::from_model(step).unwrap())
+            .collect();
+        (output, observations)
+    }
+
+    fn cells(preview: &Preview) -> Vec<Vec<Option<&str>>> {
+        preview
+            .rows()
+            .iter()
+            .map(|row| row.iter().map(Option::as_deref).collect())
+            .collect()
+    }
+
+    let root = SpillRoot::new("real-document-modes");
+    let source_path = root.0.join("document-source.parquet");
+    let empty_path = root.0.join("document-empty.parquet");
+    let lookup_path = root.0.join("document-lookup.parquet");
+    let unused_path = root.0.join("unused-absent.parquet");
+    let source = df!("key" => [1_i64, 2, 3], "value" => [Some(10_i64), None, Some(300)]).unwrap();
+    let empty = source.clear();
+    let lookup = df!("key" => [1_i64, 3], "label" => ["go", "stop"]).unwrap();
+    for (path, mut rows) in [
+        (&source_path, source),
+        (&empty_path, empty),
+        (&lookup_path, lookup),
+    ] {
+        ParquetWriter::new(fs::File::create(path).unwrap())
+            .finish(&mut rows)
+            .unwrap();
+    }
+
+    let ids = [StepId::new("fill").unwrap(), StepId::new("lookup").unwrap()];
+    let calls = [
+        Call::from_parts(
+            "LazyFrame.with_columns",
+            vec![Given::new(
+                "named_exprs",
+                Value::Pairs(vec![(
+                    Value::Columns(vec!["filled".to_owned()]),
+                    col(
+                        "value",
+                        vec![Call::from_parts(
+                            "Expr.fill_null",
+                            vec![Given::new(
+                                "value",
+                                Value::Expression(Expression::from_parts(
+                                    Start::Call(Call::from_parts(
+                                        "polars.lit",
+                                        vec![Given::new("value", Value::Integer(0))],
+                                    )),
+                                    vec![],
+                                )),
+                            )],
+                        )],
+                    ),
+                )]),
+            )],
+        ),
+        Call::from_parts(
+            "LazyFrame.join",
+            vec![
+                Given::new("other", Value::Table("lookup".to_owned())),
+                Given::new("on", Value::Many(vec![col("key", Vec::new())])),
+                Given::new("how", Value::Choice("left".to_owned())),
+                Given::new("maintain_order", Value::Choice("left".to_owned())),
+                Given::new("coalesce", Value::Flag(Some(true))),
+            ],
+        ),
+    ];
+    let schemas = [
+        schema([("key", Dtype::Int64), ("value", Dtype::Int64)]),
+        schema([
+            ("key", Dtype::Int64),
+            ("value", Dtype::Int64),
+            ("filled", Dtype::Int64),
+        ]),
+        schema([
+            ("key", Dtype::Int64),
+            ("value", Dtype::Int64),
+            ("filled", Dtype::Int64),
+            ("label", Dtype::String),
+        ]),
+    ];
+    let lookup_schema = schema([("key", Dtype::Int64), ("label", Dtype::String)]);
+    let full_cells = [
+        vec![Some("1"), Some("10"), Some("10"), Some("go")],
+        vec![Some("2"), None, Some("0"), None],
+        vec![Some("3"), Some("300"), Some("300"), Some("stop")],
+    ];
+    let prefix_cells = [
+        vec![Some("1"), Some("10"), Some("10")],
+        vec![Some("2"), None, Some("0")],
+    ];
+
+    // InProcessEngine uses Engine; EngineClient exposes the same operations directly.
+    macro_rules! observe {
+        ($engine:ident) => {{
+            let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(30)));
+            let scan = |path: &Path| $engine.scan(&request, path, FileFormat::Parquet).unwrap();
+            let materialize = |frame: &Frame| {
+                $engine
+                    .working_rows(&request, frame, 8, &|| false)
+                    .unwrap()
+                    .unwrap()
+            };
+            let source = scan(&source_path);
+            let empty = scan(&empty_path);
+            let unused = scan(&unused_path);
+            assert_eq!($engine.schema(&request, &empty).unwrap(), schemas[0]);
+            assert!(matches!(
+                $engine.schema(&request, &unused),
+                Err(QueryError::Rejected(_))
+            ));
+            let mut inputs = Inputs::new();
+            inputs
+                .add_frame("lookup", "Lookup", &scan(&lookup_path))
+                .unwrap();
+            inputs.add_frame("unused", "Unused", &unused).unwrap();
+            let stop = Cell::new(false);
+            let make_gate = || Gate {
+                ids: &ids,
+                calls: &calls,
+                schemas: &schemas,
+                lookup: &lookup_schema,
+                request: &request,
+                caller: thread::current().id(),
+                stop_after_turn: None,
+                visited: Vec::new(),
+            };
+            let execute = |mode: DocumentMode<'_>, steps: usize| {
+                let mut gate = make_gate();
+                let result = $engine
+                    .execute_document(&request, &inputs, mode, &ids[..steps], &mut gate)
+                    .unwrap()
+                    .unwrap();
+                assert_eq!(gate.visited.as_slice(), &ids[..steps]);
+                result
+            };
+            let mut observations = Vec::new();
+            let mut previews = Vec::new();
+            let working = materialize(&source);
+            let empty = materialize(&empty);
+            assert!(
+                $engine
+                    .render_preview(&request, &empty)
+                    .unwrap()
+                    .rows()
+                    .is_empty()
+            );
+            for (mode, count) in [
+                (
+                    DocumentMode::Plan {
+                        source: &source,
+                        stop: &|| false,
+                    },
+                    None,
+                ),
+                (DocumentMode::Counted(&working), Some(3)),
+                (DocumentMode::Counted(&empty), Some(0)),
+            ] {
+                let (output, steps) = report(execute(mode, 2), &ids, &schemas, count);
+                assert_eq!($engine.schema(&request, &output).unwrap(), schemas[2]);
+                let rendered = $engine
+                    .render_preview(&request, &materialize(&output))
+                    .unwrap();
+                let expected = if count == Some(0) {
+                    &[][..]
+                } else {
+                    &full_cells[..]
+                };
+                assert_eq!(cells(&rendered).as_slice(), expected);
+                observations.push(steps);
+                previews.push(rendered);
+            }
+            let DocumentExecution::Preview {
+                rows: Some(rows),
+                refusal: None,
+            } = execute(
+                DocumentMode::Preview {
+                    source: &working,
+                    limit: 2,
+                },
+                1,
+            )
+            else {
+                panic!("the selected prefix must return preview rows");
+            };
+            let preview = $engine.render_preview(&request, &rows).unwrap();
+            assert_eq!(cells(&preview).as_slice(), &prefix_cells);
+            assert_eq!(
+                preview
+                    .columns()
+                    .iter()
+                    .map(ColumnDescription::name)
+                    .collect::<Vec<_>>(),
+                ["key", "value", "filled"]
+            );
+            previews.push(preview);
+
+            let mut stopping_gate = make_gate();
+            stopping_gate.stop_after_turn = Some(&stop);
+            assert!(
+                $engine
+                    .execute_document(
+                        &request,
+                        &inputs,
+                        DocumentMode::Plan {
+                            source: &source,
+                            stop: &|| stop.get()
+                        },
+                        &ids,
+                        &mut stopping_gate,
+                    )
+                    .unwrap()
+                    .is_none()
+            );
+            assert_eq!(stopping_gate.visited.as_slice(), &ids[..1]);
+            assert_eq!($engine.schema(&request, &source).unwrap(), schemas[0]);
+            (observations, previews)
+        }};
+    }
+
+    let local = InProcessEngine::new();
+    let worker = launch_worker(&root, dageist_catalog::compatibility_digest());
+    let ready = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let initial = worker.readiness(&ready).unwrap();
+    assert!(
+        initial
+            .welcome
+            .capabilities
+            .contains(&Capability::Documents)
+    );
+    assert_eq!(observe!(local), observe!(worker));
+    let ready = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    assert_eq!(worker.readiness(&ready).unwrap().epoch, initial.epoch);
+    worker.shutdown().unwrap();
 }

@@ -230,7 +230,7 @@ fn run_connection(
         lifecycle,
         &writes,
         true,
-        None,
+        Some(policy),
     );
     drop(events);
     if lifecycle.native_running() {
@@ -273,6 +273,7 @@ fn negotiate(
                 Capability::Questions,
                 Capability::Frames,
                 Capability::Tables,
+                Capability::Documents,
             ],
             build: build_identity::identity(compatibility),
         }),

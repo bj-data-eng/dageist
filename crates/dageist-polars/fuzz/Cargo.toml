@@ -32,4 +32,5 @@ serde_json = { version = "=1.0.151", default-features = false, features = ["std"
 toml = { version = "=1.2.1", default-features = false, features = ["parse", "serde", "std"] }
 
 [dev-dependencies]
+dageist-engine-client = { path = "../../dageist-engine-client", version = "=0.1.0" }
 dageist-text = { path = "../../dageist-text", version = "=0.1.0" }

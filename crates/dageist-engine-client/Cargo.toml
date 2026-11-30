@@ -10,6 +10,9 @@ publish = false
 dageist-engine-contract = { path = "../dageist-engine-contract", version = "=0.1.0" }
 tokio = { version = "=1.54.1", default-features = false, features = ["io-util", "macros", "process", "rt", "sync", "time"] }
 
+[dev-dependencies]
+dageist-fuzz = { path = "../dageist-fuzz", features = ["property"] }
+
 [[test]]
 name = "controlled_worker"
 harness = false

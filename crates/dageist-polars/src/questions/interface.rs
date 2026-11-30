@@ -1,8 +1,8 @@
 //! The in-process implementation of the pure editor questions.
 
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, MomentDtype, PatternError,
-    PolarsQuestions, QueryError, RangeCount, RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
+    PatternError, QueryError, RangeCount, RangeError, RangeRequest,
 };
 use dageist_engine_contract::{
     DocumentDtype, Dtype, HandleOwner, LiteralValue, RequestContext, Scalar,
@@ -34,7 +34,7 @@ impl InProcessEngine {
     }
 }
 
-impl PolarsQuestions for InProcessEngine {
+impl LocalPolarsQuestions for InProcessEngine {
     fn literal_dtype(
         &self,
         context: &RequestContext,
@@ -108,6 +108,7 @@ fn probe<T, E>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use dageist_engine_contract::polars::PolarsQuestions;
     use std::time::Instant;
 
     #[test]

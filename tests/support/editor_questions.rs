@@ -1,8 +1,8 @@
 //! Scripted question answers for editor tests that do not run native Polars.
 
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, MomentDtype, PatternError,
-    PolarsQuestions, QueryError, RangeCount, RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
+    PatternError, QueryError, RangeCount, RangeError, RangeRequest,
 };
 use dageist_engine_contract::{
     DocumentDtype, Dtype, LiteralValue, RequestContext, Scalar, ScalarValue,
@@ -18,7 +18,7 @@ pub struct FixtureQuestions {
     pub typed_literal: Option<TypedLiteralReply>,
 }
 
-impl PolarsQuestions for FixtureQuestions {
+impl LocalPolarsQuestions for FixtureQuestions {
     fn literal_dtype(
         &self,
         context: &RequestContext,

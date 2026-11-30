@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerFailure, WorkerLaunch, WorkerReadiness};
 use dageist_engine_contract::LiteralValue;
-use dageist_engine_contract::polars::{PolarsQuestions, QueryError};
+use dageist_engine_contract::polars::{LocalPolarsQuestions, QueryError};
 use dageist_engine_contract::wire::WireDocumentTurn;
 use dageist_engine_contract::wire::{
     BuildIdentity, Capability, ChunkAddress, ChunkError, CompatibilityDigest, ControlBody,
@@ -50,6 +50,9 @@ use dageist_engine_contract::{
 };
 
 use dageist_engine_contract::DocumentDtype;
+
+#[path = "controlled_worker/protocol_fuzz.rs"]
+mod protocol_fuzz;
 
 const CHILD: &str = "--dageist-controlled-child";
 const ENV_TEST: &str = "--dageist-controlled-env-test";
@@ -85,6 +88,7 @@ fn main() {
             worker(scenario.to_str().expect("ASCII scenario"), &root);
         }
         Some(flag) if flag == ENV_TEST => environment_controls(),
+        Some(flag) if flag == "--generated-protocol" => protocol_fuzz::run(),
         Some(flag) if flag == "--direct-document-children" => {
             a_live_document_borrows_one_child_credit_for_editor_questions()
         }
@@ -93,6 +97,9 @@ fn main() {
         }
         Some(flag) if flag == "--multipart-document-walk" => {
             a_multipart_walk_reaches_its_exact_borrowed_gate()
+        }
+        Some(flag) if flag == "--multipart-walk-plan-stop" => {
+            a_stopped_plan_drains_its_multipart_walk()
         }
         Some(flag) if flag == "--multipart-document-decide" => {
             a_multipart_decide_sends_the_full_authored_utf8_selection()
@@ -111,6 +118,32 @@ fn main() {
         }
         Some(flag) if flag == "--multipart-document-lookup" => {
             a_multipart_named_lookup_returns_to_the_original_plan_gate()
+        }
+        Some(flag) if flag == "--working-document-modes" => {
+            if let Some(case) = arguments.next() {
+                let case = WorkingDocumentFixture::ALL
+                    .into_iter()
+                    .find(|candidate| case == candidate.case())
+                    .expect("known working document mode");
+                a_working_document_preserves_its_mode(case);
+            } else {
+                for case in WorkingDocumentFixture::ALL {
+                    a_working_document_preserves_its_mode(case);
+                }
+            }
+        }
+        Some(flag) if flag == "--cooperative-document-plan" => {
+            if let Some(case) = arguments.next() {
+                let scenario = CooperativePlanFixture::ALL
+                    .into_iter()
+                    .find(|scenario| case == scenario.name())
+                    .expect("known cooperative Plan fixture");
+                cooperative_plan_settles(scenario);
+            } else {
+                for scenario in CooperativePlanFixture::ALL {
+                    cooperative_plan_settles(scenario);
+                }
+            }
         }
         Some(flag) if flag == "--direct-document-plan" => {
             portable_plan_uses_the_borrowed_gate_and_exact_parent()
@@ -145,11 +178,18 @@ fn main() {
         None => {
             a_hosted_typed_literal_round_trips_its_oversized_value();
             an_expiry_must_match_the_active_multipart_child();
+            for case in WorkingDocumentFixture::ALL {
+                a_working_document_preserves_its_mode(case);
+            }
+            for scenario in CooperativePlanFixture::ALL {
+                cooperative_plan_settles(scenario);
+            }
             a_multipart_named_lookup_returns_to_the_original_plan_gate();
             a_multipart_decide_sends_the_full_authored_utf8_selection();
             an_expiry_must_match_the_active_multipart_decide();
             a_multipart_document_terminal_preserves_the_ordered_report_and_output();
             a_multipart_walk_reaches_its_exact_borrowed_gate();
+            a_stopped_plan_drains_its_multipart_walk();
             cancelling_a_held_document_gate_reaps_the_original_worker();
             portable_plan_uses_the_borrowed_gate_and_exact_parent();
             a_live_document_borrows_one_child_credit_for_editor_questions();
@@ -159,6 +199,7 @@ fn main() {
             terminal_incompatibilities();
             transient_bad_welcome();
             corrupt_output_retires_generation();
+            protocol_fuzz::run();
             replacement_failure_is_terminal();
             replacement_cancellation_retires_its_generation();
             silent_startup_is_bounded();
@@ -2871,6 +2912,49 @@ fn a_multipart_walk_reaches_its_exact_borrowed_gate() {
     wait_for_worker_exit(&fixture, epoch);
 }
 
+fn a_stopped_plan_drains_its_multipart_walk() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-document-parked-walk-stop", TimeZonePolicy::Validate);
+    let hello = ready(&client);
+    let epoch = hello.epoch;
+    let source = scan_fixture(&client);
+    let steps = [StepId::new("wide").unwrap()];
+    let request = context(MARKER_BUDGET * 2);
+    let partial = epoch_marker(&fixture.0, "walk-held-last", epoch);
+    let released = epoch_marker(&fixture.0, "walk-stop-released", epoch);
+    let visited = Rc::new(Cell::new(false));
+
+    let result = client
+        .execute_document(
+            &request,
+            &Inputs::new(),
+            DocumentMode::Plan {
+                source: &source,
+                stop: &|| partial.is_file(),
+            },
+            &steps,
+            &mut MultipartWalkGate {
+                caller: thread::current().id(),
+                request: &request,
+                step: &steps[0],
+                final_release: &released,
+                visited: Rc::clone(&visited),
+            },
+        )
+        .expect("the announced Walk drains under the original Plan's Stop");
+    assert!(result.is_none() && !visited.get());
+    assert!(released.is_file());
+    assert!(Instant::now() < request.deadline().unwrap());
+    assert_eq!(
+        read_date(&client, "ordinary request after multipart Walk"),
+        "3:ordinary request after multipart Walk"
+    );
+    assert_eq!(ready(&client).epoch, epoch);
+    assert_eq!(fixture.launches().len(), 1);
+    client.shutdown().unwrap();
+    wait_for_worker_exit(&fixture, epoch);
+}
+
 fn amount_schema() -> Schema {
     Schema::try_from_fields(vec![Field::new("amount", Dtype::Int64)]).unwrap()
 }
@@ -3730,12 +3814,30 @@ fn worker(scenario: &str, root: &Path) {
         serve_multipart_terminal_fixture(&mut input, &mut output, root, epoch);
         return;
     }
-    if scenario == "frame-document-multipart-walk" {
-        serve_multipart_walk_fixture(&mut input, &mut output, root, epoch);
+    if matches!(
+        scenario,
+        "frame-document-multipart-walk" | "frame-document-parked-walk-stop"
+    ) {
+        let stopping = scenario == "frame-document-parked-walk-stop";
+        serve_multipart_walk_fixture(&mut input, &mut output, root, epoch, stopping);
         return;
     }
     if scenario == "frame-document-children" {
         serve_document_child_fixture(&mut input, &mut output, root, epoch);
+        return;
+    }
+    if let Some(case) = CooperativePlanFixture::ALL
+        .into_iter()
+        .find(|case| case.name() == scenario)
+    {
+        serve_cooperative_plan_fixture(&mut input, &mut output, root, epoch, case);
+        return;
+    }
+    if let Some(case) = WorkingDocumentFixture::ALL
+        .into_iter()
+        .find(|case| case.case() == scenario)
+    {
+        serve_working_document(&mut input, &mut output, epoch, case);
         return;
     }
     if scenario.starts_with("frame-document-") {
@@ -3873,6 +3975,10 @@ fn worker(scenario: &str, root: &Path) {
         if id.get() == 1 && (first || scenario == "exit-then-stall") {
             fs::write(epoch_marker(root, "request", epoch), []).unwrap();
             match scenario {
+                "generated-protocol" => {
+                    protocol_fuzz::respond(&mut output, root, epoch, id, text, reply);
+                    continue;
+                }
                 "stream-echo" => {
                     write_transferred_reply(&mut output, root, epoch, id, reply);
                     continue;
@@ -5176,6 +5282,401 @@ fn malformed_reply_transfer(
     wait_for_path(&epoch_marker(root, "release", epoch));
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CooperativePlanFixture {
+    HeldLookup,
+    HeldTypedQuestion,
+    LateDecision,
+    Engine,
+}
+
+impl CooperativePlanFixture {
+    const ALL: [Self; 4] = [
+        Self::HeldLookup,
+        Self::HeldTypedQuestion,
+        Self::LateDecision,
+        Self::Engine,
+    ];
+
+    fn holds_a_child(self) -> bool {
+        matches!(self, Self::HeldLookup | Self::HeldTypedQuestion)
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::HeldLookup => "frame-document-plan-stop-held-lookup",
+            Self::HeldTypedQuestion => "frame-document-plan-stop-held-typed-question",
+            Self::LateDecision => "frame-document-plan-stop-late-decision",
+            Self::Engine => "frame-document-plan-stop-engine",
+        }
+    }
+}
+
+struct CooperativePlanGate<'a> {
+    scenario: CooperativePlanFixture,
+    caller: thread::ThreadId,
+    request: &'a RequestContext,
+    step: &'a StepId,
+    call: &'a Call,
+    should_stop: Rc<Cell<bool>>,
+    seen: Rc<Cell<bool>>,
+}
+
+impl<'doc> DocumentGate<'doc> for CooperativePlanGate<'doc> {
+    fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+        assert_eq!(thread::current().id(), self.caller);
+        assert!(std::ptr::eq(turn.questions.request, self.request));
+        assert_eq!((turn.index, turn.ordinal, turn.id), (0, 0, self.step));
+        assert_eq!(turn.schema, &cooperative_plan_source_schema());
+        assert!(!self.seen.replace(true), "the Plan runs its gate once");
+
+        match self.scenario {
+            CooperativePlanFixture::HeldLookup => assert_eq!(
+                turn.input_facts.table_schema("lookup")?,
+                Some(cooperative_plan_lookup_schema()),
+                "the already admitted child completes with its original typed value"
+            ),
+            CooperativePlanFixture::HeldTypedQuestion => {
+                let dtype = DocumentDtype::new(Dtype::String).unwrap();
+                let literal = LiteralValue::String(COOPERATIVE_TYPED_TEXT.to_owned());
+                let received =
+                    turn.questions
+                        .engine
+                        .typed_literal(turn.questions.request, &literal, &dtype);
+                let received = match received {
+                    Ok(received) => received,
+                    Err(QueryError::Engine(error)) => return Err(error),
+                    Err(QueryError::Rejected(error)) => {
+                        panic!("the admitted typed question was rejected: {error}");
+                    }
+                };
+                assert_eq!(received.dtype(), &Dtype::String);
+                assert_eq!(
+                    received.value(),
+                    &ScalarValue::String(COOPERATIVE_TYPED_TEXT.to_owned())
+                );
+            }
+            CooperativePlanFixture::LateDecision => self.should_stop.set(true),
+            CooperativePlanFixture::Engine => return Err(cooperative_plan_gate_error()),
+        }
+
+        Ok(StepDecision::Allow(AllowedStep {
+            index: 0,
+            ordinal: 0,
+            id: self.step,
+            call: self.call,
+            links: &[],
+            unjudged: false,
+        }))
+    }
+}
+
+const COOPERATIVE_TYPED_TEXT: &str = "held typed literal é";
+
+fn cooperative_plan_gate_error() -> EngineError {
+    EngineError::request("fixture Plan editor", "ordinary gate error")
+}
+
+fn cooperative_plan_source_schema() -> Schema {
+    Schema::try_from_fields(vec![Field::new("amount", Dtype::Int64)]).unwrap()
+}
+
+fn cooperative_plan_lookup_schema() -> Schema {
+    Schema::try_from_fields(vec![Field::new("code", Dtype::String)]).unwrap()
+}
+
+fn cooperative_plan_settles(scenario: CooperativePlanFixture) {
+    let fixture = Fixture::new();
+    let client = fixture.client(scenario.name(), TimeZonePolicy::Validate);
+    let hello = ready(&client);
+    assert!(hello.welcome.capabilities.contains(&Capability::Documents));
+    let source = scan_fixture(&client);
+    let steps = [StepId::new("head").unwrap()];
+    let call = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
+    let held_child = scenario.holds_a_child();
+    let lookup = (scenario == CooperativePlanFixture::HeldLookup).then(|| scan_fixture(&client));
+    let mut inputs = Inputs::new();
+    if let Some(lookup) = &lookup {
+        inputs.add_frame("lookup", "Lookup", lookup).unwrap();
+    }
+    let original = context(CALL_BUDGET);
+    let should_stop = Rc::new(Cell::new(false));
+    let seen = Rc::new(Cell::new(false));
+    let child_open = epoch_marker(&fixture.0, "plan-stop-child-open", hello.epoch);
+    let stop_now = epoch_marker(&fixture.0, "plan-stop-now", hello.epoch);
+    let observed_settle = epoch_marker(&fixture.0, "plan-stop-settled", hello.epoch);
+
+    thread::scope(|scope| {
+        let sibling = held_child.then(|| {
+            scope.spawn(|| {
+                wait_for_path(&child_open);
+                client.schema(&context(CALL_BUDGET), &source).unwrap()
+            })
+        });
+        let mut gate = CooperativePlanGate {
+            scenario,
+            caller: thread::current().id(),
+            request: &original,
+            step: &steps[0],
+            call: &call,
+            should_stop: Rc::clone(&should_stop),
+            seen: Rc::clone(&seen),
+        };
+        let result = client.execute_document(
+            &original,
+            &inputs,
+            DocumentMode::Plan {
+                source: &source,
+                stop: &|| should_stop.get() || (held_child && stop_now.is_file()),
+            },
+            &steps,
+            &mut gate,
+        );
+        assert!(seen.get());
+        if scenario == CooperativePlanFixture::Engine {
+            let error = question_failure(result);
+            assert!(error.is_invalid_request());
+            assert_eq!(error.to_string(), cooperative_plan_gate_error().to_string());
+        } else {
+            let result = result.expect("an exact cooperative StopPlan returns ordinary None");
+            assert!(
+                result.is_none(),
+                "cooperative stop produces no report or lease"
+            );
+        }
+        assert!(!original.is_cancelled());
+        assert!(Instant::now() < original.deadline().unwrap());
+        if let Some(sibling) = sibling {
+            assert_eq!(sibling.join().unwrap(), cooperative_plan_source_schema());
+        }
+
+        assert_eq!(
+            client.schema(&context(CALL_BUDGET), &source).unwrap(),
+            cooperative_plan_source_schema(),
+            "the pre-existing lease still serves on the settled worker"
+        );
+        assert!(
+            observed_settle.is_file(),
+            "the exact SettlePlan preceded the follow-up"
+        );
+        assert_eq!(ready(&client).epoch, hello.epoch);
+        client.shutdown().unwrap();
+    });
+    assert_eq!(fixture.launches().len(), 1);
+    wait_for_worker_exit(&fixture, hello.epoch);
+}
+
+fn serve_cooperative_plan_fixture(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    root: &Path,
+    epoch: Epoch,
+    scenario: CooperativePlanFixture,
+) {
+    let held_lookup = scenario == CooperativePlanFixture::HeldLookup;
+    assert!(matches!(
+        read_request_opening(input, epoch, 1),
+        WireOperation::Scan { .. }
+    ));
+    let source = WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::Frame);
+    send_control(
+        output,
+        epoch,
+        RequestId::new(1),
+        ControlBody::Reply(WireReply::Scan(WireResult::Value(source))),
+    );
+    let lookup = if held_lookup {
+        assert!(matches!(
+            read_request_opening(input, epoch, 2),
+            WireOperation::Scan { .. }
+        ));
+        let lookup = WireHandle::new(epoch, NonZeroU64::new(2).unwrap(), HandleKind::Frame);
+        send_control(
+            output,
+            epoch,
+            RequestId::new(2),
+            ControlBody::Reply(WireReply::Scan(WireResult::Value(lookup))),
+        );
+        Some(lookup)
+    } else {
+        None
+    };
+    let parent = RequestId::new(if held_lookup { 3 } else { 2 }).unwrap();
+    let child_number = parent.get() + 1;
+    let sibling_number = parent.get() + 2;
+    let opening = read_control(input).expect("the exact document opening");
+    assert_eq!(
+        (opening.epoch(), opening.request_id()),
+        (epoch, Some(parent))
+    );
+    let ControlBody::Request(plan) = opening.into_body() else {
+        panic!("the caller opens a top-level Plan");
+    };
+    assert!(plan.parent_document.is_none());
+    assert!(plan.remaining_ms > 0 && u128::from(plan.remaining_ms) <= CALL_BUDGET.as_millis());
+    let WireOperation::Document(document) = plan.operation else {
+        panic!("the caller opens a Plan");
+    };
+    assert_eq!(document.mode, WireDocumentMode::Plan { source });
+    let step = WireStepId::from_model(&StepId::new("head").unwrap());
+    assert_eq!(document.steps.as_slice(), std::slice::from_ref(&step));
+    if let Some(lookup) = lookup {
+        assert!(matches!(document.inputs.0.as_slice(),
+            [WireInput::Table { name, node, frame }] if name == "lookup" && node == "Lookup" && *frame == lookup));
+    } else {
+        assert!(document.inputs.0.is_empty());
+    }
+
+    let source_schema = WireSchema::from_model(&cooperative_plan_source_schema()).unwrap();
+    send_control(
+        output,
+        epoch,
+        Some(parent),
+        ControlBody::Walk(WireWalkTurn {
+            id: step,
+            index: 0,
+            ordinal: 0,
+            schema: source_schema.clone(),
+        }),
+    );
+
+    let child_reply = if scenario.holds_a_child() {
+        let child = read_control(input).expect("the borrowed gate's admitted child");
+        assert_eq!(
+            (child.epoch(), child.request_id()),
+            (epoch, RequestId::new(child_number))
+        );
+        let ControlBody::Request(child) = child.into_body() else {
+            panic!("the child opens as its own exact request");
+        };
+        assert_eq!(
+            child.parent_document,
+            Some(WireDocumentTurn {
+                request: parent,
+                ordinal: 0
+            })
+        );
+        assert!(child.remaining_ms > 0 && child.remaining_ms <= plan.remaining_ms);
+        let reply = if let Some(lookup) = lookup {
+            assert!(matches!(child.operation, WireOperation::Schema { frame } if frame == lookup));
+            WireReply::Schema(WireResult::Value(
+                WireSchema::from_model(&cooperative_plan_lookup_schema()).unwrap(),
+            ))
+        } else {
+            let WireOperation::AskBatch(queries) = child.operation else {
+                panic!("the held typed question opens as a named AskBatch child");
+            };
+            let [WireQuery::TypedLiteral { value, dtype }] = queries.as_slice() else {
+                panic!("the child owns one exact typed literal question");
+            };
+            assert_eq!(
+                value.clone().into_model().unwrap(),
+                LiteralValue::String(COOPERATIVE_TYPED_TEXT.to_owned()),
+            );
+            assert_eq!(
+                dtype.clone().into_model(TimeZonePolicy::Validate).unwrap(),
+                DocumentDtype::new(Dtype::String).unwrap()
+            );
+            let value = Scalar::new(
+                Dtype::String,
+                ScalarValue::String(COOPERATIVE_TYPED_TEXT.to_owned()),
+            )
+            .unwrap();
+            WireReply::AskBatch(vec![WireQueryAnswer::TypedLiteral(WireResult::Value(
+                WireScalar::from_model(&value).unwrap(),
+            ))])
+        };
+        fs::write(epoch_marker(root, "plan-stop-child-open", epoch), []).unwrap();
+        assert!(matches!(
+            read_request_opening(input, epoch, sibling_number),
+            WireOperation::Schema { frame } if frame == source
+        ));
+        fs::write(epoch_marker(root, "plan-stop-now", epoch), []).unwrap();
+        Some(reply)
+    } else {
+        None
+    };
+
+    let action = read_control(input).expect("the active Plan's next control");
+    assert_eq!((action.epoch(), action.request_id()), (epoch, Some(parent)));
+    let terminal = match (scenario, action.into_body()) {
+        (CooperativePlanFixture::Engine, ControlBody::Decide(decide)) => {
+            assert_eq!(decide.ordinal, 0);
+            assert!(decide.remaining_ms > 0 && decide.remaining_ms <= plan.remaining_ms);
+            let WireDecision::Engine { error } = decide.decision else {
+                panic!("the ordinary gate error crosses the exact Decide");
+            };
+            assert_eq!(
+                error.clone().into_model().to_string(),
+                cooperative_plan_gate_error().to_string()
+            );
+            WireResult::Engine(error)
+        }
+        (CooperativePlanFixture::LateDecision, ControlBody::Decide(decide)) => {
+            // The baseline forwards the invalid late action. Return an attributable result
+            // so the focused test fails at that behavior rather than at peer exit.
+            assert_eq!(decide.ordinal, 0);
+            assert!(matches!(decide.decision, WireDecision::Allow { .. }));
+            send_control(
+                output,
+                epoch,
+                Some(parent),
+                ControlBody::Reply(WireReply::Document(WireResult::Engine(
+                    WireEngineError::from_model(&EngineError::request(
+                        "fixture Plan editor",
+                        "late Decide escaped after cooperative stop",
+                    )),
+                ))),
+            );
+            return;
+        }
+        (
+            CooperativePlanFixture::HeldLookup
+            | CooperativePlanFixture::HeldTypedQuestion
+            | CooperativePlanFixture::LateDecision,
+            ControlBody::StopPlan {},
+        ) => WireResult::Value(None),
+        (_, other) => panic!("unexpected exact Plan control {other:?}"),
+    };
+    if let Some(reply) = child_reply {
+        send_control(
+            output,
+            epoch,
+            RequestId::new(child_number),
+            ControlBody::Reply(reply),
+        );
+    }
+    send_control(
+        output,
+        epoch,
+        Some(parent),
+        ControlBody::Reply(WireReply::Document(terminal)),
+    );
+    expect_plan_settle(input, epoch, parent);
+    fs::write(epoch_marker(root, "plan-stop-settled", epoch), []).unwrap();
+
+    if scenario.holds_a_child() {
+        send_control(
+            output,
+            epoch,
+            RequestId::new(sibling_number),
+            ControlBody::Reply(WireReply::Schema(WireResult::Value(source_schema.clone()))),
+        );
+    }
+    let followup = parent.get() + if scenario.holds_a_child() { 3 } else { 1 };
+    assert!(matches!(
+        read_request_opening(input, epoch, followup),
+        WireOperation::Schema { frame } if frame == source
+    ));
+    send_control(
+        output,
+        epoch,
+        RequestId::new(followup),
+        ControlBody::Reply(WireReply::Schema(WireResult::Value(source_schema))),
+    );
+    assert!(read_control(input).is_none());
+}
+
 fn serve_document_plan_fixture(
     input: &mut impl Read,
     output: &mut impl Write,
@@ -5365,6 +5866,7 @@ fn serve_document_plan_fixture(
         return;
     }
 
+    assert!(matches!(read(2), ControlBody::SettlePlan {}));
     let ControlBody::Request(followup) = read(3) else {
         panic!("the ordinary direct Plan terminal must allow a same-epoch schema request");
     };
@@ -5584,6 +6086,7 @@ fn serve_document_child_fixture(
         Some(parent.request),
         ControlBody::Reply(WireReply::Document(WireResult::Value(Some(report)))),
     );
+    expect_plan_settle(input, epoch, parent.request);
     let followup = exact_request(input, epoch, 13);
     assert!(followup.parent_document.is_none());
     assert!(matches!(followup.operation, WireOperation::Schema { frame } if frame == grant));
@@ -5679,6 +6182,7 @@ fn serve_multipart_walk_fixture(
     output: &mut impl Write,
     root: &Path,
     epoch: Epoch,
+    stopping: bool,
 ) {
     assert!(matches!(
         read_request_opening(input, epoch, 1),
@@ -5723,33 +6227,52 @@ fn serve_multipart_walk_fixture(
             .any(|bytes| bytes == tail)
     );
     fs::write(epoch_marker(root, "walk-held-last", epoch), []).unwrap();
-    wait_for_path(&epoch_marker(root, "walk-release-last", epoch));
-    write_frame(output, &pending);
+    if stopping {
+        let stopped = read_control(input).expect("Stop while the final Walk chunk is held");
+        assert_eq!(
+            (stopped.epoch(), stopped.request_id()),
+            (epoch, Some(parent))
+        );
+        assert!(matches!(stopped.into_body(), ControlBody::StopPlan {}));
+        write_frame(output, &pending);
+        fs::write(epoch_marker(root, "walk-stop-released", epoch), []).unwrap();
+        send_control(
+            output,
+            epoch,
+            Some(parent),
+            ControlBody::Reply(WireReply::Document(WireResult::Value(None))),
+        );
+    } else {
+        wait_for_path(&epoch_marker(root, "walk-release-last", epoch));
+        write_frame(output, &pending);
 
-    let decide = read_control(input).expect("the caller's exact decision for its reassembled Walk");
-    assert_eq!((decide.epoch(), decide.request_id()), (epoch, Some(parent)));
-    let ControlBody::Decide(decide) = decide.into_body() else {
-        panic!("the caller answers the exact Walk");
-    };
-    assert_eq!(decide.ordinal, 0);
-    assert!(
-        decide.remaining_ms > 0
-            && u128::from(decide.remaining_ms) <= (MARKER_BUDGET * 2).as_millis()
-    );
-    let WireDecision::Engine { error } = decide.decision else {
-        panic!("expected the caller's authored typed Engine decision");
-    };
-    assert_eq!(
-        error.clone().into_model().to_string(),
-        "multipart Walk fixture: schema reached the borrowed gate"
-    );
-    send_control(
-        output,
-        epoch,
-        Some(parent),
-        ControlBody::Reply(WireReply::Document(WireResult::Engine(error))),
-    );
+        let decide =
+            read_control(input).expect("the caller's exact decision for its reassembled Walk");
+        assert_eq!((decide.epoch(), decide.request_id()), (epoch, Some(parent)));
+        let ControlBody::Decide(decide) = decide.into_body() else {
+            panic!("the caller answers the exact Walk");
+        };
+        assert_eq!(decide.ordinal, 0);
+        assert!(
+            decide.remaining_ms > 0
+                && u128::from(decide.remaining_ms) <= (MARKER_BUDGET * 2).as_millis()
+        );
+        let WireDecision::Engine { error } = decide.decision else {
+            panic!("expected the caller's authored typed Engine decision");
+        };
+        assert_eq!(
+            error.clone().into_model().to_string(),
+            "multipart Walk fixture: schema reached the borrowed gate"
+        );
+        send_control(
+            output,
+            epoch,
+            Some(parent),
+            ControlBody::Reply(WireReply::Document(WireResult::Engine(error))),
+        );
+    }
 
+    expect_plan_settle(input, epoch, parent);
     let later = read_request_opening(input, epoch, 3);
     assert!(matches!(later, WireOperation::AskBatch(questions) if
         matches!(questions.as_slice(), [WireQuery::ReadDate { text }] if text == "ordinary request after multipart Walk")));
@@ -5951,6 +6474,7 @@ fn serve_multipart_terminal_fixture(
     wait_for_path(&epoch_marker(root, "terminal-release-last", epoch));
     write_frame(output, &last);
 
+    expect_plan_settle(input, epoch, parent);
     let later = read_request_opening(input, epoch, 3);
     assert!(matches!(later, WireOperation::Schema { frame } if frame == output_handle));
     send_control(
@@ -6136,6 +6660,7 @@ fn serve_multipart_decide_fixture(
     .unwrap();
     let last = write_multipart_prefix(output, &control, terminal_stream, TransferRole::Reply);
     write_frame(output, &last);
+    expect_plan_settle(input, epoch, parent);
     let schema = read_request_opening(input, epoch, 3);
     assert!(matches!(schema, WireOperation::Schema { frame } if frame == output_handle));
     send_control(
@@ -6292,6 +6817,7 @@ fn serve_multipart_lookup_fixture(
         Some(parent),
         ControlBody::Reply(WireReply::Document(WireResult::Value(Some(body)))),
     );
+    expect_plan_settle(input, epoch, parent);
     assert!(
         matches!(read_request_opening(input, epoch, 5), WireOperation::Schema { frame } if frame == grant)
     );
@@ -6533,6 +7059,7 @@ fn serve_multipart_typed_literal_fixture(
         Some(parent),
         ControlBody::Reply(WireReply::Document(WireResult::Value(Some(report)))),
     );
+    expect_plan_settle(input, epoch, parent);
     assert!(
         matches!(read_request_opening(input, epoch, 6), WireOperation::Schema { frame } if frame == grant)
     );
@@ -6543,6 +7070,555 @@ fn serve_multipart_typed_literal_fixture(
         ControlBody::Reply(WireReply::Schema(WireResult::Value(schema))),
     );
     assert!(read_control(input).is_none());
+}
+
+#[derive(Clone, Copy)]
+enum WorkingDocumentFixture {
+    CountedZero,
+    CountedFailure,
+    PreviewPrefix,
+    PreviewRefusal,
+    PreviewStop,
+}
+
+impl WorkingDocumentFixture {
+    const ALL: [Self; 5] = [
+        Self::CountedZero,
+        Self::CountedFailure,
+        Self::PreviewPrefix,
+        Self::PreviewRefusal,
+        Self::PreviewStop,
+    ];
+
+    fn case(self) -> &'static str {
+        match self {
+            Self::CountedZero => "frame-document-counted-zero",
+            Self::CountedFailure => "frame-document-counted-failure",
+            Self::PreviewPrefix => "frame-document-preview-prefix",
+            Self::PreviewRefusal => "frame-document-preview-refusal",
+            Self::PreviewStop => "frame-document-preview-editor-stop",
+        }
+    }
+
+    fn counted(self) -> bool {
+        matches!(self, Self::CountedZero | Self::CountedFailure)
+    }
+
+    fn source_limit(self) -> u64 {
+        if matches!(self, Self::CountedZero) {
+            0
+        } else {
+            3
+        }
+    }
+
+    fn source_schema(self) -> Schema {
+        use dageist_engine_contract::TimeUnit;
+        if matches!(self, Self::CountedFailure) {
+            Schema::try_from_fields(vec![
+                Field::new("moment", Dtype::Datetime(TimeUnit::Microseconds, None)),
+                Field::new("bad", Dtype::String),
+            ])
+            .unwrap()
+        } else {
+            amount_schema()
+        }
+    }
+
+    fn plan(self) -> ([StepId; 2], [Call; 2]) {
+        let reverse = Call::from_parts("LazyFrame.reverse", vec![]);
+        let head = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
+        let column = |name: &str| {
+            Start::Call(Call::from_parts(
+                "polars.col",
+                vec![Given::new("name", Value::Columns(vec![name.to_owned()]))],
+            ))
+        };
+        let (first_id, first_call) = match self {
+            Self::CountedFailure => {
+                let bad = Expression::from_parts(column("bad"), vec![]);
+                let offset = Expression::from_parts(
+                    column("moment"),
+                    vec![Call::from_parts(
+                        "Expr.dt.offset_by",
+                        vec![Given::new("by", Value::Expression(bad))],
+                    )],
+                );
+                (
+                    "date",
+                    Call::from_parts(
+                        "LazyFrame.with_columns",
+                        vec![Given::new(
+                            "exprs",
+                            Value::Many(vec![Value::Expression(offset)]),
+                        )],
+                    ),
+                )
+            }
+            Self::PreviewRefusal => {
+                let missing = Expression::from_parts(column("absent"), vec![]);
+                (
+                    "missing",
+                    Call::from_parts(
+                        "LazyFrame.select",
+                        vec![Given::new(
+                            "exprs",
+                            Value::Many(vec![Value::Expression(missing)]),
+                        )],
+                    ),
+                )
+            }
+            _ => ("head", head),
+        };
+        (
+            [
+                StepId::new(first_id).unwrap(),
+                StepId::new("reverse").unwrap(),
+            ],
+            [first_call, reverse],
+        )
+    }
+
+    fn selected_steps(self) -> usize {
+        if matches!(self, Self::PreviewPrefix) {
+            1
+        } else {
+            2
+        }
+    }
+
+    fn visits(self) -> usize {
+        if self.counted() { 2 } else { 1 }
+    }
+}
+
+struct WorkingDocumentGate<'doc> {
+    case: WorkingDocumentFixture,
+    steps: &'doc [StepId; 2],
+    calls: &'doc [Call; 2],
+    request: &'doc RequestContext,
+    caller: thread::ThreadId,
+    seen: Rc<Cell<usize>>,
+}
+
+impl<'doc> DocumentGate<'doc> for WorkingDocumentGate<'doc> {
+    fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+        let ordinal = self.seen.get();
+        assert_eq!(thread::current().id(), self.caller);
+        assert!(std::ptr::eq(turn.questions.request, self.request));
+        assert_eq!(
+            (turn.index, turn.ordinal, turn.id),
+            (ordinal, ordinal, &self.steps[ordinal])
+        );
+        assert_eq!(turn.schema, &self.case.source_schema());
+        self.seen.set(ordinal + 1);
+        if matches!(self.case, WorkingDocumentFixture::PreviewStop) {
+            return Ok(StepDecision::Stop);
+        }
+        Ok(StepDecision::Allow(AllowedStep {
+            index: ordinal,
+            ordinal,
+            id: &self.steps[ordinal],
+            call: &self.calls[ordinal],
+            links: &[],
+            unjudged: false,
+        }))
+    }
+}
+
+fn working_document_preview() -> dageist_engine_contract::Preview {
+    use dageist_engine_contract::{ColumnDescription, Preview};
+    Preview::new(
+        vec![ColumnDescription::new("amount".into(), "Int64".into())],
+        vec![vec![Some("7".to_owned())]],
+    )
+}
+
+fn working_document_row_error() -> EngineError {
+    EngineError::backend(io::Error::other("cannot parse the duration in column bad"))
+}
+
+fn working_document_refusal(step: StepId) -> StepRefusal {
+    StepRefusal::new(
+        Place::of_step(0, Some(step)).then(Segment::Start),
+        RunCause::Polars(Arc::new(EngineError::backend(io::Error::other(
+            "column absent was not found",
+        )))),
+    )
+}
+
+fn a_working_document_preserves_its_mode(case: WorkingDocumentFixture) {
+    use dageist_engine_contract::Counted;
+    let fixture = Fixture::new();
+    let client = fixture.client(case.case(), TimeZonePolicy::Validate);
+    let epoch = ready(&client).epoch;
+    let frame = scan_fixture(&client);
+    let source = client
+        .working_rows(
+            &context(CALL_BUDGET),
+            &frame,
+            usize::try_from(case.source_limit()).unwrap(),
+            &|| false,
+        )
+        .unwrap()
+        .unwrap();
+    let request = context(CALL_BUDGET);
+    let (steps, calls) = case.plan();
+    let seen = Rc::new(Cell::new(0));
+    let mut gate = WorkingDocumentGate {
+        case,
+        steps: &steps,
+        calls: &calls,
+        request: &request,
+        caller: thread::current().id(),
+        seen: Rc::clone(&seen),
+    };
+    let result = client.execute_document(
+        &request,
+        &Inputs::new(),
+        if case.counted() {
+            DocumentMode::Counted(&source)
+        } else {
+            DocumentMode::Preview {
+                source: &source,
+                limit: 1,
+            }
+        },
+        &steps[..case.selected_steps()],
+        &mut gate,
+    );
+    let result = match result {
+        Ok(Some(result)) => result,
+        failed => {
+            client.shutdown().unwrap();
+            panic!(
+                "the supported working-row document mode must return a typed terminal: {failed:?}"
+            );
+        }
+    };
+    assert_eq!(seen.get(), case.visits());
+    match (&result, case) {
+        (
+            DocumentExecution::Report {
+                source,
+                steps: observed,
+                output: Some(output),
+            },
+            WorkingDocumentFixture::CountedZero | WorkingDocumentFixture::CountedFailure,
+        ) => {
+            assert_eq!(*source, case.source_schema());
+            assert_eq!(observed.len(), 2);
+            for (index, step) in observed.iter().enumerate() {
+                assert_eq!((step.index, &step.id), (index, &steps[index]));
+                let NativeOutcome::Valid { schema, changes } = &step.outcome else {
+                    panic!("row execution cannot turn accepted planning into a refusal");
+                };
+                assert_eq!(schema, source);
+                if matches!(case, WorkingDocumentFixture::CountedFailure) && index == 0 {
+                    assert_eq!(changes.len(), 1);
+                    assert_eq!(changes[0].name(), "moment");
+                } else {
+                    assert!(changes.is_empty());
+                }
+            }
+            if matches!(case, WorkingDocumentFixture::CountedZero) {
+                for step in observed {
+                    assert!(
+                        matches!(&step.rows, StepRows::Counted(rows) if *rows == Counted::new(0, 0, vec![]))
+                    );
+                }
+            } else {
+                assert!(
+                    matches!(&observed[0].rows, StepRows::Failed(error) if error.to_string() == working_document_row_error().to_string())
+                );
+                assert!(
+                    matches!(&observed[1].rows, StepRows::NotReached { failed } if failed == &steps[0])
+                );
+            }
+            assert_eq!(
+                client.schema(&context(CALL_BUDGET), output).unwrap(),
+                *source
+            );
+        }
+        (
+            DocumentExecution::Preview {
+                rows: Some(rows),
+                refusal: None,
+            },
+            WorkingDocumentFixture::PreviewPrefix,
+        ) => {
+            assert_eq!(rows.estimated_bytes(), 512);
+            assert_eq!(
+                client.render_preview(&context(CALL_BUDGET), rows).unwrap(),
+                working_document_preview()
+            );
+        }
+        (
+            DocumentExecution::Preview {
+                rows: None,
+                refusal: Some(refusal),
+            },
+            WorkingDocumentFixture::PreviewRefusal,
+        ) => {
+            let expected = working_document_refusal(steps[0].clone());
+            assert_eq!(refusal.place(), expected.place());
+            assert!(matches!(refusal.cause(), RunCause::Polars(_)));
+            assert_eq!(refusal.to_string(), expected.to_string());
+            assert_eq!(
+                client
+                    .render_preview(&context(CALL_BUDGET), &source)
+                    .unwrap(),
+                working_document_preview()
+            );
+        }
+        (
+            DocumentExecution::Preview {
+                rows: None,
+                refusal: None,
+            },
+            WorkingDocumentFixture::PreviewStop,
+        ) => {
+            assert_eq!(
+                client
+                    .render_preview(&context(CALL_BUDGET), &source)
+                    .unwrap(),
+                working_document_preview()
+            );
+        }
+        (other, _) => panic!("wrong document outcome {other:?}"),
+    }
+    assert!(Instant::now() < request.deadline().unwrap());
+    assert_eq!(ready(&client).epoch, epoch);
+    client.shutdown().unwrap();
+    assert_eq!(fixture.launches().len(), 1);
+}
+
+fn serve_working_document(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    epoch: Epoch,
+    case: WorkingDocumentFixture,
+) {
+    let read = |input: &mut _, id| {
+        let control = read_control(input).expect("working-document control");
+        assert_eq!(
+            (control.epoch(), control.request_id()),
+            (epoch, RequestId::new(id))
+        );
+        control.into_body()
+    };
+    let frame = WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::Frame);
+    let source = WireHandle::new(epoch, NonZeroU64::new(2).unwrap(), HandleKind::WorkingRows);
+    assert!(matches!(
+        read_request_opening(input, epoch, 1),
+        WireOperation::Scan { .. }
+    ));
+    send_control(
+        output,
+        epoch,
+        RequestId::new(1),
+        ControlBody::Reply(WireReply::Scan(WireResult::Value(frame))),
+    );
+    assert!(
+        matches!(read_request_opening(input, epoch, 2), WireOperation::WorkingRows { frame: actual, rows }
+        if actual == frame && rows == case.source_limit())
+    );
+    send_control(
+        output,
+        epoch,
+        RequestId::new(2),
+        ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(Some(
+            WireWorkingRows {
+                handle: source,
+                estimated_bytes: 4096,
+            },
+        )))),
+    );
+    assert!(matches!(read(input, 2), ControlBody::SettleWorkingRows {}));
+
+    let Some(parent) = read_control(input) else {
+        // Baseline supports working rows and closes after locally refusing the mode.
+        return;
+    };
+    assert_eq!(
+        (parent.epoch(), parent.request_id()),
+        (epoch, RequestId::new(3))
+    );
+    let ControlBody::Request(parent) = parent.into_body() else {
+        panic!("Counted or Preview opens as its own parent");
+    };
+    assert!(parent.parent_document.is_none());
+    assert!(parent.remaining_ms > 0 && u128::from(parent.remaining_ms) <= CALL_BUDGET.as_millis());
+    let WireOperation::Document(document) = parent.operation else {
+        panic!("expected the document mode")
+    };
+    let (steps, calls) = case.plan();
+    let ids = steps.each_ref().map(WireStepId::from_model);
+    assert_eq!(
+        document.mode,
+        if case.counted() {
+            WireDocumentMode::Counted { source }
+        } else {
+            WireDocumentMode::Preview { source, limit: 1 }
+        }
+    );
+    assert_eq!(document.steps, ids[..case.selected_steps()]);
+    assert!(document.inputs.0.is_empty());
+
+    let schema = WireSchema::from_model(&case.source_schema()).unwrap();
+    let mut preceding_budget = parent.remaining_ms;
+    for (index, id) in ids.iter().enumerate().take(case.visits()) {
+        let ordinal = u64::try_from(index).unwrap();
+        send_control(
+            output,
+            epoch,
+            RequestId::new(3),
+            ControlBody::Walk(WireWalkTurn {
+                index: ordinal,
+                ordinal,
+                id: id.clone(),
+                schema: schema.clone(),
+            }),
+        );
+        let ControlBody::Decide(decide) = read(input, 3) else {
+            panic!("expected the exact Decide")
+        };
+        assert_eq!(decide.ordinal, ordinal);
+        assert!(decide.remaining_ms > 0 && decide.remaining_ms <= preceding_budget);
+        preceding_budget = decide.remaining_ms;
+        if matches!(case, WorkingDocumentFixture::PreviewStop) {
+            assert_eq!(decide.decision, WireDecision::Stop {});
+        } else {
+            let WireDecision::Allow {
+                index: decided,
+                ordinal: continuation,
+                id: step,
+                call,
+                links,
+                unjudged,
+            } = decide.decision
+            else {
+                panic!("expected the application to Allow the observed prefix");
+            };
+            assert_eq!((decided, continuation, &step), (ordinal, ordinal, id));
+            assert!(!unjudged && links.is_empty());
+            assert_eq!(
+                call.into_model(TimeZonePolicy::Validate).unwrap(),
+                calls[index]
+            );
+        }
+    }
+    let (terminal, followup_handle) =
+        working_document_terminal(case, epoch, source, schema.clone(), &steps, &ids);
+    send_control(
+        output,
+        epoch,
+        RequestId::new(3),
+        ControlBody::Reply(WireReply::Document(WireResult::Value(Some(terminal)))),
+    );
+    let reply = if case.counted() {
+        assert!(
+            matches!(read_request_opening(input, epoch, 4), WireOperation::Schema { frame } if frame == followup_handle)
+        );
+        WireReply::Schema(WireResult::Value(schema))
+    } else {
+        assert!(
+            matches!(read_request_opening(input, epoch, 4), WireOperation::RenderPreview { rows } if rows == followup_handle)
+        );
+        WireReply::RenderPreview(WireResult::Value(WirePreview::from_model(
+            &working_document_preview(),
+        )))
+    };
+    send_control(output, epoch, RequestId::new(4), ControlBody::Reply(reply));
+    assert!(read_control(input).is_none());
+}
+
+fn working_document_terminal(
+    case: WorkingDocumentFixture,
+    epoch: Epoch,
+    source: WireHandle,
+    schema: WireSchema,
+    steps: &[StepId; 2],
+    ids: &[WireStepId; 2],
+) -> (WireDocumentExecution, WireHandle) {
+    if case.counted() {
+        let output = WireHandle::new(epoch, NonZeroU64::new(3).unwrap(), HandleKind::Frame);
+        let steps = ids
+            .iter()
+            .enumerate()
+            .map(|(index, id)| {
+                let failed = matches!(case, WorkingDocumentFixture::CountedFailure);
+                let rows = match (failed, index) {
+                    (true, 0) => WireStepRows::Failed {
+                        error: WireEngineError::from_model(&working_document_row_error()),
+                    },
+                    (true, _) => WireStepRows::NotReached {
+                        failed: ids[0].clone(),
+                    },
+                    _ => WireStepRows::Counted {
+                        received: 0,
+                        kept: 0,
+                        first: vec![],
+                    },
+                };
+                WireNativeStep {
+                    index: u64::try_from(index).unwrap(),
+                    id: id.clone(),
+                    expressions: vec![],
+                    outcome: WireNativeOutcome::Valid {
+                        schema: schema.clone(),
+                        changes: if failed && index == 0 {
+                            vec![dageist_engine_contract::wire::WireColumnChange::Replaced {
+                                name: "moment".to_owned(),
+                            }]
+                        } else {
+                            vec![]
+                        },
+                    },
+                    rows,
+                }
+            })
+            .collect();
+        (
+            WireDocumentExecution::Report {
+                source: schema,
+                steps,
+                output: Some(output),
+            },
+            output,
+        )
+    } else {
+        let handle = WireHandle::new(epoch, NonZeroU64::new(3).unwrap(), HandleKind::WorkingRows);
+        let (rows, refusal, followup) = match case {
+            WorkingDocumentFixture::PreviewPrefix => (
+                Some(WireWorkingRows {
+                    handle,
+                    estimated_bytes: 512,
+                }),
+                None,
+                handle,
+            ),
+            WorkingDocumentFixture::PreviewRefusal => (
+                None,
+                Some(
+                    WireStepRefusal::from_model(&working_document_refusal(steps[0].clone()))
+                        .unwrap(),
+                ),
+                source,
+            ),
+            _ => (None, None, source),
+        };
+        (WireDocumentExecution::Preview { rows, refusal }, followup)
+    }
+}
+
+fn expect_plan_settle(input: &mut impl Read, epoch: Epoch, request: RequestId) {
+    let settle = read_control(input).expect("the reusable Plan settles its exact worker scope");
+    assert_eq!(
+        (settle.epoch(), settle.request_id()),
+        (epoch, Some(request))
+    );
+    assert!(matches!(settle.into_body(), ControlBody::SettlePlan {}));
 }
 
 fn read_control(input: &mut impl Read) -> Option<WireControl> {

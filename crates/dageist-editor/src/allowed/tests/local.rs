@@ -5,8 +5,9 @@ use crate::allowed::{
 };
 use dageist_catalog::Entry;
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, MomentDtype, PatternError,
-    PolarsQuestions, QueryError, QuestionContext, RangeCount, RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
+    PatternError, PolarsQuestions, QueryError, QuestionContext, RangeCount, RangeError,
+    RangeRequest,
 };
 use dageist_engine_contract::{
     DocumentDtype, Dtype, EngineError, LiteralValue, RequestContext, Scalar, TimeUnit,
@@ -14,7 +15,7 @@ use dageist_engine_contract::{
 
 struct FixtureQuestions;
 
-impl PolarsQuestions for FixtureQuestions {
+impl LocalPolarsQuestions for FixtureQuestions {
     fn literal_dtype(
         &self,
         request: &RequestContext,

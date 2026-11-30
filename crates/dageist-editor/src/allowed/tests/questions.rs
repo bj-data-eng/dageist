@@ -7,8 +7,8 @@ use crate::allowed::{self, After, Candidate, Chosen, Literal, Place, Slot, Typed
 use dageist_catalog::ValueType;
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, MomentDtype, PatternError,
-    PolarsQuestions, QueryError, QuestionContext, RangeCount, RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
+    PatternError, QueryError, QuestionContext, RangeCount, RangeError, RangeRequest,
 };
 use dageist_engine_contract::{
     DocumentDtype, Dtype, EngineError, LiteralValue, RequestContext, Scalar,
@@ -38,7 +38,7 @@ impl FailingQuestion {
     }
 }
 
-impl PolarsQuestions for FailingQuestion {
+impl LocalPolarsQuestions for FailingQuestion {
     fn literal_dtype(
         &self,
         context: &RequestContext,

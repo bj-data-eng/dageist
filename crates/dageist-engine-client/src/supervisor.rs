@@ -21,12 +21,13 @@ use tokio::time::Instant;
 
 use crate::document::{
     ChildOperation, ChildRequest, DocumentAction, DocumentPort, ObservedWalk, TurnAction,
+    stopped_plan_child,
 };
 use crate::failure::{Failure, WorkerFailure};
 use crate::frames::FrameLeases;
 use crate::pipes::{
-    DecisionClaim, Incoming, Outgoing, Pipes, PreparedRequest, ReplyReservation, ReplyScope,
-    WorkingRowsSignal, WriteReceipt,
+    CallSignal, DecisionClaim, Incoming, Outgoing, Pipes, PreparedRequest, ReplyReservation,
+    ReplyScope, ReusableCall, WriteReceipt,
 };
 use crate::questions::{Answer, engine_error};
 use crate::request::{
@@ -182,6 +183,10 @@ impl DocumentCall {
         if let Some(child) = self.child.take() {
             let _ = child.reply.send(Err(make_error()));
         }
+        self.discard_actions(make_error);
+    }
+
+    fn discard_actions(&mut self, make_error: impl Fn() -> EngineError) {
         for action in [self.action.take(), self.port.actions.try_recv().ok()]
             .into_iter()
             .flatten()
@@ -193,13 +198,24 @@ impl DocumentCall {
     }
 
     fn receipt_cleared(&self) -> bool {
-        self.deciding.is_none()
+        self.deciding.is_none() && self.child.is_none()
     }
 
     fn pending_decision(&self, ordinal: u64) -> Option<&PendingDecision> {
         self.deciding
             .as_ref()
             .filter(|decision| decision.ordinal == ordinal)
+    }
+
+    fn withhold_decision(&mut self, ordinal: u64) -> Result<(), Failure> {
+        if !self
+            .pending_decision(ordinal)
+            .is_some_and(|decision| decision.claim.publication().is_none())
+        {
+            return Err(WorkerFailure::Unexpected("withheld document decision").into());
+        }
+        self.deciding = None;
+        Ok(())
     }
 
     fn acknowledge(
@@ -321,7 +337,12 @@ pub(crate) async fn run(
             continue;
         }
         if command.state.stopped_before_write() {
-            let _ = command.reply.send(Ok(Response::WorkingRows(Ok(None))));
+            let Demand::Operation(operation) = &command.demand else {
+                unreachable!("only an operation can stop cooperatively");
+            };
+            let kind = ReusableCall::for_operation(&operation.wire)
+                .expect("a reusable operation stopped before opening");
+            let _ = command.reply.send(Ok(kind.stopped()));
             continue;
         }
         if let Some(failure) = &terminal_failure {
@@ -727,7 +748,7 @@ impl Session {
         while let Some(scope) = self
             .calls
             .iter()
-            .filter(|(_, call)| call.ready_to_finish() && !call.working_rows())
+            .filter(|(_, call)| call.ready_to_finish() && call.reusable().is_none())
             .min_by_key(|(scope, _)| scope.id.get())
             .map(|(&scope, _)| scope)
         {
@@ -744,25 +765,20 @@ impl Session {
             .iter()
             .filter_map(|(&scope, call)| call.next_signal().map(|signal| (scope, signal)))
             .min_by_key(|(scope, signal)| {
-                (!matches!(signal, WorkingRowsSignal::Settle), scope.id.get())
+                (!matches!(signal, CallSignal::Settle(_)), scope.id.get())
             });
         if let Some((scope, signal)) = next {
-            let call = self.calls.get_mut(&scope).expect("the working rows call");
-            let role = match signal {
-                WorkingRowsSignal::Stop => {
-                    call.phase = WritePhase::Stopping;
-                    WriteRole::Stop(scope)
-                }
-                WorkingRowsSignal::Settle => {
-                    call.phase = WritePhase::Settling;
-                    WriteRole::Settle(scope)
-                }
+            let call = self.calls.get_mut(&scope).expect("the reusable call");
+            call.phase = match signal {
+                CallSignal::Stop(_) => WritePhase::Stopping,
+                CallSignal::Settle(_) => WritePhase::Settling,
             };
+            let request = Arc::clone(&call.request);
             let state = Arc::clone(&call.owner.state);
             self.start_write(
-                role,
-                Outgoing::WorkingRowsSignal {
-                    scope,
+                WriteRole::Signal(scope, signal),
+                Outgoing::Signal {
+                    request,
                     state,
                     signal,
                 },
@@ -777,6 +793,11 @@ impl Session {
             let Some(document) = &mut call.document else {
                 continue;
             };
+            if call.owner.state.stop_requested() {
+                document.walk = None;
+                document.discard_actions(stopped_plan_child);
+                continue;
+            }
             // An unclaimed opening stays owned until its writer reports it.
             if call.phase != WritePhase::Open || call.observed.is_some() {
                 continue;
@@ -820,6 +841,10 @@ impl Session {
             .min_by_key(|scope| scope.id.get())?;
         let call = self.calls.get_mut(&scope).expect("the document parent");
         let doc = call.document.as_mut().expect("the document conversation");
+        if call.owner.state.stop_requested() {
+            doc.discard_actions(stopped_plan_child);
+            return None;
+        }
         let action = doc.action.take().expect("the pending document action");
         if action.scope != scope || doc.awaiting != Some(action.ordinal) {
             let fault = WorkerFailure::Unexpected("action for the active document turn").into();
@@ -1064,6 +1089,16 @@ impl Session {
         let doc = call.document.as_mut().expect("the child's document turn");
         let child = doc.child.as_mut().expect("the reserved document child");
         assert_eq!(child.request.scope(), scope);
+        if matches!(result, Ok(WriteReceipt::ChildStopped(found, owner))
+            if (found, owner) == (scope, turn))
+            && !child.state.may_have_written()
+            && call.owner.state.stop_requested()
+        {
+            let child = doc.child.take().expect("the withheld document child");
+            drop(child.reservation);
+            let _ = child.reply.send(Err(stopped_plan_child()));
+            return None;
+        }
         let stream = child.state.sent_stream();
         let receipt = result.and_then(|receipt| {
             if !child.state.may_have_written() {
@@ -1103,11 +1138,14 @@ impl Session {
             Ok(observed) => observed,
             Err(fault) => return self.fail_call(scope, fault.into(), frames),
         };
-        let doc = self
+        let call = self
             .calls
             .get_mut(&scope)
-            .and_then(|call| call.document.as_mut())
             .expect("the reader verified the document parent");
+        if call.owner.state.stop_requested() {
+            return None;
+        }
+        let doc = call.document.as_mut().expect("the document parent");
         if doc.walk.is_some() {
             let failure = WorkerFailure::Unexpected("one pending document walk");
             return self.fail_call(scope, failure.into(), frames);
@@ -1223,7 +1261,8 @@ impl Session {
             }
             return Some(self.generation_retirement(WorkerFailure::Unexpected(expected).into()));
         };
-        if call.working_rows() {
+        let reusable = call.reusable();
+        if reusable == Some(ReusableCall::WorkingRows) {
             call.owner.state.close_stop();
         }
         let expiry_notice = transfer_expiry(&incoming);
@@ -1234,6 +1273,9 @@ impl Session {
             frames,
             &mut self.last_frame_token,
         );
+        if reusable == Some(ReusableCall::Plan) && result.is_ok() {
+            call.owner.state.close_stop();
+        }
         if let Some(grace) = &self.grace {
             if scope != grace.scope {
                 return match result {
@@ -1251,7 +1293,7 @@ impl Session {
                     self.grace = None;
                     self.fail_call(scope, Failure::Deadline, frames)
                 }
-                (GraceKind::WorkingRowsStop, Ok((answer, true))) => {
+                (GraceKind::Stop, Ok((answer, true))) => {
                     self.grace = None;
                     call.observed = Some(answer);
                     self.finish_observed(scope, true, frames)
@@ -1315,8 +1357,7 @@ impl Session {
                 return self.child_opened(scope, turn, result, frames);
             }
             WriteRole::Opening(scope)
-            | WriteRole::Stop(scope)
-            | WriteRole::Settle(scope)
+            | WriteRole::Signal(scope, _)
             | WriteRole::Decide(scope, _) => scope,
             WriteRole::Release(_) => {
                 return result
@@ -1343,21 +1384,30 @@ impl Session {
         let observed = call.observed.is_some();
         let result = match (role, result) {
             (WriteRole::Opening(_), Ok(WriteReceipt::Stopped(stopped)))
-                if stopped == scope && call.working_rows() && !observed =>
+                if stopped == scope && !observed && call.owner.state.stopped_before_write() =>
             {
-                return self.finish_call(scope, Ok(Response::WorkingRows(Ok(None))), None, frames);
+                let kind = call.reusable().expect("an unclaimed reusable operation");
+                return self.finish_call(scope, Ok(kind.stopped()), None, frames);
             }
             (WriteRole::Opening(_), Ok(receipt)) => receipt
                 .require(WriteReceipt::Open(scope), "sent worker operation")
                 .map(|()| call.phase = WritePhase::Open),
-            (WriteRole::Stop(_), Ok(receipt)) => receipt
-                .require(WriteReceipt::Stop(scope), "sent working rows control")
+            (WriteRole::Signal(_, signal @ CallSignal::Stop(_)), Ok(receipt)) => receipt
+                .require(WriteReceipt::Signal(scope, signal), "sent cooperative stop")
                 .map(|()| call.phase = WritePhase::Stopped),
-            (WriteRole::Settle(_), Ok(receipt)) => {
-                match receipt.require(WriteReceipt::Settle(scope), "sent working rows control") {
+            (WriteRole::Signal(_, signal @ CallSignal::Settle(_)), Ok(receipt)) => {
+                match receipt.require(WriteReceipt::Signal(scope, signal), "sent settlement") {
                     Ok(()) => return self.finish_observed(scope, false, frames),
                     Err(failure) => Err(failure),
                 }
+            }
+            (WriteRole::Decide(_, ordinal), Ok(WriteReceipt::DecideStopped(id, turn)))
+                if (id, turn) == (scope, ordinal) && call.owner.state.stop_requested() =>
+            {
+                call.document
+                    .as_mut()
+                    .expect("the withheld decision owner")
+                    .withhold_decision(ordinal)
             }
             (WriteRole::Decide(_, ordinal), Ok(receipt)) => call
                 .document
@@ -1411,12 +1461,8 @@ impl Session {
                 }
                 Err(failure)
             }
-            (WriteRole::Stop(_), Err(failure)) if !observed => {
-                self.grace = Some(TerminalGrace::new(
-                    scope,
-                    GraceKind::WorkingRowsStop,
-                    failure,
-                ));
+            (WriteRole::Signal(_, CallSignal::Stop(_)), Err(failure)) if !observed => {
+                self.grace = Some(TerminalGrace::new(scope, GraceKind::Stop, failure));
                 return None;
             }
             (_, Err(failure)) => Err(failure),
@@ -1500,9 +1546,30 @@ impl Session {
     }
 }
 
+impl ReusableCall {
+    fn for_operation(operation: &WireOperation) -> Option<Self> {
+        match operation {
+            WireOperation::WorkingRows { .. } => Some(Self::WorkingRows),
+            WireOperation::Document(document)
+                if matches!(document.mode, WireDocumentMode::Plan { .. }) =>
+            {
+                Some(Self::Plan)
+            }
+            _ => None,
+        }
+    }
+
+    fn stopped(self) -> Response {
+        match self {
+            Self::WorkingRows => Response::WorkingRows(Ok(None)),
+            Self::Plan => Response::Document(Ok(None)),
+        }
+    }
+}
+
 impl CallRecord {
-    fn working_rows(&self) -> bool {
-        matches!(self.request.operation(), WireOperation::WorkingRows { .. })
+    fn reusable(&self) -> Option<ReusableCall> {
+        ReusableCall::for_operation(self.request.operation())
     }
 
     fn ready_to_finish(&self) -> bool {
@@ -1514,17 +1581,16 @@ impl CallRecord {
                 .is_none_or(DocumentCall::receipt_cleared)
     }
 
-    fn next_signal(&self) -> Option<WorkingRowsSignal> {
-        if !self.working_rows() {
-            return None;
+    fn next_signal(&self) -> Option<CallSignal> {
+        let kind = self.reusable()?;
+        let wants_stop = self.phase == WritePhase::Open && self.owner.state.stop_requested();
+        if wants_stop && kind == ReusableCall::Plan {
+            return Some(CallSignal::Stop(kind));
         }
         if self.ready_to_finish() {
-            return Some(WorkingRowsSignal::Settle);
+            return Some(CallSignal::Settle(kind));
         }
-        if self.phase == WritePhase::Open && self.owner.state.stop_requested() {
-            return Some(WorkingRowsSignal::Stop);
-        }
-        None
+        wants_stop.then_some(CallSignal::Stop(kind))
     }
 }
 
@@ -1541,8 +1607,7 @@ enum WritePhase {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum WriteRole {
     Opening(ReplyScope),
-    Stop(ReplyScope),
-    Settle(ReplyScope),
+    Signal(ReplyScope, CallSignal),
     Decide(ReplyScope, u64),
     Child(ReplyScope, WireDocumentTurn),
     Release(Instant),
@@ -1592,7 +1657,7 @@ async fn transport_event(pipes: &mut Pipes, write: Option<&mut PendingWrite>) ->
     let Some(write) = write.filter(|_| !pipes.stdout_closed()) else {
         return read_event(pipes).await;
     };
-    if matches!(write.role, WriteRole::Settle(_)) {
+    if matches!(write.role, WriteRole::Signal(_, CallSignal::Settle(_))) {
         tokio::select! {
             biased;
             receipt = &mut write.receipt => Event::Written(receipt),
@@ -1613,7 +1678,7 @@ enum GraceKind {
         attempt: ReplyScope,
         stream: StreamId,
     },
-    WorkingRowsStop,
+    Stop,
 }
 
 impl GraceKind {

@@ -140,10 +140,10 @@ impl core::error::Error for dageist_engine_contract::polars::PatternError
 impl core::fmt::Display for dageist_engine_contract::polars::PatternError
 pub fn dageist_engine_contract::polars::PatternError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_engine_contract::polars::QuestionContext<'a>
-pub dageist_engine_contract::polars::QuestionContext::engine: &'a dyn dageist_engine_contract::polars::PolarsQuestions
+pub dageist_engine_contract::polars::QuestionContext::engine: &'a dyn dageist_engine_contract::polars::LocalPolarsQuestions
 pub dageist_engine_contract::polars::QuestionContext::request: &'a dageist_engine_contract::RequestContext
 impl<'a> dageist_engine_contract::polars::QuestionContext<'a>
-pub const fn dageist_engine_contract::polars::QuestionContext<'a>::new(engine: &'a dyn dageist_engine_contract::polars::PolarsQuestions, request: &'a dageist_engine_contract::RequestContext) -> Self
+pub const fn dageist_engine_contract::polars::QuestionContext<'a>::new(engine: &'a dyn dageist_engine_contract::polars::LocalPolarsQuestions, request: &'a dageist_engine_contract::RequestContext) -> Self
 pub struct dageist_engine_contract::polars::TemporalRange
 pub dageist_engine_contract::polars::TemporalRange::closed: core::option::Option<dageist_engine_contract::polars::RangeClosed>
 pub dageist_engine_contract::polars::TemporalRange::eager: bool
@@ -156,14 +156,16 @@ pub dageist_engine_contract::polars::TimeParts::microsecond: core::option::Optio
 pub dageist_engine_contract::polars::TimeParts::minute: core::option::Option<alloc::boxed::Box<dageist_engine_contract::polars::TemporalConstant>>
 pub dageist_engine_contract::polars::TimeParts::second: core::option::Option<alloc::boxed::Box<dageist_engine_contract::polars::TemporalConstant>>
 pub const dageist_engine_contract::polars::MAX_RANGE_VALUES: u64
-pub trait dageist_engine_contract::polars::PolarsQuestions: core::marker::Send + core::marker::Sync
-pub fn dageist_engine_contract::polars::PolarsQuestions::check_duration(&self, context: &dageist_engine_contract::RequestContext, text: &str, using: dageist_engine_contract::polars::DurationUse, on: &dageist_engine_contract::polars::MomentDtype) -> core::result::Result<(), dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::DurationError>>
-pub fn dageist_engine_contract::polars::PolarsQuestions::check_pattern(&self, context: &dageist_engine_contract::RequestContext, text: &str) -> core::result::Result<(), dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
-pub fn dageist_engine_contract::polars::PolarsQuestions::literal_dtype(&self, context: &dageist_engine_contract::RequestContext, value: &dageist_engine_contract::LiteralValue) -> core::result::Result<core::option::Option<dageist_engine_contract::Dtype>, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::LiteralError>>
-pub fn dageist_engine_contract::polars::PolarsQuestions::pattern_groups(&self, context: &dageist_engine_contract::RequestContext, text: &str) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
-pub fn dageist_engine_contract::polars::PolarsQuestions::range_count(&self, context: &dageist_engine_contract::RequestContext, request: &dageist_engine_contract::polars::RangeRequest) -> core::result::Result<dageist_engine_contract::polars::RangeCount, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::RangeError>>
-pub fn dageist_engine_contract::polars::PolarsQuestions::read_date(&self, context: &dageist_engine_contract::RequestContext, text: &str) -> core::result::Result<alloc::string::String, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::DateReadError>>
-pub fn dageist_engine_contract::polars::PolarsQuestions::typed_literal(&self, context: &dageist_engine_contract::RequestContext, value: &dageist_engine_contract::LiteralValue, dtype: &dageist_engine_contract::DocumentDtype) -> core::result::Result<dageist_engine_contract::Scalar, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::LiteralError>>
+pub trait dageist_engine_contract::polars::LocalPolarsQuestions
+pub fn dageist_engine_contract::polars::LocalPolarsQuestions::check_duration(&self, context: &dageist_engine_contract::RequestContext, text: &str, using: dageist_engine_contract::polars::DurationUse, on: &dageist_engine_contract::polars::MomentDtype) -> core::result::Result<(), dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::DurationError>>
+pub fn dageist_engine_contract::polars::LocalPolarsQuestions::check_pattern(&self, context: &dageist_engine_contract::RequestContext, text: &str) -> core::result::Result<(), dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
+pub fn dageist_engine_contract::polars::LocalPolarsQuestions::literal_dtype(&self, context: &dageist_engine_contract::RequestContext, value: &dageist_engine_contract::LiteralValue) -> core::result::Result<core::option::Option<dageist_engine_contract::Dtype>, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::LiteralError>>
+pub fn dageist_engine_contract::polars::LocalPolarsQuestions::pattern_groups(&self, context: &dageist_engine_contract::RequestContext, text: &str) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
+pub fn dageist_engine_contract::polars::LocalPolarsQuestions::range_count(&self, context: &dageist_engine_contract::RequestContext, request: &dageist_engine_contract::polars::RangeRequest) -> core::result::Result<dageist_engine_contract::polars::RangeCount, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::RangeError>>
+pub fn dageist_engine_contract::polars::LocalPolarsQuestions::read_date(&self, context: &dageist_engine_contract::RequestContext, text: &str) -> core::result::Result<alloc::string::String, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::DateReadError>>
+pub fn dageist_engine_contract::polars::LocalPolarsQuestions::typed_literal(&self, context: &dageist_engine_contract::RequestContext, value: &dageist_engine_contract::LiteralValue, dtype: &dageist_engine_contract::DocumentDtype) -> core::result::Result<dageist_engine_contract::Scalar, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::LiteralError>>
+pub trait dageist_engine_contract::polars::PolarsQuestions: dageist_engine_contract::polars::LocalPolarsQuestions + core::marker::Send + core::marker::Sync
+impl<T: dageist_engine_contract::polars::LocalPolarsQuestions + core::marker::Send + core::marker::Sync + ?core::marker::Sized> dageist_engine_contract::polars::PolarsQuestions for T
 pub mod dageist_engine_contract::wire
 pub enum dageist_engine_contract::wire::Capability
 pub dageist_engine_contract::wire::Capability::Documents
@@ -195,7 +197,9 @@ pub dageist_engine_contract::wire::ControlBody::Hello(dageist_engine_contract::w
 pub dageist_engine_contract::wire::ControlBody::Release(alloc::vec::Vec<dageist_engine_contract::wire::WireHandle>)
 pub dageist_engine_contract::wire::ControlBody::Reply(dageist_engine_contract::wire::WireReply)
 pub dageist_engine_contract::wire::ControlBody::Request(dageist_engine_contract::wire::WireRequest)
+pub dageist_engine_contract::wire::ControlBody::SettlePlan
 pub dageist_engine_contract::wire::ControlBody::SettleWorkingRows
+pub dageist_engine_contract::wire::ControlBody::StopPlan
 pub dageist_engine_contract::wire::ControlBody::StopWorkingRows
 pub dageist_engine_contract::wire::ControlBody::Transfer(dageist_engine_contract::wire::ControlStream)
 pub dageist_engine_contract::wire::ControlBody::TransferExpired

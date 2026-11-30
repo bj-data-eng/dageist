@@ -160,7 +160,8 @@ fn only_hello_can_negotiate_and_incompatibility_reports_actual_identity() {
             [
                 Capability::Questions,
                 Capability::Frames,
-                Capability::Tables
+                Capability::Tables,
+                Capability::Documents
             ]
         );
     }
@@ -1441,6 +1442,110 @@ mod streams {
     }
 
     #[test]
+    fn cooperative_plan_stop_preserves_an_active_sibling_and_a_frame_lease() {
+        use dageist_engine_contract::StepId;
+        use dageist_engine_contract::wire::{WireDocumentMode, WireDocumentRequest, WireStepId};
+
+        const TEST: &str = "engine_worker::tests::streams::cooperative_plan_stop_preserves_an_active_sibling_and_a_frame_lease";
+        const PLAN: u64 = 3;
+        const SIBLING: u64 = 4;
+        const SIBLING_ENTERED: &str = "the sibling collection reached its native checkpoint";
+        let live = epoch(71);
+        if child_is(TEST) {
+            begin_body();
+            exit_worker(connection_with_observers(live, None, |native| {
+                native.enable_document_plans();
+                native.observe_working_rows(|id, _| {
+                    if id.get() == SIBLING {
+                        let gate = CheckpointLocks::open_in_child(id);
+                        diagnostic(format_args!("{SIBLING_ENTERED}"));
+                        gate.lock()
+                            .expect("release the sibling collection checkpoint");
+                    }
+                });
+            }));
+        }
+
+        let source = three_plan_rows();
+        let gates = CheckpointLocks::new(&source);
+        let sibling_gate = gates.hold(SIBLING);
+        let mut peer = Peer::spawn_with_checkpoints(TEST, &gates);
+        let frame = scan_checkpoint_source(&mut peer, live, &source);
+        peer.control(&operation_request(
+            live,
+            2,
+            WireOperation::Scan {
+                path: NativePath::from_path(&source.0).unwrap(),
+                format: WireFileFormat::Parquet,
+            },
+        ));
+        let retained = scan_handle(peer.receive(), live, 2);
+        assert_ne!(retained.token(), frame.token());
+
+        let step = StepId::new("first").unwrap();
+        peer.control(&operation_request(
+            live,
+            PLAN,
+            WireOperation::Document(WireDocumentRequest {
+                mode: WireDocumentMode::Plan { source: frame },
+                steps: vec![WireStepId::from_model(&step)],
+                inputs: WireInputs(Vec::new()),
+            }),
+        ));
+        let walk = peer.receive();
+        assert_eq!(walk.epoch(), live);
+        assert_eq!(walk.request_id(), RequestId::new(PLAN));
+        let ControlBody::Walk(walk) = walk.into_body() else {
+            panic!("the real Plan must reach its first Walk");
+        };
+        assert_eq!((walk.index, walk.ordinal), (0, 0));
+        assert_eq!(walk.id.into_model().unwrap(), step);
+        assert_eq!(
+            walk.schema.into_model().unwrap().get("a"),
+            Some(&Dtype::Int64)
+        );
+
+        peer.control(&checkpoint_collection(live, SIBLING, retained));
+        await_stderr(&mut peer, SIBLING_ENTERED);
+        peer.control(
+            &WireControl::new(live, RequestId::new(PLAN), ControlBody::StopPlan {}).unwrap(),
+        );
+        let stopped = peer
+            .messages
+            .recv_timeout(Duration::from_secs(5))
+            .expect("a cooperative Plan stop can complete while the sibling is held")
+            .expect("the stopped Plan emits its successful None before EOF");
+        let stopped = WireControl::decode(&stopped).unwrap();
+        assert_eq!(stopped.epoch(), live);
+        assert_eq!(stopped.request_id(), RequestId::new(PLAN));
+        assert!(matches!(
+            stopped.into_body(),
+            ControlBody::Reply(WireReply::Document(WireResult::Value(None)))
+        ));
+        peer.control(
+            &WireControl::new(live, RequestId::new(PLAN), ControlBody::SettlePlan {}).unwrap(),
+        );
+
+        drop(sibling_gate);
+        assert_native_window_and_settle(&mut peer, live, SIBLING);
+        peer.control(&operation_request(
+            live,
+            5,
+            WireOperation::Schema { frame: retained },
+        ));
+        let schema = peer.receive();
+        assert_eq!(schema.epoch(), live);
+        assert_eq!(schema.request_id(), RequestId::new(5));
+        let ControlBody::Reply(WireReply::Schema(WireResult::Value(schema))) = schema.into_body()
+        else {
+            panic!("the earlier Frame lease must remain live in the same worker");
+        };
+        assert_eq!(schema.into_model().unwrap().get("a"), Some(&Dtype::Int64));
+        drop(peer.stdin.take());
+        assert!(peer.finish().status.success());
+    }
+
+    #[test]
     fn native_plan_runs_two_exact_walks_and_publishes_nonempty_rows() {
         use dageist_engine_contract::wire::{
             WireCall, WireContinuation, WireDecision, WireDocumentExecution, WireDocumentMode,
@@ -1580,6 +1685,294 @@ mod streams {
         );
         drop(peer.stdin.take());
         assert!(peer.finish().status.success());
+    }
+
+    mod document_modes {
+        use super::*;
+
+        use dageist_engine_contract::wire::{
+            WireCall, WireContinuation, WireDecision, WireDocumentExecution, WireDocumentMode,
+            WireDocumentRequest, WireStepId,
+        };
+        use dageist_engine_contract::{
+            Call, Change, ColumnChange, ColumnValues, Counted, Expression, Field, FirstValues,
+            Given, NativeOutcome, Preview, Schema, Start, StepId, StepRows, Value,
+        };
+
+        fn collect(
+            peer: &mut Peer,
+            live: Epoch,
+            id: u64,
+            frame: WireHandle,
+            limit: u64,
+        ) -> WireHandle {
+            peer.control(&operation_request(
+                live,
+                id,
+                WireOperation::WorkingRows { frame, rows: limit },
+            ));
+            let reply = peer.receive();
+            assert_eq!(
+                (reply.epoch(), reply.request_id()),
+                (live, RequestId::new(id))
+            );
+            let ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(Some(rows)))) =
+                reply.into_body()
+            else {
+                panic!("expected a present native working window");
+            };
+            assert_eq!(
+                (rows.handle.epoch(), rows.handle.kind()),
+                (live, HandleKind::WorkingRows)
+            );
+            peer.control(&settle(live, id));
+            rows.handle
+        }
+
+        fn render(peer: &mut Peer, live: Epoch, id: u64, rows: WireHandle) -> Preview {
+            peer.control(&operation_request(
+                live,
+                id,
+                WireOperation::RenderPreview { rows },
+            ));
+            let reply = peer.receive();
+            assert_eq!(
+                (reply.epoch(), reply.request_id()),
+                (live, RequestId::new(id))
+            );
+            let ControlBody::Reply(WireReply::RenderPreview(WireResult::Value(preview))) =
+                reply.into_body()
+            else {
+                panic!("expected the rendered rows from this generation");
+            };
+            preview.into_model().unwrap()
+        }
+
+        fn document(
+            peer: &mut Peer,
+            live: Epoch,
+            parent: u64,
+            mode: WireDocumentMode,
+            steps: &[(&StepId, &Call, &Schema)],
+        ) -> WireDocumentExecution {
+            peer.control(&operation_request(
+                live,
+                parent,
+                WireOperation::Document(WireDocumentRequest {
+                    mode,
+                    steps: steps
+                        .iter()
+                        .map(|(id, _, _)| WireStepId::from_model(id))
+                        .collect(),
+                    inputs: WireInputs(Vec::new()),
+                }),
+            ));
+            let request = RequestId::new(parent);
+            for (index, (step, call, schema)) in steps.iter().enumerate() {
+                let observed = peer.receive();
+                assert_eq!((observed.epoch(), observed.request_id()), (live, request));
+                let ControlBody::Walk(turn) = observed.into_body() else {
+                    panic!("expected the next exact native document Walk");
+                };
+                let ordinal = u64::try_from(index).unwrap();
+                assert_eq!((turn.index, turn.ordinal), (ordinal, ordinal));
+                assert_eq!(&turn.id.into_model().unwrap(), *step);
+                assert_eq!(&turn.schema.into_model().unwrap(), *schema);
+                peer.control(
+                    &WireControl::new(
+                        live,
+                        request,
+                        ControlBody::Decide(WireContinuation {
+                            ordinal,
+                            remaining_ms: 5_000,
+                            decision: WireDecision::Allow {
+                                index: ordinal,
+                                id: WireStepId::from_model(step),
+                                ordinal,
+                                call: WireCall::from_model(call).unwrap(),
+                                links: Vec::new(),
+                                unjudged: false,
+                            },
+                        }),
+                    )
+                    .unwrap(),
+                );
+            }
+            let terminal = peer.receive();
+            assert_eq!((terminal.epoch(), terminal.request_id()), (live, request));
+            let ControlBody::Reply(WireReply::Document(WireResult::Value(Some(result)))) =
+                terminal.into_body()
+            else {
+                panic!("expected the selected native document result");
+            };
+            result
+        }
+
+        fn cells(preview: &Preview) -> Vec<Vec<Option<&str>>> {
+            preview
+                .rows()
+                .iter()
+                .map(|row| row.iter().map(Option::as_deref).collect())
+                .collect()
+        }
+
+        fn launch(test: &str, live: Epoch) -> (SourceCopy, Peer, WireHandle) {
+            if child_is(test) {
+                begin_body();
+                exit_worker(connection_with_observers(
+                    live,
+                    None,
+                    operations::NativePool::enable_document_plans,
+                ));
+            }
+            let source = three_plan_rows();
+            let mut peer = Peer::spawn(test);
+            let frame = scan_checkpoint_source(&mut peer, live, &source);
+            (source, peer, frame)
+        }
+
+        fn copy_column() -> (StepId, Call, Schema, Schema) {
+            let before = Schema::try_from_fields(vec![Field::new("a", Dtype::Int64)]).unwrap();
+            let after = Schema::try_from_fields(vec![
+                Field::new("a", Dtype::Int64),
+                Field::new("b", Dtype::Int64),
+            ])
+            .unwrap();
+            let column = Call::from_parts(
+                "polars.col",
+                vec![Given::new("name", Value::Columns(vec!["a".into()]))],
+            );
+            let add = Call::from_parts(
+                "LazyFrame.with_columns",
+                vec![Given::new(
+                    "named_exprs",
+                    Value::Pairs(vec![(
+                        Value::Columns(vec!["b".into()]),
+                        Value::Expression(Expression::from_parts(Start::Call(column), Vec::new())),
+                    )]),
+                )],
+            );
+            (StepId::new("add-copy").unwrap(), add, before, after)
+        }
+
+        fn assert_int64_columns(preview: &Preview, fields: &[&str]) {
+            let actual: Vec<_> = preview
+                .columns()
+                .iter()
+                .map(|field| (field.name(), field.dtype()))
+                .collect();
+            let expected: Vec<_> = fields.iter().map(|&name| (name, "Int64")).collect();
+            assert_eq!(actual, expected);
+        }
+
+        fn assert_source(preview: &Preview, count: usize) {
+            assert_int64_columns(preview, &["a"]);
+            let expected = [vec![Some("1")], vec![Some("2")], vec![Some("3")]];
+            assert_eq!(cells(preview).as_slice(), &expected[..count]);
+        }
+
+        #[test]
+        fn native_counted_keeps_ordered_nonempty_and_zero_row_observations() {
+            const TEST: &str = "engine_worker::tests::streams::document_modes::native_counted_keeps_ordered_nonempty_and_zero_row_observations";
+            let live = epoch(72);
+            let (_source, mut peer, frame) = launch(TEST, live);
+            let full = collect(&mut peer, live, 2, frame, 10);
+            let empty = collect(&mut peer, live, 3, frame, 0);
+            assert_source(&render(&mut peer, live, 4, full), 3);
+            assert_source(&render(&mut peer, live, 5, empty), 0);
+
+            let (copy, add, before, after) = copy_column();
+            let tail = StepId::new("keep-tail").unwrap();
+            let last = Call::from_parts("LazyFrame.tail", vec![Given::new("n", Value::Integer(2))]);
+            let steps = [(&copy, &add, &before), (&tail, &last, &after)];
+            for (first, source, count) in [(6, full, 3), (9, empty, 0)] {
+                let WireDocumentExecution::Report {
+                    source,
+                    steps: seen,
+                    output: Some(output),
+                } = document(
+                    &mut peer,
+                    live,
+                    first,
+                    WireDocumentMode::Counted { source },
+                    &steps,
+                )
+                else {
+                    panic!("Counted issued a typed Report with a Frame");
+                };
+                assert_eq!(source.into_model().unwrap(), before);
+                assert_eq!((output.epoch(), output.kind()), (live, HandleKind::Frame));
+                assert_eq!(seen.len(), 2);
+                for (index, seen) in seen.into_iter().enumerate() {
+                    let observed = seen.into_model().unwrap();
+                    assert_eq!((observed.index, &observed.id), (index, steps[index].0));
+                    let NativeOutcome::Valid { schema, changes } = observed.outcome else {
+                        panic!("both admitted steps plan on the typed source");
+                    };
+                    assert_eq!(schema, after);
+                    let StepRows::Counted(counted) = observed.rows else {
+                        panic!("the accepted step must count even with zero source rows");
+                    };
+                    if index == 0 {
+                        assert_eq!(changes, [ColumnChange::new("b".into(), Change::Added)]);
+                        let shown = ["1", "2", "3"][..count]
+                            .iter()
+                            .map(|s| Some((*s).to_owned()))
+                            .collect();
+                        let first = ColumnValues::new("b".into(), FirstValues::new(shown, 0));
+                        assert_eq!(counted, Counted::new(count, count, vec![first]));
+                    } else {
+                        assert!(changes.is_empty());
+                        assert_eq!(counted, Counted::new(count, count.min(2), Vec::new()));
+                    }
+                }
+                let rows = collect(&mut peer, live, first + 1, output, 10);
+                let preview = render(&mut peer, live, first + 2, rows);
+                assert_int64_columns(&preview, &["a", "b"]);
+                let tail_cells = [vec![Some("2"), Some("2")], vec![Some("3"), Some("3")]];
+                assert_eq!(cells(&preview).as_slice(), &tail_cells[..count.min(2)]);
+            }
+            drop(peer.stdin.take());
+            assert!(peer.finish().status.success());
+        }
+
+        #[test]
+        fn native_preview_grants_selected_prefix_rows() {
+            const TEST: &str = "engine_worker::tests::streams::document_modes::native_preview_grants_selected_prefix_rows";
+            let live = epoch(73);
+            let (_source, mut peer, frame) = launch(TEST, live);
+            let full = collect(&mut peer, live, 2, frame, 10);
+            assert_source(&render(&mut peer, live, 3, full), 3);
+            let (copy, add, before, _) = copy_column();
+            let WireDocumentExecution::Preview {
+                rows: Some(rows),
+                refusal: None,
+            } = document(
+                &mut peer,
+                live,
+                4,
+                WireDocumentMode::Preview {
+                    source: full,
+                    limit: 2,
+                },
+                &[(&copy, &add, &before)],
+            )
+            else {
+                panic!("Preview issued only a working-row lease for the selected prefix");
+            };
+            assert_eq!(
+                (rows.handle.epoch(), rows.handle.kind()),
+                (live, HandleKind::WorkingRows)
+            );
+            let preview = render(&mut peer, live, 5, rows.handle);
+            assert_int64_columns(&preview, &["a", "b"]);
+            assert_eq!(
+                cells(&preview),
+                [vec![Some("1"), Some("1")], vec![Some("2"), Some("2")]]
+            );
+            drop(peer.stdin.take());
+            assert!(peer.finish().status.success());
+        }
     }
 
     fn three_plan_rows() -> SourceCopy {

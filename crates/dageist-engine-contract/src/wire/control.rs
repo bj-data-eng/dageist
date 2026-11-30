@@ -197,6 +197,10 @@ pub enum ControlBody {
     StopWorkingRows {},
     /// Finish the exact working-row request's cooperative stop scope.
     SettleWorkingRows {},
+    /// Requests cooperative stop of the addressed document Plan.
+    StopPlan {},
+    /// Settles the addressed reusable Plan reply after any stop was sent.
+    SettlePlan {},
     /// Announces chunks carrying the encoded control message.
     Transfer(ControlStream),
     /// Ends a request whose declared transfer expired during reception.

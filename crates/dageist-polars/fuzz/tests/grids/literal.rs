@@ -1739,6 +1739,11 @@ fn a_frame_slice_with_or_without_a_length_takes_an_offset_as_polars_does() {
             |point, length_one| point.length_one = *length_one,
         );
     let question = Question::any_refusal().at(Depth::Rows);
+    let worker = super::worker::GridWorker::configured(
+        "literal-frame-slice",
+        super::worker::RowOrder::Positional,
+        || World::get().of(&["Int64"]),
+    );
     grid.judge(|point| {
         let param = point.param.as_ref().expect("a parameter");
         let offset = point.number.as_ref().expect("an offset");
@@ -1746,14 +1751,21 @@ fn a_frame_slice_with_or_without_a_length_takes_an_offset_as_polars_does() {
         if point.length_one {
             arguments.insert("length".to_owned(), integer(1));
         }
-        question.judge(Case::of_step(
-            param.method(),
-            Value::Object(arguments),
-            World::get().of(&["Int64"]),
-            Connections::new(),
-        ))
+        super::worker::judge(
+            worker.as_ref(),
+            &question,
+            Case::of_step(
+                param.method(),
+                Value::Object(arguments),
+                World::get().of(&["Int64"]),
+                Connections::new(),
+            ),
+        )
     })
     .assert_agree(&[], 80);
+    if let Some(worker) = worker {
+        worker.finish();
+    }
 }
 
 #[test]

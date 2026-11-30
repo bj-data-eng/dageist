@@ -5,6 +5,7 @@
 
 mod block_stream;
 mod document;
+mod engine;
 mod failure;
 mod frames;
 mod inputs;

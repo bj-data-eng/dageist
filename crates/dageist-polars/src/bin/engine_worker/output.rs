@@ -3,12 +3,13 @@
 use std::cell::Cell;
 use std::time::Duration;
 
-use dageist_engine_contract::Block;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{
-    ControlError, Epoch, RequestId, TransferError, WireConnectedColumn, WireControl,
-    WireEngineError, WireFrame, WireHandle, WireInputError, WireReply, WireResult, WireWorkingRows,
+    ControlError, Epoch, HandleKind, RequestId, TransferError, WireConnectedColumn, WireControl,
+    WireDocumentExecution, WireEngineError, WireFrame, WireHandle, WireInputError, WireReply,
+    WireResult, WireStepRefusal, WireWorkingRows,
 };
+use dageist_engine_contract::{Block, DocumentExecution, WorkingRows};
 
 use super::WorkerError;
 use super::dispatch::reply;
@@ -25,7 +26,7 @@ pub(super) struct ReadyReply {
 
 enum ReadyBody {
     Control(WireControl),
-    Grant(Resource),
+    Grant(Grant),
     DocumentReport {
         source: dageist_engine_contract::wire::WireSchema,
         steps: Vec<dageist_engine_contract::wire::WireNativeStep>,
@@ -35,6 +36,52 @@ enum ReadyBody {
         block: Block,
         build_duration: Duration,
     },
+}
+
+enum Grant {
+    Operation(Resource),
+    Preview {
+        rows: WorkingRows,
+        refusal: Option<WireStepRefusal>,
+    },
+}
+
+impl Grant {
+    fn kind(&self) -> HandleKind {
+        match self {
+            Self::Operation(resource) => resource.kind(),
+            Self::Preview { .. } => HandleKind::WorkingRows,
+        }
+    }
+
+    fn into_resource(self) -> Resource {
+        match self {
+            Self::Operation(resource) => resource,
+            Self::Preview { rows, .. } => Resource::WorkingRows(rows),
+        }
+    }
+
+    fn control(
+        &self,
+        epoch: Epoch,
+        id: RequestId,
+        handle: WireHandle,
+    ) -> Result<WireControl, WorkerError> {
+        match self {
+            Self::Operation(resource) => grant_control(epoch, id, handle, resource),
+            Self::Preview { rows, refusal } => {
+                let rows = WireWorkingRows::from_model(handle, rows).map_err(WorkerError::Model)?;
+                reply(epoch, id, preview(Some(rows), refusal.clone()))
+            }
+        }
+    }
+}
+
+fn preview(rows: Option<WireWorkingRows>, refusal: Option<WireStepRefusal>) -> WireReply {
+    WireReply::Document(WireResult::Value(Some(WireDocumentExecution::Preview {
+        rows,
+        refusal,
+    })))
 }
 
 pub(super) struct DirectCandidate {
@@ -64,7 +111,7 @@ impl ReadyReply {
         let body = match outcome {
             Outcome::Reply(body) => control(body)?,
             Outcome::Document(result) => match result {
-                Ok(Some(dageist_engine_contract::DocumentExecution::Report {
+                Ok(Some(DocumentExecution::Report {
                     source,
                     steps,
                     output,
@@ -82,8 +129,16 @@ impl ReadyReply {
                         output,
                     }
                 }
-                Ok(Some(dageist_engine_contract::DocumentExecution::Preview { .. })) => {
-                    return Err(WorkerError::Protocol("a Plan returned Preview"));
+                Ok(Some(DocumentExecution::Preview { rows, refusal })) => {
+                    let refusal = refusal
+                        .as_ref()
+                        .map(WireStepRefusal::from_model)
+                        .transpose()
+                        .map_err(WorkerError::Model)?;
+                    match rows {
+                        Some(rows) => ReadyBody::Grant(Grant::Preview { rows, refusal }),
+                        None => control(preview(None, refusal))?,
+                    }
                 }
                 Ok(None) => control(WireReply::Document(WireResult::Value(None)))?,
                 Err(QueryError::Rejected(error)) => control(WireReply::Document(
@@ -157,7 +212,7 @@ impl ReadyReply {
             ReadyBody::Grant(resource) => {
                 let handle = resources.next_handle(resource.kind())?;
                 (
-                    grant_control(self.epoch, self.id, handle, resource)?.encode(),
+                    resource.control(self.epoch, self.id, handle)?.encode(),
                     Some(handle),
                 )
             }
@@ -198,7 +253,7 @@ impl ReadyReply {
             let handle = direct
                 .grant
                 .expect("a direct resource candidate has its token");
-            resources.publish(handle, resource)?;
+            resources.publish(handle, resource.into_resource())?;
         }
         Ok(WriteCommand::Direct {
             id: self.id,
@@ -224,11 +279,11 @@ impl ReadyReply {
             ReadyBody::Control(control) => WriteCommand::Control(control, first_write),
             ReadyBody::Grant(resource) => {
                 let handle = resources.next_handle(resource.kind())?;
-                let control = grant_control(self.epoch, self.id, handle, &resource)?;
+                let control = resource.control(self.epoch, self.id, handle)?;
                 if expired() {
                     return Ok(None);
                 }
-                resources.publish(handle, resource)?;
+                resources.publish(handle, resource.into_resource())?;
                 WriteCommand::Control(control, first_write)
             }
             ReadyBody::DocumentReport {
@@ -241,7 +296,7 @@ impl ReadyReply {
                     .as_ref()
                     .map(|resource| resources.next_handle(resource.kind()))
                     .transpose()?;
-                let body = dageist_engine_contract::wire::WireDocumentExecution::Report {
+                let body = WireDocumentExecution::Report {
                     source,
                     steps,
                     output: handle,
@@ -286,7 +341,7 @@ fn resource_reply<T, E, W, R>(
     rejected: impl FnOnce(&E) -> R,
 ) -> Result<ReadyBody, WorkerError> {
     match result {
-        Ok(value) => Ok(ReadyBody::Grant(resource(value))),
+        Ok(value) => Ok(ReadyBody::Grant(Grant::Operation(resource(value)))),
         Err(QueryError::Rejected(error)) => control(WireResult::Rejected(rejected(&error))),
         Err(QueryError::Engine(error)) => {
             control(WireResult::Engine(WireEngineError::from_model(&error)))

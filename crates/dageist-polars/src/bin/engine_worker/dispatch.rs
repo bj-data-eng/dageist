@@ -98,7 +98,31 @@ fn deadline(received: Instant, remaining_ms: u64) -> Result<Instant, WorkerError
         .ok_or(WorkerError::Protocol("request deadline is out of range"))
 }
 
-struct WorkingRowsScope {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum StopKind {
+    WorkingRows,
+    Plan,
+}
+
+impl StopKind {
+    fn for_operation(self, operation: &Operation) -> Option<&StopSignal> {
+        match self {
+            Self::WorkingRows => operation.stop(),
+            Self::Plan => operation.plan_stop(),
+        }
+    }
+
+    fn settlement_matches(self, body: &ControlBody) -> bool {
+        matches!(
+            (self, body),
+            (Self::WorkingRows, ControlBody::SettleWorkingRows {})
+                | (Self::Plan, ControlBody::SettlePlan {})
+        )
+    }
+}
+
+struct SettlementScope {
+    kind: StopKind,
     stop: StopSignal,
     first_write: FirstWriteClaim,
 }
@@ -113,13 +137,13 @@ enum Phase {
     },
     Writing {
         deadline: Option<WritingDeadline>,
-        settlement: Option<WorkingRowsScope>,
+        settlement: Option<SettlementScope>,
     },
-    AwaitingSettlement(WorkingRowsScope),
+    AwaitingSettlement(SettlementScope),
 }
 
 impl Phase {
-    fn settlement(&self) -> Option<&WorkingRowsScope> {
+    fn settlement(&self) -> Option<&SettlementScope> {
         match self {
             Self::Writing {
                 settlement: Some(scope),
@@ -165,6 +189,14 @@ struct RequestRecord {
 }
 
 impl RequestRecord {
+    fn terminal_ready(&self) -> bool {
+        matches!(self.phase, Phase::Active { ready: Some(_), .. })
+            && self
+                .document
+                .as_ref()
+                .is_none_or(|document| !document.has_owned_turn_work())
+    }
+
     fn cutoff(&self) -> Instant {
         self.document
             .as_ref()
@@ -392,8 +424,16 @@ impl Connection {
             return Ok(());
         }
         match control.body() {
-            ControlBody::StopWorkingRows {} => self.stop_working_rows(&control)?,
-            ControlBody::SettleWorkingRows {} => self.settle_working_rows(&control, received)?,
+            ControlBody::StopWorkingRows {} => {
+                self.stop_request(&control, StopKind::WorkingRows)?
+            }
+            ControlBody::StopPlan {} => self.stop_request(&control, StopKind::Plan)?,
+            ControlBody::SettleWorkingRows {} => {
+                self.settle_request(&control, received, StopKind::WorkingRows)?
+            }
+            ControlBody::SettlePlan {} => {
+                self.settle_request(&control, received, StopKind::Plan)?
+            }
             ControlBody::Release(handles) => {
                 if control.epoch() != self.epoch {
                     return Err(WorkerError::Protocol("release has the wrong epoch"));
@@ -508,45 +548,82 @@ impl Connection {
         else {
             return Err(WorkerError::Protocol("no active document owns the walk"));
         };
+        if document.is_stopping() {
+            return Ok(());
+        }
         document.conversation.queue(observation)
     }
 
-    fn stop_working_rows(&mut self, control: &WireControl) -> Result<(), WorkerError> {
+    fn stop_request(&mut self, control: &WireControl, kind: StopKind) -> Result<(), WorkerError> {
         if control.epoch() != self.epoch {
             return Err(WorkerError::Protocol("stop has the wrong epoch"));
         }
         let id = control
             .request_id()
             .ok_or(WorkerError::Protocol("stop needs a request ID"))?;
-        match self.requests.get(&id).map(|record| &record.phase) {
-            Some(Phase::Queued(operation)) => mark_stop(operation.stop()),
-            Some(Phase::Active { stop, .. }) => mark_stop(stop.as_ref()),
-            Some(
-                Phase::Writing {
-                    settlement: Some(scope),
-                    ..
-                }
-                | Phase::AwaitingSettlement(scope),
-            ) => mark_stop(Some(&scope.stop)),
-            _ => Err(WorkerError::Protocol(
-                "stop does not name an admitted working rows request",
-            )),
+        let missing = || {
+            WorkerError::Protocol(match kind {
+                StopKind::WorkingRows => "stop does not name an admitted working rows request",
+                StopKind::Plan => "stop does not name an admitted Plan request",
+            })
+        };
+        let record = self.requests.get_mut(&id).ok_or_else(missing)?;
+        let stop = match &record.phase {
+            Phase::Queued(operation) => kind.for_operation(operation),
+            Phase::Active { stop, .. } if record.document.is_some() == (kind == StopKind::Plan) => {
+                stop.as_ref()
+            }
+            Phase::Writing {
+                settlement: Some(scope),
+                ..
+            }
+            | Phase::AwaitingSettlement(scope)
+                if scope.kind == kind =>
+            {
+                Some(&scope.stop)
+            }
+            _ => return Err(missing()),
+        };
+        let Some(stop) = stop else {
+            return Err(WorkerError::Protocol(match kind {
+                StopKind::WorkingRows => "only working rows can be stopped",
+                StopKind::Plan => "only a Plan can be stopped",
+            }));
+        };
+        if !stop.request() {
+            return Err(WorkerError::Protocol(match kind {
+                StopKind::WorkingRows => "working rows has already received a stop",
+                StopKind::Plan => "Plan has already received a stop",
+            }));
         }
+        if let Some(document) = &mut record.document {
+            document.stop_plan();
+        }
+        Ok(())
     }
 
-    fn settle_working_rows(
+    fn settle_request(
         &mut self,
         control: &WireControl,
         received: Instant,
+        kind: StopKind,
     ) -> Result<(), WorkerError> {
         if control.epoch() != self.epoch {
             return Err(WorkerError::Protocol("settlement has the wrong epoch"));
         }
-        let missing_scope =
-            || WorkerError::Protocol("settlement does not name unsettled working rows");
+        let missing_scope = || {
+            WorkerError::Protocol(match kind {
+                StopKind::WorkingRows => "settlement does not name unsettled working rows",
+                StopKind::Plan => "settlement does not name an unsettled Plan",
+            })
+        };
         let id = control.request_id().ok_or_else(missing_scope)?;
         let record = self.requests.get_mut(&id).ok_or_else(missing_scope)?;
-        let scope = record.phase.settlement().ok_or_else(missing_scope)?;
+        let scope = record
+            .phase
+            .settlement()
+            .filter(|scope| scope.kind == kind)
+            .ok_or_else(missing_scope)?;
         if received >= record.deadline {
             return Err(WorkerError::Protocol(
                 "settlement arrived after its request deadline",
@@ -557,9 +634,10 @@ impl Connection {
             .first()
             .is_some_and(|claimed| claimed <= received)
         {
-            return Err(WorkerError::Protocol(
-                "settlement arrived before the working rows reply write",
-            ));
+            return Err(WorkerError::Protocol(match kind {
+                StopKind::WorkingRows => "settlement arrived before the working rows reply write",
+                StopKind::Plan => "settlement arrived before the Plan reply write",
+            }));
         }
         if let Phase::Writing { settlement, .. } = &mut record.phase {
             *settlement = None;
@@ -834,8 +912,8 @@ impl Connection {
             &self.resources,
             self.document_policy.is_some(),
         )?;
-        if let Operation::DocumentPlan(plan) = &mut pending.operation {
-            plan.opening_stream = Some(opening_stream);
+        if let Operation::Document(execution) = &mut pending.operation {
+            execution.opening_stream = Some(opening_stream);
         }
         record.phase = Phase::Queued(pending.operation);
         resume.resume();
@@ -952,7 +1030,7 @@ impl Connection {
     ) -> Result<Option<WireControl>, WorkerError> {
         let cutoff = self.requests.get(&id).map(RequestRecord::cutoff);
         let Some(RequestRecord {
-            phase: Phase::Active { ready, .. },
+            phase: Phase::Active { ready, stop, .. },
             document,
             ..
         }) = self.requests.get_mut(&id)
@@ -982,13 +1060,24 @@ impl Connection {
             };
             return Ok(notice);
         }
-        if document
-            .as_ref()
-            .is_some_and(|document| document.conversation.has_turn())
-        {
-            return Err(WorkerError::Protocol(
-                "document answered with an active walk",
-            ));
+        if let Ok(outcome) = &answer {
+            if let Some(retiring) = outcome.document_retirement() {
+                return reply(self.epoch, id, retiring).map(Some);
+            }
+            let stopped = outcome.is_cooperatively_stopped_plan();
+            if stopped && !(document.is_some() && stop.as_ref().is_some_and(StopSignal::requested))
+            {
+                return Err(WorkerError::Protocol(
+                    "Plan stopped without a matching request",
+                ));
+            }
+            if document.as_ref().is_some_and(|document| {
+                document.has_owned_turn_work() && !(stopped && document.is_stopping())
+            }) {
+                return Err(WorkerError::Protocol(
+                    "document answered with an active walk",
+                ));
+            }
         }
         *ready = Some(Box::new(ReadyReply::new(
             self.epoch,
@@ -1048,7 +1137,7 @@ impl Connection {
             .requests
             .iter()
             .filter(|(_, record)| {
-                matches!(record.phase, Phase::Active { ready: Some(_), .. })
+                record.terminal_ready()
                     || record
                         .document
                         .as_ref()
@@ -1100,7 +1189,7 @@ impl Connection {
         let mut ready_ids: Vec<_> = self
             .requests
             .iter()
-            .filter(|(_, record)| matches!(record.phase, Phase::Active { ready: Some(_), .. }))
+            .filter(|(_, record)| record.terminal_ready())
             .map(|(&id, _)| id)
             .collect();
         ready_ids.sort_unstable_by_key(|id| id.get());
@@ -1164,7 +1253,12 @@ impl Connection {
                 offer_direct: false,
             });
         }
-        let settlement = stop.map(|stop| WorkingRowsScope {
+        let settlement = stop.map(|stop| SettlementScope {
+            kind: if record.document.is_some() {
+                StopKind::Plan
+            } else {
+                StopKind::WorkingRows
+            },
             stop,
             first_write: claim.clone(),
         });
@@ -1246,16 +1340,6 @@ fn transfer_expired(
         .map_err(WorkerError::Control)
 }
 
-fn mark_stop(stop: Option<&StopSignal>) -> Result<(), WorkerError> {
-    let stop = stop.ok_or(WorkerError::Protocol("only working rows can be stopped"))?;
-    if !stop.request() {
-        return Err(WorkerError::Protocol(
-            "working rows has already received a stop",
-        ));
-    }
-    Ok(())
-}
-
 pub(super) fn serve(
     epoch: Epoch,
     events: &Receiver<Event>,
@@ -1273,12 +1357,12 @@ pub(super) fn serve(
         if let Some((id, deadline)) = due
             && Instant::now() >= deadline
         {
-            if connection
+            if let Some(scope) = connection
                 .requests
                 .get(&id)
-                .is_some_and(|record| record.phase.settlement().is_some())
+                .and_then(|record| record.phase.settlement())
                 && let Some(Event::Received(control, received, resume)) =
-                    inbox.timely_settlement(epoch, id, deadline)
+                    inbox.timely_settlement(epoch, id, deadline, scope.kind)
             {
                 connection.accept(control, received, resume)?;
                 continue;
@@ -1308,13 +1392,18 @@ pub(super) fn serve(
         }) = connection.ready()
         {
             let expired = operation.expired();
-            let stop = operation.stop().cloned();
-            let (document, decisions) = if let Operation::DocumentPlan(plan) = &mut operation {
+            let stop = operation.plan_stop().or_else(|| operation.stop()).cloned();
+            let (document, decisions) = if let Operation::Document(execution) = &mut operation {
                 let (decisions, receiver) = std::sync::mpsc::sync_channel(1);
-                let mut document =
-                    ActiveDocument::new(Conversation::new(decisions), plan.take_named_frames());
-                if let Some(stream) = plan.opening_stream.take() {
+                let mut document = ActiveDocument::new(
+                    Conversation::new(decisions),
+                    execution.take_named_frames(),
+                );
+                if let Some(stream) = execution.opening_stream.take() {
                     document.retain_input_stream(stream)?;
+                }
+                if stop.as_ref().is_some_and(StopSignal::requested) {
+                    document.stop_plan();
                 }
                 (Some(Box::new(document)), Some(receiver))
             } else {
@@ -1510,12 +1599,18 @@ impl<'a> EventInbox<'a> {
         receive(self.events, due)
     }
 
-    fn timely_settlement(&mut self, epoch: Epoch, id: RequestId, due: Instant) -> Option<Event> {
+    fn timely_settlement(
+        &mut self,
+        epoch: Epoch,
+        id: RequestId,
+        due: Instant,
+        kind: StopKind,
+    ) -> Option<Event> {
         let qualifies = |event: &Event| {
             matches!(event,
                 Event::Received(control, received, _)
                     if *received < due && control.epoch() == epoch && control.request_id() == Some(id)
-                        && matches!(control.body(), ControlBody::SettleWorkingRows {})
+                        && kind.settlement_matches(control.body())
             )
         };
         if let Some(index) = self.pending.iter().position(qualifies) {
@@ -1620,6 +1715,103 @@ fn retire(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ordinary_plan_engine_error_requires_its_exact_writer_receipt_and_settlement() {
+        use super::super::document::NamedFrames;
+        use dageist_engine_contract::EngineError;
+        use dageist_engine_contract::polars::QueryError;
+        use dageist_engine_contract::wire::{WireEngineError, WireResult};
+        use std::sync::mpsc;
+
+        let epoch = Epoch::new(1).unwrap();
+        let id = RequestId::new(2).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let terminal = WriteScope::Request(id);
+        let settle = WireControl::new(epoch, Some(id), ControlBody::SettlePlan {}).unwrap();
+        let wrong = WireControl::new(epoch, Some(id), ControlBody::SettleWorkingRows {}).unwrap();
+
+        for settle_before_receipt in [false, true] {
+            let mut connection = Connection::new(epoch, false);
+            connection.document_policy = Some(TimeZonePolicy::Validate);
+            connection.open(
+                id,
+                deadline,
+                Phase::Active {
+                    expired: WireReply::Document(WireResult::Engine(WireEngineError::from_model(
+                        &EngineError::deadline_exceeded("engine request"),
+                    ))),
+                    stop: Some(StopSignal::default()),
+                    ready: None,
+                },
+            );
+            let (decisions, _native) = mpsc::sync_channel(1);
+            connection.requests.get_mut(&id).unwrap().document = Some(Box::new(
+                ActiveDocument::new(Conversation::new(decisions), NamedFrames::default()),
+            ));
+            let answer = operations::Outcome::Document(Err(QueryError::Engine(
+                EngineError::request("deciding the Plan", "ordinary gate error"),
+            )));
+            assert!(
+                connection
+                    .answered(id, Ok(answer), Instant::now())
+                    .unwrap()
+                    .is_none()
+            );
+
+            let (writes, writer) = mpsc::sync_channel(1);
+            assert!(matches!(
+                connection.publish_ready(&writes).unwrap(),
+                Publication::Started
+            ));
+            assert!(
+                connection
+                    .settle_request(&settle, Instant::now(), StopKind::Plan)
+                    .is_err()
+            );
+            let command = writer.try_recv().unwrap();
+            assert_eq!(command.scope(), terminal);
+            let mut bytes = Vec::new();
+            let written = command.write(&mut bytes, &Lifecycle::default()).unwrap();
+            assert_eq!(written, WriteStatus::Flushed);
+            let (control, _) = super::super::transport::read_control(&mut bytes.as_slice())
+                .unwrap()
+                .unwrap();
+            let ControlBody::Reply(WireReply::Document(WireResult::Engine(error))) =
+                control.into_body()
+            else {
+                panic!("expected the ordinary typed Engine result");
+            };
+            let error = error.into_model();
+            assert!(error.is_invalid_request());
+            assert_eq!(error.to_string(), "deciding the Plan: ordinary gate error");
+            assert!(
+                connection
+                    .settle_request(&wrong, Instant::now(), StopKind::WorkingRows)
+                    .is_err()
+            );
+
+            if settle_before_receipt {
+                connection
+                    .settle_request(&settle, Instant::now(), StopKind::Plan)
+                    .unwrap();
+                assert!(connection.requests.contains_key(&id));
+                connection.acknowledge(terminal, Ok(written)).unwrap();
+            } else {
+                connection.acknowledge(terminal, Ok(written)).unwrap();
+                assert!(connection.requests.contains_key(&id));
+                connection
+                    .settle_request(&settle, Instant::now(), StopKind::Plan)
+                    .unwrap();
+            }
+            assert!(!connection.requests.contains_key(&id));
+            assert!(
+                connection
+                    .settle_request(&settle, Instant::now(), StopKind::Plan)
+                    .is_err()
+            );
+        }
+    }
 
     #[test]
     fn successive_decide_transfers_reject_a_reused_stream_before_approval() {
@@ -2041,7 +2233,7 @@ mod tests {
             let early = Instant::now();
             assert!(
                 connection
-                    .settle_working_rows(&settle(epoch, id), early)
+                    .settle_request(&settle(epoch, id), early, StopKind::WorkingRows)
                     .is_err()
             );
             let first_write = FirstWriteClaim::new(deadline);
@@ -2052,7 +2244,8 @@ mod tests {
                     claim: first_write.clone(),
                     expired: WireReply::AskBatch(Vec::new()),
                 }),
-                settlement: Some(WorkingRowsScope {
+                settlement: Some(SettlementScope {
+                    kind: StopKind::WorkingRows,
                     stop: StopSignal::default(),
                     first_write: first_write.clone(),
                 }),
@@ -2079,27 +2272,43 @@ mod tests {
             assert_eq!(connection.due(), Some((id, deadline)));
             assert!(
                 connection
-                    .settle_working_rows(&settle(epoch, id), early)
+                    .settle_request(&settle(epoch, id), early, StopKind::WorkingRows)
                     .is_err()
             );
             assert!(
                 connection
-                    .settle_working_rows(&settle(other, id), claimed)
+                    .settle_request(&settle(other, id), claimed, StopKind::WorkingRows)
                     .is_err()
             );
             assert!(
                 connection
-                    .settle_working_rows(&settle(epoch, next), claimed)
+                    .settle_request(&settle(epoch, next), claimed, StopKind::WorkingRows)
                     .is_err()
             );
             let next_received = Instant::now();
             connection
                 .accept(next_request(), next_received, ResumeInput::detached())
                 .unwrap();
-            assert!(connection.stop_working_rows(&stop(other, id)).is_err());
-            assert!(connection.stop_working_rows(&stop(epoch, next)).is_err());
-            assert!(connection.stop_working_rows(&stop(epoch, id)).is_ok());
-            assert!(connection.stop_working_rows(&stop(epoch, id)).is_err());
+            assert!(
+                connection
+                    .stop_request(&stop(other, id), StopKind::WorkingRows)
+                    .is_err()
+            );
+            assert!(
+                connection
+                    .stop_request(&stop(epoch, next), StopKind::WorkingRows)
+                    .is_err()
+            );
+            assert!(
+                connection
+                    .stop_request(&stop(epoch, id), StopKind::WorkingRows)
+                    .is_ok()
+            );
+            assert!(
+                connection
+                    .stop_request(&stop(epoch, id), StopKind::WorkingRows)
+                    .is_err()
+            );
 
             connection
                 .accept(settle(epoch, id), claimed, ResumeInput::detached())
@@ -2109,15 +2318,19 @@ mod tests {
                 Some((next, next_received + Duration::from_secs(5)))
             );
             assert_eq!(connection.requests.contains_key(&id), !ack_first);
-            assert!(connection.stop_working_rows(&stop(epoch, id)).is_err());
             assert!(
                 connection
-                    .settle_working_rows(&settle(epoch, id), claimed)
+                    .stop_request(&stop(epoch, id), StopKind::WorkingRows)
                     .is_err()
             );
             assert!(
                 connection
-                    .settle_working_rows(&settle(epoch, next), claimed)
+                    .settle_request(&settle(epoch, id), claimed, StopKind::WorkingRows)
+                    .is_err()
+            );
+            assert!(
+                connection
+                    .settle_request(&settle(epoch, next), claimed, StopKind::WorkingRows)
                     .is_err()
             );
             if !ack_first {
@@ -2367,7 +2580,8 @@ mod tests {
                     claim: claim.clone(),
                     expired: WireReply::AskBatch(Vec::new()),
                 }),
-                settlement: Some(WorkingRowsScope {
+                settlement: Some(SettlementScope {
+                    kind: StopKind::WorkingRows,
                     stop: StopSignal::default(),
                     first_write: claim.clone(),
                 }),
@@ -2407,7 +2621,7 @@ mod tests {
             .unwrap();
 
         let Some(Event::Received(control, stamped, resume)) =
-            inbox.timely_settlement(epoch, id, deadline)
+            inbox.timely_settlement(epoch, id, deadline, StopKind::WorkingRows)
         else {
             panic!("the already queued timely settlement must be found")
         };
@@ -2431,7 +2645,11 @@ mod tests {
                 ResumeInput::detached(),
             ))
             .unwrap();
-        assert!(inbox.timely_settlement(epoch, id, deadline).is_none());
+        assert!(
+            inbox
+                .timely_settlement(epoch, id, deadline, StopKind::WorkingRows)
+                .is_none()
+        );
         assert!(
             matches!(inbox.next(None).unwrap(), Some(Event::Received(_, received, _)) if received == deadline)
         );
@@ -2453,7 +2671,8 @@ mod tests {
                     claim: claim.clone(),
                     expired: WireReply::AskBatch(Vec::new()),
                 }),
-                settlement: Some(WorkingRowsScope {
+                settlement: Some(SettlementScope {
+                    kind: StopKind::WorkingRows,
                     stop: StopSignal::default(),
                     first_write: claim.clone(),
                 }),
@@ -2689,7 +2908,7 @@ mod tests {
     fn full_credit(
         epoch: Epoch,
         deadline: Instant,
-        settlement: Option<WorkingRowsScope>,
+        settlement: Option<SettlementScope>,
     ) -> Connection {
         let mut connection = Connection::new(epoch, false);
         let first = RequestId::new(1).unwrap();
@@ -2737,7 +2956,8 @@ mod tests {
         let mut connection = full_credit(
             epoch,
             received + Duration::from_secs(10),
-            Some(WorkingRowsScope {
+            Some(SettlementScope {
+                kind: StopKind::WorkingRows,
                 stop: StopSignal::default(),
                 first_write,
             }),

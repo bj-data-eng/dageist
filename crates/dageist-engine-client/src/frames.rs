@@ -6,7 +6,7 @@ use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{
     Epoch, HandleKind, ModelError, NativePath, WireDocumentExecution, WireEngineError, WireHandle,
     WireInputDescription, WireInputError, WireNativeStep, WireOperation, WirePreview, WireReply,
-    WireResult, WireScalar, WireSchema, WireTableMetadata, WireTableRef,
+    WireResult, WireScalar, WireSchema, WireTableMetadata, WireTableRef, WireWorkingRows,
 };
 use dageist_engine_contract::{
     ColumnDescription, ConnectedColumn, DocumentExecution, EngineError, FileFormat, Frame,
@@ -118,7 +118,7 @@ impl FrameLeases {
         self.active_handle(frame.payload(&self.owner), Failure::StaleFrame)
     }
 
-    fn rows_handle(&self, rows: &WorkingRows) -> OperationResult<WireHandle> {
+    pub(crate) fn rows_handle(&self, rows: &WorkingRows) -> OperationResult<WireHandle> {
         self.active_handle(rows.payload(&self.owner), Failure::StaleRows)
     }
 
@@ -197,6 +197,21 @@ impl FrameLeases {
         })
     }
 
+    fn decode_working_rows(
+        self: &Arc<Self>,
+        rows: WireWorkingRows,
+        epoch: Epoch,
+        last_token: &mut u64,
+    ) -> Result<WorkingRows, WorkerFailure> {
+        let estimated_bytes = rows.bytes_usize().map_err(WorkerFailure::Model)?;
+        let lease = self.issue_lease(rows.handle, HandleKind::WorkingRows, epoch, last_token)?;
+        Ok(WorkingRows::with_payload(
+            &self.owner,
+            lease,
+            estimated_bytes,
+        ))
+    }
+
     pub(crate) fn decode_reply(
         self: &Arc<Self>,
         reply: WireReply,
@@ -225,21 +240,8 @@ impl FrameLeases {
             WireReply::WorkingRows(outcome) => checked(
                 outcome,
                 |rows| {
-                    rows.map(|rows| {
-                        let estimated_bytes = rows.bytes_usize().map_err(WorkerFailure::Model)?;
-                        let lease = self.issue_lease(
-                            rows.handle,
-                            HandleKind::WorkingRows,
-                            epoch,
-                            last_token,
-                        )?;
-                        Ok(WorkingRows::with_payload(
-                            &self.owner,
-                            lease,
-                            estimated_bytes,
-                        ))
-                    })
-                    .transpose()
+                    rows.map(|rows| self.decode_working_rows(rows, epoch, last_token))
+                        .transpose()
                 },
                 Response::WorkingRows,
             ),
@@ -247,37 +249,48 @@ impl FrameLeases {
                 outcome,
                 |document| {
                     document
-                        .map(|document| {
-                            let WireDocumentExecution::Report {
+                        .map(|document| match document {
+                            WireDocumentExecution::Report {
                                 source,
                                 steps,
                                 output,
-                            } = document
-                            else {
-                                return Err(WorkerFailure::Unexpected("document Plan report"));
-                            };
-                            let source = source.into_model().map_err(WorkerFailure::Model)?;
-                            let steps = steps
-                                .into_iter()
-                                .map(WireNativeStep::into_model)
-                                .collect::<Result<_, _>>()
-                                .map_err(WorkerFailure::Model)?;
-                            let output = output
-                                .map(|handle| {
-                                    let lease = self.issue_lease(
-                                        handle,
-                                        HandleKind::Frame,
-                                        epoch,
-                                        last_token,
-                                    )?;
-                                    Ok::<_, WorkerFailure>(Frame::with_payload(&self.owner, lease))
+                            } => {
+                                let source = source.into_model().map_err(WorkerFailure::Model)?;
+                                let steps = steps
+                                    .into_iter()
+                                    .map(WireNativeStep::into_model)
+                                    .collect::<Result<_, _>>()
+                                    .map_err(WorkerFailure::Model)?;
+                                let output = output
+                                    .map(|handle| {
+                                        let lease = self.issue_lease(
+                                            handle,
+                                            HandleKind::Frame,
+                                            epoch,
+                                            last_token,
+                                        )?;
+                                        Ok::<_, WorkerFailure>(Frame::with_payload(
+                                            &self.owner,
+                                            lease,
+                                        ))
+                                    })
+                                    .transpose()?;
+                                Ok(DocumentExecution::Report {
+                                    source,
+                                    steps,
+                                    output,
                                 })
-                                .transpose()?;
-                            Ok(DocumentExecution::Report {
-                                source,
-                                steps,
-                                output,
-                            })
+                            }
+                            WireDocumentExecution::Preview { rows, refusal } => {
+                                let refusal = refusal
+                                    .map(|refusal| refusal.into_model())
+                                    .transpose()
+                                    .map_err(WorkerFailure::Model)?;
+                                let rows = rows
+                                    .map(|rows| self.decode_working_rows(rows, epoch, last_token))
+                                    .transpose()?;
+                                Ok(DocumentExecution::Preview { rows, refusal })
+                            }
                         })
                         .transpose()
                 },
@@ -558,9 +571,7 @@ mod tests {
     use std::time::Duration;
 
     use dageist_engine_contract::Dtype;
-    use dageist_engine_contract::wire::{
-        WireColumnDescription, WireConnectedColumn, WireDtype, WireWorkingRows,
-    };
+    use dageist_engine_contract::wire::{WireColumnDescription, WireConnectedColumn, WireDtype};
 
     use super::*;
 
