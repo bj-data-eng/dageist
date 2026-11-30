@@ -226,6 +226,22 @@ the chronotope maintainers, under your choice of either license:
 * License: [MIT License or Apache License 2.0](licenses/chrono-tz/LICENSE)
 * Homepage: [chrono-tz](https://github.com/chronotope/chrono-tz)
 
+The engine contract uses crc 2.1.0 from Rui Hu and Akhil Velagapudi, available
+under the Apache License 2.0 or the MIT License.
+
+* License: [Apache License 2.0](licenses/crc/LICENSE-APACHE)
+* License: [MIT License](licenses/crc/LICENSE-MIT)
+* Homepage: [crc](https://github.com/mrhooray/crc-rs)
+
+The engine contract uses sha2 0.11.0 and the fuzz framework uses sha2 0.10.9.
+RustCrypto Developers distribute both under the Apache License 2.0 or the MIT
+License.
+
+* License: [Apache License 2.0](licenses/sha2/LICENSE-APACHE)
+* License: [MIT License for 0.11.0](licenses/sha2/LICENSE-MIT-0.11.0)
+* License: [MIT License for 0.10.9](licenses/sha2/LICENSE-MIT)
+* Homepage: [sha2](https://github.com/RustCrypto/hashes)
+
 This product depends on gix 0.90.0, gix-pack 0.77.0, gix-hash 0.28.1,
 gix-object 0.66.1, gix-utils 0.5.3 and gix-zlib 0.4.1 from the gitoxide project,
 distributed by Sebastian Thiel, under your choice of either license:
@@ -343,12 +359,6 @@ The fuzz framework `dageist-fuzz` is a verification tool and is not part of the
 application. It was ported from Surgeist's `surgeist-fuzz` (see its
 [README](crates/dageist-fuzz/README.md)) and adds the following direct
 dependencies, each under your choice of either license unless stated otherwise.
-
-The framework depends on sha2 0.10.9, distributed by the RustCrypto Developers:
-
-* License: [Apache License 2.0](licenses/sha2/LICENSE-APACHE)
-* License: [MIT License](licenses/sha2/LICENSE-MIT)
-* Homepage: [sha2](https://github.com/RustCrypto/hashes)
 
 The framework depends on rustix 1.1.4, distributed by Dan Gohman and Jakub
 Konka, under your choice of the Apache License 2.0 with the LLVM exception, the

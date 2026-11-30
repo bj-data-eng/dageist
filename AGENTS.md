@@ -78,6 +78,7 @@ and current source establishes behavior.
 | Webview permissions | [crates/dageist-tauri/capabilities/](crates/dageist-tauri/capabilities/) |
 | Polars adapter, dependencies and pinned features | [crates/dageist-polars/Cargo.toml](crates/dageist-polars/Cargo.toml) |
 | Shared schemas, scalars, handles, requests and engine operations | [crates/dageist-engine-contract/src/lib.rs](crates/dageist-engine-contract/src/lib.rs) |
+| Engine frame bounds, checksum and compatibility digest | [crates/dageist-engine-contract/src/wire/](crates/dageist-engine-contract/src/wire/mod.rs) |
 | Fuzz framework identity, features and dependencies | [crates/dageist-fuzz/Cargo.toml](crates/dageist-fuzz/Cargo.toml) |
 | The mechanics of a grid: axes, cells, judging on threads, `Known` lines and the tally | [crates/dageist-fuzz/src/grid/](crates/dageist-fuzz/src/grid/mod.rs) |
 | What holds the engine to Polars: the asker, the judge, the world, the literals, the places and the axes; the grids and the campaign target | [crates/dageist-polars/fuzz/](crates/dageist-polars/fuzz/src/lib.rs), [tests/grids/](crates/dageist-polars/fuzz/tests/grids/main.rs), [tests/allowed_fuzz/](crates/dageist-polars/fuzz/tests/allowed_fuzz/main.rs) |

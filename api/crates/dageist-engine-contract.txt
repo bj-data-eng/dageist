@@ -148,6 +148,69 @@ pub fn dageist_engine_contract::polars::PolarsQuestions::pattern_groups(&self, c
 pub fn dageist_engine_contract::polars::PolarsQuestions::range_count(&self, context: &dageist_engine_contract::RequestContext, request: &dageist_engine_contract::polars::RangeRequest) -> core::result::Result<dageist_engine_contract::polars::RangeCount, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::RangeError>>
 pub fn dageist_engine_contract::polars::PolarsQuestions::read_date(&self, context: &dageist_engine_contract::RequestContext, text: &str) -> core::result::Result<alloc::string::String, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::DateReadError>>
 pub fn dageist_engine_contract::polars::PolarsQuestions::typed_literal(&self, context: &dageist_engine_contract::RequestContext, value: &dageist_engine_contract::LiteralValue, dtype: &dageist_engine_contract::DocumentDtype) -> core::result::Result<dageist_engine_contract::Scalar, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::LiteralError>>
+pub mod dageist_engine_contract::wire
+pub enum dageist_engine_contract::wire::CompatibilityDomain
+pub dageist_engine_contract::wire::CompatibilityDomain::Catalogue
+pub dageist_engine_contract::wire::CompatibilityDomain::Contract
+pub dageist_engine_contract::wire::CompatibilityDomain::Rules
+pub dageist_engine_contract::wire::CompatibilityDomain::Tables
+pub dageist_engine_contract::wire::CompatibilityDomain::Wire
+pub enum dageist_engine_contract::wire::FrameError
+pub dageist_engine_contract::wire::FrameError::BadMarker
+pub dageist_engine_contract::wire::FrameError::ChecksumMismatch
+pub dageist_engine_contract::wire::FrameError::ChecksumMismatch::actual: u32
+pub dageist_engine_contract::wire::FrameError::ChecksumMismatch::expected: u32
+pub dageist_engine_contract::wire::FrameError::LengthMismatch
+pub dageist_engine_contract::wire::FrameError::LengthMismatch::actual: usize
+pub dageist_engine_contract::wire::FrameError::LengthMismatch::expected: usize
+pub dageist_engine_contract::wire::FrameError::NonzeroReserved(u8)
+pub dageist_engine_contract::wire::FrameError::Oversized
+pub dageist_engine_contract::wire::FrameError::Oversized::kind: dageist_engine_contract::wire::FrameKind
+pub dageist_engine_contract::wire::FrameError::Oversized::length: usize
+pub dageist_engine_contract::wire::FrameError::Oversized::limit: usize
+pub dageist_engine_contract::wire::FrameError::UnknownKind(u8)
+pub dageist_engine_contract::wire::FrameError::UnsupportedVersion(u16)
+impl core::error::Error for dageist_engine_contract::wire::FrameError
+impl core::fmt::Display for dageist_engine_contract::wire::FrameError
+pub fn dageist_engine_contract::wire::FrameError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum dageist_engine_contract::wire::FrameKind
+pub dageist_engine_contract::wire::FrameKind::BinaryChunk
+pub dageist_engine_contract::wire::FrameKind::Control
+impl dageist_engine_contract::wire::FrameKind
+pub const fn dageist_engine_contract::wire::FrameKind::payload_limit(self) -> usize
+pub enum dageist_engine_contract::wire::ManifestError
+pub dageist_engine_contract::wire::ManifestError::DuplicateEntry
+pub dageist_engine_contract::wire::ManifestError::DuplicateEntry::domain: dageist_engine_contract::wire::CompatibilityDomain
+pub dageist_engine_contract::wire::ManifestError::DuplicateEntry::name: alloc::string::String
+pub dageist_engine_contract::wire::ManifestError::EmptyName
+pub dageist_engine_contract::wire::ManifestError::EmptyName::domain: dageist_engine_contract::wire::CompatibilityDomain
+pub dageist_engine_contract::wire::ManifestError::MissingDomain
+pub dageist_engine_contract::wire::ManifestError::MissingDomain::domain: dageist_engine_contract::wire::CompatibilityDomain
+impl core::error::Error for dageist_engine_contract::wire::ManifestError
+impl core::fmt::Display for dageist_engine_contract::wire::ManifestError
+pub fn dageist_engine_contract::wire::ManifestError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct dageist_engine_contract::wire::CompatibilityDigest(_)
+impl dageist_engine_contract::wire::CompatibilityDigest
+pub const fn dageist_engine_contract::wire::CompatibilityDigest::as_bytes(&self) -> &[u8; 32]
+pub fn dageist_engine_contract::wire::CompatibilityDigest::calculate(entries: &[dageist_engine_contract::wire::CompatibilityEntry<'_>]) -> core::result::Result<Self, dageist_engine_contract::wire::ManifestError>
+pub const fn dageist_engine_contract::wire::CompatibilityDigest::from_bytes(bytes: [u8; 32]) -> Self
+pub struct dageist_engine_contract::wire::CompatibilityEntry<'a>
+impl<'a> dageist_engine_contract::wire::CompatibilityEntry<'a>
+pub fn dageist_engine_contract::wire::CompatibilityEntry<'a>::new(domain: dageist_engine_contract::wire::CompatibilityDomain, name: &'a str, contents: &'a [u8]) -> core::result::Result<Self, dageist_engine_contract::wire::ManifestError>
+pub struct dageist_engine_contract::wire::FrameHeader
+impl dageist_engine_contract::wire::FrameHeader
+pub fn dageist_engine_contract::wire::FrameHeader::decode(bytes: [u8; 20]) -> core::result::Result<Self, dageist_engine_contract::wire::FrameError>
+pub fn dageist_engine_contract::wire::FrameHeader::encode(self) -> [u8; 20]
+pub fn dageist_engine_contract::wire::FrameHeader::finish(self, payload: alloc::vec::Vec<u8>) -> core::result::Result<dageist_engine_contract::wire::WireFrame, dageist_engine_contract::wire::FrameError>
+pub const fn dageist_engine_contract::wire::FrameHeader::kind(self) -> dageist_engine_contract::wire::FrameKind
+pub const fn dageist_engine_contract::wire::FrameHeader::payload_len(self) -> usize
+pub struct dageist_engine_contract::wire::WireFrame
+impl dageist_engine_contract::wire::WireFrame
+pub const fn dageist_engine_contract::wire::WireFrame::header(&self) -> dageist_engine_contract::wire::FrameHeader
+pub fn dageist_engine_contract::wire::WireFrame::into_payload(self) -> alloc::vec::Vec<u8>
+pub fn dageist_engine_contract::wire::WireFrame::new(kind: dageist_engine_contract::wire::FrameKind, payload: alloc::vec::Vec<u8>) -> core::result::Result<Self, dageist_engine_contract::wire::FrameError>
+pub fn dageist_engine_contract::wire::WireFrame::payload(&self) -> &[u8]
+pub const dageist_engine_contract::wire::FRAME_HEADER_LEN: usize
 pub enum dageist_engine_contract::BuildError
 pub dageist_engine_contract::BuildError::Missing
 pub dageist_engine_contract::BuildError::Missing::parameter: &'static str

@@ -3716,8 +3716,9 @@ dropped. The release has no in-process recovery path for failed execution.
 
 ### The wire and the worker
 
-The worker uses private stdin and stdout pipes. The same codec reads and writes
-bytes independently of the transport. Each frame starts with a 20-byte header.
+The worker uses private stdin and stdout pipes. The [shared codec](../crates/dageist-engine-contract/src/wire/mod.rs)
+checks frame bytes independently of the transport. Each frame starts with a
+20-byte header.
 It contains the eight bytes `DAGEIST` followed by NUL, a kind byte, a reserved
 zero byte, a 16-bit framing version, a 32-bit payload length and a 32-bit CRC-32C
 of the payload. Integers are big-endian. JSON control frames carry the epoch,
