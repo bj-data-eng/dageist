@@ -1118,6 +1118,7 @@ version = "0.1.0"
 dependencies = [
  "dageist-catalog",
  "dageist-editor",
+ "dageist-engine-client",
  "dageist-engine-contract",
  "dageist-fuzz",
  "dageist-polars",
