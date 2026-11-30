@@ -10,7 +10,7 @@ use dageist_engine_contract::{
 use crate::EngineClient;
 use crate::failure::WorkerFailure;
 use crate::frames::FrameLeases;
-use crate::request::{Demand, Response, call};
+use crate::request::{Demand, InputPin, Response, call};
 
 impl EngineClient {
     /// Reads a column from a frame owned by this worker.
@@ -29,12 +29,16 @@ impl EngineClient {
         let handle = self.frames.wire_handle(frame);
         request.check()?;
         let handle = handle.map_err(input_handle_error)?;
-        let _pin = frame.clone();
         match self.input_operation(request, || {
-            Ok(WireOperation::ReadColumn {
-                frame: handle,
-                column: column.to_owned(),
-            })
+            Ok(Demand::operation(
+                WireOperation::ReadColumn {
+                    frame: handle,
+                    column: column.to_owned(),
+                },
+                vec![InputPin::Frame {
+                    _lease: frame.clone(),
+                }],
+            ))
         })? {
             Response::ReadColumn(outcome) => outcome,
             _ => Err(wrong_reply()),
@@ -54,10 +58,13 @@ impl EngineClient {
         text: &str,
     ) -> Result<Scalar, QueryError<InputError>> {
         match self.input_operation(request, || {
-            Ok(WireOperation::ReadParameter {
-                dtype: dtype.to_owned(),
-                text: text.to_owned(),
-            })
+            Ok(Demand::operation(
+                WireOperation::ReadParameter {
+                    dtype: dtype.to_owned(),
+                    text: text.to_owned(),
+                },
+                Vec::new(),
+            ))
         })? {
             Response::ReadParameter(outcome) => outcome,
             _ => Err(wrong_reply()),
@@ -80,11 +87,17 @@ impl EngineClient {
         request.check()?;
         let inputs = inputs?;
         match self.input_operation(request, || {
-            let wire = inputs
-                .iter()
-                .map(PreparedInput::encode)
-                .collect::<Result<_, _>>()?;
-            Ok(WireOperation::DescribeInputs(WireInputs(wire)))
+            let mut wire = Vec::with_capacity(inputs.len());
+            let mut pins = Vec::new();
+            for input in inputs {
+                let (binding, pin) = input.encode()?;
+                wire.push(binding);
+                pins.extend(pin);
+            }
+            Ok(Demand::operation(
+                WireOperation::DescribeInputs(WireInputs(wire)),
+                pins,
+            ))
         })? {
             Response::DescribeInputs(outcome) => outcome,
             _ => Err(wrong_reply()),
@@ -94,12 +107,10 @@ impl EngineClient {
     fn input_operation(
         &self,
         request: &RequestContext,
-        operation: impl FnOnce() -> Result<WireOperation, ModelError>,
+        demand: impl FnOnce() -> Result<Demand, ModelError>,
     ) -> Result<Response, QueryError<InputError>> {
         call(self, request, || {
-            Ok(Demand::Operation(Box::new(
-                operation().map_err(WorkerFailure::Model)?,
-            )))
+            demand().map_err(WorkerFailure::Model).map_err(Into::into)
         })
         .map_err(QueryError::Engine)
     }
@@ -121,18 +132,17 @@ struct PreparedInput<'a> {
     binding: PreparedBinding<'a>,
 }
 
-// The neutral handle clones keep their leases alive through the blocking call.
 enum PreparedBinding<'a> {
     Table {
         node: &'a str,
         frame: WireHandle,
-        _pin: Frame,
+        pin: Frame,
     },
     Value(&'a Scalar),
     List {
         origin: WireListOrigin,
         column: WireHandle,
-        _pin: ConnectedColumn,
+        pin: ConnectedColumn,
     },
 }
 
@@ -147,7 +157,7 @@ fn prepare_inputs<'a>(
                 (Origin::Node(node), InputBinding::Table(frame)) => PreparedBinding::Table {
                     node,
                     frame: frames.wire_handle(frame).map_err(input_handle_error)?,
-                    _pin: frame.clone(),
+                    pin: frame.clone(),
                 },
                 (Origin::Parameter, InputBinding::Value(value)) => PreparedBinding::Value(value),
                 (Origin::Column { node, column }, InputBinding::List(values)) => {
@@ -157,13 +167,13 @@ fn prepare_inputs<'a>(
                             column: column.clone(),
                         },
                         column: frames.column_handle(values).map_err(input_handle_error)?,
-                        _pin: values.clone(),
+                        pin: values.clone(),
                     }
                 }
                 (Origin::Parameter, InputBinding::List(values)) => PreparedBinding::List {
                     origin: WireListOrigin::Parameter,
                     column: frames.column_handle(values).map_err(input_handle_error)?,
-                    _pin: values.clone(),
+                    pin: values.clone(),
                 },
                 _ => {
                     return Err(QueryError::Engine(
@@ -177,23 +187,36 @@ fn prepare_inputs<'a>(
 }
 
 impl PreparedInput<'_> {
-    fn encode(&self) -> Result<WireInput, ModelError> {
+    fn encode(self) -> Result<(WireInput, Option<InputPin>), ModelError> {
         let name = self.name.to_owned();
-        Ok(match &self.binding {
-            PreparedBinding::Table { node, frame, .. } => WireInput::Table {
-                name,
-                node: (*node).to_owned(),
-                frame: *frame,
-            },
-            PreparedBinding::Value(value) => WireInput::Value {
-                name,
-                value: WireScalar::from_model(value)?,
-            },
-            PreparedBinding::List { origin, column, .. } => WireInput::List {
-                name,
-                origin: origin.clone(),
-                column: *column,
-            },
+        Ok(match self.binding {
+            PreparedBinding::Table { node, frame, pin } => (
+                WireInput::Table {
+                    name,
+                    node: node.to_owned(),
+                    frame,
+                },
+                Some(InputPin::Frame { _lease: pin }),
+            ),
+            PreparedBinding::Value(value) => (
+                WireInput::Value {
+                    name,
+                    value: WireScalar::from_model(value)?,
+                },
+                None,
+            ),
+            PreparedBinding::List {
+                origin,
+                column,
+                pin,
+            } => (
+                WireInput::List {
+                    name,
+                    origin,
+                    column,
+                },
+                Some(InputPin::ConnectedColumn { _lease: pin }),
+            ),
         })
     }
 }

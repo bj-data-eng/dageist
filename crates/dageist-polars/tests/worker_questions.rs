@@ -1637,3 +1637,108 @@ fn check_interruption(questions: &dyn PolarsQuestions) {
         Err(QueryError::Engine(error)) if error.is_cancelled() && !error.is_deadline_exceeded()
     ));
 }
+
+#[test]
+fn native_worker_collects_while_public_sample_generation_is_held() {
+    use std::sync::mpsc::{self, TryRecvError};
+    use std::thread;
+
+    let root = SpillRoot::new("sample-rows-overlap");
+    let spill = SpillRoot(root.0.join("worker-spill"));
+    let destination = root.0.join("generated");
+    let partial = root.0.join("generated.partial");
+    let source =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/timing/documents.parquet");
+    let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    assert!(!spill.0.try_exists().expect("inspect the worker spill path"));
+
+    thread::scope(|scope| {
+        let lock = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(root.0.join("generated.lock"))
+            .expect("create the sample generator's lock file");
+        lock.try_lock().expect("hold the destination lock");
+
+        let (generation, generated) = mpsc::sync_channel(1);
+        let worker = &worker;
+        let destination = &destination;
+        scope.spawn(move || {
+            let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(30)));
+            let result = worker.generate_sample(
+                &request,
+                destination,
+                SampleSpec {
+                    keys: 2,
+                    filler_columns: 0,
+                },
+            );
+            let _ = generation.send(result);
+        });
+        let assert_sample_pending = || {
+            let observed = generated.try_recv();
+            assert!(
+                matches!(observed, Err(TryRecvError::Empty)),
+                "sample generation returned while its destination was locked: {observed:?}"
+            );
+        };
+
+        // Only the sample call can send the supervisor into worker startup here.
+        let startup = Instant::now() + Duration::from_secs(6);
+        while !spill.0.try_exists().expect("inspect the worker spill path") {
+            assert_sample_pending();
+            assert!(Instant::now() < startup, "sample did not start the worker");
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert_sample_pending();
+
+        let collect = RequestContext::new(Some(Instant::now() + Duration::from_secs(8)));
+        let frame = worker
+            .scan(&collect, &source, FileFormat::Parquet)
+            .expect("a later native scan while generation stays held");
+        let ready = worker
+            .readiness(&collect)
+            .expect("a verified worker while generation stays held");
+        let rows = worker
+            .working_rows(&collect, &frame, 2, &|| false)
+            .expect("a later native collection while generation stays held")
+            .expect("a completed native Parquet window");
+        assert!(
+            rows.estimated_bytes() > 0,
+            "the collected window has buffers"
+        );
+        let preview = worker
+            .render_preview(&collect, &rows)
+            .expect("render the collected window on its owning worker");
+        assert_eq!(preview.rows().len(), 2);
+        assert_eq!(
+            worker
+                .readiness(&collect)
+                .expect("the collecting worker")
+                .epoch,
+            ready.epoch
+        );
+        assert_sample_pending();
+        assert!(!destination.try_exists().expect("inspect the sample output"));
+        assert!(!partial.try_exists().expect("inspect the sample stage"));
+
+        drop(lock);
+        let paths = generated
+            .recv_timeout(Duration::from_secs(10))
+            .expect("sample generation finishes after lock release")
+            .expect("the native sample was published");
+        assert_eq!(paths, [destination.join("documents-0000.parquet")]);
+        assert!(documents_generated(destination));
+        assert!(!partial.try_exists().expect("inspect the sample stage"));
+        let check = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+        assert_eq!(
+            worker
+                .readiness(&check)
+                .expect("the generating worker")
+                .epoch,
+            ready.epoch
+        );
+    });
+    worker.shutdown().expect("reap the native worker");
+}

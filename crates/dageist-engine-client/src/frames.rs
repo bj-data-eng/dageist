@@ -16,7 +16,7 @@ use tokio::sync::Notify;
 
 use crate::EngineClient;
 use crate::failure::{Failure, WorkerFailure};
-use crate::request::{Demand, Response, call, call_with_stop};
+use crate::request::{Demand, InputPin, Response, call, call_with_stop};
 
 const RELEASE_BATCH: usize = 256;
 
@@ -373,7 +373,7 @@ impl EngineClient {
         path: &Path,
         format: FileFormat,
     ) -> OperationResult<Frame> {
-        match self.frame_operation(request, || {
+        match self.frame_operation(request, None, || {
             Ok(WireOperation::Scan {
                 path: NativePath::from_path(path)?,
                 format: format.into(),
@@ -392,8 +392,13 @@ impl EngineClient {
     /// Remote resolution preserves the worker's ordinary rejections and engine failures.
     pub fn schema(&self, request: &RequestContext, frame: &Frame) -> OperationResult<Schema> {
         request.check().map_err(QueryError::Engine)?;
-        let frame = self.frames.wire_handle(frame)?;
-        match self.frame_operation(request, || Ok(WireOperation::Schema { frame }))? {
+        let handle = self.frames.wire_handle(frame)?;
+        let pin = InputPin::Frame {
+            _lease: frame.clone(),
+        };
+        match self.frame_operation(request, Some(pin), || {
+            Ok(WireOperation::Schema { frame: handle })
+        })? {
             Response::Schema(outcome) => outcome,
             _ => Err(wrong_reply()),
         }
@@ -411,8 +416,13 @@ impl EngineClient {
         frame: &Frame,
     ) -> OperationResult<Vec<ColumnDescription>> {
         request.check().map_err(QueryError::Engine)?;
-        let frame = self.frames.wire_handle(frame)?;
-        match self.frame_operation(request, || Ok(WireOperation::Columns { frame }))? {
+        let handle = self.frames.wire_handle(frame)?;
+        let pin = InputPin::Frame {
+            _lease: frame.clone(),
+        };
+        match self.frame_operation(request, Some(pin), || {
+            Ok(WireOperation::Columns { frame: handle })
+        })? {
             Response::Columns(outcome) => outcome,
             _ => Err(wrong_reply()),
         }
@@ -435,14 +445,19 @@ impl EngineClient {
         stop: &dyn Fn() -> bool,
     ) -> OperationResult<Option<WorkingRows>> {
         request.check().map_err(QueryError::Engine)?;
-        let frame = self.frames.wire_handle(frame)?;
+        let handle = self.frames.wire_handle(frame)?;
         let response = call_with_stop(self, request, stop, || {
             let rows = u64::try_from(rows)
                 .map_err(|_| EngineError::request("working rows", "row limit exceeds wire size"))?;
-            Ok(Demand::Operation(Box::new(WireOperation::WorkingRows {
-                frame,
-                rows,
-            })))
+            Ok(Demand::operation(
+                WireOperation::WorkingRows {
+                    frame: handle,
+                    rows,
+                },
+                vec![InputPin::Frame {
+                    _lease: frame.clone(),
+                }],
+            ))
         })
         .map_err(QueryError::Engine)?;
         match response {
@@ -463,8 +478,13 @@ impl EngineClient {
         rows: &WorkingRows,
     ) -> OperationResult<Preview> {
         request.check().map_err(QueryError::Engine)?;
-        let rows = self.frames.rows_handle(rows)?;
-        match self.frame_operation(request, || Ok(WireOperation::RenderPreview { rows }))? {
+        let handle = self.frames.rows_handle(rows)?;
+        let pin = InputPin::WorkingRows {
+            _lease: rows.clone(),
+        };
+        match self.frame_operation(request, Some(pin), || {
+            Ok(WireOperation::RenderPreview { rows: handle })
+        })? {
             Response::Preview(outcome) => outcome,
             _ => Err(wrong_reply()),
         }
@@ -473,12 +493,14 @@ impl EngineClient {
     fn frame_operation(
         &self,
         request: &RequestContext,
+        pin: Option<InputPin>,
         operation: impl FnOnce() -> Result<WireOperation, ModelError>,
     ) -> OperationResult<Response> {
         call(self, request, || {
-            Ok(Demand::Operation(Box::new(
+            Ok(Demand::operation(
                 operation().map_err(WorkerFailure::Model)?,
-            )))
+                pin.into_iter().collect(),
+            ))
         })
         .map_err(QueryError::Engine)
     }

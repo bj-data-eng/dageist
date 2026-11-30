@@ -68,7 +68,26 @@ fn main() {
             worker(scenario.to_str().expect("ASCII scenario"), &root);
         }
         Some(flag) if flag == ENV_TEST => environment_controls(),
+        Some(flag) if flag == "--parallel-retirement" => {
+            later_active_deadline_retires_earlier_request();
+            native_retirement_stays_with_its_exact_claim();
+        }
+        Some(flag) if flag == "--nine-after-settle" => {
+            eight_public_openings_hold_the_ninth_until_settle()
+        }
+        Some(flag) if flag == "--release-during-overlap" => frame_release_during_overlap(),
+        Some(flag) if flag == "--mixed-arrow-direct-grant" => {
+            mixed_arrow_waits_for_a_later_public_frame_grant()
+        }
+        Some(flag) if flag == "--reply-correlation" => corrupt_output_retires_generation(),
         Some(flag) if flag == "--queued-working-stop" => working_rows_stop_while_queued(),
+        Some(flag) if flag == "--unsent-held-opening" => unsent_deadline_leaves_worker_healthy(),
+        Some(flag) if flag == "--early-wrong-answer" => {
+            blocked_request_validates_exact_early_answer()
+        }
+        Some(flag) if flag == "--early-duplicate-column-grant" => {
+            blocked_request_checks_handle_grant_order_before_write_receipt()
+        }
         None => {
             healthy_requests();
             inherited_environment_controls();
@@ -87,7 +106,10 @@ fn main() {
             streamed_reply_faults();
             interrupted_streamed_reply();
             blocked_request_checks_early_response_scope();
+            blocked_request_validates_exact_early_answer();
+            blocked_request_checks_handle_grant_order_before_write_receipt();
             frame_operations_and_last_clone_release();
+            frame_release_during_overlap();
             frame_capability_is_required();
             foreign_frame_never_starts_worker();
             invalid_frame_replies_retire_generation();
@@ -95,6 +117,9 @@ fn main() {
             working_rows_stop_before_write();
             working_rows_stop_while_queued();
             working_rows_stop_across_checkpoint();
+            eight_public_openings_hold_the_ninth_until_settle();
+            later_active_deadline_retires_earlier_request();
+            native_retirement_stays_with_its_exact_claim();
             ordinary_working_rows_settle_before_followup();
             retiring_working_rows_keep_their_terminal_cause();
             hard_stop_on_sent_working_rows_omits_settlement();
@@ -108,6 +133,7 @@ fn main() {
             stale_tables_never_restart_worker();
             malformed_table_grants_retire_generation();
             block_reads_preserve_roles_and_chunk_bytes();
+            mixed_arrow_waits_for_a_later_public_frame_grant();
             partial_blocks_observe_context_stop();
             malformed_block_streams_retire_generation();
             unsolicited_block_does_not_claim_a_reply();
@@ -328,6 +354,7 @@ fn corrupt_output_retires_generation() {
         "wrong-epoch",
         "wrong-id",
         "wrong-role",
+        "duplicate-reply",
         "malformed",
         "stray-bytes",
         "truncated",
@@ -335,15 +362,30 @@ fn corrupt_output_retires_generation() {
         let fixture = Fixture::new();
         let client = fixture.client(scenario, TimeZonePolicy::Validate);
         let initial = ready(&client);
+        if scenario == "duplicate-reply" {
+            assert_eq!(
+                read_date(&client, "completed earlier"),
+                "1:completed earlier"
+            );
+        }
         let error = question_failure(client.read_date(&context(CALL_BUDGET), "break pipe"));
         let failure = worker_failure(&error);
+        let request_id = match scenario {
+            "wrong-epoch" | "wrong-id" | "duplicate-reply" | "malformed" => None,
+            _ => RequestId::new(1),
+        };
         assert_eq!(
             failure.correlation(),
-            Some((initial.epoch, RequestId::new(1)))
+            Some((initial.epoch, request_id)),
+            "{scenario}"
         );
         assert!(
             match (scenario, failure.underlying()) {
-                ("wrong-epoch" | "wrong-id" | "wrong-role", WorkerFailure::Unexpected(_))
+                (
+                    "wrong-epoch" | "wrong-id" | "duplicate-reply",
+                    WorkerFailure::Unexpected("reply for the active worker request"),
+                )
+                | ("wrong-role", WorkerFailure::Unexpected(_))
                 | ("malformed", WorkerFailure::Control(_))
                 | ("stray-bytes", WorkerFailure::Frame(_)) => true,
                 ("truncated", WorkerFailure::Io(_, error)) => {
@@ -474,12 +516,16 @@ fn unsent_deadline_leaves_worker_healthy() {
     let client = fixture.client("held-request", TimeZonePolicy::Validate);
     let initial = ready(&client);
     thread::scope(|scope| {
-        let active = scope.spawn(|| read_date(&client, "held"));
-        fixture.wait_for_request(initial.epoch);
+        let active = scope.spawn(|| read_date(&client, &large_text()));
+        wait_for_path(&epoch_marker(&fixture.0, "held-opening", initial.epoch));
         let error =
             question_failure(client.read_date(&context(Duration::from_millis(150)), "unsent"));
         assert!(error.is_deadline_exceeded());
-        fs::write(epoch_marker(&fixture.0, "release", initial.epoch), []).unwrap();
+        fs::write(
+            epoch_marker(&fixture.0, "resume-opening", initial.epoch),
+            [],
+        )
+        .unwrap();
         assert_eq!(active.join().unwrap(), "1:held");
     });
     assert_eq!(read_date(&client, "after expiry"), "2:after expiry");
@@ -571,9 +617,15 @@ fn streamed_reply_faults() {
         let request = context(CALL_BUDGET);
         let error = question_failure(client.read_date(&request, "request a streamed fault"));
         let failure = worker_failure(&error);
+        let request_id = if scenario == "stream-scope" {
+            None
+        } else {
+            RequestId::new(1)
+        };
         assert_eq!(
             failure.correlation(),
-            Some((initial.epoch, RequestId::new(1)))
+            Some((initial.epoch, request_id)),
+            "{scenario}"
         );
         assert!(
             matches!(
@@ -659,10 +711,105 @@ fn blocked_request_checks_early_response_scope() {
     }
 }
 
+fn blocked_request_validates_exact_early_answer() {
+    let fixture = Fixture::new();
+    let client = fixture.client("stream-early-wrong-answer", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    let request = context(CALL_BUDGET);
+    let error = question_failure(client.read_date(&request, &large_text()));
+
+    assert!(
+        !error.is_deadline_exceeded(),
+        "a malformed reply must fail while the request writer is blocked"
+    );
+    let failure = worker_failure(&error);
+    assert_eq!(
+        failure.correlation(),
+        Some((initial.epoch, RequestId::new(1)))
+    );
+    assert!(matches!(
+        failure.underlying(),
+        WorkerFailure::Model(ModelError::Shape {
+            model: "question answer",
+            expected: "the requested question",
+        })
+    ));
+    assert!(Instant::now() < request.deadline().unwrap());
+    assert!(epoch_marker(&fixture.0, "response-before-drain", initial.epoch).exists());
+    assert!(!epoch_marker(&fixture.0, "received-transfer", initial.epoch).exists());
+    check_replacement(&fixture, &client, initial.epoch);
+}
+
+fn blocked_request_checks_handle_grant_order_before_write_receipt() {
+    let fixture = Fixture::new();
+    let client = fixture.client(
+        "frame-early-duplicate-column-grant",
+        TimeZonePolicy::Validate,
+    );
+    let initial = ready(&client);
+    let frame = scan_fixture(&client);
+    let column = large_text();
+    let request = context(Duration::from_secs(5));
+
+    let error = question_failure(client.read_column(&request, &frame, &column));
+    let expired = error.is_deadline_exceeded();
+    if expired {
+        assert!(
+            epoch_marker(&fixture.0, "duplicate-column-grant-flushed", initial.epoch).exists(),
+            "the worker must flush its reply while the request body is held"
+        );
+    }
+    assert!(
+        !expired,
+        "the duplicate grant must be rejected while the request writer is blocked"
+    );
+    let failure = worker_failure(&error);
+    assert_eq!(
+        failure.correlation(),
+        Some((initial.epoch, RequestId::new(2)))
+    );
+    assert!(matches!(
+        failure.underlying(),
+        WorkerFailure::Unexpected("new connected column handle token")
+    ));
+    wait_for_worker_exit(&fixture, initial.epoch);
+}
+
 fn large_text() -> String {
     let mut text = "x".repeat(FrameKind::Control.payload_limit());
     text.push_str(" end of controlled streamed text");
     text
+}
+
+fn frame_release_during_overlap() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-overlap-release", TimeZonePolicy::Validate);
+    let epoch = ready(&client).epoch;
+    let marker = |name| epoch_marker(&fixture.0, name, epoch);
+    let frame = scan_fixture(&client);
+
+    thread::scope(|scope| {
+        let anchor = scope.spawn(|| read_date(&client, "held release anchor"));
+        wait_for_path(&marker("release-anchor-open"));
+        let progress = scope.spawn(|| read_date(&client, "release progress"));
+        wait_for_path(&marker("release-progress-open"));
+        assert!(!anchor.is_finished());
+        assert!(!progress.is_finished());
+
+        drop(frame);
+        wait_for_path(&marker("overlap-release-observed"));
+        assert_eq!(progress.join().unwrap(), "3:release progress");
+        assert_eq!(read_date(&client, "later overlap"), "4:later overlap");
+        assert!(!anchor.is_finished());
+        fs::write(marker("release-answer-anchor"), []).unwrap();
+        assert_eq!(anchor.join().unwrap(), "2:held release anchor");
+    });
+
+    assert_eq!(ready(&client).epoch, epoch);
+    client.shutdown().unwrap();
+    let launches = fixture.launches();
+    assert_eq!(launches.len(), 1);
+    assert_exited(&fixture, &launches[0]);
 }
 
 fn frame_operations_and_last_clone_release() {
@@ -809,10 +956,7 @@ fn stale_frame_use_and_drop_never_restart_worker() {
     let bad_reply = question_failure(client.schema(&context(CALL_BUDGET), &frame));
     let failed = worker_failure(&bad_reply);
     assert!(matches!(failed.underlying(), WorkerFailure::Unexpected(_)));
-    assert_eq!(
-        failed.correlation(),
-        Some((initial.epoch, RequestId::new(2)))
-    );
+    assert_eq!(failed.correlation(), Some((initial.epoch, None)));
     wait_for_worker_exit(&fixture, initial.epoch);
 
     let stale_schema = question_failure(client.schema(&context(CALL_BUDGET), &frame));
@@ -888,8 +1032,8 @@ fn working_rows_stop_while_queued() {
     let initial = ready(&client);
     let frame = scan_fixture(&client);
     thread::scope(|scope| {
-        let active = scope.spawn(|| client.schema(&context(CALL_BUDGET), &frame));
-        wait_for_path(&epoch_marker(&fixture.0, "held-schema", initial.epoch));
+        let active = scope.spawn(|| read_date(&client, &large_text()));
+        wait_for_path(&epoch_marker(&fixture.0, "held-opening", initial.epoch));
         let calls = Cell::new(0);
         let stop = || {
             let poll = calls.get() + 1;
@@ -899,10 +1043,14 @@ fn working_rows_stop_while_queued() {
             poll >= 3
         };
         let result = client.working_rows(&context(CALL_BUDGET), &frame, 3, &stop);
-        fs::write(epoch_marker(&fixture.0, "finish-schema", initial.epoch), []).unwrap();
+        fs::write(
+            epoch_marker(&fixture.0, "resume-opening", initial.epoch),
+            [],
+        )
+        .unwrap();
         assert!(result.unwrap().is_none());
         assert_eq!(calls.get(), 3);
-        assert_eq!(active.join().unwrap().unwrap().fields().len(), 2);
+        assert_eq!(active.join().unwrap(), "2:held");
     });
     assert_eq!(
         client.columns(&context(CALL_BUDGET), &frame).unwrap().len(),
@@ -916,7 +1064,7 @@ fn working_rows_stop_while_queued() {
     assert_eq!(fixture.launches().len(), 1);
     assert_eq!(
         fs::read_to_string(fixture.0.join("queued-stop-requests")).unwrap(),
-        "1 scan\n2 schema\n3 columns\n"
+        "1 scan\n2 held transfer\n3 columns\n"
     );
     assert_eq!(
         fs::read_to_string(fixture.0.join("frame-releases")).unwrap(),
@@ -1262,10 +1410,7 @@ fn stale_connected_inputs_never_restart_worker() {
     let error = question_failure(client.schema(&context(CALL_BUDGET), &frame));
     let fault = worker_failure(&error);
     assert!(matches!(fault.underlying(), WorkerFailure::Unexpected(_)));
-    assert_eq!(
-        fault.correlation(),
-        Some((initial.epoch, RequestId::new(3)))
-    );
+    assert_eq!(fault.correlation(), Some((initial.epoch, None)));
     wait_for_worker_exit(&fixture, initial.epoch);
 
     for error in [
@@ -1459,10 +1604,7 @@ fn stale_tables_never_restart_worker() {
         question_failure(client.table_metadata(&context(CALL_BUDGET), TableRef::Window(&window)));
     let failure = worker_failure(&error);
     assert!(matches!(failure.underlying(), WorkerFailure::Unexpected(_)));
-    assert_eq!(
-        failure.correlation(),
-        Some((initial.epoch, RequestId::new(3)))
-    );
+    assert_eq!(failure.correlation(), Some((initial.epoch, None)));
     wait_for_worker_exit(&fixture, initial.epoch);
     for table in [TableRef::Window(&window), TableRef::Stored(&stored)] {
         let error = question_failure(client.table_metadata(&context(CALL_BUDGET), table));
@@ -1593,6 +1735,64 @@ fn block_reads_preserve_roles_and_chunk_bytes() {
     );
 }
 
+const MIXED_BLOCK_SCENARIO: &str = "frame-table-block-mixed-direct";
+const MIXED_BLOCK_PREFIX: &str = "mixed-block-first-chunk";
+const MIXED_FRAME_RETURNED: &str = "mixed-frame-returned-with-block-pending";
+
+fn mixed_arrow_waits_for_a_later_public_frame_grant() {
+    struct CancelBlockOnExit<'a>(&'a RequestContext);
+
+    impl Drop for CancelBlockOnExit<'_> {
+        fn drop(&mut self) {
+            self.0.cancel();
+        }
+    }
+
+    let fixture = Fixture::new();
+    let client = fixture.client(MIXED_BLOCK_SCENARIO, TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    let window = load_fixture_window(&client);
+    let request = context(MARKER_BUDGET + CALL_BUDGET);
+    let (frame, block) = thread::scope(|scope| {
+        let _cancel_on_exit = CancelBlockOnExit(&request);
+        let block = scope.spawn(|| {
+            client.block(
+                &request,
+                TableRef::Window(&window),
+                7,
+                3,
+                &block_projection(),
+            )
+        });
+        wait_for_path(&epoch_marker(&fixture.0, MIXED_BLOCK_PREFIX, initial.epoch));
+
+        let frame = scan_fixture(&client);
+        assert!(
+            !block.is_finished(),
+            "the direct Frame grant must return while the Arrow body is incomplete"
+        );
+        fs::write(
+            epoch_marker(&fixture.0, MIXED_FRAME_RETURNED, initial.epoch),
+            [],
+        )
+        .unwrap();
+        (frame, block.join().unwrap().unwrap())
+    });
+
+    assert_eq!((block.rows(), block.columns()), (2, 2));
+    assert_block_bytes(block.ipc(), 0xc3);
+    assert_eq!(ready(&client).epoch, initial.epoch);
+    drop(frame);
+    wait_for_path(&epoch_marker(&fixture.0, "released-2", initial.epoch));
+    drop(window);
+    wait_for_path(&epoch_marker(&fixture.0, "released-1", initial.epoch));
+    client.shutdown().unwrap();
+    let launches = fixture.launches();
+    assert_eq!(launches.len(), 1);
+    assert_eq!(launches[0].epoch, initial.epoch);
+    assert_exited(&fixture, &launches[0]);
+}
+
 fn assert_block_bytes(bytes: &[u8], first_byte: u8) {
     assert_eq!(bytes.len(), 1_125_000);
     let (first, second) = bytes.split_at(900_000);
@@ -1675,9 +1875,15 @@ fn malformed_block_streams_retire_generation() {
             ))
         };
         let failure = worker_failure(&error);
+        let request_id = if scenario == "frame-table-block-wrong-request" {
+            None
+        } else {
+            RequestId::new(2)
+        };
         assert_eq!(
             failure.correlation(),
-            Some((initial.epoch, RequestId::new(2)))
+            Some((initial.epoch, request_id)),
+            "{scenario}"
         );
         assert!(
             matches!(
@@ -1782,6 +1988,171 @@ fn open_fixture_stored(client: &EngineClient) -> ParquetTable {
     client
         .open_parquet(&context(CALL_BUDGET), Path::new(STORED_DIRECTORY))
         .unwrap()
+}
+
+fn eight_public_openings_hold_the_ninth_until_settle() {
+    struct ShutdownOnExit<'a>(&'a EngineClient);
+
+    impl Drop for ShutdownOnExit<'_> {
+        fn drop(&mut self) {
+            let _ = self.0.shutdown();
+        }
+    }
+
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-nine-after-settle", TimeZonePolicy::Validate);
+    let epoch = ready(&client).epoch;
+    let frame = scan_fixture(&client);
+    let marker = |name| epoch_marker(&fixture.0, name, epoch);
+    let budget = MARKER_BUDGET * 2;
+    let cancelled = context(budget);
+
+    thread::scope(|scope| {
+        let client = &client;
+        let frame = &frame;
+        let _shutdown = ShutdownOnExit(client);
+        let first = scope.spawn(move || client.working_rows(&context(budget), frame, 1, &|| false));
+        wait_for_path(&marker("credit-first-open"));
+
+        let held: Vec<_> = (0..7)
+            .map(|index| {
+                scope.spawn(move || {
+                    let text = format!("credit-held-{index}");
+                    let answer = client
+                        .read_date(&context(budget), &text)
+                        .expect("held date reply");
+                    assert_eq!(answer, text);
+                })
+            })
+            .collect();
+        wait_for_path(&marker("credit-eight-open"));
+
+        let (entered, queued) = std::sync::mpsc::sync_channel(1);
+        let cancelled_context = &cancelled;
+        let cancelled_call = scope.spawn(move || {
+            client.working_rows(cancelled_context, frame, 8, &|| {
+                let _ = entered.try_send(());
+                false
+            })
+        });
+        queued
+            .recv_timeout(MARKER_BUDGET)
+            .expect("queued caller reached admission");
+        cancelled.cancel();
+        assert!(question_failure(cancelled_call.join().unwrap()).is_cancelled());
+        assert!(!first.is_finished() && held.iter().all(|call| !call.is_finished()));
+
+        let (entered, ninth_entered) = std::sync::mpsc::sync_channel(1);
+        let ninth = scope.spawn(move || {
+            client.working_rows(&context(budget), frame, 9, &|| {
+                let _ = entered.try_send(());
+                false
+            })
+        });
+        ninth_entered
+            .recv_timeout(MARKER_BUDGET)
+            .expect("ninth public caller reached admission");
+        assert!(!first.is_finished());
+        assert!(!ninth.is_finished());
+        assert!(held.iter().all(|call| !call.is_finished()));
+
+        fs::write(marker("credit-answer-first"), []).unwrap();
+        wait_for_path(&marker("credit-ninth-open"));
+        assert!(first.join().unwrap().unwrap().is_none());
+        assert!(ninth.join().unwrap().unwrap().is_none());
+        assert!(
+            held.iter().all(|call| !call.is_finished()),
+            "seven held calls must still be unanswered after the ninth settles"
+        );
+
+        fs::write(marker("credit-answer-rest"), []).unwrap();
+        for call in held {
+            call.join().unwrap();
+        }
+        assert_eq!(ready(client).epoch, epoch);
+        client.shutdown().unwrap();
+    });
+
+    assert_eq!(fixture.launches().len(), 1);
+    wait_for_worker_exit(&fixture, epoch);
+}
+
+fn later_active_deadline_retires_earlier_request() {
+    let fixture = Fixture::new();
+    let client = fixture.client("parallel-earliest-deadline", TimeZonePolicy::Validate);
+    let epoch = ready(&client).epoch;
+    let long = context(CALL_BUDGET);
+    thread::scope(|scope| {
+        let earlier = scope.spawn(|| client.read_date(&long, "earlier held request"));
+        wait_for_path(&epoch_marker(&fixture.0, "parallel-earlier-open", epoch));
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let client = &client;
+        let later = scope.spawn(move || {
+            client.read_date(
+                &RequestContext::new(Some(deadline)),
+                "later deadline request",
+            )
+        });
+        wait_for_path(&epoch_marker(&fixture.0, "parallel-later-open", epoch));
+        assert!(Instant::now() < deadline && !earlier.is_finished());
+        assert!(question_failure(later.join().unwrap()).is_deadline_exceeded());
+        assert_parallel_retirement(question_failure(earlier.join().unwrap()), epoch, 2);
+        assert!(
+            Instant::now() < long.deadline().unwrap(),
+            "the earlier deadline is still live"
+        );
+    });
+    check_replacement(&fixture, &client, epoch);
+}
+
+fn native_retirement_stays_with_its_exact_claim() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-parallel-native-retirement", TimeZonePolicy::Validate);
+    let epoch = ready(&client).epoch;
+    let frame = scan_fixture(&client);
+    let earlier_request = context(CALL_BUDGET);
+    let later_request = context(CALL_BUDGET);
+    thread::scope(|scope| {
+        let earlier = scope.spawn(|| client.read_date(&earlier_request, "earlier held request"));
+        wait_for_path(&epoch_marker(&fixture.0, "parallel-earlier-open", epoch));
+        let later = scope.spawn(|| client.working_rows(&later_request, &frame, 3, &|| false));
+        wait_for_path(&epoch_marker(&fixture.0, "parallel-later-open", epoch));
+        assert!(!earlier.is_finished() && !later.is_finished());
+        fs::write(
+            epoch_marker(&fixture.0, "parallel-publish-retirement", epoch),
+            [],
+        )
+        .unwrap();
+        let error = question_failure(later.join().unwrap());
+        assert!(error.is_cancelled());
+        assert_eq!(
+            error.to_string(),
+            EngineError::cancelled("fixture exact WorkingRows").to_string()
+        );
+        assert!(!later_request.is_cancelled());
+        assert!(Instant::now() < later_request.deadline().unwrap());
+        assert_parallel_retirement(question_failure(earlier.join().unwrap()), epoch, 3);
+        assert!(Instant::now() < earlier_request.deadline().unwrap());
+    });
+    wait_for_worker_exit(&fixture, epoch);
+    assert_eq!(working_rows_trace(&fixture.0), "3 retiring reply\n");
+    let stale = question_failure(client.working_rows(&context(CALL_BUDGET), &frame, 1, &|| false));
+    assert!(stale.is_invalid_request());
+    assert_eq!(fixture.launches().len(), 1);
+    drop(frame);
+    check_replacement(&fixture, &client, epoch);
+}
+
+fn assert_parallel_retirement(error: EngineError, epoch: Epoch, initiating_request: u64) {
+    let failure = worker_failure(&error);
+    assert!(matches!(
+        failure.underlying(),
+        WorkerFailure::GenerationRetired
+    ));
+    assert_eq!(
+        failure.correlation(),
+        Some((epoch, RequestId::new(initiating_request)))
+    );
 }
 
 fn scan_fixture(client: &EngineClient) -> Frame {
@@ -1963,7 +2334,41 @@ fn worker(scenario: &str, root: &Path) {
         ControlBody::Welcome(welcome),
     );
 
-    if frame_fixture {
+    if matches!(scenario, "held-request" | "frame-stop-queued") {
+        serve_held_opening_fixture(
+            &mut input,
+            &mut output,
+            root,
+            epoch,
+            scenario == "frame-stop-queued",
+        );
+        return;
+    }
+    if scenario == "frame-overlap-release" {
+        serve_overlap_release_fixture(&mut input, &mut output, root, epoch);
+        return;
+    }
+    if scenario == "frame-nine-after-settle" {
+        serve_settled_credit_fixture(&mut input, &mut output, root, epoch);
+        return;
+    }
+
+    if first
+        && matches!(
+            scenario,
+            "parallel-earliest-deadline" | "frame-parallel-native-retirement"
+        )
+    {
+        serve_parallel_retirement_fixture(
+            &mut input,
+            &mut output,
+            root,
+            epoch,
+            scenario == "frame-parallel-native-retirement",
+        );
+        return;
+    }
+    if frame_fixture && scenario != "frame-parallel-native-retirement" {
         serve_frame_fixture(&mut input, &mut output, root, epoch, scenario);
         return;
     }
@@ -1997,6 +2402,11 @@ fn worker(scenario: &str, root: &Path) {
                         parent_document: None,
                         operation: WireOperation::AskBatch(vec![]),
                     })),
+                    "stream-early-wrong-answer" => {
+                        Some(ControlBody::Reply(WireReply::AskBatch(vec![
+                            WireQueryAnswer::CheckPattern(WireResult::Value(())),
+                        ])))
+                    }
                     _ => None,
                 };
                 if let Some(response) = early_response {
@@ -2034,6 +2444,18 @@ fn worker(scenario: &str, root: &Path) {
         )]));
         if scenario == "exit-twice" || (first && scenario == "exit-then-stall") {
             process::exit(if first { 41 } else { 42 });
+        }
+        if first && scenario == "duplicate-reply" && id.get() == 2 {
+            assert_eq!(text, "break pipe");
+            send_control(
+                &mut output,
+                epoch,
+                RequestId::new(1),
+                ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+                    WireResult::Value("1:completed earlier".into()),
+                )])),
+            );
+            continue;
         }
         if id.get() == 1 && (first || scenario == "exit-then-stall") {
             fs::write(epoch_marker(root, "request", epoch), []).unwrap();
@@ -2088,9 +2510,7 @@ fn worker(scenario: &str, root: &Path) {
                     }
                     return;
                 }
-                "stall" | "held-request" | "exit-then-stall" => {
-                    wait_for_path(&epoch_marker(root, "release", epoch))
-                }
+                "stall" | "exit-then-stall" => wait_for_path(&epoch_marker(root, "release", epoch)),
                 "stderr" => {
                     let mut stderr = io::stderr().lock();
                     stderr
@@ -2109,6 +2529,312 @@ fn worker(scenario: &str, root: &Path) {
         }
         send_control(&mut output, epoch, Some(id), reply);
     }
+}
+
+fn read_request_opening(input: &mut impl Read, epoch: Epoch, number: u64) -> WireOperation {
+    let control = read_control(input).expect("public request opening");
+    assert_eq!(control.epoch(), epoch);
+    assert_eq!(control.request_id().map(RequestId::get), Some(number));
+    let ControlBody::Request(request) = control.into_body() else {
+        panic!("expected the public request opening {number}");
+    };
+    assert!(request.parent_document.is_none());
+    assert!(request.remaining_ms > 0);
+    request.operation
+}
+
+fn serve_parallel_retirement_fixture(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    root: &Path,
+    epoch: Epoch,
+    native: bool,
+) {
+    let frame = WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::Frame);
+    if native {
+        assert!(matches!(
+            read_request_opening(input, epoch, 1),
+            WireOperation::Scan { .. }
+        ));
+        send_control(
+            output,
+            epoch,
+            RequestId::new(1),
+            ControlBody::Reply(WireReply::Scan(WireResult::Value(frame))),
+        );
+    }
+    let first = if native { 2 } else { 1 };
+    let WireOperation::AskBatch(questions) = read_request_opening(input, epoch, first) else {
+        panic!("the earlier request stays pending");
+    };
+    assert!(
+        matches!(questions.as_slice(), [WireQuery::ReadDate { text }] if text == "earlier held request")
+    );
+    fs::write(epoch_marker(root, "parallel-earlier-open", epoch), []).unwrap();
+    let initiating = RequestId::new(first + 1).unwrap();
+    let later = read_request_opening(input, epoch, initiating.get());
+    if native {
+        assert!(
+            matches!(later, WireOperation::WorkingRows { frame: found, rows: 3 } if found == frame)
+        );
+    } else {
+        assert!(matches!(later, WireOperation::AskBatch(questions)
+            if matches!(questions.as_slice(), [WireQuery::ReadDate { text }] if text == "later deadline request")));
+    }
+    fs::write(epoch_marker(root, "parallel-later-open", epoch), []).unwrap();
+    if native {
+        wait_for_path(&epoch_marker(root, "parallel-publish-retirement", epoch));
+        record_working_rows_event(root, initiating, "retiring reply");
+        send_control(
+            output,
+            epoch,
+            Some(initiating),
+            ControlBody::Reply(WireReply::WorkingRows(WireResult::Engine(
+                WireEngineError::from_model(&EngineError::cancelled("fixture exact WorkingRows")),
+            ))),
+        );
+        observe_retiring_working_rows_input(input, root, initiating);
+    } else {
+        wait_for_path(&epoch_marker(root, "parallel-release", epoch));
+    }
+}
+
+fn serve_held_opening_fixture(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    root: &Path,
+    epoch: Epoch,
+    queued_stop: bool,
+) {
+    let frame = WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::Frame);
+    if queued_stop {
+        assert!(matches!(
+            read_request_opening(input, epoch, 1),
+            WireOperation::Scan { .. }
+        ));
+        send_control(
+            output,
+            epoch,
+            RequestId::new(1),
+            ControlBody::Reply(WireReply::Scan(WireResult::Value(frame))),
+        );
+    }
+    let number = if queued_stop { 2 } else { 1 };
+    let id = RequestId::new(number).unwrap();
+    let control = read_control(input).expect("large opening announcement");
+    assert_eq!((control.epoch(), control.request_id()), (epoch, Some(id)));
+    let ControlBody::Transfer(metadata) = control.into_body() else {
+        panic!("expected an actual large opening");
+    };
+    let (header, first_byte) = observe_started_request_chunk(input, metadata);
+    fs::write(epoch_marker(root, "held-opening", epoch), []).unwrap();
+    wait_for_path(&epoch_marker(root, "resume-opening", epoch));
+
+    let mut payload = vec![0; header.payload_len()];
+    payload[0] = first_byte;
+    input.read_exact(&mut payload[1..]).unwrap();
+    let mut transfer = ControlTransfer::new(epoch, id, metadata, TransferRole::Request).unwrap();
+    assert!(
+        transfer
+            .push(&header.finish(payload).unwrap())
+            .unwrap()
+            .is_none()
+    );
+    let control = read_transfer_tail(input, &mut transfer);
+    let ControlBody::Request(request) = control.into_body() else {
+        panic!("completed large question");
+    };
+    let WireOperation::AskBatch(questions) = request.operation else {
+        panic!("expected only the held question");
+    };
+    assert!(
+        matches!(questions.as_slice(), [WireQuery::ReadDate { text }]
+        if text.len() > FrameKind::Control.payload_limit() && text.ends_with(" end of controlled streamed text"))
+    );
+    send_control(
+        output,
+        epoch,
+        Some(id),
+        ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+            WireResult::Value(format!("{number}:held")),
+        )])),
+    );
+
+    let next = RequestId::new(number + 1).unwrap();
+    let operation = read_request_opening(input, epoch, next.get());
+    if queued_stop {
+        assert!(matches!(operation, WireOperation::Columns { frame: found } if found == frame));
+        send_control(
+            output,
+            epoch,
+            Some(next),
+            ControlBody::Reply(WireReply::Columns(WireResult::Value(fixture_columns()))),
+        );
+        let released = read_control(input).expect("the original frame is released");
+        assert_eq!((released.epoch(), released.request_id()), (epoch, None));
+        assert!(
+            matches!(released.into_body(), ControlBody::Release(handles) if handles == [frame])
+        );
+        fs::write(
+            root.join("queued-stop-requests"),
+            "1 scan\n2 held transfer\n3 columns\n",
+        )
+        .unwrap();
+        fs::write(root.join("frame-releases"), "1\n").unwrap();
+        fs::write(epoch_marker(root, "released-1", epoch), []).unwrap();
+    } else {
+        assert!(matches!(operation, WireOperation::AskBatch(questions)
+            if matches!(questions.as_slice(), [WireQuery::ReadDate { text }] if text == "after expiry")));
+        send_control(
+            output,
+            epoch,
+            Some(next),
+            ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+                WireResult::Value("2:after expiry".to_owned()),
+            )])),
+        );
+    }
+    assert!(
+        read_control(input).is_none(),
+        "no stopped or expired request was written"
+    );
+}
+
+fn serve_overlap_release_fixture(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    root: &Path,
+    epoch: Epoch,
+) {
+    let marker = |name| epoch_marker(root, name, epoch);
+    assert!(matches!(
+        read_request_opening(input, epoch, 1),
+        WireOperation::Scan { .. }
+    ));
+    let frame = WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::Frame);
+    send_control(
+        output,
+        epoch,
+        RequestId::new(1),
+        ControlBody::Reply(WireReply::Scan(WireResult::Value(frame))),
+    );
+
+    let expect_date = |input: &mut _, number, expected: &str| {
+        let WireOperation::AskBatch(questions) = read_request_opening(input, epoch, number) else {
+            panic!("expected a date question at {number}");
+        };
+        assert!(matches!(
+            questions.as_slice(),
+            [WireQuery::ReadDate { text }] if text == expected
+        ));
+    };
+    let send_date = |output: &mut _, number, text: &str| {
+        send_control(
+            output,
+            epoch,
+            RequestId::new(number),
+            ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+                WireResult::Value(format!("{number}:{text}")),
+            )])),
+        );
+    };
+    expect_date(input, 2, "held release anchor");
+    fs::write(marker("release-anchor-open"), []).unwrap();
+    expect_date(input, 3, "release progress");
+    fs::write(marker("release-progress-open"), []).unwrap();
+
+    let release = read_control(input).expect("release while requests remain active");
+    assert_eq!(release.epoch(), epoch);
+    assert_eq!(release.request_id(), None);
+    assert!(matches!(release.into_body(), ControlBody::Release(handles) if handles == [frame]));
+    fs::write(marker("overlap-release-observed"), []).unwrap();
+
+    send_date(output, 3, "release progress");
+    expect_date(input, 4, "later overlap");
+    send_date(output, 4, "later overlap");
+    wait_for_path(&marker("release-answer-anchor"));
+    send_date(output, 2, "held release anchor");
+    assert!(read_control(input).is_none());
+}
+
+fn serve_settled_credit_fixture(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    root: &Path,
+    epoch: Epoch,
+) {
+    let marker = |name| epoch_marker(root, name, epoch);
+    let scan = RequestId::new(1).unwrap();
+    assert!(matches!(
+        read_request_opening(input, epoch, scan.get()),
+        WireOperation::Scan { .. }
+    ));
+    let frame = WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::Frame);
+    send_control(
+        output,
+        epoch,
+        Some(scan),
+        ControlBody::Reply(WireReply::Scan(WireResult::Value(frame))),
+    );
+
+    let first = RequestId::new(2).unwrap();
+    assert!(matches!(
+        read_request_opening(input, epoch, first.get()),
+        WireOperation::WorkingRows { frame: found, rows: 1 } if found == frame
+    ));
+    fs::write(marker("credit-first-open"), []).unwrap();
+    let mut held = BTreeMap::new();
+    for number in 3..=9 {
+        let WireOperation::AskBatch(questions) = read_request_opening(input, epoch, number) else {
+            panic!("expected a held question at {number}");
+        };
+        let [WireQuery::ReadDate { text }] = questions.as_slice() else {
+            panic!("expected exactly one date question at {number}");
+        };
+        assert!(
+            held.insert(text.clone(), RequestId::new(number).unwrap())
+                .is_none()
+        );
+    }
+    for index in 0..7 {
+        assert!(held.contains_key(&format!("credit-held-{index}")));
+    }
+    fs::write(marker("credit-eight-open"), []).unwrap();
+    wait_for_path(&marker("credit-answer-first"));
+
+    let answer_and_settle = |input: &mut _, output: &mut _, id| {
+        send_control(
+            output,
+            epoch,
+            Some(id),
+            ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(None))),
+        );
+        assert!(matches!(
+            read_working_rows_control(input, epoch, id),
+            ControlBody::SettleWorkingRows {}
+        ));
+    };
+    // The next frame must be the first request's settlement. A ninth opening
+    // arriving before this complete frame fails the exact epoch and ID check.
+    answer_and_settle(input, output, first);
+
+    let ninth = RequestId::new(10).unwrap();
+    assert!(matches!(
+        read_request_opening(input, epoch, ninth.get()),
+        WireOperation::WorkingRows { frame: found, rows: 9 } if found == frame
+    ));
+    fs::write(marker("credit-ninth-open"), []).unwrap();
+    answer_and_settle(input, output, ninth);
+    wait_for_path(&marker("credit-answer-rest"));
+
+    for (text, id) in held {
+        let reply = WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(WireResult::Value(text))]);
+        send_control(output, epoch, Some(id), ControlBody::Reply(reply));
+    }
+    assert!(
+        read_control(input).is_none(),
+        "the client should now shut down"
+    );
 }
 
 fn serve_frame_fixture(
@@ -2142,6 +2868,25 @@ fn serve_frame_fixture(
                 drop(records);
                 fs::write(epoch_marker(root, "release-observed", epoch), []).unwrap();
             }
+            ControlBody::Transfer(metadata) if scenario == "frame-early-duplicate-column-grant" => {
+                let id = request_id.expect("correlated column request");
+                assert_eq!(id.get(), 2);
+                assert_eq!(next_token, 2, "the preceding scan must issue token 1");
+                let _ = observe_started_request_chunk(input, metadata);
+                let handle = WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::ConnectedColumn);
+                let reply = WireReply::ReadColumn(WireResult::Value(WireConnectedColumn {
+                    handle,
+                    dtype: WireDtype::from_model(&Dtype::UInt16).unwrap(),
+                }));
+                send_control(output, epoch, Some(id), ControlBody::Reply(reply));
+                fs::write(
+                    epoch_marker(root, "duplicate-column-grant-flushed", epoch),
+                    [],
+                )
+                .unwrap();
+                wait_for_path(&epoch_marker(root, "release", epoch));
+                return;
+            }
             ControlBody::Request(request) => {
                 let id = request_id.expect("correlated frame request");
                 if scenario == "frame-stop-local" {
@@ -2165,24 +2910,6 @@ fn serve_frame_fixture(
                         _ => panic!("unexpected working-rows fixture operation"),
                     };
                     record_working_rows_event(root, id, event);
-                }
-                if scenario == "frame-stop-queued" {
-                    let operation = match &request.operation {
-                        WireOperation::Scan { .. } => "scan",
-                        WireOperation::Schema { .. } => "schema",
-                        WireOperation::Columns { .. } => "columns",
-                        _ => panic!("the queued WorkingRows must send no bytes"),
-                    };
-                    let mut requests = OpenOptions::new()
-                        .append(true)
-                        .create(true)
-                        .open(root.join("queued-stop-requests"))
-                        .unwrap();
-                    writeln!(requests, "{} {operation}", id.get()).unwrap();
-                    if operation == "schema" {
-                        fs::write(epoch_marker(root, "held-schema", epoch), []).unwrap();
-                        wait_for_path(&epoch_marker(root, "finish-schema", epoch));
-                    }
                 }
                 let reply = match request.operation {
                     WireOperation::Scan { path, format } => {
@@ -2430,6 +3157,16 @@ fn serve_frame_fixture(
                     } => {
                         let dimensions =
                             block_fixture_dimensions(table, offset, length, &columns, epoch, &live);
+                        if scenario == MIXED_BLOCK_SCENARIO {
+                            assert_eq!(id.get(), 2);
+                            let token = NonZeroU64::new(next_token).unwrap();
+                            let frame = WireHandle::new(epoch, token, HandleKind::Frame);
+                            assert!(live.insert(token.get(), HandleKind::Frame).is_none());
+                            next_token += 1;
+                            write_mixed_fixture_block(input, output, root, id, frame, dimensions);
+                            next_request += 1;
+                            continue;
+                        }
                         if scenario == "frame-table-block-healthy" {
                             write_fixture_block(output, epoch, id, dimensions);
                             continue;
@@ -2549,6 +3286,52 @@ fn block_fixture_header(length: u64, rows: usize, columns: usize) -> ControlBody
         columns,
         Duration::from_nanos(321),
     ))))
+}
+
+fn write_mixed_fixture_block(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    root: &Path,
+    block: RequestId,
+    frame: WireHandle,
+    (rows, columns, first_byte): (usize, usize, u8),
+) {
+    let epoch = frame.epoch();
+    let stream = block_fixture_stream();
+    send_control(
+        output,
+        epoch,
+        Some(block),
+        block_fixture_header(1_125_000, rows, columns),
+    );
+    let first = WireChunk::encode(
+        ChunkAddress::new(epoch, block, stream, 0),
+        &vec![first_byte; 900_000],
+    )
+    .unwrap();
+    write_frame(output, &first);
+    fs::write(epoch_marker(root, MIXED_BLOCK_PREFIX, epoch), []).unwrap();
+
+    let next = block.get() + 1;
+    let WireOperation::Scan { path, format } = read_request_opening(input, epoch, next) else {
+        panic!("the later opening must be a native frame scan");
+    };
+    assert_eq!(path.into_path().unwrap(), Path::new(FRAME_PATH));
+    assert_eq!(format, WireFileFormat::Parquet);
+    send_control(
+        output,
+        epoch,
+        RequestId::new(next),
+        ControlBody::Reply(WireReply::Scan(WireResult::Value(frame))),
+    );
+
+    wait_for_path(&epoch_marker(root, MIXED_FRAME_RETURNED, epoch));
+    let last = WireChunk::encode(
+        ChunkAddress::new(epoch, block, stream, 1),
+        &vec![!first_byte; 225_000],
+    )
+    .unwrap();
+    write_frame(output, &last);
 }
 
 fn write_fixture_block(
@@ -2848,6 +3631,10 @@ fn read_transferred_request(
     assert!(metadata.remaining_ms.is_some_and(|ms| ms > 0));
     let mut transfer = ControlTransfer::new(epoch, request, metadata, TransferRole::Request)
         .expect("client request announcement");
+    read_transfer_tail(input, &mut transfer)
+}
+
+fn read_transfer_tail(input: &mut impl Read, transfer: &mut ControlTransfer) -> WireControl {
     loop {
         let chunk = read_frame(input).expect("complete client transfer");
         if let Some(control) = transfer.push(&chunk).expect("valid request chunk") {
@@ -2865,6 +3652,16 @@ fn respond_before_draining_request(
     metadata: ControlStream,
     response: ControlBody,
 ) {
+    let _ = observe_started_request_chunk(input, metadata);
+    fs::write(epoch_marker(root, "response-before-drain", epoch), []).unwrap();
+    send_control(output, epoch, Some(request), response);
+    wait_for_path(&epoch_marker(root, "release", epoch));
+}
+
+fn observe_started_request_chunk(
+    input: &mut impl Read,
+    metadata: ControlStream,
+) -> (FrameHeader, u8) {
     assert!(metadata.remaining_ms.is_some_and(|ms| ms > 0));
     assert!(metadata.length > FrameKind::Control.payload_limit() as u64);
     // The writer has begun a large chunk. Leave its body and all subsequent chunks unread
@@ -2876,12 +3673,11 @@ fn respond_before_draining_request(
     let header = FrameHeader::decode(header).expect("valid request chunk header");
     assert_eq!(header.kind(), FrameKind::BinaryChunk);
     assert_eq!(header.payload_len(), FrameKind::BinaryChunk.payload_limit());
+    let mut first_byte = [0];
     input
-        .read_exact(&mut [0])
+        .read_exact(&mut first_byte)
         .expect("request chunk body has begun");
-    fs::write(epoch_marker(root, "response-before-drain", epoch), []).unwrap();
-    send_control(output, epoch, Some(request), response);
-    wait_for_path(&epoch_marker(root, "release", epoch));
+    (header, first_byte[0])
 }
 
 fn write_transferred_reply(

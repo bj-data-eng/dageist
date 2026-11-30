@@ -71,7 +71,7 @@ pub enum WorkerFailure {
     TablesUnavailable,
     /// The first verified Welcome exceeded the startup budget.
     StartupDeadline,
-    /// An idle connection-level write exhausted its transport budget.
+    /// A connection-level release exhausted its transport budget.
     ReleaseDeadline,
     /// The worker closed its output.
     Exited {

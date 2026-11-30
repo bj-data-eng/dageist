@@ -1,7 +1,7 @@
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use dageist_engine_contract::polars::QueryError;
@@ -28,7 +28,30 @@ const STOP_CLOSED: u8 = 16;
 
 pub(crate) enum Demand {
     Ready,
-    Operation(Box<WireOperation>),
+    Operation(OperationDemand),
+}
+
+impl Demand {
+    pub(crate) fn operation(wire: WireOperation, pins: Vec<InputPin>) -> Self {
+        Self::Operation(OperationDemand {
+            wire: Box::new(wire),
+            pins,
+        })
+    }
+}
+
+pub(crate) struct OperationDemand {
+    pub(crate) wire: Box<WireOperation>,
+    pub(crate) pins: Vec<InputPin>,
+}
+
+/// A neutral handle kept alive by its queued or admitted call.
+pub(crate) enum InputPin {
+    Frame { _lease: Frame },
+    WorkingRows { _lease: WorkingRows },
+    ConnectedColumn { _lease: ConnectedColumn },
+    Table { _lease: Table },
+    ParquetTable { _lease: ParquetTable },
 }
 
 pub(crate) enum Response {
@@ -65,8 +88,7 @@ pub(crate) struct CallState {
     deadline: Instant,
     phase: AtomicU8,
     sent_stream: AtomicU64,
-    wake: Notify,
-    stop_wake: Notify,
+    activity: OnceLock<Arc<Notify>>,
 }
 
 impl CallState {
@@ -75,14 +97,38 @@ impl CallState {
             deadline,
             phase: AtomicU8::new(0),
             sent_stream: AtomicU64::new(0),
-            wake: Notify::new(),
-            stop_wake: Notify::new(),
+            activity: OnceLock::new(),
         }
     }
 
     fn stop(&self, reason: u8) {
-        self.phase.fetch_or(reason, Ordering::AcqRel);
-        self.wake.notify_one();
+        let previous = self.phase.fetch_or(reason, Ordering::AcqRel);
+        if previous & reason == 0 {
+            self.wake_actor();
+        }
+    }
+
+    pub(crate) fn attach(&self, activity: &Arc<Notify>) {
+        assert!(self.activity.set(Arc::clone(activity)).is_ok());
+    }
+
+    fn wake_actor(&self) {
+        if let Some(activity) = self.activity.get() {
+            activity.notify_one();
+        }
+    }
+
+    pub(crate) fn deadline(&self) -> Instant {
+        self.deadline
+    }
+
+    // Publish expiry before the actor decides whether a first write won the race.
+    pub(crate) fn latch_failure(&self) -> Option<Failure> {
+        let failure = self.failure()?;
+        if matches!(failure, Failure::Deadline) {
+            self.stop(EXPIRED);
+        }
+        self.failure()
     }
 
     pub(crate) fn failure(&self) -> Option<Failure> {
@@ -127,13 +173,7 @@ impl CallState {
         self.phase.load(Ordering::Acquire) & (STOP_REQUESTED | SENDING) == STOP_REQUESTED
     }
 
-    pub(crate) async fn wait_for_stop(&self) {
-        while !self.stop_requested() {
-            self.stop_wake.notified().await;
-        }
-    }
-
-    fn stop_requested(&self) -> bool {
+    pub(crate) fn stop_requested(&self) -> bool {
         self.phase.load(Ordering::Acquire) & STOP_REQUESTED != 0
     }
 
@@ -160,7 +200,7 @@ impl CallState {
                     })
                     .is_ok()
             {
-                self.stop_wake.notify_one();
+                self.wake_actor();
             }
         }
         Ok(())
@@ -173,24 +213,6 @@ impl CallState {
     pub(crate) fn remaining_ms(&self) -> u64 {
         let remaining = self.deadline.saturating_duration_since(Instant::now());
         u64::try_from(remaining.as_millis()).unwrap_or(u64::MAX)
-    }
-
-    pub(crate) async fn ended(&self) -> Failure {
-        loop {
-            if let Some(failure) = self.failure() {
-                let flag = if matches!(failure, Failure::Cancelled) {
-                    CANCELLED
-                } else {
-                    EXPIRED
-                };
-                self.stop(flag);
-                return failure;
-            }
-            tokio::select! {
-                () = self.wake.notified() => {}
-                () = tokio::time::sleep_until(self.deadline.into()) => {}
-            }
-        }
     }
 
     fn wait_interval(&self) -> Duration {
@@ -310,6 +332,66 @@ fn acquire(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_queued_call_pins_its_frame_after_the_caller_cancels() {
+        use std::num::NonZeroU64;
+        use std::sync::Mutex;
+
+        use dageist_engine_contract::wire::{Epoch, HandleKind, WireHandle, WireReply, WireResult};
+        use tokio::sync::{Semaphore, watch};
+
+        let epoch = Epoch::new(91).unwrap();
+        let handle = WireHandle::new(epoch, NonZeroU64::new(1).unwrap(), HandleKind::Frame);
+        let frames = Arc::new(crate::frames::FrameLeases::new());
+        frames.publish(epoch);
+        let (response, _) = frames
+            .decode_reply(WireReply::Scan(WireResult::Value(handle)), epoch, &mut 0)
+            .unwrap();
+        let Response::Frame(Ok(frame)) = response else {
+            panic!("expected a frame lease");
+        };
+
+        let (commands, mut inbox) = tokio::sync::mpsc::channel(CALL_CAPACITY);
+        let (shutdown, _stop) = watch::channel(false);
+        let client = EngineClient {
+            commands,
+            frames: Arc::clone(&frames),
+            capacity: Arc::new(Semaphore::new(CALL_CAPACITY)),
+            shutdown,
+            thread: Mutex::new(None),
+        };
+        let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+        let actor = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()
+            .unwrap();
+
+        std::thread::scope(|scope| {
+            let (client, request) = (&client, &request);
+            let caller = scope.spawn(move || client.schema(request, &frame));
+            let queued = actor.block_on(async {
+                tokio::time::timeout(Duration::from_secs(5), inbox.recv())
+                    .await
+                    .expect("schema command reached the actor")
+                    .expect("actor received a command")
+            });
+            assert!(!queued.state.may_have_written());
+            request.cancel();
+            assert!(matches!(
+                caller.join().unwrap(),
+                Err(QueryError::Engine(error)) if error.is_cancelled()
+            ));
+
+            assert!(
+                frames.take_releases(epoch).is_empty(),
+                "the queued command released its input before the actor discarded it"
+            );
+            drop(queued);
+            assert_eq!(frames.take_releases(epoch), [handle]);
+            assert!(frames.take_releases(epoch).is_empty());
+        });
+    }
 
     #[test]
     fn a_terminal_reply_closes_stop_while_the_callback_is_running() {
