@@ -2308,3 +2308,168 @@ fn native_worker_reaps_a_cancelled_admitted_document_and_replaces_its_leases() {
         .expect("close the replacement's pipes and reap it");
     assert!(worker.readiness(&with_deadline(5)).is_err());
 }
+
+#[cfg(unix)]
+#[test]
+fn native_worker_exits_when_its_stdin_owner_is_terminated_during_a_plan() {
+    use std::io::{Read, Write};
+    use std::process::{Child, Command, ExitStatus, Stdio};
+    use std::sync::mpsc;
+    use std::thread;
+
+    use dageist_engine_contract::wire::{
+        ControlBody, Epoch, FRAME_HEADER_LEN, FrameHeader, Hello, NativePath, RequestId,
+        WireControl, WireDocumentMode, WireDocumentRequest, WireFileFormat, WireInputs,
+        WireOperation, WireReply, WireRequest, WireResult, WireStepId,
+    };
+    use dageist_engine_contract::{Field, Schema, StepId};
+
+    const WAIT: Duration = Duration::from_secs(5);
+    const PLAN_BUDGET: Duration = Duration::from_secs(30);
+
+    struct OwnedChild(Child);
+
+    impl OwnedChild {
+        fn wait_until(&mut self, deadline: Instant) -> ExitStatus {
+            loop {
+                if let Some(status) = self.0.try_wait().expect("wait for the owned child") {
+                    return status;
+                }
+                assert!(Instant::now() < deadline, "the owned child did not exit");
+                thread::park_timeout(Duration::from_millis(5));
+            }
+        }
+    }
+
+    impl Drop for OwnedChild {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    let spill = SpillRoot::new("stdin-owner-loss");
+    let source = spill.0.join("values.csv");
+    fs::write(&source, b"value\n1\n2\n3\n").unwrap();
+    let stderr = fs::File::create(spill.0.join("worker-stderr")).unwrap();
+    let mut worker = OwnedChild(
+        Command::new(env!("CARGO_BIN_EXE_dageist-polars-engine"))
+            .env_clear()
+            .env("POLARS_TEMP_DIR", &spill.0)
+            .env("POLARS_OOC_SPILL_DIR", &spill.0)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::from(stderr))
+            .spawn()
+            .expect("launch the real stock worker"),
+    );
+    // The relay alone owns the worker's stdin writer. The driver keeps its
+    // separate pipe to the relay open until the relay process is terminated.
+    let mut owner = OwnedChild(
+        Command::new("/bin/cat")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::from(worker.0.stdin.take().unwrap()))
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("launch the worker's stdin owner"),
+    );
+    let mut output = worker.0.stdout.take().unwrap();
+    let (messages, received) = mpsc::sync_channel(3);
+    let reader = thread::spawn(move || {
+        for _ in 0..3 {
+            let mut header = [0; FRAME_HEADER_LEN];
+            output.read_exact(&mut header).expect("worker reply header");
+            let header = FrameHeader::decode(header).expect("valid worker header");
+            let mut payload = vec![0; header.payload_len()];
+            output
+                .read_exact(&mut payload)
+                .expect("complete worker reply");
+            let frame = header.finish(payload).expect("authenticated worker frame");
+            messages
+                .send(WireControl::decode(&frame).expect("valid worker control"))
+                .expect("deliver the worker reply");
+        }
+        output
+    });
+
+    let epoch = Epoch::new(1).unwrap();
+    let compatibility = dageist_catalog::compatibility_digest();
+    let mut send = |id, body| {
+        let control = WireControl::new(epoch, id, body).unwrap();
+        let frame = control.encode().unwrap();
+        let input = owner.0.stdin.as_mut().expect("the owner's input is open");
+        input.write_all(&frame.header().encode()).unwrap();
+        input.write_all(frame.payload()).unwrap();
+        input.flush().unwrap();
+    };
+    let receive = |id| {
+        let control = received.recv_timeout(WAIT).expect("a bounded worker reply");
+        assert_eq!((control.epoch(), control.request_id()), (epoch, id));
+        control.into_body()
+    };
+    send(
+        None,
+        ControlBody::Hello(Hello {
+            version: PROTOCOL_VERSION,
+            compatibility,
+            time_zone_policy: TimeZonePolicy::Validate,
+        }),
+    );
+    let ControlBody::Welcome(welcome) = receive(None) else {
+        panic!("the stock worker accepts Hello");
+    };
+    assert_eq!(welcome.version, PROTOCOL_VERSION);
+    assert_eq!(welcome.compatibility, compatibility);
+    assert_eq!(welcome.time_zone_policy, TimeZonePolicy::Validate);
+    assert!(welcome.capabilities.contains(&Capability::Documents));
+
+    let request = |operation| {
+        ControlBody::Request(WireRequest {
+            remaining_ms: u64::try_from(PLAN_BUDGET.as_millis()).unwrap(),
+            parent_document: None,
+            operation,
+        })
+    };
+    send(
+        RequestId::new(1),
+        request(WireOperation::Scan {
+            path: NativePath::from_path(&source).unwrap(),
+            format: WireFileFormat::Csv,
+        }),
+    );
+    let ControlBody::Reply(WireReply::Scan(WireResult::Value(frame))) = receive(RequestId::new(1))
+    else {
+        panic!("the worker opens the fixture scan");
+    };
+    let step = WireStepId::from_model(&StepId::new("first").unwrap());
+    let plan_started = Instant::now();
+    send(
+        RequestId::new(2),
+        request(WireOperation::Document(WireDocumentRequest {
+            mode: WireDocumentMode::Plan { source: frame },
+            steps: vec![step.clone()],
+            inputs: WireInputs(vec![]),
+        })),
+    );
+    let ControlBody::Walk(turn) = receive(RequestId::new(2)) else {
+        panic!("the native Plan is admitted and awaiting its first decision");
+    };
+    assert_eq!((turn.index, turn.ordinal, turn.id), (0, 0, step));
+    assert_eq!(
+        turn.schema.into_model().unwrap(),
+        Schema::try_from_fields(vec![Field::new("value", Dtype::Int64)]).unwrap()
+    );
+    // Keep the worker's stdout open, so only EOF on its stdin explains exit.
+    let _worker_output = reader.join().expect("the three worker replies were read");
+    assert!(owner.0.try_wait().unwrap().is_none());
+    assert!(worker.0.try_wait().unwrap().is_none());
+
+    let exit_deadline = Instant::now() + WAIT;
+    owner.0.kill().expect("terminate only the owned relay");
+    assert!(!owner.wait_until(exit_deadline).success());
+    assert!(worker.wait_until(exit_deadline).success());
+    assert!(
+        plan_started.elapsed() < PLAN_BUDGET,
+        "the worker exits before the unanswered Plan can expire"
+    );
+}
