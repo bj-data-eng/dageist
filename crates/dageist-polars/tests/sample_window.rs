@@ -16,26 +16,30 @@ const KEYS: u32 = 120;
 const FILLER_COLUMNS: u16 = 12;
 
 struct SampleDirectory {
+    root: PathBuf,
     path: PathBuf,
 }
 
 impl SampleDirectory {
     fn generate(name: &str) -> Self {
-        let path =
+        let root =
             std::env::temp_dir().join(format!("dageist-engine-{}-{name}", std::process::id()));
+        fs::create_dir(&root).expect("an owned temporary root");
+        let path = root.join("published");
+        let sample = Self { root, path };
         let spec = SampleSpec {
             keys: KEYS,
             filler_columns: FILLER_COLUMNS,
         };
-        let written = generate_documents(&path, spec).expect("the sample is generated");
+        let written = generate_documents(&sample.path, spec).expect("the sample is generated");
         assert_eq!(written.len(), 1, "a small sample fits in one file");
-        Self { path }
+        sample
     }
 }
 
 impl Drop for SampleDirectory {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
+        let _ = fs::remove_dir_all(&self.root);
     }
 }
 

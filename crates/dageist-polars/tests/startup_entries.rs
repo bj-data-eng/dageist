@@ -37,10 +37,14 @@ struct Directory(PathBuf);
 
 impl Directory {
     fn named(name: &str) -> Self {
-        let path =
+        let root =
             std::env::temp_dir().join(format!("dageist-startup-{}-{name}", std::process::id()));
-        let _ = fs::remove_dir_all(&path);
-        Self(path)
+        fs::create_dir(&root).expect("an owned temporary root");
+        Self(root)
+    }
+
+    fn published(&self) -> PathBuf {
+        self.0.join("published")
     }
 
     /// The variables for a process, after a sample is generated in the directory.
@@ -49,13 +53,13 @@ impl Directory {
     /// Polars through the engine, so a process that did would find Polars set up
     /// before the entry it is meant to try.
     fn variables_with_sample(&self) -> Vec<(&'static str, String)> {
-        generate_documents(&self.0, SPEC).expect("the sample is generated");
+        generate_documents(&self.published(), SPEC).expect("the sample is generated");
         self.variables()
     }
 
     fn variables(&self) -> Vec<(&'static str, String)> {
         let mut variables = plan_variables();
-        variables.push((DIRECTORY, self.0.display().to_string()));
+        variables.push((DIRECTORY, self.published().display().to_string()));
         variables
     }
 }

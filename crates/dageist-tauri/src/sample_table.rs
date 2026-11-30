@@ -493,20 +493,23 @@ mod tests {
     const SMALL_COLUMNS: usize = dageist_polars::DOCUMENT_COLUMNS.len() + 4;
 
     struct SampleDirectory {
+        root: PathBuf,
         path: PathBuf,
     }
 
     impl SampleDirectory {
         fn empty(name: &str) -> Self {
-            let path =
+            let root =
                 std::env::temp_dir().join(format!("dageist-tauri-{}-{name}", std::process::id()));
-            Self { path }
+            fs::create_dir(&root).expect("an owned temporary root");
+            let path = root.join("published");
+            Self { root, path }
         }
     }
 
     impl Drop for SampleDirectory {
         fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.path);
+            let _ = fs::remove_dir_all(&self.root);
         }
     }
 
@@ -1090,15 +1093,12 @@ mod tests {
             "{expected} rows for forty keys"
         );
         assert_eq!(rows, [expected; 4]);
-        let left_over = fs::read_dir(sample.path.parent().expect("a parent directory"))
-            .expect("the parent is listed")
-            .filter_map(Result::ok)
-            .any(|entry| {
-                entry
-                    .file_name()
-                    .to_string_lossy()
-                    .starts_with(&format!("dageist-tauri-{}-together.", std::process::id()))
-            });
+        let lock = sample.root.join("published.lock");
+        assert!(lock.is_file(), "the sample generation lock remains");
+        let left_over = fs::read_dir(&sample.root)
+            .expect("the fixture root is listed")
+            .map(|entry| entry.expect("the fixture entry is readable").path())
+            .any(|path| path != sample.path && path != lock);
         assert!(
             !left_over,
             "no partly written sample is left beside the sample"

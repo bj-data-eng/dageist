@@ -16,7 +16,7 @@ use crate::execution::execute_native;
 use crate::frame;
 use crate::inputs;
 use crate::questions::InProcessEngine;
-use crate::sample::generate_documents;
+use crate::sample::generate_documents_for_request;
 use crate::stored::ParquetTable as Stored;
 use crate::table::Table as Window;
 
@@ -180,7 +180,7 @@ impl Engine for InProcessEngine {
         directory: &Path,
         spec: SampleSpec,
     ) -> OperationResult<Vec<PathBuf>> {
-        operation(request, || generate_documents(directory, spec))
+        generate_documents_for_request(request, directory, spec)
     }
 
     fn load_keys(

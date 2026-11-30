@@ -18,6 +18,7 @@ const SPEC: SampleSpec = SampleSpec {
 };
 
 struct StoredSample {
+    _root: SampleRoot,
     path: PathBuf,
     /// The first file's rows followed by the second's, read whole.
     whole: DataFrame,
@@ -26,8 +27,11 @@ struct StoredSample {
 
 impl StoredSample {
     fn generate(name: &str) -> Self {
-        let path =
+        let root =
             std::env::temp_dir().join(format!("dageist-stored-{}-{name}", std::process::id()));
+        fs::create_dir(&root).expect("an owned temporary root");
+        let root = SampleRoot(root);
+        let path = root.0.join("published");
         let files = generate_documents(&path, SPEC).expect("the sample is generated");
         assert_eq!(files.len(), 2, "the sample spans two files");
         let mut frames = files.iter().map(|file| {
@@ -43,6 +47,7 @@ impl StoredSample {
         let first_file_rows = first.height();
         let whole = first.vstack(&second).expect("the files share a schema");
         Self {
+            _root: root,
             path,
             whole,
             first_file_rows,
@@ -50,9 +55,11 @@ impl StoredSample {
     }
 }
 
-impl Drop for StoredSample {
+struct SampleRoot(PathBuf);
+
+impl Drop for SampleRoot {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.path);
+        let _ = fs::remove_dir_all(&self.0);
     }
 }
 
