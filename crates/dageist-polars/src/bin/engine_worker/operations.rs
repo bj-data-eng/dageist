@@ -24,7 +24,7 @@ use super::{
     input_bindings, questions,
     resources::{PinnedTable, Resources},
     send_event,
-    transport::{BlockPacket, WriteCommand},
+    transport::{BlockPacket, FirstWriteClaim, WriteCommand},
 };
 
 pub(super) const MAX_QUESTIONS: usize = 256;
@@ -386,11 +386,21 @@ pub(super) enum Outcome {
 }
 
 impl Outcome {
+    pub(super) fn working_rows_retirement(&self) -> Option<WireReply> {
+        let Self::Materialized(Err(QueryError::Engine(error))) = self else {
+            return None;
+        };
+        Some(WireReply::WorkingRows(WireResult::Engine(
+            WireEngineError::from_model(error),
+        )))
+    }
+
     pub(super) fn into_write(
         self,
         frames: &mut Resources,
         epoch: Epoch,
         id: RequestId,
+        first_write: Option<FirstWriteClaim>,
     ) -> Result<WriteCommand, WorkerError> {
         let body = match self {
             Self::Reply(reply) => Ok(reply),
@@ -420,7 +430,7 @@ impl Outcome {
                 return BlockPacket::new(epoch, id, block, build_duration).map(WriteCommand::Block);
             }
         }?;
-        reply(epoch, id, body).map(WriteCommand::Control)
+        reply(epoch, id, body).map(|control| WriteCommand::Control(control, first_write))
     }
 }
 
@@ -463,8 +473,12 @@ pub(super) fn run(
     let engine = InProcessEngine::new();
     let mut session = None;
     for job in jobs {
-        let answer = if job.context.check().is_err() {
-            Ok(Outcome::Reply(job.operation.expired()))
+        let answer = if let Err(error) = job.context.check() {
+            if job.operation.stop().is_some() {
+                Ok(Outcome::Materialized(Err(QueryError::Engine(error))))
+            } else {
+                Ok(Outcome::Reply(job.operation.expired()))
+            }
         } else {
             if session.is_none() && job.operation.requires_native() {
                 session = Some(PolarsSession::start());

@@ -215,3 +215,26 @@ fn cooperative_working_rows_stop_has_the_original_request_id() {
         ControlBody::StopWorkingRows {}
     ));
 }
+
+#[test]
+fn working_rows_settlement_has_the_original_request_id() {
+    let epoch = Epoch::new(4).unwrap();
+    let request = RequestId::new(3).unwrap();
+    assert!(WireControl::new(epoch, None, ControlBody::SettleWorkingRows {}).is_err());
+    let settlement =
+        WireControl::new(epoch, Some(request), ControlBody::SettleWorkingRows {}).unwrap();
+    let frame = settlement.encode().unwrap();
+    assert_eq!(
+        frame.payload(),
+        br#"{"epoch":4,"id":3,"body":{"settle_working_rows":{}}}"#
+    );
+    let decoded = WireControl::decode(&frame).unwrap();
+    assert_eq!(
+        (decoded.epoch(), decoded.request_id()),
+        (epoch, Some(request))
+    );
+    assert!(matches!(
+        decoded.into_body(),
+        ControlBody::SettleWorkingRows {}
+    ));
+}

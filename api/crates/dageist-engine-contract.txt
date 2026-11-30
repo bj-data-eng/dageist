@@ -195,6 +195,7 @@ pub dageist_engine_contract::wire::ControlBody::Hello(dageist_engine_contract::w
 pub dageist_engine_contract::wire::ControlBody::Release(alloc::vec::Vec<dageist_engine_contract::wire::WireHandle>)
 pub dageist_engine_contract::wire::ControlBody::Reply(dageist_engine_contract::wire::WireReply)
 pub dageist_engine_contract::wire::ControlBody::Request(dageist_engine_contract::wire::WireRequest)
+pub dageist_engine_contract::wire::ControlBody::SettleWorkingRows
 pub dageist_engine_contract::wire::ControlBody::StopWorkingRows
 pub dageist_engine_contract::wire::ControlBody::Transfer(dageist_engine_contract::wire::ControlStream)
 pub dageist_engine_contract::wire::ControlBody::TransferExpired

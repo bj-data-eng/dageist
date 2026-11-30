@@ -13,7 +13,7 @@ use super::{
     Event, Lifecycle, WorkerError, next_event,
     operations::{self, Operation, StopSignal},
     resources::Resources,
-    transport::WriteCommand,
+    transport::{FirstWriteClaim, WriteCommand},
 };
 
 pub(super) const TERMINAL_WRITE_GRACE: Duration = Duration::from_secs(1);
@@ -88,10 +88,27 @@ struct Computing {
     stop: Option<StopSignal>,
 }
 
+struct WorkingRowsScope {
+    id: RequestId,
+    deadline: Instant,
+    stop: StopSignal,
+    first_write: FirstWriteClaim,
+}
+
 enum Output {
     Idle,
     Computing(Computing),
-    Writing,
+    Writing(Option<WorkingRowsScope>),
+    AwaitingSettlement(WorkingRowsScope),
+}
+
+impl Output {
+    fn settlement(&self) -> Option<&WorkingRowsScope> {
+        match self {
+            Self::Writing(Some(scope)) | Self::AwaitingSettlement(scope) => Some(scope),
+            _ => None,
+        }
+    }
 }
 
 struct Receiving {
@@ -108,7 +125,6 @@ enum Input {
 struct Connection {
     epoch: Epoch,
     last_id: u64,
-    late_stop: Option<RequestId>,
     resources: Resources,
     input: Option<Input>,
     output: Output,
@@ -119,6 +135,11 @@ impl Connection {
         if matches!(self.output, Output::Computing(_)) {
             return Err(WorkerError::Protocol(
                 "another control while a request is active",
+            ));
+        }
+        if self.output.settlement().is_some() {
+            return Err(WorkerError::Protocol(
+                "another request before working rows settled",
             ));
         }
         if self.input.is_some() {
@@ -132,6 +153,9 @@ impl Connection {
     fn accept(&mut self, control: WireControl, received: Instant) -> Result<(), WorkerError> {
         if matches!(control.body(), ControlBody::StopWorkingRows {}) {
             return self.stop_working_rows(&control);
+        }
+        if matches!(control.body(), ControlBody::SettleWorkingRows {}) {
+            return self.settle_working_rows(&control, received);
         }
         if let ControlBody::Release(handles) = control.body() {
             if control.epoch() != self.epoch {
@@ -148,7 +172,6 @@ impl Connection {
         self.available()?;
         let pending =
             Pending::accept(control, received, self.epoch, self.last_id, &self.resources)?;
-        self.late_stop = None;
         self.last_id = pending.id.get();
         self.input = Some(Input::Ready(pending));
         Ok(())
@@ -171,13 +194,61 @@ impl Connection {
         {
             return mark_stop(work.stop.as_ref());
         }
-        if self.late_stop == Some(id) {
-            self.late_stop = None;
-            return Ok(());
+        if let Some(scope) = self.output.settlement()
+            && scope.id == id
+        {
+            return mark_stop(Some(&scope.stop));
         }
         Err(WorkerError::Protocol(
             "stop does not name an admitted working rows request",
         ))
+    }
+
+    fn settle_working_rows(
+        &mut self,
+        control: &WireControl,
+        received: Instant,
+    ) -> Result<(), WorkerError> {
+        if control.epoch() != self.epoch {
+            return Err(WorkerError::Protocol("settlement has the wrong epoch"));
+        }
+        let Some(scope) = self
+            .output
+            .settlement()
+            .filter(|scope| control.request_id() == Some(scope.id))
+        else {
+            return Err(WorkerError::Protocol(
+                "settlement does not name unsettled working rows",
+            ));
+        };
+        if !scope
+            .first_write
+            .get()
+            .is_some_and(|claimed| *claimed <= received)
+        {
+            return Err(WorkerError::Protocol(
+                "settlement arrived before the working rows reply write",
+            ));
+        }
+        self.output = if matches!(self.output, Output::Writing(_)) {
+            Output::Writing(None)
+        } else {
+            Output::Idle
+        };
+        Ok(())
+    }
+
+    fn acknowledge(&mut self, written: Result<bool, WorkerError>) -> Result<bool, WorkerError> {
+        let Output::Writing(scope) = &mut self.output else {
+            return Err(WorkerError::Protocol("unexpected stdout acknowledgement"));
+        };
+        if !written? {
+            return Ok(false);
+        }
+        self.output = scope
+            .take()
+            .map_or(Output::Idle, Output::AwaitingSettlement);
+        Ok(true)
     }
 
     fn reserve(
@@ -197,7 +268,6 @@ impl Connection {
             .remaining_ms
             .ok_or(WorkerError::Protocol("a request transfer needs a deadline"))?;
         let deadline = deadline(received, remaining_ms)?;
-        self.late_stop = None;
         self.last_id = id.get();
         self.input = Some(Input::Receiving(Receiving {
             id,
@@ -231,6 +301,9 @@ impl Connection {
     }
 
     fn due(&self) -> Option<Instant> {
+        if let Some(scope) = self.output.settlement() {
+            return Some(scope.deadline);
+        }
         match (&self.output, &self.input) {
             (Output::Computing(work), _) => Some(work.deadline),
             (_, Some(Input::Receiving(receiving))) => Some(receiving.deadline),
@@ -292,11 +365,10 @@ pub(super) fn serve(
     let mut connection = Connection {
         epoch,
         last_id: 0,
-        late_stop: None,
         resources: Resources::new(epoch),
         input: None,
         output: if writing_welcome {
-            Output::Writing
+            Output::Writing(None)
         } else {
             Output::Idle
         },
@@ -304,7 +376,11 @@ pub(super) fn serve(
     loop {
         let due = connection.due();
         if due.is_some_and(|deadline| Instant::now() >= deadline) {
-            let writing = matches!(connection.output, Output::Writing);
+            if connection.output.settlement().is_some() {
+                // The terminal is already queued or written. Never send a second one.
+                return Ok(());
+            }
+            let writing = matches!(connection.output, Output::Writing(_));
             return retire(events, writes, writing, connection.expired()?);
         }
         if let Some(pending) = connection.ready() {
@@ -313,7 +389,7 @@ pub(super) fn serve(
                     writes,
                     reply(epoch, pending.id, WireReply::AskBatch(Vec::new()))?,
                 )?;
-                connection.output = Output::Writing;
+                connection.output = Output::Writing(None);
             } else {
                 if !lifecycle.start_native() {
                     return Ok(());
@@ -343,6 +419,13 @@ pub(super) fn serve(
         let Some(event) = receive(events, due)? else {
             continue;
         };
+        if connection
+            .output
+            .settlement()
+            .is_some_and(|scope| Instant::now() >= scope.deadline)
+        {
+            return Ok(());
+        }
         match event {
             Event::InputEnded => return Ok(()),
             Event::Received(control, received) => connection.accept(control, received)?,
@@ -354,26 +437,33 @@ pub(super) fn serve(
                 let Output::Computing(work) = connection.output else {
                     return Err(WorkerError::Protocol("unexpected native answer"));
                 };
+                if let Ok(answer) = &answers
+                    && let Some(retiring) = answer.working_rows_retirement()
+                {
+                    return retire(events, writes, false, reply(epoch, work.id, retiring)?);
+                }
                 if Instant::now() >= work.deadline {
                     return retire(events, writes, false, reply(epoch, work.id, work.expired)?);
                 }
+                let scope = work.stop.map(|stop| WorkingRowsScope {
+                    id: work.id,
+                    deadline: work.deadline,
+                    stop,
+                    first_write: FirstWriteClaim::default(),
+                });
                 let command = answers.map_err(WorkerError::Model)?.into_write(
                     &mut connection.resources,
                     epoch,
                     work.id,
+                    scope.as_ref().map(|scope| scope.first_write.clone()),
                 )?;
                 send_write(writes, command)?;
-                connection.late_stop = work.stop.filter(|stop| !stop.requested()).map(|_| work.id);
-                connection.output = Output::Writing;
+                connection.output = Output::Writing(scope);
             }
             Event::Written(written) => {
-                if !matches!(connection.output, Output::Writing) {
-                    return Err(WorkerError::Protocol("unexpected stdout acknowledgement"));
-                }
-                if !written? {
+                if !connection.acknowledge(written)? {
                     return Ok(());
                 }
-                connection.output = Output::Idle;
             }
         }
     }
@@ -391,7 +481,7 @@ pub(super) fn send_control(
     writes: &SyncSender<WriteCommand>,
     control: WireControl,
 ) -> Result<(), WorkerError> {
-    send_write(writes, WriteCommand::Control(control))
+    send_write(writes, WriteCommand::Control(control, None))
 }
 
 fn send_write(writes: &SyncSender<WriteCommand>, command: WriteCommand) -> Result<(), WorkerError> {
@@ -465,7 +555,6 @@ mod tests {
         let mut connection = Connection {
             epoch,
             last_id: 0,
-            late_stop: None,
             resources: Resources::new(epoch),
             input: None,
             output: Output::Idle,
@@ -485,45 +574,179 @@ mod tests {
     }
 
     #[test]
-    fn only_an_exact_once_only_stop_marks_admitted_work() {
+    fn working_rows_settlement_closes_only_its_scope_in_either_ack_order() {
         use dageist_engine_contract::EngineError;
+        use dageist_engine_contract::wire::WireOperation;
 
         let epoch = Epoch::new(1).expect("an epoch");
         let other = Epoch::new(2).expect("another epoch");
         let id = RequestId::new(3).expect("a request");
         let next = RequestId::new(4).expect("another request");
-        let flag = StopSignal::default();
-        let input = Pending {
-            id: next,
-            deadline: Instant::now() + Duration::from_secs(1),
-            operation: Operation::WorkingRows {
-                frame: Err(EngineError::request(
-                    "test",
-                    "the stop does not resolve a frame",
-                )),
-                rows: 1,
-                stop: flag.clone(),
-            },
+        let stop =
+            |epoch, id| WireControl::new(epoch, Some(id), ControlBody::StopWorkingRows {}).unwrap();
+        let settle = |epoch, id| {
+            WireControl::new(epoch, Some(id), ControlBody::SettleWorkingRows {}).unwrap()
         };
-        let mut connection = Connection {
-            epoch,
-            last_id: next.get(),
-            late_stop: Some(id),
-            resources: Resources::new(epoch),
-            input: Some(Input::Ready(input)),
-            output: Output::Writing,
+        let next_request = || {
+            WireControl::new(
+                epoch,
+                Some(next),
+                ControlBody::Request(WireRequest {
+                    remaining_ms: 5_000,
+                    parent_document: None,
+                    operation: WireOperation::AskBatch(Vec::new()),
+                }),
+            )
+            .unwrap()
         };
-        let control = |epoch, id| {
-            WireControl::new(epoch, Some(id), ControlBody::StopWorkingRows {})
-                .expect("a correlated stop")
-        };
-        assert!(connection.stop_working_rows(&control(other, next)).is_err());
-        assert!(connection.stop_working_rows(&control(epoch, id)).is_ok());
-        assert!(connection.stop_working_rows(&control(epoch, id)).is_err());
-        assert!(!flag.requested());
-        assert!(connection.stop_working_rows(&control(epoch, next)).is_ok());
-        assert!(flag.requested());
-        assert!(connection.stop_working_rows(&control(epoch, next)).is_err());
+
+        for ack_first in [false, true] {
+            let deadline = Instant::now() + Duration::from_secs(1);
+            let mut connection = Connection {
+                epoch,
+                last_id: id.get(),
+                resources: Resources::new(epoch),
+                input: None,
+                output: Output::Computing(Computing {
+                    id,
+                    deadline,
+                    expired: Operation::WorkingRows {
+                        frame: Err(EngineError::request("test", "an unused frame")),
+                        rows: 0,
+                        stop: StopSignal::default(),
+                    }
+                    .expired(),
+                    stop: Some(StopSignal::default()),
+                }),
+            };
+            let early = Instant::now();
+            assert!(
+                connection
+                    .settle_working_rows(&settle(epoch, id), early)
+                    .is_err()
+            );
+            let first_write = FirstWriteClaim::default();
+            connection.output = Output::Writing(Some(WorkingRowsScope {
+                id,
+                deadline,
+                stop: StopSignal::default(),
+                first_write: first_write.clone(),
+            }));
+            let claimed = early + Duration::from_nanos(1);
+            first_write.set(claimed).unwrap();
+            if ack_first {
+                assert!(connection.acknowledge(Ok(true)).unwrap());
+            }
+            assert_eq!(connection.due(), Some(deadline));
+            assert!(
+                connection
+                    .settle_working_rows(&settle(epoch, id), early)
+                    .is_err()
+            );
+            assert!(
+                connection
+                    .settle_working_rows(&settle(other, id), claimed)
+                    .is_err()
+            );
+            assert!(
+                connection
+                    .settle_working_rows(&settle(epoch, next), claimed)
+                    .is_err()
+            );
+            assert!(connection.accept(next_request(), Instant::now()).is_err());
+            assert!(connection.stop_working_rows(&stop(other, id)).is_err());
+            assert!(connection.stop_working_rows(&stop(epoch, next)).is_err());
+            assert!(connection.stop_working_rows(&stop(epoch, id)).is_ok());
+            assert!(connection.stop_working_rows(&stop(epoch, id)).is_err());
+
+            connection.accept(settle(epoch, id), claimed).unwrap();
+            assert!(connection.due().is_none());
+            assert!(connection.stop_working_rows(&stop(epoch, id)).is_err());
+            assert!(
+                connection
+                    .settle_working_rows(&settle(epoch, id), claimed)
+                    .is_err()
+            );
+            connection.accept(next_request(), Instant::now()).unwrap();
+            assert!(
+                connection
+                    .settle_working_rows(&settle(epoch, next), claimed)
+                    .is_err()
+            );
+            if !ack_first {
+                assert!(connection.ready().is_none());
+                assert!(connection.acknowledge(Ok(true)).unwrap());
+            }
+            assert_eq!(connection.ready().map(|pending| pending.id), Some(next));
+        }
+    }
+
+    #[test]
+    fn working_rows_rejects_settlement_while_the_terminal_is_unclaimed() {
+        use std::num::NonZeroU64;
+        use std::sync::mpsc;
+        use std::thread;
+
+        use dageist_engine_contract::wire::{HandleKind, WireHandle, WireOperation, WireResult};
+
+        let epoch = Epoch::new(1).unwrap();
+        let id = RequestId::new(1).unwrap();
+        let lifecycle = &Lifecycle::default();
+        let (events, incoming) = mpsc::sync_channel(4);
+        let (jobs, tasks) = mpsc::sync_channel(1);
+        let (writes, outgoing) = mpsc::sync_channel(1);
+        thread::scope(move |scope| {
+            let dispatch =
+                scope.spawn(move || serve(epoch, &incoming, &jobs, lifecycle, &writes, false));
+            let request = WireControl::new(
+                epoch,
+                Some(id),
+                ControlBody::Request(WireRequest {
+                    remaining_ms: 5_000,
+                    parent_document: None,
+                    operation: WireOperation::WorkingRows {
+                        frame: WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::Frame),
+                        rows: 1,
+                    },
+                }),
+            )
+            .unwrap();
+            events
+                .send(Event::Received(request, Instant::now()))
+                .unwrap();
+            tasks
+                .recv_timeout(Duration::from_secs(2))
+                .expect("native job is admitted");
+            lifecycle.finish_native();
+            events
+                .send(Event::Answered(Ok(operations::Outcome::Materialized(Ok(
+                    None,
+                )))))
+                .unwrap();
+            let WriteCommand::Control(terminal, Some(claim)) = outgoing
+                .recv_timeout(Duration::from_secs(2))
+                .expect("the terminal is queued")
+            else {
+                panic!("the terminal reply needs its first-write claim");
+            };
+            assert_eq!(terminal.request_id(), Some(id));
+            assert!(matches!(
+                terminal.body(),
+                ControlBody::Reply(WireReply::WorkingRows(WireResult::Value(None)))
+            ));
+            assert!(claim.get().is_none());
+
+            let early =
+                WireControl::new(epoch, Some(id), ControlBody::SettleWorkingRows {}).unwrap();
+            events.send(Event::Received(early, Instant::now())).unwrap();
+            let _ = events.send(Event::InputEnded);
+            assert!(matches!(
+                dispatch.join().unwrap(),
+                Err(WorkerError::Protocol(
+                    "settlement arrived before the working rows reply write"
+                ))
+            ));
+        });
     }
 
     #[test]
@@ -533,17 +756,16 @@ mod tests {
         let mut connection = Connection {
             epoch,
             last_id: id.get(),
-            late_stop: None,
             resources: Resources::new(epoch),
             input: Some(Input::Ready(Pending {
                 id,
                 deadline: Instant::now() + Duration::from_secs(1),
                 operation: Operation::AskBatch(Vec::new()),
             })),
-            output: Output::Writing,
+            output: Output::Writing(None),
         };
         assert!(connection.ready().is_none());
-        connection.output = Output::Idle;
+        assert!(connection.acknowledge(Ok(true)).unwrap());
         assert_eq!(connection.ready().map(|pending| pending.id), Some(id));
         assert!(connection.input.is_none());
     }

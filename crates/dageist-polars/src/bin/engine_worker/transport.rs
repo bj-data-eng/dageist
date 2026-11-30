@@ -2,6 +2,7 @@
 
 use std::io::{self, Read, Write};
 use std::sync::mpsc::{Receiver, SyncSender};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use dageist_engine_contract::Block;
@@ -77,8 +78,10 @@ pub(super) fn read_transfer(
     }
 }
 
+pub(super) type FirstWriteClaim = Arc<OnceLock<Instant>>;
+
 pub(super) enum WriteCommand {
-    Control(WireControl),
+    Control(WireControl, Option<FirstWriteClaim>),
     Block(BlockPacket),
 }
 
@@ -89,10 +92,10 @@ impl WriteCommand {
         lifecycle: &Lifecycle,
     ) -> Result<bool, WorkerError> {
         match self {
-            Self::Control(control) => {
+            Self::Control(control, first_write) => {
                 let packet = encode_control(&control)?;
                 drop(control);
-                write_packet(writer, packet, lifecycle)
+                write_packet(writer, packet, lifecycle, first_write)
             }
             Self::Block(packet) => packet.write(writer, lifecycle),
         }
@@ -101,7 +104,7 @@ impl WriteCommand {
     #[cfg(test)]
     pub(super) fn request_id(&self) -> Option<RequestId> {
         match self {
-            Self::Control(control) => control.request_id(),
+            Self::Control(control, _) => control.request_id(),
             Self::Block(packet) => Some(packet.address.request()),
         }
     }
@@ -191,7 +194,7 @@ pub(super) fn write_control(
     control: &WireControl,
     lifecycle: &Lifecycle,
 ) -> Result<bool, WorkerError> {
-    write_packet(writer, encode_control(control)?, lifecycle)
+    write_packet(writer, encode_control(control)?, lifecycle, None)
 }
 
 fn encode_control(control: &WireControl) -> Result<ControlPacket, WorkerError> {
@@ -204,11 +207,15 @@ fn write_packet(
     writer: &mut impl Write,
     mut packet: ControlPacket,
     lifecycle: &Lifecycle,
+    mut first_write: Option<FirstWriteClaim>,
 ) -> Result<bool, WorkerError> {
     let Some(_writing) = lifecycle.start_write() else {
         return Ok(false);
     };
     while let Some(frame) = packet.next_frame().map_err(WorkerError::Transfer)? {
+        if let Some(first_write) = first_write.take() {
+            let _ = first_write.get_or_init(Instant::now);
+        }
         write_frame(writer, &frame)?;
     }
     Ok(true)

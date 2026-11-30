@@ -3810,6 +3810,12 @@ the unfinished operation. Once an operation has been sent, either
 deadline expiring retires that generation. Ignore late replies and
 supervise the replacement before dispatching another operation.
 
+After a working-row reply that leaves the worker available, the client
+settles that request's stop scope. It writes any pending stop first. The
+worker accepts settlement once its writer claims the terminal reply and
+releases the scope after both settlement and the writer acknowledgement. The request deadline bounds the wait for
+settlement.
+
 ### Deadlines, restart, and cleanup
 
 Start the engine on first need. The startup deadline is five seconds through
