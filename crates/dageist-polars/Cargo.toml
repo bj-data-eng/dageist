@@ -179,7 +179,14 @@ recursive = "=0.1.1"
 # The version Cargo.lock already resolves for the host's build tooling, so it adds no package.
 toml = { version = "=1.2.1", default-features = false, features = ["parse", "serde", "std"] }
 
+# The worker and its build script use the workspace's existing SHA-256.
+sha2 = { version = "=0.11.0", default-features = false }
+
+[build-dependencies]
+sha2 = { version = "=0.11.0", default-features = false }
+
 [dev-dependencies]
+dageist-engine-client = { path = "../dageist-engine-client", version = "=0.1.0" }
 # The timezone oracle compares the authored resolver with the pinned database.
 chrono-tz = { version = "=0.10.4", default-features = false }
 # Builds and compares JSON in the step document's tests. The version Cargo.lock already

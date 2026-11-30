@@ -533,6 +533,9 @@ pub dageist_engine_contract::wire::WireQuery::ReadDate::text: alloc::string::Str
 pub dageist_engine_contract::wire::WireQuery::TypedLiteral
 pub dageist_engine_contract::wire::WireQuery::TypedLiteral::dtype: dageist_engine_contract::wire::WireDocumentDtype
 pub dageist_engine_contract::wire::WireQuery::TypedLiteral::value: dageist_engine_contract::wire::WireLiteralValue
+impl dageist_engine_contract::wire::WireQuery
+pub fn dageist_engine_contract::wire::WireQuery::deadline_answer(&self) -> dageist_engine_contract::wire::WireQueryAnswer
+pub fn dageist_engine_contract::wire::WireQuery::execute(self, questions: &dyn dageist_engine_contract::polars::PolarsQuestions, context: &dageist_engine_contract::RequestContext, policy: dageist_engine_contract::TimeZonePolicy) -> core::result::Result<dageist_engine_contract::wire::WireQueryAnswer, dageist_engine_contract::wire::ModelError>
 pub enum dageist_engine_contract::wire::WireQueryAnswer
 pub dageist_engine_contract::wire::WireQueryAnswer::CheckDuration(dageist_engine_contract::wire::WireResult<(), dageist_engine_contract::wire::WireDurationError>)
 pub dageist_engine_contract::wire::WireQueryAnswer::CheckPattern(dageist_engine_contract::wire::WireResult<(), dageist_engine_contract::wire::WirePatternError>)
@@ -632,6 +635,8 @@ pub enum dageist_engine_contract::wire::WireResult<T, E>
 pub dageist_engine_contract::wire::WireResult::Engine(dageist_engine_contract::wire::WireEngineError)
 pub dageist_engine_contract::wire::WireResult::Rejected(E)
 pub dageist_engine_contract::wire::WireResult::Value(T)
+impl<V, R> dageist_engine_contract::wire::WireResult<V, R>
+pub fn dageist_engine_contract::wire::WireResult<V, R>::into_query<T, E>(self, success: impl core::ops::function::FnOnce(V) -> core::result::Result<T, dageist_engine_contract::wire::ModelError>, rejection: impl core::ops::function::FnOnce(R) -> core::result::Result<E, dageist_engine_contract::wire::ModelError>) -> core::result::Result<core::result::Result<T, dageist_engine_contract::polars::QueryError<E>>, dageist_engine_contract::wire::ModelError>
 pub enum dageist_engine_contract::wire::WireRunCause
 pub dageist_engine_contract::wire::WireRunCause::Build
 pub dageist_engine_contract::wire::WireRunCause::Build::error: dageist_engine_contract::wire::WireBuildError
@@ -768,6 +773,7 @@ pub fn dageist_engine_contract::wire::WireControl::decode(frame: &dageist_engine
 pub fn dageist_engine_contract::wire::WireControl::decode_payload(payload: &[u8], limit: usize) -> core::result::Result<Self, dageist_engine_contract::wire::ControlError>
 pub fn dageist_engine_contract::wire::WireControl::encode(&self) -> core::result::Result<dageist_engine_contract::wire::WireFrame, dageist_engine_contract::wire::ControlError>
 pub fn dageist_engine_contract::wire::WireControl::encode_payload(&self, limit: usize) -> core::result::Result<alloc::vec::Vec<u8>, dageist_engine_contract::wire::ControlError>
+pub fn dageist_engine_contract::wire::WireControl::encode_request_with_budget(&self, remaining_ms: impl core::ops::function::FnOnce() -> u64) -> core::result::Result<dageist_engine_contract::wire::WireFrame, dageist_engine_contract::wire::ControlError>
 pub const fn dageist_engine_contract::wire::WireControl::epoch(&self) -> dageist_engine_contract::wire::Epoch
 pub fn dageist_engine_contract::wire::WireControl::into_body(self) -> dageist_engine_contract::wire::ControlBody
 pub fn dageist_engine_contract::wire::WireControl::new(epoch: dageist_engine_contract::wire::Epoch, request: core::option::Option<dageist_engine_contract::wire::RequestId>, body: dageist_engine_contract::wire::ControlBody) -> core::result::Result<Self, dageist_engine_contract::wire::ControlError>

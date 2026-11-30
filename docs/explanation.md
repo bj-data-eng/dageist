@@ -3716,6 +3716,11 @@ dropped. The release has no in-process recovery path for failed execution.
 
 ### The wire and the worker
 
+The subprocess worker and client initially support the seven Polars question
+methods. The client starts the child on demand and checks Welcome before
+sending an AskBatch. Tauri and the bridge continue to use the in-process
+adapter while the remaining operations and host integration are completed.
+
 The worker design uses private stdin and stdout pipes. The [shared codec](../crates/dageist-engine-contract/src/wire/mod.rs)
 checks frame bytes independently of the transport. Each frame starts with a
 20-byte header.
@@ -3785,8 +3790,8 @@ supervise the replacement before dispatching another operation.
 
 ### Deadlines, restart, and cleanup
 
-Start the engine on first need. The initial startup-to-Hello deadline is five
-seconds. A request has its own end-to-end monotonic deadline covering queueing,
+Start the engine on first need. The startup deadline is five seconds through
+a verified Welcome. A request has its own end-to-end monotonic deadline covering queueing,
 transport, execution and walk turns. Start with 30 seconds for interactive and
 metadata work, 60 seconds for window and block loads and 120 seconds for initial
 sample generation. The first two use the bridge's request and response budgets

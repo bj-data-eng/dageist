@@ -3,6 +3,9 @@
 The [engine wire contract](../crates/dageist-engine-contract/src/wire/mod.rs)
 contains the shared frame and message types. The [worker design](explanation.md#the-wire-and-the-worker)
 describes their encoding and how the client and worker use them.
+The [client crate](../crates/dageist-engine-client/src/lib.rs) owns the blocking
+questions facade and subprocess supervision. The [worker executable](../crates/dageist-polars/src/bin/dageist-polars-engine.rs)
+lives in the adapter package.
 
 ## Packages And Workspace
 

@@ -20,6 +20,7 @@ CRATE_ATTRIBUTES = {
 # Some application-side test targets still run the adapter through dev dependencies.
 SELECTED = {
     "dageist": {("test", "sample"), ("test", "session")},
+    "dageist-polars": {("bin", "dageist-polars-engine")},
 }
 BY_KIND = {
     "dageist-polars": {"lib", "bin", "test", "example"},
@@ -49,7 +50,7 @@ def resolved_targets():
             chosen.add(slot)
             result[(package["id"], *slot)] = (name, Path(target["src_path"]))
         if not chosen or SELECTED.get(name, set()) - chosen:
-            raise SystemExit(f"Missing native test targets for {name}")
+            raise SystemExit(f"Missing native targets for {name}")
     return result
 
 

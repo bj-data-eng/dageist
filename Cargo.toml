@@ -37,6 +37,7 @@ resolver = "3"
 default-members = ["."]
 members = [
     "crates/dageist-catalog",
+    "crates/dageist-engine-client",
     "crates/dageist-engine-contract",
     "crates/dageist-editor",
     "crates/dageist-fuzz",

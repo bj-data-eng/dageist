@@ -86,6 +86,7 @@ and current source establishes behavior.
 | Catalogue entries, parameter kinds, rules and measured classes | [crates/dageist-catalog/src/lib.rs](crates/dageist-catalog/src/lib.rs), [allowed/](crates/dageist-catalog/src/allowed/mod.rs) |
 | Native builders and words shown by the step editor | [crates/dageist-polars/src/catalog/](crates/dageist-polars/src/catalog/mod.rs), [en.toml](crates/dageist-editor/src/catalog/en.toml) |
 | Engine frames, messages and compatibility digest | [contract wire module](crates/dageist-engine-contract/src/wire/mod.rs), [catalogue compatibility composition](crates/dageist-catalog/src/engine_compatibility.rs) |
+| The subprocess engine supervisor and native worker entry point | [client](crates/dageist-engine-client/src/lib.rs), [Polars worker](crates/dageist-polars/src/bin/dageist-polars-engine.rs) |
 | The step document, its editing and its validation walk | [crates/dageist-editor/src/document/](crates/dageist-editor/src/document/mod.rs) |
 | The notation of a step document's text form, its tree with line and column spans and its printing, without Polars | [crates/dageist-syntax/src/](crates/dageist-syntax/src/lib.rs); its fuzz target [tests/notation_fuzz/](crates/dageist-syntax/tests/notation_fuzz/main.rs) |
 | Native document execution and counted replay | [crates/dageist-polars/src/execution.rs](crates/dageist-polars/src/execution.rs) |
@@ -370,6 +371,17 @@ cargo test --offline --locked -p dageist-polars-fuzz
 cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test allowed_fuzz
 cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test tables the_committed_tables_are_what_polars_gives
 cargo clippy --offline --locked -p dageist-polars-fuzz --all-targets --no-deps -- -F unsafe-code -D warnings
+```
+
+Worker startup checks from the repository root. The client tests a controlled
+child without Polars. The adapter owns the real worker parity and allocator
+checks.
+
+```sh
+cargo test --offline --locked -p dageist-engine-client
+cargo test --offline --locked -p dageist-polars --bin dageist-polars-engine --test worker_questions
+cargo clippy --offline --locked -p dageist-engine-client --all-targets --no-deps -- -F unsafe-code -D warnings
+python3 api/check-polars-allocators.py
 ```
 
 View checks from the repository root. `npm --prefix ui ci --offline` restores

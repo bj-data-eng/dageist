@@ -99,7 +99,7 @@ pub struct Hello {
 }
 
 /// The worker's first outgoing message in a connection.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Welcome {
     /// The worker's negotiation protocol version.
@@ -279,6 +279,54 @@ impl WireControl {
         WireFrame::new(kind, payload).map_err(ControlError::Frame)
     }
 
+    /// Encodes a control frame, sampling a request's remaining budget after its operation is serialized.
+    ///
+    /// Other control bodies use their ordinary encoding without sampling the budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a typed failure when encoding or framing exceeds the allowed size, including
+    /// when the sampled budget adds more digits than the payload can carry.
+    pub fn encode_request_with_budget(
+        &self,
+        remaining_ms: impl FnOnce() -> u64,
+    ) -> Result<WireFrame, ControlError> {
+        let ControlBody::Request(request) = &self.body else {
+            return self.encode();
+        };
+        let kind = FrameKind::Control;
+        let limit = kind.payload_limit();
+        let mut payload = encode_control_payload(
+            &RequestEncoding {
+                epoch: self.epoch,
+                id: self.id,
+                body: RequestEncodingBody {
+                    request: RequestEncodingFields {
+                        remaining_ms: 0,
+                        parent_document: request.parent_document,
+                        operation: &request.operation,
+                    },
+                },
+            },
+            limit,
+        )?;
+        // The budget field precedes the operation and already has room for one digit.
+        let marker = br#""remaining_ms":0"#;
+        let offset = payload
+            .windows(marker.len())
+            .position(|bytes| bytes == marker)
+            .expect("request encoding writes a zero budget")
+            + marker.len()
+            - 1;
+        let budget = remaining_ms().to_string();
+        let attempted = payload.len() - 1 + budget.len();
+        if attempted > limit {
+            return Err(ControlError::PayloadLimit { limit, attempted });
+        }
+        payload.splice(offset..offset + 1, budget.bytes());
+        WireFrame::new(kind, payload).map_err(ControlError::Frame)
+    }
+
     /// Reads the typed message from a verified control frame.
     ///
     /// # Errors
@@ -297,18 +345,7 @@ impl WireControl {
     ///
     /// Fails when serialization fails or would write past the byte limit.
     pub fn encode_payload(&self, limit: usize) -> Result<Vec<u8>, ControlError> {
-        let mut output = BoundedOutput {
-            bytes: Vec::new(),
-            limit,
-            attempted: None,
-        };
-        if let Err(error) = serde_json::to_writer(&mut output, self) {
-            return Err(match output.attempted {
-                Some(attempted) => ControlError::PayloadLimit { limit, attempted },
-                None => ControlError::Json(error),
-            });
-        }
-        Ok(output.bytes)
+        encode_control_payload(self, limit)
     }
 
     /// Decodes bounded JSON bytes from one frame or a completed stream.
@@ -334,6 +371,40 @@ impl WireControl {
         let raw: RawControl = serde_json::from_slice(payload).map_err(ControlError::Json)?;
         Self::new(raw.epoch, RequestId::new(raw.id), raw.body)
     }
+}
+
+#[derive(Serialize)]
+struct RequestEncoding<'a> {
+    epoch: Epoch,
+    id: u64,
+    body: RequestEncodingBody<'a>,
+}
+
+#[derive(Serialize)]
+struct RequestEncodingBody<'a> {
+    request: RequestEncodingFields<'a>,
+}
+
+#[derive(Serialize)]
+struct RequestEncodingFields<'a> {
+    remaining_ms: u64,
+    parent_document: Option<RequestId>,
+    operation: &'a WireOperation,
+}
+
+fn encode_control_payload(value: &impl Serialize, limit: usize) -> Result<Vec<u8>, ControlError> {
+    let mut output = BoundedOutput {
+        bytes: Vec::new(),
+        limit,
+        attempted: None,
+    };
+    if let Err(error) = serde_json::to_writer(&mut output, value) {
+        return Err(match output.attempted {
+            Some(attempted) => ControlError::PayloadLimit { limit, attempted },
+            None => ControlError::Json(error),
+        });
+    }
+    Ok(output.bytes)
 }
 
 struct BoundedOutput {
