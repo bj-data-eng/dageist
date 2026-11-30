@@ -88,6 +88,10 @@ enum Event {
         id: RequestId,
         answer: Result<operations::Outcome, ModelError>,
     },
+    ArrowBoundary {
+        id: RequestId,
+        next_is_final: bool,
+    },
     Written {
         scope: transport::WriteScope,
         written: Result<transport::WriteStatus, WorkerError>,

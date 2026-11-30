@@ -1287,44 +1287,67 @@ mod streams {
         let block = Block::from_ipc(4, 2, payload);
         let build_duration = Duration::from_micros(15);
         let packet = transport::BlockPacket::new(live, id, block.clone(), build_duration).unwrap();
-        let (commands, incoming) = mpsc::sync_channel(1);
-        let (events, outgoing) = mpsc::sync_channel(2);
-        commands
-            .send(transport::WriteCommand::Block(packet, None))
-            .unwrap();
-        drop(commands);
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
         struct CheckedSink<'a> {
             bytes: Vec<u8>,
-            outgoing: &'a Receiver<Event>,
+            flushes: &'a AtomicUsize,
         }
-
         impl Write for CheckedSink<'_> {
             fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
                 self.bytes.write(bytes)
             }
-
             fn flush(&mut self) -> io::Result<()> {
-                assert!(matches!(
-                    self.outgoing.try_recv(),
-                    Err(mpsc::TryRecvError::Empty)
-                ));
+                self.flushes.fetch_add(1, Ordering::Relaxed);
                 Ok(())
             }
         }
 
-        let mut sink = CheckedSink {
-            bytes: Vec::new(),
-            outgoing: &outgoing,
-        };
-        transport::run_writer(&mut sink, incoming, &events, &Lifecycle::default());
-        assert!(matches!(outgoing.try_recv(), Ok(Event::Written {
-            scope: transport::WriteScope::Request(written_id), written: Ok(transport::WriteStatus::Flushed)
-        }) if written_id == id));
+        let flushes = AtomicUsize::new(0);
+        let (events, outgoing) = mpsc::sync_channel(2);
+        let raw = thread::scope(|scope| {
+            let (commands, incoming) = mpsc::sync_channel(1);
+            let writer_events = &events;
+            let observed_flushes = &flushes;
+            let writer = scope.spawn(move || {
+                let mut sink = CheckedSink {
+                    bytes: Vec::new(),
+                    flushes: observed_flushes,
+                };
+                transport::run_writer(&mut sink, incoming, writer_events, &Lifecycle::default());
+                sink.bytes
+            });
+            commands
+                .send(transport::WriteCommand::Block(packet, None))
+                .unwrap();
+            for (complete_frames, final_turn) in [(2, false), (3, true)] {
+                assert!(
+                    matches!(outgoing.recv_timeout(Duration::from_secs(3)).unwrap(),
+                    Event::ArrowBoundary { id: current, next_is_final } if current == id && next_is_final == final_turn)
+                );
+                assert_eq!(flushes.load(Ordering::Relaxed), complete_frames);
+                assert!(matches!(
+                    outgoing.try_recv(),
+                    Err(mpsc::TryRecvError::Empty)
+                ));
+                commands
+                    .send(transport::WriteCommand::AdvanceArrow(id))
+                    .unwrap();
+            }
+            assert!(
+                matches!(outgoing.recv_timeout(Duration::from_secs(3)).unwrap(), Event::Written {
+                scope: transport::WriteScope::Request(written_id), written: Ok(transport::WriteStatus::Flushed),
+            } if written_id == id)
+            );
+            assert_eq!(flushes.load(Ordering::Relaxed), 4);
+            drop(commands);
+            writer.join().unwrap()
+        });
         assert!(matches!(
             outgoing.try_recv(),
             Err(mpsc::TryRecvError::Empty)
         ));
-        let mut bytes = sink.bytes.as_slice();
+        let mut bytes = raw.as_slice();
         let header = WireControl::decode(&read_peer_frame(&mut bytes).unwrap()).unwrap();
         let description = assert_block_frames(
             &header,
@@ -1335,6 +1358,630 @@ mod streams {
         );
         assert_eq!(description.build_duration(), build_duration);
         assert!(bytes.is_empty());
+    }
+
+    #[test]
+    fn one_ready_direct_per_arrow_turn_and_each_terminal_has_its_own_ack() {
+        use std::io::{self, Write};
+        use std::sync::mpsc::Receiver;
+        use std::sync::{Arc, mpsc};
+        use std::thread;
+        use std::time::{Duration, Instant};
+
+        use dageist_engine_contract::wire::{
+            ControlBody, ControlTransfer, FrameKind, NativePath, RequestId, TransferRole,
+            WireChunk, WireControl, WireEngineError, WireFrame, WireOperation, WireQuery,
+            WireQueryAnswer, WireReply, WireRequest, WireResult, WireTableMetadata, WireTableRef,
+        };
+        use dageist_engine_contract::{Block, EngineError, HandleOwner, ParquetTable};
+
+        let (_, test) = concat!(
+            module_path!(),
+            "::one_ready_direct_per_arrow_turn_and_each_terminal_has_its_own_ack"
+        )
+        .split_once("::")
+        .expect("the unit test path is prefixed by the crate name");
+        const WAIT: Duration = Duration::from_secs(3);
+        const COMPLETED: &str = "dageist writer interleave fixture completed";
+        if !child_is(test) {
+            let result = wait_for_test_child_with_budget(test_child(test), Duration::from_secs(8));
+            assert!(
+                result.status.success(),
+                "{}",
+                String::from_utf8_lossy(&result.stderr)
+            );
+            assert!(
+                String::from_utf8_lossy(&result.stdout)
+                    .lines()
+                    .any(|line| line == COMPLETED),
+                "the intended child fixture did not run to completion"
+            );
+            return;
+        }
+
+        enum Observation {
+            Frame(WireFrame),
+            Ack(RequestId),
+        }
+
+        struct HeldSink {
+            pending: Vec<u8>,
+            observed: mpsc::SyncSender<Observation>,
+            release: Receiver<()>,
+            block_id: RequestId,
+        }
+
+        impl Write for HeldSink {
+            fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+                self.pending.write(bytes)
+            }
+
+            fn flush(&mut self) -> io::Result<()> {
+                if self.pending.is_empty() {
+                    return Ok(());
+                }
+                let mut bytes = std::io::Cursor::new(std::mem::take(&mut self.pending));
+                let frame = read_peer_frame(&mut bytes).expect("one fully framed flush");
+                assert_eq!(
+                    usize::try_from(bytes.position()).unwrap(),
+                    bytes.get_ref().len()
+                );
+                let first_body_frame = frame.header().kind() == FrameKind::BinaryChunk
+                    && WireChunk::decode(&frame).is_ok_and(|chunk| {
+                        chunk.address().request() == self.block_id && chunk.address().ordinal() == 0
+                    });
+                self.observed.send(Observation::Frame(frame)).unwrap();
+                if first_body_frame {
+                    self.release
+                        .recv_timeout(WAIT)
+                        .expect("ready replies were staged");
+                }
+                Ok(())
+            }
+        }
+
+        let live = epoch(46);
+        let [grant, block_id, large, b, c, d] =
+            [1, 2, 3, 4, 5, 6].map(|id| RequestId::new(id).unwrap());
+        let limit = WireChunk::data_limit();
+        let mut bytes = vec![17; limit];
+        bytes.extend(std::iter::repeat_n(31, limit));
+        bytes.extend_from_slice(&[193, 7, 215]);
+        let expected = Block::from_ipc(4, 2, bytes);
+        let build_duration = Duration::from_micros(15);
+        let observations = thread::scope(|scope| {
+            let lifecycle = Arc::new(Lifecycle::default());
+            let (events, incoming) = mpsc::sync_channel(EVENT_CAPACITY);
+            let (writes, writer_input) = mpsc::sync_channel(1);
+            let (writer_events, writer_output) = mpsc::sync_channel(EVENT_CAPACITY);
+            let (observed, observations) = mpsc::sync_channel(32);
+            let (resume, release) = mpsc::sync_channel(1);
+            let (jobs, accepted) = mpsc::sync_channel::<operations::Job>(8);
+
+            let writer_observer = observed.clone();
+            let writer_lifecycle = lifecycle.clone();
+            let writer = scope.spawn(move || {
+                let mut sink = HeldSink {
+                    pending: Vec::new(),
+                    observed: writer_observer,
+                    release,
+                    block_id,
+                };
+                transport::run_writer(&mut sink, writer_input, &writer_events, &writer_lifecycle);
+            });
+            let forwarded = events.clone();
+            let relay = scope.spawn(move || {
+                while let Ok(event) = writer_output.recv() {
+                    if let Event::Written {
+                        scope: transport::WriteScope::Request(id),
+                        written,
+                        ..
+                    } = &event
+                    {
+                        assert!(matches!(written, Ok(transport::WriteStatus::Flushed)));
+                        observed.send(Observation::Ack(*id)).unwrap();
+                    }
+                    if forwarded.send(event).is_err() {
+                        break;
+                    }
+                }
+            });
+            let dispatcher = scope.spawn(move || {
+                dispatch::serve(
+                    live,
+                    &incoming,
+                    |job| {
+                        jobs.send(job).expect("the test completes admitted jobs");
+                        Ok(())
+                    },
+                    &lifecycle,
+                    &writes,
+                    false,
+                )
+            });
+
+            let submit = |id, operation| {
+                let control = WireControl::new(
+                    live,
+                    Some(id),
+                    ControlBody::Request(WireRequest {
+                        remaining_ms: 12_000,
+                        parent_document: None,
+                        operation,
+                    }),
+                )
+                .unwrap();
+                let (resume, processed) = mpsc::sync_channel(1);
+                events
+                    .send(Event::Received(
+                        control,
+                        Instant::now(),
+                        ResumeInput(resume),
+                    ))
+                    .unwrap();
+                processed
+                    .recv_timeout(WAIT)
+                    .expect("the dispatcher processes the opening");
+            };
+            let complete = |id, answer| {
+                let job = accepted
+                    .recv_timeout(WAIT)
+                    .expect("a real dispatcher admission");
+                assert_eq!(job.permit.request_id(), id);
+                drop(job);
+                events
+                    .send(Event::Answered {
+                        id,
+                        answer: Ok(answer),
+                    })
+                    .unwrap();
+            };
+            let receive = || {
+                observations
+                    .recv_timeout(WAIT)
+                    .expect("a writer observation")
+            };
+
+            submit(
+                grant,
+                WireOperation::OpenParquet {
+                    directory: NativePath::from_path(std::path::Path::new("writer-fixture"))
+                        .unwrap(),
+                },
+            );
+            complete(
+                grant,
+                operations::Outcome::OpenedParquet(Ok(ParquetTable::with_payload(
+                    &HandleOwner::new(),
+                    (),
+                ))),
+            );
+            let Observation::Frame(frame) = receive() else {
+                panic!("the table grant flushes before its ACK");
+            };
+            let control = WireControl::decode(&frame).unwrap();
+            assert_eq!((control.epoch(), control.request_id()), (live, Some(grant)));
+            let ControlBody::Reply(WireReply::OpenParquet(WireResult::Value(table))) =
+                control.into_body()
+            else {
+                panic!("the Dispatcher must mint a Stored table");
+            };
+            assert!(matches!(receive(), Observation::Ack(id) if id == grant));
+
+            submit(
+                block_id,
+                WireOperation::Block {
+                    table: WireTableRef::Stored(table),
+                    offset: 0,
+                    length: 4,
+                    columns: vec!["a".to_owned(), "b".to_owned()],
+                },
+            );
+            submit(
+                large,
+                WireOperation::AskBatch(vec![WireQuery::PatternGroups {
+                    text: "(x)".to_owned(),
+                }]),
+            );
+            for id in [b, c, d] {
+                submit(
+                    id,
+                    WireOperation::TableMetadata {
+                        table: WireTableRef::Stored(table),
+                    },
+                );
+            }
+            complete(
+                block_id,
+                operations::Outcome::Block {
+                    block: expected.clone(),
+                    build_duration,
+                },
+            );
+
+            let header = receive();
+            let first_chunk = receive();
+            assert!(
+                matches!(&header, Observation::Frame(frame) if frame.header().kind() == FrameKind::Control)
+            );
+            assert!(
+                matches!(&first_chunk, Observation::Frame(frame) if frame.header().kind() == FrameKind::BinaryChunk)
+            );
+            let large_text = "x".repeat(FrameKind::Control.payload_limit());
+            complete(
+                large,
+                operations::Outcome::Reply(WireReply::AskBatch(vec![
+                    WireQueryAnswer::PatternGroups(WireResult::Value(vec![large_text])),
+                ])),
+            );
+            for id in [b, c, d] {
+                let outcome = if id == c {
+                    WireResult::Rejected(WireEngineError::from_model(&EngineError::request(
+                        "fixture metadata",
+                        "refused",
+                    )))
+                } else {
+                    WireResult::Value(WireTableMetadata {
+                        height: id.get(),
+                        columns: vec![],
+                    })
+                };
+                complete(
+                    id,
+                    operations::Outcome::Reply(WireReply::TableMetadata(outcome)),
+                );
+            }
+            // All four Answered sends have finished before the writer can report its boundary.
+            resume.send(()).unwrap();
+
+            let mut captured = vec![header, first_chunk];
+            let mut acks = 0;
+            while acks < 5 {
+                let observation = receive();
+                acks += usize::from(matches!(&observation, Observation::Ack(_)));
+                captured.push(observation);
+            }
+            events.send(Event::InputEnded).unwrap();
+            dispatcher.join().unwrap().unwrap();
+            writer.join().unwrap();
+            relay.join().unwrap();
+            captured.extend(observations.try_iter());
+            captured
+        });
+
+        let mut frames = Vec::new();
+        let mut acks = Vec::new();
+        for observation in observations {
+            match observation {
+                Observation::Frame(frame) => frames.push(frame),
+                Observation::Ack(id) => acks.push((id, frames.len())),
+            }
+        }
+        assert_eq!(acks.len(), 5);
+        let ack_after = |id, flush| {
+            let mut recorded = acks.iter().filter(|&&(seen, _)| seen == id);
+            let (_, visible_frames) = recorded.next().expect("one ACK for the exact request");
+            assert!(
+                *visible_frames >= flush,
+                "ACK precedes that request's terminal flush"
+            );
+            assert!(recorded.next().is_none());
+        };
+
+        let mut frames = frames.into_iter();
+        let header = WireControl::decode(&frames.next().unwrap()).unwrap();
+        let chunk_zero = frames.next().unwrap();
+        let check_direct = |control: WireControl| {
+            assert_eq!(control.epoch(), live);
+            let id = control.request_id().unwrap();
+            assert!([b, c, d].contains(&id));
+            let ControlBody::Reply(WireReply::TableMetadata(result)) = control.into_body() else {
+                panic!("the direct turn keeps its exact operation");
+            };
+            match result {
+                WireResult::Rejected(error) if id == c => {
+                    assert!(error.into_model().is_invalid_request())
+                }
+                WireResult::Value(metadata) if id != c => assert_eq!(metadata.height, id.get()),
+                _ => panic!("unexpected direct terminal for this scope"),
+            }
+            id
+        };
+        let first_frame = frames.next().expect("direct before chunk one");
+        assert_eq!(
+            first_frame.header().kind(),
+            FrameKind::Control,
+            "a ready direct reply must take a turn before Arrow chunk one"
+        );
+        let first = check_direct(WireControl::decode(&first_frame).unwrap());
+        let chunk_one = frames.next().unwrap();
+        let second = check_direct(
+            WireControl::decode(&frames.next().expect("direct before chunk two")).unwrap(),
+        );
+        let chunk_two = frames.next().unwrap();
+        assert_ne!(first, second);
+        let mut arrow_chunks = [chunk_zero, chunk_one, chunk_two].into_iter();
+        let metadata = assert_block_frames(
+            &header,
+            || arrow_chunks.next().unwrap(),
+            live,
+            block_id,
+            &expected,
+        );
+        assert_eq!(metadata.build_duration(), build_duration);
+        assert!(arrow_chunks.next().is_none());
+        ack_after(first, 3);
+        ack_after(second, 5);
+        ack_after(block_id, 6);
+        let order = |id| acks.iter().position(|&(seen, _)| seen == id).unwrap();
+        assert!(order(first) < order(block_id));
+        assert!(order(second) < order(block_id));
+
+        let mut flushed = 6;
+        let mut remaining_direct = false;
+        let mut saw_large = false;
+        while let Some(wire) = frames.next() {
+            flushed += 1;
+            let control = WireControl::decode(&wire)
+                .expect("the delayed outputs start at a control boundary");
+            if let ControlBody::Transfer(metadata) = control.body() {
+                assert!(!saw_large);
+                assert_eq!((control.epoch(), control.request_id()), (live, Some(large)));
+                let mut transfer =
+                    ControlTransfer::new(live, large, *metadata, TransferRole::Reply).unwrap();
+                loop {
+                    flushed += 1;
+                    let chunk = frames
+                        .next()
+                        .expect("the delayed large output is contiguous");
+                    if let Some(reply) = transfer.push(&chunk).unwrap() {
+                        assert_eq!((reply.epoch(), reply.request_id()), (live, Some(large)));
+                        assert!(matches!(
+                            reply.into_body(),
+                            ControlBody::Reply(WireReply::AskBatch(_))
+                        ));
+                        break;
+                    }
+                }
+                saw_large = true;
+                ack_after(large, flushed);
+            } else {
+                let last = check_direct(control);
+                assert!(!remaining_direct && last != first && last != second);
+                remaining_direct = true;
+                ack_after(last, flushed);
+            }
+        }
+        assert!(saw_large && remaining_direct);
+        writeln!(std::io::stdout().lock(), "\n{COMPLETED}")
+            .expect("write the tested child completion marker");
+    }
+
+    #[test]
+    fn a_large_ready_grant_stays_unminted_through_an_arrow_turn() {
+        use dageist_engine_contract::wire::{
+            ControlTransfer, NativePath, TransferRole, WireFileFormat, WireTableRef,
+        };
+        use dageist_engine_contract::{
+            Block, ConnectedColumn, Dtype, Frame, HandleOwner, ParquetTable,
+        };
+
+        const WAIT: Duration = Duration::from_secs(3);
+        let live = epoch(47);
+        let [frame_id, stored_id, arrow, large, small] =
+            [1, 2, 3, 4, 5].map(|id| RequestId::new(id).unwrap());
+        let owner = HandleOwner::new();
+        thread::scope(|scope| {
+            let lifecycle = Arc::new(Lifecycle::default());
+            let dispatcher_lifecycle = lifecycle.clone();
+            let (events, inbox) = mpsc::sync_channel(EVENT_CAPACITY);
+            let (writes, selected) = mpsc::sync_channel(1);
+            let (jobs, admitted) = mpsc::sync_channel::<operations::Job>(8);
+            let dispatcher = scope.spawn(move || {
+                dispatch::serve(
+                    live,
+                    &inbox,
+                    |job| {
+                        jobs.send(job).unwrap();
+                        Ok(())
+                    },
+                    &dispatcher_lifecycle,
+                    &writes,
+                    false,
+                )
+            });
+            let submit = |id, operation| {
+                let control = WireControl::new(
+                    live,
+                    Some(id),
+                    ControlBody::Request(WireRequest {
+                        remaining_ms: 12_000,
+                        parent_document: None,
+                        operation,
+                    }),
+                )
+                .unwrap();
+                let (resume, processed) = mpsc::sync_channel(1);
+                events
+                    .send(Event::Received(
+                        control,
+                        Instant::now(),
+                        ResumeInput(resume),
+                    ))
+                    .unwrap();
+                processed.recv_timeout(WAIT).unwrap();
+            };
+            let complete = |id, answer| {
+                let job = admitted.recv_timeout(WAIT).unwrap();
+                assert_eq!(job.permit.request_id(), id);
+                drop(job);
+                events
+                    .send(Event::Answered {
+                        id,
+                        answer: Ok(answer),
+                    })
+                    .unwrap();
+            };
+            let acknowledge = |event: Event, expected_id| {
+                assert!(matches!(&event, Event::Written {
+                    scope: transport::WriteScope::Request(id), written: Ok(transport::WriteStatus::Flushed), ..
+                } if *id == expected_id));
+                events.send(event).unwrap();
+            };
+            let mut writer = transport::Writer::default();
+            let mut selected_output = || {
+                let command = selected.recv_timeout(WAIT).unwrap();
+                let mut bytes = Vec::new();
+                let receipt = writer.handle(command, &mut bytes, &lifecycle);
+                (receipt, std::io::Cursor::new(bytes))
+            };
+            let path = || NativePath::from_path(std::path::Path::new("grant-fixture")).unwrap();
+            let scan = || WireOperation::Scan {
+                path: path(),
+                format: WireFileFormat::Parquet,
+            };
+
+            submit(frame_id, scan());
+            complete(
+                frame_id,
+                operations::Outcome::Scanned(Ok(Frame::with_payload(&owner, ()))),
+            );
+            let (receipt, mut bytes) = selected_output();
+            let control = WireControl::decode(&read_peer_frame(&mut bytes).unwrap()).unwrap();
+            let ControlBody::Reply(WireReply::Scan(WireResult::Value(frame))) = control.into_body()
+            else {
+                panic!("expected the input Frame grant");
+            };
+            assert_eq!(frame.token().get(), 1);
+            acknowledge(receipt, frame_id);
+
+            submit(stored_id, WireOperation::OpenParquet { directory: path() });
+            complete(
+                stored_id,
+                operations::Outcome::OpenedParquet(Ok(ParquetTable::with_payload(&owner, ()))),
+            );
+            let (receipt, mut bytes) = selected_output();
+            let control = WireControl::decode(&read_peer_frame(&mut bytes).unwrap()).unwrap();
+            let ControlBody::Reply(WireReply::OpenParquet(WireResult::Value(table))) =
+                control.into_body()
+            else {
+                panic!("expected the input Stored table grant");
+            };
+            assert_eq!(table.token().get(), 2);
+            acknowledge(receipt, stored_id);
+
+            submit(
+                arrow,
+                WireOperation::Block {
+                    table: WireTableRef::Stored(table),
+                    offset: 0,
+                    length: 1,
+                    columns: vec![],
+                },
+            );
+            complete(
+                arrow,
+                operations::Outcome::Block {
+                    block: Block::from_ipc(1, 1, vec![42; WireChunk::data_limit() + 1]),
+                    build_duration: Duration::ZERO,
+                },
+            );
+            let (boundary, mut bytes) = selected_output();
+            assert!(
+                matches!(&boundary, Event::ArrowBoundary { id, next_is_final: true } if *id == arrow)
+            );
+            let header = WireControl::decode(&read_peer_frame(&mut bytes).unwrap()).unwrap();
+            assert_eq!(header.request_id(), Some(arrow));
+            let first = read_peer_frame(&mut bytes).unwrap();
+            assert_eq!(WireChunk::decode(&first).unwrap().address().ordinal(), 0);
+            assert!(read_peer_frame(&mut bytes).is_none());
+
+            submit(
+                large,
+                WireOperation::ReadColumn {
+                    frame,
+                    column: "a".to_owned(),
+                },
+            );
+            submit(small, scan());
+            let display_len = FrameKind::Control.payload_limit();
+            complete(
+                large,
+                operations::Outcome::Connected(Ok(ConnectedColumn::with_payload(
+                    &owner,
+                    (),
+                    Dtype::Unclassified {
+                        name: "large".to_owned(),
+                        display: "x".repeat(display_len),
+                    },
+                ))),
+            );
+            complete(
+                small,
+                operations::Outcome::Scanned(Ok(Frame::with_payload(&owner, ()))),
+            );
+            events.send(boundary).unwrap();
+
+            let (receipt, mut bytes) = selected_output();
+            let reply = WireControl::decode(&read_peer_frame(&mut bytes).unwrap()).unwrap();
+            assert_eq!((reply.epoch(), reply.request_id()), (live, Some(small)));
+            let ControlBody::Reply(WireReply::Scan(WireResult::Value(next_frame))) =
+                reply.into_body()
+            else {
+                panic!("the small Scan should take the only direct turn");
+            };
+            assert_eq!(next_frame.token().get(), 3);
+            assert!(read_peer_frame(&mut bytes).is_none());
+            acknowledge(receipt, small);
+
+            let (receipt, mut bytes) = selected_output();
+            let final_chunk = read_peer_frame(&mut bytes).unwrap();
+            let actual = WireChunk::decode(&final_chunk).unwrap();
+            assert_eq!(
+                (
+                    actual.address().request(),
+                    actual.address().ordinal(),
+                    actual.bytes()
+                ),
+                (arrow, 1, &[42][..])
+            );
+            assert!(read_peer_frame(&mut bytes).is_none());
+            acknowledge(receipt, arrow);
+
+            let (receipt, mut bytes) = selected_output();
+            let announced = WireControl::decode(&read_peer_frame(&mut bytes).unwrap()).unwrap();
+            assert_eq!(
+                (announced.epoch(), announced.request_id()),
+                (live, Some(large))
+            );
+            let ControlBody::Transfer(metadata) = announced.into_body() else {
+                panic!("the large grant waits and transfers as one body");
+            };
+            let mut transfer =
+                ControlTransfer::new(live, large, metadata, TransferRole::Reply).unwrap();
+            let reply = loop {
+                let chunk = read_peer_frame(&mut bytes).expect("the large grant is contiguous");
+                if let Some(reply) = transfer.push(&chunk).unwrap() {
+                    break reply;
+                }
+            };
+            assert!(read_peer_frame(&mut bytes).is_none());
+            let ControlBody::Reply(WireReply::ReadColumn(WireResult::Value(column))) =
+                reply.into_body()
+            else {
+                panic!("the delayed grant keeps its column role");
+            };
+            assert_eq!(column.handle.token().get(), 4);
+            let Dtype::Unclassified { name, display } = column.dtype.into_model().unwrap() else {
+                panic!("the delayed grant keeps its dtype");
+            };
+            assert_eq!(name, "large");
+            assert_eq!(display.len(), display_len);
+            assert!(display.as_bytes().iter().all(|&byte| byte == b'x'));
+            acknowledge(receipt, large);
+            events.send(Event::InputEnded).unwrap();
+            dispatcher.join().unwrap().unwrap();
+        });
     }
 
     fn assert_block_frames(
@@ -1384,9 +2031,12 @@ mod streams {
                 epoch,
                 None,
                 |_| {},
-                move |stdout, command, lifecycle| {
-                    if command.scope() == transport::WriteScope::Request(id) {
-                        command.write(
+                move |writer, stdout, command, lifecycle| {
+                    if matches!(&command, transport::WriteCommand::Block(..))
+                        && command.scope() == transport::WriteScope::Request(id)
+                    {
+                        writer.handle(
+                            command,
                             &mut HoldBlockBody {
                                 output: stdout,
                                 header_flushed: false,
@@ -1394,7 +2044,7 @@ mod streams {
                             lifecycle,
                         )
                     } else {
-                        command.write(stdout, lifecycle)
+                        writer.handle(command, stdout, lifecycle)
                     }
                 },
             ));
@@ -2293,7 +2943,7 @@ mod streams {
             live,
             held,
             configure_native,
-            |stdout, command, lifecycle| command.write(stdout, lifecycle),
+            |writer, stdout, command, lifecycle| writer.handle(command, stdout, lifecycle),
         )
     }
 
@@ -2302,10 +2952,11 @@ mod streams {
         held: Option<HeldAck>,
         configure_native: impl FnOnce(&mut operations::NativePool),
         mut write: impl FnMut(
+            &mut transport::Writer,
             &mut io::StdoutLock<'_>,
             transport::WriteCommand,
             &Lifecycle,
-        ) -> Result<transport::WriteStatus, WorkerError>
+        ) -> Event
         + Send
         + 'static,
     ) -> Result<(), WorkerError> {
@@ -2336,22 +2987,31 @@ mod streams {
         let write_lifecycle = Arc::clone(&lifecycle);
         thread::spawn(move || {
             let mut stdout = io::stdout().lock();
+            let mut writer = transport::Writer::default();
             for command in write_rx {
-                let scope = command.scope();
-                let written = write(&mut stdout, command, &write_lifecycle);
-                if held.is_some_and(|held| scope == transport::WriteScope::Request(held.id))
-                    && matches!(written, Ok(transport::WriteStatus::Flushed))
+                let event = write(&mut writer, &mut stdout, command, &write_lifecycle);
+                if held.is_some_and(|held| matches!(&event,
+                    Event::Written { scope: transport::WriteScope::Request(id), written: Ok(transport::WriteStatus::Flushed) }
+                    if *id == held.id))
                 {
-                    delay
-                        .recv_timeout(Duration::from_secs(5))
+                    delay.recv_timeout(Duration::from_secs(5))
                         .expect("read the next input before acknowledging");
                 }
-                if !send_event(&write_events, Event::Written { scope, written }) {
+                let keeps_writing = matches!(
+                    &event,
+                    Event::ArrowBoundary { .. }
+                        | Event::Written {
+                            written: Ok(transport::WriteStatus::Flushed
+                                | transport::WriteStatus::ExpiredBeforeStart
+                                | transport::WriteStatus::ExpiredAfterStart),
+                            ..
+                        }
+                );
+                if !send_event(&write_events, event) || !keeps_writing {
                     return;
                 }
             }
         });
-
         let mut native = operations::NativePool::new(events, time_zone_policy());
         configure_native(&mut native);
         let result = dispatch::serve(

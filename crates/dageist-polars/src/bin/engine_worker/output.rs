@@ -30,9 +30,15 @@ enum ReadyBody {
     },
 }
 
-struct DirectCandidate {
+pub(super) struct DirectCandidate {
     frame: WireFrame,
     grant: Option<WireHandle>,
+}
+
+pub(super) enum DirectChoice {
+    Fits(DirectCandidate),
+    Deferred,
+    Expired,
 }
 
 impl ReadyReply {
@@ -106,31 +112,53 @@ impl ReadyReply {
         }
     }
 
+    pub(super) fn preview_direct(
+        &self,
+        resources: &Resources,
+        first_write: Option<&FirstWriteClaim>,
+    ) -> Result<DirectChoice, WorkerError> {
+        let expired = || first_write.is_some_and(FirstWriteClaim::expired);
+        if expired() {
+            return Ok(DirectChoice::Expired);
+        }
+        let direct = self.direct_candidate(resources)?;
+        if expired() {
+            return Ok(DirectChoice::Expired);
+        }
+        Ok(direct.map_or(DirectChoice::Deferred, DirectChoice::Fits))
+    }
+
+    pub(super) fn commit_direct(
+        self,
+        resources: &mut Resources,
+        direct: DirectCandidate,
+        first_write: Option<FirstWriteClaim>,
+    ) -> Result<WriteCommand, WorkerError> {
+        if let ReadyBody::Grant(resource) = self.body {
+            let handle = direct
+                .grant
+                .expect("a direct resource candidate has its token");
+            resources.publish(handle, resource)?;
+        }
+        Ok(WriteCommand::Direct {
+            id: self.id,
+            frame: direct.frame,
+            first_write,
+        })
+    }
+
     pub(super) fn select(
         self,
         resources: &mut Resources,
         first_write: Option<FirstWriteClaim>,
     ) -> Result<Option<WriteCommand>, WorkerError> {
         let expired = || first_write.as_ref().is_some_and(FirstWriteClaim::expired);
-        if expired() {
-            return Ok(None);
-        }
-        let direct = self.direct_candidate(resources)?;
-        if expired() {
-            return Ok(None);
-        }
-        if let Some(direct) = direct {
-            if let ReadyBody::Grant(resource) = self.body {
-                let handle = direct
-                    .grant
-                    .expect("a direct resource candidate has its token");
-                resources.publish(handle, resource)?;
+        match self.preview_direct(resources, first_write.as_ref())? {
+            DirectChoice::Fits(direct) => {
+                return self.commit_direct(resources, direct, first_write).map(Some);
             }
-            return Ok(Some(WriteCommand::Direct {
-                id: self.id,
-                frame: direct.frame,
-                first_write,
-            }));
+            DirectChoice::Expired => return Ok(None),
+            DirectChoice::Deferred => {}
         }
         let command = match self.body {
             ReadyBody::Control(control) => WriteCommand::Control(control, first_write),
