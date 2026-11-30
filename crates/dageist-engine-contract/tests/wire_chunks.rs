@@ -91,3 +91,29 @@ fn block_stream_metadata_has_checked_duration_and_preserves_all_facts() {
         assert!(serde_json::from_str::<WireBlockStream>(&changed).is_err());
     }
 }
+
+#[test]
+fn block_header_rejects_unrepresentable_lengths_without_allocating_the_body() {
+    use dageist_engine_contract::wire::{WireReply, WireResult};
+
+    let stream = StreamId::new(9).unwrap();
+    let maximum_chunk_span = (u64::from(u32::MAX) + 1) * WireChunk::data_limit() as u64;
+    let maximum = (isize::MAX as u64).min(maximum_chunk_span);
+    let header = WireBlockStream::new(stream, maximum, 0, 0, std::time::Duration::ZERO);
+    let mut value = serde_json::to_value(header).unwrap();
+    let decoded = serde_json::from_value::<WireBlockStream>(value.clone()).unwrap();
+    assert_eq!(decoded.length_usize().unwrap() as u64, maximum);
+    for length in [0, maximum + 1, u64::MAX] {
+        value["length"] = serde_json::json!(length);
+        assert!(
+            serde_json::from_value::<WireBlockStream>(value.clone()).is_err(),
+            "block length {length} must be refused"
+        );
+        let invalid = WireBlockStream::new(stream, length, 0, 0, std::time::Duration::ZERO);
+        assert!(
+            WireReply::Block(WireResult::Value(invalid))
+                .validate()
+                .is_err()
+        );
+    }
+}

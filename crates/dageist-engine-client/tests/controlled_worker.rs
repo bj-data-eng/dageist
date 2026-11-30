@@ -20,11 +20,11 @@ use dageist_engine_contract::wire::{
     BuildIdentity, Capability, ChunkAddress, ChunkError, CompatibilityDigest, ControlBody,
     ControlPacket, ControlStream, ControlTransfer, Epoch, FRAME_HEADER_LEN, FrameError,
     FrameHeader, FrameKind, HandleKind, ModelError, PROTOCOL_VERSION, RequestId, StreamId,
-    TransferError, TransferRole, Welcome, WireChunk, WireColumnDescription, WireColumnInfo,
-    WireConnectedColumn, WireControl, WireDtype, WireEngineError, WireFileFormat, WireFirstValues,
-    WireFrame, WireHandle, WireInput, WireInputDescription, WireInputKind, WireInputs,
-    WireListOrigin, WireOperation, WireOrigin, WirePreview, WireQuery, WireQueryAnswer, WireReply,
-    WireRequest, WireResult, WireScalar, WireSchema, WireTableMetadata, WireTableRef,
+    TransferError, TransferRole, Welcome, WireBlockStream, WireChunk, WireColumnDescription,
+    WireColumnInfo, WireConnectedColumn, WireControl, WireDtype, WireEngineError, WireFileFormat,
+    WireFirstValues, WireFrame, WireHandle, WireInput, WireInputDescription, WireInputKind,
+    WireInputs, WireListOrigin, WireOperation, WireOrigin, WirePreview, WireQuery, WireQueryAnswer,
+    WireReply, WireRequest, WireResult, WireScalar, WireSchema, WireTableMetadata, WireTableRef,
     WireWorkingRows,
 };
 use dageist_engine_contract::{
@@ -104,6 +104,10 @@ fn main() {
             foreign_tables_never_start_worker();
             stale_tables_never_restart_worker();
             malformed_table_grants_retire_generation();
+            block_reads_preserve_roles_and_chunk_bytes();
+            partial_blocks_observe_context_stop();
+            malformed_block_streams_retire_generation();
+            unsolicited_block_does_not_claim_a_reply();
         }
         Some(other) => panic!("unexpected test argument {other:?}"),
     }
@@ -1420,6 +1424,222 @@ fn malformed_table_grants_retire_generation() {
     }
 }
 
+fn block_reads_preserve_roles_and_chunk_bytes() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-table-block-healthy", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    let window = load_fixture_window(&client);
+    let stored = open_fixture_stored(&client);
+    let block = client
+        .block(
+            &context(CALL_BUDGET),
+            TableRef::Window(&window),
+            7,
+            3,
+            &block_projection(),
+        )
+        .unwrap();
+    assert_eq!((block.rows(), block.columns()), (2, 2));
+    assert_block_bytes(block.ipc(), 0xc3);
+    let block = client
+        .block(&context(CALL_BUDGET), TableRef::Stored(&stored), 0, 9, &[])
+        .unwrap();
+    assert_eq!((block.rows(), block.columns()), (4, 3));
+    assert_block_bytes(block.ipc(), 0x6a);
+    assert_eq!(
+        client
+            .table_metadata(&context(CALL_BUDGET), TableRef::Window(&window))
+            .unwrap()
+            .height,
+        4
+    );
+    assert_eq!(ready(&client).epoch, initial.epoch);
+    drop(window);
+    wait_for_path(&epoch_marker(&fixture.0, "released-1", initial.epoch));
+    drop(stored);
+    wait_for_path(&epoch_marker(&fixture.0, "released-2", initial.epoch));
+    client.shutdown().unwrap();
+    assert_eq!(fixture.launches().len(), 1);
+    assert_eq!(
+        fs::read_to_string(fixture.0.join("frame-releases")).unwrap(),
+        "1\n2\n"
+    );
+}
+
+fn assert_block_bytes(bytes: &[u8], first_byte: u8) {
+    assert_eq!(bytes.len(), 1_125_000);
+    let (first, second) = bytes.split_at(900_000);
+    assert!(first.iter().all(|&byte| byte == first_byte));
+    assert!(second.iter().all(|&byte| byte == !first_byte));
+}
+
+fn partial_blocks_observe_context_stop() {
+    for cancel in [true, false] {
+        let fixture = Fixture::new();
+        let client = fixture.client("frame-table-block-held", TimeZonePolicy::Validate);
+        let initial = ready(&client);
+        let window = load_fixture_window(&client);
+        let budget = if cancel {
+            CALL_BUDGET
+        } else {
+            Duration::from_secs(2)
+        };
+        let request = context(budget);
+        thread::scope(|scope| {
+            let active = scope.spawn(|| {
+                client.block(
+                    &request,
+                    TableRef::Window(&window),
+                    7,
+                    3,
+                    &block_projection(),
+                )
+            });
+            wait_for_path(&epoch_marker(&fixture.0, "partial-block", initial.epoch));
+            assert!(Instant::now() < request.deadline().unwrap());
+            if cancel {
+                request.cancel();
+            }
+            let error = question_failure(active.join().unwrap());
+            if cancel {
+                assert!(error.is_cancelled());
+            } else {
+                assert!(error.is_deadline_exceeded());
+            }
+        });
+        wait_for_worker_exit(&fixture, initial.epoch);
+        drop(window);
+        client.shutdown().unwrap();
+        let launches = fixture.launches();
+        assert_eq!(launches.len(), 1);
+        assert_exited(&fixture, &launches[0]);
+    }
+}
+
+fn malformed_block_streams_retire_generation() {
+    for scenario in [
+        "frame-table-block-wrong-request",
+        "frame-table-block-wrong-body-epoch",
+        "frame-table-block-wrong-stream",
+        "frame-table-block-wrong-order",
+        "frame-table-block-wrong-kind",
+        "frame-table-block-overrun",
+        "frame-table-block-underrun",
+        "frame-table-block-truncated",
+        "frame-table-block-wrong-rows",
+        "frame-table-block-wrong-columns",
+        "frame-table-block-json",
+        "frame-table-block-wrong-operation",
+    ] {
+        let fixture = Fixture::new();
+        let client = fixture.client(scenario, TimeZonePolicy::Validate);
+        let initial = ready(&client);
+        let window = load_fixture_window(&client);
+        let request = context(CALL_BUDGET);
+        let error = if scenario == "frame-table-block-wrong-operation" {
+            question_failure(client.table_metadata(&request, TableRef::Window(&window)))
+        } else {
+            question_failure(client.block(
+                &request,
+                TableRef::Window(&window),
+                7,
+                3,
+                &block_projection(),
+            ))
+        };
+        let failure = worker_failure(&error);
+        assert_eq!(
+            failure.correlation(),
+            Some((initial.epoch, RequestId::new(2)))
+        );
+        assert!(
+            matches!(
+                (scenario, failure.underlying()),
+                (
+                    "frame-table-block-wrong-request",
+                    WorkerFailure::Unexpected("reply for the active worker request")
+                ) | (
+                    "frame-table-block-wrong-operation",
+                    WorkerFailure::Unexpected("block reply for the active block request")
+                ) | (
+                    "frame-table-block-json",
+                    WorkerFailure::Unexpected("direct block reply header")
+                ) | (
+                    "frame-table-block-wrong-rows" | "frame-table-block-wrong-columns",
+                    WorkerFailure::Model(ModelError::Shape {
+                        model: "block dimensions",
+                        ..
+                    })
+                ) | (
+                    "frame-table-block-wrong-stream"
+                        | "frame-table-block-wrong-order"
+                        | "frame-table-block-wrong-body-epoch",
+                    WorkerFailure::Unexpected("next addressed block chunk")
+                ) | (
+                    "frame-table-block-wrong-kind",
+                    WorkerFailure::BlockChunk(ChunkError::WrongKind)
+                ) | (
+                    "frame-table-block-overrun",
+                    WorkerFailure::BlockOverrun {
+                        expected: 3,
+                        attempted: 4
+                    }
+                ) | (
+                    "frame-table-block-underrun",
+                    WorkerFailure::BlockIncomplete {
+                        expected: 8,
+                        received: 4,
+                        cause: None
+                    }
+                ) | (
+                    "frame-table-block-truncated",
+                    WorkerFailure::BlockIncomplete {
+                        expected: 8,
+                        received: 0,
+                        cause: Some(_)
+                    }
+                )
+            ),
+            "{scenario}: {failure:?}"
+        );
+        assert!(
+            Instant::now() < request.deadline().unwrap(),
+            "{scenario}: caller deadline is still live"
+        );
+        wait_for_worker_exit(&fixture, initial.epoch);
+        drop(window);
+        client.shutdown().unwrap();
+        let launches = fixture.launches();
+        assert_eq!(launches.len(), 1);
+        assert_exited(&fixture, &launches[0]);
+    }
+}
+
+fn unsolicited_block_does_not_claim_a_reply() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-table-block-unsolicited", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    let window = load_fixture_window(&client);
+    fs::write(
+        epoch_marker(&fixture.0, "send-unsolicited-block", initial.epoch),
+        [],
+    )
+    .unwrap();
+    wait_for_worker_exit(&fixture, initial.epoch);
+    let error =
+        question_failure(client.table_metadata(&context(CALL_BUDGET), TableRef::Window(&window)));
+    assert!(error.is_invalid_request());
+    drop(window);
+    client.shutdown().unwrap();
+    let launches = fixture.launches();
+    assert_eq!(launches.len(), 1);
+    assert_exited(&fixture, &launches[0]);
+}
+
+fn block_projection() -> [String; 2] {
+    ["a".to_owned(), "z".to_owned()]
+}
+
 fn load_fixture_window(client: &EngineClient) -> Table {
     client
         .load_keys(
@@ -2010,9 +2230,31 @@ fn serve_frame_fixture(
                             kind,
                         )))
                     }
-                    WireOperation::TableMetadata { table } => WireReply::TableMetadata(
-                        WireResult::Value(table_fixture_metadata(table, epoch, &live)),
-                    ),
+                    WireOperation::TableMetadata { table } => {
+                        let metadata = table_fixture_metadata(table, epoch, &live);
+                        if scenario == "frame-table-block-wrong-operation" {
+                            send_control(output, epoch, Some(id), block_fixture_header(8, 2, 2));
+                            wait_for_path(&epoch_marker(root, "release", epoch));
+                            return;
+                        }
+                        WireReply::TableMetadata(WireResult::Value(metadata))
+                    }
+                    WireOperation::Block {
+                        table,
+                        offset,
+                        length,
+                        columns,
+                    } => {
+                        let dimensions =
+                            block_fixture_dimensions(table, offset, length, &columns, epoch, &live);
+                        if scenario == "frame-table-block-healthy" {
+                            write_fixture_block(output, epoch, id, dimensions);
+                            continue;
+                        }
+                        write_faulty_block(output, root, epoch, id, scenario);
+                        return;
+                    }
+
                     _ => panic!("unexpected frame fixture operation"),
                 };
                 if matches!(
@@ -2031,6 +2273,17 @@ fn serve_frame_fixture(
                     return;
                 }
                 send_control(output, epoch, Some(id), ControlBody::Reply(reply));
+                if scenario == "frame-table-block-unsolicited" {
+                    wait_for_path(&epoch_marker(root, "send-unsolicited-block", epoch));
+                    send_control(
+                        output,
+                        epoch,
+                        RequestId::new(id.get() + 1),
+                        block_fixture_header(8, 2, 2),
+                    );
+                    wait_for_path(&epoch_marker(root, "release", epoch));
+                    return;
+                }
             }
             ControlBody::StopWorkingRows {} => {
                 fs::write(epoch_marker(root, "unexpected-working-stop", epoch), []).unwrap();
@@ -2038,6 +2291,172 @@ fn serve_frame_fixture(
             }
             _ => panic!("unexpected frame fixture control"),
         }
+    }
+}
+
+fn block_fixture_dimensions(
+    table: WireTableRef,
+    offset: u64,
+    length: u64,
+    columns: &[String],
+    epoch: Epoch,
+    live: &BTreeMap<u64, HandleKind>,
+) -> (usize, usize, u8) {
+    match table {
+        WireTableRef::Window(handle) => {
+            active_resource_token(handle, epoch, HandleKind::Table, live);
+            assert_eq!((offset, length), (7, 3));
+            assert_eq!(columns, &["a", "z"]);
+            (2, 2, 0xc3)
+        }
+        WireTableRef::Stored(handle) => {
+            active_resource_token(handle, epoch, HandleKind::ParquetTable, live);
+            assert_eq!((offset, length), (0, 9));
+            assert!(columns.is_empty());
+            (4, 3, 0x6a)
+        }
+    }
+}
+
+fn block_fixture_stream() -> StreamId {
+    StreamId::new(0xb10c).unwrap()
+}
+
+fn block_fixture_header(length: u64, rows: usize, columns: usize) -> ControlBody {
+    ControlBody::Reply(WireReply::Block(WireResult::Value(WireBlockStream::new(
+        block_fixture_stream(),
+        length,
+        rows,
+        columns,
+        Duration::from_nanos(321),
+    ))))
+}
+
+fn write_fixture_block(
+    output: &mut impl Write,
+    epoch: Epoch,
+    request: RequestId,
+    (rows, columns, first_byte): (usize, usize, u8),
+) {
+    send_control(
+        output,
+        epoch,
+        Some(request),
+        block_fixture_header(1_125_000, rows, columns),
+    );
+    for (ordinal, length, byte) in [(0, 900_000, first_byte), (1, 225_000, !first_byte)] {
+        let address = ChunkAddress::new(epoch, request, block_fixture_stream(), ordinal);
+        let frame = WireChunk::encode(address, &vec![byte; length]).unwrap();
+        write_frame(output, &frame);
+    }
+}
+
+fn write_faulty_block(
+    output: &mut impl Write,
+    root: &Path,
+    epoch: Epoch,
+    request: RequestId,
+    scenario: &str,
+) {
+    let expected_length = if scenario == "frame-table-block-overrun" {
+        3
+    } else {
+        8
+    };
+    let rows = if scenario == "frame-table-block-wrong-rows" {
+        4
+    } else {
+        2
+    };
+    let columns = if scenario == "frame-table-block-wrong-columns" {
+        3
+    } else {
+        2
+    };
+    let reply = block_fixture_header(expected_length, rows, columns);
+    if scenario == "frame-table-block-json" {
+        hide_block_header_in_transfer(output, epoch, request, reply);
+        wait_for_path(&epoch_marker(root, "release", epoch));
+        return;
+    }
+    let reply_id = if scenario == "frame-table-block-wrong-request" {
+        RequestId::new(request.get() + 1).unwrap()
+    } else {
+        request
+    };
+    send_control(output, epoch, Some(reply_id), reply);
+    match scenario {
+        "frame-table-block-wrong-request"
+        | "frame-table-block-wrong-rows"
+        | "frame-table-block-wrong-columns" => {}
+        "frame-table-block-wrong-kind" => {
+            let control =
+                WireControl::new(epoch, Some(request), block_fixture_header(8, 2, 2)).unwrap();
+            let frame = control.encode().unwrap();
+            assert!(frame.header().payload_len() > 0);
+            output.write_all(&frame.header().encode()).unwrap();
+            output.flush().unwrap();
+        }
+        _ => {
+            let body_epoch = if scenario == "frame-table-block-wrong-body-epoch" {
+                Epoch::new(epoch.get() + 1).unwrap()
+            } else {
+                epoch
+            };
+            let stream = if scenario == "frame-table-block-wrong-stream" {
+                StreamId::new(block_fixture_stream().get() + 1).unwrap()
+            } else {
+                block_fixture_stream()
+            };
+            let ordinal = u32::from(scenario == "frame-table-block-wrong-order");
+            let address = ChunkAddress::new(body_epoch, request, stream, ordinal);
+            let frame = WireChunk::encode(address, b"data").unwrap();
+            if scenario == "frame-table-block-truncated" {
+                output.write_all(&frame.header().encode()).unwrap();
+                output.write_all(&frame.payload()[..1]).unwrap();
+                output.flush().unwrap();
+                return;
+            }
+            write_frame(output, &frame);
+            if scenario == "frame-table-block-underrun" {
+                return;
+            }
+            if scenario == "frame-table-block-held" {
+                fs::write(epoch_marker(root, "partial-block", epoch), []).unwrap();
+            }
+        }
+    }
+    wait_for_path(&epoch_marker(root, "release", epoch));
+}
+
+fn hide_block_header_in_transfer(
+    output: &mut impl Write,
+    epoch: Epoch,
+    request: RequestId,
+    reply: ControlBody,
+) {
+    let control = WireControl::new(epoch, Some(request), reply).unwrap();
+    let mut json = control.encode().unwrap().payload().to_vec();
+    // A direct Block result is small. JSON whitespace makes the same success
+    // syntactically valid as a large transferred control, without changing it.
+    json.resize(FrameKind::Control.payload_limit() + 1, b' ');
+    let stream = StreamId::new(0xce).unwrap();
+    send_control(
+        output,
+        epoch,
+        Some(request),
+        ControlBody::Transfer(ControlStream {
+            stream,
+            length: u64::try_from(json.len()).unwrap(),
+            remaining_ms: None,
+        }),
+    );
+    let reference = WireChunk::encode(ChunkAddress::new(epoch, request, stream, 0), b" ").unwrap();
+    let capacity = FrameKind::BinaryChunk.payload_limit() - (reference.payload().len() - 1);
+    for (ordinal, bytes) in json.chunks(capacity).enumerate() {
+        let address = ChunkAddress::new(epoch, request, stream, u32::try_from(ordinal).unwrap());
+        let frame = WireChunk::encode(address, bytes).unwrap();
+        write_frame(output, &frame);
     }
 }
 

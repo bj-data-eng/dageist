@@ -913,6 +913,9 @@ impl WireReply {
     /// When a successful result carries malformed metadata or an unexpected handle kind.
     pub fn validate(&self) -> Result<(), ModelError> {
         match self {
+            Self::Block(WireResult::Value(block)) => {
+                block.length_usize()?;
+            }
             Self::Scan(WireResult::Value(frame)) => frame.require_kind(HandleKind::Frame)?,
             Self::WorkingRows(WireResult::Value(Some(rows))) => rows.validate()?,
             Self::Document(WireResult::Value(Some(document))) => document.validate()?,

@@ -6,8 +6,8 @@ use std::time::Duration;
 use dageist_engine_contract::TimeZonePolicy;
 use dageist_engine_contract::wire::{
     ChunkError, ControlBody, ControlError, ControlPacket, ControlTransfer, Epoch, FRAME_HEADER_LEN,
-    FrameHeader, FrameKind, RequestId, StreamId, TransferError, TransferRole, WireControl,
-    WireFrame, WireOperation, WireRequest,
+    FrameHeader, FrameKind, RequestId, StreamId, TransferError, TransferRole, WireBlockStream,
+    WireControl, WireFrame, WireOperation, WireReply, WireRequest, WireResult, WireTableRef,
 };
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command};
@@ -15,6 +15,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
 use crate::WorkerLaunch;
+use crate::block_stream::{BlockAssembly, ReceivedBlock};
 use crate::failure::{Failure, WorkerFailure};
 use crate::request::{CallState, WriteClaim};
 
@@ -32,7 +33,7 @@ const TIME_ZONE_ENV: &str = "POLARS_IGNORE_TIMEZONE_PARSE_ERROR";
 
 pub(crate) struct Pipes {
     child: Child,
-    stdout: mpsc::Receiver<Result<WireControl, WorkerFailure>>,
+    stdout: mpsc::Receiver<Result<Incoming, WorkerFailure>>,
     expected_reply: ReplyExpectation,
     stdin: mpsc::Sender<Write>,
     stderr_tail: Arc<Mutex<VecDeque<u8>>>,
@@ -41,19 +42,58 @@ pub(crate) struct Pipes {
     stderr: Option<JoinHandle<()>>,
 }
 
+pub(crate) enum Incoming {
+    Control(WireControl),
+    Block(ReceivedBlock),
+}
+
 struct ExpectedReply {
     epoch: Epoch,
     id: RequestId,
     state: Arc<CallState>,
+    block: Option<ExpectedBlock>,
+}
+
+struct ExpectedBlock {
+    row_limit: u64,
+    projection_width: Option<usize>,
+    progress: Arc<BlockProgress>,
+}
+
+#[derive(Default)]
+struct BlockProgress(Mutex<Option<(usize, usize)>>);
+
+impl BlockProgress {
+    fn record(&self, expected: usize, received: usize) {
+        if let Ok(mut progress) = self.0.lock() {
+            *progress = Some((expected, received));
+        }
+    }
+
+    fn unfinished(&self) -> Option<(usize, usize)> {
+        self.0
+            .lock()
+            .ok()?
+            .filter(|(expected, received)| received < expected)
+    }
 }
 
 type ReplyExpectation = Arc<Mutex<Option<ExpectedReply>>>;
 
-pub(crate) struct ReplyReservation(ReplyExpectation);
+pub(crate) struct ReplyReservation {
+    expected: ReplyExpectation,
+    block: Option<Arc<BlockProgress>>,
+}
+
+impl ReplyReservation {
+    pub(crate) fn unfinished_block(&self) -> Option<(usize, usize)> {
+        self.block.as_ref()?.unfinished()
+    }
+}
 
 impl Drop for ReplyReservation {
     fn drop(&mut self) {
-        if let Ok(mut expected) = self.0.lock() {
+        if let Ok(mut expected) = self.expected.lock() {
             expected.take();
         }
     }
@@ -152,7 +192,7 @@ impl Pipes {
             child,
             stdout: read,
             stdin: write,
-            reader: tokio::spawn(read_controls(stdout, controls, Arc::clone(&expected_reply))),
+            reader: tokio::spawn(read_replies(stdout, controls, Arc::clone(&expected_reply))),
             expected_reply,
             writer: tokio::spawn(write_frames(stdin, write_requests)),
             stderr: Some(tokio::spawn(drain_stderr(stderr, Arc::clone(&stderr_tail)))),
@@ -169,6 +209,7 @@ impl Pipes {
         epoch: Epoch,
         id: RequestId,
         state: Arc<CallState>,
+        operation: &WireOperation,
     ) -> Result<ReplyReservation, WorkerFailure> {
         let mut expected = self
             .expected_reply
@@ -179,11 +220,35 @@ impl Pipes {
                 "one active worker reply reservation",
             ));
         }
-        *expected = Some(ExpectedReply { epoch, id, state });
-        Ok(ReplyReservation(Arc::clone(&self.expected_reply)))
+        let block = match operation {
+            WireOperation::Block {
+                table,
+                length,
+                columns,
+                ..
+            } => Some(ExpectedBlock {
+                row_limit: *length,
+                // Stored reads use lazy Polars expressions that can expand column selectors.
+                projection_width: (matches!(table, WireTableRef::Window(_)) && !columns.is_empty())
+                    .then_some(columns.len()),
+                progress: Arc::new(BlockProgress::default()),
+            }),
+            _ => None,
+        };
+        let reservation = ReplyReservation {
+            expected: Arc::clone(&self.expected_reply),
+            block: block.as_ref().map(|block| Arc::clone(&block.progress)),
+        };
+        *expected = Some(ExpectedReply {
+            epoch,
+            id,
+            state,
+            block,
+        });
+        Ok(reservation)
     }
 
-    pub(crate) async fn receive(&mut self) -> Result<WireControl, WorkerFailure> {
+    pub(crate) async fn receive(&mut self) -> Result<Incoming, WorkerFailure> {
         match self.stdout.recv().await {
             Some(frame) => frame,
             None => {
@@ -239,36 +304,36 @@ async fn finish_diagnostics(task: &mut Option<JoinHandle<()>>, deadline: tokio::
     *task = None;
 }
 
-async fn read_controls(
+async fn read_replies(
     mut input: ChildStdout,
-    output: mpsc::Sender<Result<WireControl, WorkerFailure>>,
+    output: mpsc::Sender<Result<Incoming, WorkerFailure>>,
     expected_reply: ReplyExpectation,
 ) {
     loop {
-        let control = match read_control(&mut input, &expected_reply).await {
-            Ok(Some(control)) => control,
+        let reply = match read_reply(&mut input, &expected_reply).await {
+            Ok(Some(reply)) => reply,
             Ok(None) => break,
             Err(error) => {
                 let _ = output.send(Err(error)).await;
                 break;
             }
         };
-        if output.send(Ok(control)).await.is_err() {
+        if output.send(Ok(reply)).await.is_err() {
             break;
         }
     }
 }
 
-async fn read_control(
+async fn read_reply(
     input: &mut (impl AsyncRead + Unpin),
     expected_reply: &ReplyExpectation,
-) -> Result<Option<WireControl>, WorkerFailure> {
-    let Some(frame) = read_frame(input, FrameKind::Control).await? else {
+) -> Result<Option<Incoming>, WorkerFailure> {
+    let Some(frame) = read_frame(input, ExpectedFrame::Control).await? else {
         return Ok(None);
     };
     let control = WireControl::decode(&frame).map_err(WorkerFailure::Control)?;
     let Some(id) = control.request_id() else {
-        return Ok(Some(control));
+        return Ok(Some(Incoming::Control(control)));
     };
     let expected = expected_reply
         .lock()
@@ -279,26 +344,76 @@ async fn read_control(
             "reply for the active worker request",
         ));
     };
+    if let ControlBody::Reply(WireReply::Block(WireResult::Value(metadata))) = control.body() {
+        let block = expected.block.ok_or(WorkerFailure::Unexpected(
+            "block reply for the active block request",
+        ))?;
+        return read_block(input, expected.epoch, expected.id, *metadata, block)
+            .await
+            .map(|block| Some(Incoming::Block(block)));
+    }
     let ControlBody::Transfer(metadata) = control.body() else {
-        return Ok(Some(control));
+        return Ok(Some(Incoming::Control(control)));
     };
     let mut transfer =
         ControlTransfer::new(expected.epoch, expected.id, *metadata, TransferRole::Reply)
             .map_err(WorkerFailure::Transfer)?;
     loop {
-        let Some(frame) = read_frame(input, FrameKind::BinaryChunk).await? else {
+        let Some(frame) = read_frame(input, ExpectedFrame::ControlChunk).await? else {
             transfer.finish().map_err(WorkerFailure::Transfer)?;
             return Ok(None);
         };
         if let Some(control) = transfer.push(&frame).map_err(WorkerFailure::Transfer)? {
-            return Ok(Some(control));
+            if matches!(
+                control.body(),
+                ControlBody::Reply(WireReply::Block(WireResult::Value(_)))
+            ) {
+                return Err(WorkerFailure::Unexpected("direct block reply header"));
+            }
+            return Ok(Some(Incoming::Control(control)));
         }
     }
 }
 
+async fn read_block(
+    input: &mut (impl AsyncRead + Unpin),
+    epoch: Epoch,
+    id: RequestId,
+    metadata: WireBlockStream,
+    expected: ExpectedBlock,
+) -> Result<ReceivedBlock, WorkerFailure> {
+    let mut assembly = BlockAssembly::new(
+        epoch,
+        id,
+        metadata,
+        expected.row_limit,
+        expected.projection_width,
+    )?;
+    let length = assembly.length();
+    expected.progress.record(length, 0);
+    while assembly.received() < length {
+        match read_frame(input, ExpectedFrame::BlockChunk).await {
+            Ok(Some(frame)) => assembly.push(&frame)?,
+            Ok(None) => return Err(assembly.incomplete(None)),
+            Err(error @ WorkerFailure::Io(..)) => {
+                return Err(assembly.incomplete(Some(Arc::new(error))));
+            }
+            Err(error) => return Err(error),
+        }
+        expected.progress.record(length, assembly.received());
+    }
+    assembly.finish()
+}
+
+enum ExpectedFrame {
+    Control,
+    ControlChunk,
+    BlockChunk,
+}
+
 async fn read_frame(
     input: &mut (impl AsyncRead + Unpin),
-    expected: FrameKind,
+    expected: ExpectedFrame,
 ) -> Result<Option<WireFrame>, WorkerFailure> {
     let mut header = [0_u8; FRAME_HEADER_LEN];
     if input
@@ -314,12 +429,17 @@ async fn read_frame(
         .await
         .map_err(|error| WorkerFailure::Io("read worker frame header", error))?;
     let header = FrameHeader::decode(header).map_err(WorkerFailure::Frame)?;
-    if header.kind() != expected {
+    let kind = match expected {
+        ExpectedFrame::Control => FrameKind::Control,
+        ExpectedFrame::ControlChunk | ExpectedFrame::BlockChunk => FrameKind::BinaryChunk,
+    };
+    if header.kind() != kind {
         return Err(match expected {
-            FrameKind::Control => WorkerFailure::Control(ControlError::WrongKind),
-            FrameKind::BinaryChunk => {
+            ExpectedFrame::Control => WorkerFailure::Control(ControlError::WrongKind),
+            ExpectedFrame::ControlChunk => {
                 WorkerFailure::Transfer(TransferError::Chunk(ChunkError::WrongKind))
             }
+            ExpectedFrame::BlockChunk => WorkerFailure::BlockChunk(ChunkError::WrongKind),
         });
     }
     let mut payload = vec![0; header.payload_len()];
@@ -471,6 +591,56 @@ mod tests {
         assert!(matches!(written.unwrap(), WriteReceipt::Control));
     }
     #[tokio::test]
+    async fn block_header_cannot_start_assembly_without_a_claimed_block_request() {
+        let epoch = Epoch::new(1).unwrap();
+        let id = RequestId::new(1).unwrap();
+        let metadata = WireBlockStream::new(StreamId::new(2).unwrap(), 10, 1, 1, Duration::ZERO);
+        let header = WireControl::new(
+            epoch,
+            Some(id),
+            ControlBody::Reply(WireReply::Block(WireResult::Value(metadata))),
+        )
+        .unwrap()
+        .encode()
+        .unwrap();
+
+        for (claimed, expects_block, message) in [
+            (false, true, "reply for the active worker request"),
+            (true, false, "block reply for the active block request"),
+        ] {
+            let state = Arc::new(CallState::new(
+                std::time::Instant::now() + Duration::from_secs(5),
+            ));
+            if claimed {
+                state.claim(None).unwrap();
+            }
+            let progress = Arc::new(BlockProgress::default());
+            let block = expects_block.then(|| ExpectedBlock {
+                row_limit: 1,
+                projection_width: Some(1),
+                progress: Arc::clone(&progress),
+            });
+            let expectation = Arc::new(Mutex::new(Some(ExpectedReply {
+                epoch,
+                id,
+                state,
+                block,
+            })));
+            let (mut sender, mut reader) = tokio::io::duplex(1024);
+            sender.write_all(&header.header().encode()).await.unwrap();
+            sender.write_all(header.payload()).await.unwrap();
+            let result = tokio::time::timeout(
+                Duration::from_secs(1),
+                read_reply(&mut reader, &expectation),
+            )
+            .await
+            .expect("the unclaimed header must fail before reading a body");
+            assert!(matches!(result, Err(WorkerFailure::Unexpected(actual)) if actual == message));
+            assert!(progress.unfinished().is_none());
+        }
+    }
+
+    #[tokio::test]
     async fn direct_reply_requires_the_first_write_claim_before_publication() {
         let epoch = Epoch::new(1).unwrap();
         let id = RequestId::new(1).unwrap();
@@ -491,13 +661,20 @@ mod tests {
             if claimed {
                 state.claim(None).unwrap();
             }
-            let expectation = Arc::new(Mutex::new(Some(ExpectedReply { epoch, id, state })));
+            let expectation = Arc::new(Mutex::new(Some(ExpectedReply {
+                epoch,
+                id,
+                state,
+                block: None,
+            })));
             let (mut sender, mut reader) = tokio::io::duplex(1024);
             sender.write_all(&frame.header().encode()).await.unwrap();
             sender.write_all(frame.payload()).await.unwrap();
-            let result = read_control(&mut reader, &expectation).await;
+            let result = read_reply(&mut reader, &expectation).await;
             if claimed {
-                assert!(matches!(result, Ok(Some(control)) if control.request_id() == Some(id)));
+                assert!(
+                    matches!(result, Ok(Some(Incoming::Control(control))) if control.request_id() == Some(id))
+                );
             } else {
                 assert!(matches!(
                     result,

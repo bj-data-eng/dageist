@@ -2,6 +2,7 @@
 
 use std::fmt::{Debug, Display};
 use std::fs;
+use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -12,13 +13,15 @@ use dageist_engine_contract::polars::{
 };
 use dageist_engine_contract::wire::{Capability, CompatibilityDigest, FrameKind, PROTOCOL_VERSION};
 use dageist_engine_contract::{
-    ColumnDescription, ColumnInfo, ConnectedColumn, DocumentDtype, Dtype, Engine, EngineError,
-    FileFormat, FirstValues, Frame, InputDescription, InputError, InputKind, Inputs, ListOrigin,
-    LiteralValue, Origin, RequestContext, Scalar, ScalarValue, TableMetadata, TableRef, TimeUnit,
-    TimeZonePolicy,
+    Block, ColumnDescription, ColumnInfo, ConnectedColumn, DocumentDtype, Dtype, Engine,
+    EngineError, FileFormat, FirstValues, Frame, InputDescription, InputError, InputKind, Inputs,
+    ListOrigin, LiteralValue, Origin, RequestContext, Scalar, ScalarValue, TableMetadata, TableRef,
+    TimeUnit, TimeZonePolicy,
 };
 use dageist_polars::InProcessEngine;
-use polars::prelude::{NamedFrom, ParquetReader, ParquetWriter, SerReader, Series, df};
+use polars::prelude::{
+    IpcStreamReader, NamedFrom, ParquetReader, ParquetWriter, SerReader, Series, df,
+};
 
 dageist_polars::declare_polars_allocator!();
 
@@ -888,6 +891,238 @@ fn non_utf8_table_path(
         );
         assert!(!error.is_invalid_request());
     }
+}
+
+#[test]
+fn native_worker_streams_exact_window_and_stored_arrow_blocks() {
+    let spill = SpillRoot::new("arrow-blocks");
+    let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let ready = worker.readiness(&startup).expect("a verified Welcome");
+    assert!(ready.welcome.capabilities.contains(&Capability::Tables));
+
+    let directory = spill.0.join("small");
+    fs::create_dir(&directory).expect("the multipart table directory");
+    write_key_part(
+        &directory.join("part-00000.parquet"),
+        &[Some(100), Some(5), Some(100)],
+    );
+    write_key_part(
+        &directory.join("part-00001.parquet"),
+        &[Some(45), Some(100), Some(5), Some(200), None],
+    );
+
+    let local = InProcessEngine::new();
+    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(60)));
+    let local_window = local
+        .load_keys(&request, &directory, "document_id", 2)
+        .expect("native window");
+    let remote_window = worker
+        .load_keys(&request, &directory, "document_id", 2)
+        .expect("remote window");
+    let local_stored = local
+        .open_parquet(&request, &directory)
+        .expect("native stored table");
+    let remote_stored = worker
+        .open_parquet(&request, &directory)
+        .expect("remote stored table");
+
+    let all = ["document_id", "label", "amount", "confirmed"];
+    let reordered = ["confirmed", "document_id"];
+    let projection = reordered.map(str::to_owned);
+    for (role, native, remote, height) in [
+        (
+            "window",
+            TableRef::Window(&local_window),
+            TableRef::Window(&remote_window),
+            5,
+        ),
+        (
+            "stored",
+            TableRef::Stored(&local_stored),
+            TableRef::Stored(&remote_stored),
+            8,
+        ),
+    ] {
+        for (offset, length, columns, rows, names) in [
+            (0, 2, &[][..], 2, &all[..]),
+            (1, 2, &projection[..], 2, &reordered[..]),
+            (height - 1, 4, &projection[..], 1, &reordered[..]),
+            (height, 2, &[][..], 0, &all[..]),
+            (height + 1, 2, &[][..], 0, &all[..]),
+            (0, 0, &projection[..], 0, &reordered[..]),
+        ] {
+            let in_process = local
+                .block(&request, native, offset, length, columns)
+                .expect("native block");
+            let from_worker = worker
+                .block(&request, remote, offset, length, columns)
+                .expect("worker block");
+            assert_arrow_block(
+                &format!("{role} at {offset}, length {length}"),
+                &in_process,
+                &from_worker,
+                rows,
+                names,
+            );
+        }
+
+        for (columns, reason) in [
+            (
+                vec!["absent".into()],
+                "selecting block columns: there is no column named absent",
+            ),
+            (
+                vec!["label".into(), "label".into()],
+                "selecting block columns: the column label is asked for more than once",
+            ),
+        ] {
+            let error = table_refusal(
+                role,
+                local.block(&request, native, 0, 1, &columns),
+                worker.block(&request, remote, 0, 1, &columns),
+            );
+            assert!(error.is_invalid_request());
+            assert_eq!(error.to_string(), reason);
+        }
+        let in_process = local
+            .block(&request, native, 0, 1, &projection)
+            .expect("native block after refusals");
+        let from_worker = worker
+            .block(&request, remote, 0, 1, &projection)
+            .expect("same worker table after refusals");
+        assert_arrow_block(role, &in_process, &from_worker, 1, &reordered);
+    }
+
+    let large = spill.0.join("large");
+    fs::create_dir(&large).expect("the multi-chunk table directory");
+    assert_multichunk_arrow_block(&large, &local, &worker, &request);
+    assert_eq!(
+        worker
+            .readiness(&request)
+            .expect("the worker is still available")
+            .epoch,
+        ready.epoch
+    );
+    drop((remote_window, remote_stored));
+    worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
+#[test]
+fn native_worker_preserves_stored_wildcard_projection() {
+    let spill = SpillRoot::new("stored-wildcard");
+    let mut part = df!("*" => [1_i64, 2], "label" => ["first", "second"])
+        .expect("a table with a literal star column");
+    let file = fs::File::create(spill.0.join("part-00000.parquet")).expect("a test-owned part");
+    ParquetWriter::new(file)
+        .finish(&mut part)
+        .expect("write the Parquet part");
+
+    let local = InProcessEngine::new();
+    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(30)));
+    let stored = local
+        .open_parquet(&request, &spill.0)
+        .expect("a native stored table");
+    let projection = ["*".to_owned()];
+    let native = local
+        .block(&request, TableRef::Stored(&stored), 0, 2, &projection)
+        .expect("the literal star name passes validation and Polars expands the projection");
+    assert_eq!((native.rows(), native.columns()), (2, 2));
+
+    let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let ready = worker.readiness(&startup).expect("a verified Welcome");
+    let remote = worker
+        .open_parquet(&request, &spill.0)
+        .expect("a remote stored table");
+    let streamed = worker
+        .block(&request, TableRef::Stored(&remote), 0, 2, &projection)
+        .expect("the worker returns the expanded wildcard projection");
+    assert_arrow_block("stored wildcard", &native, &streamed, 2, &["*", "label"]);
+    assert_eq!(
+        worker
+            .readiness(&request)
+            .expect("the worker is still available")
+            .epoch,
+        ready.epoch
+    );
+    drop(remote);
+    worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
+fn assert_arrow_block(label: &str, native: &Block, worker: &Block, rows: usize, columns: &[&str]) {
+    assert_eq!(
+        (native.rows(), native.columns()),
+        (rows, columns.len()),
+        "{label}"
+    );
+    assert_eq!(
+        (worker.rows(), worker.columns()),
+        (rows, columns.len()),
+        "{label}"
+    );
+    assert!(
+        worker.ipc() == native.ipc(),
+        "{label}: Arrow IPC bytes differ"
+    );
+    let decoded = IpcStreamReader::new(Cursor::new(worker.ipc()))
+        .finish()
+        .expect("a complete Arrow stream");
+    assert_eq!(decoded.height(), rows, "{label}");
+    let names: Vec<_> = decoded
+        .get_column_names()
+        .into_iter()
+        .map(|name| name.as_str())
+        .collect();
+    assert_eq!(names, columns, "{label}");
+}
+
+fn assert_multichunk_arrow_block(
+    directory: &Path,
+    local: &InProcessEngine,
+    worker: &EngineClient,
+    request: &RequestContext,
+) {
+    const ROWS: usize = 10_000;
+    let suffix = "arrow-block-".repeat(15);
+    let values: Vec<_> = (0..ROWS)
+        .map(|index| format!("{index:05}:{suffix}"))
+        .collect();
+    let mut part = df!("document_id" => vec![1_i64; ROWS], "payload" => values)
+        .expect("rows with a distinct text value per row");
+    let path = directory.join("part-00000.parquet");
+    ParquetWriter::new(fs::File::create(path).expect("a test-owned Parquet file"))
+        .finish(&mut part)
+        .expect("write the multi-chunk fixture");
+
+    let stored = local
+        .open_parquet(request, directory)
+        .expect("the native table");
+    let remote = worker
+        .open_parquet(request, directory)
+        .expect("the remote table");
+    let projection = ["payload".to_owned()];
+    let native = local
+        .block(request, TableRef::Stored(&stored), 0, ROWS, &projection)
+        .expect("the full native projection");
+    assert!(
+        native.ipc().len() > FrameKind::BinaryChunk.payload_limit(),
+        "the native Arrow block needs more than one binary chunk"
+    );
+    let from_worker = worker
+        .block(request, TableRef::Stored(&remote), 0, ROWS, &projection)
+        .expect("the full remote Arrow stream");
+    assert_arrow_block(
+        "multi-chunk stored block",
+        &native,
+        &from_worker,
+        ROWS,
+        &["payload"],
+    );
 }
 
 fn agrees<T: Debug + Eq, E: Debug>(

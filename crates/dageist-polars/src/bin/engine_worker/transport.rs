@@ -2,14 +2,17 @@
 
 use std::io::{self, Read, Write};
 use std::sync::mpsc::{Receiver, SyncSender};
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+use dageist_engine_contract::Block;
 
 use dageist_engine_contract::wire::{
-    ChunkError, ControlError, ControlPacket, ControlTransfer, FRAME_HEADER_LEN, FrameHeader,
-    FrameKind, RequestId, StreamId, TransferError, WireControl, WireFrame,
+    ChunkAddress, ChunkError, ControlError, ControlPacket, ControlTransfer, Epoch,
+    FRAME_HEADER_LEN, FrameHeader, FrameKind, ModelError, RequestId, StreamId, TransferError,
+    WireBlockStream, WireChunk, WireControl, WireFrame, WireReply, WireResult,
 };
 
-use super::{Event, Lifecycle, WorkerError, send_event};
+use super::{Event, Lifecycle, WorkerError, dispatch::reply, send_event};
 
 fn read_frame(
     reader: &mut impl Read,
@@ -74,16 +77,107 @@ pub(super) fn read_transfer(
     }
 }
 
+pub(super) enum WriteCommand {
+    Control(WireControl),
+    Block(BlockPacket),
+}
+
+impl WriteCommand {
+    pub(super) fn write(
+        self,
+        writer: &mut impl Write,
+        lifecycle: &Lifecycle,
+    ) -> Result<bool, WorkerError> {
+        match self {
+            Self::Control(control) => {
+                let packet = encode_control(&control)?;
+                drop(control);
+                write_packet(writer, packet, lifecycle)
+            }
+            Self::Block(packet) => packet.write(writer, lifecycle),
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn request_id(&self) -> Option<RequestId> {
+        match self {
+            Self::Control(control) => control.request_id(),
+            Self::Block(packet) => Some(packet.address.request()),
+        }
+    }
+}
+
+pub(super) struct BlockPacket {
+    header: WireControl,
+    address: ChunkAddress,
+    ipc: Vec<u8>,
+}
+
+impl BlockPacket {
+    pub(super) fn new(
+        epoch: Epoch,
+        id: RequestId,
+        block: Block,
+        build_duration: Duration,
+    ) -> Result<Self, WorkerError> {
+        let stream = StreamId::new(id.get()).expect("a nonzero request ID");
+        let length = u64::try_from(block.ipc().len()).map_err(|_| {
+            WorkerError::Model(ModelError::Invalid {
+                field: "block stream length",
+                detail: "does not fit the wire length".to_owned(),
+            })
+        })?;
+        let description = WireBlockStream::new(
+            stream,
+            length,
+            block.rows(),
+            block.columns(),
+            build_duration,
+        );
+        description.length_usize().map_err(WorkerError::Model)?;
+        let header = reply(epoch, id, WireReply::Block(WireResult::Value(description)))?;
+        Ok(Self {
+            header,
+            address: ChunkAddress::new(epoch, id, stream, 0),
+            ipc: block.into_ipc(),
+        })
+    }
+
+    fn write(self, writer: &mut impl Write, lifecycle: &Lifecycle) -> Result<bool, WorkerError> {
+        let header = self.header.encode().map_err(WorkerError::Control)?;
+        let Some(_writing) = lifecycle.start_write() else {
+            return Ok(false);
+        };
+        write_frame(writer, &header)?;
+        let address = self.address;
+        for (ordinal, bytes) in self.ipc.chunks(WireChunk::data_limit()).enumerate() {
+            // The length check includes the largest representable chunk ordinal.
+            let ordinal = u32::try_from(ordinal).expect("validated block chunk ordinal");
+            let chunk = WireChunk::encode(
+                ChunkAddress::new(
+                    address.epoch(),
+                    address.request(),
+                    address.stream(),
+                    ordinal,
+                ),
+                bytes,
+            )
+            .map_err(TransferError::Chunk)
+            .map_err(WorkerError::Transfer)?;
+            write_frame(writer, &chunk)?;
+        }
+        Ok(true)
+    }
+}
+
 pub(super) fn run_writer(
     writer: &mut impl Write,
-    controls: Receiver<WireControl>,
+    commands: Receiver<WriteCommand>,
     events: &SyncSender<Event>,
     lifecycle: &Lifecycle,
 ) {
-    while let Ok(control) = controls.recv() {
-        let packet = encode_control(&control);
-        drop(control);
-        let result = packet.and_then(|packet| write_packet(writer, packet, lifecycle));
+    while let Ok(command) = commands.recv() {
+        let result = command.write(writer, lifecycle);
         let written = matches!(result, Ok(true));
         if !send_event(events, lifecycle, Event::Written(result)) || !written {
             return;
@@ -115,11 +209,15 @@ fn write_packet(
         return Ok(false);
     };
     while let Some(frame) = packet.next_frame().map_err(WorkerError::Transfer)? {
-        writer
-            .write_all(&frame.header().encode())
-            .and_then(|()| writer.write_all(frame.payload()))
-            .and_then(|()| writer.flush())
-            .map_err(|error| WorkerError::Io("writing stdout", error))?;
+        write_frame(writer, &frame)?;
     }
     Ok(true)
+}
+
+fn write_frame(writer: &mut impl Write, frame: &WireFrame) -> Result<(), WorkerError> {
+    writer
+        .write_all(&frame.header().encode())
+        .and_then(|()| writer.write_all(frame.payload()))
+        .and_then(|()| writer.flush())
+        .map_err(|error| WorkerError::Io("writing stdout", error))
 }

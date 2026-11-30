@@ -1,3 +1,4 @@
+use std::collections::TryReserveError;
 use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 use std::io;
@@ -6,7 +7,7 @@ use std::sync::Arc;
 
 use dageist_engine_contract::EngineError;
 use dageist_engine_contract::wire::{
-    ControlError, Epoch, FrameError, ModelError, RequestId, TransferError,
+    ChunkError, ControlError, Epoch, FrameError, ModelError, RequestId, TransferError,
 };
 
 /// The cause of an engine error reported by the worker supervisor.
@@ -34,6 +35,26 @@ pub enum WorkerFailure {
     Encode(TransferError),
     /// A received control transfer failed validation.
     Transfer(TransferError),
+    /// A verified frame could not supply the next Arrow block chunk.
+    BlockChunk(ChunkError),
+    /// An Arrow chunk would take the block past its declaration.
+    BlockOverrun {
+        /// The block's announced byte length.
+        expected: usize,
+        /// The total bytes if the chunk were accepted.
+        attempted: usize,
+    },
+    /// A claimed Arrow block ended before all announced bytes arrived.
+    BlockIncomplete {
+        /// The block's announced byte length.
+        expected: usize,
+        /// The number of bytes from accepted chunks.
+        received: usize,
+        /// The pipe fault, when the stream did not end at a frame boundary.
+        cause: Option<Arc<WorkerFailure>>,
+    },
+    /// Reserving space for a validated block chunk failed.
+    BlockAllocation(TryReserveError),
     /// A reply failed conversion to an engine value.
     Model(ModelError),
     /// The worker declared an incompatible protocol version.
@@ -120,6 +141,33 @@ impl Display for WorkerFailure {
             Self::Control(error) => write!(formatter, "worker control message: {error}"),
             Self::Encode(error) => write!(formatter, "encode worker request: {error}"),
             Self::Transfer(error) => write!(formatter, "worker control transfer: {error}"),
+            Self::BlockChunk(error) => write!(formatter, "worker block chunk: {error}"),
+            Self::BlockOverrun {
+                expected,
+                attempted,
+            } => {
+                write!(
+                    formatter,
+                    "worker block declares {expected} bytes, got {attempted}"
+                )
+            }
+            Self::BlockIncomplete {
+                expected,
+                received,
+                cause,
+            } => {
+                write!(
+                    formatter,
+                    "worker block ended at {received} of {expected} bytes"
+                )?;
+                if let Some(cause) = cause {
+                    write!(formatter, ": {cause}")?;
+                }
+                Ok(())
+            }
+            Self::BlockAllocation(error) => {
+                write!(formatter, "reserve worker block bytes: {error}")
+            }
             Self::Model(error) => write!(formatter, "worker reply value: {error}"),
             Self::Version(version) => write!(formatter, "incompatible worker version {version}"),
             Self::Compatibility => formatter.write_str("incompatible worker catalogue or wire"),
@@ -156,6 +204,11 @@ impl Error for WorkerFailure {
             Self::Frame(error) => Some(error),
             Self::Control(error) => Some(error),
             Self::Encode(error) | Self::Transfer(error) => Some(error),
+            Self::BlockChunk(error) => Some(error),
+            Self::BlockIncomplete {
+                cause: Some(cause), ..
+            } => Some(cause.as_ref()),
+            Self::BlockAllocation(error) => Some(error),
             Self::Model(error) => Some(error),
             _ => None,
         }

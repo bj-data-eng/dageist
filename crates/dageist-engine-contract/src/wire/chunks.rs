@@ -62,7 +62,8 @@ pub struct WireChunk<'a> {
 }
 
 impl<'a> WireChunk<'a> {
-    pub(super) const fn data_limit() -> usize {
+    /// Maximum data bytes after accounting for the chunk address.
+    pub const fn data_limit() -> usize {
         FrameKind::BinaryChunk.payload_limit() - PREFIX_LEN
     }
 
@@ -233,17 +234,33 @@ impl TryFrom<RawBlockStream> for WireBlockStream {
             .map_err(|_| ModelError::invalid("block rows", "count exceeds the native width"))?;
         let columns = usize::try_from(raw.columns)
             .map_err(|_| ModelError::invalid("block columns", "count exceeds the native width"))?;
-        Ok(Self {
+        let result = Self {
             stream: raw.stream,
             length: raw.length,
             rows,
             columns,
             build_time: raw.build_time,
-        })
+        };
+        result.length_usize()?;
+        Ok(result)
     }
 }
 
 impl WireBlockStream {
+    /// Returns the positive stream length when both a byte vector and the chunk ordinals can represent it.
+    pub fn length_usize(&self) -> Result<usize, ModelError> {
+        let chunks = u64::from(u32::MAX) + 1;
+        let chunk_span = chunks * WireChunk::data_limit() as u64;
+        let maximum = (isize::MAX as u64).min(chunk_span);
+        if self.length == 0 || self.length > maximum {
+            return Err(ModelError::invalid(
+                "block length",
+                format!("{} is outside 1..={maximum}", self.length),
+            ));
+        }
+        Ok(self.length as usize)
+    }
+
     /// Declares the facts accompanying a block's byte stream.
     #[must_use]
     pub const fn new(

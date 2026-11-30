@@ -12,7 +12,7 @@ use tokio::time::Instant;
 
 use crate::failure::{Failure, WorkerFailure};
 use crate::frames::FrameLeases;
-use crate::pipes::{Outgoing, Pipes, WorkerWriter, WriteReceipt};
+use crate::pipes::{Incoming, Outgoing, Pipes, WorkerWriter, WriteReceipt};
 use crate::questions::Answer;
 use crate::request::{CallState, Command, DEFAULT_BUDGET, Demand, Response};
 use crate::{WorkerLaunch, WorkerReadiness};
@@ -169,6 +169,10 @@ fn stale_binding(operation: &WireOperation, current: Option<Epoch>) -> Option<Fa
         WireOperation::RenderPreview { rows } => stale(*rows, Failure::StaleRows),
         WireOperation::TableMetadata {
             table: WireTableRef::Window(table) | WireTableRef::Stored(table),
+        }
+        | WireOperation::Block {
+            table: WireTableRef::Window(table) | WireTableRef::Stored(table),
+            ..
         } => stale(*table, Failure::StaleTable),
         WireOperation::DescribeInputs(WireInputs(bindings)) => {
             bindings.iter().find_map(|binding| match binding {
@@ -195,7 +199,8 @@ fn required_capability(operation: &WireOperation) -> Option<(Capability, WorkerF
         }
         WireOperation::LoadKeys { .. }
         | WireOperation::OpenParquet { .. }
-        | WireOperation::TableMetadata { .. } => {
+        | WireOperation::TableMetadata { .. }
+        | WireOperation::Block { .. } => {
             Some((Capability::Tables, WorkerFailure::TablesUnavailable))
         }
         _ => None,
@@ -359,7 +364,9 @@ impl Session {
         frames: &Arc<FrameLeases>,
     ) -> Result<(Response, bool), Failure> {
         let epoch = self.ready.epoch;
-        let _expected = self.pipes.expect_reply(epoch, id, Arc::clone(&state))?;
+        let expected = self
+            .pipes
+            .expect_reply(epoch, id, Arc::clone(&state), &operation)?;
         let stop_writer = matches!(operation.as_ref(), WireOperation::WorkingRows { .. })
             .then(|| self.pipes.writer());
         let writing = self.pipes.writer().send(Outgoing::Operation {
@@ -382,6 +389,16 @@ impl Session {
                     Ok(WriteReceipt::Stopped) => return Ok((Response::WorkingRows(Ok(None)), false)),
                     Ok(sent) => sent,
                     Err(failure) => {
+                        if let Some((expected, received)) = expected.unfinished_block()
+                            && let Failure::Backend(cause) = &failure
+                            && matches!(cause.as_ref(), WorkerFailure::Io(..))
+                        {
+                            return Err(WorkerFailure::BlockIncomplete {
+                                expected,
+                                received,
+                                cause: Some(Arc::clone(cause)),
+                            }.into());
+                        }
                         if state.sent_stream().is_some()
                             && matches!(&failure, Failure::Backend(cause) if matches!(cause.as_ref(), WorkerFailure::Io(..)))
                             && let Ok(Ok(control)) = tokio::time::timeout(TRANSFER_NOTICE_GRACE, &mut receiving).await
@@ -402,6 +419,15 @@ impl Session {
         };
         let WriteReceipt::Operation(operation) = sent else {
             return Err(WorkerFailure::Unexpected("sent worker operation").into());
+        };
+        let control = match control {
+            Incoming::Control(control) => control,
+            Incoming::Block(block) => {
+                if !matches!(operation.as_ref(), WireOperation::Block { .. }) {
+                    return Err(WorkerFailure::Unexpected("reply for the block operation").into());
+                }
+                return Ok((Response::Block(Ok(block.into_model())), false));
+            }
         };
         let ControlBody::Reply(reply) = control.into_body() else {
             return Err(WorkerFailure::Unexpected("worker reply").into());
@@ -425,12 +451,12 @@ impl Session {
 }
 
 async fn receive_working_rows_reply(
-    receiving: impl Future<Output = Result<WireControl, WorkerFailure>>,
+    receiving: impl Future<Output = Result<Incoming, WorkerFailure>>,
     writer: WorkerWriter,
     epoch: Epoch,
     id: RequestId,
     state: &CallState,
-) -> Result<WireControl, Failure> {
+) -> Result<Incoming, Failure> {
     tokio::pin!(receiving);
     tokio::select! {
         biased;
@@ -452,7 +478,7 @@ async fn receive_working_rows_reply(
 
 async fn finish_release(
     writing: impl Future<Output = Result<(), Failure>>,
-    reading: impl Future<Output = Result<WireControl, WorkerFailure>>,
+    reading: impl Future<Output = Result<Incoming, WorkerFailure>>,
     stop: &mut watch::Receiver<bool>,
     budget: Duration,
 ) -> Result<(), Failure> {
@@ -469,7 +495,10 @@ async fn finish_release(
     }
 }
 
-fn check_response_role(control: &WireControl, state: &CallState) -> Result<(), Failure> {
+fn check_response_role(reply: &Incoming, state: &CallState) -> Result<(), Failure> {
+    let Incoming::Control(control) = reply else {
+        return Ok(());
+    };
     match control.body() {
         ControlBody::TransferExpired { stream } => {
             if state.sent_stream() != Some(*stream) {
@@ -500,7 +529,9 @@ async fn negotiate(
     )
     .map_err(WorkerFailure::Control)?;
     pipes.writer().send(Outgoing::Control(hello)).await?;
-    let control = pipes.receive().await?;
+    let Incoming::Control(control) = pipes.receive().await? else {
+        return Err(WorkerFailure::Unexpected("worker Welcome as the first message").into());
+    };
     if control.epoch() != epoch || control.request_id().is_some() {
         return Err(WorkerFailure::Unexpected("Welcome for the new worker epoch").into());
     }

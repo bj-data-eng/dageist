@@ -1,4 +1,4 @@
-use std::io::Read as _;
+use std::io::{Read, Write};
 use std::process::{Child, Command, Output, Stdio};
 use std::time::Duration;
 
@@ -456,9 +456,10 @@ mod streams {
     use std::process::ChildStdin;
 
     use dageist_engine_contract::wire::{
-        ControlPacket, ControlStream, FrameKind, HandleKind, NativePath, StreamId, WireFileFormat,
-        WireFrame, WireHandle, WireInput, WireInputError, WireInputs, WireListOrigin,
-        WireLiteralValue, WireScalar, WireTableRef,
+        ChunkAddress, ControlPacket, ControlStream, FRAME_HEADER_LEN, FrameHeader, FrameKind,
+        HandleKind, NativePath, StreamId, WireChunk, WireFileFormat, WireFrame, WireHandle,
+        WireInput, WireInputError, WireInputs, WireListOrigin, WireLiteralValue, WireScalar,
+        WireTableRef,
     };
     use dageist_engine_contract::{Dtype, InputKind, LiteralValue, Origin, Scalar, ScalarValue};
 
@@ -466,10 +467,19 @@ mod streams {
 
     const BEGIN: &[u8] = b"dageist worker stream test wire\n";
 
+    fn read_peer_frame(reader: &mut impl Read) -> Option<WireFrame> {
+        let mut bytes = [0; FRAME_HEADER_LEN];
+        reader.read_exact(&mut bytes).ok()?;
+        let header = FrameHeader::decode(bytes).ok()?;
+        let mut payload = vec![0; header.payload_len()];
+        reader.read_exact(&mut payload).ok()?;
+        header.finish(payload).ok()
+    }
+
     struct Peer {
         child: Option<Child>,
         stdin: Option<ChildStdin>,
-        messages: Receiver<Option<WireControl>>,
+        messages: Receiver<Option<WireFrame>>,
     }
 
     impl Peer {
@@ -488,8 +498,8 @@ mod streams {
                         Ok(_) => {}
                     }
                 }
-                while let Ok(Some((control, _))) = transport::read_control(&mut stdout) {
-                    if sender.send(Some(control)).is_err() {
+                while let Some(frame) = read_peer_frame(&mut stdout) {
+                    if sender.send(Some(frame)).is_err() {
                         return;
                     }
                 }
@@ -520,6 +530,10 @@ mod streams {
         }
 
         fn receive(&self) -> WireControl {
+            WireControl::decode(&self.receive_frame()).expect("a direct worker control")
+        }
+
+        fn receive_frame(&self) -> WireFrame {
             self.messages
                 .recv_timeout(Duration::from_secs(5))
                 .expect("worker answer before the test timeout")
@@ -1018,12 +1032,7 @@ mod streams {
             exit_worker(controlled_connection(live, Some(held), |_| {}));
         }
 
-        let source = SourceCopy::new();
-        let directory = source.0.with_extension("published");
-        std::fs::create_dir(&directory).expect("an owned table directory");
-        let directory = TableFixture(directory);
-        std::fs::rename(&source.0, directory.0.join("part-00.parquet"))
-            .expect("publish the owned fixture copy");
+        let directory = TableFixture::new();
         let path = NativePath::from_path(&directory.0).expect("the local table path");
         for window in [true, false] {
             let mut peer = Peer::spawn(TEST);
@@ -1113,6 +1122,217 @@ mod streams {
         }
     }
 
+    #[test]
+    fn block_pins_the_table_and_scopes_the_arrow_to_its_reply() {
+        use dageist_engine_contract::polars::QueryError;
+        use dageist_engine_contract::{Engine, RequestContext, TableRef};
+        use dageist_polars::{InProcessEngine, PolarsSession};
+
+        const TEST: &str =
+            "engine_worker::tests::streams::block_pins_the_table_and_scopes_the_arrow_to_its_reply";
+        let live = epoch(43);
+        if child_is(TEST) {
+            begin_body();
+            let held = HeldAck {
+                id: RequestId::new(1).expect("the initial table open"),
+                release_on: |event| {
+                    matches!(event, Event::Received(control, _)
+                        if matches!(control.body(), ControlBody::Release(_)))
+                },
+            };
+            exit_worker(controlled_connection(live, Some(held), |_| {}));
+        }
+
+        let directory = TableFixture::new();
+        let path = NativePath::from_path(&directory.0).expect("the local table path");
+        let engine = InProcessEngine::new();
+        let _session = PolarsSession::start();
+        let context = RequestContext::local();
+        let columns = [String::from("row_days"), String::from("document_id")];
+        let missing = [String::from("missing_block_fixture_column")];
+        let native = |table: TableRef<'_>| {
+            let block = engine.block(&context, table, 1, 3, &columns).unwrap();
+            let Err(QueryError::Rejected(error)) = engine.block(&context, table, 1, 3, &missing)
+            else {
+                panic!("native Block must reject the missing projection");
+            };
+            (block, error.to_string())
+        };
+        for window in [true, false] {
+            let (expected, expected_refusal) = if window {
+                let table = engine
+                    .load_keys(&context, &directory.0, "document_id", 99)
+                    .unwrap();
+                native(TableRef::Window(&table))
+            } else {
+                let table = engine.open_parquet(&context, &directory.0).unwrap();
+                native(TableRef::Stored(&table))
+            };
+            assert_eq!((expected.rows(), expected.columns()), (3, 2));
+
+            let mut peer = Peer::spawn(TEST);
+            peer.control(&operation_request(live, 1, table_open(&path, window)));
+            let handle = opened_table(peer.receive(), live, 1, window);
+            let table = if window {
+                WireTableRef::Window(handle)
+            } else {
+                WireTableRef::Stored(handle)
+            };
+            let block = || WireOperation::Block {
+                table,
+                offset: 1,
+                length: 3,
+                columns: columns.to_vec(),
+            };
+            peer.control(&operation_request(live, 2, block()));
+            peer.control(&release(live, vec![handle]));
+            let id = RequestId::new(2).unwrap();
+            let header = peer.receive();
+            peer.control(&operation_request(live, 3, block()));
+            assert_block_frames(&header, || peer.receive_frame(), live, id, &expected);
+
+            let reply = peer.receive();
+            assert_eq!(reply.epoch(), live);
+            assert_eq!(reply.request_id(), RequestId::new(3));
+            let ControlBody::Reply(WireReply::Block(WireResult::Rejected(error))) =
+                reply.into_body()
+            else {
+                panic!("a released table token must produce a direct, scoped rejection");
+            };
+            assert!(
+                error
+                    .into_model()
+                    .to_string()
+                    .contains("unknown or released")
+            );
+            peer.control(&operation_request(live, 4, table_open(&path, window)));
+            let handle = opened_table(peer.receive(), live, 4, window);
+            let table = if window {
+                WireTableRef::Window(handle)
+            } else {
+                WireTableRef::Stored(handle)
+            };
+            peer.control(&operation_request(
+                live,
+                5,
+                WireOperation::Block {
+                    table,
+                    offset: 1,
+                    length: 3,
+                    columns: missing.to_vec(),
+                },
+            ));
+            let reply = peer.receive();
+            assert_eq!(reply.epoch(), live);
+            assert_eq!(reply.request_id(), RequestId::new(5));
+            let ControlBody::Reply(WireReply::Block(WireResult::Rejected(error))) =
+                reply.into_body()
+            else {
+                panic!("the native Block rejection must be a direct, scoped control");
+            };
+            assert_eq!(error.into_model().to_string(), expected_refusal);
+            drop(peer.stdin.take());
+            assert!(peer.finish().status.success());
+        }
+    }
+
+    #[test]
+    fn block_writer_emits_one_ack_after_the_final_binary_frame() {
+        use dageist_engine_contract::Block;
+
+        let live = epoch(45);
+        let id = RequestId::new(7).unwrap();
+        let chunk_limit = WireChunk::data_limit();
+        let mut payload = vec![17; chunk_limit];
+        payload.extend(std::iter::repeat_n(31, chunk_limit));
+        payload.extend_from_slice(&[193, 7, 215]);
+        let block = Block::from_ipc(4, 2, payload);
+        let build_duration = Duration::from_micros(15);
+        let packet = transport::BlockPacket::new(live, id, block.clone(), build_duration).unwrap();
+        let (commands, incoming) = mpsc::sync_channel(1);
+        let (events, outgoing) = mpsc::sync_channel(2);
+        commands
+            .send(transport::WriteCommand::Block(packet))
+            .unwrap();
+        drop(commands);
+        struct CheckedSink<'a> {
+            bytes: Vec<u8>,
+            outgoing: &'a Receiver<Event>,
+        }
+
+        impl Write for CheckedSink<'_> {
+            fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+                self.bytes.write(bytes)
+            }
+
+            fn flush(&mut self) -> io::Result<()> {
+                assert!(matches!(
+                    self.outgoing.try_recv(),
+                    Err(mpsc::TryRecvError::Empty)
+                ));
+                Ok(())
+            }
+        }
+
+        let mut sink = CheckedSink {
+            bytes: Vec::new(),
+            outgoing: &outgoing,
+        };
+        transport::run_writer(&mut sink, incoming, &events, &Lifecycle::default());
+        assert!(matches!(outgoing.try_recv(), Ok(Event::Written(Ok(true)))));
+        assert!(matches!(
+            outgoing.try_recv(),
+            Err(mpsc::TryRecvError::Empty)
+        ));
+        let mut bytes = sink.bytes.as_slice();
+        let header = WireControl::decode(&read_peer_frame(&mut bytes).unwrap()).unwrap();
+        let description = assert_block_frames(
+            &header,
+            || read_peer_frame(&mut bytes).unwrap(),
+            live,
+            id,
+            &block,
+        );
+        assert_eq!(description.build_duration(), build_duration);
+        assert!(bytes.is_empty());
+    }
+
+    fn assert_block_frames(
+        header: &WireControl,
+        mut next: impl FnMut() -> WireFrame,
+        epoch: Epoch,
+        id: RequestId,
+        expected: &dageist_engine_contract::Block,
+    ) -> dageist_engine_contract::wire::WireBlockStream {
+        assert_eq!(header.epoch(), epoch);
+        assert_eq!(header.request_id(), Some(id));
+        let ControlBody::Reply(WireReply::Block(WireResult::Value(description))) = header.body()
+        else {
+            panic!("expected a direct Arrow block header");
+        };
+        assert_eq!(description.length_usize().unwrap(), expected.ipc().len());
+        assert_eq!(
+            (description.rows(), description.columns()),
+            (expected.rows(), expected.columns())
+        );
+        for (ordinal, bytes) in expected.ipc().chunks(WireChunk::data_limit()).enumerate() {
+            let frame = next();
+            assert_eq!(frame.header().kind(), FrameKind::BinaryChunk);
+            let chunk = WireChunk::decode(&frame).unwrap();
+            assert_eq!(
+                chunk.address(),
+                ChunkAddress::new(
+                    epoch,
+                    id,
+                    description.stream(),
+                    u32::try_from(ordinal).unwrap()
+                )
+            );
+            assert_eq!(chunk.bytes(), bytes);
+        }
+        *description
+    }
+
     fn table_open(path: &NativePath, window: bool) -> WireOperation {
         if window {
             WireOperation::LoadKeys {
@@ -1150,6 +1370,18 @@ mod streams {
     }
 
     struct TableFixture(std::path::PathBuf);
+
+    impl TableFixture {
+        fn new() -> Self {
+            let source = SourceCopy::new();
+            let directory = source.0.with_extension("published");
+            std::fs::create_dir(&directory).expect("an owned table directory");
+            let directory = Self(directory);
+            std::fs::rename(&source.0, directory.0.join("part-00.parquet"))
+                .expect("publish the owned fixture copy");
+            directory
+        }
+    }
 
     impl Drop for TableFixture {
         fn drop(&mut self) {
@@ -1472,16 +1704,15 @@ mod streams {
             }
         });
 
-        let (writes, write_rx) = mpsc::sync_channel::<WireControl>(1);
+        let (writes, write_rx) = mpsc::sync_channel::<transport::WriteCommand>(1);
         let write_events = events.clone();
         let write_lifecycle = Arc::clone(&lifecycle);
         thread::spawn(move || {
             let mut stdout = io::stdout().lock();
-            for control in write_rx {
-                let result = transport::write_control(&mut stdout, &control, &write_lifecycle);
-                if held.is_some_and(|held| control.request_id() == Some(held.id))
-                    && matches!(result, Ok(true))
-                {
+            for command in write_rx {
+                let id = command.request_id();
+                let result = command.write(&mut stdout, &write_lifecycle);
+                if held.is_some_and(|held| id == Some(held.id)) && matches!(result, Ok(true)) {
                     delay
                         .recv_timeout(Duration::from_secs(5))
                         .expect("read the next input before acknowledging");

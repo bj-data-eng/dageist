@@ -775,6 +775,7 @@ impl dageist_engine_contract::wire::WireBlockStream
 pub const fn dageist_engine_contract::wire::WireBlockStream::build_duration(self) -> core::time::Duration
 pub const fn dageist_engine_contract::wire::WireBlockStream::columns(self) -> usize
 pub const fn dageist_engine_contract::wire::WireBlockStream::length(self) -> u64
+pub fn dageist_engine_contract::wire::WireBlockStream::length_usize(&self) -> core::result::Result<usize, dageist_engine_contract::wire::ModelError>
 pub const fn dageist_engine_contract::wire::WireBlockStream::new(stream: dageist_engine_contract::wire::StreamId, length: u64, rows: usize, columns: usize, build_duration: core::time::Duration) -> Self
 pub const fn dageist_engine_contract::wire::WireBlockStream::rows(self) -> usize
 pub const fn dageist_engine_contract::wire::WireBlockStream::stream(self) -> dageist_engine_contract::wire::StreamId
@@ -786,6 +787,7 @@ pub struct dageist_engine_contract::wire::WireChunk<'a>
 impl<'a> dageist_engine_contract::wire::WireChunk<'a>
 pub const fn dageist_engine_contract::wire::WireChunk<'a>::address(&self) -> dageist_engine_contract::wire::ChunkAddress
 pub const fn dageist_engine_contract::wire::WireChunk<'a>::bytes(&self) -> &'a [u8]
+pub const fn dageist_engine_contract::wire::WireChunk<'a>::data_limit() -> usize
 pub fn dageist_engine_contract::wire::WireChunk<'a>::decode(frame: &'a dageist_engine_contract::wire::WireFrame) -> core::result::Result<Self, dageist_engine_contract::wire::ChunkError>
 pub fn dageist_engine_contract::wire::WireChunk<'a>::encode(address: dageist_engine_contract::wire::ChunkAddress, bytes: &[u8]) -> core::result::Result<dageist_engine_contract::wire::WireFrame, dageist_engine_contract::wire::ChunkError>
 pub struct dageist_engine_contract::wire::WireColumnDescription

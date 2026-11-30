@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::dbg_macro, clippy::print_stderr, clippy::print_stdout)]
 
+mod block_stream;
 mod failure;
 mod frames;
 mod inputs;
