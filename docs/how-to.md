@@ -1090,6 +1090,39 @@ same checks with `DAGEIST_GRID_WORKER` unset to use the in-process engine alone.
 The [grid procedure](#hold-a-rule-to-polars-with-a-grid) explains how to read the
 tally and thinning details.
 
+## Set Up The Python Polars Oracle
+
+The oracle uses the released Python Polars for the tag pinned in
+`vendor/polars`. The current local environment requires standard CPython 3.11 or later
+with the GIL on arm64 macOS 11 or later. Place these two release wheel files in
+`tmp/python-polars-oracle/wheels/` at the repository root.
+
+- `polars-2.2.0-py3-none-any.whl`
+- `polars_runtime_32-2.2.0-cp311-abi3-macosx_11_0_arm64.whl`
+
+The [setup script](../crates/dageist-polars/fuzz/setup_python_oracle.py) pins
+their names and SHA-256 hashes. It checks the vendored release tag and both
+files before it creates a new virtual environment. It installs from the verified files with the package
+index and dependency fetching disabled.
+
+```sh
+pisct run --timeout-seconds 300 -- python3 -I -B \
+  crates/dageist-polars/fuzz/setup_python_oracle.py \
+  --wheel-dir tmp/python-polars-oracle/wheels \
+  --venv tmp/python-polars-oracle/venv
+```
+
+To verify an existing environment, run the check with that environment's
+Python. It checks each package's version and local wheel provenance, checks
+that Polars loads the native extension recorded by the pinned runtime wheel,
+and runs a small Polars query.
+
+```sh
+pisct run --timeout-seconds 300 -- tmp/python-polars-oracle/venv/bin/python -I -B \
+  crates/dageist-polars/fuzz/setup_python_oracle.py \
+  --venv tmp/python-polars-oracle/venv --check
+```
+
 ## Hold A Rule To Polars With A Grid
 
 A random campaign draws a literal from a few values and a call from many, so it does not reach every
