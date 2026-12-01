@@ -377,23 +377,16 @@ edit the files by hand.
 ## Open The Sample Table
 
 The `Table` workspace shows a generated documents table of about two million rows
-and 300 columns. Build the view and the stock worker before launching the
-unbundled application.
+and 300 columns. Build the view and launch the release application with its
+embedded worker.
 
 ```sh
 npm --prefix ui run build
-cargo build --offline --locked --profile measure -p dageist-polars --bin dageist-polars-engine
-cargo run --release --offline --locked -p dageist-tauri
+cargo run --release --offline --locked -p dageist-tauri --features embedded-polars
 ```
 
-The worker's `measure` profile uses the release settings for debug assertions and
-overflow checks. It keeps line tables and symbols. To enable panic backtraces
-in the worker's captured stderr, set `RUST_BACKTRACE=1` when launching the host.
-The worker inherits the setting.
-
-```sh
-RUST_BACKTRACE=1 cargo run --release --offline --locked -p dageist-tauri
-```
+For development and worker diagnostics, use the separate worker described in
+[the build instructions](#build-the-application-and-its-engine-worker).
 
 The first time the workspace opens, the host writes the sample, about 2 GB of
 Parquet, into a `documents-…` folder in the application cache
@@ -514,9 +507,11 @@ python3 api/check-polars-allocators.py
 ```
 
 The check resolves the native binary, test and example targets and runs the
-allocation accounting test by itself in each executable. It also checks the
-allocator declarations in the ordinary host and measurement entry points.
-The adapter's startup tests cover allocation and actual spilling separately.
+allocation accounting test by itself in each executable. The standalone worker
+and the adapter's measurement example declare the allocator unconditionally.
+The host declares it under `cfg(any(test, feature = "embedded-polars"))`.
+The default host build uses its ordinary allocator. The adapter's startup tests
+cover allocation and actual spilling separately.
 
 ### Refresh The Audits After A Change
 
@@ -976,10 +971,47 @@ another reason is no finding: the allowance is right, but Polars never judged wh
 the tables refused, so it is not counted as agreement, and its outcome names both
 reasons.
 
+## Build The Application And Its Engine Worker
+
+For ordinary development, build the view and the separate worker from the
+repository root, then run the host with its default features.
+
+```sh
+npm --prefix ui run build
+cargo build --offline --locked --profile measure -p dageist-polars --bin dageist-polars-engine
+cargo run --offline --locked -p dageist-tauri
+```
+
+Append `-- bridge` to the last command to serve the same application in a
+browser. The host uses the executable given by the absolute
+`DAGEIST_POLARS_ENGINE` path when set. Otherwise it looks for
+`dageist-polars-engine` in the `measure` profile directory beside the host's
+Cargo profile directory. With Cargo's default target directory this is
+`target/measure/dageist-polars-engine`. Build both in the same target directory
+when setting `CARGO_TARGET_DIR`.
+
+The `measure` worker keeps line tables and symbols with release assertion and
+overflow settings. To diagnose a panic with debug assertions and overflow
+checks enabled, build the standalone worker in the default profile as below.
+Set `DAGEIST_POLARS_ENGINE` to its absolute path when launching the host. The
+client captures the worker's panic message on stderr.
+
+For release, build the view and one application executable.
+
+```sh
+npm --prefix ui run build
+cargo build --release --offline --locked -p dageist-tauri --features embedded-polars
+```
+
+Run `target/release/dageist`, or `target/release/dageist bridge` for the browser.
+The application starts the same executable as `dageist engine polars` over
+private pipes. This build needs no separate worker executable or
+`DAGEIST_POLARS_ENGINE` setting.
+
 ## Check The Engine Worker
 
-From the repository root, build the native worker in the default development
-profile:
+From the repository root, build a standalone worker in the default profile
+when you need a debug executable:
 
 ```sh
 pisct run --timeout-seconds 3600 -- cargo build --offline --locked \
@@ -989,18 +1021,32 @@ pisct run --timeout-seconds 3600 -- cargo build --offline --locked \
 With Cargo's default target directory, this writes
 `target/debug/dageist-polars-engine`. If you set `CARGO_TARGET_DIR`, look for
 `debug/dageist-polars-engine` under that directory. The worker speaks the engine
-protocol over its pipes. The integration tests supply those pipes and launch the
-executable themselves.
+protocol over its pipes. Run the worker unit tests from the adapter's library
+target, then the integration tests that launch the standalone executable.
 
 ```sh
+pisct run --timeout-seconds 3600 -- cargo test --offline --locked \
+  -p dageist-polars --lib engine_worker::
 pisct run --timeout-seconds 3600 -- cargo test --offline --locked \
   -p dageist-polars --test worker_questions
 ```
 
-Cargo supplies the path to the binary built by that test command. The tests use
-the portable client to negotiate with the worker and compare its results with the
-in-process engine. To exercise bad worker output and process retirement through
-the client, run the fixed-seed campaign with its controlled worker:
+Cargo supplies the standalone binary path to the integration tests. They use
+the portable client to negotiate with the worker and compare its results with
+the in-process engine.
+
+After building the view, check the host's early worker dispatch in both feature
+modes.
+
+```sh
+pisct run --timeout-seconds 3600 -- cargo test --offline --locked \
+  -p dageist-tauri --no-default-features --test worker_dispatch
+pisct run --timeout-seconds 3600 -- cargo test --offline --locked \
+  -p dageist-tauri --features embedded-polars --test worker_dispatch
+```
+
+To exercise bad worker output and process retirement through the client, run the
+fixed-seed campaign with its controlled worker:
 
 ```sh
 pisct run --timeout-seconds 600 -- cargo test --offline --locked \

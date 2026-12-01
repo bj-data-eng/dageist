@@ -86,7 +86,7 @@ and current source establishes behavior.
 | Catalogue entries, parameter kinds, rules and measured classes | [crates/dageist-catalog/src/lib.rs](crates/dageist-catalog/src/lib.rs), [allowed/](crates/dageist-catalog/src/allowed/mod.rs) |
 | Native builders and words shown by the step editor | [crates/dageist-polars/src/catalog/](crates/dageist-polars/src/catalog/mod.rs), [en.toml](crates/dageist-editor/src/catalog/en.toml) |
 | Engine frames, messages and compatibility digest | [contract wire module](crates/dageist-engine-contract/src/wire/mod.rs), [catalogue compatibility composition](crates/dageist-catalog/src/engine_compatibility.rs) |
-| The subprocess engine supervisor and native worker entry point | [client](crates/dageist-engine-client/src/lib.rs), [Polars worker](crates/dageist-polars/src/bin/dageist-polars-engine.rs) |
+| The subprocess engine supervisor and native worker entry points | [client](crates/dageist-engine-client/src/lib.rs), [shared worker](crates/dageist-polars/src/engine_worker/mod.rs), [standalone binary](crates/dageist-polars/src/bin/dageist-polars-engine.rs), [host startup](crates/dageist-tauri/src/startup.rs) |
 | The step document, its editing and its validation walk | [crates/dageist-editor/src/document/](crates/dageist-editor/src/document/mod.rs) |
 | The notation of a step document's text form, its tree with line and column spans and its printing, without Polars | [crates/dageist-syntax/src/](crates/dageist-syntax/src/lib.rs); its fuzz target [tests/notation_fuzz/](crates/dageist-syntax/tests/notation_fuzz/main.rs) |
 | Native document execution and counted replay | [crates/dageist-polars/src/execution.rs](crates/dageist-polars/src/execution.rs) |
@@ -374,13 +374,18 @@ cargo clippy --offline --locked -p dageist-polars-fuzz --all-targets --no-deps -
 ```
 
 Worker startup checks from the repository root. The client tests a controlled
-child without Polars. The adapter owns real-worker parity for questions,
-frames and previews, connected inputs, including its allocator probes.
-table reads, metadata, Arrow blocks and sample generation,
+child without Polars. The adapter's library target owns the worker unit tests.
+The `worker_questions` integration target launches the standalone executable
+for parity across questions, frames, previews, connected inputs, table reads,
+metadata, Arrow blocks and sample generation. Build the view before running
+the host dispatch checks.
 
 ```sh
 cargo test --offline --locked -p dageist-engine-client
-cargo test --offline --locked -p dageist-polars --bin dageist-polars-engine --test worker_questions
+cargo test --offline --locked -p dageist-polars --lib engine_worker::
+cargo test --offline --locked -p dageist-polars --test worker_questions
+cargo test --offline --locked -p dageist-tauri --no-default-features --test worker_dispatch
+cargo test --offline --locked -p dageist-tauri --features embedded-polars --test worker_dispatch
 cargo clippy --offline --locked -p dageist-engine-client --all-targets --no-deps -- -F unsafe-code -D warnings
 python3 api/check-polars-allocators.py
 ```
@@ -439,7 +444,9 @@ Polars', not dageist's, and do not fail the checks.
 
 `cargo run --offline --locked -p dageist-tauri` opens the native application
 window and runs until it is closed. It is not a finite check; do not supervise
-it as one.
+it as one. Ordinary development uses a separate `measure` worker. The
+`embedded-polars` feature builds the release host with its own worker entry.
+See [the build and launch commands](docs/how-to.md#build-the-application-and-its-engine-worker).
 
 `cargo run --offline --locked -p dageist-tauri -- bridge` serves the host's
 commands to a browser on `127.0.0.1` and runs until it is stopped. It is a

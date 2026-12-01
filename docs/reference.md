@@ -4,8 +4,10 @@ The [engine wire contract](../crates/dageist-engine-contract/src/wire/mod.rs)
 contains the shared frame and message types. The [worker design](explanation.md#the-wire-and-the-worker)
 describes their encoding and how the client and worker use them.
 The [client crate](../crates/dageist-engine-client/src/lib.rs) owns blocking questions,
-lazy frame calls, working-row preparation, previews and subprocess supervision. The [worker executable](../crates/dageist-polars/src/bin/dageist-polars-engine.rs)
-lives in the adapter package.
+lazy frame calls, working-row preparation, previews and subprocess supervision.
+The [standalone executable](../crates/dageist-polars/src/bin/dageist-polars-engine.rs)
+and the [release host](../crates/dageist-tauri/src/main.rs) call the same
+[worker entry point](../crates/dageist-polars/src/lib.rs).
 The worker also reads connected columns and parameters and describes input bindings.
 It opens keyed table windows and stored Parquet tables and reports their metadata.
 It streams Arrow blocks from both table kinds.
