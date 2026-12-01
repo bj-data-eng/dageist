@@ -299,6 +299,118 @@ fn native_worker_refuses_a_range_interval_polars_panics_on_and_keeps_answering()
     fs::remove_dir_all(&spill.0).expect("remove the disposable spill directory after shutdown");
 }
 
+/// A range of days whose bounds are both the moment typed in, counted in nanoseconds.
+fn nanosecond_moment_range(parts: [i64; 7]) -> RangeRequest {
+    let literal = |value: i64| {
+        Box::new(TemporalConstant::Literal {
+            value: LiteralValue::Integer(value),
+            dtype: None,
+            allow_object: false,
+        })
+    };
+    let moment = || {
+        RangeBound::Constant(Box::new(TemporalConstant::Datetime {
+            date: DateParts {
+                year: literal(parts[0]),
+                month: literal(parts[1]),
+                day: literal(parts[2]),
+            },
+            time: TimeParts {
+                hour: Some(literal(parts[3])),
+                minute: Some(literal(parts[4])),
+                second: Some(literal(parts[5])),
+                microsecond: Some(literal(parts[6])),
+            },
+            time_unit: Some(TimeUnit::Nanoseconds),
+            time_zone: None,
+            ambiguous: None,
+        }))
+    };
+    RangeRequest::Datetime {
+        range: TemporalRange {
+            start: moment(),
+            end: moment(),
+            interval: Some("1d".to_owned()),
+            closed: None,
+            eager: false,
+        },
+        time_unit: Some(TimeUnit::Nanoseconds),
+        time_zone: None,
+    }
+}
+
+/// A moment that nanoseconds cannot hold makes Polars unwrap a failed conversion and panic, in
+/// every build, which the worker refuses before it asks.
+#[test]
+fn native_worker_refuses_a_moment_nanoseconds_cannot_hold_and_keeps_answering() {
+    let spill = SpillRoot::new("panicking-moments");
+    let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(120)));
+    let ready = worker
+        .readiness(&request)
+        .expect("a verified Welcome from the native worker");
+    let in_process = InProcessEngine::new();
+
+    let beyond = [
+        ("2263-01-01", [2263, 1, 1, 0, 0, 0, 0]),
+        ("9999-12-31", [9999, 12, 31, 23, 59, 59, 999_999]),
+        (
+            "1677-09-21 00:12:43.145224",
+            [1677, 9, 21, 0, 12, 43, 145_224],
+        ),
+        (
+            "2262-04-11 23:47:16.854776",
+            [2262, 4, 11, 23, 47, 16, 854_776],
+        ),
+        ("-262143-01-01", [-262_143, 1, 1, 0, 0, 0, 0]),
+    ];
+    for (probe, parts) in beyond {
+        let asked = nanosecond_moment_range(parts);
+        let over_the_pipe = worker.range_count(&request, &asked);
+        let again = worker
+            .readiness(&request)
+            .unwrap_or_else(|error| panic!("{probe}: the worker no longer answers: {error}"));
+        assert_eq!(again.epoch, ready.epoch, "{probe}: the worker was replaced");
+        let error = agrees_on_refusal(
+            probe,
+            in_process.range_count(&request, &asked),
+            over_the_pipe,
+        );
+        let RangeError::Polars(words) = error else {
+            panic!("{probe}: a refusal of Polars' kind, not {error:?}");
+        };
+        assert!(
+            words.contains("is outside the moments nanoseconds hold"),
+            "{probe}: {words}"
+        );
+    }
+
+    // The moments nanoseconds hold, at both edges, are counted as Polars counts them.
+    for (probe, parts) in [
+        (
+            "1677-09-21 00:12:43.145225",
+            [1677, 9, 21, 0, 12, 43, 145_225],
+        ),
+        (
+            "2262-04-11 23:47:16.854775",
+            [2262, 4, 11, 23, 47, 16, 854_775],
+        ),
+        ("2024-01-01", [2024, 1, 1, 0, 0, 0, 0]),
+    ] {
+        let held = nanosecond_moment_range(parts);
+        agrees(
+            probe,
+            in_process.range_count(&request, &held),
+            worker.range_count(&request, &held),
+            RangeCount::Exact(1),
+        );
+    }
+    worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+    fs::remove_dir_all(&spill.0).expect("remove the disposable spill directory after shutdown");
+}
+
 #[test]
 fn native_worker_resolves_frames_and_preserves_schema_rejections() {
     let spill = SpillRoot::new("frames");
