@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
-use std::io::{Read, Write};
+use std::io::{self, Read, Write};
 use std::num::NonZeroU64;
 use std::path::Path;
 use std::path::PathBuf;
@@ -21,14 +21,15 @@ use dageist_engine_contract::polars::{
 };
 use dageist_engine_contract::wire::{
     BuildIdentity, Capability, ControlBody, Epoch, FRAME_HEADER_LEN, FrameHeader, HandleKind,
-    PROTOCOL_VERSION, RequestId, Welcome, WireColumnDescription, WireControl, WireFrame,
-    WireHandle, WireOperation, WireReply, WireResult,
+    PROTOCOL_VERSION, RequestId, Welcome, WireColumnDescription, WireControl, WireEngineError,
+    WireFrame, WireHandle, WireOperation, WireReply, WireResult,
 };
 use dageist_engine_contract::{
     Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
-    DocumentMode, Dtype, Engine, FileFormat, Frame, InputDescription, InputError, Inputs,
-    LiteralValue, OperationResult, ParquetTable, Preview, RequestContext, SampleSpec, Scalar,
-    Schema, StaleHandle, StepId, Table, TableMetadata, TableRef, TimeZonePolicy, WorkingRows,
+    DocumentMode, Dtype, Engine, EngineError, FileFormat, Frame, InputDescription, InputError,
+    Inputs, LiteralValue, OperationResult, ParquetTable, Preview, RequestContext, SampleSpec,
+    Scalar, Schema, StaleHandle, StepId, Table, TableMetadata, TableRef, TimeZonePolicy,
+    WorkingRows,
 };
 use dageist_graph::{Edit, File, Format, Kind, NodeId};
 use serde_json::{Value, json};
@@ -48,6 +49,9 @@ const LAUNCHES: &str = "launches";
 const ENDING: &str = "ending";
 /// The file that says how many of the first launches end, idle, once they have answered a scan.
 const IDLE: &str = "idle";
+/// The file that says how many of the first launches answer their first request with an error
+/// of a kind that only the client may conclude.
+const VIOLATING: &str = "violating";
 /// The file a launch that ended idle leaves behind.
 const IDLE_EXIT: &str = "idle-exit";
 
@@ -91,6 +95,7 @@ fn a_controlled_graph_worker() {
     };
     let ending = count_in(&root, ENDING);
     let idle = count_in(&root, IDLE);
+    let violating = count_in(&root, VIOLATING);
     let mut input = std::io::stdin().lock();
     // The test harness prints on stderr. The real supervisor's stdout pipe is descriptor 3.
     let mut output = OpenOptions::new().write(true).open("/dev/fd/3").unwrap();
@@ -134,6 +139,7 @@ fn a_controlled_graph_worker() {
     let request = RequestContext::local();
     let mut next = NonZeroU64::MIN;
     let mut frames: HashMap<WireHandle, Frame> = HashMap::new();
+    let mut violated = false;
     while let Some(control) = read_control(&mut input) {
         assert_eq!(control.epoch(), epoch);
         let id = control.request_id();
@@ -151,6 +157,13 @@ fn a_controlled_graph_worker() {
         if ordinal <= ending {
             // Killed during the walk: gone without a reply.
             return;
+        }
+        if ordinal <= violating && !std::mem::replace(&mut violated, true) {
+            // A worker concluding that the engine stopped, which only the client may conclude.
+            let own = EngineError::stopped("engine subprocess", io::Error::other("the worker's"));
+            let reply = WireReply::Scan(WireResult::Engine(WireEngineError::from_model(&own)));
+            control_out(&mut output, epoch, Some(id), ControlBody::Reply(reply));
+            continue;
         }
         let reply = match message.operation {
             WireOperation::Scan { path, format } => {
@@ -193,21 +206,24 @@ struct Fixture {
 
 impl Fixture {
     fn new(ending: usize) -> Self {
-        Self::configured(ending, 0, |worker, _| worker)
+        Self::configured(ending, 0, 0, |worker, _| worker)
     }
 
-    /// A fixture whose first `ending` launches end at their first request and whose first `idle`
-    /// launches end once they have answered a scan, working out through the engine `wrap` makes of
-    /// the supervised worker.
+    /// A fixture whose first `ending` launches end at their first request, whose first `idle`
+    /// launches end once they have answered a scan and whose first `violating` launches answer
+    /// their first request with a kind of error that only the client may conclude, working out
+    /// through the engine `wrap` makes of the supervised worker.
     fn configured(
         ending: usize,
         idle: usize,
+        violating: usize,
         wrap: impl FnOnce(Arc<EngineClient>, &Path) -> Arc<dyn Engine>,
     ) -> Self {
         let scratch = Scratch::new();
         let root = scratch.0.clone();
         fs::write(root.join(ENDING), ending.to_string()).unwrap();
         fs::write(root.join(IDLE), idle.to_string()).unwrap();
+        fs::write(root.join(VIOLATING), violating.to_string()).unwrap();
         fs::write(root.join("source.csv"), "value\n1\n2\n3\n").unwrap();
         let mut session = Session::new(1);
         let source = graph_edit(
@@ -535,7 +551,7 @@ impl Engine for AfterAnIdleEnd {
 fn a_frame_a_worker_issued_before_it_ended_idle_is_refused_as_a_stop_and_the_walk_is_made_again() {
     let observed: Arc<Mutex<Option<Arc<AfterAnIdleEnd>>>> = Arc::default();
     let seen = Arc::clone(&observed);
-    let fixture = Fixture::configured(0, 1, move |worker, root| {
+    let fixture = Fixture::configured(0, 1, 0, move |worker, root| {
         let engine = Arc::new(AfterAnIdleEnd::new(worker, root));
         *seen.lock().unwrap() = Some(Arc::clone(&engine));
         engine
@@ -561,6 +577,24 @@ fn a_frame_a_worker_issued_before_it_ended_idle_is_refused_as_a_stop_and_the_wal
         fixture.launches(),
         2,
         "one worker ended idle, the next served"
+    );
+    fixture.finish();
+}
+
+/// A worker's reply that the engine stopped is not a stop the client concluded, whatever words it
+/// uses: the client does not take it, retires the worker that sent it and starts another, on which
+/// the walk is made again.
+#[test]
+fn a_worker_that_sends_the_clients_own_kind_of_error_is_retired_and_replaced() {
+    let fixture = Fixture::configured(0, 0, 1, |worker, _| worker);
+
+    let graph = graph_view(&fixture.workspace).expect("the walk is made again on another worker");
+
+    only_node(&serde_json::to_value(graph).unwrap(), &fixture.source);
+    assert_eq!(
+        fixture.launches(),
+        2,
+        "the worker that sent the kind is not asked again"
     );
     fixture.finish();
 }

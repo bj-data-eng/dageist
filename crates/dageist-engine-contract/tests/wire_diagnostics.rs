@@ -419,3 +419,24 @@ fn a_stopped_engine_an_unavailable_engine_and_a_stale_handle_survive_the_wire() 
         assert_eq!(WireEngineError::from_model(&restored), wire);
     }
 }
+
+#[test]
+fn a_worker_cannot_send_the_clients_own_conclusions() {
+    // A stopped engine, an unavailable one and a stale handle are what the client concludes of its
+    // worker. An error that says so on the wire is not an answer of the worker's.
+    let own = [
+        r#"{"context":"engine subprocess","cause":{"kind":"stopped","message":"worker closed"}}"#,
+        r#"{"context":"engine subprocess","cause":{"kind":"unavailable","message":"incompatible"}}"#,
+        r#"{"context":"engine handle","cause":{"kind":"stale_handle","handle":"frame"}}"#,
+    ];
+    for text in own {
+        let refused = serde_json::from_str::<WireEngineError>(text).expect_err(text);
+        assert!(
+            refused.to_string().contains("the client's own conclusion"),
+            "{refused}"
+        );
+    }
+    // The kinds a worker does answer with are read as they were.
+    let answered = r#"{"context":"reading","cause":{"kind":"request","message":"no such column"}}"#;
+    assert!(serde_json::from_str::<WireEngineError>(answered).is_ok());
+}
