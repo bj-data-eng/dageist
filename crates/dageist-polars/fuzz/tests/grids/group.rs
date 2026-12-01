@@ -487,6 +487,143 @@ fn keys_known() -> Vec<Known<Kind>> {
     known
 }
 
+const ORDERED_STRUCT_CLASS: &str = "Struct(x: Int64, y: String)";
+const STRUCT_FILL_BY_N: &str = "Expr.fill_null and n, two keys";
+const STRUCT_CONVERSION: &str = "conversion from `struct[2]` to `struct[2]` failed";
+const ROW_KEY_ENCODER_ASSERTION: &str = "Polars panicked: assertion failed: \
+    df.columns().iter().zip(self.schema.iter_values()).all(|(c, dt)|";
+
+/// Examine just one judgment with the real grid's dispositions, without emitting a new tally.
+fn struct_fill_tally(
+    class: &str,
+    form: &str,
+    order: &str,
+    outcome: Outcome,
+) -> dageist_fuzz::grid::Tally {
+    Grid::<()>::new("group-keys diagnostic control")
+        .axis(Choices::of("class", [(class, ())]), |_, _| {})
+        .axis(Choices::of("form", [(form, ())]), |_, _| {})
+        .axis(Choices::of("maintain_order", [(order, ())]), |_, _| {})
+        .judge(|()| dageist_fuzz::grid::Judged::new(outcome.clone()))
+        .tally(&keys_known())
+}
+
+fn polars_refuses(words: &str) -> Outcome {
+    Outcome::PolarsRefusesOnly {
+        polars: words.to_owned(),
+    }
+}
+
+#[test]
+fn the_ordered_struct_fill_names_both_row_diagnostics_with_the_same_line() {
+    let tally = |words: &str| {
+        struct_fill_tally(
+            ORDERED_STRUCT_CLASS,
+            STRUCT_FILL_BY_N,
+            "true",
+            polars_refuses(words),
+        )
+    };
+    let column = dageist_polars_fuzz::world::name_of(ORDERED_STRUCT_CLASS);
+    let conversion = tally(&format!(
+        "{STRUCT_CONVERSION} in column '{column}' for 2 out of 3 values: [{{1,\"a\"}}, {{3,\"c\"}}]",
+    ));
+    let encoder = tally(ROW_KEY_ENCODER_ASSERTION);
+    assert_eq!(conversion.unnamed, 0);
+    assert_eq!(
+        encoder.unnamed, 0,
+        "the row key encoder assertion must be named"
+    );
+    let occupied = |tally: &dageist_fuzz::grid::Tally| {
+        tally
+            .known
+            .iter()
+            .filter(|line| line.cells > 0)
+            .map(|line| (line.reason, line.cells))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(occupied(&conversion), occupied(&encoder));
+    assert_eq!(occupied(&encoder).len(), 1);
+}
+
+#[test]
+fn the_ordered_struct_fill_leaves_other_diagnostics_and_cells_unnamed() {
+    let alternate = polars_refuses(ROW_KEY_ENCODER_ASSERTION);
+    for (class, form, order) in [
+        ("Int64", STRUCT_FILL_BY_N, "true"),
+        (ORDERED_STRUCT_CLASS, "Expr.fill_null", "true"),
+        (
+            ORDERED_STRUCT_CLASS,
+            "Expr.search_sorted and n, two keys",
+            "true",
+        ),
+        (ORDERED_STRUCT_CLASS, STRUCT_FILL_BY_N, "default"),
+        (ORDERED_STRUCT_CLASS, STRUCT_FILL_BY_N, "false"),
+    ] {
+        assert_eq!(
+            struct_fill_tally(class, form, order, alternate.clone()).unnamed,
+            1
+        );
+    }
+    for outcome in [
+        polars_refuses("Polars panicked: assertion failed: df.height() > 0"),
+        polars_refuses(
+            "assertion failed: df.columns().iter().zip(self.schema.iter_values()).all(|(c, dt)|",
+        ),
+        Outcome::BuildRefusesOnly(ROW_KEY_ENCODER_ASSERTION.to_owned()),
+        Outcome::WalkRefusesOnly {
+            walk: ROW_KEY_ENCODER_ASSERTION.to_owned(),
+        },
+    ] {
+        assert_eq!(
+            struct_fill_tally(ORDERED_STRUCT_CLASS, STRUCT_FILL_BY_N, "true", outcome).unnamed,
+            1
+        );
+    }
+
+    // Neighboring cells still use the established conversion line.
+    assert_eq!(
+        struct_fill_tally(
+            ORDERED_STRUCT_CLASS,
+            "Expr.fill_null",
+            "true",
+            polars_refuses(STRUCT_CONVERSION),
+        )
+        .unnamed,
+        0
+    );
+}
+
+#[test]
+fn the_ordered_struct_fill_plans_then_refuses_on_polars_rows() {
+    let columns = classes();
+    let (_, column) = columns
+        .iter()
+        .find(|(label, _)| *label == ORDERED_STRUCT_CLASS)
+        .expect("the exact struct column is in the world");
+    let point = Key {
+        column: Some(column.clone()),
+        form: Some(KeyForm::CalledAndN(
+            dageist_catalog::entry("Expr.fill_null").expect("the fill call is in the catalogue"),
+        )),
+        order: Some(true),
+    };
+    let plan = question().at(Depth::Plan).judge(key_case(&point));
+    assert_eq!(plan.outcome(), &Outcome::BothAllow);
+
+    let rows = question().judge(key_case(&point));
+    let Outcome::PolarsRefusesOnly { polars } = rows.outcome() else {
+        panic!(
+            "the walk allows it and Polars refuses its rows: {:?}",
+            rows.outcome()
+        );
+    };
+    assert!(
+        polars.contains(STRUCT_CONVERSION) || polars == ROW_KEY_ENCODER_ASSERTION,
+        "the Rows result was {polars}"
+    );
+}
+
 #[test]
 fn a_key_of_every_class_in_every_form_is_what_polars_says() {
     keys_verdicts().assert_agree(&keys_known(), 3_000);
