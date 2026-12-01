@@ -112,6 +112,26 @@ handle!(
     Frame
 );
 handle!(
+    /// An engine's opaque identity for one generation of cacheable frames.
+    ///
+    /// Clones compare equal. Issuing a generation creates a distinct identity even when
+    /// its backend payload has the same value.
+    FrameCacheGeneration
+);
+handle!(
+    /// A cached frame that must be restored before an engine operation can use it.
+    ParkedFrame
+);
+
+impl PartialEq for FrameCacheGeneration {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0.value, &other.0.value)
+    }
+}
+
+impl Eq for FrameCacheGeneration {}
+
+handle!(
     /// A materialized window of whole keys.
     Table
 );
@@ -226,6 +246,28 @@ mod tests {
         assert_eq!(
             frame.payload::<String>(&issuing),
             Err(HandleError::WrongRepresentation)
+        );
+    }
+
+    #[test]
+    fn frame_cache_generations_compare_by_issued_identity() {
+        let owner = HandleOwner::new();
+        let other = HandleOwner::new();
+        let generation = FrameCacheGeneration::with_payload(&owner, 7_u32);
+
+        assert_eq!(generation, generation.clone());
+        assert_ne!(
+            generation,
+            FrameCacheGeneration::with_payload(&owner, 7_u32)
+        );
+        assert_ne!(
+            generation,
+            FrameCacheGeneration::with_payload(&other, 7_u32)
+        );
+        assert_eq!(generation.payload::<u32>(&owner), Ok(&7));
+        assert_eq!(
+            generation.payload::<u32>(&other),
+            Err(HandleError::ForeignOwner)
         );
     }
 

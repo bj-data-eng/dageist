@@ -5,14 +5,18 @@ use std::path::{Path, PathBuf};
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
     Block, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
-    Engine, FileFormat, Frame, InputDescription, InputError, Inputs, OperationResult, ParquetTable,
-    Preview, RequestContext, SampleSpec, Scalar, Schema, StepId, Table, TableMetadata, TableRef,
-    WorkingRows,
+    Engine, FileFormat, Frame, FrameCache, InputDescription, InputError, Inputs, OperationResult,
+    ParquetTable, Preview, RequestContext, SampleSpec, Scalar, Schema, StepId, Table,
+    TableMetadata, TableRef, WorkingRows,
 };
 
 use crate::EngineClient;
 
 impl Engine for EngineClient {
+    fn frame_cache(&self) -> Option<&dyn FrameCache> {
+        Some(self.frames.as_ref())
+    }
+
     fn scan(
         &self,
         request: &RequestContext,

@@ -7,6 +7,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use dageist::WorkedCache;
 use dageist::{Bindings, Session};
 use dageist_engine_contract::Engine;
 use dageist_engine_contract::EngineContext;
@@ -34,9 +35,27 @@ struct Entry {
     input: Arc<PreparedInput>,
 }
 
+struct RevalidatedEntry(Entry);
+
+impl Entry {
+    fn revalidate(self) -> Option<RevalidatedEntry> {
+        self.key
+            .source_matches_publication()
+            .then_some(RevalidatedEntry(self))
+    }
+}
+
+struct Batch {
+    session: Session,
+    generation: u64,
+    jobs: Vec<Preparation<NodeId>>,
+    worked: Arc<WorkedCache>,
+}
+
 struct State {
     enabled: bool,
     generation: u64,
+    worked: Arc<WorkedCache>,
     attempt: u64,
     queue: PreparationQueue<NodeId, Key>,
     ready: VecDeque<Entry>,
@@ -48,6 +67,7 @@ impl Default for State {
         Self {
             enabled: true,
             generation: 0,
+            worked: Arc::default(),
             attempt: 0,
             queue: PreparationQueue::default(),
             ready: VecDeque::new(),
@@ -192,19 +212,39 @@ impl Preparations {
         self.lock().generation
     }
 
+    pub(crate) fn worked_snapshot(&self) -> (u64, Arc<WorkedCache>) {
+        let state = self.lock();
+        (state.generation, Arc::clone(&state.worked))
+    }
+
+    pub(crate) fn current_workspace(&self, generation: u64) -> bool {
+        self.lock().accepts(generation)
+    }
+
     pub(super) fn current_attempt(&self) -> u64 {
         self.lock().attempt
     }
 
     /// The caller holds the session lock across replacing the workspace and its inputs.
+    #[cfg(test)]
     pub(crate) fn replace_workspace(&self, enabled: bool) {
+        self.replace_worked_workspace(enabled, Arc::default());
+    }
+
+    pub(crate) fn replace_worked_workspace(
+        &self,
+        enabled: bool,
+        cache: Arc<WorkedCache>,
+    ) -> Arc<WorkedCache> {
         let mut state = self.lock();
+        let retired = std::mem::replace(&mut state.worked, cache);
         state.generation += 1;
         state.enabled = enabled;
         state.ready.clear();
         state.viewed.clear();
         state.queue.reset();
         self.changed.notify_all();
+        retired
     }
 
     pub(crate) fn retire(&self) {
@@ -216,6 +256,12 @@ impl Preparations {
         self.changed.notify_all();
     }
 
+    /// The caller holds the session lock after installing a commit whose save failed.
+    pub(crate) fn cancel_pending(&self) {
+        self.lock().queue.reset();
+        self.changed.notify_all();
+    }
+
     /// Called under the session lock after a successful document save.
     pub(crate) fn schedule_edit(
         self: &Arc<Self>,
@@ -223,9 +269,7 @@ impl Preparations {
         live: &Session,
         node: &NodeId,
     ) {
-        self.schedule(session, |target| {
-            Key::read(live, target).is_none_or(|key| key.depends_on(node))
-        });
+        self.schedule(session, |target| Key::affected_by_edit(live, target, node));
     }
 
     /// A graph edit only supersedes preparation when the target's bindings change.
@@ -236,7 +280,7 @@ impl Preparations {
         live: &Session,
     ) {
         self.schedule(session, |target| {
-            Key::read(prior, target) != Key::read(live, target)
+            Key::affected_by_graph(prior, live, target)
         });
     }
 
@@ -300,18 +344,19 @@ impl Preparations {
         }
     }
 
-    fn next_batch(
-        &self,
-        session: &SessionLock,
-        token: &WorkerToken,
-    ) -> Option<(Session, u64, Vec<Preparation<NodeId>>)> {
+    fn next_batch(&self, session: &SessionLock, token: &WorkerToken) -> Option<Batch> {
         loop {
             // Match the lock order used by accepted saves and workspace replacement.
             let session = session.lock().unwrap_or_else(PoisonError::into_inner);
             let mut state = self.lock();
             match state.queue.poll(token, self.now()) {
                 WorkerAction::Prepare(batch) => {
-                    return Some((session.clone(), state.generation, batch));
+                    return Some(Batch {
+                        session: session.clone(),
+                        generation: state.generation,
+                        jobs: batch,
+                        worked: Arc::clone(&state.worked),
+                    });
                 }
                 WorkerAction::WaitUntil(ready) => {
                     drop(session);
@@ -332,7 +377,13 @@ impl Preparations {
     }
 
     fn drain(&self, session: &SessionLock, worker: &WorkerToken) {
-        while let Some((snapshot, generation, batch)) = self.next_batch(session, worker) {
+        while let Some(Batch {
+            session: snapshot,
+            generation,
+            jobs: batch,
+            worked,
+        }) = self.next_batch(session, worker)
+        {
             let mut active = Vec::new();
             for job in batch {
                 let key = Key::read(&snapshot, &job.target);
@@ -359,24 +410,43 @@ impl Preparations {
             self.observe(TestPhase::WalkStarted, None);
             // An interrupted or failed graph attempt leaves these jobs with no rows to publish.
             // They still finish normally so newer queued work can run.
-            let mut workings = snapshot
-                .work_out_targets_until(self.engine.as_ref(), &targets, &|| {
-                    active.iter().all(|(job, _, _)| job.token.is_cancelled())
-                })
+            let worked_out = snapshot
+                .work_out_targets_cached_until(
+                    self.engine.as_ref(),
+                    &targets,
+                    &|| active.iter().all(|(job, _, _)| job.token.is_cancelled()),
+                    &worked,
+                )
                 .ok()
                 .flatten();
+            let (mut workings, mut stage) = match worked_out {
+                Some((workings, stage)) => (Some(workings), Some(stage)),
+                None => (None, None),
+            };
+            let mut completed = Vec::with_capacity(active.len());
             for (job, key, attempt) in active {
                 let entry = workings
                     .as_mut()
-                    .and_then(|workings| {
-                        workings
-                            .take(&job.target)
-                            .and_then(|worked| worked.bindings)
-                    })
+                    .and_then(|workings| workings.take(&job.target))
+                    .and_then(|worked| worked.bindings)
                     .and_then(|bindings| self.collect(&job, key, attempt, &bindings));
                 #[cfg(test)]
                 self.observe(TestPhase::BeforePublish, Some(&job.target));
-                self.complete(session, generation, &job.token, entry);
+                let entry = entry.and_then(Entry::revalidate);
+                self.complete_checked(session, generation, &job.token, entry);
+                completed.push(job.token);
+            }
+            if let Some(stage) = stage.as_mut()
+                && stage.revalidate_files()
+            {
+                let live = session.lock().unwrap_or_else(PoisonError::into_inner);
+                let state = self.lock();
+                if state.accepts(generation)
+                    && completed.iter().all(|token| !token.is_cancelled())
+                    && crate::graph::same_work(&snapshot, &live)
+                {
+                    worked.publish(stage, self.engine.as_ref());
+                }
             }
         }
     }
@@ -420,6 +490,7 @@ impl Preparations {
         })
     }
 
+    #[cfg(test)]
     fn complete(
         &self,
         session: &SessionLock,
@@ -427,21 +498,37 @@ impl Preparations {
         token: &PreparationToken,
         entry: Option<Entry>,
     ) {
+        let entry = entry.and_then(Entry::revalidate);
+        self.complete_checked(session, generation, token, entry);
+    }
+
+    fn complete_checked(
+        &self,
+        session: &SessionLock,
+        generation: u64,
+        token: &PreparationToken,
+        entry: Option<RevalidatedEntry>,
+    ) {
         let session = session.lock().unwrap_or_else(PoisonError::into_inner);
-        let entry = entry.filter(|entry| entry.key.is_current(&session));
+        let entry = entry.filter(|RevalidatedEntry(entry)| entry.key.matches_session(&session));
         let mut state = self.lock();
         let outcome = state.queue.finish(token);
         if outcome == Completion::Publishable
             && state.accepts(generation)
-            && let Some(entry) = entry
+            && let Some(RevalidatedEntry(entry)) = entry
         {
             state.store(entry);
         }
         self.changed.notify_all();
     }
 
-    fn publish(&self, session: &MutexGuard<'_, Session>, generation: u64, entry: Entry) {
-        if !entry.key.is_current(session) {
+    fn publish(
+        &self,
+        session: &MutexGuard<'_, Session>,
+        generation: u64,
+        RevalidatedEntry(entry): RevalidatedEntry,
+    ) {
+        if !entry.key.matches_session(session) {
             return;
         }
         let mut state = self.lock();
@@ -573,6 +660,21 @@ impl Seed {
         self.entry.input.as_ref()
     }
 
+    pub(super) fn revalidate(self) -> Option<CheckedSeed> {
+        Some(CheckedSeed {
+            generation: self.generation,
+            entry: self.entry.revalidate()?,
+        })
+    }
+}
+
+/// Prepared input whose file observation was rechecked outside the session lock.
+pub(super) struct CheckedSeed {
+    generation: u64,
+    entry: RevalidatedEntry,
+}
+
+impl CheckedSeed {
     pub(super) fn publish(self, workspace: &Workspace, session: &MutexGuard<'_, Session>) {
         workspace
             .preparations()

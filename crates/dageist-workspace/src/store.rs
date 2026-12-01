@@ -10,7 +10,7 @@ use gix::ObjectId;
 use gix::object::Kind;
 
 use crate::files::{self, Files};
-use crate::{Saved, WorkspaceError};
+use crate::{SaveError, Saved, WorkspaceError};
 
 /// Who the commits of a workspace are made by.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -131,7 +131,9 @@ impl Workspace {
             in_step: true,
             _held: held,
         };
-        workspace.save(saved, "Make the workspace")?;
+        workspace
+            .save(saved, "Make the workspace")
+            .map_err(SaveError::into_cause)?;
         Ok(workspace)
     }
 
@@ -248,44 +250,84 @@ impl Workspace {
     /// commit's id in hexadecimal, or nothing when `saved` is what the latest commit holds, in
     /// which case no commit is made.
     ///
-    /// A save that fails after its commit is made leaves the commit, and the next save, of the
-    /// same state or another, brings the files on disk and git's index to its own commit.
-    ///
     /// # Errors
     ///
-    /// When a document is held for a node that is not a transform, or the repository or a file
-    /// cannot be written. Packing, which follows the commit every so many saves, can fail after
-    /// the commit is made; the next save packs again.
-    pub fn save(&mut self, saved: &Saved, message: &str) -> Result<Option<String>, WorkspaceError> {
-        let files = files::files_of(saved, &self.root)?;
-        let ids: BTreeMap<&String, ObjectId> = files
+    /// [`SaveError::BeforeCommit`] reports a failure without a confirmed commit of that state.
+    /// [`SaveError::AfterCommit`] gives the commit that holds it, including when a retry of the
+    /// same state fails while repairing the checkout, index or packs. The next save repairs the
+    /// checkout and index against its own commit. Opening repairs them against the latest commit.
+    pub fn save(&mut self, saved: &Saved, message: &str) -> Result<Option<String>, SaveError> {
+        let files = files::files_of(saved, &self.root).map_err(SaveError::BeforeCommit)?;
+        let ids: BTreeMap<&str, ObjectId> = files
             .iter()
-            .map(|(path, bytes)| Ok((path, blob_id(bytes)?)))
-            .collect::<Result<_, WorkspaceError>>()?;
-        let unchanged = self.head.is_some()
+            .map(|(path, bytes)| Ok((path.as_str(), blob_id(bytes)?)))
+            .collect::<Result<_, WorkspaceError>>()
+            .map_err(SaveError::BeforeCommit)?;
+        if let Some(commit) = self.head
             && ids.len() == self.blobs().count()
             && ids
                 .iter()
-                .all(|(path, id)| self.tree.get(*path) == Some(&(*id, false)));
-        if unchanged {
-            if !self.in_step {
-                // A save failed after its commit: the commit holds `saved`, and the files on
-                // disk and the index are brought to it now.
-                self.restore(&files)?;
-                self.write_index(self.tree[""].0)?;
-                self.in_step = true;
-            }
-            if self.since_pack >= self.options.pack_every {
-                self.pack_written()?;
-            }
+                .all(|(path, id)| self.tree.get(*path) == Some(&(*id, false)))
+        {
+            self.finish_save(&files, None)
+                .map_err(|cause| SaveError::AfterCommit {
+                    commit: commit.to_string(),
+                    cause,
+                })?;
             return Ok(None);
         }
+
+        let tree_id = self
+            .stage_tree(&files, &ids)
+            .map_err(SaveError::BeforeCommit)?;
+        let tree = self.read_tree(tree_id).map_err(SaveError::BeforeCommit)?;
+        for (path, (id, is_tree)) in &tree {
+            if *is_tree && self.tree.get(path) != Some(&(*id, true)) {
+                self.written.push((path.clone(), *id));
+            }
+        }
+
+        let (commit, reference_failure) = match self.commit(tree_id, message) {
+            Ok(commit) => (commit, None),
+            Err(cause) => {
+                // Git's reference transaction can report an error after changing a ref.
+                let Some(commit) = self.candidate_at_head(tree_id) else {
+                    return Err(SaveError::BeforeCommit(cause));
+                };
+                (commit, Some(cause))
+            }
+        };
+        self.written.push((COMMITS.to_owned(), commit));
+        let before = std::mem::replace(&mut self.tree, tree);
+        self.head = Some(commit);
+        self.since_pack += 1;
+        let previous_checkout = self.in_step.then_some(&before);
+        self.in_step = false;
+        if let Some(cause) = reference_failure {
+            return Err(SaveError::AfterCommit {
+                commit: commit.to_string(),
+                cause,
+            });
+        }
+        self.finish_save(&files, previous_checkout)
+            .map_err(|cause| SaveError::AfterCommit {
+                commit: commit.to_string(),
+                cause,
+            })?;
+        Ok(Some(commit.to_string()))
+    }
+
+    fn stage_tree(
+        &mut self,
+        files: &Files,
+        ids: &BTreeMap<&str, ObjectId>,
+    ) -> Result<ObjectId, WorkspaceError> {
         let mut editor = self
             .repo
             .edit_tree(ObjectId::empty_tree(gix::hash::Kind::Sha1))
             .map_err(|error| git("starting a tree")(&error))?;
-        for (path, bytes) in &files {
-            let id = ids[path];
+        for (path, bytes) in files {
+            let id = ids[path.as_str()];
             if self.tree.get(path) != Some(&(id, false)) {
                 self.repo
                     .write_blob(bytes)
@@ -296,35 +338,38 @@ impl Workspace {
                 .upsert(path.as_str(), gix::object::tree::EntryKind::Blob, id)
                 .map_err(|error| git("adding a file to the tree")(&error))?;
         }
-        let tree_id = editor
+        editor
             .write()
-            .map_err(|error| git("writing the tree")(&error))?
-            .detach();
-        let tree = self.read_tree(tree_id)?;
-        for (path, (id, is_tree)) in &tree {
-            if *is_tree && self.tree.get(path) != Some(&(*id, true)) {
-                self.written.push((path.clone(), *id));
+            .map(gix::Id::detach)
+            .map_err(|error| git("writing the tree")(&error))
+    }
+
+    fn candidate_at_head(&self, tree: ObjectId) -> Option<ObjectId> {
+        let commit = self.repo.head_commit().ok()?;
+        (Some(commit.id) != self.head
+            && commit.tree_id().ok()?.detach() == tree
+            && commit.parent_ids().map(gix::Id::detach).eq(self.head))
+        .then_some(commit.id)
+    }
+
+    fn finish_save(
+        &mut self,
+        files: &Files,
+        previous_checkout: Option<&BTreeMap<String, (ObjectId, bool)>>,
+    ) -> Result<(), WorkspaceError> {
+        if !self.in_step {
+            if let Some(before) = previous_checkout {
+                self.check_out(files, before)?;
+            } else {
+                self.restore(files)?;
             }
+            self.write_index(self.tree[""].0)?;
+            self.in_step = true;
         }
-        let commit = self.commit(tree_id, message)?;
-        self.written.push((COMMITS.to_owned(), commit));
-        let before = std::mem::replace(&mut self.tree, tree);
-        self.head = Some(commit);
-        self.since_pack += 1;
-        if self.in_step {
-            self.in_step = false;
-            self.check_out(&files, &before)?;
-        } else {
-            // The save before this failed after its commit, so what is on disk is not known to
-            // be `before`: every file is brought to this commit.
-            self.restore(&files)?;
-        }
-        self.write_index(tree_id)?;
-        self.in_step = true;
         if self.since_pack >= self.options.pack_every {
             self.pack_written()?;
         }
-        Ok(Some(commit.to_string()))
+        Ok(())
     }
 
     /// Packs into one pack what the refs, git's index, the `*_HEAD` pseudo refs and the reflogs

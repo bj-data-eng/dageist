@@ -15,7 +15,7 @@ use tokio::sync::{Notify, OwnedSemaphorePermit};
 
 use crate::document::DocumentPort;
 use crate::failure::{Failure, WorkerFailure};
-use crate::questions::Answer;
+use crate::pure_answers::QuestionReply;
 use crate::{EngineClient, WorkerReadiness};
 
 pub(crate) const CALL_CAPACITY: usize = dageist_engine_contract::wire::MAX_OUTSTANDING_REQUESTS;
@@ -87,7 +87,7 @@ pub(crate) enum InputPin {
 
 pub(crate) enum Response {
     Ready(WorkerReadiness),
-    Question(Box<Answer>),
+    Question(Box<QuestionReply>),
     Frame(OperationResult<Frame>),
     Schema(OperationResult<Schema>),
     Columns(OperationResult<Vec<ColumnDescription>>),

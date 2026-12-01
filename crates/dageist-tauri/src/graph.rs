@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use dageist::{Problem, Session, Workings};
+use dageist::{WorkedCache, WorkedCacheStage};
 use dageist_engine_client::EngineClient;
 use dageist_engine_contract::{Engine, EngineContext, EngineError, RequestContext};
 use dageist_graph::{
@@ -40,6 +41,20 @@ enum Keeping {
     /// In a workspace that was closed as the application exits; an edit made after it is
     /// refused its save.
     Closed,
+}
+
+enum SaveFailure {
+    Closed,
+    OnDisk(dageist::workspace::SaveError),
+}
+
+impl SaveFailure {
+    fn into_view(self) -> ErrorView {
+        match self {
+            Self::Closed => ErrorView::new("the workspace is closed, so the edit is not saved"),
+            Self::OnDisk(error) => ErrorView::new(format!("saving the workspace: {error}")),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -176,19 +191,37 @@ impl Workspace {
         Ok(workspace)
     }
 
-    /// Saves the session, as it is after an edit, to the workspace on disk with `message`. It
-    /// takes the session's guard, so that a save is made only under the lock the edit was made
-    /// under, and saves keep the edits' order.
+    /// Saves the live session while its guard keeps edits in order.
+    pub(crate) fn save(&self, session: &Session, message: &str) -> Result<(), ErrorView> {
+        self.persist(session, message)
+            .map_err(SaveFailure::into_view)
+    }
+
+    /// Installs a graph or document edit once it is committed.
     ///
-    /// # Errors
-    ///
-    /// When the workspace cannot be written, or has been closed. The edit is held either way, and
-    /// a later save of an open workspace holds it too.
-    pub(crate) fn save(
+    /// After a late save error the candidate is already authoritative. Retire pending
+    /// preparations and return the original failure before publishing anything from this edit.
+    pub(crate) fn save_candidate(
         &self,
-        session: &MutexGuard<'_, Session>,
+        live: &mut MutexGuard<'_, Session>,
+        candidate: Session,
         message: &str,
     ) -> Result<(), ErrorView> {
+        match self.persist(&candidate, message) {
+            Ok(()) => {
+                **live = candidate;
+                Ok(())
+            }
+            Err(error @ SaveFailure::OnDisk(dageist::workspace::SaveError::AfterCommit { .. })) => {
+                **live = candidate;
+                self.preparations.cancel_pending();
+                Err(error.into_view())
+            }
+            Err(error) => Err(error.into_view()),
+        }
+    }
+
+    fn persist(&self, session: &Session, message: &str) -> Result<(), SaveFailure> {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         match &mut *kept {
             #[cfg(test)]
@@ -196,10 +229,8 @@ impl Workspace {
             Keeping::In(kept) => kept
                 .save(&session.saved(), message)
                 .map(drop)
-                .map_err(|error| ErrorView::new(format!("saving the workspace: {error}"))),
-            Keeping::Closed => Err(ErrorView::new(
-                "the workspace is closed, so the edit is not saved",
-            )),
+                .map_err(SaveFailure::OnDisk),
+            Keeping::Closed => Err(SaveFailure::Closed),
         }
     }
 
@@ -212,11 +243,23 @@ impl Workspace {
     ///
     /// When `folder` holds no workspace this application reads, the engine could not work it out,
     /// or the application is closing.
+    #[cfg(test)]
     pub(crate) fn open(
         &self,
         folder: &Path,
         first_revision: u64,
         work_out: impl FnOnce(&Session) -> Result<Workings, EngineError>,
+    ) -> Result<GraphView, ErrorView> {
+        self.open_with_worked(folder, first_revision, |session, _| {
+            work_out(session).map(|workings| (workings, None))
+        })
+    }
+
+    fn open_with_worked(
+        &self,
+        folder: &Path,
+        first_revision: u64,
+        work_out: impl FnOnce(&Session, &WorkedCache) -> Result<WorkedView, EngineError>,
     ) -> Result<GraphView, ErrorView> {
         let closing = || ErrorView::new("the application is closing, so no workspace is opened");
         let requested = folder.canonicalize().ok();
@@ -232,13 +275,23 @@ impl Workspace {
             match &*kept {
                 Keeping::Closed => return Err(closing()),
                 Keeping::In(held) if requested.as_deref() == Some(held.root()) => {
-                    Some(session.clone())
+                    let (generation, cache) = self.preparations.worked_snapshot();
+                    Some((session.clone(), generation, cache))
                 }
                 _ => None,
             }
         };
-        if let Some(session) = same {
-            let graph = graph_view_of(&session, &work_out(&session)?);
+        if let Some((session, generation, cache)) = same {
+            let (workings, stage) = work_out(&session, &cache)?;
+            let graph = graph_view_of(&session, &workings);
+            if let Some(stage) = stage {
+                WorkedSnapshot {
+                    session,
+                    generation,
+                    cache,
+                }
+                .publish(self, stage);
+            }
             let kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
             return if matches!(*kept, Keeping::Closed) {
                 Err(closing())
@@ -254,7 +307,12 @@ impl Workspace {
         .map_err(|error| ErrorView::new(format!("opening {}: {error}", folder.display())))?;
         let read = Session::from_saved(saved, first_revision)
             .map_err(|error| ErrorView::new(format!("opening {}: {error}", folder.display())))?;
-        let graph = graph_view_of(&read, &work_out(&read)?);
+        let cache: Arc<WorkedCache> = Arc::default();
+        let (workings, mut stage) = work_out(&read, &cache)?;
+        let graph = graph_view_of(&read, &workings);
+        let cache_ready = stage
+            .as_mut()
+            .is_some_and(WorkedCacheStage::revalidate_files);
         let mut session = self.lock();
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         if matches!(*kept, Keeping::Closed) {
@@ -262,7 +320,12 @@ impl Workspace {
         }
         *session = read;
         let held = std::mem::replace(&mut *kept, Keeping::In(Box::new(opened)));
-        self.preparations.replace_workspace(true);
+        let retired = self
+            .preparations
+            .replace_worked_workspace(true, Arc::clone(&cache));
+        if cache_ready && let Some(stage) = &mut stage {
+            cache.publish(stage, self.engine());
+        }
         if let Keeping::In(held) = held {
             // The workspace let go is closed as the application would close it on exit. One that
             // cannot be packed keeps its loose objects, which its next close packs; the opening
@@ -271,6 +334,9 @@ impl Workspace {
                 eprintln!("dageist: the workspace let go was not packed: {error}");
             }
         }
+        drop(kept);
+        drop(session);
+        drop(retired);
         Ok(graph)
     }
 
@@ -311,8 +377,10 @@ impl Workspace {
     ///
     /// When the workspace cannot be packed.
     pub fn close(&self) -> Result<(), ErrorView> {
-        let _session = self.lock();
-        self.preparations.replace_workspace(false);
+        let session = self.lock();
+        let retired = self
+            .preparations
+            .replace_worked_workspace(false, Arc::default());
         let kept = {
             let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
             let mut opening = self.opening.lock().unwrap_or_else(PoisonError::into_inner);
@@ -320,12 +388,15 @@ impl Workspace {
             std::mem::replace(&mut *kept, Keeping::Closed)
         };
         self.open_finished.notify_all();
-        match kept {
+        let result = match kept {
             Keeping::In(kept) => kept
                 .close()
                 .map_err(|error| ErrorView::new(format!("closing the workspace: {error}"))),
             _ => Ok(()),
-        }
+        };
+        drop(session);
+        drop(retired);
+        result
     }
 
     /// The session, locked for as long as the guard is held. Hold it only to read or make an
@@ -346,20 +417,63 @@ impl Workspace {
         &self.session
     }
 
+    #[cfg(test)]
     pub(crate) fn preparation_snapshot(&self) -> (Session, u64) {
         let session = self.lock();
         let generation = self.preparations.generation();
         (session.clone(), generation)
     }
 
+    pub(crate) fn worked_snapshot(&self) -> WorkedSnapshot {
+        let live = self.lock();
+        let (generation, cache) = self.preparations.worked_snapshot();
+        WorkedSnapshot {
+            session: live.clone(),
+            generation,
+            cache,
+        }
+    }
+
+    #[cfg(test)]
     pub(crate) fn snapshot(&self) -> Session {
         self.lock().clone()
+    }
+}
+
+pub(crate) struct WorkedSnapshot {
+    pub(crate) session: Session,
+    pub(crate) generation: u64,
+    pub(crate) cache: Arc<WorkedCache>,
+}
+
+impl WorkedSnapshot {
+    pub(crate) fn publish(&self, workspace: &Workspace, mut stage: WorkedCacheStage) {
+        if stage.revalidate_files() {
+            let live = workspace.lock();
+            if self.is_current(workspace, &live) {
+                self.cache.publish(&mut stage, workspace.engine());
+            }
+        }
+    }
+
+    pub(crate) fn is_current(&self, workspace: &Workspace, live: &Session) -> bool {
+        workspace.preparations.current_workspace(self.generation) && same_work(&self.session, live)
     }
 }
 
 // -- Views ---------------------------------------------------------------------------------
 
 /// What a node is.
+type WorkedView = (Workings, Option<WorkedCacheStage>);
+
+pub(crate) fn same_work(before: &Session, live: &Session) -> bool {
+    before.graph_revision() == live.graph_revision()
+        && before.graph().nodes().all(|(node, _)| {
+            before.document(node).map(|(_, revision)| revision)
+                == live.document(node).map(|(_, revision)| revision)
+        })
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum KindView {
@@ -796,21 +910,21 @@ fn graph_view_of(session: &Session, workings: &Workings) -> GraphView {
 
 /// The graph the host holds, worked out, as the canvas draws it.
 pub fn graph_view(workspace: &Workspace) -> Result<GraphView, ErrorView> {
-    let session = workspace.snapshot();
+    let snapshot = workspace.worked_snapshot();
     let request = RequestContext::local();
     let context = EngineContext::new(workspace.engine(), &request);
-    let workings = match session.work_out_with(context) {
+    let (workings, stage) = match snapshot.session.work_out_cached(context, &snapshot.cache) {
         Err(error)
             if worker_failure(&error).is_some_and(|failure| failure.retired_epoch().is_some()) =>
         {
-            session.work_out_with(context)?
+            snapshot.session.work_out_cached(context, &snapshot.cache)?
         }
         outcome => outcome?,
     };
-    Ok(graph_view_of(&session, &workings))
+    let graph = graph_view_of(&snapshot.session, &workings);
+    snapshot.publish(workspace, stage);
+    Ok(graph)
 }
-
-// -- Edits ---------------------------------------------------------------------------------
 
 fn unknown(error: impl std::fmt::Display) -> ErrorView {
     ErrorView::of(ErrorKind::UnknownName, error.to_string())
@@ -981,19 +1095,38 @@ pub fn edit_graph_view(
     revision: u64,
     request: &GraphEditRequest,
 ) -> Result<GraphEditAnswerView, ErrorView> {
-    edit_graph_view_with(workspace, revision, request, |session| {
-        session.work_out(workspace.engine())
+    edit_graph_with_worked(workspace, revision, request, |session, cache| {
+        let context = RequestContext::local();
+        session
+            .work_out_cached(EngineContext::new(workspace.engine(), &context), cache)
+            .map(|(workings, stage)| (workings, Some(stage)))
     })
 }
 
+#[cfg(test)]
 fn edit_graph_view_with(
     workspace: &Workspace,
     revision: u64,
     request: &GraphEditRequest,
     work_out: impl Fn(&Session) -> Result<Workings, EngineError>,
 ) -> Result<GraphEditAnswerView, ErrorView> {
+    edit_graph_with_worked(workspace, revision, request, |session, _| {
+        work_out(session).map(|workings| (workings, None))
+    })
+}
+
+fn edit_graph_with_worked(
+    workspace: &Workspace,
+    revision: u64,
+    request: &GraphEditRequest,
+    work_out: impl Fn(&Session, &WorkedCache) -> Result<WorkedView, EngineError>,
+) -> Result<GraphEditAnswerView, ErrorView> {
     let edit = request.edit()?;
-    let (mut prior, generation) = workspace.preparation_snapshot();
+    let WorkedSnapshot {
+        session: mut prior,
+        generation,
+        cache,
+    } = workspace.worked_snapshot();
     loop {
         let mut candidate = prior.clone();
         let added = match candidate
@@ -1008,7 +1141,11 @@ fn edit_graph_view_with(
                 });
             }
         };
-        let graph = graph_view_of(&candidate, &work_out(&candidate)?);
+        let (workings, mut stage) = work_out(&candidate, &cache)?;
+        let graph = graph_view_of(&candidate, &workings);
+        let cache_ready = stage
+            .as_mut()
+            .is_some_and(WorkedCacheStage::revalidate_files);
         let mut session = workspace.lock();
         if session.graph_revision() != revision {
             return Err(stale(
@@ -1037,8 +1174,10 @@ fn edit_graph_view_with(
             continue;
         }
         let message = dageist::graph_message(&edit, prior.graph(), candidate.graph());
-        *session = candidate;
-        workspace.save(&session, &message)?;
+        workspace.save_candidate(&mut session, candidate, &message)?;
+        if cache_ready && let Some(stage) = &mut stage {
+            cache.publish(stage, workspace.engine());
+        }
         workspace
             .preparations
             .schedule_graph(workspace.preparation_session(), &prior, &session);
@@ -1089,11 +1228,19 @@ pub fn place_view(
 ///
 /// When `folder` holds no workspace this application reads.
 pub fn open_workspace_view(workspace: &Workspace, folder: &str) -> Result<GraphView, ErrorView> {
-    open_workspace_view_with(workspace, folder, |session| {
-        session.work_out(workspace.engine())
-    })
+    workspace.open_with_worked(
+        Path::new(folder),
+        crate::document::first_revision(std::time::SystemTime::now()),
+        |session, cache| {
+            let request = RequestContext::local();
+            session
+                .work_out_cached(EngineContext::new(workspace.engine(), &request), cache)
+                .map(|(workings, stage)| (workings, Some(stage)))
+        },
+    )
 }
 
+#[cfg(test)]
 fn open_workspace_view_with(
     workspace: &Workspace,
     folder: &str,

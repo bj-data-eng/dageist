@@ -150,7 +150,7 @@ impl Fixture {
                 &reservation.token,
                 Some(entry),
             );
-        } else {
+        } else if let Some(entry) = entry.revalidate() {
             actor.publish(&self.workspace.lock(), candidate.generation, entry);
         }
     }

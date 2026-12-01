@@ -24,11 +24,12 @@ use crate::document::{
     stopped_plan_child,
 };
 use crate::failure::{Failure, WorkerFailure};
-use crate::frames::FrameLeases;
+use crate::frames::{FrameLeases, IdleActivity};
 use crate::pipes::{
     CallSignal, DecisionClaim, Incoming, Outgoing, Pipes, PreparedRequest, ReplyReservation,
     ReplyScope, ReusableCall, WriteReceipt,
 };
+use crate::pure_answers::{PureAnswers, QuestionKey, QuestionReply};
 use crate::questions::{Answer, engine_error};
 use crate::request::{
     CALL_CAPACITY, CONTEXT_POLL, CallState, Command, DEFAULT_BUDGET, Demand, InputPin,
@@ -54,22 +55,32 @@ struct Session {
     activity: Arc<Notify>,
     document_cancellation_poll: Option<Instant>,
     idle_cutoff: IdleCutoff,
+    pure_answers: PureAnswers,
 }
 
 #[derive(Default)]
-struct IdleCutoff(Option<Instant>);
+struct IdleCutoff(Option<(IdleActivity, Instant)>);
 
 impl IdleCutoff {
-    fn observe(&mut self, now: Instant, eligible: bool) -> Option<Instant> {
-        if !eligible {
+    fn observe(&mut self, now: Instant, activity: Option<IdleActivity>) -> Option<Instant> {
+        let Some(activity) = activity else {
             self.0 = None;
             return None;
+        };
+        if let Some((previous, cutoff)) = self.0
+            && previous == activity
+        {
+            return Some(cutoff);
         }
-        Some(*self.0.get_or_insert(now + WORKER_IDLE_BUDGET))
+        let cutoff = now + WORKER_IDLE_BUDGET;
+        self.0 = Some((activity, cutoff));
+        Some(cutoff)
     }
 
-    fn reached(&self, now: Instant) -> bool {
-        self.0.is_some_and(|cutoff| now >= cutoff)
+    fn reached(&self, now: Instant) -> Option<IdleActivity> {
+        self.0
+            .filter(|(_, cutoff)| now >= *cutoff)
+            .map(|(activity, _)| activity)
     }
 }
 
@@ -115,6 +126,7 @@ struct CallRecord {
     request: Arc<PreparedRequest>,
     reservation: ReplyReservation,
     observed: Option<Response>,
+    question_key: Option<QuestionKey>,
     phase: WritePhase,
     _pins: Vec<InputPin>,
     document: Option<DocumentCall>,
@@ -139,6 +151,7 @@ struct DocumentChild {
     state: Arc<CallState>,
     reply: SyncSender<Result<Response, EngineError>>,
     reservation: ReplyReservation,
+    question_key: Option<QuestionKey>,
     progress: ChildProgress,
 }
 
@@ -185,8 +198,8 @@ impl DocumentCall {
         }
     }
 
-    fn finish_child(&mut self) {
-        let Some(response) = self
+    fn finish_child(&mut self, cache: &mut PureAnswers, parent: &CallState) {
+        let Some(mut response) = self
             .child
             .as_mut()
             .and_then(|child| child.progress.take_ready())
@@ -195,6 +208,9 @@ impl DocumentCall {
         };
         let child = self.child.take().expect("the completed child");
         drop(child.reservation);
+        if parent.latch_failure().is_none() && !parent.stop_requested() {
+            cache.remember(child.question_key, &mut response);
+        }
         let _ = child.reply.send(Ok(response));
     }
 
@@ -266,6 +282,7 @@ pub(crate) async fn run(
     attempt: watch::Sender<Arc<()>>,
 ) -> Result<(), Failure> {
     let mut session: Option<Session> = None;
+    let mut pure_answers = PureAnswers::default();
     let mut replacing = false;
     let mut terminal_failure = None;
     let mut retirement: Option<Retirement> = None;
@@ -299,7 +316,7 @@ pub(crate) async fn run(
             if unproven {
                 terminal_failure = Some(waiting_failure.after_retirement(epoch));
             }
-            close(&mut session, &frames, false)
+            close(&mut session, &frames, false, &mut pure_answers)
                 .await
                 .map_err(|failure| failure.after_retirement(epoch))?;
             // Keep the initiating call's credit through the cohort snapshot and reaping.
@@ -328,9 +345,11 @@ pub(crate) async fn run(
             Event::Changed => continue,
             Event::Idle => {
                 let current = session.as_ref().expect("an active worker may become idle");
-                if current.idle_cutoff.reached(Instant::now()) && current.can_idle(&inbox, &frames)
+                if current.can_idle(&inbox)
+                    && let Some(activity) = current.idle_cutoff.reached(Instant::now())
+                    && frames.retire_if_idle(current.ready.epoch, activity)
                 {
-                    close(&mut session, &frames, true).await?;
+                    close(&mut session, &frames, true, &mut pure_answers).await?;
                     replacing = false;
                 }
                 continue;
@@ -405,8 +424,10 @@ pub(crate) async fn run(
                 attempt.send_replace(Arc::new(()));
             }
             match opened {
-                Ok(opened) => {
+                Ok(mut opened) => {
                     frames.publish(opened.ready.epoch);
+                    pure_answers.select_build(opened.ready.welcome.build);
+                    opened.pure_answers = std::mem::take(&mut pure_answers);
                     session = Some(opened);
                 }
                 Err(failure) => {
@@ -473,7 +494,7 @@ pub(crate) async fn run(
         }
     }
     fail_waiting(&mut inbox, &shutdown);
-    close(&mut session, &frames, true).await
+    close(&mut session, &frames, true, &mut pure_answers).await
 }
 
 fn stale_binding(
@@ -600,9 +621,11 @@ async fn close(
     session: &mut Option<Session>,
     frames: &FrameLeases,
     graceful: bool,
+    pure_answers: &mut PureAnswers,
 ) -> Result<(), Failure> {
     if let Some(session) = session.take() {
         frames.retire(session.ready.epoch);
+        *pure_answers = session.pure_answers;
         session
             .pipes
             .close(graceful)
@@ -655,6 +678,7 @@ impl Session {
                 activity: Arc::new(Notify::new()),
                 document_cancellation_poll: None,
                 idle_cutoff: IdleCutoff::default(),
+                pure_answers: PureAnswers::default(),
             }),
             Err(failure) => {
                 let graceful = matches!(&failure, Failure::Backend(cause) if matches!(cause.as_ref(), WorkerFailure::Shutdown));
@@ -696,19 +720,29 @@ impl Session {
         frames: &FrameLeases,
     ) -> Option<Retirement> {
         let epoch = self.ready.epoch;
-        let id = self.take_request_id();
         let OperationDemand {
             wire,
             pins,
             document,
         } = operation;
+        let (wire, question_key) = QuestionKey::prepare(*wire);
+        if let Some(cached) = question_key
+            .as_ref()
+            .and_then(|key| self.pure_answers.lookup(key))
+            && self.can_write()
+        {
+            let outcome = owner.state.latch_failure().map_or(Ok(cached), Err);
+            // A local hit does not prove an automatic replacement completed native work.
+            return owner.complete(outcome, None);
+        }
+        let id = self.take_request_id();
         let prepared = (|| {
             let id = id.ok_or(WorkerFailure::IdentityExhausted)?;
             let scope = ReplyScope { epoch, id };
             if self.calls.len() >= CALL_CAPACITY || self.calls.contains_key(&scope) {
                 return Err(WorkerFailure::Unexpected("bounded scoped engine calls"));
             }
-            let request = Arc::new(PreparedRequest::new(scope, *wire)?);
+            let request = Arc::new(PreparedRequest::new(scope, wire)?);
             let reservation = self
                 .pipes
                 .expect_reply(&request, Arc::clone(&owner.state))?;
@@ -735,6 +769,7 @@ impl Session {
                 reservation,
                 phase: WritePhase::Opening,
                 observed: None,
+                question_key,
                 _pins: pins,
                 document: document.map(DocumentCall::new),
             },
@@ -744,7 +779,11 @@ impl Session {
     }
 
     fn start_write(&mut self, role: WriteRole, outgoing: Outgoing) {
-        assert!(self.write.is_none() && !self.pipes.stdout_closed());
+        assert!(self.write.is_none());
+        if self.pipes.stdout_closed() {
+            // The latched reader event owns retirement and the admitted caller.
+            return;
+        }
         self.write = Some(PendingWrite {
             role,
             receipt: Box::pin(self.pipes.writer().send(outgoing)),
@@ -977,6 +1016,30 @@ impl Session {
             }
         };
         let parent_state = Arc::clone(&call.owner.state);
+        let (operation, question_key) = match operation {
+            Ok(operation) => {
+                let (wire, key) = QuestionKey::prepare(operation);
+                (Ok(wire), key)
+            }
+            Err(error) => (Err(error), None),
+        };
+        if let Some(cached) = question_key
+            .as_ref()
+            .and_then(|key| self.pure_answers.lookup(key))
+            && self.can_write()
+        {
+            if let Some(failure) = parent_state.latch_failure() {
+                let _ = child.reply.send(Err(failure.clone().into()));
+                return self.fail_call(scope, failure, frames);
+            }
+            let outcome = if parent_state.stop_requested() {
+                Err(stopped_plan_child())
+            } else {
+                Ok(cached)
+            };
+            let _ = child.reply.send(outcome);
+            return None;
+        }
         let turn = WireDocumentTurn {
             request: scope.id,
             ordinal,
@@ -1016,6 +1079,7 @@ impl Session {
             state: Arc::clone(&state),
             reply: child.reply,
             reservation,
+            question_key,
             progress: ChildProgress::default(),
         });
         self.start_write(
@@ -1061,6 +1125,7 @@ impl Session {
             &child.state,
             frames,
             &mut self.last_frame_token,
+            child.question_key.as_ref(),
         );
         let (response, retires) = match outcome {
             Ok(outcome) => outcome,
@@ -1084,7 +1149,7 @@ impl Session {
         };
         if retires && self.grace.is_none() {
             let error = match &response {
-                Response::Question(answer) => answer.engine_error(),
+                Response::Question(reply) => reply.answer.engine_error(),
                 Response::Schema(outcome) => engine_error(outcome),
                 _ => None,
             }
@@ -1108,7 +1173,7 @@ impl Session {
                 None
             };
         }
-        doc.finish_child();
+        doc.finish_child(&mut self.pure_answers, &call.owner.state);
         None
     }
 
@@ -1185,7 +1250,7 @@ impl Session {
             }
             return self.fail_call(parent, failure, frames);
         }
-        doc.finish_child();
+        doc.finish_child(&mut self.pure_answers, &call.owner.state);
         None
     }
 
@@ -1249,11 +1314,8 @@ impl Session {
         self.write.is_none() && self.grace.is_none() && !self.pipes.stdout_closed()
     }
 
-    fn can_idle(&self, inbox: &mpsc::Receiver<Command>, frames: &FrameLeases) -> bool {
-        self.calls.is_empty()
-            && self.can_write()
-            && inbox.is_empty()
-            && frames.is_quiescent(self.ready.epoch)
+    fn can_idle(&self, inbox: &mpsc::Receiver<Command>) -> bool {
+        self.calls.is_empty() && self.can_write() && inbox.is_empty()
     }
 
     async fn next_event(
@@ -1267,8 +1329,12 @@ impl Session {
             .into_iter()
             .chain(self.document_cancellation_poll)
             .min();
-        let can_idle = self.can_idle(inbox, frames);
-        let idle_at = self.idle_cutoff.observe(Instant::now(), can_idle);
+        let idle_activity = if self.can_idle(inbox) {
+            frames.idle_activity(self.ready.epoch)
+        } else {
+            None
+        };
+        let idle_at = self.idle_cutoff.observe(Instant::now(), idle_activity);
         let can_write = self.can_write();
         let can_admit = can_write && self.calls.len() < CALL_CAPACITY;
         let admission = async {
@@ -1276,7 +1342,7 @@ impl Session {
                 biased;
                 () = frames.wait_for_releases(), if can_write => Event::Release,
                 command = inbox.recv(), if can_admit => Event::Command(command),
-                else => pending().await,
+                () = frames.wait_for_activity() => Event::Changed,
             }
         };
         next_actor_event(
@@ -1347,6 +1413,7 @@ impl Session {
             &call.owner.state,
             frames,
             &mut self.last_frame_token,
+            call.question_key.as_ref(),
         );
         if reusable == Some(ReusableCall::Plan) && result.is_ok() {
             call.owner.state.close_stop();
@@ -1601,7 +1668,7 @@ impl Session {
         retirement: Option<Failure>,
         frames: &FrameLeases,
     ) -> Option<Retirement> {
-        let outcome = if retirement.is_some() {
+        let mut outcome = if retirement.is_some() {
             frames.retire_failed(scope.epoch);
             outcome.map_err(|failure| failure.after_retirement(scope.epoch))
         } else {
@@ -1611,6 +1678,12 @@ impl Session {
             outcome
         };
         let mut call = self.calls.remove(&scope).expect("the call being completed");
+        if retirement.is_none()
+            && let Ok(response) = &mut outcome
+        {
+            self.pure_answers
+                .remember(call.question_key.take(), response);
+        }
         if let Some(document) = &mut call.document {
             match &outcome {
                 Err(failure) => document.fail_children(|| failure.clone().into()),
@@ -1815,6 +1888,7 @@ fn decode_call_reply(
     state: &CallState,
     frames: &Arc<FrameLeases>,
     last_frame_token: &mut u64,
+    question_key: Option<&QuestionKey>,
 ) -> Result<(Response, bool), Failure> {
     validate_request_reply(&incoming, request, state)?;
     let control = match incoming {
@@ -1823,6 +1897,7 @@ fn decode_call_reply(
             return Ok((Response::Block(Ok(block.into_model())), false));
         }
     };
+    let captured = question_key.and_then(|key| key.capture(&control));
     let ControlBody::Reply(reply) = control.into_body() else {
         return Err(WorkerFailure::Unexpected("worker reply").into());
     };
@@ -1832,7 +1907,8 @@ fn decode_call_reply(
                 .pop()
                 .ok_or(WorkerFailure::Unexpected("one engine answer"))?;
             let (answer, retire) = Answer::decode(answer).map_err(WorkerFailure::Model)?;
-            Ok((Response::Question(Box::new(answer)), retire))
+            let reply = QuestionReply::new(answer, captured);
+            Ok((Response::Question(Box::new(reply)), retire))
         }
         reply => frames
             .decode_reply(reply, request.scope().epoch, last_frame_token)
@@ -2202,24 +2278,66 @@ mod tests {
 
     #[test]
     fn idle_cutoff_requires_a_continuous_minute() {
+        let frames = FrameLeases::new();
+        let epoch = Epoch::new(1).unwrap();
+        frames.publish(epoch);
+        let activity = frames.idle_activity(epoch);
+        assert!(activity.is_some());
         let start = Instant::now();
         let mut idle = IdleCutoff::default();
         let first = start + Duration::from_secs(60);
-        assert_eq!(idle.observe(start, true), Some(first));
-        assert!(!idle.reached(first - Duration::from_millis(1)));
-        assert!(idle.reached(first));
+        assert_eq!(idle.observe(start, activity), Some(first));
+        assert!(idle.reached(first - Duration::from_millis(1)).is_none());
+        assert_eq!(idle.reached(first), activity);
 
-        assert_eq!(idle.observe(first, false), None);
-        assert!(!idle.reached(first));
+        assert_eq!(idle.observe(first, None), None);
+        assert!(idle.reached(first).is_none());
         let later = first + Duration::from_secs(1);
         let cutoff = later + Duration::from_secs(60);
-        assert_eq!(idle.observe(later, true), Some(cutoff));
+        assert_eq!(idle.observe(later, activity), Some(cutoff));
         assert_eq!(
-            idle.observe(first + Duration::from_secs(10), true),
+            idle.observe(first + Duration::from_secs(10), activity),
             Some(cutoff)
         );
-        assert!(!idle.reached(cutoff - Duration::from_millis(1)));
-        assert!(idle.reached(cutoff));
+        assert!(idle.reached(cutoff - Duration::from_millis(1)).is_none());
+        assert_eq!(idle.reached(cutoff), activity);
+    }
+
+    #[test]
+    fn idle_cutoff_starts_over_after_activity_between_observations() {
+        use std::num::NonZeroU64;
+
+        use dageist_engine_contract::wire::{HandleKind, WireResult};
+
+        let frames = Arc::new(FrameLeases::new());
+        let epoch = Epoch::new(1).unwrap();
+        frames.publish(epoch);
+        let start = Instant::now();
+        let expired = start + WORKER_IDLE_BUDGET;
+        let mut idle = IdleCutoff::default();
+        assert_eq!(
+            idle.observe(start, frames.idle_activity(epoch)),
+            Some(expired)
+        );
+
+        let handle = WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::Frame);
+        let (received, _) = frames
+            .decode_reply(WireReply::Scan(WireResult::Value(handle)), epoch, &mut 0)
+            .unwrap();
+        drop(received);
+        assert_eq!(frames.take_releases(epoch), [handle]);
+
+        assert!(!frames.retire_if_idle(epoch, idle.reached(expired).unwrap()));
+        let postpone_to = expired + WORKER_IDLE_BUDGET;
+        assert_eq!(
+            idle.observe(expired, frames.idle_activity(epoch)),
+            Some(postpone_to)
+        );
+        assert!(
+            idle.reached(postpone_to - Duration::from_nanos(1))
+                .is_none()
+        );
+        assert!(frames.retire_if_idle(epoch, idle.reached(postpone_to).unwrap()));
     }
 
     #[tokio::test]

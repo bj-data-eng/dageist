@@ -15,6 +15,10 @@ use dageist_polars::InProcessEngine;
 
 dageist_polars::declare_polars_allocator!();
 
+#[cfg(unix)]
+#[path = "session/worked_cache.rs"]
+mod worked_cache;
+
 fn engine() -> &'static InProcessEngine {
     static ENGINE: OnceLock<InProcessEngine> = OnceLock::new();
     ENGINE.get_or_init(InProcessEngine::new)

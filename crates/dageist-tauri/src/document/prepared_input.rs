@@ -157,14 +157,7 @@ impl PartialEq for Key {
 impl Key {
     /// Returns a key only for a start-only chain of supported transforms over a regular file.
     pub(crate) fn read(session: &Session, target: &NodeId) -> Option<Self> {
-        let lineage = Lineage::of(session, target)?;
-        if !lineage
-            .ancestors
-            .iter()
-            .all(|(_, _, document)| supports(document))
-        {
-            return None;
-        }
+        let lineage = Lineage::supported(session, target)?;
         let version = SourceVersion::read(&lineage.file.path)?;
         Some(Self {
             target: target.clone(),
@@ -184,7 +177,7 @@ impl Key {
     }
 
     /// Checks the ordered lineage and the full source observation before publishing new rows.
-    pub(crate) fn is_current(&self, session: &Session) -> bool {
+    pub(super) fn matches_session(&self, session: &Session) -> bool {
         let Some(lineage) = Lineage::of(session, &self.target) else {
             return false;
         };
@@ -198,7 +191,15 @@ impl Key {
                         && before.document == *document
                 },
             )
-            && SourceVersion::read(&self.file.path).as_ref() == Some(&self.version)
+    }
+
+    pub(super) fn source_matches_publication(&self) -> bool {
+        SourceVersion::read(&self.file.path).as_ref() == Some(&self.version)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_current(&self, session: &Session) -> bool {
+        self.matches_session(session) && self.source_matches_publication()
     }
 
     /// Checks whether already-collected rows still match the file and the directory identities.
@@ -209,12 +210,25 @@ impl Key {
             .is_some_and(|current| self.version.same_input(&current))
     }
 
-    /// Whether this input depends on rows from `node`.
-    pub(crate) fn depends_on(&self, node: &NodeId) -> bool {
+    /// Whether a saved document edit changes a target's possible working input.
+    pub(super) fn affected_by_edit(session: &Session, target: &NodeId, edited: &NodeId) -> bool {
+        Lineage::supported(session, target).is_none_or(|lineage| {
+            lineage.source == edited || lineage.ancestors.iter().any(|(node, _, _)| *node == edited)
+        })
+    }
+
+    /// Whether a saved graph edit changes the lineage of a target's possible working input.
+    pub(super) fn affected_by_graph(prior: &Session, live: &Session, target: &NodeId) -> bool {
+        Lineage::supported(prior, target) != Lineage::supported(live, target)
+    }
+
+    #[cfg(test)]
+    fn depends_on(&self, node: &NodeId) -> bool {
         self.source == *node || self.ancestors.iter().any(|ancestor| ancestor.node == *node)
     }
 }
 
+#[derive(PartialEq)]
 struct Lineage<'a> {
     source: &'a NodeId,
     file: &'a File,
@@ -222,6 +236,15 @@ struct Lineage<'a> {
 }
 
 impl<'a> Lineage<'a> {
+    fn supported(session: &'a Session, target: &NodeId) -> Option<Self> {
+        let lineage = Self::of(session, target)?;
+        lineage
+            .ancestors
+            .iter()
+            .all(|(_, _, document)| supports(document))
+            .then_some(lineage)
+    }
+
     fn of(session: &'a Session, target: &NodeId) -> Option<Self> {
         session.document(target)?;
         let graph = session.graph();

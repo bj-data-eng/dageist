@@ -5,7 +5,7 @@ use dageist_engine_contract::polars::{
     PatternError, QueryError, RangeCount, RangeError, RangeRequest,
 };
 use dageist_engine_contract::{
-    DocumentDtype, Dtype, HandleOwner, LiteralValue, RequestContext, Scalar,
+    DocumentDtype, Dtype, FrameCacheGeneration, HandleOwner, LiteralValue, RequestContext, Scalar,
 };
 
 use super::{
@@ -17,9 +17,18 @@ use super::{
 ///
 /// The request is checked before and after synchronous work. A probe already in Polars finishes
 /// on the calling thread, and its answer is discarded if the request was interrupted.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct InProcessEngine {
     owner: HandleOwner,
+    generation: FrameCacheGeneration,
+}
+
+impl Default for InProcessEngine {
+    fn default() -> Self {
+        let owner = HandleOwner::new();
+        let generation = FrameCacheGeneration::with_payload(&owner, ());
+        Self { owner, generation }
+    }
 }
 
 impl InProcessEngine {
@@ -31,6 +40,10 @@ impl InProcessEngine {
 
     pub(crate) const fn handle_owner(&self) -> &HandleOwner {
         &self.owner
+    }
+
+    pub(crate) const fn cache_generation(&self) -> &FrameCacheGeneration {
+        &self.generation
     }
 }
 

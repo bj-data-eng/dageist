@@ -16,9 +16,10 @@ use dageist_engine_contract::wire::{
 };
 use dageist_engine_contract::{
     Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
-    DocumentMode, Dtype, Engine, EngineError, FileFormat, Frame, InputDescription, InputError,
-    Inputs, LiteralValue, OperationResult, ParquetTable, Preview, RequestContext, SampleSpec,
-    Scalar, Schema, StepId, Table, TableMetadata, TableRef, TimeZonePolicy, WorkingRows,
+    DocumentMode, Dtype, Engine, EngineError, FileFormat, Frame, FrameCache, InputDescription,
+    InputError, Inputs, LiteralValue, OperationResult, ParquetTable, Preview, RequestContext,
+    SampleSpec, Scalar, Schema, StepId, Table, TableMetadata, TableRef, TimeZonePolicy,
+    WorkingRows,
 };
 use dageist_graph::{Edit, File, Format, Kind, NodeId};
 use dageist_polars::InProcessEngine;
@@ -48,6 +49,7 @@ struct WalkState {
 /// injected. Reusing an earlier frame in a later attempt cannot succeed.
 pub(crate) struct RecoveringEngine {
     native: [InProcessEngine; 2],
+    cache_frames: bool,
     state: Mutex<WalkState>,
 }
 
@@ -55,6 +57,7 @@ impl RecoveringEngine {
     fn new(interruption: Option<EngineError>) -> Self {
         Self {
             native: [InProcessEngine::new(), InProcessEngine::new()],
+            cache_frames: false,
             state: Mutex::new(WalkState {
                 generation: 0,
                 interruption,
@@ -68,6 +71,13 @@ impl RecoveringEngine {
 
     pub(crate) fn preparing_rows() -> Self {
         Self::new(None)
+    }
+
+    pub(crate) fn caching_frames() -> Self {
+        Self {
+            cache_frames: true,
+            ..Self::new(None)
+        }
     }
 
     pub(crate) fn retire_rows(&self, retired_rows: Arc<WorkerFailure>) {
@@ -151,6 +161,14 @@ impl LocalPolarsQuestions for RecoveringEngine {
 }
 
 impl Engine for RecoveringEngine {
+    fn frame_cache(&self) -> Option<&dyn FrameCache> {
+        if self.cache_frames {
+            self.native[self.generation()].frame_cache()
+        } else {
+            None
+        }
+    }
+
     fn scan(
         &self,
         request: &RequestContext,

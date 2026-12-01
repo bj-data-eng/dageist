@@ -1467,6 +1467,13 @@ pub struct dageist_engine_contract::Frame(_)
 impl dageist_engine_contract::Frame
 pub fn dageist_engine_contract::Frame::payload<T: core::any::Any + core::marker::Send + core::marker::Sync>(&self, owner: &dageist_engine_contract::HandleOwner) -> core::result::Result<&T, dageist_engine_contract::HandleError>
 pub fn dageist_engine_contract::Frame::with_payload<T: core::any::Any + core::marker::Send + core::marker::Sync>(owner: &dageist_engine_contract::HandleOwner, payload: T) -> Self
+pub struct dageist_engine_contract::FrameCacheGeneration(_)
+impl dageist_engine_contract::FrameCacheGeneration
+pub fn dageist_engine_contract::FrameCacheGeneration::payload<T: core::any::Any + core::marker::Send + core::marker::Sync>(&self, owner: &dageist_engine_contract::HandleOwner) -> core::result::Result<&T, dageist_engine_contract::HandleError>
+pub fn dageist_engine_contract::FrameCacheGeneration::with_payload<T: core::any::Any + core::marker::Send + core::marker::Sync>(owner: &dageist_engine_contract::HandleOwner, payload: T) -> Self
+impl core::cmp::Eq for dageist_engine_contract::FrameCacheGeneration
+impl core::cmp::PartialEq for dageist_engine_contract::FrameCacheGeneration
+pub fn dageist_engine_contract::FrameCacheGeneration::eq(&self, other: &Self) -> bool
 pub struct dageist_engine_contract::Given
 impl dageist_engine_contract::Given
 pub fn dageist_engine_contract::Given::new(parameter: impl core::convert::Into<alloc::string::String>, value: dageist_engine_contract::Value) -> Self
@@ -1508,6 +1515,10 @@ pub struct dageist_engine_contract::NonFiniteFloat
 impl core::error::Error for dageist_engine_contract::NonFiniteFloat
 impl core::fmt::Display for dageist_engine_contract::NonFiniteFloat
 pub fn dageist_engine_contract::NonFiniteFloat::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct dageist_engine_contract::ParkedFrame(_)
+impl dageist_engine_contract::ParkedFrame
+pub fn dageist_engine_contract::ParkedFrame::payload<T: core::any::Any + core::marker::Send + core::marker::Sync>(&self, owner: &dageist_engine_contract::HandleOwner) -> core::result::Result<&T, dageist_engine_contract::HandleError>
+pub fn dageist_engine_contract::ParkedFrame::with_payload<T: core::any::Any + core::marker::Send + core::marker::Sync>(owner: &dageist_engine_contract::HandleOwner, payload: T) -> Self
 pub struct dageist_engine_contract::ParquetTable(_)
 impl dageist_engine_contract::ParquetTable
 pub fn dageist_engine_contract::ParquetTable::payload<T: core::any::Any + core::marker::Send + core::marker::Sync>(&self, owner: &dageist_engine_contract::HandleOwner) -> core::result::Result<&T, dageist_engine_contract::HandleError>
@@ -1636,6 +1647,7 @@ pub fn dageist_engine_contract::Engine::block(&self, request: &dageist_engine_co
 pub fn dageist_engine_contract::Engine::columns(&self, request: &dageist_engine_contract::RequestContext, frame: &dageist_engine_contract::Frame) -> dageist_engine_contract::OperationResult<alloc::vec::Vec<dageist_engine_contract::ColumnDescription>>
 pub fn dageist_engine_contract::Engine::describe_inputs(&self, request: &dageist_engine_contract::RequestContext, inputs: &dageist_engine_contract::Inputs) -> core::result::Result<alloc::vec::Vec<dageist_engine_contract::InputDescription>, dageist_engine_contract::polars::QueryError<dageist_engine_contract::InputError>>
 pub fn dageist_engine_contract::Engine::execute_document<'doc>(&self, request: &dageist_engine_contract::RequestContext, inputs: &dageist_engine_contract::Inputs, mode: dageist_engine_contract::DocumentMode<'_>, steps: &[dageist_engine_contract::StepId], gate: &mut dyn dageist_engine_contract::DocumentGate<'doc>) -> dageist_engine_contract::OperationResult<core::option::Option<dageist_engine_contract::DocumentExecution>>
+pub fn dageist_engine_contract::Engine::frame_cache(&self) -> core::option::Option<&dyn dageist_engine_contract::FrameCache>
 pub fn dageist_engine_contract::Engine::generate_sample(&self, request: &dageist_engine_contract::RequestContext, directory: &std::path::Path, spec: dageist_engine_contract::SampleSpec) -> dageist_engine_contract::OperationResult<alloc::vec::Vec<std::path::PathBuf>>
 pub fn dageist_engine_contract::Engine::load_keys(&self, request: &dageist_engine_contract::RequestContext, directory: &std::path::Path, key_column: &str, keys: u32) -> dageist_engine_contract::OperationResult<dageist_engine_contract::Table>
 pub fn dageist_engine_contract::Engine::open_parquet(&self, request: &dageist_engine_contract::RequestContext, directory: &std::path::Path) -> dageist_engine_contract::OperationResult<dageist_engine_contract::ParquetTable>
@@ -1646,6 +1658,11 @@ pub fn dageist_engine_contract::Engine::scan(&self, request: &dageist_engine_con
 pub fn dageist_engine_contract::Engine::schema(&self, request: &dageist_engine_contract::RequestContext, frame: &dageist_engine_contract::Frame) -> dageist_engine_contract::OperationResult<dageist_engine_contract::Schema>
 pub fn dageist_engine_contract::Engine::table_metadata(&self, request: &dageist_engine_contract::RequestContext, table: dageist_engine_contract::TableRef<'_>) -> dageist_engine_contract::OperationResult<dageist_engine_contract::TableMetadata>
 pub fn dageist_engine_contract::Engine::working_rows(&self, request: &dageist_engine_contract::RequestContext, frame: &dageist_engine_contract::Frame, rows: usize, stop: &dyn core::ops::function::Fn() -> bool) -> dageist_engine_contract::OperationResult<core::option::Option<dageist_engine_contract::WorkingRows>>
+pub trait dageist_engine_contract::FrameCache: core::marker::Send + core::marker::Sync
+pub fn dageist_engine_contract::FrameCache::current_generation(&self) -> core::option::Option<dageist_engine_contract::FrameCacheGeneration>
+pub fn dageist_engine_contract::FrameCache::park_frame(&self, generation: &dageist_engine_contract::FrameCacheGeneration, frame: &dageist_engine_contract::Frame) -> core::option::Option<dageist_engine_contract::ParkedFrame>
+pub fn dageist_engine_contract::FrameCache::restore_frame(&self, generation: &dageist_engine_contract::FrameCacheGeneration, parked: &dageist_engine_contract::ParkedFrame) -> core::option::Option<dageist_engine_contract::Frame>
+pub fn dageist_engine_contract::FrameCache::with_current_generation(&self, generation: &dageist_engine_contract::FrameCacheGeneration, action: &mut dyn core::ops::function::FnMut()) -> core::result::Result<bool, dageist_engine_contract::EngineError>
 pub trait dageist_engine_contract::InputFacts
 pub fn dageist_engine_contract::InputFacts::literal(&self, name: &str) -> core::option::Option<dageist_engine_contract::InputLiteral<'_>>
 pub fn dageist_engine_contract::InputFacts::table_schema(&self, name: &str) -> core::result::Result<core::option::Option<dageist_engine_contract::Schema>, dageist_engine_contract::EngineError>

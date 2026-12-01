@@ -21,15 +21,19 @@
 mod messages;
 mod session;
 mod walk;
+mod worked_cache;
 
 /// The workspace on disk a session is saved to, from `dageist-workspace`.
 pub mod workspace {
-    pub use dageist_workspace::{Author, Change, Options, Saved, Workspace, WorkspaceError};
+    pub use dageist_workspace::{
+        Author, Change, Options, SaveError, Saved, Workspace, WorkspaceError,
+    };
 }
 
 pub use messages::{graph_message, place_message, steps_message};
 pub use session::{DocumentError, SavedError, Session, Stale};
 pub use walk::{Bindings, Problem, Worked, Workings};
+pub use worked_cache::{WorkedCache, WorkedCacheStage};
 
 /// The identity a workspace's commits carry until a developer signs into GitHub in the
 /// application. Its address is in the `.invalid` domain, which can never be registered, so no

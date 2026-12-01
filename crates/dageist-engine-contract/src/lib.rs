@@ -27,14 +27,15 @@ pub mod wire;
 pub use build_error::BuildError;
 pub use call::{Call, Expression, Given, Start, Value};
 pub use dtype::{DocumentDtype, DtypeError, TimeZoneDiagnostic};
-pub use engine::{Engine, OperationResult};
+pub use engine::{Engine, FrameCache, OperationResult};
 pub use error::EngineError;
 pub use execution::{
     AllowedStep, DocumentExecution, DocumentGate, DocumentMode, EngineContext, NativeOutcome,
     NativeStep, StepDecision, WalkTurn,
 };
 pub use handles::{
-    ConnectedColumn, Frame, HandleError, HandleOwner, ParquetTable, Table, TableRef, WorkingRows,
+    ConnectedColumn, Frame, FrameCacheGeneration, HandleError, HandleOwner, ParkedFrame,
+    ParquetTable, Table, TableRef, WorkingRows,
 };
 pub use inputs::{
     DuplicateInput, InputBinding, InputDescription, InputError, InputFacts, InputKind,

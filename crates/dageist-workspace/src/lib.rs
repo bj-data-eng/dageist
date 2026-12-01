@@ -12,8 +12,9 @@
 //!
 //! [`Workspace::save`] writes a graph, its layout and its documents as those files and commits
 //! them as one commit on the branch, then makes the files on disk match it. Saving and committing
-//! are one act: there is nothing saved that is not committed. [`Workspace::open`] reads the
-//! branch's latest commit, not the files on disk, and reads the graph back by making the edits
+//! use the branch's latest commit as the authority. [`SaveError`] distinguishes an uncommitted
+//! save from a failure after that commit already holds the requested state. [`Workspace::open`]
+//! repairs the files and index from the commit and reads the graph back by making the edits
 //! that build it, so a graph read from a workspace passes the checks every edit passes.
 //!
 //! git keeps each new object as a file of its own until it is packed. A workspace packs the
@@ -47,6 +48,46 @@ pub struct Saved {
     pub layout: Layout,
     /// Each transform's step document, by the transform's id.
     pub documents: BTreeMap<NodeId, String>,
+}
+
+/// A save failure and whether the branch already holds the requested workspace state.
+#[derive(Debug)]
+pub enum SaveError {
+    /// The requested state could not be confirmed as the branch's latest commit.
+    BeforeCommit(WorkspaceError),
+    /// The branch holds the requested state. Finishing this save failed.
+    AfterCommit {
+        /// The branch's latest commit, in hexadecimal.
+        commit: String,
+        /// The original failure.
+        cause: WorkspaceError,
+    },
+}
+
+impl SaveError {
+    fn into_cause(self) -> WorkspaceError {
+        match self {
+            Self::BeforeCommit(cause) | Self::AfterCommit { cause, .. } => cause,
+        }
+    }
+
+    fn cause(&self) -> &WorkspaceError {
+        match self {
+            Self::BeforeCommit(cause) | Self::AfterCommit { cause, .. } => cause,
+        }
+    }
+}
+
+impl fmt::Display for SaveError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self.cause(), formatter)
+    }
+}
+
+impl std::error::Error for SaveError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(self.cause())
+    }
 }
 
 /// Why a workspace could not be made, opened, saved or read.

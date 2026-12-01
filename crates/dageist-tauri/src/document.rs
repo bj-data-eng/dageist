@@ -19,7 +19,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use dageist::{DocumentError, Stale};
+use dageist::{DocumentError, Stale, WorkedCacheStage};
 use dageist_editor::allowed::{Literal, Place as OfferPlace};
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::RunError;
@@ -33,7 +33,7 @@ use dageist_engine_contract::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::graph::{Workspace, known_id};
+use crate::graph::{WorkedSnapshot, Workspace, known_id};
 use crate::offers::PlaceRequest;
 use crate::report::{EditPlace, PlaceView, RunView, place_view};
 use crate::sample_table::{ErrorKind, ErrorView, worker_epoch_retired};
@@ -897,38 +897,77 @@ pub fn document_state_view(
     let editor_request = RequestContext::local();
     let engine = EngineContext::new(workspace.engine(), &editor_request);
     let node = known_id(node)?;
-    let (session, generation) = workspace.preparation_snapshot();
-    let (document, revision) = session
+    let snapshot = workspace.worked_snapshot();
+    let (document, revision) = snapshot
+        .session
         .document(&node)
         .ok_or_else(|| document_error(DocumentError::NoSuchTransform(node.clone())))?;
-    let request = preparations::Request::new(&session, generation, &node);
-    let (state, seed) = state_of(
-        workspace, &session, request, document, revision, true, engine,
-    )?;
-    if let Some(seed) = seed {
-        seed.publish(workspace, &workspace.lock());
-    }
-    Ok(state)
-}
-
-fn state_of(
-    workspace: &Workspace,
-    session: &dageist::Session,
-    request: preparations::Request,
-    document: &Document,
-    revision: u64,
-    join: bool,
-    engine: EngineContext<'_>,
-) -> Result<(DocumentStateView, Option<preparations::Seed>), ErrorView> {
-    prepared_state(
+    let request = preparations::Request::new(&snapshot.session, snapshot.generation, &node);
+    let (state, publication) = prepared_state(
         workspace,
-        session,
+        &snapshot,
         request,
         document,
         revision,
-        PreparedRead::Report { join },
+        PreparedRead::Report { join: true },
         engine,
-    )
+    )?;
+    publication.publish(workspace, &snapshot);
+    Ok(state)
+}
+
+#[derive(Default)]
+struct PreparedPublication {
+    seed: Option<preparations::Seed>,
+    worked: Option<WorkedCacheStage>,
+}
+
+impl PreparedPublication {
+    fn revalidate_files(self) -> CheckedPublication {
+        let mut worked = self.worked;
+        if worked
+            .as_mut()
+            .is_some_and(|stage| !stage.revalidate_files())
+        {
+            worked = None;
+        }
+        CheckedPublication {
+            seed: self.seed.and_then(preparations::Seed::revalidate),
+            worked,
+        }
+    }
+
+    fn publish(self, workspace: &Workspace, snapshot: &WorkedSnapshot) {
+        let mut checked = self.revalidate_files();
+        if checked.seed.is_none() && checked.worked.is_none() {
+            return;
+        }
+        let live = workspace.lock();
+        let current = checked.worked.is_some() && snapshot.is_current(workspace, &live);
+        checked.publish(workspace, snapshot, &live, current);
+    }
+}
+
+struct CheckedPublication {
+    seed: Option<preparations::CheckedSeed>,
+    worked: Option<WorkedCacheStage>,
+}
+
+impl CheckedPublication {
+    fn publish(
+        &mut self,
+        workspace: &Workspace,
+        snapshot: &WorkedSnapshot,
+        live: &std::sync::MutexGuard<'_, dageist::Session>,
+        current: bool,
+    ) {
+        if let Some(seed) = self.seed.take() {
+            seed.publish(workspace, live);
+        }
+        if current && let Some(stage) = &mut self.worked {
+            snapshot.cache.publish(stage, workspace.engine());
+        }
+    }
 }
 
 enum PreparedRead {
@@ -938,44 +977,47 @@ enum PreparedRead {
 
 fn prepared_state(
     workspace: &Workspace,
-    session: &dageist::Session,
+    snapshot: &WorkedSnapshot,
     request: preparations::Request,
     document: &Document,
     revision: u64,
     read: PreparedRead,
     engine: EngineContext<'_>,
-) -> Result<(DocumentStateView, Option<preparations::Seed>), ErrorView> {
+) -> Result<(DocumentStateView, PreparedPublication), ErrorView> {
     let join = matches!(read, PreparedRead::Report { join: true });
-    let (cached, recover) = if let Some(input) = request.ready(workspace, join) {
+    let cached = if let Some(input) = request.ready(workspace, join) {
         match input.run(document, &Inputs::new(), engine) {
-            Ok(run) => (Some(run), false),
+            Ok(run) => Some(run),
             Err(RunError::Engine(error))
                 if matches!(read, PreparedRead::Report { .. }) && worker_epoch_retired(&error) =>
             {
                 engine.request.check()?;
                 request.invalidate_ready(workspace, &input);
-                (None, true)
+                None
             }
             Err(error) => return Err(error.into()),
         }
     } else {
-        (None, false)
+        None
     };
-    let (run, seed) = if let Some(run) = cached {
-        (run, None)
+    let (run, publication) = if let Some(run) = cached {
+        (run, PreparedPublication::default())
     } else {
         let attempt = workspace.preparations().current_attempt();
-        let bindings = if recover {
-            crate::node::bindings_with_context(session, request.target(), engine)?
+        let (bindings, stage) = crate::node::bindings_cached(snapshot, request.target(), engine)?;
+        let seed = request.seed(attempt, &bindings, engine)?;
+        let run = if let Some(seed) = &seed {
+            seed.input().run(document, &bindings.inputs, engine)?
         } else {
-            crate::node::bindings_of(session, request.target(), engine.engine)?
+            crate::node::run_view(document, &bindings, engine)?
         };
-        if let Some(seed) = request.seed(attempt, &bindings, engine)? {
-            let run = seed.input().run(document, &bindings.inputs, engine)?;
-            (run, Some(seed))
-        } else {
-            (crate::node::run_view(document, &bindings, engine)?, None)
-        }
+        (
+            run,
+            PreparedPublication {
+                seed,
+                worked: Some(stage),
+            },
+        )
     };
     Ok((
         DocumentStateView {
@@ -983,7 +1025,7 @@ fn prepared_state(
             document: document_view(document),
             run,
         },
-        seed,
+        publication,
     ))
 }
 
@@ -1009,9 +1051,10 @@ pub fn edit_view(
     let editor_request = RequestContext::local();
     let engine = EngineContext::new(workspace.engine(), &editor_request);
     let node = known_id(node)?;
-    let (snapshot, generation) = workspace.preparation_snapshot();
+    let snapshot = workspace.worked_snapshot();
     // A stale edit is said to be stale before anything else about it.
     let (document, current) = snapshot
+        .session
         .document(&node)
         .ok_or_else(|| document_error(DocumentError::NoSuchTransform(node.clone())))?;
     if current != revision {
@@ -1028,8 +1071,8 @@ pub fn edit_view(
             });
         }
     };
-    let request = preparations::Request::new(&snapshot, generation, &node);
-    let (state, seed) = prepared_state(
+    let request = preparations::Request::new(&snapshot.session, snapshot.generation, &node);
+    let (state, publication) = prepared_state(
         workspace,
         &snapshot,
         request,
@@ -1038,7 +1081,7 @@ pub fn edit_view(
         PreparedRead::Edit,
         engine,
     )?;
-    commit_edit(workspace, &node, revision, generation, edited, seed)?;
+    commit_edit(workspace, &node, revision, &snapshot, edited, publication)?;
     Ok(EditAnswerView::Edited(state))
 }
 
@@ -1046,27 +1089,29 @@ fn commit_edit(
     workspace: &Workspace,
     node: &dageist_graph::NodeId,
     revision: u64,
-    generation: u64,
+    snapshot: &WorkedSnapshot,
     edited: Document,
-    seed: Option<preparations::Seed>,
+    publication: PreparedPublication,
 ) -> Result<(), ErrorView> {
+    let mut publication = publication.revalidate_files();
     let mut session = workspace.lock();
-    if workspace.preparations().generation() != generation {
+    if workspace.preparations().generation() != snapshot.generation {
         return Err(ErrorView::of(
             ErrorKind::Stale,
             "the workspace changed while reporting the document edit",
         ));
     }
-    session
+    let current = publication.worked.is_some() && snapshot.is_current(workspace, &session);
+    let mut candidate = session.clone();
+    candidate
         .edit_document(node, revision, |_| {
             Ok::<_, std::convert::Infallible>(edited)
         })
         .map_err(document_error)?
         .unwrap_or_else(|never| match never {});
-    workspace.save(&session, &dageist::steps_message(session.graph(), node))?;
-    if let Some(seed) = seed {
-        seed.publish(workspace, &session);
-    }
+    let message = dageist::steps_message(candidate.graph(), node);
+    workspace.save_candidate(&mut session, candidate, &message)?;
+    publication.publish(workspace, snapshot, &session, current);
     workspace
         .preparations()
         .schedule_edit(workspace.preparation_session(), &session, node);
