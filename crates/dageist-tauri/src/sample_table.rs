@@ -26,7 +26,7 @@ use dageist_engine_contract::{ColumnInfo, EngineError};
 use dageist_engine_contract::{Engine, ParquetTable, SampleSpec, Table, TableRef};
 use serde::Serialize;
 use tauri::ipc::Response;
-use tauri::{AppHandle, Manager, Runtime, State};
+use tauri::{AppHandle, Manager, Runtime};
 
 use crate::block::frame;
 use crate::figures::{elapsed, quantity};
@@ -449,56 +449,64 @@ pub fn table_block_bytes(
 /// memory, and reports its shape. A window holds at most `MAX_WINDOW_KEYS`.
 ///
 /// The first call generates the sample into the application cache.
-#[tauri::command(async)]
-pub fn open_sample_window<R: Runtime>(
+#[tauri::command]
+pub async fn open_sample_window<R: Runtime>(
     app: AppHandle<R>,
-    workspace: State<'_, Workspace>,
-    gate: State<'_, SampleGate>,
-    open: State<'_, OpenTable>,
     keys: u32,
 ) -> Result<TableView, ErrorView> {
-    sample_window_view(
-        workspace.engine(),
-        &gate,
-        &open,
-        &Sample::of_app(&app)?,
-        keys,
-    )
+    crate::native_ipc::blocking(move || {
+        let workspace = app.state::<Workspace>();
+        let gate = app.state::<SampleGate>();
+        let open = app.state::<OpenTable>();
+        sample_window_view(
+            workspace.engine(),
+            &gate,
+            &open,
+            &Sample::of_app(&app)?,
+            keys,
+        )
+    })
+    .await
 }
 
 /// Opens the whole sample table where it is stored, without loading it, and
 /// reports its shape.
 ///
 /// The first call generates the sample into the application cache.
-#[tauri::command(async)]
-pub fn open_sample_result<R: Runtime>(
-    app: AppHandle<R>,
-    workspace: State<'_, Workspace>,
-    gate: State<'_, SampleGate>,
-    open: State<'_, OpenTable>,
-) -> Result<TableView, ErrorView> {
-    sample_result_view(workspace.engine(), &gate, &open, &Sample::of_app(&app)?)
+#[tauri::command]
+pub async fn open_sample_result<R: Runtime>(app: AppHandle<R>) -> Result<TableView, ErrorView> {
+    crate::native_ipc::blocking(move || {
+        let workspace = app.state::<Workspace>();
+        let gate = app.state::<SampleGate>();
+        let open = app.state::<OpenTable>();
+        sample_result_view(workspace.engine(), &gate, &open, &Sample::of_app(&app)?)
+    })
+    .await
 }
 
 /// Returns `length` rows of the open table starting at `offset`, limited to
 /// `columns`, as the raw bytes of a frame: the number of each row and a report of
 /// the block, and the block as an Arrow IPC stream of text. A block holds at most
 /// `MAX_BLOCK_ROWS` rows.
-#[tauri::command(async)]
-pub fn table_block(
-    workspace: State<'_, Workspace>,
-    open: State<'_, OpenTable>,
+#[tauri::command]
+pub async fn table_block<R: Runtime>(
+    app: AppHandle<R>,
     offset: usize,
     length: usize,
     columns: Vec<String>,
 ) -> Result<Response, ErrorView> {
-    Ok(Response::new(table_block_bytes(
-        workspace.engine(),
-        &open,
-        offset,
-        length,
-        &columns,
-    )?))
+    crate::native_ipc::blocking(move || {
+        let workspace = app.state::<Workspace>();
+        let open = app.state::<OpenTable>();
+        Ok(Response::new(table_block_bytes(
+            workspace.engine(),
+            &open,
+            offset,
+            length,
+            &columns,
+        )?))
+    })
+    .await
 }
 
 #[cfg(test)]

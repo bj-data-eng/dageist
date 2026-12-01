@@ -26,7 +26,7 @@ use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
-use tauri::State;
+use tauri::{AppHandle, Manager, Runtime};
 
 use crate::graph::Workspace;
 use crate::report::{
@@ -649,44 +649,56 @@ pub fn step_starts_view(columns: &[String], tables: &[String]) -> StepStartsView
 
 /// Answers which calls may stand where an expression found by following
 /// `positions`, outermost first, has `after`.
-#[tauri::command(async)]
-pub fn offers_at(
-    workspace: State<'_, Workspace>,
+#[tauri::command]
+pub async fn offers_at<R: Runtime>(
+    app: AppHandle<R>,
     positions: Vec<PositionRequest>,
     after: AfterRequest,
 ) -> Result<OffersView, ErrorView> {
-    let request = RequestContext::local();
-    let questions = QuestionContext::new(workspace.engine(), &request);
-    offers_view(&positions, after, questions)
+    crate::native_ipc::blocking(move || {
+        let workspace = app.state::<Workspace>();
+        let request = RequestContext::local();
+        let questions = QuestionContext::new(workspace.engine(), &request);
+        offers_view(&positions, after, questions)
+    })
+    .await
 }
 
 /// Answers which of `candidates` fit a slot: an expression that starts where
 /// `start` says, the argument `argument` names, or both.
-#[tauri::command(async)]
-pub fn candidate_fits(
-    workspace: State<'_, Workspace>,
+#[tauri::command]
+pub async fn candidate_fits<R: Runtime>(
+    app: AppHandle<R>,
     start: Option<Vec<PositionRequest>>,
     argument: Option<ArgumentRequest>,
     candidates: Vec<CandidateRequest>,
 ) -> Result<FitsView, ErrorView> {
-    let request = RequestContext::local();
-    let questions = QuestionContext::new(workspace.engine(), &request);
-    fits_view(start.as_deref(), argument.as_ref(), &candidates, questions)
+    crate::native_ipc::blocking(move || {
+        let workspace = app.state::<Workspace>();
+        let request = RequestContext::local();
+        let questions = QuestionContext::new(workspace.engine(), &request);
+        fits_view(start.as_deref(), argument.as_ref(), &candidates, questions)
+    })
+    .await
 }
 
 /// Answers how `text` reads typed into `typed`, and where a slot is given, whether each reading
 /// fits it: an expression that starts where `start` says, the argument `argument` names, or both.
-#[tauri::command(async)]
-pub fn read_typed(
-    workspace: State<'_, Workspace>,
+#[tauri::command]
+pub async fn read_typed<R: Runtime>(
+    app: AppHandle<R>,
     text: String,
     typed: TypedRequest,
     start: Option<Vec<PositionRequest>>,
     argument: Option<ArgumentRequest>,
 ) -> Result<ReadingsView, ErrorView> {
-    let request = RequestContext::local();
-    let questions = QuestionContext::new(workspace.engine(), &request);
-    read_view(&text, typed, start.as_deref(), argument.as_ref(), questions)
+    crate::native_ipc::blocking(move || {
+        let workspace = app.state::<Workspace>();
+        let request = RequestContext::local();
+        let questions = QuestionContext::new(workspace.engine(), &request);
+        read_view(&text, typed, start.as_deref(), argument.as_ref(), questions)
+    })
+    .await
 }
 
 /// Answers what the flags and choices of `entry` may be set to, beside the

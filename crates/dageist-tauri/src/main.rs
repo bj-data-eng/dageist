@@ -29,6 +29,7 @@ mod figures;
 mod folders;
 mod graph;
 mod identity;
+mod native_ipc;
 mod node;
 mod offers;
 mod report;

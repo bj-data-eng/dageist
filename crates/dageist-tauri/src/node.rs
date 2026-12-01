@@ -19,7 +19,7 @@ use dageist_engine_contract::{EngineError, Frame, WorkingRows};
 use dageist_engine_contract::{InputKind, Inputs, Origin, StepId};
 use dageist_graph::NodeId;
 use serde::Serialize;
-use tauri::State;
+use tauri::{AppHandle, Manager, Runtime};
 
 use crate::document::{
     DocumentStateView, EditAnswerView, EditRequest, document_error, document_state_view, edit_view,
@@ -368,45 +368,64 @@ fn preview_view(
 }
 
 /// Reports what the transform `node` is connected to.
-#[tauri::command(async)]
-pub fn node_inputs(workspace: State<'_, Workspace>, node: String) -> Result<NodeView, ErrorView> {
-    node_view(&workspace, &node)
+#[tauri::command]
+pub async fn node_inputs<R: Runtime>(
+    app: AppHandle<R>,
+    node: String,
+) -> Result<NodeView, ErrorView> {
+    crate::native_ipc::blocking(move || {
+        let workspace = app.state::<Workspace>();
+        node_view(&workspace, &node)
+    })
+    .await
 }
 
 /// Reports the document of the transform `node`, the revision it is at, and what running it
 /// reported.
-#[tauri::command(async)]
-pub fn node_document(
-    workspace: State<'_, Workspace>,
+#[tauri::command]
+pub async fn node_document<R: Runtime>(
+    app: AppHandle<R>,
     node: String,
 ) -> Result<DocumentStateView, ErrorView> {
-    document_state_view(&workspace, &node)
+    crate::native_ipc::blocking(move || {
+        let workspace = app.state::<Workspace>();
+        document_state_view(&workspace, &node)
+    })
+    .await
 }
 
 /// Makes the edit `edit` on the document of the transform `node`, which must be at `revision`,
 /// and reports the edited document with its new revision and what running it reported, or why
 /// the engine refused the edit.
-#[tauri::command(async)]
-pub fn edit_document(
-    workspace: State<'_, Workspace>,
+#[tauri::command]
+pub async fn edit_document<R: Runtime>(
+    app: AppHandle<R>,
     node: String,
     revision: u64,
     edit: EditRequest,
 ) -> Result<EditAnswerView, ErrorView> {
-    edit_view(&workspace, &node, revision, &edit)
+    crate::native_ipc::blocking(move || {
+        let workspace = app.state::<Workspace>();
+        edit_view(&workspace, &node, revision, &edit)
+    })
+    .await
 }
 
 /// Gives the rows after the step `step` of the document of the transform `node` at `revision`,
 /// at most `limit` of them, which is at most `MAX_PREVIEW_ROWS`.
-#[tauri::command(async)]
-pub fn rows_after_step(
-    workspace: State<'_, Workspace>,
+#[tauri::command]
+pub async fn rows_after_step<R: Runtime>(
+    app: AppHandle<R>,
     node: String,
     revision: u64,
     step: String,
     limit: usize,
 ) -> Result<RowsView, ErrorView> {
-    rows_view(&workspace, &node, revision, &step, limit)
+    crate::native_ipc::blocking(move || {
+        let workspace = app.state::<Workspace>();
+        rows_view(&workspace, &node, revision, &step, limit)
+    })
+    .await
 }
 
 #[cfg(test)]
