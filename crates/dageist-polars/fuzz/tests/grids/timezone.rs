@@ -1,7 +1,8 @@
 //! The pinned Polars timezone parser is the oracle for spelling, refusals and bypass.
 
 use dageist_engine_contract::{TimeZonePolicy, resolve_time_zone, time_zone_policy};
-use dageist_fuzz::grid::{Choices, Grid, Judged, Kind, Outcome};
+use dageist_fuzz::grid::{Grid, Judged, Kind, Outcome, Scale};
+use dageist_polars_fuzz::timezones::{self, Spelling};
 use polars::prelude::{PlSmallStr, TimeZone};
 
 #[path = "../../../tests/support/mod.rs"]
@@ -118,108 +119,92 @@ fn judge(text: &str, policy: TimeZonePolicy) -> Judged<Verdict> {
 }
 
 fn names_grid(grid: &'static str, policy: TimeZonePolicy) {
-    let names = [
-        "",
-        "*",
-        "UTC",
-        "utc",
-        "Utc",
-        "GMT",
-        "GMT0",
-        "Z",
-        "CET",
-        "Europe/Berlin",
-        "europe/berlin",
-        "Europe/Belin",
-        "America/New_York",
-        "America/New_York ",
-        "America\nNew_York",
-        "US/Eastern",
-        "Asia/Calcutta",
-        "Asia/Kolkata",
-        "Etc/GMT+0",
-        "Etc/GMT-0",
-        "Etc/GMT+5",
-        "Etc/GMT-14",
-        "Etc/GMT+14",
-        "Etc/GMT+",
-        "Not/AZone",
-        "foo",
-        " UTC",
-        " \t",
-        "\n\n",
-        "'UTC'",
-        "東京",
-        "Éurope/Berlin",
-        "Europe/Be\u{301}rlin",
-        "UTC\0",
-        "+01:00\n",
-        "\t+01:00",
-        "+01: 00",
-        "+01",
-    ];
-    Grid::<&str>::new(grid)
-        .axis(
-            Choices::of("text", names.map(|text| (format!("{text:?}"), text))),
-            |point, text| *point = *text,
-        )
-        .judge(|text| judge(text, policy))
-        .assert_agree(&[], names.len());
+    let texts = timezones::texts();
+    let spellings = timezones::spellings();
+    let size = texts.len() * spellings.len();
+    Grid::<NameCell>::new(grid)
+        .axis(texts, |point, text| point.text.clone_from(text))
+        .axis(spellings, |point, spelling| point.spelling = *spelling)
+        .judge(|point| judge(&point.spelling.write(&point.text), policy))
+        .assert_agree(&[], size);
+}
+
+#[derive(Default)]
+struct NameCell {
+    text: String,
+    spelling: Spelling,
 }
 
 #[derive(Default)]
 struct FixedOffset {
     sign: &'static str,
-    hour: &'static str,
+    hour: String,
     separator: &'static str,
-    minute: &'static str,
+    minute: String,
+    spelling: Spelling,
 }
 
 fn offset_grid(grid: &'static str, policy: TimeZonePolicy) {
-    let signs = ["", "+", "-", "−", "++"];
-    let hours = [
-        "00", "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14",
-        "15", "99", "4", "000", "١٤",
-    ];
-    let separators = ["", ":", "::"];
-    let minutes = ["00", "01", "30"];
+    let (signs, hours, separators, minutes) = (
+        timezones::signs(),
+        timezones::hours().thin(Scale::of_run(), 2),
+        timezones::separators(),
+        timezones::minutes(),
+    );
+    let size = signs.len() * hours.len() * separators.len() * minutes.len();
     Grid::<FixedOffset>::new(grid)
-        .axis(
-            Choices::of("sign", signs.map(|part| (format!("{part:?}"), part))),
-            |point, value| {
-                point.sign = value;
-            },
-        )
-        .axis(
-            Choices::of("hour", hours.map(|part| (part, part))),
-            |point, value| {
-                point.hour = value;
-            },
-        )
-        .axis(
-            Choices::of(
-                "separator",
-                separators.map(|part| (format!("{part:?}"), part)),
-            ),
-            |point, value| point.separator = value,
-        )
-        .axis(
-            Choices::of("minute", minutes.map(|part| (part, part))),
-            |point, value| {
-                point.minute = value;
-            },
-        )
+        .axis(signs, |point, value| point.sign = value)
+        .axis(hours, |point, value| point.hour.clone_from(value))
+        .axis(separators, |point, value| point.separator = value)
+        .axis(minutes, |point, value| point.minute.clone_from(value))
         .judge(|point| {
-            let text = format!(
-                "{}{}{}{}",
-                point.sign, point.hour, point.separator, point.minute
-            );
+            let text = timezones::offset(point.sign, &point.hour, point.separator, &point.minute);
             judge(&text, policy)
         })
-        .assert_agree(
-            &[],
-            signs.len() * hours.len() * separators.len() * minutes.len(),
-        );
+        .assert_agree(&[], size);
+}
+
+/// A fixed offset with stray characters about it, which the edges of each part stand for: the
+/// spellings read the whole text, not its digits.
+fn decorated_offset_grid(grid: &'static str, policy: TimeZonePolicy) {
+    const HOURS: [&str; 3] = ["00", "14", "15"];
+    let signs = timezones::signs().keep_unless(|_, sign| {
+        (!matches!(*sign, "" | "+" | "-")).then(|| {
+            "the spellings read the whole text, so the signs that differ in kind stand for the rest"
+                .to_owned()
+        })
+    });
+    let hours = timezones::hours().keep_unless(|_, hour| {
+        (!HOURS.contains(&hour.as_str())).then(|| {
+            "the edges of the accepted hours stand for the rest, whose digits no spelling reads"
+                .to_owned()
+        })
+    });
+    let separators = timezones::separators().keep_unless(|_, separator| {
+        (!matches!(*separator, "" | ":")).then(|| {
+            "the spellings read the whole text, so the two separators the pattern takes stand for the rest"
+                .to_owned()
+        })
+    });
+    let minutes = timezones::minutes().keep_unless(|_, minute| {
+        (minute != "00").then(|| {
+            "the one minute the pattern takes stands for the rest, whose refusal no spelling changes"
+                .to_owned()
+        })
+    });
+    let spellings = timezones::spellings();
+    let size = signs.len() * hours.len() * separators.len() * minutes.len() * spellings.len();
+    Grid::<FixedOffset>::new(grid)
+        .axis(signs, |point, value| point.sign = value)
+        .axis(hours, |point, value| point.hour.clone_from(value))
+        .axis(separators, |point, value| point.separator = value)
+        .axis(minutes, |point, value| point.minute.clone_from(value))
+        .axis(spellings, |point, value| point.spelling = *value)
+        .judge(|point| {
+            let text = timezones::offset(point.sign, &point.hour, point.separator, &point.minute);
+            judge(&point.spelling.write(&text), policy)
+        })
+        .assert_agree(&[], size);
 }
 
 #[test]
@@ -231,6 +216,10 @@ fn timezone_default_validation_matches_polars() {
             assert_eq!(time_zone_policy(), TimeZonePolicy::Validate);
             names_grid("timezone-names-validated", TimeZonePolicy::Validate);
             offset_grid("timezone-offsets-validated", TimeZonePolicy::Validate);
+            decorated_offset_grid(
+                "timezone-offsets-decorated-validated",
+                TimeZonePolicy::Validate,
+            );
             let unchecked = resolve_time_zone("Not/AZone", TimeZonePolicy::Bypass)
                 .expect("explicit bypass accepts the name")
                 .expect("a zone");
@@ -248,6 +237,7 @@ fn timezone_bypass_matches_polars() {
             assert_eq!(time_zone_policy(), TimeZonePolicy::Bypass);
             names_grid("timezone-names-bypass", TimeZonePolicy::Bypass);
             offset_grid("timezone-offsets-bypass", TimeZonePolicy::Bypass);
+            decorated_offset_grid("timezone-offsets-decorated-bypass", TimeZonePolicy::Bypass);
             assert!(resolve_time_zone("Not/AZone", TimeZonePolicy::Validate).is_err());
         },
     );

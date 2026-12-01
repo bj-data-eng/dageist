@@ -1116,6 +1116,7 @@ dependencies = [
 name = "dageist-polars-fuzz"
 version = "0.1.0"
 dependencies = [
+ "chrono-tz",
  "dageist-catalog",
  "dageist-editor",
  "dageist-engine-client",

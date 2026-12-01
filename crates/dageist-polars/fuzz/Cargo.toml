@@ -25,6 +25,9 @@ polars = { path = "../../../vendor/polars/crates/polars", default-features = fal
 # How many threads Polars runs on, and the result of a query run by an engine, which its own
 # pool and query result say and no part of the `polars` crate gives.
 polars-core = { path = "../../../vendor/polars/crates/polars-core", default-features = false }
+# The zone database the contract pins, whose names the time-zone grid derives its texts from. The
+# version the contract and the adapter already resolve, so it adds no package.
+chrono-tz = { version = "=0.10.4", default-features = false }
 # Builds and compares the JSON of step documents. The versions Cargo.lock already resolves for
 # the engine and the fuzz framework, so they add no package.
 serde_json = { version = "=1.0.151", default-features = false, features = ["std"] }
