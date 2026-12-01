@@ -417,6 +417,16 @@ pub(crate) async fn run(
                 continue;
             }
         }
+        // A block on an already-selected table may reuse a verified replacement or follow
+        // normal idle retirement. It is never the demand that replaces a failed worker.
+        if session.is_none()
+            && replacing
+            && let Demand::Operation(operation) = &command.demand
+            && let Some(table) = &operation.table_recovery
+        {
+            let _ = command.reply.send(Err(table.unavailable()));
+            continue;
+        }
         if session.is_none() {
             let opened = Session::open(&launch, &mut stop, replacing).await;
             if retrying {
@@ -724,6 +734,7 @@ impl Session {
             wire,
             pins,
             document,
+            table_recovery: _,
         } = operation;
         let (wire, question_key) = QuestionKey::prepare(*wire);
         if let Some(cached) = question_key

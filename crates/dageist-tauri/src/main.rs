@@ -53,7 +53,7 @@ fn open_application(context: tauri::Context, workspace: graph::Workspace) -> i32
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(sample_table::SampleGate::default())
-        .manage(sample_table::OpenTable::default())
+        .manage(sample_table::OpenTable::new(workspace.worker().cloned()))
         .manage(workspace)
         .on_window_event(windows::close_with_main)
         .invoke_handler(tauri::generate_handler![

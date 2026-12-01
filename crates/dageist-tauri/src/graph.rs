@@ -118,8 +118,12 @@ impl Workspace {
         self.engine.as_ref()
     }
 
+    pub(crate) const fn worker(&self) -> Option<&Arc<EngineClient>> {
+        self.worker.as_ref()
+    }
+
     pub(crate) fn supervised_engine(&self) -> Result<&Arc<EngineClient>, ErrorView> {
-        self.worker.as_ref().ok_or_else(|| {
+        self.worker().ok_or_else(|| {
             ErrorView::new("retrying the engine: the workspace has no supervised worker")
         })
     }

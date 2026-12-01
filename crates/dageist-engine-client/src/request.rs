@@ -15,6 +15,7 @@ use tokio::sync::{Notify, OwnedSemaphorePermit};
 
 use crate::document::DocumentPort;
 use crate::failure::{Failure, WorkerFailure};
+use crate::frames::TableRecovery;
 use crate::pure_answers::QuestionReply;
 use crate::{EngineClient, WorkerReadiness};
 
@@ -54,6 +55,16 @@ impl Demand {
             wire: Box::new(wire),
             pins,
             document: None,
+            table_recovery: None,
+        })
+    }
+
+    pub(crate) fn reopen_table(wire: WireOperation, recovery: TableRecovery) -> Self {
+        Self::Operation(OperationDemand {
+            wire: Box::new(wire),
+            pins: Vec::new(),
+            document: None,
+            table_recovery: Some(recovery),
         })
     }
 
@@ -66,6 +77,7 @@ impl Demand {
             wire: Box::new(wire),
             pins,
             document: Some(document),
+            table_recovery: None,
         })
     }
 }
@@ -74,6 +86,7 @@ pub(crate) struct OperationDemand {
     pub(crate) wire: Box<WireOperation>,
     pub(crate) pins: Vec<InputPin>,
     pub(crate) document: Option<DocumentPort>,
+    pub(crate) table_recovery: Option<TableRecovery>,
 }
 
 /// A neutral handle kept alive by its queued or admitted call.

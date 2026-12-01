@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use dageist_editor::document::RunError;
-use dageist_engine_client::WorkerFailure;
+use dageist_engine_client::{EngineClient, WorkerFailure};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::sample::{DOCUMENT_COLUMNS, documents_generated};
@@ -50,17 +50,42 @@ const MAX_BLOCK_ROWS: usize = 10_000;
 #[derive(Debug)]
 enum Opened {
     /// Whole keys held in memory.
-    Window(Table),
+    Window {
+        directory: PathBuf,
+        keys: u32,
+        table: Table,
+    },
     /// The stored result, read from its Parquet files on demand.
-    Stored(ParquetTable),
+    Stored {
+        directory: PathBuf,
+        table: ParquetTable,
+    },
 }
 
 impl Opened {
     fn table_ref(&self) -> TableRef<'_> {
         match self {
-            Self::Window(table) => TableRef::Window(table),
-            Self::Stored(table) => TableRef::Stored(table),
+            Self::Window { table, .. } => TableRef::Window(table),
+            Self::Stored { table, .. } => TableRef::Stored(table),
         }
+    }
+
+    fn reopen(&self, worker: &EngineClient, request: &RequestContext) -> Result<Self, ErrorView> {
+        Ok(match self {
+            Self::Window {
+                directory,
+                keys,
+                table,
+            } => Self::Window {
+                table: worker.reopen_keys(request, table, directory, KEY_COLUMN, *keys)?,
+                directory: directory.clone(),
+                keys: *keys,
+            },
+            Self::Stored { directory, table } => Self::Stored {
+                table: worker.reopen_parquet(request, table, directory)?,
+                directory: directory.clone(),
+            },
+        })
     }
 
     /// The table's shape, which it took `opened` to open.
@@ -77,22 +102,99 @@ impl Opened {
     }
 }
 
+/// One successful selection. Changing its worker lease does not change its identity.
+#[derive(Debug)]
+struct Selection {
+    bound: Mutex<Arc<Opened>>,
+}
+
 /// The table the view has open, if any.
 #[derive(Debug, Default)]
 pub struct OpenTable {
-    table: Mutex<Option<Arc<Opened>>>,
+    worker: Option<Arc<EngineClient>>,
+    selection: Mutex<Option<Arc<Selection>>>,
 }
 
 impl OpenTable {
-    fn replace(&self, table: Arc<Opened>) {
-        *self.table.lock().unwrap_or_else(PoisonError::into_inner) = Some(table);
+    pub(crate) fn new(worker: Option<Arc<EngineClient>>) -> Self {
+        Self {
+            worker,
+            ..Self::default()
+        }
     }
 
-    fn current(&self) -> Option<Arc<Opened>> {
-        self.table
+    fn replace(&self, table: Opened) -> Result<(), ErrorView> {
+        let prior = {
+            let mut selection = self
+                .selection
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            if let Some(worker) = &self.worker {
+                worker.check_current_table(table.table_ref())?;
+            }
+            selection.replace(Arc::new(Selection {
+                bound: Mutex::new(Arc::new(table)),
+            }))
+        };
+        drop(prior);
+        Ok(())
+    }
+
+    fn current(&self) -> Option<Arc<Selection>> {
+        self.selection
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
+    }
+
+    fn grant(
+        &self,
+        selection: &Arc<Selection>,
+        request: &RequestContext,
+    ) -> Result<Arc<Opened>, ErrorView> {
+        // Only reads of this selection can wait for its reopen. An explicit selection
+        // or a block already in flight never waits on this lock.
+        let mut table = selection
+            .bound
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        self.check_selection(selection, None)?;
+        if let Some(worker) = &self.worker {
+            match worker.check_current_table(table.table_ref()) {
+                Ok(()) => {}
+                Err(QueryError::Engine(_)) => {
+                    let fresh = table.reopen(worker, request)?;
+                    self.check_selection(selection, Some(&fresh))?;
+                    *table = Arc::new(fresh);
+                }
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(Arc::clone(&table))
+    }
+
+    fn check_selection(
+        &self,
+        selection: &Arc<Selection>,
+        table: Option<&Opened>,
+    ) -> Result<(), ErrorView> {
+        let current = self
+            .selection
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if !current
+            .as_ref()
+            .is_some_and(|current| Arc::ptr_eq(current, selection))
+        {
+            return Err(ErrorView::of(
+                ErrorKind::Stale,
+                "the open table changed while reading its block",
+            ));
+        }
+        if let (Some(worker), Some(table)) = (&self.worker, table) {
+            worker.check_current_table(table.table_ref())?;
+        }
+        Ok(())
     }
 }
 
@@ -314,7 +416,11 @@ fn open_window(
     gate.ensure(engine, request, directory, spec)?;
     engine
         .load_keys(request, directory, KEY_COLUMN, keys)
-        .map(Opened::Window)
+        .map(|table| Opened::Window {
+            directory: directory.to_owned(),
+            keys,
+            table,
+        })
         .map_err(ErrorView::from)
 }
 
@@ -329,7 +435,10 @@ fn open_stored(
     gate.ensure(engine, request, directory, spec)?;
     engine
         .open_parquet(request, directory)
-        .map(Opened::Stored)
+        .map(|table| Opened::Stored {
+            directory: directory.to_owned(),
+            table,
+        })
         .map_err(ErrorView::from)
 }
 
@@ -372,7 +481,7 @@ fn show(
     opened: Duration,
 ) -> Result<TableView, ErrorView> {
     let view = table.view(engine, request, opened)?;
-    open.replace(Arc::new(table));
+    open.replace(table)?;
     Ok(view)
 }
 
@@ -446,10 +555,11 @@ pub fn table_block_bytes(
             format!("a block holds at most {MAX_BLOCK_ROWS} rows"),
         ));
     }
-    let table = open
+    let selection = open
         .current()
         .ok_or_else(|| ErrorView::new("no table is open"))?;
     let request = RequestContext::local();
+    let table = open.grant(&selection, &request)?;
     let started = Instant::now();
     let block = engine
         .block(&request, table.table_ref(), offset, length, columns)
@@ -460,6 +570,7 @@ pub fn table_block_bytes(
     if let Some(action) = BEFORE_BLOCK_PUBLICATION.with(std::cell::RefCell::take) {
         action();
     }
+    open.check_selection(&selection, Some(&table))?;
     Ok(bytes)
 }
 
@@ -531,7 +642,6 @@ pub async fn table_block<R: Runtime>(
 mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
-    use std::sync::Arc;
     use std::time::Duration;
 
     use dageist_engine_contract::Block;
@@ -613,11 +723,11 @@ mod tests {
     fn native_block(table: &Opened, offset: usize, length: usize, columns: &[String]) -> Block {
         let engine = crate::test_support::fixture_engine();
         match table {
-            Opened::Window(table) => engine
+            Opened::Window { table, .. } => engine
                 .table_native(table)
                 .expect("the fixture engine owns the window")
                 .block(offset, length, columns),
-            Opened::Stored(table) => engine
+            Opened::Stored { table, .. } => engine
                 .parquet_table_native(table)
                 .expect("the fixture engine owns the stored table")
                 .block(offset, length, columns),
@@ -650,7 +760,8 @@ mod tests {
     fn webview(table: Option<Opened>) -> WebviewWindow<MockRuntime> {
         let open = OpenTable::default();
         if let Some(table) = table {
-            open.replace(Arc::new(table));
+            open.replace(table)
+                .expect("the fixture selects the native table");
         }
         let app = mock_builder()
             .manage(open)
