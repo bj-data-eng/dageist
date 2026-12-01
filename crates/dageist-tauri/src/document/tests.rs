@@ -87,8 +87,11 @@ fn documents_clone(documents: &Workspace) -> Workspace {
 fn replacing_the_workspace_invalidates_a_document_edit_at_the_same_revision() {
     let workspace = documents_of(&small_text());
     let node = super::known_id(NODE).expect("the transform id");
-    let (snapshot, generation) = workspace.preparation_snapshot();
-    let (document, revision) = snapshot.document(&node).expect("the original document");
+    let snapshot = workspace.worked_snapshot();
+    let (document, revision) = snapshot
+        .session
+        .document(&node)
+        .expect("the original document");
     let first = Place::of_step(0, Some(document.steps()[0].id().clone()));
     let edited = document
         .remove_step(&first)
@@ -104,7 +107,14 @@ fn replacing_the_workspace_invalidates_a_document_edit_at_the_same_revision() {
         workspace.preparations().replace_workspace(true);
     }
 
-    let result = super::commit_edit(&workspace, &node, revision, generation, edited, None);
+    let result = super::commit_edit(
+        &workspace,
+        &node,
+        revision,
+        &snapshot,
+        edited,
+        super::PreparedPublication::default(),
+    );
     assert_eq!(
         result,
         Err(ErrorView::of(

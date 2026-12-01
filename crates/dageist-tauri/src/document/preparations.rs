@@ -7,6 +7,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use dageist::WorkedCache;
 use dageist::{Bindings, Session};
 use dageist_engine_contract::Engine;
 use dageist_engine_contract::EngineContext;
@@ -34,9 +35,20 @@ struct Entry {
     input: Arc<PreparedInput>,
 }
 
+struct RevalidatedEntry(Entry);
+
+impl Entry {
+    fn revalidate(self) -> Option<RevalidatedEntry> {
+        self.key
+            .source_matches_publication()
+            .then_some(RevalidatedEntry(self))
+    }
+}
+
 struct State {
     enabled: bool,
     generation: u64,
+    worked: Arc<WorkedCache>,
     attempt: u64,
     queue: PreparationQueue<NodeId, Key>,
     ready: VecDeque<Entry>,
@@ -48,6 +60,7 @@ impl Default for State {
         Self {
             enabled: true,
             generation: 0,
+            worked: Arc::default(),
             attempt: 0,
             queue: PreparationQueue::default(),
             ready: VecDeque::new(),
@@ -192,19 +205,39 @@ impl Preparations {
         self.lock().generation
     }
 
+    pub(crate) fn worked_snapshot(&self) -> (u64, Arc<WorkedCache>) {
+        let state = self.lock();
+        (state.generation, Arc::clone(&state.worked))
+    }
+
+    pub(crate) fn current_workspace(&self, generation: u64) -> bool {
+        self.lock().accepts(generation)
+    }
+
     pub(super) fn current_attempt(&self) -> u64 {
         self.lock().attempt
     }
 
     /// The caller holds the session lock across replacing the workspace and its inputs.
+    #[cfg(test)]
     pub(crate) fn replace_workspace(&self, enabled: bool) {
+        self.replace_worked_workspace(enabled, Arc::default());
+    }
+
+    pub(crate) fn replace_worked_workspace(
+        &self,
+        enabled: bool,
+        cache: Arc<WorkedCache>,
+    ) -> Arc<WorkedCache> {
         let mut state = self.lock();
+        let retired = std::mem::replace(&mut state.worked, cache);
         state.generation += 1;
         state.enabled = enabled;
         state.ready.clear();
         state.viewed.clear();
         state.queue.reset();
         self.changed.notify_all();
+        retired
     }
 
     pub(crate) fn retire(&self) {
@@ -223,9 +256,7 @@ impl Preparations {
         live: &Session,
         node: &NodeId,
     ) {
-        self.schedule(session, |target| {
-            Key::read(live, target).is_none_or(|key| key.depends_on(node))
-        });
+        self.schedule(session, |target| Key::affected_by_edit(live, target, node));
     }
 
     /// A graph edit only supersedes preparation when the target's bindings change.
@@ -236,7 +267,7 @@ impl Preparations {
         live: &Session,
     ) {
         self.schedule(session, |target| {
-            Key::read(prior, target) != Key::read(live, target)
+            Key::affected_by_graph(prior, live, target)
         });
     }
 
@@ -427,21 +458,37 @@ impl Preparations {
         token: &PreparationToken,
         entry: Option<Entry>,
     ) {
+        let entry = entry.and_then(Entry::revalidate);
+        self.complete_checked(session, generation, token, entry);
+    }
+
+    fn complete_checked(
+        &self,
+        session: &SessionLock,
+        generation: u64,
+        token: &PreparationToken,
+        entry: Option<RevalidatedEntry>,
+    ) {
         let session = session.lock().unwrap_or_else(PoisonError::into_inner);
-        let entry = entry.filter(|entry| entry.key.is_current(&session));
+        let entry = entry.filter(|RevalidatedEntry(entry)| entry.key.matches_session(&session));
         let mut state = self.lock();
         let outcome = state.queue.finish(token);
         if outcome == Completion::Publishable
             && state.accepts(generation)
-            && let Some(entry) = entry
+            && let Some(RevalidatedEntry(entry)) = entry
         {
             state.store(entry);
         }
         self.changed.notify_all();
     }
 
-    fn publish(&self, session: &MutexGuard<'_, Session>, generation: u64, entry: Entry) {
-        if !entry.key.is_current(session) {
+    fn publish(
+        &self,
+        session: &MutexGuard<'_, Session>,
+        generation: u64,
+        RevalidatedEntry(entry): RevalidatedEntry,
+    ) {
+        if !entry.key.matches_session(session) {
             return;
         }
         let mut state = self.lock();
@@ -573,6 +620,21 @@ impl Seed {
         self.entry.input.as_ref()
     }
 
+    pub(super) fn revalidate(self) -> Option<CheckedSeed> {
+        Some(CheckedSeed {
+            generation: self.generation,
+            entry: self.entry.revalidate()?,
+        })
+    }
+}
+
+/// Prepared input whose file observation was rechecked outside the session lock.
+pub(super) struct CheckedSeed {
+    generation: u64,
+    entry: RevalidatedEntry,
+}
+
+impl CheckedSeed {
     pub(super) fn publish(self, workspace: &Workspace, session: &MutexGuard<'_, Session>) {
         workspace
             .preparations()

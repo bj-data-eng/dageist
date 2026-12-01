@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use super::super::ENTRY_LIMIT;
 use super::{Entry, Fixture, Key, PreparedInput, Route, Workspace};
 use crate::document::prepared_input::tests::add;
-use crate::document::{document_state_view, state_of};
+use crate::document::{PreparedRead, document_state_view, prepared_state};
 use crate::graph::tests::git;
 use crate::graph::tests::recovery::{
     Operation, RecoveringEngine, retired_worker_failure, saved_files,
@@ -234,11 +234,15 @@ fn evict_while_the_reader_holds_the_input(saved: &SavedFixture, warm: &Arc<Prepa
     let neighbors: Vec<_> = saved
         .cache_neighbors
         .iter()
-        .map(|target| Entry {
-            target: target.clone(),
-            key: Key::read(&snapshot, target).expect("a valid sibling preparation"),
-            attempt,
-            input: Arc::clone(warm),
+        .map(|target| {
+            Entry {
+                target: target.clone(),
+                key: Key::read(&snapshot, target).expect("a valid sibling preparation"),
+                attempt,
+                input: Arc::clone(warm),
+            }
+            .revalidate()
+            .expect("the neighboring file observation is current")
         })
         .collect();
     let actor = Arc::clone(fixture.workspace.preparations());
@@ -290,25 +294,28 @@ fn late_completion_after_retirement(late_route: Route, evicted_during_hit: bool)
         evict_while_the_reader_holds_the_input(&saved, &ready);
     }
     let request = fixture.request();
-    let (snapshot, generation) = fixture.workspace.preparation_snapshot();
-    assert_eq!(late.generation, generation);
+    let snapshot = fixture.workspace.worked_snapshot();
+    assert_eq!(late.generation, snapshot.generation);
     assert_eq!(request.key.as_ref(), Some(&key));
-    let (document, revision) = snapshot.document(&fixture.target).unwrap();
+    let (document, revision) = snapshot.session.document(&fixture.target).unwrap();
     let engine_request = RequestContext::local();
     let context = EngineContext::new(fixture.workspace.engine(), &engine_request);
     // Use the normal report path and hold its successful result before publication.
-    let (report, seed) = state_of(
+    let (report, publication) = prepared_state(
         &fixture.workspace,
         &snapshot,
         request,
         document,
         revision,
-        false,
+        PreparedRead::Report { join: false },
         context,
     )
     .expect("the report gets a fresh seed before the old completion");
     saved.assert_report(&serde_json::to_value(report).unwrap());
-    let seed = seed.expect("the foreground report got fresh working rows");
+    assert!(
+        publication.seed.is_some(),
+        "the report collected fresh working rows"
+    );
     assert!(matches!(
         saved.engine.take_operations().as_slice(),
         [Operation::Scan(1), plans @ .., Operation::Collect(1), Operation::Count(1)]
@@ -324,7 +331,7 @@ fn late_completion_after_retirement(late_route: Route, evicted_during_hit: bool)
             .is_none_or(|offered| !Arc::ptr_eq(&offered, &late_input)),
         "a same-key completion cannot offer rows from a now-retired generation",
     );
-    seed.publish(&fixture.workspace, &fixture.workspace.lock());
+    publication.publish(&fixture.workspace, &snapshot);
     SavedFixture::assert_preview(&saved.preview().expect("preview sees the fresh publication"));
     assert_eq!(saved.engine.take_operations(), [Operation::Preview(1)]);
     saved.assert_preserved();

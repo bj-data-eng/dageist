@@ -8,12 +8,14 @@
 //! Tauri can serve the same views. The shapes mirror `NodeView`, `DocumentStateView`, `EditAnswerView` and
 //! `RowsView` in `ui/packages/host/src/contract.ts`.
 
-use dageist::{Bindings, Session, Workings};
+use dageist::{Bindings, Session, WorkedCacheStage, Workings};
 use dageist_editor::document::{Document, RowsError};
+#[cfg(test)]
+use dageist_engine_contract::Engine;
 use dageist_engine_contract::EngineContext;
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QueryError;
-use dageist_engine_contract::{Engine, EngineError, Frame, WorkingRows};
+use dageist_engine_contract::{EngineError, Frame, WorkingRows};
 use dageist_engine_contract::{InputKind, Inputs, Origin, StepId};
 use dageist_graph::NodeId;
 use serde::Serialize;
@@ -22,7 +24,7 @@ use tauri::State;
 use crate::document::{
     DocumentStateView, EditAnswerView, EditRequest, document_error, document_state_view, edit_view,
 };
-use crate::graph::{Workspace, known_id};
+use crate::graph::{WorkedSnapshot, Workspace, known_id};
 use crate::report::{FieldView, RunView, ValuesView};
 use crate::sample_table::{ErrorKind, ErrorView, worker_epoch_retired};
 
@@ -118,35 +120,41 @@ fn failed(what: &str, error: impl std::fmt::Display) -> ErrorView {
 ///
 /// When the graph has no such transform, or the table its steps start from is not connected or
 /// gives nothing.
+#[cfg(test)]
 pub(crate) fn bindings_of(
     session: &Session,
     node: &NodeId,
     engine: &dyn Engine,
 ) -> Result<Bindings, ErrorView> {
-    from_workings(session, node, || session.work_out(engine))
+    let (bindings, ()) = from_workings(session, node, || {
+        session.work_out(engine).map(|workings| (workings, ()))
+    })?;
+    Ok(bindings)
 }
 
-pub(crate) fn bindings_with_context(
-    session: &Session,
+pub(crate) fn bindings_cached(
+    snapshot: &WorkedSnapshot,
     node: &NodeId,
     engine: EngineContext<'_>,
-) -> Result<Bindings, ErrorView> {
-    from_workings(session, node, || session.work_out_with(engine))
+) -> Result<(Bindings, WorkedCacheStage), ErrorView> {
+    from_workings(&snapshot.session, node, || {
+        snapshot.session.work_out_cached(engine, &snapshot.cache)
+    })
 }
 
-fn from_workings(
+fn from_workings<T>(
     session: &Session,
     node: &NodeId,
-    work_out: impl FnOnce() -> Result<Workings, EngineError>,
-) -> Result<Bindings, ErrorView> {
+    work_out: impl FnOnce() -> Result<(Workings, T), EngineError>,
+) -> Result<(Bindings, T), ErrorView> {
     if session.document(node).is_none() {
         return Err(document_error(dageist::DocumentError::NoSuchTransform(
             node.clone(),
         )));
     }
-    let mut workings = work_out()?;
+    let (mut workings, stage) = work_out()?;
     let worked = workings.take(node).unwrap_or_default();
-    worked.bindings.ok_or_else(|| {
+    let bindings = worked.bindings.ok_or_else(|| {
         let why = worked
             .problems
             .iter()
@@ -154,7 +162,8 @@ fn from_workings(
             .collect::<Vec<_>>()
             .join("; ");
         ErrorView::new(format!("the steps have no table to start from: {why}"))
-    })
+    })?;
+    Ok((bindings, stage))
 }
 
 /// What the transform `node` is connected to: the table its steps start from, and every other
@@ -167,9 +176,10 @@ pub fn node_view(workspace: &Workspace, node: &str) -> Result<NodeView, ErrorVie
     let node = known_id(node)?;
     let editor_request = RequestContext::local();
     let engine = EngineContext::new(workspace.engine(), &editor_request);
-    let bindings = bindings_of(&workspace.snapshot(), &node, engine.engine)?;
+    let snapshot = workspace.worked_snapshot();
+    let (bindings, stage) = bindings_cached(&snapshot, &node, engine)?;
     let columns = engine.engine.columns(engine.request, &bindings.start)?;
-    Ok(NodeView {
+    let view = NodeView {
         source: SourceView {
             // The table the steps start from is called as an input would be.
             name: dageist_graph::InputName::made_from(&bindings.start_name).to_string(),
@@ -177,7 +187,9 @@ pub fn node_view(workspace: &Workspace, node: &str) -> Result<NodeView, ErrorVie
             columns: FieldView::of_columns(&columns),
         },
         inputs: inputs_view(&bindings.inputs, engine)?,
-    })
+    };
+    snapshot.publish(workspace, stage);
+    Ok(view)
 }
 
 /// What `inputs` hold, each with what supplies it and its columns, its value or its first values.
@@ -258,8 +270,9 @@ pub fn rows_view(
         ));
     }
     let node = known_id(node)?;
-    let (session, generation) = workspace.preparation_snapshot();
-    let (document, current) = session
+    let snapshot = workspace.worked_snapshot();
+    let (document, current) = snapshot
+        .session
         .document(&node)
         .ok_or_else(|| document_error(dageist::DocumentError::NoSuchTransform(node.clone())))?;
     if current != revision {
@@ -270,7 +283,8 @@ pub fn rows_view(
             },
         )));
     }
-    let request = crate::document::preparations::Request::new(&session, generation, &node);
+    let request =
+        crate::document::preparations::Request::new(&snapshot.session, snapshot.generation, &node);
     if let Ok(step) = StepId::new(step)
         && document
             .steps()
@@ -284,8 +298,8 @@ pub fn rows_view(
         }
         engine.request.check()?;
         request.invalidate_ready(workspace, &input);
-        let bindings = bindings_with_context(&session, &node, engine)?;
-        return preview_view(
+        let (bindings, stage) = bindings_cached(&snapshot, &node, engine)?;
+        let view = preview_view(
             document.preview(
                 &bindings.inputs,
                 &working_rows(&bindings.start, engine)?,
@@ -294,10 +308,14 @@ pub fn rows_view(
                 engine,
             ),
             &step,
-        );
+        )?;
+        snapshot.publish(workspace, stage);
+        return Ok(view);
     }
-    let bindings = bindings_of(&session, &node, engine.engine)?;
-    rows_of(document, &bindings, step, limit, engine)
+    let (bindings, stage) = bindings_cached(&snapshot, &node, engine)?;
+    let view = rows_of(document, &bindings, step, limit, engine)?;
+    snapshot.publish(workspace, stage);
+    Ok(view)
 }
 
 /// The rows after the step `step` of `document` run with `bindings`, at most `limit` of them.

@@ -226,11 +226,13 @@ impl<'a> Case<'a> {
             }
             running && !held.cancelled
         } else {
-            actor.publish(
-                &self.fixture.workspace.lock(),
-                held.version.generation,
-                entry,
-            );
+            if let Some(entry) = entry.revalidate() {
+                actor.publish(
+                    &self.fixture.workspace.lock(),
+                    held.version.generation,
+                    entry,
+                );
+            }
             true
         };
         if self.open
