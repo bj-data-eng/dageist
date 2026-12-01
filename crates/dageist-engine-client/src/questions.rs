@@ -111,7 +111,7 @@ impl EngineClient {
 
 pub(crate) fn question_answer(response: Response) -> Result<Answer, EngineError> {
     match response {
-        Response::Question(answer) => Ok(*answer),
+        Response::Question(reply) => Ok(reply.answer),
         _ => Err(WorkerFailure::Unexpected("reply for this question").into()),
     }
 }

@@ -10,6 +10,7 @@ mod failure;
 mod frames;
 mod inputs;
 mod pipes;
+mod pure_answers;
 mod questions;
 mod request;
 mod supervisor;

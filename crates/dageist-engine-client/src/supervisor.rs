@@ -29,6 +29,7 @@ use crate::pipes::{
     CallSignal, DecisionClaim, Incoming, Outgoing, Pipes, PreparedRequest, ReplyReservation,
     ReplyScope, ReusableCall, WriteReceipt,
 };
+use crate::pure_answers::{PureAnswers, QuestionKey, QuestionReply};
 use crate::questions::{Answer, engine_error};
 use crate::request::{
     CALL_CAPACITY, CONTEXT_POLL, CallState, Command, DEFAULT_BUDGET, Demand, InputPin,
@@ -54,6 +55,7 @@ struct Session {
     activity: Arc<Notify>,
     document_cancellation_poll: Option<Instant>,
     idle_cutoff: IdleCutoff,
+    pure_answers: PureAnswers,
 }
 
 #[derive(Default)]
@@ -115,6 +117,7 @@ struct CallRecord {
     request: Arc<PreparedRequest>,
     reservation: ReplyReservation,
     observed: Option<Response>,
+    question_key: Option<QuestionKey>,
     phase: WritePhase,
     _pins: Vec<InputPin>,
     document: Option<DocumentCall>,
@@ -139,6 +142,7 @@ struct DocumentChild {
     state: Arc<CallState>,
     reply: SyncSender<Result<Response, EngineError>>,
     reservation: ReplyReservation,
+    question_key: Option<QuestionKey>,
     progress: ChildProgress,
 }
 
@@ -185,8 +189,8 @@ impl DocumentCall {
         }
     }
 
-    fn finish_child(&mut self) {
-        let Some(response) = self
+    fn finish_child(&mut self, cache: &mut PureAnswers, parent: &CallState) {
+        let Some(mut response) = self
             .child
             .as_mut()
             .and_then(|child| child.progress.take_ready())
@@ -195,6 +199,9 @@ impl DocumentCall {
         };
         let child = self.child.take().expect("the completed child");
         drop(child.reservation);
+        if parent.latch_failure().is_none() && !parent.stop_requested() {
+            cache.remember(child.question_key, &mut response);
+        }
         let _ = child.reply.send(Ok(response));
     }
 
@@ -266,6 +273,7 @@ pub(crate) async fn run(
     attempt: watch::Sender<Arc<()>>,
 ) -> Result<(), Failure> {
     let mut session: Option<Session> = None;
+    let mut pure_answers = PureAnswers::default();
     let mut replacing = false;
     let mut terminal_failure = None;
     let mut retirement: Option<Retirement> = None;
@@ -299,7 +307,7 @@ pub(crate) async fn run(
             if unproven {
                 terminal_failure = Some(waiting_failure.after_retirement(epoch));
             }
-            close(&mut session, &frames, false)
+            close(&mut session, &frames, false, &mut pure_answers)
                 .await
                 .map_err(|failure| failure.after_retirement(epoch))?;
             // Keep the initiating call's credit through the cohort snapshot and reaping.
@@ -330,7 +338,7 @@ pub(crate) async fn run(
                 let current = session.as_ref().expect("an active worker may become idle");
                 if current.idle_cutoff.reached(Instant::now()) && current.can_idle(&inbox, &frames)
                 {
-                    close(&mut session, &frames, true).await?;
+                    close(&mut session, &frames, true, &mut pure_answers).await?;
                     replacing = false;
                 }
                 continue;
@@ -405,8 +413,10 @@ pub(crate) async fn run(
                 attempt.send_replace(Arc::new(()));
             }
             match opened {
-                Ok(opened) => {
+                Ok(mut opened) => {
                     frames.publish(opened.ready.epoch);
+                    pure_answers.select_build(opened.ready.welcome.build);
+                    opened.pure_answers = std::mem::take(&mut pure_answers);
                     session = Some(opened);
                 }
                 Err(failure) => {
@@ -473,7 +483,7 @@ pub(crate) async fn run(
         }
     }
     fail_waiting(&mut inbox, &shutdown);
-    close(&mut session, &frames, true).await
+    close(&mut session, &frames, true, &mut pure_answers).await
 }
 
 fn stale_binding(
@@ -600,9 +610,11 @@ async fn close(
     session: &mut Option<Session>,
     frames: &FrameLeases,
     graceful: bool,
+    pure_answers: &mut PureAnswers,
 ) -> Result<(), Failure> {
     if let Some(session) = session.take() {
         frames.retire(session.ready.epoch);
+        *pure_answers = session.pure_answers;
         session
             .pipes
             .close(graceful)
@@ -655,6 +667,7 @@ impl Session {
                 activity: Arc::new(Notify::new()),
                 document_cancellation_poll: None,
                 idle_cutoff: IdleCutoff::default(),
+                pure_answers: PureAnswers::default(),
             }),
             Err(failure) => {
                 let graceful = matches!(&failure, Failure::Backend(cause) if matches!(cause.as_ref(), WorkerFailure::Shutdown));
@@ -696,19 +709,29 @@ impl Session {
         frames: &FrameLeases,
     ) -> Option<Retirement> {
         let epoch = self.ready.epoch;
-        let id = self.take_request_id();
         let OperationDemand {
             wire,
             pins,
             document,
         } = operation;
+        let (wire, question_key) = QuestionKey::prepare(*wire);
+        if let Some(cached) = question_key
+            .as_ref()
+            .and_then(|key| self.pure_answers.lookup(key))
+            && self.can_write()
+        {
+            let outcome = owner.state.latch_failure().map_or(Ok(cached), Err);
+            // A local hit does not prove an automatic replacement completed native work.
+            return owner.complete(outcome, None);
+        }
+        let id = self.take_request_id();
         let prepared = (|| {
             let id = id.ok_or(WorkerFailure::IdentityExhausted)?;
             let scope = ReplyScope { epoch, id };
             if self.calls.len() >= CALL_CAPACITY || self.calls.contains_key(&scope) {
                 return Err(WorkerFailure::Unexpected("bounded scoped engine calls"));
             }
-            let request = Arc::new(PreparedRequest::new(scope, *wire)?);
+            let request = Arc::new(PreparedRequest::new(scope, wire)?);
             let reservation = self
                 .pipes
                 .expect_reply(&request, Arc::clone(&owner.state))?;
@@ -735,6 +758,7 @@ impl Session {
                 reservation,
                 phase: WritePhase::Opening,
                 observed: None,
+                question_key,
                 _pins: pins,
                 document: document.map(DocumentCall::new),
             },
@@ -744,7 +768,11 @@ impl Session {
     }
 
     fn start_write(&mut self, role: WriteRole, outgoing: Outgoing) {
-        assert!(self.write.is_none() && !self.pipes.stdout_closed());
+        assert!(self.write.is_none());
+        if self.pipes.stdout_closed() {
+            // The latched reader event owns retirement and the admitted caller.
+            return;
+        }
         self.write = Some(PendingWrite {
             role,
             receipt: Box::pin(self.pipes.writer().send(outgoing)),
@@ -977,6 +1005,30 @@ impl Session {
             }
         };
         let parent_state = Arc::clone(&call.owner.state);
+        let (operation, question_key) = match operation {
+            Ok(operation) => {
+                let (wire, key) = QuestionKey::prepare(operation);
+                (Ok(wire), key)
+            }
+            Err(error) => (Err(error), None),
+        };
+        if let Some(cached) = question_key
+            .as_ref()
+            .and_then(|key| self.pure_answers.lookup(key))
+            && self.can_write()
+        {
+            if let Some(failure) = parent_state.latch_failure() {
+                let _ = child.reply.send(Err(failure.clone().into()));
+                return self.fail_call(scope, failure, frames);
+            }
+            let outcome = if parent_state.stop_requested() {
+                Err(stopped_plan_child())
+            } else {
+                Ok(cached)
+            };
+            let _ = child.reply.send(outcome);
+            return None;
+        }
         let turn = WireDocumentTurn {
             request: scope.id,
             ordinal,
@@ -1016,6 +1068,7 @@ impl Session {
             state: Arc::clone(&state),
             reply: child.reply,
             reservation,
+            question_key,
             progress: ChildProgress::default(),
         });
         self.start_write(
@@ -1061,6 +1114,7 @@ impl Session {
             &child.state,
             frames,
             &mut self.last_frame_token,
+            child.question_key.as_ref(),
         );
         let (response, retires) = match outcome {
             Ok(outcome) => outcome,
@@ -1084,7 +1138,7 @@ impl Session {
         };
         if retires && self.grace.is_none() {
             let error = match &response {
-                Response::Question(answer) => answer.engine_error(),
+                Response::Question(reply) => reply.answer.engine_error(),
                 Response::Schema(outcome) => engine_error(outcome),
                 _ => None,
             }
@@ -1108,7 +1162,7 @@ impl Session {
                 None
             };
         }
-        doc.finish_child();
+        doc.finish_child(&mut self.pure_answers, &call.owner.state);
         None
     }
 
@@ -1185,7 +1239,7 @@ impl Session {
             }
             return self.fail_call(parent, failure, frames);
         }
-        doc.finish_child();
+        doc.finish_child(&mut self.pure_answers, &call.owner.state);
         None
     }
 
@@ -1347,6 +1401,7 @@ impl Session {
             &call.owner.state,
             frames,
             &mut self.last_frame_token,
+            call.question_key.as_ref(),
         );
         if reusable == Some(ReusableCall::Plan) && result.is_ok() {
             call.owner.state.close_stop();
@@ -1601,7 +1656,7 @@ impl Session {
         retirement: Option<Failure>,
         frames: &FrameLeases,
     ) -> Option<Retirement> {
-        let outcome = if retirement.is_some() {
+        let mut outcome = if retirement.is_some() {
             frames.retire_failed(scope.epoch);
             outcome.map_err(|failure| failure.after_retirement(scope.epoch))
         } else {
@@ -1611,6 +1666,12 @@ impl Session {
             outcome
         };
         let mut call = self.calls.remove(&scope).expect("the call being completed");
+        if retirement.is_none()
+            && let Ok(response) = &mut outcome
+        {
+            self.pure_answers
+                .remember(call.question_key.take(), response);
+        }
         if let Some(document) = &mut call.document {
             match &outcome {
                 Err(failure) => document.fail_children(|| failure.clone().into()),
@@ -1815,6 +1876,7 @@ fn decode_call_reply(
     state: &CallState,
     frames: &Arc<FrameLeases>,
     last_frame_token: &mut u64,
+    question_key: Option<&QuestionKey>,
 ) -> Result<(Response, bool), Failure> {
     validate_request_reply(&incoming, request, state)?;
     let control = match incoming {
@@ -1823,6 +1885,7 @@ fn decode_call_reply(
             return Ok((Response::Block(Ok(block.into_model())), false));
         }
     };
+    let captured = question_key.and_then(|key| key.capture(&control));
     let ControlBody::Reply(reply) = control.into_body() else {
         return Err(WorkerFailure::Unexpected("worker reply").into());
     };
@@ -1832,7 +1895,8 @@ fn decode_call_reply(
                 .pop()
                 .ok_or(WorkerFailure::Unexpected("one engine answer"))?;
             let (answer, retire) = Answer::decode(answer).map_err(WorkerFailure::Model)?;
-            Ok((Response::Question(Box::new(answer)), retire))
+            let reply = QuestionReply::new(answer, captured);
+            Ok((Response::Question(Box::new(reply)), retire))
         }
         reply => frames
             .decode_reply(reply, request.scope().epoch, last_frame_token)

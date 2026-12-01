@@ -175,8 +175,14 @@ fn main() {
         Some(flag) if flag == "--pure-cache-rebuilt" => {
             pure_cache::rebuilt_worker_asks_the_same_question_again()
         }
+        Some(flag) if flag == "--pure-cache-same-build" => {
+            pure_cache::a_new_epoch_of_the_same_build_reuses_the_answer()
+        }
         Some(flag) if flag == "--pure-cache-parent-turn" => {
             pure_cache::nested_hit_still_requires_the_active_parent_turn()
+        }
+        Some(flag) if flag == "--pure-cache-cancelled-turn" => {
+            pure_cache::cancelled_parent_cannot_use_a_warm_answer()
         }
         Some(flag) if flag == "--healthy-eof" => healthy_requests(),
         Some(flag) if flag == "--healthy-idle" => healthy_idle_reaps_and_reopens(),
@@ -220,7 +226,9 @@ fn main() {
             healthy_requests();
             pure_cache::repeated_answers_do_not_cross_the_wire();
             pure_cache::rebuilt_worker_asks_the_same_question_again();
+            pure_cache::a_new_epoch_of_the_same_build_reuses_the_answer();
             pure_cache::nested_hit_still_requires_the_active_parent_turn();
+            pure_cache::cancelled_parent_cannot_use_a_warm_answer();
             inherited_environment_controls();
             terminal_incompatibilities();
             transient_bad_welcome();

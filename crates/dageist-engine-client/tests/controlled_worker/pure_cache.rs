@@ -36,7 +36,9 @@ pub(super) const REPLACEMENT_BUILD: BuildIdentity = BuildIdentity::from_bytes([0
 pub(super) enum Case {
     Repeated,
     Rebuilt,
+    SameBuild,
     ParentTurn,
+    CancelledTurn,
 }
 
 impl Case {
@@ -44,14 +46,22 @@ impl Case {
         match self {
             Self::Repeated => "pure-cache-repeat",
             Self::Rebuilt => "pure-cache-rebuilt",
+            Self::SameBuild => "pure-cache-same-build",
             Self::ParentTurn => "frame-document-pure-cache-parent",
+            Self::CancelledTurn => "frame-document-pure-cache-cancelled",
         }
     }
 
     pub(super) fn from_scenario(scenario: &str) -> Option<Self> {
-        [Self::Repeated, Self::Rebuilt, Self::ParentTurn]
-            .into_iter()
-            .find(|case| case.scenario() == scenario)
+        [
+            Self::Repeated,
+            Self::Rebuilt,
+            Self::SameBuild,
+            Self::ParentTurn,
+            Self::CancelledTurn,
+        ]
+        .into_iter()
+        .find(|case| case.scenario() == scenario)
     }
 }
 
@@ -80,8 +90,26 @@ pub(super) fn repeated_answers_do_not_cross_the_wire() {
 }
 
 pub(super) fn rebuilt_worker_asks_the_same_question_again() {
+    check_replacement_build(
+        Case::Rebuilt,
+        REPLACEMENT_BUILD,
+        REBUILT_ANSWER,
+        &[REPEATED, DISTINCT],
+    );
+}
+
+pub(super) fn a_new_epoch_of_the_same_build_reuses_the_answer() {
+    check_replacement_build(Case::SameBuild, BUILD, REPEATED, &[DISTINCT]);
+}
+
+fn check_replacement_build(
+    case: Case,
+    build: BuildIdentity,
+    answer: &str,
+    replacement_questions: &[&str],
+) {
     let fixture = Fixture::new();
-    let client = fixture.client(Case::Rebuilt.scenario(), TimeZonePolicy::Validate);
+    let client = fixture.client(case.scenario(), TimeZonePolicy::Validate);
     let first = ready(&client);
     assert_eq!(first.welcome.build, BUILD);
     assert_eq!(read_date(&client, REPEATED), REPEATED);
@@ -96,19 +124,20 @@ pub(super) fn rebuilt_worker_asks_the_same_question_again() {
         replacement.welcome.compatibility,
         first.welcome.compatibility
     );
-    assert_eq!(replacement.welcome.build, REPLACEMENT_BUILD);
-    assert_eq!(read_date(&client, REPEATED), REBUILT_ANSWER);
+    assert_eq!(replacement.welcome.build, build);
+    assert_eq!(read_date(&client, REPEATED), answer);
     assert_eq!(read_date(&client, DISTINCT), DISTINCT);
     client.shutdown().unwrap();
     wait_for_worker_exit(&fixture, replacement.epoch);
     assert_eq!(fixture.launches().len(), 2);
     assert_wire_questions(&fixture, first.epoch, &[REPEATED, RETIRE]);
-    assert_wire_questions(&fixture, replacement.epoch, &[REPEATED, DISTINCT]);
+    assert_wire_questions(&fixture, replacement.epoch, replacement_questions);
 }
 
 #[derive(Default)]
 struct CacheGate {
     visited: bool,
+    cancel: bool,
 }
 
 impl<'doc> DocumentGate<'doc> for CacheGate {
@@ -121,6 +150,16 @@ impl<'doc> DocumentGate<'doc> for CacheGate {
             turn.questions.engine.read_date(&unrelated, REPEATED),
             Err(QueryError::Engine(error)) if error.is_invalid_request()
         ));
+        if self.cancel {
+            turn.questions.request.cancel();
+            let failure = question_failure(
+                turn.questions
+                    .engine
+                    .read_date(turn.questions.request, REPEATED),
+            );
+            assert!(failure.is_cancelled());
+            return Err(failure);
+        }
         assert_eq!(
             turn.questions
                 .engine
@@ -133,32 +172,48 @@ impl<'doc> DocumentGate<'doc> for CacheGate {
 }
 
 pub(super) fn nested_hit_still_requires_the_active_parent_turn() {
+    check_turn(Case::ParentTurn);
+}
+
+pub(super) fn cancelled_parent_cannot_use_a_warm_answer() {
+    check_turn(Case::CancelledTurn);
+}
+
+fn check_turn(case: Case) {
     let fixture = Fixture::new();
-    let client = fixture.client(Case::ParentTurn.scenario(), TimeZonePolicy::Validate);
+    let client = fixture.client(case.scenario(), TimeZonePolicy::Validate);
     let epoch = ready(&client).epoch;
     assert_eq!(read_date(&client, REPEATED), REPEATED);
     let source = scan_fixture(&client);
     let request = context(CALL_BUDGET);
-    let mut gate = CacheGate::default();
-    let report = client
-        .execute_document(
-            &request,
-            &Inputs::new(),
-            DocumentMode::Plan {
-                source: &source,
-                stop: &|| false,
-            },
-            &[StepId::new("head").unwrap()],
-            &mut gate,
-        )
-        .unwrap()
-        .unwrap();
-    assert!(gate.visited);
-    assert!(
-        matches!(report, DocumentExecution::Report { steps, output: None, .. } if steps.is_empty())
+    let mut gate = CacheGate {
+        visited: false,
+        cancel: case == Case::CancelledTurn,
+    };
+    let result = client.execute_document(
+        &request,
+        &Inputs::new(),
+        DocumentMode::Plan {
+            source: &source,
+            stop: &|| false,
+        },
+        &[StepId::new("head").unwrap()],
+        &mut gate,
     );
-    wait_for_path(&epoch_marker(&fixture.0, "pure-cache-settled", epoch));
-    assert_eq!(ready(&client).epoch, epoch);
+    assert!(gate.visited);
+    if case == Case::CancelledTurn {
+        let failure = question_failure(result);
+        assert!(failure.is_cancelled());
+        wait_for_worker_exit(&fixture, epoch);
+        assert!(!epoch_marker(&fixture.0, "unexpected-warm-turn-wire", epoch).exists());
+    } else {
+        let report = result.unwrap().unwrap();
+        assert!(
+            matches!(report, DocumentExecution::Report { steps, output: None, .. } if steps.is_empty())
+        );
+        wait_for_path(&epoch_marker(&fixture.0, "pure-cache-settled", epoch));
+        assert_eq!(ready(&client).epoch, epoch);
+    }
     client.shutdown().unwrap();
     wait_for_worker_exit(&fixture, epoch);
     assert_eq!(fixture.launches().len(), 1);
@@ -227,8 +282,8 @@ pub(super) fn serve(
     case: Case,
     first: bool,
 ) {
-    if case == Case::ParentTurn {
-        serve_parent_turn(input, output, root, epoch);
+    if matches!(case, Case::ParentTurn | Case::CancelledTurn) {
+        serve_parent_turn(input, output, root, epoch, case == Case::CancelledTurn);
         return;
     }
     while let Some(open) = read_control(input) {
@@ -237,14 +292,20 @@ pub(super) fn serve(
         let text = date_text(question.operation);
         record(root, epoch, &text);
         if text == RETIRE {
-            assert!(case == Case::Rebuilt && first);
+            assert!(matches!(case, Case::Rebuilt | Case::SameBuild) && first);
             return;
         }
         answer_date(output, epoch, id, &text, case == Case::Rebuilt && !first);
     }
 }
 
-fn serve_parent_turn(input: &mut impl Read, output: &mut impl Write, root: &Path, epoch: Epoch) {
+fn serve_parent_turn(
+    input: &mut impl Read,
+    output: &mut impl Write,
+    root: &Path,
+    epoch: Epoch,
+    cancelled: bool,
+) {
     let (id, question) = request(read_control(input).unwrap(), epoch);
     assert!(question.parent_document.is_none());
     assert_eq!(date_text(question.operation), REPEATED);
@@ -269,7 +330,7 @@ fn serve_parent_turn(input: &mut impl Read, output: &mut impl Write, root: &Path
     };
     let step = WireStepId::from_model(&StepId::new("head").unwrap());
     assert_eq!(document.mode, WireDocumentMode::Plan { source });
-    assert_eq!(document.steps, [step.clone()]);
+    assert_eq!(document.steps.as_slice(), std::slice::from_ref(&step));
     assert!(document.inputs.0.is_empty());
     let schema = WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap();
     send_control(
@@ -283,6 +344,13 @@ fn serve_parent_turn(input: &mut impl Read, output: &mut impl Write, root: &Path
             schema: schema.clone(),
         }),
     );
+
+    if cancelled {
+        if read_control(input).is_some() {
+            fs::write(epoch_marker(root, "unexpected-warm-turn-wire", epoch), []).unwrap();
+        }
+        return;
+    }
 
     let mut next = read_control(input).unwrap();
     // Accept the uncached baseline child so RED is the final wire-count assertion.
