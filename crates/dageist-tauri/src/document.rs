@@ -1057,13 +1057,15 @@ fn commit_edit(
             "the workspace changed while reporting the document edit",
         ));
     }
-    session
+    let mut candidate = session.clone();
+    candidate
         .edit_document(node, revision, |_| {
             Ok::<_, std::convert::Infallible>(edited)
         })
         .map_err(document_error)?
         .unwrap_or_else(|never| match never {});
-    workspace.save(&session, &dageist::steps_message(session.graph(), node))?;
+    workspace.save(&candidate, &dageist::steps_message(candidate.graph(), node))?;
+    *session = candidate;
     if let Some(seed) = seed {
         seed.publish(workspace, &session);
     }

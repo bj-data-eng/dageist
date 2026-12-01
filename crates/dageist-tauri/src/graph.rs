@@ -177,18 +177,12 @@ impl Workspace {
     }
 
     /// Saves the session, as it is after an edit, to the workspace on disk with `message`. It
-    /// takes the session's guard, so that a save is made only under the lock the edit was made
-    /// under, and saves keep the edits' order.
+    /// caller holds the live session lock across the save, keeping edits in order.
     ///
     /// # Errors
     ///
-    /// When the workspace cannot be written, or has been closed. The edit is held either way, and
-    /// a later save of an open workspace holds it too.
-    pub(crate) fn save(
-        &self,
-        session: &MutexGuard<'_, Session>,
-        message: &str,
-    ) -> Result<(), ErrorView> {
+    /// When the workspace cannot be written or has been closed.
+    pub(crate) fn save(&self, session: &Session, message: &str) -> Result<(), ErrorView> {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         match &mut *kept {
             #[cfg(test)]
@@ -1037,8 +1031,8 @@ fn edit_graph_view_with(
             continue;
         }
         let message = dageist::graph_message(&edit, prior.graph(), candidate.graph());
+        workspace.save(&candidate, &message)?;
         *session = candidate;
-        workspace.save(&session, &message)?;
         workspace
             .preparations
             .schedule_graph(workspace.preparation_session(), &prior, &session);
