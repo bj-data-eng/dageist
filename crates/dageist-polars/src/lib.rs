@@ -1,10 +1,11 @@
 //! Native Polars operations for the Dageist engine contract.
 
+#![deny(clippy::dbg_macro, clippy::print_stderr, clippy::print_stdout)]
+
 mod allocator;
 mod block;
 pub mod catalog;
 mod engine;
-#[deny(clippy::dbg_macro, clippy::print_stderr, clippy::print_stdout)]
 mod engine_worker;
 mod execution;
 mod frame;
