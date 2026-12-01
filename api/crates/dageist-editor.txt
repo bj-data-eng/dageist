@@ -548,6 +548,7 @@ impl dageist_editor::document::Report
 pub fn dageist_editor::document::Report::output(&self) -> core::option::Option<dageist_engine_contract::handles::Frame>
 pub const fn dageist_editor::document::Report::source(&self) -> &dageist_engine_contract::types::Schema
 pub fn dageist_editor::document::Report::steps(&self) -> &[dageist_editor::document::StepReport]
+pub fn dageist_editor::document::Report::with_output(&self, output: core::option::Option<dageist_engine_contract::handles::Frame>) -> Self
 impl core::fmt::Debug for dageist_editor::document::Report
 pub fn dageist_editor::document::Report::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_editor::document::Standing
