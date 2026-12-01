@@ -177,6 +177,9 @@ pub fn database_names() -> Choices<String> {
 ///   lines split the reason from its hint;
 /// - a text of a script the database does not use is refused whole;
 /// - an area and a city the database lacks is the typical refusal, with a hint;
+/// - a city one letter short, and an accent composed or combining inside a name, are refused
+///   whole whatever the database holds near them, and the three keep the texts the first version
+///   of the grid listed;
 /// - `Z`, `UTC+1` and `GMT-5` are the ways other standards write UTC and an offset, which the
 ///   database does not spell;
 /// - every `Etc/GMT` offset from -15 to +15 that the database lacks is the edge of what its
@@ -195,6 +198,12 @@ pub fn probes() -> Choices<String> {
         ("the ISO 8601 designator of UTC", "Z"),
         ("UTC with an offset", "UTC+1"),
         ("GMT with an offset", "GMT-5"),
+        ("a city one letter short of Berlin", "Europe/Belin"),
+        (
+            "a composed accented capital in an area",
+            "\u{c9}urope/Berlin",
+        ),
+        ("a combining accent inside a city", "Europe/Be\u{301}rlin"),
     ] {
         axis = axis.with(label, text.to_owned());
     }
@@ -243,10 +252,10 @@ pub fn signs() -> Choices<&'static str> {
 
 /// The hours a fixed offset is written with, by rule: each two-digit hour from 0 to 15, which is
 /// every hour the pattern accepts and the first it refuses, with 19, 20, 24 and 99, which end a
-/// decade, start the next, make a day and are the largest two digits; the one-digit hours; the three-digit form of the first hour, the last
-/// accepted and the first refused; the last accepted written in the digits of Arabic-Indic and of
-/// the full-width forms. Hours of more than three digits are left out, as are the digits of other
-/// scripts.
+/// decade, start the next, make a day and are the largest two digits; the one-digit hours; the
+/// three-digit form of the first hour, the last accepted and the first refused; the last accepted
+/// written in the digits of Arabic-Indic and of the full-width forms. Hours of more than three
+/// digits are left out, as are the digits of other scripts.
 #[must_use]
 pub fn hours() -> Choices<String> {
     let mut axis = Choices::new("hour");

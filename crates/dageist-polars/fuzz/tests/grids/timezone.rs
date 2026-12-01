@@ -118,6 +118,10 @@ fn judge(text: &str, policy: TimeZonePolicy) -> Judged<Verdict> {
     Judged::new(verdict)
 }
 
+/// A cell is a choice of each axis, and two cells can write one text: a spelling that changes
+/// nothing, such as lowercase on a lowercase text, or one that two names reach. The tally counts
+/// cells, so the texts the grids judge are fewer: 7998 of the names' 8596, 12510 of the offsets'
+/// 12600 and 218 of the decorated offsets' 336.
 fn names_grid(grid: &'static str, policy: TimeZonePolicy) {
     let texts = timezones::texts();
     let spellings = timezones::spellings();
@@ -167,7 +171,7 @@ fn offset_grid(grid: &'static str, policy: TimeZonePolicy) {
 /// A fixed offset with stray characters about it, which the edges of each part stand for: the
 /// spellings read the whole text, not its digits.
 fn decorated_offset_grid(grid: &'static str, policy: TimeZonePolicy) {
-    const HOURS: [&str; 3] = ["00", "14", "15"];
+    const HOURS: [&str; 4] = ["00", "01", "14", "15"];
     let signs = timezones::signs().keep_unless(|_, sign| {
         (!matches!(*sign, "" | "+" | "-")).then(|| {
             "the spellings read the whole text, so the signs that differ in kind stand for the rest"
