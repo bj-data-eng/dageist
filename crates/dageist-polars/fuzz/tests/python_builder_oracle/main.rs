@@ -31,7 +31,13 @@ struct Fixture {
     id: &'static str,
     case: Case,
     calls: BTreeSet<&'static str>,
-    refused_on_rows: bool,
+    expected: Expected,
+}
+
+enum Expected {
+    NonemptyRows,
+    ConstructRefusal,
+    RowsRefusal,
 }
 
 fn make_fixtures(source: &DataFrame) -> Vec<Fixture> {
@@ -45,12 +51,12 @@ fn make_fixtures(source: &DataFrame) -> Vec<Fixture> {
     let column = functions.get("polars.col").unwrap().id().as_str();
     let count = parameters.get("Expr.shift(n)").unwrap();
     let shift = count.method();
-    let fixture = |id, entry, arguments, calls, refused_on_rows| Fixture {
+    let fixture = |id, entry, arguments, calls, expected| Fixture {
         id,
         case: Case::of_step(entry, arguments, source.clone(), Connections::new())
             .expect("the bounded catalogue case is representable"),
         calls,
-        refused_on_rows,
+        expected,
     };
 
     let mut cases = Vec::new();
@@ -60,9 +66,16 @@ fn make_fixtures(source: &DataFrame) -> Vec<Fixture> {
             slice,
             json!({ "offset": doc::integer(offset) }),
             BTreeSet::from([slice]),
-            false,
+            Expected::NonemptyRows,
         ));
     }
+    cases.push(fixture(
+        "slice-negative-length",
+        slice,
+        json!({ "offset": doc::integer(0), "length": doc::integer(-1) }),
+        BTreeSet::from([slice]),
+        Expected::ConstructRefusal,
+    ));
     for (id, amount) in [("shift-forward", 1), ("shift-backward", -1)] {
         let expression = doc::column_then(
             "n",
@@ -76,12 +89,12 @@ fn make_fixtures(source: &DataFrame) -> Vec<Fixture> {
             select,
             json!({ "exprs": doc::many(vec![expression]) }),
             BTreeSet::from([column, select, shift]),
-            false,
+            Expected::NonemptyRows,
         ));
     }
-    for (id, name, dtype, refused) in [
-        ("float-cast", "m", "Float64", false),
-        ("strict-string-cast", "k", "Int64", true),
+    for (id, name, dtype, expected) in [
+        ("float-cast", "m", "Float64", Expected::NonemptyRows),
+        ("strict-string-cast", "k", "Int64", Expected::RowsRefusal),
     ] {
         let expression = doc::column_then(
             name,
@@ -95,7 +108,7 @@ fn make_fixtures(source: &DataFrame) -> Vec<Fixture> {
             select,
             json!({ "exprs": doc::many(vec![expression]) }),
             BTreeSet::from([cast, column, select]),
-            refused,
+            expected,
         ));
     }
     cases
@@ -374,13 +387,22 @@ fn generated_documents_agree_with_released_python() {
     for (fixture, answer) in fixtures.iter().zip(result) {
         assert_eq!(answer["id"], fixture.id);
         let observed = native(fixture);
-        let kind_matches = if fixture.refused_on_rows {
-            observed["kind"] == "refused" && observed["phase"] == "rows"
-        } else {
-            observed["kind"] == "rows"
-                && observed["rows"]
-                    .as_array()
-                    .is_some_and(|rows| !rows.is_empty())
+        let (kind_matches, expected_observation) = match fixture.expected {
+            Expected::NonemptyRows => (
+                observed["kind"] == "rows"
+                    && observed["rows"]
+                        .as_array()
+                        .is_some_and(|rows| !rows.is_empty()),
+                "nonempty rows",
+            ),
+            Expected::ConstructRefusal => (
+                observed["kind"] == "refused" && observed["phase"] == "construct",
+                "construction refusal",
+            ),
+            Expected::RowsRefusal => (
+                observed["kind"] == "refused" && observed["phase"] == "rows",
+                "rows refusal",
+            ),
         };
         if answer["calls"] != json!(fixture.calls)
             || comparable(&observed) != comparable(&answer["result"])
@@ -389,14 +411,14 @@ fn generated_documents_agree_with_released_python() {
             disagreements.push(json!({
                 "case": fixture.id,
                 "expected_calls": fixture.calls,
-                "expected_observation": if fixture.refused_on_rows { "rows refusal" } else { "nonempty rows" },
+                "expected_observation": expected_observation,
                 "rust": observed,
                 "python": answer,
             }));
             for &id in &fixture.calls {
                 differed.entry(id).or_default().push(fixture.id);
             }
-        } else if !fixture.refused_on_rows {
+        } else if matches!(fixture.expected, Expected::NonemptyRows) {
             for &id in &fixture.calls {
                 checked.entry(id).or_default().push(fixture.id);
             }

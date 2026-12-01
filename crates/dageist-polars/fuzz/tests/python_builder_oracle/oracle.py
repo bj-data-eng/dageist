@@ -11,7 +11,7 @@ from pathlib import Path
 import polars as pl
 
 LIMIT = 64 * 1024
-MAX_CASES = 32
+MAX_CASES = 33
 MAX_ROWS = 4
 DTYPES = {
     "String": pl.String,
@@ -173,27 +173,36 @@ def observed_rows(schema, table):
     return dict(result, kind="rows", rows=rows)
 
 
-def query(source, case):
-    compiled, calls = compile_fixture(case["document"])
-    phase = "construct"
-    schema = None
+def refusal(phase, schema, error):
+    return {
+        "kind": "refused",
+        "phase": phase,
+        "schema": schema,
+        "diagnostic": f"{type(error).__name__}: {str(error).splitlines()[0]}",
+    }
+
+
+def observe(source, compiled):
     try:
         plan = eval(compiled, {"__builtins__": {}, "lf": source, "pl": pl})
-        if not isinstance(plan, pl.LazyFrame):
-            raise ValueError("document did not produce a LazyFrame")
-        phase = "schema"
+    except (pl.exceptions.PolarsError, ValueError) as error:
+        return refusal("construct", None, error)
+    if not isinstance(plan, pl.LazyFrame):
+        raise ValueError("document did not produce a LazyFrame")
+    phase = "schema"
+    schema = None
+    try:
         schema = fields(plan.collect_schema())
         phase = "rows"
         table = plan.limit(MAX_ROWS).collect()
-        result = observed_rows(schema, table)
+        return observed_rows(schema, table)
     except pl.exceptions.PolarsError as error:
-        result = {
-            "kind": "refused",
-            "phase": phase,
-            "schema": schema,
-            "diagnostic": f"{type(error).__name__}: {str(error).splitlines()[0]}",
-        }
-    return {"id": case["id"], "calls": calls, "result": result}
+        return refusal(phase, schema, error)
+
+
+def query(source, case):
+    compiled, calls = compile_fixture(case["document"])
+    return {"id": case["id"], "calls": calls, "result": observe(source, compiled)}
 
 
 def main():

@@ -10,7 +10,7 @@ use dageist_polars_fuzz::{
 use polars::prelude::DataFrame;
 use serde_json::{Value, json};
 
-use super::Fixture;
+use super::{Expected, Fixture};
 
 pub(super) const EXTRA_COLUMNS: &[&str] = &["Int64", "Float64"];
 
@@ -41,7 +41,7 @@ fn make_fixture(
         case: Case::of_step(entry, arguments, source.clone(), Connections::new())
             .unwrap_or_else(|error| panic!("invalid Python fixture for {id}: {error}")),
         calls: calls.into_iter().chain([entry]).collect(),
-        refused_on_rows: false,
+        expected: Expected::NonemptyRows,
     }
 }
 
@@ -92,7 +92,7 @@ fn ordered_grouping(source: &DataFrame) -> Fixture {
         ]
         .into_iter()
         .collect(),
-        refused_on_rows: false,
+        expected: Expected::NonemptyRows,
     }
 }
 

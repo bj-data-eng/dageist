@@ -4,7 +4,7 @@ use dageist_editor::document::Document;
 use dageist_polars_fuzz::judge::{Case, Connections};
 use polars::prelude::DataFrame;
 
-use super::Fixture;
+use super::{Expected, Fixture};
 
 // This is the saved Orders sample document, rather than a generated host DocumentView.
 const ORDERS_CATEGORY: &str = include_str!(
@@ -33,6 +33,6 @@ pub(super) fn category(world: &DataFrame) -> Fixture {
             connections: Connections::new(),
         },
         calls: ["LazyFrame.select", "polars.col"].into(),
-        refused_on_rows: false,
+        expected: Expected::NonemptyRows,
     }
 }
