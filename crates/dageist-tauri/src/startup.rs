@@ -155,6 +155,44 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "embedded-polars")]
+    #[test]
+    fn the_release_host_launches_itself_as_the_stock_worker() {
+        let launch = stock_launch(&std::env::temp_dir()).expect("the release stock launch");
+        assert_eq!(launch.executable, std::env::current_exe().unwrap());
+        assert_eq!(launch.arguments, ["engine", "polars"].map(OsString::from));
+    }
+
+    #[cfg(not(feature = "embedded-polars"))]
+    #[test]
+    fn the_development_host_launches_the_external_stock_worker() {
+        let launch = stock_launch(&std::env::temp_dir());
+        let expected = match std::env::var_os("DAGEIST_POLARS_ENGINE").map(PathBuf::from) {
+            Some(path) if path.is_absolute() => path,
+            Some(_) => {
+                assert!(
+                    launch
+                        .expect_err("a relative override is invalid")
+                        .is_invalid_request()
+                );
+                return;
+            }
+            None => std::env::current_exe()
+                .unwrap()
+                .ancestors()
+                .nth(2)
+                .unwrap()
+                .join("measure")
+                .join(format!(
+                    "dageist-polars-engine{}",
+                    std::env::consts::EXE_SUFFIX
+                )),
+        };
+        let launch = launch.expect("the development stock launch");
+        assert_eq!(launch.executable, expected);
+        assert!(launch.arguments.is_empty());
+    }
+
     #[test]
     fn the_stock_launch_adopts_the_process_time_zone_policy() {
         let expected = if std::env::var("POLARS_IGNORE_TIMEZONE_PARSE_ERROR").as_deref() == Ok("1")
