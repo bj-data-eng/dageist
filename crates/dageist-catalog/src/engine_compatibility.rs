@@ -6,6 +6,11 @@ use dageist_engine_contract::wire::{
 
 use crate::allowed::table::{CONTEXTS, COUNTS, DTYPES, OPTIONS};
 
+/// The catalogue's source files, named by their path under `src`; the raw text of each is hashed,
+/// so an edit that changes only a comment or the formatting changes the digest too.
+///
+/// A file of this crate's `src` tree is either listed here or in [`RULES`] or excluded by name,
+/// with its reason, in the tests of this module, which fail on a file that is neither.
 const CATALOGUE: &[(&str, &[u8])] = &[
     ("lib.rs", include_bytes!("lib.rs")),
     ("entries.rs", include_bytes!("entries.rs")),
@@ -20,6 +25,8 @@ const CATALOGUE: &[(&str, &[u8])] = &[
     ("allowed/mod.rs", include_bytes!("allowed/mod.rs")),
 ];
 
+/// The source files of the shared rules, named by their path under `src`; the raw text of each is
+/// hashed, as for [`CATALOGUE`].
 const RULES: &[(&str, &[u8])] = &[
     ("call.rs", include_bytes!("call.rs")),
     ("allowed/adapt.rs", include_bytes!("allowed/adapt.rs")),
@@ -32,6 +39,7 @@ const RULES: &[(&str, &[u8])] = &[
     ("allowed/rules.rs", include_bytes!("allowed/rules.rs")),
 ];
 
+/// The four measured tables, whose raw text is hashed.
 const TABLES: &[(&str, &[u8])] = &[
     ("contexts.txt", CONTEXTS.as_bytes()),
     ("counts.txt", COUNTS.as_bytes()),
@@ -78,6 +86,14 @@ mod tests {
         (
             "engine_compatibility.rs",
             "It composes the lists; its entries are the digest's input, and its tests sit beside them.",
+        ),
+        (
+            "left_out.rs",
+            "It words why a Polars item has no entry; the text reader quotes it, the worker is never asked of such an item and no entry, rule or table is decided here.",
+        ),
+        (
+            "omitted.rs",
+            "It records why the catalogue omits a deprecated form; the refusal of that form is the rule it names, in allowed/rules.rs, which is listed.",
         ),
         (
             "allowed/tests.rs",
