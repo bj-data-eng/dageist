@@ -34,7 +34,7 @@ use dageist_engine_contract::wire::{
     WireStepId, WireStepRefusal, WireStepRows, WireWalkTurn,
 };
 use dageist_engine_contract::{
-    ColumnDescription, ColumnInfo, ConnectedColumn, Dtype, EngineError, Field, FileFormat,
+    ColumnDescription, ColumnInfo, ConnectedColumn, Dtype, Engine, EngineError, Field, FileFormat,
     FirstValues, Frame, HandleError, HandleOwner, InputDescription, InputError, InputKind, Inputs,
     ListOrigin, Origin, ParquetTable, RequestContext, Scalar, ScalarValue, Schema, Table,
     TableMetadata, TableRef, TimeZonePolicy,
@@ -186,6 +186,9 @@ fn main() {
         }
         Some(flag) if flag == "--healthy-eof" => healthy_requests(),
         Some(flag) if flag == "--healthy-idle" => healthy_idle_reaps_and_reopens(),
+        Some(flag) if flag == "--parked-frame-idle" => {
+            parked_frame_allows_real_idle_and_rejects_a_new_generation()
+        }
         Some(flag) if flag == "--retired-epoch" => retired_epoch_preserves_the_truncated_reply(),
         Some(flag) if flag == "--explicit-retry" => {
             replacement_failure_is_terminal();
@@ -438,6 +441,65 @@ fn healthy_idle_reaps_and_reopens() {
 
     client.shutdown().unwrap();
     assert!(epoch_marker(&fixture.0, "stdin-eof", next.epoch).is_file());
+    assert_exited(&fixture, &launches[1]);
+}
+
+fn parked_frame_allows_real_idle_and_rejects_a_new_generation() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-cache-idle", TimeZonePolicy::Validate);
+    let cache = client.frame_cache().unwrap();
+    assert!(cache.current_generation().is_none());
+    assert!(!fixture.0.join("launches").exists());
+
+    let first = ready(&client);
+    let frame = scan_fixture(&client);
+    let generation = cache.current_generation().unwrap();
+    let parked = cache.park_frame(&generation, &frame).unwrap();
+    let held_since = Instant::now();
+    drop(frame);
+
+    let idle_budget = Duration::from_secs(60);
+    wait_for_path_until(
+        &epoch_marker(&fixture.0, "stdin-eof", first.epoch),
+        held_since + idle_budget + MARKER_BUDGET,
+    );
+    assert!(held_since.elapsed() >= idle_budget);
+    wait_for_worker_exit(&fixture, first.epoch);
+    assert_eq!(
+        fs::read_to_string(epoch_marker(&fixture.0, "stdin-eof", first.epoch)).unwrap(),
+        "1",
+        "the real worker saw stdin EOF with the passive token still live"
+    );
+    assert!(cache.current_generation().is_none());
+    assert!(cache.restore_frame(&generation, &parked).is_none());
+    let mut publish = || panic!("cleanly retired generation cannot publish");
+    assert!(
+        !cache
+            .with_current_generation(&generation, &mut publish)
+            .unwrap()
+    );
+    assert_eq!(fixture.launches().len(), 1);
+
+    let current = scan_fixture(&client);
+    let next = ready(&client);
+    let replacement = cache.current_generation().unwrap();
+    assert!(next.epoch.get() > first.epoch.get());
+    assert_ne!(replacement, generation);
+    assert!(cache.restore_frame(&replacement, &parked).is_none());
+    assert!(cache.restore_frame(&generation, &parked).is_none());
+    drop(parked);
+    assert!(client.schema(&context(CALL_BUDGET), &current).is_ok());
+    assert!(!fixture.0.join("frame-releases").exists());
+    drop(current);
+    wait_for_path(&epoch_marker(&fixture.0, "release-observed", next.epoch));
+    assert_eq!(
+        fs::read_to_string(fixture.0.join("frame-releases")).unwrap(),
+        "1\n"
+    );
+    client.shutdown().unwrap();
+    let launches = fixture.launches();
+    assert_eq!(launches.len(), 2);
+    assert_exited(&fixture, &launches[0]);
     assert_exited(&fixture, &launches[1]);
 }
 
@@ -1115,7 +1177,26 @@ fn frame_operations_and_last_clone_release() {
     assert!(!fixture.0.join("frame-releases").exists());
     assert_eq!(fixture.launches().len(), 1);
 
+    let cache = client.frame_cache().unwrap();
+    let generation = cache.current_generation().unwrap();
+    let parked = cache.park_frame(&generation, &retained).unwrap();
     drop(retained);
+    let restored = cache.restore_frame(&generation, &parked).unwrap();
+    drop(parked);
+    assert_eq!(
+        client.schema(&context(CALL_BUDGET), &restored).unwrap(),
+        schema
+    );
+    assert!(!fixture.0.join("frame-releases").exists());
+
+    let mut published = 0;
+    assert!(
+        cache
+            .with_current_generation(&generation, &mut || published += 1)
+            .unwrap()
+    );
+    assert_eq!(published, 1);
+    drop(restored);
     wait_for_path(&epoch_marker(&fixture.0, "release-observed", initial.epoch));
     client.shutdown().unwrap();
     assert_eq!(
@@ -1223,6 +1304,9 @@ fn stale_frame_use_and_drop_never_restart_worker() {
     let client = fixture.client("frame-stale", TimeZonePolicy::Validate);
     let initial = ready(&client);
     let frame = scan_fixture(&client);
+    let cache = client.frame_cache().unwrap();
+    let generation = cache.current_generation().unwrap();
+    let parked = cache.park_frame(&generation, &frame).unwrap();
     let bad_reply = question_failure(client.schema(&context(CALL_BUDGET), &frame));
     let failed = worker_failure(&bad_reply);
     assert!(matches!(failed.underlying(), WorkerFailure::Unexpected(_)));
@@ -1233,7 +1317,13 @@ fn stale_frame_use_and_drop_never_restart_worker() {
     let stale_columns = question_failure(client.columns(&context(CALL_BUDGET), &frame));
     assert_stale_handle(&stale_schema, initial.epoch, "frame");
     assert_stale_handle(&stale_columns, initial.epoch, "frame");
-    drop(frame);
+    assert!(cache.current_generation().is_none());
+    assert!(cache.restore_frame(&generation, &parked).is_none());
+    let error = cache
+        .with_current_generation(&generation, &mut || panic!("retired generation published"))
+        .unwrap_err();
+    assert_stale_handle(&error, initial.epoch, "frame cache");
+    drop((frame, parked));
     assert_eq!(fixture.launches().len(), 1);
     client.shutdown().unwrap();
     let launches = fixture.launches();
@@ -4967,6 +5057,13 @@ fn serve_frame_fixture(
             }
             _ => panic!("unexpected frame fixture control"),
         }
+    }
+    if scenario == "frame-cache-idle" {
+        fs::write(
+            epoch_marker(root, "stdin-eof", epoch),
+            live.len().to_string(),
+        )
+        .unwrap();
     }
 }
 

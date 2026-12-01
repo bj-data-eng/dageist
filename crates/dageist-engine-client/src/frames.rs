@@ -11,8 +11,8 @@ use dageist_engine_contract::wire::{
 };
 use dageist_engine_contract::{
     ColumnDescription, ConnectedColumn, DocumentExecution, EngineError, FileFormat, Frame,
-    HandleError, HandleOwner, OperationResult, ParquetTable, Preview, RequestContext, Schema,
-    Table, TableRef, WorkingRows,
+    FrameCache, FrameCacheGeneration, HandleError, HandleOwner, OperationResult, ParkedFrame,
+    ParquetTable, Preview, RequestContext, Schema, Table, TableRef, WorkingRows,
 };
 use tokio::sync::Notify;
 
@@ -40,6 +40,12 @@ struct EpochLeases {
     pending: VecDeque<WireHandle>,
     active: u64,
     activity: IdleActivity,
+    retired_by_failure: Arc<AtomicBool>,
+    cache_generation: FrameCacheGeneration,
+}
+
+struct CachedGeneration {
+    epoch: Epoch,
     retired_by_failure: Arc<AtomicBool>,
 }
 
@@ -81,12 +87,21 @@ impl FrameLeases {
         if current.as_ref().is_some_and(|active| active.epoch == epoch) {
             return;
         }
+        let retired_by_failure = Arc::new(AtomicBool::new(false));
+        let cache_generation = FrameCacheGeneration::with_payload(
+            &self.owner,
+            CachedGeneration {
+                epoch,
+                retired_by_failure: Arc::clone(&retired_by_failure),
+            },
+        );
         let previous = current.replace(EpochLeases {
             epoch,
             pending: VecDeque::new(),
             active: 0,
             activity: IdleActivity(0),
-            retired_by_failure: Arc::new(AtomicBool::new(false)),
+            retired_by_failure,
+            cache_generation,
         });
         drop(current);
         drop(previous);
@@ -176,11 +191,11 @@ impl FrameLeases {
     }
 
     fn activate(
-        self: &Arc<Self>,
+        &self,
         current: &mut Option<EpochLeases>,
         token: &Arc<ResourceToken>,
     ) -> Option<ResourceLease> {
-        if !std::ptr::eq(token.releases.as_ptr(), Arc::as_ptr(self)) {
+        if !std::ptr::eq(token.releases.as_ptr(), self) {
             return None;
         }
         let active = current.as_mut().filter(|active| active.owns(token))?;
@@ -527,6 +542,68 @@ fn checked_reply<V, T, W, E>(
     Ok((respond(outcome), retires_worker))
 }
 
+impl FrameCache for FrameLeases {
+    fn current_generation(&self) -> Option<FrameCacheGeneration> {
+        self.current()
+            .as_ref()
+            .map(|active| active.cache_generation.clone())
+    }
+
+    fn park_frame(&self, generation: &FrameCacheGeneration, frame: &Frame) -> Option<ParkedFrame> {
+        let lease = frame.payload::<ResourceLease>(&self.owner).ok()?;
+        let current = self.current();
+        current
+            .as_ref()
+            .filter(|active| active.cache_generation == *generation && active.owns(&lease.token))?;
+        let token = Arc::clone(&lease.token);
+        drop(current);
+        Some(ParkedFrame::with_payload(&self.owner, token))
+    }
+
+    fn restore_frame(
+        &self,
+        generation: &FrameCacheGeneration,
+        parked: &ParkedFrame,
+    ) -> Option<Frame> {
+        let token = parked.payload::<Arc<ResourceToken>>(&self.owner).ok()?;
+        let mut current = self.current();
+        current
+            .as_ref()
+            .filter(|active| active.cache_generation == *generation)?;
+        let lease = self.activate(&mut current, token)?;
+        drop(current);
+        Some(Frame::with_payload(&self.owner, lease))
+    }
+
+    fn with_current_generation(
+        &self,
+        generation: &FrameCacheGeneration,
+        action: &mut dyn FnMut(),
+    ) -> Result<bool, EngineError> {
+        let Ok(observed) = generation.payload::<CachedGeneration>(&self.owner) else {
+            return Ok(false);
+        };
+        let current = self.current();
+        if current
+            .as_ref()
+            .is_some_and(|active| active.cache_generation == *generation)
+        {
+            action();
+            return Ok(true);
+        }
+        if observed.retired_by_failure.load(Ordering::Acquire) {
+            return Err(failed_generation(observed.epoch).into());
+        }
+        Ok(false)
+    }
+}
+
+fn failed_generation(epoch: Epoch) -> Failure {
+    Failure::from(WorkerFailure::GenerationRetired)
+        .correlated(epoch, None)
+        .after_retirement(epoch)
+}
+
 /// The one Release obligation for a worker resource, shared with passive cache owners.
 /// A token alone keeps the resource available but does not count as foreground activity.
 struct ResourceToken {
@@ -552,10 +629,7 @@ struct ResourceLease {
 impl ResourceLease {
     fn stale_failure(&self, fallback: Failure) -> Failure {
         if self.token.retired_by_failure.load(Ordering::Acquire) {
-            let epoch = self.token.handle.epoch();
-            Failure::from(WorkerFailure::GenerationRetired)
-                .correlated(epoch, None)
-                .after_retirement(epoch)
+            failed_generation(self.token.handle.epoch())
         } else {
             fallback
         }
@@ -851,30 +925,40 @@ mod tests {
         assert!(leases.idle_activity(next).is_some());
     }
 
-    fn park_frame(leases: &FrameLeases, frame: &Frame) -> Arc<ResourceToken> {
-        let active = frame.payload::<ResourceLease>(&leases.owner).unwrap();
-        Arc::clone(&active.token)
-    }
-
-    fn restore_frame(leases: &Arc<FrameLeases>, token: &Arc<ResourceToken>) -> Option<Frame> {
-        let active = leases.activate(&mut leases.current(), token)?;
-        Some(Frame::with_payload(&leases.owner, active))
-    }
-
     #[test]
     fn a_passive_frame_can_be_restored_only_before_its_own_epoch_idles() {
         let leases = Arc::new(FrameLeases::new());
         leases.publish(FIRST);
         let active = mint(&leases, FIRST, &mut 0, 1);
-        let passive = park_frame(&leases, &active);
+        let generation = leases.current_generation().unwrap();
+        let passive = leases.park_frame(&generation, &active).unwrap();
         drop(active);
 
         let before = leases.idle_activity(FIRST).unwrap();
+        let mut updates = 0;
+        assert!(
+            leases
+                .with_current_generation(&generation, &mut || {
+                    assert!(matches!(
+                        leases.current.try_lock(),
+                        Err(std::sync::TryLockError::WouldBlock)
+                    ));
+                    updates += 1;
+                })
+                .unwrap()
+        );
+        assert_eq!(updates, 1);
         let foreign_running_same_epoch = Arc::new(FrameLeases::new());
         foreign_running_same_epoch.publish(FIRST);
-        assert!(restore_frame(&foreign_running_same_epoch, &passive).is_none());
+        let foreign_generation = foreign_running_same_epoch.current_generation().unwrap();
+        assert_ne!(generation, foreign_generation);
+        assert!(
+            foreign_running_same_epoch
+                .restore_frame(&foreign_generation, &passive)
+                .is_none()
+        );
 
-        let active = restore_frame(&leases, &passive).unwrap();
+        let active = leases.restore_frame(&generation, &passive).unwrap();
         assert_eq!(
             leases.wire_handle(&active).unwrap(),
             handle(FIRST, 1, HandleKind::Frame)
@@ -895,10 +979,12 @@ mod tests {
             leases.retire_if_idle(FIRST, after),
             "idle won the next restore"
         );
-        assert!(restore_frame(&leases, &passive).is_none());
+        assert!(leases.restore_frame(&generation, &passive).is_none());
 
         leases.publish(NEXT);
-        assert!(restore_frame(&leases, &passive).is_none());
+        let replacement = leases.current_generation().unwrap();
+        assert!(leases.restore_frame(&generation, &passive).is_none());
+        assert!(leases.restore_frame(&replacement, &passive).is_none());
         drop(passive);
         assert!(leases.take_releases(NEXT).is_empty());
     }
@@ -908,9 +994,10 @@ mod tests {
         let leases = Arc::new(FrameLeases::new());
         leases.publish(FIRST);
         let active = mint(&leases, FIRST, &mut 0, 1);
-        let passive = park_frame(&leases, &active);
-        let final_passive = Arc::clone(&passive);
-        let restored = restore_frame(&leases, &passive).unwrap();
+        let generation = leases.current_generation().unwrap();
+        let passive = leases.park_frame(&generation, &active).unwrap();
+        let final_passive = passive.clone();
+        let restored = leases.restore_frame(&generation, &passive).unwrap();
         let pin = restored.clone();
 
         // Consume the initial acquisition's wake independently of the last
