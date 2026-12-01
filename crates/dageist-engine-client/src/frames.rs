@@ -199,14 +199,18 @@ impl FrameLeases {
             return None;
         }
         let active = current.as_mut().filter(|active| active.owns(token))?;
+        self.record_activation(active);
+        Some(ResourceLease {
+            token: Arc::clone(token),
+        })
+    }
+
+    fn record_activation(&self, active: &mut EpochLeases) {
         if active.active == 0 {
             active.record_activity();
             self.activity_changed.notify_one();
         }
         active.active += 1;
-        Some(ResourceLease {
-            token: Arc::clone(token),
-        })
     }
 
     fn deactivate(&self, token: &ResourceToken) {
@@ -323,18 +327,18 @@ impl FrameLeases {
             return Err(WorkerFailure::Unexpected(expected_token));
         }
         let mut current = self.current();
-        let Some(active) = current.as_ref().filter(|active| active.epoch == epoch) else {
+        let Some(active) = current.as_mut().filter(|active| active.epoch == epoch) else {
             return Err(WorkerFailure::GenerationRetired);
         };
+        // Account for the activation before creating a token whose drop can lock this set.
+        self.record_activation(active);
         let token = Arc::new(ResourceToken {
             handle,
             releases: Arc::downgrade(self),
             retired_by_failure: Arc::clone(&active.retired_by_failure),
         });
-        let lease = self.activate(&mut current, &token);
-        drop(current);
         *last_token = handle.token().get();
-        Ok(lease.expect("the new token has the current owner and epoch"))
+        Ok(ResourceLease { token })
     }
 
     fn decode_working_rows(
@@ -923,6 +927,22 @@ mod tests {
         drop(live);
         assert_eq!(leases.take_releases(next).len(), 1);
         assert!(leases.idle_activity(next).is_some());
+    }
+
+    #[test]
+    fn exhausted_activity_can_unwind_before_it_creates_a_token() {
+        let leases = Arc::new(FrameLeases::new());
+        leases.publish(FIRST);
+        leases.current().as_mut().unwrap().activity = IdleActivity(u64::MAX);
+        let mut last_token = 0;
+
+        let exhausted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            mint(&leases, FIRST, &mut last_token, 1)
+        }));
+        assert!(exhausted.is_err());
+        assert_eq!(last_token, 0);
+        assert!(leases.take_releases(FIRST).is_empty());
+        assert_eq!(leases.idle_activity(FIRST), Some(IdleActivity(u64::MAX)));
     }
 
     #[test]
