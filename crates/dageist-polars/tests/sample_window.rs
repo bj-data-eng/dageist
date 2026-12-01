@@ -8,8 +8,9 @@ use std::fs;
 use std::io::Cursor;
 use std::path::PathBuf;
 
+use dageist_engine_contract::sample::DOCUMENT_COLUMNS;
 use dageist_engine_contract::{Block, SampleSpec};
-use dageist_polars::{DOCUMENT_COLUMNS, Table, generate_documents};
+use dageist_polars::{Table, generate_documents};
 use polars::prelude::*;
 
 const KEYS: u32 = 120;

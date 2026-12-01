@@ -170,7 +170,7 @@ const fn engine_format(format: Format) -> FileFormat {
 
 struct NodeWalk<'a> {
     engine: &'a dyn Engine,
-    request: RequestContext,
+    request: &'a RequestContext,
     stop: &'a dyn Fn() -> bool,
 }
 
@@ -187,6 +187,24 @@ impl Session {
             .map(|workings| workings.expect("an uninterrupted walk has a result"))
     }
 
+    /// Works out the graph using the caller's request for every engine operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an engine failure if the request stops or an engine operation fails.
+    /// An ordinary refusal stays in the graph workings.
+    pub fn work_out_with(&self, context: EngineContext<'_>) -> Result<Workings, EngineError> {
+        context.request.check()?;
+        let workings = self.work_out_in_order(
+            self.graph().order(),
+            context.engine,
+            Some(context.request),
+            &|| false,
+        )?;
+        context.request.check()?;
+        Ok(workings.expect("an uninterrupted walk has a result"))
+    }
+
     /// Works out the graph while the caller still needs it.
     ///
     /// Checks `stop` between nodes and between document steps. When it signals cancellation,
@@ -200,7 +218,7 @@ impl Session {
         engine: &dyn Engine,
         stop: &impl Fn() -> bool,
     ) -> Result<Option<Workings>, EngineError> {
-        self.work_out_in_order(self.graph().order(), engine, stop)
+        self.work_out_in_order(self.graph().order(), engine, None, stop)
     }
 
     /// Works out `targets` and the nodes they read, in graph order.
@@ -245,6 +263,7 @@ impl Session {
         self.work_out_in_order(
             graph.order().into_iter().filter(|id| required.contains(id)),
             engine,
+            None,
             stop,
         )
     }
@@ -253,6 +272,7 @@ impl Session {
         &self,
         order: impl IntoIterator<Item = &'a NodeId>,
         engine: &dyn Engine,
+        request: Option<&RequestContext>,
         stop: &dyn Fn() -> bool,
     ) -> Result<Option<Workings>, EngineError> {
         let mut workings = Workings::default();
@@ -260,9 +280,17 @@ impl Session {
             if stop() {
                 return Ok(None);
             }
+            let local;
+            let request = match request {
+                Some(request) => request,
+                None => {
+                    local = RequestContext::local();
+                    &local
+                }
+            };
             let walk = NodeWalk {
                 engine,
-                request: RequestContext::local(),
+                request,
                 stop,
             };
             let Some(worked) = self.work_out_node(id, &workings, &walk)? else {
@@ -303,13 +331,13 @@ impl Session {
                     let scanned = walk
                         .engine
                         .scan(
-                            &walk.request,
+                            walk.request,
                             Path::new(&file.path),
                             engine_format(file.format),
                         )
                         .and_then(|frame| {
                             walk.engine
-                                .columns(&walk.request, &frame)
+                                .columns(walk.request, &frame)
                                 .map(|columns| (frame, columns))
                         });
                     match scanned {
@@ -327,7 +355,7 @@ impl Session {
             Body::Parameters { values } => {
                 for (name, parameter) in values {
                     match walk.engine.read_parameter(
-                        &walk.request,
+                        walk.request,
                         &parameter.dtype,
                         &parameter.text,
                     ) {
@@ -401,12 +429,12 @@ impl Session {
         let Some((document, _)) = self.document(id) else {
             return Ok(Some(()));
         };
-        let context = EngineContext::new(walk.engine, &walk.request);
+        let context = EngineContext::new(walk.engine, walk.request);
         match document.run_frame_until(&bound, frame, walk.stop, context) {
             Ok(None) => return Ok(None),
             Ok(Some(report)) => {
                 match report.output() {
-                    Some(output) => match walk.engine.columns(&walk.request, &output) {
+                    Some(output) => match walk.engine.columns(walk.request, &output) {
                         Ok(columns) => {
                             worked.columns = Some(columns);
                             worked.output = Some(output);
@@ -458,7 +486,7 @@ impl Session {
                     return Ok(Err(unreadable(format!("there is no parameter {value}"))));
                 };
                 let value = match walk.engine.read_parameter(
-                    &walk.request,
+                    walk.request,
                     &parameter.dtype,
                     &parameter.text,
                 ) {
@@ -486,7 +514,7 @@ impl Session {
                             column: column.clone(),
                         }));
                     }
-                    let values = match walk.engine.read_column(&walk.request, frame, column) {
+                    let values = match walk.engine.read_column(walk.request, frame, column) {
                         Ok(values) => values,
                         Err(QueryError::Rejected(error)) => {
                             return Ok(Err(unreadable(error.to_string())));

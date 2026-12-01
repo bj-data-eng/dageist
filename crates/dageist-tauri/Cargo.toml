@@ -15,12 +15,16 @@ path = "src/main.rs"
 [lints]
 workspace = true
 
+[features]
+embedded-polars = ["dep:dageist-polars"]
+
 [dependencies]
 dageist-catalog = { path = "../dageist-catalog", version = "=0.1.0" }
+dageist-engine-client = { path = "../dageist-engine-client", version = "=0.1.0" }
 dageist-engine-contract = { path = "../dageist-engine-contract", version = "=0.1.0" }
 dageist = { path = "../..", version = "=0.1.0" }
 dageist-editor = { path = "../dageist-editor", version = "=0.1.0" }
-dageist-polars = { path = "../dageist-polars", version = "=0.1.0" }
+dageist-polars = { path = "../dageist-polars", version = "=0.1.0", optional = true }
 dageist-graph = { path = "../dageist-graph", version = "=0.1.0" }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.151"
@@ -32,6 +36,7 @@ tauri-plugin-dialog = "=2.8.4"
 tauri-build = "=2.7.4"
 
 [dev-dependencies]
+dageist-polars = { path = "../dageist-polars", version = "=0.1.0" }
 dageist-fuzz = { path = "../dageist-fuzz", features = ["property"] }
 # The corpus of step documents builds the tables it runs them on, which the engine's public API
 # does not hand out. The engine builds Polars with its features; this adds none.

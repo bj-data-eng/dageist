@@ -166,6 +166,10 @@ pub fn dageist_engine_contract::polars::LocalPolarsQuestions::read_date(&self, c
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::typed_literal(&self, context: &dageist_engine_contract::RequestContext, value: &dageist_engine_contract::LiteralValue, dtype: &dageist_engine_contract::DocumentDtype) -> core::result::Result<dageist_engine_contract::Scalar, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::LiteralError>>
 pub trait dageist_engine_contract::polars::PolarsQuestions: dageist_engine_contract::polars::LocalPolarsQuestions + core::marker::Send + core::marker::Sync
 impl<T: dageist_engine_contract::polars::LocalPolarsQuestions + core::marker::Send + core::marker::Sync + ?core::marker::Sized> dageist_engine_contract::polars::PolarsQuestions for T
+pub mod dageist_engine_contract::sample
+pub const dageist_engine_contract::sample::DOCUMENT_COLUMNS: [&str; 8]
+pub fn dageist_engine_contract::sample::documents_generated(directory: &std::path::Path) -> bool
+pub fn dageist_engine_contract::sample::partition_file_name(index: usize) -> alloc::string::String
 pub mod dageist_engine_contract::wire
 pub enum dageist_engine_contract::wire::Capability
 pub dageist_engine_contract::wire::Capability::Documents

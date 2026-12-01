@@ -30,12 +30,14 @@ type SessionLock = Arc<Mutex<Session>>;
 struct Entry {
     target: NodeId,
     key: Key,
+    attempt: u64,
     input: Arc<PreparedInput>,
 }
 
 struct State {
     enabled: bool,
     generation: u64,
+    attempt: u64,
     queue: PreparationQueue<NodeId, Key>,
     ready: VecDeque<Entry>,
     viewed: VecDeque<NodeId>,
@@ -46,6 +48,7 @@ impl Default for State {
         Self {
             enabled: true,
             generation: 0,
+            attempt: 0,
             queue: PreparationQueue::default(),
             ready: VecDeque::new(),
             viewed: VecDeque::new(),
@@ -74,7 +77,7 @@ impl State {
     }
 
     fn store(&mut self, entry: Entry) {
-        if entry.input.estimated_bytes() > BYTE_LIMIT {
+        if entry.attempt != self.attempt || entry.input.estimated_bytes() > BYTE_LIMIT {
             return;
         }
         if self.ready(&entry.target, &entry.key).is_some() {
@@ -187,6 +190,10 @@ impl Preparations {
 
     pub(crate) fn generation(&self) -> u64 {
         self.lock().generation
+    }
+
+    pub(super) fn current_attempt(&self) -> u64 {
+        self.lock().attempt
     }
 
     /// The caller holds the session lock across replacing the workspace and its inputs.
@@ -335,7 +342,7 @@ impl Preparations {
                     && state.ready(&job.target, &key).is_none()
                     && state.queue.register_key(&job.token, key.clone())
                 {
-                    active.push((job, key));
+                    active.push((job, key, state.attempt));
                 } else {
                     state.queue.finish(&job.token);
                     self.changed.notify_all();
@@ -344,18 +351,21 @@ impl Preparations {
             if active.is_empty() {
                 continue;
             }
-            let targets: Vec<_> = active.iter().map(|(job, _)| job.target.clone()).collect();
+            let targets: Vec<_> = active
+                .iter()
+                .map(|(job, _, _)| job.target.clone())
+                .collect();
             #[cfg(test)]
             self.observe(TestPhase::WalkStarted, None);
             // An interrupted or failed graph attempt leaves these jobs with no rows to publish.
             // They still finish normally so newer queued work can run.
             let mut workings = snapshot
                 .work_out_targets_until(self.engine.as_ref(), &targets, &|| {
-                    active.iter().all(|(job, _)| job.token.is_cancelled())
+                    active.iter().all(|(job, _, _)| job.token.is_cancelled())
                 })
                 .ok()
                 .flatten();
-            for (job, key) in active {
+            for (job, key, attempt) in active {
                 let entry = workings
                     .as_mut()
                     .and_then(|workings| {
@@ -363,7 +373,7 @@ impl Preparations {
                             .take(&job.target)
                             .and_then(|worked| worked.bindings)
                     })
-                    .and_then(|bindings| self.collect(&job, key, &bindings));
+                    .and_then(|bindings| self.collect(&job, key, attempt, &bindings));
                 #[cfg(test)]
                 self.observe(TestPhase::BeforePublish, Some(&job.target));
                 self.complete(session, generation, &job.token, entry);
@@ -371,7 +381,13 @@ impl Preparations {
         }
     }
 
-    fn collect(&self, job: &Preparation<NodeId>, key: Key, bindings: &Bindings) -> Option<Entry> {
+    fn collect(
+        &self,
+        job: &Preparation<NodeId>,
+        key: Key,
+        attempt: u64,
+        bindings: &Bindings,
+    ) -> Option<Entry> {
         if job.token.is_cancelled() || !key.source_is_current() {
             return None;
         }
@@ -399,6 +415,7 @@ impl Preparations {
         input.ok().flatten().map(|input| Entry {
             target: job.target.clone(),
             key,
+            attempt,
             input: Arc::new(input),
         })
     }
@@ -505,8 +522,28 @@ impl Request {
     }
 
     /// Collects rows for a foreground request, leaving publication to its caller.
+    pub(crate) fn invalidate_ready(&self, workspace: &Workspace, observed: &Arc<PreparedInput>) {
+        let Some(key) = &self.key else {
+            return;
+        };
+        let actor = workspace.preparations();
+        let mut state = actor.lock();
+        if !state.accepts(self.generation) {
+            return;
+        }
+        // Fence earlier candidates even if the observed input has already left the cache.
+        state.attempt += 1;
+        if let Some(index) = state.ready.iter().position(|entry| {
+            entry.target == self.target && &entry.key == key && Arc::ptr_eq(&entry.input, observed)
+        }) {
+            state.ready.remove(index);
+            actor.changed.notify_all();
+        }
+    }
+
     pub(super) fn seed(
         self,
+        attempt: u64,
         bindings: &Bindings,
         context: EngineContext<'_>,
     ) -> Result<Option<Seed>, ErrorView> {
@@ -518,6 +555,7 @@ impl Request {
             entry: Entry {
                 target: self.target,
                 key,
+                attempt,
                 input: Arc::new(PreparedInput::load(bindings, WORKING_ROWS, context)?),
             },
         }))

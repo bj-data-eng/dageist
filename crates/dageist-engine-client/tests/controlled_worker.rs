@@ -167,6 +167,18 @@ fn main() {
             mixed_arrow_waits_for_a_later_public_frame_grant()
         }
         Some(flag) if flag == "--reply-correlation" => corrupt_output_retires_generation(),
+        Some(flag) if flag == "--healthy-eof" => healthy_requests(),
+        Some(flag) if flag == "--healthy-idle" => healthy_idle_reaps_and_reopens(),
+        Some(flag) if flag == "--retired-epoch" => retired_epoch_preserves_the_truncated_reply(),
+        Some(flag) if flag == "--explicit-retry" => {
+            replacement_failure_is_terminal();
+            explicit_retry_recovers_after_automatic_replacement_stops();
+            terminal_incompatibilities();
+        }
+        Some(flag) if flag == "--stale-frame" => stale_frame_use_and_drop_never_restart_worker(),
+        Some(flag) if flag == "--stale-working-rows" => stale_working_rows_never_restart_worker(),
+        Some(flag) if flag == "--stale-column" => stale_connected_inputs_never_restart_worker(),
+        Some(flag) if flag == "--stale-tables" => stale_tables_never_restart_worker(),
         Some(flag) if flag == "--queued-working-stop" => working_rows_stop_while_queued(),
         Some(flag) if flag == "--unsent-held-opening" => unsent_deadline_leaves_worker_healthy(),
         Some(flag) if flag == "--early-wrong-answer" => {
@@ -199,8 +211,10 @@ fn main() {
             terminal_incompatibilities();
             transient_bad_welcome();
             corrupt_output_retires_generation();
+            retired_epoch_preserves_the_truncated_reply();
             protocol_fuzz::run();
             replacement_failure_is_terminal();
+            explicit_retry_recovers_after_automatic_replacement_stops();
             replacement_cancellation_retires_its_generation();
             silent_startup_is_bounded();
             sent_cancellation_reaps();
@@ -220,6 +234,7 @@ fn main() {
             foreign_frame_never_starts_worker();
             invalid_frame_replies_retire_generation();
             stale_frame_use_and_drop_never_restart_worker();
+            stale_working_rows_never_restart_worker();
             working_rows_stop_before_write();
             working_rows_stop_while_queued();
             working_rows_stop_across_checkpoint();
@@ -369,7 +384,39 @@ fn healthy_requests() {
     client.shutdown().unwrap();
     let launches = fixture.launches();
     assert_eq!(launches[0].epoch, initial.epoch);
+    assert!(epoch_marker(&fixture.0, "stdin-eof", initial.epoch).is_file());
     assert_exited(&fixture, &launches[0]);
+}
+
+fn healthy_idle_reaps_and_reopens() {
+    let fixture = Fixture::new();
+    let client = fixture.client("healthy", TimeZonePolicy::Validate);
+    let first = ready(&client);
+    let request_started = Instant::now();
+    assert_eq!(read_date(&client, "before idle"), "1:before idle");
+
+    let idle_budget = Duration::from_secs(60);
+    wait_for_path_until(
+        &epoch_marker(&fixture.0, "stdin-eof", first.epoch),
+        request_started + idle_budget + MARKER_BUDGET,
+    );
+    assert!(request_started.elapsed() >= idle_budget);
+    wait_for_worker_exit(&fixture, first.epoch);
+    assert_eq!(fixture.launches().len(), 1, "an idle close stays stopped");
+
+    assert_eq!(read_date(&client, "after idle"), "1:after idle");
+    let next = ready(&client);
+    assert!(next.epoch.get() > first.epoch.get());
+    assert_eq!(read_date(&client, "same new worker"), "2:same new worker");
+    let launches = fixture.launches();
+    assert_eq!(launches.len(), 2);
+    assert_eq!(launches[0].epoch, first.epoch);
+    assert_eq!(launches[1].epoch, next.epoch);
+    assert_exited(&fixture, &launches[0]);
+
+    client.shutdown().unwrap();
+    assert!(epoch_marker(&fixture.0, "stdin-eof", next.epoch).is_file());
+    assert_exited(&fixture, &launches[1]);
 }
 
 fn inherited_environment_controls() {
@@ -423,8 +470,11 @@ fn terminal_incompatibilities() {
     for scenario in ["version", "compatibility", "policy", "no-questions"] {
         let fixture = Fixture::new();
         let client = fixture.client(scenario, TimeZonePolicy::Validate);
-        for _ in 0..2 {
-            let error = client.readiness(&context(CALL_BUDGET)).unwrap_err();
+        for error in [
+            client.readiness(&context(CALL_BUDGET)).unwrap_err(),
+            client.readiness(&context(CALL_BUDGET)).unwrap_err(),
+            client.retry(&context(CALL_BUDGET)).unwrap_err(),
+        ] {
             let failure = worker_failure(&error).underlying();
             assert!(
                 matches!(
@@ -452,6 +502,7 @@ fn transient_bad_welcome() {
     assert!(matches!(failure.underlying(), WorkerFailure::Unexpected(_)));
     let original = fixture.launches()[0].epoch;
     assert_eq!(failure.correlation(), Some((original, None)));
+    assert_eq!(failure.retired_epoch(), None);
     check_replacement(&fixture, &client, original);
 }
 
@@ -505,14 +556,47 @@ fn corrupt_output_retires_generation() {
     }
 }
 
+fn retired_epoch_preserves_the_truncated_reply() {
+    let fixture = Fixture::new();
+    let client = fixture.client("truncated", TimeZonePolicy::Validate);
+    let original = ready(&client);
+    let error = question_failure(client.read_date(&context(CALL_BUDGET), "one admitted request"));
+    let failure = worker_failure(&error);
+    let correlation = Some((original.epoch, RequestId::new(1)));
+    assert_eq!(failure.retired_epoch(), Some(original.epoch));
+    assert_eq!(failure.correlation(), correlation);
+    assert!(matches!(
+        failure.underlying(),
+        WorkerFailure::Io(_, error) if error.kind() == io::ErrorKind::UnexpectedEof
+    ));
+
+    let source = failure
+        .source()
+        .and_then(|source| source.downcast_ref::<WorkerFailure>())
+        .expect("retirement retains the underlying worker fault as a typed source");
+    assert_eq!(
+        source.correlation(),
+        correlation,
+        "retirement preserves the original correlated fault as its source"
+    );
+    assert_eq!(failure.to_string(), source.to_string());
+    assert_eq!(error.to_string(), format!("engine subprocess: {source}"));
+    check_replacement(&fixture, &client, original.epoch);
+}
+
 fn replacement_failure_is_terminal() {
     let fixture = Fixture::new();
     let client = fixture.client("exit-twice", TimeZonePolicy::Validate);
-    let original = ready(&client);
+    let epochs = exhaust_replacement(&client);
+    assert_terminal_launches(&fixture, &client, epochs);
+}
+
+fn exhaust_replacement(client: &EngineClient) -> [Epoch; 2] {
+    let original = ready(client);
     let first = question_failure(client.read_date(&context(CALL_BUDGET), "original request"));
     assert_first_request_exit(&first, 41, original.epoch);
 
-    let replacement = ready_after_retirement(&client);
+    let replacement = ready_after_retirement(client);
     assert_ne!(replacement.epoch, original.epoch);
     let second = question_failure(client.read_date(&context(CALL_BUDGET), "replacement request"));
     assert_first_request_exit(&second, 42, replacement.epoch);
@@ -522,7 +606,62 @@ fn replacement_failure_is_terminal() {
     let question = question_failure(client.read_date(&context(CALL_BUDGET), "later request"));
     assert_first_request_exit(&question, 42, replacement.epoch);
 
-    assert_terminal_launches(&fixture, &client, [original.epoch, replacement.epoch]);
+    [original.epoch, replacement.epoch]
+}
+
+fn explicit_retry_recovers_after_automatic_replacement_stops() {
+    let fixture = Fixture::new();
+    let client = fixture.client("exit-twice", TimeZonePolicy::Validate);
+    let epochs = exhaust_replacement(&client);
+    let launches = fixture.launches();
+    assert_eq!(
+        launches
+            .iter()
+            .map(|launch| launch.epoch)
+            .collect::<Vec<_>>(),
+        epochs
+    );
+    for launch in &launches {
+        assert_exited(&fixture, launch);
+    }
+
+    let cancelled = context(CALL_BUDGET);
+    cancelled.cancel();
+    assert!(client.retry(&cancelled).unwrap_err().is_cancelled());
+    let expired = RequestContext::new(Some(Instant::now()));
+    assert!(client.retry(&expired).unwrap_err().is_deadline_exceeded());
+    assert_eq!(fixture.launches().len(), 2);
+
+    let go = std::sync::Barrier::new(3);
+    let replacement = thread::scope(|scope| {
+        let retry = || {
+            go.wait();
+            client
+                .retry(&context(CALL_BUDGET))
+                .expect("an explicit replacement")
+        };
+        let first = scope.spawn(retry);
+        let second = scope.spawn(retry);
+        go.wait();
+        let first = first.join().unwrap();
+        assert_eq!(second.join().unwrap().epoch, first.epoch);
+        first
+    });
+    assert!(!epochs.contains(&replacement.epoch));
+    assert_eq!(
+        client.retry(&context(CALL_BUDGET)).unwrap().epoch,
+        replacement.epoch,
+        "explicit retry leaves a healthy worker in place"
+    );
+    assert_eq!(
+        read_date(&client, "after explicit retry"),
+        "1:after explicit retry"
+    );
+    let launches = fixture.launches();
+    assert_eq!(launches.len(), 3);
+    assert_eq!(launches[2].epoch, replacement.epoch);
+    client.shutdown().unwrap();
+    assert_exited(&fixture, &launches[2]);
 }
 
 fn replacement_cancellation_retires_its_generation() {
@@ -543,6 +682,7 @@ fn replacement_cancellation_retires_its_generation() {
         failure.underlying(),
         WorkerFailure::GenerationRetired
     ));
+    assert_eq!(failure.retired_epoch(), Some(replacement.epoch));
     assert_eq!(
         failure.correlation(),
         Some((replacement.epoch, RequestId::new(1)))
@@ -563,6 +703,7 @@ fn assert_terminal_launches(fixture: &Fixture, client: &EngineClient, epochs: [E
 
 fn assert_first_request_exit(error: &EngineError, expected: i32, epoch: Epoch) {
     let failure = worker_failure(error);
+    assert_eq!(failure.retired_epoch(), Some(epoch));
     assert_eq!(failure.correlation(), Some((epoch, RequestId::new(1))));
     let WorkerFailure::Exited { status, .. } = failure.underlying() else {
         panic!("expected worker exit: {error:?}");
@@ -592,7 +733,7 @@ fn sent_cancellation_reaps() {
     let client = fixture.client("stall", TimeZonePolicy::Validate);
     let initial = ready(&client);
     let error = cancel_sent_question(&fixture, &client, initial.epoch);
-    assert!(error.is_cancelled());
+    assert!(error.is_cancelled() && error.source().is_none());
     check_replacement(&fixture, &client, initial.epoch);
 }
 
@@ -611,7 +752,7 @@ fn sent_deadline_reaps() {
     let client = fixture.client("partial-reply", TimeZonePolicy::Validate);
     let initial = ready(&client);
     let error = question_failure(client.read_date(&context(Duration::from_secs(2)), "in worker"));
-    assert!(error.is_deadline_exceeded());
+    assert!(error.is_deadline_exceeded() && error.source().is_none());
     assert!(epoch_marker(&fixture.0, "request", initial.epoch).exists());
     assert!(epoch_marker(&fixture.0, "partial", initial.epoch).exists());
     check_replacement(&fixture, &client, initial.epoch);
@@ -695,10 +836,9 @@ fn oversized_control_is_rejected_before_writing() {
         let text = "x".repeat(64 * 1024 * 1024);
         question_failure(client.read_date(&context(Duration::from_secs(15)), &text))
     };
-    assert!(matches!(
-        worker_failure(&error).underlying(),
-        WorkerFailure::Encode(_)
-    ));
+    let failure = worker_failure(&error);
+    assert!(matches!(failure.underlying(), WorkerFailure::Encode(_)));
+    assert_eq!(failure.retired_epoch(), None);
     let answer = read_date(&client, "ordinary query after oversized control");
     assert!(matches!(
         answer.as_str(),
@@ -931,7 +1071,7 @@ fn frame_operations_and_last_clone_release() {
         Path::new(REJECTED_FRAME_PATH),
         FileFormat::Parquet,
     ));
-    assert!(rejected.is_invalid_request());
+    assert!(rejected.is_invalid_request() && rejected.source().is_none());
 
     let original = scan_fixture(&client);
     let retained = original.clone();
@@ -976,10 +1116,12 @@ fn frame_capability_is_required() {
         Path::new(FRAME_PATH),
         FileFormat::Parquet,
     ));
+    let failure = worker_failure(&error);
     assert!(matches!(
-        worker_failure(&error).underlying(),
+        failure.underlying(),
         WorkerFailure::FramesUnavailable
     ));
+    assert_eq!(failure.retired_epoch(), None);
     assert_eq!(
         read_date(&client, "healthy questions"),
         "1:healthy questions"
@@ -1067,8 +1209,8 @@ fn stale_frame_use_and_drop_never_restart_worker() {
 
     let stale_schema = question_failure(client.schema(&context(CALL_BUDGET), &frame));
     let stale_columns = question_failure(client.columns(&context(CALL_BUDGET), &frame));
-    assert!(stale_schema.is_invalid_request());
-    assert!(stale_columns.is_invalid_request());
+    assert_stale_handle(&stale_schema, initial.epoch, "frame");
+    assert_stale_handle(&stale_columns, initial.epoch, "frame");
     drop(frame);
     assert_eq!(fixture.launches().len(), 1);
     client.shutdown().unwrap();
@@ -1076,6 +1218,47 @@ fn stale_frame_use_and_drop_never_restart_worker() {
     assert_eq!(launches.len(), 1);
     assert_exited(&fixture, &launches[0]);
     assert!(!fixture.0.join("frame-releases").exists());
+}
+
+fn stale_working_rows_never_restart_worker() {
+    let fixture = Fixture::new();
+    let client = fixture.client("frame-stale", TimeZonePolicy::Validate);
+    let initial = ready(&client);
+    let frame = scan_fixture(&client);
+    let rows = client
+        .working_rows(&context(CALL_BUDGET), &frame, 3, &|| false)
+        .unwrap()
+        .unwrap();
+    let preview = client.render_preview(&context(CALL_BUDGET), &rows).unwrap();
+    assert_eq!(preview.rows().len(), 2);
+
+    let cause = question_failure(client.schema(&context(CALL_BUDGET), &frame));
+    let failure = worker_failure(&cause);
+    assert!(matches!(failure.underlying(), WorkerFailure::Unexpected(_)));
+    assert_eq!(failure.correlation(), Some((initial.epoch, None)));
+    assert_eq!(failure.retired_epoch(), Some(initial.epoch));
+    let stale = question_failure(client.render_preview(&context(CALL_BUDGET), &rows));
+    assert_stale_handle(&stale, initial.epoch, "working rows");
+    drop((rows, frame));
+    client.shutdown().unwrap();
+    let launches = fixture.launches();
+    assert_eq!(launches.len(), 1);
+    assert_exited(&fixture, &launches[0]);
+    assert!(!fixture.0.join("frame-releases").exists());
+}
+
+fn assert_stale_handle(error: &EngineError, epoch: Epoch, kind: &str) {
+    assert!(
+        error.source().is_some(),
+        "stale {kind} must carry the retired worker epoch: {error:?}"
+    );
+    let failure = worker_failure(error);
+    assert_eq!(failure.retired_epoch(), Some(epoch));
+    assert_eq!(failure.correlation(), Some((epoch, None)));
+    assert!(matches!(
+        failure.underlying(),
+        WorkerFailure::GenerationRetired
+    ));
 }
 
 fn working_rows_stop_before_write() {
@@ -1519,12 +1702,13 @@ fn stale_connected_inputs_never_restart_worker() {
     assert_eq!(fault.correlation(), Some((initial.epoch, None)));
     wait_for_worker_exit(&fixture, initial.epoch);
 
+    let stale_column = question_failure(client.describe_inputs(&context(CALL_BUDGET), &list));
+    assert_stale_handle(&stale_column, initial.epoch, "connected column");
     for error in [
         question_failure(client.read_column(&context(CALL_BUDGET), &frame, "z")),
         question_failure(client.describe_inputs(&context(CALL_BUDGET), &table)),
-        question_failure(client.describe_inputs(&context(CALL_BUDGET), &list)),
     ] {
-        assert!(error.is_invalid_request());
+        assert_stale_handle(&error, initial.epoch, "connected frame");
     }
     drop((table, list, frame));
     client.shutdown().unwrap();
@@ -1714,7 +1898,7 @@ fn stale_tables_never_restart_worker() {
     wait_for_worker_exit(&fixture, initial.epoch);
     for table in [TableRef::Window(&window), TableRef::Stored(&stored)] {
         let error = question_failure(client.table_metadata(&context(CALL_BUDGET), table));
-        assert!(error.is_invalid_request());
+        assert_stale_handle(&error, initial.epoch, "table");
     }
     drop((window, stored));
     client.shutdown().unwrap();
@@ -2067,7 +2251,7 @@ fn unsolicited_block_does_not_claim_a_reply() {
     wait_for_worker_exit(&fixture, initial.epoch);
     let error =
         question_failure(client.table_metadata(&context(CALL_BUDGET), TableRef::Window(&window)));
-    assert!(error.is_invalid_request());
+    assert_stale_handle(&error, initial.epoch, "table");
     drop(window);
     client.shutdown().unwrap();
     let launches = fixture.launches();
@@ -2243,7 +2427,7 @@ fn native_retirement_stays_with_its_exact_claim() {
     wait_for_worker_exit(&fixture, epoch);
     assert_eq!(working_rows_trace(&fixture.0), "3 retiring reply\n");
     let stale = question_failure(client.working_rows(&context(CALL_BUDGET), &frame, 1, &|| false));
-    assert!(stale.is_invalid_request());
+    assert_stale_handle(&stale, epoch, "frame");
     assert_eq!(fixture.launches().len(), 1);
     drop(frame);
     check_replacement(&fixture, &client, epoch);
@@ -2251,6 +2435,7 @@ fn native_retirement_stays_with_its_exact_claim() {
 
 fn assert_parallel_retirement(error: EngineError, epoch: Epoch, initiating_request: u64) {
     let failure = worker_failure(&error);
+    assert_eq!(failure.retired_epoch(), Some(epoch));
     assert!(matches!(
         failure.underlying(),
         WorkerFailure::GenerationRetired
@@ -3684,7 +3869,10 @@ fn epoch_marker(root: &Path, marker: &str, epoch: Epoch) -> PathBuf {
 }
 
 fn wait_for_path(path: &Path) {
-    let deadline = Instant::now() + MARKER_BUDGET;
+    wait_for_path_until(path, Instant::now() + MARKER_BUDGET);
+}
+
+fn wait_for_path_until(path: &Path, deadline: Instant) {
     while !path.exists() {
         assert!(
             Instant::now() < deadline,
@@ -3720,6 +3908,12 @@ fn worker(scenario: &str, root: &Path) {
         .unwrap();
     writeln!(launches, "{} {}", epoch.get(), process::id()).unwrap();
     drop(launches);
+    let terminal_fixture = scenario == "exit-twice"
+        && fs::read_to_string(root.join("launches"))
+            .unwrap()
+            .lines()
+            .count()
+            <= 2;
 
     if scenario == "environment" {
         assert_eq!(
@@ -3957,7 +4151,7 @@ fn worker(scenario: &str, root: &Path) {
         let reply = ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
             WireResult::Value(format!("{}:{text}", id.get())),
         )]));
-        if scenario == "exit-twice" || (first && scenario == "exit-then-stall") {
+        if terminal_fixture || (first && scenario == "exit-then-stall") {
             process::exit(if first { 41 } else { 42 });
         }
         if first && scenario == "duplicate-reply" && id.get() == 2 {
@@ -4047,6 +4241,9 @@ fn worker(scenario: &str, root: &Path) {
             }
         }
         send_control(&mut output, epoch, Some(id), reply);
+    }
+    if scenario == "healthy" {
+        fs::write(epoch_marker(root, "stdin-eof", epoch), []).unwrap();
     }
 }
 
@@ -4509,7 +4706,7 @@ fn serve_frame_fixture(
                         }
                         let reply = match (scenario, rows) {
                             ("frame-stop-active", 3) => WireResult::Value(None),
-                            ("frame-stop-late" | "frame-stop-ordinary", 3) => {
+                            ("frame-stale" | "frame-stop-late" | "frame-stop-ordinary", 3) => {
                                 let token = NonZeroU64::new(next_token).unwrap();
                                 next_token += 1;
                                 assert!(

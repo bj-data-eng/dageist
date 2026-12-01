@@ -12,8 +12,9 @@ use std::env;
 use std::path::PathBuf;
 use std::time::Instant;
 
+use dageist_engine_contract::sample::documents_generated;
 use dageist_engine_contract::{EngineError, SampleSpec};
-use dageist_polars::{ParquetTable, Table, documents_generated, generate_documents};
+use dageist_polars::{ParquetTable, Table, generate_documents};
 
 const KEYS: u32 = 200_000;
 const FILLER_COLUMNS: u16 = 292;

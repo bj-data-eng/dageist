@@ -16,8 +16,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use dageist::{Problem, Session, Workings};
-use dageist_engine_contract::Engine;
-use dageist_engine_contract::EngineError;
+use dageist_engine_client::EngineClient;
+use dageist_engine_contract::{Engine, EngineContext, EngineError, RequestContext};
 use dageist_graph::{
     Body, Edit, File, Fit, Format, Frame, InputKind, InputName, Kind, Name, NodeId, Parameter,
     ParameterName, Place, Reference, Size, Slot,
@@ -27,7 +27,7 @@ use tauri::State;
 
 use crate::document::preparations::Preparations;
 use crate::report::FieldView;
-use crate::sample_table::{ErrorKind, ErrorView};
+use crate::sample_table::{ErrorKind, ErrorView, worker_failure};
 
 /// Where the host saves the session's edits.
 #[derive(Debug)]
@@ -53,6 +53,7 @@ struct Openings {
 /// runs.
 pub struct Workspace {
     engine: Arc<dyn Engine>,
+    worker: Option<Arc<EngineClient>>,
     session: Arc<Mutex<Session>>,
     preparations: Arc<Preparations>,
     opening: Mutex<Openings>,
@@ -102,11 +103,18 @@ impl Workspace {
         self.engine.as_ref()
     }
 
+    pub(crate) fn supervised_engine(&self) -> Result<&Arc<EngineClient>, ErrorView> {
+        self.worker.as_ref().ok_or_else(|| {
+            ErrorView::new("retrying the engine: the workspace has no supervised worker")
+        })
+    }
+
     /// A workspace holding `session`, saved nowhere, as the tests hold one.
     #[cfg(test)]
     pub fn of(session: Session, engine: Arc<dyn Engine>) -> Self {
         Self {
             engine: Arc::clone(&engine),
+            worker: None,
             session: Arc::new(Mutex::new(session)),
             preparations: Arc::new(Preparations::new(engine)),
             opening: Mutex::new(Openings::default()),
@@ -123,6 +131,7 @@ impl Workspace {
     ) -> Self {
         Self {
             engine: Arc::clone(&engine),
+            worker: None,
             session: Arc::new(Mutex::new(session)),
             preparations: Arc::new(Preparations::new(engine)),
             opening: Mutex::new(Openings::default()),
@@ -154,6 +163,17 @@ impl Workspace {
         let session = Session::from_saved(saved, first_revision)
             .map_err(|error| ErrorView::new(format!("opening {}: {error}", root.display())))?;
         Ok(Self::kept(session, kept, engine))
+    }
+
+    pub(crate) fn sample_with_worker(
+        data: &Path,
+        first_revision: u64,
+        worker: Arc<EngineClient>,
+    ) -> Result<Self, ErrorView> {
+        let engine: Arc<dyn Engine> = worker.clone();
+        let mut workspace = Self::sample(data, first_revision, engine)?;
+        workspace.worker = Some(worker);
+        Ok(workspace)
     }
 
     /// Saves the session, as it is after an edit, to the workspace on disk with `message`. It
@@ -777,7 +797,16 @@ fn graph_view_of(session: &Session, workings: &Workings) -> GraphView {
 /// The graph the host holds, worked out, as the canvas draws it.
 pub fn graph_view(workspace: &Workspace) -> Result<GraphView, ErrorView> {
     let session = workspace.snapshot();
-    let workings = session.work_out(workspace.engine())?;
+    let request = RequestContext::local();
+    let context = EngineContext::new(workspace.engine(), &request);
+    let workings = match session.work_out_with(context) {
+        Err(error)
+            if worker_failure(&error).is_some_and(|failure| failure.retired_epoch().is_some()) =>
+        {
+            session.work_out_with(context)?
+        }
+        outcome => outcome?,
+    };
     Ok(graph_view_of(&session, &workings))
 }
 

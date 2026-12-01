@@ -22,6 +22,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use dageist::{DocumentError, Stale};
 use dageist_editor::allowed::{Literal, Place as OfferPlace};
 use dageist_editor::catalog::StepFrame;
+use dageist_editor::document::RunError;
 use dageist_editor::document::{
     Document, EditError, EditProblem, Thing, ValueKind, Wanted, field_expression, field_start,
     literal_expression,
@@ -35,7 +36,7 @@ use serde::{Deserialize, Serialize};
 use crate::graph::{Workspace, known_id};
 use crate::offers::PlaceRequest;
 use crate::report::{EditPlace, PlaceView, RunView, place_view};
-use crate::sample_table::{ErrorKind, ErrorView};
+use crate::sample_table::{ErrorKind, ErrorView, worker_epoch_retired};
 
 mod preparation_queue;
 pub(crate) mod preparations;
@@ -919,11 +920,57 @@ fn state_of(
     join: bool,
     engine: EngineContext<'_>,
 ) -> Result<(DocumentStateView, Option<preparations::Seed>), ErrorView> {
-    let (run, seed) = if let Some(input) = request.ready(workspace, join) {
-        (input.run(document, &Inputs::new(), engine)?, None)
+    prepared_state(
+        workspace,
+        session,
+        request,
+        document,
+        revision,
+        PreparedRead::Report { join },
+        engine,
+    )
+}
+
+enum PreparedRead {
+    Report { join: bool },
+    Edit,
+}
+
+fn prepared_state(
+    workspace: &Workspace,
+    session: &dageist::Session,
+    request: preparations::Request,
+    document: &Document,
+    revision: u64,
+    read: PreparedRead,
+    engine: EngineContext<'_>,
+) -> Result<(DocumentStateView, Option<preparations::Seed>), ErrorView> {
+    let join = matches!(read, PreparedRead::Report { join: true });
+    let (cached, recover) = if let Some(input) = request.ready(workspace, join) {
+        match input.run(document, &Inputs::new(), engine) {
+            Ok(run) => (Some(run), false),
+            Err(RunError::Engine(error))
+                if matches!(read, PreparedRead::Report { .. }) && worker_epoch_retired(&error) =>
+            {
+                engine.request.check()?;
+                request.invalidate_ready(workspace, &input);
+                (None, true)
+            }
+            Err(error) => return Err(error.into()),
+        }
     } else {
-        let bindings = crate::node::bindings_of(session, request.target(), engine.engine)?;
-        if let Some(seed) = request.seed(&bindings, engine)? {
+        (None, false)
+    };
+    let (run, seed) = if let Some(run) = cached {
+        (run, None)
+    } else {
+        let attempt = workspace.preparations().current_attempt();
+        let bindings = if recover {
+            crate::node::bindings_with_context(session, request.target(), engine)?
+        } else {
+            crate::node::bindings_of(session, request.target(), engine.engine)?
+        };
+        if let Some(seed) = request.seed(attempt, &bindings, engine)? {
             let run = seed.input().run(document, &bindings.inputs, engine)?;
             (run, Some(seed))
         } else {
@@ -982,13 +1029,13 @@ pub fn edit_view(
         }
     };
     let request = preparations::Request::new(&snapshot, generation, &node);
-    let (state, seed) = state_of(
+    let (state, seed) = prepared_state(
         workspace,
         &snapshot,
         request,
         &edited,
         revision + 1,
-        false,
+        PreparedRead::Edit,
         engine,
     )?;
     commit_edit(workspace, &node, revision, generation, edited, seed)?;

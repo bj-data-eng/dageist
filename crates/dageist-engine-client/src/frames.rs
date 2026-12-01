@@ -1,5 +1,6 @@
 use std::collections::VecDeque;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use dageist_engine_contract::polars::QueryError;
@@ -32,6 +33,8 @@ pub(crate) struct FrameLeases {
 struct EpochLeases {
     epoch: Epoch,
     pending: VecDeque<WireHandle>,
+    live: u64,
+    retired_by_failure: Arc<AtomicBool>,
 }
 
 impl FrameLeases {
@@ -55,14 +58,27 @@ impl FrameLeases {
         let previous = current.replace(EpochLeases {
             epoch,
             pending: VecDeque::new(),
+            live: 0,
+            retired_by_failure: Arc::new(AtomicBool::new(false)),
         });
         drop(current);
         drop(previous);
     }
 
     pub(crate) fn retire(&self, epoch: Epoch) {
+        self.invalidate(epoch, false);
+    }
+
+    pub(crate) fn retire_failed(&self, epoch: Epoch) {
+        self.invalidate(epoch, true);
+    }
+
+    fn invalidate(&self, epoch: Epoch, failed: bool) {
         let mut current = self.current();
-        if current.as_ref().is_some_and(|active| active.epoch == epoch) {
+        if let Some(active) = current.as_ref().filter(|active| active.epoch == epoch) {
+            if failed {
+                active.retired_by_failure.store(true, Ordering::Release);
+            }
             let retired = current.take();
             drop(current);
             drop(retired);
@@ -73,6 +89,12 @@ impl FrameLeases {
         self.current()
             .as_ref()
             .is_some_and(|active| active.epoch == epoch)
+    }
+
+    pub(crate) fn is_quiescent(&self, epoch: Epoch) -> bool {
+        self.current().as_ref().is_some_and(|active| {
+            active.epoch == epoch && active.live == 0 && active.pending.is_empty()
+        })
     }
 
     pub(crate) async fn wait_for_releases(&self) {
@@ -106,6 +128,7 @@ impl FrameLeases {
         else {
             return;
         };
+        active.live -= 1;
         let was_empty = active.pending.is_empty();
         active.pending.push_back(handle);
         drop(current);
@@ -142,13 +165,36 @@ impl FrameLeases {
         lease: Result<&ResourceLease, HandleError>,
         stale: Failure,
     ) -> OperationResult<WireHandle> {
-        let handle = lease
-            .map_err(|error| QueryError::Rejected(EngineError::backend(error)))?
-            .handle;
-        if !self.is_current(handle.epoch()) {
-            return Err(QueryError::Engine(stale.into()));
+        let lease = lease.map_err(|error| QueryError::Rejected(EngineError::backend(error)))?;
+        if !self.is_current(lease.handle.epoch()) {
+            return Err(QueryError::Engine(lease.stale_failure(stale).into()));
         }
-        Ok(handle)
+        Ok(lease.handle)
+    }
+
+    pub(crate) fn stale_binding_failure(
+        &self,
+        handle: WireHandle,
+        pins: &[InputPin],
+        fallback: Failure,
+    ) -> Failure {
+        let lease = pins
+            .iter()
+            .filter_map(|pin| {
+                let lease: Result<&ResourceLease, _> = match pin {
+                    InputPin::Frame { _lease: frame } => frame.payload(&self.owner),
+                    InputPin::WorkingRows { _lease: rows } => rows.payload(&self.owner),
+                    InputPin::ConnectedColumn { _lease: column } => column.payload(&self.owner),
+                    InputPin::Table { _lease: table } => table.payload(&self.owner),
+                    InputPin::ParquetTable { _lease: table } => table.payload(&self.owner),
+                };
+                lease.ok()
+            })
+            .find(|lease| lease.handle == handle);
+        match lease {
+            Some(lease) => lease.stale_failure(fallback),
+            None => fallback,
+        }
     }
 
     fn issue_lease(
@@ -187,13 +233,17 @@ impl FrameLeases {
         if handle.token().get() <= *last_token {
             return Err(WorkerFailure::Unexpected(expected_token));
         }
-        if !self.is_current(epoch) {
+        let mut current = self.current();
+        let Some(active) = current.as_mut().filter(|active| active.epoch == epoch) else {
             return Err(WorkerFailure::GenerationRetired);
-        }
+        };
+        // The strictly increasing nonzero tokens bound the number of issued live resources.
+        active.live += 1;
         *last_token = handle.token().get();
         Ok(ResourceLease {
             handle,
             releases: Arc::downgrade(self),
+            retired_by_failure: Arc::clone(&active.retired_by_failure),
         })
     }
 
@@ -405,6 +455,21 @@ fn checked_reply<V, T, W, E>(
 struct ResourceLease {
     handle: WireHandle,
     releases: Weak<FrameLeases>,
+    // The exact generation's evidence remains available to outstanding leases and their pins.
+    retired_by_failure: Arc<AtomicBool>,
+}
+
+impl ResourceLease {
+    fn stale_failure(&self, fallback: Failure) -> Failure {
+        if self.retired_by_failure.load(Ordering::Acquire) {
+            let epoch = self.handle.epoch();
+            Failure::from(WorkerFailure::GenerationRetired)
+                .correlated(epoch, None)
+                .after_retirement(epoch)
+        } else {
+            fallback
+        }
+    }
 }
 
 impl Drop for ResourceLease {
@@ -653,6 +718,50 @@ mod tests {
     }
 
     #[test]
+    fn quiescence_requires_final_pin_and_pending_release_to_clear() {
+        let leases = Arc::new(FrameLeases::new());
+        leases.publish(FIRST);
+        assert!(leases.is_quiescent(FIRST));
+        let mut last_token = 0;
+        let live = mint(&leases, FIRST, &mut last_token, 1);
+        let handle = leases.wire_handle(&live).unwrap();
+        let pin = InputPin::Frame {
+            _lease: live.clone(),
+        };
+        drop(live);
+        assert!(
+            !leases.is_quiescent(FIRST),
+            "a dependency pin keeps the worker live"
+        );
+        drop(pin);
+        assert!(
+            !leases.is_quiescent(FIRST),
+            "the final drop leaves a pending release"
+        );
+        assert_eq!(leases.take_releases(FIRST), vec![handle]);
+        assert!(leases.is_quiescent(FIRST));
+    }
+
+    #[test]
+    fn old_epoch_drop_cannot_clear_a_live_replacement() {
+        let leases = Arc::new(FrameLeases::new());
+        leases.publish(FIRST);
+        let mut last_token = 0;
+        let old = mint(&leases, FIRST, &mut last_token, 1);
+        leases.retire(FIRST);
+        let next = Epoch::new(FIRST.get() + 1).unwrap();
+        leases.publish(next);
+        last_token = 0;
+        let live = mint(&leases, next, &mut last_token, 1);
+        drop(old);
+        assert!(!leases.is_quiescent(next));
+        assert!(leases.take_releases(next).is_empty());
+        drop(live);
+        assert_eq!(leases.take_releases(next).len(), 1);
+        assert!(leases.is_quiescent(next));
+    }
+
+    #[test]
     fn retirement_disarms_old_queued_and_live_frames() {
         let leases = Arc::new(FrameLeases::new());
         leases.publish(FIRST);
@@ -690,6 +799,64 @@ mod tests {
             leases.take_releases(NEXT),
             [handle(NEXT, 1, HandleKind::Frame)]
         );
+    }
+
+    #[test]
+    fn failed_retirement_evidence_follows_exact_outstanding_pins() {
+        let leases = Arc::new(FrameLeases::new());
+        let second = Epoch::new(42).unwrap();
+        let third = Epoch::new(43).unwrap();
+        let mut last_token = 0;
+        leases.publish(FIRST);
+        let orderly = mint(&leases, FIRST, &mut last_token, 1);
+        let orderly_handle = leases.wire_handle(&orderly).unwrap();
+        leases.retire(FIRST);
+
+        leases.publish(second);
+        last_token = 0;
+        let failed = mint(&leases, second, &mut last_token, 1);
+        let failed_handle = leases.wire_handle(&failed).unwrap();
+        let evidence = Arc::downgrade(
+            &failed
+                .payload::<ResourceLease>(&leases.owner)
+                .unwrap()
+                .retired_by_failure,
+        );
+        leases.retire_failed(second);
+
+        leases.publish(third);
+        last_token = 0;
+        let live = mint(&leases, third, &mut last_token, 1);
+        assert_eq!(leases.wire_handle(&live).unwrap().epoch(), third);
+        assert!(
+            matches!(leases.wire_handle(&orderly), Err(QueryError::Engine(error))
+            if error.is_invalid_request() && error.source().is_none())
+        );
+
+        let pins = [
+            InputPin::Frame { _lease: live },
+            InputPin::Frame { _lease: orderly },
+            InputPin::Frame { _lease: failed },
+        ];
+        assert!(matches!(
+            leases.stale_binding_failure(orderly_handle, &pins, Failure::StaleFrame),
+            Failure::StaleFrame
+        ));
+        let unrelated = handle(second, 2, HandleKind::Frame);
+        assert!(matches!(
+            leases.stale_binding_failure(unrelated, &pins, Failure::StaleFrame),
+            Failure::StaleFrame
+        ));
+        let Failure::Backend(cause) =
+            leases.stale_binding_failure(failed_handle, &pins, Failure::StaleFrame)
+        else {
+            panic!("the queued binding lost its failed generation evidence");
+        };
+        assert_eq!(cause.retired_epoch(), Some(second));
+        assert_eq!(cause.correlation(), Some((second, None)));
+        assert!(evidence.upgrade().is_some());
+        drop(pins);
+        assert!(evidence.upgrade().is_none());
     }
 
     #[test]

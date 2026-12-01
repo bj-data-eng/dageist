@@ -10,6 +10,14 @@ use dageist_engine_contract::wire::{
     ChunkError, ControlError, Epoch, FrameError, ModelError, RequestId, TransferError,
 };
 
+/// An error from a worker generation that the supervisor invalidated.
+#[derive(Debug)]
+pub struct RetiredGeneration {
+    epoch: Epoch,
+    correlation: Option<(Epoch, Option<RequestId>)>,
+    cause: Arc<WorkerFailure>,
+}
+
 /// The cause of an engine error reported by the worker supervisor.
 #[derive(Debug)]
 #[non_exhaustive]
@@ -23,6 +31,8 @@ pub enum WorkerFailure {
         /// The original typed failure.
         cause: Arc<WorkerFailure>,
     },
+    /// A failed generation was invalidated and its original failure is retained.
+    Retired(RetiredGeneration),
     /// The worker or an owned pipe operation failed.
     Io(&'static str, io::Error),
     /// A worker could not be confirmed reaped.
@@ -98,15 +108,27 @@ impl WorkerFailure {
     pub const fn correlation(&self) -> Option<(Epoch, Option<RequestId>)> {
         match self {
             Self::Correlated { epoch, request, .. } => Some((*epoch, *request)),
+            Self::Retired(retired) => retired.correlation,
             _ => None,
         }
     }
 
-    /// The original failure without the worker correlation wrapper.
+    /// The generation invalidated by the supervisor, when this error carries its retirement.
+    #[must_use]
+    pub fn retired_epoch(&self) -> Option<Epoch> {
+        match self {
+            Self::Retired(retired) => Some(retired.epoch),
+            Self::Correlated { cause, .. } => cause.retired_epoch(),
+            _ => None,
+        }
+    }
+
+    /// The original failure after removing correlation and retirement wrappers.
     #[must_use]
     pub fn underlying(&self) -> &Self {
         match self {
-            Self::Correlated { cause, .. } => cause,
+            Self::Correlated { cause, .. } => cause.underlying(),
+            Self::Retired(retired) => retired.cause.underlying(),
             other => other,
         }
     }
@@ -137,6 +159,7 @@ impl Display for WorkerFailure {
                 }
                 write!(formatter, ": {cause}")
             }
+            Self::Retired(retired) => retired.cause.fmt(formatter),
             Self::Io(action, error) => write!(formatter, "{action}: {error}"),
             Self::Cleanup(error) => write!(formatter, "reap engine worker: {error}"),
             Self::Frame(error) => write!(formatter, "worker frame: {error}"),
@@ -203,6 +226,7 @@ impl Error for WorkerFailure {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Correlated { cause, .. } => Some(cause.as_ref()),
+            Self::Retired(retired) => Some(retired.cause.as_ref()),
             Self::Io(_, error) | Self::Cleanup(error) => Some(error),
             Self::Frame(error) => Some(error),
             Self::Control(error) => Some(error),
@@ -244,6 +268,20 @@ impl Failure {
                 cause,
             }
             .into(),
+            failure => failure,
+        }
+    }
+
+    pub(crate) fn after_retirement(self, epoch: Epoch) -> Self {
+        match self {
+            Self::Backend(cause) if cause.retired_epoch().is_none() => {
+                WorkerFailure::Retired(RetiredGeneration {
+                    epoch,
+                    correlation: cause.correlation(),
+                    cause,
+                })
+                .into()
+            }
             failure => failure,
         }
     }

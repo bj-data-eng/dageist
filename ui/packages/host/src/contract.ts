@@ -1405,6 +1405,8 @@ export const ERROR_KINDS = [
   'unknownName',
   /** Anything else. */
   'failed',
+  /** A stopped engine worker left the command incomplete. */
+  'engineStopped',
 ] as const;
 
 /** What a failed command ended in. */

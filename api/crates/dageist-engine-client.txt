@@ -32,6 +32,7 @@ pub dageist_engine_client::WorkerFailure::Io(&'static str, core::io::error::Erro
 pub dageist_engine_client::WorkerFailure::Model(dageist_engine_contract::wire::model::ModelError)
 pub dageist_engine_client::WorkerFailure::QuestionsUnavailable
 pub dageist_engine_client::WorkerFailure::ReleaseDeadline
+pub dageist_engine_client::WorkerFailure::Retired(dageist_engine_client::RetiredGeneration)
 pub dageist_engine_client::WorkerFailure::Shutdown
 pub dageist_engine_client::WorkerFailure::StartupDeadline
 pub dageist_engine_client::WorkerFailure::TablesUnavailable
@@ -41,6 +42,7 @@ pub dageist_engine_client::WorkerFailure::Unexpected(&'static str)
 pub dageist_engine_client::WorkerFailure::Version(u16)
 impl dageist_engine_client::WorkerFailure
 pub const fn dageist_engine_client::WorkerFailure::correlation(&self) -> core::option::Option<(dageist_engine_contract::wire::identifiers::Epoch, core::option::Option<dageist_engine_contract::wire::identifiers::RequestId>)>
+pub fn dageist_engine_client::WorkerFailure::retired_epoch(&self) -> core::option::Option<dageist_engine_contract::wire::identifiers::Epoch>
 pub fn dageist_engine_client::WorkerFailure::underlying(&self) -> &Self
 impl core::convert::From<dageist_engine_client::WorkerFailure> for dageist_engine_contract::error::EngineError
 pub fn dageist_engine_contract::error::EngineError::from(cause: dageist_engine_client::WorkerFailure) -> Self
@@ -70,6 +72,7 @@ pub fn dageist_engine_client::EngineClient::execute_document<'doc>(&self, reques
 impl dageist_engine_client::EngineClient
 pub fn dageist_engine_client::EngineClient::new(launch: dageist_engine_client::WorkerLaunch) -> core::result::Result<Self, dageist_engine_contract::error::EngineError>
 pub fn dageist_engine_client::EngineClient::readiness(&self, context: &dageist_engine_contract::request::RequestContext) -> core::result::Result<dageist_engine_client::WorkerReadiness, dageist_engine_contract::error::EngineError>
+pub fn dageist_engine_client::EngineClient::retry(&self, context: &dageist_engine_contract::request::RequestContext) -> core::result::Result<dageist_engine_client::WorkerReadiness, dageist_engine_contract::error::EngineError>
 pub fn dageist_engine_client::EngineClient::shutdown(&self) -> core::result::Result<(), dageist_engine_contract::error::EngineError>
 impl core::ops::drop::Drop for dageist_engine_client::EngineClient
 pub fn dageist_engine_client::EngineClient::drop(&mut self)
@@ -96,6 +99,7 @@ pub fn dageist_engine_client::EngineClient::pattern_groups(&self, context: &dage
 pub fn dageist_engine_client::EngineClient::range_count(&self, context: &dageist_engine_contract::request::RequestContext, request: &dageist_engine_contract::polars::range::RangeRequest) -> core::result::Result<dageist_engine_contract::polars::range::RangeCount, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::range::RangeError>>
 pub fn dageist_engine_client::EngineClient::read_date(&self, context: &dageist_engine_contract::request::RequestContext, text: &str) -> core::result::Result<alloc::string::String, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::literal::DateReadError>>
 pub fn dageist_engine_client::EngineClient::typed_literal(&self, context: &dageist_engine_contract::request::RequestContext, value: &dageist_engine_contract::scalar::LiteralValue, dtype: &dageist_engine_contract::dtype::DocumentDtype) -> core::result::Result<dageist_engine_contract::scalar::Scalar, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::literal::LiteralError>>
+pub struct dageist_engine_client::RetiredGeneration
 pub struct dageist_engine_client::WorkerLaunch
 pub dageist_engine_client::WorkerLaunch::arguments: alloc::vec::Vec<std::ffi::os_str::OsString>
 pub dageist_engine_client::WorkerLaunch::compatibility: dageist_engine_contract::wire::compatibility::CompatibilityDigest

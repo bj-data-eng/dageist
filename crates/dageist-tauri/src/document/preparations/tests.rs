@@ -55,6 +55,12 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
+        Self::with_workspace(|session, _| {
+            Workspace::of(session, crate::test_support::fixture_engine().clone())
+        })
+    }
+
+    fn with_workspace(make: impl FnOnce(Session, &std::path::Path) -> Workspace) -> Self {
         let files = Directory::new();
         let source = files.file("source.csv", "value\n1\n2\n3\n");
         let mut session = Session::new(1);
@@ -74,7 +80,7 @@ impl Fixture {
         set_steps(&mut session, &ancestor, "LazyFrame.reverse");
         set_steps(&mut session, &target, "LazyFrame.reverse");
         Self {
-            workspace: Workspace::of(session, crate::test_support::fixture_engine().clone()),
+            workspace: make(session, &source),
             target,
             ancestor,
             source,
@@ -85,6 +91,7 @@ impl Fixture {
     fn candidate(&self, route: Route) -> Candidate {
         let (snapshot, generation) = self.workspace.preparation_snapshot();
         let key = Key::read(&snapshot, &self.target).expect("an eligible lineage");
+        let attempt = self.workspace.preparations().lock().attempt;
         let reservation = match route {
             Route::Foreground => None,
             Route::Background => Some(self.reserve(&key)),
@@ -103,6 +110,7 @@ impl Fixture {
             entry: Entry {
                 target: self.target.clone(),
                 key,
+                attempt,
                 input,
             },
             reservation,
@@ -197,11 +205,12 @@ fn a_failed_foreground_report_leaves_its_seed_unpublished() {
     let engine = fixture.workspace.engine();
     let (snapshot, generation) = fixture.workspace.preparation_snapshot();
     let (document, revision) = snapshot.document(&fixture.target).expect("the target");
+    let attempt = fixture.workspace.preparations().current_attempt();
     let bindings = bindings_of(&snapshot, &fixture.target, engine).expect("the input bindings");
     let request = RequestContext::local();
     let context = EngineContext::new(engine, &request);
     let seed = Request::new(&snapshot, generation, &fixture.target)
-        .seed(&bindings, context)
+        .seed(attempt, &bindings, context)
         .expect("the inputs were collected")
         .expect("the eligible source can seed the cache");
     assert!(fixture.request().ready(&fixture.workspace, false).is_none());
@@ -402,4 +411,5 @@ fn replacing_a_source_before_publication_rejects_the_collected_rows() {
 
 mod campaign;
 
+mod recovery;
 mod worker;

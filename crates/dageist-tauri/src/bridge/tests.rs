@@ -548,7 +548,7 @@ fn the_sample_commands_keep_the_open_table_between_requests() {
     let shape = opened.json();
     assert_eq!(
         shape["columns"].as_array().expect("columns").len(),
-        dageist_polars::DOCUMENT_COLUMNS.len() + 4
+        dageist_engine_contract::sample::DOCUMENT_COLUMNS.len() + 4
     );
     assert_eq!(
         shape["columns"][0],
@@ -1194,4 +1194,182 @@ fn serve_edit_latency() {
     std::io::stdin()
         .read_line(&mut String::new())
         .expect("the driver closes the test's input when it has finished");
+}
+
+#[test]
+fn retry_engine_reaches_the_same_stopped_client_in_both_transports() {
+    use dageist_engine_client::{EngineClient, WorkerLaunch};
+    use dageist_engine_contract::TimeZonePolicy;
+
+    let folder = SampleFolder::new("retry-engine");
+    let worker = std::sync::Arc::new(
+        EngineClient::new(WorkerLaunch {
+            executable: folder.path.join("absent-worker"),
+            arguments: Vec::new(),
+            spill_root: folder.path.join("spill"),
+            compatibility: dageist_catalog::compatibility_digest(),
+            time_zone_policy: TimeZonePolicy::Validate,
+        })
+        .unwrap(),
+    );
+    worker.shutdown().unwrap();
+    let workspace =
+        |name| Workspace::sample_with_worker(&folder.path.join(name), 11, worker.clone()).unwrap();
+    let bridge = Bridge::new(
+        PORT,
+        Session::new(
+            Sample::new(folder.path.join("table"), SMALL),
+            workspace("bridge"),
+            Dialogs::none(),
+        ),
+    );
+    let bad = call(&bridge, "retry_engine", &json!({ "extra": true }));
+    assert_eq!(bad.status, 400);
+    assert!(bad.message().contains("unknown field"));
+
+    let expected = json!({
+        "kind": "failed",
+        "message": "retrying the engine: engine subprocess: engine supervisor has shut down",
+    });
+    let reply = call(&bridge, "retry_engine", &json!({}));
+    assert_eq!(reply.status, 422);
+    assert_eq!(reply.json(), expected);
+    assert_eq!(
+        crate::graph::tests::invoke(workspace("tauri"), "retry_engine", json!({})),
+        Err(expected),
+    );
+}
+
+#[test]
+#[ignore = "requires an explicitly supplied same-tree stock worker"]
+fn startup_serves_the_orders_document_with_the_selected_worker() {
+    use dageist_engine_client::WorkerLaunch;
+    use dageist_engine_contract::wire::{Capability, PROTOCOL_VERSION};
+    use dageist_engine_contract::{Engine, RequestContext, TimeZonePolicy};
+
+    // This checkpoint runs separately from the host test suite so Cargo never
+    // has to build or guess a worker binary during a host test.
+    let executable = PathBuf::from(
+        std::env::var_os("DAGEIST_TEST_STOCK_WORKER")
+            .expect("supply the exact stock worker from this worktree"),
+    );
+    assert!(executable.is_absolute(), "the worker path must be absolute");
+    let executable = executable
+        .canonicalize()
+        .expect("the selected stock worker exists");
+    assert!(
+        executable.is_file(),
+        "the selected worker is an executable file"
+    );
+
+    let folder = SampleFolder::new("startup-worker-orders");
+    let compatibility = dageist_catalog::compatibility_digest();
+    #[cfg(unix)]
+    let launches = folder.path.join("worker-launches");
+    #[cfg(unix)]
+    let (executable, arguments) = (
+        PathBuf::from("/bin/sh"),
+        vec![
+            "-c".into(),
+            r#"printf x >> "$1" && shift && exec "$@""#.into(),
+            "counted-stock-worker".into(),
+            launches.clone().into_os_string(),
+            executable.into_os_string(),
+        ],
+    );
+    #[cfg(not(unix))]
+    let arguments = Vec::new();
+    let launch = WorkerLaunch {
+        executable,
+        arguments,
+        spill_root: folder.path.join("spill"),
+        compatibility,
+        time_zone_policy: TimeZonePolicy::Validate,
+    };
+    let worker = crate::startup::start_worker(launch)
+        .expect("shared desktop and bridge startup verifies the selected worker");
+    let engine = std::sync::Arc::clone(&worker);
+    let workspace = Workspace::sample_with_worker(&folder.path.join("data"), 11, engine)
+        .expect("shared desktop and bridge startup opens the embedded orders sample");
+    assert!(std::sync::Arc::ptr_eq(
+        workspace.supervised_engine().unwrap(),
+        &worker
+    ));
+    let selected: &dyn Engine = worker.as_ref();
+    assert!(
+        std::ptr::addr_eq(workspace.engine(), selected),
+        "the workspace commands use the exact supervised client"
+    );
+    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let initial = worker
+        .readiness(&startup)
+        .expect("the exact stock executable sent a compatible Welcome");
+    assert_eq!(initial.welcome.version, PROTOCOL_VERSION);
+    assert_eq!(initial.welcome.compatibility, compatibility);
+    assert_eq!(initial.welcome.time_zone_policy, TimeZonePolicy::Validate);
+    assert!(
+        initial
+            .welcome
+            .capabilities
+            .contains(&Capability::Documents)
+    );
+    assert_ne!(initial.welcome.build.as_bytes(), &[0; 32]);
+
+    let bridge = Bridge::new(
+        PORT,
+        Session::new(
+            Sample::new(folder.path.join("table"), SMALL),
+            workspace,
+            Dialogs::none(),
+        ),
+    );
+    let retry = call(&bridge, "retry_engine", &json!({}));
+    assert_eq!(retry.status, 200);
+    assert_eq!(retry.json(), Value::Null);
+    let after_retry = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    assert_eq!(worker.readiness(&after_retry).unwrap().epoch, initial.epoch);
+    #[cfg(unix)]
+    assert_eq!(fs::read(&launches).unwrap(), b"x");
+    // The embedded Orders sample's Order lines transform reads the real
+    // Orders and Products parquet files and its connected quantity parameter.
+    let document = call(
+        &bridge,
+        "node_document",
+        &json!({ "node": "0198b1a0-4c21-7a10-9e01-3f5d2a7c0106" }),
+    );
+    assert_eq!(document.status, 200);
+    let value = document.json();
+    assert_eq!(value["revision"], 11);
+    let run = &value["run"];
+    assert!(
+        run["source"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|field| field["name"] == "product_id")
+    );
+    let steps = run["steps"].as_array().unwrap();
+    assert_eq!(
+        steps
+            .iter()
+            .map(|step| step["id"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["products", "line_total", "enough"]
+    );
+    assert!(
+        steps
+            .iter()
+            .all(|step| step["outcome"]["status"] == "valid")
+    );
+    assert!(
+        steps[1]["outcome"]["changes"]
+            .as_array()
+            .unwrap()
+            .contains(&json!({ "name": "line_total", "change": "added" }))
+    );
+
+    let checked = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    assert_eq!(worker.readiness(&checked).unwrap().epoch, initial.epoch);
+    drop(bridge);
+    worker.shutdown().expect("reap the test's stock worker");
 }

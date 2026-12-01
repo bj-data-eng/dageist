@@ -883,6 +883,12 @@ impl Pipes {
             .env("POLARS_TEMP_DIR", &launch.spill_root)
             .env("POLARS_OOC_SPILL_DIR", &launch.spill_root)
             .kill_on_drop(true);
+
+        #[cfg(windows)]
+        {
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            command.creation_flags(CREATE_NO_WINDOW);
+        }
         for variable in POLARS_LOUD_ENV {
             command.env_remove(variable);
         }

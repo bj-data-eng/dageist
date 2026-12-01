@@ -11,6 +11,7 @@ use dageist_engine_contract::polars::{
     DurationUse, LocalPolarsQuestions, MomentDtype, PolarsQuestions, QueryError, RangeBound,
     RangeCount, RangeError, RangeRequest,
 };
+use dageist_engine_contract::sample::{DOCUMENT_COLUMNS, documents_generated};
 use dageist_engine_contract::wire::{Capability, CompatibilityDigest, FrameKind, PROTOCOL_VERSION};
 use dageist_engine_contract::{
     Block, ColumnDescription, ColumnInfo, ConnectedColumn, DocumentDtype, Dtype, Engine,
@@ -18,7 +19,7 @@ use dageist_engine_contract::{
     ListOrigin, LiteralValue, Origin, RequestContext, SampleSpec, Scalar, ScalarValue,
     TableMetadata, TableRef, TimeUnit, TimeZonePolicy,
 };
-use dageist_polars::{DOCUMENT_COLUMNS, InProcessEngine, documents_generated};
+use dageist_polars::InProcessEngine;
 use polars::prelude::{
     IpcStreamReader, NamedFrom, ParquetReader, ParquetWriter, SerReader, Series, df,
 };
@@ -2153,4 +2154,322 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
     let ready = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
     assert_eq!(worker.readiness(&ready).unwrap().epoch, initial.epoch);
     worker.shutdown().unwrap();
+}
+
+#[test]
+fn native_worker_reaps_a_cancelled_admitted_document_and_replaces_its_leases() {
+    use std::error::Error;
+    use std::sync::Arc;
+
+    use dageist_engine_client::WorkerFailure;
+    use dageist_engine_contract::{
+        AllowedStep, Call, DocumentGate, DocumentMode, Field, Preview, Schema, StepDecision,
+        StepId, WalkTurn,
+    };
+
+    struct CancelAtWalk<'a> {
+        request: &'a RequestContext,
+        step: &'a StepId,
+        call: &'a Call,
+        schema: &'a Schema,
+        admitted: bool,
+    }
+
+    impl<'doc> DocumentGate<'doc> for CancelAtWalk<'doc> {
+        fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+            assert_eq!((turn.index, turn.ordinal, turn.id), (0, 0, self.step));
+            assert_eq!(turn.schema, self.schema);
+            assert_eq!(turn.questions.request.id(), self.request.id());
+            assert!(!std::mem::replace(&mut self.admitted, true));
+            self.request.cancel();
+            // The gate would accept. The caller cancellation owns the terminal.
+            Ok(StepDecision::Allow(AllowedStep {
+                index: 0,
+                ordinal: 0,
+                id: self.step,
+                call: self.call,
+                links: &[],
+                unjudged: false,
+            }))
+        }
+    }
+
+    fn failure(error: &EngineError) -> Option<&WorkerFailure> {
+        let source = error.source()?;
+        source
+            .downcast_ref::<WorkerFailure>()
+            .or_else(|| source.downcast_ref::<Arc<WorkerFailure>>().map(Arc::as_ref))
+    }
+
+    let with_deadline =
+        |seconds| RequestContext::new(Some(Instant::now() + Duration::from_secs(seconds)));
+    let spill = SpillRoot::new("cancel-admitted-document");
+    let source = spill.0.join("values.csv");
+    fs::write(&source, b"value\n1\n2\n3\n").unwrap();
+    let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    let original = worker.readiness(&with_deadline(5)).unwrap();
+    let schema = Schema::try_from_fields(vec![Field::new("value", Dtype::Int64)]).unwrap();
+    let expected = Preview::new(
+        vec![ColumnDescription::new(
+            "value".to_owned(),
+            "Int64".to_owned(),
+        )],
+        [1, 2].map(|value| vec![Some(value.to_string())]).to_vec(),
+    );
+
+    let collect = |request: &RequestContext| {
+        let frame = worker.scan(request, &source, FileFormat::Csv).unwrap();
+        assert_eq!(worker.schema(request, &frame).unwrap(), schema);
+        let rows = worker
+            .working_rows(request, &frame, 2, &|| false)
+            .unwrap()
+            .expect("two native rows were collected");
+        assert_eq!(worker.render_preview(request, &rows).unwrap(), expected);
+        (frame, rows)
+    };
+    let (old_frame, old_rows) = collect(&with_deadline(10));
+    assert_eq!(
+        worker.readiness(&with_deadline(5)).unwrap().epoch,
+        original.epoch
+    );
+    let steps = [StepId::new("reverse").unwrap()];
+    let call = Call::from_parts("LazyFrame.reverse", vec![]);
+    let request = with_deadline(10);
+    let mut gate = CancelAtWalk {
+        request: &request,
+        step: &steps[0],
+        call: &call,
+        schema: &schema,
+        admitted: false,
+    };
+    let result = worker.execute_document(
+        &request,
+        &Inputs::new(),
+        DocumentMode::Plan {
+            source: &old_frame,
+            stop: &|| false,
+        },
+        &steps,
+        &mut gate,
+    );
+    assert!(
+        gate.admitted,
+        "the stock worker reached its exact native Plan turn"
+    );
+    assert!(matches!(
+        result,
+        Err(QueryError::Engine(error)) if error.is_cancelled() && !error.is_deadline_exceeded()
+    ));
+
+    // Readiness for a different epoch is reachable only after the original process is reaped.
+    let restart = with_deadline(10);
+    let replacement = loop {
+        restart.check().expect("bounded retirement and replacement");
+        match worker.readiness(&restart) {
+            Ok(ready) if ready.epoch != original.epoch => break ready,
+            Ok(_) => {}
+            Err(error) => assert!(
+                failure(&error).is_some_and(|cause| {
+                    cause.retired_epoch() == Some(original.epoch)
+                        && matches!(cause.underlying(), WorkerFailure::GenerationRetired)
+                }),
+                "replacement interrupted: {error}"
+            ),
+        }
+        std::thread::park_timeout(Duration::from_millis(5));
+    };
+    assert_eq!(replacement.welcome.build, original.welcome.build);
+
+    let check = with_deadline(10);
+    for stale in [
+        worker.schema(&check, &old_frame).map(drop),
+        worker.render_preview(&check, &old_rows).map(drop),
+    ] {
+        let Err(QueryError::Engine(error)) = stale else {
+            panic!("retained original handles are refused");
+        };
+        let cause = failure(&error).expect("typed retired lease failure");
+        assert_eq!(cause.retired_epoch(), Some(original.epoch));
+        assert_eq!(cause.correlation(), Some((original.epoch, None)));
+        assert!(matches!(
+            cause.underlying(),
+            WorkerFailure::GenerationRetired
+        ));
+    }
+    drop((old_frame, old_rows));
+    assert_eq!(
+        worker.read_date(&check, "29.02.2024").unwrap(),
+        "2024-02-29"
+    );
+    drop(collect(&check));
+    assert_eq!(worker.readiness(&check).unwrap().epoch, replacement.epoch);
+    worker
+        .shutdown()
+        .expect("close the replacement's pipes and reap it");
+    assert!(worker.readiness(&with_deadline(5)).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn native_worker_exits_when_its_stdin_owner_is_terminated_during_a_plan() {
+    use std::io::{Read, Write};
+    use std::process::{Child, Command, ExitStatus, Stdio};
+    use std::sync::mpsc;
+    use std::thread;
+
+    use dageist_engine_contract::wire::{
+        ControlBody, Epoch, FRAME_HEADER_LEN, FrameHeader, Hello, NativePath, RequestId,
+        WireControl, WireDocumentMode, WireDocumentRequest, WireFileFormat, WireInputs,
+        WireOperation, WireReply, WireRequest, WireResult, WireStepId,
+    };
+    use dageist_engine_contract::{Field, Schema, StepId};
+
+    const WAIT: Duration = Duration::from_secs(5);
+    const PLAN_BUDGET: Duration = Duration::from_secs(30);
+
+    struct OwnedChild(Child);
+
+    impl OwnedChild {
+        fn wait_until(&mut self, deadline: Instant) -> ExitStatus {
+            loop {
+                if let Some(status) = self.0.try_wait().expect("wait for the owned child") {
+                    return status;
+                }
+                assert!(Instant::now() < deadline, "the owned child did not exit");
+                thread::park_timeout(Duration::from_millis(5));
+            }
+        }
+    }
+
+    impl Drop for OwnedChild {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    let spill = SpillRoot::new("stdin-owner-loss");
+    let source = spill.0.join("values.csv");
+    fs::write(&source, b"value\n1\n2\n3\n").unwrap();
+    let stderr = fs::File::create(spill.0.join("worker-stderr")).unwrap();
+    let mut worker = OwnedChild(
+        Command::new(env!("CARGO_BIN_EXE_dageist-polars-engine"))
+            .env_clear()
+            .env("POLARS_TEMP_DIR", &spill.0)
+            .env("POLARS_OOC_SPILL_DIR", &spill.0)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::from(stderr))
+            .spawn()
+            .expect("launch the real stock worker"),
+    );
+    // The relay alone owns the worker's stdin writer. The driver keeps its
+    // separate pipe to the relay open until the relay process is terminated.
+    let mut owner = OwnedChild(
+        Command::new("/bin/cat")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::from(worker.0.stdin.take().unwrap()))
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("launch the worker's stdin owner"),
+    );
+    let mut output = worker.0.stdout.take().unwrap();
+    let (messages, received) = mpsc::sync_channel(3);
+    let reader = thread::spawn(move || {
+        for _ in 0..3 {
+            let mut header = [0; FRAME_HEADER_LEN];
+            output.read_exact(&mut header).expect("worker reply header");
+            let header = FrameHeader::decode(header).expect("valid worker header");
+            let mut payload = vec![0; header.payload_len()];
+            output
+                .read_exact(&mut payload)
+                .expect("complete worker reply");
+            let frame = header.finish(payload).expect("authenticated worker frame");
+            messages
+                .send(WireControl::decode(&frame).expect("valid worker control"))
+                .expect("deliver the worker reply");
+        }
+        output
+    });
+
+    let epoch = Epoch::new(1).unwrap();
+    let compatibility = dageist_catalog::compatibility_digest();
+    let mut send = |id, body| {
+        let control = WireControl::new(epoch, id, body).unwrap();
+        let frame = control.encode().unwrap();
+        let input = owner.0.stdin.as_mut().expect("the owner's input is open");
+        input.write_all(&frame.header().encode()).unwrap();
+        input.write_all(frame.payload()).unwrap();
+        input.flush().unwrap();
+    };
+    let receive = |id| {
+        let control = received.recv_timeout(WAIT).expect("a bounded worker reply");
+        assert_eq!((control.epoch(), control.request_id()), (epoch, id));
+        control.into_body()
+    };
+    send(
+        None,
+        ControlBody::Hello(Hello {
+            version: PROTOCOL_VERSION,
+            compatibility,
+            time_zone_policy: TimeZonePolicy::Validate,
+        }),
+    );
+    let ControlBody::Welcome(welcome) = receive(None) else {
+        panic!("the stock worker accepts Hello");
+    };
+    assert_eq!(welcome.version, PROTOCOL_VERSION);
+    assert_eq!(welcome.compatibility, compatibility);
+    assert_eq!(welcome.time_zone_policy, TimeZonePolicy::Validate);
+    assert!(welcome.capabilities.contains(&Capability::Documents));
+
+    let request = |operation| {
+        ControlBody::Request(WireRequest {
+            remaining_ms: u64::try_from(PLAN_BUDGET.as_millis()).unwrap(),
+            parent_document: None,
+            operation,
+        })
+    };
+    send(
+        RequestId::new(1),
+        request(WireOperation::Scan {
+            path: NativePath::from_path(&source).unwrap(),
+            format: WireFileFormat::Csv,
+        }),
+    );
+    let ControlBody::Reply(WireReply::Scan(WireResult::Value(frame))) = receive(RequestId::new(1))
+    else {
+        panic!("the worker opens the fixture scan");
+    };
+    let step = WireStepId::from_model(&StepId::new("first").unwrap());
+    let plan_started = Instant::now();
+    send(
+        RequestId::new(2),
+        request(WireOperation::Document(WireDocumentRequest {
+            mode: WireDocumentMode::Plan { source: frame },
+            steps: vec![step.clone()],
+            inputs: WireInputs(vec![]),
+        })),
+    );
+    let ControlBody::Walk(turn) = receive(RequestId::new(2)) else {
+        panic!("the native Plan is admitted and awaiting its first decision");
+    };
+    assert_eq!((turn.index, turn.ordinal, turn.id), (0, 0, step));
+    assert_eq!(
+        turn.schema.into_model().unwrap(),
+        Schema::try_from_fields(vec![Field::new("value", Dtype::Int64)]).unwrap()
+    );
+    // Keep the worker's stdout open, so only EOF on its stdin explains exit.
+    let _worker_output = reader.join().expect("the three worker replies were read");
+    assert!(owner.0.try_wait().unwrap().is_none());
+    assert!(worker.0.try_wait().unwrap().is_none());
+
+    let exit_deadline = Instant::now() + WAIT;
+    owner.0.kill().expect("terminate only the owned relay");
+    assert!(!owner.wait_until(exit_deadline).success());
+    assert!(worker.wait_until(exit_deadline).success());
+    assert!(
+        plan_started.elapsed() < PLAN_BUDGET,
+        "the worker exits before the unanswered Plan can expire"
+    );
 }

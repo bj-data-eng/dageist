@@ -23,7 +23,7 @@ pub use allocator::assert_polars_allocator_selected;
 pub use polars_ooc::Allocator;
 
 pub use questions::InProcessEngine;
-pub use sample::{DOCUMENT_COLUMNS, documents_generated, generate_documents};
+pub use sample::generate_documents;
 pub use startup::PolarsSession;
 pub use stored::ParquetTable;
 pub use table::Table;

@@ -69,6 +69,7 @@ impl Version {
 struct Held {
     version: Version,
     key: Key,
+    attempt: u64,
     input: Arc<PreparedInput>,
     token: Option<PreparationToken>,
     cancelled: bool,
@@ -149,6 +150,7 @@ impl<'a> Case<'a> {
             return Ok(());
         }
         let key = self.current_key()?;
+        let attempt = self.fixture.workspace.preparations().lock().attempt;
         let token = match route {
             Route::Foreground => None,
             Route::Background => {
@@ -191,6 +193,7 @@ impl<'a> Case<'a> {
         self.held.push(Held {
             version: self.version,
             key,
+            attempt,
             input,
             token,
             cancelled: false,
@@ -206,6 +209,7 @@ impl<'a> Case<'a> {
         let entry = Entry {
             target: self.fixture.target.clone(),
             key: held.key.clone(),
+            attempt: held.attempt,
             input: Arc::clone(&held.input),
         };
         let actor = self.fixture.workspace.preparations();

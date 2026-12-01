@@ -6,7 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use dageist_engine_contract::SampleSpec;
-use dageist_polars::{ParquetTable, documents_generated, generate_documents};
+use dageist_engine_contract::sample::documents_generated;
+use dageist_polars::{ParquetTable, generate_documents};
 
 struct SampleDirectory {
     root: PathBuf,

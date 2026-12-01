@@ -12,15 +12,18 @@
 //! The commands are thin: the functions beside them answer, so that a host
 //! other than Tauri can serve the same views.
 
+use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use dageist_editor::document::RunError;
+use dageist_engine_client::WorkerFailure;
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QueryError;
+use dageist_engine_contract::sample::{DOCUMENT_COLUMNS, documents_generated};
 use dageist_engine_contract::{ColumnInfo, EngineError};
 use dageist_engine_contract::{Engine, ParquetTable, SampleSpec, Table, TableRef};
-use dageist_polars::documents_generated;
 use serde::Serialize;
 use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, Runtime, State};
@@ -69,7 +72,7 @@ impl Opened {
     ) -> Result<TableView, ErrorView> {
         let metadata = engine
             .table_metadata(request, self.table_ref())
-            .map_err(operation_error)?;
+            .map_err(ErrorView::from)?;
         Ok(TableView::new(metadata.height, &metadata.columns, opened))
     }
 }
@@ -165,13 +168,15 @@ pub enum ErrorKind {
     UnknownName,
     /// Anything else: the command could not do what it was asked.
     Failed,
+    /// The command failed because its engine worker stopped or was retired.
+    EngineStopped,
 }
 
 #[cfg(test)]
 impl ErrorKind {
     /// Every kind, in the order the contract lists them, for the vocabulary
     /// snapshot.
-    pub(crate) const ALL: [Self; 7] = [
+    pub(crate) const ALL: [Self; 8] = [
         Self::NoSuchStep,
         Self::NotRun,
         Self::Refused,
@@ -179,6 +184,7 @@ impl ErrorKind {
         Self::Stale,
         Self::UnknownName,
         Self::Failed,
+        Self::EngineStopped,
     ];
 }
 
@@ -203,13 +209,18 @@ impl ErrorView {
             message: message.into(),
         }
     }
+
+    pub(crate) fn with_context(mut self, operation: &str) -> Self {
+        self.message = format!("{operation}: {}", self.message);
+        self
+    }
 }
 
-impl From<dageist_engine_contract::polars::QueryError<EngineError>> for ErrorView {
-    fn from(error: dageist_engine_contract::polars::QueryError<EngineError>) -> Self {
+impl From<QueryError<EngineError>> for ErrorView {
+    fn from(error: QueryError<EngineError>) -> Self {
         match error {
-            dageist_engine_contract::polars::QueryError::Rejected(error)
-            | dageist_engine_contract::polars::QueryError::Engine(error) => error.into(),
+            QueryError::Rejected(error) => Self::new(error.to_string()),
+            QueryError::Engine(error) => error.into(),
         }
     }
 }
@@ -222,13 +233,43 @@ impl From<EngineError> for ErrorView {
 
 impl From<&EngineError> for ErrorView {
     fn from(error: &EngineError) -> Self {
-        Self::new(error.to_string())
+        Self::of(engine_error_kind(error), error.to_string())
     }
 }
 
-fn operation_error(error: QueryError<EngineError>) -> ErrorView {
-    match error {
-        QueryError::Rejected(error) | QueryError::Engine(error) => error.into(),
+impl From<RunError> for ErrorView {
+    fn from(error: RunError) -> Self {
+        let kind = match &error {
+            RunError::Polars(_) => ErrorKind::Failed,
+            RunError::Engine(error) => engine_error_kind(error),
+        };
+        Self::of(kind, format!("running the document: {error}"))
+    }
+}
+
+pub(crate) fn worker_failure(error: &EngineError) -> Option<&WorkerFailure> {
+    let source = error.source()?;
+    source
+        .downcast_ref::<WorkerFailure>()
+        .or_else(|| source.downcast_ref::<Arc<WorkerFailure>>().map(Arc::as_ref))
+}
+
+pub(crate) fn worker_epoch_retired(error: &EngineError) -> bool {
+    worker_failure(error).is_some_and(|failure| failure.retired_epoch().is_some())
+}
+
+fn engine_error_kind(error: &EngineError) -> ErrorKind {
+    let failure = worker_failure(error);
+    if failure.is_some_and(|failure| failure.retired_epoch().is_some()) {
+        return ErrorKind::EngineStopped;
+    }
+    match failure.map(WorkerFailure::underlying) {
+        Some(
+            WorkerFailure::Exited { .. }
+            | WorkerFailure::GenerationRetired
+            | WorkerFailure::ReleaseDeadline,
+        ) => ErrorKind::EngineStopped,
+        _ => ErrorKind::Failed,
     }
 }
 
@@ -255,7 +296,7 @@ impl SampleGate {
         if !documents_generated(directory) {
             engine
                 .generate_sample(request, directory, spec)
-                .map_err(operation_error)?;
+                .map_err(ErrorView::from)?;
         }
         Ok(())
     }
@@ -274,7 +315,7 @@ fn open_window(
     engine
         .load_keys(request, directory, KEY_COLUMN, keys)
         .map(Opened::Window)
-        .map_err(operation_error)
+        .map_err(ErrorView::from)
 }
 
 /// Opens the whole sample in `directory` where it is stored.
@@ -289,7 +330,7 @@ fn open_stored(
     engine
         .open_parquet(request, directory)
         .map(Opened::Stored)
-        .map_err(operation_error)
+        .map_err(ErrorView::from)
 }
 
 /// Where the sample table is stored and how big it is.
@@ -308,7 +349,7 @@ impl Sample {
     /// The sample the application serves, kept in the folder of `cache` that its
     /// size names, so that a different size gets its own folder.
     pub fn in_cache(cache: &Path) -> Self {
-        let columns = dageist_polars::DOCUMENT_COLUMNS.len() + usize::from(SAMPLE.filler_columns);
+        let columns = DOCUMENT_COLUMNS.len() + usize::from(SAMPLE.filler_columns);
         let name = format!("documents-{}-keys-{columns}-columns", SAMPLE.keys);
         Self::new(cache.join(name), SAMPLE)
     }
@@ -399,7 +440,7 @@ pub fn table_block_bytes(
     let started = Instant::now();
     let block = engine
         .block(&request, table.table_ref(), offset, length, columns)
-        .map_err(operation_error)?;
+        .map_err(ErrorView::from)?;
     let built = started.elapsed();
     frame(offset, &block, built)
 }
@@ -490,7 +531,7 @@ mod tests {
         keys: 40,
         filler_columns: 4,
     };
-    const SMALL_COLUMNS: usize = dageist_polars::DOCUMENT_COLUMNS.len() + 4;
+    const SMALL_COLUMNS: usize = dageist_engine_contract::sample::DOCUMENT_COLUMNS.len() + 4;
 
     struct SampleDirectory {
         root: PathBuf,
@@ -954,7 +995,43 @@ mod tests {
             ErrorKind::Limit => Some(ErrorKind::Stale),
             ErrorKind::Stale => Some(ErrorKind::UnknownName),
             ErrorKind::UnknownName => Some(ErrorKind::Failed),
-            ErrorKind::Failed => None,
+            ErrorKind::Failed => Some(ErrorKind::EngineStopped),
+            ErrorKind::EngineStopped => None,
+        }
+    }
+
+    #[test]
+    fn only_typed_worker_exit_and_retirement_have_the_stopped_error_kind() {
+        use dageist_engine_client::WorkerFailure;
+        use dageist_engine_contract::EngineError;
+        use dageist_engine_contract::polars::QueryError;
+
+        for failure in [
+            WorkerFailure::Exited {
+                status: None,
+                stderr: Vec::new(),
+            },
+            WorkerFailure::GenerationRetired,
+            WorkerFailure::ReleaseDeadline,
+        ] {
+            let error = EngineError::from(failure);
+            let view = ErrorView::from(&error);
+            assert_eq!(view.kind, ErrorKind::EngineStopped);
+            assert_eq!(view.message, error.to_string());
+            assert_eq!(
+                ErrorView::from(QueryError::Rejected(error)).kind,
+                ErrorKind::Failed
+            );
+        }
+
+        for error in [
+            EngineError::cancelled("engine request"),
+            EngineError::deadline_exceeded("engine request"),
+            EngineError::from(WorkerFailure::QuestionsUnavailable),
+        ] {
+            let view = ErrorView::from(&error);
+            assert_eq!(view.kind, ErrorKind::Failed);
+            assert_eq!(view.message, error.to_string());
         }
     }
 

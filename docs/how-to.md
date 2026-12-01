@@ -377,23 +377,22 @@ edit the files by hand.
 ## Open The Sample Table
 
 The `Table` workspace shows a generated documents table of about two million rows
-and 300 columns. Build the view, then run the application optimised, because
-an unoptimised Polars is many times slower:
+and 300 columns. Build the view and the stock worker before launching the
+unbundled application.
 
 ```sh
 npm --prefix ui run build
+cargo build --offline --locked --profile measure -p dageist-polars --bin dageist-polars-engine
 cargo run --release --offline --locked -p dageist-tauri
 ```
 
-A release build uses the settings Polars builds its Python wheels with, so a clean one takes about
-twice as long as Cargo's default release settings did, and a change relinks the whole program with
-link-time optimisation, which takes minutes; it gives a binary of about half the size that runs as
-fast. [The explanation](explanation.md#how-dageist-is-built) gives the measurements. Its symbols are stripped,
-so a panic prints its message and not the names in its backtrace. To read them, build it without
-stripping, or use a debug build:
+The worker's `measure` profile uses the release settings for debug assertions and
+overflow checks. It keeps line tables and symbols. To enable panic backtraces
+in the worker's captured stderr, set `RUST_BACKTRACE=1` when launching the host.
+The worker inherits the setting.
 
 ```sh
-CARGO_PROFILE_RELEASE_STRIP=none RUST_BACKTRACE=1 cargo run --release --offline --locked -p dageist-tauri
+RUST_BACKTRACE=1 cargo run --release --offline --locked -p dageist-tauri
 ```
 
 The first time the workspace opens, the host writes the sample, about 2 GB of
@@ -547,12 +546,11 @@ cargo clippy --offline --locked --manifest-path api/generator/Cargo.toml --all-t
 cargo fmt --manifest-path api/generator/Cargo.toml -- --check
 ```
 
-Three further tests run the pinned Cargo and rustdoc on small workspaces of
-their own. One shows that a dependency is documented with the features its
-release package turns on and no others. Another shows that the generator
-refuses a dependency whose features differ from that build. The third shows
-that the release check passes a matching build and names a feature that
-differs. Run them when the generator's Cargo or rustdoc handling changes:
+The ignored tests run pinned Cargo and rustdoc. The small workspaces test
+the dependency audit, a release feature mismatch and the omission of a
+required host feature. The Dageist release comparison is also tested against
+the host with `embedded-polars` omitted. Run these tests when the generator's
+Cargo or rustdoc handling changes:
 
 ```sh
 env -u CARGO_TARGET_DIR CARGO_NET_OFFLINE=true cargo test --offline --locked --manifest-path api/generator/Cargo.toml --lib -- --ignored
@@ -1153,14 +1151,26 @@ neighbour of it, and the campaign need not find the next one.
 The engine builds Polars from `vendor/polars` with the same features, crate
 patches, dependency versions and toolchain as the Python Polars release there.
 That release is `polars-runtime-32`, the runtime a plain `pip install polars`
-installs. The release check compares the two builds:
+installs. Both the dependency API audit and the release check explicitly
+select the host's `embedded-polars` feature. The release check compares
+that host build with the Polars release:
 
 ```sh
 CARGO_NET_OFFLINE=true cargo run --offline --locked --manifest-path api/generator/Cargo.toml -- --check-release
 ```
 
-It prints `dageist-tauri builds the crates of vendor/polars as
-polars-runtime-32 does` and exits successfully when the builds match.
+Check the normal and build dependencies of both host configurations with:
+
+```sh
+cargo tree --offline --locked -p dageist-tauri --no-default-features --edges normal,build
+cargo tree --offline --locked -p dageist-tauri --features embedded-polars --edges normal,build
+```
+
+The first graph excludes Polars and its adapter. The second includes the
+adapter used for the release comparison.
+
+The release check prints `dageist-tauri builds the crates of vendor/polars
+as polars-runtime-32 does` and exits successfully when the builds match.
 Otherwise it prints each difference and fails:
 
 - a toolchain in [rust-toolchain.toml](../rust-toolchain.toml) other than the

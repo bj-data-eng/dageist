@@ -37,6 +37,7 @@ use crate::request::{
 use crate::{WorkerLaunch, WorkerReadiness};
 
 const STARTUP_BUDGET: Duration = Duration::from_secs(5);
+const WORKER_IDLE_BUDGET: Duration = Duration::from_secs(60);
 const TERMINAL_REPLY_GRACE: Duration = Duration::from_millis(50);
 static NEXT_EPOCH: AtomicU64 = AtomicU64::new(1);
 
@@ -52,6 +53,24 @@ struct Session {
     grace: Option<TerminalGrace>,
     activity: Arc<Notify>,
     document_cancellation_poll: Option<Instant>,
+    idle_cutoff: IdleCutoff,
+}
+
+#[derive(Default)]
+struct IdleCutoff(Option<Instant>);
+
+impl IdleCutoff {
+    fn observe(&mut self, now: Instant, eligible: bool) -> Option<Instant> {
+        if !eligible {
+            self.0 = None;
+            return None;
+        }
+        Some(*self.0.get_or_insert(now + WORKER_IDLE_BUDGET))
+    }
+
+    fn reached(&self, now: Instant) -> bool {
+        self.0.is_some_and(|cutoff| now >= cutoff)
+    }
 }
 
 struct CallOwner {
@@ -244,6 +263,7 @@ pub(crate) async fn run(
     mut inbox: mpsc::Receiver<Command>,
     mut stop: watch::Receiver<bool>,
     frames: Arc<FrameLeases>,
+    attempt: watch::Sender<Arc<()>>,
 ) -> Result<(), Failure> {
     let mut session: Option<Session> = None;
     let mut replacing = false;
@@ -253,8 +273,8 @@ pub(crate) async fn run(
         if let Some(retirement) = retirement.take() {
             let current = session.as_mut().expect("a worker generation to retire");
             let epoch = current.ready.epoch;
-            let waiting_failure = if current.unproven_replacement() {
-                terminal_failure = Some(retirement.cause.clone());
+            let unproven = current.unproven_replacement();
+            let waiting_failure = if unproven {
                 retirement.cause.clone()
             } else {
                 retired(epoch, None)
@@ -276,7 +296,12 @@ pub(crate) async fn run(
                 &sent_failure,
                 retirement.popped_ready.as_ref(),
             );
-            close(&mut session, &frames, false).await?;
+            if unproven {
+                terminal_failure = Some(waiting_failure.after_retirement(epoch));
+            }
+            close(&mut session, &frames, false)
+                .await
+                .map_err(|failure| failure.after_retirement(epoch))?;
             // Keep the initiating call's credit through the cohort snapshot and reaping.
             drop(retirement);
             replacing = true;
@@ -301,6 +326,15 @@ pub(crate) async fn run(
         let command = match event {
             Event::Shutdown | Event::Command(None) => break,
             Event::Changed => continue,
+            Event::Idle => {
+                let current = session.as_ref().expect("an active worker may become idle");
+                if current.idle_cutoff.reached(Instant::now()) && current.can_idle(&inbox, &frames)
+                {
+                    close(&mut session, &frames, true).await?;
+                    replacing = false;
+                }
+                continue;
+            }
             Event::Read(result) => {
                 retirement = session
                     .as_mut()
@@ -320,17 +354,23 @@ pub(crate) async fn run(
                 retirement = current.queue_release(&frames);
                 continue;
             }
-            Event::Command(Some(command)) => command,
+            Event::Command(Some(command)) => {
+                if let Some(current) = &mut session {
+                    current.idle_cutoff = IdleCutoff::default();
+                }
+                command
+            }
         };
 
-        if let Some(failure) = command.state.latch_failure() {
+        if let Some(failure) = command.admission_failure() {
             let _ = command.reply.send(Err(failure));
             continue;
         }
         if let Demand::Operation(operation) = &command.demand
             && let Some(stale) = stale_binding(
-                &operation.wire,
+                operation,
                 session.as_ref().map(|session| session.ready.epoch),
+                &frames,
             )
         {
             let _ = command.reply.send(Err(stale));
@@ -345,12 +385,26 @@ pub(crate) async fn run(
             let _ = command.reply.send(Ok(kind.stopped()));
             continue;
         }
+        let mut retrying = false;
         if let Some(failure) = &terminal_failure {
-            let _ = command.reply.send(Err(Failure::clone(failure)));
-            continue;
+            if session.is_none()
+                && command.demand.retry_attempt_is(&attempt.borrow())
+                && !matches!(failure, Failure::Backend(cause) if cause.prevents_replacement())
+            {
+                terminal_failure = None;
+                retrying = true;
+            } else {
+                let _ = command.reply.send(Err(Failure::clone(failure)));
+                continue;
+            }
         }
         if session.is_none() {
-            match Session::open(&launch, &mut stop, replacing).await {
+            let opened = Session::open(&launch, &mut stop, replacing).await;
+            if retrying {
+                // A caller queued during this attempt cannot reset a later latch.
+                attempt.send_replace(Arc::new(()));
+            }
+            match opened {
                 Ok(opened) => {
                     frames.publish(opened.ready.epoch);
                     session = Some(opened);
@@ -369,12 +423,12 @@ pub(crate) async fn run(
             }
         }
         let current = session.as_mut().expect("an active worker generation");
-        if let Some(failure) = command.state.latch_failure() {
+        if let Some(failure) = command.admission_failure() {
             let _ = command.reply.send(Err(failure));
             continue;
         }
         match command.demand {
-            Demand::Ready => {
+            Demand::Ready | Demand::Retry { .. } => {
                 // Expiry can be published between the select's activity check
                 // and its admission poll. A Ready already popped belongs to
                 // that generation's waiting cohort if it must now retire.
@@ -422,9 +476,23 @@ pub(crate) async fn run(
     close(&mut session, &frames, true).await
 }
 
-fn stale_binding(operation: &WireOperation, current: Option<Epoch>) -> Option<Failure> {
-    let stale = |handle: WireHandle, failure| (Some(handle.epoch()) != current).then_some(failure);
-    match operation {
+fn stale_binding(
+    operation: &OperationDemand,
+    current: Option<Epoch>,
+    frames: &FrameLeases,
+) -> Option<Failure> {
+    let stale = |handle: WireHandle, fallback| {
+        (Some(handle.epoch()) != current)
+            .then(|| frames.stale_binding_failure(handle, &operation.pins, fallback))
+    };
+    let stale_inputs = |WireInputs(bindings): &WireInputs| {
+        bindings.iter().find_map(|binding| match binding {
+            WireInput::Table { frame, .. } => stale(*frame, Failure::StaleFrame),
+            WireInput::List { column, .. } => stale(*column, Failure::StaleColumn),
+            WireInput::Value { .. } => None,
+        })
+    };
+    match operation.wire.as_ref() {
         WireOperation::Schema { frame }
         | WireOperation::Columns { frame }
         | WireOperation::WorkingRows { frame, .. }
@@ -444,23 +512,11 @@ fn stale_binding(operation: &WireOperation, current: Option<Epoch>) -> Option<Fa
                     stale(source, Failure::StaleRows)
                 }
             };
-            source.or_else(|| stale_inputs(&document.inputs, current))
+            source.or_else(|| stale_inputs(&document.inputs))
         }
-        WireOperation::DescribeInputs(inputs) => stale_inputs(inputs, current),
+        WireOperation::DescribeInputs(inputs) => stale_inputs(inputs),
         _ => None,
     }
-}
-
-fn stale_inputs(WireInputs(bindings): &WireInputs, current: Option<Epoch>) -> Option<Failure> {
-    bindings.iter().find_map(|binding| match binding {
-        WireInput::Table { frame, .. } if Some(frame.epoch()) != current => {
-            Some(Failure::StaleFrame)
-        }
-        WireInput::List { column, .. } if Some(column.epoch()) != current => {
-            Some(Failure::StaleColumn)
-        }
-        _ => None,
-    })
 }
 
 fn required_capability(operation: &WireOperation) -> Option<(Capability, WorkerFailure)> {
@@ -516,13 +572,17 @@ fn retire_waiting(
     popped_ready: Option<&Command>,
 ) {
     let waiting = inbox.len();
+    let mut waiting_failure = waiting_failure.clone();
     if let Some(session) = session {
-        frames.retire(session.ready.epoch);
+        let epoch = session.ready.epoch;
+        frames.retire_failed(epoch);
+        waiting_failure = waiting_failure.after_retirement(epoch);
+        let sent_failure = sent_failure.clone().after_retirement(epoch);
         for (_, mut call) in session.calls.drain() {
             let failure = if call.owner.state.may_have_written() {
-                sent_failure
+                &sent_failure
             } else {
-                waiting_failure
+                &waiting_failure
             };
             if let Some(document) = &mut call.document {
                 document.fail_children(|| failure.clone().into());
@@ -530,7 +590,7 @@ fn retire_waiting(
             let _ = call.owner.reply.send(Err(failure.clone()));
         }
     }
-    fail_waiting_snapshot(inbox, waiting, waiting_failure);
+    fail_waiting_snapshot(inbox, waiting, &waiting_failure);
     if let Some(ready) = popped_ready {
         let _ = ready.reply.send(Err(waiting_failure.clone()));
     }
@@ -594,6 +654,7 @@ impl Session {
                 grace: None,
                 activity: Arc::new(Notify::new()),
                 document_cancellation_poll: None,
+                idle_cutoff: IdleCutoff::default(),
             }),
             Err(failure) => {
                 let graceful = matches!(&failure, Failure::Backend(cause) if matches!(cause.as_ref(), WorkerFailure::Shutdown));
@@ -657,8 +718,8 @@ impl Session {
             Ok(prepared) => prepared,
             Err(error) => {
                 let failure = Failure::from(error).correlated(epoch, id);
-                frames.retire(epoch);
-                return owner.complete(Err(failure.clone()), Some(failure));
+                frames.retire_failed(epoch);
+                return owner.complete(Err(failure.clone().after_retirement(epoch)), Some(failure));
             }
         };
         owner.state.attach(&self.activity);
@@ -1184,6 +1245,17 @@ impl Session {
             .min()
     }
 
+    fn can_write(&self) -> bool {
+        self.write.is_none() && self.grace.is_none() && !self.pipes.stdout_closed()
+    }
+
+    fn can_idle(&self, inbox: &mpsc::Receiver<Command>, frames: &FrameLeases) -> bool {
+        self.calls.is_empty()
+            && self.can_write()
+            && inbox.is_empty()
+            && frames.is_quiescent(self.ready.epoch)
+    }
+
     async fn next_event(
         &mut self,
         inbox: &mut mpsc::Receiver<Command>,
@@ -1195,7 +1267,9 @@ impl Session {
             .into_iter()
             .chain(self.document_cancellation_poll)
             .min();
-        let can_write = self.write.is_none() && self.grace.is_none() && !self.pipes.stdout_closed();
+        let can_idle = self.can_idle(inbox, frames);
+        let idle_at = self.idle_cutoff.observe(Instant::now(), can_idle);
+        let can_write = self.can_write();
         let can_admit = can_write && self.calls.len() < CALL_CAPACITY;
         let admission = async {
             tokio::select! {
@@ -1209,6 +1283,7 @@ impl Session {
             stop,
             &self.activity,
             deadline,
+            idle_at,
             transport_event(&mut self.pipes, self.write.as_mut()),
             admission,
         )
@@ -1526,11 +1601,15 @@ impl Session {
         retirement: Option<Failure>,
         frames: &FrameLeases,
     ) -> Option<Retirement> {
-        if retirement.is_some() {
-            frames.retire(scope.epoch);
-        } else if outcome.is_ok() {
-            self.completed_operation = true;
-        }
+        let outcome = if retirement.is_some() {
+            frames.retire_failed(scope.epoch);
+            outcome.map_err(|failure| failure.after_retirement(scope.epoch))
+        } else {
+            if outcome.is_ok() {
+                self.completed_operation = true;
+            }
+            outcome
+        };
         let mut call = self.calls.remove(&scope).expect("the call being completed");
         if let Some(document) = &mut call.document {
             match &outcome {
@@ -1623,6 +1702,7 @@ struct PendingWrite {
 enum Event {
     Shutdown,
     Changed,
+    Idle,
     Read(Result<Incoming, WorkerFailure>),
     Written(Receipt),
     Release,
@@ -1633,6 +1713,7 @@ async fn next_actor_event(
     stop: &mut watch::Receiver<bool>,
     activity: &Notify,
     deadline: Option<Instant>,
+    idle_at: Option<Instant>,
     transport: impl Future<Output = Event>,
     admission: impl Future<Output = Event>,
 ) -> Event {
@@ -1643,6 +1724,7 @@ async fn next_actor_event(
         () = wait_until(deadline) => Event::Changed,
         event = transport => event,
         event = admission => event,
+        () = wait_until(idle_at) => Event::Idle,
     }
 }
 
@@ -2118,11 +2200,92 @@ mod tests {
         assert_eq!(capacity.available_permits(), CALL_CAPACITY);
     }
 
+    #[test]
+    fn idle_cutoff_requires_a_continuous_minute() {
+        let start = Instant::now();
+        let mut idle = IdleCutoff::default();
+        let first = start + Duration::from_secs(60);
+        assert_eq!(idle.observe(start, true), Some(first));
+        assert!(!idle.reached(first - Duration::from_millis(1)));
+        assert!(idle.reached(first));
+
+        assert_eq!(idle.observe(first, false), None);
+        assert!(!idle.reached(first));
+        let later = first + Duration::from_secs(1);
+        let cutoff = later + Duration::from_secs(60);
+        assert_eq!(idle.observe(later, true), Some(cutoff));
+        assert_eq!(
+            idle.observe(first + Duration::from_secs(10), true),
+            Some(cutoff)
+        );
+        assert!(!idle.reached(cutoff - Duration::from_millis(1)));
+        assert!(idle.reached(cutoff));
+    }
+
+    #[tokio::test]
+    async fn expired_idle_cutoff_waits_for_admission_and_observed_transport() {
+        let (_stop, mut receiver) = watch::channel(false);
+        let activity = Notify::new();
+        let expired = Some(Instant::now() - Duration::from_secs(1));
+        let capacity = Arc::new(tokio::sync::Semaphore::new(1));
+        let (reply, _result) = std::sync::mpsc::sync_channel(1);
+        let command = Command {
+            demand: Demand::Ready,
+            state: Arc::new(CallState::new(std::time::Instant::now() + DEFAULT_BUDGET)),
+            reply,
+            _permit: capacity.try_acquire_owned().unwrap(),
+        };
+        let event = next_actor_event(
+            &mut receiver,
+            &activity,
+            None,
+            expired,
+            pending(),
+            ready(Event::Command(Some(command))),
+        )
+        .await;
+        assert!(matches!(event, Event::Command(Some(_))));
+
+        let event = next_actor_event(
+            &mut receiver,
+            &activity,
+            None,
+            expired,
+            ready(Event::Read(Err(WorkerFailure::Exited {
+                status: None,
+                stderr: Vec::new(),
+            }))),
+            pending(),
+        )
+        .await;
+        assert!(matches!(
+            event,
+            Event::Read(Err(WorkerFailure::Exited { .. }))
+        ));
+
+        let event = tokio::time::timeout(
+            Duration::from_secs(2),
+            next_actor_event(
+                &mut receiver,
+                &activity,
+                None,
+                expired,
+                pending(),
+                pending(),
+            ),
+        )
+        .await;
+        assert!(
+            matches!(event, Ok(Event::Idle)),
+            "an elapsed idle cutoff must be selected once transport and the inbox are quiet"
+        );
+    }
+
     #[tokio::test]
     async fn stalled_release_observes_supervisor_shutdown() {
         let (stop, mut receiver) = watch::channel(false);
         let activity = Notify::new();
-        let release = next_actor_event(&mut receiver, &activity, None, pending(), pending());
+        let release = next_actor_event(&mut receiver, &activity, None, None, pending(), pending());
         let shutdown = async { stop.send_replace(true) };
         let (result, _) = tokio::join!(release, shutdown);
         assert!(matches!(result, Event::Shutdown));
@@ -2140,6 +2303,7 @@ mod tests {
             &mut receiver,
             &activity,
             Some(Instant::now() + DEFAULT_BUDGET),
+            None,
             ready(eof),
             pending(),
         )
@@ -2153,6 +2317,7 @@ mod tests {
             &mut receiver,
             &activity,
             Some(Instant::now()),
+            None,
             pending(),
             pending(),
         )

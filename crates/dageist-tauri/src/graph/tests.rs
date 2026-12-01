@@ -17,6 +17,9 @@ use tauri::{WebviewWindow, WebviewWindowBuilder};
 
 use super::{Workspace, graph_view};
 
+#[cfg(unix)]
+pub(crate) mod recovery;
+
 /// Set to rewrite the snapshot instead of checking it.
 const REFRESH: &str = "DAGEIST_REFRESH_GRAPH";
 
@@ -135,6 +138,7 @@ fn window(workspace: Workspace) -> WebviewWindow<MockRuntime> {
         .manage(workspace)
         .invoke_handler(tauri::generate_handler![
             super::graph,
+            crate::startup::retry_engine,
             super::edit_graph,
             super::place_node,
         ])
@@ -146,7 +150,11 @@ fn window(workspace: Workspace) -> WebviewWindow<MockRuntime> {
 }
 
 /// Calls `command` as the view's IPC does on `workspace`.
-fn invoke(workspace: Workspace, command: &str, arguments: Value) -> Result<Value, Value> {
+pub(crate) fn invoke(
+    workspace: Workspace,
+    command: &str,
+    arguments: Value,
+) -> Result<Value, Value> {
     let request = InvokeRequest {
         cmd: command.into(),
         callback: CallbackFn(0),
@@ -388,7 +396,7 @@ fn a_size_needs_both_its_width_and_its_height() {
 }
 
 /// Runs git in `repository` and gives what it printed.
-fn git(repository: &std::path::Path, arguments: &[&str]) -> String {
+pub(crate) fn git(repository: &std::path::Path, arguments: &[&str]) -> String {
     let output = std::process::Command::new("git")
         .arg("-C")
         .arg(repository)
@@ -451,6 +459,58 @@ fn an_engine_failure_during_a_graph_edit_leaves_the_session_and_commit_retryable
     );
     workspace.close().expect("closed");
     let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_worker_exit_during_a_graph_edit_reports_the_stop_and_keeps_the_workspace() {
+    use dageist_engine_client::WorkerFailure;
+    use dageist_engine_contract::wire::{Epoch, RequestId};
+
+    let folder = folder();
+    let workspace = kept_corpus(&folder, 1);
+    let kept = folder.join("workspace");
+    let before = workspace.snapshot();
+    let revision = before.graph_revision();
+    let head = git(&kept, &["rev-parse", "HEAD"]);
+    let request = serde_json::from_value(json!({
+        "edit": "rename", "node": NODE, "name": "Prepared name"
+    }))
+    .unwrap();
+    let error = super::edit_graph_view_with(&workspace, revision, &request, |candidate| {
+        assert_eq!(candidate.graph_revision(), revision + 1);
+        let cause = WorkerFailure::Correlated {
+            epoch: Epoch::new(1).unwrap(),
+            request: RequestId::new(1),
+            cause: std::sync::Arc::new(WorkerFailure::Exited {
+                status: None,
+                stderr: Vec::new(),
+            }),
+        };
+        Err(dageist_engine_contract::EngineError::with_backend(
+            "engine subprocess",
+            std::sync::Arc::new(cause),
+        ))
+    })
+    .unwrap_err();
+
+    let after = workspace.snapshot();
+    assert_eq!(after.saved(), before.saved());
+    assert_eq!(after.graph_revision(), revision);
+    assert_eq!(after.layout_revision(), before.layout_revision());
+    let transform = starting_transform();
+    assert_eq!(
+        after.document(&transform).unwrap().1,
+        before.document(&transform).unwrap().1,
+    );
+    assert_eq!(git(&kept, &["rev-parse", "HEAD"]), head);
+    assert_eq!(git(&kept, &["status", "--porcelain"]), "");
+    workspace.close().unwrap();
+    std::fs::remove_dir_all(folder).unwrap();
+
+    assert_eq!(
+        serde_json::to_value(error).unwrap()["kind"],
+        "engineStopped"
+    );
 }
 
 #[test]

@@ -509,8 +509,9 @@ fn with_resolved_paths(graph: &Graph) -> Graph {
 }
 
 /// Returns the graph of a build of `package` in the workspace whose manifest is `manifest`.
-fn build_graph(manifest: &Path, package: &str) -> Result<Graph, String> {
-    let output = Command::new("rustup")
+fn build_graph(manifest: &Path, package: &str, features: &[&str]) -> Result<Graph, String> {
+    let mut command = Command::new("rustup");
+    command
         .args([
             "run",
             RUSTDOC_TOOLCHAIN,
@@ -528,7 +529,11 @@ fn build_graph(manifest: &Path, package: &str) -> Result<Graph, String> {
             "--prefix",
             "depth",
         ])
-        .args(["--format", "{p}|{f}"])
+        .args(["--format", "{p}|{f}"]);
+    if !features.is_empty() {
+        command.arg("--features").arg(features.join(","));
+    }
+    let output = command
         .output()
         .map_err(|error| format!("run cargo tree for {package}: {error}"))?;
     if !output.status.success() {
@@ -595,12 +600,12 @@ fn read_channel(dir: &Path) -> Result<Option<String>, String> {
         .ok_or_else(|| format!("{} names no channel", path.display()))
 }
 
-/// Checks the build of `release_package` in the workspace at `root` against
-/// the upstream release build: the toolchain, and the crates as [`compare`]
-/// compares them.
+/// Checks the build of `release_package` with its selected features at `root`
+/// against the upstream release's toolchain and dependency graph.
 pub fn check_release(
     root: &Path,
     release_package: &str,
+    release_features: &[&str],
     upstream: &Upstream<'_>,
 ) -> Result<(), String> {
     let upstream_dir = root.join(upstream.root);
@@ -614,8 +619,8 @@ pub fn check_release(
     let upstream_dir = upstream_dir
         .canonicalize()
         .map_err(|error| format!("resolve {}: {error}", upstream_dir.display()))?;
-    let ours = build_graph(&root.join("Cargo.toml"), release_package)?;
-    let release = build_graph(&upstream_manifest, upstream.package)?;
+    let ours = build_graph(&root.join("Cargo.toml"), release_package, release_features)?;
+    let release = build_graph(&upstream_manifest, upstream.package, &[])?;
     let mut problems = toolchain_problems(
         read_channel(root)?.as_deref(),
         read_channel(&upstream_dir)?.as_deref(),
