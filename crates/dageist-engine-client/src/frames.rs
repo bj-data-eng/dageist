@@ -239,14 +239,25 @@ impl FrameLeases {
     }
 
     pub(crate) fn table_handle(&self, table: TableRef<'_>) -> OperationResult<WireTableRef> {
+        let handle = self.active_handle(self.table_lease(table), Failure::StaleTable)?;
+        Ok(match table {
+            TableRef::Window(_) => WireTableRef::Window(handle),
+            TableRef::Stored(_) => WireTableRef::Stored(handle),
+        })
+    }
+
+    fn table_lease<'a>(&self, table: TableRef<'a>) -> Result<&'a ResourceLease, HandleError> {
         match table {
-            TableRef::Window(table) => self
-                .active_handle(table.payload(&self.owner), Failure::StaleTable)
-                .map(WireTableRef::Window),
-            TableRef::Stored(table) => self
-                .active_handle(table.payload(&self.owner), Failure::StaleTable)
-                .map(WireTableRef::Stored),
+            TableRef::Window(table) => table.payload(&self.owner),
+            TableRef::Stored(table) => table.payload(&self.owner),
         }
+    }
+
+    pub(crate) fn table_recovery(&self, table: TableRef<'_>) -> OperationResult<TableRecovery> {
+        let lease = self
+            .table_lease(table)
+            .map_err(|error| QueryError::Rejected(EngineError::backend(error)))?;
+        Ok(TableRecovery(Arc::clone(&lease.token)))
     }
 
     fn active_handle(
@@ -625,6 +636,25 @@ impl Drop for ResourceToken {
     }
 }
 
+/// Proof that a descriptor refers to a table previously issued by this client.
+pub(crate) struct TableRecovery(Arc<ResourceToken>);
+
+impl TableRecovery {
+    pub(crate) fn unavailable(&self) -> Failure {
+        self.0.stale_failure(Failure::StaleTable)
+    }
+}
+
+impl ResourceToken {
+    fn stale_failure(&self, fallback: Failure) -> Failure {
+        if self.retired_by_failure.load(Ordering::Acquire) {
+            failed_generation(self.handle.epoch())
+        } else {
+            fallback
+        }
+    }
+}
+
 /// An active payload. Ordinary frame clones and dependency pins share the same payload.
 struct ResourceLease {
     token: Arc<ResourceToken>,
@@ -632,11 +662,7 @@ struct ResourceLease {
 
 impl ResourceLease {
     fn stale_failure(&self, fallback: Failure) -> Failure {
-        if self.token.retired_by_failure.load(Ordering::Acquire) {
-            failed_generation(self.token.handle.epoch())
-        } else {
-            fallback
-        }
+        self.token.stale_failure(fallback)
     }
 }
 

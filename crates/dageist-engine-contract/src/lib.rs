@@ -1,6 +1,7 @@
 //! Runtime models and editor questions shared by dageist and its execution engines.
 
 #![forbid(unsafe_code)]
+#![deny(clippy::dbg_macro, clippy::print_stderr, clippy::print_stdout)]
 
 mod build_error;
 mod call;

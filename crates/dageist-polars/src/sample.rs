@@ -493,7 +493,10 @@ mod tests {
         const STAGED: &str = "sample writer owns its unready stage";
         if let Some(directory) = std::env::var_os(CHILD_DESTINATION) {
             HOOK.set(Some((Phase::StagingCreated, |_| {
-                println!("\n{STAGED}");
+                #[expect(clippy::print_stdout, reason = "the parent test waits for this marker")]
+                {
+                    println!("\n{STAGED}");
+                }
                 loop {
                     thread::park();
                 }

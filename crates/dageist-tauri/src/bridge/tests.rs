@@ -21,6 +21,9 @@ use crate::graph::Workspace;
 use crate::sample_table::Sample;
 use crate::test_support::split_block;
 
+#[cfg(unix)]
+mod table_recovery;
+
 const SMALL: SampleSpec = SampleSpec {
     keys: 40,
     filler_columns: 4,
@@ -1174,14 +1177,14 @@ fn serve_edit_latency() {
     let fixture = folder("DAGEIST_EDIT_MEASURE_FIXTURE");
     let scratch = folder("DAGEIST_EDIT_MEASURE_SCRATCH");
     let worker = std::env::var_os("DAGEIST_EDIT_MEASURE_WORKER").map(|executable| {
-        crate::startup::start_worker(WorkerLaunch {
+        crate::startup::supervise_worker(WorkerLaunch {
             executable: PathBuf::from(executable),
             arguments: Vec::new(),
             spill_root: scratch.join("spill"),
             compatibility: dageist_catalog::compatibility_digest(),
             time_zone_policy: time_zone_policy(),
         })
-        .expect("the explicit stock worker negotiated the bridge capabilities")
+        .expect("create the supervisor for the explicit stock worker")
     });
     let readiness = |worker: &EngineClient| {
         worker
@@ -1284,6 +1287,101 @@ fn retry_engine_reaches_the_same_stopped_client_in_both_transports() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn the_host_serves_its_shell_after_an_incompatible_welcome() {
+    failed_cold_boot("incompatible");
+}
+
+#[cfg(unix)]
+#[test]
+fn the_host_serves_its_shell_after_an_incomplete_welcome() {
+    failed_cold_boot("insufficient");
+}
+
+#[cfg(unix)]
+#[test]
+fn the_host_serves_its_shell_after_a_silent_startup_deadline() {
+    failed_cold_boot("silent");
+}
+
+#[cfg(unix)]
+fn failed_cold_boot(mode: &str) {
+    use crate::graph::tests::recovery::cold_launch;
+    use crate::sample_table::worker_failure;
+    use dageist_engine_client::WorkerFailure;
+    use dageist_engine_contract::RequestContext;
+
+    let folder = SampleFolder::new(mode);
+    fs::create_dir(&folder.path).expect("the test-owned workspace parent");
+    let launches = folder.path.join("launches");
+    let worker = crate::startup::supervise_worker(cold_launch(&folder.path, &launches, mode))
+        .expect("a shell can be constructed before the worker has welcomed it");
+    let workspace =
+        |name| Workspace::sample_with_worker(&folder.path.join(name), 11, worker.clone()).unwrap();
+    let bridge = Bridge::new(
+        PORT,
+        Session::new(
+            Sample::new(folder.path.join("table"), SMALL),
+            workspace("bridge"),
+            Dialogs::none(),
+        ),
+    );
+    assert_eq!(call(&bridge, "core_identity", &json!({})).status, 200);
+    assert!(
+        !launches.exists(),
+        "the shell is available before the first engine demand"
+    );
+
+    let first = call(&bridge, "graph", &json!({}));
+    assert_eq!(first.status, 422);
+    assert_eq!(first.json()["kind"], "failed");
+    let readiness = || RequestContext::new(Some(Instant::now() + Duration::from_secs(10)));
+    let error = worker
+        .readiness(&readiness())
+        .expect_err("the failed cold epoch still answers");
+    let failure = worker_failure(&error).expect("the original typed engine startup failure");
+    assert!(matches!(
+        (mode, failure.underlying()),
+        ("incompatible", WorkerFailure::Compatibility)
+            | ("insufficient", WorkerFailure::FramesUnavailable)
+            | ("silent", WorkerFailure::StartupDeadline)
+    ));
+    let initial_epoch = failure.correlation().expect("the failed cold epoch").0;
+
+    let second = call(&bridge, "graph", &json!({}));
+    assert_eq!(second.status, 422);
+    assert_eq!(second.json(), first.json());
+    assert_eq!(
+        crate::graph::tests::invoke(workspace("desktop"), "graph", json!({})),
+        Err(first.json())
+    );
+    assert_eq!(fs::read(&launches).unwrap(), b"x");
+
+    let retry = call(&bridge, "retry_engine", &json!({}));
+    assert_eq!(retry.status, 422);
+    assert_eq!(retry.json()["kind"], "failed");
+    let error = worker
+        .readiness(&readiness())
+        .expect_err("ordinary calls observe the current latch");
+    let failure = worker_failure(&error).unwrap();
+    let observed_epoch = failure.correlation().unwrap().0;
+    if mode == "silent" {
+        assert!(matches!(
+            failure.underlying(),
+            WorkerFailure::StartupDeadline
+        ));
+        assert_ne!(observed_epoch, initial_epoch);
+        assert_eq!(fs::read(&launches).unwrap(), b"xx");
+    } else {
+        assert_eq!(observed_epoch, initial_epoch);
+        assert_eq!(fs::read(&launches).unwrap(), b"x");
+    }
+    assert_eq!(call(&bridge, "core_identity", &json!({})).status, 200);
+    assert!(!launches.with_extension("unexpected-work").exists());
+    worker.shutdown().expect("the controlled worker is reaped");
+}
+
 #[test]
 #[ignore = "requires an explicitly supplied same-tree stock worker"]
 fn startup_serves_the_orders_document_with_the_selected_worker() {
@@ -1330,8 +1428,8 @@ fn startup_serves_the_orders_document_with_the_selected_worker() {
         compatibility,
         time_zone_policy: TimeZonePolicy::Validate,
     };
-    let worker = crate::startup::start_worker(launch)
-        .expect("shared desktop and bridge startup verifies the selected worker");
+    let worker = crate::startup::supervise_worker(launch)
+        .expect("shared desktop and bridge startup creates the selected supervisor");
     let engine = std::sync::Arc::clone(&worker);
     let workspace = Workspace::sample_with_worker(&folder.path.join("data"), 11, engine)
         .expect("shared desktop and bridge startup opens the embedded orders sample");

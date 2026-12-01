@@ -207,6 +207,13 @@ fn main() {
         Some(flag) if flag == "--early-duplicate-column-grant" => {
             blocked_request_checks_handle_grant_order_before_write_receipt()
         }
+        Some(flag) if flag == "--cold-bad-welcome" => transient_bad_welcome(),
+        Some(flag) if flag == "--cold-silent-startup" => silent_startup_is_bounded(),
+        Some(flag) if flag == "--cold-startup" => {
+            transient_bad_welcome();
+            silent_startup_is_bounded();
+            required_capabilities_precede_the_first_operation();
+        }
         None => {
             a_hosted_typed_literal_round_trips_its_oversized_value();
             an_expiry_must_match_the_active_multipart_child();
@@ -235,6 +242,7 @@ fn main() {
             inherited_environment_controls();
             terminal_incompatibilities();
             transient_bad_welcome();
+            required_capabilities_precede_the_first_operation();
             corrupt_output_retires_generation();
             retired_epoch_preserves_the_truncated_reply();
             protocol_fuzz::run();
@@ -310,7 +318,11 @@ impl Fixture {
     }
 
     fn client(&self, scenario: &str, time_zone_policy: TimeZonePolicy) -> EngineClient {
-        EngineClient::new(WorkerLaunch {
+        EngineClient::new(self.launch(scenario, time_zone_policy)).expect("create client")
+    }
+
+    fn launch(&self, scenario: &str, time_zone_policy: TimeZonePolicy) -> WorkerLaunch {
+        WorkerLaunch {
             executable: env::current_exe().expect("test executable"),
             arguments: vec![
                 OsString::from(CHILD),
@@ -320,8 +332,7 @@ impl Fixture {
             spill_root: self.0.join("spill"),
             compatibility: COMPATIBILITY,
             time_zone_policy,
-        })
-        .expect("create client")
+        }
     }
 
     fn launches(&self) -> Vec<LaunchRecord> {
@@ -587,7 +598,36 @@ fn transient_bad_welcome() {
     let original = fixture.launches()[0].epoch;
     assert_eq!(failure.correlation(), Some((original, None)));
     assert_eq!(failure.retired_epoch(), None);
-    check_replacement(&fixture, &client, original);
+    check_cold_latch(&fixture, &client, original, &error);
+}
+
+fn required_capabilities_precede_the_first_operation() {
+    let fixture = Fixture::new();
+    let client = EngineClient::with_required_capabilities(
+        fixture.launch("healthy", TimeZonePolicy::Validate),
+        &[
+            Capability::Frames,
+            Capability::Tables,
+            Capability::Documents,
+        ],
+    )
+    .expect("create a host client");
+    let operation = question_failure(client.read_date(&context(CALL_BUDGET), "unadmitted"));
+    let ready = client.readiness(&context(CALL_BUDGET)).unwrap_err();
+    let retry = client.retry(&context(CALL_BUDGET)).unwrap_err();
+    let launch = fixture.launches().pop().unwrap();
+    for error in [operation, ready, retry] {
+        let failure = worker_failure(&error);
+        assert!(matches!(
+            failure.underlying(),
+            WorkerFailure::FramesUnavailable
+        ));
+        assert_eq!(failure.correlation(), Some((launch.epoch, None)));
+    }
+    assert!(!epoch_marker(&fixture.0, "request", launch.epoch).exists());
+    assert_eq!(fixture.launches().len(), 1);
+    client.shutdown().unwrap();
+    assert_exited(&fixture, &launch);
 }
 
 fn corrupt_output_retires_generation() {
@@ -809,7 +849,7 @@ fn silent_startup_is_bounded() {
     ));
     let original = fixture.launches()[0].epoch;
     assert_eq!(failure.correlation(), Some((original, None)));
-    check_replacement(&fixture, &client, original);
+    check_cold_latch(&fixture, &client, original, &error);
 }
 
 fn sent_cancellation_reaps() {
@@ -3915,6 +3955,29 @@ fn wait_for_worker_exit(fixture: &Fixture, epoch: Epoch) {
         );
         thread::park_timeout(Duration::from_millis(5));
     }
+}
+
+fn check_cold_latch(
+    fixture: &Fixture,
+    client: &EngineClient,
+    original: Epoch,
+    startup: &EngineError,
+) {
+    let readiness = client
+        .readiness(&context(CALL_BUDGET))
+        .expect_err("ordinary readiness must observe the initial startup failure");
+    let operation =
+        question_failure(client.read_date(&context(CALL_BUDGET), "blocked before Welcome"));
+    for error in [readiness, operation] {
+        assert_eq!(error.to_string(), startup.to_string());
+        assert_eq!(worker_failure(&error).correlation(), Some((original, None)));
+    }
+    assert_eq!(fixture.launches().len(), 1);
+    let retried = client
+        .retry(&context(CALL_BUDGET))
+        .expect("explicit retry verifies a new Welcome");
+    assert_ne!(retried.epoch, original);
+    check_replacement(fixture, client, original);
 }
 
 fn check_replacement(fixture: &Fixture, client: &EngineClient, original: Epoch) {

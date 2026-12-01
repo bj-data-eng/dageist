@@ -94,7 +94,7 @@ impl Session {
         Self {
             sample,
             gate: SampleGate::default(),
-            open: OpenTable::default(),
+            open: OpenTable::new(workspace.worker().cloned()),
             workspace,
             dialogs,
         }

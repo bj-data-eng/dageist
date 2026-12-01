@@ -88,6 +88,7 @@ them through the host package in
 | `core_identity` | None | `{ "name": string, "version": string }` from the core. |
 | `operation_catalogue` | None | The engine's catalogue of operations with its English words: `{ "families", "dtypes", "listedDtypes", "comparisons", "entries" }`, `comparisons` the comparisons a test makes, in the order they are offered, each the `entry` that makes it and its `sign` from the language file, each entry with its identifier, family, shown name, hint, step head, accepted dtypes, laziness and parameters, each parameter with the position that holds the expression it takes when a named position does, its Polars `default` read as a value, the same as a setting (`defaultSetting`, or null where Polars decides or the parameter must be given) and `listedDtypes` the dtypes a document names by one word. The shapes are `CatalogueView` and the types beside it in [catalogue.rs](../crates/dageist-tauri/src/catalogue.rs) and [contract.ts](../ui/packages/host/src/contract.ts). |
 | `graph` | None | The graph, worked out: `{ "revision", "layoutRevision", "nodes", "parameterDtypes" }`. Each node, after the nodes it reads, is `{ "id", "name", "kind", "summary", "slots", "newInput", "columns", "parameters", "file", "problems", "frame" }`: `kind` is `source`, `transform`, `output` or `parameters`; each slot is `{ "slot", "takes", "from", "fits" }`, with `fits` the outputs that could fill it without closing a cycle; `newInput` is what may feed a new input of a transform; `columns` are what it gives or would write, or null; `problems` are words; `frame` is where its box stands, or null. The shapes are `GraphView` and the types beside it in [graph.rs](../crates/dageist-tauri/src/graph.rs) and [contract.ts](../ui/packages/host/src/contract.ts). |
+| `retry_engine` | None | `null` when worker readiness is verified. A failure returns the ordinary typed error view. |
 | `edit_graph` | `revision`: the graph's revision; `edit`: one edit, tagged by `edit`: `add`, `remove`, `rename`, `setFile`, `connect`, `connectNew`, `disconnect`, `addInput`, `removeInput`, `setParameter` or `removeParameter` | `{ "kind": "edited", "graph", "added" }` with the graph at its new revision and the node an `add` added, or `{ "kind": "refused", "revision", "message" }` when the graph refused it. A revision the graph is not at is `stale`, and a node id, input or parameter that is not a name of its kind is `unknownName`. |
 | `place_node` | `revision`: the layout's revision; `node`: a node id; `frame`: `{ "x", "y", "width", "height" }`, the size null until it is resized | `{ "layoutRevision" }`. The layout counts its revisions apart from the graph. |
 | `open_workspace` | `folder`: the folder of a workspace on disk | The graph of the workspace opened, as `graph` reports it. The host reads the workspace's latest commit and holds it in place of the one it held, which it closes and packs whole; a folder that holds no workspace fails and leaves the one held. The session starts at a revision no view of the workspace let go holds, so an edit from such a view is `stale`. |
@@ -188,7 +189,7 @@ is 7878 unless `--port` gives one; `--port 0` lets the system choose.
 | --- | --- |
 | Request | `POST /bridge/<command>`, with `Content-Type: application/json` and the command's arguments as a JSON object by their Tauri names, `{}` for a command that takes none. The arguments are `deny_unknown_fields`. Only `Content-Length` bodies up to 8 MiB are read; a request is one per connection. |
 | `200` | The command's JSON with `Content-Type: application/json`; for `table_block`, the bytes of the block's [frame](#the-block-frame) with `Content-Type: application/vnd.dageist.block`. |
-| `422` | The command ran and failed: `{ "message": string }`, the same view the Tauri command rejects with. |
+| `422` | A failed command returns `{ "kind": string, "message": string }`, the same error view as the Tauri command. |
 | `400` | The request or its body is not a request or the command's arguments: `{ "message": string }`. |
 | `403` | The `Host` header is missing, or is not `127.0.0.1` or `localhost` with the bridge's own port. |
 | `404` | The path is not `/bridge/<command>` of a served command, including `open_view_window`. |
@@ -207,10 +208,11 @@ for both.
 The bridge keeps the sample gate and the open table for as long as it runs,
 as the application keeps them as managed state, and reads and writes the sample
 in the application's cache folder. It finds that folder from the platform's
-cache folder and the identifier in `tauri.conf.json`, as Tauri does; a test
-holds the two equal. Release builds set `windows_subsystem = "windows"`, so on
-Windows a release binary has no console to print to; the bridge is run from
-`cargo run`, which is a debug build.
+cache folder and the identifier in `tauri.conf.json`, as Tauri does. A test
+holds the two equal. On Windows, builds with `embedded-polars` use the console
+subsystem for redirected worker pipes. Builds without that feature use
+`windows_subsystem = "windows"` when debug assertions are disabled. Windows
+runtime qualification remains open. [Windows parity](https://github.com/bj-data-eng/dageist/issues/204)
 
 In the view, [bridge.ts](../ui/packages/host/src/bridge.ts) is the bridge host:
 it posts to `/bridge/<command>` on the page's own origin, and

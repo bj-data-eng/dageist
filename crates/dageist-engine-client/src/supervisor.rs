@@ -280,8 +280,10 @@ pub(crate) async fn run(
     mut stop: watch::Receiver<bool>,
     frames: Arc<FrameLeases>,
     attempt: watch::Sender<Arc<()>>,
+    required_capabilities: &[Capability],
 ) -> Result<(), Failure> {
     let mut session: Option<Session> = None;
+    let mut welcomed = false;
     let mut pure_answers = PureAnswers::default();
     let mut replacing = false;
     let mut terminal_failure = None;
@@ -417,21 +419,33 @@ pub(crate) async fn run(
                 continue;
             }
         }
+        // A block on an already-selected table may reuse a verified replacement or follow
+        // normal idle retirement. It is never the demand that replaces a failed worker.
+        if session.is_none()
+            && replacing
+            && let Demand::Operation(operation) = &command.demand
+            && let Some(table) = &operation.table_recovery
+        {
+            let _ = command.reply.send(Err(table.unavailable()));
+            continue;
+        }
         if session.is_none() {
-            let opened = Session::open(&launch, &mut stop, replacing).await;
+            let opened = Session::open(&launch, &mut stop, replacing, required_capabilities).await;
             if retrying {
                 // A caller queued during this attempt cannot reset a later latch.
                 attempt.send_replace(Arc::new(()));
             }
             match opened {
                 Ok(mut opened) => {
+                    welcomed = true;
                     frames.publish(opened.ready.epoch);
                     pure_answers.select_build(opened.ready.welcome.build);
                     opened.pure_answers = std::mem::take(&mut pure_answers);
                     session = Some(opened);
                 }
                 Err(failure) => {
-                    let terminal = replacing
+                    let terminal = !welcomed
+                        || replacing
                         || matches!(&failure, Failure::Backend(cause) if cause.prevents_replacement());
                     if terminal {
                         terminal_failure = Some(failure.clone());
@@ -648,6 +662,7 @@ impl Session {
         launch: &WorkerLaunch,
         stop: &mut watch::Receiver<bool>,
         replacement: bool,
+        required_capabilities: &[Capability],
     ) -> Result<Self, Failure> {
         let deadline = Instant::now() + STARTUP_BUDGET;
         let number = NEXT_EPOCH
@@ -662,7 +677,7 @@ impl Session {
             biased;
             () = stopped(stop) => Err(WorkerFailure::Shutdown.into()),
             () = tokio::time::sleep_until(deadline) => Err(WorkerFailure::StartupDeadline.into()),
-            result = negotiate(&mut pipes, launch, epoch) => result,
+            result = negotiate(&mut pipes, launch, epoch, required_capabilities) => result,
         };
         match welcome {
             Ok(welcome) => Ok(Self {
@@ -724,6 +739,7 @@ impl Session {
             wire,
             pins,
             document,
+            table_recovery: _,
         } = operation;
         let (wire, question_key) = QuestionKey::prepare(*wire);
         if let Some(cached) = question_key
@@ -1977,6 +1993,7 @@ async fn negotiate(
     pipes: &mut Pipes,
     launch: &WorkerLaunch,
     epoch: Epoch,
+    required_capabilities: &[Capability],
 ) -> Result<Welcome, Failure> {
     let hello = WireControl::new(
         epoch,
@@ -2013,6 +2030,17 @@ async fn negotiate(
     }
     if !welcome.capabilities.contains(&Capability::Questions) {
         return Err(WorkerFailure::QuestionsUnavailable.into());
+    }
+    for required in required_capabilities {
+        if !welcome.capabilities.contains(required) {
+            return Err(match required {
+                Capability::Questions => WorkerFailure::QuestionsUnavailable,
+                Capability::Frames => WorkerFailure::FramesUnavailable,
+                Capability::Tables => WorkerFailure::TablesUnavailable,
+                Capability::Documents => WorkerFailure::DocumentsUnavailable,
+            }
+            .into());
+        }
     }
     Ok(welcome)
 }

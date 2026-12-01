@@ -10,10 +10,17 @@ use dageist_engine_contract::{
 
 use crate::EngineClient;
 use crate::failure::WorkerFailure;
+use crate::frames::TableRecovery;
 use crate::request::{DEFAULT_BUDGET, Demand, InputPin, Response, call_with_budget};
 
 const TABLE_READ_BUDGET: Duration = Duration::from_secs(60);
 const SAMPLE_GENERATION_BUDGET: Duration = Duration::from_secs(120);
+
+enum TableAdmission {
+    Open,
+    Bound(InputPin),
+    Recover(TableRecovery),
+}
 
 impl EngineClient {
     /// Writes the sample to the directory and returns the generated paths in order.
@@ -30,12 +37,17 @@ impl EngineClient {
         directory: &Path,
         spec: SampleSpec,
     ) -> OperationResult<Vec<PathBuf>> {
-        match self.table_operation(request, SAMPLE_GENERATION_BUDGET, None, || {
-            Ok(WireOperation::GenerateSample {
-                directory: NativePath::from_path(directory)?,
-                spec: spec.into(),
-            })
-        })? {
+        match self.table_operation(
+            request,
+            SAMPLE_GENERATION_BUDGET,
+            TableAdmission::Open,
+            || {
+                Ok(WireOperation::GenerateSample {
+                    directory: NativePath::from_path(directory)?,
+                    spec: spec.into(),
+                })
+            },
+        )? {
             Response::GenerateSample(outcome) => outcome,
             _ => Err(wrong_reply()),
         }
@@ -54,7 +66,42 @@ impl EngineClient {
         key_column: &str,
         keys: u32,
     ) -> OperationResult<Table> {
-        match self.table_operation(request, TABLE_READ_BUDGET, None, || {
+        self.load_keys_with_admission(request, directory, key_column, keys, TableAdmission::Open)
+    }
+
+    /// Reopens a selected key window against a ready worker or after ordinary idle retirement.
+    ///
+    /// # Errors
+    ///
+    /// Rejects a foreign table, a stopped worker awaiting recovery, or the usual load errors.
+    pub fn reopen_keys(
+        &self,
+        request: &RequestContext,
+        prior: &Table,
+        directory: &Path,
+        key_column: &str,
+        keys: u32,
+    ) -> OperationResult<Table> {
+        request.check()?;
+        let recovery = self.frames.table_recovery(TableRef::Window(prior))?;
+        self.load_keys_with_admission(
+            request,
+            directory,
+            key_column,
+            keys,
+            TableAdmission::Recover(recovery),
+        )
+    }
+
+    fn load_keys_with_admission(
+        &self,
+        request: &RequestContext,
+        directory: &Path,
+        key_column: &str,
+        keys: u32,
+        admission: TableAdmission,
+    ) -> OperationResult<Table> {
+        match self.table_operation(request, TABLE_READ_BUDGET, admission, || {
             Ok(WireOperation::LoadKeys {
                 directory: NativePath::from_path(directory)?,
                 key_column: key_column.to_owned(),
@@ -77,7 +124,32 @@ impl EngineClient {
         request: &RequestContext,
         directory: &Path,
     ) -> OperationResult<ParquetTable> {
-        match self.table_operation(request, TABLE_READ_BUDGET, None, || {
+        self.open_parquet_with_admission(request, directory, TableAdmission::Open)
+    }
+
+    /// Reopens a selected stored table against a ready worker or after ordinary idle retirement.
+    ///
+    /// # Errors
+    ///
+    /// Rejects a foreign table, a stopped worker awaiting recovery, or the usual open errors.
+    pub fn reopen_parquet(
+        &self,
+        request: &RequestContext,
+        prior: &ParquetTable,
+        directory: &Path,
+    ) -> OperationResult<ParquetTable> {
+        request.check()?;
+        let recovery = self.frames.table_recovery(TableRef::Stored(prior))?;
+        self.open_parquet_with_admission(request, directory, TableAdmission::Recover(recovery))
+    }
+
+    fn open_parquet_with_admission(
+        &self,
+        request: &RequestContext,
+        directory: &Path,
+        admission: TableAdmission,
+    ) -> OperationResult<ParquetTable> {
+        match self.table_operation(request, TABLE_READ_BUDGET, admission, || {
             Ok(WireOperation::OpenParquet {
                 directory: NativePath::from_path(directory)?,
             })
@@ -85,6 +157,18 @@ impl EngineClient {
             Response::OpenParquet(outcome) => outcome,
             _ => Err(wrong_reply()),
         }
+    }
+
+    /// Verifies that a table is issued by this client's current live worker.
+    ///
+    /// This check does not launch a worker or send a request. It can fence publication of a
+    /// block or metadata obtained from a table that was current when the read began.
+    ///
+    /// # Errors
+    ///
+    /// Returns a rejection for a foreign table or an engine error after its generation ends.
+    pub fn check_current_table(&self, table: TableRef<'_>) -> OperationResult<()> {
+        self.frames.table_handle(table).map(|_| ())
     }
 
     /// Reads a table's dimensions and displayed columns in order.
@@ -99,7 +183,7 @@ impl EngineClient {
         table: TableRef<'_>,
     ) -> OperationResult<TableMetadata> {
         let (pin, table) = self.pin_table(request, table)?;
-        match self.table_operation(request, DEFAULT_BUDGET, Some(pin), || {
+        match self.table_operation(request, DEFAULT_BUDGET, TableAdmission::Bound(pin), || {
             Ok(WireOperation::TableMetadata { table })
         })? {
             Response::TableMetadata(outcome) => outcome,
@@ -123,14 +207,19 @@ impl EngineClient {
         columns: &[String],
     ) -> OperationResult<Block> {
         let (pin, table) = self.pin_table(request, table)?;
-        match self.table_operation(request, TABLE_READ_BUDGET, Some(pin), || {
-            Ok(WireOperation::Block {
-                table,
-                offset: wire_count("block offset", offset)?,
-                length: wire_count("block length", length)?,
-                columns: columns.to_vec(),
-            })
-        })? {
+        match self.table_operation(
+            request,
+            TABLE_READ_BUDGET,
+            TableAdmission::Bound(pin),
+            || {
+                Ok(WireOperation::Block {
+                    table,
+                    offset: wire_count("block offset", offset)?,
+                    length: wire_count("block length", length)?,
+                    columns: columns.to_vec(),
+                })
+            },
+        )? {
             Response::Block(outcome) => outcome,
             _ => Err(wrong_reply()),
         }
@@ -160,14 +249,16 @@ impl EngineClient {
         &self,
         request: &RequestContext,
         fallback_budget: Duration,
-        pin: Option<InputPin>,
+        admission: TableAdmission,
         operation: impl FnOnce() -> Result<WireOperation, ModelError>,
     ) -> OperationResult<Response> {
         call_with_budget(self, request, fallback_budget, || {
-            Ok(Demand::operation(
-                operation().map_err(WorkerFailure::Model)?,
-                pin.into_iter().collect(),
-            ))
+            let wire = operation().map_err(WorkerFailure::Model)?;
+            Ok(match admission {
+                TableAdmission::Open => Demand::operation(wire, Vec::new()),
+                TableAdmission::Bound(pin) => Demand::operation(wire, vec![pin]),
+                TableAdmission::Recover(recovery) => Demand::reopen_table(wire, recovery),
+            })
         })
         .map_err(QueryError::Engine)
     }

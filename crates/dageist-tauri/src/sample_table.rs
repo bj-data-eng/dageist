@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use dageist_editor::document::RunError;
-use dageist_engine_client::WorkerFailure;
+use dageist_engine_client::{EngineClient, WorkerFailure};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::sample::{DOCUMENT_COLUMNS, documents_generated};
@@ -26,7 +26,7 @@ use dageist_engine_contract::{ColumnInfo, EngineError};
 use dageist_engine_contract::{Engine, ParquetTable, SampleSpec, Table, TableRef};
 use serde::Serialize;
 use tauri::ipc::Response;
-use tauri::{AppHandle, Manager, Runtime, State};
+use tauri::{AppHandle, Manager, Runtime};
 
 use crate::block::frame;
 use crate::figures::{elapsed, quantity};
@@ -50,17 +50,42 @@ const MAX_BLOCK_ROWS: usize = 10_000;
 #[derive(Debug)]
 enum Opened {
     /// Whole keys held in memory.
-    Window(Table),
+    Window {
+        directory: PathBuf,
+        keys: u32,
+        table: Table,
+    },
     /// The stored result, read from its Parquet files on demand.
-    Stored(ParquetTable),
+    Stored {
+        directory: PathBuf,
+        table: ParquetTable,
+    },
 }
 
 impl Opened {
     fn table_ref(&self) -> TableRef<'_> {
         match self {
-            Self::Window(table) => TableRef::Window(table),
-            Self::Stored(table) => TableRef::Stored(table),
+            Self::Window { table, .. } => TableRef::Window(table),
+            Self::Stored { table, .. } => TableRef::Stored(table),
         }
+    }
+
+    fn reopen(&self, worker: &EngineClient, request: &RequestContext) -> Result<Self, ErrorView> {
+        Ok(match self {
+            Self::Window {
+                directory,
+                keys,
+                table,
+            } => Self::Window {
+                table: worker.reopen_keys(request, table, directory, KEY_COLUMN, *keys)?,
+                directory: directory.clone(),
+                keys: *keys,
+            },
+            Self::Stored { directory, table } => Self::Stored {
+                table: worker.reopen_parquet(request, table, directory)?,
+                directory: directory.clone(),
+            },
+        })
     }
 
     /// The table's shape, which it took `opened` to open.
@@ -77,22 +102,99 @@ impl Opened {
     }
 }
 
+/// One successful selection. Changing its worker lease does not change its identity.
+#[derive(Debug)]
+struct Selection {
+    bound: Mutex<Arc<Opened>>,
+}
+
 /// The table the view has open, if any.
 #[derive(Debug, Default)]
 pub struct OpenTable {
-    table: Mutex<Option<Arc<Opened>>>,
+    worker: Option<Arc<EngineClient>>,
+    selection: Mutex<Option<Arc<Selection>>>,
 }
 
 impl OpenTable {
-    fn replace(&self, table: Arc<Opened>) {
-        *self.table.lock().unwrap_or_else(PoisonError::into_inner) = Some(table);
+    pub(crate) fn new(worker: Option<Arc<EngineClient>>) -> Self {
+        Self {
+            worker,
+            ..Self::default()
+        }
     }
 
-    fn current(&self) -> Option<Arc<Opened>> {
-        self.table
+    fn replace(&self, table: Opened) -> Result<(), ErrorView> {
+        let prior = {
+            let mut selection = self
+                .selection
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            if let Some(worker) = &self.worker {
+                worker.check_current_table(table.table_ref())?;
+            }
+            selection.replace(Arc::new(Selection {
+                bound: Mutex::new(Arc::new(table)),
+            }))
+        };
+        drop(prior);
+        Ok(())
+    }
+
+    fn current(&self) -> Option<Arc<Selection>> {
+        self.selection
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
+    }
+
+    fn grant(
+        &self,
+        selection: &Arc<Selection>,
+        request: &RequestContext,
+    ) -> Result<Arc<Opened>, ErrorView> {
+        // Only reads of this selection can wait for its reopen. An explicit selection
+        // or a block already in flight never waits on this lock.
+        let mut table = selection
+            .bound
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        self.check_selection(selection, None)?;
+        if let Some(worker) = &self.worker {
+            match worker.check_current_table(table.table_ref()) {
+                Ok(()) => {}
+                Err(QueryError::Engine(_)) => {
+                    let fresh = table.reopen(worker, request)?;
+                    self.check_selection(selection, Some(&fresh))?;
+                    *table = Arc::new(fresh);
+                }
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(Arc::clone(&table))
+    }
+
+    fn check_selection(
+        &self,
+        selection: &Arc<Selection>,
+        table: Option<&Opened>,
+    ) -> Result<(), ErrorView> {
+        let current = self
+            .selection
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if !current
+            .as_ref()
+            .is_some_and(|current| Arc::ptr_eq(current, selection))
+        {
+            return Err(ErrorView::of(
+                ErrorKind::Stale,
+                "the open table changed while reading its block",
+            ));
+        }
+        if let (Some(worker), Some(table)) = (&self.worker, table) {
+            worker.check_current_table(table.table_ref())?;
+        }
+        Ok(())
     }
 }
 
@@ -314,7 +416,11 @@ fn open_window(
     gate.ensure(engine, request, directory, spec)?;
     engine
         .load_keys(request, directory, KEY_COLUMN, keys)
-        .map(Opened::Window)
+        .map(|table| Opened::Window {
+            directory: directory.to_owned(),
+            keys,
+            table,
+        })
         .map_err(ErrorView::from)
 }
 
@@ -329,7 +435,10 @@ fn open_stored(
     gate.ensure(engine, request, directory, spec)?;
     engine
         .open_parquet(request, directory)
-        .map(Opened::Stored)
+        .map(|table| Opened::Stored {
+            directory: directory.to_owned(),
+            table,
+        })
         .map_err(ErrorView::from)
 }
 
@@ -372,7 +481,7 @@ fn show(
     opened: Duration,
 ) -> Result<TableView, ErrorView> {
     let view = table.view(engine, request, opened)?;
-    open.replace(Arc::new(table));
+    open.replace(table)?;
     Ok(view)
 }
 
@@ -416,6 +525,19 @@ pub fn sample_result_view(
     show(engine, &request, open, table, started.elapsed())
 }
 
+#[cfg(all(test, unix))]
+thread_local! {
+    static BEFORE_BLOCK_PUBLICATION: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(all(test, unix))]
+pub(crate) fn before_next_block_publication(action: impl FnOnce() + 'static) {
+    BEFORE_BLOCK_PUBLICATION.with(|slot| {
+        assert!(slot.replace(Some(Box::new(action))).is_none());
+    });
+}
+
 /// Returns `length` rows of the table open in `open` starting at `offset`,
 /// limited to `columns`, as the bytes of a frame: the number of each row and a
 /// report of the block, and the block as an Arrow IPC stream of text. A block
@@ -433,79 +555,93 @@ pub fn table_block_bytes(
             format!("a block holds at most {MAX_BLOCK_ROWS} rows"),
         ));
     }
-    let table = open
+    let selection = open
         .current()
         .ok_or_else(|| ErrorView::new("no table is open"))?;
     let request = RequestContext::local();
+    let table = open.grant(&selection, &request)?;
     let started = Instant::now();
     let block = engine
         .block(&request, table.table_ref(), offset, length, columns)
         .map_err(ErrorView::from)?;
     let built = started.elapsed();
-    frame(offset, &block, built)
+    let bytes = frame(offset, &block, built)?;
+    #[cfg(all(test, unix))]
+    if let Some(action) = BEFORE_BLOCK_PUBLICATION.with(std::cell::RefCell::take) {
+        action();
+    }
+    open.check_selection(&selection, Some(&table))?;
+    Ok(bytes)
 }
 
 /// Opens a working window of `keys` whole keys of the sample table, held in
 /// memory, and reports its shape. A window holds at most `MAX_WINDOW_KEYS`.
 ///
 /// The first call generates the sample into the application cache.
-#[tauri::command(async)]
-pub fn open_sample_window<R: Runtime>(
+#[tauri::command]
+pub async fn open_sample_window<R: Runtime>(
     app: AppHandle<R>,
-    workspace: State<'_, Workspace>,
-    gate: State<'_, SampleGate>,
-    open: State<'_, OpenTable>,
     keys: u32,
 ) -> Result<TableView, ErrorView> {
-    sample_window_view(
-        workspace.engine(),
-        &gate,
-        &open,
-        &Sample::of_app(&app)?,
-        keys,
-    )
+    crate::native_ipc::blocking(move || {
+        let workspace = app.state::<Workspace>();
+        let gate = app.state::<SampleGate>();
+        let open = app.state::<OpenTable>();
+        sample_window_view(
+            workspace.engine(),
+            &gate,
+            &open,
+            &Sample::of_app(&app)?,
+            keys,
+        )
+    })
+    .await
 }
 
 /// Opens the whole sample table where it is stored, without loading it, and
 /// reports its shape.
 ///
 /// The first call generates the sample into the application cache.
-#[tauri::command(async)]
-pub fn open_sample_result<R: Runtime>(
-    app: AppHandle<R>,
-    workspace: State<'_, Workspace>,
-    gate: State<'_, SampleGate>,
-    open: State<'_, OpenTable>,
-) -> Result<TableView, ErrorView> {
-    sample_result_view(workspace.engine(), &gate, &open, &Sample::of_app(&app)?)
+#[tauri::command]
+pub async fn open_sample_result<R: Runtime>(app: AppHandle<R>) -> Result<TableView, ErrorView> {
+    crate::native_ipc::blocking(move || {
+        let workspace = app.state::<Workspace>();
+        let gate = app.state::<SampleGate>();
+        let open = app.state::<OpenTable>();
+        sample_result_view(workspace.engine(), &gate, &open, &Sample::of_app(&app)?)
+    })
+    .await
 }
 
 /// Returns `length` rows of the open table starting at `offset`, limited to
 /// `columns`, as the raw bytes of a frame: the number of each row and a report of
 /// the block, and the block as an Arrow IPC stream of text. A block holds at most
 /// `MAX_BLOCK_ROWS` rows.
-#[tauri::command(async)]
-pub fn table_block(
-    workspace: State<'_, Workspace>,
-    open: State<'_, OpenTable>,
+#[tauri::command]
+pub async fn table_block<R: Runtime>(
+    app: AppHandle<R>,
     offset: usize,
     length: usize,
     columns: Vec<String>,
 ) -> Result<Response, ErrorView> {
-    Ok(Response::new(table_block_bytes(
-        workspace.engine(),
-        &open,
-        offset,
-        length,
-        &columns,
-    )?))
+    crate::native_ipc::blocking(move || {
+        let workspace = app.state::<Workspace>();
+        let open = app.state::<OpenTable>();
+        Ok(Response::new(table_block_bytes(
+            workspace.engine(),
+            &open,
+            offset,
+            length,
+            &columns,
+        )?))
+    })
+    .await
 }
 
 #[cfg(test)]
 mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
-    use std::sync::Arc;
     use std::time::Duration;
 
     use dageist_engine_contract::Block;
@@ -587,11 +723,11 @@ mod tests {
     fn native_block(table: &Opened, offset: usize, length: usize, columns: &[String]) -> Block {
         let engine = crate::test_support::fixture_engine();
         match table {
-            Opened::Window(table) => engine
+            Opened::Window { table, .. } => engine
                 .table_native(table)
                 .expect("the fixture engine owns the window")
                 .block(offset, length, columns),
-            Opened::Stored(table) => engine
+            Opened::Stored { table, .. } => engine
                 .parquet_table_native(table)
                 .expect("the fixture engine owns the stored table")
                 .block(offset, length, columns),
@@ -624,7 +760,8 @@ mod tests {
     fn webview(table: Option<Opened>) -> WebviewWindow<MockRuntime> {
         let open = OpenTable::default();
         if let Some(table) = table {
-            open.replace(Arc::new(table));
+            open.replace(table)
+                .expect("the fixture selects the native table");
         }
         let app = mock_builder()
             .manage(open)

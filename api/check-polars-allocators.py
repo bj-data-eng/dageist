@@ -15,6 +15,7 @@ DECLARATION = "dageist_polars::declare_polars_allocator!();"
 HOST_GUARD = '#[cfg(any(test, feature = "embedded-polars"))]'
 CRATE_ATTRIBUTES = {
     "#![forbid(unsafe_code)]",
+    "#![deny(clippy::dbg_macro, clippy::print_stderr, clippy::print_stdout)]",
 }
 HOST_SUBSYSTEM = [
     "#![cfg_attr(",

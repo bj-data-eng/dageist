@@ -141,6 +141,9 @@ impl WorkerFailure {
                 | Self::Compatibility
                 | Self::TimeZonePolicy
                 | Self::QuestionsUnavailable
+                | Self::FramesUnavailable
+                | Self::TablesUnavailable
+                | Self::DocumentsUnavailable
         )
     }
 }

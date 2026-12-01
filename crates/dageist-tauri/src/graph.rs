@@ -24,7 +24,7 @@ use dageist_graph::{
     ParameterName, Place, Reference, Size, Slot,
 };
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{AppHandle, Manager, Runtime, State};
 
 use crate::document::preparations::Preparations;
 use crate::report::FieldView;
@@ -118,8 +118,12 @@ impl Workspace {
         self.engine.as_ref()
     }
 
+    pub(crate) const fn worker(&self) -> Option<&Arc<EngineClient>> {
+        self.worker.as_ref()
+    }
+
     pub(crate) fn supervised_engine(&self) -> Result<&Arc<EngineClient>, ErrorView> {
-        self.worker.as_ref().ok_or_else(|| {
+        self.worker().ok_or_else(|| {
             ErrorView::new("retrying the engine: the workspace has no supervised worker")
         })
     }
@@ -1256,19 +1260,27 @@ fn open_workspace_view_with(
 // -- Tauri commands ------------------------------------------------------------------------
 
 /// Reports the graph, worked out.
-#[tauri::command(async)]
-pub fn graph(workspace: State<'_, Workspace>) -> Result<GraphView, ErrorView> {
-    graph_view(&workspace)
+#[tauri::command]
+pub async fn graph<R: Runtime>(app: AppHandle<R>) -> Result<GraphView, ErrorView> {
+    crate::native_ipc::blocking(move || {
+        let workspace = app.state::<Workspace>();
+        graph_view(&workspace)
+    })
+    .await
 }
 
 /// Makes `edit` on the graph, which must be at `revision`.
-#[tauri::command(async)]
-pub fn edit_graph(
-    workspace: State<'_, Workspace>,
+#[tauri::command]
+pub async fn edit_graph<R: Runtime>(
+    app: AppHandle<R>,
     revision: u64,
     edit: GraphEditRequest,
 ) -> Result<GraphEditAnswerView, ErrorView> {
-    edit_graph_view(&workspace, revision, &edit)
+    crate::native_ipc::blocking(move || {
+        let workspace = app.state::<Workspace>();
+        edit_graph_view(&workspace, revision, &edit)
+    })
+    .await
 }
 
 /// Places the box of `node` on the layout, which must be at `revision`.
@@ -1283,12 +1295,16 @@ pub fn place_node(
 }
 
 /// Opens the workspace on disk in `folder` in place of the one held.
-#[tauri::command(async)]
-pub fn open_workspace(
-    workspace: State<'_, Workspace>,
+#[tauri::command]
+pub async fn open_workspace<R: Runtime>(
+    app: AppHandle<R>,
     folder: String,
 ) -> Result<GraphView, ErrorView> {
-    open_workspace_view(&workspace, &folder)
+    crate::native_ipc::blocking(move || {
+        let workspace = app.state::<Workspace>();
+        open_workspace_view(&workspace, &folder)
+    })
+    .await
 }
 
 #[cfg(test)]

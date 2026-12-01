@@ -1,5 +1,7 @@
 //! The operation catalogue, its argument schemas, and measured eligibility rules.
 
+#![deny(clippy::dbg_macro, clippy::print_stderr, clippy::print_stdout)]
+
 pub mod allowed;
 mod arguments;
 pub mod call;
