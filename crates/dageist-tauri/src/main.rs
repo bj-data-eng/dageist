@@ -9,7 +9,10 @@
 //! Both jobs open the sample workspace through the same supervised engine worker.
 
 #![forbid(unsafe_code)]
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![cfg_attr(
+    all(not(debug_assertions), not(feature = "embedded-polars")),
+    windows_subsystem = "windows"
+)]
 
 #[cfg(any(test, feature = "embedded-polars"))]
 dageist_polars::declare_polars_allocator!();
@@ -89,7 +92,11 @@ fn open_application(context: tauri::Context, workspace: graph::Workspace) -> i32
 }
 
 fn main() -> ExitCode {
-    let invocation = match cli::parse(std::env::args_os().skip(1)) {
+    let arguments: Vec<_> = std::env::args_os().skip(1).collect();
+    if startup::is_worker_invocation(&arguments) {
+        return startup::run_worker_mode();
+    }
+    let invocation = match cli::parse(arguments) {
         Ok(invocation) => invocation,
         Err(error) => {
             eprintln!("dageist: {error}\n{}", cli::USAGE);

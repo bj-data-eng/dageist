@@ -1,8 +1,9 @@
-//! Selects the stock subprocess for both host jobs.
+//! Selects the engine subprocess for both host jobs and enters embedded worker mode.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -13,28 +14,77 @@ use dageist_engine_contract::{EngineError, RequestContext, time_zone_policy};
 use crate::graph::Workspace;
 use crate::sample_table::ErrorView;
 
-pub(crate) fn stock_launch(cache: &Path) -> Result<WorkerLaunch, EngineError> {
-    #[cfg(not(feature = "embedded-polars"))]
-    let configured = std::env::var_os("DAGEIST_POLARS_ENGINE");
-    #[cfg(feature = "embedded-polars")]
-    let configured = None;
-    stock_launch_with(cache, configured)
+const WORKER_ARGUMENTS: [&str; 2] = ["engine", "polars"];
+#[cfg(not(feature = "embedded-polars"))]
+const DEVELOPMENT_WORKER_OVERRIDE: &str = "DAGEIST_POLARS_ENGINE";
+
+pub(crate) fn is_worker_invocation(arguments: &[OsString]) -> bool {
+    arguments
+        .iter()
+        .map(OsString::as_os_str)
+        .eq(WORKER_ARGUMENTS.map(OsStr::new))
 }
 
+pub(crate) fn run_worker_mode() -> ExitCode {
+    #[cfg(feature = "embedded-polars")]
+    {
+        dageist_polars::run_engine_worker()
+    }
+    #[cfg(not(feature = "embedded-polars"))]
+    {
+        let configured = std::env::var_os(DEVELOPMENT_WORKER_OVERRIDE);
+        match development_worker(configured, std::env::current_exe) {
+            Ok(executable) => eprintln!(
+                "dageist: this build uses a separate engine worker at {}",
+                executable.display()
+            ),
+            Err(error) => eprintln!("dageist: {error}"),
+        }
+        eprintln!("dageist: set {DEVELOPMENT_WORKER_OVERRIDE} to an absolute worker path");
+        ExitCode::FAILURE
+    }
+}
+
+pub(crate) fn stock_launch(cache: &Path) -> Result<WorkerLaunch, EngineError> {
+    #[cfg(feature = "embedded-polars")]
+    {
+        let executable = std::env::current_exe().map_err(host_executable_error)?;
+        Ok(worker_launch(
+            cache,
+            executable,
+            WORKER_ARGUMENTS.map(OsString::from).into(),
+        ))
+    }
+    #[cfg(not(feature = "embedded-polars"))]
+    {
+        stock_launch_with(cache, std::env::var_os(DEVELOPMENT_WORKER_OVERRIDE))
+    }
+}
+
+#[cfg(any(test, not(feature = "embedded-polars")))]
 fn stock_launch_with(
     cache: &Path,
     configured: Option<OsString>,
 ) -> Result<WorkerLaunch, EngineError> {
     let executable = development_worker(configured, std::env::current_exe)?;
-    Ok(WorkerLaunch {
+    Ok(worker_launch(cache, executable, Vec::new()))
+}
+
+fn worker_launch(cache: &Path, executable: PathBuf, arguments: Vec<OsString>) -> WorkerLaunch {
+    WorkerLaunch {
         executable,
-        arguments: Vec::new(),
+        arguments,
         spill_root: cache.join("engine-spill"),
         compatibility: dageist_catalog::compatibility_digest(),
         time_zone_policy: time_zone_policy(),
-    })
+    }
 }
 
+fn host_executable_error(error: io::Error) -> EngineError {
+    EngineError::io("find the running host executable", error)
+}
+
+#[cfg(any(test, not(feature = "embedded-polars")))]
 fn development_worker(
     configured: Option<OsString>,
     current_exe: impl FnOnce() -> io::Result<PathBuf>,
@@ -50,8 +100,7 @@ fn development_worker(
             ))
         };
     }
-    let host = current_exe()
-        .map_err(|error| EngineError::io("find the running host executable", error))?;
+    let host = current_exe().map_err(host_executable_error)?;
     measure_worker(&host).ok_or_else(|| {
         EngineError::request(
             "find the stock engine worker",
@@ -63,6 +112,7 @@ fn development_worker(
     })
 }
 
+#[cfg(any(test, not(feature = "embedded-polars")))]
 fn measure_worker(host: &Path) -> Option<PathBuf> {
     let target = host.parent()?.parent()?;
     Some(target.join("measure").join(format!(
