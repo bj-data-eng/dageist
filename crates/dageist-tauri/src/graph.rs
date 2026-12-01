@@ -917,12 +917,7 @@ pub fn graph_view(workspace: &Workspace) -> Result<GraphView, ErrorView> {
     let snapshot = workspace.worked_snapshot();
     let request = RequestContext::local();
     let context = EngineContext::new(workspace.engine(), &request);
-    let (workings, stage) = match snapshot.session.work_out_cached(context, &snapshot.cache) {
-        Err(error) if error.is_engine_ended() => {
-            snapshot.session.work_out_cached(context, &snapshot.cache)?
-        }
-        outcome => outcome?,
-    };
+    let (workings, stage) = snapshot.session.work_out_cached(context, &snapshot.cache)?;
     let graph = graph_view_of(&snapshot.session, &workings);
     snapshot.publish(workspace, stage);
     Ok(graph)
