@@ -139,7 +139,11 @@ fn startup_context() -> RequestContext {
 }
 
 pub(crate) fn retry_engine_view(worker: &EngineClient) -> Result<(), ErrorView> {
-    worker.retry(&startup_context()).map(drop).map_err(|error| {
+    retry_engine_within(worker, &startup_context())
+}
+
+fn retry_engine_within(worker: &EngineClient, context: &RequestContext) -> Result<(), ErrorView> {
+    worker.retry(context).map(drop).map_err(|error| {
         // An engine that did not come up in time has stopped, and asking again can start it.
         let view = if error.is_deadline_exceeded() {
             ErrorView::of(ErrorKind::EngineStopped, error.to_string())
@@ -163,6 +167,39 @@ mod tests {
     use dageist_engine_contract::TimeZonePolicy;
 
     use super::*;
+
+    /// A worker that reads what it is sent and never answers, so that nothing but the caller's
+    /// deadline ends a start.
+    #[cfg(unix)]
+    fn silent_worker(cache: &Path) -> EngineClient {
+        EngineClient::new(WorkerLaunch {
+            executable: PathBuf::from("/bin/sh"),
+            arguments: vec!["-c".into(), "cat > /dev/null".into()],
+            spill_root: cache.join("spill"),
+            compatibility: dageist_catalog::compatibility_digest(),
+            time_zone_policy: TimeZonePolicy::Validate,
+        })
+        .expect("a supervisor for the silent worker")
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_retry_that_runs_out_of_time_is_a_stopped_engine_the_view_can_retry() {
+        let cache = std::env::temp_dir().join(format!("dageist-retry-{}", std::process::id()));
+        let worker = silent_worker(&cache);
+        let context = RequestContext::new(Some(Instant::now() + Duration::from_millis(300)));
+
+        let error = retry_engine_within(&worker, &context).expect_err("the worker never answers");
+
+        let seen = serde_json::to_value(&error).expect("an error view");
+        assert_eq!(seen["kind"], "engineStopped");
+        let message = seen["message"].as_str().expect("the words");
+        assert!(
+            message.starts_with("retrying the engine: ") && message.contains("deadline exceeded"),
+            "{message}"
+        );
+        worker.shutdown().expect("the silent worker is reaped");
+    }
 
     #[test]
     fn the_unbundled_host_selects_the_measure_peer() {
