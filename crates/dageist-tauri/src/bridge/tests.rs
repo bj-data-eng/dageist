@@ -1164,10 +1164,38 @@ fn a_workspace_is_opened_and_a_folder_chosen_through_the_bridge() {
 #[test]
 #[ignore = "run by tests/measure_edits.py"]
 fn serve_edit_latency() {
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+
+    use dageist_engine_client::{EngineClient, WorkerLaunch};
+    use dageist_engine_contract::{Engine, RequestContext, time_zone_policy};
+
     let folder = |name| PathBuf::from(std::env::var_os(name).expect("a driver folder"));
     let fixture = folder("DAGEIST_EDIT_MEASURE_FIXTURE");
     let scratch = folder("DAGEIST_EDIT_MEASURE_SCRATCH");
-    let _polars = dageist_polars::PolarsSession::start();
+    let worker = std::env::var_os("DAGEIST_EDIT_MEASURE_WORKER").map(|executable| {
+        crate::startup::start_worker(WorkerLaunch {
+            executable: PathBuf::from(executable),
+            arguments: Vec::new(),
+            spill_root: scratch.join("spill"),
+            compatibility: dageist_catalog::compatibility_digest(),
+            time_zone_policy: time_zone_policy(),
+        })
+        .expect("the explicit stock worker negotiated the bridge capabilities")
+    });
+    let readiness = |worker: &EngineClient| {
+        worker
+            .readiness(&RequestContext::new(Some(
+                Instant::now() + Duration::from_secs(5),
+            )))
+            .expect("the benchmark worker is ready")
+    };
+    let initial = worker.as_deref().map(readiness);
+    let _polars = worker.is_none().then(dageist_polars::PolarsSession::start);
+    let engine: Arc<dyn Engine> = match &worker {
+        Some(worker) => worker.clone(),
+        None => crate::test_support::fixture_engine().clone(),
+    };
     let (kept, saved) = dageist::workspace::Workspace::create_from_folder(
         &fixture,
         &scratch.join("workspace"),
@@ -1176,7 +1204,7 @@ fn serve_edit_latency() {
     )
     .expect("a disposable copy of the workspace");
     let session = dageist::Session::from_saved(saved, 0).expect("the workspace's documents");
-    let workspace = Workspace::kept(session, kept, crate::test_support::fixture_engine().clone());
+    let workspace = Workspace::kept(session, kept, engine);
     let listener = bind(0).expect("an unused loopback port");
     let port = listener.local_addr().expect("the listening address").port();
     let bridge = Bridge::new(
@@ -1194,6 +1222,22 @@ fn serve_edit_latency() {
     std::io::stdin()
         .read_line(&mut String::new())
         .expect("the driver closes the test's input when it has finished");
+    let receipt = if let Some(worker) = worker {
+        let initial = initial.expect("the worker was ready before serving edits");
+        let final_ready = readiness(&worker);
+        assert_eq!(
+            initial.epoch, final_ready.epoch,
+            "worker changed during edits"
+        );
+        assert_eq!(json!(initial.welcome), json!(final_ready.welcome));
+        worker.shutdown().expect("the benchmark worker is reaped");
+        json!({ "mode": "worker", "initial_epoch": initial.epoch,
+            "final_epoch": final_ready.epoch, "welcome": initial.welcome })
+    } else {
+        json!({ "mode": "in-process" })
+    };
+    fs::write(scratch.join("engine.json"), receipt.to_string())
+        .expect("the selected engine receipt");
 }
 
 #[test]
