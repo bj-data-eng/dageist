@@ -5,8 +5,7 @@ use dageist_fuzz::grid::{Grid, Judged, Kind, Outcome, Scale};
 use dageist_polars_fuzz::timezones::{self, Spelling};
 use polars::prelude::{PlSmallStr, TimeZone};
 
-#[path = "../../../tests/support/mod.rs"]
-mod support;
+use super::support;
 
 const BYPASS: &str = "POLARS_IGNORE_TIMEZONE_PARSE_ERROR";
 

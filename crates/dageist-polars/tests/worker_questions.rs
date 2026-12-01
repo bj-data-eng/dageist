@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerLaunch};
 use dageist_engine_contract::polars::{
-    DurationUse, LocalPolarsQuestions, MomentDtype, PolarsQuestions, QueryError, RangeBound,
-    RangeCount, RangeError, RangeRequest,
+    DateParts, DurationUse, LocalPolarsQuestions, MomentDtype, PolarsQuestions, QueryError,
+    RangeBound, RangeCount, RangeError, RangeRequest, TemporalConstant, TemporalRange, TimeParts,
 };
 use dageist_engine_contract::sample::{DOCUMENT_COLUMNS, documents_generated};
 use dageist_engine_contract::wire::{Capability, CompatibilityDigest, FrameKind, PROTOCOL_VERSION};
@@ -118,6 +118,184 @@ fn native_worker_negotiates_and_matches_all_seven_questions() {
         worker.readiness(&request).is_err(),
         "the supervisor is closed"
     );
+    fs::remove_dir_all(&spill.0).expect("remove the disposable spill directory after shutdown");
+}
+
+/// The durations Polars panics on when a method rounds by them, which a worker that ends on any
+/// panic must refuse before it asks, and keep answering after.
+#[test]
+fn native_worker_refuses_a_duration_polars_panics_on_and_keeps_answering() {
+    let spill = SpillRoot::new("panicking-durations");
+    let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(120)));
+    let ready = worker
+        .readiness(&request)
+        .expect("a verified Welcome from the native worker");
+    let in_process = InProcessEngine::new();
+
+    let moment = |unit, zone: Option<&str>| MomentDtype::Datetime(unit, zone.map(str::to_owned));
+    let refused = [
+        (
+            "round microseconds by a nanosecond",
+            "1ns",
+            moment(TimeUnit::Microseconds, None),
+            "us",
+        ),
+        (
+            "round UTC microseconds by 999 nanoseconds",
+            "999ns",
+            moment(TimeUnit::Microseconds, Some("UTC")),
+            "us",
+        ),
+        (
+            "round milliseconds by 999 microseconds",
+            "999us",
+            moment(TimeUnit::Milliseconds, None),
+            "ms",
+        ),
+        (
+            "round UTC milliseconds by a microsecond and a nanosecond",
+            "1us1ns",
+            moment(TimeUnit::Milliseconds, Some("UTC")),
+            "ms",
+        ),
+        (
+            "round nanoseconds by a length of nothing",
+            "0d",
+            moment(TimeUnit::Nanoseconds, None),
+            "ns",
+        ),
+        (
+            "round an unknown moment by a length of nothing",
+            "0ns",
+            MomentDtype::Unknown,
+            "ns",
+        ),
+    ];
+    for (probe, text, on, unit) in refused {
+        let error = agrees_on_refusal(
+            probe,
+            in_process.check_duration(&request, text, DurationUse::Round, &on),
+            worker.check_duration(&request, text, DurationUse::Round, &on),
+        );
+        assert_eq!(
+            error.reason(),
+            format!(
+                "interval {text} is too small for time unit {unit} and was rounded down to zero"
+            ),
+            "{probe}"
+        );
+        let again = worker
+            .readiness(&request)
+            .unwrap_or_else(|error| panic!("{probe}: the worker no longer answers: {error}"));
+        assert_eq!(again.epoch, ready.epoch, "{probe}: the worker was replaced");
+    }
+
+    // What Polars runs is still run: a cut by a nanosecond leaves a moment as it is, and a round by
+    // a length the unit holds works.
+    let microseconds = moment(TimeUnit::Microseconds, None);
+    agrees(
+        "cut microseconds by a nanosecond",
+        in_process.check_duration(&request, "1ns", DurationUse::Cut, &microseconds),
+        worker.check_duration(&request, "1ns", DurationUse::Cut, &microseconds),
+        (),
+    );
+    agrees(
+        "round microseconds by a microsecond",
+        in_process.check_duration(&request, "1us", DurationUse::Round, &microseconds),
+        worker.check_duration(&request, "1us", DurationUse::Round, &microseconds),
+        (),
+    );
+    let after = worker
+        .readiness(&request)
+        .expect("the worker answers after every refusal");
+    assert_eq!(after.epoch, ready.epoch);
+    worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+    fs::remove_dir_all(&spill.0).expect("remove the disposable spill directory after shutdown");
+}
+
+/// A range of moments typed in whose interval is the one given, from 1 January to 5 January 2024.
+fn january_moments(interval: &str) -> RangeRequest {
+    let literal = |value: i64| {
+        Box::new(TemporalConstant::Literal {
+            value: LiteralValue::Integer(value),
+            dtype: None,
+            allow_object: false,
+        })
+    };
+    let moment = |day: i64| {
+        RangeBound::Constant(Box::new(TemporalConstant::Datetime {
+            date: DateParts {
+                year: literal(2024),
+                month: literal(1),
+                day: literal(day),
+            },
+            time: TimeParts::default(),
+            time_unit: None,
+            time_zone: None,
+            ambiguous: None,
+        }))
+    };
+    RangeRequest::Datetime {
+        range: TemporalRange {
+            start: moment(1),
+            end: moment(5),
+            interval: Some(interval.to_owned()),
+            closed: None,
+            eager: false,
+        },
+        time_unit: None,
+        time_zone: None,
+    }
+}
+
+/// The intervals whose amounts a debug build of Polars panics on as it adds them up, and a build
+/// without overflow checks wraps around on, which the worker refuses before it asks.
+#[test]
+fn native_worker_refuses_a_range_interval_polars_panics_on_and_keeps_answering() {
+    let spill = SpillRoot::new("panicking-ranges");
+    let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(120)));
+    let ready = worker
+        .readiness(&request)
+        .expect("a verified Welcome from the native worker");
+    let in_process = InProcessEngine::new();
+
+    for interval in ["99999999999y", "9223372036854775808ns", "106752d", "15250w"] {
+        let asked = january_moments(interval);
+        let over_the_pipe = worker.range_count(&request, &asked);
+        let again = worker
+            .readiness(&request)
+            .unwrap_or_else(|error| panic!("{interval}: the worker no longer answers: {error}"));
+        assert_eq!(
+            again.epoch, ready.epoch,
+            "{interval}: the worker was replaced"
+        );
+        let error = agrees_on_refusal(
+            interval,
+            in_process.range_count(&request, &asked),
+            over_the_pipe,
+        );
+        assert_eq!(
+            error,
+            RangeError::Polars("the duration is too large for Polars to hold".to_owned()),
+            "{interval}"
+        );
+    }
+
+    // What Polars counts is still counted.
+    let week = january_moments("1d");
+    agrees(
+        "a range of days after the refusals",
+        in_process.range_count(&request, &week),
+        worker.range_count(&request, &week),
+        RangeCount::Exact(5),
+    );
+    worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
     fs::remove_dir_all(&spill.0).expect("remove the disposable spill directory after shutdown");
 }
 

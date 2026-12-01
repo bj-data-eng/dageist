@@ -105,13 +105,59 @@ fn a_length_of_nanoseconds_is_read_of_a_moment_counted_in_them_and_refused_in_po
         check_duration("1ns", DurationUse::Round, &counted(TimeUnit::Nanoseconds)),
         Ok(())
     );
-    // Counted in microseconds the length is none, which Polars' rounding divides by and panics, in
-    // the words it panics with.
+    // Counted in microseconds the length is none, which Polars' rounding divides by and panics, so
+    // that the length is refused before Polars is asked, in the words Polars gives of a length that
+    // a range rounds down to zero.
     let error = check_duration("1ns", DurationUse::Round, &counted(TimeUnit::Microseconds))
         .expect_err("a length of nothing");
-    assert!(
-        error.reason().contains("divisor of zero"),
-        "{}",
-        error.reason()
+    assert_eq!(
+        error.reason(),
+        "interval 1ns is too small for time unit us and was rounded down to zero"
     );
+    // The moves and the cut of such a length run, which Polars says nothing of.
+    for using in [DurationUse::Offset, DurationUse::Cut] {
+        assert_eq!(
+            check_duration("1ns", using, &counted(TimeUnit::Microseconds)),
+            Ok(()),
+            "{using:?}"
+        );
+    }
+}
+
+#[test]
+fn a_round_by_a_length_of_nothing_is_refused_where_polars_divides_by_it_and_nowhere_else() {
+    use polars::prelude::{TimeUnit, TimeZone};
+    let utc = DataType::Datetime(TimeUnit::Milliseconds, Some(TimeZone::UTC));
+    let berlin = DataType::Datetime(
+        TimeUnit::Milliseconds,
+        Some(
+            TimeZone::opt_try_new(Some("Europe/Berlin"))
+                .expect("a database zone")
+                .expect("a zone"),
+        ),
+    );
+    // A length that the unit holds, a whole day, and a month, which Polars does not round as an
+    // integer, are no length of nothing.
+    for text in ["1ms", "999us1ms", "1d", "1w", "1mo"] {
+        assert_eq!(
+            check_duration(text, DurationUse::Round, &utc),
+            Ok(()),
+            "{text}"
+        );
+    }
+    for text in ["0d", "0ns", "999us", "1us1ns"] {
+        let error = check_duration(text, DurationUse::Round, &utc).expect_err(text);
+        assert_eq!(
+            error.reason(),
+            format!("interval {text} is too small for time unit ms and was rounded down to zero"),
+            "{text}"
+        );
+    }
+    // A moment with a zone goes the way of its calendar, which refuses a length of nothing in its
+    // own words, and does not divide by it.
+    assert_eq!(check_duration("999us", DurationUse::Round, &berlin), Ok(()));
+    let error = check_duration("0d", DurationUse::Round, &berlin).expect_err("a length of nothing");
+    assert_eq!(error.reason(), "duration cannot be zero");
+    // The cut of a length of nothing leaves the moment as it is.
+    assert_eq!(check_duration("0d", DurationUse::Cut, &utc), Ok(()));
 }
