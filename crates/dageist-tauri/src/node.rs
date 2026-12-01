@@ -26,7 +26,7 @@ use crate::document::{
 };
 use crate::graph::{WorkedSnapshot, Workspace, known_id};
 use crate::report::{FieldView, RunView, ValuesView};
-use crate::sample_table::{ErrorKind, ErrorView, worker_epoch_retired};
+use crate::sample_table::{ErrorKind, ErrorView};
 
 /// The most rows a preview may hold. A preview is what a step list shows
 /// beside its steps, so it stays a window.
@@ -293,7 +293,7 @@ pub fn rows_view(
         && let Some(input) = request.ready(workspace, false)
     {
         let preview = input.preview(document, &Inputs::new(), &step, limit, engine);
-        if !matches!(&preview, Err(RowsError::Engine(error)) if worker_epoch_retired(error)) {
+        if !matches!(&preview, Err(RowsError::Engine(error)) if error.is_engine_ended()) {
             return preview_view(preview, &step);
         }
         engine.request.check()?;

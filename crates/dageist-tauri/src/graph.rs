@@ -28,7 +28,7 @@ use tauri::{AppHandle, Manager, Runtime, State};
 
 use crate::document::preparations::Preparations;
 use crate::report::FieldView;
-use crate::sample_table::{ErrorKind, ErrorView, worker_failure};
+use crate::sample_table::{ErrorKind, ErrorView};
 
 /// Where the host saves the session's edits.
 #[derive(Debug)]
@@ -918,9 +918,7 @@ pub fn graph_view(workspace: &Workspace) -> Result<GraphView, ErrorView> {
     let request = RequestContext::local();
     let context = EngineContext::new(workspace.engine(), &request);
     let (workings, stage) = match snapshot.session.work_out_cached(context, &snapshot.cache) {
-        Err(error)
-            if worker_failure(&error).is_some_and(|failure| failure.retired_epoch().is_some()) =>
-        {
+        Err(error) if error.is_engine_ended() => {
             snapshot.session.work_out_cached(context, &snapshot.cache)?
         }
         outcome => outcome?,

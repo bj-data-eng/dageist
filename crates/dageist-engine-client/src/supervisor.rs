@@ -672,7 +672,7 @@ impl Session {
             .map_err(|_| WorkerFailure::IdentityExhausted)?;
         let epoch = Epoch::new(number).ok_or(WorkerFailure::IdentityExhausted)?;
         let mut pipes = Pipes::spawn(launch, epoch)
-            .map_err(|error| Failure::from(error).correlated(epoch, None))?;
+            .map_err(|error| Failure::from(error).correlated(epoch, None).of_start())?;
         let welcome = tokio::select! {
             biased;
             () = stopped(stop) => Err(WorkerFailure::Shutdown.into()),
@@ -701,7 +701,7 @@ impl Session {
                     .close(graceful)
                     .await
                     .map_err(|error| Failure::from(error).correlated(epoch, None))?;
-                Err(failure.correlated(epoch, None))
+                Err(failure.correlated(epoch, None).of_start())
             }
         }
     }

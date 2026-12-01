@@ -12,7 +12,7 @@ use dageist_engine_contract::wire::Capability;
 use dageist_engine_contract::{EngineError, RequestContext, time_zone_policy};
 
 use crate::graph::Workspace;
-use crate::sample_table::ErrorView;
+use crate::sample_table::{ErrorKind, ErrorView};
 
 const WORKER_ARGUMENTS: [&str; 2] = ["engine", "polars"];
 #[cfg(not(feature = "embedded-polars"))]
@@ -139,10 +139,15 @@ fn startup_context() -> RequestContext {
 }
 
 pub(crate) fn retry_engine_view(worker: &EngineClient) -> Result<(), ErrorView> {
-    worker
-        .retry(&startup_context())
-        .map(drop)
-        .map_err(|error| ErrorView::from(error).with_context("retrying the engine"))
+    worker.retry(&startup_context()).map(drop).map_err(|error| {
+        // An engine that did not come up in time has stopped, and asking again can start it.
+        let view = if error.is_deadline_exceeded() {
+            ErrorView::of(ErrorKind::EngineStopped, error.to_string())
+        } else {
+            ErrorView::from(error)
+        };
+        view.with_context("retrying the engine")
+    })
 }
 
 #[tauri::command]

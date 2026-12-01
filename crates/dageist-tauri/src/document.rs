@@ -36,7 +36,7 @@ use serde::{Deserialize, Serialize};
 use crate::graph::{WorkedSnapshot, Workspace, known_id};
 use crate::offers::PlaceRequest;
 use crate::report::{EditPlace, PlaceView, RunView, place_view};
-use crate::sample_table::{ErrorKind, ErrorView, worker_epoch_retired};
+use crate::sample_table::{ErrorKind, ErrorView};
 
 mod preparation_queue;
 pub(crate) mod preparations;
@@ -989,7 +989,7 @@ fn prepared_state(
         match input.run(document, &Inputs::new(), engine) {
             Ok(run) => Some(run),
             Err(RunError::Engine(error))
-                if matches!(read, PreparedRead::Report { .. }) && worker_epoch_retired(&error) =>
+                if matches!(read, PreparedRead::Report { .. }) && error.is_engine_ended() =>
             {
                 engine.request.check()?;
                 request.invalidate_ready(workspace, &input);

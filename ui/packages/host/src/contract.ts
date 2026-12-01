@@ -1405,8 +1405,13 @@ export const ERROR_KINDS = [
   'unknownName',
   /** Anything else. */
   'failed',
-  /** A stopped engine worker left the command incomplete. */
+  /**
+   * The engine stopped, or a handle it held belonged to an engine that ended. Asking again, after
+   * the engine is started again, can succeed.
+   */
   'engineStopped',
+  /** The engine cannot be started: it is incompatible with the application. Asking again cannot help. */
+  'engineUnavailable',
 ] as const;
 
 /** What a failed command ended in. */
