@@ -58,6 +58,9 @@ const CONTRACT: &[(&str, &[u8])] = &[
     ("polars/range.rs", include_bytes!("../polars/range.rs")),
 ];
 
+#[cfg(test)]
+mod tests;
+
 const MANIFEST: &str = include_str!("../../Cargo.toml");
 
 fn pin(name: &str) -> &'static [u8] {
