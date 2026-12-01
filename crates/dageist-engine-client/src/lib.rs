@@ -70,12 +70,30 @@ pub struct EngineClient {
 
 impl EngineClient {
     /// Create the supervisor with the supplied worker configuration.
+    /// A failed first handshake stays latched until an explicit retry, if supported.
     ///
     /// # Errors
     ///
     /// Returns a request error for a relative executable or spill path, or an
     /// engine error if the supervisor runtime or thread cannot be created.
     pub fn new(launch: WorkerLaunch) -> Result<Self, EngineError> {
+        Self::with_required_capabilities(launch, &[])
+    }
+
+    /// Create a supervisor that verifies additional capabilities before accepting Welcome.
+    ///
+    /// The first failed handshake is retained for ordinary calls. An explicit retry is
+    /// required to try a recoverable startup failure again. A successfully welcomed
+    /// worker retains the usual automatic replacement behavior.
+    ///
+    /// # Errors
+    ///
+    /// Returns a request error for a relative executable or spill path, or an engine error
+    /// if the supervisor runtime or thread cannot be created.
+    pub fn with_required_capabilities(
+        launch: WorkerLaunch,
+        required_capabilities: &[dageist_engine_contract::wire::Capability],
+    ) -> Result<Self, EngineError> {
         if !launch.executable.is_absolute() || !launch.spill_root.is_absolute() {
             return Err(EngineError::request(
                 "engine worker configuration",
@@ -92,10 +110,18 @@ impl EngineClient {
         let (attempt, retry_attempt) = watch::channel(Arc::new(()));
         let frames = Arc::new(FrameLeases::new());
         let worker_frames = Arc::clone(&frames);
+        let required_capabilities = required_capabilities.to_vec();
         let thread = std::thread::Builder::new()
             .name("dageist-engine-supervisor".into())
             .spawn(move || {
-                runtime.block_on(supervisor::run(launch, inbox, stop, worker_frames, attempt))
+                runtime.block_on(supervisor::run(
+                    launch,
+                    inbox,
+                    stop,
+                    worker_frames,
+                    attempt,
+                    &required_capabilities,
+                ))
             })
             .map_err(|error| WorkerFailure::Io("start engine supervisor thread", error))
             .map_err(Failure::from)?;
@@ -122,7 +148,7 @@ impl EngineClient {
         }
     }
 
-    /// Explicitly attempts to recover the worker after automatic replacement stops.
+    /// Explicitly retries a failed cold handshake or a stopped replacement.
     ///
     /// A ready worker stays in place. A retryable terminal failure gives
     /// this group of callers one replacement attempt.

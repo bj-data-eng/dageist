@@ -212,6 +212,7 @@ fn main() {
         Some(flag) if flag == "--cold-startup" => {
             transient_bad_welcome();
             silent_startup_is_bounded();
+            required_capabilities_precede_the_first_operation();
         }
         None => {
             a_hosted_typed_literal_round_trips_its_oversized_value();
@@ -241,6 +242,7 @@ fn main() {
             inherited_environment_controls();
             terminal_incompatibilities();
             transient_bad_welcome();
+            required_capabilities_precede_the_first_operation();
             corrupt_output_retires_generation();
             retired_epoch_preserves_the_truncated_reply();
             protocol_fuzz::run();
@@ -316,7 +318,11 @@ impl Fixture {
     }
 
     fn client(&self, scenario: &str, time_zone_policy: TimeZonePolicy) -> EngineClient {
-        EngineClient::new(WorkerLaunch {
+        EngineClient::new(self.launch(scenario, time_zone_policy)).expect("create client")
+    }
+
+    fn launch(&self, scenario: &str, time_zone_policy: TimeZonePolicy) -> WorkerLaunch {
+        WorkerLaunch {
             executable: env::current_exe().expect("test executable"),
             arguments: vec![
                 OsString::from(CHILD),
@@ -326,8 +332,7 @@ impl Fixture {
             spill_root: self.0.join("spill"),
             compatibility: COMPATIBILITY,
             time_zone_policy,
-        })
-        .expect("create client")
+        }
     }
 
     fn launches(&self) -> Vec<LaunchRecord> {
@@ -594,6 +599,35 @@ fn transient_bad_welcome() {
     assert_eq!(failure.correlation(), Some((original, None)));
     assert_eq!(failure.retired_epoch(), None);
     check_cold_latch(&fixture, &client, original, &error);
+}
+
+fn required_capabilities_precede_the_first_operation() {
+    let fixture = Fixture::new();
+    let client = EngineClient::with_required_capabilities(
+        fixture.launch("healthy", TimeZonePolicy::Validate),
+        &[
+            Capability::Frames,
+            Capability::Tables,
+            Capability::Documents,
+        ],
+    )
+    .expect("create a host client");
+    let operation = question_failure(client.read_date(&context(CALL_BUDGET), "unadmitted"));
+    let ready = client.readiness(&context(CALL_BUDGET)).unwrap_err();
+    let retry = client.retry(&context(CALL_BUDGET)).unwrap_err();
+    let launch = fixture.launches().pop().unwrap();
+    for error in [operation, ready, retry] {
+        let failure = worker_failure(&error);
+        assert!(matches!(
+            failure.underlying(),
+            WorkerFailure::FramesUnavailable
+        ));
+        assert_eq!(failure.correlation(), Some((launch.epoch, None)));
+    }
+    assert!(!epoch_marker(&fixture.0, "request", launch.epoch).exists());
+    assert_eq!(fixture.launches().len(), 1);
+    client.shutdown().unwrap();
+    assert_exited(&fixture, &launch);
 }
 
 fn corrupt_output_retires_generation() {
