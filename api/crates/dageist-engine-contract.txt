@@ -1275,6 +1275,13 @@ pub dageist_engine_contract::Stage::Schema
 impl dageist_engine_contract::Stage
 pub const dageist_engine_contract::Stage::ALL: [Self; 3]
 pub const fn dageist_engine_contract::Stage::name(self) -> &'static str
+pub enum dageist_engine_contract::StaleHandle
+pub dageist_engine_contract::StaleHandle::Column
+pub dageist_engine_contract::StaleHandle::Frame
+pub dageist_engine_contract::StaleHandle::Table
+pub dageist_engine_contract::StaleHandle::WorkingRows
+impl core::fmt::Display for dageist_engine_contract::StaleHandle
+pub fn dageist_engine_contract::StaleHandle::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_engine_contract::Start
 pub dageist_engine_contract::Start::Call(dageist_engine_contract::Call)
 pub dageist_engine_contract::Start::Hole
@@ -1424,8 +1431,15 @@ pub const fn dageist_engine_contract::EngineError::deadline_exceeded(context: &'
 pub fn dageist_engine_contract::EngineError::io(context: &'static str, source: core::io::error::Error) -> Self
 pub const fn dageist_engine_contract::EngineError::is_cancelled(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::is_deadline_exceeded(&self) -> bool
+pub const fn dageist_engine_contract::EngineError::is_engine_ended(&self) -> bool
 pub fn dageist_engine_contract::EngineError::is_invalid_request(&self) -> bool
+pub const fn dageist_engine_contract::EngineError::is_stopped(&self) -> bool
+pub const fn dageist_engine_contract::EngineError::is_unavailable(&self) -> bool
 pub fn dageist_engine_contract::EngineError::request(context: &'static str, detail: impl core::convert::Into<alloc::string::String>) -> Self
+pub const fn dageist_engine_contract::EngineError::stale(&self) -> core::option::Option<dageist_engine_contract::StaleHandle>
+pub const fn dageist_engine_contract::EngineError::stale_handle(context: &'static str, handle: dageist_engine_contract::StaleHandle) -> Self
+pub fn dageist_engine_contract::EngineError::stopped(context: &'static str, source: impl core::error::Error + core::marker::Send + core::marker::Sync + 'static) -> Self
+pub fn dageist_engine_contract::EngineError::unavailable(context: &'static str, source: impl core::error::Error + core::marker::Send + core::marker::Sync + 'static) -> Self
 pub fn dageist_engine_contract::EngineError::with_backend(context: &'static str, source: impl core::error::Error + core::marker::Send + core::marker::Sync + 'static) -> Self
 impl core::error::Error for dageist_engine_contract::EngineError
 pub fn dageist_engine_contract::EngineError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
