@@ -2,8 +2,8 @@
 
 use std::fs::{self, FileTimes};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use dageist::WorkedCache;
 use dageist_editor::document::Outcome;
@@ -106,8 +106,8 @@ struct DirectoryExchange {
 
 impl DirectoryExchange {
     fn new(scratch: &Scratch) -> Self {
-        let source_directory = scratch.0.join("original");
-        let replacement = scratch.0.join("replacement");
+        let source_directory = scratch.directory.join("original");
+        let replacement = scratch.directory.join("replacement");
         fs::create_dir(&source_directory).unwrap();
         fs::create_dir(&replacement).unwrap();
         let source = source_directory.join("source.csv");
@@ -116,7 +116,7 @@ impl DirectoryExchange {
         Self {
             source,
             replacement,
-            displaced: scratch.0.join("displaced"),
+            displaced: scratch.directory.join("displaced"),
         }
     }
 
@@ -426,26 +426,39 @@ impl Fixture {
     }
 }
 
-struct Scratch(PathBuf);
+struct Scratch {
+    directory: PathBuf,
+    _fixture: MutexGuard<'static, ()>,
+}
 
 impl Scratch {
     fn new() -> Self {
-        let directory = std::env::temp_dir()
+        // Another fixture's directory creation or removal is real namespace
+        // activity during a read. Keep these controls on independent schedules.
+        static FIXTURE: Mutex<()> = Mutex::new(());
+        let fixture = FIXTURE.lock().unwrap_or_else(PoisonError::into_inner);
+        let executable = std::env::current_exe().unwrap();
+        let directory = executable
+            .parent()
+            .unwrap()
             .canonicalize()
             .unwrap()
             .join(format!("dageist-worked-{}", NodeId::mint()));
         fs::create_dir(&directory).unwrap();
-        Self(directory)
+        Self {
+            directory,
+            _fixture: fixture,
+        }
     }
 
     fn file(&self, name: &str) -> PathBuf {
-        self.0.join(format!("{name}.csv"))
+        self.directory.join(format!("{name}.csv"))
     }
 }
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
+        let _ = fs::remove_dir_all(&self.directory);
     }
 }
 

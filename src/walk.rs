@@ -350,7 +350,7 @@ impl Session {
             else {
                 return Ok(None);
             };
-            if !cache.used() {
+            if !cache.needs_validation() {
                 return Ok((!stop()).then_some((workings, WorkedCacheStage::default())));
             }
             let files_current = cache.stage.revalidate_files();
@@ -399,12 +399,29 @@ impl Session {
                 workings.nodes.insert(id.clone(), worked);
                 continue;
             }
+            let read = if let Some(cache) = cache.as_deref_mut()
+                && let Some((key, _)) = &candidate
+            {
+                let Some(read) = cache.observe_read(key) else {
+                    cache.reject_read();
+                    break;
+                };
+                Some(read)
+            } else {
+                None
+            };
             let Some(worked) = self.work_out_node(id, &workings, &walk)? else {
                 return Ok(None);
             };
             if let Some(cache) = cache.as_deref_mut()
                 && let Some((key, weight)) = candidate
             {
+                if read.is_some_and(|read| !read.is_current()) {
+                    // The caller discards this partial walk and uses the
+                    // ordinary cold route under the same request.
+                    cache.reject_read();
+                    break;
+                }
                 cache.retain(id, key, weight, &worked);
             }
             workings.nodes.insert(id.clone(), worked);

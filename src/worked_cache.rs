@@ -55,6 +55,9 @@ impl WorkedCacheStage {
     /// A changed observation prevents this stage from ever being published.
     #[must_use]
     pub fn revalidate_files(&mut self) -> bool {
+        if !self.files_current && self.scope.is_some() {
+            return false;
+        }
         let Some((order, _)) = &self.scope else {
             return true;
         };
@@ -182,7 +185,7 @@ pub(crate) struct CacheWalk<'a> {
     frames: &'a dyn FrameCache,
     generation: FrameCacheGeneration,
     pub(crate) stage: WorkedCacheStage,
-    predecessors: BTreeMap<NodeId, (Content, usize)>,
+    predecessors: BTreeMap<NodeId, Arc<Entry>>,
     staged_weight: usize,
 }
 
@@ -209,8 +212,46 @@ impl<'a> CacheWalk<'a> {
             .with_current_generation(&self.generation, &mut || {})
     }
 
-    pub(crate) fn used(&self) -> bool {
-        !self.predecessors.is_empty()
+    pub(crate) fn needs_validation(&self) -> bool {
+        !self.predecessors.is_empty() || !self.stage.files_current
+    }
+
+    pub(crate) fn reject_read(&mut self) {
+        self.stage.files_current = false;
+    }
+
+    /// Observes each contributing path immediately before this node can read it.
+    pub(crate) fn observe_read(&self, key: &Key) -> Option<ReadWindow> {
+        let mut pending = vec![key];
+        let mut visited = BTreeSet::new();
+        let mut paths = BTreeSet::new();
+        while let Some(key) = pending.pop() {
+            match key {
+                Key::Source { path, .. } => {
+                    paths.insert(path);
+                }
+                Key::Transform { start, named, .. } => {
+                    let named_tables = named.iter().filter_map(|(_, input)| match input {
+                        NamedDependency::Table(table) => Some(table),
+                        NamedDependency::Parameter { .. } => None,
+                    });
+                    for table in std::iter::once(start).chain(named_tables) {
+                        if visited.insert(&table.node) {
+                            pending.push(&self.predecessors.get(&table.node)?.key);
+                        }
+                    }
+                }
+            }
+        }
+        let files = paths
+            .into_iter()
+            .map(|path| {
+                let current = ReadVersion::observe(path)?;
+                let expected = self.stage.observations.get(path)?.as_ref()?;
+                (&current.file == expected).then(|| (path.clone(), current))
+            })
+            .collect::<Option<_>>()?;
+        Some(ReadWindow(files))
     }
 
     pub(crate) fn into_stage(self) -> WorkedCacheStage {
@@ -287,14 +328,14 @@ impl<'a> CacheWalk<'a> {
         let Reference::Table { node } = reference else {
             return None;
         };
-        let (content, weight) = self.predecessors.get(node)?;
+        let predecessor = self.predecessors.get(node)?;
         let name = session.graph().node(node)?.name().to_string();
-        let charged = weight.saturating_add(name.len());
+        let charged = predecessor.weight.saturating_add(name.len());
         Some((
             Dependency {
                 node: node.clone(),
                 name,
-                content: content.clone(),
+                content: predecessor.content.clone(),
             },
             charged,
         ))
@@ -338,9 +379,8 @@ impl<'a> CacheWalk<'a> {
         Some((entry, output))
     }
 
-    pub(crate) fn use_entry(&mut self, node: &NodeId, entry: &Entry) {
-        self.predecessors
-            .insert(node.clone(), (entry.content.clone(), entry.weight));
+    pub(crate) fn use_entry(&mut self, node: &NodeId, entry: &Arc<Entry>) {
+        self.predecessors.insert(node.clone(), Arc::clone(entry));
     }
 
     pub(crate) fn retain(&mut self, node: &NodeId, key: Key, weight: usize, worked: &Worked) {
@@ -600,6 +640,35 @@ pub(crate) struct FileIdentity {
     parents: Vec<(u64, u64)>,
 }
 
+/// Versions are strict during a native read. Once the read is complete, later
+/// reuse and publication compare file and directory identities instead.
+pub(crate) struct ReadWindow(Vec<(PathBuf, ReadVersion)>);
+
+impl ReadWindow {
+    pub(crate) fn is_current(&self) -> bool {
+        self.0
+            .iter()
+            .all(|(path, before)| ReadVersion::observe(path).as_ref() == Some(before))
+    }
+}
+
+#[derive(Eq, PartialEq)]
+struct ReadVersion {
+    file: FileIdentity,
+    ancestor_changes: Vec<(i64, i64)>,
+}
+
+impl ReadVersion {
+    fn observe(path: &Path) -> Option<Self> {
+        let mut ancestor_changes = Vec::new();
+        let file = observe_path(path, |changed| ancestor_changes.push(changed))?;
+        Some(Self {
+            file,
+            ancestor_changes,
+        })
+    }
+}
+
 #[derive(Clone, Copy, Eq, PartialEq)]
 struct Stat {
     device: u64,
@@ -609,8 +678,12 @@ struct Stat {
     changed: (i64, i64),
 }
 
-#[cfg(unix)]
 fn observe_file(path: &Path) -> Option<FileIdentity> {
+    observe_path(path, |_| {})
+}
+
+#[cfg(unix)]
+fn observe_path(path: &Path, mut observe_ancestor: impl FnMut((i64, i64))) -> Option<FileIdentity> {
     use std::fs::{Metadata, symlink_metadata};
     use std::os::unix::fs::MetadataExt;
 
@@ -647,6 +720,7 @@ fn observe_file(path: &Path) -> Option<FileIdentity> {
         }
         let identity = stamp(&meta)?;
         parents.push((identity.device, identity.inode));
+        observe_ancestor(identity.changed);
     }
     let file_after = symlink_metadata(path).ok()?;
     if !file_after.is_file() || stamp(&file_after)? != initial {
@@ -659,6 +733,6 @@ fn observe_file(path: &Path) -> Option<FileIdentity> {
 }
 
 #[cfg(not(unix))]
-fn observe_file(_path: &Path) -> Option<FileIdentity> {
+fn observe_path(_path: &Path, _observe_ancestor: impl FnMut((i64, i64))) -> Option<FileIdentity> {
     None
 }
