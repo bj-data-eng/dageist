@@ -2,22 +2,34 @@
 //! client and a controlled worker that speaks the real protocol, and the command that met the end is
 //! answered as it would have been had the worker not ended. Where the worker ends again, the
 //! command says that the engine stopped, and the next walk after the engine is started again
-//! succeeds.
+//! succeeds. A worker that ends while it is idle leaves the frame it issued stale, and the walk
+//! that meets the stale frame is made again too.
 
 use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
 use std::num::NonZeroU64;
+use std::path::Path;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerLaunch};
+use dageist_engine_contract::polars::{
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
+    PatternError, QueryError, RangeCount, RangeError, RangeRequest,
+};
 use dageist_engine_contract::wire::{
     BuildIdentity, Capability, ControlBody, Epoch, FRAME_HEADER_LEN, FrameHeader, HandleKind,
     PROTOCOL_VERSION, RequestId, Welcome, WireColumnDescription, WireControl, WireFrame,
     WireHandle, WireOperation, WireReply, WireResult,
 };
-use dageist_engine_contract::{Engine, Frame, RequestContext, TimeZonePolicy};
+use dageist_engine_contract::{
+    Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
+    DocumentMode, Dtype, Engine, FileFormat, Frame, InputDescription, InputError, Inputs,
+    LiteralValue, OperationResult, ParquetTable, Preview, RequestContext, SampleSpec, Scalar,
+    Schema, StaleHandle, StepId, Table, TableMetadata, TableRef, TimeZonePolicy, WorkingRows,
+};
 use dageist_graph::{Edit, File, Format, Kind, NodeId};
 use serde_json::{Value, json};
 
@@ -34,6 +46,15 @@ const PEER_TEST: &str = "graph::tests::restart::a_controlled_graph_worker";
 const LAUNCHES: &str = "launches";
 /// The file that says how many of the first launches end at their first request.
 const ENDING: &str = "ending";
+/// The file that says how many of the first launches end, idle, once they have answered a scan.
+const IDLE: &str = "idle";
+/// The file a launch that ended idle leaves behind.
+const IDLE_EXIT: &str = "idle-exit";
+
+/// The number the file `name` of `root` holds, or 0 where there is none.
+fn count_in(root: &Path, name: &str) -> usize {
+    fs::read_to_string(root.join(name)).map_or(0, |text| text.parse().unwrap())
+}
 
 fn read_control(input: &mut impl Read) -> Option<WireControl> {
     let mut bytes = [0; FRAME_HEADER_LEN];
@@ -68,10 +89,8 @@ fn a_controlled_graph_worker() {
     let Some(root) = std::env::var_os(PEER_ENV).map(PathBuf::from) else {
         return;
     };
-    let ending: usize = fs::read_to_string(root.join(ENDING))
-        .unwrap()
-        .parse()
-        .unwrap();
+    let ending = count_in(&root, ENDING);
+    let idle = count_in(&root, IDLE);
     let mut input = std::io::stdin().lock();
     // The test harness prints on stderr. The real supervisor's stdout pipe is descriptor 3.
     let mut output = OpenOptions::new().write(true).open("/dev/fd/3").unwrap();
@@ -153,7 +172,13 @@ fn a_controlled_graph_worker() {
             }
             other => panic!("unexpected walk operation: {other:?}"),
         };
+        let scanned = matches!(reply, WireReply::Scan(_));
         control_out(&mut output, epoch, Some(id), ControlBody::Reply(reply));
+        if scanned && ordinal <= idle {
+            // Ended while idle: the frame it issued belongs to a worker that is gone.
+            fs::write(root.join(IDLE_EXIT), []).unwrap();
+            return;
+        }
     }
 }
 
@@ -168,9 +193,21 @@ struct Fixture {
 
 impl Fixture {
     fn new(ending: usize) -> Self {
+        Self::configured(ending, 0, |worker, _| worker)
+    }
+
+    /// A fixture whose first `ending` launches end at their first request and whose first `idle`
+    /// launches end once they have answered a scan, working out through the engine `wrap` makes of
+    /// the supervised worker.
+    fn configured(
+        ending: usize,
+        idle: usize,
+        wrap: impl FnOnce(Arc<EngineClient>, &Path) -> Arc<dyn Engine>,
+    ) -> Self {
         let scratch = Scratch::new();
         let root = scratch.0.clone();
         fs::write(root.join(ENDING), ending.to_string()).unwrap();
+        fs::write(root.join(IDLE), idle.to_string()).unwrap();
         fs::write(root.join("source.csv"), "value\n1\n2\n3\n").unwrap();
         let mut session = Session::new(1);
         let source = graph_edit(
@@ -220,7 +257,7 @@ impl Fixture {
             dageist::workspace::Options::default(),
         )
         .expect("the test workspace is saved");
-        let mut workspace = Workspace::kept(session, kept, worker.clone());
+        let mut workspace = Workspace::kept(session, kept, wrap(worker.clone(), &root));
         workspace.worker = Some(worker.clone());
         Self {
             scratch,
@@ -360,5 +397,170 @@ fn a_worker_the_retry_started_that_ends_at_its_first_request_is_a_stop_the_next_
     let graph = graph_view(&fixture.workspace).expect("the next walk succeeds");
     only_node(&serde_json::to_value(graph).unwrap(), &fixture.source);
     assert_eq!(fixture.launches(), 4);
+    fixture.finish();
+}
+
+macro_rules! delegate {
+    ($(fn $name:ident($($argument:ident: $kind:ty),*) -> $result:ty;)*) => {
+        $(fn $name(&self, $($argument: $kind),*) -> $result {
+            self.worker.$name($($argument),*)
+        })*
+    };
+}
+
+/// The supervised worker, except that after its first scan it waits for the controlled worker to
+/// have ended idle and for the client to have started another. It then asks the old frame, as the
+/// walk does, and records how the engine refused it.
+struct AfterAnIdleEnd {
+    worker: Arc<EngineClient>,
+    root: PathBuf,
+    scanned: Mutex<bool>,
+    refused: Mutex<Vec<Refusal>>,
+}
+
+/// How the engine refused a read of the old frame.
+#[derive(Debug, PartialEq, Eq)]
+struct Refusal {
+    stopped: bool,
+    stale: Option<StaleHandle>,
+}
+
+impl AfterAnIdleEnd {
+    fn new(worker: Arc<EngineClient>, root: &Path) -> Self {
+        Self {
+            worker,
+            root: root.to_owned(),
+            scanned: Mutex::new(false),
+            refused: Mutex::new(Vec::new()),
+        }
+    }
+
+    /// Waits until the controlled worker left its mark, then until a scan is answered by the
+    /// worker the client started after it, which makes every frame of the first one stale.
+    fn await_the_next_worker(&self, request: &RequestContext, path: &Path, format: FileFormat) {
+        let limit = Instant::now() + Duration::from_secs(20);
+        while !self.root.join(IDLE_EXIT).is_file() {
+            assert!(Instant::now() < limit, "the controlled worker did not end");
+            std::thread::yield_now();
+        }
+        // The client may not have seen the end yet, and then the scan meets it as a stop.
+        while let Err(QueryError::Engine(error)) = self.worker.scan(request, path, format) {
+            assert!(error.is_engine_ended(), "{error}");
+            assert!(Instant::now() < limit, "no worker took the scan: {error}");
+        }
+    }
+}
+
+impl LocalPolarsQuestions for AfterAnIdleEnd {
+    delegate! {
+        fn literal_dtype(request: &RequestContext, value: &LiteralValue)
+            -> Result<Option<Dtype>, QueryError<LiteralError>>;
+        fn typed_literal(request: &RequestContext, value: &LiteralValue, dtype: &DocumentDtype)
+            -> Result<Scalar, QueryError<LiteralError>>;
+        fn read_date(request: &RequestContext, text: &str) -> Result<String, QueryError<DateReadError>>;
+        fn check_pattern(request: &RequestContext, text: &str) -> Result<(), QueryError<PatternError>>;
+        fn pattern_groups(request: &RequestContext, text: &str) -> Result<Vec<String>, QueryError<PatternError>>;
+        fn check_duration(request: &RequestContext, text: &str, using: DurationUse, on: &MomentDtype)
+            -> Result<(), QueryError<DurationError>>;
+        fn range_count(request: &RequestContext, range: &RangeRequest)
+            -> Result<RangeCount, QueryError<RangeError>>;
+    }
+}
+
+impl Engine for AfterAnIdleEnd {
+    fn scan(
+        &self,
+        request: &RequestContext,
+        path: &Path,
+        format: FileFormat,
+    ) -> OperationResult<Frame> {
+        let frame = self.worker.scan(request, path, format)?;
+        let first = !std::mem::replace(&mut *self.scanned.lock().unwrap(), true);
+        if first {
+            self.await_the_next_worker(request, path, format);
+        }
+        Ok(frame)
+    }
+
+    fn columns(
+        &self,
+        request: &RequestContext,
+        frame: &Frame,
+    ) -> OperationResult<Vec<ColumnDescription>> {
+        let columns = self.worker.columns(request, frame);
+        if let Err(QueryError::Engine(error)) = &columns {
+            self.refused.lock().unwrap().push(Refusal {
+                stopped: error.is_stopped(),
+                stale: error.stale(),
+            });
+        }
+        columns
+    }
+
+    fn execute_document<'doc>(
+        &self,
+        request: &RequestContext,
+        inputs: &Inputs,
+        mode: DocumentMode<'_>,
+        steps: &[StepId],
+        gate: &mut dyn DocumentGate<'doc>,
+    ) -> OperationResult<Option<DocumentExecution>> {
+        self.worker
+            .execute_document(request, inputs, mode, steps, gate)
+    }
+
+    delegate! {
+        fn schema(request: &RequestContext, frame: &Frame) -> OperationResult<Schema>;
+        fn working_rows(request: &RequestContext, frame: &Frame, rows: usize, stop: &dyn Fn() -> bool)
+            -> OperationResult<Option<WorkingRows>>;
+        fn render_preview(request: &RequestContext, rows: &WorkingRows) -> OperationResult<Preview>;
+        fn read_column(request: &RequestContext, frame: &Frame, column: &str)
+            -> Result<ConnectedColumn, QueryError<InputError>>;
+        fn read_parameter(request: &RequestContext, dtype: &str, text: &str) -> Result<Scalar, QueryError<InputError>>;
+        fn describe_inputs(request: &RequestContext, inputs: &Inputs) -> Result<Vec<InputDescription>, QueryError<InputError>>;
+        fn generate_sample(request: &RequestContext, directory: &Path, spec: SampleSpec)
+            -> OperationResult<Vec<PathBuf>>;
+        fn load_keys(request: &RequestContext, directory: &Path, key_column: &str, keys: u32) -> OperationResult<Table>;
+        fn open_parquet(request: &RequestContext, directory: &Path) -> OperationResult<ParquetTable>;
+        fn table_metadata(request: &RequestContext, table: TableRef<'_>) -> OperationResult<TableMetadata>;
+        fn block(request: &RequestContext, table: TableRef<'_>, offset: usize, length: usize, columns: &[String])
+            -> OperationResult<Block>;
+    }
+}
+
+/// A frame of a worker that failed is refused with the failure that ended the worker, a stopped
+/// engine, and not as a stale handle, which the client keeps for a worker that retired in order. The
+/// walk that meets the refusal is made again all the same.
+#[test]
+fn a_frame_a_worker_issued_before_it_ended_idle_is_refused_as_a_stop_and_the_walk_is_made_again() {
+    let observed: Arc<Mutex<Option<Arc<AfterAnIdleEnd>>>> = Arc::default();
+    let seen = Arc::clone(&observed);
+    let fixture = Fixture::configured(0, 1, move |worker, root| {
+        let engine = Arc::new(AfterAnIdleEnd::new(worker, root));
+        *seen.lock().unwrap() = Some(Arc::clone(&engine));
+        engine
+    });
+    let engine = observed
+        .lock()
+        .unwrap()
+        .take()
+        .expect("the engine was made");
+
+    let graph = graph_view(&fixture.workspace).expect("the walk is made again");
+
+    only_node(&serde_json::to_value(graph).unwrap(), &fixture.source);
+    assert_eq!(
+        *engine.refused.lock().unwrap(),
+        [Refusal {
+            stopped: true,
+            stale: None
+        }],
+        "the columns of the old frame were refused once, as a stop"
+    );
+    assert_eq!(
+        fixture.launches(),
+        2,
+        "one worker ended idle, the next served"
+    );
     fixture.finish();
 }
