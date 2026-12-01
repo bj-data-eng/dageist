@@ -21,6 +21,9 @@ use crate::graph::Workspace;
 use crate::sample_table::Sample;
 use crate::test_support::split_block;
 
+#[cfg(unix)]
+mod table_recovery;
+
 const SMALL: SampleSpec = SampleSpec {
     keys: 40,
     filler_columns: 4,

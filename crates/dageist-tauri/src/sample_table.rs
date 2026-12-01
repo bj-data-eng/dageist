@@ -416,6 +416,19 @@ pub fn sample_result_view(
     show(engine, &request, open, table, started.elapsed())
 }
 
+#[cfg(all(test, unix))]
+thread_local! {
+    static BEFORE_BLOCK_PUBLICATION: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(all(test, unix))]
+pub(crate) fn before_next_block_publication(action: impl FnOnce() + 'static) {
+    BEFORE_BLOCK_PUBLICATION.with(|slot| {
+        assert!(slot.replace(Some(Box::new(action))).is_none());
+    });
+}
+
 /// Returns `length` rows of the table open in `open` starting at `offset`,
 /// limited to `columns`, as the bytes of a frame: the number of each row and a
 /// report of the block, and the block as an Arrow IPC stream of text. A block
@@ -442,7 +455,12 @@ pub fn table_block_bytes(
         .block(&request, table.table_ref(), offset, length, columns)
         .map_err(ErrorView::from)?;
     let built = started.elapsed();
-    frame(offset, &block, built)
+    let bytes = frame(offset, &block, built)?;
+    #[cfg(all(test, unix))]
+    if let Some(action) = BEFORE_BLOCK_PUBLICATION.with(std::cell::RefCell::take) {
+        action();
+    }
+    Ok(bytes)
 }
 
 /// Opens a working window of `keys` whole keys of the sample table, held in
