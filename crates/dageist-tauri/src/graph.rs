@@ -43,6 +43,20 @@ enum Keeping {
     Closed,
 }
 
+enum SaveFailure {
+    Closed,
+    OnDisk(dageist::workspace::SaveError),
+}
+
+impl SaveFailure {
+    fn into_view(self) -> ErrorView {
+        match self {
+            Self::Closed => ErrorView::new("the workspace is closed, so the edit is not saved"),
+            Self::OnDisk(error) => ErrorView::new(format!("saving the workspace: {error}")),
+        }
+    }
+}
+
 #[derive(Default)]
 struct Openings {
     folders: BTreeSet<PathBuf>,
@@ -177,13 +191,37 @@ impl Workspace {
         Ok(workspace)
     }
 
-    /// Saves the session, as it is after an edit, to the workspace on disk with `message`. It
-    /// caller holds the live session lock across the save, keeping edits in order.
-    ///
-    /// # Errors
-    ///
-    /// When the workspace cannot be written or has been closed.
+    /// Saves the live session while its guard keeps edits in order.
     pub(crate) fn save(&self, session: &Session, message: &str) -> Result<(), ErrorView> {
+        self.persist(session, message)
+            .map_err(SaveFailure::into_view)
+    }
+
+    /// Installs a graph or document edit once it is committed.
+    ///
+    /// After a late save error the candidate is already authoritative. Retire pending
+    /// preparations and return the original failure before publishing anything from this edit.
+    pub(crate) fn save_candidate(
+        &self,
+        live: &mut MutexGuard<'_, Session>,
+        candidate: Session,
+        message: &str,
+    ) -> Result<(), ErrorView> {
+        match self.persist(&candidate, message) {
+            Ok(()) => {
+                **live = candidate;
+                Ok(())
+            }
+            Err(error @ SaveFailure::OnDisk(dageist::workspace::SaveError::AfterCommit { .. })) => {
+                **live = candidate;
+                self.preparations.cancel_pending();
+                Err(error.into_view())
+            }
+            Err(error) => Err(error.into_view()),
+        }
+    }
+
+    fn persist(&self, session: &Session, message: &str) -> Result<(), SaveFailure> {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         match &mut *kept {
             #[cfg(test)]
@@ -191,10 +229,8 @@ impl Workspace {
             Keeping::In(kept) => kept
                 .save(&session.saved(), message)
                 .map(drop)
-                .map_err(|error| ErrorView::new(format!("saving the workspace: {error}"))),
-            Keeping::Closed => Err(ErrorView::new(
-                "the workspace is closed, so the edit is not saved",
-            )),
+                .map_err(SaveFailure::OnDisk),
+            Keeping::Closed => Err(SaveFailure::Closed),
         }
     }
 
@@ -398,6 +434,7 @@ impl Workspace {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn snapshot(&self) -> Session {
         self.lock().clone()
     }
@@ -1137,8 +1174,7 @@ fn edit_graph_with_worked(
             continue;
         }
         let message = dageist::graph_message(&edit, prior.graph(), candidate.graph());
-        workspace.save(&candidate, &message)?;
-        *session = candidate;
+        workspace.save_candidate(&mut session, candidate, &message)?;
         if cache_ready && let Some(stage) = &mut stage {
             cache.publish(stage, workspace.engine());
         }

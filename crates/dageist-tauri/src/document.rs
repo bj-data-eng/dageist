@@ -1109,8 +1109,8 @@ fn commit_edit(
         })
         .map_err(document_error)?
         .unwrap_or_else(|never| match never {});
-    workspace.save(&candidate, &dageist::steps_message(candidate.graph(), node))?;
-    *session = candidate;
+    let message = dageist::steps_message(candidate.graph(), node);
+    workspace.save_candidate(&mut session, candidate, &message)?;
     publication.publish(workspace, snapshot, &session, current);
     workspace
         .preparations()

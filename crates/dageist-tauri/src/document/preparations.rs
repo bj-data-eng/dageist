@@ -256,6 +256,12 @@ impl Preparations {
         self.changed.notify_all();
     }
 
+    /// The caller holds the session lock after installing a commit whose save failed.
+    pub(crate) fn cancel_pending(&self) {
+        self.lock().queue.reset();
+        self.changed.notify_all();
+    }
+
     /// Called under the session lock after a successful document save.
     pub(crate) fn schedule_edit(
         self: &Arc<Self>,

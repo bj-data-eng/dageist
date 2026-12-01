@@ -230,8 +230,13 @@ names the canvas shows, such as "Rename Documents to Records" or "Connect Docume
 to the start of Document timing". Until a developer signs into GitHub in the
 application, the commits are made by `dageist <workspace@dageist.invalid>`; the
 `.invalid` domain can never be registered, so no account is credited with them.
-A save that fails is reported as the edit's failure, but the edit is made: the
-session holds it, and the next save commits it with that save's own message.
+The host reports a save error to the editor. A graph or step edit that fails
+before its commit leaves the session at its previous revision. When the latest
+commit already holds the edit, the session keeps the new revision and the
+original save error is still reported. Opening the workspace or saving again
+repairs the checkout and index from the authoritative commit. Moving a box keeps
+its new position in the session when its save fails, so a later save can include
+the move.
 The application starts on [the sample workspace](#the-sample-workspace). "Open
 workspace…" in the side panel picks another workspace's folder in the system's
 dialog: the host reads its latest commit, holds it in place of the one it held,
