@@ -10,8 +10,8 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 import type { Host, RowsView } from '@dageist/host';
-import { HostError } from '@dageist/host';
 
+import { mayPass } from './ask';
 import { Latest } from './model/latest';
 import type { Outcome } from './model/latest';
 import { rowsFailure, rowsToShow } from './model/report';
@@ -22,11 +22,6 @@ const EDIT_DELAY = 150;
 
 /** How many rows a preview asks for. */
 const PREVIEW_ROWS = 200;
-
-/** Whether a failure may pass if the request is asked again: the host was not there, which is not an answer of the engine's. */
-function mayPass(error: unknown): boolean {
-  return !(error instanceof HostError);
-}
 
 /** Whether both are the same failure, which asking again gave again: nothing is new to draw. */
 function sameFailure<Answer>(held: Outcome<Answer>, found: Outcome<Answer>): boolean {

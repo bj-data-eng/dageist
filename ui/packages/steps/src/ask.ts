@@ -35,7 +35,7 @@ import type { PreparedFit, PreparedOption, PreparedReading } from './model/offer
 const ASK_DELAY = 120;
 
 /** Whether a failure may pass if the request is asked again: the host was not there, which is not an answer of the engine's. */
-function mayPass(error: unknown): boolean {
+export function mayPass(error: unknown): boolean {
   return !(error instanceof HostError);
 }
 
