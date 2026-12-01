@@ -207,6 +207,12 @@ fn main() {
         Some(flag) if flag == "--early-duplicate-column-grant" => {
             blocked_request_checks_handle_grant_order_before_write_receipt()
         }
+        Some(flag) if flag == "--cold-bad-welcome" => transient_bad_welcome(),
+        Some(flag) if flag == "--cold-silent-startup" => silent_startup_is_bounded(),
+        Some(flag) if flag == "--cold-startup" => {
+            transient_bad_welcome();
+            silent_startup_is_bounded();
+        }
         None => {
             a_hosted_typed_literal_round_trips_its_oversized_value();
             an_expiry_must_match_the_active_multipart_child();
@@ -587,7 +593,7 @@ fn transient_bad_welcome() {
     let original = fixture.launches()[0].epoch;
     assert_eq!(failure.correlation(), Some((original, None)));
     assert_eq!(failure.retired_epoch(), None);
-    check_replacement(&fixture, &client, original);
+    check_cold_latch(&fixture, &client, original, &error);
 }
 
 fn corrupt_output_retires_generation() {
@@ -809,7 +815,7 @@ fn silent_startup_is_bounded() {
     ));
     let original = fixture.launches()[0].epoch;
     assert_eq!(failure.correlation(), Some((original, None)));
-    check_replacement(&fixture, &client, original);
+    check_cold_latch(&fixture, &client, original, &error);
 }
 
 fn sent_cancellation_reaps() {
@@ -3915,6 +3921,29 @@ fn wait_for_worker_exit(fixture: &Fixture, epoch: Epoch) {
         );
         thread::park_timeout(Duration::from_millis(5));
     }
+}
+
+fn check_cold_latch(
+    fixture: &Fixture,
+    client: &EngineClient,
+    original: Epoch,
+    startup: &EngineError,
+) {
+    let readiness = client
+        .readiness(&context(CALL_BUDGET))
+        .expect_err("ordinary readiness must observe the initial startup failure");
+    let operation =
+        question_failure(client.read_date(&context(CALL_BUDGET), "blocked before Welcome"));
+    for error in [readiness, operation] {
+        assert_eq!(error.to_string(), startup.to_string());
+        assert_eq!(worker_failure(&error).correlation(), Some((original, None)));
+    }
+    assert_eq!(fixture.launches().len(), 1);
+    let retried = client
+        .retry(&context(CALL_BUDGET))
+        .expect("explicit retry verifies a new Welcome");
+    assert_ne!(retried.epoch, original);
+    check_replacement(fixture, client, original);
 }
 
 fn check_replacement(fixture: &Fixture, client: &EngineClient, original: Epoch) {

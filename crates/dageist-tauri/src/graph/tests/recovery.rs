@@ -299,6 +299,8 @@ impl Engine for RecoveringEngine {
 const PEER_FLAG: &str = "DAGEIST_TEST_GRAPH_RETIREMENT_PEER";
 const PEER_TEST: &str = "graph::tests::recovery::a_peer_that_exits_after_admitting_a_question";
 const PEER_QUESTION: &str = "2024-03-29";
+const COLD_LAUNCH_LOG: &str = "DAGEIST_TEST_COLD_LAUNCH_LOG";
+const COLD_MODE: &str = "DAGEIST_TEST_COLD_MODE";
 
 fn read_control(input: &mut impl Read) -> WireControl {
     let mut bytes = [0; FRAME_HEADER_LEN];
@@ -324,12 +326,41 @@ fn a_peer_that_exits_after_admitting_a_question() {
         panic!("the worker first receives Hello");
     };
     assert_eq!(hello.version, PROTOCOL_VERSION);
+    let cold = std::env::var(COLD_MODE).ok();
+    let no_work = |input: &mut dyn Read| {
+        let mut byte = [0];
+        if input.read(&mut byte).unwrap_or_default() != 0 {
+            let log = PathBuf::from(std::env::var_os(COLD_LAUNCH_LOG).unwrap());
+            fs::write(log.with_extension("unexpected-work"), byte).unwrap();
+        }
+    };
+    if cold.is_some() {
+        fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(std::env::var_os(COLD_LAUNCH_LOG).unwrap())
+            .unwrap()
+            .write_all(b"x")
+            .unwrap();
+        // The peer was launched and decoded only Hello.
+        if cold.as_deref() == Some("silent") {
+            no_work(&mut input);
+            return;
+        }
+    }
+    let compatibility = if cold.as_deref() == Some("incompatible") {
+        let mut bytes = *hello.compatibility.as_bytes();
+        bytes[0] ^= 1;
+        dageist_engine_contract::wire::CompatibilityDigest::from_bytes(bytes)
+    } else {
+        hello.compatibility
+    };
     let welcome = WireControl::new(
         epoch,
         None,
         ControlBody::Welcome(Welcome {
             version: PROTOCOL_VERSION,
-            compatibility: hello.compatibility,
+            compatibility,
             time_zone_policy: hello.time_zone_policy,
             capabilities: vec![Capability::Questions],
             build: BuildIdentity::from_bytes([1; 32]),
@@ -346,6 +377,10 @@ fn a_peer_that_exits_after_admitting_a_question() {
     output.write_all(&welcome.header().encode()).unwrap();
     output.write_all(welcome.payload()).unwrap();
     output.flush().unwrap();
+    if cold.is_some() {
+        no_work(&mut input);
+        return;
+    }
 
     let operation = read_control(&mut input);
     assert_eq!(operation.epoch(), epoch);
@@ -360,25 +395,36 @@ fn a_peer_that_exits_after_admitting_a_question() {
     // Exit normally without replying to the admitted operation.
 }
 
-fn retirement(root: &Path) -> EngineError {
-    let script = format!("{PEER_FLAG}=1 exec \"$@\" 3>&1 1>&2");
-    let client = EngineClient::new(WorkerLaunch {
+fn host_peer(root: &Path, script: String, extra: &[std::ffi::OsString]) -> WorkerLaunch {
+    let mut arguments = vec!["-c".into(), script.into(), "controlled-host-peer".into()];
+    arguments.extend_from_slice(extra);
+    arguments.extend([
+        std::env::current_exe().unwrap().into_os_string(),
+        PEER_TEST.into(),
+        "--exact".into(),
+        "--ignored".into(),
+        "--nocapture".into(),
+    ]);
+    WorkerLaunch {
         executable: PathBuf::from("/bin/sh"),
-        arguments: vec![
-            "-c".into(),
-            script.into(),
-            "retirement-peer".into(),
-            std::env::current_exe().unwrap().into_os_string(),
-            PEER_TEST.into(),
-            "--exact".into(),
-            "--ignored".into(),
-            "--nocapture".into(),
-        ],
+        arguments,
         spill_root: root.join("spill"),
         compatibility: dageist_catalog::compatibility_digest(),
         time_zone_policy: TimeZonePolicy::Validate,
-    })
-    .expect("a supervisor for the owned peer");
+    }
+}
+
+pub(crate) fn cold_launch(root: &Path, log: &Path, mode: &str) -> WorkerLaunch {
+    let script = format!(
+        r#"{PEER_FLAG}=1; {COLD_LAUNCH_LOG}="$1"; {COLD_MODE}="$2"; export {PEER_FLAG} {COLD_LAUNCH_LOG} {COLD_MODE}; shift 2; exec "$@" 3>&1 1>&2"#
+    );
+    host_peer(root, script, &[log.as_os_str().to_owned(), mode.into()])
+}
+
+fn retirement(root: &Path) -> EngineError {
+    let script = format!(r#"{PEER_FLAG}=1 exec "$@" 3>&1 1>&2"#);
+    let client =
+        EngineClient::new(host_peer(root, script, &[])).expect("a supervisor for the owned peer");
     let ready = client
         .readiness(&RequestContext::new(Some(
             Instant::now() + Duration::from_secs(10),
