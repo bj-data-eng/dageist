@@ -3,8 +3,9 @@
 use std::fs::{self, FileTimes};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
+use dageist::WorkedCache;
 use dageist_editor::document::Outcome;
 use dageist_engine_contract::polars::{
     DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
@@ -12,10 +13,12 @@ use dageist_engine_contract::polars::{
 };
 use dageist_engine_contract::{
     Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
-    DocumentMode, Dtype, EngineContext, EngineError, FileFormat, Frame as EngineFrame,
-    InputDescription, InputError, Inputs, LiteralValue, OperationResult, ParquetTable, Preview,
-    SampleSpec, Scalar, Schema, StepDecision, StepId, Table, TableMetadata, TableRef, WalkTurn,
+    DocumentMode, Dtype, EngineContext, EngineError, FileFormat, Frame as EngineFrame, FrameCache,
+    FrameCacheGeneration, InputDescription, InputError, Inputs, LiteralValue, OperationResult,
+    ParkedFrame, ParquetTable, Preview, SampleSpec, Scalar, Schema, StepDecision, StepId, Table,
+    TableMetadata, TableRef, WalkTurn,
 };
+use dageist_graph::{InputKind, InputName, Parameter, ParameterName, Reference, Slot};
 
 use super::{Edit, Engine, File, Format, InProcessEngine, Kind, NodeId, RequestContext, Session};
 use super::{WorkingRows, edit, set_steps};
@@ -31,6 +34,10 @@ struct TestEngine {
     backends: [InProcessEngine; 2],
     generation: AtomicUsize,
     observed: Mutex<Vec<Observed>>,
+    cache_frames: bool,
+    retire_on_restore: AtomicBool,
+    retired_on_restore: AtomicBool,
+    refuse_plan: AtomicBool,
 }
 
 impl TestEngine {
@@ -39,6 +46,10 @@ impl TestEngine {
             backends: [InProcessEngine::new(), InProcessEngine::new()],
             generation: AtomicUsize::new(0),
             observed: Mutex::default(),
+            cache_frames: true,
+            retire_on_restore: AtomicBool::new(false),
+            retired_on_restore: AtomicBool::new(false),
+            refuse_plan: AtomicBool::new(false),
         }
     }
 
@@ -60,6 +71,10 @@ impl TestEngine {
 
     fn replace_generation(&self) {
         self.generation.store(1, Ordering::Release);
+    }
+
+    fn native_cache(&self) -> &dyn FrameCache {
+        self.native().frame_cache().unwrap()
     }
 }
 
@@ -111,6 +126,10 @@ impl<'doc> DocumentGate<'doc> for CountQuestions<'_, 'doc> {
 }
 
 impl Engine for TestEngine {
+    fn frame_cache(&self) -> Option<&dyn FrameCache> {
+        if self.cache_frames { Some(self) } else { None }
+    }
+
     fn scan(
         &self,
         request: &RequestContext,
@@ -134,6 +153,11 @@ impl Engine for TestEngine {
         let generation = self.generation();
         if matches!(&mode, DocumentMode::Plan { .. }) {
             self.observe(Observed::Plan(generation));
+            if self.refuse_plan.swap(false, Ordering::AcqRel) {
+                return Err(QueryError::Engine(EngineError::cancelled(
+                    "building the changed plan",
+                )));
+            }
         }
         self.backends[generation].execute_document(
             request,
@@ -164,11 +188,61 @@ impl Engine for TestEngine {
     }
 }
 
+impl FrameCache for TestEngine {
+    fn current_generation(&self) -> Option<FrameCacheGeneration> {
+        self.native_cache().current_generation()
+    }
+
+    fn park_frame(
+        &self,
+        generation: &FrameCacheGeneration,
+        frame: &EngineFrame,
+    ) -> Option<ParkedFrame> {
+        self.native_cache().park_frame(generation, frame)
+    }
+
+    fn restore_frame(
+        &self,
+        generation: &FrameCacheGeneration,
+        parked: &ParkedFrame,
+    ) -> Option<EngineFrame> {
+        let frame = self.native_cache().restore_frame(generation, parked)?;
+        if self.retire_on_restore.swap(false, Ordering::AcqRel) {
+            self.retired_on_restore.store(true, Ordering::Release);
+            self.replace_generation();
+        }
+        Some(frame)
+    }
+
+    fn with_current_generation(
+        &self,
+        generation: &FrameCacheGeneration,
+        publish: &mut dyn FnMut(),
+    ) -> Result<bool, EngineError> {
+        if self.retired_on_restore.load(Ordering::Acquire)
+            && self.backends[0]
+                .frame_cache()
+                .unwrap()
+                .current_generation()
+                .as_ref()
+                == Some(generation)
+        {
+            return Err(EngineError::request(
+                "checking generation",
+                "retired after restore",
+            ));
+        }
+        self.native_cache()
+            .with_current_generation(generation, publish)
+    }
+}
+
 struct Fixture {
     directory: Scratch,
     session: Session,
     changed: NodeId,
     unrelated: NodeId,
+    cache: WorkedCache,
 }
 
 impl Fixture {
@@ -187,6 +261,7 @@ impl Fixture {
             session,
             changed,
             unrelated,
+            cache: WorkedCache::default(),
         }
     }
 
@@ -217,9 +292,11 @@ impl Fixture {
     fn result(&self, engine: &TestEngine, expected: &[&str]) -> EngineFrame {
         let snapshot = self.session.clone();
         let request = RequestContext::local();
-        let worked = snapshot
-            .work_out_with(EngineContext::new(engine, &request))
+        let (worked, mut stage) = snapshot
+            .work_out_cached(EngineContext::new(engine, &request), &self.cache)
             .unwrap();
+        assert!(stage.revalidate_files());
+        self.cache.publish(&mut stage, engine);
         let changed = assert_output(&worked, engine, &request, &self.changed, expected);
         assert_output(&worked, engine, &request, &self.unrelated, &["88", "99"]);
         changed
@@ -262,7 +339,7 @@ impl Drop for Scratch {
     }
 }
 
-fn add_filter(session: &mut Session, path: &Path) -> NodeId {
+fn add_source(session: &mut Session, path: &Path) -> NodeId {
     let source = edit(
         session,
         Edit::Add {
@@ -283,6 +360,11 @@ fn add_filter(session: &mut Session, path: &Path) -> NodeId {
             }),
         },
     );
+    source
+}
+
+fn add_filter(session: &mut Session, path: &Path) -> NodeId {
+    let source = add_source(session, path);
     let transform = edit(
         session,
         Edit::Add {
@@ -298,6 +380,10 @@ fn add_filter(session: &mut Session, path: &Path) -> NodeId {
 }
 
 fn set_filter(session: &mut Session, transform: &NodeId, floor: i64) {
+    set_filter_column(session, transform, "amount", floor);
+}
+
+fn set_filter_column(session: &mut Session, transform: &NodeId, column: &str, floor: i64) {
     let document = r#"{"version":1,"steps":[{"id":"floor","call":{
       "entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{
         "start":{"entry":"polars.col","arguments":{"name":{"columns":["amount"]}}},
@@ -306,6 +392,7 @@ fn set_filter(session: &mut Session, transform: &NodeId, floor: i64) {
         }}}}]
       }}]}}
     }}]}"#
+        .replace("amount", column)
         .replace("FLOOR", &floor.to_string());
     set_steps(session, transform, &document);
 }
@@ -463,4 +550,382 @@ fn replacing_an_engine_generation_cannot_restore_its_worked_handles() {
     assert!(engine.native().frame_native(&current).is_ok());
     fixture.assert_cold_walk(&engine, 1);
     assert!(engine.backends[0].frame_native(&current).is_err());
+}
+
+#[test]
+fn an_engine_without_parking_uses_the_same_cold_walk() {
+    let fixture = Fixture::new();
+    let engine = TestEngine {
+        cache_frames: false,
+        ..TestEngine::new()
+    };
+    for _ in 0..2 {
+        fixture.result(&engine, &["22"]);
+        fixture.assert_cold_walk(&engine, 0);
+    }
+}
+
+#[test]
+fn large_regular_source_reuses_work_and_observes_a_new_modification_time() {
+    let fixture = Fixture::new();
+    let engine = TestEngine::new();
+    let path = fixture.file("changed");
+    let suffix = "00\n".repeat(25_000);
+    fs::write(&path, format!("amount\n11\n22\n{suffix}")).unwrap();
+    assert!(path.metadata().unwrap().len() > 64 * 1024);
+    fixture.result(&engine, &["22"]);
+    fixture.assert_cold_walk(&engine, 0);
+    fixture.result(&engine, &["22"]);
+    assert!(engine.take_observations().is_empty());
+
+    let before = path.metadata().unwrap();
+    fs::write(&path, format!("amount\n11\n33\n{suffix}")).unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_times(
+            FileTimes::new()
+                .set_modified(before.modified().unwrap() + std::time::Duration::from_secs(2)),
+        )
+        .unwrap();
+    assert_eq!(path.metadata().unwrap().len(), before.len());
+    fixture.result(&engine, &["33"]);
+    let observed = engine.take_observations();
+    assert_eq!(scans(&observed), [(0, path.as_path())]);
+    assert_eq!(plans(&observed), [0]);
+}
+
+#[test]
+fn a_source_changed_after_work_cannot_publish_that_stage() {
+    let fixture = Fixture::new();
+    let engine = TestEngine::new();
+    let request = RequestContext::local();
+    let (_, mut stage) = fixture
+        .session
+        .work_out_cached(EngineContext::new(&engine, &request), &fixture.cache)
+        .unwrap();
+    fixture.assert_cold_walk(&engine, 0);
+    fixture.replace_source();
+    assert!(!stage.revalidate_files());
+    fixture.cache.publish(&mut stage, &engine);
+
+    fixture.result(&engine, &["31", "42"]);
+    fixture.assert_cold_walk(&engine, 0);
+}
+
+#[test]
+fn creating_and_renaming_an_unrelated_sibling_keeps_source_work_current() {
+    let fixture = Fixture::new();
+    let engine = TestEngine::new();
+    let request = RequestContext::local();
+    let (_, mut stage) = fixture
+        .session
+        .work_out_cached(EngineContext::new(&engine, &request), &fixture.cache)
+        .unwrap();
+    fixture.assert_cold_walk(&engine, 0);
+    let sibling = fixture.file("sibling");
+    fs::write(&sibling, "unrelated content").unwrap();
+    fs::rename(sibling, fixture.file("moved")).unwrap();
+    assert!(stage.revalidate_files());
+    fixture.cache.publish(&mut stage, &engine);
+
+    fixture.result(&engine, &["22"]);
+    assert!(engine.take_observations().is_empty());
+}
+
+#[test]
+fn concurrent_duplicate_stages_cannot_evict_reachable_results() {
+    let fixture = Fixture::new();
+    let engine = TestEngine::new();
+    let mut stages: Vec<_> = (0..3)
+        .map(|_| {
+            let request = RequestContext::local();
+            let (workings, stage) = fixture
+                .session
+                .work_out_cached(EngineContext::new(&engine, &request), &fixture.cache)
+                .unwrap();
+            assert_output(&workings, &engine, &request, &fixture.changed, &["22"]);
+            fixture.assert_cold_walk(&engine, 0);
+            stage
+        })
+        .collect();
+    for stage in &mut stages {
+        assert!(stage.revalidate_files());
+        fixture.cache.publish(stage, &engine);
+    }
+    fixture.result(&engine, &["22"]);
+    assert!(engine.take_observations().is_empty());
+}
+
+#[test]
+fn earlier_file_validations_cannot_displace_a_later_published_observation() {
+    let fixture = Fixture::new();
+    let engine = TestEngine::new();
+    let stage = |expected: &[&str]| {
+        let request = RequestContext::local();
+        let (worked, mut stage) = fixture
+            .session
+            .work_out_cached(EngineContext::new(&engine, &request), &fixture.cache)
+            .unwrap();
+        assert_output(&worked, &engine, &request, &fixture.changed, expected);
+        assert!(stage.revalidate_files());
+        stage
+    };
+    let mut first = stage(&["22"]);
+    fixture.replace_source();
+    let mut second = stage(&["31", "42"]);
+
+    fs::write(fixture.file("changed"), "amount\n51\n62\n").unwrap();
+    let mut latest = stage(&["51", "62"]);
+    fixture.cache.publish(&mut latest, &engine);
+    // These earlier attempts already completed file revalidation before
+    // arriving at the workspace's publication fence.
+    fixture.cache.publish(&mut first, &engine);
+    fixture.cache.publish(&mut second, &engine);
+    engine.take_observations();
+    fixture.result(&engine, &["51", "62"]);
+    assert!(engine.take_observations().is_empty());
+}
+
+#[test]
+fn retirement_after_a_warm_restore_prevents_returning_old_work() {
+    let fixture = Fixture::new();
+    let engine = TestEngine::new();
+    fixture.result(&engine, &["22"]);
+    fixture.assert_cold_walk(&engine, 0);
+    engine.retire_on_restore.store(true, Ordering::Release);
+    let request = RequestContext::local();
+    let result = fixture
+        .session
+        .work_out_cached(EngineContext::new(&engine, &request), &fixture.cache);
+    let Err(failure) = result else {
+        panic!("the generation retired after a real restore")
+    };
+    assert!(failure.is_invalid_request());
+    assert!(failure.to_string().contains("retired after restore"));
+
+    engine.take_observations();
+    let fresh = fixture.result(&engine, &["22"]);
+    assert!(engine.backends[0].frame_native(&fresh).is_err());
+    fixture.assert_cold_walk(&engine, 1);
+    fixture.result(&engine, &["22"]);
+    assert!(engine.take_observations().is_empty());
+}
+
+#[test]
+fn a_changed_consumer_keeps_operational_failure_and_rule_refusal_distinct() {
+    let mut fixture = Fixture::new();
+    let engine = TestEngine::new();
+    fixture.result(&engine, &["22"]);
+    fixture.assert_cold_walk(&engine, 0);
+    set_filter_column(&mut fixture.session, &fixture.changed, "missing", 15);
+    let request = RequestContext::local();
+    let context = EngineContext::new(&engine, &request);
+    engine.refuse_plan.store(true, Ordering::Release);
+    let Err(failure) = fixture.session.work_out_cached(context, &fixture.cache) else {
+        panic!("the changed consumer attempted the injected fresh plan");
+    };
+    assert!(failure.is_cancelled());
+    let failed = engine.take_observations();
+    assert!(scans(&failed).is_empty());
+    assert_eq!(plans(&failed), [0]);
+
+    let (worked, mut stage) = fixture
+        .session
+        .work_out_cached(context, &fixture.cache)
+        .unwrap();
+    let refused = worked.node(&fixture.changed).unwrap();
+    assert_eq!(refused.problems, [dageist::Problem::StepsStopped]);
+    let refused = refused.report.as_ref().unwrap();
+    assert!(refused.output().is_none());
+    assert!(matches!(
+        refused.steps()[0].outcome(),
+        Outcome::Refused { .. }
+    ));
+    assert_output(
+        &worked,
+        &engine,
+        &request,
+        &fixture.unrelated,
+        &["88", "99"],
+    );
+    assert!(stage.revalidate_files());
+    fixture.cache.publish(&mut stage, &engine);
+    let refused = engine.take_observations();
+    assert!(scans(&refused).is_empty());
+    assert_eq!(plans(&refused), [0]);
+}
+
+#[test]
+fn targeted_work_warms_only_its_dependencies_for_the_full_walk() {
+    let fixture = Fixture::new();
+    let engine = TestEngine::new();
+    let target = std::slice::from_ref(&fixture.changed);
+    let (workings, mut stage) = fixture
+        .session
+        .work_out_targets_cached_until(&engine, target, &|| false, &fixture.cache)
+        .unwrap()
+        .unwrap();
+    assert!(workings.node(&fixture.unrelated).is_none());
+    assert_output(
+        &workings,
+        &engine,
+        &RequestContext::local(),
+        &fixture.changed,
+        &["22"],
+    );
+    assert!(stage.revalidate_files());
+    fixture.cache.publish(&mut stage, &engine);
+    let targeted = engine.take_observations();
+    assert_eq!(scans(&targeted), [(0, fixture.file("changed").as_path())]);
+    assert_eq!(plans(&targeted), [0]);
+
+    fixture.result(&engine, &["22"]);
+    let remainder = engine.take_observations();
+    assert_eq!(
+        scans(&remainder),
+        [(0, fixture.file("unrelated").as_path())]
+    );
+    assert_eq!(plans(&remainder), [0]);
+    assert!(
+        fixture
+            .session
+            .work_out_targets_cached_until(&engine, target, &|| true, &fixture.cache,)
+            .unwrap()
+            .is_none()
+    );
+    assert!(engine.take_observations().is_empty());
+}
+
+#[test]
+fn rewiring_a_named_table_or_editing_a_named_parameter_replans_only_their_consumer() {
+    let mut fixture = Fixture::new();
+    let engine = TestEngine::new();
+    let first = fixture.file("lookup-first");
+    let second = fixture.file("lookup-second");
+    fs::write(&first, "amount,cost\n11,8\n22,20\n").unwrap();
+    fs::write(&second, "amount,cost\n11,80\n22,200\n").unwrap();
+    let first = add_source(&mut fixture.session, &first);
+    let second = add_source(&mut fixture.session, &second);
+    let parameters = edit(
+        &mut fixture.session,
+        Edit::Add {
+            id: NodeId::mint(),
+            name: None,
+            kind: Kind::Parameters,
+            follows: None,
+        },
+    )
+    .unwrap();
+    let parameter = ParameterName::new("floor").unwrap();
+    let set_parameter = |session: &mut Session, value: &str| {
+        edit(
+            session,
+            Edit::SetParameter {
+                node: parameters.clone(),
+                name: parameter.clone(),
+                parameter: Parameter {
+                    dtype: "Int64".into(),
+                    text: value.into(),
+                },
+            },
+        );
+    };
+    set_parameter(&mut fixture.session, "15");
+    let table = InputName::new("lookup").unwrap();
+    let value = InputName::new("minimum").unwrap();
+    for (name, kind) in [(&table, InputKind::Table), (&value, InputKind::Value)] {
+        edit(
+            &mut fixture.session,
+            Edit::AddInput {
+                node: fixture.changed.clone(),
+                name: name.clone(),
+                kind,
+            },
+        );
+    }
+    let connect_table = |session: &mut Session, source: &NodeId| {
+        edit(
+            session,
+            Edit::Connect {
+                node: fixture.changed.clone(),
+                slot: Slot::Input(table.clone()),
+                from: Reference::Table {
+                    node: source.clone(),
+                },
+            },
+        );
+    };
+    connect_table(&mut fixture.session, &first);
+    edit(
+        &mut fixture.session,
+        Edit::Connect {
+            node: fixture.changed.clone(),
+            slot: Slot::Input(value),
+            from: Reference::Parameter {
+                node: parameters.clone(),
+                name: parameter.clone(),
+            },
+        },
+    );
+    set_steps(
+        &mut fixture.session,
+        &fixture.changed,
+        r#"{"version":1,"steps":[
+      {"id":"join","call":{"entry":"LazyFrame.join","arguments":{
+        "other":{"table":"lookup"},"how":{"choice":"left"},"maintain_order":{"choice":"left"},
+        "left_on":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["amount"]}}},"then":[]}}]},
+        "right_on":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["amount"]}}},"then":[]}}]}
+      }}},
+      {"id":"filter","call":{"entry":"LazyFrame.filter","arguments":{
+        "predicates":{"many":[{"expression":{
+          "start":{"entry":"polars.col","arguments":{"name":{"columns":["cost"]}}},
+          "then":[{"entry":"Expr.ge","arguments":{"other":{"expression":{"start":{"input":"minimum"},"then":[]}}}}]
+        }}]}
+      }}}
+    ]}"#,
+    );
+    let before = fixture.session.document(&fixture.changed).unwrap().1;
+    let check_rows = |session: &Session, expected: &[&[&str]]| {
+        let request = RequestContext::local();
+        let (workings, mut stage) = session
+            .work_out_cached(EngineContext::new(&engine, &request), &fixture.cache)
+            .unwrap();
+        assert!(stage.revalidate_files());
+        fixture.cache.publish(&mut stage, &engine);
+        let worked = workings.node(&fixture.changed).unwrap();
+        assert!(worked.problems.is_empty(), "{:?}", worked.problems);
+        let frame = worked.report.as_ref().unwrap().output().unwrap();
+        let rows = engine
+            .working_rows(&request, &frame, 10, &|| false)
+            .unwrap()
+            .unwrap();
+        let preview = engine.render_preview(&request, &rows).unwrap();
+        let actual: Vec<Vec<&str>> = preview
+            .rows()
+            .iter()
+            .map(|row| row.iter().map(|value| value.as_deref().unwrap()).collect())
+            .collect();
+        assert_eq!(actual, expected);
+        engine.take_observations()
+    };
+    let cold = check_rows(&fixture.session, &[&["22", "20"]]);
+    assert_eq!(scans(&cold).len(), 4);
+    assert_eq!(plans(&cold), [0, 0]);
+    assert!(check_rows(&fixture.session, &[&["22", "20"]]).is_empty());
+
+    connect_table(&mut fixture.session, &second);
+    let retargeted = check_rows(&fixture.session, &[&["11", "80"], &["22", "200"]]);
+    assert!(scans(&retargeted).is_empty());
+    assert_eq!(plans(&retargeted), [0]);
+
+    set_parameter(&mut fixture.session, "90");
+    let changed = check_rows(&fixture.session, &[&["22", "200"]]);
+    assert!(scans(&changed).is_empty());
+    assert_eq!(plans(&changed), [0]);
+    assert_eq!(
+        fixture.session.document(&fixture.changed).unwrap().1,
+        before
+    );
 }

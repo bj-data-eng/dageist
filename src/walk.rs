@@ -21,6 +21,7 @@ use dageist_engine_contract::{EngineError, FileFormat};
 use dageist_graph::{Body, Format, Gap, InputName, NodeId, ParameterName, Reference, Slot};
 
 use crate::session::Session;
+use crate::worked_cache::{CacheWalk, WorkedCache, WorkedCacheStage};
 
 /// Something that keeps a node from being worked out, or that it would do
 /// wrong.
@@ -126,7 +127,7 @@ pub struct Worked {
     pub bindings: Option<Bindings>,
     /// A transform's report of its steps, once they have run.
     pub report: Option<Report>,
-    output: Option<Frame>,
+    pub(crate) output: Option<Frame>,
 }
 
 /// What working out the graph gave, node by node.
@@ -147,7 +148,7 @@ impl Workings {
         self.nodes.remove(node)
     }
 
-    fn frame(&self, node: &NodeId) -> Option<&Frame> {
+    pub(crate) fn frame(&self, node: &NodeId) -> Option<&Frame> {
         self.nodes
             .get(node)
             .and_then(|worked| worked.output.as_ref())
@@ -200,6 +201,7 @@ impl Session {
             context.engine,
             Some(context.request),
             &|| false,
+            None,
         )?;
         context.request.check()?;
         Ok(workings.expect("an uninterrupted walk has a result"))
@@ -218,7 +220,7 @@ impl Session {
         engine: &dyn Engine,
         stop: &impl Fn() -> bool,
     ) -> Result<Option<Workings>, EngineError> {
-        self.work_out_in_order(self.graph().order(), engine, None, stop)
+        self.work_out_in_order(self.graph().order(), engine, None, stop, None)
     }
 
     /// Works out `targets` and the nodes they read, in graph order.
@@ -236,36 +238,128 @@ impl Session {
         targets: &[NodeId],
         stop: &impl Fn() -> bool,
     ) -> Result<Option<Workings>, EngineError> {
+        let Some(order) = self.target_order(targets, stop) else {
+            return Ok(None);
+        };
+        if order.is_empty() {
+            return Ok(Some(Workings::default()));
+        }
+        self.work_out_in_order(order, engine, None, stop, None)
+    }
+
+    /// Works out the graph from the workspace cache where results are current.
+    ///
+    /// The returned stage has yet to be published by the workspace. The same
+    /// caller request governs engine work and the final cache checks.
+    ///
+    /// # Errors
+    ///
+    /// Returns an engine failure if the request stops or an engine operation fails.
+    pub fn work_out_cached(
+        &self,
+        context: EngineContext<'_>,
+        cache: &WorkedCache,
+    ) -> Result<(Workings, WorkedCacheStage), EngineError> {
+        context.request.check()?;
+        let result = self.work_out_cached_in_order(
+            self.graph().order(),
+            context.engine,
+            Some(context.request),
+            &|| false,
+            cache,
+        );
+        context.request.check()?;
+        result.map(|workings| workings.expect("an uninterrupted walk has a result"))
+    }
+
+    /// Works out the targets and their predecessors with the workspace cache.
+    ///
+    /// Discards a stopped walk and its cache stage. A completed walk's stage
+    /// has yet to be published by the workspace.
+    ///
+    /// # Errors
+    ///
+    /// Returns an engine failure if an engine operation fails.
+    pub fn work_out_targets_cached_until(
+        &self,
+        engine: &dyn Engine,
+        targets: &[NodeId],
+        stop: &impl Fn() -> bool,
+        cache: &WorkedCache,
+    ) -> Result<Option<(Workings, WorkedCacheStage)>, EngineError> {
+        let Some(order) = self.target_order(targets, stop) else {
+            return Ok(None);
+        };
+        self.work_out_cached_in_order(order, engine, None, stop, cache)
+    }
+
+    fn target_order<'a>(
+        &'a self,
+        targets: &'a [NodeId],
+        stop: &dyn Fn() -> bool,
+    ) -> Option<Vec<&'a NodeId>> {
         let graph = self.graph();
         let mut required = BTreeSet::new();
         let mut pending: Vec<_> = targets.iter().collect();
         while let Some(id) = pending.pop() {
             if stop() {
-                return Ok(None);
+                return None;
             }
             if let Some(node) = graph.node(id)
                 && required.insert(id)
             {
                 for reference in node.references() {
                     if stop() {
-                        return Ok(None);
+                        return None;
                     }
                     pending.push(reference.node());
                 }
             }
         }
         if stop() {
-            return Ok(None);
+            return None;
         }
         if required.is_empty() {
-            return Ok(Some(Workings::default()));
+            return Some(Vec::new());
         }
-        self.work_out_in_order(
-            graph.order().into_iter().filter(|id| required.contains(id)),
-            engine,
-            None,
-            stop,
+        Some(
+            graph
+                .order()
+                .into_iter()
+                .filter(|id| required.contains(id))
+                .collect(),
         )
+    }
+
+    fn work_out_cached_in_order(
+        &self,
+        order: Vec<&NodeId>,
+        engine: &dyn Engine,
+        request: Option<&RequestContext>,
+        stop: &dyn Fn() -> bool,
+        cache: &WorkedCache,
+    ) -> Result<Option<(Workings, WorkedCacheStage)>, EngineError> {
+        if let Some(mut cache) = CacheWalk::new(cache, engine) {
+            let Some(workings) = self.work_out_in_order(
+                order.iter().copied(),
+                engine,
+                request,
+                stop,
+                Some(&mut cache),
+            )?
+            else {
+                return Ok(None);
+            };
+            if !cache.used() {
+                return Ok((!stop()).then_some((workings, WorkedCacheStage::default())));
+            }
+            let files_current = cache.stage.revalidate_files();
+            if cache.validate_generation()? && files_current {
+                return Ok((!stop()).then(|| (workings, cache.into_stage())));
+            }
+        }
+        self.work_out_in_order(order, engine, request, stop, None)
+            .map(|workings| workings.map(|workings| (workings, WorkedCacheStage::default())))
     }
 
     fn work_out_in_order<'a>(
@@ -274,6 +368,7 @@ impl Session {
         engine: &dyn Engine,
         request: Option<&RequestContext>,
         stop: &dyn Fn() -> bool,
+        mut cache: Option<&mut CacheWalk<'_>>,
     ) -> Result<Option<Workings>, EngineError> {
         let mut workings = Workings::default();
         for id in order {
@@ -293,9 +388,25 @@ impl Session {
                 request,
                 stop,
             };
+            let candidate = cache.as_deref_mut().and_then(|cache| cache.key(self, id));
+            if let Some(cache) = cache.as_deref_mut()
+                && let Some((key, _)) = &candidate
+                && let Some((entry, output)) = cache.restore(id, key)
+                && let Some(worked) = entry.restore(key, output, &workings)
+            {
+                request.check()?;
+                cache.use_entry(id, &entry);
+                workings.nodes.insert(id.clone(), worked);
+                continue;
+            }
             let Some(worked) = self.work_out_node(id, &workings, &walk)? else {
                 return Ok(None);
             };
+            if let Some(cache) = cache.as_deref_mut()
+                && let Some((key, weight)) = candidate
+            {
+                cache.retain(id, key, weight, &worked);
+            }
             workings.nodes.insert(id.clone(), worked);
         }
         Ok((!stop()).then_some(workings))
