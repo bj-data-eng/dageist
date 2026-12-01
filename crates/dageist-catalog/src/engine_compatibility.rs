@@ -6,6 +6,11 @@ use dageist_engine_contract::wire::{
 
 use crate::allowed::table::{CONTEXTS, COUNTS, DTYPES, OPTIONS};
 
+/// The catalogue's source files, named by their path under `src`; the raw text of each is hashed,
+/// so an edit that changes only a comment or the formatting changes the digest too.
+///
+/// A file of this crate's `src` tree is either listed here or in [`RULES`] or excluded by name,
+/// with its reason, in the tests of this module, which fail on a file that is neither.
 const CATALOGUE: &[(&str, &[u8])] = &[
     ("lib.rs", include_bytes!("lib.rs")),
     ("entries.rs", include_bytes!("entries.rs")),
@@ -20,6 +25,8 @@ const CATALOGUE: &[(&str, &[u8])] = &[
     ("allowed/mod.rs", include_bytes!("allowed/mod.rs")),
 ];
 
+/// The source files of the shared rules, named by their path under `src`; the raw text of each is
+/// hashed, as for [`CATALOGUE`].
 const RULES: &[(&str, &[u8])] = &[
     ("call.rs", include_bytes!("call.rs")),
     ("allowed/adapt.rs", include_bytes!("allowed/adapt.rs")),
@@ -32,6 +39,7 @@ const RULES: &[(&str, &[u8])] = &[
     ("allowed/rules.rs", include_bytes!("allowed/rules.rs")),
 ];
 
+/// The four measured tables, whose raw text is hashed.
 const TABLES: &[(&str, &[u8])] = &[
     ("contexts.txt", CONTEXTS.as_bytes()),
     ("counts.txt", COUNTS.as_bytes()),
@@ -69,6 +77,127 @@ pub fn compatibility_digest() -> CompatibilityDigest {
 mod tests {
     use super::*;
     use dageist_engine_contract::wire::ManifestError;
+    use std::collections::BTreeSet;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    /// Source files, or directories when the path ends in `/`, that the digest leaves out.
+    const EXCLUDED: &[(&str, &str)] = &[
+        (
+            "engine_compatibility.rs",
+            "It composes the lists; its entries are the digest's input, and its tests sit beside them.",
+        ),
+        (
+            "left_out.rs",
+            "It words why a Polars item has no entry; the text reader quotes it, the worker is never asked of such an item and no entry, rule or table is decided here.",
+        ),
+        (
+            "omitted.rs",
+            "It records why the catalogue omits a deprecated form; the refusal of that form is the rule it names, in allowed/rules.rs, which is listed.",
+        ),
+        (
+            "allowed/tests.rs",
+            "Tests of the rules; they define nothing the engine and the editor agree on.",
+        ),
+        (
+            "allowed/ownership_nested_tests.rs",
+            "Tests of the rules; they define nothing the engine and the editor agree on.",
+        ),
+        (
+            "tests/",
+            "Tests of the catalogue; they define nothing the engine and the editor agree on.",
+        ),
+    ];
+
+    fn source_root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("src")
+    }
+
+    fn source_files(directory: &Path, prefix: &str, found: &mut BTreeSet<String>) {
+        for entry in fs::read_dir(directory).expect("the source directory can be listed") {
+            let entry = entry.expect("a source directory entry can be read");
+            let name = entry
+                .file_name()
+                .into_string()
+                .expect("source names are UTF-8");
+            let path = format!("{prefix}{name}");
+            if entry
+                .file_type()
+                .expect("a source entry has a type")
+                .is_dir()
+            {
+                source_files(&entry.path(), &format!("{path}/"), found);
+            } else {
+                found.insert(path);
+            }
+        }
+    }
+
+    fn names(excluded: &str, path: &str) -> bool {
+        path == excluded || (excluded.ends_with('/') && path.starts_with(excluded))
+    }
+
+    fn excluded(path: &str) -> bool {
+        EXCLUDED.iter().any(|&(excluded, _)| names(excluded, path))
+    }
+
+    #[test]
+    fn every_source_file_is_in_the_digest_or_excluded_by_name_with_a_reason() {
+        let mut found = BTreeSet::new();
+        source_files(&source_root(), "", &mut found);
+        let listed: BTreeSet<&str> = CATALOGUE
+            .iter()
+            .chain(RULES)
+            .map(|&(name, _)| name)
+            .collect();
+
+        let unaccounted: Vec<&String> = found
+            .iter()
+            .filter(|path| !listed.contains(path.as_str()) && !excluded(path))
+            .collect();
+        assert!(
+            unaccounted.is_empty(),
+            "list these in CATALOGUE or RULES, or exclude them with a reason: {unaccounted:?}"
+        );
+        let both: Vec<&str> = listed
+            .iter()
+            .copied()
+            .filter(|path| excluded(path))
+            .collect();
+        assert!(both.is_empty(), "listed and excluded: {both:?}");
+        let missing: Vec<&str> = listed
+            .iter()
+            .copied()
+            .filter(|path| !found.contains(*path))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "listed but not in the source tree: {missing:?}"
+        );
+        let stale: Vec<&str> = EXCLUDED
+            .iter()
+            .map(|&(path, _)| path)
+            .filter(|&path| !found.iter().any(|file| names(path, file)))
+            .collect();
+        assert!(
+            stale.is_empty(),
+            "excluded but not in the source tree: {stale:?}"
+        );
+        assert!(
+            EXCLUDED
+                .iter()
+                .all(|&(_, reason)| !reason.trim().is_empty())
+        );
+    }
+
+    #[test]
+    fn each_listed_record_holds_the_bytes_of_the_file_it_is_named_for() {
+        let root = source_root();
+        for &(name, bytes) in CATALOGUE.iter().chain(RULES) {
+            let on_disk = fs::read(root.join(name)).expect("a listed file can be read");
+            assert!(on_disk == bytes, "{name} holds the bytes of another file");
+        }
+    }
 
     #[test]
     fn the_stock_digest_covers_each_domain_and_ignores_manifest_order() {
