@@ -307,9 +307,10 @@ cargo test --offline --locked -p dageist-syntax
 cargo clippy --offline --locked -p dageist-syntax --all-targets --no-deps -- -F unsafe-code -D warnings
 ```
 
-Text checks from the repository root. The native execution comparison uses the
-adapter through a dev dependency. The host's corpus tests write each document
-as text and read it back.
+Text checks from the repository root use the portable text and editor crates.
+The native comparison lives in the harness's
+[`text_execution` target](crates/dageist-polars/fuzz/tests/text_execution.rs).
+The host's corpus tests write each document as text and read it back.
 
 ```sh
 cargo test --offline --locked -p dageist-text
