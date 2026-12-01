@@ -8,6 +8,7 @@
 //! collects there, as the step editor's settled choice is.
 
 use std::fmt;
+use std::sync::Arc;
 
 use dageist_catalog::Laziness;
 
@@ -134,7 +135,7 @@ impl StepReport {
 /// What running a document reported, step by step.
 pub struct Report {
     source: Schema,
-    steps: Vec<StepReport>,
+    steps: Arc<[StepReport]>,
     output: Option<Frame>,
 }
 
@@ -162,12 +163,27 @@ impl Report {
         &self.steps
     }
 
-    /// The table the last step gives, as a plan, when every step was built:
-    /// the table the document was run on when it has no steps, and nothing
-    /// when a step was refused or is still to be completed.
+    /// The output plan attached to this report.
+    ///
+    /// Planning attaches the table the last step gives, or the starting
+    /// table for an empty document. A refusal or incomplete step has no
+    /// output. [`Self::with_output`] can detach an output from its observations.
     #[must_use]
     pub fn output(&self) -> Option<Frame> {
         self.output.clone()
+    }
+
+    /// Shares the observations with a different owner for the same output plan.
+    ///
+    /// Use an absent output to retain just the observations. If an output is
+    /// attached again, it must be the plan these observations describe.
+    #[must_use]
+    pub fn with_output(&self, output: Option<Frame>) -> Self {
+        Self {
+            source: self.source.clone(),
+            steps: Arc::clone(&self.steps),
+            output,
+        }
     }
 }
 
@@ -501,7 +517,7 @@ impl<'doc> EditorGate<'doc> {
         }
         Ok(Report {
             source,
-            steps: reports,
+            steps: reports.into(),
             output,
         })
     }
@@ -557,3 +573,36 @@ enum Halt {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod output_tests {
+    use dageist_engine_contract::HandleOwner;
+
+    use super::{Arc, Frame, Report, Schema};
+
+    #[test]
+    fn retaining_report_observations_releases_the_original_output() {
+        let owner = HandleOwner::new();
+        let lease = Arc::new(());
+        let original_output = Arc::downgrade(&lease);
+        let report = Report {
+            source: Schema::default(),
+            steps: Arc::from([]),
+            output: Some(Frame::with_payload(&owner, lease)),
+        };
+        let observations = report.with_output(None);
+        assert_eq!(observations.source(), report.source());
+        assert!(std::ptr::eq(observations.steps(), report.steps()));
+        assert!(observations.output().is_none());
+        drop(report);
+        assert!(original_output.upgrade().is_none());
+
+        let restored = observations.with_output(Some(Frame::with_payload(&owner, 23_u8)));
+        assert_eq!(restored.source(), observations.source());
+        assert!(std::ptr::eq(restored.steps(), observations.steps()));
+        assert_eq!(
+            *restored.output().unwrap().payload::<u8>(&owner).unwrap(),
+            23
+        );
+    }
+}
