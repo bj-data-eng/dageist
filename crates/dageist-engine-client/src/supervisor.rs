@@ -24,7 +24,7 @@ use crate::document::{
     stopped_plan_child,
 };
 use crate::failure::{Failure, WorkerFailure};
-use crate::frames::FrameLeases;
+use crate::frames::{FrameLeases, IdleActivity};
 use crate::pipes::{
     CallSignal, DecisionClaim, Incoming, Outgoing, Pipes, PreparedRequest, ReplyReservation,
     ReplyScope, ReusableCall, WriteReceipt,
@@ -59,19 +59,28 @@ struct Session {
 }
 
 #[derive(Default)]
-struct IdleCutoff(Option<Instant>);
+struct IdleCutoff(Option<(IdleActivity, Instant)>);
 
 impl IdleCutoff {
-    fn observe(&mut self, now: Instant, eligible: bool) -> Option<Instant> {
-        if !eligible {
+    fn observe(&mut self, now: Instant, activity: Option<IdleActivity>) -> Option<Instant> {
+        let Some(activity) = activity else {
             self.0 = None;
             return None;
+        };
+        if let Some((previous, cutoff)) = self.0
+            && previous == activity
+        {
+            return Some(cutoff);
         }
-        Some(*self.0.get_or_insert(now + WORKER_IDLE_BUDGET))
+        let cutoff = now + WORKER_IDLE_BUDGET;
+        self.0 = Some((activity, cutoff));
+        Some(cutoff)
     }
 
-    fn reached(&self, now: Instant) -> bool {
-        self.0.is_some_and(|cutoff| now >= cutoff)
+    fn reached(&self, now: Instant) -> Option<IdleActivity> {
+        self.0
+            .filter(|(_, cutoff)| now >= *cutoff)
+            .map(|(activity, _)| activity)
     }
 }
 
@@ -336,7 +345,9 @@ pub(crate) async fn run(
             Event::Changed => continue,
             Event::Idle => {
                 let current = session.as_ref().expect("an active worker may become idle");
-                if current.idle_cutoff.reached(Instant::now()) && current.can_idle(&inbox, &frames)
+                if current.can_idle(&inbox)
+                    && let Some(activity) = current.idle_cutoff.reached(Instant::now())
+                    && frames.retire_if_idle(current.ready.epoch, activity)
                 {
                     close(&mut session, &frames, true, &mut pure_answers).await?;
                     replacing = false;
@@ -1303,11 +1314,8 @@ impl Session {
         self.write.is_none() && self.grace.is_none() && !self.pipes.stdout_closed()
     }
 
-    fn can_idle(&self, inbox: &mpsc::Receiver<Command>, frames: &FrameLeases) -> bool {
-        self.calls.is_empty()
-            && self.can_write()
-            && inbox.is_empty()
-            && frames.is_quiescent(self.ready.epoch)
+    fn can_idle(&self, inbox: &mpsc::Receiver<Command>) -> bool {
+        self.calls.is_empty() && self.can_write() && inbox.is_empty()
     }
 
     async fn next_event(
@@ -1321,8 +1329,12 @@ impl Session {
             .into_iter()
             .chain(self.document_cancellation_poll)
             .min();
-        let can_idle = self.can_idle(inbox, frames);
-        let idle_at = self.idle_cutoff.observe(Instant::now(), can_idle);
+        let idle_activity = if self.can_idle(inbox) {
+            frames.idle_activity(self.ready.epoch)
+        } else {
+            None
+        };
+        let idle_at = self.idle_cutoff.observe(Instant::now(), idle_activity);
         let can_write = self.can_write();
         let can_admit = can_write && self.calls.len() < CALL_CAPACITY;
         let admission = async {
@@ -1330,7 +1342,7 @@ impl Session {
                 biased;
                 () = frames.wait_for_releases(), if can_write => Event::Release,
                 command = inbox.recv(), if can_admit => Event::Command(command),
-                else => pending().await,
+                () = frames.wait_for_activity() => Event::Changed,
             }
         };
         next_actor_event(
@@ -2266,24 +2278,66 @@ mod tests {
 
     #[test]
     fn idle_cutoff_requires_a_continuous_minute() {
+        let frames = FrameLeases::new();
+        let epoch = Epoch::new(1).unwrap();
+        frames.publish(epoch);
+        let activity = frames.idle_activity(epoch);
+        assert!(activity.is_some());
         let start = Instant::now();
         let mut idle = IdleCutoff::default();
         let first = start + Duration::from_secs(60);
-        assert_eq!(idle.observe(start, true), Some(first));
-        assert!(!idle.reached(first - Duration::from_millis(1)));
-        assert!(idle.reached(first));
+        assert_eq!(idle.observe(start, activity), Some(first));
+        assert!(idle.reached(first - Duration::from_millis(1)).is_none());
+        assert_eq!(idle.reached(first), activity);
 
-        assert_eq!(idle.observe(first, false), None);
-        assert!(!idle.reached(first));
+        assert_eq!(idle.observe(first, None), None);
+        assert!(idle.reached(first).is_none());
         let later = first + Duration::from_secs(1);
         let cutoff = later + Duration::from_secs(60);
-        assert_eq!(idle.observe(later, true), Some(cutoff));
+        assert_eq!(idle.observe(later, activity), Some(cutoff));
         assert_eq!(
-            idle.observe(first + Duration::from_secs(10), true),
+            idle.observe(first + Duration::from_secs(10), activity),
             Some(cutoff)
         );
-        assert!(!idle.reached(cutoff - Duration::from_millis(1)));
-        assert!(idle.reached(cutoff));
+        assert!(idle.reached(cutoff - Duration::from_millis(1)).is_none());
+        assert_eq!(idle.reached(cutoff), activity);
+    }
+
+    #[test]
+    fn idle_cutoff_starts_over_after_activity_between_observations() {
+        use std::num::NonZeroU64;
+
+        use dageist_engine_contract::wire::{HandleKind, WireResult};
+
+        let frames = Arc::new(FrameLeases::new());
+        let epoch = Epoch::new(1).unwrap();
+        frames.publish(epoch);
+        let start = Instant::now();
+        let expired = start + WORKER_IDLE_BUDGET;
+        let mut idle = IdleCutoff::default();
+        assert_eq!(
+            idle.observe(start, frames.idle_activity(epoch)),
+            Some(expired)
+        );
+
+        let handle = WireHandle::new(epoch, NonZeroU64::MIN, HandleKind::Frame);
+        let (received, _) = frames
+            .decode_reply(WireReply::Scan(WireResult::Value(handle)), epoch, &mut 0)
+            .unwrap();
+        drop(received);
+        assert_eq!(frames.take_releases(epoch), [handle]);
+
+        assert!(!frames.retire_if_idle(epoch, idle.reached(expired).unwrap()));
+        let postpone_to = expired + WORKER_IDLE_BUDGET;
+        assert_eq!(
+            idle.observe(expired, frames.idle_activity(epoch)),
+            Some(postpone_to)
+        );
+        assert!(
+            idle.reached(postpone_to - Duration::from_nanos(1))
+                .is_none()
+        );
+        assert!(frames.retire_if_idle(epoch, idle.reached(postpone_to).unwrap()));
     }
 
     #[tokio::test]

@@ -27,14 +27,39 @@ pub(crate) struct FrameLeases {
     owner: HandleOwner,
     current: Mutex<Option<EpochLeases>>,
     wake: Notify,
+    activity_changed: Notify,
 }
+
+/// Identifies a continuous interval without foreground lease activity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct IdleActivity(u64);
 
 #[derive(Debug)]
 struct EpochLeases {
     epoch: Epoch,
     pending: VecDeque<WireHandle>,
-    live: u64,
+    active: u64,
+    activity: IdleActivity,
     retired_by_failure: Arc<AtomicBool>,
+}
+
+impl EpochLeases {
+    fn owns(&self, token: &ResourceToken) -> bool {
+        self.epoch == token.handle.epoch()
+            && Arc::ptr_eq(&self.retired_by_failure, &token.retired_by_failure)
+    }
+
+    fn idle(&self) -> bool {
+        self.active == 0 && self.pending.is_empty()
+    }
+
+    fn record_activity(&mut self) {
+        self.activity.0 = self
+            .activity
+            .0
+            .checked_add(1)
+            .expect("lease activity exhausted");
+    }
 }
 
 impl FrameLeases {
@@ -43,6 +68,7 @@ impl FrameLeases {
             owner: HandleOwner::new(),
             current: Mutex::new(None),
             wake: Notify::new(),
+            activity_changed: Notify::new(),
         }
     }
 
@@ -58,7 +84,8 @@ impl FrameLeases {
         let previous = current.replace(EpochLeases {
             epoch,
             pending: VecDeque::new(),
-            live: 0,
+            active: 0,
+            activity: IdleActivity(0),
             retired_by_failure: Arc::new(AtomicBool::new(false)),
         });
         drop(current);
@@ -85,16 +112,28 @@ impl FrameLeases {
         }
     }
 
-    pub(crate) fn is_current(&self, epoch: Epoch) -> bool {
+    pub(crate) fn idle_activity(&self, epoch: Epoch) -> Option<IdleActivity> {
         self.current()
             .as_ref()
-            .is_some_and(|active| active.epoch == epoch)
+            .filter(|active| active.epoch == epoch && active.idle())
+            .map(|active| active.activity)
     }
 
-    pub(crate) fn is_quiescent(&self, epoch: Epoch) -> bool {
-        self.current().as_ref().is_some_and(|active| {
-            active.epoch == epoch && active.live == 0 && active.pending.is_empty()
-        })
+    pub(crate) fn retire_if_idle(&self, epoch: Epoch, activity: IdleActivity) -> bool {
+        let mut current = self.current();
+        if current.as_ref().is_some_and(|active| {
+            active.epoch == epoch && active.idle() && active.activity == activity
+        }) {
+            let retired = current.take();
+            drop(current);
+            drop(retired);
+            return true;
+        }
+        false
+    }
+
+    pub(crate) async fn wait_for_activity(&self) {
+        self.activity_changed.notified().await;
     }
 
     pub(crate) async fn wait_for_releases(&self) {
@@ -120,20 +159,51 @@ impl FrameLeases {
         active.pending.drain(..count).collect()
     }
 
-    fn enqueue(&self, handle: WireHandle) {
+    fn enqueue(&self, token: &ResourceToken) {
         let mut current = self.current();
-        let Some(active) = current
-            .as_mut()
-            .filter(|active| active.epoch == handle.epoch())
-        else {
+        let Some(active) = current.as_mut().filter(|active| active.owns(token)) else {
             return;
         };
-        active.live -= 1;
         let was_empty = active.pending.is_empty();
-        active.pending.push_back(handle);
+        if was_empty {
+            active.record_activity();
+        }
+        active.pending.push_back(token.handle);
         drop(current);
         if was_empty {
             self.wake.notify_one();
+        }
+    }
+
+    fn activate(
+        self: &Arc<Self>,
+        current: &mut Option<EpochLeases>,
+        token: &Arc<ResourceToken>,
+    ) -> Option<ResourceLease> {
+        if !std::ptr::eq(token.releases.as_ptr(), Arc::as_ptr(self)) {
+            return None;
+        }
+        let active = current.as_mut().filter(|active| active.owns(token))?;
+        if active.active == 0 {
+            active.record_activity();
+            self.activity_changed.notify_one();
+        }
+        active.active += 1;
+        Some(ResourceLease {
+            token: Arc::clone(token),
+        })
+    }
+
+    fn deactivate(&self, token: &ResourceToken) {
+        let mut current = self.current();
+        let Some(active) = current.as_mut().filter(|active| active.owns(token)) else {
+            return;
+        };
+        active.active -= 1;
+        let now_idle = active.active == 0;
+        drop(current);
+        if now_idle {
+            self.activity_changed.notify_one();
         }
     }
 
@@ -166,10 +236,14 @@ impl FrameLeases {
         stale: Failure,
     ) -> OperationResult<WireHandle> {
         let lease = lease.map_err(|error| QueryError::Rejected(EngineError::backend(error)))?;
-        if !self.is_current(lease.handle.epoch()) {
+        let is_current = self
+            .current()
+            .as_ref()
+            .is_some_and(|active| active.owns(&lease.token));
+        if !is_current {
             return Err(QueryError::Engine(lease.stale_failure(stale).into()));
         }
-        Ok(lease.handle)
+        Ok(lease.token.handle)
     }
 
     pub(crate) fn stale_binding_failure(
@@ -190,7 +264,7 @@ impl FrameLeases {
                 };
                 lease.ok()
             })
-            .find(|lease| lease.handle == handle);
+            .find(|lease| lease.token.handle == handle);
         match lease {
             Some(lease) => lease.stale_failure(fallback),
             None => fallback,
@@ -234,17 +308,18 @@ impl FrameLeases {
             return Err(WorkerFailure::Unexpected(expected_token));
         }
         let mut current = self.current();
-        let Some(active) = current.as_mut().filter(|active| active.epoch == epoch) else {
+        let Some(active) = current.as_ref().filter(|active| active.epoch == epoch) else {
             return Err(WorkerFailure::GenerationRetired);
         };
-        // The strictly increasing nonzero tokens bound the number of issued live resources.
-        active.live += 1;
-        *last_token = handle.token().get();
-        Ok(ResourceLease {
+        let token = Arc::new(ResourceToken {
             handle,
             releases: Arc::downgrade(self),
             retired_by_failure: Arc::clone(&active.retired_by_failure),
-        })
+        });
+        let lease = self.activate(&mut current, &token);
+        drop(current);
+        *last_token = handle.token().get();
+        Ok(lease.expect("the new token has the current owner and epoch"))
     }
 
     fn decode_working_rows(
@@ -452,17 +527,32 @@ fn checked_reply<V, T, W, E>(
     Ok((respond(outcome), retires_worker))
 }
 
-struct ResourceLease {
+/// The one Release obligation for a worker resource, shared with passive cache owners.
+/// A token alone keeps the resource available but does not count as foreground activity.
+struct ResourceToken {
     handle: WireHandle,
     releases: Weak<FrameLeases>,
     // The exact generation's evidence remains available to outstanding leases and their pins.
     retired_by_failure: Arc<AtomicBool>,
 }
 
+impl Drop for ResourceToken {
+    fn drop(&mut self) {
+        if let Some(releases) = self.releases.upgrade() {
+            releases.enqueue(self);
+        }
+    }
+}
+
+/// An active payload. Ordinary frame clones and dependency pins share the same payload.
+struct ResourceLease {
+    token: Arc<ResourceToken>,
+}
+
 impl ResourceLease {
     fn stale_failure(&self, fallback: Failure) -> Failure {
-        if self.retired_by_failure.load(Ordering::Acquire) {
-            let epoch = self.handle.epoch();
+        if self.token.retired_by_failure.load(Ordering::Acquire) {
+            let epoch = self.token.handle.epoch();
             Failure::from(WorkerFailure::GenerationRetired)
                 .correlated(epoch, None)
                 .after_retirement(epoch)
@@ -474,8 +564,8 @@ impl ResourceLease {
 
 impl Drop for ResourceLease {
     fn drop(&mut self) {
-        if let Some(releases) = self.releases.upgrade() {
-            releases.enqueue(self.handle);
+        if let Some(releases) = self.token.releases.upgrade() {
+            releases.deactivate(&self.token);
         }
     }
 }
@@ -721,7 +811,7 @@ mod tests {
     fn quiescence_requires_final_pin_and_pending_release_to_clear() {
         let leases = Arc::new(FrameLeases::new());
         leases.publish(FIRST);
-        assert!(leases.is_quiescent(FIRST));
+        assert!(leases.idle_activity(FIRST).is_some());
         let mut last_token = 0;
         let live = mint(&leases, FIRST, &mut last_token, 1);
         let handle = leases.wire_handle(&live).unwrap();
@@ -730,16 +820,16 @@ mod tests {
         };
         drop(live);
         assert!(
-            !leases.is_quiescent(FIRST),
+            !leases.idle_activity(FIRST).is_some(),
             "a dependency pin keeps the worker live"
         );
         drop(pin);
         assert!(
-            !leases.is_quiescent(FIRST),
+            !leases.idle_activity(FIRST).is_some(),
             "the final drop leaves a pending release"
         );
         assert_eq!(leases.take_releases(FIRST), vec![handle]);
-        assert!(leases.is_quiescent(FIRST));
+        assert!(leases.idle_activity(FIRST).is_some());
     }
 
     #[test]
@@ -754,11 +844,103 @@ mod tests {
         last_token = 0;
         let live = mint(&leases, next, &mut last_token, 1);
         drop(old);
-        assert!(!leases.is_quiescent(next));
+        assert!(!leases.idle_activity(next).is_some());
         assert!(leases.take_releases(next).is_empty());
         drop(live);
         assert_eq!(leases.take_releases(next).len(), 1);
-        assert!(leases.is_quiescent(next));
+        assert!(leases.idle_activity(next).is_some());
+    }
+
+    fn park_frame(leases: &FrameLeases, frame: &Frame) -> Arc<ResourceToken> {
+        let active = frame.payload::<ResourceLease>(&leases.owner).unwrap();
+        Arc::clone(&active.token)
+    }
+
+    fn restore_frame(leases: &Arc<FrameLeases>, token: &Arc<ResourceToken>) -> Option<Frame> {
+        let active = leases.activate(&mut leases.current(), token)?;
+        Some(Frame::with_payload(&leases.owner, active))
+    }
+
+    #[test]
+    fn a_passive_frame_can_be_restored_only_before_its_own_epoch_idles() {
+        let leases = Arc::new(FrameLeases::new());
+        leases.publish(FIRST);
+        let active = mint(&leases, FIRST, &mut 0, 1);
+        let passive = park_frame(&leases, &active);
+        drop(active);
+
+        let before = leases.idle_activity(FIRST).unwrap();
+        let foreign_running_same_epoch = Arc::new(FrameLeases::new());
+        foreign_running_same_epoch.publish(FIRST);
+        assert!(restore_frame(&foreign_running_same_epoch, &passive).is_none());
+
+        let active = restore_frame(&leases, &passive).unwrap();
+        assert_eq!(
+            leases.wire_handle(&active).unwrap(),
+            handle(FIRST, 1, HandleKind::Frame)
+        );
+        assert!(leases.idle_activity(FIRST).is_none());
+        assert!(
+            !leases.retire_if_idle(FIRST, before),
+            "restore won the idle claim"
+        );
+        drop(active);
+
+        // Both ends of the actor's observations are quiet; it did not poll
+        // while a live foreground frame occupied the interval.
+        let after = leases.idle_activity(FIRST).unwrap();
+        assert_ne!(before, after);
+        assert!(!leases.retire_if_idle(FIRST, before));
+        assert!(
+            leases.retire_if_idle(FIRST, after),
+            "idle won the next restore"
+        );
+        assert!(restore_frame(&leases, &passive).is_none());
+
+        leases.publish(NEXT);
+        assert!(restore_frame(&leases, &passive).is_none());
+        drop(passive);
+        assert!(leases.take_releases(NEXT).is_empty());
+    }
+
+    #[tokio::test]
+    async fn final_passive_owner_wakes_one_release_and_never_releases_an_active_pin() {
+        let leases = Arc::new(FrameLeases::new());
+        leases.publish(FIRST);
+        let active = mint(&leases, FIRST, &mut 0, 1);
+        let passive = park_frame(&leases, &active);
+        let final_passive = Arc::clone(&passive);
+        let restored = restore_frame(&leases, &passive).unwrap();
+        let pin = restored.clone();
+
+        // Consume the initial acquisition's wake independently of the last
+        // active drop, which must wake the actor even while a token stays parked.
+        tokio::time::timeout(Duration::from_secs(1), leases.wait_for_activity())
+            .await
+            .unwrap();
+        drop(active);
+        drop(restored);
+        drop(passive);
+        assert!(leases.take_releases(FIRST).is_empty());
+        assert!(leases.idle_activity(FIRST).is_none());
+        drop(pin);
+        tokio::time::timeout(Duration::from_secs(1), leases.wait_for_activity())
+            .await
+            .unwrap();
+
+        let quiet = leases.idle_activity(FIRST).unwrap();
+        assert!(leases.take_releases(FIRST).is_empty());
+        drop(final_passive);
+        tokio::time::timeout(Duration::from_secs(1), leases.wait_for_releases())
+            .await
+            .unwrap();
+        assert!(!leases.retire_if_idle(FIRST, quiet));
+        assert_eq!(
+            leases.take_releases(FIRST),
+            [handle(FIRST, 1, HandleKind::Frame)]
+        );
+        assert!(leases.take_releases(FIRST).is_empty());
+        assert_ne!(leases.idle_activity(FIRST), Some(quiet));
     }
 
     #[test]
@@ -803,7 +985,7 @@ mod tests {
         ));
 
         leases.retire(FIRST);
-        assert!(!leases.is_current(FIRST));
+        assert!(leases.current().is_none());
         assert!(matches!(
             leases.wire_handle(&stale),
             Err(QueryError::Engine(error)) if
@@ -846,6 +1028,7 @@ mod tests {
             &failed
                 .payload::<ResourceLease>(&leases.owner)
                 .unwrap()
+                .token
                 .retired_by_failure,
         );
         leases.retire_failed(second);
