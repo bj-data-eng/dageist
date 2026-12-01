@@ -632,7 +632,7 @@ fn every_edit_the_host_makes_is_saved_as_a_commit_and_the_workspace_opens_as_it_
     assert_eq!(git(&kept, &["status", "--porcelain"]), "");
     let held = workspace.lock().saved();
     workspace.close().expect("closed");
-    // An edit made once the workspace is closed is refused its save, and the session holds it.
+    // A closed workspace refuses a graph edit before it can commit.
     let late: super::GraphEditRequest =
         serde_json::from_value(json!({ "edit": "rename", "node": NODE, "name": "Late" }))
             .expect("a request");
@@ -648,7 +648,7 @@ fn every_edit_the_host_makes_is_saved_as_a_commit_and_the_workspace_opens_as_it_
             .expect("the transform")
             .name()
             .as_str(),
-        "Late"
+        "Step timing"
     );
     let (_, saved) = dageist::workspace::Workspace::open(
         &kept,
@@ -658,6 +658,132 @@ fn every_edit_the_host_makes_is_saved_as_a_commit_and_the_workspace_opens_as_it_
     .expect("opens");
     let _ = std::fs::remove_dir_all(&folder);
     assert_eq!(saved, held);
+}
+
+struct SaveFailureFolder(PathBuf);
+
+impl Drop for SaveFailureFolder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn blocked_mirror_file(kept: &Path, leaf: &str) -> PathBuf {
+    let path = kept.join("nodes").join(NODE).join(leaf);
+    std::fs::remove_file(&path).expect("remove the checkout copy");
+    std::fs::create_dir(&path).expect("a directory occupies the file path");
+    path
+}
+
+fn remove_first_step() -> crate::document::EditRequest {
+    serde_json::from_value(json!({
+        "kind": "removeStep",
+        "step": { "stepIndex": 0, "stepId": "sort", "path": [] },
+    }))
+    .expect("a request to remove the first step")
+}
+
+fn reopen_after_save_failure(workspace: &Workspace, kept: &Path) -> dageist::workspace::Saved {
+    let held = workspace.lock().saved();
+    workspace.close().expect("close the repaired workspace");
+    let (_, saved) = dageist::workspace::Workspace::open(
+        kept,
+        dageist::unsigned_author(),
+        dageist::workspace::Options::default(),
+    )
+    .expect("reopen the latest commit");
+    assert_eq!(saved, held);
+    assert_eq!(git(kept, &["status", "--porcelain"]), "");
+    saved
+}
+
+#[test]
+fn a_document_edit_committed_before_checkout_failure_survives_the_next_save() {
+    let folder = SaveFailureFolder(folder());
+    let workspace = kept_corpus(&folder.0, 1);
+    let kept = folder.0.join("workspace");
+    let before_head = git(&kept, &["rev-parse", "HEAD"]);
+    let path = blocked_mirror_file(&kept, "steps.json");
+    let error = crate::document::edit_view(&workspace, NODE, 1, &remove_first_step())
+        .expect_err("the steps cannot be written to the checkout");
+    assert!(
+        serde_json::to_value(error).unwrap()["message"]
+            .as_str()
+            .unwrap()
+            .contains("steps.json")
+    );
+    assert_ne!(git(&kept, &["rev-parse", "HEAD"]), before_head);
+    let saved_steps = git(&kept, &["show", &format!("HEAD:nodes/{NODE}/steps.json")]);
+    let expected = Document::read(&saved_steps).expect("the committed document");
+    assert!(
+        expected
+            .steps()
+            .iter()
+            .all(|step| step.id().as_str() != "sort")
+    );
+    std::fs::remove_dir(&path).expect("remove the checkout obstruction");
+    let node = starting_transform();
+    assert_eq!(workspace.lock().document(&node), Some((&expected, 2)));
+
+    let rename: super::GraphEditRequest = serde_json::from_value(json!({
+        "edit": "rename", "node": DOCUMENTS, "name": "Records",
+    }))
+    .expect("an unrelated edit");
+    let graph_revision = workspace.lock().graph_revision();
+    super::edit_graph_view(&workspace, graph_revision, &rename).expect("save the unrelated edit");
+    assert_eq!(std::fs::read_to_string(path).unwrap(), saved_steps);
+    let reopened = reopen_after_save_failure(&workspace, &kept);
+    assert_eq!(
+        Document::read(&reopened.documents[&node]).unwrap(),
+        expected
+    );
+}
+
+#[test]
+fn a_graph_edit_committed_before_checkout_failure_survives_the_next_save() {
+    let folder = SaveFailureFolder(folder());
+    let workspace = kept_corpus(&folder.0, 1);
+    let kept = folder.0.join("workspace");
+    let before_head = git(&kept, &["rev-parse", "HEAD"]);
+    let path = blocked_mirror_file(&kept, "node.json");
+    let rename: super::GraphEditRequest = serde_json::from_value(json!({
+        "edit": "rename", "node": NODE, "name": "Step timing",
+    }))
+    .expect("an edit");
+    let revision = workspace.lock().graph_revision();
+    let error = super::edit_graph_view(&workspace, revision, &rename)
+        .expect_err("the node cannot be written to the checkout");
+    assert!(
+        serde_json::to_value(error).unwrap()["message"]
+            .as_str()
+            .unwrap()
+            .contains("node.json")
+    );
+    assert_ne!(git(&kept, &["rev-parse", "HEAD"]), before_head);
+    let saved_node = git(&kept, &["show", &format!("HEAD:nodes/{NODE}/node.json")]);
+    assert_eq!(
+        serde_json::from_str::<Value>(&saved_node).unwrap()["name"],
+        "Step timing"
+    );
+    std::fs::remove_dir(&path).expect("remove the checkout obstruction");
+    let node = starting_transform();
+    {
+        let live = workspace.lock();
+        assert_eq!(live.graph_revision(), revision + 1);
+        assert_eq!(
+            live.graph().node(&node).unwrap().name().as_str(),
+            "Step timing"
+        );
+    }
+
+    crate::document::edit_view(&workspace, NODE, 1, &remove_first_step())
+        .expect("save an unrelated document edit");
+    assert_eq!(std::fs::read_to_string(path).unwrap(), saved_node);
+    let reopened = reopen_after_save_failure(&workspace, &kept);
+    assert_eq!(
+        reopened.graph.node(&node).unwrap().name().as_str(),
+        "Step timing"
+    );
 }
 
 /// Makes a workspace on disk in `folder` holding one source, `Elsewhere`.
