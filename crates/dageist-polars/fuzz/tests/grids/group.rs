@@ -435,6 +435,21 @@ fn keys_known() -> Vec<Known<Kind>> {
         known_reverse_of_non_numeric_arrays("form"),
         known_cast_target_the_document_cannot_write("form"),
         Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("class", ORDERED_STRUCT_CLASS)
+                .is("form", STRUCT_FILL_BY_N)
+                .is("maintain_order", "true"),
+            "Polars either refuses to convert the struct's text field to a numeric field or its \
+             ordered row key encoder finds a filled struct where the plan gives an Int64 key. \
+             The walk allows the fill (#292)",
+        )
+        .saying_one_of(&[
+            STRUCT_CONVERSION,
+            "Polars: Polars panicked: assertion failed: \
+             df.columns().iter().zip(self.schema.iter_values()).all(|(c, dt)|; the walk allows it",
+        ]),
+        Known::new(
             Kind::WalkRefusesOnly,
             methods("form", &["Expr.kurtosis", "Expr.skew"]).is("class", "String"),
             "the tables measured these statistics on text that does not parse as a number; \
