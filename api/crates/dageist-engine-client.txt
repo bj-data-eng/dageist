@@ -53,9 +53,12 @@ pub fn dageist_engine_client::WorkerFailure::fmt(&self, formatter: &mut core::fm
 pub struct dageist_engine_client::EngineClient
 impl dageist_engine_client::EngineClient
 pub fn dageist_engine_client::EngineClient::block(&self, request: &dageist_engine_contract::request::RequestContext, table: dageist_engine_contract::handles::TableRef<'_>, offset: usize, length: usize, columns: &[alloc::string::String]) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::operation::Block>
+pub fn dageist_engine_client::EngineClient::check_current_table(&self, table: dageist_engine_contract::handles::TableRef<'_>) -> dageist_engine_contract::engine::OperationResult<()>
 pub fn dageist_engine_client::EngineClient::generate_sample(&self, request: &dageist_engine_contract::request::RequestContext, directory: &std::path::Path, spec: dageist_engine_contract::operation::SampleSpec) -> dageist_engine_contract::engine::OperationResult<alloc::vec::Vec<std::path::PathBuf>>
 pub fn dageist_engine_client::EngineClient::load_keys(&self, request: &dageist_engine_contract::request::RequestContext, directory: &std::path::Path, key_column: &str, keys: u32) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::handles::Table>
 pub fn dageist_engine_client::EngineClient::open_parquet(&self, request: &dageist_engine_contract::request::RequestContext, directory: &std::path::Path) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::handles::ParquetTable>
+pub fn dageist_engine_client::EngineClient::reopen_keys(&self, request: &dageist_engine_contract::request::RequestContext, prior: &dageist_engine_contract::handles::Table, directory: &std::path::Path, key_column: &str, keys: u32) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::handles::Table>
+pub fn dageist_engine_client::EngineClient::reopen_parquet(&self, request: &dageist_engine_contract::request::RequestContext, prior: &dageist_engine_contract::handles::ParquetTable, directory: &std::path::Path) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::handles::ParquetTable>
 pub fn dageist_engine_client::EngineClient::table_metadata(&self, request: &dageist_engine_contract::request::RequestContext, table: dageist_engine_contract::handles::TableRef<'_>) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::operation::TableMetadata>
 impl dageist_engine_client::EngineClient
 pub fn dageist_engine_client::EngineClient::columns(&self, request: &dageist_engine_contract::request::RequestContext, frame: &dageist_engine_contract::handles::Frame) -> dageist_engine_contract::engine::OperationResult<alloc::vec::Vec<dageist_engine_contract::operation::ColumnDescription>>
@@ -74,6 +77,7 @@ pub fn dageist_engine_client::EngineClient::new(launch: dageist_engine_client::W
 pub fn dageist_engine_client::EngineClient::readiness(&self, context: &dageist_engine_contract::request::RequestContext) -> core::result::Result<dageist_engine_client::WorkerReadiness, dageist_engine_contract::error::EngineError>
 pub fn dageist_engine_client::EngineClient::retry(&self, context: &dageist_engine_contract::request::RequestContext) -> core::result::Result<dageist_engine_client::WorkerReadiness, dageist_engine_contract::error::EngineError>
 pub fn dageist_engine_client::EngineClient::shutdown(&self) -> core::result::Result<(), dageist_engine_contract::error::EngineError>
+pub fn dageist_engine_client::EngineClient::with_required_capabilities(launch: dageist_engine_client::WorkerLaunch, required_capabilities: &[dageist_engine_contract::wire::control::Capability]) -> core::result::Result<Self, dageist_engine_contract::error::EngineError>
 impl core::ops::drop::Drop for dageist_engine_client::EngineClient
 pub fn dageist_engine_client::EngineClient::drop(&mut self)
 impl dageist_engine_contract::engine::Engine for dageist_engine_client::EngineClient
