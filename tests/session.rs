@@ -19,6 +19,9 @@ dageist_polars::declare_polars_allocator!();
 #[path = "session/worked_cache.rs"]
 mod worked_cache;
 
+#[path = "session/engine_stop.rs"]
+mod engine_stop;
+
 fn engine() -> &'static InProcessEngine {
     static ENGINE: OnceLock<InProcessEngine> = OnceLock::new();
     ENGINE.get_or_init(InProcessEngine::new)

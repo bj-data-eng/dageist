@@ -19,6 +19,8 @@ use super::{Workspace, graph_view};
 
 #[cfg(unix)]
 pub(crate) mod recovery;
+#[cfg(unix)]
+mod restart;
 
 /// Set to rewrite the snapshot instead of checking it.
 const REFRESH: &str = "DAGEIST_REFRESH_GRAPH";
