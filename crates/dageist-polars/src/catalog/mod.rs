@@ -20,6 +20,7 @@ mod tests;
 pub use arguments::{Argument, Arguments, PatternMeans};
 pub use builders::Build;
 pub use condition::Conditional;
+pub(crate) use duration::{TOO_LARGE, fits_polars};
 pub use duration::{any_moment, check_duration};
 pub use timezone::check_time_zone;
 

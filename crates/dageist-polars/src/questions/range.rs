@@ -1,13 +1,11 @@
 //! Counting ranges and repeats from authored constants.
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
-
 use dageist_engine_contract::polars::{
     DateParts, MAX_RANGE_VALUES as MOST_HELD, RangeAmbiguity, RangeBound, RangeClosed, RangeCount,
     RangeEndpoint, RangeError, RangeRequest, TemporalConstant, TemporalRange, TimeParts,
 };
 use polars::prelude::{
-    AnyValue, Duration, Expr, IntoLazy, NamedFrom, Series, TimeUnit as NativeTimeUnit,
+    AnyValue, DataFrame, Duration, Expr, IntoLazy, NamedFrom, Series, TimeUnit as NativeTimeUnit,
 };
 
 use crate::catalog::{self, Argument, Build, time_of_day};
@@ -278,6 +276,11 @@ fn moments(
         "1d"
     };
     let text = request.interval.as_deref().unwrap_or(default);
+    // Polars adds the amounts of an interval up unchecked, which a build with overflow checks
+    // panics on and one without wraps around, so that a length it cannot hold is not asked of it.
+    if !catalog::fits_polars(text) {
+        return Err(RangeError::Polars(catalog::TOO_LARGE.to_owned()));
+    }
     let interval = Duration::try_parse(text)
         .map_err(|error| RangeError::Polars(first_paragraph(&error.to_string())))?;
     if interval.is_zero() || interval.negative() {
@@ -366,7 +369,6 @@ fn moments(
             }
         }
         Asked::Refused(reason) => return Err(RangeError::Polars(reason)),
-        Asked::Panicked => return Ok(RangeCount::Unknown),
     };
     // Keep the same cap without overflowing for extreme signed bounds.
     let step = shortest_step(&interval).max(1).unsigned_abs();
@@ -376,7 +378,6 @@ fn moments(
     match asked(vec![range]) {
         Asked::Made(frame) => Ok(RangeCount::Exact(frame.height() as u64)),
         Asked::Refused(reason) => Err(RangeError::Polars(reason)),
-        Asked::Panicked => Ok(RangeCount::Unknown),
     }
 }
 
@@ -443,26 +444,27 @@ enum Asked {
     Made(polars::prelude::DataFrame),
     /// Polars refused, in these words, up to its first blank line.
     Refused(String),
-    /// Polars panicked, which is no answer: a build with debug assertions asserts on a range of
-    /// days across the clocks changing, which the release builds.
-    Panicked,
 }
 
 /// Asks Polars to make `expressions` as the columns of a table of one row.
+///
+/// A panic of Polars is not caught: the engine worker ends on one. What Polars panics on is
+/// refused before this is asked, except where only a build with debug assertions panics, as it
+/// does on a range of days in a zone across the clocks going forward, which the release builds.
 fn asked(expressions: Vec<Expr>) -> Asked {
     crate::startup::ensure();
-    let made = catch_unwind(AssertUnwindSafe(|| {
-        polars::prelude::DataFrame::new(1, vec![Series::new("row".into(), [0_i64]).into()])
-            .map_err(|error| error.to_string())?
-            .lazy()
-            .select(expressions)
-            .collect()
-            .map_err(|error| first_paragraph(&error.to_string()))
-    }));
+    let made = DataFrame::new(1, vec![Series::new("row".into(), [0_i64]).into()])
+        .map_err(|error| error.to_string())
+        .and_then(|frame| {
+            frame
+                .lazy()
+                .select(expressions)
+                .collect()
+                .map_err(|error| first_paragraph(&error.to_string()))
+        });
     match made {
-        Ok(Ok(frame)) => Asked::Made(frame),
-        Ok(Err(said)) => Asked::Refused(said),
-        Err(_) => Asked::Panicked,
+        Ok(frame) => Asked::Made(frame),
+        Err(said) => Asked::Refused(said),
     }
 }
 

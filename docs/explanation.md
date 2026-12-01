@@ -413,8 +413,9 @@ slower than level 1. A debugger that has to show every variable wants
 `vendor/polars/.github/workflows/release-python.yml` builds with): fat link-time
 optimisation, one codegen unit, no debug information, and the SQL parser
 optimised for size. Its symbols are stripped. Panics still unwind: Polars'
-streaming executor catches the panics of its tasks, and the engine catches one
-Polars raises on a duration string. Polars is nearly all of the binary, so these
+streaming executor catches the panics of its tasks. The engine worker ends on any
+panic and catches none, so what Polars panics on is refused before it is asked.
+Polars is nearly all of the binary, so these
 settings decide its size. Measured on main at 6c7c5e9, timing the bridge's
 `open_sample_window` of 50,000 claims from the generated 2 GB Parquet sample,
 each build run in turn and the median taken:
@@ -1163,9 +1164,12 @@ column, an aggregate or any other chain is not, and the count is then not known.
 - The dates, moments and times of day of `date_range`, `datetime_range` and `time_range` are counted by Polars, which the
   engine asks with the arguments typed in, as it asks of a duration: how many months fit between two dates, the last day
   of a month, a clock put back or forward in a time zone and a range counted in nanoseconds are Polars' to say. A range of
-  more than a million values is not asked, and nor is one Polars panics on, and the count of either is not known. A build of
-  Polars with debug assertions asserts on a range of days in a zone that crosses the clocks going forward, which the
-  release builds.
+  more than a million values is not asked, and its count is not known. An interval whose amounts add up to more than an
+  `i64` of nanoseconds is refused before Polars is asked, in every build, as [a typed duration is](#how-a-typed-text-is-read).
+  A build of Polars with debug assertions asserts on a range of days in a zone that crosses the clocks going forward, which
+  the release builds. The engine does not catch that panic, as the worker ends on any panic, and it cannot tell such a range
+  from another without asking Polars, so a worker built with debug assertions ends on it and one built as the release is does
+  not; the grid of range counts names it for the builds that assert.
 - No column of Polars holds more than 4294967295 values in the build the engine is, so a range of more is refused.
 
 What no arguments make a range of is refused by the rule `range-is-valid`, with Polars' words where Polars says it: a step
@@ -1638,8 +1642,11 @@ amount or no unit, a unit that does not exist, a second sign, or, of the cut and
 below zero. Polars refuses some of them only for the dtype of what it is given to, so the moment is
 of the dtype that the value before the method has: a `Date` cannot be cut by a length of days and
 hours together, nor by a length of nothing, where a `Datetime` can, and a length of a nanosecond is
-none to a moment counted in microseconds, which Polars' rounding divides by and panics, in the words it
-panics with. The build works the dtype out from the schema, unit and zone included, where it traces the
+none to a moment counted in microseconds, which Polars' rounding divides by and panics on. A round by
+a length that is none in the unit of a moment with no zone or in UTC is refused before Polars is
+asked, in the words Polars gives of a range that rounds down to zero, as the worker ends on a panic;
+a cut by it, which Polars leaves as it is, and a moment with a zone, which Polars refuses in its own
+words, are asked. The build works the dtype out from the schema, unit and zone included, where it traces the
 dtypes, and asks on a `Datetime` counted in nanoseconds otherwise; the walk follows the unit of a moment
 along its chain, from the column or the literal to each call that keeps it or gives it, so that what
 the tables, which were measured on microseconds, name `Datetime(us)` is named by the unit the chain has
