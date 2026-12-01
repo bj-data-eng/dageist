@@ -11,7 +11,7 @@ from pathlib import Path
 import polars as pl
 
 LIMIT = 64 * 1024
-MAX_CASES = 8
+MAX_CASES = 32
 MAX_ROWS = 4
 DTYPES = {
     "String": pl.String,
@@ -21,12 +21,20 @@ DTYPES = {
 }
 CALLS = {
     ("polars", "col"): ("polars.col", "expression"),
-    ("frame", "slice"): ("LazyFrame.slice", "frame"),
-    ("frame", "select"): ("LazyFrame.select", "frame"),
-    ("expression", "shift"): ("Expr.shift", "expression"),
-    ("expression", "cast"): ("Expr.cast", "expression"),
+    ("polars", "lit"): ("polars.lit", "expression"),
+    **{("frame", name): ("LazyFrame." + name, "frame") for name in (
+        "drop_nulls", "filter", "head", "reverse", "select", "slice", "tail",
+    )},
+    **{("expression", name): ("Expr." + name, "expression") for name in (
+        "add", "cast", "eq", "eq_missing", "first", "is_not_null", "is_null",
+        "last", "max", "min", "mul", "neg", "not_", "shift", "sqrt", "sub", "xor",
+    )},
+    **{("string expression", name): ("Expr.str." + name, "expression") for name in (
+        "ends_with", "starts_with", "to_uppercase",
+    )},
 }
-ATTRIBUTES = {name for _, name in CALLS} | set(DTYPES)
+ATTRIBUTES = {name for _, name in CALLS} | set(DTYPES) | {"str"}
+KEYWORDS = {"dtype", "length", "n", "offset", "other", "predicates", "prefix", "strict", "suffix"}
 NODES = (
     ast.Expression,
     ast.Call,
@@ -90,16 +98,21 @@ def fields(schema):
             for name, value in schema.items()]
 
 
+def receiver_kind(node):
+    if isinstance(node, ast.Name):
+        return {"lf": "frame", "pl": "polars"}.get(node.id)
+    if isinstance(node, ast.Call):
+        return classify_call(node)[1]
+    if isinstance(node, ast.Attribute) and node.attr == "str":
+        if receiver_kind(node.value) == "expression":
+            return "string expression"
+    raise ValueError("unsupported call receiver")
+
+
 def classify_call(node):
     if not isinstance(node.func, ast.Attribute):
         raise ValueError("unsupported callable")
-    receiver = node.func.value
-    if isinstance(receiver, ast.Name):
-        owner = {"lf": "frame", "pl": "polars"}.get(receiver.id)
-    elif isinstance(receiver, ast.Call):
-        _, owner = classify_call(receiver)
-    else:
-        raise ValueError("unsupported call receiver")
+    owner = receiver_kind(node.func.value)
     try:
         return CALLS[(owner, node.func.attr)]
     except KeyError as error:
@@ -129,7 +142,7 @@ def compile_fixture(text):
             calls.add(entry)
         if isinstance(node, ast.Constant) and type(node.value) not in (str, int, float, bool, type(None)):
             raise ValueError("unsupported fixture constant")
-        if isinstance(node, ast.keyword) and node.arg not in {"offset", "length", "n", "dtype", "strict"}:
+        if isinstance(node, ast.keyword) and node.arg not in KEYWORDS:
             raise ValueError("unsupported fixture keyword")
     if not isinstance(root.body, ast.Call) or classify_call(root.body)[1] != "frame":
         raise ValueError("fixture must end in an authored frame call")

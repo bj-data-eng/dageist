@@ -9,7 +9,7 @@ use std::process::Command;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use dageist_catalog::{Applies, entries};
+use dageist_catalog::{Applies, Entry, entries};
 use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::judge::{Case, Connections};
 use dageist_polars_fuzz::{axes, doc, world::World};
@@ -17,6 +17,8 @@ use polars::prelude::{AnyValue, DataFrame, DataType, Schema};
 use serde_json::{Value, json};
 
 dageist_polars::declare_polars_allocator!();
+
+mod cases;
 
 const LIMIT: usize = 64 * 1024;
 const MAX_ROWS: usize = 4;
@@ -272,25 +274,21 @@ fn comparable(observation: &Value) -> Value {
     observation
 }
 
-fn reason(id: &str, applies: Applies) -> &'static str {
-    if id == "polars.lit" {
-        return "the numeric shift argument is emitted bare, so this slice exercises implicit coercion";
-    }
-    if id.starts_with("dageist.") {
+fn reason(entry: &Entry) -> &'static str {
+    if entry.id().as_str().starts_with("dageist.") {
         return "Dageist extension with no released Python Polars call";
     }
-    match applies {
-        Applies::Frame => {
-            "no frame operation other than slice and select is in the initial fixture slice"
-        }
+    if let Some(reason) = cases::awaiting(entry) {
+        return reason;
+    }
+    match entry.applies() {
+        Applies::Frame => "no representative of this remaining frame operation is in the batch",
         Applies::Expression => {
-            "only the three-row shift and cast expression cases have qualified here"
+            "no representative of this remaining expression method is in the batch"
         }
-        Applies::Function => {
-            "the initial fixture slice has no explicit Python expression start other than col"
-        }
-        Applies::Grouped => "the initial fixture slice has no grouped step",
-        Applies::Condition => "the initial fixture slice has no complete conditional chain",
+        Applies::Function => "no explicit invocation of this expression start is in the batch",
+        Applies::Grouped => "the batch has no complete grouped step",
+        Applies::Condition => "the batch has no complete conditional expression",
     }
 }
 
@@ -304,8 +302,9 @@ fn generated_documents_agree_with_released_python() {
             .parse()
             .expect("the vendored Polars Python release metadata");
     let release = project["project"]["version"].as_str().unwrap();
-    let source = World::get().of(&[]);
-    let fixtures = make_fixtures(&source);
+    let source = World::get().of(cases::EXTRA_COLUMNS);
+    let mut fixtures = make_fixtures(&source);
+    fixtures.extend(cases::positives(&source));
     let cases: Vec<_> = fixtures
         .iter()
         .map(|fixture| {
@@ -346,7 +345,7 @@ fn generated_documents_agree_with_released_python() {
             }
         }
     }
-    assert_eq!(checked.len(), 5);
+    assert_eq!(checked.len(), 29);
     let catalogue: BTreeSet<_> = entries().iter().map(|entry| entry.id().as_str()).collect();
     assert_eq!(catalogue.len(), entries().len());
     assert!(checked.keys().all(|id| catalogue.contains(id)));
@@ -356,7 +355,7 @@ fn generated_documents_agree_with_released_python() {
             let id = entry.id().as_str();
             match checked.get(id) {
                 Some(cases) => json!({ "entry": id, "status": "checked", "cases": cases }),
-                None => json!({ "entry": id, "status": "uncovered", "reason": reason(id, entry.applies()) }),
+                None => json!({ "entry": id, "status": "uncovered", "reason": reason(entry) }),
             }
         })
         .collect();
