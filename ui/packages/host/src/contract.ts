@@ -1429,6 +1429,11 @@ export interface Host {
   /** Reports the graph, worked out: every node with its slots, columns and problems. */
   readonly graph: () => Promise<GraphView>;
   /**
+   * Starts the engine again after it stopped, and resolves once it is ready. It rejects with
+   * `engineStopped` when it stopped again, and with `engineUnavailable` when it cannot be started.
+   */
+  readonly retryEngine: () => Promise<void>;
+  /**
    * Makes `edit` on the graph, which must be at `revision`, and reports the edited graph, or why
    * the graph refused the edit. It rejects with `stale` when the graph is at another revision.
    */

@@ -1,13 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { bridgeHost } from './bridge';
-import { decodeFailure } from './failure';
+import { HostError, decodeFailure, engineStateOf } from './failure';
 import { tauriHost } from './tauri';
 
 // The host rejects a failed command with its kind beside its message. The view decides on the
 // kind, so both hosts hand it over the same way, whatever carries the failure.
 
-const KINDS = ['noSuchStep', 'notRun', 'refused', 'limit', 'stale', 'failed'] as const;
+const KINDS = [
+  'noSuchStep',
+  'notRun',
+  'refused',
+  'limit',
+  'stale',
+  'failed',
+  'engineStopped',
+  'engineUnavailable',
+] as const;
 
 function jsonResponse(value: unknown, status = 200): Response {
   return new Response(JSON.stringify(value), {
@@ -54,6 +63,36 @@ it('decodes an engineStopped failure with its original message', () => {
   const failure = { kind: 'engineStopped', message: 'the worker stopped' };
 
   expect(decodeFailure(failure)).toEqual(failure);
+});
+
+it('decodes an engineUnavailable failure with its original message', () => {
+  const failure = { kind: 'engineUnavailable', message: 'incompatible worker catalogue or wire' };
+
+  expect(decodeFailure(failure)).toEqual(failure);
+});
+
+describe('what a failure says of the engine', () => {
+  it('is stopped for the kind engineStopped and unavailable for engineUnavailable', () => {
+    expect(engineStateOf(new HostError('graph', 'engineStopped', 'the worker exited'))).toBe(
+      'stopped',
+    );
+    expect(engineStateOf(new HostError('graph', 'engineUnavailable', 'incompatible'))).toBe(
+      'unavailable',
+    );
+  });
+
+  it.each(['noSuchStep', 'notRun', 'refused', 'limit', 'stale', 'unknownName', 'failed'] as const)(
+    'is nothing for the kind %s, whatever its words say',
+    (kind) => {
+      expect(engineStateOf(new HostError('graph', kind, 'the engine stopped'))).toBeNull();
+    },
+  );
+
+  it("is nothing for a failure that is not the host's, whatever its words say", () => {
+    expect(engineStateOf(new Error('graph: the engine stopped'))).toBeNull();
+    expect(engineStateOf('engineStopped')).toBeNull();
+    expect(engineStateOf({ kind: 'engineStopped', message: 'stopped' })).toBeNull();
+  });
 });
 
 describe.each(KINDS)('a command that fails with the kind %s', (kind) => {

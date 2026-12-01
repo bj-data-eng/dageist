@@ -145,7 +145,9 @@ export {
 } from './decode-graph';
 export { decodeRun } from './decode-run';
 export { decodeBlock } from './decode-block';
+export { decodeRetried } from './decode-engine';
 export { decodeIdentity, decodeTable } from './decode-sample';
 export { deliverMessage, sealMessage } from './envelope';
-export { HostError, decodeFailure } from './failure';
+export { HostError, decodeFailure, engineStateOf } from './failure';
+export type { EngineState } from './failure';
 export { tauriHost } from './tauri';

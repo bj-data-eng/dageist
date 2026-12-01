@@ -33,6 +33,8 @@ import type {
 
 import type { Action, Session, Sent } from './editSession';
 import { NOT_LOADED, createSession } from './editSession';
+import type { FailureView } from './model/failure';
+import { restartEngine } from './model/failure';
 import type { Path, StepAt } from './model/doc';
 import { placeOf } from './model/doc';
 
@@ -44,11 +46,13 @@ export interface Editor {
   /** The document, its revision and its report, or `null` until the host has sent them. */
   readonly state: DocumentStateView | null;
   /** Why the document could not be had, or `null`. */
-  readonly failure: string | null;
+  readonly failure: FailureView | null;
   /** What the last edit that did not go through said, in words, or `null`. */
   readonly notice: string | null;
   /** Forgets the notice. */
   readonly dismiss: () => void;
+  /** Starts the engine again after it stopped, and asks for the document once it has. */
+  readonly retry: () => Promise<void>;
   /**
    * Makes the edits of one action, the first against `drawn`, the revision of the document the
    * person saw, and each after it against what the one before gave.
@@ -62,7 +66,7 @@ export interface Editor {
  */
 export function useEditor(host: Host, node: string, graph: number): Editor {
   const [state, setState] = useState<DocumentStateView | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<FailureView | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const session = useRef<Session | null>(null);
 
@@ -70,6 +74,7 @@ export function useEditor(host: Host, node: string, graph: number): Editor {
     const made = createSession(
       {
         load: async () => host.nodeDocument(node),
+        restart: async () => restartEngine(host),
         edit: async (revision, edit) => host.editDocument(node, revision, edit),
       },
       {
@@ -124,9 +129,13 @@ export function useEditor(host: Host, node: string, graph: number): Editor {
     setNotice(null);
   }, []);
 
+  const retry = useCallback(async (): Promise<void> => {
+    await session.current?.retry();
+  }, []);
+
   return useMemo(
-    () => ({ state, failure, notice, dismiss, act }),
-    [state, failure, notice, dismiss, act],
+    () => ({ state, failure, notice, dismiss, retry, act }),
+    [state, failure, notice, dismiss, retry, act],
   );
 }
 

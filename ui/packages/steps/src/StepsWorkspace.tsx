@@ -12,6 +12,7 @@ import type { Host } from '@dageist/host';
 import { DraftsProvider } from './drafts';
 import { EditorProvider, useListEdits } from './editor';
 import { EngineProvider } from './EngineProvider';
+import { FailureNotice } from './FailureNotice';
 import { RowsPreview } from './RowsPreview';
 import { StepNavigator } from './StepNavigator';
 import { useEditorWindow } from './window';
@@ -169,9 +170,11 @@ function Body({
             />
           </div>
           {editor.failure !== null && (
-            <p className="m-0 border-t border-line px-3 py-2 text-xs text-wrong">
-              {editor.failure}
-            </p>
+            <FailureNotice
+              failure={editor.failure}
+              onRetry={() => void editor.retry()}
+              className="m-0 border-t border-line px-3 py-2 text-xs text-wrong"
+            />
           )}
           {editor.notice !== null && (
             <p className="m-0 border-t border-line px-3 py-2 text-xs text-wrong">

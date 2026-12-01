@@ -27,6 +27,33 @@ export class HostError extends Error {
   }
 }
 
+/** What a failure says of the engine: it stopped and can be started again, or it cannot start. */
+export type EngineState = 'stopped' | 'unavailable';
+
+/**
+ * What `reason` says of the engine, by the kind of the failure and never by its text, or `null`
+ * when it says nothing: a failure of another kind, or something that is not the host's.
+ */
+export function engineStateOf(reason: unknown): EngineState | null {
+  if (!(reason instanceof HostError)) return null;
+  switch (reason.kind) {
+    case 'engineStopped':
+      return 'stopped';
+    case 'engineUnavailable':
+      return 'unavailable';
+    case 'noSuchStep':
+    case 'notRun':
+    case 'refused':
+    case 'limit':
+    case 'stale':
+    case 'unknownName':
+    case 'failed':
+      return null;
+    default:
+      return reason.kind satisfies never;
+  }
+}
+
 /** A failure as the host sends it: its kind, and its message. */
 export interface Failure {
   readonly kind: ErrorKind;

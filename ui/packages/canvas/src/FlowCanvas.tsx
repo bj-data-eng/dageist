@@ -26,7 +26,7 @@ import {
 import type { Connection, EdgeTypes, NodeChangeset, NodeTypes } from '@xyflow/react';
 
 import { Skeleton } from '@dageist/design';
-import { HostError } from '@dageist/host';
+import { HostError, engineStateOf } from '@dageist/host';
 import type { FrameView, GraphEdit, GraphView, Host, NodeKind, SlotView } from '@dageist/host';
 
 import { ActionsProvider } from './actions';
@@ -34,6 +34,8 @@ import type { GraphActions } from './actions';
 import { GraphBox } from './Boxes';
 import { GraphEdits } from './edits';
 import type { GraphBoxNode } from './Boxes';
+import { loadFailureOf, restartEngine } from './failure';
+import type { LoadFailure } from './failure';
 import { canvasGraph, connectEdit, guessedHeight, placesOf } from './graph';
 import type { CanvasGraph, Place } from './graph';
 import { RoutedWire } from './RoutedWire';
@@ -111,6 +113,8 @@ interface FlowProps {
   readonly onView: (view: GraphView) => void;
   /** Asks the host for the graph again, as after an edit made on an old one. */
   readonly onStale: () => void;
+  /** Says that an edit failed because the engine stopped, which the canvas then says and offers to start again. */
+  readonly onStopped: (error: unknown) => void;
   readonly onEditSteps: (node: string, name: string) => void;
 }
 
@@ -119,7 +123,14 @@ interface FlowProps {
  * placed first stand where guessed heights put them; once React Flow has
  * measured them, they are set out again by what they measure.
  */
-function Flow({ host, view, onView, onStale, onEditSteps }: FlowProps): React.JSX.Element {
+function Flow({
+  host,
+  view,
+  onView,
+  onStale,
+  onStopped,
+  onEditSteps,
+}: FlowProps): React.JSX.Element {
   const graph = useMemo(() => canvasGraph(view), [view]);
   const [boxes, setBoxes] = useState<GraphBoxNode[]>(() =>
     boxesOf(
@@ -147,6 +158,7 @@ function Flow({ host, view, onView, onStale, onEditSteps }: FlowProps): React.JS
           setNotice(error instanceof Error ? error.message : String(error));
           // An edit made against an old graph asks for the graph as it is now.
           if (error instanceof HostError && error.kind === 'stale') onStale();
+          if (engineStateOf(error) === 'stopped') onStopped(error);
         },
       }),
   );
@@ -396,7 +408,7 @@ function guess(graph: CanvasGraph, id: string): number {
 /** What the canvas has of the graph so far. */
 type Loaded =
   | { readonly kind: 'loading' }
-  | { readonly kind: 'failed'; readonly reason: string }
+  | { readonly kind: 'failed'; readonly failure: LoadFailure }
   | { readonly kind: 'ready'; readonly view: GraphView };
 
 /** What the canvas needs from the shell. */
@@ -422,11 +434,23 @@ export function FlowCanvas({ host, onEditSteps, onGraph }: FlowCanvasProps): Rea
         if (live.current) setLoaded({ kind: 'ready', view });
       },
       (error: unknown) => {
-        const reason = error instanceof Error ? error.message : String(error);
-        if (live.current) setLoaded({ kind: 'failed', reason });
+        if (live.current) setLoaded({ kind: 'failed', failure: loadFailureOf(error) });
       },
     );
   }, [host]);
+  // Starts the engine again and asks for the graph once it has; where it cannot be started, that is
+  // what the canvas says.
+  const retry = useCallback(() => {
+    void restartEngine(host).then((failure) => {
+      if (!live.current) return;
+      if (failure === null) {
+        setLoaded({ kind: 'loading' });
+        load();
+      } else {
+        setLoaded({ kind: 'failed', failure });
+      }
+    });
+  }, [host, load]);
   useEffect(() => {
     live.current = true;
     load();
@@ -434,6 +458,10 @@ export function FlowCanvas({ host, onEditSteps, onGraph }: FlowCanvasProps): Rea
       live.current = false;
     };
   }, [load]);
+
+  const stopped = useCallback((error: unknown) => {
+    setLoaded({ kind: 'failed', failure: loadFailureOf(error) });
+  }, []);
 
   const onView = useCallback((view: GraphView) => {
     setLoaded({ kind: 'ready', view });
@@ -450,6 +478,7 @@ export function FlowCanvas({ host, onEditSteps, onGraph }: FlowCanvasProps): Rea
           view={loaded.view}
           onView={onView}
           onStale={load}
+          onStopped={stopped}
           onEditSteps={onEditSteps}
         />
       </ReactFlowProvider>
@@ -468,7 +497,16 @@ export function FlowCanvas({ host, onEditSteps, onGraph }: FlowCanvasProps): Rea
         </div>
       ) : (
         <p className="absolute bottom-6 left-1/2 m-0 -translate-x-1/2 rounded-lg border border-line bg-panel px-3 py-1.5 text-[13px] text-muted">
-          The host did not answer: {loaded.reason}
+          {loaded.failure.summary}
+          {loaded.failure.detail !== null && ` ${loaded.failure.detail}`}
+          {loaded.failure.retry && (
+            <>
+              {' '}
+              <button type="button" className="cursor-pointer underline" onClick={retry}>
+                Retry
+              </button>
+            </>
+          )}
         </p>
       )}
     </div>

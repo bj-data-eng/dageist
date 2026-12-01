@@ -53,6 +53,41 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('the retry of the engine through the bridge', () => {
+  it('posts retry_engine with no arguments and resolves when the engine answers null', async () => {
+    bridgeAnswers(() => jsonResponse(null));
+
+    await expect(bridgeHost().retryEngine()).resolves.toBeUndefined();
+
+    expect(sent).toEqual([
+      {
+        path: '/bridge/retry_engine',
+        method: 'POST',
+        contentType: 'application/json',
+        body: {},
+      },
+    ]);
+  });
+
+  it('refuses an answer that is not the null of a ready engine', async () => {
+    bridgeAnswers(() => jsonResponse({ ready: true }));
+
+    await expect(bridgeHost().retryEngine()).rejects.toThrow('retry_engine: $: must be null');
+  });
+
+  it.each(['engineStopped', 'engineUnavailable'] as const)(
+    'rejects with the kind %s when the engine could not be started',
+    async (kind) => {
+      bridgeAnswers(() => jsonResponse({ kind, message: 'retrying the engine: no worker' }, 422));
+
+      await expect(bridgeHost().retryEngine()).rejects.toMatchObject({
+        kind,
+        message: 'retry_engine: retrying the engine: no worker',
+      });
+    },
+  );
+});
+
 describe('the host that calls the bridge', () => {
   it('posts the arguments of a command as JSON to its path and decodes the answer', async () => {
     bridgeAnswers(() => jsonResponse(documentFixture));

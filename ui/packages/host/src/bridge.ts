@@ -27,6 +27,7 @@ import {
   decodePlaced,
 } from './decode-graph';
 import { decodeBlock } from './decode-block';
+import { decodeRetried } from './decode-engine';
 import { decodeIdentity, decodeTable } from './decode-sample';
 import { hostError } from './failure';
 
@@ -109,6 +110,10 @@ export function bridgeHost(): Host {
     coreIdentity: async () => call('core_identity', decodeIdentity),
     operationCatalogue: async () => call('operation_catalogue', decodeCatalogue),
     graph: async () => call('graph', decodeGraph),
+    retryEngine: async () => {
+      // The command answers `null` once the engine is ready, so there is nothing more to read.
+      await call('retry_engine', decodeRetried);
+    },
     editGraph: async (revision, edit) =>
       call('edit_graph', decodeGraphEditAnswer, { revision, edit }),
     placeNode: async (revision, node, frame) =>
