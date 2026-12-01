@@ -5,19 +5,59 @@ use std::path::{Path, PathBuf};
 use crate::polars::{PolarsQuestions, QueryError};
 use crate::{
     Block, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
-    EngineError, FileFormat, Frame, InputDescription, InputError, Inputs, ParquetTable, Preview,
-    RequestContext, SampleSpec, Scalar, Schema, StepId, Table, TableMetadata, TableRef,
-    WorkingRows,
+    EngineError, FileFormat, Frame, FrameCacheGeneration, InputDescription, InputError, Inputs,
+    ParkedFrame, ParquetTable, Preview, RequestContext, SampleSpec, Scalar, Schema, StepId, Table,
+    TableMetadata, TableRef, WorkingRows,
 };
 
 /// The outcome of a table or document operation.
 pub type OperationResult<T> = Result<T, QueryError<EngineError>>;
+
+/// Local access to frames held by a worked-result cache.
+///
+/// These operations do not start or call an engine process. A parked frame does
+/// not keep an idle engine running. The engine authenticates its generation
+/// and issuer before allowing a frame to be restored.
+pub trait FrameCache: Send + Sync {
+    /// Returns the current identity, if a generation is available locally.
+    fn current_generation(&self) -> Option<FrameCacheGeneration>;
+
+    /// Parks `frame` if it belongs to this engine's current `generation` and can be reused.
+    fn park_frame(&self, generation: &FrameCacheGeneration, frame: &Frame) -> Option<ParkedFrame>;
+
+    /// Restores a frame owned by the current `generation`, or returns a cache miss.
+    fn restore_frame(
+        &self,
+        generation: &FrameCacheGeneration,
+        parked: &ParkedFrame,
+    ) -> Option<Frame>;
+
+    /// Runs `action` once while `generation` remains current, returning whether it ran.
+    ///
+    /// The action may update local cache state. It must not reenter the engine or drop an
+    /// engine lease while the generation is held. Release displaced entries after this call.
+    ///
+    /// # Errors
+    ///
+    /// Returns the engine failure when this engine recognizes the supplied generation as
+    /// retired by a failure. An unrelated or cleanly retired generation returns `Ok(false)`.
+    fn with_current_generation(
+        &self,
+        generation: &FrameCacheGeneration,
+        action: &mut dyn FnMut(),
+    ) -> Result<bool, EngineError>;
+}
 
 /// The engine operations used by the application, including its pure editor questions.
 ///
 /// Ordinary request and data errors are [rejections](QueryError::Rejected). Failure to complete
 /// a request, including expiry and explicit cancellation, is an [engine error](QueryError::Engine).
 pub trait Engine: PolarsQuestions {
+    /// Provides local frame parking when this engine supports worked-result caching.
+    fn frame_cache(&self) -> Option<&dyn FrameCache> {
+        None
+    }
+
     /// Plans a scan at the supplied native path without collecting rows.
     fn scan(
         &self,

@@ -6,9 +6,10 @@ use dageist_catalog::allowed::describe_columns;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
     Block, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
-    Engine, EngineError, FileFormat, Frame, HandleError, InputDescription, InputError, Inputs,
-    OperationResult, ParquetTable, Preview, RequestContext, SampleSpec, Scalar, Schema, StepId,
-    Table, TableMetadata, TableRef, WorkingRows,
+    Engine, EngineError, FileFormat, Frame, FrameCache, FrameCacheGeneration, HandleError,
+    InputDescription, InputError, Inputs, OperationResult, ParkedFrame, ParquetTable, Preview,
+    RequestContext, SampleSpec, Scalar, Schema, StepId, Table, TableMetadata, TableRef,
+    WorkingRows,
 };
 use polars::prelude::{DataFrame, LazyFrame};
 
@@ -77,7 +78,53 @@ impl InProcessEngine {
     }
 }
 
+impl FrameCache for InProcessEngine {
+    fn current_generation(&self) -> Option<FrameCacheGeneration> {
+        Some(self.cache_generation().clone())
+    }
+
+    fn park_frame(&self, generation: &FrameCacheGeneration, frame: &Frame) -> Option<ParkedFrame> {
+        if generation != self.cache_generation() {
+            return None;
+        }
+        self.frame_native(frame).ok()?;
+        Some(ParkedFrame::with_payload(
+            self.handle_owner(),
+            frame.clone(),
+        ))
+    }
+
+    fn restore_frame(
+        &self,
+        generation: &FrameCacheGeneration,
+        parked: &ParkedFrame,
+    ) -> Option<Frame> {
+        if generation != self.cache_generation() {
+            return None;
+        }
+        let frame = parked.payload::<Frame>(self.handle_owner()).ok()?;
+        self.frame_native(frame).ok()?;
+        Some(frame.clone())
+    }
+
+    fn with_current_generation(
+        &self,
+        generation: &FrameCacheGeneration,
+        action: &mut dyn FnMut(),
+    ) -> Result<bool, EngineError> {
+        if generation != self.cache_generation() {
+            return Ok(false);
+        }
+        action();
+        Ok(true)
+    }
+}
+
 impl Engine for InProcessEngine {
+    fn frame_cache(&self) -> Option<&dyn FrameCache> {
+        Some(self)
+    }
+
     fn scan(
         &self,
         request: &RequestContext,
@@ -280,6 +327,75 @@ mod tests {
         df!("z" => [1_i64, 2, 3], "a" => ["one", "two", "three"])
             .expect("a frame")
             .lazy()
+    }
+
+    #[test]
+    fn parked_native_frames_preserve_the_owner_and_share_the_original_plan() {
+        let adapter = InProcessEngine::new();
+        let alias = adapter.clone();
+        let other = InProcessEngine::new();
+        let engine: &dyn Engine = &adapter;
+        let parking = engine.frame_cache().expect("native frame parking");
+        let alias_parking = alias.frame_cache().expect("the logical engine clone");
+        let other_parking = other.frame_cache().expect("another logical engine");
+        let generation = parking.current_generation().expect("the native generation");
+        let other_generation = other_parking
+            .current_generation()
+            .expect("another generation");
+        assert_eq!(alias_parking.current_generation(), Some(generation.clone()));
+        assert_ne!(generation, other_generation);
+
+        let original = adapter.frame_from_lazy(frame());
+        let parked = parking
+            .park_frame(&generation, &original)
+            .expect("the native plan can park");
+        let restored = alias_parking
+            .restore_frame(&generation, &parked)
+            .expect("the clone restores it");
+        assert!(std::ptr::eq(
+            adapter.frame_native(&original).expect("the original plan"),
+            alias.frame_native(&restored).expect("the restored plan"),
+        ));
+        assert!(parking.park_frame(&other_generation, &original).is_none());
+        assert!(
+            other_parking
+                .park_frame(&other_generation, &original)
+                .is_none()
+        );
+        assert!(parking.restore_frame(&other_generation, &parked).is_none());
+        assert!(
+            other_parking
+                .restore_frame(&other_generation, &parked)
+                .is_none()
+        );
+
+        let wrong_frame = Frame::with_payload(adapter.handle_owner(), ());
+        assert!(parking.park_frame(&generation, &wrong_frame).is_none());
+        let wrong_parked = ParkedFrame::with_payload(adapter.handle_owner(), wrong_frame);
+        assert!(parking.restore_frame(&generation, &wrong_parked).is_none());
+
+        drop(original);
+        drop(restored);
+        let restored = parking
+            .restore_frame(&generation, &parked)
+            .expect("the parked plan is retained");
+        let schema = engine
+            .schema(&RequestContext::local(), &restored)
+            .expect("the restored plan executes");
+        assert_eq!(schema.get("z"), Some(&Dtype::Int64));
+
+        let mut calls = 0;
+        assert!(
+            alias_parking
+                .with_current_generation(&generation, &mut || calls += 1)
+                .expect("the generation is current")
+        );
+        assert!(
+            !parking
+                .with_current_generation(&other_generation, &mut || calls += 1)
+                .expect("the generation is foreign")
+        );
+        assert_eq!(calls, 1);
     }
 
     #[test]
