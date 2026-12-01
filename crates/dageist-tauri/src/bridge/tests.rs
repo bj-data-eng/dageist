@@ -1177,14 +1177,14 @@ fn serve_edit_latency() {
     let fixture = folder("DAGEIST_EDIT_MEASURE_FIXTURE");
     let scratch = folder("DAGEIST_EDIT_MEASURE_SCRATCH");
     let worker = std::env::var_os("DAGEIST_EDIT_MEASURE_WORKER").map(|executable| {
-        crate::startup::start_worker(WorkerLaunch {
+        crate::startup::supervise_worker(WorkerLaunch {
             executable: PathBuf::from(executable),
             arguments: Vec::new(),
             spill_root: scratch.join("spill"),
             compatibility: dageist_catalog::compatibility_digest(),
             time_zone_policy: time_zone_policy(),
         })
-        .expect("the explicit stock worker negotiated the bridge capabilities")
+        .expect("create the supervisor for the explicit stock worker")
     });
     let readiness = |worker: &EngineClient| {
         worker
@@ -1315,7 +1315,7 @@ fn failed_cold_boot(mode: &str) {
     let folder = SampleFolder::new(mode);
     fs::create_dir(&folder.path).expect("the test-owned workspace parent");
     let launches = folder.path.join("launches");
-    let worker = crate::startup::start_worker(cold_launch(&folder.path, &launches, mode))
+    let worker = crate::startup::supervise_worker(cold_launch(&folder.path, &launches, mode))
         .expect("a shell can be constructed before the worker has welcomed it");
     let workspace =
         |name| Workspace::sample_with_worker(&folder.path.join(name), 11, worker.clone()).unwrap();
@@ -1428,8 +1428,8 @@ fn startup_serves_the_orders_document_with_the_selected_worker() {
         compatibility,
         time_zone_policy: TimeZonePolicy::Validate,
     };
-    let worker = crate::startup::start_worker(launch)
-        .expect("shared desktop and bridge startup verifies the selected worker");
+    let worker = crate::startup::supervise_worker(launch)
+        .expect("shared desktop and bridge startup creates the selected supervisor");
     let engine = std::sync::Arc::clone(&worker);
     let workspace = Workspace::sample_with_worker(&folder.path.join("data"), 11, engine)
         .expect("shared desktop and bridge startup opens the embedded orders sample");

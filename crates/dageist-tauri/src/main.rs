@@ -125,8 +125,10 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // The shell serves even when the engine's first Welcome fails. The supervisor
+    // verifies that Welcome before it lets any engine operation reach the child.
     let executable = launch.executable.clone();
-    let worker = match startup::start_worker(launch) {
+    let worker = match startup::supervise_worker(launch) {
         Ok(worker) => worker,
         Err(error) => {
             eprintln!(

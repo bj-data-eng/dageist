@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use dageist_engine_client::{EngineClient, WorkerFailure, WorkerLaunch, WorkerReadiness};
+use dageist_engine_client::{EngineClient, WorkerLaunch};
 use dageist_engine_contract::wire::Capability;
 use dageist_engine_contract::{EngineError, RequestContext, time_zone_policy};
 
@@ -121,39 +121,27 @@ fn measure_worker(host: &Path) -> Option<PathBuf> {
     )))
 }
 
-pub(crate) fn start_worker(launch: WorkerLaunch) -> Result<Arc<EngineClient>, EngineError> {
-    let client = EngineClient::new(launch)?;
-    require_host_capabilities(&client.readiness(&startup_context())?)?;
-    Ok(Arc::new(client))
+pub(crate) fn supervise_worker(launch: WorkerLaunch) -> Result<Arc<EngineClient>, EngineError> {
+    EngineClient::with_required_capabilities(
+        launch,
+        &[
+            Capability::Questions,
+            Capability::Frames,
+            Capability::Tables,
+            Capability::Documents,
+        ],
+    )
+    .map(Arc::new)
 }
 
 fn startup_context() -> RequestContext {
     RequestContext::new(Some(Instant::now() + Duration::from_secs(5)))
 }
 
-fn require_host_capabilities(ready: &WorkerReadiness) -> Result<(), EngineError> {
-    for (capability, missing) in [
-        (Capability::Questions, WorkerFailure::QuestionsUnavailable),
-        (Capability::Frames, WorkerFailure::FramesUnavailable),
-        (Capability::Tables, WorkerFailure::TablesUnavailable),
-        (Capability::Documents, WorkerFailure::DocumentsUnavailable),
-    ] {
-        if !ready.welcome.capabilities.contains(&capability) {
-            return Err(WorkerFailure::Correlated {
-                epoch: ready.epoch,
-                request: None,
-                cause: Arc::new(missing),
-            }
-            .into());
-        }
-    }
-    Ok(())
-}
-
 pub(crate) fn retry_engine_view(worker: &EngineClient) -> Result<(), ErrorView> {
     worker
         .retry(&startup_context())
-        .and_then(|ready| require_host_capabilities(&ready))
+        .map(drop)
         .map_err(|error| ErrorView::from(error).with_context("retrying the engine"))
 }
 
