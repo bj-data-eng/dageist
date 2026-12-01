@@ -66,6 +66,56 @@ fn selected(
     )
 }
 
+fn ordered_grouping(source: &DataFrame) -> Fixture {
+    let sum = doc::column_then("m", vec![doc::call("Expr.sum", json!({}))]);
+    let aggregate = doc::call(
+        "LazyGroupBy.agg",
+        json!({ "named_aggs": doc::named(vec![("total", sum)]) }),
+    );
+    Fixture {
+        id: "ordered-group-sum",
+        case: Case::of_grouping(
+            json!({
+                "by": doc::many(vec![doc::column("k")]),
+                "maintain_order": doc::flag(true),
+            }),
+            vec![aggregate],
+            source.clone(),
+            Connections::new(),
+        )
+        .expect("the ordered group fixture is a complete document"),
+        calls: [
+            "LazyFrame.group_by",
+            "LazyGroupBy.agg",
+            "polars.col",
+            "Expr.sum",
+        ]
+        .into_iter()
+        .collect(),
+        refused_on_rows: false,
+    }
+}
+
+fn complete_condition(source: &DataFrame) -> Fixture {
+    let branch = doc::chain(
+        doc::call(
+            "polars.when",
+            json!({ "predicates": doc::many(vec![doc::column("f")]) }),
+        ),
+        vec![
+            doc::call("When.then", json!({ "statement": doc::column("n") })),
+            doc::call("Then.otherwise", json!({ "statement": doc::column("m") })),
+        ],
+    );
+    make_fixture(
+        source,
+        "LazyFrame.select",
+        "condition-with-default",
+        json!({ "exprs": doc::many(vec![branch]) }),
+        ["polars.when", "When.then", "Then.otherwise", "polars.col"],
+    )
+}
+
 pub(super) fn positives(source: &DataFrame) -> Vec<Fixture> {
     use dageist_catalog::Applies;
 
@@ -125,6 +175,7 @@ pub(super) fn positives(source: &DataFrame) -> Vec<Fixture> {
             ["polars.lit"],
         ));
     }
+    cases.extend([ordered_grouping(source), complete_condition(source)]);
     cases
 }
 
@@ -149,31 +200,51 @@ pub(super) fn awaiting(entry: &Entry) -> Option<&'static str> {
         return Some(reason);
     }
 
-    match entry.kind() {
-        EntryKind::Grouping | EntryKind::GroupedStep | EntryKind::GroupedEnd => {
-            Some("add a complete grouped chain with deterministic key and row order")
+    let chosen_limit = match entry.id().as_str() {
+        "LazyGroupBy.having" => {
+            "the grouped sample checks ordered aggregation; add a predicate that removes one group"
         }
-        EntryKind::Condition | EntryKind::ConditionStep | EntryKind::ConditionEnd => {
-            Some("add a complete conditional expression with both branch values represented")
+        "LazyGroupBy.all" => {
+            "the grouped sample returns scalars; add typed list rows for an all-values group"
         }
-        EntryKind::Expression
-            if !entry.accepts().is_empty()
-                && entry.accepts().iter().all(|dtype| {
-                    matches!(
-                        dtype,
-                        Dtypes::Temporal
-                            | Dtypes::Date
-                            | Dtypes::Datetime
-                            | Dtypes::Time
-                            | Dtypes::Duration
-                            | Dtypes::List
-                            | Dtypes::Array
-                            | Dtypes::Struct
-                    )
-                }) =>
-        {
-            Some("extend the typed transfer for a supported receiver before adding this method")
+        "LazyGroupBy.len" | "LazyGroupBy.n_unique" => {
+            "the grouped sample returns Int64 sums; add UInt32 result coverage on unequal groups"
         }
-        _ => None,
-    }
+        _ => match entry.kind() {
+            EntryKind::Grouping | EntryKind::GroupedStep | EntryKind::GroupedEnd => {
+                "the sample uses ordered groups with a summed expression; add this call on unequal groups and check member order"
+            }
+            EntryKind::Condition | EntryKind::ConditionStep | EntryKind::ConditionEnd => {
+                "the sample uses one condition with a default branch; add a chained condition that reaches each branch"
+            }
+            EntryKind::Expression
+                if !entry.accepts().is_empty()
+                    && entry.accepts().iter().all(|dtype| {
+                        matches!(
+                            dtype,
+                            Dtypes::Temporal
+                                | Dtypes::Date
+                                | Dtypes::Datetime
+                                | Dtypes::Time
+                                | Dtypes::Duration
+                                | Dtypes::List
+                                | Dtypes::Array
+                                | Dtypes::Struct
+                        )
+                    }) =>
+            {
+                "extend the typed transfer for a supported receiver before adding this method"
+            }
+            EntryKind::Expression => {
+                "the scalar sample selects arithmetic, comparison, null, Boolean and string methods; add this method on a matching nullable receiver"
+            }
+            EntryKind::Frame => {
+                "the frame sample selects projection, filtering and ordered subsets; add this operation on a small table with explicit row identity"
+            }
+            EntryKind::Function => {
+                "the expression-start sample uses column and literal starts; add a direct call with typed arguments and bounded rows"
+            }
+        },
+    };
+    Some(chosen_limit)
 }

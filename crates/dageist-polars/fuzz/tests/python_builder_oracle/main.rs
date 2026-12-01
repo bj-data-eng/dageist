@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 dageist_polars::declare_polars_allocator!();
 
 mod cases;
+mod corpus;
 
 const LIMIT: usize = 64 * 1024;
 const MAX_ROWS: usize = 4;
@@ -305,47 +306,62 @@ fn generated_documents_agree_with_released_python() {
     let source = World::get().of(cases::EXTRA_COLUMNS);
     let mut fixtures = make_fixtures(&source);
     fixtures.extend(cases::positives(&source));
+    fixtures.push(corpus::category(&source));
     let cases: Vec<_> = fixtures
         .iter()
         .map(|fixture| {
             let text = dageist_text::write(&fixture.case.document)
                 .expect("the bounded fixture can be written as Python text");
-            json!({ "id": fixture.id, "document": text })
+            let input = &fixture.case.working;
+            json!({
+                "id": fixture.id,
+                "document": text,
+                "source": { "schema": fields(input.schema().as_ref()), "rows": rows(input) },
+            })
         })
         .collect();
     let result = python(
         interpreter,
         &json!({
             "release": release,
-            "source": { "schema": fields(source.schema().as_ref()), "rows": rows(&source) },
             "cases": cases,
         }),
     );
     assert_eq!(result.len(), fixtures.len());
     let mut checked: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let mut differed: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let mut disagreements = Vec::new();
     for (fixture, answer) in fixtures.iter().zip(result) {
         assert_eq!(answer["id"], fixture.id);
-        assert_eq!(answer["calls"], json!(fixture.calls));
         let observed = native(fixture);
-        assert_eq!(
-            comparable(&observed),
-            comparable(&answer["result"]),
-            "{}: Rust {observed:?}; Python {:?}",
-            fixture.id,
-            answer["result"]
-        );
-        if fixture.refused_on_rows {
-            assert_eq!(observed["kind"], "refused", "{observed:?}");
-            assert_eq!(observed["phase"], "rows", "{observed:?}");
+        let kind_matches = if fixture.refused_on_rows {
+            observed["kind"] == "refused" && observed["phase"] == "rows"
         } else {
-            assert_eq!(observed["kind"], "rows", "{observed:?}");
-            assert!(!observed["rows"].as_array().unwrap().is_empty());
+            observed["kind"] == "rows"
+                && observed["rows"]
+                    .as_array()
+                    .is_some_and(|rows| !rows.is_empty())
+        };
+        if answer["calls"] != json!(fixture.calls)
+            || comparable(&observed) != comparable(&answer["result"])
+            || !kind_matches
+        {
+            disagreements.push(json!({
+                "case": fixture.id,
+                "expected_calls": fixture.calls,
+                "expected_observation": if fixture.refused_on_rows { "rows refusal" } else { "nonempty rows" },
+                "rust": observed,
+                "python": answer,
+            }));
+            for &id in &fixture.calls {
+                differed.entry(id).or_default().push(fixture.id);
+            }
+        } else if !fixture.refused_on_rows {
             for &id in &fixture.calls {
                 checked.entry(id).or_default().push(fixture.id);
             }
         }
     }
-    assert_eq!(checked.len(), 29);
     let catalogue: BTreeSet<_> = entries().iter().map(|entry| entry.id().as_str()).collect();
     assert_eq!(catalogue.len(), entries().len());
     assert!(checked.keys().all(|id| catalogue.contains(id)));
@@ -355,10 +371,26 @@ fn generated_documents_agree_with_released_python() {
             let id = entry.id().as_str();
             match checked.get(id) {
                 Some(cases) => json!({ "entry": id, "status": "checked", "cases": cases }),
-                None => json!({ "entry": id, "status": "uncovered", "reason": reason(entry) }),
+                None => match differed.get(id) {
+                    Some(cases) => json!({
+                        "entry": id,
+                        "status": "uncovered",
+                        "reason": "the selected cases disagree with released Python",
+                        "cases": cases,
+                    }),
+                    None => json!({ "entry": id, "status": "uncovered", "reason": reason(entry) }),
+                },
             }
         })
         .collect();
     assert_eq!(census.len(), entries().len());
     println!("{}", serde_json::to_string_pretty(&census).unwrap());
+    if !disagreements.is_empty() {
+        eprintln!(
+            "Builder oracle discrepancies:\n{}",
+            serde_json::to_string_pretty(&disagreements).unwrap()
+        );
+        panic!("{} builder oracle cases disagree", disagreements.len());
+    }
+    assert_eq!(checked.len(), 35);
 }

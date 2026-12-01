@@ -22,19 +22,27 @@ DTYPES = {
 CALLS = {
     ("polars", "col"): ("polars.col", "expression"),
     ("polars", "lit"): ("polars.lit", "expression"),
+    ("polars", "when"): ("polars.when", "when"),
+    ("when", "then"): ("When.then", "then"),
+    ("then", "otherwise"): ("Then.otherwise", "expression"),
+    ("frame", "group_by"): ("LazyFrame.group_by", "grouped"),
+    ("grouped", "agg"): ("LazyGroupBy.agg", "frame"),
     **{("frame", name): ("LazyFrame." + name, "frame") for name in (
         "drop_nulls", "filter", "head", "reverse", "select", "slice", "tail",
     )},
     **{("expression", name): ("Expr." + name, "expression") for name in (
         "add", "cast", "eq", "eq_missing", "first", "is_not_null", "is_null",
-        "last", "max", "min", "mul", "neg", "not_", "shift", "sqrt", "sub", "xor",
+        "last", "max", "min", "mul", "neg", "not_", "shift", "sqrt", "sub", "sum", "xor",
     )},
     **{("string expression", name): ("Expr.str." + name, "expression") for name in (
         "ends_with", "starts_with", "to_uppercase",
     )},
 }
 ATTRIBUTES = {name for _, name in CALLS} | set(DTYPES) | {"str"}
-KEYWORDS = {"dtype", "length", "n", "offset", "other", "predicates", "prefix", "strict", "suffix"}
+KEYWORDS = {
+    "dtype", "length", "maintain_order", "n", "offset", "other", "predicates",
+    "prefix", "strict", "suffix", "total",
+}
 NODES = (
     ast.Expression,
     ast.Call,
@@ -194,8 +202,9 @@ def main():
     cases = batch["cases"]
     if not 0 < len(cases) <= MAX_CASES or len({case["id"] for case in cases}) != len(cases):
         raise ValueError("invalid fixture case identities or count")
-    source = load_source(batch["source"])
-    result = json.dumps([query(source, case) for case in cases], ensure_ascii=True).encode()
+    result = json.dumps(
+        [query(load_source(case["source"]), case) for case in cases], ensure_ascii=True,
+    ).encode()
     if len(result) > LIMIT:
         raise ValueError("result payload exceeds the trusted batch limit")
     sys.stdout.buffer.write(result)
