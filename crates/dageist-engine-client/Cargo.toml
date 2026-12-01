@@ -13,9 +13,12 @@ tokio = { version = "=1.54.1", default-features = false, features = ["io-util", 
 [dev-dependencies]
 dageist-fuzz = { path = "../dageist-fuzz", features = ["property"] }
 
-[[test]]
-name = "controlled_worker"
-harness = false
+# The controlled worker the transport tests start as their child process. It answers from the
+# fixtures in `tests/support`; it is not a Polars worker.
+[[bin]]
+name = "dageist-engine-client-controlled-worker"
+path = "tests/fixtures/controlled_worker.rs"
+test = false
 
 [lints]
 workspace = true

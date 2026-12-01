@@ -1050,8 +1050,13 @@ fixed-seed campaign with its controlled worker:
 
 ```sh
 pisct run --timeout-seconds 600 -- cargo test --offline --locked \
-  -p dageist-engine-client --test controlled_worker -- --generated-protocol
+  -p dageist-engine-client --test controlled_worker -- protocol_fuzz::
 ```
+
+The same target holds every other transport test of the client as an ordinary
+test, listed with `-- --list` and run alone by its name. The two tests that wait
+a minute for a worker to close on idle are ignored; run them with
+`-- --ignored`.
 
 ### Run Quick Grids Through The Worker
 
