@@ -762,6 +762,32 @@ mod tests {
     }
 
     #[test]
+    fn reopening_a_lease_set_at_the_same_epoch_disarms_the_old_handles() {
+        let leases = Arc::new(FrameLeases::new());
+        leases.publish(FIRST);
+        let old = mint(&leases, FIRST, &mut 0, 1);
+
+        leases.retire(FIRST);
+        leases.publish(FIRST);
+        let fresh = mint(&leases, FIRST, &mut 0, 1);
+        let aliased_old = leases.wire_handle(&old);
+        let live = leases.wire_handle(&fresh);
+        drop(old);
+        let releases = leases.take_releases(FIRST);
+
+        // Neither result retains a token beyond this lifetime. Disarm the test
+        // set before dropping fresh even when the old implementation aliased it.
+        leases.retire(FIRST);
+        drop(fresh);
+        assert!(matches!(aliased_old, Err(QueryError::Engine(_))));
+        assert_eq!(live.unwrap(), handle(FIRST, 1, HandleKind::Frame));
+        assert!(
+            releases.is_empty(),
+            "the old token cannot release the fresh one"
+        );
+    }
+
+    #[test]
     fn retirement_disarms_old_queued_and_live_frames() {
         let leases = Arc::new(FrameLeases::new());
         leases.publish(FIRST);
