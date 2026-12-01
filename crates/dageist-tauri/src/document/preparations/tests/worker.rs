@@ -232,3 +232,51 @@ fn reopening_the_workspace_retires_a_waiting_reader_and_discards_the_old_collect
     run_replacement(&fixture, &worker, replacement);
     workspace.close().expect("the reopened workspace closes");
 }
+
+#[test]
+fn a_failed_save_leaves_the_live_document_unchanged() {
+    let fixture = Fixture::with_workspace(|session, source| {
+        let kept = dageist::workspace::Workspace::create(
+            &source.with_file_name("workspace"),
+            &session.saved(),
+            dageist::unsigned_author(),
+            dageist::workspace::Options::default(),
+        )
+        .expect("the kept workspace");
+        crate::graph::Workspace::kept(session, kept, crate::test_support::fixture_engine().clone())
+    });
+    let workspace = &fixture.workspace;
+    let store = fixture.source.with_file_name("workspace");
+    let git = crate::graph::tests::git;
+    let head = git(&store, &["rev-parse", "HEAD"]);
+    let branch = git(&store, &["symbolic-ref", "HEAD"]);
+    let lock = store.join(".git").join(format!("{}.lock", branch.trim()));
+    std::fs::write(&lock, "").expect("hold the exact ref lock before committing");
+
+    let (snapshot, generation) = workspace.preparation_snapshot();
+    let (before, revision) = snapshot.document(&fixture.ancestor).unwrap();
+    let mut candidate = snapshot.clone();
+    set_steps(&mut candidate, &fixture.ancestor, "LazyFrame.head");
+    let edited = candidate.document(&fixture.ancestor).unwrap().0.clone();
+    let error = crate::document::commit_edit(
+        workspace,
+        &fixture.ancestor,
+        revision,
+        generation,
+        edited,
+        None,
+    )
+    .expect_err("the held ref lock prevents the document save");
+    assert!(
+        serde_json::to_string(&error)
+            .unwrap()
+            .contains("committing")
+    );
+    std::fs::remove_file(lock).expect("release our ref lock");
+    assert_eq!(git(&store, &["rev-parse", "HEAD"]), head);
+    assert_eq!(
+        workspace.lock().document(&fixture.ancestor),
+        Some((before, revision))
+    );
+    workspace.close().expect("the original workspace closes");
+}
