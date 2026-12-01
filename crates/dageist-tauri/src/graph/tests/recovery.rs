@@ -2,7 +2,10 @@ use std::error::Error;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerFailure, WorkerLaunch};
@@ -41,6 +44,7 @@ struct WalkState {
     interruption: Option<EngineError>,
     retired_rows: Option<Arc<WorkerFailure>>,
     before_stale_rows: Option<Box<dyn FnOnce() + Send>>,
+    before_scan: Option<Box<dyn FnOnce() + Send>>,
     operations: Vec<Operation>,
     scans: Vec<(u64, Option<Instant>)>,
 }
@@ -63,6 +67,7 @@ impl RecoveringEngine {
                 interruption,
                 retired_rows: None,
                 before_stale_rows: None,
+                before_scan: None,
                 operations: Vec::new(),
                 scans: Vec::new(),
             }),
@@ -175,6 +180,10 @@ impl Engine for RecoveringEngine {
         path: &Path,
         format: FileFormat,
     ) -> OperationResult<Frame> {
+        let before_scan = self.state.lock().unwrap().before_scan.take();
+        if let Some(before_scan) = before_scan {
+            before_scan();
+        }
         let generation = self.generation();
         let frame = self.native[generation].scan(request, path, format)?;
         let mut state = self.state.lock().unwrap();
@@ -558,4 +567,96 @@ fn an_interrupted_graph_walk_retries_from_its_saved_source() {
     );
     drop(state);
     workspace.close().expect("the recovered workspace closes");
+}
+
+const SINGLE_EXECUTOR_PEER: &str = "DAGEIST_TEST_NATIVE_SINGLE_EXECUTOR";
+const NATIVE_SCHEDULING_TEST: &str =
+    "graph::tests::recovery::a_native_engine_command_leaves_a_single_executor_worker_available";
+
+#[test]
+fn a_native_engine_command_leaves_a_single_executor_worker_available() {
+    if std::env::var_os(SINGLE_EXECUTOR_PEER).is_some() {
+        assert_single_executor_progress();
+        return;
+    }
+
+    // Isolate Tauri's process-global runtime so other tests cannot initialize it first.
+    let mut child = Command::new(std::env::current_exe().expect("the host test executable"))
+        .args(["--exact", NATIVE_SCHEDULING_TEST, "--nocapture"])
+        .env(SINGLE_EXECUTOR_PEER, "1")
+        .env("TOKIO_WORKER_THREADS", "1")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("start the isolated Tauri test");
+    let limit = Instant::now() + Duration::from_secs(25);
+    loop {
+        if child
+            .try_wait()
+            .expect("check the isolated Tauri test")
+            .is_some()
+        {
+            break;
+        }
+        if Instant::now() >= limit {
+            child.kill().expect("terminate the timed-out Tauri test");
+            child.wait().expect("reap the timed-out Tauri test");
+            panic!("the isolated Tauri test did not finish");
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    let reply = child
+        .wait_with_output()
+        .expect("the isolated Tauri test output");
+    assert!(
+        reply.status.success(),
+        "the single-worker Tauri control failed:\n{}\n{}",
+        String::from_utf8_lossy(&reply.stdout),
+        String::from_utf8_lossy(&reply.stderr),
+    );
+    assert!(String::from_utf8_lossy(&reply.stdout).contains("1 passed; 0 failed"));
+}
+
+fn assert_single_executor_progress() {
+    let scratch = Scratch::new();
+    let (session, nodes) = fixture_graph(&scratch.0);
+    let (started, engine_entered) = mpsc::sync_channel(1);
+    let (release, engine_release) = mpsc::channel();
+    let engine = Arc::new(RecoveringEngine::preparing_rows());
+    engine.state.lock().unwrap().before_scan = Some(Box::new(move || {
+        started
+            .send(())
+            .expect("report that the actual scan has entered");
+        engine_release
+            .recv_timeout(Duration::from_secs(10))
+            .expect("release the held scan");
+    }));
+    let command =
+        thread::spawn(move || super::invoke(Workspace::of(session, engine), "graph", json!({})));
+    engine_entered
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the native graph command reached its engine");
+
+    let (report_progress, progress) = mpsc::sync_channel(1);
+    let probe = tauri::async_runtime::spawn(async move {
+        report_progress
+            .send(())
+            .expect("the executor progress witness");
+    });
+    let before_release = progress.recv_timeout(Duration::from_secs(2));
+    release.send(()).expect("release the graph scan");
+    let graph = command
+        .join()
+        .expect("join the actual graph command")
+        .expect("the native IPC graph reply");
+    tauri::async_runtime::block_on(probe).expect("the unrelated async task finished");
+    assert_eq!(
+        graph["nodes"].as_array().expect("the graph nodes").len(),
+        nodes.len()
+    );
+    assert_eq!(graph["nodes"][0]["id"], nodes[0].as_str());
+    assert!(
+        before_release.is_ok(),
+        "an unrelated Tauri executor task could not progress while the engine call was held"
+    );
 }
