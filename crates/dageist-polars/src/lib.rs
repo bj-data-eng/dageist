@@ -4,6 +4,8 @@ mod allocator;
 mod block;
 pub mod catalog;
 mod engine;
+#[deny(clippy::dbg_macro, clippy::print_stderr, clippy::print_stdout)]
+mod engine_worker;
 mod execution;
 mod frame;
 mod inputs;
@@ -27,6 +29,15 @@ pub use sample::generate_documents;
 pub use startup::PolarsSession;
 pub use stored::ParquetTable;
 pub use table::Table;
+
+/// Runs the native engine worker as a process entry point.
+///
+/// Call this from the executable's worker mode after selecting the Polars
+/// allocator. The worker owns standard input and output, installs a
+/// process-wide panic hook, and may exit the process directly.
+pub fn run_engine_worker() -> std::process::ExitCode {
+    engine_worker::main()
+}
 
 /// Selects the Polars tracking allocator in an executable that runs the adapter.
 #[macro_export]

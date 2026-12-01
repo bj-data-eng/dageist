@@ -6,7 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-#[path = "src/bin/engine_worker/build_fingerprint.rs"]
+#[path = "src/engine_worker/build_fingerprint.rs"]
 mod build_fingerprint;
 
 use build_fingerprint::Fingerprint;

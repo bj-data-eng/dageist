@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
 use std::time::Instant;
 
+use crate::InProcessEngine;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{
     ControlBody, Epoch, ModelError, RequestId, StreamId, WireContinuation, WireControl,
@@ -14,7 +15,6 @@ use dageist_engine_contract::{
     InputBinding, Inputs, OperationResult, RequestContext, StepDecision, StepId, TimeZonePolicy,
     WalkTurn, WorkingRows,
 };
-use dageist_polars::InProcessEngine;
 
 use super::operations::{PlanLookup, StopSignal};
 use super::resources::Resources;
