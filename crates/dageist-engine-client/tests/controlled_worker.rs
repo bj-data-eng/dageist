@@ -53,6 +53,8 @@ use dageist_engine_contract::DocumentDtype;
 
 #[path = "controlled_worker/protocol_fuzz.rs"]
 mod protocol_fuzz;
+#[path = "controlled_worker/pure_cache.rs"]
+mod pure_cache;
 
 const CHILD: &str = "--dageist-controlled-child";
 const ENV_TEST: &str = "--dageist-controlled-env-test";
@@ -167,6 +169,15 @@ fn main() {
             mixed_arrow_waits_for_a_later_public_frame_grant()
         }
         Some(flag) if flag == "--reply-correlation" => corrupt_output_retires_generation(),
+        Some(flag) if flag == "--pure-cache-repeat" => {
+            pure_cache::repeated_answers_do_not_cross_the_wire()
+        }
+        Some(flag) if flag == "--pure-cache-rebuilt" => {
+            pure_cache::rebuilt_worker_asks_the_same_question_again()
+        }
+        Some(flag) if flag == "--pure-cache-parent-turn" => {
+            pure_cache::nested_hit_still_requires_the_active_parent_turn()
+        }
         Some(flag) if flag == "--healthy-eof" => healthy_requests(),
         Some(flag) if flag == "--healthy-idle" => healthy_idle_reaps_and_reopens(),
         Some(flag) if flag == "--retired-epoch" => retired_epoch_preserves_the_truncated_reply(),
@@ -207,6 +218,9 @@ fn main() {
             a_live_document_borrows_one_child_credit_for_editor_questions();
             portable_plan_checks_terminal_authority();
             healthy_requests();
+            pure_cache::repeated_answers_do_not_cross_the_wire();
+            pure_cache::rebuilt_worker_asks_the_same_question_again();
+            pure_cache::nested_hit_still_requires_the_active_parent_turn();
             inherited_environment_controls();
             terminal_incompatibilities();
             transient_bad_welcome();
@@ -3945,6 +3959,10 @@ fn worker(scenario: &str, root: &Path) {
         capabilities: vec![Capability::Questions],
         build: BUILD,
     };
+    let cache = pure_cache::Case::from_scenario(scenario);
+    if cache == Some(pure_cache::Case::Rebuilt) && !first {
+        welcome.build = pure_cache::REPLACEMENT_BUILD;
+    }
     let frame_fixture = scenario.starts_with("frame-");
     if frame_fixture {
         welcome.capabilities.push(Capability::Frames);
@@ -3974,6 +3992,10 @@ fn worker(scenario: &str, root: &Path) {
         ControlBody::Welcome(welcome),
     );
 
+    if let Some(cache) = cache {
+        pure_cache::serve(&mut input, &mut output, root, epoch, cache, first);
+        return;
+    }
     if scenario == "frame-document-held-cancellation" {
         serve_held_document_cancellation(&mut input, &mut output, root, epoch, first);
         return;
