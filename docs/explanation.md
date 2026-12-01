@@ -3871,45 +3871,48 @@ turns, and time per edit to test the separate performance budget.
 
 ### Development and release builds
 
-In development build the thin worker binary from the `dageist-polars` package
-using the existing `measure` profile. It has release assertion and overflow
-behavior and builds incrementally with line tables. The debug app and bridge
-launch that executable from the configured build output or an explicit path.
-The app checks Hello and reports the expected path when the worker is missing.
-Running the app does not build the worker or search PATH. Tests use a known
-executable built by their test driver. To diagnose a panic, build the worker
-in the ordinary debug profile. In-process checks use debug for the checked
-pass and `measure` for the release-like sweep. [Existing profiles](#how-dageist-is-built)
+The feature-off application starts a separate `dageist-polars-engine` from the
+`dageist-polars` package. The GUI and bridge share discovery. Both use an
+absolute `DAGEIST_POLARS_ENGINE` path when supplied, then look in the `measure`
+directory beside the Cargo profile directory containing the host executable
+when the setting is absent. The lookup uses the platform executable suffix.
+A missing or incompatible worker returns a typed startup failure. Tests can
+pass their chosen executable directly to the client.
+[Worker selection](../crates/dageist-tauri/src/startup.rs)
 
-The host's default-off `embedded-polars` feature links the adapter for release.
-The release client starts `current_exe()` as `dageist engine polars`. Early
-dispatch enters the same worker entry point before ordinary CLI, Tauri, window
-or workspace initialization. Windows keeps the console subsystem for pipes and
-the client launches the child with no window. The release uses the stripped,
-fat-LTO profile. The release check and API generator resolve the feature-on
-graph and audit the adapter's Polars build. The feature-off host audit checks
-that its normal dependencies contain no Polars. A deliberately feature-off
-release check must fail.
+The release build enables the default-off `embedded-polars` feature and
+distributes one `dageist` executable built with stripped symbols and fat LTO.
+Its client launches `current_exe()` with the arguments `engine polars`. The host
+dispatches that mode before the ordinary
+CLI, Tauri or workspace initialization. The standalone binary and the release
+host both call `dageist_polars::run_engine_worker` and use the same worker
+implementation. Worker stdout carries engine frames. The client captures
+stderr. The Windows executable keeps the console subsystem for worker pipes and
+the client launches the child with no window.
+[Host entry](../crates/dageist-tauri/src/main.rs),
+[standalone entry](../crates/dageist-polars/src/bin/dageist-polars-engine.rs),
+[shared worker](../crates/dageist-polars/src/engine_worker/mod.rs)
 
-Every executable that runs Polars declares the adapter-supplied
-`polars_ooc::Allocator` exactly once. This includes both worker builds, the
-in-process harness, and each host or core test binary that uses Polars. A
-process-only target keeps its ordinary allocator. Audit resolved binary, test
-and example targets under their actual features. Verify allocation accounting
-and forced spilling in representative binaries. The release gate exercises
-same-executable process parity. The development build check confirms that
-editor-only changes rebuild and relink neither the separate worker nor Polars.
-[Current allocator](../crates/dageist-polars/src/lib.rs)
+The adapter's build script generates the native build fingerprint as
+`OUT_DIR/polars-build-fingerprint`. The shared worker combines it with runtime
+settings and the engine compatibility digest to report its build identity in
+Welcome. In both launch modes the client validates the protocol frame version,
+the Welcome response, the compatibility digest and the timezone policy. It
+records the build identity supplied by the worker. The release check and API
+generator use the feature-on graph to audit the adapter's Polars build. The
+feature-off host audit checks its normal dependencies for the absence of Polars.
+A release check pointed at the feature-off graph fails.
+[Build script](../crates/dageist-polars/build.rs),
+[worker build identity](../crates/dageist-polars/src/engine_worker/build_identity.rs)
 
-The worker executable target is `dageist-polars-engine` in the
-`dageist-polars` package. A development GUI or bridge looks first at the
-absolute executable path supplied by `DAGEIST_POLARS_ENGINE`, then in the `measure` directory beside the Cargo profile directory
-containing the host executable. Resolve the worker name there with the
-platform executable suffix. Build the worker in the same Cargo target directory with the `measure`
-profile. Tests pass their chosen executable explicitly to the client
-constructor, ahead of either development lookup. A missing or
-incompatible worker returns a typed startup failure. Release launch
-selects the embedded worker and checks its build identity.
+Each executable that runs Polars declares the adapter-supplied
+`polars_ooc::Allocator` once. This includes the standalone worker, the host
+with `embedded-polars`, and native test and example targets. The default host
+keeps its ordinary allocator. The standalone worker and the embedded host have
+separate launch checks. The adapter library owns the shared worker's unit
+tests. The development build check confirms that editor-only changes leave the
+separate worker and Polars build artifacts untouched. [Allocator checks](how-to.md#check-native-allocator-selection),
+[build and worker checks](how-to.md#build-the-application-and-its-engine-worker)
 
 ### Where the tests run
 
@@ -4061,5 +4064,6 @@ Check both normal and development dependency edges. At #267,
 `cargo tree --offline --locked -e normal,dev` for each of the catalogue,
 contract, editor and text packages must exclude Polars. Repeat the same
 check for `dageist-engine-client` when it is created in #268. After #269,
-verify the host's release executable leaves Polars and its allocator in
-the worker and the host's browser bridge uses the same client as Tauri.
+verify the default host build leaves Polars and its allocator in the separate
+worker. The release host with `embedded-polars` links both and starts the
+worker in a child process. The browser bridge and Tauri use the same client.

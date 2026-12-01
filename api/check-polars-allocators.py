@@ -15,8 +15,13 @@ DECLARATION = "dageist_polars::declare_polars_allocator!();"
 HOST_GUARD = '#[cfg(any(test, feature = "embedded-polars"))]'
 CRATE_ATTRIBUTES = {
     "#![forbid(unsafe_code)]",
-    '#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]',
 }
+HOST_SUBSYSTEM = [
+    "#![cfg_attr(",
+    'all(not(debug_assertions), not(feature = "embedded-polars")),',
+    'windows_subsystem = "windows"',
+    ")]",
+]
 
 # Some application-side test targets still run the adapter through dev dependencies.
 SELECTED = {
@@ -98,6 +103,8 @@ def check_declarations(expected):
             and line.strip() not in CRATE_ATTRIBUTES
         ]
         host = (package, kind, name) == ("dageist-tauri", "bin", "dageist")
+        if host and items[:len(HOST_SUBSYSTEM)] == HOST_SUBSYSTEM:
+            items = items[len(HOST_SUBSYSTEM):]
         prefix = [HOST_GUARD, DECLARATION] if host else [DECLARATION]
         if items[:len(prefix)] != prefix or items.count(DECLARATION) != 1:
             label = f"{package} {kind} {name}"

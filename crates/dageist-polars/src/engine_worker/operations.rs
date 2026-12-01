@@ -7,6 +7,7 @@ use std::sync::{Arc, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use crate::{InProcessEngine, PolarsSession};
 use dageist_engine_contract::polars::QueryError;
 #[cfg(test)]
 use dageist_engine_contract::wire::RequestId;
@@ -20,7 +21,6 @@ use dageist_engine_contract::{
     OperationResult, ParquetTable, RequestContext, SampleSpec, Schema, Table, TimeZonePolicy,
     WorkingRows,
 };
-use dageist_polars::{InProcessEngine, PolarsSession};
 
 use super::{
     Event, WorkerError, input_bindings,

@@ -869,6 +869,7 @@ mod streams {
 
     #[test]
     fn native_plan_sends_the_ordered_large_schema_as_a_walk_packet() {
+        use crate::InProcessEngine;
         use dageist_engine_contract::wire::{
             TransferRole, WireCall, WireContinuation, WireDecision, WireDocumentExecution,
             WireDocumentMode, WireDocumentRequest, WireNativeOutcome, WireStepId, WireWalkTurn,
@@ -877,7 +878,6 @@ mod streams {
             Call, DocumentExecution, DocumentGate, DocumentMode, Engine, EngineError, FileFormat,
             Given, Inputs, RequestContext, Schema, StepDecision, StepId, Value, WalkTurn,
         };
-        use dageist_polars::InProcessEngine;
 
         const TEST: &str = "engine_worker::tests::streams::native_plan_sends_the_ordered_large_schema_as_a_walk_packet";
         let live = epoch(60);
@@ -1187,6 +1187,7 @@ mod streams {
 
     #[test]
     fn native_plan_consumes_the_large_utf8_decision_before_planning_it() {
+        use crate::InProcessEngine;
         use dageist_engine_contract::wire::{
             TransferRole, WireCall, WireContinuation, WireDecision, WireDocumentExecution,
             WireDocumentMode, WireDocumentRequest, WireNativeOutcome, WireStepId,
@@ -1196,7 +1197,6 @@ mod streams {
             Expression, Field, FileFormat, Given, Inputs, RequestContext, Schema, Start,
             StepDecision, StepId, Value, WalkTurn,
         };
-        use dageist_polars::InProcessEngine;
 
         const TEST: &str = "engine_worker::tests::streams::native_plan_consumes_the_large_utf8_decision_before_planning_it";
         let live = epoch(62);
@@ -2100,6 +2100,7 @@ mod streams {
 
     #[test]
     fn native_plan_streams_the_complete_admitted_named_schema() {
+        use crate::{InProcessEngine, PolarsSession};
         use dageist_engine_contract::wire::{
             TransferRole, WireCall, WireContinuation, WireDecision, WireDocumentExecution,
             WireDocumentMode, WireDocumentRequest, WireDocumentTurn, WireNativeOutcome, WireStepId,
@@ -2109,7 +2110,6 @@ mod streams {
             Field, FileFormat, Given, Inputs, RequestContext, Schema, StepDecision, StepId, Value,
             WalkTurn,
         };
-        use dageist_polars::{InProcessEngine, PolarsSession};
 
         const TEST: &str =
             "engine_worker::tests::streams::native_plan_streams_the_complete_admitted_named_schema";
@@ -2382,6 +2382,7 @@ mod streams {
 
     #[test]
     fn native_plan_streams_a_large_typed_literal_lookup_in_both_directions() {
+        use crate::{InProcessEngine, PolarsSession};
         use dageist_engine_contract::wire::{
             TransferRole, WireCall, WireContinuation, WireDecision, WireDocumentDtype,
             WireDocumentExecution, WireDocumentMode, WireDocumentRequest, WireDocumentTurn,
@@ -2392,7 +2393,6 @@ mod streams {
             Engine, EngineError, Field, FileFormat, Given, Inputs, RequestContext, Schema,
             StepDecision, StepId, Value, WalkTurn,
         };
-        use dageist_polars::{InProcessEngine, PolarsSession};
 
         const TEST: &str = "engine_worker::tests::streams::native_plan_streams_a_large_typed_literal_lookup_in_both_directions";
         const PLAN: u64 = 2;
@@ -3270,9 +3270,9 @@ mod streams {
 
     #[test]
     fn block_pins_the_table_and_scopes_the_arrow_to_its_reply() {
+        use crate::{InProcessEngine, PolarsSession};
         use dageist_engine_contract::polars::QueryError;
         use dageist_engine_contract::{Engine, RequestContext, TableRef};
-        use dageist_polars::{InProcessEngine, PolarsSession};
 
         const TEST: &str =
             "engine_worker::tests::streams::block_pins_the_table_and_scopes_the_arrow_to_its_reply";
