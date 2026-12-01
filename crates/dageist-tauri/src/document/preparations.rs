@@ -45,6 +45,13 @@ impl Entry {
     }
 }
 
+struct Batch {
+    session: Session,
+    generation: u64,
+    jobs: Vec<Preparation<NodeId>>,
+    worked: Arc<WorkedCache>,
+}
+
 struct State {
     enabled: bool,
     generation: u64,
@@ -331,18 +338,19 @@ impl Preparations {
         }
     }
 
-    fn next_batch(
-        &self,
-        session: &SessionLock,
-        token: &WorkerToken,
-    ) -> Option<(Session, u64, Vec<Preparation<NodeId>>)> {
+    fn next_batch(&self, session: &SessionLock, token: &WorkerToken) -> Option<Batch> {
         loop {
             // Match the lock order used by accepted saves and workspace replacement.
             let session = session.lock().unwrap_or_else(PoisonError::into_inner);
             let mut state = self.lock();
             match state.queue.poll(token, self.now()) {
                 WorkerAction::Prepare(batch) => {
-                    return Some((session.clone(), state.generation, batch));
+                    return Some(Batch {
+                        session: session.clone(),
+                        generation: state.generation,
+                        jobs: batch,
+                        worked: Arc::clone(&state.worked),
+                    });
                 }
                 WorkerAction::WaitUntil(ready) => {
                     drop(session);
@@ -363,7 +371,13 @@ impl Preparations {
     }
 
     fn drain(&self, session: &SessionLock, worker: &WorkerToken) {
-        while let Some((snapshot, generation, batch)) = self.next_batch(session, worker) {
+        while let Some(Batch {
+            session: snapshot,
+            generation,
+            jobs: batch,
+            worked,
+        }) = self.next_batch(session, worker)
+        {
             let mut active = Vec::new();
             for job in batch {
                 let key = Key::read(&snapshot, &job.target);
@@ -390,24 +404,43 @@ impl Preparations {
             self.observe(TestPhase::WalkStarted, None);
             // An interrupted or failed graph attempt leaves these jobs with no rows to publish.
             // They still finish normally so newer queued work can run.
-            let mut workings = snapshot
-                .work_out_targets_until(self.engine.as_ref(), &targets, &|| {
-                    active.iter().all(|(job, _, _)| job.token.is_cancelled())
-                })
+            let worked_out = snapshot
+                .work_out_targets_cached_until(
+                    self.engine.as_ref(),
+                    &targets,
+                    &|| active.iter().all(|(job, _, _)| job.token.is_cancelled()),
+                    &worked,
+                )
                 .ok()
                 .flatten();
+            let (mut workings, mut stage) = match worked_out {
+                Some((workings, stage)) => (Some(workings), Some(stage)),
+                None => (None, None),
+            };
+            let mut completed = Vec::with_capacity(active.len());
             for (job, key, attempt) in active {
                 let entry = workings
                     .as_mut()
-                    .and_then(|workings| {
-                        workings
-                            .take(&job.target)
-                            .and_then(|worked| worked.bindings)
-                    })
+                    .and_then(|workings| workings.take(&job.target))
+                    .and_then(|worked| worked.bindings)
                     .and_then(|bindings| self.collect(&job, key, attempt, &bindings));
                 #[cfg(test)]
                 self.observe(TestPhase::BeforePublish, Some(&job.target));
-                self.complete(session, generation, &job.token, entry);
+                let entry = entry.and_then(Entry::revalidate);
+                self.complete_checked(session, generation, &job.token, entry);
+                completed.push(job.token);
+            }
+            if let Some(stage) = stage.as_mut()
+                && stage.revalidate_files()
+            {
+                let live = session.lock().unwrap_or_else(PoisonError::into_inner);
+                let state = self.lock();
+                if state.accepts(generation)
+                    && completed.iter().all(|token| !token.is_cancelled())
+                    && crate::graph::same_work(&snapshot, &live)
+                {
+                    worked.publish(stage, self.engine.as_ref());
+                }
             }
         }
     }
@@ -451,6 +484,7 @@ impl Preparations {
         })
     }
 
+    #[cfg(test)]
     fn complete(
         &self,
         session: &SessionLock,

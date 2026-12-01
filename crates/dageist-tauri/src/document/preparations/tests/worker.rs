@@ -241,6 +241,60 @@ fn reopening_the_workspace_retires_a_waiting_reader_and_discards_the_old_collect
 }
 
 #[test]
+fn a_cancelled_preparation_cannot_retain_the_graph_it_finished() {
+    let engine = Arc::new(RecoveringEngine::caching_frames());
+    let fixture = Fixture::with_workspace(|session, _| Workspace::of(session, engine.clone()));
+    let workspace = &fixture.workspace;
+    let actor = workspace.preparations();
+    let worker = Worker::follow(actor);
+    graph_view(workspace).expect("the original graph is cached");
+    assert_eq!(
+        engine.take_operations(),
+        [Operation::Scan(0), Operation::Plan(0), Operation::Plan(0)],
+    );
+    assert!(fixture.request().ready(workspace, false).is_none());
+    save_upstream(&fixture, "LazyFrame.head");
+    let superseded = workspace.worked_snapshot();
+    worker.elapse_quiet_period(actor);
+
+    let target = &fixture.target;
+    drop(worker.at(TestPhase::WalkStarted, target));
+    drop(worker.at(TestPhase::BeforeCollect, target));
+    drop(worker.at(TestPhase::CollectEntered, target));
+    drop(worker.at(TestPhase::CollectReturned, target));
+    let publish = worker.at(TestPhase::BeforePublish, target);
+    assert_eq!(
+        engine.take_operations(),
+        [
+            Operation::Plan(0),
+            Operation::Plan(0),
+            Operation::Collect(0)
+        ],
+        "the old walk and native collection really completed",
+    );
+
+    save_upstream(&fixture, "LazyFrame.reverse");
+    worker.elapse_quiet_period(actor);
+    drop(publish);
+    let replacement = worker.at(TestPhase::WalkStarted, target);
+    let request = RequestContext::local();
+    superseded
+        .session
+        .work_out_cached(
+            EngineContext::new(workspace.engine(), &request),
+            &superseded.cache,
+        )
+        .expect("inspect exact old keys without publishing");
+    assert_eq!(
+        engine.take_operations(),
+        [Operation::Plan(0), Operation::Plan(0)],
+        "the discarded stage would have made both old plans cache hits",
+    );
+    assert!(fixture.request().ready(workspace, false).is_none());
+    run_replacement(&fixture, &worker, replacement);
+}
+
+#[test]
 fn a_failed_save_leaves_the_live_document_and_worked_cache_unchanged() {
     let engine = Arc::new(RecoveringEngine::caching_frames());
     let fixture = Fixture::with_workspace(|session, source| {
