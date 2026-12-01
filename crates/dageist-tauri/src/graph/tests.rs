@@ -486,7 +486,7 @@ fn a_worker_exit_during_a_graph_edit_reports_the_stop_and_keeps_the_workspace() 
                 stderr: Vec::new(),
             }),
         };
-        Err(dageist_engine_contract::EngineError::with_backend(
+        Err(dageist_engine_contract::EngineError::stopped(
             "engine subprocess",
             std::sync::Arc::new(cause),
         ))

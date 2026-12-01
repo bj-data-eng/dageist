@@ -63,7 +63,7 @@ impl Engine for CountedFailure {
     ) -> OperationResult<Option<DocumentExecution>> {
         assert!(matches!(mode, DocumentMode::Counted(_)));
         Err(match self {
-            Self::WorkerExited => QueryError::Engine(EngineError::with_backend(
+            Self::WorkerExited => QueryError::Engine(EngineError::stopped(
                 "engine subprocess",
                 Arc::new(WorkerFailure::Exited {
                     status: None,

@@ -829,8 +829,8 @@ mod tests {
     use std::num::NonZeroU64;
     use std::time::Duration;
 
-    use dageist_engine_contract::Dtype;
     use dageist_engine_contract::wire::{WireColumnDescription, WireConnectedColumn, WireDtype};
+    use dageist_engine_contract::{Dtype, StaleHandle};
 
     use super::*;
 
@@ -1122,7 +1122,7 @@ mod tests {
         assert!(matches!(
             leases.wire_handle(&stale),
             Err(QueryError::Engine(error)) if
-                error.is_invalid_request() &&
+                error.stale() == Some(StaleHandle::Frame) &&
                     error.to_string() == "engine handle: the frame belongs to an inactive worker generation"
         ));
         leases.publish(NEXT);
@@ -1172,7 +1172,7 @@ mod tests {
         assert_eq!(leases.wire_handle(&live).unwrap().epoch(), third);
         assert!(
             matches!(leases.wire_handle(&orderly), Err(QueryError::Engine(error))
-            if error.is_invalid_request() && error.source().is_none())
+            if error.stale() == Some(StaleHandle::Frame) && error.source().is_none())
         );
 
         let pins = [
@@ -1376,7 +1376,7 @@ mod tests {
         assert!(matches!(
             leases.rows_handle(&rows),
             Err(QueryError::Engine(error)) if
-                error.is_invalid_request() &&
+                error.stale() == Some(StaleHandle::WorkingRows) &&
                     error.to_string() == "engine handle: the working rows belong to an inactive worker generation"
         ));
         drop(rows);

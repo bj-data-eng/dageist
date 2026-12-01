@@ -321,3 +321,77 @@ impl From<Failure> for EngineError {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dageist_engine_contract::StaleHandle;
+
+    fn exited() -> WorkerFailure {
+        WorkerFailure::Exited {
+            status: None,
+            stderr: Vec::new(),
+        }
+    }
+
+    fn epoch() -> Epoch {
+        Epoch::new(1).expect("a nonzero epoch")
+    }
+
+    #[test]
+    fn a_worker_that_ended_is_a_stopped_engine_however_it_is_wrapped() {
+        for failure in [
+            exited(),
+            WorkerFailure::GenerationRetired,
+            WorkerFailure::ReleaseDeadline,
+        ] {
+            assert!(EngineError::from(failure).is_stopped());
+        }
+        let retired = Failure::from(WorkerFailure::Unexpected("a reply"))
+            .correlated(epoch(), None)
+            .after_retirement(epoch());
+        let error = EngineError::from(retired);
+        assert!(error.is_stopped() && error.is_engine_ended());
+        assert!(!error.is_unavailable());
+    }
+
+    #[test]
+    fn a_worker_that_cannot_start_is_an_unavailable_engine() {
+        for failure in [
+            WorkerFailure::Version(9),
+            WorkerFailure::Compatibility,
+            WorkerFailure::TimeZonePolicy,
+            WorkerFailure::QuestionsUnavailable,
+            WorkerFailure::DocumentsUnavailable,
+            WorkerFailure::FramesUnavailable,
+            WorkerFailure::TablesUnavailable,
+            WorkerFailure::Cleanup(io::Error::other("still running")),
+        ] {
+            let error = EngineError::from(Failure::from(failure).correlated(epoch(), None));
+            assert!(error.is_unavailable(), "{error}");
+            assert!(!error.is_engine_ended());
+        }
+    }
+
+    #[test]
+    fn a_failed_operation_that_leaves_the_worker_running_is_an_ordinary_failure() {
+        let error = EngineError::from(Failure::from(WorkerFailure::Unexpected("a reply")));
+        assert!(!error.is_engine_ended() && !error.is_unavailable());
+        assert!(error.source().is_some());
+    }
+
+    #[test]
+    fn a_handle_of_an_ended_worker_names_its_kind() {
+        let kinds = [
+            (Failure::StaleFrame, StaleHandle::Frame),
+            (Failure::StaleRows, StaleHandle::WorkingRows),
+            (Failure::StaleColumn, StaleHandle::Column),
+            (Failure::StaleTable, StaleHandle::Table),
+        ];
+        for (failure, kind) in kinds {
+            let error = EngineError::from(failure);
+            assert_eq!(error.stale(), Some(kind));
+            assert!(error.is_engine_ended() && !error.is_invalid_request());
+        }
+    }
+}

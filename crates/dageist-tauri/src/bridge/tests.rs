@@ -1307,8 +1307,7 @@ fn the_host_serves_its_shell_after_a_silent_startup_deadline() {
 
 #[cfg(unix)]
 fn failed_cold_boot(mode: &str) {
-    use crate::graph::tests::recovery::cold_launch;
-    use crate::sample_table::worker_failure;
+    use crate::graph::tests::recovery::{cold_launch, worker_failure};
     use dageist_engine_client::WorkerFailure;
     use dageist_engine_contract::RequestContext;
 
@@ -1333,9 +1332,15 @@ fn failed_cold_boot(mode: &str) {
         "the shell is available before the first engine demand"
     );
 
+    // A start that cannot succeed is told from one that asking again can recover.
+    let kind = if mode == "silent" {
+        "engineStopped"
+    } else {
+        "engineUnavailable"
+    };
     let first = call(&bridge, "graph", &json!({}));
     assert_eq!(first.status, 422);
-    assert_eq!(first.json()["kind"], "failed");
+    assert_eq!(first.json()["kind"], kind);
     let readiness = || RequestContext::new(Some(Instant::now() + Duration::from_secs(10)));
     let error = worker
         .readiness(&readiness())
@@ -1360,7 +1365,7 @@ fn failed_cold_boot(mode: &str) {
 
     let retry = call(&bridge, "retry_engine", &json!({}));
     assert_eq!(retry.status, 422);
-    assert_eq!(retry.json()["kind"], "failed");
+    assert_eq!(retry.json()["kind"], kind);
     let error = worker
         .readiness(&readiness())
         .expect_err("ordinary calls observe the current latch");

@@ -134,7 +134,7 @@ impl RecoveringEngine {
         if let Some(observe) = observe {
             observe();
         }
-        Err(QueryError::Engine(EngineError::with_backend(
+        Err(QueryError::Engine(EngineError::stopped(
             "engine subprocess",
             failure,
         )))
@@ -421,6 +421,14 @@ pub(crate) fn cold_launch(root: &Path, log: &Path, mode: &str) -> WorkerLaunch {
     host_peer(root, script, &[log.as_os_str().to_owned(), mode.into()])
 }
 
+/// The client's own failure an engine error carries, which only the host's tests look into.
+pub(crate) fn worker_failure(error: &EngineError) -> Option<&WorkerFailure> {
+    let source = error.source()?;
+    source
+        .downcast_ref::<WorkerFailure>()
+        .or_else(|| source.downcast_ref::<Arc<WorkerFailure>>().map(Arc::as_ref))
+}
+
 fn retirement(root: &Path) -> EngineError {
     let script = format!(r#"{PEER_FLAG}=1 exec "$@" 3>&1 1>&2"#);
     let client =
@@ -438,14 +446,7 @@ fn retirement(root: &Path) -> EngineError {
     let Err(QueryError::Engine(error)) = answer else {
         panic!("the owned peer exits with an admitted question");
     };
-    let failure = error
-        .source()
-        .and_then(|source| {
-            source
-                .downcast_ref::<WorkerFailure>()
-                .or_else(|| source.downcast_ref::<Arc<WorkerFailure>>().map(Arc::as_ref))
-        })
-        .expect("the exact typed worker failure");
+    let failure = worker_failure(&error).expect("the exact typed worker failure");
     assert_eq!(failure.retired_epoch(), Some(ready.epoch));
     assert!(matches!(
         failure.underlying(),
@@ -465,10 +466,10 @@ pub(crate) fn retired_worker_failure(root: &Path) -> Arc<WorkerFailure> {
     Arc::clone(failure)
 }
 
-struct Scratch(PathBuf);
+pub(crate) struct Scratch(pub(crate) PathBuf);
 
 impl Scratch {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let root = folder();
         fs::create_dir(&root).expect("the test owns a fresh folder");
         Self(root)
@@ -481,7 +482,7 @@ impl Drop for Scratch {
     }
 }
 
-fn graph_edit(session: &mut Session, edit: Edit) -> Option<NodeId> {
+pub(crate) fn graph_edit(session: &mut Session, edit: Edit) -> Option<NodeId> {
     session
         .edit_graph(session.graph_revision(), &edit)
         .expect("the current graph revision")
