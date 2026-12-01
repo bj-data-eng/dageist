@@ -28,6 +28,7 @@ enum Observed {
     Scan(usize, PathBuf),
     Plan(usize),
     Literal(usize, LiteralValue),
+    DirectoryExchange(Vec<String>),
 }
 
 struct TestEngine {
@@ -38,6 +39,8 @@ struct TestEngine {
     retire_on_restore: AtomicBool,
     retired_on_restore: AtomicBool,
     refuse_plan: AtomicBool,
+    exchange: Mutex<Option<(ReadBoundary, DirectoryExchange)>>,
+    scan_exchange: Mutex<Option<DisplacedDirectory>>,
 }
 
 impl TestEngine {
@@ -50,6 +53,8 @@ impl TestEngine {
             retire_on_restore: AtomicBool::new(false),
             retired_on_restore: AtomicBool::new(false),
             refuse_plan: AtomicBool::new(false),
+            exchange: Mutex::default(),
+            scan_exchange: Mutex::default(),
         }
     }
 
@@ -75,6 +80,61 @@ impl TestEngine {
 
     fn native_cache(&self) -> &dyn FrameCache {
         self.native().frame_cache().unwrap()
+    }
+
+    fn displace_on(&self, boundary: ReadBoundary) -> Option<DisplacedDirectory> {
+        let mut armed = self.exchange.lock().unwrap();
+        let (wanted, _) = armed.as_ref()?;
+        if *wanted != boundary {
+            return None;
+        }
+        Some(armed.take().unwrap().1.displace())
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ReadBoundary {
+    Scan,
+    Plan,
+}
+
+struct DirectoryExchange {
+    source: PathBuf,
+    replacement: PathBuf,
+    displaced: PathBuf,
+}
+
+impl DirectoryExchange {
+    fn new(scratch: &Scratch) -> Self {
+        let source_directory = scratch.0.join("original");
+        let replacement = scratch.0.join("replacement");
+        fs::create_dir(&source_directory).unwrap();
+        fs::create_dir(&replacement).unwrap();
+        let source = source_directory.join("source.csv");
+        fs::write(&source, "amount\n11\n22\n").unwrap();
+        fs::write(replacement.join("source.csv"), "impostor\n73\n84\n").unwrap();
+        Self {
+            source,
+            replacement,
+            displaced: scratch.0.join("displaced"),
+        }
+    }
+
+    fn displace(self) -> DisplacedDirectory {
+        let parent = self.source.parent().unwrap();
+        fs::rename(parent, &self.displaced).unwrap();
+        fs::rename(&self.replacement, parent).unwrap();
+        DisplacedDirectory(self)
+    }
+}
+
+struct DisplacedDirectory(DirectoryExchange);
+
+impl Drop for DisplacedDirectory {
+    fn drop(&mut self) {
+        let parent = self.0.source.parent().unwrap();
+        fs::rename(parent, &self.0.replacement).unwrap();
+        fs::rename(&self.0.displaced, parent).unwrap();
     }
 }
 
@@ -137,9 +197,32 @@ impl Engine for TestEngine {
         format: FileFormat,
     ) -> OperationResult<EngineFrame> {
         let generation = self.generation();
+        let exchange = self.displace_on(ReadBoundary::Scan);
         let frame = self.backends[generation].scan(request, path, format)?;
         self.observe(Observed::Scan(generation, path.to_owned()));
+        if exchange.is_some() {
+            *self.scan_exchange.lock().unwrap() = exchange;
+        }
         Ok(frame)
+    }
+
+    fn columns(
+        &self,
+        request: &RequestContext,
+        frame: &EngineFrame,
+    ) -> OperationResult<Vec<ColumnDescription>> {
+        let exchange = self.scan_exchange.lock().unwrap().take();
+        let columns = self.native().columns(request, frame)?;
+        if exchange.is_some() {
+            self.observe(Observed::DirectoryExchange(
+                columns
+                    .iter()
+                    .map(|column| column.name().to_owned())
+                    .collect(),
+            ));
+        }
+        drop(exchange);
+        Ok(columns)
     }
 
     fn execute_document<'doc>(
@@ -151,12 +234,40 @@ impl Engine for TestEngine {
         gate: &mut dyn DocumentGate<'doc>,
     ) -> OperationResult<Option<DocumentExecution>> {
         let generation = self.generation();
-        if matches!(&mode, DocumentMode::Plan { .. }) {
+        if let DocumentMode::Plan { stop, .. } = &mode {
             self.observe(Observed::Plan(generation));
             if self.refuse_plan.swap(false, Ordering::AcqRel) {
                 return Err(QueryError::Engine(EngineError::cancelled(
                     "building the changed plan",
                 )));
+            }
+            if let Some(exchange) = self.displace_on(ReadBoundary::Plan) {
+                // Resolve this lazy plan from the configured path during the
+                // exchange, independent of the warmed frame's schema arena.
+                let source = self
+                    .native()
+                    .scan(request, &exchange.0.source, FileFormat::Csv)?;
+                let planned = self.native().execute_document(
+                    request,
+                    inputs,
+                    DocumentMode::Plan {
+                        source: &source,
+                        stop: *stop,
+                    },
+                    steps,
+                    &mut CountQuestions { engine: self, gate },
+                )?;
+                let Some(DocumentExecution::Report { source, .. }) = &planned else {
+                    panic!("the substituted input was evaluated as a real plan");
+                };
+                self.observe(Observed::DirectoryExchange(
+                    source
+                        .fields()
+                        .iter()
+                        .map(|field| field.name().to_owned())
+                        .collect(),
+                ));
+                return Ok(planned);
             }
         }
         self.backends[generation].execute_document(
@@ -170,7 +281,6 @@ impl Engine for TestEngine {
 
     delegate! {
         fn schema(request: &RequestContext, frame: &EngineFrame) -> OperationResult<Schema>;
-        fn columns(request: &RequestContext, frame: &EngineFrame) -> OperationResult<Vec<ColumnDescription>>;
         fn working_rows(request: &RequestContext, frame: &EngineFrame, rows: usize, stop: &dyn Fn() -> bool)
             -> OperationResult<Option<WorkingRows>>;
         fn render_preview(request: &RequestContext, rows: &WorkingRows) -> OperationResult<Preview>;
@@ -631,6 +741,127 @@ fn creating_and_renaming_an_unrelated_sibling_keeps_source_work_current() {
     fixture.cache.publish(&mut stage, &engine);
 
     fixture.result(&engine, &["22"]);
+    assert!(engine.take_observations().is_empty());
+}
+
+#[test]
+fn a_transient_directory_exchange_cannot_publish_substituted_scan_columns() {
+    assert_transient_directory_exchange(ReadBoundary::Scan);
+}
+
+#[test]
+fn a_transient_directory_exchange_cannot_publish_a_plan_over_a_warm_source() {
+    assert_transient_directory_exchange(ReadBoundary::Plan);
+}
+
+fn assert_transient_directory_exchange(boundary: ReadBoundary) {
+    use std::os::unix::fs::MetadataExt;
+
+    let scratch = Scratch::new();
+    let exchange = DirectoryExchange::new(&scratch);
+    let path = exchange.source.clone();
+    let version = || {
+        let parent = path.parent().unwrap().metadata().unwrap();
+        let file = path.metadata().unwrap();
+        (
+            parent.dev(),
+            parent.ino(),
+            file.dev(),
+            file.ino(),
+            file.len(),
+            file.modified().unwrap(),
+            file.ctime(),
+            file.ctime_nsec(),
+        )
+    };
+    let original = version();
+    let mut session = Session::new(1);
+    let source = add_source(&mut session, &path);
+    let transform = edit(
+        &mut session,
+        Edit::Add {
+            id: NodeId::mint(),
+            name: None,
+            kind: Kind::Transform,
+            follows: Some(source.clone()),
+        },
+    )
+    .unwrap();
+    let set_head = |session: &mut Session, length: usize| {
+        let document = r#"{"version":1,"steps":[{"id":"take","call":{
+          "entry":"LazyFrame.head","arguments":{"n":{"integer":LENGTH}}
+        }}]}"#
+            .replace("LENGTH", &length.to_string());
+        set_steps(session, &transform, &document);
+    };
+    let cache = WorkedCache::default();
+    let engine = TestEngine::new();
+    let request = RequestContext::local();
+    let context = EngineContext::new(&engine, &request);
+    if boundary == ReadBoundary::Plan {
+        set_head(&mut session, 1);
+        let (_, mut stage) = session.work_out_cached(context, &cache).unwrap();
+        assert!(stage.revalidate_files());
+        cache.publish(&mut stage, &engine);
+        engine.take_observations();
+    }
+    set_head(&mut session, 2);
+    *engine.exchange.lock().unwrap() = Some((boundary, exchange));
+    let (worked, mut stage) = session.work_out_cached(context, &cache).unwrap();
+    assert_eq!(
+        version(),
+        original,
+        "the directory and input file were restored"
+    );
+    let observed = engine.take_observations();
+    assert!(
+        observed.contains(&Observed::DirectoryExchange(vec!["impostor".into()])),
+        "the independent native file read saw the substituted directory"
+    );
+
+    let assert_result = |worked: &dageist::Workings| {
+        let columns = worked.node(&source).unwrap().columns.as_ref().unwrap();
+        assert_eq!(
+            columns
+                .iter()
+                .map(ColumnDescription::name)
+                .collect::<Vec<_>>(),
+            ["amount"]
+        );
+        let planned = worked.node(&transform).unwrap();
+        assert!(planned.problems.is_empty(), "{:?}", planned.problems);
+        let report = planned.report.as_ref().unwrap();
+        assert_eq!(
+            report
+                .source()
+                .fields()
+                .iter()
+                .map(|field| field.name())
+                .collect::<Vec<_>>(),
+            ["amount"]
+        );
+        let frame = report.output().unwrap();
+        let rows = engine
+            .working_rows(&request, &frame, 10, &|| false)
+            .unwrap()
+            .unwrap();
+        let preview = engine.render_preview(&request, &rows).unwrap();
+        assert_eq!(
+            preview.rows(),
+            &[vec![Some("11".into())], vec![Some("22".into())]]
+        );
+    };
+    assert_result(&worked);
+    assert!(stage.revalidate_files());
+    cache.publish(&mut stage, &engine);
+
+    let (next, mut next_stage) = session.work_out_cached(context, &cache).unwrap();
+    assert_result(&next);
+    assert!(next_stage.revalidate_files());
+    cache.publish(&mut next_stage, &engine);
+    engine.take_observations();
+    let (warm, _) = session.work_out_cached(context, &cache).unwrap();
+    assert_result(&warm);
     assert!(engine.take_observations().is_empty());
 }
 
