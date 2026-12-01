@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::EngineErrorSource;
+use crate::error::{EngineErrorSource, StaleHandle};
 use crate::polars::{
     DateReadError, DurationError, LiteralError, PatternError, RangeEndpoint, RangeError,
 };
@@ -45,6 +45,15 @@ enum EngineCause {
     },
     Cancelled {},
     DeadlineExceeded {},
+    Stopped {
+        message: String,
+    },
+    Unavailable {
+        message: String,
+    },
+    StaleHandle {
+        handle: StaleHandle,
+    },
 }
 
 #[derive(Debug)]
@@ -86,6 +95,13 @@ impl WireEngineError {
             },
             EngineErrorSource::Cancelled => EngineCause::Cancelled {},
             EngineErrorSource::DeadlineExceeded => EngineCause::DeadlineExceeded {},
+            EngineErrorSource::Stopped(source) => EngineCause::Stopped {
+                message: source.to_string(),
+            },
+            EngineErrorSource::Unavailable(source) => EngineCause::Unavailable {
+                message: source.to_string(),
+            },
+            EngineErrorSource::StaleHandle(handle) => EngineCause::StaleHandle { handle: *handle },
         };
         Self {
             context: context.to_owned(),
@@ -112,6 +128,13 @@ impl WireEngineError {
             EngineCause::Request { message } => EngineErrorSource::Request(message),
             EngineCause::Cancelled {} => EngineErrorSource::Cancelled,
             EngineCause::DeadlineExceeded {} => EngineErrorSource::DeadlineExceeded,
+            EngineCause::Stopped { message } => {
+                EngineErrorSource::Stopped(Box::new(DiagnosticText(message)))
+            }
+            EngineCause::Unavailable { message } => {
+                EngineErrorSource::Unavailable(Box::new(DiagnosticText(message)))
+            }
+            EngineCause::StaleHandle { handle } => EngineErrorSource::StaleHandle(handle),
         };
         EngineError::from_parts(self.context, cause)
     }

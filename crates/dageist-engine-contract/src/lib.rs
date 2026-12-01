@@ -29,7 +29,7 @@ pub use build_error::BuildError;
 pub use call::{Call, Expression, Given, Start, Value};
 pub use dtype::{DocumentDtype, DtypeError, TimeZoneDiagnostic};
 pub use engine::{Engine, FrameCache, OperationResult};
-pub use error::EngineError;
+pub use error::{EngineError, StaleHandle};
 pub use execution::{
     AllowedStep, DocumentExecution, DocumentGate, DocumentMode, EngineContext, NativeOutcome,
     NativeStep, StepDecision, WalkTurn,
