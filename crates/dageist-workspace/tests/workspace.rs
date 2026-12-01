@@ -12,7 +12,7 @@ use dageist_graph::{
     Edit, File, Format, Frame, Graph, InputKind, InputName, Kind, Layout, Name, NodeId, Parameter,
     ParameterName, Place, Reference, Size, Slot,
 };
-use dageist_workspace::{Author, Options, Saved, Workspace, WorkspaceError};
+use dageist_workspace::{Author, Options, SaveError, Saved, Workspace, WorkspaceError};
 
 /// A folder of its own for each test, removed when the test ends.
 struct Folder(PathBuf);
@@ -612,6 +612,39 @@ fn opening_leaves_other_files_alone_and_writes_the_index_again() {
 }
 
 #[test]
+fn a_ref_lock_failure_reports_an_uncommitted_save() {
+    let root = folder("uncommitted");
+    let (saved, nodes) = sample(&root);
+    let mut workspace =
+        Workspace::create(&root, &saved, author(), Options::default()).expect("made");
+    let head = git(&root, &["rev-parse", "HEAD"]);
+    let branch = git(&root, &["symbolic-ref", "HEAD"]);
+    let lock = root.join(".git").join(format!("{}.lock", branch.trim()));
+    std::fs::write(&lock, "").expect("hold the reference lock");
+    let renamed = rename(&saved, &nodes.timing, "Step timing");
+    let failure = workspace
+        .save(&renamed, "Rename")
+        .expect_err("the ref is locked");
+    assert!(matches!(
+        failure,
+        SaveError::BeforeCommit(WorkspaceError::Git {
+            context: "committing",
+            ..
+        })
+    ));
+    assert_eq!(git(&root, &["rev-parse", "HEAD"]), head);
+    assert_eq!(commits(&root), 1);
+    std::fs::remove_file(lock).expect("release our lock");
+    assert!(
+        workspace
+            .save(&renamed, "Rename")
+            .expect("the same candidate can commit")
+            .is_some()
+    );
+    assert_eq!(commits(&root), 2);
+}
+
+#[test]
 fn a_save_that_failed_after_its_commit_is_finished_by_the_next() {
     let root = folder("finish");
     let (saved, nodes) = sample(&root);
@@ -622,8 +655,22 @@ fn a_save_that_failed_after_its_commit_is_finished_by_the_next() {
     std::fs::remove_file(&file).expect("removed");
     std::fs::create_dir(&file).expect("a folder in its place");
     let renamed = rename(&saved, &nodes.timing, "Step timing");
-    assert!(workspace.save(&renamed, "Rename").is_err());
+    let first = workspace
+        .save(&renamed, "Rename")
+        .expect_err("the checkout is obstructed");
     assert_eq!(commits(&root), 2, "the commit was made");
+    let head = git(&root, &["rev-parse", "HEAD"]);
+    let retry = workspace
+        .save(&renamed, "Retry")
+        .expect_err("the checkout is still obstructed");
+    for failure in [first, retry] {
+        let SaveError::AfterCommit { commit, cause } = failure else {
+            panic!("the requested state is already durable: {failure}");
+        };
+        assert_eq!(commit, head.trim());
+        assert!(matches!(cause, WorkspaceError::Io { path, .. } if path == file));
+    }
+    assert_eq!(commits(&root), 2, "the failed repair wrote no commit");
     std::fs::remove_dir(&file).expect("the folder is removed");
     assert_eq!(workspace.save(&renamed, "Rename").expect("saved"), None);
     assert_eq!(commits(&root), 2);

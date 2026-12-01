@@ -25,7 +25,9 @@ mod worked_cache;
 
 /// The workspace on disk a session is saved to, from `dageist-workspace`.
 pub mod workspace {
-    pub use dageist_workspace::{Author, Change, Options, Saved, Workspace, WorkspaceError};
+    pub use dageist_workspace::{
+        Author, Change, Options, SaveError, Saved, Workspace, WorkspaceError,
+    };
 }
 
 pub use messages::{graph_message, place_message, steps_message};
