@@ -10,7 +10,7 @@ use polars::prelude::{
 
 use crate::catalog::{self, Argument, Build, time_of_day};
 use crate::polars_types::try_to_polars_dtype;
-use dageist_engine_contract::{Dtype, TimeUnit};
+use dageist_engine_contract::{Dtype, LiteralValue, TimeUnit};
 
 use super::literal::literal_argument;
 
@@ -281,6 +281,13 @@ fn moments(
     if !catalog::fits_polars(text) {
         return Err(RangeError::Polars(catalog::TOO_LARGE.to_owned()));
     }
+    for bound in [&request.start, &request.end] {
+        if let RangeBound::Constant(constant) = bound
+            && let Some(refusal) = moment_beyond_nanoseconds(constant)
+        {
+            return Err(RangeError::Polars(refusal));
+        }
+    }
     let interval = Duration::try_parse(text)
         .map_err(|error| RangeError::Polars(first_paragraph(&error.to_string())))?;
     if interval.is_zero() || interval.negative() {
@@ -379,6 +386,37 @@ fn moments(
         Asked::Made(frame) => Ok(RangeCount::Exact(frame.height() as u64)),
         Asked::Refused(reason) => Err(RangeError::Polars(reason)),
     }
+}
+
+/// The words that refuse a moment typed in, counted in nanoseconds, that nanoseconds cannot hold,
+/// which Polars panics on when it runs it.
+fn moment_beyond_nanoseconds(constant: &TemporalConstant) -> Option<String> {
+    let TemporalConstant::Datetime {
+        date,
+        time,
+        time_unit: Some(TimeUnit::Nanoseconds),
+        ..
+    } = constant
+    else {
+        return None;
+    };
+    let whole = |part: &TemporalConstant| match part {
+        TemporalConstant::Literal {
+            value: LiteralValue::Integer(number),
+            ..
+        } => Some(*number),
+        _ => None,
+    };
+    let clock = |part: &Option<Box<TemporalConstant>>| part.as_deref().map_or(Some(0), whole);
+    catalog::beyond_nanoseconds(catalog::MomentParts {
+        year: whole(&date.year)?,
+        month: whole(&date.month)?,
+        day: whole(&date.day)?,
+        hour: clock(&time.hour)?,
+        minute: clock(&time.minute)?,
+        second: clock(&time.second)?,
+        microsecond: clock(&time.microsecond)?,
+    })
 }
 
 fn exceeds_temporal_cap(first: i128, last: i128, step: u128) -> bool {

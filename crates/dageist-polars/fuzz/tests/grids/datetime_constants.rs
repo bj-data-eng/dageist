@@ -8,10 +8,20 @@
 //!
 //! The grid runs in a process of its own, with no panic hook, for Polars panics on some cells.
 
-use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Verdicts};
+use dageist_engine_contract::polars::{
+    DateParts, LocalPolarsQuestions, QueryError, RangeBound, RangeError, RangeRequest,
+    TemporalConstant, TemporalRange, TimeParts,
+};
+use dageist_engine_contract::{LiteralValue, RequestContext, TimeUnit};
+use dageist_fuzz::grid::{
+    Choices, Grid, Judged, Kind as GridKind, Known, Outcome as GridOutcome, Pattern, Verdicts,
+};
 use dageist_polars_fuzz::doc::{call, chain, column, many, whole};
+use dageist_polars_fuzz::fixture_engine;
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
-use polars::prelude::{DataFrame, NamedFrom, Series};
+use polars::prelude::{
+    DataFrame, DatetimeArgs, IntoLazy, NamedFrom, Series, TimeUnit as NativeUnit, lit,
+};
 use serde_json::{Value, json};
 
 use super::support;
@@ -107,7 +117,7 @@ fn places_of() -> Choices<Place> {
 }
 
 /// The call that makes the moment.
-fn datetime(point: &Point) -> Value {
+fn made_moment(point: &Point) -> Value {
     let part = |value: i64| whole(value);
     let (year, rest) = match point.moment.expect("a moment") {
         Moment::Constants(parts) => (part(parts[0]), parts),
@@ -138,7 +148,7 @@ fn working() -> DataFrame {
 }
 
 fn case(point: &Point) -> Result<Case, String> {
-    let made = datetime(point);
+    let made = made_moment(point);
     let expression = match point.place.expect("a place") {
         Place::Alone => made,
         Place::BothBoundsOfARange => chain(
@@ -214,5 +224,182 @@ fn a_moment_typed_in_is_refused_before_polars_converts_it_where_nanoseconds_cann
         let verdicts = verdicts();
         drop(std::panic::take_hook());
         verdicts.assert_agree(&known(), 100);
+    });
+}
+
+/// Whether Polars panics when it makes the moment in nanoseconds, from its parts as constants.
+fn polars_panics(parts: Parts) -> bool {
+    std::panic::catch_unwind(|| {
+        let made = polars::prelude::datetime(DatetimeArgs {
+            year: lit(parts[0]),
+            month: lit(parts[1]),
+            day: lit(parts[2]),
+            hour: lit(parts[3]),
+            minute: lit(parts[4]),
+            second: lit(parts[5]),
+            microsecond: lit(parts[6]),
+            time_unit: NativeUnit::Nanoseconds,
+            time_zone: None,
+            ambiguous: lit("raise"),
+        });
+        // A column is worked on by the conversion that panics, where constants may be folded.
+        DataFrame::new(1, vec![Series::new("row".into(), [0_i64]).into()])
+            .expect("a table")
+            .lazy()
+            .select([made.alias("moment")])
+            .collect()
+            .is_ok()
+    })
+    .is_err()
+}
+
+#[derive(Default)]
+struct Edge {
+    moment: Option<Parts>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum EdgeKind {
+    /// Polars panics and the engine refuses the moment in its own words, or Polars does not panic
+    /// and the engine does not say the moment is beyond nanoseconds.
+    Agreed,
+    Differs,
+}
+
+impl GridKind for EdgeKind {
+    const ALL: &'static [Self] = &[Self::Agreed, Self::Differs];
+
+    fn words(self) -> &'static str {
+        match self {
+            Self::Agreed => "agreed",
+            Self::Differs => "differs",
+        }
+    }
+
+    fn is_agreed(self) -> bool {
+        self == Self::Agreed
+    }
+
+    fn is_judged(self) -> bool {
+        true
+    }
+}
+
+#[derive(Clone)]
+struct Edged(EdgeKind, String);
+
+impl GridOutcome for Edged {
+    type Kind = EdgeKind;
+
+    fn kind(&self) -> EdgeKind {
+        self.0
+    }
+
+    fn said(&self) -> String {
+        self.1.clone()
+    }
+}
+
+fn nanosecond_range(parts: Parts) -> RangeRequest {
+    let literal = |value: i64| {
+        Box::new(TemporalConstant::Literal {
+            value: LiteralValue::Integer(value),
+            dtype: None,
+            allow_object: false,
+        })
+    };
+    let moment = || {
+        RangeBound::Constant(Box::new(TemporalConstant::Datetime {
+            date: DateParts {
+                year: literal(parts[0]),
+                month: literal(parts[1]),
+                day: literal(parts[2]),
+            },
+            time: TimeParts {
+                hour: Some(literal(parts[3])),
+                minute: Some(literal(parts[4])),
+                second: Some(literal(parts[5])),
+                microsecond: Some(literal(parts[6])),
+            },
+            time_unit: Some(TimeUnit::Nanoseconds),
+            time_zone: None,
+            ambiguous: None,
+        }))
+    };
+    RangeRequest::Datetime {
+        range: TemporalRange {
+            start: moment(),
+            end: moment(),
+            interval: Some("1d".to_owned()),
+            closed: None,
+            eager: false,
+        },
+        time_unit: Some(TimeUnit::Nanoseconds),
+        time_zone: None,
+    }
+}
+
+fn judge_edge(edge: &Edge) -> Judged<Edged> {
+    let parts = edge.moment.expect("a moment");
+    let panics = polars_panics(parts);
+    let answer = fixture_engine().range_count(&RequestContext::local(), &nanosecond_range(parts));
+    let refuses = matches!(
+        &answer,
+        Err(QueryError::Rejected(RangeError::Polars(words)))
+            if words.contains("is outside the moments nanoseconds hold")
+    );
+    let verdict = if panics == refuses {
+        Edged(EdgeKind::Agreed, String::new())
+    } else {
+        Edged(
+            EdgeKind::Differs,
+            format!("Polars panics: {panics}; the engine answers {answer:?}"),
+        )
+    };
+    Judged::new(verdict).decided_by("the rows")
+}
+
+#[test]
+fn the_moments_the_range_question_refuses_in_nanoseconds_are_those_polars_panics_on() {
+    const TEST: &str = "datetime_constants::the_moments_the_range_question_refuses_in_nanoseconds_are_those_polars_panics_on";
+    support::in_fresh_process(TEST, Vec::new, || {
+        std::panic::set_hook(Box::new(|_| {}));
+        let edges = Choices::of(
+            "moment",
+            moments()
+                .iter()
+                .filter_map(|(label, moment)| match moment {
+                    Moment::Constants(parts) => Some((label.to_owned(), *parts)),
+                    Moment::YearFromAColumn => None,
+                })
+                .chain((0..40).map(|step| {
+                    // The finest steps either side of each edge: microseconds, seconds, days.
+                    let (label, parts): (String, Parts) = match step % 4 {
+                        0 => (
+                            format!("lower edge by {step} microseconds"),
+                            [1677, 9, 21, 0, 12, 43, 145_200 + step / 4 * 5],
+                        ),
+                        1 => (
+                            format!("upper edge by {step} microseconds"),
+                            [2262, 4, 11, 23, 47, 16, 854_750 + step / 4 * 5],
+                        ),
+                        2 => (
+                            format!("lower edge by {step} seconds"),
+                            [1677, 9, 21, 0, 12, 40 + step / 4, 145_224],
+                        ),
+                        _ => (
+                            format!("upper edge by {step} seconds"),
+                            [2262, 4, 11, 23, 47, 13 + step / 4, 854_776],
+                        ),
+                    };
+                    (label, parts)
+                })),
+        );
+        let count = edges.len();
+        let verdicts = Grid::<Edge>::new("datetime-edges")
+            .axis(edges, |edge, parts| edge.moment = Some(*parts))
+            .judge(judge_edge);
+        drop(std::panic::take_hook());
+        verdicts.assert_agree(&[], count);
     });
 }

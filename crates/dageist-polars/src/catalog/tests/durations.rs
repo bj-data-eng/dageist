@@ -161,3 +161,51 @@ fn a_round_by_a_length_of_nothing_is_refused_where_polars_divides_by_it_and_nowh
     // The cut of a length of nothing leaves the moment as it is.
     assert_eq!(check_duration("0d", DurationUse::Cut, &utc), Ok(()));
 }
+
+#[test]
+fn a_moment_of_constants_that_nanoseconds_cannot_hold_is_refused_at_the_build_and_the_rest_is_built()
+ {
+    use polars::prelude::lit;
+
+    use super::build::{choice, expression_arg, function};
+    use crate::catalog::Arguments;
+    use dageist_catalog::entry;
+    let parts = |year: i64, unit: &str| {
+        Arguments::for_entry(
+            entry("polars.datetime").expect("an entry"),
+            vec![
+                ("year", expression_arg(lit(year))),
+                ("month", expression_arg(lit(1))),
+                ("day", expression_arg(lit(1))),
+                ("time_unit", choice(unit)),
+            ],
+        )
+        .expect("arguments")
+    };
+    for year in [1677, 2263, 9999, 262_142, -262_143] {
+        let error =
+            function("polars.datetime", &parts(year, "ns")).expect_err("beyond nanoseconds");
+        assert!(
+            error.to_string().contains(&format!(
+                "the moment {year}-01-01 00:00:00.000000 is outside"
+            )),
+            "{year}: {error}"
+        );
+        // Microseconds and milliseconds hold every date chrono reads.
+        for unit in ["us", "ms"] {
+            assert!(
+                function("polars.datetime", &parts(year, unit)).is_ok(),
+                "{year} in {unit}"
+            );
+        }
+    }
+    for year in [1678, 1970, 2024, 2261] {
+        assert!(
+            function("polars.datetime", &parts(year, "ns")).is_ok(),
+            "{year}"
+        );
+    }
+    // A year that is no date is Polars' to refuse in its own words, as it is in every unit, and a
+    // year read from a column is not known.
+    assert!(function("polars.datetime", &parts(262_143, "ns")).is_ok());
+}

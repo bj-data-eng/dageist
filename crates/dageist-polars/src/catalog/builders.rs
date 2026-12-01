@@ -18,7 +18,8 @@ use polars::prelude::{
 use polars::series::ops::NullBehavior;
 
 use super::{
-    Argument, Arguments, BuildError, Conditional, PatternMeans, backend_error, nested, structs,
+    Argument, Arguments, BuildError, Conditional, MomentParts, PatternMeans, backend_error,
+    beyond_nanoseconds, nested, structs,
 };
 #[cfg(test)]
 use dageist_catalog::EntryKind;
@@ -2588,7 +2589,7 @@ fn polars_datetime(arguments: &Arguments) -> Result<Expr, BuildError> {
         None => None,
         Some(_) => arguments.time_zone("time_zone", true)?,
     };
-    Ok(datetime(DatetimeArgs {
+    let parts = DatetimeArgs {
         year: arguments.required_expression("year")?,
         month: arguments.required_expression("month")?,
         day: arguments.required_expression("day")?,
@@ -2599,7 +2600,39 @@ fn polars_datetime(arguments: &Arguments) -> Result<Expr, BuildError> {
         time_unit: time_unit(arguments, "time_unit", TIME_UNIT, Some("us"))?,
         time_zone,
         ambiguous: lit(arguments.choice("ambiguous", AMBIGUOUS, "raise")?),
-    }))
+    };
+    // Polars unwraps the conversion of a moment that nanoseconds do not hold and panics on it, in
+    // every build, when it runs the rows: where the parts are constants it is refused here.
+    if parts.time_unit == TimeUnit::Nanoseconds
+        && let Some(refusal) = constant_moment(&parts).and_then(beyond_nanoseconds)
+    {
+        return Err(backend_error(PolarsError::ComputeError(refusal.into())));
+    }
+    Ok(datetime(parts))
+}
+
+/// The parts of a moment where every one is a whole number typed in.
+fn constant_moment(args: &DatetimeArgs) -> Option<MomentParts> {
+    Some(MomentParts {
+        year: constant_integer(&args.year)?,
+        month: constant_integer(&args.month)?,
+        day: constant_integer(&args.day)?,
+        hour: constant_integer(&args.hour)?,
+        minute: constant_integer(&args.minute)?,
+        second: constant_integer(&args.second)?,
+        microsecond: constant_integer(&args.microsecond)?,
+    })
+}
+
+/// The whole number an expression is, where it is one typed in.
+fn constant_integer(expression: &Expr) -> Option<i64> {
+    let Expr::Literal(value) = expression else {
+        return None;
+    };
+    match value.to_any_value()? {
+        AnyValue::Boolean(_) | AnyValue::Float32(_) | AnyValue::Float64(_) => None,
+        number => number.extract::<i64>(),
+    }
 }
 
 /// `polars.duration`: a length of time of the parts, in the unit given, or in nanoseconds where
