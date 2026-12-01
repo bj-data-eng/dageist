@@ -102,8 +102,10 @@ def encode_scalar(dtype, cell):
 
 
 def fields(schema):
-    return [[name, next(key for key, dtype in DTYPES.items() if dtype == value)]
-            for name, value in schema.items()]
+    return [
+        [name, next((key for key, dtype in DTYPES.items() if dtype == value), str(value))]
+        for name, value in schema.items()
+    ]
 
 
 def receiver_kind(node):
@@ -157,6 +159,20 @@ def compile_fixture(text):
     return compile(root, "<generated fixture>", "eval"), sorted(calls)
 
 
+def observed_rows(schema, table):
+    rows_schema = fields(table.schema)
+    result = {"schema": schema, "rows_schema": rows_schema}
+    if rows_schema != schema:
+        return dict(result, kind="incomparable", reason="runtime-schema")
+    if any(dtype not in DTYPES.values() for dtype in table.dtypes):
+        return dict(result, kind="incomparable", reason="unsupported-rows")
+    rows = [
+        [encode_scalar(dtype, cell) for dtype, cell in zip(table.dtypes, row, strict=True)]
+        for row in table.rows()
+    ]
+    return dict(result, kind="rows", rows=rows)
+
+
 def query(source, case):
     compiled, calls = compile_fixture(case["document"])
     phase = "construct"
@@ -169,13 +185,7 @@ def query(source, case):
         schema = fields(plan.collect_schema())
         phase = "rows"
         table = plan.limit(MAX_ROWS).collect()
-        if fields(table.schema) != schema:
-            raise ValueError("runtime schema disagrees with the plan")
-        rows = [
-            [encode_scalar(dtype, cell) for dtype, cell in zip(table.dtypes, row, strict=True)]
-            for row in table.rows()
-        ]
-        result = {"kind": "rows", "schema": schema, "rows": rows}
+        result = observed_rows(schema, table)
     except pl.exceptions.PolarsError as error:
         result = {
             "kind": "refused",

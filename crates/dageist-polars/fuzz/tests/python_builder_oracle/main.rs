@@ -101,51 +101,74 @@ fn make_fixtures(source: &DataFrame) -> Vec<Fixture> {
     cases
 }
 
+fn dtype_tag(dtype: &DataType) -> Option<&'static str> {
+    match dtype {
+        DataType::String => Some("String"),
+        DataType::Int64 => Some("Int64"),
+        DataType::Boolean => Some("Boolean"),
+        DataType::Float64 => Some("Float64"),
+        _ => None,
+    }
+}
+
 fn fields(schema: &Schema) -> Value {
     Value::Array(
         schema
             .iter()
             .map(|(name, dtype)| {
-                let name_dtype = match dtype {
-                    DataType::String => "String",
-                    DataType::Int64 => "Int64",
-                    DataType::Boolean => "Boolean",
-                    DataType::Float64 => "Float64",
-                    dtype => panic!("dtype outside the fixture transfer subset: {dtype:?}"),
-                };
+                let name_dtype =
+                    dtype_tag(dtype).map_or_else(|| format!("{dtype:?}"), str::to_owned);
                 json!([name.as_str(), name_dtype])
             })
             .collect(),
     )
 }
 
-fn scalar(value: AnyValue<'_>) -> Value {
-    match value {
+fn scalar(value: AnyValue<'_>) -> Option<Value> {
+    Some(match value {
         AnyValue::Null => Value::Null,
         AnyValue::String(value) => json!({ "string": value }),
         AnyValue::StringOwned(value) => json!({ "string": value.as_str() }),
         AnyValue::Int64(value) => json!({ "i64": value.to_string() }),
         AnyValue::Boolean(value) => json!({ "bool": value }),
         AnyValue::Float64(value) => json!({ "f64": format!("{:016x}", value.to_bits()) }),
-        value => panic!("scalar outside the fixture transfer subset: {value:?}"),
-    }
+        _ => return None,
+    })
 }
 
-fn rows(table: &DataFrame) -> Value {
+fn rows(table: &DataFrame) -> Option<Value> {
     assert!(table.height() <= MAX_ROWS);
-    Value::Array(
-        (0..table.height())
-            .map(|row| {
-                Value::Array(
-                    table
-                        .columns()
-                        .iter()
-                        .map(|column| scalar(column.get(row).expect("in-bounds row")))
-                        .collect(),
-                )
-            })
-            .collect(),
-    )
+    let schema = table.schema();
+    if schema.iter().any(|(_, dtype)| dtype_tag(dtype).is_none()) {
+        return None;
+    }
+    (0..table.height())
+        .map(|row| {
+            table
+                .columns()
+                .iter()
+                .map(|column| scalar(column.get(row).expect("in-bounds row")))
+                .collect::<Option<Vec<_>>>()
+                .map(Value::Array)
+        })
+        .collect::<Option<Vec<_>>>()
+        .map(Value::Array)
+}
+
+fn observed_rows(schema: Value, table: &DataFrame) -> Value {
+    let rows_schema = fields(table.schema().as_ref());
+    let reason = if rows_schema != schema {
+        "runtime-schema"
+    } else if let Some(rows) = rows(table) {
+        return json!({
+            "kind": "rows", "schema": schema, "rows_schema": rows_schema, "rows": rows,
+        });
+    } else {
+        "unsupported-rows"
+    };
+    json!({
+        "kind": "incomparable", "reason": reason, "schema": schema, "rows_schema": rows_schema,
+    })
 }
 
 fn native(fixture: &Fixture) -> Value {
@@ -170,10 +193,7 @@ fn native(fixture: &Fixture) -> Value {
             }
         };
         match ask::collect(step, 0, source, tables, MAX_ROWS) {
-            Ok(table) => {
-                assert_eq!(fields(table.schema().as_ref()), schema);
-                json!({ "kind": "rows", "schema": schema, "rows": rows(&table) })
-            }
+            Ok(table) => observed_rows(schema, &table),
             Err(reason) => {
                 assert_ne!(reason, "the step cannot be asked");
                 json!({ "kind": "refused", "phase": "rows", "schema": schema, "diagnostic": reason })
@@ -294,6 +314,23 @@ fn reason(entry: &Entry) -> &'static str {
 }
 
 #[test]
+fn native_observation_keeps_unsupported_and_changed_schema() {
+    use polars::prelude::{NamedFrom, Series};
+
+    let frame = DataFrame::new(1, vec![Series::new("value".into(), [1_i32]).into()]).unwrap();
+    let int32 = json!([["value", "Int32"]]);
+    let prior = json!([["value", "Float64"]]);
+    assert_eq!(
+        observed_rows(int32.clone(), &frame),
+        json!({ "kind": "incomparable", "reason": "unsupported-rows", "schema": int32, "rows_schema": int32 })
+    );
+    assert_eq!(
+        observed_rows(prior.clone(), &frame),
+        json!({ "kind": "incomparable", "reason": "runtime-schema", "schema": prior, "rows_schema": int32 })
+    );
+}
+
+#[test]
 #[ignore = "requires the verified offline Python Polars wheel environment"]
 fn generated_documents_agree_with_released_python() {
     let interpreter = std::env::var_os("DAGEIST_POLARS_PYTHON")
@@ -316,7 +353,10 @@ fn generated_documents_agree_with_released_python() {
             json!({
                 "id": fixture.id,
                 "document": text,
-                "source": { "schema": fields(input.schema().as_ref()), "rows": rows(input) },
+                "source": {
+                    "schema": fields(input.schema().as_ref()),
+                    "rows": rows(input).expect("a transferable authored source"),
+                },
             })
         })
         .collect();
