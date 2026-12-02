@@ -5,6 +5,7 @@ dageist_polars::declare_polars_allocator!();
 
 use dageist_test_support::process as support;
 
+mod budget_support;
 mod datetime_constants;
 mod durations;
 mod group;
@@ -24,4 +25,5 @@ mod taken;
 mod timezone;
 mod untyped;
 mod value_budget;
+mod value_budget_edges;
 mod worker;
