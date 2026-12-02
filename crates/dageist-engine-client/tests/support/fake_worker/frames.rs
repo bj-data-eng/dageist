@@ -852,10 +852,11 @@ pub(crate) fn write_faulty_block(
     request: RequestId,
     scenario: &str,
 ) {
-    let expected_length = if scenario == "frame-table-block-overrun" {
-        3
-    } else {
-        8
+    let expected_length = match scenario {
+        "frame-table-block-overrun" => 3,
+        // One byte more than a block may hold.
+        "frame-table-block-too-large" => 256 * 1024 * 1024 + 1,
+        _ => 8,
     };
     let rows = if scenario == "frame-table-block-wrong-rows" {
         4
@@ -882,7 +883,8 @@ pub(crate) fn write_faulty_block(
     match scenario {
         "frame-table-block-wrong-request"
         | "frame-table-block-wrong-rows"
-        | "frame-table-block-wrong-columns" => {}
+        | "frame-table-block-wrong-columns"
+        | "frame-table-block-too-large" => {}
         "frame-table-block-wrong-kind" => {
             let control =
                 WireControl::new(epoch, Some(request), block_fixture_header(8, 2, 2)).unwrap();

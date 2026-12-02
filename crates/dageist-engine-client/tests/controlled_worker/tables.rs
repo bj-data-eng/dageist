@@ -413,6 +413,7 @@ fn malformed_block_streams_retire_generation() {
         "frame-table-block-wrong-order",
         "frame-table-block-wrong-kind",
         "frame-table-block-overrun",
+        "frame-table-block-too-large",
         "frame-table-block-underrun",
         "frame-table-block-truncated",
         "frame-table-block-wrong-rows",
@@ -479,6 +480,9 @@ fn malformed_block_streams_retire_generation() {
                         expected: 3,
                         attempted: 4
                     }
+                ) | (
+                    "frame-table-block-too-large",
+                    WorkerFailure::Model(_)
                 ) | (
                     "frame-table-block-underrun",
                     WorkerFailure::BlockIncomplete {

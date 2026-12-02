@@ -171,6 +171,17 @@ mod tests {
     }
 
     #[test]
+    fn a_block_announced_past_the_byte_limit_is_refused_before_any_body_is_read() {
+        let announced = 256 * 1024 * 1024 + 1;
+        let metadata = WireBlockStream::new(STREAM, announced, 1, 2, Duration::from_millis(3));
+        let refused = BlockAssembly::new(EPOCH, ID, metadata, 1, Some(2));
+        assert!(
+            matches!(refused, Err(WorkerFailure::Model(_))),
+            "a block of {announced} bytes must be refused"
+        );
+    }
+
+    #[test]
     fn a_large_declaration_reserves_no_body_bytes_and_only_accepts_valid_progress() {
         let mut block = assembly(64 * 1024 * 1024 + 1);
         assert_eq!(block.bytes.capacity(), 0);
