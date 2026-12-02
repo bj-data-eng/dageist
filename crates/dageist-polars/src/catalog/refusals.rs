@@ -2,17 +2,20 @@
 //!
 //! A width typed in is refused where the call is built, with a typed [`BuildError`]. A width or a
 //! count the rows decide is wrapped in a check that Polars runs on it before the call it is an
-//! argument of: the check reads the widths, or the count, ends the run with an error where one is
-//! more than Polars writes or is a count it panics on, and gives them on unchanged otherwise. The check is a function of the call's
-//! arguments only, so that it runs as they are evaluated, in every mode and engine of Polars, and
-//! before the call pads a value. It gives each value on as one value, so that what Polars gives of
-//! an empty table, of no group and of a group by is what it gives of the call without the check,
-//! which the grid of the width holds.
+//! argument of. The check reads the widths, or the count, and ends the run with an error where a
+//! width is more than Polars writes or a count is one it panics on. Otherwise it gives them on
+//! unchanged.
+//!
+//! The check is a function of the call's arguments only, so it runs as they are evaluated, in
+//! every mode and engine of Polars, and before the call pads a value. It gives each value on as one
+//! value, so that what Polars gives of an empty table, of no group and of a group by is what it
+//! gives of the call without the check, which the grids of the width and the count hold.
 //!
 //! The error of a check of a width is a Polars error whose words begin with a marker and name what
-//! the call asked for, which [`engine_error`] reads back where a run is collected, so that the engine
-//! answers with the typed limit. The error of a check of a count is in the words of Polars' own
-//! in-memory engine, which refuses the count with an error where the streaming engine unwraps it.
+//! the call asked for, which [`engine_error`] reads back where a run is collected, so that the
+//! engine answers with the typed limit. The error of a check of a count is in the words of Polars'
+//! own in-memory engine, which refuses the count with an error where the streaming engine unwraps
+//! it.
 
 use dageist_engine_contract::limits::{Limit, LimitExceeded};
 use dageist_engine_contract::{BuildError, EngineError};
@@ -103,8 +106,9 @@ fn passed(field: &Field) -> PolarsResult<Field> {
     ))
 }
 
-/// The widest a column of widths holds, as a whole number, where it holds one above nothing: a
-/// width that is null, below nothing or no number is Polars' to refuse, and one past what a `u64`
+/// The widest a column of widths holds, as the whole number Polars makes of it, where it holds one
+/// above nothing: Polars cuts a width with a fraction to a whole number, so that 65,535.5 is 65,535.
+/// A width that is null, below nothing or no number is Polars' to refuse, and one past what a `u64`
 /// holds is far past the limit.
 fn widest_of(column: &Column) -> Option<u64> {
     let floats = column.cast(&DataType::Float64).ok()?;
@@ -113,7 +117,7 @@ fn widest_of(column: &Column) -> Option<u64> {
         return None;
     }
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    Some(widest.ceil() as u64)
+    Some(widest.floor() as u64)
 }
 
 /// The number a literal is, where the expression is one whole number typed in.
@@ -208,6 +212,26 @@ mod tests {
         );
         let made = padded(3, 65_535, col("w")).expect("the most Polars writes");
         assert_eq!(made.height(), 3);
+    }
+
+    #[test]
+    fn a_width_with_a_fraction_is_cut_to_a_whole_number_before_it_is_held_to_the_most() {
+        for (width, refused) in [(65_535.5, false), (65_536.0, true), (65_536.5, true)] {
+            let widths = df!("s" => ["a"; 3], "w" => [width; 3]).expect("a table");
+            let padded = widths
+                .lazy()
+                .select([col("s")
+                    .str()
+                    .zfill(zfill_width(col("w")).expect("a width"))])
+                .collect();
+            assert_eq!(
+                padded
+                    .as_ref()
+                    .is_err_and(|error| exceeded_by(error).is_some()),
+                refused,
+                "{width}: {padded:?}"
+            );
+        }
     }
 
     #[test]

@@ -634,7 +634,7 @@
     },
     {
       "name": "zfill-width-fits",
-      "statement": "a text is padded with zeros to no more than 65535 characters: Polars writes the zeros through a formatting width of 16 bits and panics where the padding is wider, in every build, and a width that the rows decide is held to the same most where the call is built"
+      "statement": "a text is padded with zeros to no more than 65535 characters: Polars writes the zeros through a formatting width of 16 bits and panics where the padding, the width less the characters of the text, is wider, in every build, so that a text of enough characters padded to a width past 65535 is still written; the engine holds the width, which it can tell, and not the padding, which the texts of the rows decide, so that it refuses a width past 65535 that Polars could write, and a width that the rows decide is held to the same most where the call is built"
     }
   ],
   "notKnown": [

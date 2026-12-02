@@ -1316,8 +1316,12 @@ such a call, in Python or through the engine:
    grid it is a cell of the kind that is not asked, with a `Known` line that gives the reason.
 3. Never run a batch of probes in parallel unless each of them is bounded this way.
 
-A call that Polars panics on before it makes a value, as `str.zfill` does at a width past 65,535, is counted by what it
-makes, which is nothing, and is safe to ask; say so where the cell is built. The grids of
+`str.zfill` panics on the padding, the width less the characters of the text, being past 65,535, and not on the width: `'a'`
+padded to 65,536 is written, with 65,536 characters, while `''` padded to 65,536 and `'a'` padded to 65,537 panic. A width
+past 65,535 over texts long enough still makes rows times width characters, so count what a cell makes before asking: ask
+Polars of it only where the rows times the wider of the width and the texts are under about a million characters, as the
+grid's texts of 5,000 characters are, and judge a cell of more from its count. Over no rows nothing is made, and any width
+is safe to ask. The grids of
 [what Polars panics on](explanation.md#what-polars-panics-on-of-a-size-or-a-count) ask Polars of a plan they write by
 hand with no check in it, in `crates/dageist-polars/fuzz/tests/grids/panic_support.rs`, because the plan the engine builds
 holds the checks and the harness's own asker builds through the same functions. They run like any grid:
