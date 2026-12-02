@@ -22,7 +22,8 @@
 use dageist_catalog::{Counting, Entry, Role};
 use dageist_engine_contract::Inputs;
 use dageist_engine_contract::limits::{
-    Limit, MAX_MADE_VALUES, MAX_WORKING_ROWS, MAX_WORKING_ROWS_BYTES, MAX_ZFILL_CHARACTERS,
+    Limit, MAX_MADE_VALUES, MAX_SPLIT_FIELDS, MAX_WORKING_ROWS, MAX_WORKING_ROWS_BYTES,
+    MAX_ZFILL_CHARACTERS,
 };
 use dageist_fuzz::grid::{Choices, Grid, Judged, Kind as GridKind, Known, Outcome, Pattern};
 use dageist_polars_fuzz::doc::{
@@ -56,10 +57,10 @@ const MOST_RUN: u64 = 2 * BYTES;
 /// The bytes a value of a range, a repeat or a linear space is counted as, at the least.
 const WIDTH: u64 = 8;
 
-/// The bytes of the view of a field of a split, and of the name and header of a field, as the
-/// engine counts them.
-const VIEW: u64 = 16;
-const FIELD_NAME: u64 = 64;
+/// The bytes of each field of each row of a split, and of each field whatever the rows hold, as
+/// the engine counts them, from what Polars was measured to take.
+const CELL: u64 = 96;
+const FIELD: u64 = 6 * 1024;
 
 /// The most fields of a struct in all that a cell that the engine takes is run on: Polars makes a
 /// field of a split in microseconds, which is seconds in a debug build for a struct of hundreds of
@@ -144,6 +145,8 @@ enum Count {
 fn most_of(entry: &Entry) -> u64 {
     if entry.id().as_str() == "Expr.str.zfill" {
         MAX_ZFILL_CHARACTERS
+    } else if splits(entry) {
+        MAX_SPLIT_FIELDS
     } else {
         BUDGET
     }
@@ -345,8 +348,8 @@ fn padded_bytes(count: u64, rows: usize) -> u64 {
 /// each row, the texts the pieces are cut from, and the name of each field.
 fn split_bytes(fields: u64, rows: usize) -> u64 {
     texts_bytes(rows)
-        .saturating_add(fields.saturating_mul(VIEW * rows as u64))
-        .saturating_add(fields.saturating_mul(FIELD_NAME))
+        .saturating_add(fields.saturating_mul(CELL * rows as u64))
+        .saturating_add(fields.saturating_mul(FIELD))
 }
 
 /// The count of one value that the bytes hold of `rows` rows or groups, and `more` past it.
@@ -355,7 +358,7 @@ fn holds(entry: &Entry, place: Place, rows: usize, more: i64) -> u64 {
     let most = if pads(entry) {
         (BYTES - texts_bytes(rows)) / rows as u64
     } else if splits(entry) {
-        (BYTES - texts_bytes(rows)) / (VIEW * rows as u64 + FIELD_NAME)
+        (BYTES - texts_bytes(rows)) / (CELL * rows as u64 + FIELD)
     } else {
         // A range or a repeat in a select is made once, and in an aggregate by each group.
         let made = if place == Place::Select {
@@ -765,11 +768,7 @@ fn build(
         table,
         native,
         single: if splits(entry) { fields_per } else { single },
-        most_single: if splits(entry) {
-            BUDGET
-        } else {
-            most_of(entry)
-        },
+        most_single: most_of(entry),
         total,
         single_limit: limits.0,
         total_limit: limits.1,

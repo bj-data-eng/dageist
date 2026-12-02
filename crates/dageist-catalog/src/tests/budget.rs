@@ -1,5 +1,5 @@
 use dageist_engine_contract::limits::{
-    Limit, LimitExceeded, MAX_MADE_VALUES, MAX_ZFILL_CHARACTERS,
+    Limit, LimitExceeded, MAX_MADE_VALUES, MAX_SPLIT_FIELDS, MAX_ZFILL_CHARACTERS,
 };
 use dageist_engine_contract::{Call, Expression, Given, Start, Value};
 
@@ -43,11 +43,11 @@ fn a_text_padded_or_split_to_a_count_typed_in_is_held_to_the_budget_of_its_limit
     assert!(over("Expr.str.zfill", "length", typed(between)).is_some());
 
     // A split into `n` pieces makes `n` fields, and `split_exact` one more.
-    let most = i64::try_from(MAX_MADE_VALUES).unwrap();
+    let most = i64::try_from(MAX_SPLIT_FIELDS).unwrap();
     assert_eq!(over("Expr.str.splitn", "n", Value::Integer(most)), None);
     assert_eq!(
         over("Expr.str.splitn", "n", Value::Integer(most + 1)),
-        Some(LimitExceeded::new(Limit::MadeFields, MAX_MADE_VALUES + 1))
+        Some(LimitExceeded::new(Limit::MadeFields, MAX_SPLIT_FIELDS + 1))
     );
     assert_eq!(
         over("Expr.str.split_exact", "n", Value::Integer(most - 1)),
@@ -55,7 +55,7 @@ fn a_text_padded_or_split_to_a_count_typed_in_is_held_to_the_budget_of_its_limit
     );
     assert_eq!(
         over("Expr.str.split_exact", "n", Value::Integer(most)),
-        Some(LimitExceeded::new(Limit::MadeFields, MAX_MADE_VALUES + 1))
+        Some(LimitExceeded::new(Limit::MadeFields, MAX_SPLIT_FIELDS + 1))
     );
 }
 

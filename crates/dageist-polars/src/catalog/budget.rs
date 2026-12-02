@@ -52,9 +52,16 @@ const VALUE_BYTES: u64 = 8;
 /// enough to hold and otherwise points at the bytes of its own.
 const VIEW_BYTES: u64 = 16;
 
-/// The bytes counted for the name and the header of each field of a split.
-const FIELD_NAME_BYTES: u64 = 64;
+/// The bytes counted for each field of a split besides its rows: the name, the header, the chunk
+/// and the buffers that a column of a struct takes whatever the rows hold. Python Polars 2.2.0
+/// takes about 1.2 KB of resident memory for each field of one row, and up to 4 KB where a table has
+/// three rows, by the growth of the peak resident set over `collect()`, one process for each of the
+/// points the unit tests state; 6 KiB is more than each of them.
+const FIELD_BYTES: u64 = 6 * 1024;
 
+/// The bytes counted for each field of each row of a split: six times the view of 16 bytes that
+/// holds a short text, for the peak was up to 4 times that where a table has a hundred rows.
+const CELL_BYTES: u64 = 6 * VIEW_BYTES;
 /// The counters of the calls built and not yet dropped, by the number their plans name them by.
 static COUNTERS: Mutex<Option<HashMap<u64, Weak<Total>>>> = Mutex::new(None);
 
@@ -438,20 +445,18 @@ fn padded_bytes(text: &Column, lengths: &[u64], fill: u64) -> u64 {
     made
 }
 
-/// The bytes that splitting each text of `text` into `fields` fields makes: a view for each field
-/// of each row, the bytes of the text the pieces are cut from, and the name of each field.
+/// The bytes that splitting each text of `text` into `fields` fields makes: each field of each
+/// row, the bytes of the text the pieces are cut from, and what each field takes whatever the rows
+/// hold, which a struct of no row takes too.
 fn split_bytes(text: &Column, fields: u64) -> u64 {
     let rows = text.len() as u64;
-    if rows == 0 {
-        return 0;
-    }
     let cut = text.as_materialized_series().str().map_or(0, |texts| {
         texts.iter().flatten().map(|text| text.len() as u64).sum()
     });
     rows.saturating_mul(fields)
-        .saturating_mul(VIEW_BYTES)
+        .saturating_mul(CELL_BYTES)
         .saturating_add(cut)
-        .saturating_add(fields.saturating_mul(FIELD_NAME_BYTES))
+        .saturating_add(fields.saturating_mul(FIELD_BYTES))
 }
 
 /// Wraps the text that a padding reads in a check that holds the length to the most one text may
@@ -1025,9 +1030,13 @@ mod tests {
     #[test]
     fn a_split_counts_a_view_for_each_field_of_each_row_the_cut_text_and_each_fields_name() {
         let rows: Column = Series::new("s".into(), ["a,b", "c"]).into();
-        // Two rows of three fields at sixteen bytes, four bytes of text, three names of sixty-four.
-        assert_eq!(split_bytes(&rows, 3), 2 * 3 * 16 + 4 + 3 * 64);
-        assert_eq!(split_bytes(&texts(0), 3), 0);
+        // Two rows of three fields at ninety-six bytes, four bytes of text, three fields of 6 KiB.
+        assert_eq!(
+            split_bytes(&rows, 3),
+            2 * 3 * CELL_BYTES + 4 + 3 * FIELD_BYTES
+        );
+        // A struct of no rows takes the fields it has.
+        assert_eq!(split_bytes(&texts(0), 3), 3 * FIELD_BYTES);
     }
 
     #[test]
