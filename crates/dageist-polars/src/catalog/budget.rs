@@ -25,7 +25,8 @@
 //! before. A counter is held by one run until it ends: a plan collected by two threads at once, or
 //! two plans that share a call, run one after the other, so that each run is held to the total it
 //! makes itself and never to what another makes, and a run cannot be let through by another run
-//! starting the count again half way.
+//! starting the count again half way. A run that waits for a counter waits against the deadline and
+//! the cancellation of its request, and gives up with them.
 //!
 //! The error of a check is a Polars error whose words begin with a marker and name what the call
 //! made, which [`over_budget_of`] reads back where a run is collected, so that the engine answers
@@ -41,6 +42,9 @@ use polars::prelude::{
     AnyValue, Column, DataFrame, DataType, Duration, Expr, Field, LazyFrame, PolarsError,
     PolarsResult, TimeUnit, TimeZone, len, lit,
 };
+
+/// How long a run waits for a counter before it looks at its request again.
+const WAIT_SLICE: std::time::Duration = std::time::Duration::from_millis(20);
 
 /// The words every error of a check begins with.
 const MARKER: &str = "value budget";
@@ -77,8 +81,8 @@ static NEXT: AtomicU64 = AtomicU64::new(0);
 /// # Errors
 ///
 /// What Polars says of the plan, or the error of a check that the run passed.
-pub(crate) fn collect(frame: LazyFrame, _request: &RequestContext) -> PolarsResult<DataFrame> {
-    let _run = Run::begin(&frame);
+pub(crate) fn collect(frame: LazyFrame, request: &RequestContext) -> PolarsResult<DataFrame> {
+    let _run = Run::begin(&frame, request).map_err(wait_ended)?;
     frame.collect()
 }
 
@@ -91,14 +95,18 @@ impl Run {
     /// Waits for each counter that the plan names to be free, taking them in the order of their
     /// numbers, which is the same for every run so that two runs cannot wait on each other, and
     /// starts each from nothing.
-    fn begin(frame: &LazyFrame) -> Self {
+    ///
+    /// # Errors
+    ///
+    /// The deadline or the cancellation of `request`, which a run does not wait past.
+    fn begin(frame: &LazyFrame, request: &RequestContext) -> Result<Self, EngineError> {
         let named = frame.describe_plan().ok().map(|text| names_in(&text));
         let mut held: Vec<(u64, Arc<Total>)> = {
             let mut counters = COUNTERS
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let Some(counters) = counters.as_mut() else {
-                return Self { held: Vec::new() };
+                return Ok(Self { held: Vec::new() });
             };
             counters.retain(|_, total| total.strong_count() > 0);
             counters
@@ -110,14 +118,13 @@ impl Run {
                 .collect()
         };
         held.sort_by_key(|(id, _)| *id);
-        let held = held
-            .into_iter()
-            .map(|(_, total)| {
-                total.acquire();
-                total
-            })
-            .collect();
-        Self { held }
+        // A counter taken is released if the wait for a later one ends, as the run is dropped.
+        let mut run = Self { held: Vec::new() };
+        for (_, total) in held {
+            total.acquire(request)?;
+            run.held.push(total);
+        }
+        Ok(run)
     }
 }
 
@@ -158,20 +165,24 @@ struct Total {
 }
 
 impl Total {
-    /// Waits until no run holds the counter, takes it, and starts it from nothing.
-    fn acquire(&self) {
+    /// Waits until no run holds the counter, takes it, and starts it from nothing. The wait looks
+    /// at the request every few milliseconds and ends with its deadline or its cancellation.
+    fn acquire(&self, request: &RequestContext) -> Result<(), EngineError> {
         let mut busy = self
             .busy
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         while *busy {
+            request.check()?;
             busy = self
                 .free
-                .wait(busy)
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+                .wait_timeout(busy, WAIT_SLICE)
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .0;
         }
         *busy = true;
         self.made.store(0, Ordering::Relaxed);
+        Ok(())
     }
 
     /// Frees the counter for the next run.
@@ -835,9 +846,40 @@ fn read(message: &str) -> Option<LimitExceeded> {
     ))
 }
 
-/// The error a run is refused with where `error` is the error of a check, and otherwise the
-/// diagnostic of Polars, under the context of the operation that collected.
+/// The error of a run that gave up waiting for the counters of its plan, as a Polars error that
+/// [`engine_error`] reads back as the deadline or the cancellation of the request.
+fn wait_ended(error: EngineError) -> PolarsError {
+    let which = if error.is_cancelled() {
+        "cancelled"
+    } else {
+        "deadline"
+    };
+    PolarsError::ComputeError(format!("{MARKER} wait [{which}]").into())
+}
+
+/// What a run that gave up waiting was refused for, where `error` is its error.
+fn wait_ended_by(error: &PolarsError) -> Option<EngineError> {
+    let PolarsError::ComputeError(message) = error else {
+        return None;
+    };
+    match message
+        .as_ref()
+        .strip_prefix(MARKER)?
+        .strip_prefix(" wait [")?
+    {
+        "cancelled]" => Some(EngineError::cancelled("engine request")),
+        "deadline]" => Some(EngineError::deadline_exceeded("engine request")),
+        _ => None,
+    }
+}
+
+/// The error a run is refused with where `error` is the error of a check, or of a wait that its
+/// request ended, and otherwise the diagnostic of Polars, under the context of the operation that
+/// collected.
 pub(crate) fn engine_error(context: &'static str, error: PolarsError) -> EngineError {
+    if let Some(ended) = wait_ended_by(&error) {
+        return ended;
+    }
     match over_budget_of(&error) {
         Some(exceeded) => EngineError::limit_exceeded(exceeded),
         None => EngineError::with_backend(context, error),
