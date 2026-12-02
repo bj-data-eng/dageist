@@ -57,24 +57,16 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
             <= 2;
 
     if scenario == "environment" {
-        assert_eq!(
-            env::var_os("POLARS_TEMP_DIR").as_deref(),
-            Some(root.join("spill").as_os_str())
-        );
-        assert_eq!(
-            env::var_os("POLARS_OOC_SPILL_DIR").as_deref(),
-            Some(root.join("spill").as_os_str())
-        );
-        assert!(root.join("spill").is_dir());
-        let expected =
-            (hello.time_zone_policy == TimeZonePolicy::Bypass).then_some(OsStr::new("1"));
-        assert_eq!(env::var_os(ZONE_ENV).as_deref(), expected);
-        for variable in LOUD_ENV {
-            assert!(
-                env::var_os(variable).is_none(),
-                "child inherited {variable}"
+        // The client launches the worker in the environment its caller has and sets and removes
+        // nothing of its own, whatever the policy it holds the worker to.
+        for (variable, inherited) in INHERITED_ENV {
+            assert_eq!(
+                env::var_os(variable).as_deref(),
+                Some(OsStr::new(inherited)),
+                "the client changed {variable}"
             );
         }
+        assert!(root.join("spill").is_dir());
     }
     if first && scenario == "silent-startup" {
         wait_for_path(&epoch_marker(root, "release", epoch));
