@@ -1271,22 +1271,33 @@ twelve characters is taken. Each estimate is made so as never to be less than th
 
 | What the call makes | Bytes counted |
 | --- | --- |
-| A padded text | the bytes of each text, which the padded text keeps, and the length it is padded to times the width of the fill in UTF-8, whether the text is shorter than the length or not, two and a fifth times over, with 48 bytes for each row, and 4 MiB for the call, and 24 MiB more for a text of a megabyte or more |
+| A padded text | the bytes of each text, which the padded text keeps, and the length it is padded to times the width of the fill in UTF-8, whether the text is shorter than the length or not, twice over, and the longest rows of the run, as many as Polars' pool has threads, two and a half times more, with 64 bytes for each row, null or not, and 8 MiB for the call |
 | A value of a range, a linear space or a repeat | the width of its dtype, and eight bytes at the least; a 128-bit number or a decimal sixteen; a repeated text a view of sixteen bytes and its longest value |
-| A split | for each field, 2.25 KB for each of the first six rows of the table and 15 KiB from there, and 40 bytes for each row of it, with the text the pieces are cut from five and a half times over, and 24 MiB more for a text of a megabyte or more |
+| A split | for each field, 2.25 KB for each of the rows of the run and 7 KiB and 1 KiB for each thread of Polars' pool from there (15 KiB at eight threads), and 40 bytes for each row of it, with the text the pieces are cut from five and a half times over, 64 bytes for each row, 4 MiB for the call, and 48 MiB more for a text of a megabyte or more |
 
-The fixed costs (4 MiB of a padding, 24 MiB of a large text) are counted once in a run, however many batches it is made in.
+The fixed costs (8 MiB of a padding, 4 MiB of a split, 48 MiB of a large text) are counted once in a run, however many batches
+it is made in, and so are the two parts that are not a sum of the batches: the fields of a split are counted by the rows the
+run has split so far, and a padding's longest rows by the longest rows it has padded so far, for Polars cuts the rows of a table
+into as many batches as its pool has threads, and the count is the same however it cuts them. The pool is the one Polars runs
+on, `POLARS_MAX_THREADS` or the machine's cores, and is counted as eight threads at the least. On a pool of more than eight
+threads one split of the most fields, 8,192, over a table of seven rows or more counts over the 128 MiB, and the run is refused
+where it is made: the number of threads is the machine's, which the rule cannot know.
 
-The constants of a split and of a padding are from Python Polars 2.2.0's peak resident memory (`ru_maxrss`) over `collect()` of
-the call on a table made beforehand, after a warm-up collect of the same call on two rows, one process for each point, with
-the bytes of each point worked out first and kept under about 70 MB. The cost is not smooth in the rows: a field of a split takes
-1.7 KB for a table of one row, 3.2 KB of two, 4.6 KB of three, and so on to 10 to 11 KB for eight rows and 12 KB for a hundred and
-fifty, 16 KB for three hundred and 26 KB for a thousand; the text a split cuts is made 1.5 to 4.1 times over, and a text of 3 MB
-took 27 MB; a padding of short texts over many rows takes twice what it makes (2.65 MB for a hundred thousand rows padded to
-twelve), and one of long texts over few rows three times (42 MB of three rows of five million characters). The unit tests of
-`catalog/budget.rs` state forty-six points of a split from one to five thousand rows, a reviewer's seven, and sixteen of a
-padding, and hold the count to at least a quarter more than each. One split of 8,192 fields counts under 128 MiB for tables of
-up to about twenty rows, and takes about 90 MB for eight.
+The counts are fitted to measured peaks at 8, 16 and 32 threads, and the terms that depend on the pool are scaled with it; the
+method and the points are in the unit tests of `catalog/budget.rs`, and the count is held to at least a quarter more than each.
+The peaks are Python Polars 2.2.0's resident memory over `collect()` of the call on a table made beforehand, as the greater of
+two measures, each of a process of its own for each point: the peak (`ru_maxrss`) of a fresh process, less that of a process
+that collects a call of one row, and the growth of the peak over the `collect()` with no warm-up, less the same of that call
+of one row. A pool of 16 or 32 threads is stood in for by `POLARS_MAX_THREADS`, never above 32, and the bytes of each point
+are worked out first and kept under about 70 MB. The cost is not smooth in the rows: a field of a split takes 1.7 KB for a
+table of one row, and about 1.5 KB more for each row up to as many rows as the pool has threads, where it peaks (11 KB at eight
+threads, 19 KB at sixteen, 31 KB at thirty-two), and less from there on, 12 to 14 KB for a hundred rows and 29 KB for a
+thousand; the text a split cuts is made 1.5 to 4.1 times over, and a text of 3 MB took 24 to 52 MB by the two measures; a
+padding of short texts over many rows takes twice what it makes (3.6 to 6 MB for a hundred thousand rows padded to twelve), and one of long texts three times what the rows that run at once make, up to as many as the
+pool has threads, and once the rest (24 MB of eight rows of a million characters at eight threads, 70 MB of thirty-two rows of
+650,000 at thirty-two), where a row that is null takes a part of what one that is not does. The unit tests state 105
+points of a split and 111 of a padding. One split of 8,192 fields counts under 128 MiB for tables of up to about
+eight rows at eight threads, and takes about 90 MB for eight.
 
 Where each count is refused:
 
@@ -1348,6 +1359,8 @@ What the budget does not bound, and why:
   a split over many rows are held by the unit tests of the count.
 - A count that Polars reads as a float or a text and converts to a count, a column of `Float64` as a length for example, is
   read by the check as a number and refused by its value, but a text that does not read as a number is Polars' to refuse.
+- `str.split`, which makes a list and takes no count, can make up to sixteen times its input (a text of nothing but its
+  separator, cut at every byte, makes a view of sixteen bytes for each byte), which is bounded by the input and not counted.
 
 A probe of Polars that makes values of a count, in Python or in a grid, counts first and asks only under the budget, as
 [the how-to](how-to.md#ask-polars-only-for-what-the-budget-holds) says.
@@ -1358,6 +1371,8 @@ Some of what the editor refuses Polars takes, on purpose:
   its field: the tables measure a struct of two.
 - An interval of nothing or below nothing is refused whatever the bounds are, though Polars gives no values where the end is
   before the start and refuses it only where it is not: the editor is strict where the data decide.
+- A text for a length is refused whatever it says, though Polars casts a text of a number to a number and refuses one that is
+  no number: the tables measure the cast, and the walk refuses a text from that record.
 - A count of exactly one beside the rows, an operand, a fill, an exponent or a share is refused, as `values-meet-in-count`
   and `parameter-takes-one-value` say of every count. The streaming engine, which a step runs on, broadcasts it where
   Python's in-memory engine refuses it. A test pins one case of each.
