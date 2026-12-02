@@ -286,6 +286,11 @@ struct Built {
     total_limit: Limit,
     /// The fields the cell makes in all, which Polars makes slowly, or none where it makes none.
     fields: u64,
+    /// Whether the rows come in an order that the place gives them, which the values of the cell
+    /// are compared in: a select, a filter, a sort and a window keep or put the rows in an order.
+    /// A group, a join and a pivot make the order themselves, so that their rows are compared as
+    /// sets.
+    ordered: bool,
 }
 
 /// The table of a cell: a text, a count the rows hold, a key that holds each row alone, and a list.
@@ -347,34 +352,47 @@ fn texts_bytes(rows: usize) -> u64 {
     (0..rows).map(|at| 1 + (at % 3) as u64).sum()
 }
 
+/// The threads Polars runs on, at the least eight, as the engine counts them.
+fn threads() -> u64 {
+    (polars_core::runtime::THREAD_POOL.current_num_threads() as u64).max(8)
+}
+
 /// The bytes a text padded to `count` characters with a fill of one byte makes in all over `rows`
-/// rows, as the engine counts them: the texts and the fills, two and a fifth times, forty-eight
-/// bytes for each row, and the fixed cost of a call.
+/// rows, as the engine counts them: the texts and the fills twice over, the longest rows, as many
+/// as the pool has threads, two and a half times over besides, sixty-four bytes for each row, and
+/// the fixed cost of a call.
 fn padded_bytes(count: u64, rows: usize) -> u64 {
     if rows == 0 {
         return 0;
     }
-    let payload = texts_bytes(rows).saturating_add(count.saturating_mul(rows as u64));
-    let largest = 3 + count;
+    let mut each: Vec<u64> = (0..rows)
+        .map(|at| (1 + (at % 3) as u64).saturating_add(count))
+        .collect();
+    let payload = each.iter().fold(0_u64, |sum, row| sum.saturating_add(*row));
+    each.sort_unstable_by(|left, right| right.cmp(left));
+    let longest =
+        (each.iter().take(threads() as usize)).fold(0_u64, |sum, row| sum.saturating_add(*row));
     payload
-        .saturating_mul(22)
+        .saturating_mul(20)
         .saturating_div(10)
-        .saturating_add(48 * rows as u64)
-        .saturating_add(4 * MEGABYTE)
-        .saturating_add(if largest >= MEGABYTE {
-            24 * MEGABYTE
-        } else {
-            0
-        })
+        .saturating_add(longest.saturating_mul(25) / 10)
+        .saturating_add(64 * rows as u64)
+        .saturating_add(8 * MEGABYTE)
 }
 
 /// The bytes a split into `fields` fields makes in all over `rows` rows, as the engine counts
-/// them: each field, the cells of each field, and the text the pieces are cut from.
+/// them: each field, which stops growing where the rows are as many as the pool has threads, the
+/// cells of each field, the text the pieces are cut from, each row, and the fixed cost of a call.
 fn split_bytes(fields: u64, rows: usize) -> u64 {
-    let per_field = (2304 * rows as u64).min(15 * 1024) + 40 * rows as u64;
+    if rows == 0 {
+        return 0;
+    }
+    let per_field = (2304 * rows as u64).min(7 * 1024 + 1024 * threads()) + 40 * rows as u64;
     fields
         .saturating_mul(per_field)
         .saturating_add(texts_bytes(rows) * 55 / 10)
+        .saturating_add(64 * rows as u64)
+        .saturating_add(4 * MEGABYTE)
 }
 
 /// The most of a count that `counted` takes for the bytes of a call, by bisection.
@@ -854,6 +872,17 @@ fn build(
         } else {
             0
         },
+        ordered: !matches!(
+            shape.place,
+            Place::Join
+                | Place::JoinRight
+                | Place::Aggregate
+                | Place::Pivot
+                | Place::GroupKey
+                | Place::GroupKeyOfAColumn
+                | Place::GroupKeyOfALiteral
+                | Place::Having
+        ),
     })
 }
 
@@ -1013,8 +1042,8 @@ enum Said {
 }
 
 /// Whether the rows the engine's own plan of the step gives are those Polars gives of the step
-/// written by hand, row for row where the order is the rows' and as sets of rows where a group or a
-/// join makes it.
+/// written by hand, row for row where the place gives the rows an order (a select, a filter, a
+/// sort and a window) and as sets of rows where a group, a join or a pivot makes it.
 fn values_agree(built: &Built) -> Result<(), String> {
     use dageist_polars_fuzz::ask::{Connected, collect};
 
@@ -1056,7 +1085,13 @@ fn values_agree(built: &Built) -> Result<(), String> {
     if engine.width() != polars.width() {
         return Err("the engine's columns are not those of Polars".to_owned());
     }
-    if sorted(by_place(engine)).equals_missing(&sorted(by_place(polars))) {
+    let (engine, polars) = (by_place(engine), by_place(polars));
+    let agree = if built.ordered {
+        engine.equals_missing(&polars)
+    } else {
+        sorted(engine).equals_missing(&sorted(polars))
+    };
+    if agree {
         Ok(())
     } else {
         Err("the engine's values are not those of Polars".to_owned())
@@ -1498,11 +1533,26 @@ fn run_the_grid() {
             Kind::Stricter,
             Pattern::new()
                 .one_of("shape", ["a filter", "a sort key", "a window's partition"])
-                .one_of("count", ["none", "one"]),
-            "Polars broadcasts a count of none or of one to the rows of a filter, a sort key or a \
-             partition, and the walk refuses a count of values that the data or the arguments \
-             decide there from the shape of the expression, whatever the number is, with the \
-             words of the tables: the engine is stricter by design, where Polars skips a part",
+                .is("count", "one"),
+            "Polars broadcasts a count of one to the rows of a filter, a sort key or a partition, \
+             and the walk refuses a count of values that the data or the arguments decide there \
+             from the shape of the expression, whatever the number is, with the words of the \
+             tables: the engine is stricter by design, where Polars skips a part",
+        )
+        .saying(
+            "the walk refuses by the rule Polars(Rows): a count of values that the what Polars takes",
+        ),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of("shape", ["a filter", "a sort key", "a window's partition"])
+                .is("count", "none")
+                .is("table", "no rows"),
+            "a count of none is as long as the rows of a table of no rows, which Polars takes in a \
+             filter, a sort key or a partition, and the walk refuses a count of values that the \
+             data or the arguments decide there from the shape of the expression, whatever the \
+             number is, with the words of the tables: the engine is stricter by design, where \
+             Polars skips a part",
         )
         .saying(
             "the walk refuses by the rule Polars(Rows): a count of values that the what Polars takes",
@@ -1511,20 +1561,46 @@ fn run_the_grid() {
             Kind::Stricter,
             Pattern::new()
                 .is("shape", "with_columns")
-                .one_of("count", ["none", "one"]),
-            "Polars broadcasts a count of none or of one to the rows of an item of with_columns, and \
-             the rule values-meet-in-count refuses a count of values that the data or the arguments \
-             decide from the shape of the expression, whatever the number is: the engine is \
-             stricter by design, where Polars skips a part",
+                .is("count", "one"),
+            "Polars broadcasts a count of one to the rows of an item of with_columns, and the rule \
+             values-meet-in-count refuses a count of values that the data or the arguments decide \
+             from the shape of the expression, whatever the number is: the engine is stricter by \
+             design, where Polars skips a part",
         )
         .saying("the walk refuses by the rule values-meet-in-count what Polars takes"),
         Known::new(
             Kind::Stricter,
-            Pattern::new().is("shape", "a window"),
-            "the rule window-input-is-not-counted refuses a count of values that the data or the \
-             arguments decide under a window, from the shape of the expression, whatever the \
-             number is, and Polars takes these cells, which the tables of the rule record for \
-             counts the rows decide: the engine is stricter by design, where Polars skips a part",
+            Pattern::new()
+                .is("shape", "with_columns")
+                .is("count", "none")
+                .is("table", "no rows"),
+            "a count of none is as long as the rows of a table of no rows, which Polars takes as an \
+             item of with_columns, and the rule values-meet-in-count refuses a count of values that \
+             the data or the arguments decide from the shape of the expression, whatever the \
+             number is: the engine is stricter by design, where Polars skips a part",
+        )
+        .saying("the walk refuses by the rule values-meet-in-count what Polars takes"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .is("shape", "a window")
+                .is("table", "no rows"),
+            "a window over a table of no rows evaluates its input on no row, so that Polars takes \
+             any count of values there, and the rule window-input-is-not-counted refuses a count \
+             of values that the data or the arguments decide under a window, from the shape of the \
+             expression, whatever the number is: the engine is stricter by design, where Polars \
+             skips a part",
+        )
+        .saying("the walk refuses by the rule window-input-is-not-counted what Polars takes"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .is("shape", "a window")
+                .is("count", "one"),
+            "Polars broadcasts a count of one to the rows of a window, and the rule \
+             window-input-is-not-counted refuses a count of values that the data or the arguments \
+             decide under a window, from the shape of the expression, whatever the number is: the \
+             engine is stricter by design, where Polars skips a part",
         )
         .saying("the walk refuses by the rule window-input-is-not-counted what Polars takes"),
         Known::new(
