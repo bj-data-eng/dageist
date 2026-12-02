@@ -889,7 +889,7 @@ pub fn document_state_view(
     workspace: &Workspace,
     node: &str,
 ) -> Result<DocumentStateView, ErrorView> {
-    let editor_request = Work::WorkOut.request();
+    let editor_request = Work::Graph.request();
     let engine = EngineContext::new(workspace.engine(), &editor_request);
     let node = known_id(node)?;
     let snapshot = workspace.worked_snapshot();
@@ -1043,7 +1043,7 @@ pub fn edit_view(
     revision: u64,
     request: &EditRequest,
 ) -> Result<EditAnswerView, ErrorView> {
-    let editor_request = Work::WorkOut.request();
+    let editor_request = Work::Graph.request();
     let engine = EngineContext::new(workspace.engine(), &editor_request);
     let node = known_id(node)?;
     let snapshot = workspace.worked_snapshot();

@@ -93,7 +93,7 @@ impl Execution {
             .admit_lease()
             .and_then(|()| resources.admit_working_rows());
         let bindings = room
-            .and_then(|()| source)
+            .and(source)
             .and_then(|source| inputs.map(|inputs| (source, inputs)));
         let named_frames = match &bindings {
             Ok((_, inputs)) => NamedFrames::admitted(named, inputs)?,

@@ -17,7 +17,7 @@ pub(crate) enum Work {
     /// Working the graph out, with the run of a document or a read of a node that comes with
     /// it. The deadline covers every engine call of the work, including the walk the core makes
     /// again once after the engine ended: the second walk has only what the first left.
-    WorkOut,
+    Graph,
     /// Opening a table: generating the sample where it is not yet stored, and loading a window
     /// or opening the stored result.
     OpenTable,
@@ -30,7 +30,7 @@ impl Work {
     pub(crate) const fn budget(self) -> Duration {
         Duration::from_secs(match self {
             Self::Question => 30,
-            Self::WorkOut | Self::ReadBlock => 60,
+            Self::Graph | Self::ReadBlock => 60,
             // The sample's generation has had up to two minutes and the load of a window one.
             Self::OpenTable => 180,
         })
@@ -52,7 +52,7 @@ mod tests {
     fn a_request_made_for_a_work_has_the_deadline_of_its_budget() {
         for (work, seconds) in [
             (Work::Question, 30),
-            (Work::WorkOut, 60),
+            (Work::Graph, 60),
             (Work::OpenTable, 180),
             (Work::ReadBlock, 60),
         ] {
