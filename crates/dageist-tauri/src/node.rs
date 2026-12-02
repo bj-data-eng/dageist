@@ -10,6 +10,7 @@
 
 use dageist::{Bindings, Request, Session, WORKING_ROWS, WorkedCacheStage, Workings};
 use dageist_editor::document::{Document, RowsError};
+#[cfg(test)]
 use dageist_engine_contract::Engine;
 use dageist_engine_contract::EngineContext;
 use dageist_engine_contract::polars::QueryError;
@@ -177,7 +178,7 @@ fn from_workings<T>(
 pub fn node_view(workspace: &Workspace, node: &str) -> Result<NodeView, ErrorView> {
     let node = known_id(node)?;
     let editor_request = Work::Graph.request();
-    let engine = EngineContext::<dyn Engine>::new(workspace.engine(), &editor_request);
+    let engine = workspace.engine_context(&editor_request);
     let snapshot = workspace.worked_snapshot();
     let (bindings, stage) = bindings_cached(&snapshot, &node, engine)?;
     let columns = engine.engine.columns(engine.request, &bindings.start)?;
@@ -264,7 +265,7 @@ pub fn rows_view(
     limit: usize,
 ) -> Result<RowsView, ErrorView> {
     let editor_request = Work::Graph.request();
-    let engine = EngineContext::<dyn Engine>::new(workspace.engine(), &editor_request);
+    let engine = workspace.engine_context(&editor_request);
     if limit > MAX_PREVIEW_ROWS {
         return Err(ErrorView::of(
             ErrorKind::Limit,

@@ -191,7 +191,7 @@ impl Fixture {
 
     pub(super) fn assert_rows(&self, input: &dageist::PreparedInput, values: &[&str]) {
         let request = RequestContext::within(std::time::Duration::from_secs(60));
-        let context = EngineContext::<dyn Engine>::new(self.workspace.engine(), &request);
+        let context = self.workspace.engine_context(&request);
         let snapshot = self.workspace.snapshot();
         let document = snapshot.document(&self.target).expect("the target").0;
         let through = StepId::new("step").expect("the step id");

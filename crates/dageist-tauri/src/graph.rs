@@ -19,7 +19,7 @@ use dageist::{Preparations, Problem, Session, Workings};
 use dageist::{WorkedCache, WorkedCacheStage};
 use dageist_engine_client::EngineClient;
 use dageist_engine_contract::polars::PolarsEngine;
-use dageist_engine_contract::{Engine, EngineContext, EngineError};
+use dageist_engine_contract::{Engine, EngineContext, EngineError, RequestContext};
 use dageist_graph::{
     Body, Edit, File, Fit, Format, Frame, InputKind, InputName, Kind, Name, NodeId, Parameter,
     ParameterName, Place, Reference, Size, Slot,
@@ -117,6 +117,12 @@ impl Workspace {
     /// The selected backend for this workspace and its commands.
     pub fn engine(&self) -> &dyn PolarsEngine {
         self.engine.as_ref()
+    }
+
+    /// The engine and `request` for an operation that needs the neutral capabilities and not the
+    /// Polars questions, which the workspace's engine answers as well.
+    pub(crate) fn engine_context<'a>(&'a self, request: &'a RequestContext) -> EngineContext<'a> {
+        EngineContext::<dyn Engine>::new(self.engine(), request)
     }
 
     pub(crate) const fn worker(&self) -> Option<&Arc<EngineClient>> {
@@ -909,7 +915,7 @@ fn graph_view_of(session: &Session, workings: &Workings) -> GraphView {
 pub fn graph_view(workspace: &Workspace) -> Result<GraphView, ErrorView> {
     let snapshot = workspace.worked_snapshot();
     let request = Work::Graph.request();
-    let context = EngineContext::<dyn Engine>::new(workspace.engine(), &request);
+    let context = workspace.engine_context(&request);
     let (workings, stage) = snapshot.session.work_out_cached(context, &snapshot.cache)?;
     let graph = graph_view_of(&snapshot.session, &workings);
     snapshot.publish(workspace, stage);
@@ -1088,10 +1094,7 @@ pub fn edit_graph_view(
     edit_graph_with_worked(workspace, revision, request, |session, cache| {
         let context = Work::Graph.request();
         session
-            .work_out_cached(
-                EngineContext::<dyn Engine>::new(workspace.engine(), &context),
-                cache,
-            )
+            .work_out_cached(workspace.engine_context(&context), cache)
             .map(|(workings, stage)| (workings, Some(stage)))
     })
 }
@@ -1227,10 +1230,7 @@ pub fn open_workspace_view(workspace: &Workspace, folder: &str) -> Result<GraphV
         |session, cache| {
             let request = Work::Graph.request();
             session
-                .work_out_cached(
-                    EngineContext::<dyn Engine>::new(workspace.engine(), &request),
-                    cache,
-                )
+                .work_out_cached(workspace.engine_context(&request), cache)
                 .map(|(workings, stage)| (workings, Some(stage)))
         },
     )
