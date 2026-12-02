@@ -1163,8 +1163,9 @@ column, an aggregate or any other chain is not, and the count is then not known.
   `range-is-valid` says it, whose words are about a range, a repeat and a length below nothing.
 - The dates, moments and times of day of `date_range`, `datetime_range` and `time_range` are counted by Polars, which the
   engine asks with the arguments typed in, as it asks of a duration: how many months fit between two dates, the last day
-  of a month, a clock put back or forward in a time zone and a range counted in nanoseconds are Polars' to say. A range of
-  more than a million values is not asked, and its count is not known. An interval whose amounts add up to more than an
+  of a month, a clock put back or forward in a time zone and a range counted in nanoseconds are Polars' to say. A range that
+  can make more values than [the budget of a call](#the-budget-of-values-a-call-may-make) is refused from its bounds and its
+  interval, and Polars is not asked to make it. An interval whose amounts add up to more than an
   `i64` of nanoseconds is refused before Polars is asked, in every build, as [a typed duration is](#how-a-typed-text-is-read).
   A build of Polars with debug assertions asserts on a range of days in a zone that crosses the clocks going forward, which
   the release builds. The engine does not catch that panic, as the worker ends on any panic, and it cannot tell such a range
@@ -1178,8 +1179,8 @@ column, an aggregate or any other chain is not, and the count is then not known.
   are wider than an `i64` of its unit, as five centuries are in nanoseconds, which Polars sizes by a
   subtraction that wraps, so that it asks a vector for more places than there are; and a range cast to a zone
   other than UTC whose bounds no calendar reads, of whatever interval. The width and the calendar are worked
-  out from the bounds the probe reads, in the unit the range is made in, and of a range of more than a million
-  values the engine is not asked to make any, as it never is.
+  out from the bounds the probe reads, in the unit the range is made in, and of a range of more values than the budget
+  the engine is not asked to make any, as it never is.
 
   A range of those intervals in a zone other than UTC panics on two more things, which the same source gives.
   Polars steps the zone's local time, which it reads from the instant and the offset of the zone through a
@@ -1224,7 +1225,9 @@ column, an aggregate or any other chain is not, and the count is then not known.
   the document can close it, for the value is data and the document holds none, so a column read from a source
   with such a moment ends the worker as any panic does, and the view reports an engine that stopped. The grids
   hold what is told apart before the rows: the amounts, the intervals and the typed bounds.
-- No column of Polars holds more than 4294967295 values in the build the engine is, so a range of more is refused.
+- A range, a repeat or a linear space of more values than the budget of one call is refused by the rule
+  `values-fit-the-budget`, which is far below the 4294967295 values that a column of Polars holds in the build the engine
+  is, so that no range meets that limit first.
 
 What no arguments make a range of is refused by the rule `range-is-valid`, with Polars' words where Polars says it: a step
 of nothing, a bound that the dtype does not hold, an interval that is no duration, is not whole days for a date, has a unit
@@ -1232,6 +1235,69 @@ of days, weeks, months or years for a time of day, or is shorter than the unit i
 dates, moments or times, a date that is no day of a calendar, a clock time that a zone has none of or two of, a number of
 samples or times below nothing, and, for a linear space, bounds of dtypes that have none in common. Two moments in different
 time zones are refused by `moments-share-a-zone`.
+
+### The Budget Of Values A Call May Make
+
+Polars builds a range, a repeat, a linear space, a padded text and a split text all at once, and refuses no size before it
+starts: `str.pad_start(2**63)` allocates until the process is gone, and a probe of datetime ranges across centuries at
+nanosecond steps filled a machine's memory before a timeout could stop it. The engine therefore holds every call that makes
+values of a count, a length, an interval or bounds to one budget, which [the contract](../crates/dageist-engine-contract/src/limits.rs)
+states beside its other limits as `Limit::MadeValues` and its kin, and the calls are those the catalogue says make them:
+the functions that start a range (`Counting::TheArguments`), the methods of text that pad to a length, and the two that
+split into a number of fields.
+
+| What it counts | Calls | Most |
+| --- | --- | --- |
+| Values | `int_range`, `date_range`, `datetime_range`, `time_range`, `linear_space`, `repeat` | 1,000,000 |
+| Characters of one text | `str.pad_start`, `str.pad_end` | 1,000,000 |
+| Characters of one text, written as zeros | `str.zfill` | 65,535 |
+| Fields of one struct | `str.splitn` (as many as it is told), `str.split_exact` (one more) | 1,000,000 |
+
+The budget is the most values a column of the engine holds, `MAX_COLUMN_VALUES`, so that no call makes more than a column.
+`zfill` is held to what Polars writes zeros for: it writes them by a width that a format holds in 16 bits and panics on a
+longer one, in every build, which ends the worker. What the budget counts is what the call makes of its arguments, and not
+the rows a table already has: a text padded in each of many rows is bounded by the limits of the working rows, which count
+bytes where the budget counts a text.
+
+Where each count is refused:
+
+- **Typed in.** A number typed in, which the catalogue reads of a text padded or split and the engine counts of a range or a
+  repeat, is refused by the walk with the rule `values-fit-the-budget`, in the words of what the call makes, wherever the
+  call stands: after other links, as an argument of another call, in a condition. The count of a range of intervals that need
+  the calendar is bounded and not fixed, since a month is at least 28 days and a day in a zone at least 23 hours, so the
+  engine refuses a range whose bounds and shortest step allow more values than the budget, though the clocks may give it
+  fewer: a range of months, or of days or weeks in a zone, is refused up to about a tenth under the budget, by design, and a date range
+  or a range of fixed steps, which has no such doubt, at the budget exactly. A range that starts after it ends makes none
+  and is never refused for its width. The refusal is made before Polars is asked: the question of a range counts from the
+  bounds, and asks Polars only of a range that makes at most the budget.
+- **Built.** The builder of the call refuses the same numbers typed in, as a typed `BuildError::OverBudget` that names the
+  parameter, so that a document the walk did not judge, as the one a worker test sends, is refused where the step is
+  planned.
+- **Decided by the rows.** A count, a length or a bound that is no number typed in is wrapped, where the call is built, in a
+  check that Polars runs as it evaluates the argument, before the call it is an argument of. The check reads the count, or the
+  two bounds of a range and its shortest step, and ends the run with an error whose words say the budget where the call
+  would make more; it passes the values on unchanged, and is a function of the arguments only, so that it holds in every mode
+  and every engine of Polars. A preview, the counted rows of a step and the read of a working window or of a leased frame
+  collect through the engine, which answers an error of the check with the typed `LimitExceeded` of the limit, and not with
+  Polars' words, so that the view and the worker's client tell it from a failure. Polars is asked for the argument alone: no
+  value of the call is made. The grid of the value budget runs such cells only on counts of at most twice the budget, which
+  Polars makes in a moment were the check to fail, and judges every count of more from its count alone.
+
+What the budget does not bound, and why:
+
+- The product of the rows and the length of a padded text: a text of a million characters in each row of a table of a
+  hundred thousand is a hundred gigabytes. The rows are the table's and the limits of the working rows and of a block bound
+  what the engine holds of them; the budget bounds what one call makes of a row. A leased frame that a caller reads in blocks
+  is bounded by the check per value and by the blocks per row, and no further.
+- A call Polars makes of an argument that is no column of the document: a plan collected outside the engine's builders is not
+  checked. The engine makes none.
+- The struct fields of `str.splitn` and `str.split_exact` come of a number typed in only, so that no check of the rows is
+  needed; a struct of a million fields takes Polars about twenty seconds, and the grid runs no such cell.
+- A count that Polars reads as a float or a text and converts to a count, a column of `Float64` as a length for example, is
+  read by the check as a number and refused by its value, but a text that does not read as a number is Polars' to refuse.
+
+A probe of Polars that makes values of a count, in Python or in a grid, counts first and asks only under the budget, as
+[the how-to](how-to.md#ask-polars-only-for-what-the-budget-holds) says.
 
 Some of what the editor refuses Polars takes, on purpose:
 
@@ -3671,7 +3737,7 @@ The backend methods return `Result<T, QueryError<E>>`. `QueryError::Rejected(E)`
 
 The literal dtype comes from asking for the schema of the untyped literal alone. That answer and the openness of a number are separate facts. Typed literals use the existing strict cast of a one-row series, including typed nulls and large numbers written as text. The date reader uses the existing format-less Polars date parser and returns the canonical text. Number syntax and candidate ordering stay local. Pattern checking uses the existing builder probe. Group names come from the String fields of the output schema in order, including numeric names for unnamed groups. Literal modes bypass the check in the same places as today. [Literal dtype](../crates/dageist-polars/src/questions/literal.rs), [typed text](../crates/dageist-editor/src/allowed/typed.rs), [patterns and groups](../crates/dageist-polars/src/questions/pattern.rs)
 
-A duration is checked as Offset, Cut or Round against a Date or a Datetime with its specified unit and zone. The probe keeps the overflow check and defaults to a nanosecond Datetime when the receiver is unknown. It retains named zones, including UTC where the measured rules already choose it. The range request covers Integer, LinearSpace, Repeat, Date, Datetime and Time. Bounds distinguish omitted, dynamic and constant. The temporal constants are the currently recognized literals and date, datetime and time constructors, with their units, optional zones and closure or ambiguity choices where applicable. Counting preserves the one-bound integer rule, step and dtype-width checks, and the 32-bit row limit. It keeps the default intervals of one day for dates and datetimes and one hour for times, along with the existing default clock bounds, full-day and unit checks, and the one-million-value temporal probe cap. `RangeCount::Unknown` covers dynamic inputs and bounds beyond the probe cap. The Polars probe keeps calendar and daylight-saving semantics. [Duration checking](../crates/dageist-polars/src/questions/duration.rs), [range counting](../crates/dageist-polars/src/questions/range.rs)
+A duration is checked as Offset, Cut or Round against a Date or a Datetime with its specified unit and zone. The probe keeps the overflow check and defaults to a nanosecond Datetime when the receiver is unknown. It retains named zones, including UTC where the measured rules already choose it. The range request covers Integer, LinearSpace, Repeat, Date, Datetime and Time. Bounds distinguish omitted, dynamic and constant. The temporal constants are the currently recognized literals and date, datetime and time constructors, with their units, optional zones and closure or ambiguity choices where applicable. Counting preserves the one-bound integer rule, step and dtype-width checks, and holds the count to [the budget of a call](#the-budget-of-values-a-call-may-make), a range that can make more being an `OverBudget` refusal and not a count. It keeps the default intervals of one day for dates and datetimes and one hour for times, along with the existing default clock bounds, full-day and unit checks. `RangeCount::Unknown` covers dynamic inputs and a range that runs backwards between bounds too far apart to ask. The Polars probe keeps calendar and daylight-saving semantics. [Duration checking](../crates/dageist-polars/src/questions/duration.rs), [range counting](../crates/dageist-polars/src/questions/range.rs)
 
 ### Running a document
 

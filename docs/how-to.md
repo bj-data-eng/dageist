@@ -1291,12 +1291,40 @@ framework, and what an axis leaves out it names, with why:
    committed first, or listed with its reason and filed.
 
 A cell that Polars panics on is no crash of the run: a panic is Polars' answer. A cell that does not end
-names itself and ends the run, so build it as unbuildable with the reason `Polars never ends` and list it.
+names itself and ends the run, so build it as unbuildable with the reason `Polars never ends` and list it. A cell
+that makes more values than [the budget of a call](#ask-polars-only-for-what-the-budget-holds) is no such cell: it is
+judged from its count, as the over-the-budget outcome, and Polars is not asked.
 
 When a campaign finds a case that disagrees, reduce it as described above and then add it to a grid. The
 value of its literal is a choice on the axis of the values; a call, a class or a place the grid does not
 cross widens the axis that names it, which comes from the framework, so the grid holds the finding and every
 neighbour of it, and the campaign need not find the next one.
+
+## Ask Polars Only For What The Budget Holds
+
+Polars builds a range, a repeat, a padded text, a linear space or any column that a count or a length
+decides, all at once, and refuses no size before it starts. One probe of datetime ranges across
+centuries at nanosecond steps filled a machine's memory before any timeout could stop it. The engine
+therefore keeps a [budget of values a call may make](explanation.md#the-budget-of-values-a-call-may-make),
+and so do the grids, the tests and every probe, whether it is written in Rust, in Python or as a
+document run through the engine.
+
+Before asking Polars, count what the question makes, with arithmetic and without Polars:
+
+- a range makes at most `(end - start) / step + 1` values, a repeat or a linear space as many as its
+  count, a padding as many characters as its length (`str.zfill` no more than 65,535), and a split as many fields as it is told;
+- a count that passes the budget is not asked. Judge the cell from its count: the engine must refuse
+  it, and the cell is named by a `Known` line that says Polars was not asked;
+- a count that the rows decide is asked only of a table whose count is at most twice the budget, where
+  the engine's guard must refuse it before the call makes a value, and never of a larger one;
+- run probes one at a time under `timeout 30`, never in a batch, and use no probe whose count is not
+  worked out first.
+
+The constants that state the budget are `MAX_MADE_VALUES` and `MAX_ZFILL_CHARACTERS` in
+[the contract's limits](../crates/dageist-engine-contract/src/limits.rs); a probe, a grid or a test that needs
+one names it and does not write the number again. The
+[grid of the value budget](../crates/dageist-polars/fuzz/tests/grids/value_budget.rs) crosses every call that makes
+values with counts at, under and over it, and is the model for a probe of a new one.
 
 ## Check The Build Against The Polars Release
 
