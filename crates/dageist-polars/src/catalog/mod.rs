@@ -38,5 +38,5 @@ pub fn builder(id: &EntryId) -> Option<Build> {
 }
 
 fn backend_error(error: PolarsError) -> BuildError {
-    BuildError::Polars(EngineError::backend(error))
+    BuildError::Rejected(EngineError::backend(error))
 }

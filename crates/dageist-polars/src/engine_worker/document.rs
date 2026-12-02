@@ -11,9 +11,9 @@ use dageist_engine_contract::wire::{
     WireStepId, WireWalkTurn,
 };
 use dageist_engine_contract::{
-    AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, Engine, EngineError, Frame,
-    InputBinding, Inputs, OperationResult, RequestContext, StepDecision, StepId, TimeZonePolicy,
-    WalkTurn, WorkingRows,
+    AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, DocumentRuns, EngineError,
+    Frame, InputBinding, Inputs, OperationResult, RequestContext, StepDecision, StepId,
+    TimeZonePolicy, WalkTurn, WorkingRows,
 };
 
 use super::operations::{PlanLookup, StopSignal};

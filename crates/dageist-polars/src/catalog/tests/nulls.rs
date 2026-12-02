@@ -124,7 +124,7 @@ fn a_limit_stops_a_forward_or_backward_fill_after_that_many_nulls_in_a_row() {
 #[test]
 fn a_fill_takes_a_value_or_a_strategy_as_python_does_and_a_limit_only_for_forward_or_backward() {
     let refused = |given: Arguments| match method("Expr.fill_null", col("x"), &given) {
-        Err(BuildError::Polars(error)) => error.to_string(),
+        Err(BuildError::Rejected(error)) => error.to_string(),
         other => panic!("expected Polars' refusal, found {:?}", other.map(|_| ())),
     };
     let value = Arguments::new().with("value", number(0));

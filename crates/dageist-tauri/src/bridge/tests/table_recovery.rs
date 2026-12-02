@@ -1,5 +1,6 @@
 //! A controlled worker exits at an admitted block or holds an old block across a new selection.
 
+use dageist_engine_contract::{SampleTables, StoredTables};
 use std::collections::HashMap;
 use std::fs::OpenOptions;
 use std::num::NonZeroU64;
@@ -14,7 +15,7 @@ use dageist_engine_contract::wire::{
     WireTableRef,
 };
 use dageist_engine_contract::{
-    Block, Engine, ParquetTable, RequestContext, Table, TableRef, TimeZonePolicy,
+    Block, ParquetTable, RequestContext, Table, TableRef, TimeZonePolicy,
 };
 
 use super::*;
@@ -52,6 +53,7 @@ fn fixture(mode: &str) -> (SampleFolder, Arc<EngineClient>, Bridge) {
                 "--ignored".into(),
                 "--nocapture".into(),
             ],
+            environment: Vec::new(),
             spill_root: folder.path.join("spill"),
             compatibility: dageist_catalog::compatibility_digest(),
             time_zone_policy: TimeZonePolicy::Validate,

@@ -1,3 +1,7 @@
+use dageist_engine_contract::{
+    DocumentRuns, FrameCaching, FrameColumns, FrameRows, FrameScans, FrameSchemas, InputReads,
+    Previews, SampleTables, StoredTables,
+};
 use std::error::Error;
 use std::fs;
 use std::io::{Read, Write};
@@ -19,10 +23,9 @@ use dageist_engine_contract::wire::{
 };
 use dageist_engine_contract::{
     Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
-    DocumentMode, Dtype, Engine, EngineError, FileFormat, Frame, FrameCache, InputDescription,
-    InputError, Inputs, LiteralValue, OperationResult, ParquetTable, Preview, RequestContext,
-    SampleSpec, Scalar, Schema, StepId, Table, TableMetadata, TableRef, TimeZonePolicy,
-    WorkingRows,
+    DocumentMode, Dtype, EngineError, FileFormat, Frame, FrameCache, InputDescription, InputError,
+    Inputs, LiteralValue, OperationResult, ParquetTable, Preview, RequestContext, SampleSpec,
+    Scalar, Schema, StepId, Table, TableMetadata, TableRef, TimeZonePolicy, WorkingRows,
 };
 use dageist_graph::{Edit, File, Format, Kind, NodeId};
 use dageist_polars::InProcessEngine;
@@ -157,7 +160,7 @@ impl LocalPolarsQuestions for RecoveringEngine {
     }
 }
 
-impl Engine for RecoveringEngine {
+impl FrameCaching for RecoveringEngine {
     fn frame_cache(&self) -> Option<&dyn FrameCache> {
         if self.cache_frames {
             self.native[self.generation()].frame_cache()
@@ -165,7 +168,9 @@ impl Engine for RecoveringEngine {
             None
         }
     }
+}
 
+impl FrameScans for RecoveringEngine {
     fn scan(
         &self,
         request: &RequestContext,
@@ -183,11 +188,15 @@ impl Engine for RecoveringEngine {
         state.scans.push((request.id(), request.deadline()));
         Ok(frame)
     }
+}
 
+impl FrameSchemas for RecoveringEngine {
     fn schema(&self, request: &RequestContext, frame: &Frame) -> OperationResult<Schema> {
         self.frame_owner(frame).schema(request, frame)
     }
+}
 
+impl FrameColumns for RecoveringEngine {
     fn columns(
         &self,
         request: &RequestContext,
@@ -195,7 +204,32 @@ impl Engine for RecoveringEngine {
     ) -> OperationResult<Vec<ColumnDescription>> {
         self.frame_owner(frame).columns(request, frame)
     }
+}
 
+impl FrameRows for RecoveringEngine {
+    fn working_rows(
+        &self,
+        request: &RequestContext,
+        frame: &Frame,
+        limit: usize,
+        stop: &dyn Fn() -> bool,
+    ) -> OperationResult<Option<WorkingRows>> {
+        let generation = self.generation();
+        let rows = self
+            .frame_owner(frame)
+            .working_rows(request, frame, limit, stop)?;
+        if rows.is_some() {
+            self.state
+                .lock()
+                .unwrap()
+                .operations
+                .push(Operation::Collect(generation));
+        }
+        Ok(rows)
+    }
+}
+
+impl DocumentRuns for RecoveringEngine {
     fn execute_document<'doc>(
         &self,
         request: &RequestContext,
@@ -237,28 +271,9 @@ impl Engine for RecoveringEngine {
         };
         native.execute_document(request, inputs, mode, steps, gate)
     }
+}
 
-    fn working_rows(
-        &self,
-        request: &RequestContext,
-        frame: &Frame,
-        limit: usize,
-        stop: &dyn Fn() -> bool,
-    ) -> OperationResult<Option<WorkingRows>> {
-        let generation = self.generation();
-        let rows = self
-            .frame_owner(frame)
-            .working_rows(request, frame, limit, stop)?;
-        if rows.is_some() {
-            self.state
-                .lock()
-                .unwrap()
-                .operations
-                .push(Operation::Collect(generation));
-        }
-        Ok(rows)
-    }
-
+impl Previews for RecoveringEngine {
     fn render_preview(
         &self,
         request: &RequestContext,
@@ -267,7 +282,9 @@ impl Engine for RecoveringEngine {
         let (_, native) = self.rows_owner(rows)?;
         native.render_preview(request, rows)
     }
+}
 
+impl InputReads for RecoveringEngine {
     unused_operations! {
         fn read_column(_request: &RequestContext, _frame: &Frame, _column: &str)
             -> Result<ConnectedColumn, QueryError<InputError>>;
@@ -275,10 +292,20 @@ impl Engine for RecoveringEngine {
             -> Result<Scalar, QueryError<InputError>>;
         fn describe_inputs(_request: &RequestContext, _inputs: &Inputs)
             -> Result<Vec<InputDescription>, QueryError<InputError>>;
+    }
+}
+
+impl SampleTables for RecoveringEngine {
+    unused_operations! {
         fn generate_sample(_request: &RequestContext, _directory: &Path, _spec: SampleSpec)
             -> OperationResult<Vec<PathBuf>>;
         fn load_keys(_request: &RequestContext, _directory: &Path, _key: &str, _keys: u32)
             -> OperationResult<Table>;
+    }
+}
+
+impl StoredTables for RecoveringEngine {
+    unused_operations! {
         fn open_parquet(_request: &RequestContext, _directory: &Path)
             -> OperationResult<ParquetTable>;
         fn table_metadata(_request: &RequestContext, _table: TableRef<'_>)
@@ -400,6 +427,7 @@ fn host_peer(root: &Path, script: String, extra: &[std::ffi::OsString]) -> Worke
     WorkerLaunch {
         executable: PathBuf::from("/bin/sh"),
         arguments,
+        environment: Vec::new(),
         spill_root: root.join("spill"),
         compatibility: dageist_catalog::compatibility_digest(),
         time_zone_policy: TimeZonePolicy::Validate,

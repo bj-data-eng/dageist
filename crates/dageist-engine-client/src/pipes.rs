@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use dageist_engine_contract::TimeZonePolicy;
+use dageist_engine_contract::EnvironmentChange;
 use dageist_engine_contract::wire::WireDocumentTurn;
 use dageist_engine_contract::wire::{
     ChunkError, ControlBody, ControlError, ControlPacket, ControlTransfer, Epoch, FRAME_HEADER_LEN,
@@ -29,14 +29,6 @@ use crate::request::{CALL_CAPACITY, CallState, WriteClaim};
 const STDERR_CAP: usize = 64 * 1024;
 const EXIT_DIAGNOSTIC_BUDGET: Duration = Duration::from_millis(50);
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
-const POLARS_LOUD_ENV: [&str; 5] = [
-    "POLARS_VERBOSE",
-    "POLARS_VERBOSE_SENSITIVE",
-    "POLARS_LOG_CONCURRENCY",
-    "POLARS_LOG_METRICS",
-    "POLARS_OOC_LOG_METRICS",
-];
-const TIME_ZONE_ENV: &str = "POLARS_IGNORE_TIMEZONE_PARSE_ERROR";
 
 pub(crate) struct Pipes {
     child: Child,
@@ -880,8 +872,6 @@ impl Pipes {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .env("POLARS_TEMP_DIR", &launch.spill_root)
-            .env("POLARS_OOC_SPILL_DIR", &launch.spill_root)
             .kill_on_drop(true);
 
         #[cfg(windows)]
@@ -889,13 +879,12 @@ impl Pipes {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             command.creation_flags(CREATE_NO_WINDOW);
         }
-        for variable in POLARS_LOUD_ENV {
-            command.env_remove(variable);
+        for change in &launch.environment {
+            match change {
+                EnvironmentChange::Set { name, value } => command.env(name, value),
+                EnvironmentChange::Remove { name } => command.env_remove(name),
+            };
         }
-        match launch.time_zone_policy {
-            TimeZonePolicy::Validate => command.env_remove(TIME_ZONE_ENV),
-            TimeZonePolicy::Bypass => command.env(TIME_ZONE_ENV, "1"),
-        };
         let mut child = command
             .spawn()
             .map_err(|error| WorkerFailure::Io("launch engine worker", error))?;
@@ -1682,6 +1671,7 @@ async fn drain_stderr(mut stderr: ChildStderr, tail: Arc<Mutex<VecDeque<u8>>>) {
 
 #[cfg(test)]
 mod tests {
+    use dageist_engine_contract::TimeZonePolicy;
     use std::future::poll_fn;
     use std::num::NonZeroU64;
     use std::task::Poll;

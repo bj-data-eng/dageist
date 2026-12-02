@@ -1,5 +1,6 @@
 //! Frames, connected inputs and streamed transfers.
 
+use dageist_engine_contract::FrameCaching;
 use std::error::Error;
 use std::fs;
 use std::path::Path;
@@ -12,7 +13,7 @@ use dageist_engine_contract::wire::{
     Capability, ChunkError, FrameError, ModelError, RequestId, TransferError, TransferRole,
 };
 use dageist_engine_contract::{
-    ColumnDescription, ConnectedColumn, Dtype, Engine, FileFormat, FirstValues, Frame, HandleError,
+    ColumnDescription, ConnectedColumn, Dtype, FileFormat, FirstValues, Frame, HandleError,
     HandleOwner, InputDescription, InputError, InputKind, Inputs, ListOrigin, Origin, ScalarValue,
     TimeZonePolicy,
 };

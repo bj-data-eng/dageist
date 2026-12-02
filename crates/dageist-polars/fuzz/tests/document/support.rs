@@ -19,7 +19,7 @@ pub fn fixture_engine() -> &'static InProcessEngine {
 }
 
 /// The in-process engine executing a local test request.
-pub fn engine_context(request: &RequestContext) -> EngineContext<'_> {
+pub fn engine_context(request: &RequestContext) -> EngineContext<'_, InProcessEngine> {
     EngineContext::new(fixture_engine(), request)
 }
 

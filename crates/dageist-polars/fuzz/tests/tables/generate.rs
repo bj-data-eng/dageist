@@ -1121,7 +1121,7 @@ fn held_dtype(context: Context, subject: Subject<'_>, probe: &Frames) -> DataTyp
         )?;
         let schema = frame
             .collect_schema()
-            .map_err(|error| BuildError::Polars(EngineError::backend(error)))?;
+            .map_err(|error| BuildError::Rejected(EngineError::backend(error)))?;
         let mut columns = schema.iter();
         Ok(columns
             .next()

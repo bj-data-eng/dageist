@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use dageist_engine_client::{EngineClient, WorkerFailure};
 use dageist_engine_contract::polars::LocalPolarsQuestions;
 use dageist_engine_contract::wire::{Capability, Epoch, PROTOCOL_VERSION, RequestId};
-use dageist_engine_contract::{EngineError, RequestContext, TimeZonePolicy};
+use dageist_engine_contract::{EngineError, EnvironmentChange, RequestContext, TimeZonePolicy};
 
 use crate::scenarios::*;
 use crate::support::*;
@@ -72,13 +72,13 @@ fn healthy_idle_reaps_and_reopens() {
     assert_exited(&fixture, &launches[1]);
 }
 
-/// Marks the one test process that runs [`environment_controls`] with the inherited variables set.
+/// Marks the one test process that runs [`worker_environment_is_the_hosts`] with the inherited variables set.
 const ENVIRONMENT_CHILD: &str = "DAGEIST_CONTROLLED_ENVIRONMENT_CHILD";
 
 #[test]
-fn inherited_environment_controls() {
+fn a_launch_that_supplies_no_environment_leaves_the_workers_as_the_hosts() {
     if env::var_os(ENVIRONMENT_CHILD).is_some() {
-        environment_controls();
+        worker_environment_is_the_hosts();
         return;
     }
     // The variables belong to a whole process, so this test runs itself alone in a child process
@@ -86,17 +86,15 @@ fn inherited_environment_controls() {
     let this = module_path!()
         .split_once("::")
         .map_or_else(String::new, |(_, module)| format!("{module}::"))
-        + "inherited_environment_controls";
+        + "a_launch_that_supplies_no_environment_leaves_the_workers_as_the_hosts";
     let mut command = Command::new(env::current_exe().expect("test executable"));
     command
         .args(["--exact", &this, "--test-threads=1"])
         .env(ENVIRONMENT_CHILD, "1")
-        .env(ZONE_ENV, "original policy value")
-        .env("POLARS_TEMP_DIR", "original spill root")
-        .env("POLARS_OOC_SPILL_DIR", "original out-of-core spill root")
         .stdin(Stdio::null());
-    for variable in LOUD_ENV {
-        command.env(variable, "1");
+    command.env(DROPPED_ENV.0, DROPPED_ENV.1);
+    for (variable, value) in INHERITED_ENV {
+        command.env(variable, value);
     }
     let output = command.output().expect("environment test process");
     let report = String::from_utf8_lossy(&output.stdout);
@@ -107,7 +105,21 @@ fn inherited_environment_controls() {
     );
 }
 
-fn environment_controls() {
+/// What the launch of the `environment-supplied` scenario supplies, in order, over the variables
+/// the launching process has, and what the worker sees of each name it changes. The second change
+/// to the first name overrides the first, and the others change or hide a variable the launching
+/// process has.
+fn supplied_environment() -> Vec<EnvironmentChange> {
+    vec![
+        EnvironmentChange::set("DAGEIST_TEST_SUPPLIED", "first"),
+        EnvironmentChange::set("DAGEIST_TEST_SUPPLIED", "second"),
+        EnvironmentChange::remove(DROPPED_ENV.0),
+        EnvironmentChange::set("POLARS_TEMP_DIR", "supplied spill root"),
+        EnvironmentChange::remove("POLARS_VERBOSE"),
+    ]
+}
+
+fn worker_environment_is_the_hosts() {
     for policy in [TimeZonePolicy::Validate, TimeZonePolicy::Bypass] {
         let fixture = Fixture::new();
         let client = fixture.client("environment", policy);
@@ -118,20 +130,17 @@ fn environment_controls() {
         );
         client.shutdown().unwrap();
     }
-    assert_eq!(
-        env::var_os(ZONE_ENV).as_deref(),
-        Some(OsStr::new("original policy value"))
-    );
-    assert_eq!(
-        env::var_os("POLARS_TEMP_DIR").as_deref(),
-        Some(OsStr::new("original spill root"))
-    );
-    assert_eq!(
-        env::var_os("POLARS_OOC_SPILL_DIR").as_deref(),
-        Some(OsStr::new("original out-of-core spill root"))
-    );
-    for variable in LOUD_ENV {
-        assert_eq!(env::var_os(variable).as_deref(), Some(OsStr::new("1")));
+    let fixture = Fixture::new();
+    let client = EngineClient::new(fixture.launch_changing(
+        "environment-supplied",
+        TimeZonePolicy::Validate,
+        supplied_environment(),
+    ))
+    .expect("create client");
+    ready(&client);
+    client.shutdown().unwrap();
+    for (variable, value) in INHERITED_ENV {
+        assert_eq!(env::var_os(variable).as_deref(), Some(OsStr::new(value)));
     }
 }
 

@@ -238,7 +238,7 @@ fn a_missing_column_is_refused_at_its_start_with_polars_reason() {
         refusal.place().path(),
         [parameter("by"), Segment::Item(1), Segment::Start]
     );
-    let RunCause::Polars(reason) = refusal.cause() else {
+    let RunCause::Planning(reason) = refusal.cause() else {
         panic!("not Polars' reason: {refusal}");
     };
     assert_eq!(reason.to_string(), polars_says(vec![col("nope")]));
@@ -262,7 +262,10 @@ fn a_column_a_later_step_adds_is_missing_before_that_step() {
         ),
     ]);
     let refusal = refusal_of(&report, "early");
-    assert!(matches!(refusal.cause(), RunCause::Polars(_)), "{refusal}");
+    assert!(
+        matches!(refusal.cause(), RunCause::Planning(_)),
+        "{refusal}"
+    );
     assert!(refusal.to_string().contains("later"), "{refusal}");
 }
 
@@ -310,7 +313,10 @@ fn a_join_on_keys_of_different_dtypes_is_refused_at_the_step() {
     )]);
     let refusal = refusal_of(&report, "join");
     assert!(refusal.place().path().is_empty(), "{refusal}");
-    assert!(matches!(refusal.cause(), RunCause::Polars(_)), "{refusal}");
+    assert!(
+        matches!(refusal.cause(), RunCause::Planning(_)),
+        "{refusal}"
+    );
 }
 
 #[test]
@@ -615,7 +621,10 @@ fn a_joins_right_keys_are_read_against_the_other_table_not_the_one_the_step_star
         refusal.place().path(),
         [parameter("right_on"), Segment::Item(0), Segment::Start]
     );
-    assert!(matches!(refusal.cause(), RunCause::Polars(_)), "{refusal}");
+    assert!(
+        matches!(refusal.cause(), RunCause::Planning(_)),
+        "{refusal}"
+    );
     assert!(refusal.to_string().contains("step_to"), "{refusal}");
     // And `left_on` is read against the documents: the other table's column is not found there.
     let report = join("step", "step");

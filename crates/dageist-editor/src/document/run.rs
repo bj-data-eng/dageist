@@ -15,9 +15,9 @@ use dageist_catalog::Laziness;
 use crate::catalog::english;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
-    AllowedStep, ColumnChange, DocumentExecution, DocumentGate, DocumentMode, EngineContext,
-    EngineError, ExpressionDtypes, Frame, Inputs, NativeOutcome, Place, RunCause, Schema,
-    StepDecision, StepId, StepRefusal, StepRows, WalkTurn, WorkingRows,
+    AllowedStep, ColumnChange, DocumentExecution, DocumentGate, DocumentMode, DocumentRuns,
+    EngineContext, EngineError, ExpressionDtypes, Frame, Inputs, NativeOutcome, Place, RunCause,
+    Schema, StepDecision, StepId, StepRefusal, StepRows, WalkTurn, WorkingRows,
 };
 
 use super::model::{Document, Step};
@@ -197,8 +197,8 @@ pub enum RowsError {
     /// This step, up to the one asked for, holds something still to be picked,
     /// at this place.
     Incomplete(Place),
-    /// Polars could not collect the rows.
-    Polars(EngineError),
+    /// The engine rejected collecting the rows.
+    Collecting(EngineError),
     /// An editor question failed while planning the requested rows.
     Engine(EngineError),
 }
@@ -214,7 +214,7 @@ impl fmt::Display for RowsError {
                     "{place}: something in the step is still to be picked"
                 )
             }
-            Self::Polars(error) => error.fmt(formatter),
+            Self::Collecting(error) => error.fmt(formatter),
             Self::Engine(error) => error.fmt(formatter),
         }
     }
@@ -226,7 +226,7 @@ impl std::error::Error for RowsError {
             Self::NoSuchStep(_) => None,
             Self::Refused(refusal) => Some(refusal),
             Self::Incomplete(_) => None,
-            Self::Polars(error) => Some(error),
+            Self::Collecting(error) => Some(error),
             Self::Engine(error) => Some(error),
         }
     }
@@ -235,8 +235,8 @@ impl std::error::Error for RowsError {
 /// Failure of a document run before its report could be completed.
 #[derive(Debug)]
 pub enum RunError {
-    /// The native planner or input schema could not be read.
-    Polars(EngineError),
+    /// The engine rejected planning the document or reading an input schema.
+    Planning(EngineError),
     /// An editor question failed at the engine boundary.
     Engine(EngineError),
 }
@@ -244,7 +244,7 @@ pub enum RunError {
 impl std::fmt::Display for RunError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Polars(error) => error.fmt(formatter),
+            Self::Planning(error) => error.fmt(formatter),
             Self::Engine(error) => error.fmt(formatter),
         }
     }
@@ -253,7 +253,7 @@ impl std::fmt::Display for RunError {
 impl std::error::Error for RunError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Polars(error) => Some(error),
+            Self::Planning(error) => Some(error),
             Self::Engine(error) => Some(error),
         }
     }
@@ -275,7 +275,7 @@ impl Document {
         &self,
         inputs: &Inputs,
         source: &Frame,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, impl DocumentRuns + ?Sized>,
     ) -> Result<Report, RunError> {
         self.run_frame_until(inputs, source, &|| false, context)?
             .ok_or_else(|| RunError::Engine(invalid_execution("planning stopped unexpectedly")))
@@ -291,7 +291,7 @@ impl Document {
         inputs: &Inputs,
         source: &Frame,
         stop: &dyn Fn() -> bool,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, impl DocumentRuns + ?Sized>,
     ) -> Result<Option<Report>, RunError> {
         let Some(report) = self.report(inputs, DocumentMode::Plan { source, stop }, context)?
         else {
@@ -309,7 +309,7 @@ impl Document {
         &self,
         inputs: &Inputs,
         working: &WorkingRows,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, impl DocumentRuns + ?Sized>,
     ) -> Result<Report, RunError> {
         self.report(inputs, DocumentMode::Counted(working), context)?
             .ok_or_else(|| RunError::Engine(invalid_execution("counting stopped unexpectedly")))
@@ -319,7 +319,7 @@ impl Document {
         &self,
         inputs: &Inputs,
         mode: DocumentMode<'_>,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, impl DocumentRuns + ?Sized>,
     ) -> Result<Option<Report>, RunError> {
         let ids: Vec<_> = self.steps().iter().map(|step| step.id().clone()).collect();
         let mut gate = EditorGate::new(self.steps(), true);
@@ -327,7 +327,7 @@ impl Document {
             .engine
             .execute_document(context.request, inputs, mode, &ids, &mut gate)
             .map_err(|error| match error {
-                QueryError::Rejected(error) => RunError::Polars(error),
+                QueryError::Rejected(error) => RunError::Planning(error),
                 QueryError::Engine(error) => RunError::Engine(error),
             })?;
         let report = native.map(|native| gate.report(native)).transpose()?;
@@ -349,7 +349,7 @@ impl Document {
         working: &WorkingRows,
         through: &StepId,
         limit: usize,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, impl DocumentRuns + ?Sized>,
     ) -> Result<WorkingRows, RowsError> {
         let last = self
             .steps()
@@ -372,7 +372,7 @@ impl Document {
                 &mut gate,
             )
             .map_err(|error| match error {
-                QueryError::Rejected(error) => RowsError::Polars(error),
+                QueryError::Rejected(error) => RowsError::Collecting(error),
                 QueryError::Engine(error) => RowsError::Engine(error),
             })?;
         match (native, gate.terminal) {

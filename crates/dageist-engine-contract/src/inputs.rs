@@ -5,7 +5,7 @@ use std::fmt;
 
 use crate::polars::QueryError;
 use crate::{
-    ColumnDescription, ConnectedColumn, Dtype, Engine, EngineError, FirstValues, Frame,
+    ColumnDescription, ConnectedColumn, Dtype, EngineError, FirstValues, Frame, FrameSchemas,
     RequestContext, Scalar, Schema,
 };
 
@@ -206,7 +206,7 @@ pub trait InputFacts {
 
 struct BindingFacts<'a> {
     inputs: &'a Inputs,
-    engine: &'a dyn Engine,
+    engine: &'a dyn FrameSchemas,
     request: &'a RequestContext,
 }
 
@@ -334,7 +334,7 @@ impl Inputs {
     #[must_use]
     pub fn facts<'a>(
         &'a self,
-        engine: &'a dyn Engine,
+        engine: &'a dyn FrameSchemas,
         request: &'a RequestContext,
     ) -> impl InputFacts + 'a {
         BindingFacts {

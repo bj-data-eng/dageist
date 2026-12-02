@@ -17,7 +17,7 @@ use dageist_editor::allowed::Literal;
 use dageist_editor::document::Document;
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Engine, EngineContext, Inputs, RequestContext, SampleSpec, StepId, TimeZonePolicy,
+    EngineContext, Inputs, RequestContext, SampleSpec, StepId, TimeZonePolicy,
 };
 use dageist_polars::catalog::{Argument, Arguments, Build, builder};
 use dageist_polars::polars_types::from_polars_schema;
@@ -187,7 +187,11 @@ fn building_a_pivot_directly_starts_polars() {
 }
 
 fn document(steps: serde_json::Value) -> Document {
-    Document::read(&json!({ "version": 1, "steps": steps }).to_string(), TimeZonePolicy::Validate).expect("a document")
+    Document::read(
+        &json!({ "version": 1, "steps": steps }).to_string(),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document")
 }
 
 fn sorted_by_a() -> Document {

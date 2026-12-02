@@ -319,7 +319,7 @@ fn over_orders_and_partitions_with_every_expression_given() {
 #[test]
 fn over_without_groups_or_an_order_is_refused_by_polars() {
     let error = method("Expr.over", col("i"), &none()).unwrap_err();
-    assert!(matches!(error, BuildError::Polars(_)), "{error}");
+    assert!(matches!(error, BuildError::Rejected(_)), "{error}");
 }
 
 #[test]
@@ -424,7 +424,7 @@ fn lit_with_a_dtype_refuses_a_value_that_does_not_fit_it() {
         .with("value", text("not a number"))
         .with("dtype", Argument::Dtype(DataType::Int64));
     let error = function("polars.lit", &given).unwrap_err();
-    assert!(matches!(error, BuildError::Polars(_)), "{error}");
+    assert!(matches!(error, BuildError::Rejected(_)), "{error}");
 }
 
 #[test]
@@ -433,7 +433,7 @@ fn lit_refuses_allow_object_because_a_step_holds_no_python_object() {
         .with("value", Argument::Integer(1))
         .with("allow_object", flag(true));
     let error = function("polars.lit", &given).unwrap_err();
-    assert!(matches!(error, BuildError::Polars(_)), "{error}");
+    assert!(matches!(error, BuildError::Rejected(_)), "{error}");
 }
 
 // ---- frame steps -----------------------------------------------------------
@@ -678,7 +678,7 @@ fn a_cross_join_pairs_every_row_and_takes_no_keys() {
 
     let with_keys = given.with("on", on_i());
     let error = step("LazyFrame.join", sample(), &with_keys).err().unwrap();
-    assert!(matches!(error, BuildError::Polars(_)), "{error}");
+    assert!(matches!(error, BuildError::Rejected(_)), "{error}");
 }
 
 #[test]
@@ -714,7 +714,7 @@ fn join_refuses_keys_the_way_python_does() {
         (none_given, "no keys"),
     ] {
         let error = step("LazyFrame.join", sample(), &given).err().unwrap();
-        assert!(matches!(error, BuildError::Polars(_)), "{case}: {error}");
+        assert!(matches!(error, BuildError::Rejected(_)), "{case}: {error}");
     }
 }
 
@@ -858,7 +858,7 @@ fn pivot_needs_an_index_or_values() {
     let error = step("LazyFrame.pivot", pairs_table(), &given)
         .err()
         .unwrap();
-    assert!(matches!(error, BuildError::Polars(_)), "{error}");
+    assert!(matches!(error, BuildError::Rejected(_)), "{error}");
 }
 
 // ---- errors ----------------------------------------------------------------

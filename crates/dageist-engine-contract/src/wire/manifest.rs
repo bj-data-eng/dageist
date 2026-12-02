@@ -40,6 +40,7 @@ const CONTRACT: &[(&str, &[u8])] = &[
     ("call.rs", include_bytes!("../call.rs")),
     ("dtype.rs", include_bytes!("../dtype.rs")),
     ("engine.rs", include_bytes!("../engine.rs")),
+    ("environment.rs", include_bytes!("../environment.rs")),
     ("error.rs", include_bytes!("../error.rs")),
     ("execution.rs", include_bytes!("../execution.rs")),
     ("handles.rs", include_bytes!("../handles.rs")),
@@ -60,6 +61,10 @@ const CONTRACT: &[(&str, &[u8])] = &[
     (
         "polars/duration.rs",
         include_bytes!("../polars/duration.rs"),
+    ),
+    (
+        "polars/environment.rs",
+        include_bytes!("../polars/environment.rs"),
     ),
     (
         "polars/interface.rs",

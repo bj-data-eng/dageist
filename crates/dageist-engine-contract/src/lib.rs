@@ -7,6 +7,7 @@ mod build_error;
 mod call;
 mod dtype;
 mod engine;
+mod environment;
 mod error;
 mod execution;
 mod handles;
@@ -29,7 +30,11 @@ pub mod wire;
 pub use build_error::BuildError;
 pub use call::{Call, Expression, Given, Start, Value};
 pub use dtype::{DocumentDtype, DtypeError, TimeZoneDiagnostic};
-pub use engine::{Engine, FrameCache, OperationResult};
+pub use engine::{
+    DocumentRuns, Engine, FrameCache, FrameCaching, FrameColumns, FrameRows, FrameScans,
+    FrameSchemas, InputReads, OperationResult, Previews, SampleTables, StoredTables,
+};
+pub use environment::EnvironmentChange;
 pub use error::{EngineError, StaleHandle};
 pub use execution::{
     AllowedStep, DocumentExecution, DocumentGate, DocumentMode, EngineContext, NativeOutcome,

@@ -284,11 +284,11 @@ fn the_output_is_named_for_the_first_then() {
 #[test]
 fn a_when_without_a_condition_is_refused_as_python_refuses_it() {
     let error = start(Vec::new()).unwrap_err();
-    assert!(matches!(error, BuildError::Polars(_)), "{error}");
+    assert!(matches!(error, BuildError::Rejected(_)), "{error}");
     let when = start(conditions(vec![col("foo").gt(lit(2))])).unwrap();
     let first = link("When.then", when, statement(lit(1))).unwrap();
     let error = link("Then.when", first, Vec::new()).err().unwrap();
-    assert!(matches!(error, BuildError::Polars(_)), "{error}");
+    assert!(matches!(error, BuildError::Rejected(_)), "{error}");
 }
 
 #[test]

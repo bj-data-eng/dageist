@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use dageist_editor::document::{Document, Outcome};
 use dageist_engine_client::{EngineClient, WorkerLaunch};
+use dageist_engine_contract::polars::worker_environment;
 use dageist_engine_contract::wire::CompatibilityDigest;
 use dageist_engine_contract::{
     AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, EngineContext, EngineError,
@@ -50,6 +51,7 @@ fn launch_worker(spill: &SpillRoot, compatibility: CompatibilityDigest) -> Engin
         executable: PathBuf::from(env!("CARGO_BIN_EXE_dageist-polars-engine")),
         arguments: Vec::new(),
         spill_root: spill.0.clone(),
+        environment: worker_environment(&spill.0, TimeZonePolicy::Validate),
         compatibility,
         time_zone_policy: TimeZonePolicy::Validate,
     })

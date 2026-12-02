@@ -630,7 +630,7 @@ fn cause_view(cause: &RunCause) -> CauseView {
         RunCause::NotAllowed(refusal) => CauseView::NotAllowed {
             refusal: refusal_view(refusal),
         },
-        RunCause::Polars(error) => CauseView::Polars {
+        RunCause::Planning(error) => CauseView::Polars {
             reason: error.to_string(),
         },
     }

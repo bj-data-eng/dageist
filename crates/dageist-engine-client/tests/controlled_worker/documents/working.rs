@@ -163,7 +163,7 @@ fn a_working_document_preserves_its_mode(case: WorkingDocumentFixture) {
         ) => {
             let expected = working_document_refusal(steps[0].clone());
             assert_eq!(refusal.place(), expected.place());
-            assert!(matches!(refusal.cause(), RunCause::Polars(_)));
+            assert!(matches!(refusal.cause(), RunCause::Planning(_)));
             assert_eq!(refusal.to_string(), expected.to_string());
             assert_eq!(
                 client

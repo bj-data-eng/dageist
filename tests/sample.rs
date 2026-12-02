@@ -2,12 +2,13 @@
 //! makes it, every node works out with no problem, and the chain of transforms gives the summary
 //! worked out here by hand from the sample's rows.
 
+use dageist_engine_contract::FrameRows;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use dageist::Session;
 use dageist::workspace::{Options, Workspace};
-use dageist_engine_contract::{Engine, StepId, TimeZonePolicy};
+use dageist_engine_contract::{StepId, TimeZonePolicy};
 use dageist_graph::{Kind, NodeId};
 use dageist_polars::InProcessEngine;
 

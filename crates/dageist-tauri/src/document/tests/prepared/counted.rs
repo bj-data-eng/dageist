@@ -8,10 +8,11 @@ use dageist_engine_contract::polars::{
 };
 use dageist_engine_contract::{
     Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
-    DocumentMode, Dtype, Engine, EngineContext, EngineError, FileFormat, Frame, InputDescription,
-    InputError, Inputs, LiteralValue, OperationResult, ParquetTable, Preview, RequestContext,
-    SampleSpec, Scalar, Schema, StepId, Table, TableMetadata, TableRef, TimeZonePolicy,
-    WorkingRows,
+    DocumentMode, DocumentRuns, Dtype, Engine, EngineContext, EngineError, FileFormat, Frame,
+    FrameCaching, FrameColumns, FrameRows, FrameScans, FrameSchemas, InputDescription, InputError,
+    InputReads, Inputs, LiteralValue, OperationResult, ParquetTable, Preview, Previews,
+    RequestContext, SampleSpec, SampleTables, Scalar, Schema, StepId, StoredTables, Table,
+    TableMetadata, TableRef, TimeZonePolicy, WorkingRows,
 };
 use serde_json::Value;
 
@@ -47,7 +48,27 @@ impl LocalPolarsQuestions for CountedFailure {
     }
 }
 
-impl Engine for CountedFailure {
+impl FrameCaching for CountedFailure {}
+
+impl FrameScans for CountedFailure {
+    unexpected_operations! {
+        scan(_cx: &RequestContext, _path: &Path, _format: FileFormat) -> OperationResult<Frame>;
+    }
+}
+
+impl FrameSchemas for CountedFailure {
+    unexpected_operations! {
+        schema(_cx: &RequestContext, _frame: &Frame) -> OperationResult<Schema>;
+    }
+}
+
+impl FrameColumns for CountedFailure {
+    unexpected_operations! {
+        columns(_cx: &RequestContext, _frame: &Frame) -> OperationResult<Vec<ColumnDescription>>;
+    }
+}
+
+impl FrameRows for CountedFailure {
     fn working_rows(
         &self,
         request: &RequestContext,
@@ -57,7 +78,9 @@ impl Engine for CountedFailure {
     ) -> OperationResult<Option<WorkingRows>> {
         crate::test_support::fixture_engine().working_rows(request, frame, rows, stop)
     }
+}
 
+impl DocumentRuns for CountedFailure {
     fn execute_document<'doc>(
         &self,
         _request: &RequestContext,
@@ -80,17 +103,31 @@ impl Engine for CountedFailure {
             }
         })
     }
+}
 
+impl Previews for CountedFailure {
     unexpected_operations! {
-        scan(_cx: &RequestContext, _path: &Path, _format: FileFormat) -> OperationResult<Frame>;
-        schema(_cx: &RequestContext, _frame: &Frame) -> OperationResult<Schema>;
-        columns(_cx: &RequestContext, _frame: &Frame) -> OperationResult<Vec<ColumnDescription>>;
         render_preview(_cx: &RequestContext, _rows: &WorkingRows) -> OperationResult<Preview>;
+    }
+}
+
+impl InputReads for CountedFailure {
+    unexpected_operations! {
         read_column(_cx: &RequestContext, _frame: &Frame, _name: &str) -> Result<ConnectedColumn, QueryError<InputError>>;
         read_parameter(_cx: &RequestContext, _dtype: &str, _text: &str) -> Result<Scalar, QueryError<InputError>>;
         describe_inputs(_cx: &RequestContext, _inputs: &Inputs) -> Result<Vec<InputDescription>, QueryError<InputError>>;
+    }
+}
+
+impl SampleTables for CountedFailure {
+    unexpected_operations! {
         generate_sample(_cx: &RequestContext, _dir: &Path, _spec: SampleSpec) -> OperationResult<Vec<PathBuf>>;
         load_keys(_cx: &RequestContext, _dir: &Path, _column: &str, _keys: u32) -> OperationResult<Table>;
+    }
+}
+
+impl StoredTables for CountedFailure {
+    unexpected_operations! {
         open_parquet(_cx: &RequestContext, _dir: &Path) -> OperationResult<ParquetTable>;
         table_metadata(_cx: &RequestContext, _table: TableRef<'_>) -> OperationResult<TableMetadata>;
         block(_cx: &RequestContext, _table: TableRef<'_>, _offset: usize, _length: usize, _columns: &[String]) -> OperationResult<Block>;
@@ -105,7 +142,7 @@ fn report_errors(failure: &CountedFailure) -> [Value; 2] {
         .expect("the working input is bound");
     let document = one_step("LazyFrame.reverse");
     let request = RequestContext::within(std::time::Duration::from_secs(60));
-    let context = EngineContext::new(failure, &request);
+    let context = EngineContext::<dyn Engine>::new(failure, &request);
 
     let cold = crate::node::run_view(&document, &bindings, context).expect_err("cold report");
     let warm = seed

@@ -217,7 +217,7 @@ fn all_build_variants_keep_fields_and_display_and_remote_strings_are_owned() {
              str.zfill to at most 65535 characters",
         ),
         (
-            BuildError::Polars(EngineError::backend(io::Error::other("failed to build"))),
+            BuildError::Rejected(EngineError::backend(io::Error::other("failed to build"))),
             "failed to build",
         ),
     ];
@@ -274,7 +274,7 @@ fn run_and_input_causes_preserve_classification_and_original_words() {
             parameter: "value".into(),
         }),
         RunCause::NotAllowed(Refusal::structure("a link needs a start")),
-        RunCause::Polars(Arc::new(EngineError::request("", "backend details"))),
+        RunCause::Planning(Arc::new(EngineError::request("", "backend details"))),
     ];
     for cause in run {
         let wire = WireRunCause::from_model(&cause);

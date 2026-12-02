@@ -357,7 +357,7 @@ fn a_failed_schema_extension_keeps_the_ordinary_polars_refusal() {
     let Outcome::Refused(refusal) = found.steps()[1].outcome() else {
         panic!("expected the duplicate column to be refused");
     };
-    let RunCause::Polars(error) = refusal.cause() else {
+    let RunCause::Planning(error) = refusal.cause() else {
         panic!("expected Polars to refuse the duplicate column");
     };
     assert_eq!(error.to_string(), expected.to_string());

@@ -1,5 +1,6 @@
 //! Selects the engine subprocess for both host jobs and enters embedded worker mode.
 
+use dageist_engine_contract::polars::worker_environment;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -84,10 +85,12 @@ fn worker_launch(
     arguments: Vec<OsString>,
     policy: TimeZonePolicy,
 ) -> WorkerLaunch {
+    let spill_root = cache.join("engine-spill");
     WorkerLaunch {
         executable,
         arguments,
-        spill_root: cache.join("engine-spill"),
+        environment: worker_environment(&spill_root, policy),
+        spill_root,
         compatibility: dageist_catalog::compatibility_digest(),
         time_zone_policy: policy,
     }
@@ -188,6 +191,7 @@ mod tests {
         EngineClient::new(WorkerLaunch {
             executable: PathBuf::from("/bin/sh"),
             arguments: vec!["-c".into(), "cat > /dev/null".into()],
+            environment: Vec::new(),
             spill_root: cache.join("spill"),
             compatibility: dageist_catalog::compatibility_digest(),
             time_zone_policy: TimeZonePolicy::Validate,
@@ -301,11 +305,19 @@ mod tests {
     }
 
     #[test]
-    fn the_stock_launch_carries_the_policy_the_host_chose() {
+    fn the_stock_launch_carries_the_policy_the_host_chose_and_its_worker_environment() {
         for policy in [TimeZonePolicy::Validate, TimeZonePolicy::Bypass] {
             let launch = stock_launch_with(&std::env::temp_dir(), None, policy)
                 .expect("the test executable has a profile ancestor");
             assert_eq!(launch.time_zone_policy, policy);
+            // The window and the bridge start the worker through this launch, so the environment
+            // it carries is the one the worker sees: the spill cache, no diagnostics and the
+            // policy's bypass.
+            assert_eq!(
+                launch.environment,
+                worker_environment(&launch.spill_root, policy)
+            );
+            assert!(!launch.environment.is_empty());
         }
     }
 }

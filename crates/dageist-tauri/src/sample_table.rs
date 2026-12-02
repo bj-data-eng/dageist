@@ -354,7 +354,7 @@ impl From<&EngineError> for ErrorView {
 impl From<RunError> for ErrorView {
     fn from(error: RunError) -> Self {
         let kind = match &error {
-            RunError::Polars(_) => ErrorKind::Failed,
+            RunError::Planning(_) => ErrorKind::Failed,
             RunError::Engine(error) => engine_error_kind(error),
         };
         Self::of(kind, format!("running the document: {error}"))

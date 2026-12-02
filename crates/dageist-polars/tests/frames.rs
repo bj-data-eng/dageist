@@ -1,8 +1,9 @@
 //! Scans the timing corpus through the adapter, checking its columns and working rows.
 
+use dageist_engine_contract::{FrameColumns, FrameRows, FrameScans};
 dageist_polars::declare_polars_allocator!();
 
-use dageist_engine_contract::{ColumnDescription, Engine, FileFormat, RequestContext};
+use dageist_engine_contract::{ColumnDescription, FileFormat, RequestContext};
 use dageist_polars::InProcessEngine;
 use dageist_test_support::corpus::timing_table;
 

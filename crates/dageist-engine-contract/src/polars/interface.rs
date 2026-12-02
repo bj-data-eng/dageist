@@ -3,7 +3,7 @@
 use std::{error::Error, fmt};
 
 use crate::{
-    DocumentDtype, Dtype, EngineError, LiteralValue, RequestContext, Scalar, TimeZonePolicy,
+    DocumentDtype, Dtype, Engine, EngineError, LiteralValue, RequestContext, Scalar, TimeZonePolicy,
 };
 
 use super::{
@@ -133,3 +133,12 @@ pub trait LocalPolarsQuestions {
 pub trait PolarsQuestions: LocalPolarsQuestions + Send + Sync {}
 
 impl<T: LocalPolarsQuestions + Send + Sync + ?Sized> PolarsQuestions for T {}
+
+/// An engine that offers every neutral capability and also answers the Polars questions.
+///
+/// The questions sit on top of [`Engine`](crate::Engine) so that an engine built on another
+/// dataframe library implements the neutral capabilities and owes nothing to Polars, except for
+/// running Polars step documents, which hand their gate the questions.
+pub trait PolarsEngine: Engine + PolarsQuestions {}
+
+impl<T: Engine + PolarsQuestions + ?Sized> PolarsEngine for T {}

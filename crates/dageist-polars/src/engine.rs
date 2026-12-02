@@ -6,10 +6,11 @@ use dageist_catalog::allowed::describe_columns;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
     Block, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
-    Engine, EngineError, FileFormat, Frame, FrameCache, FrameCacheGeneration, HandleError,
-    InputDescription, InputError, Inputs, OperationResult, ParkedFrame, ParquetTable, Preview,
-    RequestContext, SampleSpec, Scalar, Schema, StepId, Table, TableMetadata, TableRef,
-    WorkingRows,
+    DocumentRuns, EngineError, FileFormat, Frame, FrameCache, FrameCacheGeneration, FrameCaching,
+    FrameColumns, FrameRows, FrameScans, FrameSchemas, HandleError, InputDescription, InputError,
+    InputReads, Inputs, OperationResult, ParkedFrame, ParquetTable, Preview, Previews,
+    RequestContext, SampleSpec, SampleTables, Scalar, Schema, StepId, StoredTables, Table,
+    TableMetadata, TableRef, WorkingRows,
 };
 use polars::prelude::{DataFrame, LazyFrame};
 
@@ -130,11 +131,13 @@ impl FrameCache for InProcessEngine {
     }
 }
 
-impl Engine for InProcessEngine {
+impl FrameCaching for InProcessEngine {
     fn frame_cache(&self) -> Option<&dyn FrameCache> {
         Some(self)
     }
+}
 
+impl FrameScans for InProcessEngine {
     fn scan(
         &self,
         request: &RequestContext,
@@ -145,13 +148,17 @@ impl Engine for InProcessEngine {
             frame::scan(path, format).map(|frame| self.frame_from_lazy(frame))
         })
     }
+}
 
+impl FrameSchemas for InProcessEngine {
     fn schema(&self, request: &RequestContext, frame: &Frame) -> OperationResult<Schema> {
         operation(request, || {
             frame::schema(self.frame_native(frame).map_err(handle_error)?)
         })
     }
+}
 
+impl FrameColumns for InProcessEngine {
     fn columns(
         &self,
         request: &RequestContext,
@@ -162,7 +169,9 @@ impl Engine for InProcessEngine {
             frame::schema(frame).map(|schema| describe_columns(&schema))
         })
     }
+}
 
+impl FrameRows for InProcessEngine {
     fn working_rows(
         &self,
         request: &RequestContext,
@@ -176,7 +185,9 @@ impl Engine for InProcessEngine {
                 .map(|rows| rows.map(|rows| self.working_rows_from_native(rows)))
         })
     }
+}
 
+impl DocumentRuns for InProcessEngine {
     fn execute_document<'doc>(
         &self,
         request: &RequestContext,
@@ -187,7 +198,9 @@ impl Engine for InProcessEngine {
     ) -> OperationResult<Option<DocumentExecution>> {
         execute_native(self, request, inputs, mode, steps, gate)
     }
+}
 
+impl Previews for InProcessEngine {
     fn render_preview(
         &self,
         request: &RequestContext,
@@ -199,7 +212,9 @@ impl Engine for InProcessEngine {
             crate::preview::preview_rows(rows).map_err(EngineError::backend)
         })
     }
+}
 
+impl InputReads for InProcessEngine {
     fn read_column(
         &self,
         request: &RequestContext,
@@ -230,7 +245,9 @@ impl Engine for InProcessEngine {
     ) -> Result<Vec<InputDescription>, QueryError<InputError>> {
         operation(request, || inputs::describe_inputs(self, inputs))
     }
+}
 
+impl SampleTables for InProcessEngine {
     fn generate_sample(
         &self,
         request: &RequestContext,
@@ -252,7 +269,9 @@ impl Engine for InProcessEngine {
                 .map(|table| Table::with_payload(self.handle_owner(), table))
         })
     }
+}
 
+impl StoredTables for InProcessEngine {
     fn open_parquet(
         &self,
         request: &RequestContext,
@@ -331,7 +350,7 @@ mod tests {
     use polars::prelude::{IntoLazy, col, df};
 
     use super::*;
-    use dageist_engine_contract::Dtype;
+    use dageist_engine_contract::{Dtype, Engine};
 
     fn frame() -> LazyFrame {
         df!("z" => [1_i64, 2, 3], "a" => ["one", "two", "three"])

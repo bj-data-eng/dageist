@@ -1,27 +1,27 @@
 //! Working the graph out meets an engine that ended: the walk is made again once, whichever way
 //! the graph is worked out, and any other failure, or a second end, is reported as it came.
 
+use dageist_engine_contract::{
+    DocumentRuns, FrameCaching, FrameColumns, FrameRows, FrameScans, FrameSchemas, InputReads,
+    Previews, SampleTables, StoredTables,
+};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use dageist::{Session, WorkedCache, Workings};
-use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
-    PatternError, QueryError, RangeCount, RangeError, RangeRequest,
-};
+use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
-    Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
-    DocumentMode, Dtype, EngineContext, EngineError, FileFormat, Frame as EngineFrame,
-    InputDescription, InputError, Inputs, LiteralValue, OperationResult, ParquetTable, Preview,
-    SampleSpec, Scalar, Schema, StaleHandle, StepId, Table, TableMetadata, TableRef,
-    TimeZonePolicy,
+    Block, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
+    EngineContext, EngineError, FileFormat, Frame as EngineFrame, InputDescription, InputError,
+    Inputs, OperationResult, ParquetTable, Preview, SampleSpec, Scalar, Schema, StaleHandle,
+    StepId, Table, TableMetadata, TableRef,
 };
 use dageist_graph::NodeId;
 use std::io;
 
-use super::{Engine, InProcessEngine, RequestContext, WorkingRows, engine, source};
+use super::{InProcessEngine, RequestContext, WorkingRows, engine, source};
 
 /// An engine that answers as the native one does, except that its first scans fail as told.
 struct Interrupted {
@@ -64,27 +64,9 @@ macro_rules! delegate {
     };
 }
 
-impl LocalPolarsQuestions for Interrupted {
-    fn time_zone_policy(&self) -> TimeZonePolicy {
-        TimeZonePolicy::Validate
-    }
+impl FrameCaching for Interrupted {}
 
-    delegate! {
-        fn literal_dtype(request: &RequestContext, value: &LiteralValue)
-            -> Result<Option<Dtype>, QueryError<LiteralError>>;
-        fn typed_literal(request: &RequestContext, value: &LiteralValue, dtype: &DocumentDtype)
-            -> Result<Scalar, QueryError<LiteralError>>;
-        fn read_date(request: &RequestContext, text: &str) -> Result<String, QueryError<DateReadError>>;
-        fn check_pattern(request: &RequestContext, text: &str) -> Result<(), QueryError<PatternError>>;
-        fn pattern_groups(request: &RequestContext, text: &str) -> Result<Vec<String>, QueryError<PatternError>>;
-        fn check_duration(request: &RequestContext, text: &str, using: DurationUse, on: &MomentDtype)
-            -> Result<(), QueryError<DurationError>>;
-        fn range_count(request: &RequestContext, range: &RangeRequest)
-            -> Result<RangeCount, QueryError<RangeError>>;
-    }
-}
-
-impl Engine for Interrupted {
+impl FrameScans for Interrupted {
     fn scan(
         &self,
         request: &RequestContext,
@@ -101,7 +83,28 @@ impl Engine for Interrupted {
         }
         self.native().scan(request, path, format)
     }
+}
 
+impl FrameSchemas for Interrupted {
+    delegate! {
+        fn schema(request: &RequestContext, frame: &EngineFrame) -> OperationResult<Schema>;
+    }
+}
+
+impl FrameColumns for Interrupted {
+    delegate! {
+        fn columns(request: &RequestContext, frame: &EngineFrame) -> OperationResult<Vec<ColumnDescription>>;
+    }
+}
+
+impl FrameRows for Interrupted {
+    delegate! {
+        fn working_rows(request: &RequestContext, frame: &EngineFrame, rows: usize, stop: &dyn Fn() -> bool)
+            -> OperationResult<Option<WorkingRows>>;
+    }
+}
+
+impl DocumentRuns for Interrupted {
     fn execute_document<'doc>(
         &self,
         request: &RequestContext,
@@ -113,20 +116,33 @@ impl Engine for Interrupted {
         self.native()
             .execute_document(request, inputs, mode, steps, gate)
     }
+}
 
+impl Previews for Interrupted {
     delegate! {
-        fn schema(request: &RequestContext, frame: &EngineFrame) -> OperationResult<Schema>;
-        fn columns(request: &RequestContext, frame: &EngineFrame) -> OperationResult<Vec<ColumnDescription>>;
-        fn working_rows(request: &RequestContext, frame: &EngineFrame, rows: usize, stop: &dyn Fn() -> bool)
-            -> OperationResult<Option<WorkingRows>>;
         fn render_preview(request: &RequestContext, rows: &WorkingRows) -> OperationResult<Preview>;
+    }
+}
+
+impl InputReads for Interrupted {
+    delegate! {
         fn read_column(request: &RequestContext, frame: &EngineFrame, column: &str)
             -> Result<ConnectedColumn, QueryError<InputError>>;
         fn read_parameter(request: &RequestContext, dtype: &str, text: &str) -> Result<Scalar, QueryError<InputError>>;
         fn describe_inputs(request: &RequestContext, inputs: &Inputs) -> Result<Vec<InputDescription>, QueryError<InputError>>;
+    }
+}
+
+impl SampleTables for Interrupted {
+    delegate! {
         fn generate_sample(request: &RequestContext, directory: &Path, spec: SampleSpec)
             -> OperationResult<Vec<PathBuf>>;
         fn load_keys(request: &RequestContext, directory: &Path, key_column: &str, keys: u32) -> OperationResult<Table>;
+    }
+}
+
+impl StoredTables for Interrupted {
+    delegate! {
         fn open_parquet(request: &RequestContext, directory: &Path) -> OperationResult<ParquetTable>;
         fn table_metadata(request: &RequestContext, table: TableRef<'_>) -> OperationResult<TableMetadata>;
         fn block(request: &RequestContext, table: TableRef<'_>, offset: usize, length: usize, columns: &[String])

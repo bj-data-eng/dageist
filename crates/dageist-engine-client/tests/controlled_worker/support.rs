@@ -1,5 +1,6 @@
 //! The tests' side of the harness: fixture directories, launches and the checks they share.
 
+use dageist_engine_contract::EnvironmentChange;
 use std::env;
 use std::error::Error;
 use std::ffi::OsString;
@@ -50,9 +51,20 @@ impl Fixture {
     }
 
     pub(crate) fn launch(&self, scenario: &str, time_zone_policy: TimeZonePolicy) -> WorkerLaunch {
+        self.launch_changing(scenario, time_zone_policy, Vec::new())
+    }
+
+    /// A launch whose host changes the worker's environment as `environment` lists.
+    pub(crate) fn launch_changing(
+        &self,
+        scenario: &str,
+        time_zone_policy: TimeZonePolicy,
+        environment: Vec<EnvironmentChange>,
+    ) -> WorkerLaunch {
         WorkerLaunch {
             executable: PathBuf::from(WORKER),
             arguments: vec![OsString::from(scenario), self.0.as_os_str().to_owned()],
+            environment,
             spill_root: self.0.join("spill"),
             compatibility: COMPATIBILITY,
             time_zone_policy,

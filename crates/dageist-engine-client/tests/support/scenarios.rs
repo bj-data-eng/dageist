@@ -21,15 +21,24 @@ pub(crate) const COMPATIBILITY: CompatibilityDigest = CompatibilityDigest::from_
 
 pub(crate) const BUILD: BuildIdentity = BuildIdentity::from_bytes([0x24; 32]);
 
-pub(crate) const LOUD_ENV: [&str; 5] = [
-    "POLARS_VERBOSE",
-    "POLARS_VERBOSE_SENSITIVE",
-    "POLARS_LOG_CONCURRENCY",
-    "POLARS_LOG_METRICS",
-    "POLARS_OOC_LOG_METRICS",
+/// What the process that launches a worker has set, and what the worker must see, when the launch
+/// supplies no environment of its own: the client sets and removes no variable of its own.
+pub(crate) const INHERITED_ENV: [(&str, &str); 8] = [
+    (
+        "POLARS_IGNORE_TIMEZONE_PARSE_ERROR",
+        "original policy value",
+    ),
+    ("POLARS_TEMP_DIR", "original spill root"),
+    ("POLARS_OOC_SPILL_DIR", "original out-of-core spill root"),
+    ("POLARS_VERBOSE", "1"),
+    ("POLARS_VERBOSE_SENSITIVE", "1"),
+    ("POLARS_LOG_CONCURRENCY", "1"),
+    ("POLARS_LOG_METRICS", "1"),
+    ("POLARS_OOC_LOG_METRICS", "1"),
 ];
 
-pub(crate) const ZONE_ENV: &str = "POLARS_IGNORE_TIMEZONE_PARSE_ERROR";
+/// A variable the launching process has and a launch that supplies an environment removes.
+pub(crate) const DROPPED_ENV: (&str, &str) = ("DAGEIST_TEST_DROPPED", "the host's value");
 
 pub(crate) const CALL_BUDGET: Duration = Duration::from_secs(10);
 
@@ -394,7 +403,7 @@ pub(crate) fn working_document_row_error() -> EngineError {
 pub(crate) fn working_document_refusal(step: StepId) -> StepRefusal {
     StepRefusal::new(
         Place::of_step(0, Some(step)).then(Segment::Start),
-        RunCause::Polars(Arc::new(EngineError::backend(io::Error::other(
+        RunCause::Planning(Arc::new(EngineError::backend(io::Error::other(
             "column absent was not found",
         )))),
     )

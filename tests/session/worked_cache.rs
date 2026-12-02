@@ -1,5 +1,9 @@
 //! Graph results are reused across exact snapshots, only while their inputs and engine match.
 
+use dageist_engine_contract::{
+    DocumentRuns, FrameCaching, FrameColumns, FrameRows, FrameScans, FrameSchemas, InputReads,
+    Previews, SampleTables, StoredTables,
+};
 use std::fs::{self, FileTimes};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -20,7 +24,7 @@ use dageist_engine_contract::{
 };
 use dageist_graph::{InputKind, InputName, Parameter, ParameterName, Reference, Slot};
 
-use super::{Edit, Engine, File, Format, InProcessEngine, Kind, NodeId, RequestContext, Session};
+use super::{Edit, File, Format, InProcessEngine, Kind, NodeId, RequestContext, Session};
 use super::{WorkingRows, edit, set_steps};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -189,11 +193,13 @@ impl<'doc> DocumentGate<'doc> for CountQuestions<'_, 'doc> {
     }
 }
 
-impl Engine for TestEngine {
+impl FrameCaching for TestEngine {
     fn frame_cache(&self) -> Option<&dyn FrameCache> {
         if self.cache_frames { Some(self) } else { None }
     }
+}
 
+impl FrameScans for TestEngine {
     fn scan(
         &self,
         request: &RequestContext,
@@ -209,7 +215,15 @@ impl Engine for TestEngine {
         }
         Ok(frame)
     }
+}
 
+impl FrameSchemas for TestEngine {
+    delegate! {
+        fn schema(request: &RequestContext, frame: &EngineFrame) -> OperationResult<Schema>;
+    }
+}
+
+impl FrameColumns for TestEngine {
     fn columns(
         &self,
         request: &RequestContext,
@@ -228,7 +242,16 @@ impl Engine for TestEngine {
         drop(exchange);
         Ok(columns)
     }
+}
 
+impl FrameRows for TestEngine {
+    delegate! {
+        fn working_rows(request: &RequestContext, frame: &EngineFrame, rows: usize, stop: &dyn Fn() -> bool)
+            -> OperationResult<Option<WorkingRows>>;
+    }
+}
+
+impl DocumentRuns for TestEngine {
     fn execute_document<'doc>(
         &self,
         request: &RequestContext,
@@ -282,19 +305,33 @@ impl Engine for TestEngine {
             &mut CountQuestions { engine: self, gate },
         )
     }
+}
 
+impl Previews for TestEngine {
     delegate! {
-        fn schema(request: &RequestContext, frame: &EngineFrame) -> OperationResult<Schema>;
-        fn working_rows(request: &RequestContext, frame: &EngineFrame, rows: usize, stop: &dyn Fn() -> bool)
-            -> OperationResult<Option<WorkingRows>>;
         fn render_preview(request: &RequestContext, rows: &WorkingRows) -> OperationResult<Preview>;
+    }
+}
+
+impl InputReads for TestEngine {
+    delegate! {
         fn read_column(request: &RequestContext, frame: &EngineFrame, column: &str)
             -> Result<ConnectedColumn, QueryError<InputError>>;
         fn read_parameter(request: &RequestContext, dtype: &str, text: &str) -> Result<Scalar, QueryError<InputError>>;
         fn describe_inputs(request: &RequestContext, inputs: &Inputs) -> Result<Vec<InputDescription>, QueryError<InputError>>;
+    }
+}
+
+impl SampleTables for TestEngine {
+    delegate! {
         fn generate_sample(request: &RequestContext, directory: &Path, spec: SampleSpec)
             -> OperationResult<Vec<PathBuf>>;
         fn load_keys(request: &RequestContext, directory: &Path, key_column: &str, keys: u32) -> OperationResult<Table>;
+    }
+}
+
+impl StoredTables for TestEngine {
+    delegate! {
         fn open_parquet(request: &RequestContext, directory: &Path) -> OperationResult<ParquetTable>;
         fn table_metadata(request: &RequestContext, table: TableRef<'_>) -> OperationResult<TableMetadata>;
         fn block(request: &RequestContext, table: TableRef<'_>, offset: usize, length: usize, columns: &[String])
@@ -814,7 +851,7 @@ fn assert_transient_directory_exchange(boundary: ReadBoundary) {
     let cache = WorkedCache::default();
     let engine = TestEngine::new();
     let request = RequestContext::within(std::time::Duration::from_secs(60));
-    let context = EngineContext::new(&engine, &request);
+    let context = EngineContext::<dyn dageist_engine_contract::Engine>::new(&engine, &request);
     if boundary == ReadBoundary::Plan {
         set_head(&mut session, 1);
         let (_, mut stage) = session.work_out_cached(context, &cache).unwrap();
@@ -969,7 +1006,7 @@ fn a_changed_consumer_keeps_operational_failure_and_rule_refusal_distinct() {
     fixture.assert_cold_walk(&engine, 0);
     set_filter_column(&mut fixture.session, &fixture.changed, "missing", 15);
     let request = RequestContext::within(std::time::Duration::from_secs(60));
-    let context = EngineContext::new(&engine, &request);
+    let context = EngineContext::<dyn dageist_engine_contract::Engine>::new(&engine, &request);
     engine.refuse_plan.store(true, Ordering::Release);
     let Err(failure) = fixture.session.work_out_cached(context, &fixture.cache) else {
         panic!("the changed consumer attempted the injected fresh plan");

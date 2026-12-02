@@ -1,10 +1,9 @@
 //! A fake engine for the tests of the step editor: it answers the editor's questions from a
 //! script and holds frames that carry only a schema, so no test needs Polars.
 //!
-//! Every operation that would read a file or rows panics, naming the operation, so a test that
-//! reaches one fails where it went wrong.
+//! It offers only what those tests use, the questions and a frame's schema. It has no file to
+//! scan and no rows to collect, so a test that needs either does not compile against it.
 
-use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use dageist_engine_contract::polars::{
@@ -12,11 +11,8 @@ use dageist_engine_contract::polars::{
     PatternError, QueryError, RangeCount, RangeError, RangeRequest,
 };
 use dageist_engine_contract::{
-    Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
-    DocumentMode, Dtype, Engine, EngineContext, Field, FileFormat, Frame, HandleOwner,
-    InputDescription, InputError, Inputs, LiteralValue, OperationResult, ParquetTable, Preview,
-    RequestContext, SampleSpec, Scalar, Schema, StepId, Table, TableMetadata, TableRef,
-    TimeZonePolicy, WorkingRows,
+    ConnectedColumn, DocumentDtype, Dtype, EngineContext, Field, Frame, FrameSchemas, HandleOwner,
+    LiteralValue, OperationResult, RequestContext, Scalar, Schema, TimeZonePolicy,
 };
 
 use crate::questions::{DurationReply, FixtureQuestions, RangeReply, TypedLiteralReply};
@@ -71,7 +67,8 @@ impl FixtureEngine {
         self.questions.range_requests()
     }
 
-    pub fn context<'a>(&'a self, request: &'a RequestContext) -> EngineContext<'a> {
+    /// This engine and `request`, for the editor's questions and the schemas of frames.
+    pub fn context<'a>(&'a self, request: &'a RequestContext) -> EngineContext<'a, Self> {
         EngineContext::new(self, request)
     }
 
@@ -89,7 +86,7 @@ pub fn fixture_engine() -> &'static FixtureEngine {
     ENGINE.get_or_init(FixtureEngine::new)
 }
 
-pub fn engine_context(request: &RequestContext) -> EngineContext<'_> {
+pub fn engine_context(request: &RequestContext) -> EngineContext<'_, FixtureEngine> {
     fixture_engine().context(request)
 }
 
@@ -168,107 +165,12 @@ impl LocalPolarsQuestions for FixtureEngine {
     }
 }
 
-impl Engine for FixtureEngine {
-    fn scan(&self, _: &RequestContext, _: &Path, _: FileFormat) -> OperationResult<Frame> {
-        panic!("an editor fixture cannot scan files")
-    }
-
+impl FrameSchemas for FixtureEngine {
     fn schema(&self, request: &RequestContext, frame: &Frame) -> OperationResult<Schema> {
         request.check().map_err(QueryError::Engine)?;
         Ok(frame
             .payload::<Schema>(&self.owner)
             .expect("a frame from this fixture engine")
             .clone())
-    }
-
-    fn columns(&self, _: &RequestContext, _: &Frame) -> OperationResult<Vec<ColumnDescription>> {
-        panic!("an editor fixture cannot describe columns")
-    }
-
-    fn working_rows(
-        &self,
-        _: &RequestContext,
-        _: &Frame,
-        _: usize,
-        _: &dyn Fn() -> bool,
-    ) -> OperationResult<Option<WorkingRows>> {
-        panic!("an editor fixture cannot collect working rows")
-    }
-
-    fn execute_document<'doc>(
-        &self,
-        _: &RequestContext,
-        _: &Inputs,
-        _: DocumentMode<'_>,
-        _: &[StepId],
-        _: &mut dyn DocumentGate<'doc>,
-    ) -> OperationResult<Option<DocumentExecution>> {
-        panic!("an editor fixture cannot execute a document")
-    }
-
-    fn render_preview(&self, _: &RequestContext, _: &WorkingRows) -> OperationResult<Preview> {
-        panic!("an editor fixture cannot render a preview")
-    }
-
-    fn read_column(
-        &self,
-        _: &RequestContext,
-        _: &Frame,
-        _: &str,
-    ) -> Result<ConnectedColumn, QueryError<InputError>> {
-        panic!("an editor fixture cannot read a column")
-    }
-
-    fn read_parameter(
-        &self,
-        _: &RequestContext,
-        _: &str,
-        _: &str,
-    ) -> Result<Scalar, QueryError<InputError>> {
-        panic!("an editor fixture cannot read a parameter value")
-    }
-
-    fn describe_inputs(
-        &self,
-        _: &RequestContext,
-        _: &Inputs,
-    ) -> Result<Vec<InputDescription>, QueryError<InputError>> {
-        panic!("an editor fixture cannot describe input values")
-    }
-
-    fn generate_sample(
-        &self,
-        _: &RequestContext,
-        _: &Path,
-        _: SampleSpec,
-    ) -> OperationResult<Vec<PathBuf>> {
-        panic!("an editor fixture cannot generate a sample table")
-    }
-
-    fn load_keys(&self, _: &RequestContext, _: &Path, _: &str, _: u32) -> OperationResult<Table> {
-        panic!("an editor fixture cannot load keys")
-    }
-
-    fn open_parquet(&self, _: &RequestContext, _: &Path) -> OperationResult<ParquetTable> {
-        panic!("an editor fixture cannot open Parquet")
-    }
-
-    fn table_metadata(
-        &self,
-        _: &RequestContext,
-        _: TableRef<'_>,
-    ) -> OperationResult<TableMetadata> {
-        panic!("an editor fixture cannot describe a table")
-    }
-
-    fn block(
-        &self,
-        _: &RequestContext,
-        _: TableRef<'_>,
-        _: usize,
-        _: usize,
-        _: &[String],
-    ) -> OperationResult<Block> {
-        panic!("an editor fixture cannot read a block")
     }
 }

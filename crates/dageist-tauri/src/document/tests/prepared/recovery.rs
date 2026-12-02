@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use dageist::Session;
 use dageist_engine_client::WorkerFailure;
-use dageist_engine_contract::{EngineContext, RequestContext};
+use dageist_engine_contract::RequestContext;
 use serde_json::{Value, json};
 
 use super::Fixture;
@@ -229,7 +229,7 @@ fn a_late_foreground_completion_cannot_publish_retired_rows_at_the_same_key() {
     let snapshot = fixture.workspace.worked_snapshot();
     let (document, revision) = snapshot.session.document(&fixture.target).unwrap();
     let engine_request = RequestContext::within(std::time::Duration::from_secs(60));
-    let context = EngineContext::new(fixture.workspace.engine(), &engine_request);
+    let context = fixture.workspace.engine_context(&engine_request);
     // Use the normal report path and hold its successful result before publication.
     let (report, publication) = prepared_state(
         &fixture.workspace,

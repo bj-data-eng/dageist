@@ -316,7 +316,7 @@ pub(super) mod tests {
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
     use dageist_engine_contract::RequestContext;
-    use dageist_engine_contract::{FileFormat, TimeZonePolicy};
+    use dageist_engine_contract::{Engine, FileFormat, TimeZonePolicy};
     use dageist_graph::{Edit, Format, InputKind, InputName, Kind};
 
     use super::*;
@@ -529,7 +529,7 @@ pub(super) mod tests {
     #[test]
     fn report_and_selected_step_preview_share_the_original_capped_rows() {
         let request = RequestContext::within(std::time::Duration::from_secs(60));
-        let context = EngineContext::new(
+        let context = EngineContext::<dyn Engine>::new(
             crate::preparations::tests::fixture_engine().as_ref(),
             &request,
         );
@@ -553,7 +553,7 @@ pub(super) mod tests {
             .run_on(&bindings.inputs, &working, context)
             .expect("the independent report");
         let preparation_request = RequestContext::within(std::time::Duration::from_secs(60));
-        let preparation = EngineContext::new(
+        let preparation = EngineContext::<dyn Engine>::new(
             crate::preparations::tests::fixture_engine().as_ref(),
             &preparation_request,
         );
@@ -583,7 +583,7 @@ pub(super) mod tests {
     #[test]
     fn stopped_preparation_skips_collection_of_its_unreadable_source() {
         let request = RequestContext::within(std::time::Duration::from_secs(60));
-        let context = EngineContext::new(
+        let context = EngineContext::<dyn Engine>::new(
             crate::preparations::tests::fixture_engine().as_ref(),
             &request,
         );

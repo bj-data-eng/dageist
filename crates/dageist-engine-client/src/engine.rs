@@ -1,22 +1,26 @@
-//! The portable client as the neutral engine selected by application callers.
+//! The portable client as the neutral engine selected by application callers: one implementation
+//! of each capability, which together make it an [`Engine`](dageist_engine_contract::Engine).
 
 use std::path::{Path, PathBuf};
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
     Block, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
-    Engine, FileFormat, Frame, FrameCache, InputDescription, InputError, Inputs, OperationResult,
-    ParquetTable, Preview, RequestContext, SampleSpec, Scalar, Schema, StepId, Table,
-    TableMetadata, TableRef, WorkingRows,
+    DocumentRuns, FileFormat, Frame, FrameCache, FrameCaching, FrameColumns, FrameRows, FrameScans,
+    FrameSchemas, InputDescription, InputError, InputReads, Inputs, OperationResult, ParquetTable,
+    Preview, Previews, RequestContext, SampleSpec, SampleTables, Scalar, Schema, StepId,
+    StoredTables, Table, TableMetadata, TableRef, WorkingRows,
 };
 
 use crate::EngineClient;
 
-impl Engine for EngineClient {
+impl FrameCaching for EngineClient {
     fn frame_cache(&self) -> Option<&dyn FrameCache> {
         Some(self.frames.as_ref())
     }
+}
 
+impl FrameScans for EngineClient {
     fn scan(
         &self,
         request: &RequestContext,
@@ -25,11 +29,15 @@ impl Engine for EngineClient {
     ) -> OperationResult<Frame> {
         EngineClient::scan(self, request, path, format)
     }
+}
 
+impl FrameSchemas for EngineClient {
     fn schema(&self, request: &RequestContext, frame: &Frame) -> OperationResult<Schema> {
         EngineClient::schema(self, request, frame)
     }
+}
 
+impl FrameColumns for EngineClient {
     fn columns(
         &self,
         request: &RequestContext,
@@ -37,7 +45,9 @@ impl Engine for EngineClient {
     ) -> OperationResult<Vec<ColumnDescription>> {
         EngineClient::columns(self, request, frame)
     }
+}
 
+impl FrameRows for EngineClient {
     fn working_rows(
         &self,
         request: &RequestContext,
@@ -47,7 +57,9 @@ impl Engine for EngineClient {
     ) -> OperationResult<Option<WorkingRows>> {
         EngineClient::working_rows(self, request, frame, rows, stop)
     }
+}
 
+impl DocumentRuns for EngineClient {
     fn execute_document<'doc>(
         &self,
         request: &RequestContext,
@@ -58,7 +70,9 @@ impl Engine for EngineClient {
     ) -> OperationResult<Option<DocumentExecution>> {
         EngineClient::execute_document(self, request, inputs, mode, steps, gate)
     }
+}
 
+impl Previews for EngineClient {
     fn render_preview(
         &self,
         request: &RequestContext,
@@ -66,7 +80,9 @@ impl Engine for EngineClient {
     ) -> OperationResult<Preview> {
         EngineClient::render_preview(self, request, rows)
     }
+}
 
+impl InputReads for EngineClient {
     fn read_column(
         &self,
         request: &RequestContext,
@@ -92,7 +108,9 @@ impl Engine for EngineClient {
     ) -> Result<Vec<InputDescription>, QueryError<InputError>> {
         EngineClient::describe_inputs(self, request, inputs)
     }
+}
 
+impl SampleTables for EngineClient {
     fn generate_sample(
         &self,
         request: &RequestContext,
@@ -111,7 +129,9 @@ impl Engine for EngineClient {
     ) -> OperationResult<Table> {
         EngineClient::load_keys(self, request, directory, key_column, keys)
     }
+}
 
+impl StoredTables for EngineClient {
     fn open_parquet(
         &self,
         request: &RequestContext,

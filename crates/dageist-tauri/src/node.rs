@@ -178,7 +178,7 @@ fn from_workings<T>(
 pub fn node_view(workspace: &Workspace, node: &str) -> Result<NodeView, ErrorView> {
     let node = known_id(node)?;
     let editor_request = Work::Graph.request();
-    let engine = EngineContext::new(workspace.engine(), &editor_request);
+    let engine = workspace.engine_context(&editor_request);
     let snapshot = workspace.worked_snapshot();
     let (bindings, stage) = bindings_cached(&snapshot, &node, engine)?;
     let columns = engine.engine.columns(engine.request, &bindings.start)?;
@@ -265,7 +265,7 @@ pub fn rows_view(
     limit: usize,
 ) -> Result<RowsView, ErrorView> {
     let editor_request = Work::Graph.request();
-    let engine = EngineContext::new(workspace.engine(), &editor_request);
+    let engine = workspace.engine_context(&editor_request);
     if limit > MAX_PREVIEW_ROWS {
         return Err(ErrorView::of(
             ErrorKind::Limit,
@@ -358,7 +358,7 @@ fn preview_view(
             RowsError::Refused(_) => ErrorKind::NotRun,
             RowsError::Incomplete(place) if place.step_id() == Some(step) => ErrorKind::Refused,
             RowsError::Incomplete(_) => ErrorKind::NotRun,
-            RowsError::Polars(_) => ErrorKind::Failed,
+            RowsError::Collecting(_) => ErrorKind::Failed,
             RowsError::Engine(error) => return error.into(),
         };
         ErrorView::of(kind, format!("previewing the rows: {error}"))

@@ -355,8 +355,8 @@ pub enum WireBuildError {
         /// What it asks for.
         requested: u64,
     },
-    /// A backend build error.
-    Polars {
+    /// The engine rejected the arguments when it built the call.
+    Rejected {
         /// The underlying diagnostic.
         error: WireEngineError,
     },
@@ -423,7 +423,7 @@ impl WireBuildError {
                 limit: exceeded.limit(),
                 requested: exceeded.requested(),
             },
-            BuildError::Polars(error) => Self::Polars {
+            BuildError::Rejected(error) => Self::Rejected {
                 error: WireEngineError::from_model(error),
             },
         }
@@ -485,7 +485,7 @@ impl WireBuildError {
                 parameter: parameter.into(),
                 exceeded: LimitExceeded::new(limit, requested),
             },
-            Self::Polars { error } => BuildError::Polars(error.into_model()),
+            Self::Rejected { error } => BuildError::Rejected(error.into_model()),
         }
     }
 }
@@ -514,8 +514,8 @@ pub enum WireRunCause {
         /// The refusal.
         refusal: WireRefusal,
     },
-    /// Polars refused the step.
-    Polars {
+    /// The engine rejected the step when it planned the step's schema.
+    Planning {
         /// The backend failure.
         error: WireEngineError,
     },
@@ -534,7 +534,7 @@ impl WireRunCause {
             RunCause::NotAllowed(refusal) => Self::NotAllowed {
                 refusal: WireRefusal::from_model(refusal),
             },
-            RunCause::Polars(error) => Self::Polars {
+            RunCause::Planning(error) => Self::Planning {
                 error: WireEngineError::from_model(error),
             },
         }
@@ -548,7 +548,7 @@ impl WireRunCause {
             Self::UnknownInput { name } => RunCause::UnknownInput(name),
             Self::Build { error } => RunCause::Build(error.into_model()),
             Self::NotAllowed { refusal } => RunCause::NotAllowed(refusal.into_model()),
-            Self::Polars { error } => RunCause::Polars(Arc::new(error.into_model())),
+            Self::Planning { error } => RunCause::Planning(Arc::new(error.into_model())),
         }
     }
 }

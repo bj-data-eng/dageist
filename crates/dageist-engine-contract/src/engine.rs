@@ -1,8 +1,8 @@
-//! Operations available through the selected dataframe engine.
+//! The operations an engine offers, as capabilities that code requires one by one.
 
 use std::path::{Path, PathBuf};
 
-use crate::polars::{PolarsQuestions, QueryError};
+use crate::polars::QueryError;
 use crate::{
     Block, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
     EngineError, FileFormat, Frame, FrameCacheGeneration, InputDescription, InputError, Inputs,
@@ -11,6 +11,10 @@ use crate::{
 };
 
 /// The outcome of a table or document operation.
+///
+/// Ordinary request and data errors are [rejections](QueryError::Rejected). Failure to complete
+/// a request, including expiry and explicit cancellation, is an [engine error](QueryError::Engine).
+/// Every capability reports its failures this way.
 pub type OperationResult<T> = Result<T, QueryError<EngineError>>;
 
 /// Local access to frames held by a worked-result cache.
@@ -48,16 +52,8 @@ pub trait FrameCache: Send + Sync {
     ) -> Result<bool, EngineError>;
 }
 
-/// The engine operations used by the application, including its pure editor questions.
-///
-/// Ordinary request and data errors are [rejections](QueryError::Rejected). Failure to complete
-/// a request, including expiry and explicit cancellation, is an [engine error](QueryError::Engine).
-pub trait Engine: PolarsQuestions {
-    /// Provides local frame parking when this engine supports worked-result caching.
-    fn frame_cache(&self) -> Option<&dyn FrameCache> {
-        None
-    }
-
+/// Plans a scan of a file.
+pub trait FrameScans {
     /// Plans a scan at the supplied native path without collecting rows.
     fn scan(
         &self,
@@ -65,17 +61,26 @@ pub trait Engine: PolarsQuestions {
         path: &Path,
         format: FileFormat,
     ) -> OperationResult<Frame>;
+}
 
+/// Resolves the ordered schema of a frame.
+pub trait FrameSchemas {
     /// Resolves the plan's ordered schema without collecting rows.
     fn schema(&self, request: &RequestContext, frame: &Frame) -> OperationResult<Schema>;
+}
 
+/// Resolves the columns of a frame as the editor shows them.
+pub trait FrameColumns {
     /// Resolves the columns and dtype names shown by the editor.
     fn columns(
         &self,
         request: &RequestContext,
         frame: &Frame,
     ) -> OperationResult<Vec<ColumnDescription>>;
+}
 
+/// Collects the rows the editor works on.
+pub trait FrameRows {
     /// Materializes up to the requested number of rows for the editor.
     ///
     /// A cooperative stop before native collection returns None. An explicit request
@@ -87,7 +92,10 @@ pub trait Engine: PolarsQuestions {
         rows: usize,
         stop: &dyn Fn() -> bool,
     ) -> OperationResult<Option<WorkingRows>>;
+}
 
+/// Runs a step document.
+pub trait DocumentRuns {
     /// Executes one document transaction, asking the editor gate before each step.
     ///
     /// A cooperative stop discards the transaction and returns None.
@@ -99,14 +107,20 @@ pub trait Engine: PolarsQuestions {
         steps: &[StepId],
         gate: &mut dyn DocumentGate<'doc>,
     ) -> OperationResult<Option<DocumentExecution>>;
+}
 
+/// Formats collected rows for display.
+pub trait Previews {
     /// Formats collected preview rows, preserving their columns and display values.
     fn render_preview(
         &self,
         request: &RequestContext,
         rows: &WorkingRows,
     ) -> OperationResult<Preview>;
+}
 
+/// Reads the values a document's inputs are bound to.
+pub trait InputReads {
     /// Reads a column of a bound frame as a list of its values.
     fn read_column(
         &self,
@@ -129,7 +143,10 @@ pub trait Engine: PolarsQuestions {
         request: &RequestContext,
         inputs: &Inputs,
     ) -> Result<Vec<InputDescription>, QueryError<InputError>>;
+}
 
+/// Writes the generated sample and loads its keys.
+pub trait SampleTables {
     /// Writes the sample to the directory and returns the generated paths.
     fn generate_sample(
         &self,
@@ -146,7 +163,10 @@ pub trait Engine: PolarsQuestions {
         key_column: &str,
         keys: u32,
     ) -> OperationResult<Table>;
+}
 
+/// Reads stored tables by metadata and by block, without materializing them whole.
+pub trait StoredTables {
     /// Opens a stored Parquet table without materializing its rows.
     fn open_parquet(
         &self,
@@ -170,4 +190,51 @@ pub trait Engine: PolarsQuestions {
         length: usize,
         columns: &[String],
     ) -> OperationResult<Block>;
+}
+
+/// Offers local frame parking when an engine supports worked-result caching.
+pub trait FrameCaching {
+    /// Provides local frame parking, or None when this engine does not cache frames.
+    fn frame_cache(&self) -> Option<&dyn FrameCache> {
+        None
+    }
+}
+
+/// An engine that offers every neutral capability, whichever dataframe library answers them.
+///
+/// It is the composition of the capability traits above, implemented by every type that
+/// implements all of them. Code requires the capabilities it uses, and takes an `Engine` only
+/// when it uses them all. The questions only Polars answers are not part of it: an engine that
+/// answers them is a [`PolarsEngine`](crate::polars::PolarsEngine).
+pub trait Engine:
+    FrameScans
+    + FrameSchemas
+    + FrameColumns
+    + FrameRows
+    + DocumentRuns
+    + Previews
+    + InputReads
+    + SampleTables
+    + StoredTables
+    + FrameCaching
+    + Send
+    + Sync
+{
+}
+
+impl<T> Engine for T where
+    T: FrameScans
+        + FrameSchemas
+        + FrameColumns
+        + FrameRows
+        + DocumentRuns
+        + Previews
+        + InputReads
+        + SampleTables
+        + StoredTables
+        + FrameCaching
+        + Send
+        + Sync
+        + ?Sized
+{
 }

@@ -37,7 +37,7 @@ impl TimeZonePolicy {
 #[must_use]
 pub fn time_zone_policy() -> TimeZonePolicy {
     TimeZonePolicy::from_bypass_setting(
-        std::env::var("POLARS_IGNORE_TIMEZONE_PARSE_ERROR")
+        std::env::var(crate::polars::TIME_ZONE_BYPASS_VARIABLE)
             .ok()
             .as_deref(),
     )

@@ -3,15 +3,13 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
-    PatternError, QueryError, RangeCount, RangeError, RangeRequest,
-};
+use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
-    Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
-    DocumentMode, Dtype, Engine, FileFormat, Frame, FrameCache, InputDescription, InputError,
-    Inputs, LiteralValue, OperationResult, ParquetTable, Preview, RequestContext, SampleSpec,
-    Scalar, Schema, StepId, Table, TableMetadata, TableRef, TimeZonePolicy, WorkingRows,
+    Block, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
+    DocumentRuns, FileFormat, Frame, FrameCache, FrameCaching, FrameColumns, FrameRows, FrameScans,
+    FrameSchemas, InputDescription, InputError, InputReads, Inputs, OperationResult, ParquetTable,
+    Preview, Previews, RequestContext, SampleSpec, SampleTables, Scalar, Schema, StepId,
+    StoredTables, Table, TableMetadata, TableRef, WorkingRows,
 };
 use dageist_polars::InProcessEngine;
 
@@ -48,72 +46,7 @@ impl Recording {
     }
 }
 
-impl LocalPolarsQuestions for Recording {
-    fn time_zone_policy(&self) -> TimeZonePolicy {
-        self.native.time_zone_policy()
-    }
-
-    fn literal_dtype(
-        &self,
-        request: &RequestContext,
-        value: &LiteralValue,
-    ) -> Result<Option<Dtype>, QueryError<LiteralError>> {
-        self.native.literal_dtype(request, value)
-    }
-
-    fn typed_literal(
-        &self,
-        request: &RequestContext,
-        value: &LiteralValue,
-        dtype: &DocumentDtype,
-    ) -> Result<Scalar, QueryError<LiteralError>> {
-        self.native.typed_literal(request, value, dtype)
-    }
-
-    fn read_date(
-        &self,
-        request: &RequestContext,
-        text: &str,
-    ) -> Result<String, QueryError<DateReadError>> {
-        self.native.read_date(request, text)
-    }
-
-    fn check_pattern(
-        &self,
-        request: &RequestContext,
-        text: &str,
-    ) -> Result<(), QueryError<PatternError>> {
-        self.native.check_pattern(request, text)
-    }
-
-    fn pattern_groups(
-        &self,
-        request: &RequestContext,
-        text: &str,
-    ) -> Result<Vec<String>, QueryError<PatternError>> {
-        self.native.pattern_groups(request, text)
-    }
-
-    fn check_duration(
-        &self,
-        request: &RequestContext,
-        text: &str,
-        using: DurationUse,
-        on: &MomentDtype,
-    ) -> Result<(), QueryError<DurationError>> {
-        self.native.check_duration(request, text, using, on)
-    }
-
-    fn range_count(
-        &self,
-        request: &RequestContext,
-        range: &RangeRequest,
-    ) -> Result<RangeCount, QueryError<RangeError>> {
-        self.native.range_count(request, range)
-    }
-}
-
-impl Engine for Recording {
+impl FrameCaching for Recording {
     fn frame_cache(&self) -> Option<&dyn FrameCache> {
         if self.cache_frames {
             self.native.frame_cache()
@@ -121,7 +54,9 @@ impl Engine for Recording {
             None
         }
     }
+}
 
+impl FrameScans for Recording {
     fn scan(
         &self,
         request: &RequestContext,
@@ -132,11 +67,15 @@ impl Engine for Recording {
         self.record(Operation::Scan);
         Ok(frame)
     }
+}
 
+impl FrameSchemas for Recording {
     fn schema(&self, request: &RequestContext, frame: &Frame) -> OperationResult<Schema> {
         self.native.schema(request, frame)
     }
+}
 
+impl FrameColumns for Recording {
     fn columns(
         &self,
         request: &RequestContext,
@@ -144,7 +83,25 @@ impl Engine for Recording {
     ) -> OperationResult<Vec<ColumnDescription>> {
         self.native.columns(request, frame)
     }
+}
 
+impl FrameRows for Recording {
+    fn working_rows(
+        &self,
+        request: &RequestContext,
+        frame: &Frame,
+        limit: usize,
+        stop: &dyn Fn() -> bool,
+    ) -> OperationResult<Option<WorkingRows>> {
+        let rows = self.native.working_rows(request, frame, limit, stop)?;
+        if rows.is_some() {
+            self.record(Operation::Collect);
+        }
+        Ok(rows)
+    }
+}
+
+impl DocumentRuns for Recording {
     fn execute_document<'doc>(
         &self,
         request: &RequestContext,
@@ -159,21 +116,9 @@ impl Engine for Recording {
         self.native
             .execute_document(request, inputs, mode, steps, gate)
     }
+}
 
-    fn working_rows(
-        &self,
-        request: &RequestContext,
-        frame: &Frame,
-        limit: usize,
-        stop: &dyn Fn() -> bool,
-    ) -> OperationResult<Option<WorkingRows>> {
-        let rows = self.native.working_rows(request, frame, limit, stop)?;
-        if rows.is_some() {
-            self.record(Operation::Collect);
-        }
-        Ok(rows)
-    }
-
+impl Previews for Recording {
     fn render_preview(
         &self,
         request: &RequestContext,
@@ -181,7 +126,9 @@ impl Engine for Recording {
     ) -> OperationResult<Preview> {
         self.native.render_preview(request, rows)
     }
+}
 
+impl InputReads for Recording {
     fn read_column(
         &self,
         request: &RequestContext,
@@ -207,7 +154,9 @@ impl Engine for Recording {
     ) -> Result<Vec<InputDescription>, QueryError<InputError>> {
         self.native.describe_inputs(request, inputs)
     }
+}
 
+impl SampleTables for Recording {
     fn generate_sample(
         &self,
         request: &RequestContext,
@@ -226,7 +175,9 @@ impl Engine for Recording {
     ) -> OperationResult<Table> {
         self.native.load_keys(request, directory, key, keys)
     }
+}
 
+impl StoredTables for Recording {
     fn open_parquet(
         &self,
         request: &RequestContext,
