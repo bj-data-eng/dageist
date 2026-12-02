@@ -1,14 +1,17 @@
-//! The keys of a group by, each a call that makes values of what is typed in, beside a column or a
-//! literal or alone, with every finish of a group by that reads a column, a literal or nothing, over a
-//! table of no rows and of three.
+//! The keys of a group by, each a call that makes values of what is typed in, alone, beside a column
+//! or a literal, as an operand or an argument of a literal, and reduced to one value, with every
+//! finish of a group by that reads a column, a literal or nothing, over a table of no rows and of
+//! three.
 //!
 //! Polars' streaming engine plans the groups of a group by by sizing them from a column of the
-//! table, and where every key reads none and every aggregate reads none either, as the count of the
-//! groups does, the projection has pruned the table to no column, and the plan panics. The walk
-//! refuses a group by that goes on to count its groups, whose keys are all made of values typed in
-//! and one of which makes values, by the rule `group-keys-read-a-column`. The keys with a column,
-//! the key of one literal and the group by that aggregates a column or a literal are Polars' to take,
-//! and the cells ask it of each. Every key makes three values.
+//! table, and where no key reads one, one key is not one value and every aggregate reads none
+//! either, as the count of the groups does, the projection has pruned the table to no column, and
+//! the plan panics. The call that makes the values may start the key or stand in it, as an operand or
+//! an argument of a literal that a method follows. The walk refuses a group by that goes on to count
+//! its groups, where no key reads a column and one is not one value, by the rule
+//! `group-keys-read-a-column`. The keys with a column, the keys that give one value (the sum or the
+//! first of the call, a literal) and the group by that aggregates a column or a literal are Polars'
+//! to take, and the cells ask it of each. Every call makes three values.
 
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_catalog::{Counting, Entry};

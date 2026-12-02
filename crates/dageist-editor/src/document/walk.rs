@@ -37,7 +37,7 @@ use dageist_catalog::allowed::{
 use dageist_catalog::call::{
     durations, moment_parts, names, numbers, patterns, time_zones, unread_rounds, zfill_too_wide,
 };
-use dageist_catalog::{Applies, AsManyAs, Comparison, Counting, Entry, Kind, Role};
+use dageist_catalog::{Applies, AsManyAs, Comparison, Counting, Entry, Family, Kind, Role};
 use dageist_engine_contract::Refusal;
 
 use super::model::{Step, admitted_entry, checked_call, checked_expression};
@@ -4852,13 +4852,28 @@ fn is_typed_in(expression: &Expression) -> bool {
     }
 }
 
-/// Whether an expression starts with a call that makes a count of values of its arguments, as a
-/// range, a repeat and a linear space do.
+/// Whether an expression made of values typed in is not one value to Polars, because a call that
+/// makes a count of values of its arguments, as a range, a repeat and a linear space do, stands in
+/// it: as its start, or as an operand or an argument of a call it starts with or a method that
+/// follows. An aggregate that ends the chain gives one value of what it follows, which Polars plans
+/// as a value and not as a count, and a first or last value is one too.
 fn makes_a_count_typed_in(expression: &Expression) -> bool {
-    matches!(
-        expression.start(),
-        Start::Call(start) if Counting::of(admitted_entry(start), &[]) == Some(Counting::TheArguments)
-    )
+    let gives_one_value = |call: &Call| {
+        admitted_entry(call).family() == Family::Aggregate
+            || matches!(call.entry_id(), "Expr.first" | "Expr.last")
+    };
+    if expression.links().last().is_some_and(gives_one_value) {
+        return false;
+    }
+    let Start::Call(start) = expression.start() else {
+        return false;
+    };
+    std::iter::once(start)
+        .chain(expression.links())
+        .any(|call| {
+            Counting::of(admitted_entry(call), &[]) == Some(Counting::TheArguments)
+                || operands(call).into_iter().any(makes_a_count_typed_in)
+        })
 }
 
 /// The expressions a call is given.

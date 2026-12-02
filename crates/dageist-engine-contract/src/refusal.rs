@@ -166,11 +166,12 @@ pub enum Rule {
     /// as many as the table has rows: Polars refuses a key that takes some of the values, as the
     /// first of them or those that are not null, for lengths that differ.
     KeptOrderNeedsKeysOfTheRows,
-    /// A group by that goes on to count its groups has a key that reads a column of the table or is
-    /// no value made of values typed in: where every key is made of values typed in, one of which
-    /// makes values (a range, a repeat or a linear space), and every aggregate reads no column
-    /// either, as the count of the groups does, Polars' streaming engine sizes the groups from a
-    /// column of the table it has pruned to none, and panics.
+    /// A group by that goes on to count its groups has a key that reads a column of the table or
+    /// gives one value: where no key reads a column, one is not one value because a call that makes
+    /// values (a range, a repeat or a linear space) stands in it, as its start or as an operand or an
+    /// argument of another call, and every aggregate reads no column either, as the count of the
+    /// groups does, Polars' streaming engine sizes the groups from a column of the table it has
+    /// pruned to none, and panics.
     GroupKeysReadAColumn,
     /// A join's own key, and the key of a window in what a group by evaluates in `agg` or `having`
     /// (what the window groups by, and what it orders by), is elementwise: it holds no aggregate beside a column,
