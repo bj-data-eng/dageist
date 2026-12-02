@@ -32,7 +32,8 @@
 //! made, which [`over_budget_of`] reads back where a run is collected, so that the engine answers
 //! with the typed refusal and not with Polars' words.
 
-use std::collections::HashMap;
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 
@@ -56,41 +57,59 @@ const VALUE_BYTES: u64 = 8;
 /// enough to hold and otherwise points at the bytes of its own.
 const VIEW_BYTES: u64 = 16;
 
-/// What a field of a split costs for each of the first eight rows of a table: 2 KB measured at the
-/// most (a table of one row takes 1.7 KB for a field, of two 3.2 KB, of eight 11 KB), counted at 2.25
-/// KB, and no more than [`FIELD_BYTES_AT_MOST`] from the seventh row on, for the cost of a field
-/// stops growing there. Python Polars 2.2.0, the growth of the peak resident set over `collect()`
-/// after a warm-up, one process for each of the points the unit tests state.
+/// The fewest threads a pool is counted as having, which are the threads Polars runs on where the
+/// machine has no more, and where the peaks were first measured.
+const MIN_POOL_THREADS: u64 = 8;
+
+/// What a field of a split costs for each of the first rows of a table: 1.5 KB measured for each
+/// row, counted at 2.25 KB, and no more than [`FIELD_BYTES_BASE`] and [`FIELD_BYTES_PER_THREAD`] for each thread from there on, for the cost of
+/// a field stops growing where there are as many rows as threads to cut them. Python Polars 2.2.0,
+/// the unit tests state each of the points.
 const FIELD_ROW_BYTES: u64 = 2304;
 
-/// The most counted for a field of a split besides its cells: 15 KiB, where 11 KB was measured at
-/// eight rows and 12 KB at a hundred and fifty.
-const FIELD_BYTES_AT_MOST: u64 = 15 * 1024;
+/// What the most counted for a field of a split besides its cells starts from, 7 KiB, and what each
+/// thread of the pool adds to it, 1 KiB: 11 KB was measured at eight threads, 19 KB at sixteen and
+/// 31 KB at thirty-two, all of them where the rows are as many as the threads, which cost most.
+const FIELD_BYTES_BASE: u64 = 7 * 1024;
+const FIELD_BYTES_PER_THREAD: u64 = 1024;
 
 /// The bytes counted for each field of each row of a split: 40, where 25 to 40 were measured for
 /// each of a thousand rows or more.
 const CELL_BYTES: u64 = 40;
 
+/// What a row of a split costs whatever its fields are, 64 bytes, where 90 to 100 were measured
+/// of a split into one field of a hundred thousand rows, a part of which is the fixed cost below.
+const SPLIT_ROW_BYTES: u64 = 64;
+
+/// What a split costs besides its rows, once in a run: 3 MB measured of a split of twenty thousand
+/// rows into one field, counted at 4 MiB.
+const SPLIT_BASE_BYTES: u64 = 4 * 1024 * 1024;
+
 /// The text a split cuts is made about four times over by the pieces and the copies of the chunks
 /// that are cut in parallel, measured up to 4.1 times, and counted at 5.5.
 const CUT_TIMES_TEN: u64 = 55;
 
-/// A text of this many bytes or more takes a fixed cost besides: Polars cuts it in chunks of its
-/// own, which took 27 MB for one text of 3 MB, as a split, and 42 MB for three rows of 5 MB, as a
-/// padding.
+/// A text of this many bytes or more takes a fixed cost besides in a split: Polars cuts it in
+/// chunks of its own.
 const LARGE_TEXT: u64 = 1024 * 1024;
 
-/// What is counted besides, for the call of a text of [`LARGE_TEXT`] or more.
-const LARGE_TEXT_BYTES: u64 = 24 * 1024 * 1024;
+/// What is counted besides, once in a run, for a split of a text of [`LARGE_TEXT`] or more: 47 MB
+/// was measured of one text of 3 MB, 75 MB of one of 8 MB.
+const LARGE_TEXT_BYTES: u64 = 48 * 1024 * 1024;
 
-/// A padded text costs 1.1 to 2.3 times what it makes and about 70 bytes of its own for each row
-/// where it is short (12 to 100 characters): counted at 2.2 times and 48 bytes for each row.
-const PADDED_TIMES_TEN: u64 = 22;
+/// A padded text costs about once what it makes, and the rows that are padded at once, as many as
+/// the pool has threads, three times: counted at twice what the rows make, and two and a half
+/// times more of the longest rows, as many as the pool has threads.
+const PADDED_TIMES_TEN: u64 = 20;
+const PADDED_THREADS_TIMES_TEN: u64 = 25;
 
-const PADDED_ROW_BYTES: u64 = 48;
+/// A padded row takes about 70 bytes of its own where it is short (12 to 100 characters), and a
+/// row that is null takes a part of what one that is not does: counted at 64 bytes for each row.
+const PADDED_ROW_BYTES: u64 = 64;
 
-/// A padding takes some megabytes whatever it makes: 2.7 MB measured of two million characters.
-const PADDED_BASE_BYTES: u64 = 4 * 1024 * 1024;
+/// A padding takes some megabytes whatever it makes: 3.5 MB measured of one row of a million
+/// characters, and 6 MB of a table of rows too many to pad at once, counted at 8 MiB.
+const PADDED_BASE_BYTES: u64 = 8 * 1024 * 1024;
 
 /// The counters of the calls built and not yet dropped, by the number their plans name them by.
 static COUNTERS: Mutex<Option<HashMap<u64, Weak<Total>>>> = Mutex::new(None);
@@ -189,10 +208,53 @@ struct Total {
     based: AtomicBool,
     /// The same for the fixed cost of a text of a megabyte or more.
     large: AtomicBool,
+    /// What the batches of the run have counted so far of the parts that do not add up from one
+    /// batch to the next.
+    carried: Mutex<Carried>,
     /// Whether a run holds the counter, which no other run of a plan that names it begins until it
     /// is released.
     busy: Mutex<bool>,
     free: Condvar,
+}
+
+/// What a run has counted of the parts that are the same however Polars cuts the rows of a table
+/// into the batches that a call is made on: the rows of a split, whose fields cost less for each
+/// row from a number of rows on, and the longest rows of a padding, which run at once.
+#[derive(Default)]
+struct Carried {
+    rows: u64,
+    longest: BinaryHeap<Reverse<u64>>,
+    longest_sum: u64,
+}
+
+impl Carried {
+    /// The bytes a split of `fields` fields of `rows` more rows adds, on a pool of `threads`.
+    fn fields_added(&mut self, fields: u64, rows: u64, threads: u64) -> u64 {
+        let before = self.rows;
+        self.rows = before.saturating_add(rows);
+        fields.saturating_mul(
+            fields_bytes(self.rows, threads).saturating_sub(fields_bytes(before, threads)),
+        )
+    }
+
+    /// The bytes that the `rows` that are padded add to the longest rows the run has padded, as
+    /// many as the pool has threads, and the bytes they are counted at.
+    fn longest_added(&mut self, rows: &[u64], threads: u64) -> u64 {
+        let before = self.longest_sum;
+        for row in rows {
+            self.longest.push(Reverse(*row));
+            self.longest_sum = self.longest_sum.saturating_add(*row);
+            if self.longest.len() as u64 > threads
+                && let Some(Reverse(least)) = self.longest.pop()
+            {
+                self.longest_sum -= least;
+            }
+        }
+        self.longest_sum
+            .saturating_sub(before)
+            .saturating_mul(PADDED_THREADS_TIMES_TEN)
+            / 10
+    }
 }
 
 impl Total {
@@ -215,6 +277,10 @@ impl Total {
         self.made.store(0, Ordering::Relaxed);
         self.based.store(false, Ordering::Relaxed);
         self.large.store(false, Ordering::Relaxed);
+        *self
+            .carried
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Carried::default();
         Ok(())
     }
 
@@ -247,10 +313,27 @@ impl Total {
     }
 
     /// Adds what a padding or a split is about to make: the part that grows with the rows of each
-    /// batch, and the fixed costs, which are counted once in a run, however many batches it is made
-    /// in.
+    /// batch, the parts that count the rows and the longest rows of the run so far, and the fixed
+    /// costs, which are counted once in a run, however many batches it is made in.
     fn charge_counted(&self, counted: Counted) -> PolarsResult<()> {
         let mut bytes = counted.variable;
+        {
+            let mut carried = self
+                .carried
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if counted.fields > 0 {
+                bytes = bytes.saturating_add(carried.fields_added(
+                    counted.fields,
+                    counted.rows,
+                    counted.threads,
+                ));
+            }
+            if !counted.longest.is_empty() {
+                bytes =
+                    bytes.saturating_add(carried.longest_added(&counted.longest, counted.threads));
+            }
+        }
         if counted.fixed > 0 && !self.based.swap(true, Ordering::Relaxed) {
             bytes = bytes.saturating_add(counted.fixed);
         }
@@ -483,58 +566,86 @@ pub(super) fn range_width(dtype: &DataType) -> u64 {
     fixed_width(dtype).unwrap_or(2 * VALUE_BYTES)
 }
 
-/// What a padding or a split is counted for, in the part that grows with its rows, the fixed
-/// costs that a run counts once, and whether a text of a megabyte or more is in it.
+/// The threads Polars runs on, at the least [`MIN_POOL_THREADS`]: the pool its calls are made on,
+/// which `POLARS_MAX_THREADS` sets and the machine's cores otherwise do, read without making
+/// anything of it.
+fn pool_threads() -> u64 {
+    (polars_core::runtime::THREAD_POOL.current_num_threads() as u64).max(MIN_POOL_THREADS)
+}
+
+/// What a padding or a split is counted for: the part that adds up from one batch to the next, the
+/// parts that a run counts from all its batches (the fields of a split by its rows, and the
+/// longest rows of a padding), and the fixed costs that a run counts once.
 struct Counted {
     variable: u64,
     fixed: u64,
+    /// Whether a text of a megabyte or more is in it.
     large: bool,
+    /// The fields of a split, and its rows, which its fields are counted by.
+    fields: u64,
+    rows: u64,
+    /// The longest rows of a padding, as many as the pool has threads at the most.
+    longest: Vec<u64>,
+    /// The threads of the pool the call is counted on.
+    threads: u64,
 }
 
 impl Counted {
-    /// All of it, as the call counts for one batch.
+    const NONE: Self = Self {
+        variable: 0,
+        fixed: 0,
+        large: false,
+        fields: 0,
+        rows: 0,
+        longest: Vec::new(),
+        threads: 0,
+    };
+
+    /// All of it, as the call counts for one batch that is the run.
     #[cfg(test)]
     fn whole(&self) -> u64 {
+        let longest = self.longest.iter().sum::<u64>();
         self.variable
             .saturating_add(self.fixed)
             .saturating_add(if self.large { LARGE_TEXT_BYTES } else { 0 })
+            .saturating_add(
+                self.fields
+                    .saturating_mul(fields_bytes(self.rows, self.threads)),
+            )
+            .saturating_add(longest.saturating_mul(PADDED_THREADS_TIMES_TEN) / 10)
     }
 }
 
 /// The bytes that padding `text`, each to the length that `lengths` holds in turn, with a fill of
-/// `fill` bytes makes: each text, which the padded text keeps, and the fill that is asked for
-/// beside it, whether the text is shorter than the length or not, counted as the unit tests of the
-/// constants say Polars was measured to take. A null text makes none, and no text makes no
-/// padding.
-fn padded_counted(text: &Column, lengths: &[u64], fill: u64) -> Counted {
-    let none = Counted {
-        variable: 0,
-        fixed: 0,
-        large: false,
-    };
+/// `fill` bytes makes on a pool of `threads` threads: each text, which the padded text keeps, and
+/// the fill that is asked for beside it, whether the text is shorter than the length or not, and
+/// once more the longest rows of the run, as many as run at once, counted as the unit tests of the
+/// constants say Polars was measured to take. A null text is a row of the fill alone, which Polars
+/// makes room for, and no text makes no padding.
+fn padded_counted(text: &Column, lengths: &[u64], fill: u64, threads: u64) -> Counted {
     let Ok(texts) = text.as_materialized_series().str().cloned() else {
-        return none;
+        return Counted::NONE;
     };
     if lengths.is_empty() || texts.is_empty() {
-        return none;
+        return Counted::NONE;
     }
     let units = text.len().max(lengths.len());
-    let (mut payload, mut largest, mut rows) = (0_u64, 0_u64, 0_u64);
+    let (mut payload, mut rows) = (0_u64, 0_u64);
+    // The longest rows of the batch, as many as the pool runs at once.
+    let mut longest = BinaryHeap::new();
     for at in 0..units {
-        if let Some(text) = texts.get(at % texts.len()) {
-            let row = (text.len() as u64)
-                .saturating_add(lengths[at % lengths.len()].saturating_mul(fill));
-            payload = payload.saturating_add(row);
-            largest = largest.max(row);
-            rows += 1;
-            // Past the budget the total is only needed to say that it is.
-            if payload > Made::Bytes.limit().maximum() {
-                break;
-            }
+        let kept = texts.get(at % texts.len()).map_or(0, str::len) as u64;
+        let row = kept.saturating_add(lengths[at % lengths.len()].saturating_mul(fill));
+        payload = payload.saturating_add(row);
+        rows += 1;
+        longest.push(Reverse(row));
+        if longest.len() as u64 > threads {
+            longest.pop();
         }
-    }
-    if rows == 0 {
-        return none;
+        // Past the budget the total is only needed to say that it is.
+        if payload > Made::Bytes.limit().maximum() {
+            break;
+        }
     }
     Counted {
         variable: payload
@@ -542,22 +653,37 @@ fn padded_counted(text: &Column, lengths: &[u64], fill: u64) -> Counted {
             .saturating_div(10)
             .saturating_add(rows.saturating_mul(PADDED_ROW_BYTES)),
         fixed: PADDED_BASE_BYTES,
-        large: largest >= LARGE_TEXT,
+        longest: longest.into_iter().map(|Reverse(row)| row).collect(),
+        threads,
+        ..Counted::NONE
     }
 }
 
 /// The bytes of a padding of one batch, as [`padded_counted`] counts it.
 #[cfg(test)]
-fn padded_bytes(text: &Column, lengths: &[u64], fill: u64) -> u64 {
-    padded_counted(text, lengths, fill).whole()
+fn padded_bytes(text: &Column, lengths: &[u64], fill: u64, threads: u64) -> u64 {
+    padded_counted(text, lengths, fill, threads).whole()
 }
 
-/// The bytes that splitting each text of `text` into `fields` fields makes: each field of each
-/// row, the text the pieces are cut from, and what each field takes whatever the rows hold, which
-/// a struct of no row takes too, counted as the unit tests of the constants say Polars was
-/// measured to take.
-fn split_counted(text: &Column, fields: u64) -> Counted {
+/// What each field of a split of `rows` rows costs on a pool of `threads` threads: a field costs
+/// [`FIELD_ROW_BYTES`] for each row, and no more than what a pool of that many threads cuts at
+/// once, [`FIELD_BYTES_BASE`] and [`FIELD_BYTES_PER_THREAD`] for each thread, besides the cells.
+fn fields_bytes(rows: u64, threads: u64) -> u64 {
+    FIELD_ROW_BYTES
+        .saturating_mul(rows)
+        .min(FIELD_BYTES_BASE.saturating_add(FIELD_BYTES_PER_THREAD.saturating_mul(threads)))
+        .saturating_add(CELL_BYTES.saturating_mul(rows))
+}
+
+/// The bytes that splitting each text of `text` into `fields` fields makes on a pool of `threads`
+/// threads: each field of each row, the text the pieces are cut from, each row, and what each
+/// field takes whatever the rows hold, which a struct of no row takes too, counted as the unit
+/// tests of the constants say Polars was measured to take.
+fn split_counted(text: &Column, fields: u64, threads: u64) -> Counted {
     let rows = text.len() as u64;
+    if rows == 0 {
+        return Counted::NONE;
+    }
     let (mut cut, mut largest) = (0_u64, 0_u64);
     if let Ok(texts) = text.as_materialized_series().str() {
         for text in texts.iter().flatten() {
@@ -565,23 +691,24 @@ fn split_counted(text: &Column, fields: u64) -> Counted {
             largest = largest.max(text.len() as u64);
         }
     }
-    let per_field = FIELD_ROW_BYTES
-        .saturating_mul(rows)
-        .min(FIELD_BYTES_AT_MOST)
-        .saturating_add(CELL_BYTES.saturating_mul(rows));
     Counted {
-        variable: fields
-            .saturating_mul(per_field)
-            .saturating_add(cut.saturating_mul(CUT_TIMES_TEN) / 10),
-        fixed: 0,
+        variable: cut
+            .saturating_mul(CUT_TIMES_TEN)
+            .saturating_div(10)
+            .saturating_add(rows.saturating_mul(SPLIT_ROW_BYTES)),
+        fixed: SPLIT_BASE_BYTES,
         large: largest >= LARGE_TEXT,
+        fields,
+        rows,
+        threads,
+        ..Counted::NONE
     }
 }
 
 /// The bytes of a split of one batch, as [`split_counted`] counts it.
 #[cfg(test)]
-fn split_bytes(text: &Column, fields: u64) -> u64 {
-    split_counted(text, fields).whole()
+fn split_bytes(text: &Column, fields: u64, threads: u64) -> u64 {
+    split_counted(text, fields, threads).whole()
 }
 
 /// Wraps the text that a padding reads in a check that holds the length to the most one text may
@@ -610,7 +737,7 @@ pub(super) fn padded(text: Expr, length: Expr, zeros: bool, fill: u64) -> Result
                 if let Some(most) = lengths.iter().max() {
                     single.check(*most).map_err(error_of)?;
                 }
-                total.charge_counted(padded_counted(text, &lengths, fill))?;
+                total.charge_counted(padded_counted(text, &lengths, fill, pool_threads()))?;
             }
             let units = units(columns);
             Ok(passed_on(columns, units))
@@ -626,7 +753,7 @@ pub(super) fn split(text: Expr, fields: u64) -> Expr {
     let (total, name) = Total::named();
     text.map_many(
         move |columns: &mut [Column]| {
-            total.charge_counted(split_counted(&columns[0], fields))?;
+            total.charge_counted(split_counted(&columns[0], fields, pool_threads()))?;
             let units = units(columns);
             Ok(passed_on(columns, units))
         },
@@ -1005,7 +1132,7 @@ pub(crate) fn engine_error(context: &'static str, error: PolarsError) -> EngineE
 #[cfg(test)]
 mod tests {
     use dageist_engine_contract::limits::{
-        Limit, MAX_MADE_VALUES, MAX_WORKING_ROWS, MAX_WORKING_ROWS_BYTES,
+        Limit, MAX_MADE_VALUES, MAX_SPLIT_FIELDS, MAX_WORKING_ROWS, MAX_WORKING_ROWS_BYTES,
     };
     use polars::prelude::{NamedFrom, Series};
 
@@ -1182,42 +1309,61 @@ mod tests {
     #[test]
     fn a_padding_counts_each_text_and_the_fill_it_is_asked_for_beside_it() {
         let texts: Column = Series::new("s".into(), ["a", "bb", "ccc"]).into();
-        // What is counted of the payload: the texts and the fills, twice and a fifth, forty-eight
-        // bytes for each row, and the fixed cost of a call.
-        let counted = |payload: u64, rows: u64| {
-            payload * PADDED_TIMES_TEN / 10 + rows * PADDED_ROW_BYTES + PADDED_BASE_BYTES
+        // What is counted of the payload: the texts and the fills twice over, the longest rows, as
+        // many as the pool has threads, two and a half times over besides, sixty-four bytes for
+        // each row, and the fixed cost of a call.
+        let counted = |payload: u64, longest: u64, rows: u64| {
+            payload * PADDED_TIMES_TEN / 10
+                + longest * PADDED_THREADS_TIMES_TEN / 10
+                + rows * PADDED_ROW_BYTES
+                + PADDED_BASE_BYTES
         };
         // Each text is kept and each length is filled, whether the text is shorter or not.
-        assert_eq!(padded_bytes(&texts, &[10], 1), counted(11 + 12 + 13, 3));
-        assert_eq!(padded_bytes(&texts, &[10, 0, 2], 1), counted(11 + 2 + 5, 3));
+        assert_eq!(
+            padded_bytes(&texts, &[10], 1, 8),
+            counted(11 + 12 + 13, 11 + 12 + 13, 3)
+        );
+        assert_eq!(
+            padded_bytes(&texts, &[10, 0, 2], 1, 8),
+            counted(11 + 2 + 5, 11 + 2 + 5, 3)
+        );
         // A fill of four bytes is four times as many.
-        assert_eq!(padded_bytes(&texts, &[10], 4), counted(41 + 42 + 43, 3));
-        // A null text makes none, and no length makes none.
+        assert_eq!(
+            padded_bytes(&texts, &[10], 4, 8),
+            counted(41 + 42 + 43, 41 + 42 + 43, 3)
+        );
+        // Only the longest rows, as many as the pool has threads, are counted once more.
+        assert_eq!(padded_bytes(&texts, &[10], 1, 2), counted(36, 12 + 13, 3));
+        assert_eq!(padded_bytes(&texts, &[10], 1, 1), counted(36, 13, 3));
+        // A null text is a row of the fill alone, which Polars makes room for, and no length
+        // makes none.
         let nulls: Column = Series::new("s".into(), [Some("a"), None]).into();
-        assert_eq!(padded_bytes(&nulls, &[3], 1), counted(4, 1));
-        assert_eq!(padded_bytes(&texts, &[], 1), 0);
-        // A text of a megabyte or more takes a fixed cost besides.
+        assert_eq!(padded_bytes(&nulls, &[3], 1, 8), counted(4 + 3, 4 + 3, 2));
+        assert_eq!(padded_bytes(&texts, &[], 1, 8), 0);
+        let no_rows: Column = Series::new("s".into(), Vec::<&str>::new()).into();
+        assert_eq!(padded_bytes(&no_rows, &[3], 1, 8), 0);
+        // A text of a megabyte or more takes no cost besides: the longest rows are counted.
         let big: Column = Series::new("s".into(), ["a"]).into();
         assert_eq!(
-            padded_bytes(&big, &[LARGE_TEXT], 1),
-            counted(LARGE_TEXT + 1, 1) + LARGE_TEXT_BYTES
+            padded_bytes(&big, &[LARGE_TEXT], 1, 8),
+            counted(LARGE_TEXT + 1, LARGE_TEXT + 1, 1)
         );
         // The count stops where the total has passed the budget.
         let long: Column = Series::new("s".into(), vec!["a"; 1000]).into();
-        assert!(padded_bytes(&long, &[1_000_000], 1) > Made::Bytes.limit().maximum());
+        assert!(padded_bytes(&long, &[1_000_000], 1, 8) > Made::Bytes.limit().maximum());
     }
 
     #[test]
     fn a_short_padding_over_the_working_rows_is_taken_and_a_long_one_over_many_rows_is_refused() {
         let working = texts(MAX_WORKING_ROWS);
         // zfill(12) over a hundred thousand rows is 1.3 megabytes, though 1.2 million characters,
-        // and counts for a tenth of what a set of working rows holds.
-        let short = padded_bytes(&working, &[12], 1);
-        assert!(short < MAX_WORKING_ROWS_BYTES as u64 / 8, "{short}");
+        // and counts for about a seventh of what a set of working rows holds.
+        let short = padded_bytes(&working, &[12], 1, 8);
+        assert!(short < MAX_WORKING_ROWS_BYTES as u64 / 6, "{short}");
         assert!(Total::default().charge(Made::Bytes, short).is_ok());
         // A million characters over ten thousand rows is ten gigabytes, counted from the
         // arguments and never made.
-        let long = padded_bytes(&texts(10_000), &[1_000_000], 1);
+        let long = padded_bytes(&texts(10_000), &[1_000_000], 1, 8);
         assert!(long > MAX_WORKING_ROWS_BYTES as u64);
         let error = Total::default()
             .charge(Made::Bytes, long)
@@ -1244,13 +1390,43 @@ mod tests {
     #[test]
     fn a_split_counts_a_view_for_each_field_of_each_row_the_cut_text_and_each_fields_name() {
         let rows: Column = Series::new("s".into(), ["a,b", "c"]).into();
-        // Two rows of three fields at ninety-six bytes, four bytes of text, three fields of 6 KiB.
+        // Two rows of three fields, four bytes of text cut, two rows and the cost of a call.
         assert_eq!(
-            split_bytes(&rows, 3),
-            3 * (2 * FIELD_ROW_BYTES + 2 * CELL_BYTES) + 4 * CUT_TIMES_TEN / 10
+            split_bytes(&rows, 3, 8),
+            3 * (2 * FIELD_ROW_BYTES + 2 * CELL_BYTES)
+                + 4 * CUT_TIMES_TEN / 10
+                + 2 * SPLIT_ROW_BYTES
+                + SPLIT_BASE_BYTES
         );
         // A struct of no rows takes no cell, and the fields of its own cost nothing without a row.
-        assert_eq!(split_bytes(&texts(0), 3), 0);
+        assert_eq!(split_bytes(&texts(0), 3, 8), 0);
+        // A text of a megabyte or more takes a fixed cost besides.
+        let big: Column = Series::new("s".into(), ["a".repeat(1 << 20)]).into();
+        assert_eq!(
+            split_bytes(&big, 1, 8),
+            FIELD_ROW_BYTES
+                + CELL_BYTES
+                + (1 << 20) * CUT_TIMES_TEN / 10
+                + SPLIT_ROW_BYTES
+                + SPLIT_BASE_BYTES
+                + LARGE_TEXT_BYTES
+        );
+    }
+
+    #[test]
+    fn what_a_field_of_a_split_costs_stops_growing_where_the_rows_are_as_many_as_the_threads() {
+        // One row of a field costs what a row does, and the rows from the fourth on cost more
+        // than eight threads do, which the pool of sixteen and thirty-two threads grow to.
+        let cells = |rows: u64| CELL_BYTES * rows;
+        assert_eq!(fields_bytes(1, 8), FIELD_ROW_BYTES + cells(1));
+        assert_eq!(fields_bytes(1, 32), FIELD_ROW_BYTES + cells(1));
+        assert_eq!(fields_bytes(100, 8), 15 * 1024 + cells(100));
+        assert_eq!(fields_bytes(100, 16), 23 * 1024 + cells(100));
+        assert_eq!(fields_bytes(100, 32), 39 * 1024 + cells(100));
+        assert_eq!(fields_bytes(100_000, 32), 39 * 1024 + cells(100_000));
+        // The pool is never counted as smaller than eight threads, and is the pool Polars runs on.
+        assert!(pool_threads() >= MIN_POOL_THREADS);
+        assert!(pool_threads() >= polars_core::runtime::THREAD_POOL.current_num_threads() as u64);
     }
 
     #[test]
@@ -1287,6 +1463,48 @@ mod tests {
                 .height(),
             4
         );
+    }
+
+    /// The plan that splits each of `rows` texts of three bytes into `fields` fields, as a document
+    /// builds it.
+    fn splitting(rows: usize, fields: usize) -> LazyFrame {
+        use polars::prelude::{IntoLazy, col, df, lit};
+
+        df!("s" => vec!["a,b"; rows])
+            .expect("a table")
+            .lazy()
+            .select([split(col("s"), fields as u64)
+                .str()
+                .splitn(lit(","), fields)])
+    }
+
+    #[test]
+    fn a_padding_is_counted_for_the_table_however_polars_cuts_its_rows_into_batches() {
+        // Polars evaluates the rows of a table in as many chunks as its pool has threads, and a
+        // chunk's longest rows are not counted again: a thousand rows of 62,257 characters count
+        // under the budget as one table, and are taken.
+        let (rows, length) = (1000, 62_257);
+        let table: Column = Series::new("s".into(), vec!["a"; rows]).into();
+        assert!(
+            padded_bytes(&table, &[length], 1, pool_threads()) <= Made::Bytes.limit().maximum()
+        );
+        let padded = collect(padding(rows, length as i64, false, false)).expect("under the budget");
+        assert_eq!(padded.height(), rows);
+    }
+
+    #[test]
+    fn a_split_is_counted_for_the_table_however_polars_cuts_its_rows_into_batches() {
+        // The most fields of a thousand rows that count under the budget as one table are taken.
+        let rows = 1000;
+        let table: Column = Series::new("s".into(), vec!["a,b"; rows]).into();
+        let fields = (1..=MAX_SPLIT_FIELDS)
+            .take_while(|fields| {
+                split_bytes(&table, *fields, pool_threads()) <= Made::Bytes.limit().maximum()
+            })
+            .last()
+            .expect("a split that is counted under the budget");
+        let split = collect(splitting(rows, fields as usize)).expect("under the budget");
+        assert_eq!(split.height(), rows);
     }
 
     #[test]
@@ -2015,9 +2233,9 @@ mod tests {
         use polars::prelude::NamedFrom;
 
         let mut found = Vec::new();
-        for (_threads, rows, fields, text, measured) in SPLIT_PEAKS {
+        for (threads, rows, fields, text, measured) in SPLIT_PEAKS {
             let texts: Column = Series::new("s".into(), vec!["x".repeat(text); rows]).into();
-            let counted = split_bytes(&texts, fields);
+            let counted = split_bytes(&texts, fields, threads);
             if counted.saturating_mul(4) < measured.saturating_mul(5) {
                 found.push(format!(
                     "{rows} rows of {fields} fields of {text} bytes: counted {counted}, measured \
@@ -2033,12 +2251,12 @@ mod tests {
         use polars::prelude::NamedFrom;
 
         let mut found = Vec::new();
-        for (_threads, rows, length, text, fill, nulls, measured) in PAD_PEAKS {
+        for (threads, rows, length, text, fill, nulls, measured) in PAD_PEAKS {
             let texts: Vec<Option<String>> = (0..rows)
                 .map(|at| (nulls == 0 || at % nulls == 0).then(|| "x".repeat(text)))
                 .collect();
             let texts: Column = Series::new("s".into(), texts).into();
-            let counted = padded_bytes(&texts, &[length], fill);
+            let counted = padded_bytes(&texts, &[length], fill, threads);
             if counted.saturating_mul(4) < measured.saturating_mul(5) {
                 found.push(format!(
                     "{rows} rows ({nulls}) padded to {length} by {fill} bytes: counted {counted}, \
@@ -2058,7 +2276,7 @@ mod tests {
         for rows in [1, 8] {
             let texts: Column = Series::new("s".into(), vec!["a,b,c"; rows]).into();
             assert!(
-                split_bytes(&texts, most) <= MAX_WORKING_ROWS_BYTES as u64,
+                split_bytes(&texts, most, MIN_POOL_THREADS) <= MAX_WORKING_ROWS_BYTES as u64,
                 "{most} fields of {rows} rows"
             );
         }
@@ -2180,27 +2398,52 @@ mod tests {
         use polars::prelude::NamedFrom;
 
         let batch: Column = Series::new("s".into(), vec!["x"; 10]).into();
-        let counted = padded_counted(&batch, &[100], 1);
+        let counted = padded_counted(&batch, &[100], 1, 8);
+        // The longest rows of the run are the same rows in each batch, which add nothing twice.
+        let longest = counted.longest.iter().sum::<u64>() * PADDED_THREADS_TIMES_TEN / 10;
         let total = Total::default();
         for _ in 0..3 {
             total
-                .charge_counted(padded_counted(&batch, &[100], 1))
+                .charge_counted(padded_counted(&batch, &[100], 1, 8))
                 .expect("under the budget");
         }
         assert_eq!(
             total.made.load(Ordering::Relaxed),
-            3 * counted.variable + PADDED_BASE_BYTES
+            3 * counted.variable + PADDED_BASE_BYTES + longest
         );
         // A new run counts it again.
         let request = RequestContext::within(std::time::Duration::from_secs(60));
         total.acquire(&request).expect("a free counter");
         total
-            .charge_counted(padded_counted(&batch, &[100], 1))
+            .charge_counted(padded_counted(&batch, &[100], 1, 8))
             .expect("under the budget");
         assert_eq!(
             total.made.load(Ordering::Relaxed),
-            counted.variable + PADDED_BASE_BYTES
+            counted.variable + PADDED_BASE_BYTES + longest
         );
         total.release();
+    }
+
+    #[test]
+    fn the_fields_of_a_split_are_counted_by_the_rows_of_the_run_however_its_batches_cut_them() {
+        use polars::prelude::NamedFrom;
+
+        // Eight rows in one batch, and in eight batches of a row each, count the same.
+        let rows = |count: usize| -> Column { Series::new("s".into(), vec!["a,b"; count]).into() };
+        let once = Total::default();
+        once.charge_counted(split_counted(&rows(80), 100, 8))
+            .expect("under the budget");
+        let by_batches = Total::default();
+        for _ in 0..8 {
+            by_batches
+                .charge_counted(split_counted(&rows(10), 100, 8))
+                .expect("under the budget");
+        }
+        let (once, by_batches) = (
+            once.made.load(Ordering::Relaxed),
+            by_batches.made.load(Ordering::Relaxed),
+        );
+        assert_eq!(once, by_batches);
+        assert_eq!(once, split_bytes(&rows(80), 100, 8));
     }
 }

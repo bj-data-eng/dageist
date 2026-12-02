@@ -179,6 +179,10 @@ polars-lazy = { path = "../../vendor/polars/crates/polars-lazy", default-feature
     "ffi_plugin",
     "list_sets",
 ] }
+# The value budget scales what it counts by how many threads Polars runs on, which its own pool
+# says and no part of the `polars` crate gives. The features are those the build of `polars`
+# already turns on, so it adds no package.
+polars-core = { path = "../../vendor/polars/crates/polars-core", default-features = false }
 # The release makes Polars' own allocator the global allocator.
 polars-ooc = { path = "../../vendor/polars/crates/polars-ooc", default-features = false, features = ["fast_alloc"] }
 # Sets the stack sizes the release sets in debug builds. The version Cargo.lock already
@@ -206,6 +210,3 @@ chrono-tz = { version = "=0.10.4", default-features = false }
 # resolves for the host and the fuzz framework, so it adds no package; the engine's own
 # JSON reader and writer do not use it.
 serde_json = { version = "=1.0.151", default-features = false, features = ["std"] }
-# The tests read how many threads Polars runs on, which its own pool says and no part of the
-# `polars` crate gives. The features are those the build of `polars` already turns on.
-polars-core = { path = "../../vendor/polars/crates/polars-core", default-features = false }

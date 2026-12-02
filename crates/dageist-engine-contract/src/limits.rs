@@ -51,8 +51,12 @@ pub const MAX_COLUMN_VALUES: usize = 1_000_000;
 /// than a column.
 pub const MAX_MADE_VALUES: u64 = MAX_COLUMN_VALUES as u64;
 /// The most fields one split makes of a text. A field of a struct takes from 1.7 KB for a table of
-/// one row to 11 KB for one of eight and more, measured of Python Polars 2.2.0, so that a split into
-/// 8,192 fields takes about 90 MB of eight rows, and one into a million would take over a gigabyte.
+/// one row to 11 KB for one of eight and more at eight threads (19 KB at sixteen and 31 KB at
+/// thirty-two), measured of Python Polars 2.2.0, so that a split into 8,192 fields takes about 90 MB
+/// of eight rows at eight threads, and one into a million would take over a gigabyte. The bytes
+/// are counted by the threads of the pool, so that on a pool of more than eight threads a split of
+/// the most fields over seven rows or more passes `MAX_WORKING_ROWS_BYTES` and is refused where it
+/// is run.
 pub const MAX_SPLIT_FIELDS: u64 = 8_192;
 /// The most characters `str.zfill` pads a text to. Polars writes the zeros by a width that a format
 /// holds in 16 bits, and panics on a longer one, so that it is the budget of `zfill`.
