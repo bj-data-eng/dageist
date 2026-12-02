@@ -385,7 +385,6 @@ pub(super) fn counted(
 /// The bytes one value of `column` takes in a column of its dtype, which is no less than a value
 /// of a range takes.
 fn value_width(column: &Column) -> u64 {
-    let rows = column.len().max(1) as u64;
     match column.dtype() {
         DataType::String => {
             let longest = column
@@ -396,8 +395,15 @@ fn value_width(column: &Column) -> u64 {
                 .unwrap_or(0);
             VIEW_BYTES + longest as u64
         }
+        // A list, a struct or another value of no fixed width is as wide as the widest of the
+        // values the column holds, so that no group is counted for less than it makes.
         dtype => fixed_width(dtype).unwrap_or_else(|| {
-            VIEW_BYTES + (column.as_materialized_series().estimated_size() as u64).div_ceil(rows)
+            let series = column.as_materialized_series();
+            let widest = (0..series.len())
+                .map(|at| series.slice((at as i64, 1_usize)).estimated_size() as u64)
+                .max()
+                .unwrap_or(0);
+            VIEW_BYTES + widest
         }),
     }
 }
@@ -1725,5 +1731,27 @@ mod tests {
             assert!(waited < Duration::from_millis(600), "it waited {waited:?}");
             assert!(holder.join().expect("a run").is_ok());
         });
+    }
+
+    #[test]
+    fn a_value_of_no_fixed_width_is_counted_as_wide_as_the_widest_value_the_column_holds() {
+        use polars::prelude::NamedFrom;
+
+        let lists = |lengths: &[i64]| -> Column {
+            Series::new(
+                "v".into(),
+                lengths
+                    .iter()
+                    .map(|length| Series::new("".into(), (0..*length).collect::<Vec<_>>()))
+                    .collect::<Vec<_>>(),
+            )
+            .into()
+        };
+        let small = value_width(&lists(&[1]));
+        let wide = value_width(&lists(&[1, 1_000, 1]));
+        // A thousand whole numbers of eight bytes are in the widest value, wherever it stands.
+        assert!(wide >= VIEW_BYTES + 8_000, "{wide}");
+        assert!(wide > 100 * small, "{wide} against {small}");
+        assert_eq!(wide, value_width(&lists(&[1_000, 1, 1])));
     }
 }
