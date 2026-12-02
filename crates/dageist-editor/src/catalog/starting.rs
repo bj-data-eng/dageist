@@ -23,8 +23,7 @@ pub enum Setting {
     Float(f64),
     /// Text that is typed: a string, a duration or a path.
     Text(String),
-    /// A name picked from a list: the word of a choice, a dtype, a column or a
-    /// table.
+    /// A name picked from a list: the word of a choice, a column or a table.
     Word(String),
     /// An expression that reads the column of this name.
     Field(String),
