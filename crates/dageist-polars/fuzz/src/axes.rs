@@ -5,7 +5,7 @@
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_catalog::{Applies, Entry, Kind, Parameter, Role, ValueType};
 use dageist_editor::allowed::{self, After, Chosen, Place};
-use dageist_engine_contract::{DocumentDtype, TimeZonePolicy};
+use dageist_engine_contract::DocumentDtype;
 use dageist_fuzz::grid::{Choices, Scale};
 use dageist_polars::polars_types::from_polars_dtype;
 use serde_json::Value;
@@ -144,7 +144,7 @@ pub fn filler(param: &Parameter, column: Option<&Column>) -> Result<Value, Strin
         Kind::TimeZone => serde_json::json!({ "time_zone": "UTC" }),
         Kind::Dtype => match column {
             Some(column) => doc::dtype(
-                &DocumentDtype::new(from_polars_dtype(&column.dtype), TimeZonePolicy::Validate)
+                &DocumentDtype::new(from_polars_dtype(&column.dtype), crate::asked_policy())
                     .map_err(|error| error.to_string())?
                     .to_string(),
             ),

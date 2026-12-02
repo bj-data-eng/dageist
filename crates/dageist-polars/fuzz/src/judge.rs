@@ -19,7 +19,7 @@
 use std::time::{Duration, Instant};
 
 use dageist_editor::document::{Document, WalkRefusal};
-use dageist_engine_contract::{Inputs, ListOrigin, TimeZonePolicy};
+use dageist_engine_contract::{Inputs, ListOrigin};
 use dageist_engine_contract::{RefusalSource, Stage};
 use dageist_fuzz::grid::{self, Judged};
 use dageist_polars::polars_types::from_polars_schema;
@@ -138,7 +138,7 @@ impl Case {
         working: DataFrame,
         connections: Connections,
     ) -> Result<Self, String> {
-        let document = Document::read(text, TimeZonePolicy::Validate)
+        let document = Document::read(text, crate::asked_policy())
             .map_err(|error| format!("not a document: {error}"))?;
         Ok(Self {
             document,
