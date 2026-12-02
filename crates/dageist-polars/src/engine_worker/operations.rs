@@ -8,6 +8,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use crate::{InProcessEngine, PolarsSession};
+use dageist_engine_contract::limits::{self, Limit};
 use dageist_engine_contract::polars::QueryError;
 #[cfg(test)]
 use dageist_engine_contract::wire::RequestId;
@@ -36,6 +37,8 @@ pub(super) const MAX_QUESTIONS: usize = 256;
 pub(super) type WorkingRowsObserver = fn(RequestId, &RequestContext);
 
 pub(super) enum Operation {
+    /// A request the engine refused before doing any work, for asking more than it allows.
+    Refused(Refusal),
     Document(Box<super::document::Execution>),
     AskBatch(Vec<WireQuery>),
     Scan {
@@ -80,6 +83,91 @@ pub(super) enum Operation {
     },
 }
 
+/// The refusal of a request that asks for more than the engine allows, in the reply of the
+/// operation it refused.
+pub(super) enum Refusal {
+    Scan(WireEngineError),
+    /// The collection keeps the stop signal an admitted one has, as its caller settles it.
+    WorkingRows(WireEngineError, StopSignal),
+    ReadColumn(WireInputError),
+    LoadKeys(WireEngineError),
+    OpenParquet(WireEngineError),
+    Block(WireEngineError),
+    GenerateSample(WireEngineError),
+}
+
+impl Refusal {
+    /// Holds an operation to what it may ask of the engine, given the leases the engine keeps.
+    ///
+    /// A request to make a lease is refused when the engine keeps as many as it may. A window,
+    /// working rows and a block are held to their own limits before that.
+    fn of(operation: &WireOperation, resources: &Resources) -> Option<Self> {
+        let refused = |error: EngineError| WireEngineError::from_model(&error);
+        match operation {
+            WireOperation::Scan { .. } => resources
+                .admit_lease()
+                .err()
+                .map(|error| Self::Scan(refused(error))),
+            WireOperation::WorkingRows { rows, .. } => Limit::WorkingRows
+                .check(*rows)
+                .and_then(|()| resources.admit_lease())
+                .and_then(|()| resources.admit_working_rows())
+                .err()
+                .map(|error| Self::WorkingRows(refused(error), StopSignal::default())),
+            WireOperation::ReadColumn { .. } => resources.admit_lease().err().map(|error| {
+                Self::ReadColumn(WireInputError::from_model(&InputError::Unreadable(error)))
+            }),
+            WireOperation::LoadKeys { keys, .. } => limits::check_window_keys(*keys)
+                .and_then(|()| resources.admit_lease())
+                .and_then(|()| resources.admit_window())
+                .err()
+                .map(|error| Self::LoadKeys(refused(error))),
+            WireOperation::OpenParquet { .. } => resources
+                .admit_lease()
+                .err()
+                .map(|error| Self::OpenParquet(refused(error))),
+            WireOperation::Block { length, .. } => Limit::BlockRows
+                .check(*length)
+                .err()
+                .map(|error| Self::Block(refused(error))),
+            WireOperation::GenerateSample { spec, .. } => limits::check_sample((*spec).into())
+                .err()
+                .map(|error| Self::GenerateSample(refused(error))),
+            _ => None,
+        }
+    }
+
+    fn reply(&self) -> WireReply {
+        match self {
+            Self::Scan(error) => WireReply::Scan(WireResult::Rejected(error.clone())),
+            Self::WorkingRows(error, _) => {
+                WireReply::WorkingRows(WireResult::Rejected(error.clone()))
+            }
+            Self::ReadColumn(error) => WireReply::ReadColumn(WireResult::Rejected(error.clone())),
+            Self::LoadKeys(error) => WireReply::LoadKeys(WireResult::Rejected(error.clone())),
+            Self::OpenParquet(error) => WireReply::OpenParquet(WireResult::Rejected(error.clone())),
+            Self::Block(error) => WireReply::Block(WireResult::Rejected(error.clone())),
+            Self::GenerateSample(error) => {
+                WireReply::GenerateSample(WireResult::Rejected(error.clone()))
+            }
+        }
+    }
+
+    fn expired(&self) -> WireReply {
+        match self {
+            Self::Scan(_) => WireReply::Scan(WireResult::Engine(deadline_error())),
+            Self::WorkingRows(..) => WireReply::WorkingRows(WireResult::Engine(deadline_error())),
+            Self::ReadColumn(_) => WireReply::ReadColumn(WireResult::Engine(deadline_error())),
+            Self::LoadKeys(_) => WireReply::LoadKeys(WireResult::Engine(deadline_error())),
+            Self::OpenParquet(_) => WireReply::OpenParquet(WireResult::Engine(deadline_error())),
+            Self::Block(_) => WireReply::Block(WireResult::Engine(deadline_error())),
+            Self::GenerateSample(_) => {
+                WireReply::GenerateSample(WireResult::Engine(deadline_error()))
+            }
+        }
+    }
+}
+
 pub(super) enum PlanLookup {
     Schema(Frame),
     AskBatch(Vec<WireQuery>),
@@ -119,6 +207,9 @@ impl StopSignal {
 
 impl Operation {
     pub(super) fn admit(operation: WireOperation, frames: &Resources) -> Result<Self, WorkerError> {
+        if let Some(refusal) = Refusal::of(&operation, frames) {
+            return Ok(Self::Refused(refusal));
+        }
         match operation {
             WireOperation::Document(request) => Ok(Self::Document(Box::new(
                 super::document::Execution::admit(request, frames)?,
@@ -196,7 +287,9 @@ impl Operation {
 
     pub(super) fn stop(&self) -> Option<&StopSignal> {
         match self {
-            Self::WorkingRows { stop, .. } => Some(stop),
+            Self::WorkingRows { stop, .. } | Self::Refused(Refusal::WorkingRows(_, stop)) => {
+                Some(stop)
+            }
             _ => None,
         }
     }
@@ -233,6 +326,7 @@ impl Operation {
 
     pub(super) fn expired(&self) -> WireReply {
         match self {
+            Self::Refused(refusal) => refusal.expired(),
             Self::Document(_) => WireReply::Document(WireResult::Engine(deadline_error())),
             Self::AskBatch(queries) => WireReply::AskBatch(questions::deadline_answers(queries)),
             Self::Scan { .. } => WireReply::Scan(WireResult::Engine(deadline_error())),
@@ -273,6 +367,7 @@ impl Operation {
         #[cfg(test)] checkpoint: Option<(RequestId, WorkingRowsObserver)>,
     ) -> Result<Outcome, ModelError> {
         let reply = match self {
+            Self::Refused(refusal) => refusal.reply(),
             Self::Document(document) => {
                 return Ok(Outcome::Document(document.execute(engine, context, policy)));
             }
@@ -711,7 +806,10 @@ mod tests {
 
     use std::path::Path;
 
-    use dageist_engine_contract::wire::WireSampleSpec;
+    use dageist_engine_contract::wire::{HandleKind, WireFileFormat, WireHandle, WireSampleSpec};
+    use dageist_engine_contract::{HandleOwner, Table};
+
+    use crate::engine_worker::resources::{PinnedTable, Resource};
 
     use super::*;
 
@@ -722,7 +820,7 @@ mod tests {
             path: PathBuf::from("unused-expired-path.parquet"),
             format: FileFormat::Parquet,
         };
-        let context = RequestContext::new(Some(Instant::now()));
+        let context = RequestContext::new(Instant::now());
         let answer = runner.answer(operation, &context, None).unwrap();
         let Outcome::Reply(WireReply::Scan(WireResult::Engine(error))) = answer else {
             panic!("an expired scan must keep its typed terminal");
@@ -745,6 +843,183 @@ mod tests {
         .expect("admit the native sample operation")
     }
 
+    fn lease(resources: &mut Resources, resource: Resource) -> WireHandle {
+        let kind = match &resource {
+            Resource::Frame(_) => HandleKind::Frame,
+            Resource::WorkingRows(_) => HandleKind::WorkingRows,
+            Resource::ConnectedColumn(_) => HandleKind::ConnectedColumn,
+            Resource::Table(PinnedTable::Window(_)) => HandleKind::Table,
+            Resource::Table(PinnedTable::Stored(_)) => HandleKind::ParquetTable,
+        };
+        let handle = resources.next_handle(kind).expect("a prospective token");
+        resources.publish(handle, resource).expect("a live lease");
+        handle
+    }
+
+    fn admitted_scan(resources: &Resources) -> Operation {
+        Operation::admit(
+            WireOperation::Scan {
+                path: NativePath::from_path(Path::new("unused.parquet")).expect("native path"),
+                format: WireFileFormat::Parquet,
+            },
+            resources,
+        )
+        .expect("admit the scan")
+    }
+
+    fn refused_reply(operation: Operation) -> WireReply {
+        let outcome = operation
+            .execute(
+                &InProcessEngine::new(),
+                &RequestContext::within(std::time::Duration::from_secs(60)),
+                TimeZonePolicy::Validate,
+                None,
+            )
+            .expect("encode the refusal");
+        let Outcome::Reply(reply) = outcome else {
+            panic!("a refused request is answered without native work");
+        };
+        reply
+    }
+
+    #[test]
+    fn a_request_that_makes_a_lease_is_refused_once_the_engine_keeps_as_many_as_it_may() {
+        const MOST: usize = 16_384;
+        let owner = HandleOwner::new();
+        let mut resources = Resources::new(Epoch::new(1).unwrap());
+        let mut held = Vec::new();
+        for _ in 1..MOST {
+            held.push(lease(
+                &mut resources,
+                Resource::Frame(Frame::with_payload(&owner, ())),
+            ));
+        }
+        assert!(matches!(admitted_scan(&resources), Operation::Scan { .. }));
+
+        held.push(lease(
+            &mut resources,
+            Resource::Frame(Frame::with_payload(&owner, ())),
+        ));
+        let WireReply::Scan(WireResult::Rejected(error)) = refused_reply(admitted_scan(&resources))
+        else {
+            panic!("a scan past the lease limit must be refused");
+        };
+        assert!(error.into_model().to_string().contains("leases"));
+
+        resources.release(&held[..1]).unwrap();
+        assert!(matches!(admitted_scan(&resources), Operation::Scan { .. }));
+    }
+
+    #[test]
+    fn a_window_is_refused_once_the_engine_keeps_as_many_as_it_may() {
+        const MOST: usize = 8;
+        let owner = HandleOwner::new();
+        let mut resources = Resources::new(Epoch::new(1).unwrap());
+        let load = |resources: &Resources| {
+            Operation::admit(
+                WireOperation::LoadKeys {
+                    directory: NativePath::from_path(Path::new("unused")).expect("native path"),
+                    key_column: "key".to_owned(),
+                    keys: 1,
+                },
+                resources,
+            )
+            .expect("admit the window")
+        };
+        let mut held = Vec::new();
+        for _ in 0..MOST {
+            assert!(matches!(load(&resources), Operation::LoadKeys { .. }));
+            held.push(lease(
+                &mut resources,
+                Resource::Table(PinnedTable::Window(Table::with_payload(&owner, ()))),
+            ));
+        }
+        let WireReply::LoadKeys(WireResult::Rejected(error)) = refused_reply(load(&resources))
+        else {
+            panic!("a window past the limit must be refused");
+        };
+        assert!(error.into_model().to_string().contains("windows"));
+        resources.release(&held[..1]).unwrap();
+        assert!(matches!(load(&resources), Operation::LoadKeys { .. }));
+    }
+
+    #[test]
+    fn working_rows_are_refused_while_a_worst_case_set_would_pass_the_live_byte_limit() {
+        const MOST: usize = 1024 * 1024 * 1024;
+        const PER_SET: usize = 128 * 1024 * 1024;
+        let owner = HandleOwner::new();
+        let mut resources = Resources::new(Epoch::new(1).unwrap());
+        let frame = lease(
+            &mut resources,
+            Resource::Frame(Frame::with_payload(&owner, ())),
+        );
+        let collect = |resources: &Resources| {
+            Operation::admit(WireOperation::WorkingRows { frame, rows: 1 }, resources)
+                .expect("admit the collection")
+        };
+        let held = lease(
+            &mut resources,
+            Resource::WorkingRows(WorkingRows::with_payload(&owner, (), MOST - PER_SET)),
+        );
+        assert!(matches!(collect(&resources), Operation::WorkingRows { .. }));
+        resources.release(&[held]).unwrap();
+        lease(
+            &mut resources,
+            Resource::WorkingRows(WorkingRows::with_payload(&owner, (), MOST - PER_SET + 1)),
+        );
+        let WireReply::WorkingRows(WireResult::Rejected(error)) =
+            refused_reply(collect(&resources))
+        else {
+            panic!("a collection that could pass the limit must be refused");
+        };
+        assert!(error.into_model().to_string().contains("working rows"));
+    }
+
+    #[test]
+    fn a_sample_past_a_limit_is_refused_before_anything_is_generated() {
+        const KEYS: u32 = 1_000_000;
+        const FILLER_COLUMNS: u16 = 512;
+        let resources = Resources::new(Epoch::new(1).unwrap());
+        for (keys, filler_columns) in [(KEYS + 1, 0), (1, FILLER_COLUMNS + 1)] {
+            let operation = Operation::admit(
+                WireOperation::GenerateSample {
+                    directory: NativePath::from_path(Path::new("unused-sample"))
+                        .expect("native path"),
+                    spec: WireSampleSpec {
+                        keys,
+                        filler_columns,
+                    },
+                },
+                &resources,
+            )
+            .expect("admit the sample");
+            // A request that is stopped already generates nothing, even if it is taken.
+            let request = RequestContext::within(Duration::from_secs(60));
+            request.cancel();
+            let outcome = operation
+                .execute(
+                    &InProcessEngine::new(),
+                    &request,
+                    TimeZonePolicy::Validate,
+                    None,
+                )
+                .expect("encode the reply");
+            let Outcome::Reply(WireReply::GenerateSample(WireResult::Rejected(error))) = outcome
+            else {
+                panic!("{keys} keys and {filler_columns} filler columns must be refused");
+            };
+            let exceeded = error.into_model().limit().expect("a typed refusal");
+            assert_eq!(
+                exceeded.limit(),
+                if keys > KEYS {
+                    Limit::SampleKeys
+                } else {
+                    Limit::SampleFillerColumns
+                }
+            );
+        }
+    }
+
     #[test]
     fn generate_sample_preserves_the_native_rejection() {
         let resources = Resources::new(Epoch::new(1).unwrap());
@@ -752,7 +1027,7 @@ mod tests {
         let outcome = generate_sample(&resources)
             .execute(
                 &engine,
-                &RequestContext::local(),
+                &RequestContext::within(std::time::Duration::from_secs(60)),
                 TimeZonePolicy::Validate,
                 None,
             )
@@ -772,7 +1047,7 @@ mod tests {
     fn generate_sample_preserves_the_worker_request_context_and_reply_kind() {
         let resources = Resources::new(Epoch::new(1).unwrap());
         let engine = InProcessEngine::new();
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         request.cancel();
         let outcome = generate_sample(&resources)
             .execute(&engine, &request, TimeZonePolicy::Validate, None)

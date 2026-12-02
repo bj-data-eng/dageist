@@ -20,7 +20,7 @@ fn gate_uses_the_provider_and_request_of_each_turn() {
     let step = &document.steps()[0];
     let schema = duration_schema();
     for refuses in [true, false] {
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let provider = DurationProbe::new(&request, refuses);
         let mut gate = EditorGate::new(document.steps(), true);
         let decision = gate
@@ -57,7 +57,7 @@ fn gate_uses_the_provider_and_request_of_each_turn() {
 #[test]
 fn gate_observes_an_expired_turn_before_asking_questions() {
     let document = duration_document();
-    let expired = RequestContext::new(Some(Instant::now()));
+    let expired = RequestContext::new(Instant::now());
     let provider = DurationProbe::new(&expired, false);
     let mut gate = EditorGate::new(document.steps(), true);
     let Err(error) = gate.decide(WalkTurn {

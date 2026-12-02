@@ -16,7 +16,7 @@ fn one(entry: &str, arguments: Value) -> String {
 
 /// What the tables say of the one step of `text` on the table, before any row is read.
 fn walked(text: &str) -> dageist_editor::document::Walk {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
     let document = Document::read(text).expect("a document");
     document.steps()[0]

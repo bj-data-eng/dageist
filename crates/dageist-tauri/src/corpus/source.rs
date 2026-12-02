@@ -158,7 +158,7 @@ pub(super) fn inputs(other: &BTreeSet<Representative>) -> Inputs {
 /// What the engine says of `document` without running the rows: the walk of every step, and
 /// whether Polars accepts it.
 pub(super) fn report(document: &Document) -> dageist_editor::document::Report {
-    let editor_request = RequestContext::local();
+    let editor_request = RequestContext::within(std::time::Duration::from_secs(60));
     let engine = crate::test_support::fixture_engine();
     let context = EngineContext::new(engine.as_ref(), &editor_request);
     let (left, right) = classes_named(document);
@@ -172,7 +172,7 @@ pub(super) fn report(document: &Document) -> dageist_editor::document::Report {
 /// columns of the table and each step's, so a table of the whole set of classes would make every
 /// report as long as the set.
 pub(super) fn run(document: &Document) -> RunView {
-    let editor_request = RequestContext::local();
+    let editor_request = RequestContext::within(std::time::Duration::from_secs(60));
     let engine = crate::test_support::fixture_engine();
     let context = EngineContext::new(engine.as_ref(), &editor_request);
     let (left, right) = classes_named(document);

@@ -118,7 +118,9 @@ fn assert_refused_and_not_collected(step: Value, working: &DataFrame) -> WalkRef
             &working_rows(working),
             &id,
             100,
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
     }));
     let Ok(collected) = collected else {
@@ -131,7 +133,9 @@ fn assert_refused_and_not_collected(step: Value, working: &DataFrame) -> WalkRef
         document.run_on(
             &inputs(),
             &working_rows(working),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
     }));
     let report = ran
@@ -412,7 +416,9 @@ fn a_step_after_one_the_walk_refuses_is_not_run() {
         .run_on(
             &inputs(),
             &working_rows(&working),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the table has a schema");
     assert!(matches!(report.steps()[0].outcome(), Outcome::Refused(_)));

@@ -33,7 +33,10 @@ pub(super) fn fixture_engine() -> &'static Arc<InProcessEngine> {
 /// The working rows of the transform `node`, bound by working the session out.
 fn bindings_of(session: &Session, node: &NodeId, engine: &dyn Engine) -> Bindings {
     session
-        .work_out(engine)
+        .work_out_with(dageist_engine_contract::EngineContext::new(
+            engine,
+            &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(60)),
+        ))
         .expect("the session is worked out")
         .take(node)
         .and_then(|worked| worked.bindings)
@@ -60,7 +63,10 @@ impl Workspace {
         Self {
             engine: Arc::clone(&engine),
             session: Arc::new(Mutex::new(session)),
-            preparations: Arc::new(Preparations::new(engine)),
+            preparations: Arc::new(Preparations::new(
+                engine,
+                std::time::Duration::from_secs(60),
+            )),
         }
     }
 
@@ -103,7 +109,7 @@ impl Workspace {
     /// Works the whole graph out and retains its worked results, as a host's graph read does.
     fn work_graph_out(&self) {
         let snapshot = self.worked_snapshot();
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let (_, mut stage) = snapshot
             .session
             .work_out_cached(EngineContext::new(self.engine(), &request), &snapshot.cache)
@@ -225,7 +231,7 @@ impl Fixture {
         };
         let engine = self.workspace.engine();
         let bindings = bindings_of(&snapshot, &self.target, engine);
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let context = EngineContext::new(engine, &request);
         let input = Arc::new(
             PreparedInput::load(&bindings, WORKING_ROWS, context)
@@ -306,7 +312,7 @@ impl Fixture {
     }
 
     fn assert_rows(&self, input: &PreparedInput, values: &[&str]) {
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let context = EngineContext::new(self.workspace.engine(), &request);
         let snapshot = self.workspace.snapshot();
         let document = snapshot.document(&self.target).expect("the target").0;

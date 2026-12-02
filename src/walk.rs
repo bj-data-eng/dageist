@@ -171,18 +171,17 @@ const fn engine_format(format: Format) -> FileFormat {
 
 /// The one retry policy of working the graph out. A walk fails as a whole when the engine ends
 /// under it, since every frame it made belongs to that engine. The next request meets a new
-/// engine, so the walk is made again once, on the same graph and under the same request. A failure
-/// of any other kind, and a second end of the engine, is the caller's to report.
+/// engine, so the walk is made again once, on the same graph and under the same request, and so
+/// under the same deadline: the second walk has only what the first left. A failure of any other
+/// kind, and a second end of the engine, is the caller's to report.
 fn once_more<T>(
-    request: Option<&RequestContext>,
+    request: &RequestContext,
     stop: &dyn Fn() -> bool,
     mut walk: impl FnMut() -> Result<Option<T>, EngineError>,
 ) -> Result<Option<T>, EngineError> {
     match walk() {
         Err(error) if error.is_engine_ended() => {
-            if let Some(request) = request {
-                request.check()?;
-            }
+            request.check()?;
             if stop() {
                 return Ok(None);
             }
@@ -199,18 +198,6 @@ struct NodeWalk<'a> {
 }
 
 impl Session {
-    /// Works out every node of the graph in order. No rows are read, except
-    /// the column a list input takes and what a step that needs a collect
-    /// reads.
-    ///
-    /// # Errors
-    ///
-    /// When the engine could not complete an operation.
-    pub fn work_out(&self, engine: &dyn Engine) -> Result<Workings, EngineError> {
-        self.work_out_until(engine, &|| false)
-            .map(|workings| workings.expect("an uninterrupted walk has a result"))
-    }
-
     /// Works out the graph using the caller's request for every engine operation.
     ///
     /// # Errors
@@ -219,33 +206,30 @@ impl Session {
     /// An ordinary refusal stays in the graph workings.
     pub fn work_out_with(&self, context: EngineContext<'_>) -> Result<Workings, EngineError> {
         context.request.check()?;
-        let workings = self.work_out_in_order(
-            &self.graph().order(),
-            context.engine,
-            Some(context.request),
-            &|| false,
-        )?;
+        let workings = self.work_out_in_order(&self.graph().order(), context, &|| false)?;
         context.request.check()?;
         Ok(workings.expect("an uninterrupted walk has a result"))
     }
 
-    /// Works out the graph while the caller still needs it.
+    /// Works out the graph while the caller still needs it, under the caller's request.
     ///
     /// Checks `stop` between nodes and between document steps. When it signals cancellation,
     /// discards the partial walk. An engine operation already in progress may finish first.
+    /// The request's deadline bounds the whole walk, and the walk made again once after the
+    /// engine ended.
     ///
     /// # Errors
     ///
     /// When the engine could not complete an operation.
     pub fn work_out_until(
         &self,
-        engine: &dyn Engine,
+        context: EngineContext<'_>,
         stop: &impl Fn() -> bool,
     ) -> Result<Option<Workings>, EngineError> {
-        self.work_out_in_order(&self.graph().order(), engine, None, stop)
+        self.work_out_in_order(&self.graph().order(), context, stop)
     }
 
-    /// Works out `targets` and the nodes they read, in graph order.
+    /// Works out `targets` and the nodes they read, in graph order, under the caller's request.
     ///
     /// Follows start tables, named inputs and written outputs. Missing target IDs contribute
     /// no work. Checks `stop` while tracing dependencies and while walking the resulting nodes,
@@ -256,7 +240,7 @@ impl Session {
     /// When the engine could not complete an operation.
     pub fn work_out_targets_until(
         &self,
-        engine: &dyn Engine,
+        context: EngineContext<'_>,
         targets: &[NodeId],
         stop: &impl Fn() -> bool,
     ) -> Result<Option<Workings>, EngineError> {
@@ -266,7 +250,7 @@ impl Session {
         if order.is_empty() {
             return Ok(Some(Workings::default()));
         }
-        self.work_out_in_order(&order, engine, None, stop)
+        self.work_out_in_order(&order, context, stop)
     }
 
     /// Works out the graph from the workspace cache where results are current.
@@ -283,18 +267,14 @@ impl Session {
         cache: &WorkedCache,
     ) -> Result<(Workings, WorkedCacheStage), EngineError> {
         context.request.check()?;
-        let result = self.work_out_cached_in_order(
-            &self.graph().order(),
-            context.engine,
-            Some(context.request),
-            &|| false,
-            cache,
-        );
+        let result =
+            self.work_out_cached_in_order(&self.graph().order(), context, &|| false, cache);
         context.request.check()?;
         result.map(|workings| workings.expect("an uninterrupted walk has a result"))
     }
 
-    /// Works out the targets and their predecessors with the workspace cache.
+    /// Works out the targets and their predecessors with the workspace cache, under the
+    /// caller's request.
     ///
     /// Discards a stopped walk and its cache stage. A completed walk's stage
     /// has yet to be published by the workspace.
@@ -304,7 +284,7 @@ impl Session {
     /// Returns an engine failure if an engine operation fails.
     pub fn work_out_targets_cached_until(
         &self,
-        engine: &dyn Engine,
+        context: EngineContext<'_>,
         targets: &[NodeId],
         stop: &impl Fn() -> bool,
         cache: &WorkedCache,
@@ -312,7 +292,7 @@ impl Session {
         let Some(order) = self.target_order(targets, stop) else {
             return Ok(None);
         };
-        self.work_out_cached_in_order(&order, engine, None, stop, cache)
+        self.work_out_cached_in_order(&order, context, stop, cache)
     }
 
     fn target_order<'a>(
@@ -357,32 +337,25 @@ impl Session {
     fn work_out_cached_in_order(
         &self,
         order: &[&NodeId],
-        engine: &dyn Engine,
-        request: Option<&RequestContext>,
+        context: EngineContext<'_>,
         stop: &dyn Fn() -> bool,
         cache: &WorkedCache,
     ) -> Result<Option<(Workings, WorkedCacheStage)>, EngineError> {
-        once_more(request, stop, || {
-            self.walk_cached_in_order(order, engine, request, stop, cache)
+        once_more(context.request, stop, || {
+            self.walk_cached_in_order(order, context, stop, cache)
         })
     }
 
     fn walk_cached_in_order(
         &self,
         order: &[&NodeId],
-        engine: &dyn Engine,
-        request: Option<&RequestContext>,
+        context: EngineContext<'_>,
         stop: &dyn Fn() -> bool,
         cache: &WorkedCache,
     ) -> Result<Option<(Workings, WorkedCacheStage)>, EngineError> {
-        if let Some(mut cache) = CacheWalk::new(cache, engine) {
-            let Some(workings) = self.walk_in_order(
-                order.iter().copied(),
-                engine,
-                request,
-                stop,
-                Some(&mut cache),
-            )?
+        if let Some(mut cache) = CacheWalk::new(cache, context.engine) {
+            let Some(workings) =
+                self.walk_in_order(order.iter().copied(), context, stop, Some(&mut cache))?
             else {
                 return Ok(None);
             };
@@ -394,7 +367,7 @@ impl Session {
                 return Ok((!stop()).then(|| (workings, cache.into_stage())));
             }
         }
-        self.walk_in_order(order.iter().copied(), engine, request, stop, None)
+        self.walk_in_order(order.iter().copied(), context, stop, None)
             .map(|workings| workings.map(|workings| (workings, WorkedCacheStage::default())))
     }
 
@@ -402,38 +375,29 @@ impl Session {
     fn work_out_in_order(
         &self,
         order: &[&NodeId],
-        engine: &dyn Engine,
-        request: Option<&RequestContext>,
+        context: EngineContext<'_>,
         stop: &dyn Fn() -> bool,
     ) -> Result<Option<Workings>, EngineError> {
-        once_more(request, stop, || {
-            self.walk_in_order(order.iter().copied(), engine, request, stop, None)
+        once_more(context.request, stop, || {
+            self.walk_in_order(order.iter().copied(), context, stop, None)
         })
     }
 
     fn walk_in_order<'a>(
         &self,
         order: impl IntoIterator<Item = &'a NodeId>,
-        engine: &dyn Engine,
-        request: Option<&RequestContext>,
+        context: EngineContext<'_>,
         stop: &dyn Fn() -> bool,
         mut cache: Option<&mut CacheWalk<'_>>,
     ) -> Result<Option<Workings>, EngineError> {
         let mut workings = Workings::default();
+        let request = context.request;
         for id in order {
             if stop() {
                 return Ok(None);
             }
-            let local;
-            let request = match request {
-                Some(request) => request,
-                None => {
-                    local = RequestContext::local();
-                    &local
-                }
-            };
             let walk = NodeWalk {
-                engine,
+                engine: context.engine,
                 request,
                 stop,
             };

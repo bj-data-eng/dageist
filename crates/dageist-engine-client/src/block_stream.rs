@@ -46,7 +46,9 @@ impl BlockAssembly {
                 expected: "rows within the request limit and the selected column width",
             }));
         }
-        let length = metadata.length_usize().map_err(WorkerFailure::Model)?;
+        // The announced length bounds every byte `push` accepts, so a block is never assembled
+        // from more than the wire allows.
+        let length = metadata.checked_length().map_err(WorkerFailure::Model)?;
         Ok(Self {
             metadata,
             epoch,
@@ -131,7 +133,7 @@ impl BlockAssembly {
 mod tests {
     use std::time::Duration;
 
-    use dageist_engine_contract::wire::StreamId;
+    use dageist_engine_contract::wire::{MAX_BLOCK_BYTES, StreamId};
 
     use super::*;
 
@@ -168,6 +170,29 @@ mod tests {
             ))
         ));
         assert_eq!(incomplete.received(), 0);
+    }
+
+    #[test]
+    fn a_block_announced_past_the_byte_limit_is_refused_before_any_body_is_read() {
+        let announced = MAX_BLOCK_BYTES + 1;
+        let metadata = WireBlockStream::new(STREAM, announced, 1, 2, Duration::from_millis(3));
+        let refused = BlockAssembly::new(EPOCH, ID, metadata, 1, Some(2));
+        assert!(
+            matches!(
+                refused,
+                Err(WorkerFailure::Model(ModelError::BlockTooLarge {
+                    length,
+                    maximum: MAX_BLOCK_BYTES,
+                })) if length == announced
+            ),
+            "a block of {announced} bytes must be refused"
+        );
+        let at_limit = WireBlockStream::new(STREAM, MAX_BLOCK_BYTES, 1, 2, Duration::ZERO);
+        let mut taken = BlockAssembly::new(EPOCH, ID, at_limit, 1, Some(2)).unwrap();
+        assert_eq!(taken.length() as u64, MAX_BLOCK_BYTES);
+        // The body is bounded by the announcement, which is bounded by the limit.
+        taken.push(&chunk(0, b"abc")).unwrap();
+        assert_eq!(taken.received(), 3);
     }
 
     #[test]

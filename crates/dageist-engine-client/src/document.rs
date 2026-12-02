@@ -1,6 +1,5 @@
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
-use std::time::Instant;
 
 use dageist_engine_contract::polars::{QueryError, QuestionContext};
 use dageist_engine_contract::wire::{
@@ -18,7 +17,7 @@ use crate::frames::FrameLeases;
 use crate::inputs::{encode_inputs, prepare_inputs};
 use crate::pipes::ReplyScope;
 use crate::questions::{Answer, question_answer};
-use crate::request::{CallState, DEFAULT_BUDGET, Demand, InputPin, Response, acquire, enqueue};
+use crate::request::{CallState, Demand, InputPin, Response, acquire, enqueue};
 
 pub(crate) struct DocumentPort {
     pub(crate) walks: SyncSender<ObservedWalk>,
@@ -122,9 +121,7 @@ impl EngineClient {
             return Ok(None);
         }
         request.check()?;
-        let deadline = request
-            .deadline()
-            .unwrap_or_else(|| Instant::now() + DEFAULT_BUDGET);
+        let deadline = request.deadline();
         let prepared: OperationResult<_> = (|| {
             let (mode, source_pin) = self.prepare_document_source(&mode)?;
             Ok((mode, source_pin, prepare_inputs(&self.frames, inputs)?))

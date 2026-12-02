@@ -21,7 +21,9 @@ fn run_on(text: &str) -> Report {
         .run_on(
             &inputs(),
             &working_rows(&documents()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the documents have a schema")
 }
@@ -312,7 +314,9 @@ fn every_step_of_a_run_is_counted_as_the_rows_after_it_are() {
                 &working_rows(&documents()),
                 reported.id(),
                 1_000,
-                engine_context(&RequestContext::local()),
+                engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                    3600,
+                ))),
             )
             .expect("the rows after the step");
         assert_eq!(count.received(), before, "{}", reported.id());
@@ -333,7 +337,9 @@ fn a_run_that_reads_no_rows_counts_none() {
         .run_frame(
             &inputs(),
             &fixture_engine().frame_from_lazy(documents().lazy()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the documents have a schema");
     assert!(
@@ -540,7 +546,9 @@ fn the_first_values_of_every_step_are_the_first_rows_the_preview_gives_for_it() 
                 &working_rows(&documents()),
                 reported.id(),
                 1_000,
-                engine_context(&RequestContext::local()),
+                engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                    3600,
+                ))),
             )
             .expect("the preview");
         for column in count.first() {

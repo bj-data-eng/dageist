@@ -40,7 +40,9 @@ fn ran_on(document: &Document, working: &DataFrame) -> Report {
         .run_on(
             &inputs,
             &working_rows(working),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the table has a schema")
 }

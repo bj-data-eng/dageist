@@ -28,11 +28,10 @@ use dageist_editor::document::{
     literal_expression,
 };
 use dageist_engine_contract::polars::QuestionContext;
-use dageist_engine_contract::{
-    Call, EngineContext, Expression, Inputs, RequestContext, Start, Value,
-};
+use dageist_engine_contract::{Call, EngineContext, Expression, Inputs, Start, Value};
 use serde::{Deserialize, Serialize};
 
+use crate::budget::Work;
 use crate::graph::{WorkedSnapshot, Workspace, known_id};
 use crate::offers::PlaceRequest;
 use crate::report::{EditPlace, PlaceView, RunView, place_view};
@@ -890,7 +889,7 @@ pub fn document_state_view(
     workspace: &Workspace,
     node: &str,
 ) -> Result<DocumentStateView, ErrorView> {
-    let editor_request = RequestContext::local();
+    let editor_request = Work::Graph.request();
     let engine = EngineContext::new(workspace.engine(), &editor_request);
     let node = known_id(node)?;
     let snapshot = workspace.worked_snapshot();
@@ -1044,7 +1043,7 @@ pub fn edit_view(
     revision: u64,
     request: &EditRequest,
 ) -> Result<EditAnswerView, ErrorView> {
-    let editor_request = RequestContext::local();
+    let editor_request = Work::Graph.request();
     let engine = EngineContext::new(workspace.engine(), &editor_request);
     let node = known_id(node)?;
     let snapshot = workspace.worked_snapshot();

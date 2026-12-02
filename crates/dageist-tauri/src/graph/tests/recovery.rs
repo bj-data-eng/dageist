@@ -45,7 +45,7 @@ struct WalkState {
     retired_rows: Option<Arc<WorkerFailure>>,
     before_scan: Option<Box<dyn FnOnce() + Send>>,
     operations: Vec<Operation>,
-    scans: Vec<(u64, Option<Instant>)>,
+    scans: Vec<(u64, Instant)>,
 }
 
 /// Distinct native handle owners read and plan the same saved graph. Only the retirement is
@@ -422,12 +422,12 @@ fn retirement(root: &Path) -> EngineError {
     let client =
         EngineClient::new(host_peer(root, script, &[])).expect("a supervisor for the owned peer");
     let ready = client
-        .readiness(&RequestContext::new(Some(
+        .readiness(&RequestContext::new(
             Instant::now() + Duration::from_secs(10),
-        )))
+        ))
         .expect("the owned peer answers Hello");
     let answer = client.read_date(
-        &RequestContext::new(Some(Instant::now() + Duration::from_secs(10))),
+        &RequestContext::new(Instant::now() + Duration::from_secs(10)),
         PEER_QUESTION,
     );
     client.shutdown().expect("the owned peer is reaped");

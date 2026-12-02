@@ -18,16 +18,17 @@ use std::time::{Duration, Instant};
 
 use dageist_editor::document::RunError;
 use dageist_engine_client::EngineClient;
-use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::sample::{DOCUMENT_COLUMNS, documents_generated};
 use dageist_engine_contract::{ColumnInfo, EngineError};
 use dageist_engine_contract::{Engine, ParquetTable, SampleSpec, Table, TableRef};
+use dageist_engine_contract::{RequestContext, limits};
 use serde::Serialize;
 use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, Runtime};
 
 use crate::block::frame;
+use crate::budget::Work;
 use crate::figures::{elapsed, quantity};
 use crate::graph::Workspace;
 
@@ -37,13 +38,13 @@ const SAMPLE: SampleSpec = SampleSpec {
     keys: 400_000,
     filler_columns: 292,
 };
+// The engine refuses a sample past its limits, so the application's own must be within them.
+const _: () = assert!(
+    SAMPLE.keys <= limits::MAX_SAMPLE_KEYS
+        && SAMPLE.filler_columns <= limits::MAX_SAMPLE_FILLER_COLUMNS
+);
 /// The column whose values are kept whole in a working window.
 const KEY_COLUMN: &str = "document_id";
-/// The most keys a working window may hold. A window lives in memory, so it
-/// has to stay a sample.
-const MAX_WINDOW_KEYS: u32 = 50_000;
-/// The most rows one block may hold. A block is what is near the screen.
-const MAX_BLOCK_ROWS: usize = 10_000;
 
 /// The table the view is looking at.
 #[derive(Debug)]
@@ -325,7 +326,14 @@ impl ErrorView {
 impl From<QueryError<EngineError>> for ErrorView {
     fn from(error: QueryError<EngineError>) -> Self {
         match error {
-            QueryError::Rejected(error) => Self::new(error.to_string()),
+            QueryError::Rejected(error) => {
+                let kind = if error.limit().is_some() {
+                    ErrorKind::Limit
+                } else {
+                    ErrorKind::Failed
+                };
+                Self::of(kind, error.to_string())
+            }
             QueryError::Engine(error) => error.into(),
         }
     }
@@ -354,7 +362,9 @@ impl From<RunError> for ErrorView {
 }
 
 fn engine_error_kind(error: &EngineError) -> ErrorKind {
-    if error.is_engine_ended() {
+    if error.limit().is_some() {
+        ErrorKind::Limit
+    } else if error.is_engine_ended() {
         ErrorKind::EngineStopped
     } else if error.is_unavailable() {
         ErrorKind::EngineUnavailable
@@ -475,7 +485,7 @@ fn show(
 
 /// Opens a working window of `keys` whole keys of `sample`, held in memory,
 /// keeps it open in `open` and reports its shape. A window holds at most
-/// `MAX_WINDOW_KEYS`.
+/// [`limits::MAX_WINDOW_KEYS`].
 ///
 /// The first call generates the sample.
 pub fn sample_window_view(
@@ -486,13 +496,8 @@ pub fn sample_window_view(
     keys: u32,
 ) -> Result<TableView, ErrorView> {
     let started = Instant::now();
-    if keys > MAX_WINDOW_KEYS {
-        return Err(ErrorView::of(
-            ErrorKind::Limit,
-            format!("a working window holds at most {MAX_WINDOW_KEYS} keys"),
-        ));
-    }
-    let request = RequestContext::local();
+    limits::check_window_keys(keys)?;
+    let request = Work::OpenTable.request();
     let table = open_window(engine, &request, gate, &sample.directory, sample.spec, keys)?;
     show(engine, &request, open, table, started.elapsed())
 }
@@ -508,7 +513,7 @@ pub fn sample_result_view(
     sample: &Sample,
 ) -> Result<TableView, ErrorView> {
     let started = Instant::now();
-    let request = RequestContext::local();
+    let request = Work::OpenTable.request();
     let table = open_stored(engine, &request, gate, &sample.directory, sample.spec)?;
     show(engine, &request, open, table, started.elapsed())
 }
@@ -529,7 +534,7 @@ pub(crate) fn before_next_block_publication(action: impl FnOnce() + 'static) {
 /// Returns `length` rows of the table open in `open` starting at `offset`,
 /// limited to `columns`, as the bytes of a frame: the number of each row and a
 /// report of the block, and the block as an Arrow IPC stream of text. A block
-/// holds at most `MAX_BLOCK_ROWS` rows.
+/// holds at most [`limits::MAX_BLOCK_ROWS`] rows.
 pub fn table_block_bytes(
     engine: &dyn Engine,
     open: &OpenTable,
@@ -537,16 +542,11 @@ pub fn table_block_bytes(
     length: usize,
     columns: &[String],
 ) -> Result<Vec<u8>, ErrorView> {
-    if length > MAX_BLOCK_ROWS {
-        return Err(ErrorView::of(
-            ErrorKind::Limit,
-            format!("a block holds at most {MAX_BLOCK_ROWS} rows"),
-        ));
-    }
+    limits::check_block_rows(length)?;
     let selection = open
         .current()
         .ok_or_else(|| ErrorView::new("no table is open"))?;
-    let request = RequestContext::local();
+    let request = Work::ReadBlock.request();
     let table = open.grant(&selection, &request)?;
     let started = Instant::now();
     let block = engine
@@ -563,7 +563,7 @@ pub fn table_block_bytes(
 }
 
 /// Opens a working window of `keys` whole keys of the sample table, held in
-/// memory, and reports its shape. A window holds at most `MAX_WINDOW_KEYS`.
+/// memory, and reports its shape. A window holds at most [`limits::MAX_WINDOW_KEYS`].
 ///
 /// The first call generates the sample into the application cache.
 #[tauri::command]
@@ -604,7 +604,7 @@ pub async fn open_sample_result<R: Runtime>(app: AppHandle<R>) -> Result<TableVi
 /// Returns `length` rows of the open table starting at `offset`, limited to
 /// `columns`, as the raw bytes of a frame: the number of each row and a report of
 /// the block, and the block as an Arrow IPC stream of text. A block holds at most
-/// `MAX_BLOCK_ROWS` rows.
+/// [`limits::MAX_BLOCK_ROWS`] rows.
 #[tauri::command]
 pub async fn table_block<R: Runtime>(
     app: AppHandle<R>,
@@ -686,7 +686,7 @@ mod tests {
     ) -> Result<Opened, ErrorView> {
         super::open_window(
             crate::test_support::fixture_engine().as_ref(),
-            &RequestContext::local(),
+            &RequestContext::within(std::time::Duration::from_secs(60)),
             gate,
             directory,
             spec,
@@ -701,7 +701,7 @@ mod tests {
     ) -> Result<Opened, ErrorView> {
         super::open_stored(
             crate::test_support::fixture_engine().as_ref(),
-            &RequestContext::local(),
+            &RequestContext::within(std::time::Duration::from_secs(60)),
             gate,
             directory,
             spec,
@@ -734,7 +734,7 @@ mod tests {
         let view = table
             .view(
                 crate::test_support::fixture_engine().as_ref(),
-                &RequestContext::local(),
+                &RequestContext::within(std::time::Duration::from_secs(60)),
                 Duration::from_millis(12),
             )
             .expect("the engine gives the table metadata");
@@ -1071,7 +1071,7 @@ mod tests {
         let window = open_window(&gate, &sample.path, SMALL, 10).expect("the window opens");
         let stored = open_stored(&gate, &sample.path, SMALL).expect("the result opens");
         let opened = Duration::from_millis(12);
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let table_view = |table: &Opened| {
             let view = table
                 .view(
@@ -1169,6 +1169,24 @@ mod tests {
             let view = ErrorView::from(&error);
             assert_eq!(view.kind, ErrorKind::Failed);
             assert_eq!(view.message, error.to_string());
+        }
+    }
+
+    #[test]
+    fn a_refusal_past_an_engine_limit_has_the_limit_kind_however_it_arrives() {
+        use dageist_engine_contract::limits;
+        use dageist_engine_contract::polars::QueryError;
+
+        let refusal = limits::check_block_rows(limits::MAX_BLOCK_ROWS + 1).unwrap_err();
+        let message = "a block holds at most 10000 rows";
+        for view in [
+            ErrorView::from(&refusal),
+            ErrorView::from(refusal),
+            ErrorView::from(QueryError::Rejected(
+                limits::check_block_rows(limits::MAX_BLOCK_ROWS + 1).unwrap_err(),
+            )),
+        ] {
+            assert_eq!(view, ErrorView::of(ErrorKind::Limit, message));
         }
     }
 

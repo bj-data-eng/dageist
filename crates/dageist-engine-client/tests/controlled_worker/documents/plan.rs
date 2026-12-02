@@ -428,7 +428,7 @@ fn cancelling_a_held_document_gate_reaps_the_original_worker() {
             gate_entered
                 .recv_timeout(MARKER_BUDGET)
                 .expect("the caller must reach a real held editor gate");
-            assert!(Instant::now() < request.deadline().unwrap());
+            assert!(Instant::now() < request.deadline());
             request.cancel();
 
             let lease = worker_lease(fixture, original);
@@ -474,7 +474,7 @@ fn cancelling_a_held_document_gate_reaps_the_original_worker() {
         cancel.join().unwrap();
         assert!(visited.get());
         assert!(error.is_cancelled());
-        assert!(Instant::now() < request.deadline().unwrap());
+        assert!(Instant::now() < request.deadline());
         let replacement = gate
             .replacement_while_held
             .expect("cancellation must reap the first worker before the editor gate returns");
@@ -609,7 +609,7 @@ fn cooperative_plan_settles(scenario: CooperativePlanFixture) {
             );
         }
         assert!(!original.is_cancelled());
-        assert!(Instant::now() < original.deadline().unwrap());
+        assert!(Instant::now() < original.deadline());
         if let Some(sibling) = sibling {
             assert_eq!(sibling.join().unwrap(), cooperative_plan_source_schema());
         }

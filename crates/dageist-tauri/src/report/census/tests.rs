@@ -374,7 +374,7 @@ fn every_start_is_a_field_an_input_a_typed_value_a_function_or_nothing_yet() {
 
 #[test]
 fn a_typed_value_is_a_number_text_or_flag_and_the_host_reads_only_the_first_two_kinds() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let values = typed_values(questions);
     let words: Vec<(&str, bool)> = values
@@ -419,7 +419,7 @@ fn typed_text_is_never_read_as_a_flag_or_a_moment_the_document_cannot_hold() {
 fn typed_readings_of(text: &str) -> Vec<String> {
     use crate::offers::{TypedRequest, ValueTypeRequest, read_view};
 
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let slots = [
         TypedRequest::Expression,
@@ -457,7 +457,7 @@ fn typed_readings_of(text: &str) -> Vec<String> {
 
 #[test]
 fn every_reading_the_host_wrote_of_typed_text_is_among_the_census_readings() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let readings = typed_readings(questions);
     let pairs: BTreeSet<(String, String)> = readings
@@ -704,7 +704,7 @@ fn the_words_written_by_hand_are_those_the_host_wrote_in_its_snapshots() {
             .collect::<Vec<_>>()
     })
     .collect();
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let census_literals: BTreeSet<String> = typed_values(questions)
         .iter()

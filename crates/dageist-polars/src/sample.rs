@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use polars::prelude::*;
 
+use dageist_engine_contract::limits;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::sample::partition_file_name;
 use dageist_engine_contract::{EngineError, OperationResult, RequestContext, SampleSpec};
@@ -226,9 +227,8 @@ fn acquire_generation_lock(request: &RequestContext, path: &Path) -> OperationRe
             Err(TryLockError::WouldBlock) => {
                 #[cfg(test)]
                 tests::at(tests::Phase::LockContended, request);
-                let wait = request.deadline().map_or(POLL_INTERVAL, |deadline| {
-                    POLL_INTERVAL.min(deadline.saturating_duration_since(Instant::now()))
-                });
+                let wait =
+                    POLL_INTERVAL.min(request.deadline().saturating_duration_since(Instant::now()));
                 thread::sleep(wait);
             }
             Err(TryLockError::Error(source)) => {
@@ -261,12 +261,15 @@ fn remove_directory(directory: &Path) -> Result<(), EngineError> {
 /// # Errors
 ///
 /// Returns an error when `directory` has no name, when a directory or file
-/// cannot be written, or when Polars cannot build or run the generating plan.
-pub fn generate_documents(directory: &Path, spec: SampleSpec) -> Result<Vec<PathBuf>, EngineError> {
-    generate_documents_for_request(&RequestContext::local(), directory, spec).map_err(|error| {
-        match error {
-            QueryError::Rejected(error) | QueryError::Engine(error) => error,
-        }
+/// cannot be written, when Polars cannot build or run the generating plan, when `spec` is past
+/// the engine's limits, or when `request` is cancelled or reaches its deadline.
+pub fn generate_documents(
+    request: &RequestContext,
+    directory: &Path,
+    spec: SampleSpec,
+) -> Result<Vec<PathBuf>, EngineError> {
+    generate_documents_for_request(request, directory, spec).map_err(|error| match error {
+        QueryError::Rejected(error) | QueryError::Engine(error) => error,
     })
 }
 
@@ -276,6 +279,7 @@ pub(crate) fn generate_documents_for_request(
     spec: SampleSpec,
 ) -> OperationResult<Vec<PathBuf>> {
     request.check()?;
+    limits::check_sample(spec).map_err(QueryError::Rejected)?;
     let result = generate_locked(request, directory, spec);
     request.check()?;
     result
@@ -301,7 +305,7 @@ fn generate_locked(
     tests::at(tests::Phase::StagingCreated, request);
 
     crate::startup::ensure();
-    let names = write_staged_documents(&staging, spec).map_err(QueryError::Rejected)?;
+    let names = write_staged_documents(request, &staging, spec)?;
     request.check()?;
     remove_directory(directory).map_err(QueryError::Rejected)?;
     fs::rename(staging, directory).map_err(|source| {
@@ -315,21 +319,35 @@ fn create_directory(directory: &Path) -> Result<(), EngineError> {
         .map_err(|source| EngineError::io("creating the sample directory", source))
 }
 
-fn write_staged_documents(staging: &Path, spec: SampleSpec) -> Result<Vec<String>, EngineError> {
+fn write_staged_documents(
+    request: &RequestContext,
+    staging: &Path,
+    spec: SampleSpec,
+) -> OperationResult<Vec<String>> {
+    let rejected = QueryError::Rejected;
     let mut names = Vec::new();
     let mut first_key = 0i64;
     let total_keys = i64::from(spec.keys);
     while first_key < total_keys {
+        // A partition is collected whole, so the request is asked before each one.
+        request.check()?;
         let key_count = KEYS_PER_FILE.min(total_keys - first_key);
         let mut frame = documents_for_keys(first_key, key_count, spec.filler_columns)
             .and_then(LazyFrame::collect)
-            .map_err(|source| EngineError::with_backend("generating sample documents", source))?;
+            .map_err(|source| {
+                rejected(EngineError::with_backend(
+                    "generating sample documents",
+                    source,
+                ))
+            })?;
         let name = partition_file_name(names.len());
         let file = File::create(staging.join(&name))
-            .map_err(|source| EngineError::io("creating a sample file", source))?;
+            .map_err(|source| rejected(EngineError::io("creating a sample file", source)))?;
         ParquetWriter::new(file)
             .finish(&mut frame)
-            .map_err(|source| EngineError::with_backend("writing a sample file", source))?;
+            .map_err(|source| {
+                rejected(EngineError::with_backend("writing a sample file", source))
+            })?;
         names.push(name);
         first_key += key_count;
     }
@@ -422,7 +440,12 @@ mod tests {
     fn busy_sample_writer_observes_stop_without_touching_either_tree() {
         let root = TestRoot::new();
         let directory = root.0.join("cache");
-        let ready = generate_documents(&directory, spec(1)).unwrap();
+        let ready = generate_documents(
+            &RequestContext::within(Duration::from_secs(60)),
+            &directory,
+            spec(1),
+        )
+        .unwrap();
         let published = fs::read(&ready[0]).unwrap();
         let stage = root.0.join("cache.partial");
         fs::create_dir(&stage).unwrap();
@@ -437,7 +460,7 @@ mod tests {
             .unwrap();
         lease.lock().unwrap();
 
-        let cancelled = RequestContext::local();
+        let cancelled = RequestContext::within(Duration::from_secs(60));
         HOOK.set(Some((Phase::LockContended, RequestContext::cancel)));
         assert!(matches!(
             generate_documents_for_request(&cancelled, &directory, spec(0)),
@@ -445,7 +468,7 @@ mod tests {
         ));
         assert!(HOOK.get().is_none(), "the attempt reached the held lock");
 
-        let deadline = RequestContext::new(Some(Instant::now() + Duration::from_millis(100)));
+        let deadline = RequestContext::new(Instant::now() + Duration::from_millis(100));
         assert!(matches!(
             generate_documents_for_request(&deadline, &directory, spec(0)),
             Err(QueryError::Engine(error)) if error.is_deadline_exceeded()
@@ -456,12 +479,32 @@ mod tests {
     }
 
     #[test]
+    fn a_stopped_request_writes_no_partition_of_the_sample() {
+        let root = TestRoot::new();
+        let directory = root.0.join("cache");
+        let request = RequestContext::within(Duration::from_secs(60));
+        HOOK.set(Some((Phase::StagingCreated, RequestContext::cancel)));
+        // Three partitions of keys, none of which is written once the request has stopped.
+        assert!(matches!(
+            generate_documents_for_request(&request, &directory, spec(2 * 25_000 + 1)),
+            Err(QueryError::Engine(error)) if error.is_cancelled()
+        ));
+        let written = fs::read_dir(root.0.join("cache.partial")).unwrap().count();
+        assert_eq!(written, 0, "{written} partitions were written");
+    }
+
+    #[test]
     fn cancellation_before_publication_preserves_the_previous_sample() {
         let root = TestRoot::new();
         let directory = root.0.join("cache");
-        let ready = generate_documents(&directory, spec(1)).unwrap();
+        let ready = generate_documents(
+            &RequestContext::within(Duration::from_secs(60)),
+            &directory,
+            spec(1),
+        )
+        .unwrap();
         let published = fs::read(&ready[0]).unwrap();
-        let request = RequestContext::local();
+        let request = RequestContext::within(Duration::from_secs(60));
         HOOK.set(Some((Phase::StagingCreated, RequestContext::cancel)));
         assert!(matches!(
             generate_documents_for_request(&request, &directory, spec(0)),
@@ -470,7 +513,15 @@ mod tests {
         assert!(root.0.join("cache.partial").is_dir());
         assert_eq!(fs::read(ready[0].as_path()).unwrap(), published);
 
-        assert!(generate_documents(&directory, spec(0)).unwrap().is_empty());
+        assert!(
+            generate_documents(
+                &RequestContext::within(Duration::from_secs(60)),
+                &directory,
+                spec(0)
+            )
+            .unwrap()
+            .is_empty()
+        );
         assert!(directory.is_dir());
         assert!(!documents_generated(&directory));
         assert!(!root.0.join("cache.partial").exists());
@@ -501,7 +552,12 @@ mod tests {
                     thread::park();
                 }
             })));
-            generate_documents(Path::new(&directory), spec(1)).unwrap();
+            generate_documents(
+                &RequestContext::within(Duration::from_secs(60)),
+                Path::new(&directory),
+                spec(1),
+            )
+            .unwrap();
             panic!("test writer returned from its staging barrier");
         }
 
@@ -552,7 +608,12 @@ mod tests {
         assert!(!child.0.wait().expect("the staged writer exited").success());
         lease.try_lock().expect("the same file is now unlocked");
         lease.unlock().unwrap();
-        let ready = generate_documents(&directory, spec(1)).expect("recover the real stale stage");
+        let ready = generate_documents(
+            &RequestContext::within(Duration::from_secs(60)),
+            &directory,
+            spec(1),
+        )
+        .expect("recover the real stale stage");
         assert_eq!(ready, [directory.join(partition_file_name(0))]);
         assert!(documents_generated(&directory));
         assert!(!stage.exists());

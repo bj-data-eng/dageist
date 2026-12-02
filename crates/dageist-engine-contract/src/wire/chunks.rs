@@ -8,6 +8,13 @@ use super::{Epoch, FrameError, FrameKind, ModelError, RequestId, StreamId, WireF
 
 const PREFIX_LEN: usize = 28;
 
+/// The most bytes of Arrow data one block may carry.
+///
+/// A block is what is near the screen, so its rows are limited too, but the bytes of a row
+/// depend on the table's width and on its text. A worker refuses a block of more bytes, and a
+/// client refuses an announcement of more, before it reads the body.
+pub const MAX_BLOCK_BYTES: u64 = 256 * 1024 * 1024;
+
 /// The address and ordinal of one binary chunk.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChunkAddress {
@@ -259,6 +266,26 @@ impl WireBlockStream {
             ));
         }
         Ok(self.length as usize)
+    }
+
+    /// Returns the stream length when a block may carry that many bytes.
+    ///
+    /// A receiver checks this before it reads any body, so that a declaration reserves
+    /// nothing and no announcement makes it hold more than [`MAX_BLOCK_BYTES`].
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::BlockTooLarge`] when the declaration is more than a block may carry, and the
+    /// error of [`WireBlockStream::length_usize`] when it cannot be represented.
+    pub fn checked_length(&self) -> Result<usize, ModelError> {
+        let length = self.length_usize()?;
+        if self.length > MAX_BLOCK_BYTES {
+            return Err(ModelError::BlockTooLarge {
+                length: self.length,
+                maximum: MAX_BLOCK_BYTES,
+            });
+        }
+        Ok(length)
     }
 
     /// Declares the facts accompanying a block's byte stream.

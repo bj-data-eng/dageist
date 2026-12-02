@@ -1188,9 +1188,9 @@ fn serve_edit_latency() {
     });
     let readiness = |worker: &EngineClient| {
         worker
-            .readiness(&RequestContext::new(Some(
+            .readiness(&RequestContext::new(
                 Instant::now() + Duration::from_secs(5),
-            )))
+            ))
             .expect("the benchmark worker is ready")
     };
     let initial = worker.as_deref().map(readiness);
@@ -1341,7 +1341,7 @@ fn failed_cold_boot(mode: &str) {
     let first = call(&bridge, "graph", &json!({}));
     assert_eq!(first.status, 422);
     assert_eq!(first.json()["kind"], kind);
-    let readiness = || RequestContext::new(Some(Instant::now() + Duration::from_secs(10)));
+    let readiness = || RequestContext::new(Instant::now() + Duration::from_secs(10));
     let error = worker
         .readiness(&readiness())
         .expect_err("the failed cold epoch still answers");
@@ -1447,7 +1447,7 @@ fn startup_serves_the_orders_document_with_the_selected_worker() {
         std::ptr::addr_eq(workspace.engine(), selected),
         "the workspace commands use the exact supervised client"
     );
-    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let startup = RequestContext::new(Instant::now() + Duration::from_secs(5));
     let initial = worker
         .readiness(&startup)
         .expect("the exact stock executable sent a compatible Welcome");
@@ -1473,7 +1473,7 @@ fn startup_serves_the_orders_document_with_the_selected_worker() {
     let retry = call(&bridge, "retry_engine", &json!({}));
     assert_eq!(retry.status, 200);
     assert_eq!(retry.json(), Value::Null);
-    let after_retry = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let after_retry = RequestContext::new(Instant::now() + Duration::from_secs(5));
     assert_eq!(worker.readiness(&after_retry).unwrap().epoch, initial.epoch);
     #[cfg(unix)]
     assert_eq!(fs::read(&launches).unwrap(), b"x");
@@ -1515,7 +1515,7 @@ fn startup_serves_the_orders_document_with_the_selected_worker() {
             .contains(&json!({ "name": "line_total", "change": "added" }))
     );
 
-    let checked = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let checked = RequestContext::new(Instant::now() + Duration::from_secs(5));
     assert_eq!(worker.readiness(&checked).unwrap().epoch, initial.epoch);
     drop(bridge);
     worker.shutdown().expect("reap the test's stock worker");

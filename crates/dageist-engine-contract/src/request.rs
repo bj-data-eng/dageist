@@ -1,8 +1,12 @@
 //! Request identity, deadlines and cooperative cancellation.
+//!
+//! Every request has a deadline, chosen by the caller that makes it. A request cannot be made
+//! without one, and nothing downstream supplies a deadline of its own: the engine and its client
+//! hold the caller to the one it gave.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::EngineError;
 
@@ -10,7 +14,7 @@ use crate::EngineError;
 #[derive(Debug)]
 pub struct RequestContext {
     id: u64,
-    deadline: Option<Instant>,
+    deadline: Instant,
     cancelled: Arc<AtomicBool>,
 }
 
@@ -29,9 +33,9 @@ impl CancellationObserver {
 }
 
 impl RequestContext {
-    /// Starts a request with the caller's deadline on the local monotonic clock, if any.
+    /// Starts a request that must finish by `deadline`, on the local monotonic clock.
     #[must_use]
-    pub fn new(deadline: Option<Instant>) -> Self {
+    pub fn new(deadline: Instant) -> Self {
         static NEXT_ID: AtomicU64 = AtomicU64::new(1);
         Self {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
@@ -40,10 +44,21 @@ impl RequestContext {
         }
     }
 
-    /// Starts a local request with no deadline.
+    /// Starts a request that must finish within `budget` from now.
+    ///
+    /// A budget the monotonic clock cannot reach is halved until it can be reached, so the
+    /// deadline is far: more than half of the furthest the clock reaches, and at most the
+    /// furthest. Such a deadline never arrives in practice.
     #[must_use]
-    pub fn local() -> Self {
-        Self::new(None)
+    pub fn within(budget: Duration) -> Self {
+        let now = Instant::now();
+        let mut budget = budget;
+        loop {
+            if let Some(deadline) = now.checked_add(budget) {
+                return Self::new(deadline);
+            }
+            budget /= 2;
+        }
     }
 
     /// The process-local request identity.
@@ -52,9 +67,9 @@ impl RequestContext {
         self.id
     }
 
-    /// The deadline on the local monotonic clock, if supplied.
+    /// The deadline on the local monotonic clock.
     #[must_use]
-    pub const fn deadline(&self) -> Option<Instant> {
+    pub const fn deadline(&self) -> Instant {
         self.deadline
     }
 
@@ -87,10 +102,7 @@ impl RequestContext {
         if self.is_cancelled() {
             return Err(EngineError::cancelled("engine request"));
         }
-        if self
-            .deadline
-            .is_some_and(|deadline| Instant::now() >= deadline)
-        {
+        if Instant::now() >= self.deadline {
             return Err(EngineError::deadline_exceeded("engine request"));
         }
         Ok(())
@@ -102,8 +114,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_request_holds_its_deadline_and_expires_when_it_arrives() {
+        let before = Instant::now();
+        let request = RequestContext::within(Duration::from_secs(60));
+        assert!(request.deadline() >= before + Duration::from_secs(60));
+        assert!(request.check().is_ok());
+
+        let arrived = RequestContext::new(Instant::now());
+        assert!(arrived.check().unwrap_err().is_deadline_exceeded());
+        arrived.cancel();
+        assert!(arrived.check().unwrap_err().is_cancelled());
+    }
+
+    #[test]
+    fn a_budget_the_clock_cannot_reach_is_a_far_deadline_and_not_a_panic() {
+        let request = RequestContext::within(Duration::MAX);
+        assert!(request.check().is_ok());
+        assert!(request.deadline() > Instant::now() + Duration::from_secs(365 * 24 * 60 * 60));
+    }
+
+    #[test]
     fn owned_observer_reads_the_original_request_cancellation() {
-        let request = RequestContext::local();
+        let request = RequestContext::within(Duration::from_secs(60));
         let observer = request.cancellation_observer();
         let cloned = observer.clone();
         assert!(!observer.is_cancelled());

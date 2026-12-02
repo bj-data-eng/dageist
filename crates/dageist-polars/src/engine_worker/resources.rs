@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::num::NonZeroU64;
 
+use dageist_engine_contract::limits::{Limit, MAX_WORKING_ROWS_BYTES};
 use dageist_engine_contract::wire::{Epoch, HandleKind, WireHandle, WireTableRef};
 use dageist_engine_contract::{
     ConnectedColumn, EngineError, Frame, ParquetTable, Table, TableRef, WorkingRows,
@@ -24,6 +25,18 @@ impl Resource {
             Self::WorkingRows(_) => HandleKind::WorkingRows,
             Self::ConnectedColumn(_) => HandleKind::ConnectedColumn,
             Self::Table(table) => table.kind(),
+        }
+    }
+
+    fn is_window(&self) -> bool {
+        matches!(self, Self::Table(PinnedTable::Window(_)))
+    }
+
+    /// The estimated bytes of the rows this lease holds, where the engine knows them.
+    fn working_bytes(&self) -> usize {
+        match self {
+            Self::WorkingRows(rows) => rows.estimated_bytes(),
+            _ => 0,
         }
     }
 }
@@ -50,10 +63,16 @@ impl PinnedTable {
     }
 }
 
+/// The leases issued through one connection and the room they take.
+///
+/// The counts and bytes are kept as leases are published and released, so that admitting a
+/// request asks only how much the engine holds now.
 pub(super) struct Resources {
     epoch: Epoch,
     last: u64,
     live: BTreeMap<NonZeroU64, Resource>,
+    windows: usize,
+    working_bytes: usize,
 }
 
 impl Resources {
@@ -62,7 +81,25 @@ impl Resources {
             epoch,
             last: 0,
             live: BTreeMap::new(),
+            windows: 0,
+            working_bytes: 0,
         }
+    }
+
+    /// Refuses a request that would make one more lease than the engine keeps.
+    pub(super) fn admit_lease(&self) -> Result<(), EngineError> {
+        Limit::LiveLeases.check(self.live.len() as u64 + 1)
+    }
+
+    /// Refuses a request that would make one more working window than the engine keeps.
+    pub(super) fn admit_window(&self) -> Result<(), EngineError> {
+        Limit::LiveWindows.check(self.windows as u64 + 1)
+    }
+
+    /// Refuses a request that could make working rows the engine has no room for: one more set
+    /// of the most one set may hold, past the working rows already live.
+    pub(super) fn admit_working_rows(&self) -> Result<(), EngineError> {
+        Limit::LiveWorkingBytes.check(self.working_bytes as u64 + MAX_WORKING_ROWS_BYTES as u64)
     }
 
     pub(super) fn table(
@@ -135,7 +172,10 @@ impl Resources {
             }
         }
         for handle in handles {
-            self.live.remove(&handle.token());
+            if let Some(resource) = self.live.remove(&handle.token()) {
+                self.windows -= usize::from(resource.is_window());
+                self.working_bytes -= resource.working_bytes();
+            }
         }
         Ok(())
     }
@@ -158,6 +198,8 @@ impl Resources {
             return Err(WorkerError::Protocol("stale prospective resource token"));
         }
         self.last = handle.token().get();
+        self.windows += usize::from(resource.is_window());
+        self.working_bytes += resource.working_bytes();
         self.live.insert(handle.token(), resource);
         Ok(())
     }

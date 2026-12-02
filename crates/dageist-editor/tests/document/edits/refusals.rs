@@ -129,7 +129,7 @@ fn a_segment_that_what_is_there_does_not_have_is_refused_and_says_what_is_there(
 
 #[test]
 fn a_place_that_names_another_kind_of_thing_than_the_edit_needs_is_refused() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = document();
     // An argument cannot be set at the start of an expression, which is no argument.
@@ -187,7 +187,7 @@ fn a_place_that_names_another_kind_of_thing_than_the_edit_needs_is_refused() {
 
 #[test]
 fn a_position_past_the_end_is_refused_for_the_list_it_was_asked_in() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = document();
     let columns = inside(1, "second", vec![parameter("columns")]);
@@ -220,7 +220,7 @@ fn a_position_past_the_end_is_refused_for_the_list_it_was_asked_in() {
 
 #[test]
 fn an_entry_the_catalogue_lacks_is_refused_where_the_edit_names_it() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = document();
     let expression = inside(0, "first", vec![parameter("exprs"), Segment::Item(0)]);

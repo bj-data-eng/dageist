@@ -4,6 +4,7 @@
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use dageist::{Session, WorkedCache, Workings};
 use dageist_engine_contract::polars::{
@@ -25,6 +26,8 @@ use super::{Engine, InProcessEngine, RequestContext, WorkingRows, engine, source
 struct Interrupted {
     failures: Mutex<VecDeque<EngineError>>,
     scans: Mutex<usize>,
+    /// The deadline each scan was asked under.
+    deadlines: Mutex<Vec<Instant>>,
     /// What happens as the first failure is given, as a caller cancelling would.
     on_failure: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
@@ -34,12 +37,17 @@ impl Interrupted {
         Self {
             failures: Mutex::new(failures.into_iter().collect()),
             scans: Mutex::new(0),
+            deadlines: Mutex::new(Vec::new()),
             on_failure: Mutex::new(None),
         }
     }
 
     fn scans(&self) -> usize {
         *self.scans.lock().unwrap()
+    }
+
+    fn deadlines(&self) -> Vec<Instant> {
+        self.deadlines.lock().unwrap().clone()
     }
 
     fn native(&self) -> &InProcessEngine {
@@ -79,6 +87,7 @@ impl Engine for Interrupted {
         format: FileFormat,
     ) -> OperationResult<EngineFrame> {
         *self.scans.lock().unwrap() += 1;
+        self.deadlines.lock().unwrap().push(request.deadline());
         if let Some(failure) = self.failures.lock().unwrap().pop_front() {
             if let Some(hook) = self.on_failure.lock().unwrap().take() {
                 hook();
@@ -147,39 +156,45 @@ fn orders_columns(workings: &Workings, orders: &NodeId) -> Vec<String> {
 const ORDERS: [&str; 3] = ["order_id", "customer", "amount"];
 
 /// The ways of working the graph out as a whole, each of which gives its workings.
-type Way = fn(&Session, &Interrupted, &NodeId) -> Result<Workings, EngineError>;
+type Way = fn(&Session, &Interrupted, &NodeId, &RequestContext) -> Result<Workings, EngineError>;
 
-const WAYS: [(&str, Way); 6] = [
-    ("work_out", |session, engine, _| session.work_out(engine)),
-    ("work_out_with", |session, engine, _| {
-        let request = RequestContext::local();
-        session.work_out_with(EngineContext::new(engine, &request))
+/// The request every way is given: one deadline for the whole of it.
+fn within_a_minute() -> RequestContext {
+    RequestContext::within(Duration::from_secs(60))
+}
+
+const WAYS: [(&str, Way); 5] = [
+    ("work_out_with", |session, engine, _, request| {
+        session.work_out_with(EngineContext::new(engine, request))
     }),
-    ("work_out_until", |session, engine, _| {
+    ("work_out_until", |session, engine, _, request| {
         session
-            .work_out_until(engine, &|| false)
+            .work_out_until(EngineContext::new(engine, request), &|| false)
             .map(|workings| workings.unwrap())
     }),
-    ("work_out_targets_until", |session, engine, orders| {
+    (
+        "work_out_targets_until",
+        |session, engine, orders, request| {
+            session
+                .work_out_targets_until(
+                    EngineContext::new(engine, request),
+                    std::slice::from_ref(orders),
+                    &|| false,
+                )
+                .map(|workings| workings.unwrap())
+        },
+    ),
+    ("work_out_cached", |session, engine, _, request| {
         session
-            .work_out_targets_until(engine, std::slice::from_ref(orders), &|| false)
-            .map(|workings| workings.unwrap())
-    }),
-    ("work_out_cached", |session, engine, _| {
-        let request = RequestContext::local();
-        session
-            .work_out_cached(
-                EngineContext::new(engine, &request),
-                &WorkedCache::default(),
-            )
+            .work_out_cached(EngineContext::new(engine, request), &WorkedCache::default())
             .map(|(workings, _)| workings)
     }),
     (
         "work_out_targets_cached_until",
-        |session, engine, orders| {
+        |session, engine, orders, request| {
             session
                 .work_out_targets_cached_until(
-                    engine,
+                    EngineContext::new(engine, request),
                     std::slice::from_ref(orders),
                     &|| false,
                     &WorkedCache::default(),
@@ -195,7 +210,7 @@ fn every_way_of_working_the_graph_out_is_made_again_once_after_the_engine_ended(
         for ending in [stopped as fn() -> EngineError, stale] {
             let (session, orders) = one_source();
             let interrupted = Interrupted::failing([ending()]);
-            let workings = way(&session, &interrupted, &orders)
+            let workings = way(&session, &interrupted, &orders, &within_a_minute())
                 .unwrap_or_else(|error| panic!("{name} is made again: {error}"));
             assert_eq!(orders_columns(&workings, &orders), ORDERS, "{name}");
             assert_eq!(interrupted.scans(), 2, "{name} scans once for each walk");
@@ -204,11 +219,46 @@ fn every_way_of_working_the_graph_out_is_made_again_once_after_the_engine_ended(
 }
 
 #[test]
+fn every_engine_call_of_a_work_out_has_the_callers_deadline_which_the_second_walk_does_not_renew() {
+    for (name, way) in WAYS {
+        let (session, orders) = one_source();
+        let interrupted = Interrupted::failing([stopped()]);
+        let request = within_a_minute();
+        way(&session, &interrupted, &orders, &request)
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        assert_eq!(
+            interrupted.deadlines(),
+            [request.deadline(); 2],
+            "{name} asks the engine once for each walk, under the deadline it was given"
+        );
+    }
+}
+
+#[test]
+fn a_deadline_that_passes_as_the_engine_ends_stops_the_second_walk() {
+    for (name, way) in WAYS {
+        let (session, orders) = one_source();
+        let interrupted = Interrupted::failing([stopped()]);
+        let request = RequestContext::within(Duration::from_millis(100));
+        let deadline = request.deadline();
+        // The engine ends only after the deadline has passed, which is the behavior under test,
+        // so the wait is for exactly that time.
+        *interrupted.on_failure.lock().unwrap() = Some(Box::new(move || {
+            std::thread::sleep(deadline.saturating_duration_since(Instant::now()));
+            std::thread::sleep(Duration::from_millis(10));
+        }));
+        let error = way(&session, &interrupted, &orders, &request).expect_err(name);
+        assert!(error.is_deadline_exceeded(), "{name}: {error}");
+        assert_eq!(interrupted.scans(), 1, "{name} is not walked again");
+    }
+}
+
+#[test]
 fn a_second_end_of_the_engine_is_reported_as_the_stop_it_is() {
     for (name, way) in WAYS {
         let (session, orders) = one_source();
         let interrupted = Interrupted::failing([stopped(), stopped(), stopped()]);
-        let error = way(&session, &interrupted, &orders).expect_err(name);
+        let error = way(&session, &interrupted, &orders, &within_a_minute()).expect_err(name);
         assert!(error.is_stopped(), "{name}: {error}");
         assert_eq!(interrupted.scans(), 2, "{name} is made again once, no more");
     }
@@ -226,7 +276,7 @@ fn a_failure_that_is_not_the_end_of_the_engine_is_not_made_again() {
         for failure in failures {
             let (session, orders) = one_source();
             let interrupted = Interrupted::failing([failure()]);
-            let error = way(&session, &interrupted, &orders).expect_err(name);
+            let error = way(&session, &interrupted, &orders, &within_a_minute()).expect_err(name);
             assert!(!error.is_engine_ended(), "{name}: {error}");
             assert_eq!(interrupted.scans(), 1, "{name}: {error}");
         }
@@ -236,7 +286,7 @@ fn a_failure_that_is_not_the_end_of_the_engine_is_not_made_again() {
 #[test]
 fn a_request_cancelled_as_the_engine_ended_is_not_walked_again() {
     let (session, _) = one_source();
-    let request = Arc::new(RequestContext::local());
+    let request = Arc::new(RequestContext::within(std::time::Duration::from_secs(60)));
     let interrupted = Interrupted::failing([stopped()]);
     let cancelling = Arc::clone(&request);
     *interrupted.on_failure.lock().unwrap() = Some(Box::new(move || cancelling.cancel()));

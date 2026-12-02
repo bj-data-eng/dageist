@@ -414,7 +414,8 @@ pub(crate) fn git(repository: &std::path::Path, arguments: &[&str]) -> String {
 }
 
 fn interrupted_graph_work() -> dageist_engine_contract::EngineError {
-    let request = dageist_engine_contract::RequestContext::local();
+    let request =
+        dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(60));
     request.cancel();
     request.check().expect_err("cancelled")
 }
@@ -557,7 +558,10 @@ fn a_graph_edit_keeps_separate_layout_and_document_edits_made_while_it_is_worked
             }
             _ => {}
         }
-        candidate.work_out(workspace.engine())
+        candidate.work_out_with(dageist_engine_contract::EngineContext::new(
+            workspace.engine(),
+            &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(60)),
+        ))
     })
     .expect("the independent edits keep their own revisions");
     let super::GraphEditAnswerView::Edited { graph, .. } = answer else {
@@ -863,11 +867,19 @@ fn replacing_the_workspace_invalidates_a_graph_edit_even_at_the_same_graph_revis
     let error = super::edit_graph_view_with(&workspace, revision, &rename, |candidate| {
         let opened = workspace
             .open(&other, revision, |opened| {
-                opened.work_out(workspace.engine())
+                opened.work_out_with(dageist_engine_contract::EngineContext::new(
+                    workspace.engine(),
+                    &dageist_engine_contract::RequestContext::within(
+                        std::time::Duration::from_secs(60),
+                    ),
+                ))
             })
             .expect("replaced while preparing the edit");
         assert_eq!(opened.revision, revision);
-        candidate.work_out(workspace.engine())
+        candidate.work_out_with(dageist_engine_contract::EngineContext::new(
+            workspace.engine(),
+            &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(60)),
+        ))
     })
     .expect_err("an edit cannot be installed in a different workspace");
     assert_eq!(serde_json::to_value(error).unwrap()["kind"], "stale");
@@ -903,7 +915,12 @@ fn a_pending_open_coalesces_the_same_folder_and_leaves_other_folders_free_to_ope
             workspace.open(slow, 10, |candidate| {
                 preparing.send(()).unwrap();
                 released.recv_timeout(timeout).expect("release the open");
-                candidate.work_out(workspace.engine())
+                candidate.work_out_with(dageist_engine_contract::EngineContext::new(
+                    workspace.engine(),
+                    &dageist_engine_contract::RequestContext::within(
+                        std::time::Duration::from_secs(60),
+                    ),
+                ))
             })
         });
         prepared
@@ -913,8 +930,14 @@ fn a_pending_open_coalesces_the_same_folder_and_leaves_other_folders_free_to_ope
         let (answered, answer) = mpsc::channel();
         let same = threads.spawn(move || {
             attempting.send(()).unwrap();
-            let result =
-                workspace.open(slow, 20, |candidate| candidate.work_out(workspace.engine()));
+            let result = workspace.open(slow, 20, |candidate| {
+                candidate.work_out_with(dageist_engine_contract::EngineContext::new(
+                    workspace.engine(),
+                    &dageist_engine_contract::RequestContext::within(
+                        std::time::Duration::from_secs(60),
+                    ),
+                ))
+            });
             answered.send(result).unwrap();
         });
         attempted.recv_timeout(timeout).expect("second open begins");
@@ -922,8 +945,14 @@ fn a_pending_open_coalesces_the_same_folder_and_leaves_other_folders_free_to_ope
         let (opened, other) = mpsc::channel();
         let fast = fast.as_path();
         let distinct = threads.spawn(move || {
-            let result =
-                workspace.open(fast, 30, |candidate| candidate.work_out(workspace.engine()));
+            let result = workspace.open(fast, 30, |candidate| {
+                candidate.work_out_with(dageist_engine_contract::EngineContext::new(
+                    workspace.engine(),
+                    &dageist_engine_contract::RequestContext::within(
+                        std::time::Duration::from_secs(60),
+                    ),
+                ))
+            });
             opened.send(result).unwrap();
         });
         let fast_graph = other
@@ -960,7 +989,12 @@ fn closing_while_an_open_is_being_worked_out_leaves_the_workspace_closed() {
     let error = workspace
         .open(&other, 10, |candidate| {
             workspace.close().expect("close during graph work");
-            candidate.work_out(workspace.engine())
+            candidate.work_out_with(dageist_engine_contract::EngineContext::new(
+                workspace.engine(),
+                &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(
+                    60,
+                )),
+            ))
         })
         .expect_err("close is authoritative");
     let shown = serde_json::to_value(error).unwrap();
@@ -1001,7 +1035,12 @@ fn closing_releases_queued_and_new_same_folder_opens_before_the_candidate_finish
             workspace.open(candidate, 10, |held| {
                 preparing.send(()).unwrap();
                 released.recv().expect("release the candidate");
-                held.work_out(workspace.engine())
+                held.work_out_with(dageist_engine_contract::EngineContext::new(
+                    workspace.engine(),
+                    &dageist_engine_contract::RequestContext::within(
+                        std::time::Duration::from_secs(60),
+                    ),
+                ))
             })
         });
         prepared.recv_timeout(timeout).expect("candidate is held");
@@ -1300,7 +1339,14 @@ fn a_second_host_on_the_sample_is_refused_while_the_first_holds_it() {
     let root = crate::sample_workspace::sample_root(&data);
     let before = graph_view(&first).expect("the local graph view").revision;
     let same = first
-        .open(&root, 99, |held| held.work_out(first.engine()))
+        .open(&root, 99, |held| {
+            held.work_out_with(dageist_engine_contract::EngineContext::new(
+                first.engine(),
+                &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(
+                    60,
+                )),
+            ))
+        })
         .expect("the same workspace");
     assert_eq!(same.revision, before);
     assert_eq!(

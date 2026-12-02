@@ -53,7 +53,12 @@ impl Directory {
     /// Polars through the engine, so a process that did would find Polars set up
     /// before the entry it is meant to try.
     fn variables_with_sample(&self) -> Vec<(&'static str, String)> {
-        generate_documents(&self.published(), SPEC).expect("the sample is generated");
+        generate_documents(
+            &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(600)),
+            &self.published(),
+            SPEC,
+        )
+        .expect("the sample is generated");
         self.variables()
     }
 
@@ -81,7 +86,14 @@ fn generating_a_sample_starts_polars() {
         "generating_a_sample_starts_polars",
         || directory.variables(),
         || {
-            generate_documents(&directory_given(), SPEC).expect("the sample is generated");
+            generate_documents(
+                &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(
+                    600,
+                )),
+                &directory_given(),
+                SPEC,
+            )
+            .expect("the sample is generated");
             sql_resolves();
         },
     );
@@ -120,7 +132,7 @@ fn describing_an_input_table_starts_polars() {
         plan_variables,
         || {
             let engine = InProcessEngine::new();
-            let request = RequestContext::local();
+            let request = RequestContext::within(std::time::Duration::from_secs(60));
             let mut inputs = Inputs::new();
             inputs
                 .add_frame(

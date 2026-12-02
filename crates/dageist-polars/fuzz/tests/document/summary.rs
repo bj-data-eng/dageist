@@ -11,7 +11,9 @@ fn a_step_report_carries_the_summary_of_its_step() {
         .run_on(
             &crate::documents::inputs(),
             &working_rows(&crate::documents::documents()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("a run");
     for (reported, step) in report.steps().iter().zip(storyboard.steps()) {

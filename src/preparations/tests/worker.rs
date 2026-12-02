@@ -249,7 +249,7 @@ fn a_cancelled_preparation_cannot_retain_the_graph_it_finished() {
     worker.elapse_quiet_period(actor);
     drop(publish);
     let replacement = worker.at(TestPhase::WalkStarted, target);
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     superseded
         .session
         .work_out_cached(

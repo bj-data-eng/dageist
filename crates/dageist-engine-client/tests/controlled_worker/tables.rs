@@ -7,7 +7,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerFailure};
-use dageist_engine_contract::wire::{Capability, ChunkError, ModelError, RequestId};
+use dageist_engine_contract::wire::{
+    Capability, ChunkError, MAX_BLOCK_BYTES, ModelError, RequestId,
+};
 use dageist_engine_contract::{
     ColumnInfo, HandleError, HandleOwner, ParquetTable, RequestContext, Table, TableMetadata,
     TableRef, TimeZonePolicy,
@@ -384,7 +386,7 @@ fn partial_blocks_observe_context_stop() {
                 )
             });
             wait_for_path(&epoch_marker(&fixture.0, "partial-block", initial.epoch));
-            assert!(Instant::now() < request.deadline().unwrap());
+            assert!(Instant::now() < request.deadline());
             if cancel {
                 request.cancel();
             }
@@ -413,6 +415,7 @@ fn malformed_block_streams_retire_generation() {
         "frame-table-block-wrong-order",
         "frame-table-block-wrong-kind",
         "frame-table-block-overrun",
+        "frame-table-block-too-large",
         "frame-table-block-underrun",
         "frame-table-block-truncated",
         "frame-table-block-wrong-rows",
@@ -480,6 +483,12 @@ fn malformed_block_streams_retire_generation() {
                         attempted: 4
                     }
                 ) | (
+                    "frame-table-block-too-large",
+                    WorkerFailure::Model(ModelError::BlockTooLarge {
+                        maximum: MAX_BLOCK_BYTES,
+                        ..
+                    })
+                ) | (
                     "frame-table-block-underrun",
                     WorkerFailure::BlockIncomplete {
                         expected: 8,
@@ -498,7 +507,7 @@ fn malformed_block_streams_retire_generation() {
             "{scenario}: {failure:?}"
         );
         assert!(
-            Instant::now() < request.deadline().unwrap(),
+            Instant::now() < request.deadline(),
             "{scenario}: caller deadline is still live"
         );
         wait_for_worker_exit(&fixture, initial.epoch);

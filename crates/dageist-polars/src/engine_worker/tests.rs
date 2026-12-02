@@ -926,7 +926,7 @@ mod streams {
         let step = StepId::new("wide-schema").unwrap();
         {
             let engine = InProcessEngine::new();
-            let request = RequestContext::local();
+            let request = RequestContext::within(std::time::Duration::from_secs(60));
             let scanned = engine
                 .scan(&request, &source.0, FileFormat::Parquet)
                 .unwrap();
@@ -1271,7 +1271,7 @@ mod streams {
         let schema = Schema::try_from_fields(vec![Field::new("text", Dtype::String)]).unwrap();
         {
             let engine = InProcessEngine::new();
-            let request = RequestContext::local();
+            let request = RequestContext::within(std::time::Duration::from_secs(60));
             let scanned = engine
                 .scan(&request, &source.0, FileFormat::Parquet)
                 .unwrap();
@@ -2185,7 +2185,7 @@ mod streams {
         {
             let _session = PolarsSession::start();
             let engine = InProcessEngine::new();
-            let request = RequestContext::local();
+            let request = RequestContext::within(std::time::Duration::from_secs(60));
             let source = engine
                 .scan(&request, &main_source.0, FileFormat::Parquet)
                 .unwrap();
@@ -2479,7 +2479,7 @@ mod streams {
         {
             let _session = PolarsSession::start();
             let engine = InProcessEngine::new();
-            let request = RequestContext::local();
+            let request = RequestContext::within(std::time::Duration::from_secs(60));
             let frame = engine
                 .scan(&request, &source.0, FileFormat::Parquet)
                 .unwrap();
@@ -3295,7 +3295,7 @@ mod streams {
         let path = NativePath::from_path(&directory.0).expect("the local table path");
         let engine = InProcessEngine::new();
         let _session = PolarsSession::start();
-        let context = RequestContext::local();
+        let context = RequestContext::within(std::time::Duration::from_secs(60));
         let columns = [String::from("row_days"), String::from("document_id")];
         let missing = [String::from("missing_block_fixture_column")];
         let native = |table: TableRef<'_>| {

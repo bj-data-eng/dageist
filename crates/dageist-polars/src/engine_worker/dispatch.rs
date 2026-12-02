@@ -1422,7 +1422,7 @@ pub(super) fn serve(
                 launch(operations::Job {
                     permit,
                     operation,
-                    context: RequestContext::new(Some(deadline)),
+                    context: RequestContext::new(deadline),
                     decisions,
                 })?;
                 None

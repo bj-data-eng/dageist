@@ -32,7 +32,12 @@ impl SampleDirectory {
             keys: KEYS,
             filler_columns: FILLER_COLUMNS,
         };
-        let written = generate_documents(&sample.path, spec).expect("the sample is generated");
+        let written = generate_documents(
+            &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(600)),
+            &sample.path,
+            spec,
+        )
+        .expect("the sample is generated");
         assert_eq!(written.len(), 1, "a small sample fits in one file");
         sample
     }

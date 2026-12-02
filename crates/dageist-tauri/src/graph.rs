@@ -18,7 +18,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use dageist::{Preparations, Problem, Session, Workings};
 use dageist::{WorkedCache, WorkedCacheStage};
 use dageist_engine_client::EngineClient;
-use dageist_engine_contract::{Engine, EngineContext, EngineError, RequestContext};
+use dageist_engine_contract::{Engine, EngineContext, EngineError};
 use dageist_graph::{
     Body, Edit, File, Fit, Format, Frame, InputKind, InputName, Kind, Name, NodeId, Parameter,
     ParameterName, Place, Reference, Size, Slot,
@@ -26,6 +26,7 @@ use dageist_graph::{
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Runtime, State};
 
+use crate::budget::Work;
 use crate::report::FieldView;
 use crate::sample_table::{ErrorKind, ErrorView};
 
@@ -134,7 +135,7 @@ impl Workspace {
             engine: Arc::clone(&engine),
             worker: None,
             session: Arc::new(Mutex::new(session)),
-            preparations: Arc::new(Preparations::new(engine)),
+            preparations: Arc::new(Preparations::new(engine, Work::Graph.budget())),
             opening: Mutex::new(Openings::default()),
             open_finished: Condvar::new(),
             kept: Mutex::new(Keeping::Nowhere),
@@ -151,7 +152,7 @@ impl Workspace {
             engine: Arc::clone(&engine),
             worker: None,
             session: Arc::new(Mutex::new(session)),
-            preparations: Arc::new(Preparations::new(engine)),
+            preparations: Arc::new(Preparations::new(engine, Work::Graph.budget())),
             opening: Mutex::new(Openings::default()),
             open_finished: Condvar::new(),
             kept: Mutex::new(Keeping::In(Box::new(kept))),
@@ -906,7 +907,7 @@ fn graph_view_of(session: &Session, workings: &Workings) -> GraphView {
 /// The graph the host holds, worked out, as the canvas draws it.
 pub fn graph_view(workspace: &Workspace) -> Result<GraphView, ErrorView> {
     let snapshot = workspace.worked_snapshot();
-    let request = RequestContext::local();
+    let request = Work::Graph.request();
     let context = EngineContext::new(workspace.engine(), &request);
     let (workings, stage) = snapshot.session.work_out_cached(context, &snapshot.cache)?;
     let graph = graph_view_of(&snapshot.session, &workings);
@@ -1084,7 +1085,7 @@ pub fn edit_graph_view(
     request: &GraphEditRequest,
 ) -> Result<GraphEditAnswerView, ErrorView> {
     edit_graph_with_worked(workspace, revision, request, |session, cache| {
-        let context = RequestContext::local();
+        let context = Work::Graph.request();
         session
             .work_out_cached(EngineContext::new(workspace.engine(), &context), cache)
             .map(|(workings, stage)| (workings, Some(stage)))
@@ -1220,7 +1221,7 @@ pub fn open_workspace_view(workspace: &Workspace, folder: &str) -> Result<GraphV
         Path::new(folder),
         crate::document::first_revision(std::time::SystemTime::now()),
         |session, cache| {
-            let request = RequestContext::local();
+            let request = Work::Graph.request();
             session
                 .work_out_cached(EngineContext::new(workspace.engine(), &request), cache)
                 .map(|(workings, stage)| (workings, Some(stage)))

@@ -30,7 +30,7 @@ fn repeated_answers_do_not_cross_the_wire() {
         let rejection = question_rejection(client.read_date(&context(CALL_BUDGET), REJECTED));
         assert_eq!(rejection.reason(), REJECT_REASON);
     }
-    let cancelled = RequestContext::local();
+    let cancelled = RequestContext::within(std::time::Duration::from_secs(60));
     cancelled.cancel();
     let error = question_failure(client.read_date(&cancelled, REPEATED));
     assert!(error.is_cancelled());
@@ -101,7 +101,7 @@ impl<'doc> DocumentGate<'doc> for CacheGate {
         assert!(!std::mem::replace(&mut self.visited, true));
         assert_eq!((turn.index, turn.ordinal, turn.id.as_str()), (0, 0, "head"));
         // The same warmed key cannot be read through an unrelated request context.
-        let unrelated = RequestContext::local();
+        let unrelated = RequestContext::within(std::time::Duration::from_secs(60));
         assert!(matches!(
             turn.questions.engine.read_date(&unrelated, REPEATED),
             Err(QueryError::Engine(error)) if error.is_invalid_request()

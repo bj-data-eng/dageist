@@ -20,7 +20,7 @@ fn corpus(name: &str) -> PathBuf {
 #[test]
 fn a_document_run_on_a_frame_gives_its_last_steps_table_or_nothing_when_a_step_stops() {
     let engine = InProcessEngine::new();
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let documents = engine
         .scan(&request, &corpus("documents.parquet"), FileFormat::Parquet)
         .unwrap();

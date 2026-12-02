@@ -25,7 +25,9 @@ fn run(steps: Vec<Value>) -> Report {
         .run_frame(
             &inputs(),
             &fixture_engine().frame_from_lazy(documents().lazy()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the documents have a schema")
 }
@@ -452,7 +454,9 @@ fn rows_of_a_refused_step_or_an_unknown_step_are_errors() {
             &working_rows(&working),
             &id("fine"),
             10,
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("rows");
     assert_eq!(
@@ -466,7 +470,9 @@ fn rows_of_a_refused_step_or_an_unknown_step_are_errors() {
             &working_rows(&working),
             &id("bad"),
             10,
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect_err("refused");
     let RowsError::Refused(refusal) = error else {
@@ -480,7 +486,9 @@ fn rows_of_a_refused_step_or_an_unknown_step_are_errors() {
             &working_rows(&working),
             &id("absent"),
             10,
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect_err("no step");
     assert!(matches!(error, RowsError::NoSuchStep(missing) if missing.as_str() == "absent"));
@@ -519,7 +527,9 @@ fn a_date_part_of_text_passes_schema_resolution_and_fails_when_rows_are_collecte
         .run_frame(
             &inputs(),
             &fixture_engine().frame_from_lazy(documents().lazy()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the documents have a schema");
     assert!(matches!(report.steps()[0].outcome(), Outcome::Refused(_)));
@@ -529,7 +539,9 @@ fn a_date_part_of_text_passes_schema_resolution_and_fails_when_rows_are_collecte
             &working_rows(&documents()),
             &id,
             10,
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect_err("the step is refused");
     assert!(matches!(error, RowsError::Refused(_)), "{error}");

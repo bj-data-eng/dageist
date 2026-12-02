@@ -170,7 +170,7 @@ fn a_stopped_plan_drains_its_multipart_walk() {
         .expect("the announced Walk drains under the original Plan's Stop");
     assert!(result.is_none() && !visited.get());
     assert!(released.is_file());
-    assert!(Instant::now() < request.deadline().unwrap());
+    assert!(Instant::now() < request.deadline());
     assert_eq!(
         read_date(&client, "ordinary request after multipart Walk"),
         "3:ordinary request after multipart Walk"
@@ -399,7 +399,7 @@ fn check_multipart_decide(case: MultipartDecideFixture) {
     if case != MultipartDecideFixture::Report {
         let error = question_failure(result);
         assert!(epoch_marker(&fixture.0, "multipart-decide-body-started", epoch).exists());
-        assert!(Instant::now() < request.deadline().unwrap());
+        assert!(Instant::now() < request.deadline());
         if case == MultipartDecideFixture::Deadline {
             assert!(error.is_deadline_exceeded());
         } else {
@@ -685,7 +685,7 @@ fn check_multipart_typed_child(case: MultipartTypedChildFixture) {
     if case != MultipartTypedChildFixture::Report {
         let error = question_failure(result);
         assert!(epoch_marker(&fixture.0, "multipart-child-body-started", epoch).exists());
-        assert!(Instant::now() < request.deadline().unwrap());
+        assert!(Instant::now() < request.deadline());
         if case == MultipartTypedChildFixture::Deadline {
             assert!(error.is_deadline_exceeded());
         } else {

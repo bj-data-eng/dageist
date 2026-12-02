@@ -932,7 +932,7 @@ fn judge(point: &Point) -> Judged<Verdict> {
     let interval = point.interval.as_ref().expect("an interval");
     let closed = point.closed.expect("a closing");
     let asked = request(shape, span, interval.text, closed);
-    let context = RequestContext::local();
+    let context = RequestContext::within(std::time::Duration::from_secs(3600));
     let engine = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         fixture_engine().range_count(&context, &asked)
     }));

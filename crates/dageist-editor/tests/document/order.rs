@@ -40,7 +40,7 @@ fn source() -> Schema {
 }
 
 pub(crate) fn select_walk(expression: Value) -> Walk {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
     let written = document(vec![step(
         "s",
@@ -151,7 +151,7 @@ fn a_sort_by_of_one_value_by_a_column_is_a_value_for_each_row_as_polars_gives() 
 
 /// The walk of a join of the table on `ra` with the key `key` on the left.
 pub(crate) fn join_walk(key: Value) -> Walk {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
     let mut inputs = Inputs::new();
     inputs

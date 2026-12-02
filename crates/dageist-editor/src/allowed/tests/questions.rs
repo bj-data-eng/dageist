@@ -115,7 +115,7 @@ fn assert_failed<T>(answer: Result<T, EngineError>) {
 
 #[test]
 fn an_unanswered_literal_question_fails_a_fit_and_the_whole_ordered_read() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let normal = QuestionContext::new(fixture_engine(), &request);
     let failing = FailingQuestion(FailAt::LiteralText);
     let failure = QuestionContext::new(&failing, &request);
@@ -140,7 +140,7 @@ fn an_unanswered_literal_question_fails_a_fit_and_the_whole_ordered_read() {
 
 #[test]
 fn programmatic_nonfinite_candidates_use_the_pinned_class_and_observe_request_state() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let engine = FailingQuestion(FailAt::LiteralFloat);
     let questions = QuestionContext::new(&engine, &request);
     for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
@@ -154,7 +154,7 @@ fn programmatic_nonfinite_candidates_use_the_pinned_class_and_observe_request_st
     request.cancel();
     let literal = Literal::Float(f64::NAN);
     assert_failed(literal.class(questions));
-    let expired = RequestContext::new(Some(Instant::now()));
+    let expired = RequestContext::new(Instant::now());
     assert!(matches!(
         literal.class(QuestionContext::new(&engine, &expired)),
         Err(error) if error.is_deadline_exceeded()
@@ -163,7 +163,7 @@ fn programmatic_nonfinite_candidates_use_the_pinned_class_and_observe_request_st
 
 #[test]
 fn engine_failure_reaches_a_queried_default_without_affecting_a_method_with_none() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let normal = QuestionContext::new(fixture_engine(), &request);
     let failing = FailingQuestion(FailAt::LiteralInteger);
     let failure = QuestionContext::new(&failing, &request);
@@ -192,7 +192,7 @@ fn engine_failure_reaches_a_queried_default_without_affecting_a_method_with_none
 
 #[test]
 fn date_and_duration_rejections_stay_unread_but_engine_failures_escape() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let normal = QuestionContext::new(fixture_engine(), &request);
     let date = Typed::Value(ValueType::Date);
     let date_answer = allowed::read_typed("2026-02-30", date, normal).unwrap();
@@ -219,7 +219,7 @@ fn date_and_duration_rejections_stay_unread_but_engine_failures_escape() {
 
 #[test]
 fn offers_keep_pattern_and_duration_refusals_separate_from_engine_failure() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let normal = QuestionContext::new(fixture_engine(), &request);
     let after = |dtype| {
         Place::new(

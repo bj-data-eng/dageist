@@ -11,7 +11,7 @@ use dageist_engine_contract::polars::QuestionContext;
 
 #[test]
 fn every_method_the_walk_counts_as_one_value_gives_one_value_in_the_tables() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let engine = FixtureQuestions::default();
     let questions = QuestionContext::new(&engine, &request);
     for id in ONE_VALUE {
@@ -38,7 +38,7 @@ fn every_method_the_walk_counts_as_one_value_gives_one_value_in_the_tables() {
 
 #[test]
 fn a_method_that_gives_one_value_in_the_tables_is_one_the_walk_counts_so() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let engine = FixtureQuestions::default();
     let questions = QuestionContext::new(&engine, &request);
     // The reverse: every aggregate of the catalogue that gives one value for any receiver is in the

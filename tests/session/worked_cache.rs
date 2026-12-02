@@ -401,7 +401,7 @@ impl Fixture {
 
     fn result(&self, engine: &TestEngine, expected: &[&str]) -> EngineFrame {
         let snapshot = self.session.clone();
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let (worked, mut stage) = snapshot
             .work_out_cached(EngineContext::new(engine, &request), &self.cache)
             .unwrap();
@@ -723,7 +723,7 @@ fn large_regular_source_reuses_work_and_observes_a_new_modification_time() {
 fn a_source_changed_after_work_cannot_publish_that_stage() {
     let fixture = Fixture::new();
     let engine = TestEngine::new();
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let (_, mut stage) = fixture
         .session
         .work_out_cached(EngineContext::new(&engine, &request), &fixture.cache)
@@ -741,7 +741,7 @@ fn a_source_changed_after_work_cannot_publish_that_stage() {
 fn creating_and_renaming_an_unrelated_sibling_keeps_source_work_current() {
     let fixture = Fixture::new();
     let engine = TestEngine::new();
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let (_, mut stage) = fixture
         .session
         .work_out_cached(EngineContext::new(&engine, &request), &fixture.cache)
@@ -809,7 +809,7 @@ fn assert_transient_directory_exchange(boundary: ReadBoundary) {
     };
     let cache = WorkedCache::default();
     let engine = TestEngine::new();
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = EngineContext::new(&engine, &request);
     if boundary == ReadBoundary::Plan {
         set_head(&mut session, 1);
@@ -884,7 +884,7 @@ fn concurrent_duplicate_stages_cannot_evict_reachable_results() {
     let engine = TestEngine::new();
     let mut stages: Vec<_> = (0..3)
         .map(|_| {
-            let request = RequestContext::local();
+            let request = RequestContext::within(std::time::Duration::from_secs(60));
             let (workings, stage) = fixture
                 .session
                 .work_out_cached(EngineContext::new(&engine, &request), &fixture.cache)
@@ -907,7 +907,7 @@ fn earlier_file_validations_cannot_displace_a_later_published_observation() {
     let fixture = Fixture::new();
     let engine = TestEngine::new();
     let stage = |expected: &[&str]| {
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let (worked, mut stage) = fixture
             .session
             .work_out_cached(EngineContext::new(&engine, &request), &fixture.cache)
@@ -939,7 +939,7 @@ fn retirement_after_a_warm_restore_prevents_returning_old_work() {
     fixture.result(&engine, &["22"]);
     fixture.assert_cold_walk(&engine, 0);
     engine.retire_on_restore.store(true, Ordering::Release);
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let result = fixture
         .session
         .work_out_cached(EngineContext::new(&engine, &request), &fixture.cache);
@@ -964,7 +964,7 @@ fn a_changed_consumer_keeps_operational_failure_and_rule_refusal_distinct() {
     fixture.result(&engine, &["22"]);
     fixture.assert_cold_walk(&engine, 0);
     set_filter_column(&mut fixture.session, &fixture.changed, "missing", 15);
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = EngineContext::new(&engine, &request);
     engine.refuse_plan.store(true, Ordering::Release);
     let Err(failure) = fixture.session.work_out_cached(context, &fixture.cache) else {
@@ -1008,14 +1008,24 @@ fn targeted_work_warms_only_its_dependencies_for_the_full_walk() {
     let target = std::slice::from_ref(&fixture.changed);
     let (workings, mut stage) = fixture
         .session
-        .work_out_targets_cached_until(&engine, target, &|| false, &fixture.cache)
+        .work_out_targets_cached_until(
+            dageist_engine_contract::EngineContext::new(
+                &engine,
+                &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(
+                    60,
+                )),
+            ),
+            target,
+            &|| false,
+            &fixture.cache,
+        )
         .unwrap()
         .unwrap();
     assert!(workings.node(&fixture.unrelated).is_none());
     assert_output(
         &workings,
         &engine,
-        &RequestContext::local(),
+        &RequestContext::within(std::time::Duration::from_secs(60)),
         &fixture.changed,
         &["22"],
     );
@@ -1035,7 +1045,17 @@ fn targeted_work_warms_only_its_dependencies_for_the_full_walk() {
     assert!(
         fixture
             .session
-            .work_out_targets_cached_until(&engine, target, &|| true, &fixture.cache,)
+            .work_out_targets_cached_until(
+                dageist_engine_contract::EngineContext::new(
+                    &engine,
+                    &dageist_engine_contract::RequestContext::within(
+                        std::time::Duration::from_secs(60)
+                    )
+                ),
+                target,
+                &|| true,
+                &fixture.cache,
+            )
             .unwrap()
             .is_none()
     );
@@ -1132,7 +1152,7 @@ fn rewiring_a_named_table_or_editing_a_named_parameter_replans_only_their_consum
     );
     let before = fixture.session.document(&fixture.changed).unwrap().1;
     let check_rows = |session: &Session, expected: &[&[&str]]| {
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let (workings, mut stage) = session
             .work_out_cached(EngineContext::new(&engine, &request), &fixture.cache)
             .unwrap();

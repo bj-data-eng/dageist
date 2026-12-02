@@ -76,7 +76,9 @@ fn walk_of(entry: &str, arguments: Value) -> Walk {
         .run_frame(
             &inputs(),
             &fixture_engine().frame_from_lazy(source().lazy()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("a report")
         .steps()[0]
@@ -200,7 +202,7 @@ fn a_connected_list_is_refused_where_the_rows_of_the_table_are_needed_with_polar
 
 #[test]
 fn the_report_gives_each_expression_its_context_and_what_each_link_follows() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let context = engine_context(&request);
     let document = document_of(
         "LazyFrame.select",
@@ -213,7 +215,9 @@ fn the_report_gives_each_expression_its_context_and_what_each_link_follows() {
         .run_frame(
             &inputs(),
             &fixture_engine().frame_from_lazy(source().lazy()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("a report");
     let step = &report.steps()[0];
@@ -264,7 +268,9 @@ fn an_expression_after_a_refused_one_is_walked_all_the_same() {
         .run_frame(
             &inputs(),
             &fixture_engine().frame_from_lazy(source().lazy()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("a report");
     let step = &report.steps()[0];

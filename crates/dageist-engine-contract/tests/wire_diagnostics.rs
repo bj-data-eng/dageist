@@ -3,6 +3,7 @@ use std::error::Error;
 use std::io;
 use std::sync::Arc;
 
+use dageist_engine_contract::limits::{Limit, LimitExceeded};
 use dageist_engine_contract::polars::{
     DateReadError, DurationError, LiteralError, PatternError, RangeEndpoint, RangeError,
 };
@@ -110,6 +111,30 @@ fn io_diagnostics_keep_the_originating_category_code_and_native_message() {
         serde_json::to_string(&WireEngineError::from_model(&restored)).unwrap(),
         foreign
     );
+}
+
+#[test]
+fn a_refusal_past_a_limit_keeps_its_limit_and_amount_and_is_one_a_worker_may_send() {
+    let original = EngineError::limit_exceeded(LimitExceeded::new(Limit::BlockRows, 10_001));
+    let wire = WireEngineError::from_model(&original);
+    let exact = r#"{"context":"","cause":{"kind":"limit_exceeded","limit":"block_rows","requested":10001}}"#;
+    assert_eq!(serde_json::to_string(&wire).unwrap(), exact);
+    // A worker answers a request past a limit, so reading its answer is not refused.
+    let restored = serde_json::from_str::<WireEngineError>(exact)
+        .expect("a worker may send a refusal past a limit")
+        .into_model();
+    assert_eq!(restored.to_string(), "a block holds at most 10000 rows");
+    assert_eq!(
+        restored.limit(),
+        Some(LimitExceeded::new(Limit::BlockRows, 10_001))
+    );
+    assert!(
+        !restored.is_invalid_request()
+            && !restored.is_cancelled()
+            && !restored.is_deadline_exceeded()
+            && !restored.is_engine_ended()
+    );
+    assert_eq!(WireEngineError::from_model(&restored), wire);
 }
 
 #[test]

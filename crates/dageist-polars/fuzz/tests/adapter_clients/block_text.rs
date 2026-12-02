@@ -13,7 +13,7 @@ use fixture::{Folder, blocks, cells_of, write_table};
 /// The preview of every row of `frame` as the step document writes it, found
 /// through a step that selects every column.
 fn preview_of(frame: &DataFrame) -> Vec<(String, Vec<Option<String>>)> {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let engine = InProcessEngine::new();
     let context = EngineContext::new(&engine, &request);
     let fields: Vec<String> = frame

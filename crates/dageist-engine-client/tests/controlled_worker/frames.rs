@@ -176,7 +176,7 @@ fn streamed_reply_faults() {
         );
         if scenario == "stream-chunk-kind" {
             assert!(
-                Instant::now() < request.deadline().unwrap(),
+                Instant::now() < request.deadline(),
                 "the caller deadline is still live"
             );
         }
@@ -228,7 +228,7 @@ fn blocked_request_checks_early_response_scope() {
         }
         assert!(!request.is_cancelled());
         assert!(
-            Instant::now() < request.deadline().unwrap(),
+            Instant::now() < request.deadline(),
             "the caller deadline is still live"
         );
         assert!(epoch_marker(&fixture.0, "response-before-drain", initial.epoch).exists());
@@ -261,7 +261,7 @@ fn blocked_request_validates_exact_early_answer() {
             expected: "the requested question",
         })
     ));
-    assert!(Instant::now() < request.deadline().unwrap());
+    assert!(Instant::now() < request.deadline());
     assert!(epoch_marker(&fixture.0, "response-before-drain", initial.epoch).exists());
     assert!(!epoch_marker(&fixture.0, "received-transfer", initial.epoch).exists());
     check_replacement(&fixture, &client, initial.epoch);

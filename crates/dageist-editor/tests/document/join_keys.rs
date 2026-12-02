@@ -44,7 +44,7 @@ fn join_of(left: Schema, other: Schema, mut arguments: Value) -> Walk {
     arguments["other"] = json!({ "table": "other" });
     let document = Document::read(&document(vec![step("s", "LazyFrame.join", arguments)]))
         .expect("a document");
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
     document.steps()[0]
         .walk(

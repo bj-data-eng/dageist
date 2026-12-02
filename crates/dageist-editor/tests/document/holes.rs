@@ -54,7 +54,7 @@ fn a_hole_keeps_the_walked_place_before_its_argument() {
         json!({ "exprs": many(vec![shift_by_a_hole()]) }),
     )]);
     let document = Document::read(&text).expect("a document");
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
     let walk = document.steps()[0]
         .walk(

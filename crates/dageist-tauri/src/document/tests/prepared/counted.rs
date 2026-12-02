@@ -99,7 +99,7 @@ fn report_errors(failure: &CountedFailure) -> [Value; 2] {
     let bindings = bindings_of(&snapshot, &fixture.target, fixture.workspace.engine())
         .expect("the working input is bound");
     let document = one_step("LazyFrame.reverse");
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = EngineContext::new(failure, &request);
 
     let cold = crate::node::run_view(&document, &bindings, context).expect_err("cold report");

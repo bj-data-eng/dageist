@@ -85,7 +85,7 @@ fn afters() -> Vec<After> {
 
 /// What the engine says at every place of `context`.
 fn row(context: Context, afters: &[After]) -> Vec<Vec<Cell>> {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     afters
         .iter()

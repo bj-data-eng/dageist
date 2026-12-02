@@ -7,6 +7,13 @@ use crate::{DtypeError, DuplicateField, ScalarError, TimeZoneError};
 /// A wire representation cannot be admitted to the engine's model.
 #[derive(Debug)]
 pub enum ModelError {
+    /// A block announces more bytes than a block may carry.
+    BlockTooLarge {
+        /// The announced length in bytes.
+        length: u64,
+        /// The most bytes a block may carry.
+        maximum: u64,
+    },
     /// A recursive value exceeds the supported model depth.
     TooDeep {
         /// The maximum number of nested model nodes.
@@ -52,6 +59,10 @@ impl ModelError {
 impl fmt::Display for ModelError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::BlockTooLarge { length, maximum } => write!(
+                f,
+                "block length: {length} bytes are more than the {maximum} a block may carry"
+            ),
             Self::TooDeep { limit } => write!(f, "wire model nesting exceeds {limit}"),
             Self::Shape { model, expected } => write!(f, "{model} expects {expected}"),
             Self::Invalid { field, detail } => write!(f, "{field}: {detail}"),

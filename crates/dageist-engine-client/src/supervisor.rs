@@ -32,13 +32,15 @@ use crate::pipes::{
 use crate::pure_answers::{PureAnswers, QuestionKey, QuestionReply};
 use crate::questions::{Answer, engine_error};
 use crate::request::{
-    CALL_CAPACITY, CONTEXT_POLL, CallState, Command, DEFAULT_BUDGET, Demand, InputPin,
-    OperationDemand, Response,
+    CALL_CAPACITY, CONTEXT_POLL, CallState, Command, Demand, InputPin, OperationDemand, Response,
 };
 use crate::{WorkerLaunch, WorkerReadiness};
 
 const STARTUP_BUDGET: Duration = Duration::from_secs(5);
 const WORKER_IDLE_BUDGET: Duration = Duration::from_secs(60);
+/// How long a release of leases may take to write; it is the client's own message, which no
+/// caller's request carries.
+const RELEASE_BUDGET: Duration = Duration::from_secs(30);
 const TERMINAL_REPLY_GRACE: Duration = Duration::from_millis(50);
 static NEXT_EPOCH: AtomicU64 = AtomicU64::new(1);
 
@@ -714,7 +716,7 @@ impl Session {
         }
         match WireControl::new(epoch, None, ControlBody::Release(handles)) {
             Ok(control) => {
-                let role = WriteRole::Release(Instant::now() + DEFAULT_BUDGET);
+                let role = WriteRole::Release(Instant::now() + RELEASE_BUDGET);
                 self.start_write(role, Outgoing::Control(control));
                 None
             }
@@ -2051,6 +2053,8 @@ mod tests {
 
     use super::*;
 
+    const TEST_BUDGET: Duration = Duration::from_secs(30);
+
     #[test]
     fn hosted_child_grace_requires_the_child_attempt_and_stream() {
         let epoch = Epoch::new(7).unwrap();
@@ -2197,7 +2201,7 @@ mod tests {
         let (inbox_tx, mut inbox) = mpsc::channel(CALL_CAPACITY);
         let capacity = Arc::new(tokio::sync::Semaphore::new(CALL_CAPACITY));
         let enqueue = || {
-            let state = Arc::new(CallState::new(std::time::Instant::now() + DEFAULT_BUDGET));
+            let state = Arc::new(CallState::new(std::time::Instant::now() + TEST_BUDGET));
             let (reply, response) = std::sync::mpsc::sync_channel(1);
             inbox_tx
                 .try_send(Command {
@@ -2242,7 +2246,7 @@ mod tests {
     fn assert_retirement_cohort_credits(pop_ready: bool) {
         let (inbox_tx, mut inbox) = mpsc::channel(CALL_CAPACITY);
         let capacity = Arc::new(tokio::sync::Semaphore::new(CALL_CAPACITY));
-        let deadline = std::time::Instant::now() + DEFAULT_BUDGET;
+        let deadline = std::time::Instant::now() + TEST_BUDGET;
         let (reply, trigger_reply) = std::sync::mpsc::sync_channel(1);
         let trigger = CallOwner {
             state: Arc::new(CallState::new(deadline)),
@@ -2377,7 +2381,7 @@ mod tests {
         let (reply, _result) = std::sync::mpsc::sync_channel(1);
         let command = Command {
             demand: Demand::Ready,
-            state: Arc::new(CallState::new(std::time::Instant::now() + DEFAULT_BUDGET)),
+            state: Arc::new(CallState::new(std::time::Instant::now() + TEST_BUDGET)),
             reply,
             _permit: capacity.try_acquire_owned().unwrap(),
         };
@@ -2448,7 +2452,7 @@ mod tests {
         let event = next_actor_event(
             &mut receiver,
             &activity,
-            Some(Instant::now() + DEFAULT_BUDGET),
+            Some(Instant::now() + TEST_BUDGET),
             None,
             ready(eof),
             pending(),

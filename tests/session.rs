@@ -29,7 +29,12 @@ fn engine() -> &'static InProcessEngine {
 
 fn working_rows(frame: &EngineFrame) -> WorkingRows {
     engine()
-        .working_rows(&RequestContext::local(), frame, 10, &|| false)
+        .working_rows(
+            &RequestContext::within(std::time::Duration::from_secs(60)),
+            frame,
+            10,
+            &|| false,
+        )
         .expect("the selected engine reads rows")
         .expect("the read completes")
 }
@@ -86,7 +91,10 @@ fn source(session: &mut Session, name: &str, file: &str) -> NodeId {
 /// The columns `node` gives, as `name: dtype`.
 fn columns(session: &Session, node: &NodeId) -> Vec<String> {
     session
-        .work_out(engine())
+        .work_out_with(dageist_engine_contract::EngineContext::new(
+            engine(),
+            &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(60)),
+        ))
         .expect("the local graph engine answers")
         .node(node)
         .unwrap()
@@ -100,7 +108,10 @@ fn columns(session: &Session, node: &NodeId) -> Vec<String> {
 
 fn problems(session: &Session, node: &NodeId) -> Vec<Problem> {
     session
-        .work_out(engine())
+        .work_out_with(dageist_engine_contract::EngineContext::new(
+            engine(),
+            &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(60)),
+        ))
         .expect("the local graph engine answers")
         .node(node)
         .unwrap()
@@ -155,18 +166,34 @@ fn a_graph_walk_can_stop_between_steps_of_a_transform() {
     );
     let checks = Cell::new(0);
     let stopped = session
-        .work_out_until(engine(), &|| {
-            checks.set(checks.get() + 1);
-            // The source and transform boundaries and document entry account for the
-            // first three observations. The next three fall within the document.
-            checks.get() == 6
-        })
+        .work_out_until(
+            dageist_engine_contract::EngineContext::new(
+                engine(),
+                &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(
+                    60,
+                )),
+            ),
+            &|| {
+                checks.set(checks.get() + 1);
+                // The source and transform boundaries and document entry account for the
+                // first three observations. The next three fall within the document.
+                checks.get() == 6
+            },
+        )
         .expect("the local graph engine answers");
     assert!(stopped.is_none());
     assert_eq!(checks.get(), 6);
 
     let full = session
-        .work_out_until(engine(), &|| false)
+        .work_out_until(
+            dageist_engine_contract::EngineContext::new(
+                engine(),
+                &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(
+                    60,
+                )),
+            ),
+            &|| false,
+        )
         .expect("the local graph engine answers")
         .unwrap();
     let report = full.node(&transform).unwrap().report.as_ref().unwrap();
@@ -196,7 +223,12 @@ fn a_source_without_a_file_or_with_one_that_cannot_be_read_says_so() {
     );
     assert!(
         session
-            .work_out(engine())
+            .work_out_with(dageist_engine_contract::EngineContext::new(
+                engine(),
+                &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(
+                    60
+                ))
+            ))
             .expect("the local graph engine answers")
             .node(&missing)
             .unwrap()
@@ -329,7 +361,10 @@ fn a_transform_binds_tables_lists_and_values_to_the_names_its_steps_use() {
         ]
     );
     let workings = session
-        .work_out(engine())
+        .work_out_with(dageist_engine_contract::EngineContext::new(
+            engine(),
+            &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(60)),
+        ))
         .expect("the local graph engine answers");
     let bindings = workings
         .node(&transform)
@@ -349,10 +384,19 @@ fn a_target_walk_keeps_its_bindings_and_leaves_other_named_inputs_unread() {
     let walk = |session: &Session| {
         let checkpoints = Cell::new(0);
         let work = session
-            .work_out_targets_until(engine(), std::slice::from_ref(&transform), &|| {
-                checkpoints.set(checkpoints.get() + 1);
-                false
-            })
+            .work_out_targets_until(
+                dageist_engine_contract::EngineContext::new(
+                    engine(),
+                    &dageist_engine_contract::RequestContext::within(
+                        std::time::Duration::from_secs(60),
+                    ),
+                ),
+                std::slice::from_ref(&transform),
+                &|| {
+                    checkpoints.set(checkpoints.get() + 1);
+                    false
+                },
+            )
             .expect("the local graph engine answers")
             .unwrap();
         (work, checkpoints.get())
@@ -381,12 +425,18 @@ fn a_target_walk_keeps_its_bindings_and_leaves_other_named_inputs_unread() {
     );
 
     let whole = session
-        .work_out(engine())
+        .work_out_with(dageist_engine_contract::EngineContext::new(
+            engine(),
+            &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(60)),
+        ))
         .expect("the local graph engine answers");
     let other = whole.node(&unrelated).unwrap().bindings.as_ref().unwrap();
     assert_eq!(
         engine()
-            .describe_inputs(&RequestContext::local(), &other.inputs)
+            .describe_inputs(
+                &RequestContext::within(std::time::Duration::from_secs(60)),
+                &other.inputs
+            )
             .unwrap()
             .len(),
         1,
@@ -404,7 +454,7 @@ fn a_target_walk_keeps_its_bindings_and_leaves_other_named_inputs_unread() {
     let bindings = actual.bindings.as_ref().unwrap();
     let expected_bindings = expected.bindings.as_ref().unwrap();
     assert_eq!(bindings.start_name, expected_bindings.start_name);
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let named = engine()
         .describe_inputs(&request, &bindings.inputs)
         .unwrap();

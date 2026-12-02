@@ -150,7 +150,9 @@ fn ran(text: &str, frame: &DataFrame) -> Result<Vec<Vec<Cell>>, String> {
             .run_on(
                 &inputs(),
                 &working_rows(frame),
-                engine_context(&RequestContext::local()),
+                engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                    3600,
+                ))),
             )
             .map_err(|error| format!("no schema: {error}"))?;
         match (report.steps()[0].outcome(), report.steps()[0].rows()) {
@@ -163,7 +165,9 @@ fn ran(text: &str, frame: &DataFrame) -> Result<Vec<Vec<Cell>>, String> {
                 &working_rows(frame),
                 &id,
                 100,
-                engine_context(&RequestContext::local()),
+                engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                    3600,
+                ))),
             )
             .map(|rows| cells_of(native_rows(&rows)))
             .map_err(|error| format!("no rows: {error}"))

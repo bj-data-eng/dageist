@@ -88,7 +88,7 @@ fn inputs_describe_themselves_by_name_kind_and_short_dtype_from_neutral_facts() 
         )
         .expect("a list");
 
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let facts = inputs.facts(fixture_engine(), &request);
     let summary: Vec<(&str, String)> = inputs
         .iter()

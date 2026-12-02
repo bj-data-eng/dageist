@@ -2430,7 +2430,7 @@ mod tests {
             (expected, None, true, true, false),
             (expected, None, true, false, true),
         ] {
-            let context = RequestContext::local();
+            let context = RequestContext::within(std::time::Duration::from_secs(60));
             let parent_state = Arc::new(CallState::document(
                 std::time::Instant::now() + Duration::from_secs(10),
                 context.cancellation_observer(),
@@ -2753,7 +2753,7 @@ mod tests {
             (scope, true, false, 1, Some(scope.id)),
             (scope, true, true, 0, Some(scope.id)),
         ] {
-            let context = RequestContext::local();
+            let context = RequestContext::within(std::time::Duration::from_secs(60));
             let state = Arc::new(CallState::document(
                 std::time::Instant::now() + Duration::from_secs(10),
                 context.cancellation_observer(),
@@ -3163,7 +3163,7 @@ mod tests {
         };
 
         for exact_claim_first in [false, true] {
-            let original = RequestContext::local();
+            let original = RequestContext::within(std::time::Duration::from_secs(60));
             let state = reply_state();
             let request = make_request(scope);
             let other_request = make_request(other);
@@ -3268,7 +3268,7 @@ mod tests {
         use dageist_engine_contract::wire::{WireEngineError, WireQuery};
         use dageist_engine_contract::{EngineError, RequestContext};
 
-        let original = RequestContext::local();
+        let original = RequestContext::within(std::time::Duration::from_secs(60));
         let parent = reply_scope(7, 3);
         let child = reply_scope(7, 4);
         let state = reply_state();
@@ -3340,7 +3340,7 @@ mod tests {
         };
 
         let scope = reply_scope(7, 1);
-        let original = RequestContext::local();
+        let original = RequestContext::within(std::time::Duration::from_secs(60));
         let state = Arc::new(CallState::document(
             std::time::Instant::now() + Duration::from_secs(10),
             original.cancellation_observer(),

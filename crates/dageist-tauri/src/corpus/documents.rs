@@ -176,7 +176,7 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
     let Hosted { document, at } = outer;
     match nested {
         Nested::PartitionBy | Nested::OrderBy => {
-            let request = RequestContext::local();
+            let request = RequestContext::within(std::time::Duration::from_secs(60));
             let questions =
                 QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
             let (id, parameter) = nested.host();
@@ -355,7 +355,7 @@ pub(super) fn with_link(
     standing: &OfferPlace,
     receiver: Representative,
 ) -> Document {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let added = document
         .insert_link(expression, at, id, Some(standing), questions)

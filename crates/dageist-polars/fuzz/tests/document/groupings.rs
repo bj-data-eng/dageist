@@ -52,7 +52,9 @@ fn run(steps: Vec<Value>) -> Report {
         .run_on(
             &dageist_engine_contract::Inputs::new(),
             &working_rows(&table()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the table has a schema")
 }

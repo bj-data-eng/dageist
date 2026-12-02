@@ -65,7 +65,7 @@ fn walked_class(schema: &Schema, expression: Value) -> Option<Representative> {
         json!({ "exprs": many(vec![expression]) }),
     )]))
     .expect("a document");
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
     let inputs = Inputs::new();
     let facts = inputs.facts(context.engine, context.request);

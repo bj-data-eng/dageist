@@ -47,7 +47,9 @@ pub fn with_questions<T>(run: impl FnOnce(QuestionContext<'_>) -> T) -> T {
 
 /// Supplies the in-process engine and request for one fuzz operation.
 pub fn with_engine<T>(run: impl FnOnce(EngineContext<'_>) -> T) -> T {
-    let request = RequestContext::local();
+    // A fuzz operation is a test's own work, not a request of the application, so its deadline
+    // only stops a run that hangs.
+    let request = RequestContext::within(std::time::Duration::from_secs(3600));
     run(EngineContext::new(fixture_engine(), &request))
 }
 

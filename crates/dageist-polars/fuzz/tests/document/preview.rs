@@ -19,7 +19,9 @@ fn preview_through(text: &str, id: &str, limit: usize) -> Result<Preview, RowsEr
         &working_rows(&documents()),
         &StepId::new(id).expect("an id"),
         limit,
-        engine_context(&RequestContext::local()),
+        engine_context(&RequestContext::within(std::time::Duration::from_secs(
+            3600,
+        ))),
     )
 }
 

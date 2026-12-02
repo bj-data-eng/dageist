@@ -3,13 +3,14 @@
 use std::cell::Cell;
 use std::time::Duration;
 
+use dageist_engine_contract::limits::Limit;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{
     ControlError, Epoch, HandleKind, RequestId, TransferError, WireConnectedColumn, WireControl,
     WireDocumentExecution, WireEngineError, WireFrame, WireHandle, WireInputError, WireReply,
     WireResult, WireStepRefusal, WireWorkingRows,
 };
-use dageist_engine_contract::{Block, DocumentExecution, WorkingRows};
+use dageist_engine_contract::{Block, DocumentExecution, EngineError, WorkingRows};
 
 use super::WorkerError;
 use super::dispatch::reply;
@@ -135,8 +136,11 @@ impl ReadyReply {
                         .map(WireStepRefusal::from_model)
                         .transpose()
                         .map_err(WorkerError::Model)?;
-                    match rows {
-                        Some(rows) => ReadyBody::Grant(Grant::Preview { rows, refusal }),
+                    match rows.map(within_lease_bytes) {
+                        Some(Ok(rows)) => ReadyBody::Grant(Grant::Preview { rows, refusal }),
+                        Some(Err(error)) => control(WireReply::Document(WireResult::Rejected(
+                            WireEngineError::from_model(&error),
+                        )))?,
                         None => control(preview(None, refusal))?,
                     }
                 }
@@ -156,7 +160,7 @@ impl ReadyReply {
             )?,
             Outcome::Materialized(result) => match result.transpose() {
                 Some(result) => resource_reply(
-                    result,
+                    result.and_then(|rows| within_lease_bytes(rows).map_err(QueryError::Rejected)),
                     Resource::WorkingRows,
                     |body| control(WireReply::WorkingRows(body)),
                     WireEngineError::from_model,
@@ -184,9 +188,14 @@ impl ReadyReply {
             Outcome::Block {
                 block,
                 build_duration,
-            } => ReadyBody::Block {
-                block,
-                build_duration,
+            } => match Limit::BlockBytes.check(block.ipc().len() as u64) {
+                Ok(()) => ReadyBody::Block {
+                    block,
+                    build_duration,
+                },
+                Err(error) => control(WireReply::Block(WireResult::Rejected(
+                    WireEngineError::from_model(&error),
+                )))?,
             },
         };
         Ok(Self {
@@ -334,6 +343,12 @@ impl ReadyReply {
     }
 }
 
+/// Refuses working rows that hold more than one set of them may.
+fn within_lease_bytes(rows: WorkingRows) -> Result<WorkingRows, EngineError> {
+    Limit::WorkingRowsBytes.check(rows.estimated_bytes() as u64)?;
+    Ok(rows)
+}
+
 fn resource_reply<T, E, W, R>(
     result: Result<T, QueryError<E>>,
     resource: impl FnOnce(T) -> Resource,
@@ -468,6 +483,87 @@ mod tests {
             prospective
         );
         assert!(resources.frame(prospective).unwrap().is_err());
+    }
+
+    fn reply_of(command: WriteCommand) -> WireReply {
+        let WriteCommand::Direct { frame, .. } = command else {
+            panic!("the reply is small enough to be written directly");
+        };
+        let ControlBody::Reply(reply) = WireControl::decode(&frame).unwrap().into_body() else {
+            panic!("the write is a reply");
+        };
+        reply
+    }
+
+    #[test]
+    fn working_rows_past_the_lease_byte_limit_are_refused_and_no_lease_is_made() {
+        const MOST: usize = 128 * 1024 * 1024;
+        let epoch = Epoch::new(1).unwrap();
+        let owner = HandleOwner::new();
+        let mut resources = Resources::new(epoch);
+        let ready = |bytes| {
+            ReadyReply::new(
+                epoch,
+                RequestId::new(1).unwrap(),
+                Outcome::Materialized(Ok(Some(WorkingRows::with_payload(&owner, (), bytes)))),
+            )
+            .unwrap()
+        };
+
+        let past = ready(MOST + 1)
+            .select(&mut resources, None)
+            .unwrap()
+            .unwrap();
+        let WireReply::WorkingRows(WireResult::Rejected(error)) = reply_of(past) else {
+            panic!("working rows past the limit must be refused");
+        };
+        assert!(error.into_model().to_string().contains("working rows"));
+        assert!(
+            resources
+                .working_rows(WireHandle::new(
+                    epoch,
+                    std::num::NonZeroU64::new(1).unwrap(),
+                    HandleKind::WorkingRows
+                ))
+                .unwrap()
+                .is_err()
+        );
+
+        let at = ready(MOST).select(&mut resources, None).unwrap().unwrap();
+        assert!(matches!(
+            reply_of(at),
+            WireReply::WorkingRows(WireResult::Value(Some(_)))
+        ));
+    }
+
+    #[test]
+    fn a_block_past_the_byte_limit_is_refused_instead_of_streamed() {
+        const MOST: usize = 256 * 1024 * 1024;
+        let epoch = Epoch::new(1).unwrap();
+        let mut resources = Resources::new(epoch);
+        let ready = |bytes| {
+            ReadyReply::new(
+                epoch,
+                RequestId::new(1).unwrap(),
+                Outcome::Block {
+                    block: Block::from_ipc(1, 1, vec![0; bytes]),
+                    build_duration: Duration::ZERO,
+                },
+            )
+            .unwrap()
+        };
+
+        let past = ready(MOST + 1)
+            .select(&mut resources, None)
+            .unwrap()
+            .unwrap();
+        let WireReply::Block(WireResult::Rejected(error)) = reply_of(past) else {
+            panic!("a block past the limit must be refused");
+        };
+        assert!(error.into_model().to_string().contains("block"));
+
+        let at = ready(MOST).select(&mut resources, None).unwrap().unwrap();
+        assert!(matches!(at, WriteCommand::Block(..)));
     }
 
     #[test]

@@ -172,7 +172,7 @@ impl Fixture {
         let attempt = self.workspace.preparations().current_attempt();
         let bindings =
             bindings_of(&snapshot, &self.target, engine).expect("the working input is bound");
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let context = EngineContext::new(engine, &request);
         Request::new(&snapshot, generation, &self.target)
             .seed(attempt, &bindings, context)
@@ -188,7 +188,7 @@ impl Fixture {
     }
 
     pub(super) fn assert_rows(&self, input: &dageist::PreparedInput, values: &[&str]) {
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let context = EngineContext::new(self.workspace.engine(), &request);
         let snapshot = self.workspace.snapshot();
         let document = snapshot.document(&self.target).expect("the target").0;
@@ -218,7 +218,7 @@ fn a_failed_foreground_report_leaves_its_seed_unpublished() {
     let (document, revision) = snapshot.document(&fixture.target).expect("the target");
     let attempt = fixture.workspace.preparations().current_attempt();
     let bindings = bindings_of(&snapshot, &fixture.target, engine).expect("the input bindings");
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = EngineContext::new(engine, &request);
     let seed = Request::new(&snapshot, generation, &fixture.target)
         .seed(attempt, &bindings, context)

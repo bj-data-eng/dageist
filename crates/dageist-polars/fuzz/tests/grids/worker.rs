@@ -465,5 +465,5 @@ fn assert_unordered<T: Ord + std::fmt::Debug>(expected: &[T], found: &[T]) {
 }
 
 fn request(budget: Duration) -> RequestContext {
-    RequestContext::new(Some(Instant::now() + budget))
+    RequestContext::new(Instant::now() + budget)
 }

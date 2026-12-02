@@ -136,7 +136,7 @@ fn a_controlled_graph_worker() {
     );
 
     let native = crate::test_support::fixture_engine();
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let mut next = NonZeroU64::MIN;
     let mut frames: HashMap<WireHandle, Frame> = HashMap::new();
     let mut violated = false;

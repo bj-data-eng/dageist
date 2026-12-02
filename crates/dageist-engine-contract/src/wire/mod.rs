@@ -24,7 +24,7 @@ mod scalars;
 mod transfers;
 
 pub use calls::WireCall;
-pub use chunks::{ChunkAddress, ChunkError, WireBlockStream, WireChunk};
+pub use chunks::{ChunkAddress, ChunkError, MAX_BLOCK_BYTES, WireBlockStream, WireChunk};
 pub use compatibility::{
     CompatibilityDigest, CompatibilityDomain, CompatibilityEntry, ManifestError,
 };

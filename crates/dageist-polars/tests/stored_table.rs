@@ -33,7 +33,12 @@ impl StoredSample {
         fs::create_dir(&root).expect("an owned temporary root");
         let root = SampleRoot(root);
         let path = root.0.join("published");
-        let files = generate_documents(&path, SPEC).expect("the sample is generated");
+        let files = generate_documents(
+            &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(600)),
+            &path,
+            SPEC,
+        )
+        .expect("the sample is generated");
         assert_eq!(files.len(), 2, "the sample spans two files");
         let mut frames = files.iter().map(|file| {
             LazyFrame::scan_parquet(

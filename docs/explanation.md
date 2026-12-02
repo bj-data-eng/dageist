@@ -3734,19 +3734,21 @@ again before it commits and saves. A refused or incomplete step belongs in a
 report. A worker failure before commit fails the command. [Current edit transaction](../crates/dageist-tauri/src/document.rs)
 
 Working the graph out has one retry policy, in the core. Every way of working
-it out as a whole (`work_out`, `work_out_with`, `work_out_until`,
-`work_out_cached` and the two that take targets) walks again once when the
-engine ended during the first walk, because every frame the walk made belongs
-to that engine. The second walk is of the same session and under the same
-request, and it is not made when the request was cancelled or expired. A
-second end of the engine, and any failure of another kind, is the caller's to
-report. The host adds no retry of its own, so the commands that work the whole
-graph out all share it: the graph read, a graph edit and the opening of a
-workspace. The run of a document, a block read and a question are single
-engine requests, not walks: they are not made again, and they report the stop
-as `engineStopped`, so a document edit whose run meets a stopped engine fails
-before it commits. A report or preview read that finds its prepared input
-retired rebuilds it through a walk, which retries as any other. [The walk](../src/walk.rs)
+it out as a whole (`work_out_with`, `work_out_until`, `work_out_cached` and
+the two that take targets) takes the caller's request and walks again once
+when the engine ended during the first walk, because every frame the walk
+made belongs to that engine. The second walk is of the same session and under
+the same request, and so under the same deadline: the whole work-out has one
+total bound, and the second walk has only what the first left. It is not made
+when the request was cancelled or expired. A second end of the engine, and any
+failure of another kind, is the caller's to report. The host adds no retry of
+its own, so the commands that work the whole graph out all share it: the graph
+read, a graph edit and the opening of a workspace. The run of a document, a
+block read and a question are single engine requests, not walks: they are not
+made again, and they report the stop as `engineStopped`, so a document edit
+whose run meets a stopped engine fails before it commits. A report or preview
+read that finds its prepared input retired rebuilds it through a walk, which
+retries as any other. [The walk](../src/walk.rs)
 
 The wire carries pure questions in an ordered `AskBatch` frame. The answer
 has one typed result or query error for each item in the same order. A
@@ -3778,7 +3780,7 @@ display values. A working table window keeps whole keys in memory, up to
 range and ordered columns needed by each block. A block has up to 10,000 rows.
 The worker sends the dimensions, its build duration and opaque Arrow IPC
 bytes. The host preserves the existing view envelope and the application
-needs no Arrow reader. [Current table window and block limits](../crates/dageist-tauri/src/sample_table.rs)
+needs no Arrow reader. [The engine's limits](../crates/dageist-engine-contract/src/limits.rs)
 
 Step results preserve the variant, place, phase and available rule, build or
 backend cause, with the existing display words. Request failures distinguish
@@ -3841,6 +3843,67 @@ host checks the selection and epoch when it binds a reopened table and
 before it returns a block. While a failed worker remains unavailable, the
 block request returns the engine failure.
 [Table selection and block reads](../crates/dageist-tauri/src/sample_table.rs)
+
+### Limits the engine owns
+
+The engine owns what one request may make it hold, so that no client can
+drive the worker's memory without bound. The contract names each limit:
+
+| Limit | Most |
+| --- | --- |
+| Keys of a working window | 50,000 |
+| Rows of a block | 10,000 |
+| Bytes of a block, in the [wire's chunk module](../crates/dageist-engine-contract/src/wire/chunks.rs) | 256 MiB |
+| Rows one collection of working rows may ask for | 100,000 |
+| Estimated bytes of one set of working rows | 128 MiB |
+| Values of a connected column | 1,000,000 |
+| Keys of a generated sample | 1,000,000 |
+| Filler columns of a generated sample | 512 |
+| Live leases of every kind | 16,384 |
+| Live working windows | 8 |
+| Estimated bytes of live working rows | 1 GiB |
+
+The worker checks a request against its limits when it admits the request, as
+it checks the size of a batch of questions, and answers a request past one with
+a typed refusal: a rejection that names the limit and the amount asked for. The
+worker goes on serving the requests that follow, and the refusal never ends the
+engine. A request to make working rows is admitted while one more worst-case
+set still fits under the live byte limit, so the working rows the engine holds
+never pass it. Only a preview document makes working rows. A plan and a counted
+document make no working rows, so that limit does not hold them back.
+
+The limits on what the engine keeps are soft by the requests in flight. The
+count of leases, the count of windows and the bytes of working rows are checked
+against what is live when a request is admitted, and a request in flight is not
+counted. The engine can therefore pass each of them by one lease, one window or
+one worst-case set of working rows for each of its eight outstanding requests.
+
+The limits on bytes bound what the engine streams and holds, not what one
+request allocates. A set of working rows is measured after it is built, and a
+block's bytes are checked when the worker has built it: the worker refuses a
+set or a block past the limit instead of keeping or streaming it, but the
+request has already built it. What bounds that allocation is the limit on the
+rows a request may ask for. A window's size is known only after it is loaded, so
+the count of windows bounds it. A connected column's length is known only when
+it is read, so the adapter reads at most one value past the limit and refuses a
+longer column. A sample is collected one partition of keys at a time, so its
+keys and its filler columns are limited at admission, and the request is asked
+before each partition. At the largest sample the limits allow, a partition of
+25,000 keys has about 125,000 rows (at most 200,000), and its 512 filler columns
+take about 340 MB (at most about 550 MB), besides its intermediate columns and
+the Parquet writer's buffers. The whole sample has about 5 million rows, about
+14 GB before compression, and roughly 9 GB of Parquet at an assumed ratio of
+about two thirds. These figures are computed from the generator's column types
+and its average of five rows a key, not measured. A generation that is cancelled
+leaves its `.partial` directory, which the next generation of the same sample
+clears. The client refuses an announcement of more block bytes
+than a block may carry before it reads any body, as a worker that violates the
+contract, retiring that generation.
+
+The host asks the contract's own functions, before it loads a window or reads
+a block, and presents a refusal to the view as the `limit` kind. It repeats no
+limit. The sample it generates is fixed, and a check at compile time holds its
+keys and filler columns to the sample limits. [Contract limits](../crates/dageist-engine-contract/src/limits.rs), [worker admission](../crates/dageist-polars/src/engine_worker/operations.rs), [the host's table commands](../crates/dageist-tauri/src/sample_table.rs)
 
 ### The wire and the worker
 
@@ -3954,12 +4017,23 @@ lacks a capability is an unavailable engine. The `retry_engine` command can
 start a new attempt for a retryable failure, which is a stopped engine and never
 an unavailable one. Requests have their own monotonic
 deadlines for queueing,
-transport, execution and walk turns. Interactive and metadata work have
-30 seconds, window and block loads have 60 seconds, and sample generation
-has 120 seconds. The first two budgets follow the bridge's request and
-response bounds. Sample generation uses twice the larger budget because
-it writes the cache. The edit measurements use a separate latency budget.
-[Shared startup](../crates/dageist-tauri/src/startup.rs), [bridge time limits](../crates/dageist-tauri/src/bridge.rs)
+transport, execution and walk turns. A request cannot be made without a
+deadline: the caller chooses it when it makes the request, and neither the
+client nor the worker supplies one of its own. The host chooses the budget for
+each kind of work, once for all the engine calls of a command:
+
+| Work | Budget |
+| --- | --- |
+| A question about the steps | 30 seconds |
+| Working the graph out, with the document run or node read that comes with it | 60 seconds |
+| Opening a table, generating the sample where it is not stored | 180 seconds |
+| Reading a block | 60 seconds |
+| Starting the engine, or starting it again at the view's request | 5 seconds |
+
+A work-out has one total deadline for all its engine calls, including the walk
+the core makes again after an engine stop. The edit measurements use a separate
+latency budget.
+[Shared startup](../crates/dageist-tauri/src/startup.rs), [the host's budgets](../crates/dageist-tauri/src/budget.rs), [bridge time limits](../crates/dageist-tauri/src/bridge.rs)
 
 Expiry or cancellation of an unsent request removes it from the queue. Once
 a request starts going over the pipe, expiry or explicit cancellation ends the

@@ -30,7 +30,7 @@ fn sorted_by_a() -> Document {
 fn running_a_document_starts_polars() {
     in_fresh_process("running_a_document_starts_polars", plan_variables, || {
         let engine = InProcessEngine::new();
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(3600));
         sorted_by_a()
             .run_frame(
                 &Inputs::new(),
@@ -49,7 +49,7 @@ fn collecting_the_rows_of_a_step_starts_polars() {
         plan_variables,
         || {
             let engine = InProcessEngine::new();
-            let request = RequestContext::local();
+            let request = RequestContext::within(std::time::Duration::from_secs(3600));
             let through = StepId::new("sort").expect("an id");
             let rows = sorted_by_a()
                 .rows(
@@ -93,7 +93,7 @@ fn walking_a_step_that_names_another_table_starts_polars() {
                 },
             } }]));
             let engine = InProcessEngine::new();
-            let request = RequestContext::local();
+            let request = RequestContext::within(std::time::Duration::from_secs(3600));
             let mut inputs = Inputs::new();
             inputs
                 .add_frame(
@@ -124,7 +124,7 @@ fn working_out_the_class_of_a_literal_starts_polars() {
         plan_variables,
         || {
             let engine = InProcessEngine::new();
-            let request = RequestContext::local();
+            let request = RequestContext::within(std::time::Duration::from_secs(3600));
             assert!(
                 Literal::Integer(1)
                     .class(QuestionContext::new(&engine, &request))

@@ -45,7 +45,9 @@ fn a_step_report_carries_the_places_whether_or_not_the_step_ran() {
         .run_frame(
             &Inputs::new(),
             &fixture_engine().frame_from_lazy(source),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("a report");
     let [first, second] = report.steps() else {

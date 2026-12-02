@@ -62,6 +62,7 @@ impl Execution {
                 _ => None,
             })
             .collect::<Vec<_>>();
+        let grants_rows = matches!(request.mode, WireDocumentMode::Preview { .. });
         let (source, plan_stop) = match request.mode {
             WireDocumentMode::Plan { source } => (
                 resources.frame(source)?.map(Source::Plan),
@@ -87,7 +88,18 @@ impl Execution {
         };
         let inputs = input_bindings::admit(request.inputs, resources)?;
         let inputs = inputs.map_err(EngineError::backend);
-        let bindings = source.and_then(|source| inputs.map(|inputs| (source, inputs)));
+        // A document can make a frame, and a preview can make working rows, so it is refused as
+        // a request for either would be. A plan and a counted document make a frame at the most.
+        let room = resources.admit_lease().and_then(|()| {
+            if grants_rows {
+                resources.admit_working_rows()
+            } else {
+                Ok(())
+            }
+        });
+        let bindings = room
+            .and(source)
+            .and_then(|source| inputs.map(|inputs| (source, inputs)));
         let named_frames = match &bindings {
             Ok((_, inputs)) => NamedFrames::admitted(named, inputs)?,
             Err(_) => NamedFrames::default(),
@@ -161,9 +173,7 @@ impl Execution {
             engine,
             context,
             policy,
-            deadline: context
-                .deadline()
-                .expect("a native operation has a deadline"),
+            deadline: context.deadline(),
         };
         engine.execute_document(context, &inputs, mode, &self.steps, &mut gate)
     }
@@ -289,7 +299,7 @@ impl Gate<'_> {
                     operation,
                 } => {
                     self.context.check()?;
-                    let context = RequestContext::new(Some(cutoff.min(self.deadline)));
+                    let context = RequestContext::new(cutoff.min(self.deadline));
                     let answer = operation.answer(self.engine, &context, self.policy);
                     if !send_event(
                         &self.port.events,
@@ -641,6 +651,51 @@ mod tests {
         assert!(pins.schema(unrelated).is_none());
         let foreign = WireHandle::new(Epoch::new(4).unwrap(), lookup.token(), HandleKind::Frame);
         assert!(pins.schema(foreign).is_none());
+    }
+
+    #[test]
+    fn only_a_preview_waits_on_the_live_byte_limit_for_the_working_rows_it_grants() {
+        use dageist_engine_contract::wire::{HandleKind, WireInputs};
+        use dageist_engine_contract::{HandleOwner, WorkingRows};
+
+        use super::super::resources::Resource;
+
+        const MOST: usize = 1024 * 1024 * 1024;
+        const PER_SET: usize = 128 * 1024 * 1024;
+        let mut resources = Resources::new(Epoch::new(3).unwrap());
+        let owner = HandleOwner::new();
+        let mut issue = |resource: Resource, kind| {
+            let handle = resources.next_handle(kind).unwrap();
+            resources.publish(handle, resource).unwrap();
+            handle
+        };
+        let frame = issue(
+            Resource::Frame(Frame::with_payload(&owner, ())),
+            HandleKind::Frame,
+        );
+        // The rows already live leave less than one worst-case set of room.
+        let rows = issue(
+            Resource::WorkingRows(WorkingRows::with_payload(&owner, (), MOST - PER_SET + 1)),
+            HandleKind::WorkingRows,
+        );
+        let admitted = |mode| {
+            Execution::admit(
+                WireDocumentRequest {
+                    mode,
+                    steps: Vec::new(),
+                    inputs: WireInputs(Vec::new()),
+                },
+                &resources,
+            )
+            .unwrap()
+            .requires_native()
+        };
+        assert!(admitted(WireDocumentMode::Counted { source: rows }));
+        assert!(admitted(WireDocumentMode::Plan { source: frame }));
+        assert!(!admitted(WireDocumentMode::Preview {
+            source: rows,
+            limit: 10
+        }));
     }
 
     #[test]

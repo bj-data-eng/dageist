@@ -660,7 +660,9 @@ fn the_snapshot_is_what_the_host_reports() {
             &super::source::inputs(&Representative::ALL.into_iter().collect()),
             dageist_engine_contract::EngineContext::new(
                 crate::test_support::fixture_engine().as_ref(),
-                &dageist_engine_contract::RequestContext::local(),
+                &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(
+                    60,
+                )),
             ),
         )
         .expect("the inputs"),

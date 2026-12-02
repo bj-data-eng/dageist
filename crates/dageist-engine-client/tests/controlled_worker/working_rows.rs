@@ -299,7 +299,7 @@ fn retiring_working_rows_keep_their_terminal_cause() {
         );
         assert_eq!(error.to_string(), expected.to_string());
         assert!(!request.is_cancelled());
-        assert!(Instant::now() < request.deadline().unwrap());
+        assert!(Instant::now() < request.deadline());
         wait_for_worker_exit(&fixture, initial.epoch);
         drop(frame);
         client.shutdown().unwrap();
@@ -328,7 +328,7 @@ fn hard_stop_on_sent_working_rows_omits_settlement() {
         thread::scope(|scope| {
             let active = scope.spawn(|| client.working_rows(&request, &frame, 3, &|| false));
             wait_for_path(&epoch_marker(&fixture.0, "held-working", initial.epoch));
-            assert!(Instant::now() < request.deadline().unwrap());
+            assert!(Instant::now() < request.deadline());
             if cancel {
                 request.cancel();
             }
@@ -453,17 +453,14 @@ fn later_active_deadline_retires_earlier_request() {
         let deadline = Instant::now() + Duration::from_secs(2);
         let client = &client;
         let later = scope.spawn(move || {
-            client.read_date(
-                &RequestContext::new(Some(deadline)),
-                "later deadline request",
-            )
+            client.read_date(&RequestContext::new(deadline), "later deadline request")
         });
         wait_for_path(&epoch_marker(&fixture.0, "parallel-later-open", epoch));
         assert!(Instant::now() < deadline && !earlier.is_finished());
         assert!(question_failure(later.join().unwrap()).is_deadline_exceeded());
         assert_parallel_retirement(question_failure(earlier.join().unwrap()), epoch, 2);
         assert!(
-            Instant::now() < long.deadline().unwrap(),
+            Instant::now() < long.deadline(),
             "the earlier deadline is still live"
         );
     });
@@ -496,9 +493,9 @@ fn native_retirement_stays_with_its_exact_claim() {
             EngineError::cancelled("fixture exact WorkingRows").to_string()
         );
         assert!(!later_request.is_cancelled());
-        assert!(Instant::now() < later_request.deadline().unwrap());
+        assert!(Instant::now() < later_request.deadline());
         assert_parallel_retirement(question_failure(earlier.join().unwrap()), epoch, 3);
-        assert!(Instant::now() < earlier_request.deadline().unwrap());
+        assert!(Instant::now() < earlier_request.deadline());
     });
     wait_for_worker_exit(&fixture, epoch);
     assert_eq!(working_rows_trace(&fixture.0), "3 retiring reply\n");

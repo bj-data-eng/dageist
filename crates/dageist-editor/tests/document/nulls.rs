@@ -32,7 +32,7 @@ fn walk_on(entry: &str, arguments: Value, source: &Schema) -> Walk {
             &fixture_engine().frame(schema([("ra", Dtype::Int64), ("rk", Dtype::Int64)])),
         )
         .expect("a first input");
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
     let document =
         Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");

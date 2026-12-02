@@ -35,7 +35,7 @@ fn step_holding(form: &OmittedForm) -> Value {
 }
 
 fn walk_of(form: &OmittedForm) -> Walk {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
     Document::read(&document(vec![step_holding(form)]))
         .expect("a document")

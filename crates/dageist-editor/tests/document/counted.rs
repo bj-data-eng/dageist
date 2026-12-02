@@ -41,7 +41,7 @@ fn inputs() -> Inputs {
 }
 
 fn walk_of(entry: &str, arguments: Value) -> Walk {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
     let document =
         Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");

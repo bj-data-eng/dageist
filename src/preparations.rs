@@ -154,6 +154,7 @@ struct TestHooks {
 /// The working inputs of one workspace and the worker that prepares them.
 pub struct Preparations {
     engine: Arc<dyn Engine>,
+    budget: Duration,
     state: Mutex<State>,
     changed: Condvar,
     #[cfg(test)]
@@ -170,10 +171,14 @@ impl fmt::Debug for Preparations {
 
 impl Preparations {
     /// Preparations that collect rows through `engine`, for a workspace at its first generation.
+    ///
+    /// The caller chooses `budget`, the time that one walk of the graph, and one collection of an
+    /// input, may each take.
     #[must_use]
-    pub fn new(engine: Arc<dyn Engine>) -> Self {
+    pub fn new(engine: Arc<dyn Engine>, budget: Duration) -> Self {
         Self {
             engine,
+            budget,
             state: Mutex::default(),
             changed: Condvar::new(),
             #[cfg(test)]
@@ -428,9 +433,10 @@ impl Preparations {
             self.observe(TestPhase::WalkStarted, None);
             // An interrupted or failed graph attempt leaves these jobs with no rows to publish.
             // They still finish normally so newer queued work can run.
+            let walk_request = RequestContext::within(self.budget);
             let worked_out = snapshot
                 .work_out_targets_cached_until(
-                    self.engine.as_ref(),
+                    EngineContext::new(self.engine.as_ref(), &walk_request),
                     &targets,
                     &|| active.iter().all(|(job, _, _)| job.token.is_cancelled()),
                     &worked,
@@ -481,7 +487,7 @@ impl Preparations {
         }
         #[cfg(test)]
         self.observe(TestPhase::BeforeCollect, Some(&job.target));
-        let request = RequestContext::local();
+        let request = RequestContext::within(self.budget);
         let context = EngineContext::new(self.engine.as_ref(), &request);
         let input = PreparedInput::load_until(
             bindings,

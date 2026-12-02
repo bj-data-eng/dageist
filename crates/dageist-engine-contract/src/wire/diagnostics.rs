@@ -6,6 +6,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{EngineErrorSource, StaleHandle};
+use crate::limits::{Limit, LimitExceeded};
 use crate::polars::{
     DateReadError, DurationError, LiteralError, PatternError, RangeEndpoint, RangeError,
 };
@@ -52,7 +53,8 @@ impl TryFrom<SentEngineError> for WireEngineError {
             | EngineCause::Io { .. }
             | EngineCause::Request { .. }
             | EngineCause::Cancelled {}
-            | EngineCause::DeadlineExceeded {} => {
+            | EngineCause::DeadlineExceeded {}
+            | EngineCause::LimitExceeded { .. } => {
                 return Ok(Self {
                     context: sent.context,
                     cause: sent.cause,
@@ -90,6 +92,10 @@ enum EngineCause {
     },
     StaleHandle {
         handle: StaleHandle,
+    },
+    LimitExceeded {
+        limit: Limit,
+        requested: u64,
     },
 }
 
@@ -139,6 +145,10 @@ impl WireEngineError {
                 message: source.to_string(),
             },
             EngineErrorSource::StaleHandle(handle) => EngineCause::StaleHandle { handle: *handle },
+            EngineErrorSource::LimitExceeded(exceeded) => EngineCause::LimitExceeded {
+                limit: exceeded.limit(),
+                requested: exceeded.requested(),
+            },
         };
         Self {
             context: context.to_owned(),
@@ -172,6 +182,9 @@ impl WireEngineError {
                 EngineErrorSource::Unavailable(Box::new(DiagnosticText(message)))
             }
             EngineCause::StaleHandle { handle } => EngineErrorSource::StaleHandle(handle),
+            EngineCause::LimitExceeded { limit, requested } => {
+                EngineErrorSource::LimitExceeded(LimitExceeded::new(limit, requested))
+            }
         };
         EngineError::from_parts(self.context, cause)
     }

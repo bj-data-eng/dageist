@@ -30,7 +30,9 @@ pub(crate) fn report_of(text: &str) -> Report {
         .run_on(
             &inputs(),
             &working_rows(&documents()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the documents have a schema")
 }
@@ -56,7 +58,9 @@ pub(crate) fn cells(written: &str) -> Vec<Option<String>> {
             &working_rows(&documents()),
             &StepId::new("s").expect("an id"),
             100,
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the rows")
         .rows()

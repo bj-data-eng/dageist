@@ -27,7 +27,7 @@ fn table() -> DataFrame {
 #[test]
 fn a_step_read_from_text_runs_and_reports_as_the_same_step_made_in_the_editor() {
     let engine = InProcessEngine::new();
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let made = editor_fixture::previous_order(QuestionContext::new(&engine, &request));
     let text = "lf.with_columns(previous_order=pl.col(\"ordered_at\").shift(1).over(pl.col(\"customer_id\")))";
     let read = read(text).expect("read");
