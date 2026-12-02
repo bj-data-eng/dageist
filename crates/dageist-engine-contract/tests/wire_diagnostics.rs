@@ -378,7 +378,8 @@ fn diagnostic_records_reject_unknown_duplicate_and_missing_fields() {
 }
 
 #[test]
-fn a_stopped_engine_an_unavailable_engine_and_a_stale_handle_survive_the_wire() {
+fn a_stopped_engine_an_unavailable_engine_and_a_stale_handle_are_written_for_the_client_to_pass_on()
+{
     let cases = [
         (
             EngineError::stopped("engine subprocess", io::Error::other("worker closed")),
@@ -399,9 +400,8 @@ fn a_stopped_engine_an_unavailable_engine_and_a_stale_handle_survive_the_wire() 
     for (original, text, exact) in cases {
         let wire = WireEngineError::from_model(&original);
         assert_eq!(serde_json::to_string(&wire).unwrap(), exact);
-        let restored = serde_json::from_str::<WireEngineError>(exact)
-            .unwrap()
-            .into_model();
+        // The client passes its own errors on in memory, not through what a worker may send.
+        let restored = wire.clone().into_model();
         assert_eq!(restored.to_string(), text);
         assert_eq!(
             (

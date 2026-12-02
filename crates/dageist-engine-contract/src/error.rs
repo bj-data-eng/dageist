@@ -6,6 +6,10 @@ use std::fmt;
 use std::io;
 
 /// An operation the engine could not complete.
+///
+/// A stopped engine, an unavailable engine and a stale handle are conclusions of the client of the
+/// engine about its worker, and only the client creates them. A worker that reports one on the
+/// wire violates the protocol, and its message is refused when it is read.
 #[derive(Debug)]
 pub struct EngineError {
     context: Cow<'static, str>,
@@ -30,6 +34,8 @@ pub(crate) enum EngineErrorSource {
 }
 
 /// The kind of handle a request named after the engine that issued it ended.
+///
+/// The client of an engine concludes it, from the epoch of its worker; a worker does not send it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StaleHandle {
@@ -113,6 +119,9 @@ impl EngineError {
 
     /// The engine ended before it could answer, or could not be started. Asking again starts it
     /// again: the next request meets a new engine.
+    ///
+    /// Only the client of an engine creates this kind, as its conclusion about the worker it
+    /// supervises. A worker that sends it violates the protocol.
     pub fn stopped(context: &'static str, source: impl Error + Send + Sync + 'static) -> Self {
         Self {
             context: Cow::Borrowed(context),
@@ -122,6 +131,9 @@ impl EngineError {
 
     /// The engine cannot be started, so asking again cannot help: it is incompatible with
     /// the application, lacks a capability the application needs or could not be cleaned up.
+    ///
+    /// Only the client of an engine creates this kind, as its conclusion about the worker it
+    /// supervises. A worker that sends it violates the protocol.
     pub fn unavailable(context: &'static str, source: impl Error + Send + Sync + 'static) -> Self {
         Self {
             context: Cow::Borrowed(context),
@@ -130,6 +142,9 @@ impl EngineError {
     }
 
     /// A request named a handle that an engine that has ended issued.
+    ///
+    /// Only the client of an engine creates this kind, as its conclusion about the worker it
+    /// supervises. A worker that sends it violates the protocol.
     pub const fn stale_handle(context: &'static str, handle: StaleHandle) -> Self {
         Self {
             context: Cow::Borrowed(context),

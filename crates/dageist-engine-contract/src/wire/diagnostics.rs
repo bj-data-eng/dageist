@@ -21,11 +21,48 @@ use super::numbers::decode_decimal;
 pub use crate::error::IoKind as WireIoKind;
 
 /// An engine failure and the operation context in which it occurred.
+///
+/// A stopped engine, an unavailable engine and a stale handle are the client's own conclusions
+/// about its worker, so a worker never sends them. They are written, so that the client can pass
+/// its own errors on, but reading one is refused: the message that carries it is not valid.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(try_from = "SentEngineError")]
 pub struct WireEngineError {
     context: String,
     cause: EngineCause,
+}
+
+/// An engine failure as it is read, before it is known to be one a worker may send.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SentEngineError {
+    context: String,
+    cause: EngineCause,
+}
+
+impl TryFrom<SentEngineError> for WireEngineError {
+    type Error = String;
+
+    fn try_from(sent: SentEngineError) -> Result<Self, String> {
+        let own = match sent.cause {
+            EngineCause::Stopped { .. } => "stopped",
+            EngineCause::Unavailable { .. } => "unavailable",
+            EngineCause::StaleHandle { .. } => "stale_handle",
+            EngineCause::Backend { .. }
+            | EngineCause::Io { .. }
+            | EngineCause::Request { .. }
+            | EngineCause::Cancelled {}
+            | EngineCause::DeadlineExceeded {} => {
+                return Ok(Self {
+                    context: sent.context,
+                    cause: sent.cause,
+                });
+            }
+        };
+        Err(format!(
+            "an engine error of the kind `{own}` is the client's own conclusion, not a worker's"
+        ))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
