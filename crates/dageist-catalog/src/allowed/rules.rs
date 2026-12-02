@@ -101,6 +101,9 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "a parameter that Polars reads as one value must be given one: not the rows, nor a count of values that the data or the arguments decide, and, for the count of rows that `shift` and `diff` look back by and the value `shift` fills with, not the one value that a method took of one value either, which Polars cannot tell is one before the rows run"
         }
         Rule::PatternIsValid => "a pattern must be a valid regular expression",
+        Rule::NanosecondMomentIsHeld => {
+            "a moment made in nanoseconds of parts typed in must be one that nanoseconds hold, from 1677-09-21 00:12:43.145224192 to 2262-04-11 23:47:16.854775807, and of no part that the rows decide: Polars converts the parts with chrono and unwraps the conversion of a moment that an i64 of nanoseconds does not hold, and panics on it when it runs the rows, in every build"
+        }
         Rule::RangeIsValid => {
             "a range or a repeat typed in must be one Polars can make and cut: a step other than nothing, an interval above nothing that its bounds are read in, bounds the dtype holds, a number of values that is not below nothing, and, of it, no length below nothing to cut any value by"
         }
@@ -131,6 +134,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::ElementDtypeIsMeasured
         | Rule::ArraysMeetAtOneWidth
         | Rule::MomentsShareAZone
+        | Rule::NanosecondMomentIsHeld
         | Rule::FieldIsOfTheStruct
         | Rule::FieldNamesFitTheStruct
         | Rule::GroupedNamesAreDistinct
@@ -355,6 +359,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
         | Rule::MomentsShareAZone
+        | Rule::NanosecondMomentIsHeld
         | Rule::FieldIsOfTheStruct
         | Rule::FieldNamesFitTheStruct
         | Rule::GroupedNamesAreDistinct

@@ -105,13 +105,107 @@ fn a_length_of_nanoseconds_is_read_of_a_moment_counted_in_them_and_refused_in_po
         check_duration("1ns", DurationUse::Round, &counted(TimeUnit::Nanoseconds)),
         Ok(())
     );
-    // Counted in microseconds the length is none, which Polars' rounding divides by and panics, in
-    // the words it panics with.
+    // Counted in microseconds the length is none, which Polars' rounding divides by and panics, so
+    // that the length is refused before Polars is asked, in the words Polars gives of a length that
+    // a range rounds down to zero.
     let error = check_duration("1ns", DurationUse::Round, &counted(TimeUnit::Microseconds))
         .expect_err("a length of nothing");
-    assert!(
-        error.reason().contains("divisor of zero"),
-        "{}",
-        error.reason()
+    assert_eq!(
+        error.reason(),
+        "interval 1ns is too small for time unit us and was rounded down to zero"
     );
+    // The moves and the cut of such a length run, which Polars says nothing of.
+    for using in [DurationUse::Offset, DurationUse::Cut] {
+        assert_eq!(
+            check_duration("1ns", using, &counted(TimeUnit::Microseconds)),
+            Ok(()),
+            "{using:?}"
+        );
+    }
+}
+
+#[test]
+fn a_round_by_a_length_of_nothing_is_refused_where_polars_divides_by_it_and_nowhere_else() {
+    use polars::prelude::{TimeUnit, TimeZone};
+    let utc = DataType::Datetime(TimeUnit::Milliseconds, Some(TimeZone::UTC));
+    let berlin = DataType::Datetime(
+        TimeUnit::Milliseconds,
+        Some(
+            TimeZone::opt_try_new(Some("Europe/Berlin"))
+                .expect("a database zone")
+                .expect("a zone"),
+        ),
+    );
+    // A length that the unit holds, a whole day, and a month, which Polars does not round as an
+    // integer, are no length of nothing.
+    for text in ["1ms", "999us1ms", "1d", "1w", "1mo"] {
+        assert_eq!(
+            check_duration(text, DurationUse::Round, &utc),
+            Ok(()),
+            "{text}"
+        );
+    }
+    for text in ["0d", "0ns", "999us", "1us1ns"] {
+        let error = check_duration(text, DurationUse::Round, &utc).expect_err(text);
+        assert_eq!(
+            error.reason(),
+            format!("interval {text} is too small for time unit ms and was rounded down to zero"),
+            "{text}"
+        );
+    }
+    // A moment with a zone goes the way of its calendar, which refuses a length of nothing in its
+    // own words, and does not divide by it.
+    assert_eq!(check_duration("999us", DurationUse::Round, &berlin), Ok(()));
+    let error = check_duration("0d", DurationUse::Round, &berlin).expect_err("a length of nothing");
+    assert_eq!(error.reason(), "duration cannot be zero");
+    // The cut of a length of nothing leaves the moment as it is.
+    assert_eq!(check_duration("0d", DurationUse::Cut, &utc), Ok(()));
+}
+
+#[test]
+fn a_moment_of_constants_that_nanoseconds_cannot_hold_is_refused_at_the_build_and_the_rest_is_built()
+ {
+    use polars::prelude::lit;
+
+    use super::build::{choice, expression_arg, function};
+    use crate::catalog::Arguments;
+    use dageist_catalog::entry;
+    let parts = |year: i64, unit: &str| {
+        Arguments::for_entry(
+            entry("polars.datetime").expect("an entry"),
+            vec![
+                ("year", expression_arg(lit(year))),
+                ("month", expression_arg(lit(1))),
+                ("day", expression_arg(lit(1))),
+                ("time_unit", choice(unit)),
+            ],
+        )
+        .expect("arguments")
+    };
+    for year in [1677, 2263, 9999, 262_142, -262_143] {
+        let error =
+            function("polars.datetime", &parts(year, "ns")).expect_err("beyond nanoseconds");
+        assert!(
+            error.to_string().contains(&format!(
+                "the moment {year}-01-01 00:00:00.000000000 is outside"
+            )),
+            "{year}: {error}"
+        );
+        // Microseconds and milliseconds hold every date chrono reads.
+        for unit in ["us", "ms"] {
+            assert!(
+                function("polars.datetime", &parts(year, unit)).is_ok(),
+                "{year} in {unit}"
+            );
+        }
+    }
+    for year in [1678, 1970, 2024, 2261] {
+        assert!(
+            function("polars.datetime", &parts(year, "ns")).is_ok(),
+            "{year}"
+        );
+    }
+    // A year that is no date is Polars' to refuse in its own words, as it is in every unit, and a
+    // year read from a column is not known.
+    assert!(function("polars.datetime", &parts(262_143, "ns")).is_ok());
 }

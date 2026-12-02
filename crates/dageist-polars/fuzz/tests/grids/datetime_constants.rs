@@ -1,0 +1,509 @@
+//! A moment typed in with `polars.datetime`, alone and as the bounds of a range, in every time unit.
+//!
+//! Polars converts the parts to a count of the unit with chrono, and in nanoseconds unwraps a
+//! conversion that fails for a moment outside the 1677 to 2262 that an `i64` of nanoseconds
+//! holds, so it panics in every build. The constants are at and past both edges of the nanoseconds
+//! and of the dates chrono holds, in the finest steps the parts give, and Polars, asked to run
+//! the step, is the oracle. A year read from a column cannot be told apart before the rows run.
+//!
+//! The grid runs in a process of its own, with no panic hook, for Polars panics on some cells.
+
+use dageist_engine_contract::polars::{
+    DateParts, LocalPolarsQuestions, QueryError, RangeBound, RangeError, RangeRequest,
+    TemporalConstant, TemporalRange, TimeParts,
+};
+use dageist_engine_contract::{LiteralValue, RequestContext, TimeUnit};
+use dageist_fuzz::grid::{
+    Choices, Grid, Judged, Kind as GridKind, Known, Outcome as GridOutcome, Pattern, Verdicts,
+};
+use dageist_polars_fuzz::doc::{call, chain, column, fraction, many, whole};
+use dageist_polars_fuzz::fixture_engine;
+use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
+use polars::prelude::{
+    DataFrame, DatetimeArgs, IntoLazy, NamedFrom, Series, TimeUnit as NativeUnit, lit,
+};
+use serde_json::{Value, json};
+
+use super::support;
+
+/// A part of a moment typed in: a whole number, or a number with a fraction.
+#[derive(Clone, Copy)]
+enum Num {
+    Whole(i64),
+    Fraction(f64),
+}
+
+/// The parts of a moment: a year, a month, a day, an hour, a minute, a second and a microsecond.
+type Parts = [Num; 7];
+
+fn whole_parts(parts: [i64; 7]) -> Parts {
+    parts.map(Num::Whole)
+}
+
+/// The first of January, midnight, of a year typed in.
+fn with_year(year: Num) -> Parts {
+    let mut parts = whole_parts([0, 1, 1, 0, 0, 0, 0]);
+    parts[0] = year;
+    parts
+}
+
+/// What the moment is made of: constants, or a year read from a column of two rows, 2024 and 9999,
+/// or from a column of two texts, "1500" and "2024".
+#[derive(Clone, Copy)]
+enum Moment {
+    Constants(Parts),
+    YearFromAColumn,
+    YearFromATextColumn,
+}
+
+/// Where the moment stands.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    Alone,
+    BothBoundsOfARange,
+}
+
+#[derive(Default)]
+struct Point {
+    moment: Option<Moment>,
+    unit: Option<&'static str>,
+    zone: Option<&'static str>,
+    place: Option<Place>,
+}
+
+/// The moments, each with its label: the edges of the nanoseconds, the edges of the dates chrono
+/// holds, and others between and beyond them. The nanoseconds go from 1677-09-21 00:12:43.145224192
+/// to 2262-04-11 23:47:16.854775807, which a microsecond reads as from `.145225` to `.854775`.
+fn moments() -> Choices<Moment> {
+    let constants: [(&str, [i64; 7]); 17] = [
+        ("2024-01-01", [2024, 1, 1, 0, 0, 0, 0]),
+        ("1970-01-01", [1970, 1, 1, 0, 0, 0, 0]),
+        ("1677-01-01", [1677, 1, 1, 0, 0, 0, 0]),
+        (
+            "1677-09-21 00:12:43.145224",
+            [1677, 9, 21, 0, 12, 43, 145_224],
+        ),
+        (
+            "1677-09-21 00:12:43.145225",
+            [1677, 9, 21, 0, 12, 43, 145_225],
+        ),
+        ("1678-01-01", [1678, 1, 1, 0, 0, 0, 0]),
+        (
+            "2262-04-11 23:47:16.854775",
+            [2262, 4, 11, 23, 47, 16, 854_775],
+        ),
+        (
+            "2262-04-11 23:47:16.854776",
+            [2262, 4, 11, 23, 47, 16, 854_776],
+        ),
+        ("2263-01-01", [2263, 1, 1, 0, 0, 0, 0]),
+        ("0001-01-01", [1, 1, 1, 0, 0, 0, 0]),
+        ("9999-12-31", [9999, 12, 31, 23, 59, 59, 999_999]),
+        ("262142-12-31", [262_142, 12, 31, 0, 0, 0, 0]),
+        ("262143-01-01", [262_143, 1, 1, 0, 0, 0, 0]),
+        ("-262143-01-01", [-262_143, 1, 1, 0, 0, 0, 0]),
+        ("-262144-01-01", [-262_144, 1, 1, 0, 0, 0, 0]),
+        ("2024-02-30", [2024, 2, 30, 0, 0, 0, 0]),
+        ("9999-13-01", [9999, 13, 1, 0, 0, 0, 0]),
+    ];
+    // The forms the parts take that are not the plain whole numbers of a date and a clock: a second
+    // of 59 and microseconds of a second or more, which chrono reads as a leap second; the
+    // microseconds Polars multiplies by 1000 in an `i32`, which wraps; and a number with a
+    // fraction, which Polars casts to a whole number by cutting it.
+    let forms: [(&str, Parts); 8] = [
+        (
+            "2262-04-11 23:47:59 and 1000000 microseconds",
+            whole_parts([2262, 4, 11, 23, 47, 59, 1_000_000]),
+        ),
+        (
+            "2300-01-01 00:00:59 and 1500000 microseconds",
+            whole_parts([2300, 1, 1, 0, 0, 59, 1_500_000]),
+        ),
+        (
+            "2300-01-01 and 4294968 microseconds",
+            whole_parts([2300, 1, 1, 0, 0, 0, 4_294_968]),
+        ),
+        (
+            "1970-01-01 00:00:59 and 1000000 microseconds",
+            whole_parts([1970, 1, 1, 0, 0, 59, 1_000_000]),
+        ),
+        (
+            "1970-01-01 and 4294968 microseconds",
+            whole_parts([1970, 1, 1, 0, 0, 0, 4_294_968]),
+        ),
+        ("year 2300.0", with_year(Num::Fraction(2300.0))),
+        ("year 2262.9", with_year(Num::Fraction(2262.9))),
+        ("year 1676.5", with_year(Num::Fraction(1676.5))),
+    ];
+    Choices::of(
+        "moment",
+        constants
+            .into_iter()
+            .map(|(label, parts)| (label, Moment::Constants(whole_parts(parts))))
+            .chain(
+                forms
+                    .into_iter()
+                    .map(|(label, parts)| (label, Moment::Constants(parts))),
+            )
+            .chain([
+                ("a year from a column", Moment::YearFromAColumn),
+                ("a year from a text column", Moment::YearFromATextColumn),
+            ]),
+    )
+}
+
+fn units() -> Choices<&'static str> {
+    Choices::of(
+        "unit",
+        [("omitted", ""), ("ms", "ms"), ("us", "us"), ("ns", "ns")],
+    )
+}
+
+fn zones() -> Choices<&'static str> {
+    Choices::of("zone", [("no zone", ""), ("UTC", "UTC")]).leave_out(
+        "a zone with an offset",
+        "a moment of the extreme years made in a zone is read through the offset of the zone by \
+         chrono in every unit, which the grid of range counts holds where it panics; and in \
+         nanoseconds Polars makes the moment as it makes one with no zone and then moves it by the \
+         offset, which wraps without a word where the moment is at an edge of what nanoseconds \
+         hold, as 2262-04-11 23:47:16 in New York comes out as 1677: a difference in what Polars \
+         gives that the walk does not judge, and no panic",
+    )
+}
+
+fn places_of() -> Choices<Place> {
+    Choices::of(
+        "place",
+        [
+            ("alone", Place::Alone),
+            ("both bounds of a range", Place::BothBoundsOfARange),
+        ],
+    )
+}
+
+/// The call that makes the moment.
+fn made_moment(point: &Point) -> Value {
+    let part = |value: Num| match value {
+        Num::Whole(number) => whole(number),
+        Num::Fraction(number) => fraction(number),
+    };
+    let (year, rest) = match point.moment.expect("a moment") {
+        Moment::Constants(parts) => (part(parts[0]), parts),
+        Moment::YearFromAColumn => (column("y"), whole_parts([0, 1, 1, 0, 0, 0, 0])),
+        Moment::YearFromATextColumn => (column("t"), whole_parts([0, 1, 1, 0, 0, 0, 0])),
+    };
+    let mut arguments = json!({
+        "year": year,
+        "month": part(rest[1]),
+        "day": part(rest[2]),
+        "hour": part(rest[3]),
+        "minute": part(rest[4]),
+        "second": part(rest[5]),
+        "microsecond": part(rest[6]),
+    });
+    let map = arguments.as_object_mut().expect("arguments");
+    if let Some(unit) = point.unit.filter(|unit| !unit.is_empty()) {
+        map.insert("time_unit".to_owned(), json!({ "choice": unit }));
+    }
+    if let Some(zone) = point.zone.filter(|zone| !zone.is_empty()) {
+        map.insert("time_zone".to_owned(), json!({ "time_zone": zone }));
+    }
+    chain(call("polars.datetime", arguments), Vec::new())
+}
+
+fn working() -> DataFrame {
+    DataFrame::new(
+        2,
+        vec![
+            Series::new("y".into(), [2024_i64, 9999]).into(),
+            Series::new("t".into(), ["1500", "2024"]).into(),
+        ],
+    )
+    .expect("two columns of two years")
+}
+
+fn case(point: &Point) -> Result<Case, String> {
+    let made = made_moment(point);
+    let expression = match point.place.expect("a place") {
+        Place::Alone => made,
+        Place::BothBoundsOfARange => chain(
+            call(
+                "polars.datetime_range",
+                json!({ "start": made, "end": made, "interval": { "duration": "1d" } }),
+            ),
+            Vec::new(),
+        ),
+    };
+    Case::of_step(
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![expression]) }),
+        working(),
+        Connections::new(),
+    )
+}
+
+fn verdicts() -> Verdicts<Outcome> {
+    let question = Question::any_refusal().at(Depth::Rows);
+    Grid::<Point>::new("datetime-constants")
+        .axis(moments(), |point, moment| point.moment = Some(*moment))
+        .axis(units(), |point, unit| point.unit = Some(*unit))
+        .axis(zones(), |point, zone| point.zone = Some(*zone))
+        .axis(places_of(), |point, place| point.place = Some(*place))
+        .judge(|point| question.judge(case(point)))
+}
+
+/// The moments that are no date or time, which Polars refuses in its own words when it runs the
+/// rows.
+const NO_MOMENT: [&str; 4] = ["-262144-01-01", "262143-01-01", "2024-02-30", "9999-13-01"];
+
+/// The moments whose microseconds are more than an `i32` of nanoseconds, which Polars multiplies
+/// by 1000 in an `i32`.
+const WRAPPING: [&str; 2] = [
+    "2300-01-01 and 4294968 microseconds",
+    "1970-01-01 and 4294968 microseconds",
+];
+
+fn known() -> Vec<Known<Kind>> {
+    let mut known = Vec::new();
+    if cfg!(debug_assertions) {
+        known.push(
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new().one_of("moment", WRAPPING),
+                "a debug build of Polars panics where it multiplies the microseconds by 1000 in an \
+                 `i32` and the product wraps, which the release wraps around to the nanoseconds \
+                 the engine counts: a difference only a debug build makes",
+            )
+            .saying("attempt to multiply with overflow"),
+        );
+        known.push(
+            Known::new(
+                Kind::WalkPanicked,
+                Pattern::new()
+                    .one_of("moment", WRAPPING)
+                    .is("place", "both bounds of a range"),
+                "the range question runs the constants of its bounds in Polars, which a debug \
+                 build panics on where the microseconds times 1000 wrap in an `i32`, as the release \
+                 does not",
+            )
+            .saying("attempt to multiply with overflow"),
+        );
+    }
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of("moment", NO_MOMENT)
+                .one_of("unit", ["omitted", "ms", "us", "ns"]),
+            "a date or a time that does not exist is refused by Polars with an error when it runs \
+             the rows, and the walk reads no constant of the parts of a moment",
+        )
+        .saying("Invalid date components"),
+    );
+    known
+}
+
+#[test]
+fn a_moment_typed_in_is_refused_before_polars_converts_it_where_nanoseconds_cannot_hold_it() {
+    const TEST: &str = "datetime_constants::a_moment_typed_in_is_refused_before_polars_converts_it_where_nanoseconds_cannot_hold_it";
+    support::in_fresh_process(TEST, Vec::new, || {
+        std::panic::set_hook(Box::new(|_| {}));
+        let verdicts = verdicts();
+        drop(std::panic::take_hook());
+        verdicts.assert_agree(&known(), 100);
+    });
+}
+
+fn polars_part(part: Num) -> polars::prelude::Expr {
+    match part {
+        Num::Whole(number) => lit(number),
+        Num::Fraction(number) => lit(number),
+    }
+}
+
+/// Whether Polars panics when it makes the moment in nanoseconds, from its parts as constants.
+fn polars_panics(parts: Parts) -> bool {
+    std::panic::catch_unwind(|| {
+        let made = polars::prelude::datetime(DatetimeArgs {
+            year: polars_part(parts[0]),
+            month: polars_part(parts[1]),
+            day: polars_part(parts[2]),
+            hour: polars_part(parts[3]),
+            minute: polars_part(parts[4]),
+            second: polars_part(parts[5]),
+            microsecond: polars_part(parts[6]),
+            time_unit: NativeUnit::Nanoseconds,
+            time_zone: None,
+            ambiguous: lit("raise"),
+        });
+        // A column is worked on by the conversion that panics, where constants may be folded.
+        DataFrame::new(1, vec![Series::new("row".into(), [0_i64]).into()])
+            .expect("a table")
+            .lazy()
+            .select([made.alias("moment")])
+            .collect()
+            .is_ok()
+    })
+    .is_err()
+}
+
+#[derive(Default)]
+struct Edge {
+    moment: Option<Parts>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum EdgeKind {
+    /// Polars panics and the engine refuses the moment in its own words, or Polars does not panic
+    /// and the engine does not say the moment is beyond nanoseconds.
+    Agreed,
+    Differs,
+}
+
+impl GridKind for EdgeKind {
+    const ALL: &'static [Self] = &[Self::Agreed, Self::Differs];
+
+    fn words(self) -> &'static str {
+        match self {
+            Self::Agreed => "agreed",
+            Self::Differs => "differs",
+        }
+    }
+
+    fn is_agreed(self) -> bool {
+        self == Self::Agreed
+    }
+
+    fn is_judged(self) -> bool {
+        true
+    }
+}
+
+#[derive(Clone)]
+struct Edged(EdgeKind, String);
+
+impl GridOutcome for Edged {
+    type Kind = EdgeKind;
+
+    fn kind(&self) -> EdgeKind {
+        self.0
+    }
+
+    fn said(&self) -> String {
+        self.1.clone()
+    }
+}
+
+fn nanosecond_range(parts: Parts) -> RangeRequest {
+    let literal = |value: Num| {
+        Box::new(TemporalConstant::Literal {
+            value: match value {
+                Num::Whole(number) => LiteralValue::Integer(number),
+                Num::Fraction(number) => LiteralValue::float(number).expect("a finite number"),
+            },
+            dtype: None,
+            allow_object: false,
+        })
+    };
+    let moment = || {
+        RangeBound::Constant(Box::new(TemporalConstant::Datetime {
+            date: DateParts {
+                year: literal(parts[0]),
+                month: literal(parts[1]),
+                day: literal(parts[2]),
+            },
+            time: TimeParts {
+                hour: Some(literal(parts[3])),
+                minute: Some(literal(parts[4])),
+                second: Some(literal(parts[5])),
+                microsecond: Some(literal(parts[6])),
+            },
+            time_unit: Some(TimeUnit::Nanoseconds),
+            time_zone: None,
+            ambiguous: None,
+        }))
+    };
+    RangeRequest::Datetime {
+        range: TemporalRange {
+            start: moment(),
+            end: moment(),
+            interval: Some("1d".to_owned()),
+            closed: None,
+            eager: false,
+        },
+        time_unit: Some(TimeUnit::Nanoseconds),
+        time_zone: None,
+    }
+}
+
+fn judge_edge(edge: &Edge) -> Judged<Edged> {
+    let parts = edge.moment.expect("a moment");
+    let panics = polars_panics(parts);
+    let answer = fixture_engine().range_count(&RequestContext::local(), &nanosecond_range(parts));
+    let refuses = matches!(
+        &answer,
+        Err(QueryError::Rejected(RangeError::NanosecondMoment(_)))
+    );
+    let verdict = if panics == refuses {
+        Edged(EdgeKind::Agreed, String::new())
+    } else {
+        Edged(
+            EdgeKind::Differs,
+            format!("Polars panics: {panics}; the engine answers {answer:?}"),
+        )
+    };
+    Judged::new(verdict).decided_by("the rows")
+}
+
+#[test]
+fn the_moments_the_range_question_refuses_in_nanoseconds_are_those_polars_panics_on() {
+    const TEST: &str = "datetime_constants::the_moments_the_range_question_refuses_in_nanoseconds_are_those_polars_panics_on";
+    support::in_fresh_process(TEST, Vec::new, || {
+        std::panic::set_hook(Box::new(|_| {}));
+        let edges = Choices::of(
+            "moment",
+            moments()
+                .iter()
+                .filter_map(|(label, moment)| match moment {
+                    // A debug build of Polars panics on the multiplication that wraps, which the
+                    // release does not, so that it says nothing of the moment it makes.
+                    Moment::Constants(_)
+                        if cfg!(debug_assertions)
+                            && label == "1970-01-01 and 4294968 microseconds" =>
+                    {
+                        None
+                    }
+                    Moment::Constants(parts) => Some((label.to_owned(), *parts)),
+                    Moment::YearFromAColumn | Moment::YearFromATextColumn => None,
+                })
+                .chain((0..40).map(|step| {
+                    // The finest steps either side of each edge: microseconds, seconds, days.
+                    let (label, parts): (String, Parts) = match step % 4 {
+                        0 => (
+                            format!("lower edge by {step} microseconds"),
+                            whole_parts([1677, 9, 21, 0, 12, 43, 145_200 + step / 4 * 5]),
+                        ),
+                        1 => (
+                            format!("upper edge by {step} microseconds"),
+                            whole_parts([2262, 4, 11, 23, 47, 16, 854_750 + step / 4 * 5]),
+                        ),
+                        2 => (
+                            format!("lower edge by {step} seconds"),
+                            whole_parts([1677, 9, 21, 0, 12, 40 + step / 4, 145_224]),
+                        ),
+                        _ => (
+                            format!("upper edge by {step} seconds"),
+                            whole_parts([2262, 4, 11, 23, 47, 13 + step / 4, 854_776]),
+                        ),
+                    };
+                    (label, parts)
+                })),
+        );
+        let count = edges.len();
+        let verdicts = Grid::<Edge>::new("datetime-edges")
+            .axis(edges, |edge, parts| edge.moment = Some(*parts))
+            .judge(judge_edge);
+        drop(std::panic::take_hook());
+        verdicts.assert_agree(&[], count);
+    });
+}

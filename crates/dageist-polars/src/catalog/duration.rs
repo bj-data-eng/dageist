@@ -5,12 +5,12 @@
 //! asks Polars, by running the method the duration is given to on one moment, which refuses a text
 //! that is no duration, one it reads and the method cannot use, as a negative one to cut by, and
 //! says why. A text whose amounts cannot be held is refused before Polars is asked, for Polars adds
-//! them up unchecked and a build with overflow checks panics where one without wraps around.
-
-use std::panic::{AssertUnwindSafe, catch_unwind};
+//! them up unchecked and a build with overflow checks panics where one without wraps around. So is
+//! a round by a length of nothing in the unit of the moment, which Polars divides by and panics on
+//! in every build: the engine worker ends on a panic, so no panic of Polars is waited for.
 
 use dageist_engine_contract::polars::{DurationError, DurationUse};
-use polars::prelude::{DataType, IntoLazy, TimeUnit, col, df, lit};
+use polars::prelude::{DataType, Duration, IntoLazy, TimeUnit, TimeZone, col, df, lit};
 
 /// The moment a duration is asked of when it is not known what it is given to: a `Datetime` held in
 /// the finest unit, which refuses of a duration no more than one held in a coarser unit does, for a
@@ -28,28 +28,41 @@ pub const fn any_moment() -> DataType {
 ///
 /// Polars' own reason, where the method refuses the text, or that it is too large to hold.
 pub fn check_duration(text: &str, using: DurationUse, on: &DataType) -> Result<(), DurationError> {
-    const TOO_LARGE: &str = "the duration is too large for Polars to hold";
     if !fits_polars(text) {
         return Err(DurationError::new(TOO_LARGE.to_owned()));
     }
-    // What `fits_polars` lets through does not overflow Polars' parser; the catch is for a text
-    // that Polars panics on.
-    match catch_unwind(AssertUnwindSafe(|| ask_polars(text, using, on))) {
-        Ok(Ok(())) => Ok(()),
-        Ok(Err(reason)) => Err(DurationError::new(reason)),
-        // What Polars says as it panics, as it does of a length of nothing, which a rounding cannot
-        // divide by.
-        Err(payload) => Err(DurationError::new(
-            payload
-                .downcast_ref::<String>()
-                .map(String::as_str)
-                .or_else(|| payload.downcast_ref::<&str>().copied())
-                .map_or_else(
-                    || "Polars fails when it uses this duration".to_owned(),
-                    str::to_owned,
-                ),
-        )),
+    if let Some(unit) = rounding_by_nothing(text, using, on) {
+        return Err(DurationError::new(format!(
+            "interval {text} is too small for time unit {unit} and was rounded down to zero"
+        )));
     }
+    ask_polars(text, using, on).map_err(DurationError::new)
+}
+
+/// The words the engine refuses a duration that Polars cannot hold with.
+pub(crate) const TOO_LARGE: &str = "the duration is too large for Polars to hold";
+
+/// The unit of the moment, where Polars' round of it by `text` divides by the length in that unit
+/// and the length is none. A moment with no time zone, or in UTC, is rounded by integer arithmetic
+/// where the length has no months and no weeks, and a length of less than one of its units, or of
+/// nothing, is zero to it, whatever the amounts: `round` is the only method that divides by it.
+fn rounding_by_nothing(text: &str, using: DurationUse, on: &DataType) -> Option<&'static str> {
+    let DataType::Datetime(unit, zone) = on else {
+        return None;
+    };
+    if using != DurationUse::Round || zone.as_ref().is_some_and(|zone| *zone != TimeZone::UTC) {
+        return None;
+    }
+    // What Polars cannot read, or refuses of a negative length, it says itself.
+    let length = Duration::try_parse(text).ok()?;
+    let by_integers = !length.negative() && length.months() == 0 && length.weeks() == 0;
+    let word = match unit {
+        TimeUnit::Nanoseconds => "ns",
+        TimeUnit::Microseconds => "us",
+        TimeUnit::Milliseconds => "ms",
+    };
+    (by_integers && length.days() == 0 && unit.from_nsecs(length.nanoseconds()) == 0)
+        .then_some(word)
 }
 
 /// What Polars says when `using` is run on one moment with the duration `text`, up to its first
@@ -175,7 +188,7 @@ impl Parts {
 /// (`nte_duration_ns`), as a window, a half-life, a literal and a join's tolerance do. This is
 /// checked here, the same in every build, and only to find an amount that is too large: what is
 /// no duration for another reason is Polars' to refuse.
-fn fits_polars(text: &str) -> bool {
+pub(crate) fn fits_polars(text: &str) -> bool {
     let bytes = text.as_bytes();
     let mut at = usize::from(matches!(bytes.first(), Some(b'-' | b'+')));
     let mut parts = Parts::default();

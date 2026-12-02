@@ -49,11 +49,12 @@ pub(crate) use dageist_catalog::allowed::{
     Count, Inner, ResultDtype, options, rule_forbids_a_folded_function_in_a_join_key,
     rule_forbids_a_grouped_name_given_twice, rule_forbids_a_key_known_not_elementwise,
     rule_forbids_a_key_that_takes_some_values_in_order,
-    rule_forbids_a_literal_beside_values_in_a_group, rule_forbids_a_name_written_twice,
-    rule_forbids_a_parameter_given_more_than_one_value, rule_forbids_a_range_that_cannot_be_made,
-    rule_forbids_a_repeated_pair_of_key_names, rule_forbids_a_window_over_a_count,
-    rule_forbids_a_window_over_a_widened_value, rule_forbids_arrays_of_other_widths,
-    rule_forbids_replacement_values_of_other_numbers, rule_forbids_values_of_other_counts,
+    rule_forbids_a_literal_beside_values_in_a_group, rule_forbids_a_moment_nanoseconds_do_not_hold,
+    rule_forbids_a_name_written_twice, rule_forbids_a_parameter_given_more_than_one_value,
+    rule_forbids_a_range_that_cannot_be_made, rule_forbids_a_repeated_pair_of_key_names,
+    rule_forbids_a_window_over_a_count, rule_forbids_a_window_over_a_widened_value,
+    rule_forbids_arrays_of_other_widths, rule_forbids_replacement_values_of_other_numbers,
+    rule_forbids_values_of_other_counts,
 };
 pub(crate) use dageist_catalog::allowed::{
     Loose, Receiver, adapted_dtype, adapts_numbers_only, broadcasts, could_be_taken_by_a_number,

@@ -3,6 +3,7 @@
 
 use std::{cell::OnceCell, fmt};
 
+use dageist_catalog::moment::{Parts as MomentParts, nanosecond_refusal};
 use dageist_catalog::{Applies, Entry, Kind};
 use dageist_engine_contract::polars::{DurationUse, MomentDtype, QueryError, QuestionContext};
 use dageist_engine_contract::{
@@ -92,6 +93,10 @@ pub struct Chosen<'a> {
     unclassed: &'a [&'a str],
     pub(super) patterns: &'a [(&'a str, &'a str)],
     durations: &'a [(&'a str, &'a str, DurationUse)],
+    /// A round is given a length that is no text typed in, which Polars reads when it runs the rows.
+    unread_rounds: bool,
+    /// The parts of the moment that `polars.datetime` is given.
+    moment: Option<MomentParts>,
     time_zones: &'a [(&'a str, Option<&'a str>)],
     unit: Option<TimeUnit>,
     pub(super) width: Option<usize>,
@@ -172,6 +177,22 @@ impl<'a> Chosen<'a> {
         durations: &'a [(&'a str, &'a str, DurationUse)],
     ) -> Self {
         self.durations = durations;
+        self
+    }
+
+    /// Whether a round is given a length that is no text typed in, which a moment with no zone or in
+    /// UTC is not rounded by: Polars reads it when it runs the rows, and divides by it in the unit of
+    /// the moment, which a length of nothing makes it panic on.
+    #[must_use]
+    pub const fn with_unread_rounds(mut self, unread: bool) -> Self {
+        self.unread_rounds = unread;
+        self
+    }
+
+    /// The parts of the moment that `polars.datetime` is given.
+    #[must_use]
+    pub const fn with_moment(mut self, moment: Option<MomentParts>) -> Self {
+        self.moment = moment;
         self
     }
 
@@ -1110,7 +1131,7 @@ fn judge(
     let policy = OnceCell::new();
     let resolve_zone = |text: &str| resolve_time_zone(text, *policy.get_or_init(time_zone_policy));
     // A duration Polars does not read is refused in Polars' words, whatever follows it.
-    if !chosen.durations.is_empty() {
+    if !chosen.durations.is_empty() || chosen.unread_rounds {
         let unit = chosen.unit.unwrap_or(TimeUnit::Microseconds);
         let moment = match place.after {
             After::Value {
@@ -1130,6 +1151,18 @@ fn judge(
             After::Value { .. } => MomentDtype::Datetime(unit, None),
             _ => MomentDtype::Unknown,
         };
+        // A round of a moment with no zone, or in UTC, divides by its length in the unit of the
+        // moment and panics where it is none, which a length read from the rows may be.
+        let no_zone_or_utc = matches!(&moment, MomentDtype::Datetime(_, None))
+            || matches!(&moment, MomentDtype::Datetime(_, Some(zone)) if zone == "UTC");
+        if chosen.unread_rounds && no_zone_or_utc {
+            return refuse(rule_refusal_because(
+                Rule::DurationIsValid,
+                &"the length of a round of a moment with no time zone, or in UTC, cannot be read: \
+                  it is no text typed in, so that it is not known before the rows run that it is \
+                  not nothing in the unit of the moment, which Polars divides by and panics on",
+            ));
+        }
         for (_, text, using) in chosen.durations {
             match questions
                 .engine
@@ -1199,9 +1232,30 @@ fn judge(
             .copied()
             .collect();
         let fit = on_receiver(entry, None, &lines_of, chosen.unclassed, chosen.options)?;
-        match subject_class {
-            Some(class) => check_options(entry, Some(class), chosen.options)?,
-            None => options(entry, chosen.options)?,
+        if id == "polars.datetime" && chosen.options.contains(&("time_unit", "ns")) {
+            // The table measured the constructor in nanoseconds with a moment they do not hold, which
+            // Polars panics on for every class and every choice of its options, so that it says
+            // nothing of one they hold. A moment is judged by its parts: of constants, it is held
+            // where Polars makes it; of anything the rows decide, it is refused, for they may hold
+            // a moment Polars panics on.
+            let refusal = chosen
+                .moment
+                .as_ref()
+                .and_then(nanosecond_refusal)
+                .or_else(|| {
+                    chosen.moment.is_none().then(|| {
+                        "a moment made in nanoseconds of parts the walk cannot read is refused"
+                            .to_owned()
+                    })
+                });
+            if let Some(words) = refusal {
+                return refuse(rule_refusal_because(Rule::NanosecondMomentIsHeld, &words));
+            }
+        } else {
+            match subject_class {
+                Some(class) => check_options(entry, Some(class), chosen.options)?,
+                None => options(entry, chosen.options)?,
+            }
         }
         let (mut result, mut shape) = (fit.result.clone(), fit.shape);
         match read_options(entry, subject_class, chosen.options) {

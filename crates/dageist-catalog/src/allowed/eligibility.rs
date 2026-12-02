@@ -276,6 +276,16 @@ pub fn rule_forbids_a_range_that_cannot_be_made(said: &str) -> Result<(), Refusa
     Err(rule_refusal_because(Rule::RangeIsValid, &said))
 }
 
+/// The refusal of a moment made in nanoseconds that nanoseconds do not hold, or of a part that the
+/// rows decide, which Polars panics on, in the words of what it is refused for.
+///
+/// # Errors
+///
+/// The rule, as a refusal that says it in its words and what the moment is refused for.
+pub fn rule_forbids_a_moment_nanoseconds_do_not_hold(said: &str) -> Result<(), Refusal> {
+    Err(rule_refusal_because(Rule::NanosecondMomentIsHeld, &said))
+}
+
 /// The refusal of a window given a count of values that the data or the arguments decide, which the
 /// caller has found: the window gives each row of its group the value it gives the group, so it
 /// takes a value as long as the group, unless it joins the values of a group or explodes them.

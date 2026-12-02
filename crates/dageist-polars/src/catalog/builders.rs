@@ -27,6 +27,7 @@ use dageist_catalog::choices::{
     ERROR_TIGHTNESS, FILL_STRATEGY, HOW, MAINTAIN_ORDER, MAPPING_STRATEGY, NON_EXISTENT,
     NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD, ROUND_MODE, SEARCH_SIDE, TIME_UNIT, VALIDATE,
 };
+use dageist_catalog::moment::{Part as MomentPart, Parts as MomentParts, nanosecond_refusal};
 use dageist_catalog::{Entry, Kind, Writes};
 
 /// The function that builds an entry in Polars from its filled-in arguments.
@@ -2588,7 +2589,7 @@ fn polars_datetime(arguments: &Arguments) -> Result<Expr, BuildError> {
         None => None,
         Some(_) => arguments.time_zone("time_zone", true)?,
     };
-    Ok(datetime(DatetimeArgs {
+    let parts = DatetimeArgs {
         year: arguments.required_expression("year")?,
         month: arguments.required_expression("month")?,
         day: arguments.required_expression("day")?,
@@ -2599,7 +2600,52 @@ fn polars_datetime(arguments: &Arguments) -> Result<Expr, BuildError> {
         time_unit: time_unit(arguments, "time_unit", TIME_UNIT, Some("us"))?,
         time_zone,
         ambiguous: lit(arguments.choice("ambiguous", AMBIGUOUS, "raise")?),
-    }))
+    };
+    // Polars unwraps the conversion of a moment that nanoseconds do not hold and panics on it, in
+    // every build, when it runs the rows: it is refused here, and so is a part the rows decide.
+    if parts.time_unit == TimeUnit::Nanoseconds
+        && let Some(refusal) = nanosecond_refusal(&moment_parts(&parts))
+    {
+        return Err(BuildError::NanosecondMoment(refusal));
+    }
+    Ok(datetime(parts))
+}
+
+/// The parts of a moment, as they are typed in: a number, or what the rows decide.
+fn moment_parts(args: &DatetimeArgs) -> MomentParts {
+    MomentParts {
+        year: moment_part(&args.year),
+        month: moment_part(&args.month),
+        day: moment_part(&args.day),
+        hour: moment_part(&args.hour),
+        minute: moment_part(&args.minute),
+        second: moment_part(&args.second),
+        microsecond: moment_part(&args.microsecond),
+    }
+}
+
+/// A part of a moment: a number typed in, whole or with a fraction, or what the rows decide.
+fn moment_part(expression: &Expr) -> MomentPart {
+    let Expr::Literal(value) = expression else {
+        return MomentPart::Rows;
+    };
+    match value.to_any_value() {
+        Some(AnyValue::Float32(number)) => MomentPart::Fraction(f64::from(number)),
+        Some(AnyValue::Float64(number)) => MomentPart::Fraction(number),
+        Some(
+            number @ (AnyValue::Int8(_)
+            | AnyValue::Int16(_)
+            | AnyValue::Int32(_)
+            | AnyValue::Int64(_)
+            | AnyValue::UInt8(_)
+            | AnyValue::UInt16(_)
+            | AnyValue::UInt32(_)
+            | AnyValue::UInt64(_)),
+        ) => number
+            .extract::<i64>()
+            .map_or(MomentPart::Fraction(f64::INFINITY), MomentPart::Whole),
+        _ => MomentPart::Rows,
+    }
 }
 
 /// `polars.duration`: a length of time of the parts, in the unit given, or in nanoseconds where

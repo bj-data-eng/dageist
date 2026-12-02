@@ -34,7 +34,9 @@ use crate::allowed::{
 use dageist_catalog::allowed::{
     Context, Count, Nested, Outer, Position as Slot, Representative, Shape,
 };
-use dageist_catalog::call::{durations, names, numbers, patterns, time_zones};
+use dageist_catalog::call::{
+    durations, moment_parts, names, numbers, patterns, time_zones, unread_rounds,
+};
 use dageist_catalog::{Applies, AsManyAs, Comparison, Counting, Entry, Kind, Role};
 use dageist_engine_contract::Refusal;
 
@@ -2568,7 +2570,9 @@ impl Walker<'_> {
                 start_given = inputs_made.first().and_then(|input| input.name.clone());
                 let names = names(start, entry);
                 let numbers = numbers(start, entry);
+                let moment = moment_parts(start, entry);
                 let chosen = Chosen::default()
+                    .with_moment(moment)
                     .following_fields(start_fields.as_ref())
                     .among_others(self.siblings_of_the_item())
                     .of_a_null_literal(
@@ -2638,6 +2642,12 @@ impl Walker<'_> {
                             .err()
                         })
                         .or_else(|| {
+                            if let Some(Made::NanosecondMomentNotHeld(said)) = &made {
+                                return allowed::rule_forbids_a_moment_nanoseconds_do_not_hold(
+                                    said,
+                                )
+                                .err();
+                            }
                             let said = match &made {
                                 Some(Made::Refused(said)) => Some(said.clone()),
                                 _ => incompatible_bounds(start, &start_arguments),
@@ -3595,6 +3605,8 @@ impl Walker<'_> {
             .collect();
         let patterns = patterns(link, entry);
         let durations = durations(link, entry);
+        let unread_rounds = unread_rounds(link, entry);
+        let moment = moment_parts(link, entry);
         let time_zones = time_zones(link, entry);
         let place = OfferPlace::new(context, after);
         // Two arguments that meet in the supertype of their dtypes are judged each apart, so
@@ -3686,6 +3698,8 @@ impl Walker<'_> {
                     .with_options(&words)
                     .with_patterns(&patterns)
                     .with_durations(&durations)
+                    .with_unread_rounds(unread_rounds)
+                    .with_moment(moment)
                     .with_time_zones(&time_zones)
                     .following(unit)
                     .following_width(width)
@@ -3856,6 +3870,8 @@ impl Walker<'_> {
             .with_options(&words)
             .with_patterns(&patterns)
             .with_durations(&durations)
+            .with_unread_rounds(unread_rounds)
+            .with_moment(moment)
             .with_time_zones(&time_zones)
             .following(unit)
             .following_width(width)

@@ -13,6 +13,7 @@ mod inputs;
 mod join_keys;
 mod lists;
 mod moments_walked;
+mod nanosecond_moments;
 mod nesting;
 mod nulls;
 mod omitted;

@@ -29,6 +29,7 @@ const CATALOGUE: &[(&str, &[u8])] = &[
 /// hashed, as for [`CATALOGUE`].
 const RULES: &[(&str, &[u8])] = &[
     ("call.rs", include_bytes!("call.rs")),
+    ("moment.rs", include_bytes!("moment.rs")),
     ("allowed/adapt.rs", include_bytes!("allowed/adapt.rs")),
     ("allowed/context.rs", include_bytes!("allowed/context.rs")),
     ("allowed/count.rs", include_bytes!("allowed/count.rs")),

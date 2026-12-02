@@ -413,8 +413,9 @@ slower than level 1. A debugger that has to show every variable wants
 `vendor/polars/.github/workflows/release-python.yml` builds with): fat link-time
 optimisation, one codegen unit, no debug information, and the SQL parser
 optimised for size. Its symbols are stripped. Panics still unwind: Polars'
-streaming executor catches the panics of its tasks, and the engine catches one
-Polars raises on a duration string. Polars is nearly all of the binary, so these
+streaming executor catches the panics of its tasks. The engine worker ends on any
+panic and catches none, so what Polars panics on is refused before it is asked.
+Polars is nearly all of the binary, so these
 settings decide its size. Measured on main at 6c7c5e9, timing the bridge's
 `open_sample_window` of 50,000 claims from the generated 2 GB Parquet sample,
 each build run in turn and the median taken:
@@ -1163,9 +1164,66 @@ column, an aggregate or any other chain is not, and the count is then not known.
 - The dates, moments and times of day of `date_range`, `datetime_range` and `time_range` are counted by Polars, which the
   engine asks with the arguments typed in, as it asks of a duration: how many months fit between two dates, the last day
   of a month, a clock put back or forward in a time zone and a range counted in nanoseconds are Polars' to say. A range of
-  more than a million values is not asked, and nor is one Polars panics on, and the count of either is not known. A build of
-  Polars with debug assertions asserts on a range of days in a zone that crosses the clocks going forward, which the
-  release builds.
+  more than a million values is not asked, and its count is not known. An interval whose amounts add up to more than an
+  `i64` of nanoseconds is refused before Polars is asked, in every build, as [a typed duration is](#how-a-typed-text-is-read).
+  A build of Polars with debug assertions asserts on a range of days in a zone that crosses the clocks going forward, which
+  the release builds. The engine does not catch that panic, as the worker ends on any panic, and it cannot tell such a range
+  from another without asking Polars, so a worker built with debug assertions ends on it and one built as the release is does
+  not; the grid of range counts names it for the builds that assert.
+
+  Polars panics, in every build, on more ranges before it makes a value, which the engine refuses, from
+  what its source does with them, each in its own words: a range of intervals that need the calendar, the
+  months, and the days and weeks in a zone other than UTC, that starts at a moment no calendar reads, or ends
+  at one, which chrono `expect`s to read where Polars steps the range from its start; the same range whose ends
+  are wider than an `i64` of its unit, as five centuries are in nanoseconds, which Polars sizes by a
+  subtraction that wraps, so that it asks a vector for more places than there are; and a range cast to a zone
+  other than UTC whose bounds no calendar reads, of whatever interval. The width and the calendar are worked
+  out from the bounds the probe reads, in the unit the range is made in, and of a range of more than a million
+  values the engine is not asked to make any, as it never is.
+
+  A range of those intervals in a zone other than UTC panics on two more things, which the same source gives.
+  Polars steps the zone's local time, which it reads from the instant and the offset of the zone through a
+  conversion that `expect`s the result to be a moment chrono reads, and it works out the step after the last
+  value too, so that an `end` within the longest step of the interval of the last moment of the calendar, from
+  -262143-01-01 to 262142-12-31, panics, though the range itself would end earlier. A bound within the offset of
+  the zone, up to a day, of either edge of the calendar panics as well, as a bound cast to a zone does, for its
+  local time is then outside the calendar although its instant is not. The engine refuses a range of such
+  intervals whose start is within a day of the first moment, or whose end plus the longest step the
+  interval can take (a month of 31 days and an hour, a week of 6 days and 25 hours, a day of 25 hours, with the
+  hours of the offset and a day to spare) passes the last moment, and a range of an interval of hours or less is
+  not refused for it, for Polars steps it in the instant, and neither is a range that starts after it ends, which
+  has no value and takes no step. A refusal of a range it makes is stricter than
+  Polars where the clocks would have given a shorter step, which is by design: the margin is worked out from the
+  longest step and not from the zone, so that a range is made when its end is clear of the edge by the
+  longest step of its interval and a day: more than 2 days and an hour for `1d`, 8 days and an hour for `1w`
+  and 32 days and an hour for `1mo`. It is the end that is compared, not the last value: `1w` from 12-01 to
+  12-28 is refused, though its last value, 12-22, is more than 8 days clear of the edge.
+
+  A moment made in nanoseconds that nanoseconds cannot hold, from 1677-09-21 00:12:43.145224192 to
+  2262-04-11 23:47:16.854775807, is refused before Polars is asked, by the rule `nanosecond-moment-is-held`, as a
+  bound of a range and as a call of `polars.datetime`, for Polars unwraps its conversion and panics on it in every
+  build. The walk, the question of a range and the builder of the call all give that rule as the cause, so that
+  the editor says the same where it offers, where it judges and where it builds. The
+  engine does the arithmetic Polars does: it casts each part to its width, which gives a null for a part that
+  does not fit and cuts a number with a fraction towards zero, multiplies the microseconds by 1000 in an
+  `i32` that wraps, and reads a second of 59 with a second or more of nanoseconds as a leap second. A part
+  that is no number typed in, a column or a text, is refused with it where the call is in nanoseconds, for the
+  rows may hold a moment nanoseconds cannot, and the walk says so; the table of options holds the refusal the
+  builder gives for such a call and not what Polars did, for the engine is not asked what it would panic on.
+  The grid of constants leaves a zone with an offset out of its axis, and says why: a moment made in
+  nanoseconds in such a zone is made as one with no zone and then moved by the offset, which wraps without a word,
+  and without a panic, where the moment is at an edge of what nanoseconds hold, so that 2262-04-11 23:47:16
+  in New York comes out as a moment of 1677. That is a difference in what Polars gives that the walk does not
+  judge. A debug build of Polars panics on the multiplication that
+  wraps, which the release wraps around, so that the grid names that difference for the builds that panic.
+
+  What the engine cannot refuse is a panic the rows decide. A value of a row near the limits of chrono, from
+  -262143 to 262142 as a year, can still panic Polars where it is given to `dt.offset_by`, `dt.truncate` or
+  `dt.round` with an interval of the calendar in a zone other than UTC, for Polars reads the local time of the
+  value and steps it, as it does a range, and the same conversion `expect`s a moment chrono reads. No check of
+  the document can close it, for the value is data and the document holds none, so a column read from a source
+  with such a moment ends the worker as any panic does, and the view reports an engine that stopped. The grids
+  hold what is told apart before the rows: the amounts, the intervals and the typed bounds.
 - No column of Polars holds more than 4294967295 values in the build the engine is, so a range of more is refused.
 
 What no arguments make a range of is refused by the rule `range-is-valid`, with Polars' words where Polars says it: a step
@@ -1638,8 +1696,15 @@ amount or no unit, a unit that does not exist, a second sign, or, of the cut and
 below zero. Polars refuses some of them only for the dtype of what it is given to, so the moment is
 of the dtype that the value before the method has: a `Date` cannot be cut by a length of days and
 hours together, nor by a length of nothing, where a `Datetime` can, and a length of a nanosecond is
-none to a moment counted in microseconds, which Polars' rounding divides by and panics, in the words it
-panics with. The build works the dtype out from the schema, unit and zone included, where it traces the
+none to a moment counted in microseconds, which Polars' rounding divides by and panics on, as it divides
+by every length it is given that is none in the unit of a moment with no zone or in UTC.
+
+A round by such a length is refused before Polars is asked, in the words Polars gives of a range that rounds
+down to zero, for the worker ends on a panic. A round by a length that is no text typed in, a column or a text
+made of another, is refused of such a moment as well, for the rows may hold a length of nothing and the
+document cannot tell. A cut or a move by a length of nothing runs and is not refused, for Polars runs it:
+a cut returns the moment as it is where the length is none, and a move adds nothing, and neither divides by
+the length. A moment with a zone is asked, for Polars refuses a length of nothing in its own words. The build works the dtype out from the schema, unit and zone included, where it traces the
 dtypes, and asks on a `Datetime` counted in nanoseconds otherwise; the walk follows the unit of a moment
 along its chain, from the column or the literal to each call that keeps it or gives it, so that what
 the tables, which were measured on microseconds, name `Datetime(us)` is named by the unit the chain has

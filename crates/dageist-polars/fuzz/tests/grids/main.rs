@@ -3,6 +3,11 @@
 
 dageist_polars::declare_polars_allocator!();
 
+#[path = "../../../tests/support/mod.rs"]
+mod support;
+
+mod datetime_constants;
+mod durations;
 mod group;
 mod join_keys;
 mod kernels;
@@ -12,7 +17,10 @@ mod membership;
 mod null_legacy;
 mod nulls;
 mod open;
+mod range_counts;
 mod ranges;
+mod round_every;
+mod round_receivers;
 mod taken;
 mod timezone;
 mod untyped;

@@ -68,6 +68,7 @@ pub dageist_engine_contract::polars::RangeError::IntegerDtype(dageist_engine_con
 pub dageist_engine_contract::polars::RangeError::IntervalBelowUnit
 pub dageist_engine_contract::polars::RangeError::IntervalBelowUnit::interval: alloc::string::String
 pub dageist_engine_contract::polars::RangeError::IntervalBelowUnit::unit: dageist_engine_contract::TimeUnit
+pub dageist_engine_contract::polars::RangeError::NanosecondMoment(alloc::string::String)
 pub dageist_engine_contract::polars::RangeError::NegativeRepeats(i64)
 pub dageist_engine_contract::polars::RangeError::NegativeSamples(i64)
 pub dageist_engine_contract::polars::RangeError::NonPositiveInterval
@@ -337,6 +338,8 @@ pub dageist_engine_contract::wire::TransferRole::Walk::ordinal: u64
 pub enum dageist_engine_contract::wire::WireBuildError
 pub dageist_engine_contract::wire::WireBuildError::Missing
 pub dageist_engine_contract::wire::WireBuildError::Missing::parameter: alloc::string::String
+pub dageist_engine_contract::wire::WireBuildError::NanosecondMoment
+pub dageist_engine_contract::wire::WireBuildError::NanosecondMoment::reason: alloc::string::String
 pub dageist_engine_contract::wire::WireBuildError::NotADuration
 pub dageist_engine_contract::wire::WireBuildError::NotADuration::error: dageist_engine_contract::wire::WireDurationError
 pub dageist_engine_contract::wire::WireBuildError::NotADuration::parameter: alloc::string::String
@@ -633,6 +636,8 @@ pub dageist_engine_contract::wire::WireRangeError::IntegerDtype::dtype: dageist_
 pub dageist_engine_contract::wire::WireRangeError::IntervalBelowUnit
 pub dageist_engine_contract::wire::WireRangeError::IntervalBelowUnit::interval: alloc::string::String
 pub dageist_engine_contract::wire::WireRangeError::IntervalBelowUnit::unit: dageist_engine_contract::wire::WireTimeUnit
+pub dageist_engine_contract::wire::WireRangeError::NanosecondMoment
+pub dageist_engine_contract::wire::WireRangeError::NanosecondMoment::reason: alloc::string::String
 pub dageist_engine_contract::wire::WireRangeError::NegativeRepeats
 pub dageist_engine_contract::wire::WireRangeError::NegativeRepeats::count: i64
 pub dageist_engine_contract::wire::WireRangeError::NegativeSamples
@@ -1007,6 +1012,7 @@ pub fn dageist_engine_contract::wire::compatibility_entries() -> impl core::iter
 pub enum dageist_engine_contract::BuildError
 pub dageist_engine_contract::BuildError::Missing
 pub dageist_engine_contract::BuildError::Missing::parameter: alloc::borrow::Cow<'static, str>
+pub dageist_engine_contract::BuildError::NanosecondMoment(alloc::string::String)
 pub dageist_engine_contract::BuildError::NotADuration
 pub dageist_engine_contract::BuildError::NotADuration::error: dageist_engine_contract::polars::DurationError
 pub dageist_engine_contract::BuildError::NotADuration::parameter: alloc::borrow::Cow<'static, str>
@@ -1206,6 +1212,7 @@ pub dageist_engine_contract::Rule::KeptOrderNeedsKeysOfTheRows
 pub dageist_engine_contract::Rule::KeyIsElementwise
 pub dageist_engine_contract::Rule::LiteralBesideValuesInAGroup
 pub dageist_engine_contract::Rule::MomentsShareAZone
+pub dageist_engine_contract::Rule::NanosecondMomentIsHeld
 pub dageist_engine_contract::Rule::OneColumnIsNeeded
 pub dageist_engine_contract::Rule::ParameterTakesOneValue
 pub dageist_engine_contract::Rule::PatternIsValid
@@ -1221,7 +1228,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotCounted
 pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 33]
+pub const dageist_engine_contract::Rule::ALL: [Self; 34]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

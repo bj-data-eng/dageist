@@ -30,7 +30,7 @@ use super::reduce::candidates;
 
 /// The named rules that are stricter than Polars by design, each with why. A
 /// rule that refuses what Polars allows and is not here is a disagreement.
-const STRICTER_BY_DESIGN: [(&str, &str); 8] = [
+const STRICTER_BY_DESIGN: [(&str, &str); 9] = [
     (
         "pivot-aggregate-gives-one-value",
         "a pivot's aggregate gives one value for each group, though Polars lets a running value stand",
@@ -58,6 +58,10 @@ const STRICTER_BY_DESIGN: [(&str, &str); 8] = [
     (
         "kept-order-needs-keys-of-the-rows",
         "a key that takes some of the values gives as many as the arguments or the data decide, which Polars refuses where the order is kept unless by chance of the sample's rows they are the rows' or one value, as a filter that keeps one row, a drop that finds no null and the first rows that are all of them are",
+    ),
+    (
+        "nanosecond-moment-is-held",
+        "a moment made in nanoseconds of a part that the rows decide is not made, though Polars makes it where the rows hold only moments that nanoseconds hold",
     ),
     (
         "element-dtype-is-implemented",

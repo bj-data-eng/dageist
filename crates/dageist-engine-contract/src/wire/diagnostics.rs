@@ -328,6 +328,11 @@ pub enum WireBuildError {
         /// The underlying diagnostic.
         error: WireDurationError,
     },
+    /// A moment made in nanoseconds that they do not hold, or of a part the rows decide.
+    NanosecondMoment {
+        /// The words that refuse it.
+        reason: String,
+    },
     /// A backend build error.
     Polars {
         /// The underlying diagnostic.
@@ -385,6 +390,9 @@ impl WireBuildError {
                 parameter: parameter.to_string(),
                 error: WireDurationError::from_model(error),
             },
+            BuildError::NanosecondMoment(reason) => Self::NanosecondMoment {
+                reason: reason.clone(),
+            },
             BuildError::Polars(error) => Self::Polars {
                 error: WireEngineError::from_model(error),
             },
@@ -438,6 +446,7 @@ impl WireBuildError {
                 parameter: parameter.into(),
                 error: error.into_model(),
             },
+            Self::NanosecondMoment { reason } => BuildError::NanosecondMoment(reason),
             Self::Polars { error } => BuildError::Polars(error.into_model()),
         }
     }
@@ -671,6 +680,11 @@ pub enum WireRangeError {
         /// The requested precision.
         unit: WireTimeUnit,
     },
+    /// A moment made in nanoseconds that they do not hold, or of a part the rows decide.
+    NanosecondMoment {
+        /// The words that refuse it.
+        reason: String,
+    },
     /// A dtype conversion or range probe returned a backend diagnostic.
     Polars {
         /// The original diagnostic.
@@ -718,6 +732,9 @@ impl WireRangeError {
                 interval: interval.clone(),
                 unit: (*unit).into(),
             },
+            RangeError::NanosecondMoment(reason) => Self::NanosecondMoment {
+                reason: reason.clone(),
+            },
             RangeError::Polars(message) => Self::Polars {
                 message: message.clone(),
             },
@@ -756,6 +773,7 @@ impl WireRangeError {
                 interval,
                 unit: unit.into(),
             },
+            Self::NanosecondMoment { reason } => RangeError::NanosecondMoment(reason),
             Self::Polars { message } => RangeError::Polars(message),
         })
     }

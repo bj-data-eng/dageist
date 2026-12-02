@@ -1,18 +1,17 @@
 //! Counting ranges and repeats from authored constants.
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
-
 use dageist_engine_contract::polars::{
     DateParts, MAX_RANGE_VALUES as MOST_HELD, RangeAmbiguity, RangeBound, RangeClosed, RangeCount,
     RangeEndpoint, RangeError, RangeRequest, TemporalConstant, TemporalRange, TimeParts,
 };
 use polars::prelude::{
-    AnyValue, Duration, Expr, IntoLazy, NamedFrom, Series, TimeUnit as NativeTimeUnit,
+    AnyValue, DataFrame, Duration, Expr, IntoLazy, NamedFrom, Series, TimeUnit as NativeTimeUnit,
 };
 
 use crate::catalog::{self, Argument, Build, time_of_day};
 use crate::polars_types::try_to_polars_dtype;
-use dageist_engine_contract::{Dtype, TimeUnit};
+use dageist_catalog::moment::{Part as MomentPart, Parts as MomentParts, nanosecond_refusal};
+use dageist_engine_contract::{Dtype, LiteralValue, TimeUnit};
 
 use super::literal::literal_argument;
 
@@ -278,6 +277,18 @@ fn moments(
         "1d"
     };
     let text = request.interval.as_deref().unwrap_or(default);
+    // Polars adds the amounts of an interval up unchecked, which a build with overflow checks
+    // panics on and one without wraps around, so that a length it cannot hold is not asked of it.
+    if !catalog::fits_polars(text) {
+        return Err(RangeError::Polars(catalog::TOO_LARGE.to_owned()));
+    }
+    for bound in [&request.start, &request.end] {
+        if let RangeBound::Constant(constant) = bound
+            && let Some(refusal) = moment_beyond_nanoseconds(constant)
+        {
+            return Err(RangeError::NanosecondMoment(refusal));
+        }
+    }
     let interval = Duration::try_parse(text)
         .map_err(|error| RangeError::Polars(first_paragraph(&error.to_string())))?;
     if interval.is_zero() || interval.negative() {
@@ -343,8 +354,10 @@ fn moments(
         return Ok(RangeCount::Unknown);
     };
 
-    let (first, last) = match asked(vec![start.alias("start"), end.alias("end")]) {
+    let (first, last, bounds) = match asked(vec![start.alias("start"), end.alias("end")]) {
         Asked::Made(frame) => {
+            let dtypes = ["start", "end"]
+                .map(|name| frame.column(name).ok().map(|column| column.dtype().clone()));
             let read = |name: &str| {
                 frame
                     .column(name)
@@ -354,7 +367,7 @@ fn moments(
                     .map(|value| bound_of(&value))
             };
             match (read("start"), read("end")) {
-                (Some(Bound::At(first)), Some(Bound::At(last))) => (first, last),
+                (Some(Bound::At(first)), Some(Bound::At(last))) => (first, last, dtypes),
                 // A null is refused at once, by whichever bound holds it.
                 (Some(Bound::Null), _) | (_, Some(Bound::Null)) => {
                     return match asked(vec![range]) {
@@ -366,8 +379,24 @@ fn moments(
             }
         }
         Asked::Refused(reason) => return Err(RangeError::Polars(reason)),
-        Asked::Panicked => return Ok(RangeCount::Unknown),
     };
+    if kind != TemporalKind::Time
+        && let Some(refusal) = calendar_refusal(
+            &interval,
+            &Calendar {
+                kind: &kind,
+                text,
+                time_unit,
+                time_zone,
+                closed: request.closed,
+                bounds: &bounds,
+            },
+            first,
+            last,
+        )
+    {
+        return Err(RangeError::Polars(refusal));
+    }
     // Keep the same cap without overflowing for extreme signed bounds.
     let step = shortest_step(&interval).max(1).unsigned_abs();
     if exceeds_temporal_cap(first, last, step) {
@@ -376,8 +405,204 @@ fn moments(
     match asked(vec![range]) {
         Asked::Made(frame) => Ok(RangeCount::Exact(frame.height() as u64)),
         Asked::Refused(reason) => Err(RangeError::Polars(reason)),
-        Asked::Panicked => Ok(RangeCount::Unknown),
     }
+}
+
+/// The words that refuse a moment typed in, counted in nanoseconds, that nanoseconds cannot hold or
+/// whose part the rows decide, which Polars panics on when it runs it.
+fn moment_beyond_nanoseconds(constant: &TemporalConstant) -> Option<String> {
+    let TemporalConstant::Datetime {
+        date,
+        time,
+        time_unit: Some(TimeUnit::Nanoseconds),
+        ..
+    } = constant
+    else {
+        return None;
+    };
+    let part = |part: &TemporalConstant| match part {
+        TemporalConstant::Literal {
+            value: LiteralValue::Integer(number),
+            dtype: None,
+            ..
+        } => MomentPart::Whole(*number),
+        TemporalConstant::Literal {
+            value: LiteralValue::Float(number),
+            dtype: None,
+            ..
+        } => MomentPart::Fraction(number.get()),
+        _ => MomentPart::Rows,
+    };
+    let clock =
+        |held: &Option<Box<TemporalConstant>>| held.as_deref().map_or(MomentPart::Whole(0), part);
+    nanosecond_refusal(&MomentParts {
+        year: part(&date.year),
+        month: part(&date.month),
+        day: part(&date.day),
+        hour: clock(&time.hour),
+        minute: clock(&time.minute),
+        second: clock(&time.second),
+        microsecond: clock(&time.microsecond),
+    })
+}
+
+/// What a range of intervals that need the calendar is made of.
+struct Calendar<'a> {
+    kind: &'a TemporalKind,
+    text: &'a str,
+    time_unit: Option<TimeUnit>,
+    time_zone: Option<&'a str>,
+    closed: Option<RangeClosed>,
+    /// The dtypes the bounds have, which Polars casts to the unit and the zone of the range.
+    bounds: &'a [Option<polars::prelude::DataType>; 2],
+}
+
+/// The words that refuse a range whose interval needs the calendar, where Polars would panic on it
+/// before it makes a value, in every build: the interval of months, or of days and weeks in a
+/// zone other than UTC, is stepped from the start through chrono, which `expect`s a start it
+/// reads, and the range is sized by an `i64` subtraction of its ends that wraps and gives
+/// `Vec::with_capacity` more than a vector holds.
+fn calendar_refusal(
+    interval: &Duration,
+    range: &Calendar<'_>,
+    first: i128,
+    last: i128,
+) -> Option<String> {
+    use polars::prelude::{DataType, TimeZone};
+    // Bounds that are cast to a time zone other than UTC are read through chrono, whatever the
+    // interval is, and Polars `expect`s each of them to be a moment it reads.
+    let (calendar_first, calendar_last) = dageist_catalog::moment::calendar_bounds(1_000_000_000);
+    if range.time_zone.is_some_and(|zone| zone != "UTC")
+        && [first, last]
+            .iter()
+            .any(|bound| !(calendar_first..=calendar_last).contains(bound))
+    {
+        return Some(
+            "a bound of the range is a moment out of range for the calendar of the time zone it \
+             is cast to, that of the moments from -262143-01-01 to 262142-12-31"
+                .to_owned(),
+        );
+    }
+    let plain_zone = match range.time_zone {
+        Some(zone) => zone == "UTC",
+        None => !range.bounds.iter().flatten().any(
+            |dtype| matches!(dtype, DataType::Datetime(_, Some(zone)) if *zone != TimeZone::UTC),
+        ),
+    };
+    let needs_the_calendar =
+        interval.months() != 0 || (!plain_zone && (interval.weeks() != 0 || interval.days() != 0));
+    if !needs_the_calendar {
+        return None;
+    }
+    // In a zone other than UTC Polars steps the range in the local time of the zone, which it reads
+    // through the offset of the zone at the moment, and computes the step after the last value as
+    // well: a step, or the offset, that takes a moment out of the calendar panics. The offset is a
+    // day at most, and the longest a step may be is what the interval bounds it by, so the engine
+    // keeps both from the edge of the calendar, and refuses the range Polars makes within them. A
+    // range that starts after it ends has no value, and Polars makes none of it without a step, so
+    // that no step is taken out of the calendar.
+    if !plain_zone && first <= last {
+        const DAY: i128 = 86_400_000_000_000;
+        const HOUR: i128 = 3_600_000_000_000;
+        let longest = i128::from(interval.months()) * (31 * 24 + 1) * HOUR
+            + i128::from(interval.weeks()) * (6 * DAY + 25 * HOUR + 1)
+            + i128::from(interval.days()) * (25 * HOUR + 1)
+            + i128::from(interval.nanoseconds());
+        if first < calendar_first + DAY || last + longest + DAY > calendar_last {
+            return Some(
+                "the range is within a day, and the longest step of its interval, of an edge of \
+                 the calendar, from -262143-01-01 to 262142-12-31, which Polars steps a zone's \
+                 local time out of, through the offset of the zone"
+                    .to_owned(),
+            );
+        }
+    }
+    // The unit Polars makes the range in: the one given, nanoseconds where the interval says them,
+    // and otherwise the finest of the bounds' own, microseconds for dates.
+    let unit = range
+        .time_unit
+        .or_else(|| {
+            (range.kind == &TemporalKind::Datetime && range.text.contains("ns"))
+                .then_some(TimeUnit::Nanoseconds)
+        })
+        .or_else(|| {
+            range
+                .bounds
+                .iter()
+                .flatten()
+                .filter_map(|dtype| match dtype {
+                    DataType::Datetime(unit, _) => Some(match unit {
+                        NativeTimeUnit::Nanoseconds => TimeUnit::Nanoseconds,
+                        NativeTimeUnit::Microseconds => TimeUnit::Microseconds,
+                        NativeTimeUnit::Milliseconds => TimeUnit::Milliseconds,
+                    }),
+                    _ => None,
+                })
+                .min_by_key(|unit| match unit {
+                    TimeUnit::Nanoseconds => 0,
+                    TimeUnit::Microseconds => 1,
+                    TimeUnit::Milliseconds => 2,
+                })
+        })
+        .unwrap_or(TimeUnit::Microseconds);
+    let (tick, word) = match unit {
+        TimeUnit::Nanoseconds => (1_i128, "nanoseconds"),
+        TimeUnit::Microseconds => (1_000, "microseconds"),
+        TimeUnit::Milliseconds => (1_000_000, "milliseconds"),
+    };
+    let held = i128::from(i64::MIN)..=i128::from(i64::MAX);
+    let (start, end) = (first.div_euclid(tick), last.div_euclid(tick));
+    let (chrono_first, chrono_last) =
+        dageist_catalog::moment::calendar_bounds(1_000_000_000 / tick);
+    let from_dates = |at: usize| matches!(range.bounds[at], Some(DataType::Date));
+    // A date is cast to microseconds without a check, which wraps; another moment, which a cast
+    // that does not fit refuses itself, is Polars' to refuse.
+    for (at, count) in [(0, start), (1, end)] {
+        if !held.contains(&count) {
+            return from_dates(at).then(|| {
+                format!(
+                    "the {} of the range is a date too far from 1970 to be counted in \
+                     microseconds, as an i64 holds them, which Polars would wrap",
+                    if at == 0 { "start" } else { "end" }
+                )
+            });
+        }
+    }
+    if start > end {
+        return None;
+    }
+    // Polars steps the range from its start, through chrono, for every value after the first.
+    let steps_from_start = !(range.closed == Some(RangeClosed::Left) && start == end);
+    if steps_from_start && !(chrono_first..=chrono_last).contains(&start) {
+        return Some(format!(
+            "the range starts at {start} {word}, which is out of range for the calendar its \
+             interval needs, that of the moments from -262143-01-01 to 262142-12-31"
+        ));
+    }
+    if end > chrono_last {
+        return Some(format!(
+            "the range ends at {end} {word}, which is out of range for the calendar its interval \
+             needs, that of the moments from -262143-01-01 to 262142-12-31"
+        ));
+    }
+    // The size of the range is `(end - start) / duration + 1` in an `i64` that wraps, as a count
+    // of a vector's places.
+    let day = 86_400 * (1_000_000_000 / tick);
+    let duration = i128::from(interval.months()) * 28 * day
+        + i128::from(interval.weeks()) * 7 * day
+        + i128::from(interval.days()) * day
+        + i128::from(interval.nanoseconds()) / tick;
+    let wide = end - start;
+    if wide > i128::from(i64::MAX) && duration > 0 {
+        let wrapped = wide - (1_i128 << 64);
+        if wrapped / duration <= -2 {
+            return Some(format!(
+                "the range from {start} to {end} {word} is wider than an i64 of them holds, by \
+                 which Polars sizes a range of intervals that need the calendar"
+            ));
+        }
+    }
+    None
 }
 
 fn exceeds_temporal_cap(first: i128, last: i128, step: u128) -> bool {
@@ -443,26 +668,27 @@ enum Asked {
     Made(polars::prelude::DataFrame),
     /// Polars refused, in these words, up to its first blank line.
     Refused(String),
-    /// Polars panicked, which is no answer: a build with debug assertions asserts on a range of
-    /// days across the clocks changing, which the release builds.
-    Panicked,
 }
 
 /// Asks Polars to make `expressions` as the columns of a table of one row.
+///
+/// A panic of Polars is not caught: the engine worker ends on one. What Polars panics on is
+/// refused before this is asked, except where only a build with debug assertions panics, as it
+/// does on a range of days in a zone across the clocks going forward, which the release builds.
 fn asked(expressions: Vec<Expr>) -> Asked {
     crate::startup::ensure();
-    let made = catch_unwind(AssertUnwindSafe(|| {
-        polars::prelude::DataFrame::new(1, vec![Series::new("row".into(), [0_i64]).into()])
-            .map_err(|error| error.to_string())?
-            .lazy()
-            .select(expressions)
-            .collect()
-            .map_err(|error| first_paragraph(&error.to_string()))
-    }));
+    let made = DataFrame::new(1, vec![Series::new("row".into(), [0_i64]).into()])
+        .map_err(|error| error.to_string())
+        .and_then(|frame| {
+            frame
+                .lazy()
+                .select(expressions)
+                .collect()
+                .map_err(|error| first_paragraph(&error.to_string()))
+        });
     match made {
-        Ok(Ok(frame)) => Asked::Made(frame),
-        Ok(Err(said)) => Asked::Refused(said),
-        Err(_) => Asked::Panicked,
+        Ok(frame) => Asked::Made(frame),
+        Err(said) => Asked::Refused(said),
     }
 }
 
