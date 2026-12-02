@@ -442,7 +442,7 @@ impl Target {
             descriptor: TargetDescriptor::new(TargetDescriptorSpec {
                 id: TargetId::new(TARGET).expect("publication target identifier"),
                 owner: "dageist-core".to_owned(),
-                binary: "dageist-core".to_owned(),
+                binary: "dageist".to_owned(),
                 properties: vec![parity()],
                 source_references: vec![
                     "src/preparations.rs".to_owned(),

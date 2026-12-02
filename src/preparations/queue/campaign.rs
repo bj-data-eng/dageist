@@ -323,7 +323,7 @@ impl Target {
             TargetDescriptor::new(TargetDescriptorSpec {
                 id: TargetId::new(TARGET).expect("queue target identifier"),
                 owner: OWNER.to_owned(),
-                binary: "dageist-core".to_owned(),
+                binary: "dageist".to_owned(),
                 properties: vec![parity()],
                 source_references: vec!["src/preparations/queue.rs".to_owned()],
                 format: CaseFormat::new(TARGET, 1).expect("queue case format"),
