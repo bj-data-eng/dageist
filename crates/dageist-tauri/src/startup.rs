@@ -182,11 +182,24 @@ mod tests {
         .expect("a supervisor for the silent worker")
     }
 
+    /// A folder the test owns, removed when the test ends, however it ends.
+    #[cfg(unix)]
+    struct RemovedOnDrop(PathBuf);
+
+    #[cfg(unix)]
+    impl Drop for RemovedOnDrop {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_retry_that_runs_out_of_time_is_a_stopped_engine_the_view_can_retry() {
-        let cache = std::env::temp_dir().join(format!("dageist-retry-{}", std::process::id()));
-        let worker = silent_worker(&cache);
+        let cache = RemovedOnDrop(
+            std::env::temp_dir().join(format!("dageist-retry-{}", std::process::id())),
+        );
+        let worker = silent_worker(&cache.0);
         let context = RequestContext::new(Some(Instant::now() + Duration::from_millis(300)));
 
         let error = retry_engine_within(&worker, &context).expect_err("the worker never answers");
