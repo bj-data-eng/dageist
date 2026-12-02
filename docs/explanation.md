@@ -3729,7 +3729,10 @@ table) belongs to an engine that ended. A stopped engine and a stale handle
 are alike in that the engine they met has ended, so the same work can be asked
 again. Supervision failures carry the affected epoch and request where known.
 The client sets these kinds, and the host reads them from the error, not
-from the client's failure type.
+from the client's failure type. They are conclusions of the client about its
+worker, so a worker never sends them: a message that carries one is invalid,
+and the client retires the worker that sent it, as it does for any other
+violation of the protocol.
 Polars error values are translated in the adapter. An ordinary returned backend
 error leaves the worker available. A lost worker fails the whole graph attempt
 and invalidates the epoch. [The contract's errors](../crates/dageist-engine-contract/src/error.rs), [the client's classification](../crates/dageist-engine-client/src/failure.rs)
