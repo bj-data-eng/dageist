@@ -11,7 +11,7 @@ use polars::prelude::{
 };
 
 use crate::catalog::{
-    self, Argument, Build, Interval, is_zoned, most_values, time_of_day, whole_values,
+    self, Argument, Build, Interval, is_zoned, most_values, tick_of, time_of_day, whole_values,
 };
 use crate::polars_types::try_to_polars_dtype;
 use dageist_catalog::moment::{Part as MomentPart, Parts as MomentParts, nanosecond_refusal};
@@ -131,6 +131,14 @@ fn whole_numbers(
     };
     let count = whole_values(start, end, i128::from(step));
     u64::try_from(count).map_or_else(|_| held(u64::MAX), held)
+}
+
+fn native_unit(unit: TimeUnit) -> NativeTimeUnit {
+    match unit {
+        TimeUnit::Nanoseconds => NativeTimeUnit::Nanoseconds,
+        TimeUnit::Microseconds => NativeTimeUnit::Microseconds,
+        TimeUnit::Milliseconds => NativeTimeUnit::Milliseconds,
+    }
 }
 
 fn closed_word(closed: RangeClosed) -> &'static str {
@@ -399,15 +407,30 @@ fn moments(
             .as_ref(),
         bounds.iter().flatten(),
     );
-    let step = Interval::of(&interval).shortest(zoned).max(1);
-    match most_values(first, last, step) {
-        Some(most) => Limit::MadeValues
-            .check_made(u64::try_from(most).unwrap_or(u64::MAX))
-            .map_err(RangeError::OverBudget)?,
-        None if first.abs_diff(last) / step.unsigned_abs() >= u128::from(MAX_MADE_VALUES) - 1 => {
-            return Ok(RangeCount::Unknown);
+    // Polars cuts the nanoseconds of the interval to the unit it makes the range in: the one given,
+    // nanoseconds where the interval of moments says them or the range is of times of day, and
+    // otherwise the finest of the bounds'.
+    let made_in = time_unit
+        .map(native_unit)
+        .or_else(|| {
+            (kind == TemporalKind::Datetime && text.contains("ns"))
+                .then_some(NativeTimeUnit::Nanoseconds)
+        })
+        .or_else(|| (kind == TemporalKind::Time).then_some(NativeTimeUnit::Nanoseconds));
+    let step = Interval::of(&interval).shortest(zoned, tick_of(made_in, bounds.iter().flatten()));
+    // A step cut to nothing is refused by Polars before it makes a value.
+    if step > 0 {
+        match most_values(first, last, step) {
+            Some(most) => Limit::MadeValues
+                .check_made(u64::try_from(most).unwrap_or(u64::MAX))
+                .map_err(RangeError::OverBudget)?,
+            None if first.abs_diff(last) / step.unsigned_abs()
+                >= u128::from(MAX_MADE_VALUES) - 1 =>
+            {
+                return Ok(RangeCount::Unknown);
+            }
+            None => {}
         }
-        None => {}
     }
     match asked(vec![range]) {
         Asked::Made(frame) => Ok(RangeCount::Exact(frame.height() as u64)),

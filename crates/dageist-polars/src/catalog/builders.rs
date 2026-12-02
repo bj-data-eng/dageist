@@ -2769,6 +2769,7 @@ fn polars_date_range(arguments: &Arguments) -> Result<Expr, BuildError> {
         Step::Interval {
             interval: Interval::of(&interval),
             zoned: false,
+            unit: None,
         },
     )?;
     date_range(
@@ -2801,6 +2802,7 @@ fn polars_datetime_range(arguments: &Arguments) -> Result<Expr, BuildError> {
         Step::Interval {
             interval: Interval::of(&interval),
             zoned: is_zoned(time_zone.as_ref(), []),
+            unit: time_unit,
         },
     )?;
     datetime_range(
@@ -2845,6 +2847,7 @@ fn polars_time_range(arguments: &Arguments) -> Result<Expr, BuildError> {
         Step::Interval {
             interval: Interval::of(&interval),
             zoned: false,
+            unit: Some(TimeUnit::Nanoseconds),
         },
     )?;
     Ok(time_range(start, end, interval, closed_window(arguments)?))

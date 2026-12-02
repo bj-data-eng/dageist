@@ -16,7 +16,7 @@ use dageist_engine_contract::limits::{Limit, LimitExceeded};
 use dageist_engine_contract::{BuildError, EngineError};
 use polars::prelude::{
     AnyValue, ChunkAgg, Column, DataType, Duration, Expr, Field, PolarsError, PolarsResult,
-    TimeZone,
+    TimeUnit, TimeZone,
 };
 
 /// The words every error of a check begins with.
@@ -79,9 +79,14 @@ pub(super) fn refuse_typed(
 pub(super) enum Step {
     /// A whole number a step of an `int_range` counts by.
     Whole(i64),
-    /// An interval, and whether the range is made in a time zone other than UTC, where a day and a
-    /// week are shorter where the clocks go forward. A bound made in such a zone makes it so too.
-    Interval { interval: Interval, zoned: bool },
+    /// An interval, whether the range is made in a time zone other than UTC, where a day and a
+    /// week are shorter where the clocks go forward (a bound made in such a zone makes it so too),
+    /// and the unit the range is made in where it is given, and otherwise that of its bounds.
+    Interval {
+        interval: Interval,
+        zoned: bool,
+        unit: Option<TimeUnit>,
+    },
 }
 
 /// The amounts of an interval: its months, weeks, days and nanoseconds.
@@ -103,15 +108,19 @@ impl Interval {
         }
     }
 
-    /// The shortest step this interval makes, in nanoseconds: a month is 28 days, and a day is 23
-    /// hours in a time zone other than UTC, where the clocks may go forward, and 24 otherwise.
-    pub(crate) fn shortest(self, zoned: bool) -> i128 {
+    /// The shortest step this interval makes in a range counted in ticks of `tick` nanoseconds, in
+    /// nanoseconds: a month is 28 days, and a day is 23 hours in a time zone other than UTC, where
+    /// the clocks may go forward, and 24 otherwise. Polars cuts the nanoseconds of an interval to
+    /// the unit its range is made in, by whole division, so that 1500 nanoseconds in microseconds
+    /// is one microsecond, and one that is less than a tick steps by nothing, which it refuses.
+    pub(crate) fn shortest(self, zoned: bool, tick: i128) -> i128 {
         const HOUR: i128 = 3_600_000_000_000;
         let day = if zoned { 23 } else { 24 } * HOUR;
+        let tick = tick.max(1);
         i128::from(self.months) * 28 * 24 * HOUR
             + i128::from(self.weeks) * 7 * day
             + i128::from(self.days) * day
-            + i128::from(self.nanoseconds)
+            + i128::from(self.nanoseconds) / tick * tick
     }
 }
 
@@ -126,6 +135,30 @@ pub(crate) fn is_zoned<'a>(
         None => bounds.into_iter().any(
             |dtype| matches!(dtype, DataType::Datetime(_, Some(zone)) if *zone != TimeZone::UTC),
         ),
+    }
+}
+
+/// The nanoseconds of a tick of a range made in `unit`, or where none is given in the finest unit
+/// of its `bounds`, and otherwise in microseconds, as Polars makes it.
+pub(crate) fn tick_of<'a>(
+    unit: Option<TimeUnit>,
+    bounds: impl IntoIterator<Item = &'a DataType>,
+) -> i128 {
+    let finest = bounds
+        .into_iter()
+        .filter_map(|dtype| match dtype {
+            DataType::Datetime(unit, _) => Some(*unit),
+            _ => None,
+        })
+        .min_by_key(|unit| match unit {
+            TimeUnit::Nanoseconds => 0,
+            TimeUnit::Microseconds => 1,
+            TimeUnit::Milliseconds => 2,
+        });
+    match unit.or(finest) {
+        Some(TimeUnit::Nanoseconds) => 1,
+        Some(TimeUnit::Milliseconds) => 1_000_000,
+        Some(TimeUnit::Microseconds) | None => 1_000,
     }
 }
 
@@ -211,13 +244,19 @@ pub(crate) fn most_values(first: i128, last: i128, step: i128) -> Option<u128> {
 fn values_between(start: &Column, end: &Column, step: Step) -> Option<u64> {
     let count = match step {
         Step::Whole(by) => whole_values(whole_of(start)?, whole_of(end)?, i128::from(by)),
-        Step::Interval { interval, zoned } => {
-            let zoned = zoned || is_zoned(None, [start.dtype(), end.dtype()]);
-            most_values(
-                nanoseconds_of(start)?,
-                nanoseconds_of(end)?,
-                interval.shortest(zoned),
-            )?
+        Step::Interval {
+            interval,
+            zoned,
+            unit,
+        } => {
+            let bounds = [start.dtype(), end.dtype()];
+            let zoned = zoned || is_zoned(None, bounds);
+            // An interval cut to nothing is Polars' to refuse, before it makes a value.
+            let step = interval.shortest(zoned, tick_of(unit, bounds));
+            if step <= 0 {
+                return None;
+            }
+            most_values(nanoseconds_of(start)?, nanoseconds_of(end)?, step)?
         }
     };
     Some(u64::try_from(count).unwrap_or(u64::MAX))
@@ -349,6 +388,51 @@ pub(crate) fn engine_error(context: &'static str, error: PolarsError) -> EngineE
 
 #[cfg(test)]
 mod tests {
+    fn interval(text: &str) -> Interval {
+        Interval::of(&Duration::try_parse(text).expect("a duration"))
+    }
+
+    const US: i128 = 1_000;
+    const MS: i128 = 1_000_000;
+
+    #[test]
+    fn the_nanoseconds_of_an_interval_are_cut_to_the_unit_the_range_is_made_in() {
+        // 1500 nanoseconds in microseconds is one microsecond: Polars divides whole.
+        assert_eq!(interval("1500ns").shortest(false, US), US);
+        assert_eq!(interval("1999ns").shortest(false, US), US);
+        assert_eq!(interval("2500ns").shortest(false, US), 2 * US);
+        assert_eq!(interval("1500us").shortest(false, MS), MS);
+        assert_eq!(interval("2999us").shortest(false, MS), 2 * MS);
+        // Where the unit is nanoseconds nothing is cut.
+        assert_eq!(interval("1500ns").shortest(false, 1), 1_500);
+        // An interval below a tick steps by nothing, which Polars refuses.
+        assert_eq!(interval("999ns").shortest(false, US), 0);
+        assert_eq!(interval("500us").shortest(false, MS), 0);
+    }
+
+    #[test]
+    fn a_month_is_twenty_eight_days_and_a_day_in_a_zone_twenty_three_hours() {
+        const HOUR: i128 = 3_600_000_000_000;
+        assert_eq!(interval("1mo").shortest(false, US), 28 * 24 * HOUR);
+        assert_eq!(interval("1d").shortest(false, US), 24 * HOUR);
+        assert_eq!(interval("1d").shortest(true, US), 23 * HOUR);
+        assert_eq!(interval("1w").shortest(false, US), 7 * 24 * HOUR);
+        assert_eq!(interval("1w").shortest(true, US), 7 * 23 * HOUR);
+        // The parts that are no whole tick are cut, and the rest stays.
+        assert_eq!(interval("1d1500ns").shortest(false, US), 24 * HOUR + US);
+    }
+
+    #[test]
+    fn the_unit_of_a_range_is_the_one_given_or_the_finest_of_its_bounds() {
+        let ms = DataType::Datetime(TimeUnit::Milliseconds, None);
+        let us = DataType::Datetime(TimeUnit::Microseconds, None);
+        assert_eq!(tick_of(Some(TimeUnit::Nanoseconds), [&ms]), 1);
+        assert_eq!(tick_of(None, [&ms]), MS);
+        assert_eq!(tick_of(None, [&ms, &us]), US);
+        // Dates are made in microseconds.
+        assert_eq!(tick_of(None, [&DataType::Date, &DataType::Date]), US);
+    }
+
     use super::*;
 
     #[test]
