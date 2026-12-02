@@ -10,6 +10,7 @@ pub dageist_engine_contract::limits::Limit::ColumnValues
 pub dageist_engine_contract::limits::Limit::LiveLeases
 pub dageist_engine_contract::limits::Limit::LiveWindows
 pub dageist_engine_contract::limits::Limit::LiveWorkingBytes
+pub dageist_engine_contract::limits::Limit::MadeBytes
 pub dageist_engine_contract::limits::Limit::MadeCharacters
 pub dageist_engine_contract::limits::Limit::MadeFields
 pub dageist_engine_contract::limits::Limit::MadeValues
@@ -26,6 +27,7 @@ pub const fn dageist_engine_contract::limits::Limit::maximum(self) -> u64
 impl core::fmt::Display for dageist_engine_contract::limits::Limit
 pub fn dageist_engine_contract::limits::Limit::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_engine_contract::limits::Made
+pub dageist_engine_contract::limits::Made::Bytes
 pub dageist_engine_contract::limits::Made::Characters
 pub dageist_engine_contract::limits::Made::Fields
 pub dageist_engine_contract::limits::Made::Values
