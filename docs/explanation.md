@@ -1301,7 +1301,7 @@ does. One long text takes much more than that, from a text of 500 kB: a padding 
 MB, one of 3 MB 47 to 53 MB, and one of 4 MB 65 MB at eight threads and 73 to 76 MB at thirty-two, which is 11 to 19 times the
 text, where a table of several long texts takes about five times what it holds; the longest texts are counted at twenty times
 their bytes for that. The unit tests state 197 points of a split, 190 of a padding and 2 of texts of different lengths. The
-16- and 32-thread points were measured by `POLARS_MAX_THREADS` on a machine of eight cores. One split of 8,192 fields of short
+16- and 32-thread points were measured by setting `POLARS_MAX_THREADS` above the cores that ran them. One split of 8,192 fields of short
 texts counts under 128 MiB for tables of up to 12 rows at eight threads and up to 6 on a larger pool, and takes about 90 MB for
 eight rows at eight threads.
 

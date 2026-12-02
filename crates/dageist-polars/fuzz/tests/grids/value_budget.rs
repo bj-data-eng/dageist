@@ -57,11 +57,10 @@ const MOST_RUN: u64 = 2 * BYTES;
 /// The bytes a value of a range, a repeat or a linear space is counted as, at the least.
 const WIDTH: u64 = 8;
 
-/// What the engine counts of a split and of a padding, from what Polars was measured to take, as
-/// the unit tests of its constants state: a field costs 2,304 bytes for each of the first rows and
-/// 15 KiB at the most, a cell 40, the text cut 5.5 times, and a text of a megabyte or more 24 MiB;
-/// a padding costs 2.2 times its payload, 48 bytes for each row and 4 MiB, and 24 MiB for a text of
-/// a megabyte or more.
+// What the engine counts of a split and of a padding, from what Polars was measured to take, is
+// stated by the unit tests of its constants in the adapter's `catalog::budget`.
+
+/// A mebibyte, in bytes.
 const MEGABYTE: u64 = 1024 * 1024;
 
 /// The most fields of a struct in all that a cell that the engine takes is run on: Polars makes a
