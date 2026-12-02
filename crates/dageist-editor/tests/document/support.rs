@@ -12,7 +12,8 @@ use dageist_engine_contract::{
     Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
     DocumentMode, Dtype, Engine, EngineContext, Field, FileFormat, Frame, HandleOwner,
     InputDescription, InputError, Inputs, LiteralValue, OperationResult, ParquetTable, Preview,
-    SampleSpec, Scalar, Schema, StepId, Table, TableMetadata, TableRef, WorkingRows,
+    SampleSpec, Scalar, Schema, StepId, Table, TableMetadata, TableRef, TimeZonePolicy,
+    WorkingRows,
 };
 
 #[path = "../../../../tests/support/document_json.rs"]
@@ -48,6 +49,13 @@ impl FixtureEngine {
     pub fn with_typed_literal(reply: TypedLiteralReply) -> Self {
         let mut engine = Self::new();
         engine.questions.typed_literal = Some(reply);
+        engine
+    }
+
+    /// An engine that resolves time zones under `policy`, as the host chose it.
+    pub fn with_time_zone_policy(policy: TimeZonePolicy) -> Self {
+        let mut engine = Self::new();
+        engine.questions.time_zone_policy = policy;
         engine
     }
 
