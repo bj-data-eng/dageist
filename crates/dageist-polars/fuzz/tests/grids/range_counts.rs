@@ -41,6 +41,9 @@ struct Shape {
     /// The unit of the moments that bound it, which is `unit` unless it says otherwise.
     bounds: Option<TimeUnit>,
     zone: Option<&'static str>,
+    /// The zone the moments that bound it are made in, which is `zone` unless it says otherwise: a
+    /// bound made in none, or in UTC, is cast to the zone of the range.
+    bounds_zone: Option<&'static str>,
 }
 
 /// A span in local civil time: a date and an hour at each end, and microseconds past the end, or
@@ -121,7 +124,7 @@ struct Point {
     closed: Option<Option<RangeClosed>>,
 }
 
-const SPANS: [(&str, Span); 14] = [
+const SPANS: [(&str, Span); 18] = [
     (
         "across a clock going forward in New York",
         Span {
@@ -240,6 +243,42 @@ const SPANS: [(&str, Span); 14] = [
         },
     ),
     (
+        "ending within a day of the calendar's last day",
+        Span {
+            start: (262_142, 12, 28, 0),
+            end: (262_142, 12, 31, 1),
+            microseconds: 0,
+            raw: None,
+        },
+    ),
+    (
+        "ending a week before the calendar's last day",
+        Span {
+            start: (262_142, 12, 10, 0),
+            end: (262_142, 12, 20, 0),
+            microseconds: 0,
+            raw: None,
+        },
+    ),
+    (
+        "starting at the calendar's first day",
+        Span {
+            start: (-262_143, 1, 1, 0),
+            end: (-262_143, 1, 4, 0),
+            microseconds: 0,
+            raw: None,
+        },
+    ),
+    (
+        "starting four days after the calendar's first day",
+        Span {
+            start: (-262_143, 1, 5, 0),
+            end: (-262_143, 1, 9, 0),
+            microseconds: 0,
+            raw: None,
+        },
+    ),
+    (
         "moments from the calendar to past it",
         Span {
             start: (2024, 1, 1, 0),
@@ -252,7 +291,11 @@ const SPANS: [(&str, Span); 14] = [
 
 /// The spans that are far, which no range of a few values of the intervals above reaches the end
 /// of, or whose ends no calendar reads.
-const FAR_SPANS: [&str; 5] = [
+const FAR_SPANS: [&str; 9] = [
+    "ending within a day of the calendar's last day",
+    "ending a week before the calendar's last day",
+    "starting at the calendar's first day",
+    "starting four days after the calendar's first day",
     "five centuries",
     "a million years",
     "moments past what the calendar reads",
@@ -313,6 +356,7 @@ fn shapes() -> Choices<Shape> {
                 unit: None,
                 bounds: None,
                 zone: None,
+                bounds_zone: None,
             },
         ),
         (
@@ -322,6 +366,7 @@ fn shapes() -> Choices<Shape> {
                 unit: None,
                 bounds: None,
                 zone: None,
+                bounds_zone: None,
             },
         ),
     ];
@@ -345,6 +390,7 @@ fn shapes() -> Choices<Shape> {
                     unit,
                     bounds: unit,
                     zone,
+                    bounds_zone: zone,
                 },
             ));
         }
@@ -366,6 +412,23 @@ fn shapes() -> Choices<Shape> {
                     unit: Some(unit),
                     bounds: None,
                     zone,
+                    bounds_zone: zone,
+                },
+            ));
+        }
+    }
+    // Bounds made in no zone, or in UTC, and cast to the zone of the range, which Polars reads the
+    // moment of in the zone through chrono.
+    for zone in ["Europe/Berlin", "America/New_York", "Asia/Kolkata"] {
+        for (bounds_zone, word) in [(None, "naive"), (Some("UTC"), "UTC")] {
+            shapes.push((
+                format!("datetime_range, {word} bounds cast to {zone}"),
+                Shape {
+                    of: Of::Datetime,
+                    unit: None,
+                    bounds: None,
+                    zone: Some(zone),
+                    bounds_zone,
                 },
             ));
         }
@@ -455,7 +518,7 @@ fn constant(shape: &Shape, span: &Span, at_end: bool) -> RangeBound<Box<Temporal
             date: date_parts(day),
             time: clock,
             time_unit: shape.bounds,
-            time_zone: shape.zone.map(str::to_owned),
+            time_zone: shape.bounds_zone.map(str::to_owned),
             ambiguous: None,
         },
     }))
@@ -524,6 +587,12 @@ fn polars_makes(shape: &Shape, span: &Span, interval: &str, closed: Option<Range
                 ))
             })
         };
+        let bounds_zone = match shape.bounds_zone {
+            None => None,
+            Some(name) => {
+                TimeZone::opt_try_new(Some(name)).map_err(|error| first(&error.to_string()))?
+            }
+        };
         let moment = |end: (i64, i64, i64, i64), microseconds: i64| {
             datetime(DatetimeArgs {
                 year: lit(end.0),
@@ -534,7 +603,7 @@ fn polars_makes(shape: &Shape, span: &Span, interval: &str, closed: Option<Range
                 second: lit(0_i64),
                 microsecond: lit(microseconds),
                 time_unit: shape.bounds.map_or(NativeUnit::Microseconds, native_unit),
-                time_zone: zone.clone(),
+                time_zone: bounds_zone.clone(),
                 ambiguous: lit("raise"),
             })
         };
@@ -598,6 +667,39 @@ fn polars_makes(shape: &Shape, span: &Span, interval: &str, closed: Option<Range
     }
 }
 
+/// Whether Polars refuses to make the moments that bound the range, asked of them alone.
+fn polars_refuses_the_bounds(shape: &Shape, span: &Span) -> bool {
+    let asked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let zone = match shape.bounds_zone {
+            None => None,
+            Some(name) => TimeZone::opt_try_new(Some(name)).ok()?,
+        };
+        let moment = |end: (i64, i64, i64, i64)| {
+            datetime(DatetimeArgs {
+                year: lit(end.0),
+                month: lit(end.1),
+                day: lit(end.2),
+                hour: lit(end.3),
+                minute: lit(0_i64),
+                second: lit(0_i64),
+                microsecond: lit(0_i64),
+                time_unit: shape.bounds.map_or(NativeUnit::Microseconds, native_unit),
+                time_zone: zone.clone(),
+                ambiguous: lit("raise"),
+            })
+        };
+        Some(
+            DataFrame::new(1, vec![Series::new("row".into(), [0_i64]).into()])
+                .ok()?
+                .lazy()
+                .select([moment(span.start), moment(span.end)])
+                .collect()
+                .is_err(),
+        )
+    }));
+    matches!(asked, Ok(Some(true)))
+}
+
 fn payload_words(payload: &(dyn std::any::Any + Send)) -> String {
     payload
         .downcast_ref::<String>()
@@ -620,6 +722,8 @@ enum Kind {
     NotCounted,
     /// An interval whose amounts overflow, which Polars is not asked.
     NotAsked,
+    /// The engine refuses a range within a day of the calendar's edge, which Polars makes.
+    Margin,
     /// A far range of intervals that need the calendar, which Polars panics on or refuses before it
     /// makes a value, of more values than the grid asks Polars to make.
     NotMade,
@@ -640,6 +744,7 @@ impl GridKind for Kind {
         Self::NotCounted,
         Self::NotAsked,
         Self::NotMade,
+        Self::Margin,
         Self::DebugAssertion,
         Self::Stricter,
         Self::Uncounted,
@@ -653,6 +758,7 @@ impl GridKind for Kind {
             Self::NotCounted => "not counted",
             Self::NotAsked => "Polars not asked",
             Self::NotMade => "refused before it is made",
+            Self::Margin => "refused within a day of the calendar's edge",
             Self::DebugAssertion => "the engine panics as Polars does",
             Self::Stricter => "engine stricter",
             Self::Uncounted => "count not known",
@@ -774,6 +880,33 @@ fn doomed(
         || wraps
 }
 
+/// Whether a range of intervals that need the calendar in a zone other than UTC runs, in Polars, so
+/// near the first or the last moment the calendar reads that a step, or the offset of the zone,
+/// can take a moment out of it: the start within a day of the first, or the end and the longest step
+/// of the interval and a day past the last. Polars steps the range in the zone's local time, through
+/// the offset, which is at most a day, and computes the step after the last value too.
+fn near_the_calendar_edge(shape: &Shape, span: &Span, interval: &Interval) -> bool {
+    const DAY: i128 = 86_400_000_000_000;
+    let (months, weeks, days, nanoseconds) = amounts(interval.text);
+    let plain_zone = matches!(shape.zone, None | Some("UTC"));
+    if shape.of != Of::Datetime || plain_zone || (months == 0 && weeks == 0 && days == 0) {
+        return false;
+    }
+    let (start, end) = span.ends(shape.of);
+    if start > end {
+        return false;
+    }
+    let chrono_first = civil_nanoseconds((-262_143, 1, 1, 0));
+    let chrono_last = civil_nanoseconds((262_142, 12, 31, 0)) + DAY - 1;
+    // The longest an interval may step: a month 31 days and an hour, a week 6 days and a day of 25
+    // hours and a nanosecond, and a day 25 hours and a nanosecond.
+    let longest = months * (31 * 24 + 1) * 3_600_000_000_000
+        + weeks * (6 * DAY + 25 * 3_600_000_000_000 + 1)
+        + days * (25 * 3_600_000_000_000 + 1)
+        + nanoseconds;
+    start < chrono_first + DAY || end + longest + DAY > chrono_last
+}
+
 fn judge(point: &Point) -> Judged<Verdict> {
     let shape = point.shape.as_ref().expect("a shape");
     let span = point.span.as_ref().expect("a span");
@@ -854,6 +987,44 @@ fn judge(point: &Point) -> Judged<Verdict> {
         };
         return Judged::new(verdict).decided_by("the range made");
     }
+    // Near an edge of the calendar the engine keeps a day from it, as the zone's offset is not asked:
+    // where Polars panics or refuses it agrees, and where Polars makes the range it is stricter.
+    if !refused_at_once
+        && !interval.too_large
+        && interval.least > 0
+        && near_the_calendar_edge(shape, span, interval)
+    {
+        let polars = polars_makes(shape, span, interval.text, closed);
+        let verdict = match (&engine, &polars) {
+            (Ok(Err(_)), Polars::Refuses(_)) => Verdict(Kind::Agreed, String::new()),
+            (Ok(Err(error)), Polars::Panics(panic)) if error.to_string() != *panic => {
+                Verdict(Kind::Prevented, panic.clone())
+            }
+            (Ok(Err(_)), Polars::Makes(_)) => Verdict(
+                Kind::Margin,
+                "within a day of the calendar's edge".to_owned(),
+            ),
+            (Ok(Ok(RangeCount::Exact(count))), Polars::Makes(made)) if *count == *made as u64 => {
+                Verdict(Kind::Agreed, String::new())
+            }
+            (engine, polars) => Verdict(
+                Kind::Differs,
+                format!(
+                    "near the calendar's edge the engine says {}; Polars {}",
+                    match engine {
+                        Ok(answer) => format!("{answer:?}"),
+                        Err(payload) => format!("panics ({})", payload_words(payload.as_ref())),
+                    },
+                    match polars {
+                        Polars::Makes(count) => format!("makes {count} values"),
+                        Polars::Refuses(reason) => format!("refuses ({reason})"),
+                        Polars::Panics(panic) => format!("panics ({panic})"),
+                    }
+                ),
+            ),
+        };
+        return Judged::new(verdict).decided_by("the range made");
+    }
     // More values than a million are not made by the engine, and are not asked of Polars here.
     if !refused_at_once
         && interval.least > 0
@@ -862,6 +1033,13 @@ fn judge(point: &Point) -> Judged<Verdict> {
         let verdict = match &engine {
             Ok(Ok(RangeCount::Unknown)) => {
                 Verdict(Kind::NotCounted, "more than a million".to_owned())
+            }
+            // The bounds are asked of Polars alone, which makes no range: where it refuses them,
+            // the engine's refusal of them is its own.
+            Ok(Err(QueryError::Rejected(RangeError::Polars(_))))
+                if polars_refuses_the_bounds(shape, span) =>
+            {
+                Verdict(Kind::Agreed, String::new())
             }
             other => Verdict(
                 Kind::Differs,
@@ -964,6 +1142,25 @@ fn a_range_typed_in_is_counted_as_polars_makes_it_and_never_asked_to_panic() {
             )
             .saying("refused before it is made"),
         );
+        known.push(
+            Known::new(
+                Kind::Margin,
+                Pattern::new().one_of(
+                    "span",
+                    [
+                        "ending within a day of the calendar's last day",
+                        "starting at the calendar's first day",
+                    ],
+                ),
+                "Polars steps a range of intervals that need the calendar in a zone other than UTC \
+                 in the local time of the zone, which it reads through the offset of the zone at \
+                 the moment, and computes the step after the last value; a moment of the calendar \
+                 within the offset or the step of its edge is panicked on, or not, by the offset \
+                 and the step the engine does not read, so that it keeps a day and the longest \
+                 step from the edge, and refuses a range Polars makes there",
+            )
+            .saying("within a day of the calendar's edge"),
+        );
         if cfg!(debug_assertions) {
             known.push(
                 Known::new(
@@ -978,7 +1175,7 @@ fn a_range_typed_in_is_counted_as_polars_makes_it_and_never_asked_to_panic() {
                             ],
                         )
                         .one_of("interval", ["1d", "1d1ns", "2d"])
-                        .one_of("closed", ["omitted", "both"]),
+                        .one_of("closed", ["omitted", "both", "left"]),
                     "Polars asserts in a debug build that every zoned day has 24 hours, in the \
                      estimate of the size of a range of days, weeks or months in a zone; the \
                      assertion fails across a clock going forward, and the release builds the range",

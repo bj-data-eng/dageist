@@ -591,6 +591,153 @@ fn native_worker_refuses_a_calendar_range_polars_panics_on_and_keeps_answering()
     fs::remove_dir_all(&spill.0).expect("remove the disposable spill directory after shutdown");
 }
 
+/// A range of moments typed in, made of the parts of each bound, whose bounds are made in a time
+/// zone, or in none, and which is cast to the zone of the range.
+fn zoned_range(
+    bounds: ([i64; 5], [i64; 5]),
+    bounds_zone: Option<&str>,
+    interval: &str,
+    zone: &str,
+) -> RangeRequest {
+    let literal = |value: i64| {
+        Box::new(TemporalConstant::Literal {
+            value: LiteralValue::Integer(value),
+            dtype: None,
+            allow_object: false,
+        })
+    };
+    let moment = |parts: [i64; 5]| {
+        RangeBound::Constant(Box::new(TemporalConstant::Datetime {
+            date: DateParts {
+                year: literal(parts[0]),
+                month: literal(parts[1]),
+                day: literal(parts[2]),
+            },
+            time: TimeParts {
+                hour: Some(literal(parts[3])),
+                minute: Some(literal(parts[4])),
+                ..TimeParts::default()
+            },
+            time_unit: None,
+            time_zone: bounds_zone.map(str::to_owned),
+            ambiguous: None,
+        }))
+    };
+    RangeRequest::Datetime {
+        range: TemporalRange {
+            start: moment(bounds.0),
+            end: moment(bounds.1),
+            interval: Some(interval.to_owned()),
+            closed: None,
+            eager: false,
+        },
+        time_unit: None,
+        time_zone: Some(zone.to_owned()),
+    }
+}
+
+/// A range of intervals that need the calendar in a zone other than UTC, near the first or the last
+/// moment the calendar reads: Polars steps it in the zone's local time, through the offset, and
+/// computes the step after its last value, which `expect`s a moment the calendar reads.
+#[test]
+fn native_worker_refuses_a_zoned_calendar_range_at_the_edge_of_the_calendar_and_keeps_answering() {
+    let spill = SpillRoot::new("panicking-zoned-ranges");
+    let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(120)));
+    let ready = worker
+        .readiness(&request)
+        .expect("a verified Welcome from the native worker");
+    let in_process = InProcessEngine::new();
+    let refused = [
+        (
+            "the step after the end passes the last moment",
+            zoned_range(
+                ([262_142, 12, 28, 0, 0], [262_142, 12, 31, 1, 0]),
+                None,
+                "1d",
+                "Europe/Berlin",
+            ),
+        ),
+        (
+            "a week of it, from a start a few days before",
+            zoned_range(
+                ([262_142, 12, 10, 0, 0], [262_142, 12, 31, 0, 0]),
+                None,
+                "1w",
+                "Europe/Berlin",
+            ),
+        ),
+        (
+            "UTC bounds at the last moment, cast to a zone ahead of it",
+            zoned_range(
+                ([262_142, 12, 31, 23, 30], [262_142, 12, 31, 23, 45]),
+                Some("UTC"),
+                "1d",
+                "Europe/Berlin",
+            ),
+        ),
+        (
+            "a UTC bound at the first moment, cast to a zone behind it",
+            zoned_range(
+                ([-262_143, 1, 1, 0, 30], [-262_143, 1, 4, 0, 0]),
+                Some("UTC"),
+                "1d",
+                "America/New_York",
+            ),
+        ),
+    ];
+    for (probe, asked) in refused {
+        let over_the_pipe = worker.range_count(&request, &asked);
+        let again = worker
+            .readiness(&request)
+            .unwrap_or_else(|error| panic!("{probe}: the worker no longer answers: {error}"));
+        assert_eq!(again.epoch, ready.epoch, "{probe}: the worker was replaced");
+        let error = agrees_on_refusal(
+            probe,
+            in_process.range_count(&request, &asked),
+            over_the_pipe,
+        );
+        let RangeError::Polars(said) = error else {
+            panic!("{probe}: a refusal of Polars' kind, not {error:?}");
+        };
+        assert!(said.contains("calendar"), "{probe}: {said}");
+    }
+    // Ten days from the last moment, and a few days from the first, are counted as Polars counts them.
+    for (probe, asked, count) in [
+        (
+            "a week before the last day",
+            zoned_range(
+                ([262_142, 12, 10, 0, 0], [262_142, 12, 20, 0, 0]),
+                None,
+                "1d",
+                "Europe/Berlin",
+            ),
+            11,
+        ),
+        (
+            "four days after the first day",
+            zoned_range(
+                ([-262_143, 1, 5, 0, 0], [-262_143, 1, 9, 0, 0]),
+                None,
+                "1d",
+                "America/New_York",
+            ),
+            5,
+        ),
+    ] {
+        agrees(
+            probe,
+            in_process.range_count(&request, &asked),
+            worker.range_count(&request, &asked),
+            RangeCount::Exact(count),
+        );
+    }
+    worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+    fs::remove_dir_all(&spill.0).expect("remove the disposable spill directory after shutdown");
+}
+
 #[test]
 fn native_worker_resolves_frames_and_preserves_schema_rejections() {
     let spill = SpillRoot::new("frames");

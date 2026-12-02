@@ -160,7 +160,15 @@ fn units() -> Choices<&'static str> {
 }
 
 fn zones() -> Choices<&'static str> {
-    Choices::of("zone", [("no zone", ""), ("UTC", "UTC")])
+    Choices::of("zone", [("no zone", ""), ("UTC", "UTC")]).leave_out(
+        "a zone with an offset",
+        "a moment of the extreme years made in a zone is read through the offset of the zone by \
+         chrono in every unit, which the grid of range counts holds where it panics; and in \
+         nanoseconds Polars makes the moment as it makes one with no zone and then moves it by the \
+         offset, which wraps without a word where the moment is at an edge of what nanoseconds \
+         hold, as 2262-04-11 23:47:16 in New York comes out as 1677: a difference in what Polars \
+         gives that the walk does not judge, and no panic",
+    )
 }
 
 fn places_of() -> Choices<Place> {
