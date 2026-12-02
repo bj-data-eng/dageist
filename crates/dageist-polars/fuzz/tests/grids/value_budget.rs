@@ -57,10 +57,12 @@ const MOST_RUN: u64 = 2 * BYTES;
 /// The bytes a value of a range, a repeat or a linear space is counted as, at the least.
 const WIDTH: u64 = 8;
 
-/// The bytes of each field of each row of a split, and of each field whatever the rows hold, as
-/// the engine counts them, from what Polars was measured to take.
-const CELL: u64 = 96;
-const FIELD: u64 = 6 * 1024;
+/// What the engine counts of a split and of a padding, from what Polars was measured to take, as
+/// the unit tests of its constants state: a field costs 2,304 bytes for each of the first rows and
+/// 15 KiB at the most, a cell 40, the text cut 5.5 times, and a text of a megabyte or more 24 MiB;
+/// a padding costs 2.2 times its payload, 48 bytes for each row and 4 MiB, and 24 MiB for a text of
+/// a megabyte or more.
+const MEGABYTE: u64 = 1024 * 1024;
 
 /// The most fields of a struct in all that a cell that the engine takes is run on: Polars makes a
 /// field of a split in microseconds, which is seconds in a debug build for a struct of hundreds of
@@ -334,26 +336,56 @@ fn texts_bytes(rows: usize) -> u64 {
 }
 
 /// The bytes a text padded to `count` characters with a fill of one byte makes in all over `rows`
-/// rows, as the engine counts them: each text, and the fill that is asked for beside it.
+/// rows, as the engine counts them: the texts and the fills, two and a fifth times, forty-eight
+/// bytes for each row, and the fixed cost of a call.
 fn padded_bytes(count: u64, rows: usize) -> u64 {
-    texts_bytes(rows).saturating_add(count.saturating_mul(rows as u64))
+    if rows == 0 {
+        return 0;
+    }
+    let payload = texts_bytes(rows).saturating_add(count.saturating_mul(rows as u64));
+    let largest = 3 + count;
+    payload
+        .saturating_mul(22)
+        .saturating_div(10)
+        .saturating_add(48 * rows as u64)
+        .saturating_add(4 * MEGABYTE)
+        .saturating_add(if largest >= MEGABYTE {
+            24 * MEGABYTE
+        } else {
+            0
+        })
 }
 
-/// The bytes a split into `fields` fields makes in all over `rows` rows: a view for each field of
-/// each row, the texts the pieces are cut from, and the name of each field.
+/// The bytes a split into `fields` fields makes in all over `rows` rows, as the engine counts
+/// them: each field, the cells of each field, and the text the pieces are cut from.
 fn split_bytes(fields: u64, rows: usize) -> u64 {
-    texts_bytes(rows)
-        .saturating_add(fields.saturating_mul(CELL * rows as u64))
-        .saturating_add(fields.saturating_mul(FIELD))
+    let per_field = (2304 * rows as u64).min(15 * 1024) + 40 * rows as u64;
+    fields
+        .saturating_mul(per_field)
+        .saturating_add(texts_bytes(rows) * 55 / 10)
+}
+
+/// The most of a count that `counted` takes for the bytes of a call, by bisection.
+fn most_counted(counted: impl Fn(u64) -> u64) -> u64 {
+    let (mut low, mut high) = (0_u64, 1_u64 << 40);
+    while low < high {
+        let middle = low + (high - low).div_ceil(2);
+        if counted(middle) <= BYTES {
+            low = middle;
+        } else {
+            high = middle - 1;
+        }
+    }
+    low
 }
 
 /// The count of one value that the bytes hold of `rows` rows or groups, and `more` past it.
 fn holds(entry: &Entry, place: Place, rows: usize, more: i64) -> u64 {
     let rows = rows.max(1);
     let most = if pads(entry) {
-        (BYTES - texts_bytes(rows)) / rows as u64
+        most_counted(|count| padded_bytes(count, rows))
     } else if splits(entry) {
-        (BYTES - texts_bytes(rows)) / (CELL * rows as u64 + FIELD)
+        most_counted(|fields| split_bytes(fields, rows))
     } else {
         // A range or a repeat in a select is made once, and in an aggregate by each group.
         let made = if place == Place::Select {

@@ -50,10 +50,10 @@ pub const MAX_COLUMN_VALUES: usize = 1_000_000;
 /// padded text or a split text. It is the most values a column holds, so that no call makes more
 /// than a column.
 pub const MAX_MADE_VALUES: u64 = MAX_COLUMN_VALUES as u64;
-/// The most fields one split makes of a text. A field of a struct takes about 1.2 KB of memory at
-/// the least whatever the rows hold, measured of Python Polars 2.2.0 with a table of one row, so that
-/// a split into 16,384 fields takes about 20 MB, and one into a million would take over a gigabyte.
-pub const MAX_SPLIT_FIELDS: u64 = 16_384;
+/// The most fields one split makes of a text. A field of a struct takes from 1.7 KB for a table of
+/// one row to 11 KB for one of eight and more, measured of Python Polars 2.2.0, so that a split into
+/// 8,192 fields takes about 90 MB of eight rows, and one into a million would take over a gigabyte.
+pub const MAX_SPLIT_FIELDS: u64 = 8_192;
 /// The most characters `str.zfill` pads a text to. Polars writes the zeros by a width that a format
 /// holds in 16 bits, and panics on a longer one, so that it is the budget of `zfill`.
 pub const MAX_ZFILL_CHARACTERS: u64 = 65_535;
@@ -494,10 +494,10 @@ mod tests {
 
     #[test]
     fn a_split_makes_no_more_fields_than_the_memory_each_takes_leaves_one_set_of_working_rows() {
-        // Each field of a struct takes about 1.2 KB of memory at the least, measured of Python
-        // Polars 2.2.0 with a table of one row, so that a split of more than 16,384 fields makes
+        // Each field of a struct takes 1.7 KB of memory for a table of one row and 11 KB for one of
+        // eight, measured of Python Polars 2.2.0, so that a split of more than 8,192 fields makes
         // more than a set of working rows holds.
-        assert_eq!(Limit::MadeFields.maximum(), 16_384);
-        assert_eq!(MAX_SPLIT_FIELDS, 16_384);
+        assert_eq!(Limit::MadeFields.maximum(), 8_192);
+        assert_eq!(MAX_SPLIT_FIELDS, 8_192);
     }
 }
