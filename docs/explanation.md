@@ -3741,13 +3741,14 @@ made belongs to that engine. The second walk is of the same session and under
 the same request, and so under the same deadline: the whole work-out has one
 total bound, and the second walk has only what the first left. It is not made
 when the request was cancelled or expired. A second end of the engine, and any
-failure of another kind, is the caller's to report. The host adds no retry of its own, so the commands that work the whole
-graph out all share it: the graph read, a graph edit and the opening of a
-workspace. The run of a document, a block read and a question are single
-engine requests, not walks: they are not made again, and they report the stop
-as `engineStopped`, so a document edit whose run meets a stopped engine fails
-before it commits. A report or preview read that finds its prepared input
-retired rebuilds it through a walk, which retries as any other. [The walk](../src/walk.rs)
+failure of another kind, is the caller's to report. The host adds no retry of
+its own, so the commands that work the whole graph out all share it: the graph
+read, a graph edit and the opening of a workspace. The run of a document, a
+block read and a question are single engine requests, not walks: they are not
+made again, and they report the stop as `engineStopped`, so a document edit
+whose run meets a stopped engine fails before it commits. A report or preview
+read that finds its prepared input retired rebuilds it through a walk, which
+retries as any other. [The walk](../src/walk.rs)
 
 The wire carries pure questions in an ordered `AskBatch` frame. The answer
 has one typed result or query error for each item in the same order. A
@@ -3856,6 +3857,8 @@ drive the worker's memory without bound. The contract names each limit:
 | Rows one collection of working rows may ask for | 100,000 |
 | Estimated bytes of one set of working rows | 128 MiB |
 | Values of a connected column | 1,000,000 |
+| Keys of a generated sample | 1,000,000 |
+| Filler columns of a generated sample | 512 |
 | Live leases of every kind | 16,384 |
 | Live working windows | 8 |
 | Estimated bytes of live working rows | 1 GiB |
@@ -3866,14 +3869,28 @@ a typed refusal: a rejection that names the limit and the amount asked for. The
 worker goes on serving the requests that follow, and the refusal never ends the
 engine. A request to make working rows is admitted while one more worst-case
 set still fits under the live byte limit, so the working rows the engine holds
-never pass it. Requests in flight are not counted, so the engine can hold one
-more set for each of its outstanding requests. A window's size is known only
-after it is loaded, so the count of windows bounds it. A connected column's
-length is known only when it is read, so the adapter reads at most one value
-past the limit and refuses a longer column. The worker checks the bytes of a
-block when it has built it and refuses one past the limit instead of streaming
-it, and the client refuses an announcement of more bytes before it reads any
-body, as a worker that violates the contract, retiring that generation.
+never pass it. A counted document makes no working rows, so that limit does
+not hold it back.
+
+The limits on what the engine keeps are soft by the requests in flight. The
+count of leases, the count of windows and the bytes of working rows are checked
+against what is live when a request is admitted, and a request in flight is not
+counted. The engine can therefore pass each of them by one lease, one window or
+one worst-case set of working rows for each of its eight outstanding requests.
+
+The limits on bytes bound what the engine streams and holds, not what one
+request allocates. A set of working rows is measured after it is built, and a
+block's bytes are checked when the worker has built it: the worker refuses a
+set or a block past the limit instead of keeping or streaming it, but the
+request has already built it. What bounds that allocation is the limit on the
+rows a request may ask for. A window's size is known only after it is loaded, so
+the count of windows bounds it. A connected column's length is known only when
+it is read, so the adapter reads at most one value past the limit and refuses a
+longer column. A sample is collected one partition of keys at a time, so its
+keys and its filler columns are limited at admission, and the request is asked
+before each partition. The client refuses an announcement of more block bytes
+than a block may carry before it reads any body, as a worker that violates the
+contract, retiring that generation.
 
 The host asks the contract's own functions, before it generates or loads
 anything, and presents a refusal to the view as the `limit` kind. It repeats no
@@ -4002,6 +4019,7 @@ each kind of work, once for all the engine calls of a command:
 | Working the graph out, with the document run or node read that comes with it | 60 seconds |
 | Opening a table, generating the sample where it is not stored | 180 seconds |
 | Reading a block | 60 seconds |
+| Starting the engine, or starting it again at the view's request | 5 seconds |
 
 A work-out has one total deadline for all its engine calls, including the walk
 the core makes again after an engine stop. The edit measurements use a separate
