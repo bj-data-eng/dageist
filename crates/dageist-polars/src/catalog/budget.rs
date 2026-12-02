@@ -183,6 +183,39 @@ fn counts_of(column: &Column) -> Vec<u64> {
         .collect()
 }
 
+/// Refuses a count that is null, below nothing or no number, as Polars refuses it where it is typed in. Asked
+/// of a count that a check has made no longer a literal, Polars' streaming executor reads the number
+/// of a repeat by an unwrap and panics on such a count, which ends the worker.
+fn refuse_unmakeable(parameter: &str, column: &Column) -> PolarsResult<()> {
+    if !column.dtype().is_primitive_numeric() && column.dtype() != &DataType::Null {
+        // A repeat refuses a count that is no number as it stands, and accepts it once a check has
+        // made it a column of rows; a linear space casts a text to its number either way.
+        if parameter != "n" {
+            return Ok(());
+        }
+        return Err(PolarsError::ComputeError(
+            format!(
+                "the {parameter} of values to make must be a number, not {}",
+                column.dtype()
+            )
+            .into(),
+        ));
+    }
+    let unmakeable = column.null_count() > 0
+        || column
+            .cast(&DataType::Float64)
+            .ok()
+            .and_then(|floats| floats.as_materialized_series().f64().ok().cloned())
+            .is_some_and(|floats| floats.iter().flatten().any(|count| count < 0.0));
+    if unmakeable {
+        return Err(PolarsError::ComputeError(
+            format!("the {parameter} of values to make must be a number that is not below nothing")
+                .into(),
+        ));
+    }
+    Ok(())
+}
+
 /// The sum of `count` of each of `units` values, those that `counts` holds going round.
 fn sum_of(counts: &[u64], units: usize) -> u64 {
     if counts.is_empty() {
@@ -217,6 +250,7 @@ pub(super) fn counted(
     Ok(count.map_many(
         move |columns: &mut [Column]| {
             let units = units(columns);
+            refuse_unmakeable(parameter, &columns[0])?;
             let counts = counts_of(&columns[0]);
             total.charge(made, sum_of(&counts, units))?;
             Ok(passed_on(columns, units))
