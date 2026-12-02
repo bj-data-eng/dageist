@@ -46,16 +46,18 @@ impl RequestContext {
 
     /// Starts a request that must finish within `budget` from now.
     ///
-    /// # Panics
-    ///
-    /// When the local monotonic clock cannot represent a time `budget` from now.
+    /// A budget the monotonic clock cannot reach is cut to the furthest it can, a deadline so far
+    /// away that it never arrives in practice.
     #[must_use]
     pub fn within(budget: Duration) -> Self {
-        Self::new(
-            Instant::now()
-                .checked_add(budget)
-                .expect("a request budget the monotonic clock can reach"),
-        )
+        let now = Instant::now();
+        let mut budget = budget;
+        loop {
+            if let Some(deadline) = now.checked_add(budget) {
+                return Self::new(deadline);
+            }
+            budget /= 2;
+        }
     }
 
     /// The process-local request identity.
