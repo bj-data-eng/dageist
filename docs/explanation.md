@@ -1242,57 +1242,76 @@ Polars builds a range, a repeat, a linear space, a padded text and a split text 
 starts: `str.pad_start(2**63)` allocates until the process is gone, and a probe of datetime ranges across centuries at
 nanosecond steps filled a machine's memory before a timeout could stop it. The engine therefore holds every call that makes
 values of a count, a length, an interval or bounds to one budget, which [the contract](../crates/dageist-engine-contract/src/limits.rs)
-states beside its other limits as `Limit::MadeValues` and its kin, and the calls are those the catalogue says make them:
-the functions that start a range (`Counting::TheArguments`), the methods of text that pad to a length, and the two that
-split into a number of fields.
+states beside its other limits as `Made` and the limits `MadeValues`, `MadeCharacters`, `MadeZeros` and `MadeFields`, and the
+calls are those the catalogue says make them: the functions that start a range (`Counting::TheArguments`), the methods of
+text that pad to a length, and the two that split into a number of fields.
 
 | What it counts | Calls | Most |
 | --- | --- | --- |
-| Values | `int_range`, `date_range`, `datetime_range`, `time_range`, `linear_space`, `repeat` | 1,000,000 |
-| Characters of one text | `str.pad_start`, `str.pad_end` | 1,000,000 |
+| Values, in all | `int_range`, `date_range`, `datetime_range`, `time_range`, `linear_space`, `repeat` | 1,000,000 |
+| Characters, in all | `str.pad_start`, `str.pad_end`, `str.zfill` | 1,000,000 |
 | Characters of one text, written as zeros | `str.zfill` | 65,535 |
-| Fields of one struct | `str.splitn` (as many as it is told), `str.split_exact` (one more) | 1,000,000 |
+| Fields, in all | `str.splitn` (as many as it is told), `str.split_exact` (one more) | 1,000,000 |
 
 The budget is the most values a column of the engine holds, `MAX_COLUMN_VALUES`, so that no call makes more than a column.
-`zfill` is held to what Polars writes zeros for: it writes them by a width that a format holds in 16 bits and panics on a
-longer one, in every build, which ends the worker. What the budget counts is what the call makes of its arguments, and not
-the rows a table already has: a text padded in each of many rows is bounded by the limits of the working rows, which count
-bytes where the budget counts a text.
+`zfill` is held to what Polars writes zeros for as well: it writes them by a width that a format holds in 16 bits and panics
+on a longer one, in every build, which ends the worker.
+
+**What the budget counts is what one call makes in one run, in all.** A padding of ten characters over a table of a hundred
+thousand rows makes a million characters, and a range of a thousand values made in each of a thousand groups makes a million
+values. The sum is taken across every row, every group and every batch that the run is made in, so that the streamed batches
+of one run are held to the same total as one pass over the rows: a call that Polars makes in batches cannot make more than the
+budget by making each batch small. It counts the characters of a padded text whole, the text that is padded as much as the
+padding that is added, and the fields of a split for each of its rows. A padding over more rows than the budget holds of
+its shortest text is therefore refused, which is strict by design: where a context cannot be bounded more narrowly, the
+engine refuses the run and does not ask Polars to find out.
 
 Where each count is refused:
 
-- **Typed in.** A number typed in, which the catalogue reads of a text padded or split and the engine counts of a range or a
-  repeat, is refused by the walk with the rule `values-fit-the-budget`, in the words of what the call makes, wherever the
-  call stands: after other links, as an argument of another call, in a condition. The count of a range of intervals that need
-  the calendar is bounded and not fixed, since a month is at least 28 days and a day in a zone at least 23 hours, so the
-  engine refuses a range whose bounds and shortest step allow more values than the budget, though the clocks may give it
-  fewer: a range of months, or of days or weeks in a zone, is refused up to about a tenth under the budget, by design, and a date range
-  or a range of fixed steps, which has no such doubt, at the budget exactly. A range that starts after it ends makes none
-  and is never refused for its width. The refusal is made before Polars is asked: the question of a range counts from the
-  bounds, and asks Polars only of a range that makes at most the budget.
+- **Typed in.** A number typed in that one value of passes the budget alone is refused by the walk with the rule
+  `values-fit-the-budget`, in the words of what the call makes, wherever the call stands: after other links, as an argument
+  of another call, in a condition. A count may be written as a whole number, as one of a dtype, as a float of no fraction or as
+  a text of a number, and each is read as the number it says. The count of a range of intervals that need the calendar is
+  bounded and not fixed, since a month is at least 28 days and a day in a zone at least 23 hours, so the engine refuses a range
+  whose bounds and shortest step allow more values than the budget, though the clocks may give it fewer: a range of months,
+  or of days or weeks in a zone, is refused up to about a tenth under the budget, by design. A range of fixed steps, or of days
+  in no zone, is refused when it makes more than the budget and not before. Polars cuts the nanoseconds of an interval to the
+  unit the range is made in, by whole division, so that `1500ns` in microseconds steps one microsecond: the step is counted as
+  Polars takes it, and an interval that is cut to nothing is Polars' to refuse before it makes a value. A range that starts
+  after it ends makes none and is never refused for its width. The refusal is made before Polars is asked: the question of a
+  range counts from the bounds, and asks Polars only of a range that makes at most the budget.
 - **Built.** The builder of the call refuses the same numbers typed in, as a typed `BuildError::OverBudget` that names the
-  parameter, so that a document the walk did not judge, as the one a worker test sends, is refused where the step is
-  planned.
-- **Decided by the rows.** A count, a length or a bound that is no number typed in is wrapped, where the call is built, in a
-  check that Polars runs as it evaluates the argument, before the call it is an argument of. The check reads the count, or the
-  two bounds of a range and its shortest step, and ends the run with an error whose words say the budget where the call
-  would make more; it passes the values on unchanged, and is a function of the arguments only, so that it holds in every mode
-  and every engine of Polars. A preview, the counted rows of a step and the read of a working window or of a leased frame
-  collect through the engine, which answers an error of the check with the typed `LimitExceeded` of the limit, and not with
-  Polars' words, so that the view and the worker's client tell it from a failure. Polars is asked for the argument alone: no
-  value of the call is made. The grid of the value budget runs such cells only on counts of at most twice the budget, which
-  Polars makes in a moment were the check to fail, and judges every count of more from its count alone.
+  parameter, so that a document the walk did not judge, as the one a worker test sends, is refused where the step is planned.
+- **In all, when it runs.** Every call is also wrapped where it is built in a check that Polars runs on the arguments before
+  the call. A padding or a split reads the texts it is given, a repeat, a linear space and a range read the counts or the
+  bounds beside the number of groups of the frame, so that a count that every group makes is counted for each of them. The
+  check adds what the call is about to make to a counter made with the call, and ends the run with an error whose words say the
+  budget where the total passes it; it passes the values on unchanged, and is a function of the arguments only, so that it
+  holds in a preview, in the counted rows of a step, in the read of a working window and in
+  the read of another node's column. The engine answers an error of the check with the typed `LimitExceeded` of the limit, and
+  not with Polars' words, so that the view and the worker's client tell it from a failure. Polars is asked for the arguments
+  alone: no value of the call is made.
+- **A run of its own.** The counter is named in the plan, and every collect of a plan the engine makes reads the plan for the
+  names and starts those counters again, so that a plan collected twice, a preview and then its replay, or the blocks of one
+  lease, does not carry what it made before. A plan collected twice at once shares its counters, and the two runs are held to
+  the budget together.
 
 What the budget does not bound, and why:
 
-- The product of the rows and the length of a padded text: a text of a million characters in each row of a table of a
-  hundred thousand is a hundred gigabytes. The rows are the table's and the limits of the working rows and of a block bound
-  what the engine holds of them; the budget bounds what one call makes of a row. A leased frame that a caller reads in blocks
-  is bounded by the check per value and by the blocks per row, and no further.
-- A call Polars makes of an argument that is no column of the document: a plan collected outside the engine's builders is not
-  checked. The engine makes none.
+- A call whose arguments Polars evaluates apart from the plan the engine collects: a plan that is collected outside the
+  engine's own collect is not started again, and one that is collected twice at once is counted twice. The engine collects
+  every plan its builders make by one function.
+- The check reads the number of groups beside a count by an argument that is the number of rows of the frame, which a
+  context may not give: a call whose count is a number typed in, in a context that evaluates it once for all its groups, is
+  held to what the call is given there, which the grid of the value budget crosses with a select, `with_columns`, a filter, a
+  sort key, a join key, an aggregate and a window.
+- The call `int_range(0, len())` is left as it is: its count is the rows of the frame, which the limits of the working rows
+  bound, and wrapping it would cost Polars its row-index path.
+- `list.eval` has no entry in the catalogue, so that no call of it is judged; the count of a call inside it is held by the
+  same check where it is built.
 - The struct fields of `str.splitn` and `str.split_exact` come of a number typed in only, so that no check of the rows is
-  needed; a struct of a million fields takes Polars about twenty seconds, and the grid runs no such cell.
+  needed for the number; the rows are counted. A struct of hundreds of thousands of fields takes a debug build of Polars
+  seconds, which a release build does in a fraction of one, and the grid runs none of more than 60,000.
 - A count that Polars reads as a float or a text and converts to a count, a column of `Float64` as a length for example, is
   read by the check as a number and refused by its value, but a text that does not read as a number is Polars' to refuse.
 

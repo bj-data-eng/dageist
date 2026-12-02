@@ -1312,7 +1312,8 @@ document run through the engine.
 Before asking Polars, count what the question makes, with arithmetic and without Polars:
 
 - a range makes at most `(end - start) / step + 1` values, a repeat or a linear space as many as its
-  count, a padding as many characters as its length (`str.zfill` no more than 65,535), and a split as many fields as it is told;
+  count, a padding as many characters as its length (`str.zfill` no more than 65,535), and a split as many fields as it is told, each
+  times the rows or groups it is made for, since the budget counts what a call makes in all in one run;
 - a count that passes the budget is not asked. Judge the cell from its count: the engine must refuse
   it, and the cell is named by a `Known` line that says Polars was not asked;
 - a count that the rows decide is asked only of a table whose count is at most twice the budget, where
