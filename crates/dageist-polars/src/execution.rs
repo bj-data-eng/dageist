@@ -320,6 +320,11 @@ fn count_steps(
                 frame = collected;
             }
             Err(error) => {
+                // A run that gave up waiting for the counters of its plan, for the deadline or the
+                // cancellation of the request, ends the request and is no failure of the step.
+                if let Some(ended) = crate::catalog::wait_ended_by(&error) {
+                    return Err(ended);
+                }
                 observed.rows = StepRows::Failed(Arc::new(crate::catalog::engine_error("", error)));
                 failed = Some(step.id.clone());
             }

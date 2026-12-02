@@ -20,7 +20,7 @@ mod tests;
 
 pub use arguments::{Argument, Arguments, PatternMeans};
 pub(crate) use budget::{
-    Interval, collect, engine_error, is_zoned, most_values, tick_of, whole_values,
+    Interval, collect, engine_error, is_zoned, most_values, tick_of, wait_ended_by, whole_values,
 };
 pub use builders::Build;
 pub use condition::Conditional;

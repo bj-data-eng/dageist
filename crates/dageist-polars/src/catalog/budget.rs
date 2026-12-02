@@ -973,7 +973,7 @@ fn wait_ended(error: EngineError) -> PolarsError {
 }
 
 /// What a run that gave up waiting was refused for, where `error` is its error.
-fn wait_ended_by(error: &PolarsError) -> Option<EngineError> {
+pub(crate) fn wait_ended_by(error: &PolarsError) -> Option<EngineError> {
     let PolarsError::ComputeError(message) = error else {
         return None;
     };
@@ -1102,6 +1102,40 @@ mod tests {
         let bytes = bytes.to_vec();
         let charge = col("n").map_many(
             move |columns: &mut [Column]| {
+                for bytes in &bytes {
+                    std::thread::sleep(pause);
+                    total.charge(Made::Bytes, *bytes)?;
+                }
+                Ok(std::mem::take(&mut columns[0]))
+            },
+            &[name],
+            |_, fields| passed(&fields[0]),
+        );
+        df!("n" => [1_i64])
+            .expect("a table")
+            .lazy()
+            .select([charge])
+    }
+
+    /// The same, which sends on `started` where its call is begun and holds the counters, so that a
+    /// test waits for that and not for a time.
+    fn charging_after_signalling(
+        started: std::sync::mpsc::Sender<()>,
+        bytes: &[u64],
+        pause: std::time::Duration,
+    ) -> LazyFrame {
+        use polars::prelude::{IntoLazy, col, df};
+
+        let (total, name) = Total::named();
+        let started = Mutex::new(started);
+        let bytes = bytes.to_vec();
+        let charge = col("n").map_many(
+            move |columns: &mut [Column]| {
+                started
+                    .lock()
+                    .expect("no thread panicked with the sender")
+                    .send(())
+                    .ok();
                 for bytes in &bytes {
                     std::thread::sleep(pause);
                     total.charge(Made::Bytes, *bytes)?;
@@ -1917,22 +1951,28 @@ mod tests {
         }
     }
 
+    // The two tests below start the run that holds the counters, wait for it to say it holds them, and
+    // give the run that waits a deadline or a cancellation far inside the second the first takes.
+
     #[test]
     fn a_collect_that_waits_for_another_run_gives_up_at_its_deadline() {
         use std::time::{Duration, Instant};
 
-        // The run that holds the counters takes a second; the one that waits is allowed 150 ms.
-        let frame = charging_in_steps(&[MEBIBYTE], Duration::from_millis(1_000));
+        let (started, holding) = std::sync::mpsc::channel();
+        let frame = charging_after_signalling(started, &[MEBIBYTE], Duration::from_millis(1_000));
         std::thread::scope(|scope| {
             let holder = scope.spawn(|| collect(frame.clone()));
-            std::thread::sleep(Duration::from_millis(200));
+            holding
+                .recv_timeout(Duration::from_secs(30))
+                .expect("the run that holds the counters begins");
             let started = Instant::now();
             let request = RequestContext::within(Duration::from_millis(150));
             let waiting = super::collect(frame.clone(), &request);
             let waited = started.elapsed();
             let error = engine_error("", waiting.expect_err("the deadline of the request"));
             assert!(error.is_deadline_exceeded(), "{error}");
-            assert!(waited < Duration::from_millis(600), "it waited {waited:?}");
+            // The holder takes a second, so that a wait that gave up on the deadline is far shorter.
+            assert!(waited < Duration::from_millis(900), "it waited {waited:?}");
             assert!(holder.join().expect("a run").is_ok());
         });
     }
@@ -1941,11 +1981,14 @@ mod tests {
     fn a_collect_that_waits_for_another_run_gives_up_when_its_request_is_cancelled() {
         use std::time::{Duration, Instant};
 
-        let frame = charging_in_steps(&[MEBIBYTE], Duration::from_millis(1_000));
+        let (started, holding) = std::sync::mpsc::channel();
+        let frame = charging_after_signalling(started, &[MEBIBYTE], Duration::from_millis(1_000));
         let request = RequestContext::within(Duration::from_secs(60));
         std::thread::scope(|scope| {
             let holder = scope.spawn(|| collect(frame.clone()));
-            std::thread::sleep(Duration::from_millis(200));
+            holding
+                .recv_timeout(Duration::from_secs(30))
+                .expect("the run that holds the counters begins");
             let started = Instant::now();
             let canceller = scope.spawn(|| {
                 std::thread::sleep(Duration::from_millis(100));
@@ -1956,9 +1999,18 @@ mod tests {
             canceller.join().expect("a thread");
             let error = engine_error("", waiting.expect_err("the cancellation of the request"));
             assert!(error.is_cancelled(), "{error}");
-            assert!(waited < Duration::from_millis(600), "it waited {waited:?}");
+            assert!(waited < Duration::from_millis(900), "it waited {waited:?}");
             assert!(holder.join().expect("a run").is_ok());
         });
+    }
+
+    #[test]
+    fn a_wait_that_ends_is_read_back_as_the_deadline_or_the_cancellation_and_nothing_else() {
+        let deadline = wait_ended(EngineError::deadline_exceeded("engine request"));
+        assert!(wait_ended_by(&deadline).is_some_and(|error| error.is_deadline_exceeded()));
+        let cancelled = wait_ended(EngineError::cancelled("engine request"));
+        assert!(wait_ended_by(&cancelled).is_some_and(|error| error.is_cancelled()));
+        assert!(wait_ended_by(&PolarsError::ComputeError("another".into())).is_none());
     }
 
     #[test]
