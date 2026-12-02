@@ -254,6 +254,7 @@ fn a_group_by_of_a_key_that_makes_values_of_a_call_it_is_given_is_refused_where_
         ),
     ] {
         let walk = walked_grouping(vec![key], count_of_the_groups());
+        assert!(walk.refusal().is_some(), "{label}: the walk takes it");
         assert_eq!(the_rule_of(&walk), RULE, "{label}");
     }
 }

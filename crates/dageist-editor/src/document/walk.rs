@@ -37,7 +37,7 @@ use dageist_catalog::allowed::{
 use dageist_catalog::call::{
     durations, moment_parts, names, numbers, patterns, time_zones, unread_rounds, zfill_too_wide,
 };
-use dageist_catalog::{Applies, AsManyAs, Comparison, Counting, Entry, Family, Kind, Role};
+use dageist_catalog::{Applies, AsManyAs, Comparison, Counting, Entry, EntryKind, Kind, Role};
 use dageist_engine_contract::Refusal;
 
 use super::model::{Step, admitted_entry, checked_call, checked_expression};
@@ -1573,15 +1573,21 @@ impl Walker<'_> {
                 });
             }
         }
-        // Where every key is made of values typed in, one makes a count of them, and the group by
-        // goes on to count its groups, which reads no column either, the plan of the groups panics
-        // Polars' streaming engine, which the rule says. An aggregate of a column, of a literal, or
-        // none at all, gives the plan a column to work from or a plan that is not made so.
+        // Where no key reads a column, and the walk cannot tell every key is one value, as it works
+        // out the count of the items of a select where they meet, and the group by goes on to count
+        // its groups, which reads no column either, the plan of the groups panics Polars' streaming
+        // engine, which the rule says. An aggregate of a column, of a literal, or none at all, gives
+        // the plan a column to work from or a plan that is not made so.
         let by_keys = self.group_keys_of(step.call());
         if finish.entry_id() == "LazyGroupBy.len"
             && !by_keys.is_empty()
             && by_keys.iter().all(|(_, key)| is_typed_in(key))
-            && let Some((place, _)) = by_keys.iter().find(|(_, key)| makes_a_count_typed_in(key))
+            && let Some((place, _)) = by_keys.iter().find(|(place, _)| {
+                !self
+                    .selected
+                    .iter()
+                    .any(|(held, shape, _)| held == place && *shape == Shape::One)
+            })
             && let Err(refusal) = allowed::rule_forbids_group_keys_that_read_no_column()
         {
             self.refusal.get_or_insert(WalkRefusal {
@@ -4838,6 +4844,10 @@ fn is_typed_in(expression: &Expression) -> bool {
         (call.entry_id() == "polars.lit"
             || Counting::of(entry, &[]) == Some(Counting::TheArguments)
             || takes_expressions(entry)
+            || matches!(
+                entry.kind(),
+                EntryKind::Condition | EntryKind::ConditionStep | EntryKind::ConditionEnd
+            )
             || call.entry_id().starts_with("Expr."))
             && call.entry_id() != "polars.element"
             && operands(call).into_iter().all(is_typed_in)
@@ -4850,30 +4860,6 @@ fn is_typed_in(expression: &Expression) -> bool {
         Start::Call(start) => typed(start) && expression.links().iter().all(typed),
         Start::Input(_) | Start::Hole => false,
     }
-}
-
-/// Whether an expression made of values typed in is not one value to Polars, because a call that
-/// makes a count of values of its arguments, as a range, a repeat and a linear space do, stands in
-/// it: as its start, or as an operand or an argument of a call it starts with or a method that
-/// follows. An aggregate that ends the chain gives one value of what it follows, which Polars plans
-/// as a value and not as a count, and a first or last value is one too.
-fn makes_a_count_typed_in(expression: &Expression) -> bool {
-    let gives_one_value = |call: &Call| {
-        admitted_entry(call).family() == Family::Aggregate
-            || matches!(call.entry_id(), "Expr.first" | "Expr.last")
-    };
-    if expression.links().last().is_some_and(gives_one_value) {
-        return false;
-    }
-    let Start::Call(start) = expression.start() else {
-        return false;
-    };
-    std::iter::once(start)
-        .chain(expression.links())
-        .any(|call| {
-            Counting::of(admitted_entry(call), &[]) == Some(Counting::TheArguments)
-                || operands(call).into_iter().any(makes_a_count_typed_in)
-        })
 }
 
 /// The expressions a call is given.

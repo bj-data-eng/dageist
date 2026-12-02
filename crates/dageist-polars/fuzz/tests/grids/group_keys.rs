@@ -1,17 +1,19 @@
 //! The keys of a group by, each a call that makes values of what is typed in, alone, beside a column
-//! or a literal, as an operand or an argument of a literal, and reduced to one value, with every
-//! finish of a group by that reads a column, a literal or nothing, over a table of no rows and of
-//! three.
+//! or a literal, as an operand or an argument of a literal, in a condition, read per list, reduced to
+//! one value and made of what is reduced, with every finish of a group by that reads a column, a
+//! literal or nothing, over a table of no rows and of three.
 //!
 //! Polars' streaming engine plans the groups of a group by by sizing them from a column of the
 //! table, and where no key reads one, one key is not one value and every aggregate reads none
 //! either, as the count of the groups does, the projection has pruned the table to no column, and
-//! the plan panics. The call that makes the values may start the key or stand in it, as an operand or
-//! an argument of a literal that a method follows. The walk refuses a group by that goes on to count
-//! its groups, where no key reads a column and one is not one value, by the rule
-//! `group-keys-read-a-column`. The keys with a column, the keys that give one value (the sum or the
-//! first of the call, a literal) and the group by that aggregates a column or a literal are Polars'
-//! to take, and the cells ask it of each. Every call makes three values.
+//! the plan panics. Whether a key is one value is reckoned in order along the chain: a call that
+//! makes the values may start the key or stand in it, a method of a list reads each list, an
+//! aggregate in the middle of a chain gives one value that what follows makes another of, and a
+//! condition is as many as its values are. The walk refuses a group by that goes on to count its
+//! groups, where no key reads a column and the walk cannot tell every key is one value, by the rule
+//! `group-keys-read-a-column`. The keys with a column, the keys that give one value and the group by
+//! that aggregates a column or a literal are Polars' to take, and the cells ask it of each. Every
+//! call makes three values.
 
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_catalog::{Counting, Entry};
@@ -789,6 +791,17 @@ fn known() -> Vec<Known<Kind>> {
              stricter by design",
         )
         .saying("values-meet-in-count"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .is("keys", "a condition the sum of the call is compared in")
+                .is("finish", "len"),
+            "the walk cannot work out the count of a condition whose predicate holds an aggregate of the \
+             call beside values that are one each, so it cannot tell the key is one value, which Polars \
+             plans as one, and the rule refuses a key that reads no column and that the walk cannot tell \
+             is one value: stricter by design",
+        )
+        .saying("group-keys-read-a-column"),
     ]
 }
 

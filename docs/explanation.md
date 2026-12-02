@@ -1279,13 +1279,18 @@ document can give, and the engine refuses each before Polars is asked, with a re
   count typed in is left to Polars, which reads a literal before it plans the repeat, and to the rule `range-is-valid`.
 - **A group by that counts its groups, where no key reads a column and one is not one value.** The streaming engine sizes
   the groups from a column of the table, and where every key reads none and every aggregate reads none either, as `len`
-  does, the table has been pruned to no column and the plan panics. A key is not one value where a call that makes values,
-  a range, a repeat or a linear space, stands in it: as its start, or as an operand or an argument of another call, so that
-  a literal that a range is added to, filled by, gathered by or clipped by panics as the range does, and so does the head of
-  one. An aggregate that ends the key, or a first or last value, gives one value, which Polars plans as a value and takes.
-  The walk refuses such a group by by the rule `group-keys-read-a-column`, at the key that makes the values. A key that
-  reads a column, a key of one literal, and a group by that aggregates a column, a literal or nothing give the plan
-  something to read, and are Polars' to take.
+  does, the table has been pruned to no column and the plan panics. Whether a key is one value is reckoned in order along
+  its chain, as the walk works out the count of the items of a select where they meet: a range, a repeat or a linear space
+  makes many wherever it stands, as the key's start or as an operand or an argument, a method of a list reads each list and
+  keeps the count, an aggregate in the middle of a chain gives one value that what follows makes another of, and a
+  condition is as many as its values are. So a literal that a range is added to, filled by, gathered by or clipped by
+  panics as the range does, and so do the head of one, the length or the largest of the lists its text splits into, and a
+  condition that a range stands in as its predicate, its value or its other value; and the sum of a range made absolute
+  or added to a literal or to another sum, and a literal that a range replaces by a range, are one value, which Polars
+  takes. The walk refuses such a group by by the rule `group-keys-read-a-column`, at the key it cannot tell is one value. A
+  key it cannot work out the count of is refused with them, which is stricter than Polars where the key is one value, as a
+  condition of the sum of a range is. A key that reads a column, a key of one literal, and a group by that aggregates a
+  column, a literal or nothing give the plan something to read, and are Polars' to take.
 
 What each of these refuses is held to Polars by a grid in
 [`crates/dageist-polars/fuzz/tests/grids/`](../crates/dageist-polars/fuzz/tests/grids/main.rs): the width and the count, at
@@ -2694,7 +2699,7 @@ and referenced from the lines of the context table they govern:
 | `element-dtype-is-implemented` | A method of the `list` or the `arr` namespace is run on an element dtype that Polars implements it for. Polars panics where the rows run, on a thread of its own that its streaming executor may not recover from, on `arr.min` and `arr.max` of an array of anything but whole numbers and floats, on `reverse` of one, and on `list.mean` of a list of `Float16`. The tables never run such a combination, a call is refused with what the element lacks before the tables are read, and a document that holds one is refused by the walk, at the call, before Polars is asked: the step is not run, as any step the walk refuses is not, a pivot's aggregate included. A test runs each combination Polars panics on in a process of its own, and holds the rule to those and no other. The `set_*` methods panic on a list of `Null`, and the rule will name them where they are catalogued. |
 | `window-input-is-not-counted` | A window takes a value as long as its group, which a count of values that the data or the arguments decide is not, nor is the one value that a method took of one value, as `head(2)` of a sum is. Polars refuses it with "expressions must have matching group lengths", unless the window joins the values of a group into a list or explodes them. |
 | `zfill-width-fits` | A text is padded with zeros to no more than 65,535 characters. Polars writes the zeros through a formatting width of 16 bits and panics on a padding that is wider, in every build; a width typed in is refused by the walk and one the rows decide where the call is built, with a typed limit. |
-| `group-keys-read-a-column` | A group by that goes on to count its groups has a key that reads a column or gives one value. Where no key reads a column, one is not one value because a call that makes values stands in it, as its start or as an operand or an argument, and the count reads no column either, Polars' streaming engine has pruned the table to none and panics on the plan of the groups. An aggregate of a column or of a literal, or none, gives the plan a plan that works. |
+| `group-keys-read-a-column` | A group by that goes on to count its groups has a key that reads a column, or keys the walk can tell are one value each. Where no key reads a column and one is not one value, as a range is, or what is made of it value by value, and the count reads no column either, Polars' streaming engine has pruned the table to none and panics on the plan of the groups. An aggregate of a column or of a literal, or none, gives the plan a plan that works. |
 
 `dageist_editor::allowed::offers` answers which entries may stand at a place,
 given the context and what the expression has so far: nothing, a value of a
