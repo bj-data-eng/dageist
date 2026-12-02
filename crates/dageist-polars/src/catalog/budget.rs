@@ -729,7 +729,9 @@ fn values_between(start: &Column, end: &Column, units: usize, step: Step) -> (u6
             let cut = |readings: Vec<Option<i128>>| -> Vec<Option<i128>> {
                 readings
                     .into_iter()
-                    .map(|reading| reading.map(|moment| moment.div_euclid(tick) * tick))
+                    .map(|reading| {
+                        reading.map(|moment| moment.div_euclid(tick).saturating_mul(tick))
+                    })
                     .collect()
             };
             (

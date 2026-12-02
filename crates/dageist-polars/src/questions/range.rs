@@ -419,7 +419,10 @@ fn moments(
     let step = Interval::of(&interval).shortest(zoned, tick);
     // Polars cuts the bounds to that unit too, down, so that the moments 900 microseconds and 10.1
     // milliseconds past 1970, in milliseconds, are the milliseconds 0 and 10.
-    let (first, last) = (first.div_euclid(tick) * tick, last.div_euclid(tick) * tick);
+    let (first, last) = (
+        first.div_euclid(tick).saturating_mul(tick),
+        last.div_euclid(tick).saturating_mul(tick),
+    );
     // A step cut to nothing is refused by Polars before it makes a value.
     if step > 0 {
         match most_values(first, last, step) {
