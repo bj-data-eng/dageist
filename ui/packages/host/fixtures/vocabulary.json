@@ -42,6 +42,7 @@
     "struct-is-filled-forward-or-backward",
     "time-zone-is-valid",
     "to-struct-names-are-distinct",
+    "values-fit-the-budget",
     "values-meet-in-count",
     "window-input-is-not-counted",
     "window-input-is-not-widened",
