@@ -1,5 +1,7 @@
 use dageist_engine_contract::limits::{Limit, LimitExceeded};
-use dageist_engine_contract::{Call, Expression, Given, Start, Value};
+use dageist_engine_contract::{
+    Call, DocumentDtype, Dtype, Expression, Given, Start, TimeZonePolicy, Value,
+};
 
 use crate::call::zfill_too_wide;
 use crate::entry;
@@ -33,6 +35,31 @@ fn a_width_typed_in_past_what_polars_writes_is_held_and_the_edge_and_below_it_ar
         over("Expr.str.zfill", Value::Integer(i64::MAX)),
         Some(LimitExceeded::new(Limit::ZfillCharacters, i64::MAX as u64))
     );
+}
+
+#[test]
+fn a_width_typed_in_that_a_dtype_casts_is_not_read_as_the_number_it_was_written_as() {
+    // Given `Boolean`, a literal of 70000 is `true`, and given `Int8` it is refused when it is built.
+    let given = |dtype: Dtype| {
+        let dtype = DocumentDtype::new(dtype, TimeZonePolicy::Validate).expect("a dtype");
+        Value::Expression(Expression::from_parts(
+            Start::Call(Call::from_parts(
+                "polars.lit",
+                vec![
+                    Given::new("value", Value::Integer(70_000)),
+                    Given::new("dtype", Value::Dtype(dtype)),
+                ],
+            )),
+            vec![],
+        ))
+    };
+    for dtype in [Dtype::Boolean, Dtype::Int32] {
+        assert_eq!(
+            over("Expr.str.zfill", given(dtype.clone())),
+            None,
+            "{dtype:?}"
+        );
+    }
 }
 
 #[test]
