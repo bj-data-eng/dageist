@@ -11,7 +11,9 @@ use dageist_engine_contract::wire::{
     WireOperation, WirePreview, WireQuery, WireQueryAnswer, WireRangeCount, WireRangeRequest,
     WireReply, WireResult,
 };
-use dageist_engine_contract::{ColumnDescription, Dtype, LiteralValue, Preview, TimeUnit};
+use dageist_engine_contract::{
+    ColumnDescription, Dtype, LiteralValue, Preview, TimeUnit, TimeZonePolicy,
+};
 use serde_json::{Value, json};
 
 fn handle(kind: HandleKind) -> WireHandle {
@@ -457,8 +459,10 @@ fn pure_reply_rejections_and_engine_faults_survive_their_operation_tags() {
     use dageist_engine_contract::{DocumentDtype, EngineError};
 
     let literal = || WireLiteralValue::from_model(&LiteralValue::float(-0.0).unwrap());
-    let dtype =
-        WireDocumentDtype::from_model(&DocumentDtype::new(Dtype::Float64).unwrap()).unwrap();
+    let dtype = WireDocumentDtype::from_model(
+        &DocumentDtype::new(Dtype::Float64, TimeZonePolicy::Validate).unwrap(),
+    )
+    .unwrap();
     let batch = WireOperation::AskBatch(vec![
         WireQuery::LiteralDtype { value: literal() },
         WireQuery::TypedLiteral {

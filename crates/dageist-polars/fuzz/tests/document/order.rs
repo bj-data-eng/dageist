@@ -9,7 +9,7 @@ use crate::support::{
     native_dtype, step, whole, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report};
-use dageist_engine_contract::StepId;
+use dageist_engine_contract::{StepId, TimeZonePolicy};
 use polars::prelude::DataType;
 use serde_json::{Value, json};
 
@@ -25,7 +25,7 @@ pub(crate) fn selecting(expression: Value) -> String {
 }
 
 pub(crate) fn report_of(text: &str) -> Report {
-    Document::read(text)
+    Document::read(text, TimeZonePolicy::Validate)
         .expect("a document")
         .run_on(
             &inputs(),
@@ -51,7 +51,7 @@ pub(crate) fn dtype_of(written: &str) -> DataType {
 }
 
 pub(crate) fn cells(written: &str) -> Vec<Option<String>> {
-    Document::read(written)
+    Document::read(written, TimeZonePolicy::Validate)
         .expect("a document")
         .preview(
             &inputs(),

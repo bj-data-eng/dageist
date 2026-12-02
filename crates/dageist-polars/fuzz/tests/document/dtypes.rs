@@ -1,6 +1,6 @@
 //! Native dtype and timezone controls for authored dtype validation.
 
-use dageist_engine_contract::{DocumentDtype, DtypeError};
+use dageist_engine_contract::{DocumentDtype, DtypeError, TimeZonePolicy};
 use dageist_polars::polars_types::{from_polars_dtype, try_to_polars_dtype};
 use polars::prelude::*;
 
@@ -68,14 +68,14 @@ fn spellings() -> Vec<(&'static str, DataType)> {
 #[test]
 fn every_spelling_reads_as_its_dtype_and_writes_back_as_itself() {
     for (spelling, dtype) in spellings() {
-        let read: DocumentDtype = spelling
-            .parse()
+        let read = DocumentDtype::parse(spelling, TimeZonePolicy::Validate)
             .unwrap_or_else(|error| panic!("{spelling}: {error}"));
         let neutral = from_polars_dtype(&dtype);
         assert_eq!(read.as_dtype(), &neutral, "{spelling}");
         assert_eq!(read.to_string(), spelling);
         assert!(!read.has_unchecked_time_zone(), "{spelling}");
-        let made = DocumentDtype::new(neutral).expect("a dtype of the document");
+        let made =
+            DocumentDtype::new(neutral, TimeZonePolicy::Validate).expect("a dtype of the document");
         assert_eq!(made, read, "{spelling}");
         assert_eq!(
             try_to_polars_dtype(&made.into_dtype()).expect("a native dtype"),
@@ -86,9 +86,11 @@ fn every_spelling_reads_as_its_dtype_and_writes_back_as_itself() {
 
 #[test]
 fn an_unknown_time_zone_is_refused_with_polars_reason() {
-    let error = "Datetime(time_unit='us', time_zone='Nowhere/City')"
-        .parse::<DocumentDtype>()
-        .expect_err("not a zone");
+    let error = DocumentDtype::parse(
+        "Datetime(time_unit='us', time_zone='Nowhere/City')",
+        TimeZonePolicy::Validate,
+    )
+    .expect_err("not a zone");
     let DtypeError::TimeZone { zone, source } = error else {
         panic!("not a time zone error: {error:?}");
     };
@@ -101,16 +103,14 @@ fn an_unknown_time_zone_is_refused_with_polars_reason() {
 fn a_polars_dtype_of_lists_nests_up_to_the_same_limit() {
     let wrap =
         |depth: usize| (0..depth).fold(DataType::Int64, |inner, _| DataType::List(Box::new(inner)));
-    let allowed = DocumentDtype::new(from_polars_dtype(&wrap(32))).expect("thirty-two lists");
+    let allowed = DocumentDtype::new(from_polars_dtype(&wrap(32)), TimeZonePolicy::Validate)
+        .expect("thirty-two lists");
     assert_eq!(
-        allowed
-            .to_string()
-            .parse::<DocumentDtype>()
-            .expect("reads back"),
+        DocumentDtype::parse(&allowed.to_string(), TimeZonePolicy::Validate).expect("reads back"),
         allowed
     );
     assert!(matches!(
-        DocumentDtype::new(from_polars_dtype(&wrap(33))),
+        DocumentDtype::new(from_polars_dtype(&wrap(33)), TimeZonePolicy::Validate),
         Err(DtypeError::Unsupported(_))
     ));
 }
@@ -124,7 +124,7 @@ fn a_dtype_the_document_cannot_hold_is_refused() {
     ] {
         let neutral = from_polars_dtype(&dtype);
         assert!(
-            matches!(DocumentDtype::new(neutral.clone()), Err(DtypeError::Unsupported(refused)) if refused == neutral),
+            matches!(DocumentDtype::new(neutral.clone(), TimeZonePolicy::Validate), Err(DtypeError::Unsupported(refused)) if refused == neutral),
             "{dtype} was accepted"
         );
     }

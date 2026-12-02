@@ -21,8 +21,8 @@ use super::super::model::{
 };
 use super::error::EditProblem;
 use super::path::{Fault, with_given};
-use dageist_engine_contract::DocumentDtype;
 use dageist_engine_contract::{Call, Expression, Start, Value};
+use dageist_engine_contract::{DocumentDtype, DtypeError};
 
 /// What `kind` takes of an expression, for a setting that stands for one.
 const ANY_EXPRESSION: Kind = Kind::Expression(&[]);
@@ -55,9 +55,13 @@ fn value_of(
         Setting::Text(text) if kind == Kind::Field => Value::Field(text.clone()),
         Setting::Text(text) => value_from_literal(&allowed::Literal::String(text.clone()), kind),
         Setting::Word(word) => match kind {
+            // A dtype is picked from the list of those a document names by one word, which have
+            // no time zone to read.
             Kind::Dtype => Value::Dtype(
-                word.parse::<DocumentDtype>()
-                    .map_err(|error| Refusal::new(Cause::Dtype(error)))?,
+                DocumentDtype::listed()
+                    .into_iter()
+                    .find(|dtype| dtype.to_string() == *word)
+                    .ok_or_else(|| Refusal::new(Cause::Dtype(DtypeError::Unknown(word.clone()))))?,
             ),
             Kind::Column => Value::Columns(vec![word.clone()]),
             Kind::Field => Value::Field(word.clone()),

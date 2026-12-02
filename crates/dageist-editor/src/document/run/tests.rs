@@ -7,7 +7,7 @@ use dageist_engine_contract::polars::{
 };
 use dageist_engine_contract::{
     DocumentDtype, Dtype, Field, InputFacts, InputLiteral, LiteralValue, RefusalSource,
-    RequestContext, Rule, Scalar, TimeUnit,
+    RequestContext, Rule, Scalar, TimeUnit, TimeZonePolicy,
 };
 
 use super::{
@@ -92,8 +92,8 @@ fn duration_document() -> Document {
                     }}]}
                 }}
             }]
-        }"#,
-    )
+        }"#, TimeZonePolicy::Validate,
+)
     .unwrap()
 }
 
@@ -134,6 +134,10 @@ impl<'a> DurationProbe<'a> {
 }
 
 impl LocalPolarsQuestions for DurationProbe<'_> {
+    fn time_zone_policy(&self) -> TimeZonePolicy {
+        TimeZonePolicy::Validate
+    }
+
     fn literal_dtype(
         &self,
         request: &RequestContext,

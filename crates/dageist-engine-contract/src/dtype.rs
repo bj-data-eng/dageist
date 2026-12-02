@@ -7,11 +7,9 @@
 //! `Boolean`, `Date`, `Time`, `Null`, `Datetime`, `Duration` and `List` of any
 //! of them, nested up to 32 deep.
 
-use std::fmt;
-use std::str::FromStr;
-
 use super::types::{Dtype, TimeUnit};
-use crate::timezone::{ResolvedTimeZone, TimeZonePolicy, resolve_time_zone, time_zone_policy};
+use crate::timezone::{ResolvedTimeZone, TimeZonePolicy, resolve_time_zone};
+use std::fmt;
 
 /// How many `List` a dtype may nest, as in `List(List(Int64))`, which is two.
 /// A text with more is no dtype of the document.
@@ -88,14 +86,14 @@ impl std::error::Error for DtypeError {
 }
 
 impl DocumentDtype {
-    /// The dtype `dtype`.
+    /// The dtype `dtype`, whose time zones are read under `policy`.
     ///
     /// # Errors
     ///
     /// When the document cannot hold it, or when it would not read back as
-    /// itself.
-    pub fn new(dtype: Dtype) -> Result<Self, DtypeError> {
-        match text(&dtype, 0).and_then(|written| written.parse::<Self>().ok()) {
+    /// itself under `policy`.
+    pub fn new(dtype: Dtype, policy: TimeZonePolicy) -> Result<Self, DtypeError> {
+        match text(&dtype, 0).and_then(|written| Self::parse(&written, policy).ok()) {
             Some(read) if read.dtype == dtype => Ok(Self { dtype, ..read }),
             _ => Err(DtypeError::Unsupported(dtype)),
         }
@@ -124,10 +122,15 @@ impl DocumentDtype {
         self.unchecked_time_zone
     }
 
-    pub(crate) fn parse_with_policy(
-        written: &str,
-        policy: TimeZonePolicy,
-    ) -> Result<Self, DtypeError> {
+    /// Reads a dtype from its spelling, with the time zones of `policy`: under
+    /// validation a zone the pinned database does not know is refused, and under
+    /// the bypass it is kept and marked unchecked.
+    ///
+    /// # Errors
+    ///
+    /// When the text is no dtype of the document, or names a time zone that is
+    /// refused under `policy` or is not spelled as Polars spells it.
+    pub fn parse(written: &str, policy: TimeZonePolicy) -> Result<Self, DtypeError> {
         parse(written, 0, policy)
     }
 
@@ -147,16 +150,8 @@ impl DocumentDtype {
 
 impl fmt::Display for DocumentDtype {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // `new` and `FromStr` only make dtypes that have text.
+        // `new` and `parse` only make dtypes that have text.
         formatter.write_str(&text(&self.dtype, 0).unwrap_or_default())
-    }
-}
-
-impl FromStr for DocumentDtype {
-    type Err = DtypeError;
-
-    fn from_str(written: &str) -> Result<Self, Self::Err> {
-        Self::parse_with_policy(written, time_zone_policy())
     }
 }
 
@@ -319,17 +314,18 @@ mod tests {
     #[test]
     fn the_document_subset_preserves_its_list_depth_limit_and_native_diagnostic() {
         let at_limit = (0..32).fold(Dtype::Int64, |dtype, _| Dtype::List(Box::new(dtype)));
-        let document = DocumentDtype::new(at_limit.clone()).unwrap();
+        let policy = TimeZonePolicy::Validate;
+        let document = DocumentDtype::new(at_limit.clone(), policy).unwrap();
         assert_eq!(document.as_dtype(), &at_limit);
-        let round_trip = document.to_string().parse::<DocumentDtype>().unwrap();
+        let round_trip = DocumentDtype::parse(&document.to_string(), policy).unwrap();
         assert_eq!(round_trip.as_dtype(), &at_limit);
         let extra = Dtype::List(Box::new(at_limit));
         assert!(matches!(
-            DocumentDtype::new(extra),
+            DocumentDtype::new(extra, policy),
             Err(DtypeError::Unsupported(_))
         ));
         assert_eq!(
-            DocumentDtype::new(Dtype::Decimal(10, 2))
+            DocumentDtype::new(Dtype::Decimal(10, 2), policy)
                 .unwrap_err()
                 .to_string(),
             "decimal[10,2] is not a dtype of a document"
@@ -340,11 +336,13 @@ mod tests {
     fn document_timezone_requires_the_canonical_spelling() {
         let canonical = "Datetime(time_unit='us', time_zone='UTC')";
         let noncanonical = "Datetime(time_unit='us', time_zone='utc')";
-        let parsed = canonical.parse::<DocumentDtype>().unwrap();
-        assert_eq!(parsed.to_string(), canonical);
-        assert!(matches!(
-            noncanonical.parse::<DocumentDtype>(),
-            Err(DtypeError::ZoneNotCanonical { .. })
-        ));
+        for policy in [TimeZonePolicy::Validate, TimeZonePolicy::Bypass] {
+            let parsed = DocumentDtype::parse(canonical, policy).unwrap();
+            assert_eq!(parsed.to_string(), canonical);
+            assert!(matches!(
+                DocumentDtype::parse(noncanonical, policy),
+                Err(DtypeError::ZoneNotCanonical { .. })
+            ));
+        }
     }
 }

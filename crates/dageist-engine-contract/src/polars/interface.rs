@@ -2,7 +2,9 @@
 
 use std::{error::Error, fmt};
 
-use crate::{DocumentDtype, Dtype, EngineError, LiteralValue, RequestContext, Scalar};
+use crate::{
+    DocumentDtype, Dtype, EngineError, LiteralValue, RequestContext, Scalar, TimeZonePolicy,
+};
 
 use super::{
     DateReadError, DurationError, DurationUse, LiteralError, MomentDtype, PatternError, RangeCount,
@@ -23,6 +25,12 @@ impl<'a> QuestionContext<'a> {
     #[must_use]
     pub const fn new(engine: &'a dyn LocalPolarsQuestions, request: &'a RequestContext) -> Self {
         Self { engine, request }
+    }
+
+    /// The policy the engine resolves time zones under, which the editor resolves them under too.
+    #[must_use]
+    pub fn time_zone_policy(&self) -> TimeZonePolicy {
+        self.engine.time_zone_policy()
     }
 }
 
@@ -63,6 +71,11 @@ impl<E: Error + 'static> Error for QueryError<E> {
 ///
 /// Each question distinguishes rejection of its input from failure to complete the request.
 pub trait LocalPolarsQuestions {
+    /// The policy this engine resolves time zones under, as the host chose it when it started the
+    /// engine. The editor reads it from the engine it asks, so that it and the engine agree on
+    /// which names are time zones; nothing reads it from the process environment.
+    fn time_zone_policy(&self) -> TimeZonePolicy;
+
     /// Asks for the dtype of an untyped literal in its own schema.
     fn literal_dtype(
         &self,

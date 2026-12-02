@@ -518,7 +518,7 @@ pub fn dageist_editor::document::Document::steps(&self) -> &[dageist_editor::doc
 impl dageist_editor::document::Document
 pub fn dageist_editor::document::Document::preview(&self, inputs: &dageist_engine_contract::inputs::Inputs, working: &dageist_engine_contract::handles::WorkingRows, through: &dageist_engine_contract::location::StepId, limit: usize, engine: dageist_engine_contract::execution::EngineContext<'_>) -> core::result::Result<dageist_engine_contract::operation::Preview, dageist_editor::document::RowsError>
 impl dageist_editor::document::Document
-pub fn dageist_editor::document::Document::read(text: &str) -> core::result::Result<Self, dageist_editor::document::ReadError>
+pub fn dageist_editor::document::Document::read(text: &str, policy: dageist_engine_contract::timezone::TimeZonePolicy) -> core::result::Result<Self, dageist_editor::document::ReadError>
 impl dageist_editor::document::Document
 pub fn dageist_editor::document::Document::rows(&self, inputs: &dageist_engine_contract::inputs::Inputs, working: &dageist_engine_contract::handles::WorkingRows, through: &dageist_engine_contract::location::StepId, limit: usize, context: dageist_engine_contract::execution::EngineContext<'_>) -> core::result::Result<dageist_engine_contract::handles::WorkingRows, dageist_editor::document::RowsError>
 pub fn dageist_editor::document::Document::run_frame(&self, inputs: &dageist_engine_contract::inputs::Inputs, source: &dageist_engine_contract::handles::Frame, context: dageist_engine_contract::execution::EngineContext<'_>) -> core::result::Result<dageist_editor::document::Report, dageist_editor::document::RunError>

@@ -515,7 +515,7 @@ impl<'doc> DocumentGate<'doc> for CooperativePlanGate<'doc> {
                 "the already admitted child completes with its original typed value"
             ),
             CooperativePlanFixture::HeldTypedQuestion => {
-                let dtype = DocumentDtype::new(Dtype::String).unwrap();
+                let dtype = DocumentDtype::new(Dtype::String, TimeZonePolicy::Validate).unwrap();
                 let literal = LiteralValue::String(COOPERATIVE_TYPED_TEXT.to_owned());
                 let received =
                     turn.questions

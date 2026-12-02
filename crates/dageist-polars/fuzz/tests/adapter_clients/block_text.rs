@@ -4,7 +4,7 @@
 mod fixture;
 
 use dageist_editor::document::Document;
-use dageist_engine_contract::{EngineContext, Inputs, RequestContext, StepId};
+use dageist_engine_contract::{EngineContext, Inputs, RequestContext, StepId, TimeZonePolicy};
 use dageist_polars::InProcessEngine;
 use polars::prelude::*;
 
@@ -29,7 +29,7 @@ fn preview_of(frame: &DataFrame) -> Vec<(String, Vec<Option<String>>)> {
         r#"{{"version":1,"steps":[{{"id":"all","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{}]}}}}}}}}]}}"#,
         fields.join(",")
     );
-    let preview = Document::read(&text)
+    let preview = Document::read(&text, TimeZonePolicy::Validate)
         .expect("a document")
         .preview(
             &Inputs::new(),

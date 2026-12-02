@@ -31,7 +31,7 @@ fn request(
     remaining_ms: u64,
     parent_document: Option<WireDocumentTurn>,
 ) -> WireControl {
-    let dtype = DocumentDtype::new(Dtype::String).unwrap();
+    let dtype = DocumentDtype::new(Dtype::String, TimeZonePolicy::Validate).unwrap();
     WireControl::new(
         EPOCH,
         Some(ID),

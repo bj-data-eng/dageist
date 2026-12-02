@@ -38,7 +38,9 @@ use dageist_catalog::allowed::Representative;
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, checked_expression};
 use dageist_engine_contract::Stage as TableStage;
-use dageist_engine_contract::{Call, Expression, Place, Segment, Start, StepId, Value};
+use dageist_engine_contract::{
+    Call, Expression, Place, Segment, Start, StepId, TimeZonePolicy, Value,
+};
 use dageist_polars::polars_types::try_to_polars_dtype;
 use dageist_polars_fuzz::entry_of;
 use dageist_polars_fuzz::polars_example_dtype;
@@ -5568,7 +5570,11 @@ mod tests {
 
     /// The whole number 1 as a literal of `Int8`.
     fn literal() -> Call {
-        let dtype = DocumentDtype::new(Representative::Int8.example_dtype()).expect("a dtype");
+        let dtype = DocumentDtype::new(
+            Representative::Int8.example_dtype(),
+            TimeZonePolicy::Validate,
+        )
+        .expect("a dtype");
         call(
             "polars.lit",
             vec![("value", Value::Integer(1)), ("dtype", Value::Dtype(dtype))],
@@ -6219,8 +6225,11 @@ mod tests {
         }
         // The values of a group that a null text is added to are nulls, which convert: the same
         // reading as a cast's, so the chain the skew follows need not start from a literal.
-        let text_dtype =
-            DocumentDtype::new(Representative::String.example_dtype()).expect("a dtype");
+        let text_dtype = DocumentDtype::new(
+            Representative::String.example_dtype(),
+            TimeZonePolicy::Validate,
+        )
+        .expect("a dtype");
         let null_text = call(
             "polars.lit",
             vec![
@@ -7082,9 +7091,11 @@ mod tests {
 
     /// The number 1 as a moment in UTC, a fill for a shift.
     fn a_fill_in_utc() -> Value {
-        let dtype: DocumentDtype = "Datetime(time_unit='us', time_zone='UTC')"
-            .parse()
-            .expect("a dtype");
+        let dtype = DocumentDtype::parse(
+            "Datetime(time_unit='us', time_zone='UTC')",
+            TimeZonePolicy::Validate,
+        )
+        .expect("a dtype");
         Value::Expression(chain_of(
             call(
                 "polars.lit",
@@ -7869,7 +7880,10 @@ mod tests {
                 ("value", value),
                 (
                     "dtype",
-                    Value::Dtype(DocumentDtype::new(from_polars_dtype(&dtype)).expect("a dtype")),
+                    Value::Dtype(
+                        DocumentDtype::new(from_polars_dtype(&dtype), TimeZonePolicy::Validate)
+                            .expect("a dtype"),
+                    ),
                 ),
             ],
         )
@@ -8428,7 +8442,11 @@ mod tests {
 
     /// A null of the dtype Null, which is given as a dtype.
     fn typed_null() -> Call {
-        let dtype = DocumentDtype::new(Representative::Null.example_dtype()).expect("a dtype");
+        let dtype = DocumentDtype::new(
+            Representative::Null.example_dtype(),
+            TimeZonePolicy::Validate,
+        )
+        .expect("a dtype");
         call(
             "polars.lit",
             vec![("value", Value::Flag(None)), ("dtype", Value::Dtype(dtype))],
@@ -9587,7 +9605,9 @@ mod tests {
         assert_eq!(refused_for(float(100.0)), vec![]);
         // A float or a text given a dtype is cast to it, and is the number it casts to.
         let typed = |value: Value, representative: Representative| {
-            let dtype = DocumentDtype::new(representative.example_dtype()).expect("a dtype");
+            let dtype =
+                DocumentDtype::new(representative.example_dtype(), TimeZonePolicy::Validate)
+                    .expect("a dtype");
             chain(
                 call(
                     "polars.lit",
@@ -10656,7 +10676,8 @@ mod tests {
 
     /// A `cast` to `class`, with the arguments `extra`.
     fn cast_to(class: Representative, extra: Vec<(&str, Value)>) -> Call {
-        let dtype = DocumentDtype::new(class.example_dtype()).expect("a dtype");
+        let dtype =
+            DocumentDtype::new(class.example_dtype(), TimeZonePolicy::Validate).expect("a dtype");
         let mut given = vec![("dtype", Value::Dtype(dtype))];
         given.extend(extra);
         call("Expr.cast", given)
@@ -11524,7 +11545,11 @@ mod tests {
 
     /// The whole number 1 as a literal of `Time`, which is a time of day.
     fn time_of_day() -> Call {
-        let dtype = DocumentDtype::new(Representative::Time.example_dtype()).expect("a dtype");
+        let dtype = DocumentDtype::new(
+            Representative::Time.example_dtype(),
+            TimeZonePolicy::Validate,
+        )
+        .expect("a dtype");
         call(
             "polars.lit",
             vec![("value", Value::Integer(1)), ("dtype", Value::Dtype(dtype))],
@@ -12406,7 +12431,11 @@ mod tests {
                 (
                     "return_dtype",
                     Value::Dtype(
-                        DocumentDtype::new(Representative::UInt8.example_dtype()).expect("a dtype"),
+                        DocumentDtype::new(
+                            Representative::UInt8.example_dtype(),
+                            TimeZonePolicy::Validate,
+                        )
+                        .expect("a dtype"),
                     ),
                 ),
             ];

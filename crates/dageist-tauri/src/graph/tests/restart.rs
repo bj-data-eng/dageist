@@ -468,6 +468,10 @@ impl AfterAnIdleEnd {
 }
 
 impl LocalPolarsQuestions for AfterAnIdleEnd {
+    fn time_zone_policy(&self) -> TimeZonePolicy {
+        self.worker.time_zone_policy()
+    }
+
     delegate! {
         fn literal_dtype(request: &RequestContext, value: &LiteralValue)
             -> Result<Option<Dtype>, QueryError<LiteralError>>;

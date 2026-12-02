@@ -3,7 +3,7 @@
 use dageist_editor::allowed::Literal;
 use dageist_editor::document::Document;
 use dageist_engine_contract::polars::QuestionContext;
-use dageist_engine_contract::{EngineContext, Inputs, RequestContext, StepId};
+use dageist_engine_contract::{TimeZonePolicy, EngineContext, Inputs, RequestContext, StepId};
 use dageist_polars::InProcessEngine;
 use dageist_polars::polars_types::from_polars_schema;
 use polars::prelude::IntoLazy;
@@ -13,7 +13,7 @@ use startup_fixture::{plan_variables, small_table, sql_resolves};
 use support::in_fresh_process;
 
 fn document(steps: serde_json::Value) -> Document {
-    Document::read(&json!({ "version": 1, "steps": steps }).to_string()).expect("a document")
+    Document::read(&json!({ "version": 1, "steps": steps }).to_string(), TimeZonePolicy::Validate).expect("a document")
 }
 
 fn sorted_by_a() -> Document {

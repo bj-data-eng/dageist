@@ -2,11 +2,15 @@
 
 use crate::support::{RequestContext, engine_context, working_rows};
 use dageist_editor::document::Document;
+use dageist_engine_contract::TimeZonePolicy;
 
 #[test]
 fn a_step_report_carries_the_summary_of_its_step() {
-    let storyboard =
-        Document::read(&crate::documents::storyboard_text()).expect("the corpus's steps");
+    let storyboard = Document::read(
+        &crate::documents::storyboard_text(),
+        TimeZonePolicy::Validate,
+    )
+    .expect("the corpus's steps");
     let report = storyboard
         .run_on(
             &crate::documents::inputs(),

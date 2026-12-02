@@ -10,7 +10,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use dageist_catalog::allowed::Representative;
 use dageist_editor::document::{Document, Outcome, RowsError, RunError};
-use dageist_engine_contract::{Dtype, Schema as EditorSchema};
+use dageist_engine_contract::{Dtype, Schema as EditorSchema, TimeZonePolicy};
 use dageist_engine_contract::{Expression, Place, Resolution, RunCause, Segment, Start, Value};
 use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema, try_to_polars_dtype};
 use dageist_polars_fuzz::{fixture_engine, with_engine};
@@ -982,7 +982,7 @@ mod tests {
             receiver,
             argument: Representative::String,
             structs: Structs::default(),
-            document: Document::read(&text).expect("a document"),
+            document: Document::read(&text, TimeZonePolicy::Validate).expect("a document"),
         }
     }
 

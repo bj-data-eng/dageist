@@ -11,7 +11,7 @@ use dageist_engine_contract::{
     Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
     DocumentMode, Dtype, Engine, FileFormat, Frame, FrameCache, InputDescription, InputError,
     Inputs, LiteralValue, OperationResult, ParquetTable, Preview, RequestContext, SampleSpec,
-    Scalar, Schema, StepId, Table, TableMetadata, TableRef, WorkingRows,
+    Scalar, Schema, StepId, Table, TableMetadata, TableRef, TimeZonePolicy, WorkingRows,
 };
 use dageist_polars::InProcessEngine;
 
@@ -49,6 +49,10 @@ impl Recording {
 }
 
 impl LocalPolarsQuestions for Recording {
+    fn time_zone_policy(&self) -> TimeZonePolicy {
+        self.native.time_zone_policy()
+    }
+
     fn literal_dtype(
         &self,
         request: &RequestContext,

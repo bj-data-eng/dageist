@@ -8,7 +8,8 @@ use dageist_engine_contract::wire::{
 };
 use dageist_engine_contract::{
     DocumentExecution, DocumentGate, DocumentMode, EngineError, InputBinding, InputFacts,
-    InputLiteral, Inputs, OperationResult, RequestContext, Schema, StepDecision, StepId, WalkTurn,
+    InputLiteral, Inputs, OperationResult, RequestContext, Schema, StepDecision, StepId,
+    TimeZonePolicy, WalkTurn,
 };
 
 use crate::EngineClient;
@@ -68,6 +69,8 @@ pub(crate) enum ChildOperation {
 }
 
 struct CallerPort<'a> {
+    /// The policy the worker runs under, which the walks of this document are held to.
+    policy: TimeZonePolicy,
     state: Arc<CallState>,
     actions: Option<SyncSender<DocumentAction>>,
     stop: Option<&'a dyn Fn() -> bool>,
@@ -143,6 +146,7 @@ impl EngineClient {
         let (walks, incoming) = mpsc::sync_channel(1);
         let (actions, responses) = mpsc::sync_channel(1);
         let caller = CallerPort {
+            policy: self.time_zone_policy,
             state: Arc::clone(&state),
             actions: Some(actions),
             stop,
@@ -386,6 +390,10 @@ pub(crate) struct HostedTurn<'a> {
 }
 
 impl HostedTurn<'_> {
+    pub(crate) const fn policy(&self) -> TimeZonePolicy {
+        self.caller.policy
+    }
+
     fn child(
         &self,
         context: &RequestContext,

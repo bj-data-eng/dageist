@@ -23,6 +23,10 @@ pub struct FixtureQuestions {
 }
 
 impl LocalPolarsQuestions for FixtureQuestions {
+    fn time_zone_policy(&self) -> TimeZonePolicy {
+        self.time_zone_policy
+    }
+
     fn literal_dtype(
         &self,
         context: &RequestContext,

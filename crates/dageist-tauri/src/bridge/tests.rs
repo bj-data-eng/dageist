@@ -1176,13 +1176,14 @@ fn serve_edit_latency() {
     let folder = |name| PathBuf::from(std::env::var_os(name).expect("a driver folder"));
     let fixture = folder("DAGEIST_EDIT_MEASURE_FIXTURE");
     let scratch = folder("DAGEIST_EDIT_MEASURE_SCRATCH");
+    let policy = time_zone_policy();
     let worker = std::env::var_os("DAGEIST_EDIT_MEASURE_WORKER").map(|executable| {
         crate::startup::supervise_worker(WorkerLaunch {
             executable: PathBuf::from(executable),
             arguments: Vec::new(),
             spill_root: scratch.join("spill"),
             compatibility: dageist_catalog::compatibility_digest(),
-            time_zone_policy: time_zone_policy(),
+            time_zone_policy: policy,
         })
         .expect("create the supervisor for the explicit stock worker")
     });
@@ -1206,7 +1207,8 @@ fn serve_edit_latency() {
         dageist::workspace::Options::default(),
     )
     .expect("a disposable copy of the workspace");
-    let session = dageist::Session::from_saved(saved, 0).expect("the workspace's documents");
+    let session =
+        dageist::Session::from_saved(saved, 0, policy).expect("the workspace's documents");
     let workspace = Workspace::kept(session, kept, engine);
     let listener = bind(0).expect("an unused loopback port");
     let port = listener.local_addr().expect("the listening address").port();

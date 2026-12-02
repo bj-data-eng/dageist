@@ -10,7 +10,7 @@ use dageist_catalog::allowed::{Count, Inner, Representative, Shape, dtype_name};
 use dageist_editor::allowed::After;
 use dageist_editor::document::{Document, Outcome, Report, RowsError, RunError, Step};
 use dageist_engine_contract::RefusalSource;
-use dageist_engine_contract::{Dtype, Schema as EditorSchema};
+use dageist_engine_contract::{Dtype, Schema as EditorSchema, TimeZonePolicy};
 use dageist_engine_contract::{Inputs, Resolution, RunCause, Segment, StepId, StepRows};
 use dageist_fuzz::grid::{self, Choices, Grid, Judged, Known, Pattern};
 use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema};
@@ -636,8 +636,8 @@ struct Found {
 
 fn ask(case: &Case) -> Result<Found, String> {
     let (value, path) = case.document();
-    let document =
-        Document::read(&document(vec![value])).map_err(|error| format!("unreadable: {error}"))?;
+    let document = Document::read(&document(vec![value]), TimeZonePolicy::Validate)
+        .map_err(|error| format!("unreadable: {error}"))?;
     // A panic of Polars' is a refusal where the rows run, as the tables count it.
     let (report, panicked) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         with_engine(|context| {
@@ -1187,7 +1187,8 @@ fn polars_and_walk_say(
     links: Vec<Value>,
 ) -> Result<(Said, Said, Option<Dtype>), String> {
     let (value, path) = step_of(Place::Select, column, links);
-    let document = Document::read(&document(vec![value])).map_err(|error| error.to_string())?;
+    let document = Document::read(&document(vec![value]), TimeZonePolicy::Validate)
+        .map_err(|error| error.to_string())?;
     let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         with_engine(|context| {
             document.run_on(

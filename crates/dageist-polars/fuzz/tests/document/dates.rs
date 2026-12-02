@@ -8,7 +8,7 @@ use crate::support::{
 };
 use dageist_catalog::allowed::Representative;
 use dageist_editor::document::{Document, Outcome, Report};
-use dageist_engine_contract::{RefusalSource, RunCause, Segment, StepId, StepRows};
+use dageist_engine_contract::{RefusalSource, RunCause, Segment, StepId, StepRows, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
@@ -23,7 +23,7 @@ fn selecting(expression: Value) -> String {
 }
 
 fn report_of(text: &str) -> Report {
-    Document::read(text)
+    Document::read(text, TimeZonePolicy::Validate)
         .expect("a document")
         .run_on(
             &inputs(),
@@ -41,7 +41,7 @@ fn moments_then(id: &str, arguments: Value) -> Value {
 }
 
 fn cells(written: &str) -> Vec<Option<String>> {
-    Document::read(written)
+    Document::read(written, TimeZonePolicy::Validate)
         .expect("a document")
         .preview(
             &inputs(),

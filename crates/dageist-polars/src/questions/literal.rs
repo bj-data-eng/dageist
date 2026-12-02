@@ -84,7 +84,7 @@ pub fn read_date(text: &str) -> Result<String, DateReadError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dageist_engine_contract::ScalarValue;
+    use dageist_engine_contract::{ScalarValue, TimeZonePolicy};
 
     #[test]
     fn an_untyped_literal_reports_the_dtype_of_its_own_schema() {
@@ -125,7 +125,8 @@ mod tests {
                 ScalarValue::Null,
             ),
         ] {
-            let target = spelling.parse().expect("a document dtype");
+            let target =
+                DocumentDtype::parse(spelling, TimeZonePolicy::Validate).expect("a document dtype");
             let scalar = typed_literal(&literal, &target).expect("a literal scalar");
             assert_eq!(scalar.into_parts(), (dtype, expected), "{literal:?}");
         }
@@ -133,7 +134,8 @@ mod tests {
 
     #[test]
     fn a_refused_literal_cast_keeps_the_native_reason() {
-        let target = "Int8".parse().expect("a document dtype");
+        let target =
+            DocumentDtype::parse("Int8", TimeZonePolicy::Validate).expect("a document dtype");
         let error = typed_literal(&LiteralValue::Integer(128), &target).expect_err("overflow");
         let native = Series::new("literal".into(), [128_i64])
             .strict_cast(&DataType::Int8)

@@ -5,7 +5,7 @@
 
 use dageist_editor::document::Document;
 use dageist_engine_contract::Inputs;
-use dageist_engine_contract::{RefusalSource, Rule};
+use dageist_engine_contract::{RefusalSource, Rule, TimeZonePolicy};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
 use dageist_polars::polars_types::from_polars_schema;
 use dageist_polars_fuzz::ask::{self, Connected};
@@ -138,7 +138,8 @@ fn join_x(held: &DataType, label: impl Into<String>, key: Value, expected: Expec
 fn judge(trial: &Trial) -> Judged<Outcome> {
     let label = &trial.label;
     let text = document(vec![step("s", trial.entry, trial.arguments.clone())]);
-    let document = Document::read(&text).unwrap_or_else(|error| panic!("{label}: {error}"));
+    let document = Document::read(&text, TimeZonePolicy::Validate)
+        .unwrap_or_else(|error| panic!("{label}: {error}"));
     let step = &document.steps()[0];
     let right = other().lazy();
     let tables = |name: &str| (name == "other").then(|| right.clone());

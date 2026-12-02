@@ -24,7 +24,7 @@ use dageist_editor::allowed::{
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, checked_expression};
 use dageist_engine_contract::DocumentDtype;
-use dageist_engine_contract::{Call, Expression, Start, StepId, Value};
+use dageist_engine_contract::{Call, Expression, Start, StepId, TimeZonePolicy, Value};
 use dageist_fuzz::generation::Entropy;
 use dageist_polars_fuzz::entry_of;
 use dageist_polars_fuzz::with_questions;
@@ -333,7 +333,7 @@ fn column(name: &str) -> Call {
 }
 
 fn dtype_value(class: Representative) -> Option<Value> {
-    DocumentDtype::new(class.example_dtype())
+    DocumentDtype::new(class.example_dtype(), TimeZonePolicy::Validate)
         .ok()
         .map(Value::Dtype)
 }
@@ -381,7 +381,7 @@ fn past_the_edges(class: Representative) -> Vec<i64> {
 fn literal_classes() -> Vec<Representative> {
     Representative::MEASURED
         .into_iter()
-        .filter(|class| DocumentDtype::new(class.example_dtype()).is_ok())
+        .filter(|class| DocumentDtype::new(class.example_dtype(), TimeZonePolicy::Validate).is_ok())
         .collect()
 }
 

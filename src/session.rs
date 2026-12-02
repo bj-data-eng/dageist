@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use dageist_editor::document::{Document, ReadError, Refusal};
+use dageist_engine_contract::TimeZonePolicy;
 use dageist_graph::{Edit, EditError, Frame, Graph, Kind, Layout, NodeId, NotInGraph};
 use dageist_workspace::Saved;
 
@@ -259,13 +260,19 @@ impl Session {
     }
 
     /// A session holding what a workspace saved, with every revision starting at
-    /// `first_revision`. A transform the workspace holds no steps for starts with none.
+    /// `first_revision`. A transform the workspace holds no steps for starts with none. The
+    /// steps are read with the time zones of their dtypes under `policy`, which is the one the
+    /// engine that runs them resolves time zones under.
     ///
     /// # Errors
     ///
     /// When a transform's steps are not a document the engine reads, or steps are saved for a
     /// node that is not a transform of the graph.
-    pub fn from_saved(saved: Saved, first_revision: u64) -> Result<Self, SavedError> {
+    pub fn from_saved(
+        saved: Saved,
+        first_revision: u64,
+        policy: TimeZonePolicy,
+    ) -> Result<Self, SavedError> {
         let Saved {
             graph,
             layout,
@@ -277,10 +284,12 @@ impl Session {
                 continue;
             }
             let document = match documents.remove(node) {
-                Some(text) => Document::read(&text).map_err(|error| SavedError::UnreadSteps {
-                    node: node.clone(),
-                    error,
-                })?,
+                Some(text) => {
+                    Document::read(&text, policy).map_err(|error| SavedError::UnreadSteps {
+                        node: node.clone(),
+                        error,
+                    })?
+                }
                 None => no_steps(),
             };
             held.insert(

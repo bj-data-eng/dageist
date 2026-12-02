@@ -3,7 +3,7 @@
 
 use dageist_editor::allowed::Literal;
 use dageist_editor::document::{Cause, EditProblem, field_expression, literal_expression};
-use dageist_engine_contract::{BuildError, Expression, Segment, Value};
+use dageist_engine_contract::{BuildError, Expression, Segment, TimeZonePolicy, Value};
 use serde_json::{Value as Json, json};
 
 use super::{assert_steps, hole, inside, parameter, read, refused, step_at};
@@ -84,6 +84,7 @@ fn an_argument_that_was_not_given_is_added_where_the_entry_puts_its_parameter() 
         r#"{"version":1,"steps":[{"id":"joined","call":{"entry":"LazyFrame.join","arguments":{
             "other":{"table":"members"},"how":{"choice":"left"}
         }}}]}"#,
+        TimeZonePolicy::Validate,
     )
     .expect("a document with hand-ordered arguments");
     let edited = document

@@ -610,6 +610,7 @@ mod tests {
             shutdown,
             retry_attempt,
             thread: Mutex::new(None),
+            time_zone_policy: dageist_engine_contract::TimeZonePolicy::Validate,
         };
         let request = RequestContext::new(Instant::now() + Duration::from_secs(5));
         let actor = tokio::runtime::Builder::new_current_thread()

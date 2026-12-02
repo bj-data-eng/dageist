@@ -6,7 +6,7 @@ use dageist_catalog::entry;
 use dageist_editor::document::{
     Cause, Document, MAX_NESTING, ReadError, Step, SyntaxProblem, checked_call, checked_expression,
 };
-use dageist_engine_contract::{Call, Expression, Start, StepId, Value};
+use dageist_engine_contract::{Call, Expression, Start, StepId, TimeZonePolicy, Value};
 
 /// One level of nesting an expression is built from.
 #[derive(Clone, Copy, Debug)]
@@ -139,7 +139,7 @@ fn text_nested_up_to_the_limit_is_read_and_deeper_is_refused_at_the_bracket() {
         let text = format!("{prefix}{}{}}}", "[".repeat(open), "]".repeat(open));
         let (deepest, _) = measure(&text, MAX_NESTING);
         assert_eq!(deepest, open + 1, "the document's object is one more");
-        let result = Document::read(&text);
+        let result = Document::read(&text, TimeZonePolicy::Validate);
         if deepest <= MAX_NESTING {
             // Nested arrays are no steps, but the text is read as JSON.
             assert!(matches!(result, Err(ReadError::Refused(_))), "{deepest}");
@@ -164,7 +164,7 @@ fn objects_count_as_much_as_arrays() {
         r#"{"a":"#.repeat(MAX_NESTING + 1),
         "}".repeat(MAX_NESTING + 1)
     );
-    let Err(ReadError::Syntax(error)) = Document::read(&text) else {
+    let Err(ReadError::Syntax(error)) = Document::read(&text, TimeZonePolicy::Validate) else {
         panic!("a syntax error");
     };
     assert_eq!(error.problem(), &SyntaxProblem::TooDeep);
@@ -175,7 +175,7 @@ fn objects_count_as_much_as_arrays() {
         "}".repeat(MAX_NESTING)
     );
     assert!(matches!(
-        Document::read(&allowed),
+        Document::read(&allowed, TimeZonePolicy::Validate),
         Err(ReadError::Refused(_))
     ));
 }
@@ -184,7 +184,7 @@ fn objects_count_as_much_as_arrays() {
 fn hostile_nesting_is_refused_without_exhausting_the_stack() {
     for open in ["[", r#"{"a":"#] {
         let text = open.repeat(200_000);
-        let Err(ReadError::Syntax(error)) = Document::read(&text) else {
+        let Err(ReadError::Syntax(error)) = Document::read(&text, TimeZonePolicy::Validate) else {
             panic!("a syntax error");
         };
         assert_eq!(error.problem(), &SyntaxProblem::TooDeep);
@@ -204,7 +204,7 @@ fn a_document_reads_and_is_made_exactly_when_it_nests_within_the_limit() {
                 continue;
             }
             let made = document(&levels);
-            let read = Document::read(&text);
+            let read = Document::read(&text, TimeZonePolicy::Validate);
             if deepest <= MAX_NESTING {
                 let made = made.expect("a document within the limit");
                 let read = read.expect("text within the limit");
@@ -276,7 +276,7 @@ fn a_step_that_groups_reads_and_is_made_exactly_when_it_nests_within_the_limit()
                 continue;
             }
             let made = grouped(&levels);
-            let read = Document::read(&text);
+            let read = Document::read(&text, TimeZonePolicy::Validate);
             if deepest <= MAX_NESTING {
                 let made = made.expect("a document within the limit");
                 assert_eq!(made, read.expect("text within the limit"));

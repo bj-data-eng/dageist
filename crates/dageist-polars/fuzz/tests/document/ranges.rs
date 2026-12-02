@@ -8,7 +8,7 @@ use crate::support::{
 use dageist_catalog::Applies;
 use dageist_catalog::allowed::Count;
 use dageist_editor::document::{Document, Outcome, Report, WalkedExpression};
-use dageist_engine_contract::{Inputs, RefusalSource, Segment};
+use dageist_engine_contract::{Inputs, RefusalSource, Segment, TimeZonePolicy};
 use polars::lazy::dsl as native;
 use polars::prelude::*;
 use serde_json::{Value, json};
@@ -74,8 +74,11 @@ fn inputs() -> Inputs {
 }
 
 fn run(entry: &str, arguments: Value) -> Report {
-    let document =
-        Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");
+    let document = Document::read(
+        &document(vec![step("s", entry, arguments)]),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document");
     document
         .run_on(
             &inputs(),
@@ -88,8 +91,11 @@ fn run(entry: &str, arguments: Value) -> Report {
 }
 
 fn planned(entry: &str, arguments: Value) -> Report {
-    let document =
-        Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");
+    let document = Document::read(
+        &document(vec![step("s", entry, arguments)]),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document");
     document
         .run_frame(
             &inputs(),

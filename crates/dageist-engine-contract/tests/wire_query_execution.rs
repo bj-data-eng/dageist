@@ -41,6 +41,10 @@ fn repeat() -> RangeRequest {
 }
 
 impl LocalPolarsQuestions for Questions<'_> {
+    fn time_zone_policy(&self) -> TimeZonePolicy {
+        TimeZonePolicy::Validate
+    }
+
     fn literal_dtype(
         &self,
         context: &RequestContext,
@@ -148,8 +152,10 @@ fn queries() -> [WireQuery; 7] {
         },
         WireQuery::TypedLiteral {
             value: WireLiteralValue::from_model(&LiteralValue::float(-0.0).unwrap()),
-            dtype: WireDocumentDtype::from_model(&DocumentDtype::new(Dtype::Float32).unwrap())
-                .unwrap(),
+            dtype: WireDocumentDtype::from_model(
+                &DocumentDtype::new(Dtype::Float32, TimeZonePolicy::Validate).unwrap(),
+            )
+            .unwrap(),
         },
         WireQuery::ReadDate {
             text: "13 Mar 2026".into(),

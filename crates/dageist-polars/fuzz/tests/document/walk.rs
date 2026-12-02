@@ -8,7 +8,7 @@ use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, Place as OfferPlace};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::{
-    Dtype, Inputs, ListOrigin, RefusalSource, Resolution, Rule, Segment,
+    Dtype, Inputs, ListOrigin, RefusalSource, Resolution, Rule, Segment, TimeZonePolicy,
 };
 use dageist_polars::polars_types::from_polars_schema;
 use polars::prelude::*;
@@ -66,12 +66,19 @@ fn parameter(name: &str) -> Segment {
 }
 
 fn document_of(entry: &str, arguments: Value) -> Document {
-    Document::read(&document(vec![step("s", entry, arguments)])).expect("a document")
+    Document::read(
+        &document(vec![step("s", entry, arguments)]),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document")
 }
 
 fn walk_of(entry: &str, arguments: Value) -> Walk {
-    let document =
-        Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");
+    let document = Document::read(
+        &document(vec![step("s", entry, arguments)]),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document");
     document
         .run_frame(
             &inputs(),

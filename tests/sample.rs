@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 
 use dageist::Session;
 use dageist::workspace::{Options, Workspace};
-use dageist_engine_contract::{Engine, StepId};
+use dageist_engine_contract::{Engine, StepId, TimeZonePolicy};
 use dageist_graph::{Kind, NodeId};
 use dageist_polars::InProcessEngine;
 
@@ -48,7 +48,7 @@ fn opened(name: &str) -> (PathBuf, Session) {
     .expect("the sample is a workspace");
     (
         root,
-        Session::from_saved(saved, 1).expect("the sample's steps read"),
+        Session::from_saved(saved, 1, TimeZonePolicy::Validate).expect("the sample's steps read"),
     )
 }
 

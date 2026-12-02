@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use dageist_engine_client::{EngineClient, WorkerLaunch};
 use dageist_engine_contract::wire::Capability;
-use dageist_engine_contract::{EngineError, RequestContext, time_zone_policy};
+use dageist_engine_contract::{EngineError, RequestContext, TimeZonePolicy};
 
 use crate::budget::Work;
 use crate::graph::Workspace;
@@ -45,7 +45,13 @@ pub(crate) fn run_worker_mode() -> ExitCode {
     }
 }
 
-pub(crate) fn stock_launch(cache: &Path) -> Result<WorkerLaunch, EngineError> {
+/// The launch of the stock worker under `policy`, the time zone policy the host chose once, at
+/// its start. The worker is held to it when it is welcomed, and the editor's questions are
+/// answered under it by the engine the launch makes, so that both resolve time zones alike.
+pub(crate) fn stock_launch(
+    cache: &Path,
+    policy: TimeZonePolicy,
+) -> Result<WorkerLaunch, EngineError> {
     #[cfg(feature = "embedded-polars")]
     {
         let executable = std::env::current_exe().map_err(host_executable_error)?;
@@ -53,11 +59,12 @@ pub(crate) fn stock_launch(cache: &Path) -> Result<WorkerLaunch, EngineError> {
             cache,
             executable,
             WORKER_ARGUMENTS.map(OsString::from).into(),
+            policy,
         ))
     }
     #[cfg(not(feature = "embedded-polars"))]
     {
-        stock_launch_with(cache, std::env::var_os(DEVELOPMENT_WORKER_OVERRIDE))
+        stock_launch_with(cache, std::env::var_os(DEVELOPMENT_WORKER_OVERRIDE), policy)
     }
 }
 
@@ -65,18 +72,24 @@ pub(crate) fn stock_launch(cache: &Path) -> Result<WorkerLaunch, EngineError> {
 fn stock_launch_with(
     cache: &Path,
     configured: Option<OsString>,
+    policy: TimeZonePolicy,
 ) -> Result<WorkerLaunch, EngineError> {
     let executable = development_worker(configured, std::env::current_exe)?;
-    Ok(worker_launch(cache, executable, Vec::new()))
+    Ok(worker_launch(cache, executable, Vec::new(), policy))
 }
 
-fn worker_launch(cache: &Path, executable: PathBuf, arguments: Vec<OsString>) -> WorkerLaunch {
+fn worker_launch(
+    cache: &Path,
+    executable: PathBuf,
+    arguments: Vec<OsString>,
+    policy: TimeZonePolicy,
+) -> WorkerLaunch {
     WorkerLaunch {
         executable,
         arguments,
         spill_root: cache.join("engine-spill"),
         compatibility: dageist_catalog::compatibility_digest(),
-        time_zone_policy: time_zone_policy(),
+        time_zone_policy: policy,
     }
 }
 
@@ -251,7 +264,8 @@ mod tests {
     #[cfg(feature = "embedded-polars")]
     #[test]
     fn the_release_host_launches_itself_as_the_stock_worker() {
-        let launch = stock_launch(&std::env::temp_dir()).expect("the release stock launch");
+        let launch = stock_launch(&std::env::temp_dir(), TimeZonePolicy::Validate)
+            .expect("the release stock launch");
         assert_eq!(launch.executable, std::env::current_exe().unwrap());
         assert_eq!(launch.arguments, ["engine", "polars"].map(OsString::from));
     }
@@ -259,7 +273,7 @@ mod tests {
     #[cfg(not(feature = "embedded-polars"))]
     #[test]
     fn the_development_host_launches_the_external_stock_worker() {
-        let launch = stock_launch(&std::env::temp_dir());
+        let launch = stock_launch(&std::env::temp_dir(), TimeZonePolicy::Validate);
         let expected = match std::env::var_os("DAGEIST_POLARS_ENGINE").map(PathBuf::from) {
             Some(path) if path.is_absolute() => path,
             Some(_) => {
@@ -287,15 +301,11 @@ mod tests {
     }
 
     #[test]
-    fn the_stock_launch_adopts_the_process_time_zone_policy() {
-        let expected = if std::env::var("POLARS_IGNORE_TIMEZONE_PARSE_ERROR").as_deref() == Ok("1")
-        {
-            TimeZonePolicy::Bypass
-        } else {
-            TimeZonePolicy::Validate
-        };
-        let launch = stock_launch_with(&std::env::temp_dir(), None)
-            .expect("the test executable has a profile ancestor");
-        assert_eq!(launch.time_zone_policy, expected);
+    fn the_stock_launch_carries_the_policy_the_host_chose() {
+        for policy in [TimeZonePolicy::Validate, TimeZonePolicy::Bypass] {
+            let launch = stock_launch_with(&std::env::temp_dir(), None, policy)
+                .expect("the test executable has a profile ancestor");
+            assert_eq!(launch.time_zone_policy, policy);
+        }
     }
 }

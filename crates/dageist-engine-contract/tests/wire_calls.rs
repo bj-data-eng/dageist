@@ -75,8 +75,7 @@ fn every_raw_value_variant_round_trips_and_links_and_pairs_stay_in_order() {
                 Value::Flag(Some(true)),
                 Value::Choice("unchecked choice".into()),
                 Value::Dtype(
-                    "List(Int64)"
-                        .parse::<DocumentDtype>()
+                    DocumentDtype::parse("List(Int64)", TimeZonePolicy::Validate)
                         .expect("a document dtype"),
                 ),
                 Value::Duration("non-duration raw text".into()),

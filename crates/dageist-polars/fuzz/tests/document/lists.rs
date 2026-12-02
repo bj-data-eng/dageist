@@ -13,7 +13,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use dageist_catalog::allowed::{Inner, Representative};
 use dageist_editor::allowed::After;
 use dageist_editor::document::{Document, Outcome, Report};
-use dageist_engine_contract::{Inputs, Resolution, RunCause, Segment, StepId, StepRows};
+use dageist_engine_contract::{
+    Inputs, Resolution, RunCause, Segment, StepId, StepRows, TimeZonePolicy,
+};
 use dageist_polars::polars_types::from_polars_dtype;
 use polars::prelude::*;
 use serde_json::{Value, json};
@@ -311,11 +313,14 @@ fn a_call_the_tables_do_not_measure_is_refused_before_polars_is_asked() {
         for (label, link) in calls {
             asked += 1;
             let held = chain(col_call(&column), vec![link]);
-            let document = Document::read(&document(vec![step(
-                "s",
-                "LazyFrame.select",
-                json!({ "exprs": many(vec![held]) }),
-            )]))
+            let document = Document::read(
+                &document(vec![step(
+                    "s",
+                    "LazyFrame.select",
+                    json!({ "exprs": many(vec![held]) }),
+                )]),
+                TimeZonePolicy::Validate,
+            )
             .expect("a document");
             let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 document.run_on(
@@ -433,7 +438,9 @@ fn no_method_followed_by_any_call_is_run_into_a_panic_of_polars() {
                     asked += 1;
                     let links = vec![base.clone(), link.clone()];
                     let (value, _) = step_of(place, &column, links);
-                    let Ok(document) = Document::read(&document(vec![value])) else {
+                    let Ok(document) =
+                        Document::read(&document(vec![value]), TimeZonePolicy::Validate)
+                    else {
                         continue;
                     };
                     let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -484,11 +491,14 @@ fn no_method_followed_by_any_call_is_run_into_a_panic_of_polars() {
 /// last call gives (none where it refused or does not know), and the dtype Polars resolved.
 fn claimed_and_given(expression: Value) -> (Option<Representative>, Option<DataType>) {
     let path = vec![Segment::Parameter("exprs".to_owned()), Segment::Item(0)];
-    let document = Document::read(&document(vec![step(
-        "s",
-        "LazyFrame.select",
-        json!({ "exprs": many(vec![expression]) }),
-    )]))
+    let document = Document::read(
+        &document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![expression]) }),
+        )]),
+        TimeZonePolicy::Validate,
+    )
     .expect("a document");
     let report = document
         .run_on(
@@ -794,7 +804,9 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
                         links.push(link.clone());
                         links.extend(after);
                         let (value, _) = step_of(place, &column, links);
-                        let Ok(document) = Document::read(&document(vec![value])) else {
+                        let Ok(document) =
+                            Document::read(&document(vec![value]), TimeZonePolicy::Validate)
+                        else {
                             continue;
                         };
                         let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -1007,7 +1019,9 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
                         vec![link.clone()]
                     };
                     let (value, _) = step_of(place, receiver, links);
-                    let Ok(document) = Document::read(&document(vec![value])) else {
+                    let Ok(document) =
+                        Document::read(&document(vec![value]), TimeZonePolicy::Validate)
+                    else {
                         continue;
                     };
                     let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -1146,7 +1160,7 @@ fn a_refused_call_of_lists_or_arrays_is_not_run_into_a_panic_of_polars() {
                 "LazyFrame.select",
                 json!({ "exprs": many(vec![held]) }),
             );
-            let Ok(read) = Document::read(&document(vec![value])) else {
+            let Ok(read) = Document::read(&document(vec![value]), TimeZonePolicy::Validate) else {
                 continue;
             };
             asked += 1;
@@ -1284,7 +1298,7 @@ fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
                 "LazyFrame.select",
                 json!({ "exprs": many(vec![held]) }),
             );
-            let Ok(read) = Document::read(&document(vec![value])) else {
+            let Ok(read) = Document::read(&document(vec![value]), TimeZonePolicy::Validate) else {
                 continue;
             };
             asked += 1;
@@ -1326,7 +1340,8 @@ fn a_refused_method_of_lists_is_reported_where_it_stands_with_the_words_of_the_w
         &column,
         vec![call("Expr.list.max", json!({}))],
     );
-    let read = Document::read(&document(vec![value])).expect("a document");
+    let read =
+        Document::read(&document(vec![value]), TimeZonePolicy::Validate).expect("a document");
     let report = read
         .run_on(
             &inputs(),

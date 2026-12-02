@@ -2,8 +2,8 @@
 //! process environment: a name outside the time zone database is refused under validation and
 //! kept, as Polars keeps it with its parse-error bypass, under the bypass.
 
-use dageist_editor::document::{Document, Walk};
-use dageist_engine_contract::{Dtype, Inputs, RefusalSource, TimeUnit, TimeZonePolicy};
+use dageist_editor::document::{Cause, Document, ReadError, Walk};
+use dageist_engine_contract::{Dtype, DtypeError, Inputs, RefusalSource, TimeUnit, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{
@@ -21,7 +21,7 @@ fn walked_under(policy: TimeZonePolicy, text: &str) -> Walk {
         ("timestamp", Dtype::Datetime(TimeUnit::Microseconds, None)),
         ("a", Dtype::Int64),
     ]);
-    Document::read(text).expect("a document").steps()[0]
+    Document::read(text, policy).expect("a document").steps()[0]
         .walk(
             0,
             &source,
@@ -53,10 +53,11 @@ fn moment_in(zone: &str) -> Value {
 }
 
 fn refused_by(walk: &Walk) -> Option<&'static str> {
-    walk.refusal().map(|walked| match walked.refusal().source() {
-        RefusalSource::Rule(rule) => rule.name(),
-        other => panic!("a rule was expected: {other:?}"),
-    })
+    walk.refusal()
+        .map(|walked| match walked.refusal().source() {
+            RefusalSource::Rule(rule) => rule.name(),
+            other => panic!("a rule was expected: {other:?}"),
+        })
 }
 
 #[test]
@@ -119,4 +120,33 @@ fn a_zone_the_database_names_is_read_alike_under_both_policies() {
     for policy in [TimeZonePolicy::Validate, TimeZonePolicy::Bypass] {
         assert_eq!(walked_under(policy, &untouched).refusal(), None);
     }
+}
+
+#[test]
+fn a_dtype_in_a_zone_outside_the_database_is_read_under_the_bypass_only() {
+    let literal = selecting(chain(
+        call(
+            "polars.lit",
+            json!({
+                "value": { "integer": 1 },
+                "dtype": { "dtype": format!("Datetime(time_unit='us', time_zone='{UNKNOWN}')") },
+            }),
+        ),
+        vec![],
+    ));
+    let ReadError::Refused(refusal) =
+        Document::read(&literal, TimeZonePolicy::Validate).expect_err("validation refuses it")
+    else {
+        panic!("a refusal was expected");
+    };
+    assert!(
+        matches!(refusal.cause(), Cause::Dtype(DtypeError::TimeZone { zone, .. }) if zone == UNKNOWN),
+        "{refusal}"
+    );
+    let kept = Document::read(&literal, TimeZonePolicy::Bypass).expect("the bypass keeps the zone");
+    // What is written reads back as the same document, under the policy that read it.
+    assert_eq!(
+        Document::read(&kept.write(), TimeZonePolicy::Bypass).expect("it reads back"),
+        kept
+    );
 }

@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use dageist::{Request, Seed, Session};
-use dageist_engine_contract::{EngineContext, Inputs, RequestContext, StepId};
+use dageist_engine_contract::{EngineContext, Inputs, RequestContext, StepId, TimeZonePolicy};
 use dageist_graph::{Edit, File, Format, Kind, NodeId};
 
 use crate::graph::Workspace;
@@ -99,6 +99,7 @@ pub(super) fn one_step(entry: &str) -> dageist_editor::document::Document {
             }],
         })
         .to_string(),
+        TimeZonePolicy::Validate,
     )
     .expect("a single-step document")
 }

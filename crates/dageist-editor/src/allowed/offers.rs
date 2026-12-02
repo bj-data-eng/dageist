@@ -1,13 +1,13 @@
 //! Which entries may stand at a place, answered from the committed tables
 //! and the named rules.
 
-use std::{cell::OnceCell, fmt};
+use std::fmt;
 
 use dageist_catalog::moment::{Parts as MomentParts, nanosecond_refusal};
 use dageist_catalog::{Applies, Entry, Kind};
 use dageist_engine_contract::polars::{DurationUse, MomentDtype, QueryError, QuestionContext};
 use dageist_engine_contract::{
-    EngineError, Refusal, RefusalSource, Rule, Stage, TimeUnit, resolve_time_zone, time_zone_policy,
+    EngineError, Refusal, RefusalSource, Rule, Stage, TimeUnit, resolve_time_zone,
 };
 
 use super::fields::{self, Fields, Gives, Input};
@@ -1128,8 +1128,8 @@ fn judge(
             Err(QueryError::Engine(error)) => return Err(JudgeError::Engine(error)),
         }
     }
-    let policy = OnceCell::new();
-    let resolve_zone = |text: &str| resolve_time_zone(text, *policy.get_or_init(time_zone_policy));
+    let policy = questions.time_zone_policy();
+    let resolve_zone = |text: &str| resolve_time_zone(text, policy);
     // A duration Polars does not read is refused in Polars' words, whatever follows it.
     if !chosen.durations.is_empty() || chosen.unread_rounds {
         let unit = chosen.unit.unwrap_or(TimeUnit::Microseconds);

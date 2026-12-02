@@ -46,6 +46,8 @@ mod windows;
 use std::process::ExitCode;
 use std::time::SystemTime;
 
+use dageist_engine_contract::time_zone_policy;
+
 /// Opens the application window and runs until it is closed, and returns the code the
 /// application asked to exit with.
 ///
@@ -119,7 +121,10 @@ fn main() -> ExitCode {
         eprintln!("dageist: the platform's folder for applications' caches is not known");
         return ExitCode::FAILURE;
     };
-    let launch = match startup::stock_launch(&cache) {
+    // The host chooses the time zone policy once, here, for both jobs: the engine worker is
+    // launched under it and held to it, and the editor's questions are answered under it.
+    let policy = time_zone_policy();
+    let launch = match startup::stock_launch(&cache, policy) {
         Ok(launch) => launch,
         Err(error) => {
             eprintln!("dageist: {error}");

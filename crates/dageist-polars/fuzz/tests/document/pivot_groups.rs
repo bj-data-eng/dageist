@@ -21,7 +21,7 @@ use crate::support::{
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use dageist_editor::document::{Document, Outcome};
-use dageist_engine_contract::{Inputs, StepId, StepRows};
+use dageist_engine_contract::{Inputs, StepId, StepRows, TimeZonePolicy};
 use polars::prelude::{
     AnyValue, DataFrame, DataType, IntoLazy, NamedFrom, Series, SortMultipleOptions, df,
 };
@@ -143,7 +143,8 @@ fn same(found: &[Vec<Cell>], expected: &[Vec<Cell>]) -> bool {
 /// Runs the document on the rows as the editor does, and says what happened, so that a panic
 /// of Polars is a failure that is told.
 fn ran(text: &str, frame: &DataFrame) -> Result<Vec<Vec<Cell>>, String> {
-    let document = Document::read(text).map_err(|error| format!("unreadable: {error}"))?;
+    let document = Document::read(text, TimeZonePolicy::Validate)
+        .map_err(|error| format!("unreadable: {error}"))?;
     let id = StepId::new("s").expect("an identifier");
     catch_unwind(AssertUnwindSafe(|| {
         let report = document

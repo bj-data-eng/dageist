@@ -2,7 +2,7 @@
 //! reasons a chain that does not end as Python's does is refused before Polars is asked.
 
 use dageist_editor::document::{Cause, Document, ReadError};
-use dageist_engine_contract::{Dtype, Place, Segment, StepId};
+use dageist_engine_contract::{Dtype, Place, Segment, StepId, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{
@@ -35,7 +35,7 @@ fn having() -> Value {
 }
 
 fn refused(steps: Vec<Value>) -> dageist_editor::document::Refusal {
-    match Document::read(&document(steps)) {
+    match Document::read(&document(steps), TimeZonePolicy::Validate) {
         Err(ReadError::Refused(refusal)) => refusal,
         other => panic!("not refused: {other:?}"),
     }
@@ -58,7 +58,7 @@ fn a_step_that_groups_is_written_back_exactly() {
         r#"{"entry":"LazyGroupBy.len","arguments":{"name":{"string":"rows"}}}]},"#,
         r#"{"id":"s","call":{"entry":"LazyFrame.head","arguments":{}}}]}"#,
     );
-    let document = Document::read(text).expect("a document");
+    let document = Document::read(text, TimeZonePolicy::Validate).expect("a document");
     assert_eq!(document.steps().len(), 2);
     assert_eq!(document.write(), text);
     // A step that does not group holds no `then`.
@@ -138,17 +138,16 @@ fn only_a_step_that_groups_holds_calls_after_its_own() {
     let text = document(vec![
         json!({ "id": "g", "call": call("LazyFrame.group_by", json!({ "by": by_k() })), "then": {} }),
     ]);
-    assert!(Document::read(&text).is_err());
+    assert!(Document::read(&text, TimeZonePolicy::Validate).is_err());
 }
 
 fn walk_of(then: Vec<Value>) -> dageist_editor::document::Walk {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
-    let document = Document::read(&document(vec![grouping(
-        "g",
-        json!({ "by": by_k() }),
-        then,
-    )]))
+    let document = Document::read(
+        &document(vec![grouping("g", json!({ "by": by_k() }), then)]),
+        TimeZonePolicy::Validate,
+    )
     .expect("a document");
     document.steps()[0]
         .walk(

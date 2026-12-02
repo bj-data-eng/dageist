@@ -6,6 +6,7 @@ use dageist_engine_contract::polars::{
 };
 use dageist_engine_contract::{
     DocumentDtype, Dtype, FrameCacheGeneration, HandleOwner, LiteralValue, RequestContext, Scalar,
+    TimeZonePolicy, time_zone_policy,
 };
 
 use super::{
@@ -48,6 +49,14 @@ impl InProcessEngine {
 }
 
 impl LocalPolarsQuestions for InProcessEngine {
+    /// Polars runs in the calling process and reads its own time zone parse-error bypass from
+    /// that process's environment, so this engine resolves time zones under the policy the
+    /// environment asks for. A host that chooses the policy runs the engine in a worker it
+    /// launches under that policy instead.
+    fn time_zone_policy(&self) -> TimeZonePolicy {
+        time_zone_policy()
+    }
+
     fn literal_dtype(
         &self,
         context: &RequestContext,

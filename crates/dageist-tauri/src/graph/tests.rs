@@ -3,6 +3,7 @@
 //! an output, as a workspace's files. The expected values are written out by hand from that
 //! graph.
 
+use dageist_engine_contract::TimeZonePolicy;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -78,7 +79,8 @@ fn corpus_in(root: &Path, first_revision: u64) -> (dageist::workspace::Workspace
         dageist::workspace::Options::default(),
     )
     .expect("the corpus is a workspace");
-    let session = Session::from_saved(saved, first_revision).expect("the corpus's steps read");
+    let session = Session::from_saved(saved, first_revision, TimeZonePolicy::Validate)
+        .expect("the corpus's steps read");
     (kept, session)
 }
 
@@ -111,8 +113,8 @@ fn shared_corpus() -> &'static dageist::workspace::Saved {
 /// The corpus with `steps` as its transform's document, saved nowhere. Every revision starts at
 /// 0, and the document, set once, is at revision 1.
 pub(crate) fn sample_of(steps: Document) -> Workspace {
-    let mut session =
-        Session::from_saved(shared_corpus().clone(), 0).expect("the corpus's steps read");
+    let mut session = Session::from_saved(shared_corpus().clone(), 0, TimeZonePolicy::Validate)
+        .expect("the corpus's steps read");
     session
         .edit_document(&starting_transform(), 0, |_| Ok::<_, ()>(steps))
         .expect("the transform's document")
@@ -122,7 +124,9 @@ pub(crate) fn sample_of(steps: Document) -> Workspace {
 
 /// The corpus with its own steps.
 pub(crate) fn sample() -> Workspace {
-    sample_of(Document::read(&corpus_steps()).expect("the corpus's steps"))
+    sample_of(
+        Document::read(&corpus_steps(), TimeZonePolicy::Validate).expect("the corpus's steps"),
+    )
 }
 
 /// What the corpus's transform runs on.
@@ -720,7 +724,8 @@ fn a_document_edit_committed_before_checkout_failure_survives_the_next_save() {
     );
     assert_ne!(git(&kept, &["rev-parse", "HEAD"]), before_head);
     let saved_steps = git(&kept, &["show", &format!("HEAD:nodes/{NODE}/steps.json")]);
-    let expected = Document::read(&saved_steps).expect("the committed document");
+    let expected =
+        Document::read(&saved_steps, TimeZonePolicy::Validate).expect("the committed document");
     assert!(
         expected
             .steps()
@@ -740,7 +745,7 @@ fn a_document_edit_committed_before_checkout_failure_survives_the_next_save() {
     assert_eq!(std::fs::read_to_string(path).unwrap(), saved_steps);
     let reopened = reopen_after_save_failure(&workspace, &kept);
     assert_eq!(
-        Document::read(&reopened.documents[&node]).unwrap(),
+        Document::read(&reopened.documents[&node], TimeZonePolicy::Validate).unwrap(),
         expected
     );
 }

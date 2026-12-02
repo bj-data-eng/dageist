@@ -1,7 +1,9 @@
 //! The pinned Polars timezone parser is the oracle for spelling, refusals and bypass.
 
+use dageist_engine_contract::polars::LocalPolarsQuestions;
 use dageist_engine_contract::{TimeZonePolicy, resolve_time_zone, time_zone_policy};
 use dageist_fuzz::grid::{Grid, Judged, Kind, Outcome, Scale};
+use dageist_polars::InProcessEngine;
 use dageist_polars_fuzz::timezones::{self, Spelling};
 use polars::prelude::{PlSmallStr, TimeZone};
 
@@ -210,6 +212,12 @@ fn decorated_offset_grid(grid: &'static str, policy: TimeZonePolicy) {
         .assert_agree(&[], size);
 }
 
+/// The engine the walk asks reports the policy the process's Polars runs under, which the grids
+/// below judge the resolver against: what the editor resolves and what Polars resolves are one.
+fn assert_engine_policy(expected: TimeZonePolicy) {
+    assert_eq!(InProcessEngine::new().time_zone_policy(), expected);
+}
+
 #[test]
 fn timezone_default_validation_matches_polars() {
     support::in_fresh_process(
@@ -217,6 +225,7 @@ fn timezone_default_validation_matches_polars() {
         Vec::new,
         || {
             assert_eq!(time_zone_policy(), TimeZonePolicy::Validate);
+            assert_engine_policy(TimeZonePolicy::Validate);
             names_grid("timezone-names-validated", TimeZonePolicy::Validate);
             offset_grid("timezone-offsets-validated", TimeZonePolicy::Validate);
             decorated_offset_grid(
@@ -238,6 +247,7 @@ fn timezone_bypass_matches_polars() {
         || vec![(BYPASS, "1".to_owned())],
         || {
             assert_eq!(time_zone_policy(), TimeZonePolicy::Bypass);
+            assert_engine_policy(TimeZonePolicy::Bypass);
             names_grid("timezone-names-bypass", TimeZonePolicy::Bypass);
             offset_grid("timezone-offsets-bypass", TimeZonePolicy::Bypass);
             decorated_offset_grid("timezone-offsets-decorated-bypass", TimeZonePolicy::Bypass);
@@ -253,6 +263,7 @@ fn timezone_bypass_environment_requires_the_exact_enable_value() {
         || vec![(BYPASS, "true".to_owned())],
         || {
             assert_eq!(time_zone_policy(), TimeZonePolicy::Validate);
+            assert_engine_policy(TimeZonePolicy::Validate);
             assert_eq!(
                 polars_answer("Not/AZone"),
                 resolved_answer("Not/AZone", TimeZonePolicy::Validate)

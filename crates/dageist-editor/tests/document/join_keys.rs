@@ -8,7 +8,9 @@ use crate::support::{
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_editor::allowed::Ending;
 use dageist_editor::document::{Document, Walk};
-use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Rule, Schema, Segment};
+use dageist_engine_contract::{
+    Dtype, Inputs, RefusalSource, Rule, Schema, Segment, TimeZonePolicy,
+};
 use serde_json::{Value, json};
 
 /// The join's left input.
@@ -42,8 +44,11 @@ fn inputs_of(other: Schema) -> Inputs {
 /// Walks the join; its independent Polars plan lives in the join-key grid.
 fn join_of(left: Schema, other: Schema, mut arguments: Value) -> Walk {
     arguments["other"] = json!({ "table": "other" });
-    let document = Document::read(&document(vec![step("s", "LazyFrame.join", arguments)]))
-        .expect("a document");
+    let document = Document::read(
+        &document(vec![step("s", "LazyFrame.join", arguments)]),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document");
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
     document.steps()[0]

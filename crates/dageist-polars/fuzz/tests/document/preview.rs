@@ -4,7 +4,7 @@
 //! duration in days, hours and minutes.
 
 use dageist_editor::document::{Document, RowsError};
-use dageist_engine_contract::{Preview, StepId};
+use dageist_engine_contract::{Preview, StepId, TimeZonePolicy};
 use serde_json::json;
 
 use crate::documents::{documents, inputs, storyboard_text};
@@ -14,15 +14,17 @@ use crate::support::{
 };
 
 fn preview_through(text: &str, id: &str, limit: usize) -> Result<Preview, RowsError> {
-    Document::read(text).expect("a document").preview(
-        &inputs(),
-        &working_rows(&documents()),
-        &StepId::new(id).expect("an id"),
-        limit,
-        engine_context(&RequestContext::within(std::time::Duration::from_secs(
-            3600,
-        ))),
-    )
+    Document::read(text, TimeZonePolicy::Validate)
+        .expect("a document")
+        .preview(
+            &inputs(),
+            &working_rows(&documents()),
+            &StepId::new(id).expect("an id"),
+            limit,
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
+        )
 }
 
 fn cells(preview: &Preview) -> Vec<Vec<Option<&str>>> {

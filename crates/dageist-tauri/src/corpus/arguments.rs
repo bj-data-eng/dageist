@@ -8,7 +8,7 @@ use dageist_editor::allowed::{self, Literal};
 use dageist_editor::document::Document;
 use dageist_editor::document::{checked_call, checked_expression, field_start, literal_expression};
 use dageist_engine_contract::DocumentDtype;
-use dageist_engine_contract::{Call, Place, Segment, Start, Value};
+use dageist_engine_contract::{Call, Place, Segment, Start, TimeZonePolicy, Value};
 
 use super::documents::{call_at, entry, field, field_name, hole};
 use super::source::{OTHER, column_of, report};
@@ -27,7 +27,9 @@ pub(super) fn sample(kind: Kind, outer: Outer) -> Value {
         Kind::Choice(words) => {
             Value::Choice((*words.first().expect("a choice has a word")).to_owned())
         }
-        Kind::Dtype => Value::Dtype("Int64".parse::<DocumentDtype>().expect("a dtype")),
+        Kind::Dtype => {
+            Value::Dtype(DocumentDtype::parse("Int64", TimeZonePolicy::Validate).expect("a dtype"))
+        }
         Kind::Duration => Value::Duration("1d".to_owned()),
         Kind::Pattern => Value::Pattern("a+".to_owned()),
         Kind::TimeZone => Value::TimeZone(Some("UTC".to_owned())),

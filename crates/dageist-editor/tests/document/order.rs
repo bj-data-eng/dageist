@@ -3,7 +3,9 @@
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, Place as OfferPlace};
 use dageist_editor::document::{Document, Walk};
-use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Rule, Schema, Segment};
+use dageist_engine_contract::{
+    Dtype, Inputs, RefusalSource, Rule, Schema, Segment, TimeZonePolicy,
+};
 use serde_json::{Value, json};
 
 use crate::support::{
@@ -47,7 +49,9 @@ pub(crate) fn select_walk(expression: Value) -> Walk {
         "LazyFrame.select",
         json!({ "exprs": many(vec![expression]) }),
     )]);
-    Document::read(&written).expect("a document").steps()[0]
+    Document::read(&written, TimeZonePolicy::Validate)
+        .expect("a document")
+        .steps()[0]
         .walk(
             0,
             &source(),
@@ -170,7 +174,9 @@ pub(crate) fn join_walk(key: Value) -> Walk {
             "right_on": many(vec![field("ra")]),
         }),
     )]);
-    Document::read(&written).expect("a document").steps()[0]
+    Document::read(&written, TimeZonePolicy::Validate)
+        .expect("a document")
+        .steps()[0]
         .walk(
             0,
             &source(),

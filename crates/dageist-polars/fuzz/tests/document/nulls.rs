@@ -5,7 +5,7 @@ use crate::support::{
     native_dtype, step, whole, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report, Walk};
-use dageist_engine_contract::Inputs;
+use dageist_engine_contract::{Inputs, TimeZonePolicy};
 use polars::prelude::*;
 use serde_json::{Value, json};
 
@@ -21,7 +21,11 @@ fn source() -> DataFrame {
 
 fn report_of(entry: &str, arguments: Value) -> Report {
     ran_on(
-        &Document::read(&document(vec![step("s", entry, arguments)])).expect("a document"),
+        &Document::read(
+            &document(vec![step("s", entry, arguments)]),
+            TimeZonePolicy::Validate,
+        )
+        .expect("a document"),
         &source(),
     )
 }

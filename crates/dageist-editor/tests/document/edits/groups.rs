@@ -2,7 +2,7 @@
 
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::EditProblem;
-use dageist_engine_contract::{Segment, Value as Argument};
+use dageist_engine_contract::{Segment, TimeZonePolicy, Value as Argument};
 use serde_json::{Value, json};
 
 use super::{assert_steps, hole, inside, json_of, parameter, read, refused, select, step_at};
@@ -245,7 +245,7 @@ fn every_call_of_a_group_by_is_put_in_and_reads_back_as_the_document_it_made() {
             _ => base.swap_group_call(&finishing, id),
         }
         .unwrap_or_else(|error| panic!("{id}: {error}"));
-        let again = Document::read(&edited.write())
+        let again = Document::read(&edited.write(), TimeZonePolicy::Validate)
             .unwrap_or_else(|error| panic!("{id}: {error}\n{}", edited.write()));
         assert_eq!(again, edited, "{id}");
         made += 1;

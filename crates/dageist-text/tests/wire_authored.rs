@@ -14,8 +14,9 @@ fn nested_fill_null(layers: usize) -> String {
 
 #[test]
 fn authored_call_at_its_document_depth_limit_crosses_the_wire() {
-    let document = dageist_text::read(&nested_fill_null(22)).expect("within the document limit");
-    assert!(dageist_text::read(&nested_fill_null(23)).is_err());
+    let document = dageist_text::read(&nested_fill_null(22), TimeZonePolicy::Validate)
+        .expect("within the document limit");
+    assert!(dageist_text::read(&nested_fill_null(23), TimeZonePolicy::Validate).is_err());
     let step = &document.steps()[0];
     let policy = TimeZonePolicy::Validate;
     let decision = WireDecision::Allow {

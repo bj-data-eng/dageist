@@ -25,7 +25,7 @@ use dageist_catalog::{
 };
 use dageist_engine_contract::Rule;
 use dageist_engine_contract::Stage;
-use dageist_engine_contract::{BuildError, EngineError};
+use dageist_engine_contract::{BuildError, EngineError, TimeZonePolicy};
 use dageist_polars::catalog::{Argument, Arguments};
 
 use super::build::{
@@ -1617,7 +1617,13 @@ pub(super) struct OptionParameter {
 fn dtype_classes() -> Vec<Representative> {
     Representative::MEASURED
         .into_iter()
-        .filter(|class| dageist_engine_contract::DocumentDtype::new(class.example_dtype()).is_ok())
+        .filter(|class| {
+            dageist_engine_contract::DocumentDtype::new(
+                class.example_dtype(),
+                TimeZonePolicy::Validate,
+            )
+            .is_ok()
+        })
         .collect()
 }
 

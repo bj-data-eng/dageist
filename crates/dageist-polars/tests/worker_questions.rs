@@ -2276,7 +2276,8 @@ fn literals(local: &dyn PolarsQuestions, worker: &dyn PolarsQuestions, request: 
             ScalarValue::Null,
         ),
     ] {
-        let target = DocumentDtype::new(dtype.clone()).expect("an authored dtype");
+        let target =
+            DocumentDtype::new(dtype.clone(), TimeZonePolicy::Validate).expect("an authored dtype");
         agrees(
             "typed literal",
             local.typed_literal(request, &literal, &target),
@@ -2284,7 +2285,8 @@ fn literals(local: &dyn PolarsQuestions, worker: &dyn PolarsQuestions, request: 
             Scalar::new(dtype, value).expect("the expected scalar"),
         );
     }
-    let target = DocumentDtype::new(Dtype::Int8).expect("an authored dtype");
+    let target =
+        DocumentDtype::new(Dtype::Int8, TimeZonePolicy::Validate).expect("an authored dtype");
     let too_wide = LiteralValue::Integer(128);
     agrees_on_refusal(
         "narrow integer cast",
@@ -2311,7 +2313,8 @@ fn streamed_literal(
     assert!(text.len() > control_limit);
 
     let literal = LiteralValue::String(text);
-    let target = DocumentDtype::new(Dtype::String).expect("an authored string dtype");
+    let target = DocumentDtype::new(Dtype::String, TimeZonePolicy::Validate)
+        .expect("an authored string dtype");
     let expected = local
         .typed_literal(request, &literal, &target)
         .expect("Polars casts the large string in process");
@@ -2605,7 +2608,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
                         .typed_literal(
                             questions.request,
                             &zero,
-                            &DocumentDtype::new(Dtype::Int64).unwrap(),
+                            &DocumentDtype::new(Dtype::Int64, TimeZonePolicy::Validate).unwrap(),
                         )
                         .unwrap(),
                     Scalar::new(Dtype::Int64, ScalarValue::Integer(0)).unwrap()

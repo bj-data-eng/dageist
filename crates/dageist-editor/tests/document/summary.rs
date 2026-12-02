@@ -4,12 +4,14 @@
 
 use dageist_editor::catalog::english;
 use dageist_editor::document::Document;
+use dageist_engine_contract::TimeZonePolicy;
 use serde_json::{Value, json};
 
 use crate::support::{call, chain, document, field, field_then, many, named, step, text, whole};
 
 fn summary(step_json: Value) -> String {
-    let document = Document::read(&document(vec![step_json])).expect("a document");
+    let document =
+        Document::read(&document(vec![step_json]), TimeZonePolicy::Validate).expect("a document");
     document.steps()[0].summary(english())
 }
 
@@ -28,7 +30,7 @@ fn filter(predicates: Vec<Value>) -> String {
 #[test]
 fn the_samples_steps_are_summarised_as_the_editor_summarises_them() {
     let text = include_str!("../../../dageist-polars/tests/corpus/timing/steps.json");
-    let storyboard = Document::read(text).expect("the corpus's steps");
+    let storyboard = Document::read(text, TimeZonePolicy::Validate).expect("the corpus's steps");
     let summaries: Vec<String> = storyboard
         .steps()
         .iter()
@@ -276,11 +278,14 @@ fn the_names_of_a_list_are_separated_as_the_language_file_says() {
         1,
     );
     let words = dageist_editor::catalog::Words::parse(&file).expect("a language file");
-    let sort = Document::read(&document(vec![step(
-        "s",
-        "LazyFrame.sort",
-        json!({ "by": many(vec![field("document_id"), field("timestamp")]) }),
-    )]))
+    let sort = Document::read(
+        &document(vec![step(
+            "s",
+            "LazyFrame.sort",
+            json!({ "by": many(vec![field("document_id"), field("timestamp")]) }),
+        )]),
+        TimeZonePolicy::Validate,
+    )
     .expect("a document");
     assert_eq!(
         sort.steps()[0].summary(&words),
@@ -296,7 +301,7 @@ fn a_step_that_groups_is_the_fields_it_groups_by_whether_given_by_position_or_by
             json!({ "by": keys, "named_by": named_keys }),
             vec![call("LazyGroupBy.len", json!({}))],
         )]);
-        let document = Document::read(&text).expect("a document");
+        let document = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
         document.steps()[0].summary(english())
     };
     assert_eq!(by(many(vec![field("owner")]), named(vec![])), "by owner");

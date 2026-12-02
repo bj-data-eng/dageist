@@ -3,7 +3,7 @@
 use crate::support::{RequestContext, document, engine_context, fixture_engine};
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::{Document, Outcome, field_expression};
-use dageist_engine_contract::{Inputs, Place, Segment, Value as Argument};
+use dageist_engine_contract::{Inputs, Place, Segment, TimeZonePolicy, Value as Argument};
 use polars::prelude::*;
 
 fn columns() -> Vec<String> {
@@ -11,7 +11,7 @@ fn columns() -> Vec<String> {
 }
 
 fn empty() -> Document {
-    Document::read(&document(vec![])).expect("a document")
+    Document::read(&document(vec![]), TimeZonePolicy::Validate).expect("a document")
 }
 
 fn frame<'a>(columns: &'a [String], tables: &'a [String]) -> StepFrame<'a> {

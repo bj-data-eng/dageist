@@ -5,7 +5,7 @@ use crate::support::{
     whole,
 };
 use dageist_editor::document::{Document, Walk};
-use dageist_engine_contract::{Inputs, RefusalSource, Rule};
+use dageist_engine_contract::{Inputs, RefusalSource, Rule, TimeZonePolicy};
 use polars::prelude::*;
 use serde_json::{Value, json};
 
@@ -47,8 +47,11 @@ fn inputs() -> Inputs {
 }
 
 fn walk_of(entry: &str, arguments: Value) -> Walk {
-    let document =
-        Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");
+    let document = Document::read(
+        &document(vec![step("s", entry, arguments)]),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document");
     document
         .run_frame(
             &inputs(),

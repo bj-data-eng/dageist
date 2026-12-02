@@ -5,7 +5,7 @@ use dageist_catalog::entry;
 use dageist_editor::document::{
     Cause, Document, ReadError, Step, SyntaxProblem, checked_call, checked_expression,
 };
-use dageist_engine_contract::{Start, StepId, Value};
+use dageist_engine_contract::{Start, StepId, TimeZonePolicy, Value};
 
 /// A document with one step, `LazyFrame.select(polars.lit(value))`.
 fn with_literal(value: Value) -> Document {
@@ -84,7 +84,7 @@ fn a_float_is_written_and_read_back_with_the_same_bits() {
     for value in hard_floats() {
         let document = with_literal(Value::Float(value));
         let text = document.write();
-        let again = Document::read(&text).expect("the text just written");
+        let again = Document::read(&text, TimeZonePolicy::Validate).expect("the text just written");
         assert_eq!(
             float_of(&again).to_bits(),
             value.to_bits(),
@@ -108,7 +108,8 @@ fn a_float_text_is_read_as_the_nearest_f64() {
         ("2.5e+1", 25.0),
     ];
     for (written, expected) in cases {
-        let document = Document::read(&text_with("float", written)).expect("a document");
+        let document = Document::read(&text_with("float", written), TimeZonePolicy::Validate)
+            .expect("a document");
         assert_eq!(
             float_of(&document).to_bits(),
             expected.to_bits(),
@@ -121,14 +122,14 @@ fn a_float_text_is_read_as_the_nearest_f64() {
 fn a_decimal_between_two_floats_goes_to_the_nearer() {
     // 2^53 + 1 is halfway between two f64; IEEE 754 rounds to even.
     let text = text_with("float", "9007199254740993.0");
-    let document = Document::read(&text).expect("a document");
+    let document = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
     assert_eq!(float_of(&document), 9_007_199_254_740_992.0);
 }
 
 #[test]
 fn a_number_too_large_for_an_f64_is_a_syntax_error_at_its_start() {
     let text = r#"{"version":1e999}"#;
-    let Err(ReadError::Syntax(error)) = Document::read(text) else {
+    let Err(ReadError::Syntax(error)) = Document::read(text, TimeZonePolicy::Validate) else {
         panic!("a syntax error");
     };
     assert_eq!(error.problem(), &SyntaxProblem::NumberOutOfRange);
@@ -138,7 +139,7 @@ fn a_number_too_large_for_an_f64_is_a_syntax_error_at_its_start() {
 #[test]
 fn a_number_too_small_for_an_f64_reads_as_zero() {
     let text = text_with("float", "1e-999");
-    let document = Document::read(&text).expect("a document");
+    let document = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
     assert_eq!(float_of(&document).to_bits(), 0.0_f64.to_bits());
 }
 
@@ -151,7 +152,7 @@ fn integers_read_and_write_across_the_whole_of_i64() {
             text.contains(&format!(r#"{{"integer":{value}}}"#)),
             "{text}"
         );
-        let again = Document::read(&text).expect("the text just written");
+        let again = Document::read(&text, TimeZonePolicy::Validate).expect("the text just written");
         assert_eq!(literal(&again), &Value::Integer(value));
     }
 }
@@ -160,15 +161,18 @@ fn integers_read_and_write_across_the_whole_of_i64() {
 fn a_whole_number_beyond_i64_is_no_integer_and_no_float() {
     let beyond = "9223372036854775808";
     for kind in ["integer", "float"] {
-        let Err(ReadError::Refused(refusal)) = Document::read(&text_with(kind, beyond)) else {
+        let Err(ReadError::Refused(refusal)) =
+            Document::read(&text_with(kind, beyond), TimeZonePolicy::Validate)
+        else {
             panic!("a refusal for {kind}");
         };
         assert!(matches!(refusal.cause(), Cause::Shape { .. }), "{kind}");
     }
     // As a version it is a version this engine does not read, as written.
-    let Err(ReadError::Refused(refusal)) =
-        Document::read(&format!(r#"{{"version":{beyond},"steps":[]}}"#))
-    else {
+    let Err(ReadError::Refused(refusal)) = Document::read(
+        &format!(r#"{{"version":{beyond},"steps":[]}}"#),
+        TimeZonePolicy::Validate,
+    ) else {
         panic!("a refusal");
     };
     assert!(matches!(refusal.cause(), Cause::UnsupportedVersion(text) if text == beyond));

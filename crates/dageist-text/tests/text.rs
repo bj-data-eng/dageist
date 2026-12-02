@@ -6,7 +6,9 @@
 use dageist_catalog::Reason;
 use dageist_editor::document::{Cause, Document};
 use dageist_engine_contract::polars::QuestionContext;
-use dageist_engine_contract::{Place, RequestContext, Segment, Start, StepId, Value};
+use dageist_engine_contract::{
+    Place, RequestContext, Segment, Start, StepId, TimeZonePolicy, Value,
+};
 use dageist_text::{Problem, read, write};
 
 #[path = "support/editor_fixture.rs"]
@@ -38,9 +40,15 @@ fn a_document_the_editor_made_writes_as_the_polars_chain_it_is() {
 
 #[test]
 fn the_polars_chain_reads_as_the_document_the_editor_made() {
-    assert_eq!(read(PREVIOUS_ORDER).expect("read"), previous_order());
+    assert_eq!(
+        read(PREVIOUS_ORDER, TimeZonePolicy::Validate).expect("read"),
+        previous_order()
+    );
     let written_otherwise = "(lf.with_columns(\n  previous_order = pl.col('ordered_at')\n    .shift(n=1)\n    .over([pl.col(\"customer_id\")]),\n))";
-    assert_eq!(read(written_otherwise).expect("read"), previous_order());
+    assert_eq!(
+        read(written_otherwise, TimeZonePolicy::Validate).expect("read"),
+        previous_order()
+    );
 }
 
 #[test]
@@ -58,7 +66,10 @@ fn a_step_named_as_the_editor_names_it_is_written_without_its_name() {
     assert_eq!(names, ["with_columns", "sort", "sort_2"]);
     let text = write(&document).expect("written");
     assert!(!text.contains("# step:"), "{text}");
-    assert_eq!(read(&text).expect("read"), document);
+    assert_eq!(
+        read(&text, TimeZonePolicy::Validate).expect("read"),
+        document
+    );
 }
 
 #[test]
@@ -80,27 +91,33 @@ fn a_step_named_otherwise_keeps_its_name_through_a_comment() {
         text,
         "(\n    lf\n    .with_columns(\n        previous_order=pl.col(\"ordered_at\").shift(1).over(pl.col(\"customer_id\")),\n    )\n    # step: sort_2\n    .sort(...)\n    # step: sort\n    .sort(...)\n)\n"
     );
-    assert_eq!(read(&text).expect("read"), document);
+    assert_eq!(
+        read(&text, TimeZonePolicy::Validate).expect("read"),
+        document
+    );
 }
 
 #[test]
 fn a_name_that_is_no_bare_word_is_written_as_a_string() {
     let named = "(\n    lf\n    # step: \"latest order\"\n    .sort(pl.col(\"ordered_at\"))\n)\n";
-    let document = read(named).expect("read");
+    let document = read(named, TimeZonePolicy::Validate).expect("read");
     assert_eq!(document.steps()[0].id().as_str(), "latest order");
     assert_eq!(write(&document).expect("written"), named);
 }
 
 #[test]
 fn an_input_named_as_the_text_names_something_else_is_not_written() {
-    let document = read("lf.filter(limit)").expect("read");
+    let document = read("lf.filter(limit)", TimeZonePolicy::Validate).expect("read");
     assert!(matches!(
         document.steps()[0].call().argument("predicates"),
         Some(Value::Many(items)) if matches!(&items[..], [Value::Expression(expression)] if expression.start() == &Start::Input("limit".to_owned()))
     ));
     for name in ["pl", "lf", "dg", "None", "class", "two words"] {
         let document = Document::new(vec![
-            read("lf.filter(...)").expect("read").steps()[0].clone(),
+            read("lf.filter(...)", TimeZonePolicy::Validate)
+                .expect("read")
+                .steps()[0]
+                .clone(),
         ])
         .expect("a document")
         .set_start(
@@ -118,7 +135,7 @@ fn an_input_named_as_the_text_names_something_else_is_not_written() {
 /// Reads `text`, which is refused, and checks the refusal's span, as the line and the columns it
 /// starts and ends at, its problem, and words of its reason.
 fn refused(text: &str, at: (usize, usize, usize), problem: fn(&Problem) -> bool, words: &str) {
-    let error = read(text).expect_err("the text is refused");
+    let error = read(text, TimeZonePolicy::Validate).expect_err("the text is refused");
     let span = error.span();
     assert_eq!(
         (
@@ -401,7 +418,10 @@ fn none_where_an_expression_goes_is_refused_and_pl_lit_of_none_is_written_out() 
         "pl.lit(None)",
     );
     let text = "lf.with_columns(pl.col(\"a\").fill_null(pl.lit(None)))\n";
-    assert_eq!(write(&read(text).expect("read")).expect("written"), text);
+    assert_eq!(
+        write(&read(text, TimeZonePolicy::Validate).expect("read")).expect("written"),
+        text
+    );
 }
 
 /// `with_columns` given its pairs, `{key: pl.col("a")}`, before its expressions, `[pl.col("b")]`,
@@ -417,7 +437,7 @@ fn pairs_before_expressions(key: &str) -> Document {
         a = column("a"),
         b = column("b"),
     );
-    Document::read(&json).expect("the document reads")
+    Document::read(&json, TimeZonePolicy::Validate).expect("the document reads")
 }
 
 #[test]
@@ -428,7 +448,10 @@ fn expressions_after_pairs_by_name_keep_their_place() {
         text,
         "lf.with_columns(total=pl.col(\"a\"), *[pl.col(\"b\")])\n"
     );
-    assert_eq!(read(&text).expect("read"), document);
+    assert_eq!(
+        read(&text, TimeZonePolicy::Validate).expect("read"),
+        document
+    );
 }
 
 #[test]
@@ -439,7 +462,7 @@ fn expressions_after_pairs_written_as_a_dict_are_written_before_them() {
         text,
         "lf.with_columns(*[pl.col(\"b\")], **{\"grand total\": pl.col(\"a\")})\n"
     );
-    let read = read(&text).expect("read");
+    let read = read(&text, TimeZonePolicy::Validate).expect("read");
     let order: Vec<&str> = read.steps()[0]
         .call()
         .arguments()
@@ -458,13 +481,26 @@ fn expressions_after_pairs_written_as_a_dict_are_written_before_them() {
 }
 
 #[test]
+fn a_dtype_in_a_zone_outside_the_database_is_read_under_the_bypass_only() {
+    let text = "lf.with_columns(pl.col(\"a\").cast(pl.Datetime(\"us\", \"Not/AZone\")))\n";
+    let refusal = read(text, TimeZonePolicy::Validate).expect_err("validation refuses the zone");
+    assert!(matches!(refusal.problem(), Problem::Dtype(_)), "{refusal}");
+    let kept = read(text, TimeZonePolicy::Bypass).expect("the bypass keeps the zone");
+    let written = write(&kept).expect("written");
+    assert_eq!(read(&written, TimeZonePolicy::Bypass).expect("read"), kept);
+}
+
+#[test]
 fn pairs_whose_names_repeat_are_written_as_a_dict() {
     let json = r#"{"version":1,"steps":[{"id":"with_columns","call":{"entry":"LazyFrame.with_columns","arguments":{"named_exprs":{"pairs":[[{"columns":["x"]},{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[]}}],[{"columns":["x"]},{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"then":[]}}]]}}}}]}"#;
-    let document = Document::read(json).expect("the document reads");
+    let document = Document::read(json, TimeZonePolicy::Validate).expect("the document reads");
     let text = write(&document).expect("written");
     assert_eq!(
         text,
         "lf.with_columns(**{\"x\": pl.col(\"a\"), \"x\": pl.col(\"b\")})\n"
     );
-    assert_eq!(read(&text).expect("read"), document);
+    assert_eq!(
+        read(&text, TimeZonePolicy::Validate).expect("read"),
+        document
+    );
 }

@@ -104,6 +104,10 @@ pub fn storyboard_text() -> String {
 }
 
 impl LocalPolarsQuestions for FixtureEngine {
+    fn time_zone_policy(&self) -> TimeZonePolicy {
+        self.questions.time_zone_policy()
+    }
+
     fn literal_dtype(
         &self,
         context: &RequestContext,

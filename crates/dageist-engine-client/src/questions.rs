@@ -7,7 +7,7 @@ use dageist_engine_contract::wire::{
     WireQueryAnswer, WireRangeRequest, WireScalar,
 };
 use dageist_engine_contract::{
-    DocumentDtype, Dtype, EngineError, LiteralValue, RequestContext, Scalar,
+    DocumentDtype, Dtype, EngineError, LiteralValue, RequestContext, Scalar, TimeZonePolicy,
 };
 
 use crate::EngineClient;
@@ -93,6 +93,10 @@ fn checked<T, E>(
 }
 
 impl EngineClient {
+    const fn policy(&self) -> TimeZonePolicy {
+        self.time_zone_policy
+    }
+
     fn question<E>(
         &self,
         context: &RequestContext,
@@ -124,6 +128,10 @@ fn wrong_answer<E>() -> QueryError<E> {
 macro_rules! use_polars_questions {
     ($route:ty) => {
         impl LocalPolarsQuestions for $route {
+            fn time_zone_policy(&self) -> TimeZonePolicy {
+                self.policy()
+            }
+
             fn literal_dtype(
                 &self,
                 context: &RequestContext,

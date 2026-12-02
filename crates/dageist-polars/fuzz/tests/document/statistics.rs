@@ -6,7 +6,7 @@
 //! what Python Polars documents for each method.
 
 use dageist_editor::document::{Document, Outcome};
-use dageist_engine_contract::StepId;
+use dageist_engine_contract::{StepId, TimeZonePolicy};
 use polars::prelude::DataType;
 use serde_json::{Value, json};
 
@@ -60,7 +60,7 @@ fn number(written: &str) -> f64 {
 /// schema, and the rows it gives are the ones the preview shows. Polars refuses some calls only
 /// when it runs the rows.
 fn is_valid(written: &str) -> bool {
-    match Document::read(written) {
+    match Document::read(written, TimeZonePolicy::Validate) {
         Err(_) => false,
         Ok(document) => {
             document

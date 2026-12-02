@@ -11,7 +11,7 @@ use dageist_engine_contract::polars::{
     PatternError, QueryError, QuestionContext, RangeCount, RangeError, RangeRequest,
 };
 use dageist_engine_contract::{
-    DocumentDtype, Dtype, EngineError, LiteralValue, RequestContext, Scalar,
+    DocumentDtype, Dtype, EngineError, LiteralValue, RequestContext, Scalar, TimeZonePolicy,
 };
 use dageist_engine_contract::{RefusalSource, Rule};
 
@@ -39,6 +39,10 @@ impl FailingQuestion {
 }
 
 impl LocalPolarsQuestions for FailingQuestion {
+    fn time_zone_policy(&self) -> TimeZonePolicy {
+        fixture_engine().time_zone_policy()
+    }
+
     fn literal_dtype(
         &self,
         context: &RequestContext,

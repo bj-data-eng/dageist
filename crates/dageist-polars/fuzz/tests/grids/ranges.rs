@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use dageist_catalog::allowed::Count;
 use dageist_editor::document::{Document, Report, WalkedExpression};
 use dageist_engine_contract::RefusalSource;
-use dageist_engine_contract::{Inputs, ListOrigin, Segment, StepRows};
+use dageist_engine_contract::{Inputs, ListOrigin, Segment, StepRows, TimeZonePolicy};
 use dageist_fuzz::grid::{
     Choices, Grid, Judged, Kind as GridKind, Known, Outcome as GridOutcome, Pattern,
 };
@@ -150,8 +150,11 @@ fn polars_asked(document: &Document, rows: bool) -> (Said, Option<usize>, &'stat
 
 /// The document of the one step `entry` given `arguments`, run on the table.
 fn run(entry: &str, arguments: Value) -> Ran {
-    let document =
-        Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");
+    let document = Document::read(
+        &document(vec![step("s", entry, arguments)]),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document");
     let report = with_engine(|context| {
         document.run_on(
             &inputs(),
@@ -172,8 +175,11 @@ fn run(entry: &str, arguments: Value) -> Ran {
 /// The report of the step with the plan built and no rows run, which a range of more values than
 /// Polars holds is asked of.
 fn planned(entry: &str, arguments: Value) -> Ran {
-    let document =
-        Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");
+    let document = Document::read(
+        &document(vec![step("s", entry, arguments)]),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document");
     let report = with_engine(|context| {
         document.run_frame(
             &inputs(),
@@ -334,7 +340,7 @@ fn count_panic(case: &Typed, payload: &(dyn std::any::Any + Send)) -> Verdict {
         "LazyFrame.select",
         json!({ "exprs": many(vec![case.call.clone()]) }),
     )]);
-    let document = Document::read(&source).expect("a document");
+    let document = Document::read(&source, TimeZonePolicy::Validate).expect("a document");
     let working = frame();
     let step = &document.steps()[0];
     let observed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {

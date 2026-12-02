@@ -6,7 +6,7 @@ mod tests {
     use dageist_editor::document::{Document, Outcome, RunError};
     use std::sync::Arc;
 
-    use dageist_engine_contract::{Dtype, EngineContext, Inputs, RequestContext};
+    use dageist_engine_contract::{Dtype, EngineContext, Inputs, RequestContext, TimeZonePolicy};
     use dageist_polars::InProcessEngine;
     use polars::prelude::{DataFrame, DataType, Field, IntoLazy, Schema as NativeSchema, col};
 
@@ -44,7 +44,7 @@ mod tests {
             {"id": "blocked", "call": {"entry": "LazyFrame.head", "arguments": {}}}
         ]})
         .to_string();
-        let document = Document::read(&text).unwrap();
+        let document = Document::read(&text, TimeZonePolicy::Validate).unwrap();
         let schema: NativeSchema = [Field::new("a".into(), DataType::String)]
             .into_iter()
             .collect();
@@ -83,7 +83,8 @@ mod tests {
 
     #[test]
     fn a_source_schema_failure_preserves_cancellation_arriving_during_the_query() {
-        let document = Document::read(r#"{"version": 1, "steps": []}"#).unwrap();
+        let document =
+            Document::read(r#"{"version": 1, "steps": []}"#, TimeZonePolicy::Validate).unwrap();
         let run = |cancel| {
             let request = Arc::new(RequestContext::within(std::time::Duration::from_secs(3600)));
             let schema_request = Arc::clone(&request);
