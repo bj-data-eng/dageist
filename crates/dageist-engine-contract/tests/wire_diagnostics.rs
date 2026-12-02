@@ -325,6 +325,7 @@ fn range_failures_keep_their_numeric_dtype_and_calendar_details() {
             interval: "2ns".to_owned(),
             unit: TimeUnit::Milliseconds,
         },
+        RangeError::NanosecondMoment("a moment nanoseconds do not hold".to_owned()),
         RangeError::Polars("native diagnostic".to_owned()),
     ];
     for case in cases {

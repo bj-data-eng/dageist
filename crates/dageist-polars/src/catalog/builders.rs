@@ -2606,7 +2606,7 @@ fn polars_datetime(arguments: &Arguments) -> Result<Expr, BuildError> {
     if parts.time_unit == TimeUnit::Nanoseconds
         && let Some(refusal) = nanosecond_refusal(&moment_parts(&parts))
     {
-        return Err(backend_error(PolarsError::ComputeError(refusal.into())));
+        return Err(BuildError::NanosecondMoment(refusal));
     }
     Ok(datetime(parts))
 }

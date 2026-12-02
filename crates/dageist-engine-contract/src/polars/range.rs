@@ -210,6 +210,9 @@ pub enum RangeError {
         /// The unit the interval is counted in.
         unit: TimeUnit,
     },
+    /// A moment made in nanoseconds that nanoseconds do not hold, or of a part that the rows
+    /// decide, which Polars unwraps the conversion of and panics on.
+    NanosecondMoment(String),
     /// The diagnostic from the native dtype conversion or range probe.
     Polars(String),
 }
@@ -257,7 +260,7 @@ impl fmt::Display for RangeError {
                 "interval {interval} is too small for time unit {} and was rounded down to zero",
                 unit.to_ascii()
             ),
-            Self::Polars(reason) => formatter.write_str(reason),
+            Self::NanosecondMoment(reason) | Self::Polars(reason) => formatter.write_str(reason),
         }
     }
 }

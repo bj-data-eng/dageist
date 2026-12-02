@@ -388,8 +388,8 @@ fn native_worker_refuses_a_moment_nanoseconds_cannot_hold_and_keeps_answering() 
             in_process.range_count(&request, &asked),
             over_the_pipe,
         );
-        let RangeError::Polars(words) = error else {
-            panic!("{probe}: a refusal of Polars' kind, not {error:?}");
+        let RangeError::NanosecondMoment(words) = error else {
+            panic!("{probe}: a refusal of the rule of nanosecond moments, not {error:?}");
         };
         assert!(
             words.contains("is outside the moments nanoseconds hold"),
@@ -471,7 +471,10 @@ fn native_worker_refuses_a_nanosecond_moment_of_a_fraction_or_a_text_and_keeps_a
             in_process.range_count(&request, &asked),
             over_the_pipe,
         );
-        assert!(matches!(error, RangeError::Polars(_)), "{probe}: {error:?}");
+        assert!(
+            matches!(error, RangeError::NanosecondMoment(_)),
+            "{probe}: {error:?}"
+        );
     }
     worker
         .shutdown()

@@ -34,7 +34,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 14454 combinations: 7178 allowed; 4621 refused when Polars resolved the schema, 2655 when it ran the rows, 0 when it ran the empty table.
+# 14454 combinations: 7170 allowed; 4725 refused when Polars resolved the schema, 2559 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.all | Array(Int64, 2) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got array[i64, 2])
 Expr.all | Array(Int64, 2) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got array[i64, 2])
@@ -10438,10 +10438,10 @@ polars.datetime | Array(Int64, 2) | time_unit=ms, ambiguous=earliest | refused r
 polars.datetime | Array(Int64, 2) | time_unit=ms, ambiguous=latest | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
 polars.datetime | Array(Int64, 2) | time_unit=ms, ambiguous=null | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
 polars.datetime | Array(Int64, 2) | time_unit=ms, ambiguous=raise | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
-polars.datetime | Array(Int64, 2) | time_unit=ns, ambiguous=earliest | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
-polars.datetime | Array(Int64, 2) | time_unit=ns, ambiguous=latest | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
-polars.datetime | Array(Int64, 2) | time_unit=ns, ambiguous=null | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
-polars.datetime | Array(Int64, 2) | time_unit=ns, ambiguous=raise | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
+polars.datetime | Array(Int64, 2) | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Array(Int64, 2) | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Array(Int64, 2) | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Array(Int64, 2) | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | Array(Int64, 2) | time_unit=us, ambiguous=earliest | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
 polars.datetime | Array(Int64, 2) | time_unit=us, ambiguous=latest | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
 polars.datetime | Array(Int64, 2) | time_unit=us, ambiguous=null | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
@@ -10450,10 +10450,10 @@ polars.datetime | Boolean | time_unit=ms, ambiguous=earliest | allowed Datetime(
 polars.datetime | Boolean | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Boolean | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Boolean | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Boolean | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Boolean | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Boolean | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Boolean | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | Boolean | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Boolean | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Boolean | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Boolean | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | Boolean | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Boolean | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Boolean | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10462,10 +10462,10 @@ polars.datetime | Date | time_unit=ms, ambiguous=earliest | allowed Datetime(ms)
 polars.datetime | Date | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Date | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Date | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Date | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Date | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Date | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Date | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | Date | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Date | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Date | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Date | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | Date | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Date | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Date | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10474,10 +10474,10 @@ polars.datetime | Datetime(us) | time_unit=ms, ambiguous=earliest | allowed Date
 polars.datetime | Datetime(us) | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Datetime(us) | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Datetime(us) | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Datetime(us) | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Datetime(us) | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Datetime(us) | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Datetime(us) | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | Datetime(us) | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Datetime(us) | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Datetime(us) | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Datetime(us) | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | Datetime(us) | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Datetime(us) | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Datetime(us) | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10486,10 +10486,10 @@ polars.datetime | Datetime(us, UTC) | time_unit=ms, ambiguous=earliest | allowed
 polars.datetime | Datetime(us, UTC) | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Datetime(us, UTC) | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Datetime(us, UTC) | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Datetime(us, UTC) | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Datetime(us, UTC) | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Datetime(us, UTC) | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Datetime(us, UTC) | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | Datetime(us, UTC) | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Datetime(us, UTC) | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Datetime(us, UTC) | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Datetime(us, UTC) | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | Datetime(us, UTC) | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Datetime(us, UTC) | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Datetime(us, UTC) | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10498,10 +10498,10 @@ polars.datetime | Decimal(10, 2) | time_unit=ms, ambiguous=earliest | allowed Da
 polars.datetime | Decimal(10, 2) | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Decimal(10, 2) | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Decimal(10, 2) | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Decimal(10, 2) | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Decimal(10, 2) | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Decimal(10, 2) | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Decimal(10, 2) | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | Decimal(10, 2) | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Decimal(10, 2) | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Decimal(10, 2) | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Decimal(10, 2) | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | Decimal(10, 2) | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Decimal(10, 2) | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Decimal(10, 2) | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10510,10 +10510,10 @@ polars.datetime | Duration(us) | time_unit=ms, ambiguous=earliest | allowed Date
 polars.datetime | Duration(us) | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Duration(us) | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Duration(us) | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Duration(us) | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Duration(us) | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Duration(us) | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Duration(us) | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | Duration(us) | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Duration(us) | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Duration(us) | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Duration(us) | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | Duration(us) | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Duration(us) | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Duration(us) | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10522,10 +10522,10 @@ polars.datetime | Float16 | time_unit=ms, ambiguous=earliest | allowed Datetime(
 polars.datetime | Float16 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Float16 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Float16 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Float16 | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Float16 | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Float16 | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Float16 | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | Float16 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Float16 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Float16 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Float16 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | Float16 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Float16 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Float16 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10534,10 +10534,10 @@ polars.datetime | Float32 | time_unit=ms, ambiguous=earliest | allowed Datetime(
 polars.datetime | Float32 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Float32 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Float32 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Float32 | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Float32 | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Float32 | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Float32 | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | Float32 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Float32 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Float32 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Float32 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | Float32 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Float32 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Float32 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10546,10 +10546,10 @@ polars.datetime | Float64 | time_unit=ms, ambiguous=earliest | allowed Datetime(
 polars.datetime | Float64 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Float64 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Float64 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Float64 | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Float64 | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Float64 | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Float64 | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | Float64 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Float64 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Float64 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Float64 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | Float64 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Float64 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Float64 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10558,10 +10558,10 @@ polars.datetime | Int128 | time_unit=ms, ambiguous=earliest | allowed Datetime(m
 polars.datetime | Int128 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Int128 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Int128 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Int128 | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Int128 | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Int128 | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Int128 | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | Int128 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int128 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int128 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int128 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | Int128 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Int128 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Int128 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10570,10 +10570,10 @@ polars.datetime | Int16 | time_unit=ms, ambiguous=earliest | allowed Datetime(ms
 polars.datetime | Int16 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Int16 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Int16 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Int16 | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Int16 | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Int16 | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Int16 | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | Int16 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int16 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int16 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int16 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | Int16 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Int16 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Int16 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10582,10 +10582,10 @@ polars.datetime | Int32 | time_unit=ms, ambiguous=earliest | allowed Datetime(ms
 polars.datetime | Int32 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Int32 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Int32 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Int32 | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Int32 | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Int32 | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Int32 | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | Int32 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int32 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int32 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int32 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | Int32 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Int32 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Int32 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10594,10 +10594,10 @@ polars.datetime | Int64 | time_unit=ms, ambiguous=earliest | allowed Datetime(ms
 polars.datetime | Int64 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Int64 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Int64 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Int64 | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Int64 | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Int64 | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Int64 | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | Int64 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int64 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int64 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int64 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | Int64 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Int64 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Int64 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10606,10 +10606,10 @@ polars.datetime | Int8 | time_unit=ms, ambiguous=earliest | allowed Datetime(ms)
 polars.datetime | Int8 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Int8 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Int8 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Int8 | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Int8 | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Int8 | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Int8 | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | Int8 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int8 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int8 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int8 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | Int8 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Int8 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Int8 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10618,10 +10618,10 @@ polars.datetime | List(Int64) | time_unit=ms, ambiguous=earliest | refused rows:
 polars.datetime | List(Int64) | time_unit=ms, ambiguous=latest | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
 polars.datetime | List(Int64) | time_unit=ms, ambiguous=null | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
 polars.datetime | List(Int64) | time_unit=ms, ambiguous=raise | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
-polars.datetime | List(Int64) | time_unit=ns, ambiguous=earliest | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
-polars.datetime | List(Int64) | time_unit=ns, ambiguous=latest | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
-polars.datetime | List(Int64) | time_unit=ns, ambiguous=null | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
-polars.datetime | List(Int64) | time_unit=ns, ambiguous=raise | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
+polars.datetime | List(Int64) | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | List(Int64) | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | List(Int64) | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | List(Int64) | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | List(Int64) | time_unit=us, ambiguous=earliest | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
 polars.datetime | List(Int64) | time_unit=us, ambiguous=latest | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
 polars.datetime | List(Int64) | time_unit=us, ambiguous=null | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
@@ -10630,10 +10630,10 @@ polars.datetime | List(String) | time_unit=ms, ambiguous=earliest | refused rows
 polars.datetime | List(String) | time_unit=ms, ambiguous=latest | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
 polars.datetime | List(String) | time_unit=ms, ambiguous=null | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
 polars.datetime | List(String) | time_unit=ms, ambiguous=raise | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
-polars.datetime | List(String) | time_unit=ns, ambiguous=earliest | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
-polars.datetime | List(String) | time_unit=ns, ambiguous=latest | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
-polars.datetime | List(String) | time_unit=ns, ambiguous=null | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
-polars.datetime | List(String) | time_unit=ns, ambiguous=raise | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
+polars.datetime | List(String) | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | List(String) | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | List(String) | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | List(String) | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | List(String) | time_unit=us, ambiguous=earliest | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
 polars.datetime | List(String) | time_unit=us, ambiguous=latest | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
 polars.datetime | List(String) | time_unit=us, ambiguous=null | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
@@ -10642,10 +10642,10 @@ polars.datetime | Null | time_unit=ms, ambiguous=earliest | allowed Datetime(ms)
 polars.datetime | Null | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Null | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Null | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Null | time_unit=ns, ambiguous=earliest | allowed Datetime(ns) many
-polars.datetime | Null | time_unit=ns, ambiguous=latest | allowed Datetime(ns) many
-polars.datetime | Null | time_unit=ns, ambiguous=null | allowed Datetime(ns) many
-polars.datetime | Null | time_unit=ns, ambiguous=raise | allowed Datetime(ns) many
+polars.datetime | Null | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Null | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Null | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Null | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | Null | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Null | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Null | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10654,10 +10654,10 @@ polars.datetime | String | time_unit=ms, ambiguous=earliest | allowed Datetime(m
 polars.datetime | String | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | String | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | String | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | String | time_unit=ns, ambiguous=earliest | allowed Datetime(ns) many
-polars.datetime | String | time_unit=ns, ambiguous=latest | allowed Datetime(ns) many
-polars.datetime | String | time_unit=ns, ambiguous=null | allowed Datetime(ns) many
-polars.datetime | String | time_unit=ns, ambiguous=raise | allowed Datetime(ns) many
+polars.datetime | String | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | String | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | String | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | String | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | String | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | String | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | String | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10666,10 +10666,10 @@ polars.datetime | Struct(x: Int64, y: String) | time_unit=ms, ambiguous=earliest
 polars.datetime | Struct(x: Int64, y: String) | time_unit=ms, ambiguous=latest | refused rows: invalid series dtype: expected `Int32`, got `struct[2]` for series with name `a`
 polars.datetime | Struct(x: Int64, y: String) | time_unit=ms, ambiguous=null | refused rows: invalid series dtype: expected `Int32`, got `struct[2]` for series with name `a`
 polars.datetime | Struct(x: Int64, y: String) | time_unit=ms, ambiguous=raise | refused rows: invalid series dtype: expected `Int32`, got `struct[2]` for series with name `a`
-polars.datetime | Struct(x: Int64, y: String) | time_unit=ns, ambiguous=earliest | refused rows: invalid series dtype: expected `Int32`, got `struct[2]` for series with name `a`
-polars.datetime | Struct(x: Int64, y: String) | time_unit=ns, ambiguous=latest | refused rows: invalid series dtype: expected `Int32`, got `struct[2]` for series with name `a`
-polars.datetime | Struct(x: Int64, y: String) | time_unit=ns, ambiguous=null | refused rows: invalid series dtype: expected `Int32`, got `struct[2]` for series with name `a`
-polars.datetime | Struct(x: Int64, y: String) | time_unit=ns, ambiguous=raise | refused rows: invalid series dtype: expected `Int32`, got `struct[2]` for series with name `a`
+polars.datetime | Struct(x: Int64, y: String) | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Struct(x: Int64, y: String) | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Struct(x: Int64, y: String) | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Struct(x: Int64, y: String) | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | Struct(x: Int64, y: String) | time_unit=us, ambiguous=earliest | refused rows: invalid series dtype: expected `Int32`, got `struct[2]` for series with name `a`
 polars.datetime | Struct(x: Int64, y: String) | time_unit=us, ambiguous=latest | refused rows: invalid series dtype: expected `Int32`, got `struct[2]` for series with name `a`
 polars.datetime | Struct(x: Int64, y: String) | time_unit=us, ambiguous=null | refused rows: invalid series dtype: expected `Int32`, got `struct[2]` for series with name `a`
@@ -10678,10 +10678,10 @@ polars.datetime | Time | time_unit=ms, ambiguous=earliest | allowed Datetime(ms)
 polars.datetime | Time | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Time | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Time | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Time | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Time | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Time | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | Time | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | Time | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Time | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Time | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Time | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | Time | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Time | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Time | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10690,10 +10690,10 @@ polars.datetime | UInt128 | time_unit=ms, ambiguous=earliest | allowed Datetime(
 polars.datetime | UInt128 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | UInt128 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | UInt128 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | UInt128 | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | UInt128 | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | UInt128 | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | UInt128 | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | UInt128 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt128 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt128 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt128 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | UInt128 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | UInt128 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | UInt128 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10702,10 +10702,10 @@ polars.datetime | UInt16 | time_unit=ms, ambiguous=earliest | allowed Datetime(m
 polars.datetime | UInt16 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | UInt16 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | UInt16 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | UInt16 | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | UInt16 | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | UInt16 | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | UInt16 | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | UInt16 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt16 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt16 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt16 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | UInt16 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | UInt16 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | UInt16 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10714,10 +10714,10 @@ polars.datetime | UInt32 | time_unit=ms, ambiguous=earliest | allowed Datetime(m
 polars.datetime | UInt32 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | UInt32 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | UInt32 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | UInt32 | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | UInt32 | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | UInt32 | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | UInt32 | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | UInt32 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt32 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt32 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt32 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | UInt32 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | UInt32 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | UInt32 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10726,10 +10726,10 @@ polars.datetime | UInt64 | time_unit=ms, ambiguous=earliest | allowed Datetime(m
 polars.datetime | UInt64 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | UInt64 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | UInt64 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | UInt64 | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | UInt64 | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | UInt64 | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | UInt64 | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | UInt64 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt64 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt64 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt64 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | UInt64 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | UInt64 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | UInt64 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -10738,10 +10738,10 @@ polars.datetime | UInt8 | time_unit=ms, ambiguous=earliest | allowed Datetime(ms
 polars.datetime | UInt8 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | UInt8 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | UInt8 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | UInt8 | time_unit=ns, ambiguous=earliest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | UInt8 | time_unit=ns, ambiguous=latest | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | UInt8 | time_unit=ns, ambiguous=null | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
-polars.datetime | UInt8 | time_unit=ns, ambiguous=raise | refused rows: Polars panicked: called `Option::unwrap()` on a `None` value
+polars.datetime | UInt8 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt8 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt8 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt8 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
 polars.datetime | UInt8 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | UInt8 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | UInt8 | time_unit=us, ambiguous=null | allowed Datetime(us) many

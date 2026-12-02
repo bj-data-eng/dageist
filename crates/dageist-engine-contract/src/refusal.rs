@@ -227,11 +227,15 @@ pub enum Rule {
     /// as the list of its omitted forms records, and the tables
     /// never run it.
     IsInTakesAList,
+    /// A moment made in nanoseconds of parts typed in is one that nanoseconds hold, and of nothing
+    /// that the rows decide: Polars converts the parts with chrono, and unwraps the conversion of a
+    /// moment that an `i64` of nanoseconds does not hold, which panics in every build.
+    NanosecondMomentIsHeld,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 34] = [
         Self::ArraysMeetAtOneWidth,
         Self::ConditionPredicateIsBoolean,
         Self::DurationIsValid,
@@ -251,6 +255,7 @@ impl Rule {
         Self::KeyIsElementwise,
         Self::LiteralBesideValuesInAGroup,
         Self::MomentsShareAZone,
+        Self::NanosecondMomentIsHeld,
         Self::OneColumnIsNeeded,
         Self::ParameterTakesOneValue,
         Self::PatternIsValid,
@@ -291,6 +296,7 @@ impl Rule {
             Self::KeyIsElementwise => "key-is-elementwise",
             Self::LiteralBesideValuesInAGroup => "literal-beside-values-in-a-group",
             Self::MomentsShareAZone => "moments-share-a-zone",
+            Self::NanosecondMomentIsHeld => "nanosecond-moment-is-held",
             Self::OneColumnIsNeeded => "one-column-is-needed",
             Self::ParameterTakesOneValue => "parameter-takes-one-value",
             Self::PatternIsValid => "pattern-is-valid",

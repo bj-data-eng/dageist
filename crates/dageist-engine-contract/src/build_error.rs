@@ -75,6 +75,9 @@ pub enum BuildError {
         /// What Polars said of it.
         error: DurationError,
     },
+    /// A moment made in nanoseconds that nanoseconds do not hold, or of a part that the rows
+    /// decide, which Polars unwraps the conversion of and panics on.
+    NanosecondMoment(String),
     /// Polars refused the arguments.
     Polars(EngineError),
 }
@@ -119,6 +122,7 @@ impl std::fmt::Display for BuildError {
             Self::NotADuration { parameter, error } => {
                 write!(formatter, "{parameter} is not a duration: {error}")
             }
+            Self::NanosecondMoment(reason) => formatter.write_str(reason),
             Self::Polars(error) => write!(formatter, "{error}"),
         }
     }

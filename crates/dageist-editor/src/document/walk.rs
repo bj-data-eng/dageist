@@ -2642,6 +2642,12 @@ impl Walker<'_> {
                             .err()
                         })
                         .or_else(|| {
+                            if let Some(Made::NanosecondMomentNotHeld(said)) = &made {
+                                return allowed::rule_forbids_a_moment_nanoseconds_do_not_hold(
+                                    said,
+                                )
+                                .err();
+                            }
                             let said = match &made {
                                 Some(Made::Refused(said)) => Some(said.clone()),
                                 _ => incompatible_bounds(start, &start_arguments),

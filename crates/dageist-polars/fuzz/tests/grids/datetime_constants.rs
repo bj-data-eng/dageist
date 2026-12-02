@@ -442,8 +442,7 @@ fn judge_edge(edge: &Edge) -> Judged<Edged> {
     let answer = fixture_engine().range_count(&RequestContext::local(), &nanosecond_range(parts));
     let refuses = matches!(
         &answer,
-        Err(QueryError::Rejected(RangeError::Polars(words)))
-            if words.contains("is outside the moments nanoseconds hold")
+        Err(QueryError::Rejected(RangeError::NanosecondMoment(_)))
     );
     let verdict = if panics == refuses {
         Edged(EdgeKind::Agreed, String::new())

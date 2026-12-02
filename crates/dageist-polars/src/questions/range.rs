@@ -286,7 +286,7 @@ fn moments(
         if let RangeBound::Constant(constant) = bound
             && let Some(refusal) = moment_beyond_nanoseconds(constant)
         {
-            return Err(RangeError::Polars(refusal));
+            return Err(RangeError::NanosecondMoment(refusal));
         }
     }
     let interval = Duration::try_parse(text)
@@ -493,6 +493,27 @@ fn calendar_refusal(
         interval.months() != 0 || (!plain_zone && (interval.weeks() != 0 || interval.days() != 0));
     if !needs_the_calendar {
         return None;
+    }
+    // In a zone other than UTC Polars steps the range in the local time of the zone, which it reads
+    // through the offset of the zone at the moment, and computes the step after the last value as
+    // well: a step, or the offset, that takes a moment out of the calendar panics. The offset is a
+    // day at most, and the longest a step may be is what the interval bounds it by, so the engine
+    // keeps both from the edge of the calendar, and refuses the range Polars makes within them.
+    if !plain_zone {
+        const DAY: i128 = 86_400_000_000_000;
+        const HOUR: i128 = 3_600_000_000_000;
+        let longest = i128::from(interval.months()) * (31 * 24 + 1) * HOUR
+            + i128::from(interval.weeks()) * (6 * DAY + 25 * HOUR + 1)
+            + i128::from(interval.days()) * (25 * HOUR + 1)
+            + i128::from(interval.nanoseconds());
+        if first < calendar_first + DAY || last + longest + DAY > calendar_last {
+            return Some(
+                "the range is within a day, and the longest step of its interval, of an edge of \
+                 the calendar, from -262143-01-01 to 262142-12-31, which Polars steps a zone's \
+                 local time out of, through the offset of the zone"
+                    .to_owned(),
+            );
+        }
     }
     // The unit Polars makes the range in: the one given, nanoseconds where the interval says them,
     // and otherwise the finest of the bounds' own, microseconds for dates.

@@ -107,6 +107,13 @@ fn built(plan: Plan<'_>, frames: &Frames, empty: bool, stage: Stage) -> Result<L
                 .expect("a build backend error retains its Polars source");
             Err(polars_reason(stage, native))
         }
+        // A moment in nanoseconds of parts the rows decide is refused by the catalogue before
+        // Polars is asked, because Polars panics on the rows it cannot hold. The table keeps the
+        // refusal the engine gives, at the plan, where it is given.
+        Err(BuildError::NanosecondMoment(reason)) => Err(Reason {
+            stage,
+            text: normalised(&reason),
+        }),
         Err(other) => std::panic::panic_any(GeneratorBug(other.to_string())),
     }
 }

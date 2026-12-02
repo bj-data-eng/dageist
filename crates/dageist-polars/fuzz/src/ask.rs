@@ -460,7 +460,9 @@ impl<'a> Asking<'a> {
                 | BuildError::NotATimeZone { parameter, .. }
                 | BuildError::Repeated { parameter } => Some(parameter.to_string()),
                 BuildError::UnknownParameter { parameter } => Some(parameter.clone()),
-                BuildError::OutOfOrder { .. } | BuildError::Polars(_) => None,
+                BuildError::OutOfOrder { .. }
+                | BuildError::NanosecondMoment(_)
+                | BuildError::Polars(_) => None,
             };
             path.extend(parameter.map(Segment::Parameter));
             Stop::Refused(Refused {

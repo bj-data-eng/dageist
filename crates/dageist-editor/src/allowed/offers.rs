@@ -1249,7 +1249,7 @@ fn judge(
                     })
                 });
             if let Some(words) = refusal {
-                return refuse(Refusal::backend(Stage::Rows, words));
+                return refuse(rule_refusal_because(Rule::NanosecondMomentIsHeld, &words));
             }
         } else {
             match subject_class {
