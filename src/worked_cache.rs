@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use dageist_editor::document::{Document, Report};
 use dageist_engine_contract::{
-    ColumnDescription, Engine, EngineError, Frame, FrameCache, FrameCacheGeneration, InputBinding,
-    Inputs, ParkedFrame, Scalar, Start, Value,
+    ColumnDescription, EngineError, Frame, FrameCache, FrameCacheGeneration, FrameCaching,
+    InputBinding, Inputs, ParkedFrame, Scalar, Start, Value,
 };
 use dageist_graph::{Body, Format, InputKind, InputName, NodeId, ParameterName, Reference};
 
@@ -86,7 +86,7 @@ impl WorkedCache {
     /// Revalidate files outside the workspace lock first. Call this while
     /// the workspace's publication fence still holds. A retired engine
     /// generation loses its staged entries.
-    pub fn publish(&self, stage: &mut WorkedCacheStage, engine: &dyn Engine) {
+    pub fn publish(&self, stage: &mut WorkedCacheStage, engine: &dyn FrameCaching) {
         let Some((identity, generation)) = stage.scope.take() else {
             return;
         };
@@ -191,7 +191,7 @@ pub(crate) struct CacheWalk<'a> {
 }
 
 impl<'a> CacheWalk<'a> {
-    pub(crate) fn new(cache: &'a WorkedCache, engine: &'a dyn Engine) -> Option<Self> {
+    pub(crate) fn new(cache: &'a WorkedCache, engine: &'a dyn FrameCaching) -> Option<Self> {
         let frames = engine.frame_cache()?;
         let generation = frames.current_generation()?;
         Some(Self {
