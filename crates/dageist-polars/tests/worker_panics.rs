@@ -1,0 +1,558 @@
+//! The calls Polars panics on because of a size or a count, through the real worker process: each
+//! is refused in a typed way and the worker goes on answering, where Polars would have ended the
+//! run it is asked in.
+//!
+//! The sizes here are the least that Polars panics on, so that the test never asks it for more than
+//! a few hundred thousand characters even where a refusal were missing.
+
+use std::fs;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use dageist_editor::document::{Document, Outcome};
+use dageist_engine_client::{EngineClient, WorkerLaunch};
+use dageist_engine_contract::wire::CompatibilityDigest;
+use dageist_engine_contract::{
+    AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, EngineContext, EngineError,
+    Expression, FileFormat, Given, Inputs, NativeOutcome, RefusalSource, RequestContext, RunCause,
+    Start, StepDecision, StepId, StepRefusal, StepRows, TimeZonePolicy, Value, WalkTurn,
+    WorkingRows,
+};
+use polars::prelude::{ParquetWriter, df};
+
+dageist_polars::declare_polars_allocator!();
+
+/// The rows of the source the documents run on.
+const ROWS: usize = 3;
+
+/// The most characters a text is padded with zeros to that Polars writes.
+const MOST_ZFILL: i64 = 65_535;
+
+struct SpillRoot(PathBuf);
+
+impl SpillRoot {
+    fn new(test: &str) -> Self {
+        let path =
+            std::env::temp_dir().join(format!("dageist-worker-{test}-{}", std::process::id()));
+        fs::create_dir(&path).expect("a new private worker spill directory");
+        Self(path)
+    }
+}
+
+impl Drop for SpillRoot {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn launch_worker(spill: &SpillRoot, compatibility: CompatibilityDigest) -> EngineClient {
+    EngineClient::new(WorkerLaunch {
+        executable: PathBuf::from(env!("CARGO_BIN_EXE_dageist-polars-engine")),
+        arguments: Vec::new(),
+        spill_root: spill.0.clone(),
+        compatibility,
+        time_zone_policy: TimeZonePolicy::Validate,
+    })
+    .expect("a client for the native worker")
+}
+
+fn whole(number: i64) -> Value {
+    Value::Expression(Expression::from_parts(
+        Start::Call(Call::from_parts(
+            "polars.lit",
+            vec![Given::new("value", Value::Integer(number))],
+        )),
+        vec![],
+    ))
+}
+
+fn column(name: &str, links: Vec<Call>) -> Value {
+    Value::Expression(Expression::from_parts(
+        Start::Call(Call::from_parts(
+            "polars.col",
+            vec![Given::new("name", Value::Columns(vec![name.to_owned()]))],
+        )),
+        links,
+    ))
+}
+
+/// The step `select(expression)`.
+fn select(expression: Value) -> Call {
+    Call::from_parts(
+        "LazyFrame.select",
+        vec![Given::new("exprs", Value::Many(vec![expression]))],
+    )
+}
+
+/// A gate that allows the one step it is given, as a walk that cannot tell what the rows hold
+/// would, so that what the engine does of a call the walk has not refused is what is asked.
+struct Allows<'doc> {
+    id: &'doc StepId,
+    call: &'doc Call,
+    links: &'doc [Call],
+}
+
+impl<'doc> DocumentGate<'doc> for Allows<'doc> {
+    fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+        Ok(StepDecision::Allow(AllowedStep {
+            index: turn.index,
+            id: self.id,
+            ordinal: turn.ordinal,
+            call: self.call,
+            links: self.links,
+            unjudged: false,
+        }))
+    }
+}
+
+/// A worker, the rows of a source it scanned, and the epoch it started in.
+struct Running {
+    worker: EngineClient,
+    working: WorkingRows,
+    request: RequestContext,
+    epoch: dageist_engine_contract::wire::Epoch,
+    _spill: SpillRoot,
+}
+
+impl Running {
+    /// A worker over a source of `ROWS` texts, `s`, and the widths `w`, `n` and `rows` of them.
+    fn over(test: &str, columns: polars::prelude::DataFrame) -> Self {
+        let spill = SpillRoot::new(test);
+        let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+        let request = RequestContext::new(Instant::now() + Duration::from_secs(120));
+        let ready = worker
+            .readiness(&request)
+            .expect("a verified Welcome from the native worker");
+        let source = spill.0.join("source.parquet");
+        let mut rows = columns;
+        ParquetWriter::new(fs::File::create(&source).unwrap())
+            .finish(&mut rows)
+            .unwrap();
+        let frame = worker
+            .scan(&request, &source, FileFormat::Parquet)
+            .expect("a scan of the source");
+        let working = worker
+            .working_rows(&request, &frame, ROWS, &|| false)
+            .expect("the source's rows")
+            .expect("working rows");
+        Self {
+            worker,
+            working,
+            request,
+            epoch: ready.epoch,
+            _spill: spill,
+        }
+    }
+
+    /// What the worker answers of the one step `call`, as a walk that allows it asks.
+    fn run(&self, name: &str, call: &Call) -> (NativeOutcome, StepRows) {
+        self.run_chain(name, call, &[])
+    }
+
+    /// What the worker answers of the one step `call` followed by `links`, as a walk that allows it
+    /// asks.
+    fn run_chain(&self, name: &str, call: &Call, links: &[Call]) -> (NativeOutcome, StepRows) {
+        let id = StepId::new("made").unwrap();
+        let mut gate = Allows {
+            id: &id,
+            call,
+            links,
+        };
+        let execution = self
+            .worker
+            .execute_document(
+                &self.request,
+                &Inputs::new(),
+                DocumentMode::Counted(&self.working),
+                std::slice::from_ref(&id),
+                &mut gate,
+            )
+            .unwrap_or_else(|error| panic!("{name}: the request is answered: {error:?}"))
+            .expect("a report");
+        let DocumentExecution::Report { mut steps, .. } = execution else {
+            panic!("{name}: a document run reports");
+        };
+        let step = steps.remove(0);
+        (step.outcome, step.rows)
+    }
+
+    /// Checks that the worker answers, and is the one that started.
+    fn still_runs(&self, name: &str) {
+        let again = self
+            .worker
+            .readiness(&self.request)
+            .unwrap_or_else(|error| panic!("{name}: the worker no longer answers: {error}"));
+        assert_eq!(again.epoch, self.epoch, "{name}: the worker was replaced");
+    }
+}
+
+/// The refusal of the call where the engine builds it: its cause.
+fn built_refusal<'a>(name: &str, outcome: &'a NativeOutcome) -> &'a StepRefusal {
+    match outcome {
+        NativeOutcome::Refused(refusal) => refusal,
+        NativeOutcome::Valid { .. } => panic!("{name}: the call was built and planned"),
+    }
+}
+
+#[test]
+fn native_worker_refuses_a_text_padded_with_zeros_past_what_polars_writes_and_keeps_answering() {
+    let running = Running::over(
+        "zfill-width",
+        df!(
+            "s" => ["a", "bb", "ccc"],
+            "w" => [MOST_ZFILL + 5; ROWS]
+        )
+        .unwrap(),
+    );
+    let pad = |length: Value| {
+        select(column(
+            "s",
+            vec![Call::from_parts(
+                "Expr.str.zfill",
+                vec![Given::new("length", length)],
+            )],
+        ))
+    };
+
+    // A width typed in is refused where the call is built, naming the width and the most.
+    let name = "zfill of a typed width";
+    let (outcome, _) = running.run(name, &pad(whole(MOST_ZFILL + 5)));
+    let refusal = built_refusal(name, &outcome);
+    let RunCause::Build(error) = refusal.cause() else {
+        panic!("{name}: refused for another cause: {:?}", refusal.cause());
+    };
+    let words = error.to_string();
+    assert!(
+        words.contains("65540") && words.contains("65535"),
+        "{name}: the width and the most are in the words: {words}"
+    );
+    running.still_runs(name);
+
+    // A width the rows hold is refused where the run builds the call, with the limit it passed.
+    let name = "zfill of a width of the rows";
+    let (outcome, rows) = running.run(name, &pad(column("w", vec![])));
+    assert!(
+        matches!(outcome, NativeOutcome::Valid { .. }),
+        "{name}: the plan is made"
+    );
+    let StepRows::Failed(error) = rows else {
+        panic!("{name}: a text was padded past what Polars writes: {rows:?}");
+    };
+    let exceeded = error
+        .limit()
+        .unwrap_or_else(|| panic!("{name}: the refusal is no limit: {error}"));
+    assert_eq!(exceeded.limit().maximum(), MOST_ZFILL as u64, "{name}");
+    assert_eq!(exceeded.requested(), (MOST_ZFILL + 5) as u64, "{name}");
+    running.still_runs(name);
+
+    // The most Polars writes is still made.
+    let name = "zfill of the most";
+    let (_, rows) = running.run(name, &pad(whole(MOST_ZFILL)));
+    assert!(
+        matches!(&rows, StepRows::Counted(counted) if counted.kept() == ROWS),
+        "{name}: a text padded to the most is made: {rows:?}"
+    );
+    running.still_runs(name);
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
+/// The report of the document `text` run on the rows of the worker, which the walk judges first.
+fn run_document(running: &Running, text: &str) -> dageist_editor::document::Report {
+    Document::read(text, TimeZonePolicy::Validate)
+        .expect("a document")
+        .run_on(
+            &Inputs::new(),
+            &running.working,
+            EngineContext::new(&running.worker, &running.request),
+        )
+        .expect("the worker answers the run")
+}
+
+#[test]
+fn native_worker_run_refuses_a_group_by_of_keys_typed_in_that_counts_its_groups_and_keeps_answering()
+ {
+    use dageist_test_support::document_json::{
+        call, chain, document, field_then, grouping, many, whole,
+    };
+    use serde_json::json;
+
+    let running = Running::over(
+        "group-keys",
+        df!("s" => ["a", "bb", "ccc"], "n" => [1_i64, 2, 3]).unwrap(),
+    );
+    let range = chain(
+        call(
+            "polars.int_range",
+            json!({ "start": whole(0), "end": whole(3) }),
+        ),
+        vec![],
+    );
+    let group_by = |then: Vec<serde_json::Value>| {
+        document(vec![grouping(
+            "g",
+            json!({ "by": many(vec![range.clone()]) }),
+            then,
+        )])
+    };
+
+    // The count of the groups of keys that read no column is refused by its rule, which the host
+    // names, and Polars is never asked: its streaming engine panics on the plan of such a group by.
+    // The worker's engine refuses it where it builds the group by.
+    let name = "a count of the groups of keys typed in";
+    let report = run_document(
+        &running,
+        &group_by(vec![call("LazyGroupBy.len", json!({}))]),
+    );
+    let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
+        panic!(
+            "{name}: the group by was not refused: {:?}",
+            report.steps()[0].outcome()
+        );
+    };
+    let RunCause::NotAllowed(refused) = refusal.cause() else {
+        panic!("{name}: refused for another cause: {:?}", refusal.cause());
+    };
+    let RefusalSource::Rule(rule) = refused.source() else {
+        panic!("{name}: refused by no rule: {refused:?}");
+    };
+    assert_eq!(rule.name(), "group-keys-depend-on-the-table", "{name}");
+    running.still_runs(name);
+
+    // The same keys with an aggregate of a column are made.
+    let name = "an aggregate of a column of the groups of keys typed in";
+    let aggregate = call(
+        "LazyGroupBy.agg",
+        json!({ "aggs": many(vec![field_then("n", vec![call("Expr.sum", json!({}))])]) }),
+    );
+    let report = run_document(&running, &group_by(vec![aggregate]));
+    assert!(
+        matches!(report.steps()[0].rows(), StepRows::Counted(counted) if counted.kept() == ROWS),
+        "{name}: {:?}",
+        report.steps()[0].rows()
+    );
+    running.still_runs(name);
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
+#[test]
+fn native_worker_refuses_a_repeat_by_a_count_the_rows_decide_that_polars_panics_on_and_keeps_answering()
+ {
+    let running = Running::over(
+        "repeat-count",
+        df!(
+            "three" => [3_i64; ROWS],
+            "below" => [-1_i64; ROWS],
+            "nothing" => [None::<i64>; ROWS],
+            "float" => [3.0_f64; ROWS],
+            "float_below" => [-1.0_f64; ROWS]
+        )
+        .unwrap(),
+    );
+    let repeat = |count: &str| {
+        select(Value::Expression(Expression::from_parts(
+            Start::Call(Call::from_parts(
+                "polars.repeat",
+                vec![
+                    Given::new("value", whole(1)),
+                    Given::new(
+                        "n",
+                        column(count, vec![Call::from_parts("Expr.first", vec![])]),
+                    ),
+                ],
+            )),
+            vec![],
+        )))
+    };
+
+    // A count below nothing or null is refused in the words of Polars' in-memory engine, which the
+    // streaming engine panics on, and no limit is its cause.
+    for (name, count, words) in [
+        (
+            "a count below nothing",
+            "below",
+            "could not parse value '-1' as a size",
+        ),
+        (
+            "a null count",
+            "nothing",
+            "could not parse value 'null' as a size",
+        ),
+        (
+            "a float below nothing",
+            "float_below",
+            "expected expression of dtype 'integer'",
+        ),
+    ] {
+        let (outcome, rows) = running.run(name, &repeat(count));
+        assert!(
+            matches!(outcome, NativeOutcome::Valid { .. }),
+            "{name}: the plan is made"
+        );
+        let StepRows::Failed(error) = rows else {
+            panic!("{name}: the repeat was made: {rows:?}");
+        };
+        assert!(error.limit().is_none(), "{name}: {error}");
+        assert!(
+            error.to_string().contains(words),
+            "{name}: the words of Polars are in the refusal: {error}"
+        );
+        running.still_runs(name);
+    }
+
+    // A count Polars takes is made, a float that reads as a size too.
+    for (name, count) in [("a count of three", "three"), ("a float of three", "float")] {
+        let (_, rows) = running.run(name, &repeat(count));
+        assert!(
+            matches!(&rows, StepRows::Counted(counted) if counted.kept() == 3),
+            "{name}: {rows:?}"
+        );
+        running.still_runs(name);
+    }
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
+#[test]
+fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_counts_and_keeps_answering()
+ {
+    let running = Running::over(
+        "group-keys-engine",
+        df!("s" => ["a", "bb", "ccc"], "n" => [1_i64, 2, 3]).unwrap(),
+    );
+    let literal = |number: i64| {
+        Call::from_parts(
+            "polars.lit",
+            vec![Given::new("value", Value::Integer(number))],
+        )
+    };
+    let expression = |start: Call, links: Vec<Call>| {
+        Value::Expression(Expression::from_parts(Start::Call(start), links))
+    };
+    let range = || {
+        Call::from_parts(
+            "polars.int_range",
+            vec![Given::new("start", whole(0)), Given::new("end", whole(3))],
+        )
+    };
+    let method = |entry: &'static str, arguments: Vec<(&'static str, Value)>| {
+        Call::from_parts(
+            entry,
+            arguments
+                .into_iter()
+                .map(|(name, value)| Given::new(name, value))
+                .collect(),
+        )
+    };
+    let group_by = |key: Value| {
+        Call::from_parts(
+            "LazyFrame.group_by",
+            vec![Given::new("by", Value::Many(vec![key]))],
+        )
+    };
+    let count = [Call::from_parts("LazyGroupBy.len", vec![])];
+
+    // The engine asks Polars' own analysis of the keys where it builds a group by that counts its
+    // groups, and refuses one whose keys read no column and are not one value, by its rule, where
+    // Polars' streaming engine would panic on the plan of the groups.
+    for (name, key) in [
+        ("a range", expression(range(), vec![])),
+        (
+            "a literal clipped by a range",
+            expression(
+                literal(1),
+                vec![method(
+                    "Expr.clip",
+                    vec![
+                        ("lower_bound", whole(0)),
+                        ("upper_bound", expression(range(), vec![])),
+                    ],
+                )],
+            ),
+        ),
+        (
+            "the head of a literal",
+            expression(literal(1), vec![method("Expr.head", vec![("n", whole(1))])]),
+        ),
+        // Polars cannot say whether the value counts of a literal are one value without the table
+        // they unnest into, so the engine resolves each key against the table the step reads.
+        (
+            "the unnested value counts of a literal",
+            expression(
+                literal(1),
+                vec![
+                    method("Expr.value_counts", vec![]),
+                    method("Expr.struct.unnest", vec![]),
+                ],
+            ),
+        ),
+    ] {
+        let (outcome, _) = running.run_chain(name, &group_by(key), &count);
+        let refusal = built_refusal(name, &outcome);
+        let RunCause::NotAllowed(refused) = refusal.cause() else {
+            panic!("{name}: refused for another cause: {:?}", refusal.cause());
+        };
+        let RefusalSource::Rule(rule) = refused.source() else {
+            panic!("{name}: refused by no rule: {refused:?}");
+        };
+        assert_eq!(rule.name(), "group-keys-depend-on-the-table", "{name}");
+        running.still_runs(name);
+    }
+
+    // Keys that are one value, and a group by that reads a column, are made.
+    for (name, key, links) in [
+        (
+            "a sum of literals",
+            expression(
+                literal(1),
+                vec![method("Expr.add", vec![("other", whole(2))])],
+            ),
+            &count[..],
+        ),
+        (
+            "the sum of a range",
+            expression(range(), vec![method("Expr.sum", vec![])]),
+            &count[..],
+        ),
+        (
+            "a literal over a literal",
+            expression(
+                literal(1),
+                vec![method(
+                    "Expr.over",
+                    vec![("partition_by", Value::Many(vec![whole(2)]))],
+                )],
+            ),
+            &count[..],
+        ),
+        (
+            "a range beside an aggregate of a column",
+            expression(range(), vec![]),
+            &[method(
+                "LazyGroupBy.agg",
+                vec![(
+                    "aggs",
+                    Value::Many(vec![column("n", vec![method("Expr.sum", vec![])])]),
+                )],
+            )][..],
+        ),
+    ] {
+        let (_, rows) = running.run_chain(name, &group_by(key), links);
+        assert!(
+            matches!(&rows, StepRows::Counted(counted) if counted.kept() > 0),
+            "{name}: {rows:?}"
+        );
+        running.still_runs(name);
+    }
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}

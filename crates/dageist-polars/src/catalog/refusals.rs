@@ -1,0 +1,504 @@
+//! The calls Polars panics on because of a size or a count, refused where the call is built.
+//!
+//! A width typed in is refused where the call is built, with a typed [`BuildError`]. A width or a
+//! count the rows decide is wrapped in a check that Polars runs on it before the call it is an
+//! argument of. The check reads the widths, or the count, and ends the run with an error where a
+//! width is more than Polars writes or a count is one it panics on. Otherwise it gives them on
+//! unchanged.
+//!
+//! The check is a function of the call's arguments only, so it runs as they are evaluated, in
+//! every mode and engine of Polars, and before the call pads a value. It gives each value on as one
+//! value, so that what Polars gives of an empty table, of no group and of a group by is what it
+//! gives of the call without the check, which the grids of the width and the count hold.
+//!
+//! The error of a check of a width is a Polars error whose words begin with a marker and name what
+//! the call asked for, which [`engine_error`] reads back where a run is collected, so that the
+//! engine answers with the typed limit. The error of a check of a count is in the words of Polars'
+//! own in-memory engine, which refuses the count with an error where the streaming engine unwraps
+//! it.
+
+use std::sync::Arc;
+
+use dageist_engine_contract::limits::{Limit, LimitExceeded};
+use dageist_engine_contract::{BuildError, EngineError};
+use polars::prelude::{
+    AnyValue, ChunkAgg, Column, DataType, Expr, Field, PolarsError, PolarsResult, Schema,
+};
+
+/// The words every error of a check begins with.
+const MARKER: &str = "str.zfill width";
+
+/// Wraps `length`, the width `str.zfill` pads to, in a check that ends the run where a width of it
+/// is more than Polars writes, or refuses it where it is typed in.
+///
+/// # Errors
+///
+/// A [`BuildError::OverLimit`] that names `length`, for a width typed in that Polars cannot write.
+pub(super) fn zfill_width(length: Expr) -> Result<Expr, BuildError> {
+    if let Some(number) = typed_whole(&length) {
+        // A width below nothing is Polars' to refuse.
+        if let Ok(width) = u64::try_from(number) {
+            Limit::ZfillCharacters
+                .within(width)
+                .map_err(|exceeded| BuildError::OverLimit {
+                    parameter: "length".into(),
+                    exceeded,
+                })?;
+        }
+        return Ok(length);
+    }
+    Ok(length.map(
+        |column: Column| {
+            if let Some(widest) = widest_of(&column) {
+                Limit::ZfillCharacters.within(widest).map_err(error_of)?;
+            }
+            Ok(column)
+        },
+        |_, field| passed(field),
+    ))
+}
+
+/// Wraps `count`, the number of times `repeat` repeats its value, in a check that ends the run where
+/// the first value of the count is one that Polars' streaming engine cannot read as a size, which it
+/// unwraps and panics on, and passes the count on unchanged otherwise. A count typed in is left as it
+/// is, for Polars reads and refuses a literal before it plans the repeat.
+pub(super) fn repeat_count(count: Expr) -> Expr {
+    if matches!(count, Expr::Literal(_)) {
+        return count;
+    }
+    count.map(
+        |column: Column| {
+            refuse_unreadable_size(&column)?;
+            Ok(column)
+        },
+        |_, field| passed(field),
+    )
+}
+
+/// Refuses a column of counts whose first value is no size, in the words of the in-memory engine,
+/// which reads the count of a repeat from the first value of a column of integers. A column of no
+/// value, and a first value that reads as a size, are left to Polars, as is a count of a dtype that
+/// no integer is, which the streaming engine reads where it can: nothing it takes is refused.
+fn refuse_unreadable_size(column: &Column) -> PolarsResult<()> {
+    let Ok(first) = column.get(0) else {
+        return Ok(());
+    };
+    if first.extract::<usize>().is_some() {
+        return Ok(());
+    }
+    Err(if column.dtype().is_integer() {
+        PolarsError::ComputeError(format!("could not parse value '{first}' as a size.").into())
+    } else {
+        PolarsError::SchemaMismatch(
+            format!(
+                "expected expression of dtype 'integer', got '{}'",
+                column.dtype()
+            )
+            .into(),
+        )
+    })
+}
+
+/// The field of a column that a check passes on, whose dtype Polars needs to know where it is the
+/// dtype of a number typed in that no dtype is chosen for yet.
+fn passed(field: &Field) -> PolarsResult<Field> {
+    Ok(Field::new(
+        field.name().clone(),
+        field.dtype().clone().materialize_unknown(true)?,
+    ))
+}
+
+/// The widest a column of widths holds, as the whole number Polars makes of it, where it holds one
+/// above nothing: Polars cuts a width with a fraction to a whole number, so that 65,535.5 is 65,535.
+/// A width that is null, below nothing or no number is Polars' to refuse, and one past what a `u64`
+/// holds is far past the limit.
+fn widest_of(column: &Column) -> Option<u64> {
+    let floats = column.cast(&DataType::Float64).ok()?;
+    let widest = floats.as_materialized_series().f64().ok()?.max()?;
+    if widest.is_nan() || widest <= 0.0 {
+        return None;
+    }
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    Some(widest.floor() as u64)
+}
+
+/// The key of a group by that counts its groups that Polars' streaming engine panics on the plan of
+/// the groups for, or none where it does not: the first key that is not one value where no key reads
+/// the input, which is Polars' own analysis of the keys.
+///
+/// Polars plans the groups by sizing them from a column of the table, and where every key is
+/// independent of the input and every aggregate reads none either, as the count of the groups does,
+/// the projection has pruned the table to no column and the plan panics. A key that is one value, as
+/// a literal or the sum of values is, is planned apart, and so is any key that depends on the input.
+/// Whether a key is one value is what its expression says of its height against `schema`, the table
+/// the step reads: `Expr::meta().is_scalar`. Where Polars cannot say it of a key, the key is not one
+/// value, so that the group by is refused and Polars is not asked.
+pub(crate) fn key_that_panics_a_count_of_groups(keys: &[Expr], schema: &Schema) -> Option<usize> {
+    if keys.is_empty() || !keys.iter().all(is_input_independent) {
+        return None;
+    }
+    keys.iter().position(|key| !is_one_value(key, schema))
+}
+
+/// Whether `key` depends on the input as Polars' streaming engine takes it to: a column, a selector
+/// of columns, the length of the table, a window over the table's rows, a rolling window and a field
+/// of a struct that no expression of its own makes are in it.
+///
+/// The streaming engine does not look into the body of an `eval`, and into the body of a struct
+/// evaluation only for a column or the length of the table.
+fn is_input_independent(key: &Expr) -> bool {
+    let stripped = key.clone().map_expr(|part| match part {
+        Expr::Eval { expr, .. } => Arc::unwrap_or_clone(expr),
+        Expr::StructEval {
+            expr, evaluation, ..
+        } => {
+            if evaluation.iter().any(|body| {
+                body.into_iter()
+                    .any(|part| matches!(part, Expr::Column(_) | Expr::Len))
+            }) {
+                Expr::Len
+            } else {
+                Arc::unwrap_or_clone(expr)
+            }
+        }
+        other => other,
+    });
+    stripped.clone().meta().root_names().is_empty()
+        && !stripped.into_iter().any(|part| {
+            matches!(
+                part,
+                Expr::Column(_)
+                    | Expr::Selector(_)
+                    | Expr::Len
+                    | Expr::Over { .. }
+                    | Expr::Rolling { .. }
+                    | Expr::Field(_)
+            )
+        })
+}
+
+/// Whether `key` is one value to Polars against the table `schema`, which it may fail to say of an
+/// expression it cannot resolve: that is not one value.
+fn is_one_value(key: &Expr, schema: &Schema) -> bool {
+    key.clone().meta().is_scalar(Some(schema)).unwrap_or(false)
+}
+
+/// The number a literal is, where the expression is one whole number typed in.
+fn typed_whole(expression: &Expr) -> Option<i128> {
+    let Expr::Literal(value) = expression else {
+        return None;
+    };
+    match value.to_any_value()? {
+        AnyValue::Int8(number) => Some(i128::from(number)),
+        AnyValue::Int16(number) => Some(i128::from(number)),
+        AnyValue::Int32(number) => Some(i128::from(number)),
+        AnyValue::Int64(number) => Some(i128::from(number)),
+        AnyValue::UInt8(number) => Some(i128::from(number)),
+        AnyValue::UInt16(number) => Some(i128::from(number)),
+        AnyValue::UInt32(number) => Some(i128::from(number)),
+        AnyValue::UInt64(number) => Some(i128::from(number)),
+        _ => None,
+    }
+}
+
+/// The error of a check, whose first words say what [`exceeded_by`] reads back.
+fn error_of(exceeded: LimitExceeded) -> PolarsError {
+    PolarsError::ComputeError(format!("{MARKER} [{}]: {exceeded}", exceeded.requested()).into())
+}
+
+/// What a call asked for, where `error` is the error of a check, which may be wrapped in the
+/// context Polars adds to the error of an expression.
+fn exceeded_by(error: &PolarsError) -> Option<LimitExceeded> {
+    match error {
+        PolarsError::ComputeError(message) => {
+            let requested = message
+                .strip_prefix(MARKER)?
+                .strip_prefix(" [")?
+                .split_once("]: ")?
+                .0;
+            Some(LimitExceeded::new(
+                Limit::ZfillCharacters,
+                requested.parse().ok()?,
+            ))
+        }
+        PolarsError::Context { error, .. }
+        | PolarsError::ExprContext { error, .. }
+        | PolarsError::Attached { error, .. } => exceeded_by(error),
+        _ => None,
+    }
+}
+
+/// The error a run is refused with where `error` is the error of a check, and otherwise the
+/// diagnostic of Polars, under the context of the operation that collected.
+pub(crate) fn engine_error(context: &'static str, error: PolarsError) -> EngineError {
+    match exceeded_by(&error) {
+        Some(exceeded) => EngineError::limit_exceeded(exceeded),
+        None => EngineError::with_backend(context, error),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use polars::prelude::{IntoLazy, NamedFrom, Series, col, df, lit, repeat};
+
+    #[test]
+    fn the_error_of_a_check_is_read_back_as_what_the_call_asked_through_the_context_polars_adds() {
+        let asked = LimitExceeded::new(Limit::ZfillCharacters, 70_000);
+        let error = error_of(asked);
+        assert_eq!(exceeded_by(&error), Some(asked));
+        let wrapped = PolarsError::Context {
+            error: Box::new(error),
+            msg: "while evaluating".into(),
+        };
+        assert_eq!(exceeded_by(&wrapped), Some(asked));
+        assert_eq!(
+            exceeded_by(&PolarsError::ComputeError("something else".into())),
+            None
+        );
+    }
+
+    /// The table of `rows` texts `s` and the width `w` of each, padded by `length`.
+    fn padded(rows: usize, width: i64, length: Expr) -> PolarsResult<polars::prelude::DataFrame> {
+        df!("s" => vec!["a"; rows], "w" => vec![width; rows])?
+            .lazy()
+            .select([col("s").str().zfill(zfill_width(length).expect("a width"))])
+            .collect()
+    }
+
+    #[test]
+    fn a_width_the_rows_hold_past_what_polars_writes_ends_the_run_as_the_limit_it_passed() {
+        let error = padded(3, 70_000, col("w")).expect_err("a width Polars panics on");
+        assert_eq!(
+            exceeded_by(&error),
+            Some(LimitExceeded::new(Limit::ZfillCharacters, 70_000))
+        );
+        let made = padded(3, 65_535, col("w")).expect("the most Polars writes");
+        assert_eq!(made.height(), 3);
+    }
+
+    #[test]
+    fn a_width_with_a_fraction_is_cut_to_a_whole_number_before_it_is_held_to_the_most() {
+        for (width, refused) in [(65_535.5, false), (65_536.0, true), (65_536.5, true)] {
+            let widths = df!("s" => ["a"; 3], "w" => [width; 3]).expect("a table");
+            let padded = widths
+                .lazy()
+                .select([col("s")
+                    .str()
+                    .zfill(zfill_width(col("w")).expect("a width"))])
+                .collect();
+            assert_eq!(
+                padded
+                    .as_ref()
+                    .is_err_and(|error| exceeded_by(error).is_some()),
+                refused,
+                "{width}: {padded:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_width_typed_in_past_what_polars_writes_is_refused_where_the_call_is_built() {
+        for width in [65_536_i64, i64::MAX] {
+            let Err(BuildError::OverLimit {
+                parameter,
+                exceeded,
+            }) = zfill_width(lit(width))
+            else {
+                panic!("{width} is refused");
+            };
+            assert_eq!(parameter, "length");
+            assert_eq!(
+                exceeded,
+                LimitExceeded::new(Limit::ZfillCharacters, width as u64)
+            );
+        }
+        assert!(zfill_width(lit(65_535_i64)).is_ok());
+        assert!(zfill_width(lit(-1_i64)).is_ok());
+    }
+
+    #[test]
+    fn a_check_gives_what_polars_gives_of_a_table_of_no_rows_and_of_no_group() {
+        // The same call with and without the check, over rows and over none, in a select and where
+        // a group by evaluates it for each group, of which a table of no rows makes none.
+        let with = |checked: bool, rows: usize, grouped: bool| {
+            let length = if checked {
+                zfill_width(lit(2_i64) * lit(3_i64)).expect("a width")
+            } else {
+                lit(2_i64) * lit(3_i64)
+            };
+            let table = df!(
+                "s" => vec!["a"; rows],
+                "k" => vec!["x"; rows]
+            )
+            .expect("a table")
+            .lazy();
+            let padded = col("s").str().zfill(length);
+            if grouped {
+                table.group_by([col("k")]).agg([padded.first()]).collect()
+            } else {
+                table.select([padded]).collect()
+            }
+            .expect("Polars takes the call")
+        };
+        for rows in [0, 3] {
+            for grouped in [false, true] {
+                let (checked, plain) = (with(true, rows, grouped), with(false, rows, grouped));
+                assert!(
+                    checked.equals_missing(&plain),
+                    "{rows} rows, grouped {grouped}: {checked:?} is not {plain:?}"
+                );
+            }
+        }
+    }
+
+    /// The table of `rows` of the counts `counts` holds, repeated by the first of them.
+    fn repeated(counts: Series, rows: usize) -> PolarsResult<polars::prelude::DataFrame> {
+        let table = polars::prelude::DataFrame::new(rows, vec![counts.head(Some(rows)).into()])?;
+        table
+            .lazy()
+            .select([repeat(lit(1), repeat_count(col("n").first()))])
+            .collect()
+    }
+
+    #[test]
+    fn a_count_the_rows_hold_that_is_null_or_below_nothing_is_refused_in_the_words_of_polars() {
+        let count = |values: Series| Series::new("n".into(), values);
+        for (counts, words) in [
+            (
+                count(Series::new("".into(), [-1_i64; 3])),
+                "could not parse value '-1' as a size.",
+            ),
+            (
+                count(Series::new("".into(), [None::<i64>; 3])),
+                "could not parse value 'null' as a size.",
+            ),
+            (
+                count(Series::new("".into(), [-1.0_f64; 3])),
+                "expected expression of dtype 'integer', got 'f64'",
+            ),
+        ] {
+            let error = repeated(counts, 3).expect_err("a count Polars panics on");
+            assert!(error.to_string().contains(words), "{error}");
+        }
+        // A table of no rows has no first value, which Polars' streaming engine reads as a null.
+        let error = repeated(Series::new("n".into(), [3_i64; 3]), 0)
+            .expect_err("the first value of no rows is null");
+        assert!(error.to_string().contains("'null' as a size"), "{error}");
+    }
+
+    #[test]
+    fn a_count_polars_takes_is_given_on_to_it_whatever_its_dtype() {
+        for (counts, made) in [
+            (Series::new("n".into(), [3_i64; 3]), 3),
+            (Series::new("n".into(), [0_i64; 3]), 0),
+            (Series::new("n".into(), [3.0_f64; 3]), 3),
+        ] {
+            let rows = repeated(counts, 3).expect("a count Polars takes").height();
+            assert_eq!(rows, made);
+        }
+    }
+
+    #[test]
+    fn a_count_typed_in_is_left_to_polars_as_it_is() {
+        assert!(matches!(repeat_count(lit(-1_i64)), Expr::Literal(_)));
+        assert!(matches!(repeat_count(lit(3_i64)), Expr::Literal(_)));
+    }
+
+    /// The keys written as a document's calls build them, and what Polars' own analysis says of each.
+    fn key_of(shape: &str) -> Expr {
+        use polars::prelude::{DataType, Series, int_range, when};
+        let range = || int_range(lit(0), lit(3), 1, DataType::Int64);
+        let items = || lit(Series::new("items".into(), [1_i64, 2, 3]));
+        match shape {
+            "lit" => lit(1),
+            "range" => range(),
+            "a sum of literals" => lit(1) + lit(2),
+            "the sum of a range" => range().sum(),
+            "a literal looked up in the range imploded" => {
+                lit(1).is_in(range().implode(false), false)
+            }
+            "a literal clipped by a range" => lit(1).clip(lit(0), range()),
+            "a literal's head" => lit(1).head(Some(1)),
+            "a condition of literals" => when(lit(true)).then(lit(1)).otherwise(lit(2)),
+            "the sum of a condition of literals" => {
+                when(lit(true)).then(lit(1)).otherwise(lit(2)).sum()
+            }
+            "a condition of a range" => when(lit(true)).then(range()).otherwise(lit(2)),
+            "a cast literal" => lit(1).cast(DataType::String),
+            "a column" => col("a"),
+            "a column and a range" => col("a") + range(),
+            "all the columns" => Expr::from(polars::prelude::all()),
+            "the rows" => polars::prelude::len(),
+            "a literal over a literal" => lit(1).over([lit(2)]).unwrap(),
+            "a literal over a range" => lit(1).over([range()]).unwrap(),
+            "the sum of a range over a literal" => range().sum().over([lit(2)]).unwrap(),
+            "the running sum of a literal over a literal" => {
+                lit(1).cum_sum(false).over([lit(2)]).unwrap()
+            }
+            "the head of a literal over a literal" => lit(1).head(Some(1)).over([lit(2)]).unwrap(),
+            "a literal joined over a literal" => lit(1)
+                .over_with_options(Some([lit(2)]), None, polars::prelude::WindowMapping::Join)
+                .unwrap(),
+            "the value counts of a literal unnested" => lit(1)
+                .value_counts(false, false, "count", false)
+                .struct_()
+                .field_by_name("*"),
+            "the value counts of a range unnested" => range()
+                .value_counts(false, false, "count", false)
+                .struct_()
+                .field_by_name("*"),
+            "a connected list" => items(),
+            "a literal looked up in a connected list" => lit(1).is_in(items().implode(true), false),
+            other => panic!("no key {other}"),
+        }
+    }
+
+    #[test]
+    fn the_key_that_makes_polars_panic_a_count_of_groups_is_the_one_that_is_no_one_value() {
+        for (shapes, panics) in [
+            (vec!["lit"], false),
+            (vec!["a sum of literals"], false),
+            (vec!["the sum of a range"], false),
+            (vec!["a literal looked up in the range imploded"], false),
+            (vec!["a cast literal"], false),
+            (vec!["a condition of literals"], false),
+            (vec!["the sum of a condition of literals"], false),
+            (vec!["range"], true),
+            (vec!["a literal clipped by a range"], true),
+            (vec!["a literal's head"], true),
+            (vec!["a condition of a range"], true),
+            (vec!["lit", "range"], true),
+            // A connected list is read as a literal of its values, a series of three, and looked up
+            // as one list.
+            (vec!["a connected list"], true),
+            (vec!["a literal looked up in a connected list"], false),
+            // A window is planned from the table's rows, whatever it holds, so is a key that reads
+            // the input; Polars does not plan the groups apart, and does not panic on them.
+            (vec!["a literal over a literal"], false),
+            (vec!["a literal over a range"], false),
+            (vec!["the sum of a range over a literal"], false),
+            (vec!["the running sum of a literal over a literal"], false),
+            (vec!["the head of a literal over a literal"], false),
+            (vec!["a literal joined over a literal"], false),
+            // Polars cannot say of a struct it unnests how many values it holds without the table
+            // the struct is made against, which is not one value.
+            (vec!["the value counts of a literal unnested"], true),
+            (vec!["the value counts of a range unnested"], true),
+            // A key that reads a column, or the rows, is planned from the input.
+            (vec!["a column"], false),
+            (vec!["a column and a range"], false),
+            (vec!["range", "a column"], false),
+            (vec!["all the columns"], false),
+            (vec!["the rows"], false),
+        ] {
+            let keys: Vec<Expr> = shapes.iter().map(|shape| key_of(shape)).collect();
+            let schema = Schema::from_iter([Field::new("a".into(), DataType::Int64)]);
+            assert_eq!(
+                key_that_panics_a_count_of_groups(&keys, &schema).is_some(),
+                panics,
+                "{shapes:?}"
+            );
+        }
+    }
+}

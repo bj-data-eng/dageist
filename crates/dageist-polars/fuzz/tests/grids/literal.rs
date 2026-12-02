@@ -789,6 +789,19 @@ fn known_counts() -> Vec<Known<Kind>> {
     ]
 }
 
+/// A width of `str.zfill` that a whole dtype reads as a number past what Polars writes the zeros of.
+fn known_zfill_width_built() -> Known<Kind> {
+    Known::new(
+        Kind::BuildRefusesOnly,
+        Pattern::new().is("parameter", "Expr.str.zfill(length)"),
+        "the builder of str.zfill refuses a width past the 65,535 characters Polars writes the zeros \
+         of, which it panics on, as it builds the literal, however it was written: a whole number, a \
+         float or a text that a whole dtype reads as a number past it, where the walk reads only a \
+         whole number written out with no dtype",
+    )
+    .saying("the engine holds the width of str.zfill")
+}
+
 /// The overflows of the arithmetic Polars does with a value typed in, which a debug build checks
 /// and panics on, and the release builds the application runs do not.
 fn known_overflows() -> Vec<Known<Kind>> {
@@ -1618,6 +1631,7 @@ fn known_literal_grid() -> Vec<Known<Kind>> {
     let mut known = known_casts();
     // The counts are read when the rows run, which this grid asks only where the walk refuses.
     known.extend(known_counts().into_iter().map(Known::shared));
+    known.push(known_zfill_width_built());
     known.extend(known_overflows().into_iter().map(Known::shared));
     known.push(known_exponents().shared());
     // The grid asked the rows of every cell meets Polars' refusal of these, and both refuse.

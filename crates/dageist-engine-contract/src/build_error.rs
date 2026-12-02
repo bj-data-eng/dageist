@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 
+use crate::limits::LimitExceeded;
 use crate::polars::{DurationError, PatternError};
 use crate::{EngineError, TimeZoneError};
 
@@ -78,6 +79,13 @@ pub enum BuildError {
     /// A moment made in nanoseconds that nanoseconds do not hold, or of a part that the rows
     /// decide, which Polars unwraps the conversion of and panics on.
     NanosecondMoment(String),
+    /// A count or a length typed in that passes a limit of one call, which Polars panics on.
+    OverLimit {
+        /// The parameter that holds the count or the length.
+        parameter: Cow<'static, str>,
+        /// What the call asks for, and the limit it passes.
+        exceeded: LimitExceeded,
+    },
     /// Polars refused the arguments.
     Polars(EngineError),
 }
@@ -123,6 +131,10 @@ impl std::fmt::Display for BuildError {
                 write!(formatter, "{parameter} is not a duration: {error}")
             }
             Self::NanosecondMoment(reason) => formatter.write_str(reason),
+            Self::OverLimit {
+                parameter,
+                exceeded,
+            } => write!(formatter, "{parameter} {exceeded}"),
             Self::Polars(error) => write!(formatter, "{error}"),
         }
     }
@@ -134,6 +146,7 @@ impl std::error::Error for BuildError {
             Self::NotAPattern { error, .. } => Some(error),
             Self::NotADuration { error, .. } => Some(error),
             Self::NotATimeZone { error, .. } => Some(error),
+            Self::OverLimit { exceeded, .. } => Some(exceeded),
             Self::Polars(error) => Some(error),
             _ => None,
         }

@@ -1,0 +1,545 @@
+//! What the grids of the calls Polars panics on share: a call written twice, as a step document
+//! says it and as Polars is asked of it by hand, the place it stands in, what the engine does of
+//! the document and what Polars does of the plan written by hand, and how the two are sorted.
+//!
+//! Polars is asked by hand because the engine's own plan holds the checks that refuse what Polars
+//! panics on, which would hide what Polars does: the asker of the harness builds through the same
+//! functions. A size is counted before Polars is asked of it, and a cell is run only where the
+//! call makes a few hundred thousand values at most.
+
+use dageist_catalog::allowed::{Context, Nested, Outer, boolean_needed};
+use dageist_editor::document::{Document, Outcome as RunOutcome, Report};
+use dageist_engine_contract::limits::Limit;
+use dageist_engine_contract::{Inputs, ListOrigin, RefusalSource, RunCause, StepRows};
+use dageist_fuzz::grid::{Kind as GridKind, Outcome};
+use dageist_polars_fuzz::ask::{Connected, collect};
+use dageist_polars_fuzz::doc::{call, chain, whole};
+use dageist_polars_fuzz::places;
+use dageist_polars_fuzz::world::World;
+use dageist_polars_fuzz::{fixture_engine, with_engine};
+use polars::prelude::{
+    DataFrame, Expr, IntoLazy, JoinArgs, JoinType, LazyFrame, NamedFrom, Series,
+    SortMultipleOptions, SortOptions, WindowMapping, col, len, lit, when,
+};
+use serde_json::{Value, json};
+
+/// The name the table a join takes is connected under.
+const OTHER: &str = "other";
+
+/// A call written twice: as the document says it, and by hand for Polars, which is given the
+/// prefix the names of the table's columns have where it stands on the table a join takes.
+pub(super) struct Made {
+    pub(super) json: Value,
+    pub(super) native: Box<dyn Fn(&str) -> Expr + Send + Sync>,
+    /// Whether what it gives is text, for the test that makes it a predicate where one is needed.
+    pub(super) text: bool,
+}
+
+impl Made {
+    /// The same, made a predicate: Boolean, as a filter, a having and a condition's predicate read
+    /// one.
+    fn predicate(self) -> Self {
+        let Self { json, native, text } = self;
+        let mut links = json["expression"]["then"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        if text {
+            links.push(call("Expr.str.len_chars", json!({})));
+        }
+        links.push(call("Expr.gt", json!({ "other": whole(0) })));
+        Self {
+            json: chain(json["expression"]["start"].clone(), links),
+            native: Box::new(move |prefix| {
+                let made = native(prefix);
+                if text {
+                    made.str().len_chars().gt(lit(0))
+                } else {
+                    made.gt(lit(0))
+                }
+            }),
+            text: false,
+        }
+    }
+}
+
+/// The table of a cell and the table a join takes, with the columns `extras` added to both, the
+/// second under the names a join reads them by. `rows` of 0 empties both.
+pub(super) fn tables(labels: &[&str], extras: &[Series], rows: usize) -> (DataFrame, DataFrame) {
+    let world = World::get();
+    let mut table = world.of(labels);
+    let mut other = world.other().clone();
+    for extra in extras {
+        table
+            .with_column(extra.clone().into())
+            .expect("a column of as many rows as the world has");
+        other
+            .with_column(
+                extra
+                    .clone()
+                    .with_name(format!("r{}", extra.name()).into())
+                    .into(),
+            )
+            .expect("a column of as many rows as the world has");
+    }
+    if rows == 0 {
+        table = table.head(Some(0));
+        other = other.head(Some(0));
+    }
+    (table, other)
+}
+
+/// What the cell is made of, at a place.
+pub(super) struct Cell {
+    pub(super) document: Document,
+    pub(super) table: DataFrame,
+    pub(super) other: DataFrame,
+    /// The plan written for Polars by hand, where the cell has one, and otherwise Polars is asked of
+    /// the document by the harness's asker, which builds through the catalogue's functions and holds
+    /// none of the engine's refusals of what Polars panics on at the place a call is built.
+    pub(super) native: Option<LazyFrame>,
+    /// Whether the rows both give are compared in their values, which the engine's own plan of the
+    /// document makes: not where Polars is given a plan written by hand that the document's does not
+    /// match, as a list read by the engine as a literal series is.
+    pub(super) compares_values: bool,
+}
+
+/// The cell of the call `made` standing at `context`, run on `table`.
+pub(super) fn at(
+    context: Context,
+    made: Made,
+    table: DataFrame,
+    other: DataFrame,
+) -> Result<Cell, String> {
+    let made = if boolean_needed(context) {
+        made.predicate()
+    } else {
+        made
+    };
+    let case = places::at(context, made.json.clone(), table.clone())?;
+    let native = native_at(context, &made, &table, &other)?;
+    Ok(Cell {
+        document: case.document,
+        table,
+        other,
+        native: Some(native),
+        compares_values: true,
+    })
+}
+
+/// The column of the table `prefix` names, the one the place hosts the call on.
+fn hosted(outer: Outer, prefix: &str) -> Expr {
+    col(format!(
+        "{prefix}{}",
+        match outer {
+            Outer::Filter | Outer::Having => "f",
+            _ => "n",
+        }
+    ))
+}
+
+/// The plan of the call at the place, written for Polars by hand as [`places::at`] writes the step.
+fn native_at(
+    context: Context,
+    made: &Made,
+    table: &DataFrame,
+    other: &DataFrame,
+) -> Result<LazyFrame, String> {
+    let outer = context.outer();
+    let host = |prefix: &str| -> Result<Expr, String> {
+        let expression = (made.native)(prefix);
+        let flag = |name: &str| col(format!("{prefix}{name}"));
+        Ok(match context.nested() {
+            None => expression,
+            Some(Nested::PartitionBy) => hosted(outer, prefix)
+                .over([expression])
+                .map_err(|error| error.to_string())?,
+            Some(Nested::OrderBy) => hosted(outer, prefix)
+                .over_with_options(
+                    None::<Vec<Expr>>,
+                    Some((
+                        vec![expression],
+                        SortOptions {
+                            maintain_order: true,
+                            ..SortOptions::default()
+                        },
+                    )),
+                    WindowMapping::GroupsToRows,
+                )
+                .map_err(|error| error.to_string())?,
+            Some(Nested::ConditionPredicate) => when(expression)
+                .then(hosted(outer, prefix))
+                .otherwise(match outer {
+                    Outer::Filter | Outer::Having => flag("f").not(),
+                    _ => flag("m"),
+                }),
+            Some(Nested::ConditionValue) => when(flag("f"))
+                .then(expression)
+                .otherwise(lit(polars::prelude::NULL)),
+        })
+    };
+    let frame = table.clone().lazy();
+    Ok(match outer {
+        Outer::Select => frame.select([host("")?]),
+        Outer::Filter => frame.filter(host("")?),
+        Outer::Sort => frame.sort_by_exprs([host("")?], SortMultipleOptions::default()),
+        Outer::JoinLeft => frame
+            .join(
+                other.clone().lazy(),
+                [host("")?],
+                [host("r")?],
+                JoinArgs::new(JoinType::Inner),
+            )
+            .map_err(|error| error.to_string())?,
+        Outer::GroupKey => frame.group_by([host("")?]).agg([len()]),
+        Outer::Aggregate => frame.group_by([col("k")]).agg([host("")?.alias("out")]),
+        Outer::Having => frame.group_by([col("k")]).having(host("")?).agg([len()]),
+        Outer::JoinRight | Outer::PivotAggregate => {
+            return Err(format!("the place {context} is left out of the grids"));
+        }
+    })
+}
+
+/// The list a cell's document reads as the input `items`: three whole numbers.
+pub(super) fn items() -> Series {
+    Series::new("items".into(), [1_i64, 2, 3])
+}
+
+/// The inputs a cell's document is run with: the table a join takes, and the list `items`.
+pub(super) fn inputs_of(other: &DataFrame) -> Inputs {
+    let mut inputs = Inputs::new();
+    inputs
+        .add_list(
+            "items",
+            ListOrigin::Parameter,
+            fixture_engine().connected_column_from_native(items()),
+        )
+        .expect("a first list");
+    inputs
+        .add_frame(
+            OTHER,
+            OTHER,
+            &fixture_engine().frame_from_lazy(other.clone().lazy()),
+        )
+        .expect("a first input");
+    inputs
+}
+
+/// What the engine did of a document run on the rows of a table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Came {
+    /// The step ran and kept this many rows.
+    Rows(usize),
+    /// The walk refused it: by the rule of this name, or in these words.
+    Walk(String),
+    /// The run was refused for passing a limit, which Polars was not asked to make.
+    Limit(Limit, u64),
+    /// The run failed with these words.
+    Failed(String),
+    /// A panic reached the caller of the run.
+    Panicked(String),
+}
+
+impl Came {
+    /// Whether the engine refused the document by a rule of the walk or by a limit, which Polars was
+    /// not asked to pass: not in words of Polars' own, which may be a panic made into an error.
+    pub(super) fn refused_before_polars(&self) -> bool {
+        matches!(self, Self::Walk(_) | Self::Limit(..))
+    }
+}
+
+fn panic_words(payload: &(dyn std::any::Any + Send)) -> String {
+    payload
+        .downcast_ref::<String>()
+        .cloned()
+        .or_else(|| {
+            payload
+                .downcast_ref::<&str>()
+                .map(|text| (*text).to_owned())
+        })
+        .unwrap_or_default()
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// What the engine says of the document of the cell: it walks it and runs the rows.
+pub(super) fn ran(cell: &Cell) -> Came {
+    let inputs = inputs_of(&cell.other);
+    let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        with_engine(|context| {
+            cell.document.run_on(
+                &inputs,
+                &fixture_engine().working_rows_from_native(cell.table.clone()),
+                context,
+            )
+        })
+    }));
+    match run {
+        Ok(Ok(report)) => came(&report),
+        Ok(Err(error)) => Came::Failed(format!("the run failed: {error}")),
+        Err(payload) => Came::Panicked(panic_words(&*payload)),
+    }
+}
+
+fn came(report: &Report) -> Came {
+    let step = &report.steps()[0];
+    if let Some(refusal) = step.walk().refusal() {
+        return Came::Walk(match refusal.refusal().source() {
+            RefusalSource::Rule(rule) => rule.name().to_owned(),
+            other => format!("{other:?}: {}", refusal.refusal().reason()),
+        });
+    }
+    // The engine refuses a call by a rule where it builds the call, which the worker's gate allowed.
+    if let RunOutcome::Refused(refused) = step.outcome()
+        && let RunCause::NotAllowed(refusal) = refused.cause()
+    {
+        return Came::Walk(match refusal.source() {
+            RefusalSource::Rule(rule) => rule.name().to_owned(),
+            other => format!("{other:?}: {}", refusal.reason()),
+        });
+    }
+    match step.rows() {
+        StepRows::Counted(rows) => Came::Rows(rows.kept()),
+        StepRows::Failed(error) => match error.limit() {
+            Some(exceeded) => Came::Limit(exceeded.limit(), exceeded.requested()),
+            None => Came::Failed(error.to_string()),
+        },
+        other => Came::Failed(format!("{other:?}")),
+    }
+}
+
+/// What Polars says of the plan written by hand.
+pub(super) enum Said {
+    Rows(DataFrame),
+    Refuses(String),
+    Panics(String),
+}
+
+pub(super) fn polars_says(plan: &LazyFrame) -> Said {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| plan.clone().collect())) {
+        Ok(Ok(rows)) => Said::Rows(rows),
+        Ok(Err(error)) => Said::Refuses(
+            error
+                .to_string()
+                .lines()
+                .next()
+                .unwrap_or_default()
+                .to_owned(),
+        ),
+        Err(payload) => Said::Panics(panic_words(&*payload)),
+    }
+}
+
+/// What Polars says of the cell: of the plan written by hand where the cell has one, and otherwise of
+/// the document as the harness's asker builds it, which holds no check of what Polars panics on of
+/// the keys of a group by.
+pub(super) fn polars_of(cell: &Cell) -> Said {
+    if let Some(native) = &cell.native {
+        return polars_says(native);
+    }
+    let other = cell.other.clone();
+    let tables = |name: &str| (name == OTHER).then(|| other.clone().lazy());
+    let literals = |name: &str| (name == "items").then(|| lit(items()));
+    let asked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        collect(
+            &cell.document.steps()[0],
+            0,
+            &cell.table,
+            Connected::new(&tables, &literals),
+            usize::MAX,
+        )
+    }));
+    match asked {
+        Ok(Ok(rows)) => Said::Rows(rows),
+        Ok(Err(said)) => Said::Refuses(said),
+        Err(payload) => Said::Panics(panic_words(&*payload)),
+    }
+}
+
+/// Whether the rows the engine's own plan of the step gives are those Polars gives of the plan
+/// written by hand, row for row where the place gives the rows an order and as sets of rows where a
+/// group or a join makes it.
+pub(super) fn values_agree(
+    cell: &Cell,
+    polars: &DataFrame,
+    context: Context,
+) -> Result<(), String> {
+    let other = cell.other.clone();
+    let tables = |name: &str| (name == OTHER).then(|| other.clone().lazy());
+    let literals = |name: &str| (name == "items").then(|| lit(items()));
+    let engine = collect(
+        &cell.document.steps()[0],
+        0,
+        &cell.table,
+        Connected::new(&tables, &literals),
+        usize::MAX,
+    )
+    .map_err(|said| format!("the engine's own plan of it says {said}"))?;
+    if engine.width() != polars.width() {
+        return Err("the engine's columns are not those of Polars".to_owned());
+    }
+    let by_place = |mut frame: DataFrame| {
+        let names: Vec<String> = (0..frame.width()).map(|at| format!("c{at}")).collect();
+        frame
+            .set_column_names(&names)
+            .expect("as many names as columns");
+        frame
+    };
+    let sorted = |frame: DataFrame| {
+        let names: Vec<String> = frame
+            .get_column_names()
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        frame
+            .sort(names, SortMultipleOptions::default().with_nulls_last(true))
+            .unwrap_or(frame)
+    };
+    let (engine, polars) = (by_place(engine), by_place(polars.clone()));
+    let ordered = matches!(context.outer(), Outer::Select | Outer::Filter | Outer::Sort);
+    let agree = if ordered {
+        engine.equals_missing(&polars)
+    } else {
+        sorted(engine).equals_missing(&sorted(polars))
+    };
+    if agree {
+        Ok(())
+    } else {
+        Err("the engine's values are not those of Polars".to_owned())
+    }
+}
+
+/// The kinds of a cell's outcome.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Kind {
+    /// The engine and Polars give the same rows.
+    Agreed,
+    /// The engine refuses it, and Polars refuses it or panics on it.
+    BothRefuse,
+    /// The engine refuses it by its typed refusal, and Polars is not asked of it: it makes more
+    /// than a cell is run on, which is counted first.
+    FromTheCount,
+    /// The engine refuses what Polars takes.
+    Stricter,
+    /// The engine takes what Polars refuses or panics on.
+    Takes,
+    /// The engine and Polars give different rows, or the engine does not refuse in a typed way.
+    Differs,
+    /// The cell cannot be made.
+    Unbuildable,
+}
+
+impl GridKind for Kind {
+    const ALL: &'static [Self] = &[
+        Self::Agreed,
+        Self::BothRefuse,
+        Self::FromTheCount,
+        Self::Stricter,
+        Self::Takes,
+        Self::Differs,
+        Self::Unbuildable,
+    ];
+
+    fn words(self) -> &'static str {
+        match self {
+            Self::Agreed => "agreed",
+            Self::BothRefuse => "both refuse",
+            Self::FromTheCount => "judged from its count",
+            Self::Stricter => "engine stricter",
+            Self::Takes => "engine takes what Polars refuses",
+            Self::Differs => "differs",
+            Self::Unbuildable => "unbuildable",
+        }
+    }
+
+    fn is_agreed(self) -> bool {
+        matches!(self, Self::Agreed | Self::BothRefuse)
+    }
+
+    fn is_judged(self) -> bool {
+        !matches!(self, Self::Unbuildable)
+    }
+}
+
+#[derive(Clone)]
+pub(super) struct Verdict(pub(super) Kind, pub(super) String);
+
+impl Outcome for Verdict {
+    type Kind = Kind;
+
+    fn kind(&self) -> Kind {
+        self.0
+    }
+
+    fn said(&self) -> String {
+        self.1.clone()
+    }
+}
+
+/// Sorts what the engine did and what Polars did of the cell. A cell whose plan Polars is not
+/// asked of, for what it makes is not counted first, is `from_the_count` where the engine refused
+/// it in a typed way.
+pub(super) fn sort(cell: &Cell, context: Context, engine: &Came, polars: Option<&Said>) -> Verdict {
+    let Some(polars) = polars else {
+        return if engine.refused_before_polars() {
+            Verdict(
+                Kind::FromTheCount,
+                "the engine refuses it in a typed way".to_owned(),
+            )
+        } else {
+            Verdict(
+                Kind::Differs,
+                format!("a call that is not run is not refused: {engine:?}"),
+            )
+        };
+    };
+    match (engine, polars) {
+        (Came::Panicked(said), _) => Verdict(
+            Kind::Differs,
+            format!("a panic reaches the caller of the run: {said}"),
+        ),
+        (Came::Rows(kept), Said::Rows(rows)) if *kept == rows.height() && !cell.compares_values => {
+            Verdict(Kind::Agreed, String::new())
+        }
+        (Came::Rows(kept), Said::Rows(rows)) if *kept == rows.height() => {
+            match values_agree(cell, rows, context) {
+                Ok(()) => Verdict(Kind::Agreed, String::new()),
+                Err(why) => Verdict(Kind::Differs, why),
+            }
+        }
+        (Came::Rows(kept), Said::Rows(rows)) => Verdict(
+            Kind::Differs,
+            format!("the engine keeps {kept} rows and Polars {}", rows.height()),
+        ),
+        (Came::Rows(_), Said::Refuses(said)) => Verdict(
+            Kind::Takes,
+            format!("the engine takes it and Polars refuses it: {said}"),
+        ),
+        (Came::Rows(_), Said::Panics(said)) => Verdict(
+            Kind::Takes,
+            format!("the engine takes it and Polars panics: {said}"),
+        ),
+        (refused, Said::Rows(_)) => Verdict(
+            Kind::Stricter,
+            format!("the engine refuses it, {refused:?}, and Polars takes it"),
+        ),
+        (_, Said::Refuses(_)) => Verdict(Kind::BothRefuse, "Polars refuses it too".to_owned()),
+        (refused, Said::Panics(said)) => {
+            if refused_by_a_panic(refused) {
+                Verdict(
+                    Kind::Differs,
+                    format!("the engine ends in the panic of Polars, {said}"),
+                )
+            } else {
+                Verdict(Kind::BothRefuse, "Polars panics on it".to_owned())
+            }
+        }
+    }
+}
+
+/// Whether the engine's refusal is the panic of Polars made into words, not a refusal of its own.
+fn refused_by_a_panic(engine: &Came) -> bool {
+    matches!(engine, Came::Failed(said) if said.contains("panicked"))
+}

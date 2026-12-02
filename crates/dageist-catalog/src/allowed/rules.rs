@@ -47,6 +47,9 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::FoldedFunctionIsNoJoinKey => {
             "a moment or a length of time made of numbers typed in is folded by Polars into a literal named by an alias, which a join's key may not hold: give it a column among its parts, or make it in a step before the join"
         }
+        Rule::GroupKeysDependOnTheTable => {
+            "a group by that goes on to count its groups needs a key that depends on the table, or keys that are one value each: where no key depends on the table, as a column, a selection of columns, the length of the table, a window over its rows, a rolling window and the field of a struct do, and one is not one value, as a range, a repeat, a linear space, a connected list, a literal's head, the value counts of a literal that are unnested or what is made of them value by value are not, Polars' streaming engine plans the groups by sizing them from a column of the table, and where every aggregate reads none either, as `len` does, the table has been pruned to no column and the plan panics on `input_schema.get_at_index(0).unwrap()` (`crates/polars-stream/src/physical_plan/lower_group_by.rs:1244`, Python Polars 2.2.0); the engine asks Polars' own analysis of each key against the table the step reads, as the group by is built, whether it depends on the table and whether it is one value, and a key Polars cannot resolve is not one value; a key that depends on the table, as a literal in a window over a literal does, or is one value, as a literal, an aggregate of values or a condition of literals is, and an aggregate of a column, of a literal, or none at all, give it a plan that works; give a key that reads a column, or make the values in a step before the group by"
+        }
         Rule::GroupedNamesAreDistinct => {
             "the columns a group by gives must be named differently: a key is named by the column it reads or the name it is given, an aggregate by the column its chain reads or the name it is given, and Polars refuses two that are named alike, as a key and an aggregate of the same column are"
         }
@@ -104,6 +107,9 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::NanosecondMomentIsHeld => {
             "a moment made in nanoseconds of parts typed in must be one that nanoseconds hold, from 1677-09-21 00:12:43.145224192 to 2262-04-11 23:47:16.854775807, and of no part that the rows decide: Polars converts the parts with chrono and unwraps the conversion of a moment that an i64 of nanoseconds does not hold, and panics on it when it runs the rows, in every build"
         }
+        Rule::ZfillWidthFits => {
+            "a text is padded with zeros to no more than 65535 characters: Polars writes the zeros through a formatting width of 16 bits and panics where the padding, the width less the characters of the text, is wider, in every build, so that a text of enough characters padded to a width past 65535 is still written; the engine holds the width, which it can tell, and not the padding, which the texts of the rows decide, so that it refuses a width past 65535 that Polars could write, and a width that the rows decide is held to the same most where the call is built"
+        }
         Rule::RangeIsValid => {
             "a range or a repeat typed in must be one Polars can make and cut: a step other than nothing, an interval above nothing that its bounds are read in, bounds the dtype holds, a number of values that is not below nothing, and, of it, no length below nothing to cut any value by"
         }
@@ -137,6 +143,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::NanosecondMomentIsHeld
         | Rule::FieldIsOfTheStruct
         | Rule::FieldNamesFitTheStruct
+        | Rule::GroupKeysDependOnTheTable
         | Rule::GroupedNamesAreDistinct
         | Rule::IsInTakesAList
         | Rule::KeptOrderNeedsKeysOfTheRows
@@ -153,7 +160,8 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::ValuesMeetInCount
         | Rule::WindowInputIsNotCounted
         | Rule::WindowInputIsNotWidened
-        | Rule::WrittenNamesAreDistinct => false,
+        | Rule::WrittenNamesAreDistinct
+        | Rule::ZfillWidthFits => false,
         Rule::ConditionPredicateIsBoolean
         | Rule::FilterPredicateIsBoolean
         | Rule::HavingCastsToBoolean => rule_needs_boolean_end(rule, context),
@@ -347,6 +355,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::HavingGivesOneValue
         | Rule::ElementOnlyInPivotAggregate
         | Rule::FoldedFunctionIsNoJoinKey
+        | Rule::GroupKeysDependOnTheTable
         | Rule::JoinKeyNamesAreNotRepeated
         | Rule::KeyIsElementwise
         | Rule::KeptOrderNeedsKeysOfTheRows
@@ -373,7 +382,8 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::ValuesMeetInCount
         | Rule::WindowInputIsNotCounted
         | Rule::WindowInputIsNotWidened
-        | Rule::WrittenNamesAreDistinct => false,
+        | Rule::WrittenNamesAreDistinct
+        | Rule::ZfillWidthFits => false,
     }
 }
 

@@ -1,0 +1,982 @@
+//! The keys of a group by, each a call that makes values of what is typed in, alone, beside a column
+//! or a literal, as an operand or an argument of a literal, in a condition, read per list, reduced to
+//! one value, made of what is reduced, and the keys that make no values at all: a literal, a method
+//! of a literal that takes some of its values, a connected list, a struct, a text, a condition of
+//! literals. Each stands with every finish of a group by that reads a column, a literal or nothing,
+//! over a table of no rows and of three.
+//!
+//! Polars' streaming engine plans the groups of a group by by sizing them from a column of the
+//! table, and where no key depends on the table, one key is not one value and every aggregate reads
+//! no column either, as the count of the groups does, the projection has pruned the table to no
+//! column, and the plan panics. The engine asks Polars' own analysis of each key where it builds a
+//! group by that counts its groups: whether it depends on the table, as a column, the rows or a
+//! window over them does, and whether it is one value. The engine refuses the group by, by the rule
+//! `group-keys-depend-on-the-table`, before Polars is asked, where no key depends on the table and
+//! one is not one value. Polars is asked of the document by the harness's asker, which
+//! builds through the catalogue's functions and holds no check of the keys, and of a plan written
+//! by hand for the keys that read a connected list. Every call makes three values.
+
+use std::sync::LazyLock;
+
+use dageist_catalog::allowed::{Context, Outer};
+use dageist_catalog::{Counting, Entry};
+use dageist_editor::document::Document;
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
+use dageist_polars_fuzz::doc::{
+    call, chain, choice, column, column_then, document, dtype, fraction, grouping, many, named,
+    pattern, text, whole,
+};
+use polars::prelude::{Expr, IntoLazy, col, len, lit};
+use serde_json::{Value, json};
+
+use super::panic_support::{Cell, Kind, Verdict, items, polars_of, ran, sort, tables};
+use super::support;
+
+/// What finishes the group by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Finish {
+    /// The count of the groups, which reads no column.
+    Len,
+    /// The sum of a column of the table.
+    OfAColumn,
+    /// A literal, which reads no column.
+    OfALiteral,
+    /// No aggregate.
+    OfNone,
+}
+
+#[derive(Default)]
+struct Point {
+    call: Option<&'static Entry>,
+    keys: Option<usize>,
+    finish: Option<Finish>,
+    rows: Option<usize>,
+}
+
+/// The keys of a group by: those given by position, those given by name, and, where Polars is asked
+/// of a plan written by hand, the keys as that plan has them.
+struct KeySet {
+    positional: Vec<Value>,
+    named: Vec<(&'static str, Value)>,
+    native: Option<Vec<Expr>>,
+}
+
+/// How the keys are made of the call that makes values, which the shapes that make none ignore.
+struct Shape {
+    label: String,
+    build: Box<dyn Fn(&Value) -> KeySet + Send + Sync>,
+}
+
+/// The entries of the catalogue that make a count of values of their arguments: a range, a repeat
+/// and a linear space.
+fn calls() -> Choices<&'static Entry> {
+    let mut axis = Choices::new("call");
+    for entry in dageist_catalog::entries() {
+        if Counting::of(entry, &[]) == Some(Counting::TheArguments) {
+            axis = axis.with(entry.id().as_str().to_owned(), entry);
+        }
+    }
+    axis
+}
+
+fn finishes() -> Choices<Finish> {
+    Choices::of(
+        "finish",
+        [
+            ("len", Finish::Len),
+            ("an aggregate of a column", Finish::OfAColumn),
+            ("an aggregate of a literal", Finish::OfALiteral),
+            ("no aggregate", Finish::OfNone),
+        ],
+    )
+}
+
+fn rows() -> Choices<usize> {
+    Choices::of("table", [("no rows", 0), ("3 rows", 3)])
+}
+
+/// A date of the year 2000, typed in as the document says it.
+fn date(day: i64) -> Value {
+    chain(
+        call(
+            "polars.date",
+            json!({ "year": whole(2000), "month": whole(1), "day": whole(day) }),
+        ),
+        vec![],
+    )
+}
+
+/// A moment of the first of January 2000, a number of microseconds in.
+fn moment(microseconds: i64) -> Value {
+    chain(
+        call(
+            "polars.datetime",
+            json!({
+                "year": whole(2000),
+                "month": whole(1),
+                "day": whole(1),
+                "microsecond": whole(microseconds),
+            }),
+        ),
+        vec![],
+    )
+}
+
+/// A time of day, a number of microseconds in.
+fn time_of_day(microseconds: i64) -> Value {
+    chain(
+        call("polars.time", json!({ "microsecond": whole(microseconds) })),
+        vec![],
+    )
+}
+
+fn interval(text: &str) -> Value {
+    json!({ "duration": text })
+}
+
+/// The call of `entry` that makes three values, as the document says it.
+fn made(entry: &Entry) -> Result<Value, String> {
+    let calls = |id: &str, arguments: Value| chain(call(id, arguments), vec![]);
+    Ok(match entry.id().as_str() {
+        "polars.int_range" => calls(
+            "polars.int_range",
+            json!({ "start": whole(0), "end": whole(3) }),
+        ),
+        // The value is given its dtype: a literal looked up in an untyped repeat that is imploded
+        // panics Polars where it makes the series of the untyped value (`scalar/mod.rs:101`), in a
+        // select as in a group by, which is no matter of the keys of a group by.
+        "polars.repeat" => calls(
+            "polars.repeat",
+            json!({ "value": whole(1), "n": whole(3), "dtype": dtype("Int64") }),
+        ),
+        "polars.linear_space" => calls(
+            "polars.linear_space",
+            json!({ "start": whole(0), "end": whole(1), "num_samples": whole(3) }),
+        ),
+        "polars.date_range" => calls(
+            "polars.date_range",
+            json!({ "start": date(1), "end": date(3), "interval": interval("1d") }),
+        ),
+        "polars.datetime_range" => calls(
+            "polars.datetime_range",
+            json!({ "start": moment(0), "end": moment(2_000), "interval": interval("1ms") }),
+        ),
+        "polars.time_range" => calls(
+            "polars.time_range",
+            json!({
+                "start": time_of_day(0),
+                "end": time_of_day(2),
+                "interval": interval("1us"),
+            }),
+        ),
+        other => return Err(format!("the grid writes no call of {other} for Polars")),
+    })
+}
+
+/// The expression `expression` followed by the call `entry` given `arguments`.
+fn with_link(expression: &Value, entry: &str, arguments: Value) -> Value {
+    let mut links = expression["expression"]["then"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    links.push(call(entry, arguments));
+    chain(expression["expression"]["start"].clone(), links)
+}
+
+/// The literal 1.
+fn one() -> Value {
+    whole(1)
+}
+
+/// The literal 1, followed by the call `entry` given `arguments`.
+fn on_literal(entry: &str, arguments: Value) -> Value {
+    with_link(&one(), entry, arguments)
+}
+
+/// The condition of `predicate`, which gives `then` where it holds and `otherwise` where it does not.
+fn when_json(predicate: Value, then: Value, otherwise: Value) -> Value {
+    chain(
+        call(
+            "polars.when",
+            json!({ "predicates": many(vec![predicate]) }),
+        ),
+        vec![
+            call("When.then", json!({ "statement": then })),
+            call("Then.otherwise", json!({ "statement": otherwise })),
+        ],
+    )
+}
+
+fn flag(flag: bool) -> Value {
+    chain(
+        call("polars.lit", json!({ "value": { "flag": flag } })),
+        vec![],
+    )
+}
+
+/// The connected list `items`.
+fn list() -> Value {
+    chain(json!({ "input": "items" }), vec![])
+}
+
+/// The struct of `expression` named `x`, and its field `x`.
+fn field_of_struct(expression: Value) -> Value {
+    chain(
+        call(
+            "polars.struct",
+            json!({ "named_exprs": named(vec![("x", expression)]) }),
+        ),
+        vec![call(
+            "Expr.struct.field",
+            json!({ "name": { "field": "x" } }),
+        )],
+    )
+}
+
+/// One key, named `made`.
+fn alone(key: Value) -> KeySet {
+    KeySet {
+        positional: vec![],
+        named: vec![("made", key)],
+        native: None,
+    }
+}
+
+/// The shapes a key takes. The first are made of the call that makes values; the others are not.
+fn shapes() -> Vec<Shape> {
+    let mut shapes: Vec<Shape> = Vec::new();
+    let mut add = |label: &str, build: Box<dyn Fn(&Value) -> KeySet + Send + Sync>| {
+        shapes.push(Shape {
+            label: label.to_owned(),
+            build,
+        });
+    };
+    let sum = |expression: &Value| with_link(expression, "Expr.sum", json!({}));
+    add("the call alone", Box::new(|c| alone(c.clone())));
+    add(
+        "a literal and the call",
+        Box::new(|c| KeySet {
+            positional: vec![],
+            named: vec![("typed", one()), ("made", c.clone())],
+            native: None,
+        }),
+    );
+    add(
+        "a column and the call",
+        Box::new(|c| KeySet {
+            positional: vec![column("n")],
+            named: vec![("made", c.clone())],
+            native: None,
+        }),
+    );
+    add(
+        "a literal that the call is added to",
+        Box::new(|c| alone(on_literal("Expr.add", json!({ "other": c })))),
+    );
+    add(
+        "the call, a literal added to it",
+        Box::new(|c| alone(with_link(c, "Expr.add", json!({ "other": whole(1) })))),
+    );
+    add(
+        "a literal filled by the call",
+        Box::new(|c| alone(on_literal("Expr.fill_null", json!({ "value": c })))),
+    );
+    add(
+        "a literal gathered by the call",
+        Box::new(|c| alone(on_literal("Expr.gather", json!({ "indices": c })))),
+    );
+    add(
+        "a literal clipped by the call",
+        Box::new(|c| alone(on_literal("Expr.clip", json!({ "upper_bound": c })))),
+    );
+    add(
+        "a literal clipped below by the call",
+        Box::new(|c| {
+            alone(on_literal(
+                "Expr.clip",
+                json!({ "lower_bound": c, "upper_bound": whole(5) }),
+            ))
+        }),
+    );
+    add(
+        "a literal clipped above by the call",
+        Box::new(|c| {
+            alone(on_literal(
+                "Expr.clip",
+                json!({ "lower_bound": whole(0), "upper_bound": c }),
+            ))
+        }),
+    );
+    add(
+        "a literal between a literal and the call",
+        Box::new(|c| {
+            alone(on_literal(
+                "Expr.is_between",
+                json!({ "lower_bound": whole(1), "upper_bound": c }),
+            ))
+        }),
+    );
+    add(
+        "a literal between the call and a literal",
+        Box::new(|c| {
+            alone(on_literal(
+                "Expr.is_between",
+                json!({ "lower_bound": c, "upper_bound": whole(1) }),
+            ))
+        }),
+    );
+    add(
+        "the head of the call",
+        Box::new(|c| alone(with_link(c, "Expr.head", json!({ "n": whole(1) })))),
+    );
+    add("the sum of the call", Box::new(move |c| alone(sum(c))));
+    add(
+        "the first of the call",
+        Box::new(|c| alone(with_link(c, "Expr.first", json!({})))),
+    );
+    add(
+        "a literal added to the sum of the call",
+        Box::new(|c| {
+            alone(on_literal(
+                "Expr.add",
+                json!({ "other": with_link(c, "Expr.sum", json!({})) }),
+            ))
+        }),
+    );
+    add(
+        "a column added to the call",
+        Box::new(|c| {
+            alone(chain(
+                call("polars.col", json!({ "name": { "columns": ["n"] } })),
+                vec![call("Expr.add", json!({ "other": c }))],
+            ))
+        }),
+    );
+    for (label, last) in [
+        (
+            "the length of the lists of the call's text",
+            "Expr.list.len",
+        ),
+        (
+            "the largest of the lists of the call's text",
+            "Expr.list.max",
+        ),
+    ] {
+        add(
+            label,
+            Box::new(move |c| {
+                let text_of = with_link(c, "Expr.cast", json!({ "dtype": dtype("String") }));
+                let split = with_link(&text_of, "Expr.str.split", json!({ "by": text(" ") }));
+                alone(with_link(&split, last, json!({})))
+            }),
+        );
+    }
+    add(
+        "a condition the call is compared in",
+        Box::new(|c| {
+            alone(when_json(
+                with_link(c, "Expr.gt", json!({ "other": whole(1) })),
+                whole(1),
+                whole(2),
+            ))
+        }),
+    );
+    add(
+        "a condition of the call",
+        Box::new(|c| alone(when_json(flag(true), c.clone(), whole(2)))),
+    );
+    add(
+        "a condition of one value or the call",
+        Box::new(|c| alone(when_json(flag(true), whole(1), c.clone()))),
+    );
+    add(
+        "a condition the sum of the call is compared in",
+        Box::new(|c| {
+            alone(when_json(
+                with_link(
+                    &with_link(c, "Expr.sum", json!({})),
+                    "Expr.gt",
+                    json!({ "other": whole(1) }),
+                ),
+                whole(1),
+                whole(2),
+            ))
+        }),
+    );
+    add(
+        "a condition of the sum of the call",
+        Box::new(|c| {
+            alone(when_json(
+                flag(true),
+                with_link(c, "Expr.sum", json!({})),
+                whole(2),
+            ))
+        }),
+    );
+    add(
+        "a condition of one value or the sum of the call",
+        Box::new(|c| {
+            alone(when_json(
+                flag(true),
+                whole(1),
+                with_link(c, "Expr.sum", json!({})),
+            ))
+        }),
+    );
+    add(
+        "the absolute value of the sum of the call",
+        Box::new(|c| {
+            alone(with_link(
+                &with_link(c, "Expr.sum", json!({})),
+                "Expr.abs",
+                json!({}),
+            ))
+        }),
+    );
+    add(
+        "the sum of the call and a literal",
+        Box::new(|c| {
+            alone(with_link(
+                &with_link(c, "Expr.sum", json!({})),
+                "Expr.add",
+                json!({ "other": whole(1) }),
+            ))
+        }),
+    );
+    add(
+        "the largest of the call and a literal",
+        Box::new(|c| {
+            alone(with_link(
+                &with_link(c, "Expr.max", json!({})),
+                "Expr.add",
+                json!({ "other": whole(1) }),
+            ))
+        }),
+    );
+    add(
+        "the first of the call and a literal",
+        Box::new(|c| {
+            alone(with_link(
+                &with_link(c, "Expr.first", json!({})),
+                "Expr.add",
+                json!({ "other": whole(1) }),
+            ))
+        }),
+    );
+    add(
+        "the sum of the call and the sum of the call",
+        Box::new(|c| {
+            alone(with_link(
+                &with_link(c, "Expr.sum", json!({})),
+                "Expr.add",
+                json!({ "other": with_link(c, "Expr.sum", json!({})) }),
+            ))
+        }),
+    );
+    add(
+        "the sum of the call and the call",
+        Box::new(|c| {
+            alone(with_link(
+                &with_link(c, "Expr.sum", json!({})),
+                "Expr.add",
+                json!({ "other": c }),
+            ))
+        }),
+    );
+    add(
+        "a literal replaced by the call",
+        Box::new(|c| alone(on_literal("Expr.replace", json!({ "old": c, "new": c })))),
+    );
+    add(
+        "a literal looked up in the call imploded",
+        Box::new(|c| {
+            alone(chain(
+                call(
+                    "polars.lit",
+                    json!({ "value": { "integer": 1 }, "dtype": dtype("Int64") }),
+                ),
+                vec![call(
+                    "Expr.is_in",
+                    json!({ "other": with_link(c, "Expr.implode", json!({})) }),
+                )],
+            ))
+        }),
+    );
+    add(
+        "the field of a struct of the call",
+        Box::new(|c| alone(field_of_struct(c.clone()))),
+    );
+    // The keys that unnest a struct into columns, which Polars can resolve only against a table.
+    let unnested = |expression: &Value| KeySet {
+        positional: vec![with_link(expression, "Expr.struct.unnest", json!({}))],
+        named: vec![],
+        native: None,
+    };
+    add(
+        "the unnested value counts of a literal",
+        Box::new(move |_| unnested(&with_link(&one(), "Expr.value_counts", json!({})))),
+    );
+    add(
+        "the unnested value counts of the call",
+        Box::new(move |c| unnested(&with_link(c, "Expr.value_counts", json!({})))),
+    );
+    add(
+        "the unnested groups of the text of a literal",
+        Box::new(move |_| {
+            unnested(&with_link(
+                &text("ab"),
+                "Expr.str.extract_groups",
+                json!({ "pattern": pattern("(a)(b)") }),
+            ))
+        }),
+    );
+    add(
+        "the unnested groups of the call's text",
+        Box::new(move |c| {
+            let text_of = with_link(c, "Expr.cast", json!({ "dtype": dtype("String") }));
+            unnested(&with_link(
+                &text_of,
+                "Expr.str.extract_groups",
+                json!({ "pattern": pattern("(.)") }),
+            ))
+        }),
+    );
+    // The keys that stand in a window, which Polars plans as it plans the input they are given.
+    let over =
+        |expression: &Value, arguments: Value| alone(with_link(expression, "Expr.over", arguments));
+    add(
+        "a literal over a literal",
+        Box::new(move |_| over(&one(), json!({ "partition_by": many(vec![whole(2)]) }))),
+    );
+    add(
+        "a literal over the call",
+        Box::new(move |c| over(&one(), json!({ "partition_by": many(vec![c.clone()]) }))),
+    );
+    add(
+        "the sum of a literal over the call",
+        Box::new(move |c| {
+            over(
+                &with_link(&one(), "Expr.sum", json!({})),
+                json!({ "partition_by": many(vec![c.clone()]) }),
+            )
+        }),
+    );
+    add(
+        "the sum of the call over a literal",
+        Box::new(move |c| {
+            over(
+                &with_link(c, "Expr.sum", json!({})),
+                json!({ "partition_by": many(vec![whole(2)]) }),
+            )
+        }),
+    );
+    add(
+        "the running sum of a literal over a literal",
+        Box::new(move |_| {
+            over(
+                &with_link(&one(), "Expr.cum_sum", json!({})),
+                json!({ "partition_by": many(vec![whole(2)]) }),
+            )
+        }),
+    );
+    add(
+        "the head of a literal over a literal",
+        Box::new(move |_| {
+            over(
+                &with_link(&one(), "Expr.head", json!({ "n": whole(1) })),
+                json!({ "partition_by": many(vec![whole(2)]) }),
+            )
+        }),
+    );
+    add(
+        "a literal over a literal, ordered by a literal",
+        Box::new(move |_| {
+            over(
+                &one(),
+                json!({ "partition_by": many(vec![whole(2)]), "order_by": many(vec![whole(3)]) }),
+            )
+        }),
+    );
+    add(
+        "a literal ordered by a literal",
+        Box::new(move |_| over(&one(), json!({ "order_by": many(vec![whole(3)]) }))),
+    );
+    add(
+        "a literal over a literal, joined",
+        Box::new(move |_| {
+            over(
+                &one(),
+                json!({ "partition_by": many(vec![whole(2)]), "mapping_strategy": choice("join") }),
+            )
+        }),
+    );
+    // The keys that make no values.
+    add(
+        "a column alone",
+        Box::new(|_| KeySet {
+            positional: vec![column("n")],
+            named: vec![],
+            native: None,
+        }),
+    );
+    add(
+        "a literal alone",
+        Box::new(|_| KeySet {
+            positional: vec![],
+            named: vec![("typed", one())],
+            native: None,
+        }),
+    );
+    for (label, entry, arguments) in [
+        ("head", "Expr.head", json!({ "n": whole(1) })),
+        ("tail", "Expr.tail", json!({ "n": whole(1) })),
+        (
+            "slice",
+            "Expr.slice",
+            json!({ "offset": whole(0), "length": whole(1) }),
+        ),
+        ("limit", "Expr.limit", json!({ "n": whole(1) })),
+        ("unique", "Expr.unique", json!({})),
+        ("arg_unique", "Expr.arg_unique", json!({})),
+        ("bottom_k", "Expr.bottom_k", json!({ "k": whole(1) })),
+        ("top_k", "Expr.top_k", json!({ "k": whole(1) })),
+        ("mode", "Expr.mode", json!({})),
+        ("unique_counts", "Expr.unique_counts", json!({})),
+        ("value_counts", "Expr.value_counts", json!({})),
+    ] {
+        let alone_args = arguments.clone();
+        add(
+            &format!("a literal's {label}"),
+            Box::new(move |_| alone(on_literal(entry, alone_args.clone()))),
+        );
+        add(
+            &format!("the sum of a literal's {label}"),
+            Box::new(move |_| {
+                alone(with_link(
+                    &on_literal(entry, arguments.clone()),
+                    "Expr.sum",
+                    json!({}),
+                ))
+            }),
+        );
+    }
+    for (label, receiver, entry, arguments) in [
+        (
+            "a literal added to a literal",
+            one(),
+            "Expr.add",
+            json!({ "other": whole(2) }),
+        ),
+        (
+            "a literal to a power",
+            one(),
+            "Expr.pow",
+            json!({ "exponent": whole(2) }),
+        ),
+        (
+            "a literal compared with a literal",
+            one(),
+            "Expr.gt",
+            json!({ "other": whole(0) }),
+        ),
+        (
+            "a literal with its nulls filled",
+            one(),
+            "Expr.fill_null",
+            json!({ "value": whole(0) }),
+        ),
+        (
+            "the log of a literal",
+            one(),
+            "Expr.log",
+            json!({ "base": fraction(2.0) }),
+        ),
+        (
+            "a literal shifted",
+            one(),
+            "Expr.shift",
+            json!({ "n": whole(1) }),
+        ),
+        (
+            "a literal clipped by literals",
+            one(),
+            "Expr.clip",
+            json!({ "lower_bound": whole(0), "upper_bound": whole(5) }),
+        ),
+        (
+            "a literal cast to text",
+            one(),
+            "Expr.cast",
+            json!({ "dtype": dtype("String") }),
+        ),
+        (
+            "the characters of a text",
+            text("ab"),
+            "Expr.str.len_chars",
+            json!({}),
+        ),
+        (
+            "a text that starts with a literal",
+            text("ab"),
+            "Expr.str.starts_with",
+            json!({ "prefix": text("a") }),
+        ),
+    ] {
+        let (receiver_alone, arguments_alone) = (receiver.clone(), arguments.clone());
+        add(
+            label,
+            Box::new(move |_| alone(with_link(&receiver_alone, entry, arguments_alone.clone()))),
+        );
+        add(
+            &format!("the sum of {label}"),
+            Box::new(move |_| {
+                alone(with_link(
+                    &with_link(&receiver, entry, arguments.clone()),
+                    "Expr.sum",
+                    json!({}),
+                ))
+            }),
+        );
+    }
+    add(
+        "the field of a struct of a literal",
+        Box::new(|_| alone(field_of_struct(one()))),
+    );
+    add(
+        "the sum of the field of a struct of a literal",
+        Box::new(|_| alone(with_link(&field_of_struct(one()), "Expr.sum", json!({})))),
+    );
+    add(
+        "a condition of literals",
+        Box::new(|_| alone(when_json(flag(true), whole(1), whole(2)))),
+    );
+    add(
+        "the sum of a condition of literals",
+        Box::new(|_| {
+            alone(with_link(
+                &when_json(flag(true), whole(1), whole(2)),
+                "Expr.sum",
+                json!({}),
+            ))
+        }),
+    );
+    // A connected list: the engine reads it as a literal of its values, a series of three.
+    let items_expr = || lit(items());
+    add(
+        "a connected list",
+        Box::new(move |_| KeySet {
+            positional: vec![],
+            named: vec![("made", list())],
+            native: Some(vec![lit(items()).alias("made")]),
+        }),
+    );
+    add(
+        "the head of a connected list",
+        Box::new(move |_| KeySet {
+            positional: vec![],
+            named: vec![(
+                "made",
+                with_link(&list(), "Expr.head", json!({ "n": whole(1) })),
+            )],
+            native: Some(vec![items_expr().head(Some(1)).alias("made")]),
+        }),
+    );
+    add(
+        "the sum of a connected list",
+        Box::new(move |_| KeySet {
+            positional: vec![],
+            named: vec![("made", with_link(&list(), "Expr.sum", json!({})))],
+            native: Some(vec![items_expr().sum().alias("made")]),
+        }),
+    );
+    add(
+        "a literal looked up in a connected list",
+        Box::new(move |_| KeySet {
+            positional: vec![],
+            named: vec![("made", on_literal("Expr.is_in", json!({ "other": list() })))],
+            native: Some(vec![
+                lit(1)
+                    .is_in(items_expr().implode(true), false)
+                    .alias("made"),
+            ]),
+        }),
+    );
+    shapes
+}
+
+static SHAPES: LazyLock<Vec<Shape>> = LazyLock::new(shapes);
+
+fn keys() -> Choices<usize> {
+    Choices::of(
+        "keys",
+        SHAPES
+            .iter()
+            .enumerate()
+            .map(|(at, shape)| (shape.label.clone(), at)),
+    )
+}
+
+/// What finishes the group by, as the document says it, and as a plan written for Polars has it.
+fn finish_of(finish: Finish) -> (Vec<Value>, Vec<Expr>) {
+    match finish {
+        Finish::Len => (vec![call("LazyGroupBy.len", json!({}))], vec![len()]),
+        Finish::OfAColumn => (
+            vec![call(
+                "LazyGroupBy.agg",
+                json!({ "aggs": many(vec![column_then("m", vec![call("Expr.sum", json!({}))])]) }),
+            )],
+            vec![col("m").sum()],
+        ),
+        Finish::OfALiteral => (
+            vec![call(
+                "LazyGroupBy.agg",
+                json!({ "named_aggs": named(vec![("out", whole(1))]) }),
+            )],
+            vec![lit(1).alias("out")],
+        ),
+        Finish::OfNone => (vec![call("LazyGroupBy.agg", json!({}))], Vec::new()),
+    }
+}
+
+/// The shapes whose values are not compared, only the height of the rows: Polars gives the key of
+/// a window over a literal that aggregates a count of values the bytes of memory it did not write,
+/// so its values differ from one run to the next, though the groups are as many as the engine's.
+/// Refusing such a key is tracked by #345.
+const VALUES_POLARS_DOES_NOT_WRITE: [&str; 1] = ["the sum of the call over a literal"];
+
+fn cell(point: &Point) -> Result<Cell, String> {
+    let entry = point.call.expect("a call");
+    let shape = &SHAPES[point.keys.expect("keys")];
+    let keys = (shape.build)(&made(entry)?);
+    let (then, aggregates) = finish_of(point.finish.expect("a finish"));
+    let (table, other) = tables(&[], &[], point.rows.expect("a table"));
+    let mut arguments = serde_json::Map::new();
+    if !keys.positional.is_empty() {
+        arguments.insert("by".to_owned(), many(keys.positional));
+    }
+    if !keys.named.is_empty() {
+        arguments.insert("named_by".to_owned(), named(keys.named));
+    }
+    let written = document(vec![grouping("s", Value::Object(arguments), then)]);
+    let document = Document::read(&written, dageist_polars_fuzz::asked_policy())
+        .map_err(|error| format!("not a document: {error}"))?;
+    let native = keys
+        .native
+        .map(|keys| table.clone().lazy().group_by(keys).agg(aggregates));
+    let by_hand = native.is_some();
+    Ok(Cell {
+        document,
+        table,
+        other,
+        native,
+        compares_values: !by_hand && !VALUES_POLARS_DOES_NOT_WRITE.contains(&shape.label.as_str()),
+    })
+}
+
+/// What the judge says of the cell, and what it says where Polars panics where the judge asks it of
+/// the rows the engine and Polars both gave: the cell differs.
+fn judged(point: &Point) -> Judged<Verdict> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| judged_cell(point))).unwrap_or_else(
+        |payload| {
+            let said = payload
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| {
+                    payload
+                        .downcast_ref::<&str>()
+                        .map(|text| (*text).to_owned())
+                })
+                .unwrap_or_default();
+            Judged::new(Verdict(
+                Kind::Differs,
+                format!(
+                    "the judge panicked: {}",
+                    said.lines().next().unwrap_or_default()
+                ),
+            ))
+        },
+    )
+}
+
+fn judged_cell(point: &Point) -> Judged<Verdict> {
+    let cell = match cell(point) {
+        Ok(cell) => cell,
+        Err(reason) => return Judged::new(Verdict(Kind::Unbuildable, reason)),
+    };
+    let engine = ran(&cell);
+    let polars = polars_of(&cell);
+    Judged::new(sort(
+        &cell,
+        Context::step(Outer::GroupKey),
+        &engine,
+        Some(&polars),
+    ))
+    .decided_by("the rows")
+}
+
+fn known() -> Vec<Known<Kind>> {
+    vec![
+    Known::new(
+        Kind::Stricter,
+        Pattern::new().one_of(
+            "keys",
+            ["a literal over the call", "the sum of a literal over the call"],
+        ),
+        "the tables of allowed combinations refuse a count of values that the data or the arguments \
+         decide in the partition of a window, as Polars does where its rows are not that count, and \
+         the walk applies the table to a key of a group by, which Polars takes where no column of the \
+         table meets the count: stricter by design",
+    )
+    .saying("over.partition_by"),
+    Known::new(
+        Kind::Stricter,
+        Pattern::new().is("keys", "the head of a literal over a literal"),
+        "the walk refuses a window whose input is a count of values that the arguments decide, by \
+         the rule window-input-is-not-counted, whatever the partition is: stricter by design",
+    )
+    .saying("window-input-is-not-counted"),
+    Known::new(
+        Kind::Stricter,
+        Pattern::new()
+            .one_of("keys", ["a column and the call", "a column added to the call"])
+            .is("table", "3 rows"),
+        "the call makes as many values as the table has rows, which Polars takes beside a column or \
+         added to one, and the walk refuses a count of values that the data or the arguments decide \
+         beside a column by the rule values-meet-in-count, whatever the count is: stricter by design",
+    )
+    .saying("values-meet-in-count"),
+    Known::new(
+        Kind::Stricter,
+        Pattern::new().one_of(
+            "keys",
+            [
+                "the field of a struct of the call",
+                "the field of a struct of a literal",
+                "the sum of the field of a struct of a literal",
+            ],
+        ),
+        "the tables of allowed combinations hold nothing for polars.struct as the start of a key, so the \
+         walk refuses the key by its structure, whatever it makes: stricter by design, where Polars \
+         takes a struct of values that are one value or of a count that a finish other than the count \
+         of the groups gives something to read",
+    )
+    .saying("the tables hold nothing for polars.struct"),
+    ]
+}
+
+#[test]
+fn a_group_by_of_keys_typed_in_is_held_to_polars_beside_every_finish() {
+    const TEST: &str =
+        "group_keys::a_group_by_of_keys_typed_in_is_held_to_polars_beside_every_finish";
+    support::in_fresh_process(TEST, Vec::new, || {
+        std::panic::set_hook(Box::new(|_| {}));
+        let verdicts = Grid::<Point>::new("group-keys")
+            .axis(calls(), |point, entry| point.call = Some(*entry))
+            .axis(keys(), |point, keys| point.keys = Some(*keys))
+            .axis(finishes(), |point, finish| point.finish = Some(*finish))
+            .axis(rows(), |point, rows| point.rows = Some(*rows))
+            .judge(judged);
+        drop(std::panic::take_hook());
+        verdicts.assert_agree(&known(), 100);
+    });
+}

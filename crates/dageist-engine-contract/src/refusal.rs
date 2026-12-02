@@ -166,6 +166,17 @@ pub enum Rule {
     /// as many as the table has rows: Polars refuses a key that takes some of the values, as the
     /// first of them or those that are not null, for lengths that differ.
     KeptOrderNeedsKeysOfTheRows,
+    /// A group by that goes on to count its groups has a key that depends on the table, or keys that
+    /// are one value each. A key depends on the table where it reads a column, selects columns, takes
+    /// the table's length, stands in a window over the table's rows or a rolling window, or takes a
+    /// field of a struct. Where no key depends on the table and one is not one value, as a range, a
+    /// repeat, a linear space, a connected list, a literal's head or the unnested value counts of a
+    /// literal are not, and every aggregate reads no column either, as the count of the groups does,
+    /// Polars' streaming engine sizes the groups from a column of the table it has pruned to none, and
+    /// panics. The engine asks Polars' own analysis of each key against the table the step reads where
+    /// it builds the group by, and a key Polars cannot resolve is not one value, so the refusal is the
+    /// engine's, given before Polars is asked, and the walk guesses nothing of it.
+    GroupKeysDependOnTheTable,
     /// A join's own key, and the key of a window in what a group by evaluates in `agg` or `having`
     /// (what the window groups by, and what it orders by), is elementwise: it holds no aggregate beside a column,
     /// no column compared with a null, no comparison of missing values of a column of whole numbers
@@ -231,11 +242,15 @@ pub enum Rule {
     /// that the rows decide: Polars converts the parts with chrono, and unwraps the conversion of a
     /// moment that an `i64` of nanoseconds does not hold, which panics in every build.
     NanosecondMomentIsHeld,
+    /// A text is padded with zeros to no more characters than Polars writes: it writes the zeros
+    /// through a formatting width of 16 bits, and panics where the padding is wider than 65,535
+    /// characters, in every build.
+    ZfillWidthFits,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 34] = [
+    pub const ALL: [Self; 36] = [
         Self::ArraysMeetAtOneWidth,
         Self::ConditionPredicateIsBoolean,
         Self::DurationIsValid,
@@ -246,6 +261,7 @@ impl Rule {
         Self::FieldNamesFitTheStruct,
         Self::FilterPredicateIsBoolean,
         Self::FoldedFunctionIsNoJoinKey,
+        Self::GroupKeysDependOnTheTable,
         Self::GroupedNamesAreDistinct,
         Self::HavingCastsToBoolean,
         Self::HavingGivesOneValue,
@@ -270,6 +286,7 @@ impl Rule {
         Self::WindowInputIsNotCounted,
         Self::WindowInputIsNotWidened,
         Self::WrittenNamesAreDistinct,
+        Self::ZfillWidthFits,
     ];
 
     /// The name the tables give the rule.
@@ -287,6 +304,7 @@ impl Rule {
             Self::FieldNamesFitTheStruct => "field-names-fit-the-struct",
             Self::FilterPredicateIsBoolean => "filter-predicate-is-boolean",
             Self::FoldedFunctionIsNoJoinKey => "folded-function-is-no-join-key",
+            Self::GroupKeysDependOnTheTable => "group-keys-depend-on-the-table",
             Self::GroupedNamesAreDistinct => "grouped-names-are-distinct",
             Self::HavingCastsToBoolean => "having-casts-to-boolean",
             Self::HavingGivesOneValue => "having-gives-one-value",
@@ -310,6 +328,7 @@ impl Rule {
             Self::WindowInputIsNotCounted => "window-input-is-not-counted",
             Self::WindowInputIsNotWidened => "window-input-is-not-widened",
             Self::WrittenNamesAreDistinct => "written-names-are-distinct",
+            Self::ZfillWidthFits => "zfill-width-fits",
         }
     }
 

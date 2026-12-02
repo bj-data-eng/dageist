@@ -322,8 +322,9 @@ fn typed(literal: &Literal) -> Value {
 
 /// The documents refused by a rule that the walk applies to what a call is given or to the keys of a
 /// join, which the offers at a place do not give a call: a pattern, a duration and a time zone that
-/// are not valid, a range that cannot be made, a key that is no elementwise, two pairs of keys
-/// named alike, a window given a count of values, and a value looked up in a column of its own dtype.
+/// are not valid, a range that cannot be made, a text padded with zeros to a width the engine does not hold, a
+/// key that is no elementwise, two pairs of keys named alike, a window given a count of values, and
+/// a value looked up in a column of its own dtype.
 pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let whole = column_of(Representative::Int64);
     let text = |words: &str| typed(&Literal::String(words.to_owned()));
@@ -455,6 +456,18 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     cases.push(Case {
         name: "a range with a step of nothing".to_owned(),
         document: filled(&range),
+    });
+
+    // A text padded with zeros to more characters than Polars writes, which it panics on.
+    cases.push(Case {
+        name: "a text padded with zeros to a width the engine does not hold".to_owned(),
+        document: method_given(
+            planner,
+            Representative::String,
+            Shape::Many,
+            "Expr.str.zfill",
+            vec![("length", typed(&Literal::Integer(65_536)))],
+        ),
     });
 
     // A key that holds an aggregate beside a column is not elementwise.

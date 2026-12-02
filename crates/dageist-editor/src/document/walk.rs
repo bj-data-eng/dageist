@@ -35,7 +35,7 @@ use dageist_catalog::allowed::{
     Context, Count, Nested, Outer, Position as Slot, Representative, Shape,
 };
 use dageist_catalog::call::{
-    durations, moment_parts, names, numbers, patterns, time_zones, unread_rounds,
+    durations, moment_parts, names, numbers, patterns, time_zones, unread_rounds, zfill_too_wide,
 };
 use dageist_catalog::{Applies, AsManyAs, Comparison, Counting, Entry, Kind, Role};
 use dageist_engine_contract::Refusal;
@@ -3615,6 +3615,7 @@ impl Walker<'_> {
         let durations = durations(link, entry);
         let unread_rounds = unread_rounds(link, entry);
         let moment = moment_parts(link, entry);
+        let zfill_too_wide = zfill_too_wide(link, entry);
         let time_zones = time_zones(link, entry);
         let place = OfferPlace::new(context, after);
         // Two arguments that meet in the supertype of their dtypes are judged each apart, so
@@ -3708,6 +3709,7 @@ impl Walker<'_> {
                     .with_durations(&durations)
                     .with_unread_rounds(unread_rounds)
                     .with_moment(moment)
+                    .with_zfill_too_wide(zfill_too_wide)
                     .with_time_zones(&time_zones)
                     .following(unit)
                     .following_width(width)
@@ -3880,6 +3882,7 @@ impl Walker<'_> {
             .with_durations(&durations)
             .with_unread_rounds(unread_rounds)
             .with_moment(moment)
+            .with_zfill_too_wide(zfill_too_wide)
             .with_time_zones(&time_zones)
             .following(unit)
             .following_width(width)

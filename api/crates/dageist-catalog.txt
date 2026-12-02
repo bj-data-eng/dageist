@@ -329,6 +329,7 @@ pub fn dageist_catalog::allowed::rule_forbids_a_repeated_pair_of_key_names(conte
 pub fn dageist_catalog::allowed::rule_forbids_a_window_over_a_count() -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_window_over_a_widened_value() -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_arrays_of_other_widths() -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
+pub fn dageist_catalog::allowed::rule_forbids_group_keys_that_depend_on_the_table() -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_replacement_values_of_other_numbers() -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_values_of_other_counts() -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_governs(rule: dageist_engine_contract::refusal::Rule, entry: &str, context: dageist_catalog::allowed::Context) -> bool
@@ -382,6 +383,7 @@ pub fn dageist_catalog::call::patterns<'a>(call: &'a dageist_engine_contract::ca
 pub fn dageist_catalog::call::time_zones<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, core::option::Option<&'a str>)>
 pub fn dageist_catalog::call::unread_rounds(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> bool
 pub fn dageist_catalog::call::validate_givens(entry: &dageist_catalog::Entry, given: &[dageist_engine_contract::call::Given]) -> core::result::Result<(), dageist_catalog::ArgumentError>
+pub fn dageist_catalog::call::zfill_too_wide(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<dageist_engine_contract::limits::LimitExceeded>
 pub mod dageist_catalog::choices
 pub const dageist_catalog::choices::AMBIGUOUS: &[&str]
 pub const dageist_catalog::choices::APPROX_QUANTILE_METHOD: &[&str]

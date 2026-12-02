@@ -40,7 +40,7 @@ pub(crate) fn read_column(
 ) -> Result<ConnectedColumn, InputError> {
     crate::startup::ensure();
     let unreadable = |error: PolarsError| {
-        InputError::Unreadable(EngineError::with_backend("reading the column", error))
+        InputError::Unreadable(crate::catalog::engine_error("reading the column", error))
     };
     // One value past the limit shows the column is too long, without reading it whole.
     let most = MAX_COLUMN_VALUES + 1;

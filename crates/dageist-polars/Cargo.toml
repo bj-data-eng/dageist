@@ -198,6 +198,8 @@ sha2 = { version = "=0.11.0", default-features = false }
 # Turns the package's own `test-util` feature on for its tests.
 dageist-polars = { path = ".", features = ["test-util"] }
 dageist-engine-client = { path = "../dageist-engine-client", version = "=0.1.0" }
+# The walk that a document run through the worker is refused by, which the worker's tests ask.
+dageist-editor = { path = "../dageist-editor", version = "=0.1.0" }
 # The helpers and the timing corpus that the tests of several packages share, without Polars.
 dageist-test-support = { path = "../dageist-test-support" }
 # The timezone oracle compares the authored resolver with the pinned database.

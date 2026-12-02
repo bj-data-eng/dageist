@@ -22,6 +22,7 @@
     "field-names-fit-the-struct",
     "filter-predicate-is-boolean",
     "folded-function-is-no-join-key",
+    "group-keys-depend-on-the-table",
     "grouped-names-are-distinct",
     "having-casts-to-boolean",
     "having-gives-one-value",
@@ -45,7 +46,8 @@
     "values-meet-in-count",
     "window-input-is-not-counted",
     "window-input-is-not-widened",
-    "written-names-are-distinct"
+    "written-names-are-distinct",
+    "zfill-width-fits"
   ],
   "stages": ["schema", "rows", "empty"],
   "conditionStates": ["when", "then", "chainedWhen", "chainedThen"],

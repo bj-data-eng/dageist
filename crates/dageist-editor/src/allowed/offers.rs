@@ -5,6 +5,7 @@ use std::fmt;
 
 use dageist_catalog::moment::{Parts as MomentParts, nanosecond_refusal};
 use dageist_catalog::{Applies, Entry, Kind};
+use dageist_engine_contract::limits::LimitExceeded;
 use dageist_engine_contract::polars::{DurationUse, MomentDtype, QueryError, QuestionContext};
 use dageist_engine_contract::{
     EngineError, Refusal, RefusalSource, Rule, Stage, TimeUnit, resolve_time_zone,
@@ -97,6 +98,9 @@ pub struct Chosen<'a> {
     unread_rounds: bool,
     /// The parts of the moment that `polars.datetime` is given.
     moment: Option<MomentParts>,
+    /// What a call of `str.zfill` asks for, where it is given a width typed in that Polars cannot
+    /// write.
+    zfill_too_wide: Option<LimitExceeded>,
     time_zones: &'a [(&'a str, Option<&'a str>)],
     unit: Option<TimeUnit>,
     pub(super) width: Option<usize>,
@@ -193,6 +197,14 @@ impl<'a> Chosen<'a> {
     #[must_use]
     pub const fn with_moment(mut self, moment: Option<MomentParts>) -> Self {
         self.moment = moment;
+        self
+    }
+
+    /// What a call of `str.zfill` asks for where it is given a width typed in that Polars cannot
+    /// write, which the rule `zfill-width-fits` refuses.
+    #[must_use]
+    pub const fn with_zfill_too_wide(mut self, asked: Option<LimitExceeded>) -> Self {
+        self.zfill_too_wide = asked;
         self
     }
 
@@ -1041,6 +1053,10 @@ fn judge(
     // Polars' reason may be a panic.
     if let Some(rule) = forbids(id, place.context) {
         return refuse(rule_refusal(rule));
+    }
+    // A width Polars cannot write the zeros of is refused before it is asked: it panics on it.
+    if let Some(asked) = chosen.zfill_too_wide {
+        return refuse(rule_refusal_because(Rule::ZfillWidthFits, &asked));
     }
     // What Polars panics on is refused before it is asked, in words that say what the element lacks.
     if let After::Value { dtype, .. } = place.after

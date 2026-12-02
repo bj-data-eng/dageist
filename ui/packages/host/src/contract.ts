@@ -637,6 +637,7 @@ export const RULE_NAMES = [
   'element-only-in-pivot-aggregate',
   'filter-predicate-is-boolean',
   'folded-function-is-no-join-key',
+  'group-keys-depend-on-the-table',
   'join-key-names-are-not-repeated',
   'key-is-elementwise',
   'literal-beside-values-in-a-group',
@@ -663,6 +664,7 @@ export const RULE_NAMES = [
   'grouped-names-are-distinct',
   'kept-order-needs-keys-of-the-rows',
   'nanosecond-moment-is-held',
+  'zfill-width-fits',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

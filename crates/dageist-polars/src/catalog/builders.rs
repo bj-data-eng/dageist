@@ -17,6 +17,7 @@ use polars::prelude::{
 };
 use polars::series::ops::NullBehavior;
 
+use super::refusals::{repeat_count, zfill_width};
 use super::{
     Argument, Arguments, BuildError, Conditional, PatternMeans, backend_error, nested, structs,
 };
@@ -1526,7 +1527,9 @@ fn str_pad_end(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
 }
 
 fn str_zfill(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.str().zfill(arguments.required_expression("length")?))
+    Ok(expr
+        .str()
+        .zfill(zfill_width(arguments.required_expression("length")?)?))
 }
 
 /// As Python's `split` takes its arguments: by plain text where `literal` is true, and otherwise by
@@ -2831,5 +2834,8 @@ fn polars_repeat(arguments: &Arguments) -> Result<Expr, BuildError> {
         Some(dtype) => value.cast(dtype),
         None => value,
     };
-    Ok(repeat(value, arguments.required_expression("n")?))
+    Ok(repeat(
+        value,
+        repeat_count(arguments.required_expression("n")?),
+    ))
 }

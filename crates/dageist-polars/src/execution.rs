@@ -238,7 +238,7 @@ pub(crate) fn execute_native<'doc>(
                     .limit(IdxSize::try_from(limit).unwrap_or(IdxSize::MAX))
                     .collect()
                     .map(|rows| engine.working_rows_from_native(rows))
-                    .map_err(|error| QueryError::Rejected(EngineError::backend(error)))
+                    .map_err(|error| QueryError::Rejected(crate::catalog::engine_error("", error)))
             })
             .transpose();
         request.check().map_err(QueryError::Engine)?;
@@ -319,7 +319,7 @@ fn count_steps(
                 frame = collected;
             }
             Err(error) => {
-                observed.rows = StepRows::Failed(Arc::new(EngineError::backend(error)));
+                observed.rows = StepRows::Failed(Arc::new(crate::catalog::engine_error("", error)));
                 failed = Some(step.id.clone());
             }
         }
@@ -397,6 +397,7 @@ fn run_step_with_schema(
         traces: Vec::new(),
         written: Vec::new(),
         grouping: None,
+        schema: schema.clone(),
     };
     let mut frame = match builder.step(step, input) {
         Ok(frame) => frame,
@@ -495,6 +496,8 @@ struct Builder<'a> {
     /// The keys of the group by the step makes, once its call is built: the aggregates and the
     /// predicates after it are evaluated on the rows of each group.
     grouping: Option<Vec<Expr>>,
+    /// The schema of the table the step reads, against which Polars resolves the keys of a group by.
+    schema: SchemaRef,
 }
 
 impl Builder<'_> {
@@ -528,6 +531,7 @@ impl Builder<'_> {
                 | BuildError::NotAPattern { parameter, .. }
                 | BuildError::NotADuration { parameter, .. }
                 | BuildError::NotATimeZone { parameter, .. }
+                | BuildError::OverLimit { parameter, .. }
                 | BuildError::Repeated { parameter } => Some(parameter.to_string()),
                 BuildError::UnknownParameter { parameter } => Some(parameter.clone()),
                 BuildError::OutOfOrder { .. }
@@ -596,6 +600,11 @@ impl Builder<'_> {
             }
             Build::Grouping(build) => {
                 self.grouping = Some(self.built(group_keys(&arguments))?);
+                let positional = match arguments.get("by") {
+                    None => 0,
+                    Some(Argument::Many(items)) => items.len(),
+                    Some(_) => 1,
+                };
                 let mut group = self.built(build(input, &arguments))?;
                 for (at, link) in step.links.iter().enumerate() {
                     self.path.push(Segment::Link(at));
@@ -605,7 +614,12 @@ impl Builder<'_> {
                         Build::GroupedStep(build) => {
                             group = self.built(build(group, &arguments))?
                         }
-                        Build::GroupedEnd(build) => return self.built(build(group, &arguments)),
+                        Build::GroupedEnd(build) => {
+                            if link.entry_id() == "LazyGroupBy.len" {
+                                self.keys_make_values(positional)?;
+                            }
+                            return self.built(build(group, &arguments));
+                        }
                         _ => return self.misplaced(link_entry),
                     }
                     self.path.pop();
@@ -616,6 +630,38 @@ impl Builder<'_> {
             }
             _ => self.misplaced(entry),
         }
+    }
+
+    /// Refuses a group by that counts its groups where Polars' own analysis of its keys says its streaming
+    /// engine panics on the plan of the groups, at the key that makes it: no key depends on the table
+    /// and one is not one value, as Polars resolves it against the schema the step reads. `positional`
+    /// is how many keys are given by position, which are placed under `by`, and the rest under
+    /// `named_by`.
+    fn keys_make_values(&self, positional: usize) -> Result<(), Stop> {
+        let Some(keys) = &self.grouping else {
+            return Ok(());
+        };
+        let Some(at) = crate::catalog::key_that_panics_a_count_of_groups(keys, &self.schema) else {
+            return Ok(());
+        };
+        let Err(refusal) = allowed::rule_forbids_group_keys_that_depend_on_the_table() else {
+            return Ok(());
+        };
+        let mut path = self.path.clone();
+        // The path ends at the link that finishes the group by, which is not where the key stands.
+        path.pop();
+        path.extend(if at < positional {
+            [Segment::Parameter("by".to_owned()), Segment::Item(at)]
+        } else {
+            [
+                Segment::Parameter("named_by".to_owned()),
+                Segment::Value(at - positional),
+            ]
+        });
+        Err(Stop::Located {
+            path,
+            cause: Some(Box::new(RunCause::NotAllowed(refusal))),
+        })
     }
 
     /// The names of the columns the step writes, as Polars names the

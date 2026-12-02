@@ -54,7 +54,7 @@ fn working_plan(frame: &LazyFrame, rows: usize) -> LazyFrame {
 fn collect_working(working: LazyFrame) -> Result<DataFrame, EngineError> {
     working
         .collect()
-        .map_err(|error| EngineError::with_backend("collecting the working rows", error))
+        .map_err(|error| crate::catalog::engine_error("collecting the working rows", error))
 }
 
 /// The value `text` is as a value of `dtype`, one of [`PARAMETER_DTYPES`].
