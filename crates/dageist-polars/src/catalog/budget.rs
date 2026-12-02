@@ -1161,4 +1161,230 @@ mod tests {
         assert_eq!(most_values(5, 4, 1), None);
         assert!(most_values(i128::from(i64::MIN), i128::from(i64::MAX), 1).is_some());
     }
+
+    /// What collecting a plan gives, as the height of its rows or the first line of what Polars said.
+    fn outcome(result: PolarsResult<DataFrame>) -> Result<usize, String> {
+        result.map(|rows| rows.height()).map_err(|error| {
+            error
+                .to_string()
+                .lines()
+                .next()
+                .unwrap_or_default()
+                .to_owned()
+        })
+    }
+
+    /// The plan that pivots a table of `rows` rows with `aggregate` standing as the pivot's
+    /// aggregate, which Polars evaluates for each group, however many there are.
+    fn pivoted(aggregate: Expr, rows: usize) -> LazyFrame {
+        use polars::frame::PivotColumnNaming;
+        use polars::prelude::{IntoLazy, cols, df};
+
+        df!("g" => vec!["x"; rows], "k" => vec![1_i64; rows], "a" => vec![2_i64; rows])
+            .expect("a table")
+            .lazy()
+            .pivot(
+                cols(["g"]),
+                Arc::new(df!("g" => ["x"]).expect("a table")),
+                cols(["k"]),
+                cols(["a"]),
+                aggregate,
+                false,
+                "_".into(),
+                PivotColumnNaming::Auto,
+            )
+    }
+
+    /// The expression a builder makes of `arguments`, which are expressions.
+    fn built(id: &str, arguments: Vec<(&str, Expr)>) -> Expr {
+        use crate::catalog::{Argument, Arguments, Build, builder};
+
+        let entry = dageist_catalog::entry(id).expect("an entry");
+        let arguments = Arguments::for_entry(
+            entry,
+            arguments
+                .into_iter()
+                .map(|(name, expression)| (name, Argument::Expression(expression))),
+        )
+        .expect("arguments");
+        let Some(Build::Function(build)) = builder(&entry.id()) else {
+            panic!("{id} makes an expression of its arguments");
+        };
+        build(&arguments).expect("a call")
+    }
+
+    #[test]
+    fn a_call_in_a_pivots_aggregate_gives_what_polars_gives_of_an_empty_table_and_of_rows() {
+        use polars::lazy::dsl::{date_range, time_range};
+        use polars::prelude::{
+            ClosedInterval, ClosedWindow, Duration, datetime_range, int_range, linear_space, lit,
+            repeat,
+        };
+
+        let day = |number: i32| lit(number).cast(DataType::Date);
+        let moment =
+            |number: i64| lit(number).cast(DataType::Datetime(TimeUnit::Microseconds, None));
+        let time = |number: i64| lit(number).cast(DataType::Time);
+        let cases: Vec<(&str, Expr, Expr)> = vec![
+            (
+                "polars.repeat",
+                built("polars.repeat", vec![("value", lit(1)), ("n", lit(2))]),
+                repeat(lit(1), lit(2)),
+            ),
+            (
+                "polars.int_range",
+                built("polars.int_range", vec![("start", lit(0)), ("end", lit(2))]),
+                int_range(lit(0), lit(2), 1, DataType::Int64),
+            ),
+            (
+                "polars.linear_space",
+                built(
+                    "polars.linear_space",
+                    vec![("start", lit(0)), ("end", lit(1)), ("num_samples", lit(2))],
+                ),
+                linear_space(lit(0), lit(1), lit(2), ClosedInterval::Both),
+            ),
+            (
+                "polars.date_range",
+                built(
+                    "polars.date_range",
+                    vec![("start", day(19_000)), ("end", day(19_002))],
+                ),
+                date_range(
+                    Some(day(19_000)),
+                    Some(day(19_002)),
+                    Some(Duration::parse("1d")),
+                    None,
+                    ClosedWindow::Both,
+                )
+                .expect("a date range"),
+            ),
+            (
+                "polars.datetime_range",
+                built(
+                    "polars.datetime_range",
+                    vec![("start", moment(0)), ("end", moment(86_400_000_000 * 2))],
+                ),
+                datetime_range(
+                    Some(moment(0)),
+                    Some(moment(86_400_000_000 * 2)),
+                    Some(Duration::parse("1d")),
+                    None,
+                    ClosedWindow::Both,
+                    None,
+                    None,
+                )
+                .expect("a datetime range"),
+            ),
+            (
+                "polars.time_range",
+                built(
+                    "polars.time_range",
+                    vec![("start", time(0)), ("end", time(7_200_000_000_000))],
+                ),
+                time_range(
+                    time(0),
+                    time(7_200_000_000_000),
+                    Duration::parse("1h"),
+                    ClosedWindow::Both,
+                ),
+            ),
+        ];
+        let mut found = Vec::new();
+        for (id, checked, native) in cases {
+            for rows in [0, 3] {
+                let ours = outcome(collect(pivoted(checked.clone().first(), rows)));
+                let polars = outcome(pivoted(native.clone().first(), rows).collect());
+                if ours != polars {
+                    found.push(format!(
+                        "{id} over {rows} rows: {ours:?}, Polars gives {polars:?}"
+                    ));
+                }
+            }
+        }
+        assert!(found.is_empty(), "{}", found.join("\n"));
+    }
+
+    /// The counts a call is given, as the tables give them: a number of each dtype, which is a
+    /// literal of it, one below nothing and a null.
+    fn counts() -> Vec<(String, Expr)> {
+        use polars::prelude::{NULL, lit};
+
+        let mut counts: Vec<(String, Expr)> = [
+            DataType::Boolean,
+            DataType::Int8,
+            DataType::Int16,
+            DataType::Int32,
+            DataType::Int64,
+            DataType::Int128,
+            DataType::UInt8,
+            DataType::UInt16,
+            DataType::UInt32,
+            DataType::UInt64,
+            DataType::Float32,
+            DataType::Float64,
+            DataType::String,
+            DataType::Date,
+            DataType::Datetime(TimeUnit::Microseconds, None),
+            DataType::Duration(TimeUnit::Microseconds),
+            DataType::Time,
+            DataType::Decimal(10, 2),
+        ]
+        .into_iter()
+        .map(|dtype| (dtype.to_string(), lit(2_i64).cast(dtype)))
+        .collect();
+        counts.push(("a count below nothing".to_owned(), lit(-1_i64)));
+        counts.push(("a null count".to_owned(), lit(NULL).cast(DataType::Int64)));
+        counts
+    }
+
+    #[test]
+    fn a_count_of_a_dtype_is_taken_or_refused_as_polars_takes_or_refuses_it_in_words_of_its_own() {
+        use polars::prelude::{ClosedInterval, IntoLazy, df, linear_space, lit, repeat};
+
+        let frame = df!("x" => [1_i64]).expect("a table");
+        let mut found = Vec::new();
+        for (name, count) in counts() {
+            let checked = [
+                (
+                    "repeat",
+                    built(
+                        "polars.repeat",
+                        vec![("value", lit(1)), ("n", count.clone())],
+                    ),
+                    repeat(lit(1), count.clone()),
+                ),
+                (
+                    "linear_space",
+                    built(
+                        "polars.linear_space",
+                        vec![
+                            ("start", lit(0)),
+                            ("end", lit(1)),
+                            ("num_samples", count.clone()),
+                        ],
+                    ),
+                    linear_space(lit(0), lit(1), count.clone(), ClosedInterval::Both),
+                ),
+            ];
+            for (call, checked, native) in checked {
+                let ours = outcome(collect(frame.clone().lazy().select([checked])));
+                // Polars panics on a count that is null or below nothing where it is no literal,
+                // which ends the process: what the engine says there is its own refusal.
+                let polars = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    outcome(frame.clone().lazy().select([native]).collect())
+                }));
+                let agrees = match &polars {
+                    Ok(polars) => ours == *polars,
+                    Err(_) => ours.is_err(),
+                };
+                if !agrees {
+                    found.push(format!(
+                        "{call} of {name}: {ours:?}, Polars gives {polars:?}"
+                    ));
+                }
+            }
+        }
+        assert!(found.is_empty(), "{}", found.join("\n"));
+    }
 }

@@ -29,7 +29,12 @@ use dageist_polars_fuzz::doc::{
     call, chain, column, column_then, dtype, fraction, grouping, many, text, whole,
 };
 use dageist_polars_fuzz::fixture_engine;
-use polars::prelude::{DataFrame, DataType, IntoLazy, NamedFrom, Series, TimeUnit, df};
+use polars::lazy::dsl::{date_range, time_range};
+use polars::prelude::{
+    ClosedInterval, ClosedWindow, DataFrame, DataType, Duration, Expr, IntoLazy, JoinArgs,
+    JoinType, LazyFrame, NamedFrom, Series, SortMultipleOptions, TimeUnit, col, cols,
+    datetime_range, df, int_range, len, linear_space, lit, repeat,
+};
 use serde_json::{Value, json};
 
 use super::budget_support::{
@@ -70,7 +75,8 @@ enum Source {
 }
 
 /// How many rows the table of a cell has.
-const TABLES: [(&str, usize); 3] = [
+const TABLES: [(&str, usize); 4] = [
+    ("no rows", 0),
     ("3 rows", 3),
     ("1000 rows", 1000),
     ("100000 rows", MAX_WORKING_ROWS),
@@ -99,6 +105,14 @@ enum Place {
     Join,
     Aggregate,
     Window,
+    /// The aggregate of a pivot, which Polars evaluates for each group, however few there are.
+    Pivot,
+    /// The key on the right of a join.
+    JoinRight,
+    /// The key of a group by.
+    GroupKey,
+    /// The predicate of a having.
+    Having,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -233,6 +247,13 @@ fn shapes() -> Choices<Shape> {
             ("a join key", at(Place::Join, Form::Integer)),
             ("an aggregate", at(Place::Aggregate, Form::Integer)),
             ("a window", at(Place::Window, Form::Integer)),
+            ("a pivot's aggregate", at(Place::Pivot, Form::Integer)),
+            (
+                "a join key on the right",
+                at(Place::JoinRight, Form::Integer),
+            ),
+            ("a group key", at(Place::GroupKey, Form::Integer)),
+            ("a having", at(Place::Having, Form::Integer)),
         ],
     )
 }
@@ -241,8 +262,9 @@ fn shapes() -> Choices<Shape> {
 struct Built {
     document: Document,
     table: DataFrame,
-    /// The rows the step gives where the engine takes it, or none where they are not said.
-    rows: Option<u64>,
+    /// The same step, written for Polars by hand, with no check of the budget in it: what Polars
+    /// itself says of the call, which the engine must say where it is under the budget.
+    native: LazyFrame,
     /// What one value of the count makes, and the most the call may make of one.
     single: u64,
     most_single: u64,
@@ -329,6 +351,7 @@ fn split_bytes(fields: u64, rows: usize) -> u64 {
 
 /// The count of one value that the bytes hold of `rows` rows or groups, and `more` past it.
 fn holds(entry: &Entry, place: Place, rows: usize, more: i64) -> u64 {
+    let rows = rows.max(1);
     let most = if pads(entry) {
         (BYTES - texts_bytes(rows)) / rows as u64
     } else if splits(entry) {
@@ -351,7 +374,19 @@ fn holds(entry: &Entry, place: Place, rows: usize, more: i64) -> u64 {
 
 /// The document of the step that holds the `links` that follow a text, `texts` being the text a
 /// place reads, in its place.
-fn at_place(place: Place, expression: &Value) -> Result<Document, String> {
+fn at_place(place: Place, expression: &Value, text: bool) -> Result<Document, String> {
+    // What makes the expression a predicate where one stands.
+    let predicate = |expression: &Value| {
+        let mut links = expression["expression"]["then"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        if text {
+            links.push(call("Expr.str.len_chars", json!({})));
+        }
+        links.push(call("Expr.gt", json!({ "other": whole(0) })));
+        chain(expression["expression"]["start"].clone(), links)
+    };
     Ok(match place {
         Place::Select => document_of(expression),
         Place::WithColumns => document_with(
@@ -360,20 +395,40 @@ fn at_place(place: Place, expression: &Value) -> Result<Document, String> {
         ),
         Place::Filter => document_with(
             "LazyFrame.filter",
-            &json!({ "predicates": many(vec![chain(
-                expression["expression"]["start"].clone(),
-                expression["expression"]["then"]
-                    .as_array()
-                    .cloned()
-                    .unwrap_or_default()
-                    .into_iter()
-                    .chain([
-                        call("Expr.str.len_chars", json!({})),
-                        call("Expr.gt", json!({ "other": whole(0) })),
-                    ])
-                    .collect(),
-            )]) }),
+            &json!({ "predicates": many(vec![predicate(expression)]) }),
         ),
+        Place::JoinRight => document_with(
+            "LazyFrame.join",
+            &json!({
+                "other": { "table": "other" },
+                "left_on": many(vec![column("s")]),
+                "right_on": many(vec![expression.clone()]),
+            }),
+        ),
+        Place::GroupKey => dageist_editor::document::Document::read(
+            &dageist_polars_fuzz::doc::document(vec![grouping(
+                "s",
+                json!({ "by": many(vec![expression.clone()]) }),
+                vec![call("LazyGroupBy.len", json!({}))],
+            )]),
+            dageist_polars_fuzz::asked_policy(),
+        )
+        .map_err(|error| error.to_string())?,
+        Place::Having => dageist_editor::document::Document::read(
+            &dageist_polars_fuzz::doc::document(vec![grouping(
+                "s",
+                json!({ "by": many(vec![column("k")]) }),
+                vec![
+                    call(
+                        "LazyGroupBy.having",
+                        json!({ "predicates": many(vec![predicate(expression)]) }),
+                    ),
+                    call("LazyGroupBy.len", json!({})),
+                ],
+            )]),
+            dageist_polars_fuzz::asked_policy(),
+        )
+        .map_err(|error| error.to_string())?,
         Place::Sort => document_with(
             "LazyFrame.sort",
             &json!({ "by": many(vec![expression.clone()]) }),
@@ -398,6 +453,23 @@ fn at_place(place: Place, expression: &Value) -> Result<Document, String> {
             dageist_polars_fuzz::asked_policy(),
         )
         .map_err(|error| error.to_string())?,
+        Place::Pivot => {
+            let mut links = expression["expression"]["then"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            links.push(call("Expr.first", json!({})));
+            document_with(
+                "LazyFrame.pivot",
+                &json!({
+                    "on": { "columns": ["s"] },
+                    "on_columns": { "table": "other" },
+                    "index": { "columns": ["k"] },
+                    "values": { "columns": ["n"] },
+                    "aggregate_function": chain(expression["expression"]["start"].clone(), links),
+                }),
+            )
+        }
         Place::Window => {
             let mut links = expression["expression"]["then"]
                 .as_array()
@@ -438,6 +510,16 @@ fn build(
     };
     let signed = whole_count(single)?;
     let typed = source == Source::Typed;
+    if rows == 0 && !typed {
+        return Err("a table of no rows holds no value of the count".to_owned());
+    }
+    if shape.place == Place::Pivot && matches!(count, Count::Holds(_)) {
+        return Err(
+            "a pivot makes a group of each key and each column it is given, more than the rows, so \
+             that what the bytes hold of the rows is no edge there"
+                .to_owned(),
+        );
+    }
     if rows > 1000 && !(pads(entry) && matches!(shape.place, Place::Select | Place::WithColumns)) {
         return Err(
             "the rows a set of working rows holds are held in a select or with_columns of a \
@@ -447,11 +529,6 @@ fn build(
     }
     if !typed && shape.form != Form::Integer {
         return Err("the rows hold the count, in no form".to_owned());
-    }
-    if temporal(entry) && shape.place != Place::Select {
-        return Err(
-            "a range of moments is judged in the grid of the edges of the budget".to_owned(),
-        );
     }
     let amount = |column: &str| {
         if typed {
@@ -520,7 +597,7 @@ fn build(
                     vec![],
                 ),
                 single,
-                false,
+                true,
                 vec![("d0", DataType::Date, first), ("d1", DataType::Date, last)],
             )
         }
@@ -545,7 +622,7 @@ fn build(
                     vec![],
                 ),
                 single,
-                false,
+                true,
                 vec![
                     (
                         "t0",
@@ -579,7 +656,7 @@ fn build(
                     vec![],
                 ),
                 single,
-                false,
+                true,
                 vec![
                     ("m0", DataType::Time, 0),
                     ("m1", DataType::Time, last * 1_000),
@@ -613,14 +690,6 @@ fn build(
                     "the number of fields is a number typed in as a whole number".to_owned(),
                 );
             }
-            if !matches!(
-                shape.place,
-                Place::Select | Place::WithColumns | Place::Aggregate
-            ) {
-                return Err(
-                    "a struct stands in a select, with_columns or an aggregate only".to_owned(),
-                );
-            }
             let by = chain(
                 call("polars.lit", json!({ "value": { "string": "," } })),
                 vec![],
@@ -635,52 +704,50 @@ fn build(
         }
         other => return Err(format!("the grid builds no cell of {other}")),
     };
-    // Ranges and repeats stand in a select, or in an aggregate, where each group makes its own.
-    let ranges = makes_values(entry);
-    if ranges && !matches!(shape.place, Place::Select | Place::Aggregate) {
-        return Err("a count of values stands in a select or an aggregate only".to_owned());
-    }
-    if ranges && shape.place == Place::Aggregate && temporal(entry) {
-        return Err(
-            "a range of moments is judged in the grid of the edges of the budget".to_owned(),
-        );
-    }
-    if !ranges
-        && !temporal(entry)
-        && shape.place == Place::Select
-        && shape.form != Form::Integer
-        && !typed
-    {
-        return Err("the rows hold the count, in no form".to_owned());
-    }
     let table = table(single, rows, &spans);
     let fields_per = if id == "Expr.str.split_exact" {
         single.saturating_add(1)
     } else {
         single
     };
-    let (total, rows_made) = if pads(entry) {
-        (padded_bytes(single, rows), Some(rows as u64))
-    } else if splits(entry) {
-        (split_bytes(fields_per, rows), Some(rows as u64))
-    } else if shape.place == Place::Aggregate && groups_make {
-        // A group makes its own range: as many groups as rows.
-        (
-            single.saturating_mul(rows as u64).saturating_mul(WIDTH),
-            Some(rows as u64),
-        )
+    // A range or a repeat is made once where its place evaluates it once, and by each group where
+    // the place evaluates it for each; where a place may do either, what it makes in all is not
+    // known, and a count that would pass the budget in one and not in the other is not asked.
+    // The right key of a join is made of the rows of the other table, which holds three.
+    let made_of = if shape.place == Place::JoinRight {
+        3
     } else {
-        (single.saturating_mul(WIDTH), Some(rows_out))
+        rows
     };
-    let (document, rows_made) = match shape.place {
-        Place::Sort | Place::Filter | Place::Join | Place::WithColumns | Place::Window
-            if !pads(entry) && !splits(entry) =>
-        {
-            return Err("a count of values stands in a select or an aggregate only".to_owned());
+    let (low, high) = if pads(entry) {
+        let bytes = padded_bytes(single, made_of);
+        (bytes, bytes)
+    } else if splits(entry) {
+        let bytes = split_bytes(fields_per, made_of);
+        (bytes, bytes)
+    } else if groups_make {
+        let once = single.saturating_mul(WIDTH);
+        let each = once.saturating_mul(rows as u64);
+        match shape.place {
+            Place::Aggregate => (each, each),
+            Place::Having | Place::Window | Place::Pivot => (once, each.max(once)),
+            _ => (once, once),
         }
-        Place::Join => (at_place(Place::Join, &expression)?, None),
-        place => (at_place(place, &expression)?, rows_made),
+    } else {
+        let once = single.saturating_mul(WIDTH);
+        (once, once)
     };
+    if low <= BYTES && high > BYTES {
+        return Err(
+            "how many times a place evaluates a call is not known, and the count would pass the \
+             bytes in some of them and not in others"
+                .to_owned(),
+        );
+    }
+    let total = high;
+    let _ = rows_out;
+    let document = at_place(shape.place, &expression, pads(entry) || splits(entry))?;
+    let native = native_plan(entry, single, typed, shape, &table, rows)?;
     let limits = (
         if id == "Expr.str.zfill" {
             Limit::MadeZeros
@@ -696,7 +763,7 @@ fn build(
     Ok(Built {
         document,
         table,
-        rows: rows_made,
+        native,
         single: if splits(entry) { fields_per } else { single },
         most_single: if splits(entry) {
             BUDGET
@@ -714,6 +781,168 @@ fn build(
     })
 }
 
+/// The call of a cell, written for Polars by hand: what the document of the cell makes of it.
+fn native_call(entry: &Entry, single: u64, typed: bool, form: Form) -> Result<Expr, String> {
+    let signed = whole_count(single)?;
+    let count = if typed {
+        match form {
+            Form::Integer => lit(signed),
+            Form::Dtyped => lit(signed).cast(DataType::Int64),
+            Form::Float => lit(signed as f64),
+            Form::Text => lit(signed.to_string()),
+        }
+    } else {
+        col("n").first()
+    };
+    let bound = |typed_bound: Expr, column: &str| {
+        if typed {
+            typed_bound
+        } else {
+            col(column).first()
+        }
+    };
+    Ok(match entry.id().as_str() {
+        "polars.int_range" => int_range(lit(0), count, 1, DataType::Int64),
+        "polars.repeat" => repeat(lit(1), count),
+        "polars.linear_space" => linear_space(lit(0), lit(1), count, ClosedInterval::Both),
+        "polars.date_range" => {
+            let first = days_from_civil(2000, 1, 1);
+            let day = |days: i64| lit(days as i32).cast(DataType::Date);
+            date_range(
+                Some(bound(day(first), "d0")),
+                Some(bound(day(first + signed - 1), "d1")),
+                Some(Duration::parse("1d")),
+                None,
+                ClosedWindow::Both,
+            )
+            .map_err(|error| error.to_string())?
+        }
+        "polars.datetime_range" => {
+            let first = days_from_civil(2000, 1, 1) * 86_400_000;
+            let moment = |milliseconds: i64| {
+                lit(milliseconds * 1_000).cast(DataType::Datetime(TimeUnit::Microseconds, None))
+            };
+            datetime_range(
+                Some(bound(moment(first), "t0")),
+                Some(bound(moment(first + signed - 1), "t1")),
+                Some(Duration::parse("1ms")),
+                None,
+                ClosedWindow::Both,
+                None,
+                None,
+            )
+            .map_err(|error| error.to_string())?
+        }
+        "polars.time_range" => {
+            let time = |nanoseconds: i64| lit(nanoseconds).cast(DataType::Time);
+            time_range(
+                bound(time(0), "m0"),
+                bound(time((signed - 1) * 1_000), "m1"),
+                Duration::parse("1us"),
+                ClosedWindow::Both,
+            )
+        }
+        "Expr.str.pad_start" => col("s").str().pad_start(count, ' '),
+        "Expr.str.pad_end" => col("s").str().pad_end(count, ' '),
+        "Expr.str.zfill" => col("s").str().zfill(count),
+        "Expr.str.splitn" => col("s").str().splitn(lit(","), single as usize),
+        "Expr.str.split_exact" => col("s").str().split_exact(lit(","), single as usize),
+        other => return Err(format!("the grid writes no call of {other} for Polars")),
+    })
+}
+
+/// The step of a cell, written for Polars by hand.
+fn native_plan(
+    entry: &Entry,
+    single: u64,
+    typed: bool,
+    shape: Shape,
+    table: &DataFrame,
+    rows: usize,
+) -> Result<LazyFrame, String> {
+    use polars::frame::PivotColumnNaming;
+
+    let _ = rows;
+    let text = pads(entry) || splits(entry);
+    let expression = native_call(entry, single, typed, shape.form)?;
+    let frame = table.clone().lazy();
+    let other = || df!("s" => ["a", "bb", "ccc"]).expect("a table").lazy();
+    let predicate = |expression: Expr| {
+        if text {
+            expression.str().len_chars().gt(lit(0))
+        } else {
+            expression.gt(lit(0))
+        }
+    };
+    Ok(match shape.place {
+        Place::Select => frame.select([expression]),
+        Place::WithColumns => frame.with_columns([expression]),
+        Place::Filter => frame.filter(predicate(expression)),
+        Place::Sort => frame.sort_by_exprs([expression], SortMultipleOptions::default()),
+        Place::Join => frame
+            .join(
+                other(),
+                [expression],
+                [col("s")],
+                JoinArgs::new(JoinType::Inner),
+            )
+            .map_err(|error| error.to_string())?,
+        Place::JoinRight => frame
+            .join(
+                other(),
+                [col("s")],
+                [expression],
+                JoinArgs::new(JoinType::Inner),
+            )
+            .map_err(|error| error.to_string())?,
+        Place::GroupKey => frame.group_by([expression]).agg([len()]),
+        Place::Having => frame
+            .group_by([col("k")])
+            .having(predicate(expression))
+            .agg([len()]),
+        Place::Aggregate => {
+            let aggregate = if text { expression.first() } else { expression };
+            frame.group_by([col("k")]).agg([aggregate])
+        }
+        Place::Window => frame.select([expression
+            .over([col("k")])
+            .map_err(|error| error.to_string())?]),
+        Place::Pivot => frame.pivot(
+            cols(["s"]),
+            std::sync::Arc::new(df!("s" => ["a", "bb", "ccc"]).expect("a table")),
+            cols(["k"]),
+            cols(["n"]),
+            expression.first(),
+            false,
+            "_".into(),
+            PivotColumnNaming::Auto,
+        ),
+    })
+}
+
+/// What Polars says of the step written by hand: the rows it gives, or the first line of what it
+/// refuses with, or that it panics.
+enum Said {
+    Rows(usize),
+    Refuses(String),
+    Panics,
+}
+
+fn polars_says(plan: &LazyFrame) -> Said {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| plan.clone().collect())) {
+        Ok(Ok(rows)) => Said::Rows(rows.height()),
+        Ok(Err(error)) => Said::Refuses(
+            error
+                .to_string()
+                .lines()
+                .next()
+                .unwrap_or_default()
+                .to_owned(),
+        ),
+        Err(_) => Said::Panics,
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Kind {
     /// The walk takes it and Polars makes the values it counts.
@@ -728,6 +957,8 @@ enum Kind {
     NotRun,
     /// A count written in a form that Polars or the walk refuses for no reason of the budget.
     Elsewhere,
+    /// The walk refuses the call by a rule of the place it stands in, before any plan is made.
+    Place,
     Unbuildable,
     Differs,
 }
@@ -739,6 +970,7 @@ impl GridKind for Kind {
         Self::Refused,
         Self::NotRun,
         Self::Elsewhere,
+        Self::Place,
         Self::Unbuildable,
         Self::Differs,
     ];
@@ -750,6 +982,7 @@ impl GridKind for Kind {
             Self::Refused => "over the budget, refused when it runs",
             Self::NotRun => "not run",
             Self::Elsewhere => "refused for another reason",
+            Self::Place => "refused by a rule of its place",
             Self::Unbuildable => "unbuildable",
             Self::Differs => "differs",
         }
@@ -848,6 +1081,11 @@ fn judged(point: &Point) -> Judged<Verdict> {
                     Kind::Elsewhere,
                     "Polars refuses a count so written".to_owned(),
                 )
+            } else if said.is_some() {
+                Verdict(
+                    Kind::Place,
+                    "the walk refuses it by a rule of its place".to_owned(),
+                )
             } else {
                 Verdict(
                     Kind::Differs,
@@ -886,6 +1124,10 @@ fn judged(point: &Point) -> Judged<Verdict> {
         let walk = walked(&built.document, &built.table, &inputs);
         let verdict = match rule_of(&walk) {
             None => Verdict(Kind::NotRun, "a struct of that many fields".to_owned()),
+            Some(said) if said != RULE => Verdict(
+                Kind::Place,
+                "the walk refuses it by a rule of its place".to_owned(),
+            ),
             Some(said) => Verdict(
                 Kind::Differs,
                 format!("the walk refuses a total under the budget: {said}"),
@@ -909,31 +1151,61 @@ fn judged(point: &Point) -> Judged<Verdict> {
     } else {
         built.total_limit
     };
-    let verdict = match (&came, single_over || total_over) {
-        (Came::Rows(kept), false) if built.rows.is_none_or(|rows| *kept as u64 == rows) => {
-            Verdict(Kind::Agreed, String::new())
-        }
-        (Came::Limit(limit, requested), true) if *limit == expected_limit && *requested > 0 => {
-            Verdict(Kind::Refused, "the run is refused by the limit".to_owned())
-        }
-        (Came::Else(said), _)
-            if shape.form != Form::Integer
-                && (said.contains("must be numeric")
-                    || said.contains("expected expression of dtype")
-                    || said.contains("conversion from")) =>
-        {
-            Verdict(
-                Kind::Elsewhere,
-                "Polars refuses a count so written".to_owned(),
-            )
-        }
-        (came, over) => Verdict(
-            Kind::Differs,
-            format!(
-                "{} one value and {} in all; over the budget is {over}; the run came to {came:?}",
-                built.single, built.total
+    let verdict = if let Came::Else(said) = &came
+        && (said.starts_with("the walk refuses it") || said == "NotCounted")
+    {
+        Verdict(
+            Kind::Place,
+            "the walk refuses it by a rule of its place".to_owned(),
+        )
+    } else if single_over || total_over {
+        match &came {
+            Came::Limit(limit, requested) if *limit == expected_limit && *requested > 0 => {
+                Verdict(Kind::Refused, "the run is refused by the limit".to_owned())
+            }
+            came => Verdict(
+                Kind::Differs,
+                format!(
+                    "{} one value and {} in all; over the budget is true; the run came to {came:?}",
+                    built.single, built.total
+                ),
             ),
-        ),
+        }
+    } else {
+        // Under the budget the engine must say what Polars says of the call, written by hand.
+        match (&came, polars_says(&built.native)) {
+            (Came::Rows(kept), Said::Rows(rows)) if *kept == rows => {
+                Verdict(Kind::Agreed, String::new())
+            }
+            (Came::Else(_), Said::Refuses(_)) => {
+                Verdict(Kind::Elsewhere, "Polars refuses it too".to_owned())
+            }
+            (Came::Else(_), Said::Panics) => {
+                Verdict(Kind::Elsewhere, "Polars refuses it too".to_owned())
+            }
+            (Came::Rows(_), Said::Panics) => Verdict(
+                Kind::Differs,
+                "Polars panics on it and the engine takes it".to_owned(),
+            ),
+            (Came::Rows(_), Said::Refuses(_)) => Verdict(
+                Kind::Differs,
+                "Polars refuses it and the engine takes it".to_owned(),
+            ),
+            (came, polars) => Verdict(
+                Kind::Differs,
+                format!(
+                    "{} one value and {} in all; under the budget the run came to {came:?} and \
+                     Polars says {}",
+                    built.single,
+                    built.total,
+                    match polars {
+                        Said::Rows(rows) => format!("{rows} rows"),
+                        Said::Refuses(said) => format!("a refusal, {said}"),
+                        Said::Panics => "a panic".to_owned(),
+                    }
+                ),
+            ),
+        }
     };
     Judged::new(verdict).decided_by(ROWS_DECIDED)
 }
@@ -1014,13 +1286,18 @@ fn run_the_grid() {
         .saying("the run is refused by the limit"),
         Known::new(
             Kind::Elsewhere,
-            Pattern::new().one_of(
-                "shape",
-                ["a select, as a float", "a select, as a text"],
-            ),
-            "Polars takes a count of a repeat, a range or a padding as a whole number, and refuses a \
-             float or a text of one: the refusal is not the budget's, and the cell asks nothing of \
-             Polars that the refusal does not stop",
+            Pattern::new(),
+            "Polars refuses the call where it stands, or the count so written, and the engine \
+             refuses it too: the cell asks Polars, written by hand with no check of the budget in \
+             it, and the refusal is the same",
+        )
+        .saying("Polars refuses it too"),
+        Known::new(
+            Kind::Elsewhere,
+            Pattern::new().one_of("shape", ["a select, as a float", "a select, as a text"]),
+            "a count typed in as a float or a text is one Polars refuses where it is far past what \
+             one value may make, with its own words, and the walk says them: the budget has no \
+             part in the refusal",
         )
         .saying("Polars refuses a count so written"),
         Known::new(
@@ -1085,6 +1362,21 @@ fn run_the_grid() {
         .saying("a total of more than twice the bytes is never run"),
         Known::new(
             Kind::Unbuildable,
+            Pattern::new().is("table", "no rows"),
+            "a table of no rows holds no value of the count, so that a count the rows decide has no \
+             cell there; one typed in does, and what Polars does with it on a table with no rows, in \
+             a select and in the aggregate of a group by or a pivot, is what the engine must give",
+        )
+        .saying("a table of no rows holds no value of the count"),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new().is("shape", "a pivot's aggregate"),
+            "a pivot makes a group of each key and each column it is given, so that the groups are \
+             more than the rows and the count that fills the bytes of the rows is no edge there",
+        )
+        .saying("a pivot makes a group of each key and each column it is given"),
+        Known::new(
+            Kind::Unbuildable,
             Pattern::new().is("table", "100000 rows"),
             "the rows a set of working rows holds are run for a short padding in a select or \
              with_columns, which is what makes the characters in all pass what a column holds \
@@ -1095,18 +1387,61 @@ fn run_the_grid() {
         ),
         Known::new(
             Kind::Unbuildable,
-            Pattern::new(),
-            "a range of moments is judged in the grid of the edges of the budget, and a count of \
-             values stands only where it gives a count, a select or an aggregate, and a call of \
-             text where a list's eval reads a text",
+            Pattern::new().one_of(
+                "shape",
+                ["a having", "a window", "a pivot's aggregate"],
+            ),
+            "how many times a having, a window or a pivot evaluates a call is not a count of the \
+             rows, so that a count that would pass the bytes in some of them and not in others has \
+             no total to be judged by",
         )
-        .saying_one_of(&[
-            "a range of moments is judged in the grid of the edges of the budget",
-            "a struct stands in a select, with_columns or an aggregate only",
-            "a count of values stands in a select or an aggregate only",
-            "a list's eval holds a call of text only",
-            "the place is built around a text",
-        ]),
+        .saying(
+            "how many times a place evaluates a call is not known, and the count would pass the \
+             bytes in some of them and not in others",
+        ),
+        Known::new(
+            Kind::Place,
+            Pattern::new().one_of(
+                "shape",
+                [
+                    "a filter",
+                    "a sort key",
+                    "a join key",
+                    "a join key on the right",
+                    "a group key",
+                    "a having",
+                    "a window",
+                    "a pivot's aggregate",
+                    "with_columns",
+                    "a select, as a float",
+                    "a select, as a text",
+                ],
+            ),
+            "the walk refuses the call by a rule of the place it stands in (a count of values that \
+             the data decide may not end an expression there, a join key is elementwise, a having \
+             gives one value for each group, a window takes a value as long as its group, a \
+             pivot's aggregate names no column, a float or a text is no whole count), which judges the call by its \
+             shape and names no value of the count, so that no plan is made and the check of the \
+             budget is not asked",
+        )
+        .saying("the walk refuses it by a rule of its place"),
+        Known::new(
+            Kind::Differs,
+            Pattern::new().is("shape", "a group key"),
+            "Polars panics on a group by whose key is a range or a repeat typed in, where the key \
+             is no column of the table, and the engine takes it, for the check makes the arguments \
+             of the call a column of rows: open, the engine takes what Polars panics on",
+        )
+        .saying("Polars panics on it and the engine takes it"),
+        Known::new(
+            Kind::Differs,
+            Pattern::new().one_of("shape", ["a join key", "a join key on the right"]),
+            "Polars refuses a join key of a padding whose length is typed in (\"all join key \
+             expressions must be elementwise\"), and the engine takes it, for the check makes the \
+             text of the call an elementwise function of rows: open, the engine takes what Polars \
+             refuses",
+        )
+        .saying("Polars refuses it and the engine takes it"),
     ];
     let size = calls().len() * counts().len() * sources().len() * shapes().len() * tables().len();
     let verdicts = Grid::<Point>::new("value-budget")
