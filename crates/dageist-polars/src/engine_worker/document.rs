@@ -62,6 +62,10 @@ impl Execution {
                 _ => None,
             })
             .collect::<Vec<_>>();
+        let grants_rows = matches!(
+            request.mode,
+            WireDocumentMode::Plan { .. } | WireDocumentMode::Preview { .. }
+        );
         let (source, plan_stop) = match request.mode {
             WireDocumentMode::Plan { source } => (
                 resources.frame(source)?.map(Source::Plan),
@@ -87,11 +91,15 @@ impl Execution {
         };
         let inputs = input_bindings::admit(request.inputs, resources)?;
         let inputs = inputs.map_err(EngineError::backend);
-        // A document can make a frame and working rows, so it is refused as a request for
-        // either would be.
-        let room = resources
-            .admit_lease()
-            .and_then(|()| resources.admit_working_rows());
+        // A document can make a frame, and a plan or a preview can make working rows, so it is
+        // refused as a request for either would be. A counted document makes no working rows.
+        let room = resources.admit_lease().and_then(|()| {
+            if grants_rows {
+                resources.admit_working_rows()
+            } else {
+                Ok(())
+            }
+        });
         let bindings = room
             .and(source)
             .and_then(|source| inputs.map(|inputs| (source, inputs)));
