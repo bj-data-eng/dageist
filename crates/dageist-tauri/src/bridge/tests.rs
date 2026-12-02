@@ -6,6 +6,7 @@
 //! bridge is compared with the application and not with itself.
 
 use dageist_engine_contract::polars::PolarsEngine;
+use dageist_engine_contract::polars::worker_environment;
 use std::fs;
 use std::io::{Cursor, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream, UdpSocket};
@@ -1182,6 +1183,7 @@ fn serve_edit_latency() {
         crate::startup::supervise_worker(WorkerLaunch {
             executable: PathBuf::from(executable),
             arguments: Vec::new(),
+            environment: worker_environment(&scratch.join("spill"), policy),
             spill_root: scratch.join("spill"),
             compatibility: dageist_catalog::compatibility_digest(),
             time_zone_policy: policy,
@@ -1256,6 +1258,7 @@ fn retry_engine_reaches_the_same_stopped_client_in_both_transports() {
         EngineClient::new(WorkerLaunch {
             executable: folder.path.join("absent-worker"),
             arguments: Vec::new(),
+            environment: Vec::new(),
             spill_root: folder.path.join("spill"),
             compatibility: dageist_catalog::compatibility_digest(),
             time_zone_policy: TimeZonePolicy::Validate,
@@ -1432,6 +1435,7 @@ fn startup_serves_the_orders_document_with_the_selected_worker() {
     let launch = WorkerLaunch {
         executable,
         arguments,
+        environment: Vec::new(),
         spill_root: folder.path.join("spill"),
         compatibility,
         time_zone_policy: TimeZonePolicy::Validate,

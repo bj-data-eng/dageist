@@ -37,6 +37,9 @@ pub(crate) const INHERITED_ENV: [(&str, &str); 8] = [
     ("POLARS_OOC_LOG_METRICS", "1"),
 ];
 
+/// A variable the launching process has and a launch that supplies an environment removes.
+pub(crate) const DROPPED_ENV: (&str, &str) = ("DAGEIST_TEST_DROPPED", "the host's value");
+
 pub(crate) const CALL_BUDGET: Duration = Duration::from_secs(10);
 
 pub(crate) const MARKER_BUDGET: Duration = Duration::from_secs(25);

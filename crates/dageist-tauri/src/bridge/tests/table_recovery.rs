@@ -53,6 +53,7 @@ fn fixture(mode: &str) -> (SampleFolder, Arc<EngineClient>, Bridge) {
                 "--ignored".into(),
                 "--nocapture".into(),
             ],
+            environment: Vec::new(),
             spill_root: folder.path.join("spill"),
             compatibility: dageist_catalog::compatibility_digest(),
             time_zone_policy: TimeZonePolicy::Validate,

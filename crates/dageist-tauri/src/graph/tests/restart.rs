@@ -264,6 +264,7 @@ impl Fixture {
                     "--ignored".into(),
                     "--nocapture".into(),
                 ],
+                environment: Vec::new(),
                 spill_root: root.join("spill"),
                 compatibility: dageist_catalog::compatibility_digest(),
                 time_zone_policy: TimeZonePolicy::Validate,

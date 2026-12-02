@@ -427,6 +427,7 @@ fn host_peer(root: &Path, script: String, extra: &[std::ffi::OsString]) -> Worke
     WorkerLaunch {
         executable: PathBuf::from("/bin/sh"),
         arguments,
+        environment: Vec::new(),
         spill_root: root.join("spill"),
         compatibility: dageist_catalog::compatibility_digest(),
         time_zone_policy: TimeZonePolicy::Validate,

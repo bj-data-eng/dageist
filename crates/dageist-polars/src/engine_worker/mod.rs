@@ -8,6 +8,7 @@ use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::thread;
 use std::time::Instant;
 
+use dageist_engine_contract::polars::DIAGNOSTIC_VARIABLES;
 use dageist_engine_contract::wire::{
     Capability, CompatibilityDigest, ControlBody, ControlError, ControlTransfer, Epoch, FrameError,
     MAX_OUTSTANDING_REQUESTS, ModelError, PROTOCOL_VERSION, RequestId, TransferError, Welcome,
@@ -154,13 +155,7 @@ fn terminal_result(
 }
 
 fn check_environment() -> Result<(), WorkerError> {
-    for key in [
-        "POLARS_VERBOSE",
-        "POLARS_VERBOSE_SENSITIVE",
-        "POLARS_LOG_CONCURRENCY",
-        "POLARS_LOG_METRICS",
-        "POLARS_OOC_LOG_METRICS",
-    ] {
+    for key in DIAGNOSTIC_VARIABLES {
         if std::env::var_os(key).is_some() {
             return Err(WorkerError::LoggingEnvironment(key));
         }

@@ -1,5 +1,6 @@
 //! Starting, replacing and stopping the worker, and the faults of its output.
 
+use dageist_engine_contract::EnvironmentChange;
 use std::env;
 use std::error::Error;
 use std::ffi::OsStr;
@@ -92,6 +93,7 @@ fn a_launch_that_supplies_no_environment_leaves_the_workers_as_the_hosts() {
         .args(["--exact", &this, "--test-threads=1"])
         .env(ENVIRONMENT_CHILD, "1")
         .stdin(Stdio::null());
+    command.env(DROPPED_ENV.0, DROPPED_ENV.1);
     for (variable, value) in INHERITED_ENV {
         command.env(variable, value);
     }
@@ -102,6 +104,20 @@ fn a_launch_that_supplies_no_environment_leaves_the_workers_as_the_hosts() {
         "the environment child did not pass its one test:\n{report}\n{}",
         String::from_utf8_lossy(&output.stderr)
     );
+}
+
+/// What the launch of the `environment-supplied` scenario supplies, in order, over the variables
+/// the launching process has, and what the worker sees of each name it changes. The second change
+/// to the first name overrides the first, and the others change or hide a variable the launching
+/// process has.
+fn supplied_environment() -> Vec<EnvironmentChange> {
+    vec![
+        EnvironmentChange::set("DAGEIST_TEST_SUPPLIED", "first"),
+        EnvironmentChange::set("DAGEIST_TEST_SUPPLIED", "second"),
+        EnvironmentChange::remove(DROPPED_ENV.0),
+        EnvironmentChange::set("POLARS_TEMP_DIR", "supplied spill root"),
+        EnvironmentChange::remove("POLARS_VERBOSE"),
+    ]
 }
 
 fn worker_environment_is_the_hosts() {
@@ -115,6 +131,15 @@ fn worker_environment_is_the_hosts() {
         );
         client.shutdown().unwrap();
     }
+    let fixture = Fixture::new();
+    let client = EngineClient::new(fixture.launch_changing(
+        "environment-supplied",
+        TimeZonePolicy::Validate,
+        supplied_environment(),
+    ))
+    .expect("create client");
+    ready(&client);
+    client.shutdown().unwrap();
     for (variable, value) in INHERITED_ENV {
         assert_eq!(env::var_os(variable).as_deref(), Some(OsStr::new(value)));
     }

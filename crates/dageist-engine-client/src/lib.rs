@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 use dageist_engine_contract::wire::{CompatibilityDigest, Epoch, Welcome};
-use dageist_engine_contract::{EngineError, RequestContext, TimeZonePolicy};
+use dageist_engine_contract::{EngineError, EnvironmentChange, RequestContext, TimeZonePolicy};
 use tokio::sync::{Semaphore, mpsc, watch};
 
 use failure::Failure;
@@ -37,8 +37,15 @@ pub struct WorkerLaunch {
     pub executable: PathBuf,
     /// Arguments passed directly to the executable.
     pub arguments: Vec<OsString>,
-    /// Absolute path to the application's private Polars spill cache.
+    /// Absolute path to the application's private spill cache, which the client creates, with
+    /// access for its owner only, before it launches the worker.
     pub spill_root: PathBuf,
+    /// The changes the host makes to the environment the worker inherits, in order.
+    ///
+    /// The client makes no change of its own: it names no variable of any engine, so what points
+    /// the worker at its spill cache or turns its diagnostics off is the host's to supply. The
+    /// policy below is checked against the worker's own when it is welcomed.
+    pub environment: Vec<EnvironmentChange>,
     /// Compatibility digest computed by the application's composition root.
     pub compatibility: CompatibilityDigest,
     /// Policy to apply and verify when exchanging authored or runtime dtypes.

@@ -68,6 +68,26 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
         }
         assert!(root.join("spill").is_dir());
     }
+    if scenario == "environment-supplied" {
+        // The changes the launch supplies reach the worker in order, and only the names they
+        // mention differ from what the launching process has.
+        let seen = |variable: &str| env::var_os(variable);
+        assert_eq!(
+            seen("DAGEIST_TEST_SUPPLIED").as_deref(),
+            Some(OsStr::new("second"))
+        );
+        assert_eq!(seen(DROPPED_ENV.0), None);
+        assert_eq!(
+            seen("POLARS_TEMP_DIR").as_deref(),
+            Some(OsStr::new("supplied spill root"))
+        );
+        assert_eq!(seen("POLARS_VERBOSE"), None);
+        for (variable, inherited) in INHERITED_ENV {
+            if !matches!(variable, "POLARS_TEMP_DIR" | "POLARS_VERBOSE") {
+                assert_eq!(seen(variable).as_deref(), Some(OsStr::new(inherited)));
+            }
+        }
+    }
     if first && scenario == "silent-startup" {
         wait_for_path(&epoch_marker(root, "release", epoch));
     }

@@ -5,6 +5,9 @@ use std::env;
 use std::ffi::OsString;
 
 use dageist_engine_contract::TimeZonePolicy;
+use dageist_engine_contract::polars::{
+    DIAGNOSTIC_VARIABLES, SPILL_DIR_VARIABLE, TEMP_DIR_VARIABLE,
+};
 use dageist_engine_contract::wire::{BuildIdentity, CompatibilityDigest};
 
 #[path = "build_fingerprint.rs"]
@@ -61,19 +64,13 @@ fn compose(
 }
 
 fn identifies_execution(name: &[u8]) -> bool {
-    // Keep pinned Polars controls conservatively. The standard launcher
-    // strips the five diagnostic controls and owns the private directories.
+    // Keep pinned Polars controls conservatively. The host's launch removes the diagnostic
+    // controls and owns the private directories.
     name.starts_with(b"POLARS_")
-        && !matches!(
-            name,
-            b"POLARS_VERBOSE"
-                | b"POLARS_VERBOSE_SENSITIVE"
-                | b"POLARS_LOG_CONCURRENCY"
-                | b"POLARS_LOG_METRICS"
-                | b"POLARS_OOC_LOG_METRICS"
-                | b"POLARS_TEMP_DIR"
-                | b"POLARS_OOC_SPILL_DIR"
-        )
+        && !DIAGNOSTIC_VARIABLES
+            .iter()
+            .chain([&TEMP_DIR_VARIABLE, &SPILL_DIR_VARIABLE])
+            .any(|launch| launch.as_bytes() == name)
 }
 
 #[cfg(test)]

@@ -16,6 +16,7 @@ pub(crate) fn engine_under(policy: TimeZonePolicy) -> EngineClient {
     EngineClient::new(WorkerLaunch {
         executable: std::path::PathBuf::from("/nonexistent/dageist-engine"),
         arguments: Vec::new(),
+        environment: Vec::new(),
         spill_root: std::env::temp_dir().join("dageist-engine-under-policy"),
         compatibility: dageist_catalog::compatibility_digest(),
         time_zone_policy: policy,

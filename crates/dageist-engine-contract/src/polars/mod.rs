@@ -1,12 +1,17 @@
 //! Neutral requests and answers for the pure Polars questions.
 
 mod duration;
+mod environment;
 mod interface;
 mod literal;
 mod pattern;
 mod range;
 
 pub use duration::{DurationError, DurationUse, MomentDtype};
+pub use environment::{
+    DIAGNOSTIC_VARIABLES, SPILL_DIR_VARIABLE, TEMP_DIR_VARIABLE, TIME_ZONE_BYPASS_VARIABLE,
+    worker_environment,
+};
 pub use interface::{
     LocalPolarsQuestions, PolarsEngine, PolarsQuestions, QueryError, QuestionContext,
 };

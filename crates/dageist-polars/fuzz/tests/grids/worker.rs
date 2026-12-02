@@ -1,6 +1,7 @@
 //! Optional actual-worker document comparison for the named Quick tier.
 
 use dageist_engine_contract::Previews;
+use dageist_engine_contract::polars::worker_environment;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -75,12 +76,15 @@ impl GridWorker {
         ParquetWriter::new(fs::File::create(&path).expect("a grid fixture source"))
             .finish(&mut fixture.clone())
             .expect("write the exact grid source frame");
+        let spill_root = scratch.0.join("spill");
+        let policy = time_zone_policy();
         let client = EngineClient::new(WorkerLaunch {
             executable,
             arguments: Vec::new(),
-            spill_root: scratch.0.join("spill"),
+            environment: worker_environment(&spill_root, policy),
+            spill_root,
             compatibility: compatibility_digest(),
-            time_zone_policy: time_zone_policy(),
+            time_zone_policy: policy,
         })
         .expect("a client for the grid's native worker");
         let started = Instant::now();
