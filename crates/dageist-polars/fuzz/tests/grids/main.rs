@@ -20,6 +20,7 @@ mod open;
 mod panic_support;
 mod range_counts;
 mod ranges;
+mod repeat_count;
 mod round_every;
 mod round_receivers;
 mod taken;

@@ -324,3 +324,83 @@ fn native_worker_run_refuses_a_group_by_of_keys_typed_in_that_counts_its_groups_
         .shutdown()
         .expect("close the pipes and reap the worker");
 }
+
+#[test]
+fn native_worker_refuses_a_repeat_by_a_count_the_rows_decide_that_polars_panics_on_and_keeps_answering()
+ {
+    let running = Running::over(
+        "repeat-count",
+        df!(
+            "three" => [3_i64; ROWS],
+            "below" => [-1_i64; ROWS],
+            "nothing" => [None::<i64>; ROWS],
+            "float" => [3.0_f64; ROWS],
+            "float_below" => [-1.0_f64; ROWS]
+        )
+        .unwrap(),
+    );
+    let repeat = |count: &str| {
+        select(Value::Expression(Expression::from_parts(
+            Start::Call(Call::from_parts(
+                "polars.repeat",
+                vec![
+                    Given::new("value", whole(1)),
+                    Given::new(
+                        "n",
+                        column(count, vec![Call::from_parts("Expr.first", vec![])]),
+                    ),
+                ],
+            )),
+            vec![],
+        )))
+    };
+
+    // A count below nothing or null is refused in the words of Polars' in-memory engine, which the
+    // streaming engine panics on, and no limit is its cause.
+    for (name, count, words) in [
+        (
+            "a count below nothing",
+            "below",
+            "could not parse value '-1' as a size",
+        ),
+        (
+            "a null count",
+            "nothing",
+            "could not parse value 'null' as a size",
+        ),
+        (
+            "a float below nothing",
+            "float_below",
+            "expected expression of dtype 'integer'",
+        ),
+    ] {
+        let (outcome, rows) = running.run(name, &repeat(count));
+        assert!(
+            matches!(outcome, NativeOutcome::Valid { .. }),
+            "{name}: the plan is made"
+        );
+        let StepRows::Failed(error) = rows else {
+            panic!("{name}: the repeat was made: {rows:?}");
+        };
+        assert!(error.limit().is_none(), "{name}: {error}");
+        assert!(
+            error.to_string().contains(words),
+            "{name}: the words of Polars are in the refusal: {error}"
+        );
+        running.still_runs(name);
+    }
+
+    // A count Polars takes is made, a float that reads as a size too.
+    for (name, count) in [("a count of three", "three"), ("a float of three", "float")] {
+        let (_, rows) = running.run(name, &repeat(count));
+        assert!(
+            matches!(&rows, StepRows::Counted(counted) if counted.kept() == 3),
+            "{name}: {rows:?}"
+        );
+        running.still_runs(name);
+    }
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}

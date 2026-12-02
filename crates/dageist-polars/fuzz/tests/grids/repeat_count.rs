@@ -1,0 +1,205 @@
+//! The count of a `repeat`, typed in and read from the rows, of every dtype the rows hold it in, in
+//! every place an expression stands, over a table of no rows and of three.
+//!
+//! Polars' streaming engine reads the count of a repeat as the first value of a column and unwraps
+//! the conversion to a size, so that it panics on a count that is null or below nothing where the
+//! rows decide it, and the in-memory engine refuses it with an error. The engine refuses such a
+//! count in the words of the in-memory engine before the streaming one is asked, and leaves to
+//! Polars every count it takes: a count of a float that Polars reads as a size is still read by it.
+//! The counts are a few at most, so that no cell makes more than a few values.
+
+use dageist_catalog::allowed::Context;
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
+use dageist_polars_fuzz::doc::{call, chain, column_then, whole};
+use dageist_polars_fuzz::places::places;
+use polars::prelude::{DataType, NamedFrom, Series, col, lit, repeat};
+use serde_json::json;
+
+use super::panic_support::{Cell, Kind, Made, Verdict, at, polars_says, ran, sort, tables};
+use super::support;
+
+/// How the count is given.
+#[derive(Debug, Clone, Copy)]
+enum Count {
+    /// A whole number typed in.
+    Typed(i64),
+    /// The first value of a column of the table of this name.
+    Rows(&'static str),
+}
+
+#[derive(Default)]
+struct Point {
+    place: Option<Context>,
+    count: Option<Count>,
+    rows: Option<usize>,
+}
+
+fn counts() -> Choices<Count> {
+    Choices::of(
+        "count",
+        [
+            ("typed 3", Count::Typed(3)),
+            ("typed 0", Count::Typed(0)),
+            ("typed -1", Count::Typed(-1)),
+            ("rows: 3", Count::Rows("q_three")),
+            ("rows: 0", Count::Rows("q_none")),
+            ("rows: -1", Count::Rows("q_below")),
+            ("rows: null", Count::Rows("q_null")),
+            ("rows: 3 as an unsigned byte", Count::Rows("q_byte")),
+            ("rows: 3.0", Count::Rows("q_float")),
+            ("rows: -1.0", Count::Rows("q_float_below")),
+            ("rows: a float that is null", Count::Rows("q_float_null")),
+            ("rows: 3 as text", Count::Rows("q_text")),
+        ],
+    )
+}
+
+fn rows() -> Choices<usize> {
+    Choices::of("table", [("no rows", 0), ("3 rows", 3)])
+}
+
+/// The columns of counts the table holds, each of three rows that are alike.
+fn counts_held() -> Vec<Series> {
+    let all = |name: &str, values: Series| values.with_name(name.into());
+    vec![
+        all("q_three", Series::new("".into(), [3_i64; 3])),
+        all("q_none", Series::new("".into(), [0_i64; 3])),
+        all("q_below", Series::new("".into(), [-1_i64; 3])),
+        all("q_null", Series::new("".into(), [None::<i64>; 3])),
+        all(
+            "q_byte",
+            Series::new("".into(), [3_u8; 3])
+                .cast(&DataType::UInt8)
+                .unwrap(),
+        ),
+        all("q_float", Series::new("".into(), [3.0_f64; 3])),
+        all("q_float_below", Series::new("".into(), [-1.0_f64; 3])),
+        all("q_float_null", Series::new("".into(), [None::<f64>; 3])),
+        all("q_text", Series::new("".into(), ["3"; 3])),
+    ]
+}
+
+/// The call: a value repeated as many times as the count says.
+fn made(count: Count) -> Made {
+    let n = match count {
+        Count::Typed(number) => whole(number),
+        Count::Rows(name) => column_then(name, vec![call("Expr.first", json!({}))]),
+    };
+    Made {
+        json: chain(
+            call("polars.repeat", json!({ "value": whole(1), "n": n })),
+            vec![],
+        ),
+        native: Box::new(move |prefix| {
+            let n = match count {
+                Count::Typed(number) => lit(number),
+                Count::Rows(name) => col(format!("{prefix}{name}")).first(),
+            };
+            repeat(lit(1), n)
+        }),
+        text: false,
+    }
+}
+
+fn cell(point: &Point) -> Result<Cell, String> {
+    let context = point.place.expect("a place");
+    let count = point.count.expect("a count");
+    let rows = point.rows.expect("a table");
+    let (table, other) = tables(&[], &counts_held(), rows);
+    at(context, made(count), table, other)
+}
+
+fn judged(point: &Point) -> Judged<Verdict> {
+    let context = point.place.expect("a place");
+    let cell = match cell(point) {
+        Ok(cell) => cell,
+        Err(reason) => return Judged::new(Verdict(Kind::Unbuildable, reason)),
+    };
+    let engine = ran(&cell);
+    let polars = polars_says(&cell.native);
+    Judged::new(sort(&cell, context, &engine, Some(&polars))).decided_by("the rows")
+}
+
+fn known() -> Vec<Known<Kind>> {
+    vec![
+        Known::new(
+            Kind::Stricter,
+            Pattern::new(),
+            "the tables record Polars refusing a count of values that is neither one value nor the \
+             table's rows where it ends an expression of the place, with the words of lengths that do \
+             not match, and the walk refuses it whatever the count is: stricter by design, for Polars \
+             takes the count that is as many as the rows, and skips a part it has no row to evaluate \
+             (a table of no rows, a window it orders by the values)",
+        )
+        .saying(
+            "a count of values that the data or the arguments decide, which is neither one value nor \
+             the table's rows, may not end an expression",
+        ),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new().one_of(
+                "count",
+                [
+                    "rows: 3.0",
+                    "rows: -1.0",
+                    "rows: a float that is null",
+                    "rows: 3 as text",
+                ],
+            ),
+            "the tables record the in-memory engine refusing a count that is no integer, with the words \
+             of the dtype it expects, and the walk refuses every count of a float or a text from the \
+             rows: stricter than the streaming engine, which reads a float or a text that is a size",
+        )
+        .saying("expected expression of dtype 'integer'"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new(),
+            "a count of values that the rows decide is as many as the rows or one value at the places \
+             of a condition, and the walk refuses it there by the rule values-meet-in-count, whatever \
+             the count is, where Polars takes the one that matches: stricter by design",
+        )
+        .saying("values-meet-in-count"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new().is("table", "no rows"),
+            "a table of no rows has no group to evaluate the key of a window for, so that Polars takes \
+             the window, and the walk refuses a key that is not elementwise: stricter by design, where \
+             Polars skips a part",
+        )
+        .saying("window expression with non-elementwise"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new().is("count", "typed -1").is("table", "no rows"),
+            "a table of no rows has no group or row to evaluate the repeat for, so that Polars takes a \
+             count below nothing it refuses where it makes the values, and the walk refuses it by the \
+             rule range-is-valid: stricter by design, where Polars skips a part",
+        )
+        .saying("range-is-valid"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new().is("place", "having").is("table", "no rows"),
+            "a table of no rows has no group to evaluate a having's predicate for, so that Polars takes \
+             a predicate that gives a list for each group, and the walk refuses it by the rule \
+             having-gives-one-value: stricter by design, where Polars skips a part",
+        )
+        .saying("having-gives-one-value"),
+    ]
+}
+
+#[test]
+fn a_repeat_by_a_count_the_rows_decide_is_held_to_polars_in_every_place() {
+    const TEST: &str =
+        "repeat_count::a_repeat_by_a_count_the_rows_decide_is_held_to_polars_in_every_place";
+    support::in_fresh_process(TEST, Vec::new, || {
+        std::panic::set_hook(Box::new(|_| {}));
+        let verdicts = Grid::<Point>::new("repeat-count")
+            .axis(places("place"), |point, context| {
+                point.place = Some(*context)
+            })
+            .axis(counts(), |point, count| point.count = Some(*count))
+            .axis(rows(), |point, rows| point.rows = Some(*rows))
+            .judge(judged);
+        drop(std::panic::take_hook());
+        verdicts.assert_agree(&known(), 100);
+    });
+}
