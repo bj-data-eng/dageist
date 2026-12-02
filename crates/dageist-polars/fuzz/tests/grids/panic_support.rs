@@ -221,9 +221,10 @@ pub(super) enum Came {
 }
 
 impl Came {
-    /// Whether the engine refused the document in a typed way, not by a panic.
-    pub(super) fn refused(&self) -> bool {
-        matches!(self, Self::Walk(_) | Self::Limit(..) | Self::Failed(_))
+    /// Whether the engine refused the document by a rule of the walk or by a limit, which Polars was
+    /// not asked to pass: not in words of Polars' own, which may be a panic made into an error.
+    pub(super) fn refused_before_polars(&self) -> bool {
+        matches!(self, Self::Walk(_) | Self::Limit(..))
     }
 }
 
@@ -426,7 +427,7 @@ impl Outcome for Verdict {
 /// it in a typed way.
 pub(super) fn sort(cell: &Cell, context: Context, engine: &Came, polars: Option<&Said>) -> Verdict {
     let Some(polars) = polars else {
-        return if engine.refused() {
+        return if engine.refused_before_polars() {
             Verdict(
                 Kind::FromTheCount,
                 "the engine refuses it in a typed way".to_owned(),

@@ -10,12 +10,14 @@
 //! none; a width past that over rows is judged from its count, which no cell runs.
 
 use dageist_catalog::allowed::Context;
+use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
-use dageist_polars_fuzz::doc::{call, chain, column, column_then, whole};
+use dageist_polars_fuzz::doc::{call, chain, column, column_then, fraction, whole};
+use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::places::places;
 use dageist_polars_fuzz::world::World;
-use polars::prelude::{NamedFrom, Series, col, lit};
-use serde_json::json;
+use polars::prelude::{DataType, Expr, NULL, NamedFrom, Series, col, lit};
+use serde_json::{Value, json};
 
 use super::panic_support::{Cell, Kind, Made, Verdict, at, polars_says, ran, sort, tables};
 use super::support;
@@ -26,10 +28,14 @@ const MOST: i64 = 65_535;
 /// The widest a cell is run on: a width of this over three rows makes about 300,000 characters.
 const MOST_RUN: i64 = 100_000;
 
+/// The characters of the long texts: far more than the texts of the world hold, and few enough that
+/// three rows of them padded to the widest width a cell is run on make about 300,000 characters.
+const LONG: usize = 5_000;
+
 /// Where the width comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Source {
-    /// A whole number typed in.
+    /// A number typed in.
     Typed,
     /// A column of the table.
     Rows,
@@ -37,27 +43,62 @@ enum Source {
     Sum,
 }
 
+/// A width, as the cell gives it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Width {
+    /// A whole number.
+    Whole(i64),
+    /// A number with a fraction, which Polars cuts to a whole number.
+    Fraction(f64),
+    /// No number.
+    Null,
+}
+
+impl Width {
+    /// The characters a cell is asked of Polars for, where it is asked: the width, if it is one.
+    fn asked(self) -> Option<i64> {
+        match self {
+            Self::Whole(width) => Some(width),
+            Self::Fraction(_) | Self::Null => Some(0),
+        }
+    }
+}
+
+/// The texts the width pads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Text {
+    /// The texts of the world, of a character each.
+    Short,
+    /// Texts of 5,000 characters, which a width past the most pads where Polars takes it.
+    Long,
+}
+
 #[derive(Default)]
 struct Point {
     place: Option<Context>,
-    width: Option<i64>,
+    width: Option<Width>,
     source: Option<Source>,
+    text: Option<Text>,
     rows: Option<usize>,
 }
 
-fn widths() -> Choices<i64> {
+fn widths() -> Choices<Width> {
     Choices::of(
         "width",
         [
-            ("none", 0),
-            ("one", 1),
-            ("under the most", MOST - 1),
-            ("the most", MOST),
-            ("one past the most", MOST + 1),
-            ("two past the most", MOST + 2),
-            ("a hundred thousand", 100_000),
-            ("2^32", 1 << 32),
-            ("the most a whole number holds", i64::MAX),
+            ("below nothing", Width::Whole(-1)),
+            ("none", Width::Whole(0)),
+            ("one", Width::Whole(1)),
+            ("under the most", Width::Whole(MOST - 1)),
+            ("the most", Width::Whole(MOST)),
+            ("a half past the most", Width::Fraction(65_535.5)),
+            ("one past the most", Width::Whole(MOST + 1)),
+            ("a half past one past the most", Width::Fraction(65_536.5)),
+            ("two past the most", Width::Whole(MOST + 2)),
+            ("a hundred thousand", Width::Whole(100_000)),
+            ("2^32", Width::Whole(1 << 32)),
+            ("the most a whole number holds", Width::Whole(i64::MAX)),
+            ("null", Width::Null),
         ],
     )
 }
@@ -73,36 +114,91 @@ fn sources() -> Choices<Source> {
     )
 }
 
+fn texts() -> Choices<Text> {
+    Choices::of(
+        "text",
+        [
+            ("short texts", Text::Short),
+            ("texts of 5,000 characters", Text::Long),
+        ],
+    )
+}
+
 fn rows() -> Choices<usize> {
     Choices::of("table", [("no rows", 0), ("3 rows", 3)])
 }
 
-/// The call: the text of the world, padded to the width.
-fn made(width: i64, source: Source) -> Made {
-    let text = World::get().column("String").name.clone();
-    let length = match source {
-        Source::Typed => whole(width),
-        Source::Rows => column("w"),
-        Source::Sum => chain(
+/// The width a document says, typed in or as the sum of two numbers typed in.
+fn width_json(width: Width, source: Source) -> Value {
+    let null = || {
+        literals::null_of(Representative::Int64)
+            .expect("a null of a whole dtype")
+            .expression()
+    };
+    match (source, width) {
+        (Source::Rows, _) => column("w"),
+        (Source::Typed, Width::Whole(width)) => whole(width),
+        (Source::Typed, Width::Fraction(width)) => fraction(width),
+        (Source::Typed, Width::Null) => null(),
+        (Source::Sum, Width::Whole(width)) => chain(
             call("polars.lit", json!({ "value": { "integer": width - 1 } })),
             vec![call("Expr.add", json!({ "other": whole(1) }))],
         ),
+        (Source::Sum, Width::Fraction(width)) => chain(
+            call("polars.lit", json!({ "value": { "float": width - 1.0 } })),
+            vec![call("Expr.add", json!({ "other": whole(1) }))],
+        ),
+        (Source::Sum, Width::Null) => {
+            let first = null();
+            chain(
+                first["expression"]["start"].clone(),
+                vec![call("Expr.add", json!({ "other": whole(1) }))],
+            )
+        }
+    }
+}
+
+/// The width written for Polars, which reads the column of widths under the name `prefix` gives it.
+fn width_native(width: Width, source: Source, prefix: &str) -> Expr {
+    match (source, width) {
+        (Source::Rows, _) => col(format!("{prefix}w")),
+        (Source::Typed, Width::Whole(width)) => lit(width),
+        (Source::Typed, Width::Fraction(width)) => lit(width),
+        (Source::Typed, Width::Null) => lit(NULL).cast(DataType::Int64),
+        (Source::Sum, Width::Whole(width)) => lit(width - 1) + lit(1),
+        (Source::Sum, Width::Fraction(width)) => lit(width - 1.0) + lit(1),
+        (Source::Sum, Width::Null) => lit(NULL).cast(DataType::Int64) + lit(1),
+    }
+}
+
+/// The call: the texts of the cell, padded to the width.
+fn made(width: Width, source: Source, text: Text) -> Made {
+    let name = match text {
+        Text::Short => World::get().column("String").name.clone(),
+        Text::Long => "long".to_owned(),
     };
-    let named = text.clone();
+    let length = width_json(width, source);
+    let named = name.clone();
     Made {
         json: column_then(
-            &text,
+            &name,
             vec![call("Expr.str.zfill", json!({ "length": length }))],
         ),
         native: Box::new(move |prefix| {
-            let length = match source {
-                Source::Typed => lit(width),
-                Source::Rows => col(format!("{prefix}w")),
-                Source::Sum => lit(width - 1) + lit(1),
-            };
-            col(format!("{prefix}{named}")).str().zfill(length)
+            col(format!("{prefix}{named}"))
+                .str()
+                .zfill(width_native(width, source, prefix))
         }),
         text: true,
+    }
+}
+
+/// The column of the widths the rows hold, each row the same.
+fn widths_held(width: Width) -> Series {
+    match width {
+        Width::Whole(width) => Series::new("w".into(), [width; 3]),
+        Width::Fraction(width) => Series::new("w".into(), [width; 3]),
+        Width::Null => Series::new("w".into(), [None::<i64>; 3]),
     }
 }
 
@@ -110,14 +206,12 @@ fn cell(point: &Point) -> Result<Cell, String> {
     let context = point.place.expect("a place");
     let width = point.width.expect("a width");
     let source = point.source.expect("a source");
+    let text = point.text.expect("a text");
     let rows = point.rows.expect("a table");
     let label = World::get().column("String").label.clone();
-    let (table, other) = tables(
-        &[label.as_str()],
-        &[Series::new("w".into(), [width; 3])],
-        rows,
-    );
-    at(context, made(width, source), table, other)
+    let long = Series::new("long".into(), [&*"x".repeat(LONG); 3]);
+    let (table, other) = tables(&[label.as_str()], &[widths_held(width), long], rows);
+    at(context, made(width, source, text), table, other)
 }
 
 fn judged(point: &Point) -> Judged<Verdict> {
@@ -129,7 +223,10 @@ fn judged(point: &Point) -> Judged<Verdict> {
     };
     let engine = ran(&cell);
     let rows = point.rows.expect("a table");
-    let polars = (rows == 0 || width <= MOST_RUN).then(|| polars_says(&cell.native));
+    // What a cell makes is counted before Polars is asked of it: three rows of the wider of the width
+    // and the long texts, and none over no rows.
+    let polars = (rows == 0 || width.asked().is_some_and(|width| width <= MOST_RUN))
+        .then(|| polars_says(&cell.native));
     Judged::new(sort(&cell, context, &engine, polars.as_ref())).decided_by("the rows")
 }
 
@@ -145,11 +242,24 @@ fn known() -> Vec<Known<Kind>> {
         .saying("the engine refuses it in a typed way"),
         Known::new(
             Kind::Stricter,
-            Pattern::new().is("width", "one past the most"),
+            Pattern::new().one_of(
+                "width",
+                ["one past the most", "a half past one past the most"],
+            ),
             "Polars panics on the padding, the width less the characters of the text, and every text \
-             of the table holds a character at least, so that a width one past the most pads them to \
-             65,535 at most, which it writes: the engine refuses by the width, which is stricter by \
-             design, for the walk cannot tell the texts the rows hold",
+             of the table holds a character at least, so that a width one past the most, or a half \
+             more, which it cuts to a whole number, pads them to 65,535 at most, which it writes: the \
+             engine refuses by the width, which is stricter by design, for the walk cannot tell the \
+             texts the rows hold",
+        ),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .is("width", "two past the most")
+                .is("text", "texts of 5,000 characters"),
+            "a text of 5,000 characters padded to 65,537 has a padding of 60,537, which Polars writes, \
+             and the engine refuses by the width, which is stricter by design, for the walk cannot \
+             tell the texts the rows hold: the cell holds the width Polars could pad",
         ),
         Known::new(
             Kind::Stricter,
@@ -173,22 +283,36 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Stricter,
             Pattern::new()
-                .is("source", "a sum typed in")
+                .one_of("source", ["typed in", "a sum typed in"])
                 .is("table", "no rows")
                 .one_of(
                     "width",
                     [
+                        "a half past one past the most",
                         "two past the most",
                         "a hundred thousand",
                         "2^32",
                         "the most a whole number holds",
                     ],
                 ),
-            "a width made of numbers typed in is one value whatever the rows are, which the check \
-             reads where the run builds the call and refuses by the limit, while a table of no rows \
-             pads no text, so that Polars takes any width over it: stricter by design",
+            "a width that is no whole number written out, or is made of numbers typed in, is one value \
+             whatever the rows are, which the check reads where the run builds the call and refuses by \
+             the limit, while a table of no rows pads no text, so that Polars takes any width over it: \
+             stricter by design",
         )
         .saying("Limit(ZfillCharacters"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .is("width", "below nothing")
+                .is("source", "a sum typed in")
+                .is("table", "no rows"),
+            "the check makes a width of numbers typed in an expression that Polars no longer folds into \
+             a literal, so that it converts a width below nothing to a whole number without a sign over \
+             a table of no rows too, where it skips the conversion of a literal that no text meets: \
+             stricter by design",
+        )
+        .saying("conversion from"),
         Known::new(
             Kind::Stricter,
             Pattern::new().starts("place", "having").is("table", "no rows"),
@@ -219,6 +343,7 @@ fn a_text_padded_with_zeros_past_the_width_polars_writes_is_held_to_polars_in_ev
             })
             .axis(widths(), |point, width| point.width = Some(*width))
             .axis(sources(), |point, source| point.source = Some(*source))
+            .axis(texts(), |point, text| point.text = Some(*text))
             .axis(rows(), |point, rows| point.rows = Some(*rows))
             .judge(judged);
         drop(std::panic::take_hook());

@@ -23,6 +23,8 @@ use super::support;
 enum Count {
     /// A whole number typed in.
     Typed(i64),
+    /// A sum of two whole numbers typed in, which is no literal the builder reads.
+    Sum(i64),
     /// The first value of a column of the table of this name.
     Rows(&'static str),
 }
@@ -41,6 +43,9 @@ fn counts() -> Choices<Count> {
             ("typed 3", Count::Typed(3)),
             ("typed 0", Count::Typed(0)),
             ("typed -1", Count::Typed(-1)),
+            ("a sum typed 3", Count::Sum(3)),
+            ("a sum typed 0", Count::Sum(0)),
+            ("a sum typed -1", Count::Sum(-1)),
             ("rows: 3", Count::Rows("q_three")),
             ("rows: 0", Count::Rows("q_none")),
             ("rows: -1", Count::Rows("q_below")),
@@ -83,6 +88,10 @@ fn counts_held() -> Vec<Series> {
 fn made(count: Count) -> Made {
     let n = match count {
         Count::Typed(number) => whole(number),
+        Count::Sum(number) => chain(
+            call("polars.lit", json!({ "value": { "integer": number - 1 } })),
+            vec![call("Expr.add", json!({ "other": whole(1) }))],
+        ),
         Count::Rows(name) => column_then(name, vec![call("Expr.first", json!({}))]),
     };
     Made {
@@ -93,6 +102,7 @@ fn made(count: Count) -> Made {
         native: Box::new(move |prefix| {
             let n = match count {
                 Count::Typed(number) => lit(number),
+                Count::Sum(number) => lit(number - 1) + lit(1),
                 Count::Rows(name) => col(format!("{prefix}{name}")).first(),
             };
             repeat(lit(1), n)
@@ -159,6 +169,20 @@ fn known() -> Vec<Known<Kind>> {
              the count is, where Polars takes the one that matches: stricter by design",
         )
         .saying("values-meet-in-count"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of(
+                    "count",
+                    ["a sum typed 3", "a sum typed 0", "a sum typed -1"],
+                )
+                .is("table", "no rows"),
+            "a table of no rows has no group to evaluate the order of a window for, which Polars skips, \
+             and the walk refuses the key of a window in an aggregate or a having that holds a repeat by \
+             a count it cannot read as a literal, by the rule key-is-elementwise: stricter by design, \
+             where Polars skips a part",
+        )
+        .saying("key-is-elementwise"),
         Known::new(
             Kind::Stricter,
             Pattern::new().is("table", "no rows"),
