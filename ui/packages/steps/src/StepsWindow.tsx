@@ -13,6 +13,7 @@ import type { Host } from '@dageist/host';
 import { DraftsProvider } from './drafts';
 import { EditorProvider, useListEdits } from './editor';
 import { EngineProvider } from './EngineProvider';
+import { FailureNotice } from './FailureNotice';
 import { InputsStrip } from './InputsStrip';
 import { StepList } from './StepList';
 import { StepNavigator } from './StepNavigator';
@@ -115,7 +116,11 @@ function Body({
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3">
           <InputsStrip />
           {editor.failure !== null && (
-            <p className="m-0 mb-3 text-xs text-wrong">{editor.failure}</p>
+            <FailureNotice
+              failure={editor.failure}
+              onRetry={() => void editor.retry()}
+              className="m-0 mb-3 text-xs text-wrong"
+            />
           )}
           {editor.notice !== null && (
             <p className="m-0 mb-3 text-xs text-wrong">

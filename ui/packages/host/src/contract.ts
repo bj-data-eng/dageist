@@ -1405,8 +1405,13 @@ export const ERROR_KINDS = [
   'unknownName',
   /** Anything else. */
   'failed',
-  /** A stopped engine worker left the command incomplete. */
+  /**
+   * The engine stopped, or a handle it held belonged to an engine that ended. Asking again, after
+   * the engine is started again, can succeed.
+   */
   'engineStopped',
+  /** The engine cannot be started: it is incompatible with the application. Asking again cannot help. */
+  'engineUnavailable',
 ] as const;
 
 /** What a failed command ended in. */
@@ -1423,6 +1428,11 @@ export interface Host {
   readonly operationCatalogue: () => Promise<CatalogueView>;
   /** Reports the graph, worked out: every node with its slots, columns and problems. */
   readonly graph: () => Promise<GraphView>;
+  /**
+   * Starts the engine again after it stopped, and resolves once it is ready. It rejects with
+   * `engineStopped` when it stopped again, and with `engineUnavailable` when it cannot be started.
+   */
+  readonly retryEngine: () => Promise<void>;
   /**
    * Makes `edit` on the graph, which must be at `revision`, and reports the edited graph, or why
    * the graph refused the edit. It rejects with `stale` when the graph is at another revision.

@@ -12,13 +12,12 @@
 //! The commands are thin: the functions beside them answer, so that a host
 //! other than Tauri can serve the same views.
 
-use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use dageist_editor::document::RunError;
-use dageist_engine_client::{EngineClient, WorkerFailure};
+use dageist_engine_client::EngineClient;
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::sample::{DOCUMENT_COLUMNS, documents_generated};
@@ -270,15 +269,19 @@ pub enum ErrorKind {
     UnknownName,
     /// Anything else: the command could not do what it was asked.
     Failed,
-    /// The command failed because its engine worker stopped or was retired.
+    /// The command failed because the engine stopped, or a handle it held belonged to an
+    /// engine that ended. Asking the engine to start again, or asking again, can succeed.
     EngineStopped,
+    /// The engine cannot be started: it is incompatible with the application, or lacks what the
+    /// application needs. Asking again cannot help.
+    EngineUnavailable,
 }
 
 #[cfg(test)]
 impl ErrorKind {
     /// Every kind, in the order the contract lists them, for the vocabulary
     /// snapshot.
-    pub(crate) const ALL: [Self; 8] = [
+    pub(crate) const ALL: [Self; 9] = [
         Self::NoSuchStep,
         Self::NotRun,
         Self::Refused,
@@ -287,6 +290,7 @@ impl ErrorKind {
         Self::UnknownName,
         Self::Failed,
         Self::EngineStopped,
+        Self::EngineUnavailable,
     ];
 }
 
@@ -349,29 +353,13 @@ impl From<RunError> for ErrorView {
     }
 }
 
-pub(crate) fn worker_failure(error: &EngineError) -> Option<&WorkerFailure> {
-    let source = error.source()?;
-    source
-        .downcast_ref::<WorkerFailure>()
-        .or_else(|| source.downcast_ref::<Arc<WorkerFailure>>().map(Arc::as_ref))
-}
-
-pub(crate) fn worker_epoch_retired(error: &EngineError) -> bool {
-    worker_failure(error).is_some_and(|failure| failure.retired_epoch().is_some())
-}
-
 fn engine_error_kind(error: &EngineError) -> ErrorKind {
-    let failure = worker_failure(error);
-    if failure.is_some_and(|failure| failure.retired_epoch().is_some()) {
-        return ErrorKind::EngineStopped;
-    }
-    match failure.map(WorkerFailure::underlying) {
-        Some(
-            WorkerFailure::Exited { .. }
-            | WorkerFailure::GenerationRetired
-            | WorkerFailure::ReleaseDeadline,
-        ) => ErrorKind::EngineStopped,
-        _ => ErrorKind::Failed,
+    if error.is_engine_ended() {
+        ErrorKind::EngineStopped
+    } else if error.is_unavailable() {
+        ErrorKind::EngineUnavailable
+    } else {
+        ErrorKind::Failed
     }
 }
 
@@ -1133,25 +1121,26 @@ mod tests {
             ErrorKind::Stale => Some(ErrorKind::UnknownName),
             ErrorKind::UnknownName => Some(ErrorKind::Failed),
             ErrorKind::Failed => Some(ErrorKind::EngineStopped),
-            ErrorKind::EngineStopped => None,
+            ErrorKind::EngineStopped => Some(ErrorKind::EngineUnavailable),
+            ErrorKind::EngineUnavailable => None,
         }
     }
 
     #[test]
-    fn only_typed_worker_exit_and_retirement_have_the_stopped_error_kind() {
+    fn an_ended_engine_and_an_engine_that_cannot_start_have_their_own_error_kinds() {
         use dageist_engine_client::WorkerFailure;
-        use dageist_engine_contract::EngineError;
         use dageist_engine_contract::polars::QueryError;
+        use dageist_engine_contract::{EngineError, StaleHandle};
 
-        for failure in [
-            WorkerFailure::Exited {
+        for error in [
+            EngineError::from(WorkerFailure::Exited {
                 status: None,
                 stderr: Vec::new(),
-            },
-            WorkerFailure::GenerationRetired,
-            WorkerFailure::ReleaseDeadline,
+            }),
+            EngineError::from(WorkerFailure::GenerationRetired),
+            EngineError::from(WorkerFailure::ReleaseDeadline),
+            EngineError::stale_handle("engine handle", StaleHandle::Frame),
         ] {
-            let error = EngineError::from(failure);
             let view = ErrorView::from(&error);
             assert_eq!(view.kind, ErrorKind::EngineStopped);
             assert_eq!(view.message, error.to_string());
@@ -1162,9 +1151,20 @@ mod tests {
         }
 
         for error in [
+            EngineError::from(WorkerFailure::Compatibility),
+            EngineError::from(WorkerFailure::QuestionsUnavailable),
+            EngineError::unavailable("engine subprocess", WorkerFailure::TablesUnavailable),
+        ] {
+            let view = ErrorView::from(&error);
+            assert_eq!(view.kind, ErrorKind::EngineUnavailable);
+            assert_eq!(view.message, error.to_string());
+        }
+
+        for error in [
             EngineError::cancelled("engine request"),
             EngineError::deadline_exceeded("engine request"),
-            EngineError::from(WorkerFailure::QuestionsUnavailable),
+            EngineError::request("engine handle", "no such table"),
+            EngineError::from(WorkerFailure::Unexpected("a reply")),
         ] {
             let view = ErrorView::from(&error);
             assert_eq!(view.kind, ErrorKind::Failed);

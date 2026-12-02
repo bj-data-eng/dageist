@@ -5,10 +5,10 @@ use std::io;
 use std::process::ExitStatus;
 use std::sync::Arc;
 
-use dageist_engine_contract::EngineError;
 use dageist_engine_contract::wire::{
     ChunkError, ControlError, Epoch, FrameError, ModelError, RequestId, TransferError,
 };
+use dageist_engine_contract::{EngineError, StaleHandle};
 
 /// An error from a worker generation that the supervisor invalidated.
 #[derive(Debug)]
@@ -146,6 +146,45 @@ impl WorkerFailure {
                 | Self::DocumentsUnavailable
         )
     }
+
+    /// What the failure means for the next request: whether another worker can be started.
+    fn outcome(&self) -> Outcome {
+        if self.prevents_replacement() {
+            Outcome::Unavailable
+        } else if self.retired_epoch().is_some()
+            || matches!(
+                self.underlying(),
+                Self::Exited { .. } | Self::GenerationRetired | Self::ReleaseDeadline
+            )
+        {
+            Outcome::Stopped
+        } else {
+            Outcome::Failed
+        }
+    }
+}
+
+/// What a failure of the worker means for the engine as a caller sees it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Outcome {
+    /// The worker ended; the next request starts another.
+    Stopped,
+    /// No worker can be started.
+    Unavailable,
+    /// The operation failed and the worker did not end.
+    Failed,
+}
+
+impl Outcome {
+    /// `cause` as the engine error this outcome gives, keeping it as the error's source.
+    fn engine_error(self, cause: impl Error + Send + Sync + 'static) -> EngineError {
+        const CONTEXT: &str = "engine subprocess";
+        match self {
+            Self::Stopped => EngineError::stopped(CONTEXT, cause),
+            Self::Unavailable => EngineError::unavailable(CONTEXT, cause),
+            Self::Failed => EngineError::with_backend(CONTEXT, cause),
+        }
+    }
 }
 
 impl Display for WorkerFailure {
@@ -247,7 +286,7 @@ impl Error for WorkerFailure {
 
 impl From<WorkerFailure> for EngineError {
     fn from(cause: WorkerFailure) -> Self {
-        Self::with_backend("engine subprocess", cause)
+        cause.outcome().engine_error(cause)
     }
 }
 
@@ -260,9 +299,26 @@ pub(crate) enum Failure {
     StaleColumn,
     StaleTable,
     Backend(Arc<WorkerFailure>),
+    /// A worker could not be started, or failed before it was ready, and asking again can
+    /// start another.
+    Stopped(Arc<WorkerFailure>),
 }
 
 impl Failure {
+    /// This failure of a worker to start, as one that asking again can recover from, unless
+    /// no worker can start or the supervisor is shutting down.
+    pub(crate) fn of_start(self) -> Self {
+        match self {
+            Self::Backend(cause)
+                if !cause.prevents_replacement()
+                    && !matches!(cause.underlying(), WorkerFailure::Shutdown) =>
+            {
+                Self::Stopped(cause)
+            }
+            failure => failure,
+        }
+    }
+
     pub(crate) fn correlated(self, epoch: Epoch, request: Option<RequestId>) -> Self {
         match self {
             Self::Backend(cause) if cause.correlation().is_none() => WorkerFailure::Correlated {
@@ -301,23 +357,104 @@ impl From<Failure> for EngineError {
         match failure {
             Failure::Cancelled => Self::cancelled("engine request"),
             Failure::Deadline => Self::deadline_exceeded("engine request"),
-            Failure::StaleFrame => Self::request(
-                "engine handle",
-                "the frame belongs to an inactive worker generation",
-            ),
-            Failure::StaleRows => Self::request(
-                "engine handle",
-                "the working rows belong to an inactive worker generation",
-            ),
-            Failure::StaleColumn => Self::request(
-                "engine handle",
-                "the connected column belongs to an inactive worker generation",
-            ),
-            Failure::StaleTable => Self::request(
-                "engine handle",
-                "the table belongs to an inactive worker generation",
-            ),
-            Failure::Backend(cause) => Self::with_backend("engine subprocess", cause),
+            Failure::StaleFrame => Self::stale_handle("engine handle", StaleHandle::Frame),
+            Failure::StaleRows => Self::stale_handle("engine handle", StaleHandle::WorkingRows),
+            Failure::StaleColumn => Self::stale_handle("engine handle", StaleHandle::Column),
+            Failure::StaleTable => Self::stale_handle("engine handle", StaleHandle::Table),
+            Failure::Backend(cause) => cause.outcome().engine_error(cause),
+            Failure::Stopped(cause) => Outcome::Stopped.engine_error(cause),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn exited() -> WorkerFailure {
+        WorkerFailure::Exited {
+            status: None,
+            stderr: Vec::new(),
+        }
+    }
+
+    fn epoch() -> Epoch {
+        Epoch::new(1).expect("a nonzero epoch")
+    }
+
+    #[test]
+    fn a_worker_that_ended_is_a_stopped_engine_however_it_is_wrapped() {
+        for failure in [
+            exited(),
+            WorkerFailure::GenerationRetired,
+            WorkerFailure::ReleaseDeadline,
+        ] {
+            assert!(EngineError::from(failure).is_stopped());
+        }
+        let retired = Failure::from(WorkerFailure::Unexpected("a reply"))
+            .correlated(epoch(), None)
+            .after_retirement(epoch());
+        let error = EngineError::from(retired);
+        assert!(error.is_stopped() && error.is_engine_ended());
+        assert!(!error.is_unavailable());
+    }
+
+    #[test]
+    fn a_worker_that_cannot_start_is_an_unavailable_engine() {
+        for failure in [
+            WorkerFailure::Version(9),
+            WorkerFailure::Compatibility,
+            WorkerFailure::TimeZonePolicy,
+            WorkerFailure::QuestionsUnavailable,
+            WorkerFailure::DocumentsUnavailable,
+            WorkerFailure::FramesUnavailable,
+            WorkerFailure::TablesUnavailable,
+            WorkerFailure::Cleanup(io::Error::other("still running")),
+        ] {
+            let error =
+                EngineError::from(Failure::from(failure).correlated(epoch(), None).of_start());
+            assert!(error.is_unavailable(), "{error}");
+            assert!(!error.is_engine_ended());
+        }
+    }
+
+    #[test]
+    fn a_failed_start_is_a_stopped_engine_unless_no_worker_can_start() {
+        for failure in [
+            WorkerFailure::StartupDeadline,
+            WorkerFailure::Io("start the worker", io::Error::other("no such file")),
+            exited(),
+            WorkerFailure::Unexpected("welcome"),
+        ] {
+            let error =
+                EngineError::from(Failure::from(failure).correlated(epoch(), None).of_start());
+            assert!(error.is_stopped(), "{error}");
+        }
+        let shutting_down = Failure::from(WorkerFailure::Shutdown).of_start();
+        assert!(matches!(shutting_down, Failure::Backend(_)));
+        let error = EngineError::from(shutting_down);
+        assert!(!error.is_engine_ended() && !error.is_unavailable());
+    }
+
+    #[test]
+    fn a_failed_operation_that_leaves_the_worker_running_is_an_ordinary_failure() {
+        let error = EngineError::from(Failure::from(WorkerFailure::Unexpected("a reply")));
+        assert!(!error.is_engine_ended() && !error.is_unavailable());
+        assert!(error.source().is_some());
+    }
+
+    #[test]
+    fn a_handle_of_an_ended_worker_names_its_kind() {
+        let kinds = [
+            (Failure::StaleFrame, StaleHandle::Frame),
+            (Failure::StaleRows, StaleHandle::WorkingRows),
+            (Failure::StaleColumn, StaleHandle::Column),
+            (Failure::StaleTable, StaleHandle::Table),
+        ];
+        for (failure, kind) in kinds {
+            let error = EngineError::from(failure);
+            assert_eq!(error.stale(), Some(kind));
+            assert!(error.is_engine_ended() && !error.is_invalid_request());
         }
     }
 }

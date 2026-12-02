@@ -6,13 +6,16 @@
  * editor that has nothing to offer.
  */
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
-import { Panel } from '@dageist/design';
+import { Panel, singleFlight } from '@dageist/design';
 import type { Host, NodeView } from '@dageist/host';
 
+import { FailureNotice } from './FailureNotice';
 import type { Catalogue } from './model/catalogue';
 import { indexCatalogue } from './model/catalogue';
+import type { FailureView } from './model/failure';
+import { failureOf, restartEngine } from './model/failure';
 
 /** What the editor is made of. */
 interface Parts {
@@ -27,7 +30,7 @@ interface Fetched {
   /** The graph's revision the inputs were fetched at. */
   readonly graph: number;
   readonly outcome:
-    | { readonly state: 'failed'; readonly reason: string }
+    | { readonly state: 'failed'; readonly failure: FailureView }
     | { readonly state: 'ready'; readonly parts: Parts };
 }
 
@@ -78,12 +81,15 @@ export function EngineProvider({
   children,
 }: EngineProviderProps): React.JSX.Element {
   const [fetched, setFetched] = useState<Fetched | null>(null);
+  // Counts the fetches, so that only the newest is taken, and none once the window is gone.
+  const newest = useRef(0);
 
-  useEffect(() => {
-    let live = true;
+  const fetchParts = useCallback((): void => {
+    newest.current += 1;
+    const mine = newest.current;
     Promise.all([host.operationCatalogue(), host.nodeInputs(id)])
       .then(([view, node]) => {
-        if (!live) return;
+        if (mine !== newest.current) return;
         setFetched({
           host,
           graph,
@@ -91,20 +97,52 @@ export function EngineProvider({
         });
       })
       .catch((error: unknown) => {
-        if (!live) return;
+        if (mine !== newest.current) return;
         setFetched({
           host,
           graph,
-          outcome: {
-            state: 'failed',
-            reason: error instanceof Error ? error.message : String(error),
-          },
+          outcome: { state: 'failed', failure: failureOf(error) },
         });
       });
-    return () => {
-      live = false;
-    };
   }, [host, id, graph]);
+
+  useEffect(() => {
+    fetchParts();
+    return () => {
+      newest.current += 1;
+    };
+  }, [fetchParts]);
+
+  // Starts the engine again and fetches the parts once it has; where it cannot be started, that is
+  // what the window says.
+  // A second click while the engine is being started again does nothing. The action is made again
+  // for each host and graph it starts the engine of.
+  const restart = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    const guarded = singleFlight(
+      async () => {
+        const asked = newest.current;
+        const failure = await restartEngine(host);
+        // The window was closed, or the parts were asked for again, while the engine started.
+        if (newest.current !== asked) return;
+        if (failure === null) {
+          fetchParts();
+        } else {
+          newest.current += 1;
+          setFetched({ host, graph, outcome: { state: 'failed', failure } });
+        }
+      },
+      (error) => {
+        setFetched({ host, graph, outcome: { state: 'failed', failure: failureOf(error) } });
+      },
+    );
+    restart.current = () => {
+      void guarded();
+    };
+  }, [host, graph, fetchParts]);
+  const retry = (): void => {
+    restart.current();
+  };
 
   // What was fetched from another host is not what this one serves. What was fetched at an
   // earlier revision of the graph is shown until the inputs at this one arrive.
@@ -112,13 +150,28 @@ export function EngineProvider({
   if (outcome?.state === 'ready') {
     return <PartsContext.Provider value={outcome.parts}>{children}</PartsContext.Provider>;
   }
-  const line =
-    outcome === null
-      ? 'Loading the catalogue of operations and the inputs…'
-      : `The catalogue of operations and the inputs could not be loaded: ${outcome.reason}`;
+  if (outcome === null) {
+    return (
+      <Panel
+        mark="ƒx"
+        title={title}
+        details={['Loading the catalogue of operations and the inputs…']}
+      >
+        {null}
+      </Panel>
+    );
+  }
   return (
-    <Panel mark="ƒx" title={title} details={[line]}>
-      {null}
+    <Panel
+      mark="ƒx"
+      title={title}
+      details={['The catalogue of operations and the inputs could not be loaded.']}
+    >
+      <FailureNotice
+        failure={outcome.failure}
+        onRetry={retry}
+        className="m-0 px-5 py-3 text-[13px] text-wrong"
+      />
     </Panel>
   );
 }

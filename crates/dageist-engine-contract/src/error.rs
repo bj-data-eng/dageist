@@ -6,6 +6,10 @@ use std::fmt;
 use std::io;
 
 /// An operation the engine could not complete.
+///
+/// A stopped engine, an unavailable engine and a stale handle are conclusions of the client of the
+/// engine about its worker, and only the client creates them. A worker that reports one on the
+/// wire violates the protocol, and its message is refused when it is read.
 #[derive(Debug)]
 pub struct EngineError {
     context: Cow<'static, str>,
@@ -24,6 +28,36 @@ pub(crate) enum EngineErrorSource {
     Request(String),
     Cancelled,
     DeadlineExceeded,
+    Stopped(Box<dyn Error + Send + Sync>),
+    Unavailable(Box<dyn Error + Send + Sync>),
+    StaleHandle(StaleHandle),
+}
+
+/// The kind of handle a request named after the engine that issued it ended.
+///
+/// The client of an engine concludes it, from the epoch of its worker; a worker does not send it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StaleHandle {
+    /// A lazy frame.
+    Frame,
+    /// Collected working rows.
+    WorkingRows,
+    /// A connected column.
+    Column,
+    /// A table, a working window or a stored result.
+    Table,
+}
+
+impl fmt::Display for StaleHandle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Frame => "the frame belongs to an inactive worker generation",
+            Self::WorkingRows => "the working rows belong to an inactive worker generation",
+            Self::Column => "the connected column belongs to an inactive worker generation",
+            Self::Table => "the table belongs to an inactive worker generation",
+        })
+    }
 }
 
 impl EngineError {
@@ -83,6 +117,41 @@ impl EngineError {
         }
     }
 
+    /// The engine ended before it could answer, or could not be started. Asking again starts it
+    /// again: the next request meets a new engine.
+    ///
+    /// Only the client of an engine creates this kind, as its conclusion about the worker it
+    /// supervises. A worker that sends it violates the protocol.
+    pub fn stopped(context: &'static str, source: impl Error + Send + Sync + 'static) -> Self {
+        Self {
+            context: Cow::Borrowed(context),
+            source: EngineErrorSource::Stopped(Box::new(source)),
+        }
+    }
+
+    /// The engine cannot be started, so asking again cannot help: it is incompatible with
+    /// the application, lacks a capability the application needs or could not be cleaned up.
+    ///
+    /// Only the client of an engine creates this kind, as its conclusion about the worker it
+    /// supervises. A worker that sends it violates the protocol.
+    pub fn unavailable(context: &'static str, source: impl Error + Send + Sync + 'static) -> Self {
+        Self {
+            context: Cow::Borrowed(context),
+            source: EngineErrorSource::Unavailable(Box::new(source)),
+        }
+    }
+
+    /// A request named a handle that an engine that has ended issued.
+    ///
+    /// Only the client of an engine creates this kind, as its conclusion about the worker it
+    /// supervises. A worker that sends it violates the protocol.
+    pub const fn stale_handle(context: &'static str, handle: StaleHandle) -> Self {
+        Self {
+            context: Cow::Borrowed(context),
+            source: EngineErrorSource::StaleHandle(handle),
+        }
+    }
+
     /// Whether the caller cancelled the operation.
     #[must_use]
     pub const fn is_cancelled(&self) -> bool {
@@ -93,6 +162,35 @@ impl EngineError {
     #[must_use]
     pub const fn is_deadline_exceeded(&self) -> bool {
         matches!(self.source, EngineErrorSource::DeadlineExceeded)
+    }
+
+    /// Whether the engine ended before it answered, or could not be started, and asking again
+    /// can start it.
+    #[must_use]
+    pub const fn is_stopped(&self) -> bool {
+        matches!(self.source, EngineErrorSource::Stopped(_))
+    }
+
+    /// Whether the engine cannot be started and asking again cannot help.
+    #[must_use]
+    pub const fn is_unavailable(&self) -> bool {
+        matches!(self.source, EngineErrorSource::Unavailable(_))
+    }
+
+    /// The handle the request named, when the engine that issued it has ended.
+    #[must_use]
+    pub const fn stale(&self) -> Option<StaleHandle> {
+        match self.source {
+            EngineErrorSource::StaleHandle(handle) => Some(handle),
+            _ => None,
+        }
+    }
+
+    /// Whether the engine this request met has ended: it stopped, or the request named a handle
+    /// it had issued. The next request meets a new engine, so the same work can be asked again.
+    #[must_use]
+    pub const fn is_engine_ended(&self) -> bool {
+        self.is_stopped() || self.stale().is_some()
     }
 
     /// Returns whether the caller asked for something that does not exist,
@@ -116,6 +214,10 @@ impl fmt::Display for EngineError {
             EngineErrorSource::DeadlineExceeded => {
                 write!(f, "{}: deadline exceeded", self.context)
             }
+            EngineErrorSource::Stopped(source) | EngineErrorSource::Unavailable(source) => {
+                write!(f, "{}: {source}", self.context)
+            }
+            EngineErrorSource::StaleHandle(handle) => write!(f, "{}: {handle}", self.context),
         }
     }
 }
@@ -123,13 +225,15 @@ impl fmt::Display for EngineError {
 impl Error for EngineError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match &self.source {
-            EngineErrorSource::Backend(source) | EngineErrorSource::RemoteIo { source, .. } => {
-                Some(source.as_ref())
-            }
+            EngineErrorSource::Backend(source)
+            | EngineErrorSource::RemoteIo { source, .. }
+            | EngineErrorSource::Stopped(source)
+            | EngineErrorSource::Unavailable(source) => Some(source.as_ref()),
             EngineErrorSource::Io(source) => Some(source),
             EngineErrorSource::Request(_)
             | EngineErrorSource::Cancelled
-            | EngineErrorSource::DeadlineExceeded => None,
+            | EngineErrorSource::DeadlineExceeded
+            | EngineErrorSource::StaleHandle(_) => None,
         }
     }
 }
@@ -226,6 +330,28 @@ mod tests {
             contextual.source().unwrap().to_string(),
             "backend diagnostic"
         );
+    }
+
+    #[test]
+    fn an_ended_engine_is_told_from_one_that_cannot_start_and_from_a_bad_request() {
+        let stopped = EngineError::stopped("running a request", io::Error::other("closed"));
+        let unavailable = EngineError::unavailable("starting", io::Error::other("incompatible"));
+        let stale = EngineError::stale_handle("engine handle", StaleHandle::Table);
+        let invalid = EngineError::request("engine handle", "no such table");
+
+        assert!(stopped.is_stopped() && stopped.is_engine_ended());
+        assert!(!stopped.is_unavailable() && stopped.stale().is_none());
+        assert!(unavailable.is_unavailable() && !unavailable.is_engine_ended());
+        assert!(!unavailable.is_stopped());
+        assert_eq!(stale.stale(), Some(StaleHandle::Table));
+        assert!(stale.is_engine_ended() && !stale.is_invalid_request());
+        assert!(!invalid.is_engine_ended() && !invalid.is_stopped());
+        assert_eq!(
+            stale.to_string(),
+            "engine handle: the table belongs to an inactive worker generation"
+        );
+        assert_eq!(stopped.source().unwrap().to_string(), "closed");
+        assert!(stale.source().is_none());
     }
 
     #[test]

@@ -6,6 +6,7 @@ import { decodeDocumentState, HostError } from '@dageist/host';
 import documentFixture from '../../host/fixtures/node-document.json';
 import type { SessionListener, SessionPort } from './editSession';
 import { createSession } from './editSession';
+import type { FailureView } from './model/failure';
 
 const base = decodeDocumentState(documentFixture);
 
@@ -58,7 +59,8 @@ function deferred<T>(): Deferred<T> {
 interface Seen {
   readonly held: number[];
   readonly notices: string[];
-  readonly failures: Array<string | null>;
+  readonly failures: Array<FailureView | null>;
+  restarts: number;
   readonly broadcast: number[];
   readonly asked: Array<{ revision: number; kind: string }>;
   loads: number;
@@ -68,11 +70,13 @@ interface Seen {
 function sessionOver(
   answers: ReadonlyArray<EditAnswerView | Error | Promise<EditAnswerView>>,
   loaded: ReadonlyArray<DocumentStateView | Promise<DocumentStateView>> = [at(1)],
+  restarted: ReadonlyArray<FailureView | null> = [null],
 ) {
   const record: Seen = {
     held: [],
     notices: [],
     failures: [],
+    restarts: 0,
     broadcast: [],
     asked: [],
     loads: 0,
@@ -83,6 +87,12 @@ function sessionOver(
       const answer = loaded[Math.min(record.loads, loaded.length - 1)];
       record.loads += 1;
       if (answer === undefined) throw new Error('no load scripted');
+      return answer;
+    },
+    restart: async () => {
+      const answer = restarted[Math.min(record.restarts, restarted.length - 1)];
+      record.restarts += 1;
+      if (answer === undefined) throw new Error('no restart scripted');
       return answer;
     },
     edit: async (revision, edit) => {
@@ -98,8 +108,8 @@ function sessionOver(
     held: (state) => {
       record.held.push(state.revision);
     },
-    failure: (reason) => {
-      record.failures.push(reason);
+    failure: (failure) => {
+      record.failures.push(failure);
     },
     notice: (words) => {
       record.notices.push(words);
@@ -324,14 +334,15 @@ describe('the document asked for', () => {
         load: async () => {
           throw new Error('the bridge is not running');
         },
+        restart: async () => null,
         edit: async () => {
           throw new Error('unused');
         },
       },
       {
         held: () => undefined,
-        failure: (reason) => {
-          record.failures.push(reason);
+        failure: (failure) => {
+          record.failures.push(failure);
         },
         notice: () => undefined,
         edited: () => undefined,
@@ -341,7 +352,67 @@ describe('the document asked for', () => {
     await failing.load();
     await session.load();
 
-    expect(record.failures).toEqual(['the bridge is not running', null]);
+    expect(record.failures).toEqual([
+      { summary: 'the bridge is not running', detail: null, retry: false },
+      null,
+    ]);
+  });
+
+  it('says the engine stopped and offers to start it, when that is why it could not be had', async () => {
+    const stopped = new HostError('node_document', 'engineStopped', 'the worker exited');
+    const seen: Array<FailureView | null> = [];
+    const failing = createSession(
+      {
+        load: async () => {
+          throw stopped;
+        },
+        restart: async () => null,
+        edit: async () => {
+          throw new Error('unused');
+        },
+      },
+      {
+        held: () => undefined,
+        failure: (failure) => {
+          seen.push(failure);
+        },
+        notice: () => undefined,
+        edited: () => undefined,
+      },
+    );
+
+    await failing.load();
+
+    expect(seen).toEqual([
+      { summary: 'The engine stopped.', detail: 'node_document: the worker exited', retry: true },
+    ]);
+  });
+
+  it('is asked for once the engine has been started again, and says no more of the failure', async () => {
+    const { session, record } = sessionOver([], [at(4)], [null]);
+
+    await session.retry();
+
+    expect(record.restarts).toBe(1);
+    expect(record.loads).toBe(1);
+    expect(record.held).toEqual([4]);
+    expect(record.failures).toEqual([null]);
+  });
+
+  it('is not asked for when the engine could not be started, which is what the window says', async () => {
+    const unavailable: FailureView = {
+      summary: 'The engine cannot be started.',
+      detail: 'retry_engine: incompatible worker',
+      retry: false,
+    };
+    const { session, record } = sessionOver([], [at(4)], [unavailable]);
+
+    await session.retry();
+
+    expect(record.restarts).toBe(1);
+    expect(record.loads).toBe(0);
+    expect(record.held).toEqual([]);
+    expect(record.failures).toEqual([unavailable]);
   });
 
   it('is asked for again when another window says it is at a lower revision, as after a restart', async () => {

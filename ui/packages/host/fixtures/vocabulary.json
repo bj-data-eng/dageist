@@ -58,7 +58,8 @@
     "stale",
     "unknownName",
     "failed",
-    "engineStopped"
+    "engineStopped",
+    "engineUnavailable"
   ],
   "applies": ["expression", "frame", "grouped", "function", "condition"],
   "valueTypes": ["integer", "float", "string", "date", "any"],

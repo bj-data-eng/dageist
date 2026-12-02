@@ -3666,9 +3666,22 @@ document request. Editor changes leave the adapter and Polars fresh.
 An edit uses the current document revision and prepares its report from the
 same session snapshot outside the workspace lock. The host checks the revision
 again before it commits and saves. A refused or incomplete step belongs in a
-report. A worker failure before commit fails the command. A read-only
-graph walk can retry once after retirement with the same snapshot and request.
-Document report and preview reads can rebuild retired prepared inputs. [Current edit transaction](../crates/dageist-tauri/src/document.rs)
+report. A worker failure before commit fails the command. [Current edit transaction](../crates/dageist-tauri/src/document.rs)
+
+Working the graph out has one retry policy, in the core. Every way of working
+it out as a whole (`work_out`, `work_out_with`, `work_out_until`,
+`work_out_cached` and the two that take targets) walks again once when the
+engine ended during the first walk, because every frame the walk made belongs
+to that engine. The second walk is of the same session and under the same
+request, and it is not made when the request was cancelled or expired. A
+second end of the engine, and any failure of another kind, is the caller's to
+report. The host adds no retry of its own, so the commands that work the whole
+graph out all share it: the graph read, a graph edit and the opening of a
+workspace. The run of a document, a block read and a question are single
+engine requests, not walks: they are not made again, and they report the stop
+as `engineStopped`, so a document edit whose run meets a stopped engine fails
+before it commits. A report or preview read that finds its prepared input
+retired rebuilds it through a walk, which retries as any other. [The walk](../src/walk.rs)
 
 The wire carries pure questions in an ordered `AskBatch` frame. The answer
 has one typed result or query error for each item in the same order. A
@@ -3681,7 +3694,9 @@ read-only lane while a document run waits for the next editor decision.
 The contract gives lazy frames, materialized windows, connected column lists
 and stored tables distinct opaque handle types. A handle names its client
 session, worker epoch and token. A fresh worker has a fresh epoch. Releases
-from an old epoch are discarded, and old handles are reported stale. The
+from an old epoch are discarded, and old handles are reported stale. A handle of
+a worker that failed reports the stop that ended it, a stopped engine, and a
+stale handle follows a worker that retired in order, such as one that idled out. The
 client shares a lease among local clones and sends Release when the last drops.
 The supervisor records releases separately from work admission so a full work
 queue cannot discard one. An admitted request pins its dependencies until it
@@ -3703,12 +3718,26 @@ needs no Arrow reader. [Current table window and block limits](../crates/dageist
 Step results preserve the variant, place, phase and available rule, build or
 backend cause, with the existing display words. Request failures distinguish
 invalid arguments, unknown columns or bindings, unsupported operations and
-stale or wrong-kind handles. Supervision failures distinguish unavailable
-engine, interruption, deadline, cancellation, malformed transport and
-incompatible hello. They carry the affected epoch and request where known.
+wrong-kind handles. An `EngineError` has a closed set of kinds a caller
+decides on without reading words or the client's own failure type: a
+request the engine could not accept, a backend or I/O failure,
+cancellation, a deadline, a stopped engine, an unavailable engine and a stale
+handle. A stopped engine is one that ended before it answered, or whose start
+failed in a way another attempt can recover from; the next request meets a new
+engine. An unavailable engine cannot be started, as when its hello is
+incompatible or it lacks a capability the application needs. A stale handle
+names which kind of handle (a frame, working rows, a connected column or a
+table) belongs to an engine that ended. A stopped engine and a stale handle
+are alike in that the engine they met has ended, so the same work can be asked
+again. Supervision failures carry the affected epoch and request where known.
+The client sets these kinds, and the host reads them from the error, not
+from the client's failure type. They are conclusions of the client about its
+worker, so a worker never sends them: a message that carries one is invalid,
+and the client retires the worker that sent it, as it does for any other
+violation of the protocol.
 Polars error values are translated in the adapter. An ordinary returned backend
 error leaves the worker available. A lost worker fails the whole graph attempt
-and invalidates the epoch.
+and invalidates the epoch. [The contract's errors](../crates/dageist-engine-contract/src/error.rs), [the client's classification](../crates/dageist-engine-client/src/failure.rs)
 
 The core reuses successful worked results within one workspace. Each lookup
 checks the issuing generation, the node and document content, and the input
@@ -3719,10 +3748,16 @@ Parked output frames let the worker retire while idle.
 [Worked-result cache](../src/worked_cache.rs)
 
 The host keeps the graph, authored documents and revisions across a restart.
-An interrupted command can return `engineStopped`. A graph read that
-recovers during its retry returns the recovered graph through its ordinary
-reply. The host drops superseded preview replies. The release recovers
-by replacing its worker.
+An interrupted command can return `engineStopped`, and a command that cannot
+be served because the engine cannot be started returns `engineUnavailable`. A
+graph read, a graph edit or a workspace opening that recovers during the
+core's retry returns the recovered result through its ordinary reply. The view
+says that the engine stopped, on the canvas and in the steps window, and
+offers Retry, which calls `retry_engine` and asks again. The steps window asks
+again by itself the offers, fits and readings that failed with `engineStopped`,
+as it does those that failed because the host was not there, and asks for none
+that failed with `engineUnavailable`. The host drops superseded preview
+replies. The release recovers by replacing its worker.
 
 The host retains the selected table's descriptor. A window keeps its key
 count and sample directory. A stored table keeps its directory. A block
@@ -3838,8 +3873,11 @@ opening the shell. The first engine request starts negotiation. Engine
 work waits for a verified Welcome with the required capabilities. The
 five-second handshake budget applies while the shell remains available.
 A failure before initial readiness returns a typed error and stays
-latched across ordinary requests. The `retry_engine` command can start
-a new attempt for a retryable failure. Requests have their own monotonic
+latched across ordinary requests: a worker that stops or misses its
+deadline while starting is a stopped engine, and one that is incompatible or
+lacks a capability is an unavailable engine. The `retry_engine` command can
+start a new attempt for a retryable failure, which is a stopped engine and never
+an unavailable one. Requests have their own monotonic
 deadlines for queueing,
 transport, execution and walk turns. Interactive and metadata work have
 30 seconds, window and block loads have 60 seconds, and sample generation

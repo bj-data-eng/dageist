@@ -304,6 +304,7 @@ describe('what the rows list says when the host gives no rows', () => {
       unknownName: 'the host’s own words',
       failed: 'the host’s own words',
       engineStopped: 'the host’s own words',
+      engineUnavailable: 'the host’s own words',
     } satisfies Record<ErrorKind, string>;
     for (const kind of ERROR_KINDS) {
       expect(rowsFailure(kind, 'the host’s own words', null), kind).toBe(words[kind]);

@@ -13,7 +13,7 @@ use dageist_engine_contract::wire::{
 };
 use dageist_engine_contract::{
     BuildError, Dtype, DuplicateInput, EngineError, InputError, Refusal, RefusalSource, Rule,
-    RunCause, Stage, TimeUnit, TimeZoneError,
+    RunCause, Stage, StaleHandle, TimeUnit, TimeZoneError,
 };
 use serde::{Serialize, de::DeserializeOwned};
 
@@ -375,4 +375,68 @@ fn diagnostic_records_reject_unknown_duplicate_and_missing_fields() {
         serde_json::from_str::<WireRangeError>(r#"{"kind":"time_interval_unit","unit":"ns"}"#)
             .is_err()
     );
+}
+
+#[test]
+fn a_stopped_engine_an_unavailable_engine_and_a_stale_handle_are_written_for_the_client_to_pass_on()
+{
+    let cases = [
+        (
+            EngineError::stopped("engine subprocess", io::Error::other("worker closed")),
+            "engine subprocess: worker closed",
+            r#"{"context":"engine subprocess","cause":{"kind":"stopped","message":"worker closed"}}"#,
+        ),
+        (
+            EngineError::unavailable("engine subprocess", io::Error::other("incompatible")),
+            "engine subprocess: incompatible",
+            r#"{"context":"engine subprocess","cause":{"kind":"unavailable","message":"incompatible"}}"#,
+        ),
+        (
+            EngineError::stale_handle("engine handle", StaleHandle::WorkingRows),
+            "engine handle: the working rows belong to an inactive worker generation",
+            r#"{"context":"engine handle","cause":{"kind":"stale_handle","handle":"working_rows"}}"#,
+        ),
+    ];
+    for (original, text, exact) in cases {
+        let wire = WireEngineError::from_model(&original);
+        assert_eq!(serde_json::to_string(&wire).unwrap(), exact);
+        // The client passes its own errors on in memory, not through what a worker may send.
+        let restored = wire.clone().into_model();
+        assert_eq!(restored.to_string(), text);
+        assert_eq!(
+            (
+                restored.is_stopped(),
+                restored.is_unavailable(),
+                restored.stale()
+            ),
+            (
+                original.is_stopped(),
+                original.is_unavailable(),
+                original.stale()
+            ),
+        );
+        assert!(!restored.is_invalid_request() && !restored.is_cancelled());
+        assert_eq!(WireEngineError::from_model(&restored), wire);
+    }
+}
+
+#[test]
+fn a_worker_cannot_send_the_clients_own_conclusions() {
+    // A stopped engine, an unavailable one and a stale handle are what the client concludes of its
+    // worker. An error that says so on the wire is not an answer of the worker's.
+    let own = [
+        r#"{"context":"engine subprocess","cause":{"kind":"stopped","message":"worker closed"}}"#,
+        r#"{"context":"engine subprocess","cause":{"kind":"unavailable","message":"incompatible"}}"#,
+        r#"{"context":"engine handle","cause":{"kind":"stale_handle","handle":"frame"}}"#,
+    ];
+    for text in own {
+        let refused = serde_json::from_str::<WireEngineError>(text).expect_err(text);
+        assert!(
+            refused.to_string().contains("the client's own conclusion"),
+            "{refused}"
+        );
+    }
+    // The kinds a worker does answer with are read as they were.
+    let answered = r#"{"context":"reading","cause":{"kind":"request","message":"no such column"}}"#;
+    assert!(serde_json::from_str::<WireEngineError>(answered).is_ok());
 }

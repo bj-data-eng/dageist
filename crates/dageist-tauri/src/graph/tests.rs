@@ -19,6 +19,8 @@ use super::{Workspace, graph_view};
 
 #[cfg(unix)]
 pub(crate) mod recovery;
+#[cfg(unix)]
+mod restart;
 
 /// Set to rewrite the snapshot instead of checking it.
 const REFRESH: &str = "DAGEIST_REFRESH_GRAPH";
@@ -486,7 +488,7 @@ fn a_worker_exit_during_a_graph_edit_reports_the_stop_and_keeps_the_workspace() 
                 stderr: Vec::new(),
             }),
         };
-        Err(dageist_engine_contract::EngineError::with_backend(
+        Err(dageist_engine_contract::EngineError::stopped(
             "engine subprocess",
             std::sync::Arc::new(cause),
         ))

@@ -21,7 +21,7 @@ import type {
   TypedKind,
   TypedRequest,
 } from '@dageist/host';
-import { HostError } from '@dageist/host';
+import { HostError, engineStateOf } from '@dageist/host';
 
 import { useHost } from './EngineProvider';
 import type { Outcome } from './model/latest';
@@ -34,9 +34,13 @@ import type { PreparedFit, PreparedOption, PreparedReading } from './model/offer
 /** How long a request is held for the next one, in milliseconds. */
 const ASK_DELAY = 120;
 
-/** Whether a failure may pass if the request is asked again: the host was not there, which is not an answer of the engine's. */
-function mayPass(error: unknown): boolean {
-  return !(error instanceof HostError);
+/**
+ * Whether a failure may pass if the request is asked again: the host was not there, or the engine
+ * stopped and can be started again, which are not answers of the engine's. Any other failure of the
+ * host is the same each time.
+ */
+export function mayPass(error: unknown): boolean {
+  return !(error instanceof HostError) || engineStateOf(error) === 'stopped';
 }
 
 /** What asking the engine for a list has come to. */

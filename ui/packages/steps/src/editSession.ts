@@ -13,6 +13,8 @@ import type { DocumentStateView, EditAnswerView, EditRequest, ProblemView } from
 import { HostError } from '@dageist/host';
 
 import { handlingOf } from './model/edits';
+import type { FailureView } from './model/failure';
+import { failureOf } from './model/failure';
 
 /** What an action came to, for the part of the editor that did it. */
 export type Sent =
@@ -33,6 +35,8 @@ export type Sent =
 export interface SessionPort {
   /** Asks for the document, its revision and its report. */
   readonly load: () => Promise<DocumentStateView>;
+  /** Asks the host to start the engine again, once it stopped. */
+  readonly restart: () => Promise<FailureView | null>;
   /** Makes an edit against `revision`. */
   readonly edit: (revision: number, edit: EditRequest) => Promise<EditAnswerView>;
 }
@@ -42,7 +46,7 @@ export interface SessionListener {
   /** The document the window is to draw. */
   readonly held: (state: DocumentStateView) => void;
   /** Why the document could not be had, or `null` once it has been. */
-  readonly failure: (reason: string | null) => void;
+  readonly failure: (failure: FailureView | null) => void;
   /** What an edit that did not go through said, in words. */
   readonly notice: (words: string) => void;
   /** An edit was made and the document is now at `revision`, for the other windows to be told. */
@@ -56,6 +60,11 @@ export type Action = readonly [EditRequest, ...EditRequest[]];
 export interface Session {
   /** Asks the host for the document, which is then the window's whatever its revision is. */
   readonly load: () => Promise<void>;
+  /**
+   * Asks the host to start the engine again, and for the document once it has. Where the engine
+   * could not be started, the failure is the window's, and the document is not asked for.
+   */
+  readonly retry: () => Promise<void>;
   /**
    * Makes `edits` one after another. The first is made against `drawn`, the revision of the
    * document the person saw, and each after it against the revision the one before gave. It stops
@@ -105,8 +114,17 @@ export function createSession(port: SessionPort, listener: SessionListener): Ses
       const state = await port.load();
       if (mine === stamp) hold(state);
     } catch (error) {
-      if (mine === stamp && open) listener.failure(wordsOf(error));
+      if (mine === stamp && open) listener.failure(failureOf(error));
     }
+  };
+
+  const retry = async (): Promise<void> => {
+    const failed = await port.restart();
+    if (failed !== null) {
+      if (open) listener.failure(failed);
+      return;
+    }
+    await load();
   };
 
   const tell = (words: string): void => {
@@ -147,6 +165,7 @@ export function createSession(port: SessionPort, listener: SessionListener): Ses
 
   return {
     load,
+    retry,
     act: (drawn, edits) => {
       const next = queue.then(
         () => run(drawn, edits),

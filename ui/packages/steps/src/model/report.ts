@@ -462,6 +462,7 @@ export function rowsFailure(kind: ErrorKind, message: string, step: PreparedStep
     case 'unknownName':
     case 'failed':
     case 'engineStopped':
+    case 'engineUnavailable':
       return message;
     default:
       return kind satisfies never;
