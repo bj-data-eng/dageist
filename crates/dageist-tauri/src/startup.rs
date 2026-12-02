@@ -305,11 +305,19 @@ mod tests {
     }
 
     #[test]
-    fn the_stock_launch_carries_the_policy_the_host_chose() {
+    fn the_stock_launch_carries_the_policy_the_host_chose_and_its_worker_environment() {
         for policy in [TimeZonePolicy::Validate, TimeZonePolicy::Bypass] {
             let launch = stock_launch_with(&std::env::temp_dir(), None, policy)
                 .expect("the test executable has a profile ancestor");
             assert_eq!(launch.time_zone_policy, policy);
+            // The window and the bridge start the worker through this launch, so the environment
+            // it carries is the one the worker sees: the spill cache, no diagnostics and the
+            // policy's bypass.
+            assert_eq!(
+                launch.environment,
+                worker_environment(&launch.spill_root, policy)
+            );
+            assert!(!launch.environment.is_empty());
         }
     }
 }

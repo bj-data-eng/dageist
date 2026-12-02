@@ -84,11 +84,18 @@ mod tests {
 
     #[test]
     fn the_bypass_policy_launches_with_the_bypass_set_to_one() {
-        let changes = worker_environment(Path::new("/private/spill"), TimeZonePolicy::Bypass);
         assert_eq!(
-            changes.last(),
-            Some(&set("POLARS_IGNORE_TIMEZONE_PARSE_ERROR", "1"))
+            worker_environment(Path::new("/private/spill"), TimeZonePolicy::Bypass),
+            [
+                set("POLARS_TEMP_DIR", "/private/spill"),
+                set("POLARS_OOC_SPILL_DIR", "/private/spill"),
+                remove("POLARS_VERBOSE"),
+                remove("POLARS_VERBOSE_SENSITIVE"),
+                remove("POLARS_LOG_CONCURRENCY"),
+                remove("POLARS_LOG_METRICS"),
+                remove("POLARS_OOC_LOG_METRICS"),
+                set("POLARS_IGNORE_TIMEZONE_PARSE_ERROR", "1"),
+            ]
         );
-        assert!(!changes.contains(&remove("POLARS_IGNORE_TIMEZONE_PARSE_ERROR")));
     }
 }
