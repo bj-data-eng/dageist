@@ -239,7 +239,7 @@ mod tests {
     use dageist_engine_contract::{
         Dtype, HandleError, HandleOwner, InputFacts, ListOrigin, RequestContext, TimeUnit,
     };
-    use polars::prelude::{IntoLazy, df};
+    use polars::prelude::{IntoLazy, LazyFrame, col, df};
 
     use super::*;
 
@@ -254,6 +254,42 @@ mod tests {
                 .lazy()
                 .select([col("absent")]),
         )
+    }
+
+    /// The lazy frame of `rows` texts of which column `s` is padded to the `length` characters its
+    /// column `n` holds, by the builder of the call, as a document builds it.
+    fn padded(rows: usize, length: i64) -> LazyFrame {
+        use crate::catalog::{Argument, Arguments, Build, builder};
+
+        let entry = dageist_catalog::entry("Expr.str.pad_start").expect("an entry");
+        let arguments = Arguments::for_entry(entry, [("length", Argument::Expression(col("n")))])
+            .expect("a length");
+        let Some(Build::Expression(build)) = builder(&entry.id()) else {
+            panic!("pad_start is a method");
+        };
+        let pad = build(col("s"), &arguments).expect("a padding");
+        df!("s" => vec!["a"; rows], "n" => vec![length; rows])
+            .expect("a table")
+            .lazy()
+            .with_column(pad)
+    }
+
+    #[test]
+    fn a_column_another_node_makes_of_more_than_the_budget_is_refused_as_the_limit_it_passed() {
+        let engine = InProcessEngine::new();
+        // A text of two million characters, which the rows decide, passes the budget.
+        let error = read_column(&engine, &padded(1, 2_000_000), "s")
+            .expect_err("a padding of more than the budget is refused");
+        let InputError::Unreadable(error) = error else {
+            panic!("expected an unreadable column: {error}");
+        };
+        assert_eq!(
+            error.limit().map(|exceeded| exceeded.limit()),
+            Some(dageist_engine_contract::limits::Limit::MadeCharacters),
+            "{error}"
+        );
+        // The same call that makes less is read.
+        assert!(read_column(&engine, &padded(3, 5), "s").is_ok());
     }
 
     #[test]
