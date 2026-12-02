@@ -415,16 +415,6 @@ fn a_range_whose_arguments_are_not_typed_in_has_a_count_that_is_not_known() {
                 ("num_samples", lit(json!({ "value": { "float": 2.5 } }))),
             ]),
         ),
-        (
-            "int_range of a number typed as a dtype",
-            int_range(vec![
-                (
-                    "start",
-                    lit(json!({ "value": { "integer": 0 }, "dtype": { "dtype": "Int8" } })),
-                ),
-                ("end", whole(3)),
-            ]),
-        ),
     ];
     let native = [
         polars_int_range(native::lit(0), col("a").first()),
@@ -467,7 +457,6 @@ fn a_range_whose_arguments_are_not_typed_in_has_a_count_that_is_not_known() {
             native::lit(2.5),
             ClosedInterval::Both,
         ),
-        polars_int_range(native::lit(0).cast(DataType::Int8), native::lit(3)),
     ];
     assert_eq!(cases.len(), native.len());
     let mut disagreements = Vec::new();
@@ -494,6 +483,26 @@ fn a_range_whose_arguments_are_not_typed_in_has_a_count_that_is_not_known() {
         disagreements.len(),
         disagreements.join("\n")
     );
+}
+
+#[test]
+fn a_range_whose_bound_is_a_number_of_a_dtype_typed_in_has_the_count_the_number_says() {
+    // The budget reads a whole number of any dtype as the number it says, so the walk counts the
+    // range of it as it counts one of a plain number.
+    let start = int_range(vec![
+        (
+            "start",
+            lit(json!({ "value": { "integer": 0 }, "dtype": { "dtype": "Int8" } })),
+        ),
+        ("end", whole(3)),
+    ]);
+    let report = select_of(vec![start]);
+    assert_eq!(item(&report, 0).count(), Some(Count::Exactly(3)));
+    let polars = polars_says(polars_rows([polars_int_range(
+        native::lit(0).cast(DataType::Int8),
+        native::lit(3),
+    )]));
+    assert!(polars.accepts(), "{polars:?}");
 }
 
 #[test]
