@@ -2898,8 +2898,7 @@ mod streams {
         }
 
         let mut peer = Peer::spawn(TEST);
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/corpus/timing/documents.parquet");
+        let path = dageist_test_support::corpus::timing_table("documents.parquet");
         let scan = || WireOperation::Scan {
             path: NativePath::from_path(&path).expect("native fixture path"),
             format: WireFileFormat::Parquet,
@@ -5017,8 +5016,7 @@ mod streams {
                     .expect("time after epoch")
                     .as_nanos(),
             ));
-            let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("tests/corpus/timing/documents.parquet");
+            let fixture = dageist_test_support::corpus::timing_table("documents.parquet");
             std::fs::copy(fixture, &path).expect("an owned copy of the fixture");
             Self(path)
         }

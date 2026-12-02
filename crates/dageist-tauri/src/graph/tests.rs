@@ -1,5 +1,5 @@
 //! The graph commands through Tauri's IPC layer and the snapshot of the graph view, on the
-//! timing corpus in `tests/corpus/timing`: a graph of four tables, two parameters, a transform and
+//! timing corpus in `crates/dageist-test-support/corpus/timing`: a graph of four tables, two parameters, a transform and
 //! an output, as a workspace's files. The expected values are written out by hand from that
 //! graph.
 
@@ -50,12 +50,9 @@ fn folder() -> PathBuf {
     ))
 }
 
-/// The host's timing corpus: a workspace's files, with its tables under `data/`.
+/// The timing corpus: a workspace's files, with its tables under `data/`.
 fn corpus() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join("corpus")
-        .join("timing")
+    dageist_test_support::corpus::timing_corpus()
 }
 
 /// The id of the corpus's transform.

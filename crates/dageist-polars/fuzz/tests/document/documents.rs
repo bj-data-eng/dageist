@@ -2,7 +2,7 @@
 //! seven document rows.
 //!
 //! The rows, the tables connected to the steps and the steps themselves are
-//! the adapter's timing corpus. Every expected value is worked
+//! the timing corpus. Every expected value is worked
 //! out by hand from its seven rows and from what Polars documents for each
 //! operation, not read from a run.
 
@@ -10,14 +10,13 @@ use crate::support::{
     RequestContext, engine_context, fixture_engine, native_dtype, native_rows, parameter_scalar,
     working_rows,
 };
-use std::path::PathBuf;
-
 use dageist_catalog::Laziness;
 use dageist_editor::document::{Document, Outcome, Report, StepReport};
 use dageist_engine_contract::{
     Engine, ExpressionDtypes, FileFormat, Inputs, ListOrigin, Resolution, Segment, StepId,
     TimeZonePolicy,
 };
+use dageist_test_support::corpus::{timing_steps, timing_table};
 use polars::prelude::*;
 
 /// Microseconds since the Unix epoch at `hour:minute` on `day` of March 2026.
@@ -36,22 +35,13 @@ fn datetime() -> DataType {
     DataType::Datetime(TimeUnit::Microseconds, None)
 }
 
-/// The file `name` of the timing corpus.
-fn corpus(name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../tests")
-        .join("corpus")
-        .join("timing")
-        .join(name)
-}
-
 /// The table in the corpus's Parquet file `name`, read through the engine, which sets Polars up
 /// as the release does before it reads.
 fn table(name: &str) -> DataFrame {
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let engine = fixture_engine();
     let frame = engine
-        .scan(&request, &corpus(name), FileFormat::Parquet)
+        .scan(&request, &timing_table(name), FileFormat::Parquet)
         .expect("a table of the corpus");
     let rows = engine
         .working_rows(&request, &frame, 1_000, &|| false)
@@ -117,7 +107,7 @@ pub fn inputs() -> Inputs {
 /// The storyboard's starting steps, with what the catalogue covers: `is_in`
 /// is not in it, so the holiday test is a comparison with a connected date.
 pub fn storyboard_text() -> String {
-    std::fs::read_to_string(corpus("steps.json")).expect("the corpus's steps")
+    timing_steps().to_owned()
 }
 
 fn storyboard() -> Document {

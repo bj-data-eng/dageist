@@ -18,4 +18,5 @@ recursive = "=0.1.1"
 toml = { version = "=1.2.1", default-features = false, features = ["parse", "serde", "std"] }
 
 [dev-dependencies]
+dageist-test-support = { path = "../dageist-test-support" }
 serde_json = { version = "=1.0.151", default-features = false, features = ["std"] }

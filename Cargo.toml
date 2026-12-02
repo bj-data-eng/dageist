@@ -48,6 +48,7 @@ members = [
     "crates/dageist-polars",
     "crates/dageist-polars/fuzz",
     "crates/dageist-syntax",
+    "crates/dageist-test-support",
     "crates/dageist-text",
     "crates/dageist-workspace",
     "crates/dageist-tauri",

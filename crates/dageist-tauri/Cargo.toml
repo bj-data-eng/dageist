@@ -41,6 +41,8 @@ dageist-fuzz = { path = "../dageist-fuzz", features = ["property"] }
 # The corpus of step documents builds the tables it runs them on, which the engine's public API
 # does not hand out. The engine builds Polars with its features; this adds none.
 polars = { path = "../../vendor/polars/crates/polars", default-features = false }
+# The timing corpus, which the host's graph tests read as a workspace's files.
+dageist-test-support = { path = "../dageist-test-support" }
 # Writes each document of the corpus of step documents as text and reads it back.
 dageist-text = { path = "../dageist-text" }
 tauri = { version = "=2.12.5", features = ["test"] }

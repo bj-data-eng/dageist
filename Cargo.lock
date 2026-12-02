@@ -1034,6 +1034,7 @@ version = "0.1.0"
 dependencies = [
  "dageist-catalog",
  "dageist-engine-contract",
+ "dageist-test-support",
  "recursive",
  "serde_json",
  "toml 1.2.1+spec-1.1.0",
@@ -1105,6 +1106,7 @@ dependencies = [
  "dageist-engine-client",
  "dageist-engine-contract",
  "dageist-polars",
+ "dageist-test-support",
  "polars",
  "polars-core",
  "polars-lazy",
@@ -1126,6 +1128,7 @@ dependencies = [
  "dageist-engine-contract",
  "dageist-fuzz",
  "dageist-polars",
+ "dageist-test-support",
  "dageist-text",
  "polars",
  "polars-core",
@@ -1153,6 +1156,7 @@ dependencies = [
  "dageist-fuzz",
  "dageist-graph",
  "dageist-polars",
+ "dageist-test-support",
  "dageist-text",
  "polars",
  "rfd",
@@ -1164,6 +1168,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "dageist-test-support"
+version = "0.1.0"
+dependencies = [
+ "dageist-editor",
+ "dageist-engine-contract",
+ "serde_json",
+]
+
+[[package]]
 name = "dageist-text"
 version = "0.1.0"
 dependencies = [
@@ -1171,6 +1184,7 @@ dependencies = [
  "dageist-editor",
  "dageist-engine-contract",
  "dageist-syntax",
+ "dageist-test-support",
 ]
 
 [[package]]

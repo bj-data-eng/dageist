@@ -3,8 +3,7 @@
 
 dageist_polars::declare_polars_allocator!();
 
-#[path = "../../../tests/support/mod.rs"]
-mod support;
+use dageist_test_support::process as support;
 
 mod datetime_constants;
 mod durations;

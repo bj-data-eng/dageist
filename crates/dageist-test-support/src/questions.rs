@@ -1,5 +1,7 @@
 //! Scripted question answers for editor tests that do not run native Polars.
 
+use std::sync::Mutex;
+
 use dageist_engine_contract::polars::{
     DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
     PatternError, QueryError, RangeCount, RangeError, RangeRequest,
@@ -12,6 +14,7 @@ pub type DurationReply = fn(&str, DurationUse, &MomentDtype) -> Result<(), Durat
 pub type TypedLiteralReply = fn(&LiteralValue, &DocumentDtype) -> Result<Scalar, LiteralError>;
 pub type RangeReply = fn(&RangeRequest) -> Result<RangeCount, RangeError>;
 
+/// Answers the editor's questions from a script, and keeps the range questions it is asked.
 #[derive(Default)]
 pub struct FixtureQuestions {
     pub basic_literals: bool,
@@ -20,6 +23,23 @@ pub struct FixtureQuestions {
     pub range: Option<RangeReply>,
     /// The policy these questions resolve time zones under; validation unless a test chooses.
     pub time_zone_policy: TimeZonePolicy,
+    /// Every range question asked so far, in the order asked, each exactly as the editor sent it.
+    pub ranges_asked: Mutex<Vec<RangeRequest>>,
+}
+
+impl FixtureQuestions {
+    /// The range questions asked so far, in the order asked.
+    ///
+    /// # Panics
+    ///
+    /// When a thread panicked while it recorded a question.
+    #[must_use]
+    pub fn range_requests(&self) -> Vec<RangeRequest> {
+        self.ranges_asked
+            .lock()
+            .expect("no thread panicked while recording a question")
+            .clone()
+    }
 }
 
 impl LocalPolarsQuestions for FixtureQuestions {
@@ -118,6 +138,10 @@ impl LocalPolarsQuestions for FixtureQuestions {
         request: &RangeRequest,
     ) -> Result<RangeCount, QueryError<RangeError>> {
         context.check().map_err(QueryError::Engine)?;
+        self.ranges_asked
+            .lock()
+            .expect("no thread panicked while recording a question")
+            .push(request.clone());
         match self.range {
             Some(reply) => reply(request).map_err(QueryError::Rejected),
             None => panic!("unexpected range question: {request:?}"),

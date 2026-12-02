@@ -5837,8 +5837,8 @@ fn holds_a_replacement_of_columns(expression: &Expression) -> bool {
 mod input_facts_tests {
     use std::cell::RefCell;
 
-    use crate::test_questions::FixtureQuestions;
     use dageist_engine_contract::{RequestContext, StepId};
+    use dageist_test_support::questions::FixtureQuestions;
 
     use super::*;
 

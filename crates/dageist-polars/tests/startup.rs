@@ -14,8 +14,6 @@
 
 dageist_polars::declare_polars_allocator!();
 
-mod support;
-
 use std::fs;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
@@ -23,11 +21,11 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 use dageist_polars::PolarsSession;
+use dageist_test_support::process::in_fresh_process;
 use polars::datatypes::extension::get_extension_type_or_generic;
 use polars::prelude::*;
 use polars::sql::SQLContext;
 use polars_ooc::{LeastRecentSpillContext, SpillFrame};
-use support::in_fresh_process;
 
 const EXTENSION_SETTING: &str = "POLARS_UNKNOWN_EXTENSION_TYPE_BEHAVIOR";
 const SPILL_DIRECTORY: &str = "POLARS_OOC_SPILL_DIR";

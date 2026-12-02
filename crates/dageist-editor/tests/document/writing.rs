@@ -5,7 +5,7 @@ use dageist_editor::document::{Document, Step, checked_call, checked_expression}
 use dageist_engine_contract::{Start, StepId, TimeZonePolicy, Value};
 use serde_json::Value as Json;
 
-use crate::support::storyboard_text;
+use dageist_test_support::corpus::timing_steps;
 
 /// A document in the text `write` gives: compact, each object's fields in the
 /// order of the format, each call's arguments in the order given. It has an
@@ -56,13 +56,13 @@ fn text_in_another_field_order_is_written_as_the_same_json() {
 
 #[test]
 fn the_storyboards_steps_are_written_as_the_same_json() {
-    let text = storyboard_text();
-    let written = Document::read(&text, TimeZonePolicy::Validate)
+    let text = timing_steps();
+    let written = Document::read(text, TimeZonePolicy::Validate)
         .expect("a document")
         .write();
     let (written, original): (Json, Json) = (
         serde_json::from_str(&written).expect("JSON"),
-        serde_json::from_str(&text).expect("JSON"),
+        serde_json::from_str(text).expect("JSON"),
     );
     assert_eq!(written, original);
 }

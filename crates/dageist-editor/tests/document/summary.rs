@@ -5,6 +5,7 @@
 use dageist_editor::catalog::english;
 use dageist_editor::document::Document;
 use dageist_engine_contract::TimeZonePolicy;
+use dageist_test_support::corpus::timing_steps;
 use serde_json::{Value, json};
 
 use crate::support::{call, chain, document, field, field_then, many, named, step, text, whole};
@@ -29,8 +30,8 @@ fn filter(predicates: Vec<Value>) -> String {
 
 #[test]
 fn the_samples_steps_are_summarised_as_the_editor_summarises_them() {
-    let text = include_str!("../../../dageist-polars/tests/corpus/timing/steps.json");
-    let storyboard = Document::read(text, TimeZonePolicy::Validate).expect("the corpus's steps");
+    let storyboard =
+        Document::read(timing_steps(), TimeZonePolicy::Validate).expect("the corpus's steps");
     let summaries: Vec<String> = storyboard
         .steps()
         .iter()

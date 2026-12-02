@@ -11,13 +11,8 @@ use dageist_engine_contract::{
 };
 use dageist_text::{Problem, read, write};
 
-#[path = "support/editor_fixture.rs"]
-mod editor_fixture;
-#[path = "../../../tests/support/editor_questions.rs"]
-mod editor_questions;
-
-use editor_fixture::added;
-use editor_questions::FixtureQuestions;
+use dageist_test_support::authored::{self, added};
+use dageist_test_support::questions::FixtureQuestions;
 
 fn previous_order() -> Document {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
@@ -25,7 +20,7 @@ fn previous_order() -> Document {
         basic_literals: true,
         ..FixtureQuestions::default()
     };
-    editor_fixture::previous_order(QuestionContext::new(&replies, &request))
+    authored::previous_order(QuestionContext::new(&replies, &request))
 }
 
 const PREVIOUS_ORDER: &str = "lf.with_columns(

@@ -9,12 +9,12 @@ use dageist_polars::{ParquetTable, Table};
 use polars::prelude::*;
 
 /// The directory a test's Parquet file is written in, removed afterwards.
-pub(super) struct Folder {
-    pub(super) path: PathBuf,
+pub struct Folder {
+    pub path: PathBuf,
 }
 
 impl Folder {
-    pub(super) fn new(name: &str) -> Self {
+    pub fn new(name: &str) -> Self {
         let path =
             std::env::temp_dir().join(format!("dageist-block-text-{}-{name}", std::process::id()));
         fs::create_dir_all(&path).expect("the folder is created");
@@ -175,7 +175,7 @@ fn columns() -> Vec<Series> {
 }
 
 /// The table of [`columns`] written to Parquet in `folder`.
-pub(super) fn write_table(folder: &Folder) -> DataFrame {
+pub fn write_table(folder: &Folder) -> DataFrame {
     let mut frame = DataFrame::new_infer_height(columns().into_iter().map(Column::from).collect())
         .expect("a frame");
     let file = fs::File::create(folder.path.join("table.parquet")).expect("a file");
@@ -185,14 +185,14 @@ pub(super) fn write_table(folder: &Folder) -> DataFrame {
     frame
 }
 
-pub(super) fn read_ipc(block: Block) -> DataFrame {
+pub fn read_ipc(block: Block) -> DataFrame {
     IpcStreamReader::new(Cursor::new(block.into_ipc()))
         .finish()
         .expect("the bytes are an Arrow IPC stream")
 }
 
 /// A column of a block read back as text, a null as `None`.
-pub(super) fn cells_of(block: &DataFrame, name: &str) -> Vec<Option<String>> {
+pub fn cells_of(block: &DataFrame, name: &str) -> Vec<Option<String>> {
     let column = block.column(name).expect("the column is in the block");
     assert_eq!(
         column.dtype(),
@@ -209,7 +209,7 @@ pub(super) fn cells_of(block: &DataFrame, name: &str) -> Vec<Option<String>> {
         .collect()
 }
 
-pub(super) fn blocks(folder: &Folder) -> [(&'static str, DataFrame); 2] {
+pub fn blocks(folder: &Folder) -> [(&'static str, DataFrame); 2] {
     let window = Table::load_keys(&folder.path, "key", 4).expect("the window loads");
     let stored = ParquetTable::open(&folder.path).expect("the table opens");
     [

@@ -45,10 +45,7 @@ pub fn native_dtype(dtype: &Dtype) -> DataType {
     try_to_polars_dtype(dtype).expect("the reported dtype has a native representation")
 }
 
-#[path = "../../../../../tests/support/document_json.rs"]
-mod document_json;
-
-pub use document_json::*;
+pub use dageist_test_support::document_json::*;
 
 /// The argument that is the pattern `text`.
 pub fn pattern(text: &str) -> Value {
