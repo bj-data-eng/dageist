@@ -799,7 +799,7 @@ fn known_zfill_width_built() -> Known<Kind> {
          float or a text that a whole dtype reads as a number past it, where the walk reads only a \
          whole number written out with no dtype",
     )
-    .saying("str.zfill pads a text to at most")
+    .saying("the engine holds the width of str.zfill")
 }
 
 /// The overflows of the arithmetic Polars does with a value typed in, which a debug build checks

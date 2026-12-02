@@ -5,9 +5,10 @@
 //! the requests that follow. A limit is a fixed number, so it is the same for every client:
 //! the host does not repeat it, it asks the engine's own functions.
 //!
-//! One limit is of a call and not of what the engine keeps: [`Limit::ZfillCharacters`], the characters
-//! `str.zfill` pads a text to, which Polars panics on past 65,535. How much memory a request may take
-//! is the engine's settings and Polars' own to bound, so no limit here counts the memory of a call.
+//! One limit is of a call and not of what the engine keeps: [`Limit::ZfillCharacters`], the width of
+//! `str.zfill`, which the engine holds to 65,535 characters where Polars panics on a padding past it.
+//! How much memory a request may take is the engine's settings and Polars' own to bound, so no limit
+//! here counts the memory of a call.
 //!
 //! The limits on what the engine keeps for its caller (leases, windows and working-row bytes) are
 //! checked against what is live when a request is admitted, and requests in flight are not
@@ -33,8 +34,10 @@ pub const MAX_BLOCK_ROWS: usize = 10_000;
 pub const MAX_WORKING_ROWS: usize = 100_000;
 /// The most values one connected column may hold.
 pub const MAX_COLUMN_VALUES: usize = 1_000_000;
-/// The most characters `str.zfill` pads a text to. Polars writes the zeros through a formatting
-/// width of 16 bits, and panics where the padding is wider, in every build.
+/// The widest `str.zfill` the engine takes, in characters. Polars writes the zeros through a
+/// formatting width of 16 bits, and panics where the padding, the width less the characters of the
+/// text, is wider than this, in every build. A text of enough characters could be padded to more,
+/// but the engine holds the width, which it can tell and the padding it cannot.
 pub const MAX_ZFILL_CHARACTERS: u64 = 65_535;
 /// The most keys a generated sample may have. The application's own sample has 400,000.
 pub const MAX_SAMPLE_KEYS: u32 = 1_000_000;
@@ -161,7 +164,10 @@ impl fmt::Display for Limit {
                 "the engine keeps at most {maximum} bytes of working rows at a time"
             ),
             Self::ZfillCharacters => {
-                write!(f, "str.zfill pads a text to at most {maximum} characters")
+                write!(
+                    f,
+                    "the engine holds the width of str.zfill to at most {maximum} characters"
+                )
             }
         }
     }

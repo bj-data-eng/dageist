@@ -3913,7 +3913,7 @@ drive the worker's memory without bound. The contract names each limit:
 | Live leases of every kind | 16,384 |
 | Live working windows | 8 |
 | Estimated bytes of live working rows | 1 GiB |
-| Characters `str.zfill` pads a text to | 65,535 |
+| Width of `str.zfill`, in characters | 65,535 |
 
 The last limit is of a call and not of what the engine keeps: Polars panics on a padding of zeros wider than 65,535
 characters, so [the width is refused](#what-polars-panics-on-of-a-size-or-a-count) where the call is built. No limit
