@@ -1285,8 +1285,10 @@ Where each count is refused:
 
 - **Typed in.** A number typed in that one value of passes the most of one value is refused by the walk with the rule
   `values-fit-the-budget`, in the words of what the call makes, wherever the call stands: after other links, as an argument
-  of another call, in a condition. A count may be written as a whole number, as one of a dtype, as a float of no fraction or as
-  a text of a number, and each is read as the number it says. The count of a range of intervals that need the calendar is
+  of another call, in a condition. The walk reads the length of a padding and the number of fields of a split written as a whole
+  number, as one of a dtype, as a float of no fraction or as a text of a number, each as the number it says; of a range or a
+  repeat it reads a whole number with no dtype, and the builder refuses any other form past the budget where it builds the
+  step. The count of a range of intervals that need the calendar is
   bounded and not fixed, since a month is at least 28 days and a day in a zone at least 23 hours, so the engine refuses a range
   whose bounds and shortest step allow more values than the budget, though the clocks may give it fewer: a range of months,
   or of days or weeks in a zone, is refused up to about a tenth under the budget, by design. A range of fixed steps, or of days
