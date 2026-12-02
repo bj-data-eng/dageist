@@ -4,12 +4,20 @@
 //! refused with a [`LimitExceeded`] before the work starts, and the engine goes on serving
 //! the requests that follow. A limit is a fixed number, so it is the same for every client:
 //! the host does not repeat it, it asks the engine's own functions.
+//!
+//! The limits on what the engine keeps for its caller (leases, windows and working-row bytes) are
+//! checked against what is live when a request is admitted, and requests in flight are not
+//! counted. The engine can therefore pass each of them, by at most one lease, one window or one
+//! worst-case set of working rows for each of its [`MAX_OUTSTANDING_REQUESTS`](crate::wire::MAX_OUTSTANDING_REQUESTS) outstanding requests.
+//! The limits on bytes are checked as the data is built or announced: they bound what the engine
+//! streams and holds, not the allocation of the one request that builds it.
 
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
 use crate::EngineError;
+use crate::SampleSpec;
 use crate::wire::MAX_BLOCK_BYTES;
 
 /// The most keys a working window may hold. A window lives in memory, so it has to stay a
@@ -21,6 +29,12 @@ pub const MAX_BLOCK_ROWS: usize = 10_000;
 pub const MAX_WORKING_ROWS: usize = 100_000;
 /// The most values one connected column may hold.
 pub const MAX_COLUMN_VALUES: usize = 1_000_000;
+/// The most keys a generated sample may have. The application's own sample has 400,000.
+pub const MAX_SAMPLE_KEYS: u32 = 1_000_000;
+/// The most filler columns a generated sample may add after the document columns. The
+/// application's own sample has 292. A partition of 25,000 keys is collected in memory, so this
+/// bounds its width: at about five rows a key it takes some 520 MB at the most.
+pub const MAX_SAMPLE_FILLER_COLUMNS: u16 = 512;
 /// The most estimated bytes one set of working rows may hold.
 pub const MAX_WORKING_ROWS_BYTES: usize = 128 * 1024 * 1024;
 /// The most estimated bytes of working rows the engine holds for its caller at a time.
@@ -54,6 +68,10 @@ pub enum Limit {
     WorkingRowsBytes,
     /// The values of one connected column.
     ColumnValues,
+    /// The keys of a generated sample.
+    SampleKeys,
+    /// The filler columns of a generated sample.
+    SampleFillerColumns,
     /// The live leases of all kinds.
     LiveLeases,
     /// The live working windows.
@@ -73,6 +91,8 @@ impl Limit {
             Self::WorkingRows => MAX_WORKING_ROWS as u64,
             Self::WorkingRowsBytes => MAX_WORKING_ROWS_BYTES as u64,
             Self::ColumnValues => MAX_COLUMN_VALUES as u64,
+            Self::SampleKeys => MAX_SAMPLE_KEYS as u64,
+            Self::SampleFillerColumns => MAX_SAMPLE_FILLER_COLUMNS as u64,
             Self::LiveLeases => MAX_LIVE_LEASES as u64,
             Self::LiveWindows => MAX_LIVE_WINDOWS as u64,
             Self::LiveWorkingBytes => MAX_LIVE_WORKING_BYTES as u64,
@@ -104,6 +124,10 @@ impl fmt::Display for Limit {
             Self::WorkingRows => write!(f, "working rows hold at most {maximum} rows"),
             Self::WorkingRowsBytes => write!(f, "working rows hold at most {maximum} bytes"),
             Self::ColumnValues => write!(f, "a column holds at most {maximum} values"),
+            Self::SampleKeys => write!(f, "a sample holds at most {maximum} keys"),
+            Self::SampleFillerColumns => {
+                write!(f, "a sample holds at most {maximum} filler columns")
+            }
             Self::LiveLeases => write!(f, "the engine keeps at most {maximum} leases at a time"),
             Self::LiveWindows => write!(
                 f,
@@ -180,6 +204,16 @@ pub fn check_working_rows(rows: usize) -> Result<(), EngineError> {
     Limit::WorkingRows.check(rows as u64)
 }
 
+/// Refuses a sample of more keys or filler columns than a sample may have.
+///
+/// # Errors
+///
+/// A [`LimitExceeded`] error for [`Limit::SampleKeys`] or [`Limit::SampleFillerColumns`].
+pub fn check_sample(spec: SampleSpec) -> Result<(), EngineError> {
+    Limit::SampleKeys.check(u64::from(spec.keys))?;
+    Limit::SampleFillerColumns.check(u64::from(spec.filler_columns))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -210,5 +244,26 @@ mod tests {
         assert!(check_working_rows(MAX_WORKING_ROWS).is_ok());
         assert!(check_working_rows(MAX_WORKING_ROWS + 1).is_err());
         assert!(check_block_rows(usize::MAX).is_err());
+
+        let sample = |keys, filler_columns| SampleSpec {
+            keys,
+            filler_columns,
+        };
+        assert!(check_sample(sample(MAX_SAMPLE_KEYS, MAX_SAMPLE_FILLER_COLUMNS)).is_ok());
+        assert_eq!(
+            check_sample(sample(MAX_SAMPLE_KEYS + 1, 0))
+                .unwrap_err()
+                .limit()
+                .map(LimitExceeded::limit),
+            Some(Limit::SampleKeys)
+        );
+        assert_eq!(
+            check_sample(sample(1, MAX_SAMPLE_FILLER_COLUMNS + 1))
+                .unwrap_err()
+                .limit()
+                .map(LimitExceeded::limit),
+            Some(Limit::SampleFillerColumns)
+        );
+        assert!(check_sample(sample(u32::MAX, u16::MAX)).is_err());
     }
 }

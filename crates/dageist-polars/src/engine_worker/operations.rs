@@ -93,6 +93,7 @@ pub(super) enum Refusal {
     LoadKeys(WireEngineError),
     OpenParquet(WireEngineError),
     Block(WireEngineError),
+    GenerateSample(WireEngineError),
 }
 
 impl Refusal {
@@ -129,6 +130,9 @@ impl Refusal {
                 .check(*length)
                 .err()
                 .map(|error| Self::Block(refused(error))),
+            WireOperation::GenerateSample { spec, .. } => limits::check_sample((*spec).into())
+                .err()
+                .map(|error| Self::GenerateSample(refused(error))),
             _ => None,
         }
     }
@@ -143,6 +147,9 @@ impl Refusal {
             Self::LoadKeys(error) => WireReply::LoadKeys(WireResult::Rejected(error.clone())),
             Self::OpenParquet(error) => WireReply::OpenParquet(WireResult::Rejected(error.clone())),
             Self::Block(error) => WireReply::Block(WireResult::Rejected(error.clone())),
+            Self::GenerateSample(error) => {
+                WireReply::GenerateSample(WireResult::Rejected(error.clone()))
+            }
         }
     }
 
@@ -154,6 +161,9 @@ impl Refusal {
             Self::LoadKeys(_) => WireReply::LoadKeys(WireResult::Engine(deadline_error())),
             Self::OpenParquet(_) => WireReply::OpenParquet(WireResult::Engine(deadline_error())),
             Self::Block(_) => WireReply::Block(WireResult::Engine(deadline_error())),
+            Self::GenerateSample(_) => {
+                WireReply::GenerateSample(WireResult::Engine(deadline_error()))
+            }
         }
     }
 }
@@ -998,7 +1008,15 @@ mod tests {
             else {
                 panic!("{keys} keys and {filler_columns} filler columns must be refused");
             };
-            assert!(error.into_model().to_string().contains("sample"));
+            let exceeded = error.into_model().limit().expect("a typed refusal");
+            assert_eq!(
+                exceeded.limit(),
+                if keys > KEYS {
+                    Limit::SampleKeys
+                } else {
+                    Limit::SampleFillerColumns
+                }
+            );
         }
     }
 

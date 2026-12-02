@@ -1440,6 +1440,8 @@ fn native_worker_refuses_a_request_just_past_each_limit_and_keeps_running() {
     const BLOCK_ROWS: usize = 10_000;
     const WORKING_ROWS: usize = 100_000;
     const COLUMN_VALUES: i64 = 1_000_000;
+    const SAMPLE_KEYS: u32 = 1_000_000;
+    const SAMPLE_FILLER_COLUMNS: u16 = 512;
 
     let spill = SpillRoot::new("limits");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
@@ -1545,6 +1547,29 @@ fn native_worker_refuses_a_request_just_past_each_limit_and_keeps_running() {
         assert!(error.to_string().contains("1000000"), "{error}");
     }
     still_running();
+
+    // A sample of more keys or filler columns than a sample may have is refused before anything
+    // is generated, so nothing is written.
+    let sample = spill.0.join("sample");
+    for (keys, filler_columns, limit) in [
+        (SAMPLE_KEYS + 1, 0, Limit::SampleKeys),
+        (1, SAMPLE_FILLER_COLUMNS + 1, Limit::SampleFillerColumns),
+    ] {
+        worker_refusal(
+            &format!("a sample of {keys} keys and {filler_columns} filler columns"),
+            limit,
+            worker.generate_sample(
+                &request,
+                &sample,
+                SampleSpec {
+                    keys,
+                    filler_columns,
+                },
+            ),
+        );
+        assert!(!sample.exists() && !spill.0.join("sample.partial").exists());
+        still_running();
+    }
 
     drop((remote_window, remote_stored, remote_frame, remote_at_limit));
     worker

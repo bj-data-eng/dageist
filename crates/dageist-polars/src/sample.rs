@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use polars::prelude::*;
 
+use dageist_engine_contract::limits;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::sample::partition_file_name;
 use dageist_engine_contract::{EngineError, OperationResult, RequestContext, SampleSpec};
@@ -260,8 +261,8 @@ fn remove_directory(directory: &Path) -> Result<(), EngineError> {
 /// # Errors
 ///
 /// Returns an error when `directory` has no name, when a directory or file
-/// cannot be written, when Polars cannot build or run the generating plan, or when `request`
-/// is cancelled or reaches its deadline.
+/// cannot be written, when Polars cannot build or run the generating plan, when `spec` is past
+/// the engine's limits, or when `request` is cancelled or reaches its deadline.
 pub fn generate_documents(
     request: &RequestContext,
     directory: &Path,
@@ -278,6 +279,7 @@ pub(crate) fn generate_documents_for_request(
     spec: SampleSpec,
 ) -> OperationResult<Vec<PathBuf>> {
     request.check()?;
+    limits::check_sample(spec).map_err(QueryError::Rejected)?;
     let result = generate_locked(request, directory, spec);
     request.check()?;
     result
@@ -303,7 +305,7 @@ fn generate_locked(
     tests::at(tests::Phase::StagingCreated, request);
 
     crate::startup::ensure();
-    let names = write_staged_documents(&staging, spec).map_err(QueryError::Rejected)?;
+    let names = write_staged_documents(request, &staging, spec)?;
     request.check()?;
     remove_directory(directory).map_err(QueryError::Rejected)?;
     fs::rename(staging, directory).map_err(|source| {
@@ -317,21 +319,35 @@ fn create_directory(directory: &Path) -> Result<(), EngineError> {
         .map_err(|source| EngineError::io("creating the sample directory", source))
 }
 
-fn write_staged_documents(staging: &Path, spec: SampleSpec) -> Result<Vec<String>, EngineError> {
+fn write_staged_documents(
+    request: &RequestContext,
+    staging: &Path,
+    spec: SampleSpec,
+) -> OperationResult<Vec<String>> {
+    let rejected = QueryError::Rejected;
     let mut names = Vec::new();
     let mut first_key = 0i64;
     let total_keys = i64::from(spec.keys);
     while first_key < total_keys {
+        // A partition is collected whole, so the request is asked before each one.
+        request.check()?;
         let key_count = KEYS_PER_FILE.min(total_keys - first_key);
         let mut frame = documents_for_keys(first_key, key_count, spec.filler_columns)
             .and_then(LazyFrame::collect)
-            .map_err(|source| EngineError::with_backend("generating sample documents", source))?;
+            .map_err(|source| {
+                rejected(EngineError::with_backend(
+                    "generating sample documents",
+                    source,
+                ))
+            })?;
         let name = partition_file_name(names.len());
         let file = File::create(staging.join(&name))
-            .map_err(|source| EngineError::io("creating a sample file", source))?;
+            .map_err(|source| rejected(EngineError::io("creating a sample file", source)))?;
         ParquetWriter::new(file)
             .finish(&mut frame)
-            .map_err(|source| EngineError::with_backend("writing a sample file", source))?;
+            .map_err(|source| {
+                rejected(EngineError::with_backend("writing a sample file", source))
+            })?;
         names.push(name);
         first_key += key_count;
     }
