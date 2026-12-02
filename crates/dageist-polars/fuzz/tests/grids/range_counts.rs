@@ -6,7 +6,9 @@
 //! makes, refuses what Polars refuses, and never asks Polars for what it panics on in a build
 //! that runs: where a build with debug assertions asserts on a range of days in a zone across the
 //! clocks going forward, which the release builds, the engine's answer is that panic, and the
-//! cell is named by a line that only a build with debug assertions holds.
+//! cell is named by a line that only a build with debug assertions holds. A range that may make
+//! more values than the budget of a call is refused by the engine from its bounds and its
+//! interval, and is never asked of Polars: the cell is judged from its count.
 
 use dageist_engine_contract::polars::{
     DateParts, LocalPolarsQuestions, QueryError, RangeBound, RangeClosed, RangeCount, RangeError,
@@ -363,7 +365,7 @@ const WHOLE_DAYS: [&str; 7] = ["1d", "2d", "1w", "1mo", "1q", "1y", "1mo1d"];
 const TOO_LARGE_INTERVALS: [&str; 4] =
     ["99999999999y", "9223372036854775808ns", "106752d", "15250w"];
 
-/// How many values a range of more than the engine asks Polars to make is: a million.
+/// The most values a call may make, and the most the engine asks Polars to make: a million.
 const MOST_ASKED: i128 = 1_000_000;
 
 fn shapes() -> Choices<Shape> {
@@ -737,8 +739,9 @@ enum Kind {
     Agreed,
     /// Polars panics, and the engine refuses before it is asked.
     Prevented,
-    /// Of more values than the engine asks Polars to make, which it does not count.
-    NotCounted,
+    /// Of more values than the budget of a call, which the engine refuses from its count and
+    /// Polars is not asked to make.
+    OverTheBudget,
     /// An interval whose amounts overflow, which Polars is not asked.
     NotAsked,
     /// The engine refuses a range within a day of the calendar's edge, which Polars makes.
@@ -760,7 +763,7 @@ impl GridKind for Kind {
     const ALL: &'static [Self] = &[
         Self::Agreed,
         Self::Prevented,
-        Self::NotCounted,
+        Self::OverTheBudget,
         Self::NotAsked,
         Self::NotMade,
         Self::Margin,
@@ -774,7 +777,7 @@ impl GridKind for Kind {
         match self {
             Self::Agreed => "agreed",
             Self::Prevented => "Polars panics, the engine refuses first",
-            Self::NotCounted => "not counted",
+            Self::OverTheBudget => "over the budget, judged from its count",
             Self::NotAsked => "Polars not asked",
             Self::NotMade => "refused before it is made",
             Self::Margin => "refused within a day of the calendar's edge",
@@ -790,7 +793,7 @@ impl GridKind for Kind {
     }
 
     fn is_judged(self) -> bool {
-        !matches!(self, Self::NotCounted | Self::NotAsked | Self::NotMade)
+        !matches!(self, Self::OverTheBudget | Self::NotAsked | Self::NotMade)
     }
 }
 
@@ -1044,14 +1047,14 @@ fn judge(point: &Point) -> Judged<Verdict> {
         };
         return Judged::new(verdict).decided_by("the range made");
     }
-    // More values than a million are not made by the engine, and are not asked of Polars here.
+    // More values than the budget are not made by the engine, and are not asked of Polars here.
     if !refused_at_once
         && interval.least > 0
         && span.nanoseconds(shape.of) / interval.least > MOST_ASKED
     {
         let verdict = match &engine {
-            Ok(Ok(RangeCount::Unknown)) => {
-                Verdict(Kind::NotCounted, "more than a million".to_owned())
+            Ok(Err(QueryError::Rejected(error))) if error.to_string().contains("budget") => {
+                Verdict(Kind::OverTheBudget, "more than the budget".to_owned())
             }
             // The bounds are asked of Polars alone, which makes no range: where it refuses them,
             // the engine's refusal of them is its own.
@@ -1062,7 +1065,7 @@ fn judge(point: &Point) -> Judged<Verdict> {
             }
             other => Verdict(
                 Kind::Differs,
-                format!("more than a million values are not counted; the engine says {other:?}"),
+                format!("more values than the budget are refused; the engine says {other:?}"),
             ),
         };
         return Judged::new(verdict);
@@ -1120,12 +1123,12 @@ fn a_range_typed_in_is_counted_as_polars_makes_it_and_never_asked_to_panic() {
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let mut known = vec![Known::new(
-            Kind::NotCounted,
+            Kind::OverTheBudget,
             Pattern::new(),
-            "the range is of more than a million values, which the engine does not ask Polars to \
-             make, so that its count is not known",
+            "the range may make more values than the budget of a call, which the engine refuses \
+             from its bounds and its interval, and does not ask Polars to make",
         )
-        .saying("more than a million")];
+        .saying("more than the budget")];
         known.push(
             Known::new(
                 Kind::NotAsked,

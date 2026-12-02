@@ -312,6 +312,10 @@ fn compare(report: &Ran, required: Option<bool>) -> Judged<Verdict> {
     Judged::new(verdict).decided_by(report.decided_by)
 }
 
+/// The most values a call may make, as the engine states it, and the rule that refuses more.
+const BUDGET: u64 = 1_000_000;
+const BUDGET_RULE: &str = "values-fit-the-budget";
+
 const DST_CASE: &str = "datetime_range by the day across a change of clock";
 const DST_ASSERTION: &str = "assertion failed: size >= ts.len()";
 
@@ -381,7 +385,18 @@ fn compare_count(case: &Typed) -> Judged<Verdict> {
     };
     let count = item(&report, 0).count();
     let verdict = if let Some(expected) = case.by_hand {
-        if count == Some(Count::Exactly(expected)) {
+        // More values than the budget of a call are refused from their count, and no plan holds
+        // a count of them.
+        if expected > BUDGET {
+            if walk_says(&report) == Said::Refuses(BUDGET_RULE.to_owned()) {
+                Verdict::Agreed
+            } else {
+                Verdict::Differs(format!(
+                    "{expected} values are more than the budget; the walk says {:?}",
+                    walk_says(&report)
+                ))
+            }
+        } else if count == Some(Count::Exactly(expected)) {
             Verdict::Agreed
         } else {
             Verdict::Differs(format!(

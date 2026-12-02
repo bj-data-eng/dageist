@@ -26,5 +26,6 @@ mod summary;
 mod support;
 mod syntax;
 mod time_zone_policy;
+mod value_budget;
 mod walk;
 mod writing;
