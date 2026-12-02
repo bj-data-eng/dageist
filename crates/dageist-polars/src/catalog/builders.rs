@@ -17,7 +17,7 @@ use polars::prelude::{
 };
 use polars::series::ops::NullBehavior;
 
-use super::budget::{Step, counted, padded, ranged};
+use super::budget::{Step, counted, padded, range_width, ranged};
 use super::{
     Argument, Arguments, BuildError, Conditional, Interval, PatternMeans, backend_error, is_zoned,
     nested, structs,
@@ -31,7 +31,6 @@ use dageist_catalog::choices::{
 };
 use dageist_catalog::moment::{Part as MomentPart, Parts as MomentParts, nanosecond_refusal};
 use dageist_catalog::{Entry, Kind, Writes};
-use dageist_engine_contract::limits::Made;
 
 /// The function that builds an entry in Polars from its filled-in arguments.
 #[derive(Clone, Copy)]
@@ -1516,21 +1515,24 @@ fn str_tail(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
 
 fn str_pad_start(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let length = arguments.required_expression("length")?;
-    Ok(padded(expr, length.clone(), false)?
+    let fill = one_character(arguments, "fill_char", ' ')?;
+    Ok(padded(expr, length.clone(), false, fill.len_utf8() as u64)?
         .str()
-        .pad_start(length, one_character(arguments, "fill_char", ' ')?))
+        .pad_start(length, fill))
 }
 
 fn str_pad_end(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let length = arguments.required_expression("length")?;
-    Ok(padded(expr, length.clone(), false)?
+    let fill = one_character(arguments, "fill_char", ' ')?;
+    Ok(padded(expr, length.clone(), false, fill.len_utf8() as u64)?
         .str()
-        .pad_end(length, one_character(arguments, "fill_char", ' ')?))
+        .pad_end(length, fill))
 }
 
 fn str_zfill(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let length = arguments.required_expression("length")?;
-    Ok(padded(expr, length.clone(), true)?.str().zfill(length))
+    // The zeros are one byte each.
+    Ok(padded(expr, length.clone(), true, 1)?.str().zfill(length))
 }
 
 /// As Python's `split` takes its arguments: by plain text where `literal` is true, and otherwise by
@@ -2741,7 +2743,7 @@ fn polars_int_range(arguments: &Arguments) -> Result<Expr, BuildError> {
     };
     let dtype = optional_dtype(arguments, "dtype")?.unwrap_or(DataType::Int64);
     let step = whole(arguments, "step", 1)?;
-    let (start, end) = ranged(start, end, Step::Whole(step))?;
+    let (start, end) = ranged(start, end, Step::Whole(step), range_width(&dtype))?;
     Ok(int_range(start, end, step, dtype))
 }
 
@@ -2757,6 +2759,7 @@ fn polars_date_range(arguments: &Arguments) -> Result<Expr, BuildError> {
             zoned: false,
             unit: None,
         },
+        8,
     )?;
     date_range(
         Some(start),
@@ -2790,6 +2793,7 @@ fn polars_datetime_range(arguments: &Arguments) -> Result<Expr, BuildError> {
             zoned: is_zoned(time_zone.as_ref(), []),
             unit: time_unit,
         },
+        8,
     )?;
     datetime_range(
         Some(start),
@@ -2835,6 +2839,7 @@ fn polars_time_range(arguments: &Arguments) -> Result<Expr, BuildError> {
             zoned: false,
             unit: Some(TimeUnit::Nanoseconds),
         },
+        8,
     )?;
     Ok(time_range(start, end, interval, closed_window(arguments)?))
 }
@@ -2853,8 +2858,8 @@ fn polars_linear_space(arguments: &Arguments) -> Result<Expr, BuildError> {
         arguments.required_expression("end")?,
         counted(
             "num_samples",
-            Made::Values,
             arguments.required_expression("num_samples")?,
+            None,
         )?,
         closed,
     ))
@@ -2868,8 +2873,10 @@ fn polars_repeat(arguments: &Arguments) -> Result<Expr, BuildError> {
         Some(dtype) => value.cast(dtype),
         None => value,
     };
-    Ok(repeat(
-        value,
-        counted("n", Made::Values, arguments.required_expression("n")?)?,
-    ))
+    let count = counted(
+        "n",
+        arguments.required_expression("n")?,
+        Some(value.clone()),
+    )?;
+    Ok(repeat(value, count))
 }

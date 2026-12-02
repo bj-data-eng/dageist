@@ -862,7 +862,7 @@ fn judged(point: &Point) -> Judged<Verdict> {
         (Source::Rows, true) if built.total > MOST_RUN => {
             return Judged::new(Verdict(
                 Kind::Unbuildable,
-                "a total of more than twice the budget is never run".to_owned(),
+                "a total of more than twice the bytes is never run".to_owned(),
             ))
             .decided_by(WALK_DECIDED);
         }

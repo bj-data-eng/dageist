@@ -1,8 +1,14 @@
-//! How a call is kept to the budget of values one call may make.
+//! How a call is kept to the budget of what one call may make.
 //!
 //! Polars builds a range, a repeat, a padded text or a split text at once and refuses no size
-//! first, so the builders of those calls hold the budget themselves. The budget counts what one
-//! call makes in all, across every row, every group and every batch of one run.
+//! first, so the builders of those calls hold the budget themselves. The budget has two parts. Each
+//! count or length of one value (one range, one repeat, one padding width, one split's fields) is
+//! held to the most a column holds. What a call makes in all, across every row, every group and
+//! every batch of one run, is held in bytes to the bytes of one set of working rows, which is what
+//! the memory it takes comes to: a text is counted by its characters times the width of its fill
+//! and the text it keeps, a value of a range or a repeat by the width of its dtype (at the least
+//! eight bytes), and a field of a split by its view, its name and the text it is cut from. Each
+//! estimate is made to be no less than the bytes Polars makes.
 //!
 //! A count typed in that one value of passes the budget is refused where the call is built, with a
 //! typed [`BuildError`]. Every call is also wrapped, where it is built, in a check that Polars runs
@@ -15,8 +21,7 @@
 //! The total is a counter made with the call, and named in the plan by a text that the check is
 //! given beside its arguments. The engine begins a run by [`collect`], which reads the plan for the
 //! names and starts the counters of the calls in it again, so that a plan collected twice, a
-//! preview and then a replay, or the blocks of one lease, does not carry what it made before. A plan
-//! collected twice at once shares its counters, so that the two runs are held to the budget together.
+//! preview and then a replay, or the blocks of one lease, does not carry what it made before.
 //!
 //! The error of a check is a Polars error whose words begin with a marker and name what the call
 //! made, which [`over_budget_of`] reads back where a run is collected, so that the engine answers
@@ -35,6 +40,16 @@ use polars::prelude::{
 
 /// The words every error of a check begins with.
 const MARKER: &str = "value budget";
+
+/// The bytes a value of a range, a repeat or a linear space is counted as, at the least.
+const VALUE_BYTES: u64 = 8;
+
+/// The bytes of the view of a text and of a field of a split, which holds the text it is short
+/// enough to hold and otherwise points at the bytes of its own.
+const VIEW_BYTES: u64 = 16;
+
+/// The bytes counted for the name and the header of each field of a split.
+const FIELD_NAME_BYTES: u64 = 64;
 
 /// The counters of the calls built and not yet dropped, by the number their plans name them by.
 static COUNTERS: Mutex<Option<HashMap<u64, Weak<Total>>>> = Mutex::new(None);
@@ -227,10 +242,12 @@ fn sum_of(counts: &[u64], units: usize) -> u64 {
 }
 
 /// Wraps `count`, a count of values or the number of samples of a call that makes them, in a
-/// check that adds what the call makes of each of its values to what it has made in the run, and
-/// ends the run where that passes the budget. The check reads the number of groups beside the
-/// count, so that a count typed in is charged for each group that makes its own. A count typed in
-/// that passes the budget alone is refused where it is built.
+/// check that holds each count to the most one range or repeat makes, adds the bytes the call makes
+/// of each of its values to what it has made in the run, and ends the run where that passes the
+/// budget. A value is as wide as `value` says where it is given, and eight bytes otherwise. The
+/// check reads the number of groups beside the count, so that a count typed in is charged for each
+/// group that makes its own. A count typed in that passes the most one call makes is refused where
+/// it is built.
 ///
 /// # Errors
 ///
@@ -238,37 +255,134 @@ fn sum_of(counts: &[u64], units: usize) -> u64 {
 /// budget.
 pub(super) fn counted(
     parameter: &'static str,
-    made: Made,
     count: Expr,
+    value: Option<Expr>,
 ) -> Result<Expr, BuildError> {
     if let Some(number) = typed_whole(&count)
         && let Ok(number) = u64::try_from(number)
     {
-        refuse_typed(parameter, made, number)?;
+        refuse_typed(parameter, Made::Values, number)?;
     }
     let (total, name) = Total::named();
+    let mut inputs = vec![len(), name];
+    inputs.extend(value);
     Ok(count.map_many(
         move |columns: &mut [Column]| {
             let units = units(columns);
             refuse_unmakeable(parameter, &columns[0])?;
             let counts = counts_of(&columns[0]);
-            total.charge(made, sum_of(&counts, units))?;
+            if let Some(most) = counts.iter().max() {
+                Made::Values.check(*most).map_err(error_of)?;
+            }
+            let width = columns.get(3).map_or(VALUE_BYTES, value_width);
+            total.charge(Made::Bytes, sum_of(&counts, units).saturating_mul(width))?;
             Ok(passed_on(columns, units))
         },
-        &[len(), name],
+        &inputs,
         |_, fields| passed(&fields[0]),
     ))
 }
 
-/// Wraps the text that a padding reads in a check that adds the characters the call makes of each
-/// text, as long as the text or as the length it is padded to, whichever is more, to what it has
-/// made in the run. `str.zfill` is held to what Polars writes zeros for as well, whatever the
-/// rows hold. A length typed in that passes the budget alone is refused where it is built.
+/// The bytes one value of `column` takes in a column of its dtype, which is no less than a value
+/// of a range takes.
+fn value_width(column: &Column) -> u64 {
+    let rows = column.len().max(1) as u64;
+    match column.dtype() {
+        DataType::String => {
+            let longest = column
+                .as_materialized_series()
+                .str()
+                .ok()
+                .and_then(|texts| texts.iter().flatten().map(str::len).max())
+                .unwrap_or(0);
+            VIEW_BYTES + longest as u64
+        }
+        dtype => fixed_width(dtype).unwrap_or_else(|| {
+            VIEW_BYTES + (column.as_materialized_series().estimated_size() as u64).div_ceil(rows)
+        }),
+    }
+}
+
+/// The bytes a value of a dtype of a fixed width takes, counted as eight at the least.
+fn fixed_width(dtype: &DataType) -> Option<u64> {
+    match dtype {
+        DataType::Boolean
+        | DataType::Int8
+        | DataType::Int16
+        | DataType::Int32
+        | DataType::Int64
+        | DataType::UInt8
+        | DataType::UInt16
+        | DataType::UInt32
+        | DataType::UInt64
+        | DataType::Float32
+        | DataType::Float64
+        | DataType::Date
+        | DataType::Datetime(..)
+        | DataType::Duration(..)
+        | DataType::Time => Some(VALUE_BYTES),
+        DataType::Int128 | DataType::UInt128 | DataType::Decimal(..) => Some(2 * VALUE_BYTES),
+        _ => None,
+    }
+}
+
+/// The bytes a value of a range of the dtype takes, at the most that a dtype of a range may take.
+pub(super) fn range_width(dtype: &DataType) -> u64 {
+    fixed_width(dtype).unwrap_or(2 * VALUE_BYTES)
+}
+
+/// The bytes that padding `text`, each to the length that `lengths` holds in turn, with a fill of
+/// `fill` bytes makes: each text, which the padded text keeps, and the fill that is asked for
+/// beside it, whether the text is shorter than the length or not. A null text makes none.
+fn padded_bytes(text: &Column, lengths: &[u64], fill: u64) -> u64 {
+    let Ok(texts) = text.as_materialized_series().str().cloned() else {
+        return 0;
+    };
+    if lengths.is_empty() || texts.is_empty() {
+        return 0;
+    }
+    let units = text.len().max(lengths.len());
+    let mut made = 0_u64;
+    for at in 0..units {
+        if let Some(text) = texts.get(at % texts.len()) {
+            made = made
+                .saturating_add(text.len() as u64)
+                .saturating_add(lengths[at % lengths.len()].saturating_mul(fill));
+            // Past the budget the total is only needed to say that it is.
+            if made > Made::Bytes.limit().maximum() {
+                break;
+            }
+        }
+    }
+    made
+}
+
+/// The bytes that splitting each text of `text` into `fields` fields makes: a view for each field
+/// of each row, the bytes of the text the pieces are cut from, and the name of each field.
+fn split_bytes(text: &Column, fields: u64) -> u64 {
+    let rows = text.len() as u64;
+    if rows == 0 {
+        return 0;
+    }
+    let cut = text.as_materialized_series().str().map_or(0, |texts| {
+        texts.iter().flatten().map(|text| text.len() as u64).sum()
+    });
+    rows.saturating_mul(fields)
+        .saturating_mul(VIEW_BYTES)
+        .saturating_add(cut)
+        .saturating_add(fields.saturating_mul(FIELD_NAME_BYTES))
+}
+
+/// Wraps the text that a padding reads in a check that holds the length to the most one text may
+/// be padded to, and adds the bytes the call makes of each text to what it has made in the run.
+/// `str.zfill` is held to what Polars writes zeros for as well, whatever the rows hold. The fill
+/// is `fill` bytes wide. A length typed in that passes the most one text may be padded to is
+/// refused where it is built.
 ///
 /// # Errors
 ///
 /// A [`BuildError::OverBudget`] that names `length`, for a length typed in that passes the budget.
-pub(super) fn padded(text: Expr, length: Expr, zeros: bool) -> Result<Expr, BuildError> {
+pub(super) fn padded(text: Expr, length: Expr, zeros: bool, fill: u64) -> Result<Expr, BuildError> {
     let single = if zeros { Made::Zeros } else { Made::Characters };
     if let Some(number) = typed_whole(&length)
         && let Ok(number) = u64::try_from(number)
@@ -282,29 +396,10 @@ pub(super) fn padded(text: Expr, length: Expr, zeros: bool) -> Result<Expr, Buil
                 && text.dtype() == &DataType::String
             {
                 let lengths = counts_of(length);
-                if zeros && let Some(most) = lengths.iter().max() {
-                    Made::Zeros.check(*most).map_err(error_of)?;
+                if let Some(most) = lengths.iter().max() {
+                    single.check(*most).map_err(error_of)?;
                 }
-                let units = text.len().max(length.len());
-                let strings = text.as_materialized_series().str().ok().cloned();
-                let made = strings.map_or(0, |texts| {
-                    if lengths.is_empty() || texts.is_empty() {
-                        return 0;
-                    }
-                    let mut made = 0_u64;
-                    for at in 0..units {
-                        if let Some(text) = texts.get(at % texts.len()) {
-                            let wanted = lengths[at % lengths.len()];
-                            made = made.saturating_add(wanted.max(text.chars().count() as u64));
-                            // Past the budget the total is only needed to say that it is.
-                            if made > Made::Characters.limit().maximum() {
-                                break;
-                            }
-                        }
-                    }
-                    made
-                });
-                total.charge(Made::Characters, made)?;
+                total.charge(Made::Bytes, padded_bytes(text, &lengths, fill))?;
             }
             Ok(std::mem::take(&mut columns[0]))
         },
@@ -313,14 +408,13 @@ pub(super) fn padded(text: Expr, length: Expr, zeros: bool) -> Result<Expr, Buil
     ))
 }
 
-/// Wraps the text that a split reads in a check that adds the fields the call makes of each of
-/// its rows to what it has made in the run.
+/// Wraps the text that a split reads in a check that adds the bytes the call makes of each of its
+/// rows to what it has made in the run.
 pub(super) fn split(text: Expr, fields: u64) -> Expr {
     let (total, name) = Total::named();
     text.map_many(
         move |columns: &mut [Column]| {
-            let rows = columns[0].len() as u64;
-            total.charge(Made::Fields, rows.saturating_mul(fields))?;
+            total.charge(Made::Bytes, split_bytes(&columns[0], fields))?;
             Ok(std::mem::take(&mut columns[0]))
         },
         &[name],
@@ -426,15 +520,21 @@ fn passed(field: &Field) -> PolarsResult<Field> {
 }
 
 /// Wraps the bound of a range that is not a number typed in, or `start` where both are, in a check
-/// that reads both bounds and the number of groups beside them, adds the values the range makes
-/// for each to what it has made in the run, and passes the bound on unchanged. A range of whole
+/// that reads both bounds and the number of groups beside them, holds the values one range makes
+/// to the most one range makes, adds the bytes the ranges make of values `width` bytes wide to what
+/// it has made in the run, and passes the bound on unchanged. A range of whole
 /// numbers whose bounds are both typed in that passes the budget alone is refused where it is
 /// built; one beside the count of the rows of the frame is left as it is, for the rows bound it.
 ///
 /// # Errors
 ///
 /// A [`BuildError::OverBudget`] for a range of whole numbers typed in that passes the budget.
-pub(super) fn ranged(start: Expr, end: Expr, step: Step) -> Result<(Expr, Expr), BuildError> {
+pub(super) fn ranged(
+    start: Expr,
+    end: Expr,
+    step: Step,
+    width: u64,
+) -> Result<(Expr, Expr), BuildError> {
     let (first, last) = (typed_whole(&start), typed_whole(&end));
     if let (Step::Whole(by), Some(first), Some(last)) = (step, first, last) {
         let count = whole_values(first, last, i128::from(by));
@@ -462,7 +562,9 @@ pub(super) fn ranged(start: Expr, end: Expr, step: Step) -> Result<(Expr, Expr),
                 } else {
                     (&*wrapped, &*beside)
                 };
-                total.charge(Made::Values, values_between(start, end, units, step))?;
+                let (values, most) = values_between(start, end, units, step);
+                Made::Values.check(most).map_err(error_of)?;
+                total.charge(Made::Bytes, values.saturating_mul(width))?;
             }
             Ok(passed_on(columns, units))
         },
@@ -497,10 +599,10 @@ pub(crate) fn most_values(first: i128, last: i128, step: i128) -> Option<u128> {
     (first <= last).then(|| last.abs_diff(first) / step.unsigned_abs().max(1) + 1)
 }
 
-/// What the ranges of the bounds `start` and `end` make in all, for each of `units` values of
-/// them, the shorter of the two going round, as far as their values say: a bound that holds no
-/// value, or that no range counts, makes none.
-fn values_between(start: &Column, end: &Column, units: usize, step: Step) -> u64 {
+/// What the ranges of the bounds `start` and `end` make in all, and the most that one of them
+/// makes, for each of `units` values of them, the shorter of the two going round, as far as their
+/// values say: a bound that holds no value, or that no range counts, makes none.
+fn values_between(start: &Column, end: &Column, units: usize, step: Step) -> (u64, u64) {
     let (starts, ends, shortest) = match step {
         Step::Whole(by) => (
             readings(start, &DataType::Int128, 1),
@@ -524,7 +626,7 @@ fn values_between(start: &Column, end: &Column, units: usize, step: Step) -> u64
         }
     };
     if shortest == 0 || starts.is_empty() || ends.is_empty() {
-        return 0;
+        return (0, 0);
     }
     (0..units)
         .map(|at| {
@@ -538,7 +640,9 @@ fn values_between(start: &Column, end: &Column, units: usize, step: Step) -> u64
             };
             u64::try_from(made).unwrap_or(u64::MAX)
         })
-        .fold(0, u64::saturating_add)
+        .fold((0, 0), |(all, most), made| {
+            (all.saturating_add(made), most.max(made))
+        })
 }
 
 /// The nanoseconds in a tick of a bound of moments: a date is a day, a moment of a unit its
@@ -601,7 +705,7 @@ fn error_of(exceeded: LimitExceeded) -> PolarsError {
     PolarsError::ComputeError(
         format!(
             "{MARKER} [{} {}]: {exceeded}",
-            exceeded.limit().made().map_or("values", Made::name),
+            exceeded.limit().made().map_or("bytes", Made::name),
             exceeded.requested()
         )
         .into(),
@@ -645,7 +749,8 @@ pub(crate) fn engine_error(context: &'static str, error: PolarsError) -> EngineE
 
 #[cfg(test)]
 mod tests {
-    use dageist_engine_contract::limits::Limit;
+    use dageist_engine_contract::limits::{Limit, MAX_WORKING_ROWS, MAX_WORKING_ROWS_BYTES};
+    use polars::prelude::{NamedFrom, Series};
 
     fn interval(text: &str) -> Interval {
         Interval::of(&Duration::try_parse(text).expect("a duration"))
@@ -694,13 +799,9 @@ mod tests {
 
     use super::*;
 
-    /// The plan that pads each of `rows` texts to `length` characters, as a document builds it.
-    fn padding(rows: usize, length: i64, zeros: bool) -> LazyFrame {
-        padding_by(rows, length, zeros, false)
-    }
-
-    /// The same, the length typed in or held by the column `n`.
-    fn padding_by(rows: usize, length: i64, zeros: bool, by_rows: bool) -> LazyFrame {
+    /// The plan that pads each of `rows` texts to `length` characters, as a document builds it, the
+    /// length typed in or held by the column `n`.
+    fn padding(rows: usize, length: i64, zeros: bool, by_rows: bool) -> LazyFrame {
         use crate::catalog::{Argument, Arguments, Build, builder};
         use polars::prelude::{IntoLazy, col, df, lit};
 
@@ -727,32 +828,150 @@ mod tests {
             .select([build(col("s"), &arguments).expect("a padding")])
     }
 
+    /// A plan of a thing that makes no value but charges each of `bytes` to one counter of its own
+    /// where it runs, as the checks of a call do: what a call makes in a run, without Polars
+    /// making it.
+    fn charging(bytes: &[u64]) -> LazyFrame {
+        use polars::prelude::{IntoLazy, col, df};
+
+        let (total, name) = Total::named();
+        let charges = bytes.iter().enumerate().map(|(at, bytes)| {
+            let (total, bytes) = (Arc::clone(&total), *bytes);
+            col("n")
+                .map_many(
+                    move |columns: &mut [Column]| {
+                        total.charge(Made::Bytes, bytes)?;
+                        Ok(std::mem::take(&mut columns[0]))
+                    },
+                    &[name.clone()],
+                    |_, fields| passed(&fields[0]),
+                )
+                .alias(format!("charge{at}"))
+        });
+        df!("n" => [1_i64])
+            .expect("a table")
+            .lazy()
+            .select(charges.collect::<Vec<_>>())
+    }
+
+    const MEBIBYTE: u64 = 1024 * 1024;
+
+    fn texts(rows: usize) -> Column {
+        Series::new("s".into(), vec!["a"; rows]).into()
+    }
+
     #[test]
-    fn a_padding_is_held_to_the_budget_in_all_its_rows_and_a_plan_collected_twice_starts_again() {
-        let frame = padding(4, 200_000, false);
-        // Four texts of two hundred thousand characters are eight hundred thousand.
-        assert_eq!(
-            collect(frame.clone()).expect("under the budget").height(),
-            4
-        );
-        // The same plan collected again does not carry what it made: a stale total of one and a
-        // half million would refuse it.
-        assert_eq!(
-            collect(frame.clone()).expect("a run of its own").height(),
-            4
-        );
-        // Six of the same are a million and two hundred thousand, though no one passes it.
-        let error = collect(padding(6, 200_000, false)).expect_err("over the budget in all");
+    fn a_padding_counts_each_text_and_the_fill_it_is_asked_for_beside_it() {
+        let texts: Column = Series::new("s".into(), ["a", "bb", "ccc"]).into();
+        // Each text is kept and each length is filled, whether the text is shorter or not.
+        assert_eq!(padded_bytes(&texts, &[10], 1), 11 + 12 + 13);
+        assert_eq!(padded_bytes(&texts, &[10, 0, 2], 1), 11 + 2 + 5);
+        // A fill of four bytes is four times as many.
+        assert_eq!(padded_bytes(&texts, &[10], 4), 41 + 42 + 43);
+        // A null text makes none, and no length makes none.
+        let nulls: Column = Series::new("s".into(), [Some("a"), None]).into();
+        assert_eq!(padded_bytes(&nulls, &[3], 1), 4);
+        assert_eq!(padded_bytes(&texts, &[], 1), 0);
+        // The count stops where the total has passed the budget.
+        let long: Column = Series::new("s".into(), vec!["a"; 1000]).into();
+        assert!(padded_bytes(&long, &[1_000_000], 1) > Made::Bytes.limit().maximum());
+    }
+
+    #[test]
+    fn a_short_padding_over_the_working_rows_is_taken_and_a_long_one_over_many_rows_is_refused() {
+        let working = texts(MAX_WORKING_ROWS);
+        // zfill(12) over a hundred thousand rows is 1.3 megabytes, though 1.2 million characters.
+        let short = padded_bytes(&working, &[12], 1);
+        assert_eq!(short, 13 * MAX_WORKING_ROWS as u64);
+        assert!(Total::default().charge(Made::Bytes, short).is_ok());
+        // A million characters over ten thousand rows is ten gigabytes, counted from the
+        // arguments and never made.
+        let long = padded_bytes(&texts(10_000), &[1_000_000], 1);
+        assert!(long > MAX_WORKING_ROWS_BYTES as u64);
+        let error = Total::default()
+            .charge(Made::Bytes, long)
+            .expect_err("more than a set of working rows holds");
         let exceeded = over_budget_of(&error).expect("the error of a check");
-        assert_eq!(exceeded.limit(), Made::Characters.limit());
-        assert_eq!(exceeded.requested(), 1_200_000);
+        assert_eq!(exceeded.limit(), Limit::MadeBytes);
+        assert_eq!(exceeded.requested(), long);
+    }
+
+    #[test]
+    fn what_a_call_makes_in_all_is_taken_at_the_bytes_of_working_rows_and_refused_one_byte_past() {
+        let most = Made::Bytes.limit().maximum();
+        assert_eq!(most, MAX_WORKING_ROWS_BYTES as u64);
+        let total = Total::default();
+        assert!(total.charge(Made::Bytes, most - 1).is_ok());
+        assert!(total.charge(Made::Bytes, 1).is_ok());
+        let error = total.charge(Made::Bytes, 1).expect_err("one past");
+        assert_eq!(
+            over_budget_of(&error),
+            Some(LimitExceeded::new(Limit::MadeBytes, most + 1))
+        );
+    }
+
+    #[test]
+    fn a_split_counts_a_view_for_each_field_of_each_row_the_cut_text_and_each_fields_name() {
+        let rows: Column = Series::new("s".into(), ["a,b", "c"]).into();
+        // Two rows of three fields at sixteen bytes, four bytes of text, three names of sixty-four.
+        assert_eq!(split_bytes(&rows, 3), 2 * 3 * 16 + 4 + 3 * 64);
+        assert_eq!(split_bytes(&texts(0), 3), 0);
+    }
+
+    #[test]
+    fn a_value_is_counted_by_its_dtype_at_eight_bytes_at_the_least() {
+        let column = |series: Series| Column::from(series);
+        assert_eq!(value_width(&column(Series::new("v".into(), [1_i8]))), 8);
+        assert_eq!(value_width(&column(Series::new("v".into(), [1_i64]))), 8);
+        assert_eq!(value_width(&column(Series::new("v".into(), [1.5_f64]))), 8);
+        assert_eq!(value_width(&column(Series::new("v".into(), [1_i128]))), 16);
+        // A text is a view and the bytes of its longest value.
+        assert_eq!(
+            value_width(&column(Series::new("v".into(), ["ab", "cdefghij"]))),
+            16 + 8
+        );
+        assert_eq!(range_width(&DataType::Int128), 16);
+        assert_eq!(range_width(&DataType::Int8), 8);
+    }
+
+    #[test]
+    fn a_padding_the_rows_make_too_long_is_refused_before_the_text_is_made() {
+        // Four texts padded to two million characters: one text is more than a text may be.
+        let error = collect(padding(4, 2_000_000, false, true))
+            .expect_err("a length past the most one text holds");
+        let exceeded = over_budget_of(&error).expect("the error of a check");
+        assert_eq!(exceeded.limit(), Limit::MadeCharacters);
+        assert_eq!(exceeded.requested(), 2_000_000);
+    }
+
+    #[test]
+    fn a_padding_within_the_budget_is_made() {
+        assert_eq!(
+            collect(padding(4, 20_000, false, false))
+                .expect("under the budget")
+                .height(),
+            4
+        );
+    }
+
+    #[test]
+    fn a_plan_collected_twice_starts_each_run_with_nothing_made() {
+        // A hundred mebibytes is under the budget, and twice it is over: the second run of the
+        // same plan would be refused if it carried what the first made.
+        let frame = charging(&[100 * MEBIBYTE]);
+        assert!(collect(frame.clone()).is_ok());
+        assert!(collect(frame.clone()).is_ok());
+        // Two of a hundred mebibytes in one run are more than the budget.
+        let error = collect(charging(&[100 * MEBIBYTE, 100 * MEBIBYTE]))
+            .expect_err("more in all than the budget");
+        let exceeded = over_budget_of(&error).expect("the error of a check");
+        assert_eq!(exceeded.limit(), Limit::MadeBytes);
     }
 
     #[test]
     fn two_plans_collected_apart_do_not_start_each_others_counters_again() {
-        let first = padding(4, 200_000, false);
-        let other = padding(1, 10, false);
-        // Collecting another plan between the two runs of one does not change what it counted.
+        let first = charging(&[100 * MEBIBYTE]);
+        let other = charging(&[MEBIBYTE]);
         assert!(collect(first.clone()).is_ok());
         assert!(collect(other).is_ok());
         assert!(collect(first).is_ok());
@@ -760,8 +979,7 @@ mod tests {
 
     #[test]
     fn a_zfill_is_held_to_the_width_polars_writes_zeros_by_whatever_the_rows_hold() {
-        let error =
-            collect(padding_by(1, 70_000, true, true)).expect_err("a width Polars panics on");
+        let error = collect(padding(1, 70_000, true, true)).expect_err("a width Polars panics on");
         let exceeded = over_budget_of(&error).expect("the error of a check");
         assert_eq!(exceeded.limit(), Made::Zeros.limit());
     }
@@ -773,6 +991,7 @@ mod tests {
             LimitExceeded::new(Limit::MadeZeros, 70_000),
             LimitExceeded::new(Limit::MadeFields, 2_000_001),
             LimitExceeded::new(Limit::MadeCharacters, 1_000_001),
+            LimitExceeded::new(Limit::MadeBytes, 10_000_000_000),
         ] {
             let error = error_of(over);
             assert_eq!(over_budget_of(&error), Some(over));

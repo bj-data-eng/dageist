@@ -5,16 +5,22 @@
 //! the requests that follow. A limit is a fixed number, so it is the same for every client:
 //! the host does not repeat it, it asks the engine's own functions.
 //!
-//! The budget of values one call may make is held beside them. Polars builds a range, a repeat, a
+//! The budget of what one call may make is held beside them. Polars builds a range, a repeat, a
 //! padded text or a split text at once and refuses no size first, so that a call whose count a
 //! number decides can ask for more than a machine holds. A call that makes values of a count, a
-//! length, an interval or bounds is therefore refused before Polars is asked: where one value of
-//! its typed arguments passes the budget the walk refuses it by the rule `values-fit-the-budget`,
-//! and where the rows, the groups or the batches of a run make more in all than the budget, the
-//! engine refuses the run where it builds the call, before the call makes a value. A call is
-//! counted by what it makes of its arguments in one run (a value of a range, a character of a
-//! padded text, a field of a split struct), across all its rows and groups, and not by what the
-//! table it reads already holds.
+//! length, an interval or bounds is therefore refused before Polars is asked, in two parts:
+//!
+//! - each count or length of one value (one range, one repeat, one padding width, one split's
+//!   fields) is held to the most a column holds, and `str.zfill` to what Polars writes zeros for;
+//!   where one value of the typed arguments passes it the walk refuses the call by the rule
+//!   `values-fit-the-budget`;
+//! - what one call makes in all in one run, across every row, group and batch, is held in bytes
+//!   to the bytes of one set of working rows ([`Limit::MadeBytes`]), counted at no less than
+//!   Polars makes (a padded text and its fill, a value of a range at the width of its dtype and at
+//!   eight bytes at the least, a field of a split by its view, its name and the text it is cut
+//!   from). The engine refuses the run where it builds the call, before the call makes a value.
+//!   The memory is what the total guards, so that a short padding of many rows is taken and a long
+//!   one is not.
 //!
 //! The limits on what the engine keeps for its caller (leases, windows and working-row bytes) are
 //! checked against what is live when a request is admitted, and requests in flight are not
