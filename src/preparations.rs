@@ -1,4 +1,11 @@
-//! Workspace-local working inputs and the worker that refreshes them.
+//! Working inputs prepared for a workspace's transforms, and the worker that refreshes them.
+//!
+//! A workspace's host holds one [`Preparations`] beside the session it works on. The host
+//! tells it of each accepted save, and the preparations decide which targets are affected, keep
+//! each target's capped working rows ready under a key that names the source file, the lineage
+//! and its documents, and reject any rows a later save, a replaced file or a reopened workspace
+//! has made stale. The host asks for the rows of a transform through a [`Request`] and
+//! publishes what a foreground read collected through a [`Seed`].
 
 use std::collections::{BTreeSet, VecDeque};
 use std::fmt;
@@ -7,20 +14,23 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use dageist::WorkedCache;
-use dageist::{Bindings, Session};
-use dageist_engine_contract::Engine;
-use dageist_engine_contract::EngineContext;
-use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::polars::QueryError;
+use dageist_engine_contract::{Engine, EngineContext, EngineError, RequestContext};
 use dageist_graph::NodeId;
 
-use super::preparation_queue::{
+mod input;
+mod queue;
+
+use input::Key;
+pub use input::PreparedInput;
+use queue::{
     Completion, Preparation, PreparationQueue, PreparationToken, WorkerAction, WorkerToken,
 };
-use super::prepared_input::{Key, PreparedInput};
-use crate::graph::Workspace;
-use crate::node::WORKING_ROWS;
-use crate::sample_table::ErrorView;
+
+use crate::{Bindings, Session, WorkedCache};
+
+/// The most rows a prepared input keeps, for the report and the preview of a step.
+pub const WORKING_ROWS: usize = 10_000;
 
 const ENTRY_LIMIT: usize = 16;
 const BYTE_LIMIT: usize = 64 * 1024 * 1024;
@@ -139,19 +149,13 @@ struct TestHooks {
     phase: Arc<TestObserver>,
 }
 
-pub(crate) struct Preparations {
+/// The working inputs of one workspace and the worker that prepares them.
+pub struct Preparations {
     engine: Arc<dyn Engine>,
     state: Mutex<State>,
     changed: Condvar,
     #[cfg(test)]
     hooks: Mutex<Option<TestHooks>>,
-}
-
-#[cfg(test)]
-impl Default for Preparations {
-    fn default() -> Self {
-        Self::new(crate::test_support::fixture_engine().clone())
-    }
 }
 
 impl fmt::Debug for Preparations {
@@ -163,7 +167,9 @@ impl fmt::Debug for Preparations {
 }
 
 impl Preparations {
-    pub(crate) fn new(engine: Arc<dyn Engine>) -> Self {
+    /// Preparations that collect rows through `engine`, for a workspace at its first generation.
+    #[must_use]
+    pub fn new(engine: Arc<dyn Engine>) -> Self {
         Self {
             engine,
             state: Mutex::default(),
@@ -208,30 +214,44 @@ impl Preparations {
         }
     }
 
-    pub(crate) fn generation(&self) -> u64 {
+    /// The workspace's generation, which each replacement or retirement advances.
+    #[must_use]
+    pub fn generation(&self) -> u64 {
         self.lock().generation
     }
 
-    pub(crate) fn worked_snapshot(&self) -> (u64, Arc<WorkedCache>) {
+    /// The generation with the worked-result cache that belongs to it.
+    #[must_use]
+    pub fn worked_snapshot(&self) -> (u64, Arc<WorkedCache>) {
         let state = self.lock();
         (state.generation, Arc::clone(&state.worked))
     }
 
-    pub(crate) fn current_workspace(&self, generation: u64) -> bool {
+    /// Whether work done at `generation` still belongs to the workspace held.
+    #[must_use]
+    pub fn current_workspace(&self, generation: u64) -> bool {
         self.lock().accepts(generation)
     }
 
-    pub(super) fn current_attempt(&self) -> u64 {
+    /// The attempt a foreground read starts under, which an invalidated read supersedes.
+    #[must_use]
+    pub fn current_attempt(&self) -> u64 {
         self.lock().attempt
     }
 
     /// The caller holds the session lock across replacing the workspace and its inputs.
     #[cfg(test)]
-    pub(crate) fn replace_workspace(&self, enabled: bool) {
+    fn replace_workspace(&self, enabled: bool) {
         self.replace_worked_workspace(enabled, Arc::default());
     }
 
-    pub(crate) fn replace_worked_workspace(
+    /// Starts a new generation of the workspace, with `cache` as its worked results, and
+    /// returns the cache it replaces. The prepared rows and queued work of the old generation
+    /// are dropped, and a worker still collecting for it drains without publishing.
+    ///
+    /// The caller holds the session lock across replacing the workspace and its inputs. A
+    /// disabled workspace prepares nothing.
+    pub fn replace_worked_workspace(
         &self,
         enabled: bool,
         cache: Arc<WorkedCache>,
@@ -247,7 +267,8 @@ impl Preparations {
         retired
     }
 
-    pub(crate) fn retire(&self) {
+    /// Drops all work and refuses any later, as the workspace is closed or dropped.
+    pub fn retire(&self) {
         let mut state = self.lock();
         state.enabled = false;
         state.ready.clear();
@@ -257,23 +278,18 @@ impl Preparations {
     }
 
     /// The caller holds the session lock after installing a commit whose save failed.
-    pub(crate) fn cancel_pending(&self) {
+    pub fn cancel_pending(&self) {
         self.lock().queue.reset();
         self.changed.notify_all();
     }
 
     /// Called under the session lock after a successful document save.
-    pub(crate) fn schedule_edit(
-        self: &Arc<Self>,
-        session: &SessionLock,
-        live: &Session,
-        node: &NodeId,
-    ) {
+    pub fn schedule_edit(self: &Arc<Self>, session: &SessionLock, live: &Session, node: &NodeId) {
         self.schedule(session, |target| Key::affected_by_edit(live, target, node));
     }
 
     /// A graph edit only supersedes preparation when the target's bindings change.
-    pub(crate) fn schedule_graph(
+    pub fn schedule_graph(
         self: &Arc<Self>,
         session: &SessionLock,
         prior: &Session,
@@ -443,7 +459,7 @@ impl Preparations {
                 let state = self.lock();
                 if state.accepts(generation)
                     && completed.iter().all(|token| !token.is_cancelled())
-                    && crate::graph::same_work(&snapshot, &live)
+                    && snapshot.same_work(&live)
                 {
                     worked.publish(stage, self.engine.as_ref());
                 }
@@ -583,14 +599,16 @@ impl Preparations {
 }
 
 /// The input identity belonging to a particular request snapshot.
-pub(crate) struct Request {
+pub struct Request {
     generation: u64,
     target: NodeId,
     key: Option<Key>,
 }
 
 impl Request {
-    pub(crate) fn new(snapshot: &Session, generation: u64, target: &NodeId) -> Self {
+    /// The request for `target`'s working input in `snapshot`, taken at `generation`.
+    #[must_use]
+    pub fn new(snapshot: &Session, generation: u64, target: &NodeId) -> Self {
         Self {
             generation,
             target: target.clone(),
@@ -598,22 +616,25 @@ impl Request {
         }
     }
 
-    pub(super) const fn target(&self) -> &NodeId {
+    /// The transform the request is for.
+    #[must_use]
+    pub const fn target(&self) -> &NodeId {
         &self.target
     }
 
-    pub(crate) fn ready(&self, workspace: &Workspace, join: bool) -> Option<Arc<PreparedInput>> {
-        workspace
-            .preparations()
-            .read(self.generation, &self.target, self.key.as_ref()?, join)
+    /// The prepared rows for this request, if `preparations` holds them. With `join`, waits
+    /// briefly for a preparation of exactly this input that is under way.
+    #[must_use]
+    pub fn ready(&self, preparations: &Preparations, join: bool) -> Option<Arc<PreparedInput>> {
+        preparations.read(self.generation, &self.target, self.key.as_ref()?, join)
     }
 
-    /// Collects rows for a foreground request, leaving publication to its caller.
-    pub(crate) fn invalidate_ready(&self, workspace: &Workspace, observed: &Arc<PreparedInput>) {
+    /// Drops `observed` from the ready rows, and fences every candidate collected before now,
+    /// because the engine that owns the rows ended.
+    pub fn invalidate_ready(&self, actor: &Preparations, observed: &Arc<PreparedInput>) {
         let Some(key) = &self.key else {
             return;
         };
-        let actor = workspace.preparations();
         let mut state = actor.lock();
         if !state.accepts(self.generation) {
             return;
@@ -628,12 +649,19 @@ impl Request {
         }
     }
 
-    pub(super) fn seed(
+    /// Collects rows for a foreground request, leaving publication to its caller. `attempt` is
+    /// [`Preparations::current_attempt`] as it was before the request began. Nothing is
+    /// collected for a request that has no key.
+    ///
+    /// # Errors
+    ///
+    /// When the engine cannot collect the rows.
+    pub fn seed(
         self,
         attempt: u64,
         bindings: &Bindings,
         context: EngineContext<'_>,
-    ) -> Result<Option<Seed>, ErrorView> {
+    ) -> Result<Option<Seed>, QueryError<EngineError>> {
         let Some(key) = self.key.filter(Key::source_is_current) else {
             return Ok(None);
         };
@@ -650,17 +678,21 @@ impl Request {
 }
 
 /// A foreground collection that can be published after its report succeeds.
-pub(super) struct Seed {
+pub struct Seed {
     generation: u64,
     entry: Entry,
 }
 
 impl Seed {
-    pub(super) fn input(&self) -> &PreparedInput {
+    /// The collected rows.
+    #[must_use]
+    pub fn input(&self) -> &PreparedInput {
         self.entry.input.as_ref()
     }
 
-    pub(super) fn revalidate(self) -> Option<CheckedSeed> {
+    /// Rechecks the source file's observation, outside the session lock.
+    #[must_use]
+    pub fn revalidate(self) -> Option<CheckedSeed> {
         Some(CheckedSeed {
             generation: self.generation,
             entry: self.entry.revalidate()?,
@@ -669,16 +701,16 @@ impl Seed {
 }
 
 /// Prepared input whose file observation was rechecked outside the session lock.
-pub(super) struct CheckedSeed {
+pub struct CheckedSeed {
     generation: u64,
     entry: RevalidatedEntry,
 }
 
 impl CheckedSeed {
-    pub(super) fn publish(self, workspace: &Workspace, session: &MutexGuard<'_, Session>) {
-        workspace
-            .preparations()
-            .publish(session, self.generation, self.entry);
+    /// Stores the rows if `session`, the live session under its lock, still has the lineage and
+    /// documents they were collected from, and `preparations` is still at their generation.
+    pub fn publish(self, preparations: &Preparations, session: &MutexGuard<'_, Session>) {
+        preparations.publish(session, self.generation, self.entry);
     }
 }
 

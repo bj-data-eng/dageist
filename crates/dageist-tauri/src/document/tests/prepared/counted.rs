@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use dageist::Bindings;
+use dageist::{Bindings, PreparedInput};
 use dageist_engine_client::WorkerFailure;
 use dageist_engine_contract::polars::{
     DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
@@ -15,7 +15,7 @@ use dageist_engine_contract::{
 };
 use serde_json::Value;
 
-use super::{Directory, PreparedInput, one_step};
+use super::{Directory, one_step};
 
 enum CountedFailure {
     WorkerExited,

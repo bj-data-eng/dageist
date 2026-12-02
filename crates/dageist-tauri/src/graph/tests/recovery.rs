@@ -43,7 +43,6 @@ struct WalkState {
     generation: usize,
     interruption: Option<EngineError>,
     retired_rows: Option<Arc<WorkerFailure>>,
-    before_stale_rows: Option<Box<dyn FnOnce() + Send>>,
     before_scan: Option<Box<dyn FnOnce() + Send>>,
     operations: Vec<Operation>,
     scans: Vec<(u64, Option<Instant>)>,
@@ -66,7 +65,6 @@ impl RecoveringEngine {
                 generation: 0,
                 interruption,
                 retired_rows: None,
-                before_stale_rows: None,
                 before_scan: None,
                 operations: Vec::new(),
                 scans: Vec::new(),
@@ -92,12 +90,6 @@ impl RecoveringEngine {
         state.retired_rows = Some(retired_rows);
     }
 
-    pub(crate) fn before_stale_rows(&self, observe: impl FnOnce() + Send + 'static) {
-        let mut state = self.state.lock().unwrap();
-        assert!(state.before_stale_rows.is_none());
-        state.before_stale_rows = Some(Box::new(observe));
-    }
-
     pub(crate) fn take_operations(&self) -> Vec<Operation> {
         std::mem::take(&mut self.state.lock().unwrap().operations)
     }
@@ -115,7 +107,7 @@ impl RecoveringEngine {
     }
 
     fn rows_owner(&self, source: &WorkingRows) -> OperationResult<(usize, &InProcessEngine)> {
-        let mut state = self.state.lock().unwrap();
+        let state = self.state.lock().unwrap();
         let native = &self.native[state.generation];
         if native.working_rows_native(source).is_ok() {
             return Ok((state.generation, native));
@@ -129,11 +121,7 @@ impl RecoveringEngine {
                 .as_ref()
                 .expect("that generation retired"),
         );
-        let observe = state.before_stale_rows.take();
         drop(state);
-        if let Some(observe) = observe {
-            observe();
-        }
         Err(QueryError::Engine(EngineError::stopped(
             "engine subprocess",
             failure,

@@ -4,18 +4,138 @@
 
 use std::fs;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
-use dageist::Session;
 use dageist_engine_contract::RequestContext;
-use dageist_engine_contract::{EngineContext, Inputs, StepId};
+use dageist_engine_contract::{Engine, EngineContext, Inputs, StepId};
 use dageist_graph::{Edit, File, Format, Kind, NodeId};
+use dageist_polars::InProcessEngine;
 
-use super::{Entry, Key, PreparationToken, PreparedInput, Request, WorkerAction, WorkerToken};
-use crate::document::prepared_input::tests::{Directory, add, change, set_steps};
-use crate::graph::Workspace;
-use crate::node::{WORKING_ROWS, bindings_of};
+use super::input::tests::{Directory, add, change, set_steps};
+use super::{
+    Entry, Key, PreparationToken, Preparations, PreparedInput, Request, WORKING_ROWS, WorkerAction,
+    WorkerToken,
+};
+use crate::{Bindings, Session, WorkedCache};
+
+mod campaign;
+mod recovery;
+mod worker;
+
+/// The adapter that owns native handles shared by these tests.
+pub(super) fn fixture_engine() -> &'static Arc<InProcessEngine> {
+    static ENGINE: LazyLock<Arc<InProcessEngine>> =
+        LazyLock::new(|| Arc::new(InProcessEngine::new()));
+    &ENGINE
+}
+
+/// The working rows of the transform `node`, bound by working the session out.
+fn bindings_of(session: &Session, node: &NodeId, engine: &dyn Engine) -> Bindings {
+    session
+        .work_out(engine)
+        .expect("the session is worked out")
+        .take(node)
+        .and_then(|worked| worked.bindings)
+        .expect("the working input is bound")
+}
+
+/// A worked snapshot of a workspace, as a host takes one.
+struct WorkedSnapshot {
+    session: Session,
+    generation: u64,
+    cache: Arc<WorkedCache>,
+}
+
+/// What a host's workspace holds for the preparations: the session, the engine and the
+/// preparations themselves. Nothing is saved anywhere.
+pub(super) struct Workspace {
+    engine: Arc<dyn Engine>,
+    session: Arc<Mutex<Session>>,
+    preparations: Arc<Preparations>,
+}
+
+impl Workspace {
+    fn of(session: Session, engine: Arc<dyn Engine>) -> Self {
+        Self {
+            engine: Arc::clone(&engine),
+            session: Arc::new(Mutex::new(session)),
+            preparations: Arc::new(Preparations::new(engine)),
+        }
+    }
+
+    fn engine(&self) -> &dyn Engine {
+        self.engine.as_ref()
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Session> {
+        self.session.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn preparations(&self) -> &Arc<Preparations> {
+        &self.preparations
+    }
+
+    fn preparation_session(&self) -> &Arc<Mutex<Session>> {
+        &self.session
+    }
+
+    fn preparation_snapshot(&self) -> (Session, u64) {
+        let session = self.lock();
+        let generation = self.preparations.generation();
+        (session.clone(), generation)
+    }
+
+    fn snapshot(&self) -> Session {
+        self.lock().clone()
+    }
+
+    fn worked_snapshot(&self) -> WorkedSnapshot {
+        let live = self.lock();
+        let (generation, cache) = self.preparations.worked_snapshot();
+        WorkedSnapshot {
+            session: live.clone(),
+            generation,
+            cache,
+        }
+    }
+
+    /// Works the whole graph out and retains its worked results, as a host's graph read does.
+    fn work_graph_out(&self) {
+        let snapshot = self.worked_snapshot();
+        let request = RequestContext::local();
+        let (_, mut stage) = snapshot
+            .session
+            .work_out_cached(EngineContext::new(self.engine(), &request), &snapshot.cache)
+            .expect("the graph is worked out");
+        if stage.revalidate_files() {
+            let live = self.lock();
+            if self.preparations.current_workspace(snapshot.generation)
+                && snapshot.session.same_work(&live)
+            {
+                snapshot.cache.publish(&mut stage, self.engine());
+            }
+        }
+    }
+
+    /// Replaces the workspace held, as a host does under the session lock when it opens one.
+    fn reopen(&self, session: Session) {
+        let mut live = self.lock();
+        *live = session;
+        self.preparations
+            .replace_worked_workspace(true, Arc::default());
+    }
+
+    fn close(&self) {
+        self.preparations.retire();
+    }
+}
+
+impl Drop for Workspace {
+    fn drop(&mut self) {
+        self.preparations.retire();
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 enum Route {
@@ -55,12 +175,15 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        Self::with_workspace(|session, _| {
-            Workspace::of(session, crate::test_support::fixture_engine().clone())
-        })
+        Self::with_engine(fixture_engine().clone())
     }
 
-    fn with_workspace(make: impl FnOnce(Session, &std::path::Path) -> Workspace) -> Self {
+    fn with_engine(engine: Arc<dyn Engine>) -> Self {
+        Self::with_neighbors(engine, 0).0
+    }
+
+    /// A fixture with `count` more transforms that start from the target's ancestor.
+    fn with_neighbors(engine: Arc<dyn Engine>, count: usize) -> (Self, Vec<NodeId>) {
         let files = Directory::new();
         let source = files.file("source.csv", "value\n1\n2\n3\n");
         let mut session = Session::new(1);
@@ -79,13 +202,17 @@ impl Fixture {
         let target = add(&mut session, Kind::Transform, Some(&ancestor));
         set_steps(&mut session, &ancestor, "LazyFrame.reverse");
         set_steps(&mut session, &target, "LazyFrame.reverse");
-        Self {
-            workspace: make(session, &source),
+        let neighbors = (0..count)
+            .map(|_| add(&mut session, Kind::Transform, Some(&ancestor)))
+            .collect();
+        let fixture = Self {
+            workspace: Workspace::of(session, engine),
             target,
             ancestor,
             source,
             files,
-        }
+        };
+        (fixture, neighbors)
     }
 
     fn candidate(&self, route: Route) -> Candidate {
@@ -97,8 +224,7 @@ impl Fixture {
             Route::Background => Some(self.reserve(&key)),
         };
         let engine = self.workspace.engine();
-        let bindings =
-            bindings_of(&snapshot, &self.target, engine).expect("the working input is bound");
+        let bindings = bindings_of(&snapshot, &self.target, engine);
         let request = RequestContext::local();
         let context = EngineContext::new(engine, &request);
         let input = Arc::new(
@@ -160,6 +286,10 @@ impl Fixture {
         Request::new(&snapshot, generation, &self.target)
     }
 
+    fn ready(&self, request: &Request, join: bool) -> Option<Arc<PreparedInput>> {
+        request.ready(self.workspace.preparations(), join)
+    }
+
     fn stored(&self, key: &Key) -> Option<Arc<PreparedInput>> {
         self.workspace
             .preparations()
@@ -169,8 +299,7 @@ impl Fixture {
 
     fn assert_ready(&self, expected: &Arc<PreparedInput>, values: &[&str]) {
         let ready = self
-            .request()
-            .ready(&self.workspace, false)
+            .ready(&self.request(), false)
             .expect("the current input is ready");
         assert!(Arc::ptr_eq(&ready, expected));
         self.assert_rows(&ready, values);
@@ -200,63 +329,6 @@ impl Fixture {
 }
 
 #[test]
-fn a_failed_foreground_report_leaves_its_seed_unpublished() {
-    let fixture = Fixture::new();
-    let engine = fixture.workspace.engine();
-    let (snapshot, generation) = fixture.workspace.preparation_snapshot();
-    let (document, revision) = snapshot.document(&fixture.target).expect("the target");
-    let attempt = fixture.workspace.preparations().current_attempt();
-    let bindings = bindings_of(&snapshot, &fixture.target, engine).expect("the input bindings");
-    let request = RequestContext::local();
-    let context = EngineContext::new(engine, &request);
-    let seed = Request::new(&snapshot, generation, &fixture.target)
-        .seed(attempt, &bindings, context)
-        .expect("the inputs were collected")
-        .expect("the eligible source can seed the cache");
-    assert!(fixture.request().ready(&fixture.workspace, false).is_none());
-
-    request.cancel();
-    assert!(
-        seed.input()
-            .run(document, &bindings.inputs, context)
-            .is_err()
-    );
-    drop(seed);
-    assert!(fixture.request().ready(&fixture.workspace, false).is_none());
-
-    let state = crate::document::document_state_view(&fixture.workspace, fixture.target.as_str())
-        .expect("the document can be reported by a new request");
-    assert_eq!(state.revision, revision);
-    let ready = fixture
-        .request()
-        .ready(&fixture.workspace, false)
-        .expect("a successful read publishes its seed");
-    fixture.assert_rows(&ready, &["1", "2", "3"]);
-}
-
-#[test]
-fn an_accepted_edit_can_publish_its_foreground_seed() {
-    let fixture = Fixture::new();
-    let snapshot = fixture.workspace.snapshot();
-    let (_, revision) = snapshot.document(&fixture.target).expect("the target");
-    let edit = serde_json::from_value(serde_json::json!({
-        "kind": "removeStep",
-        "step": { "stepIndex": 0, "stepId": "step", "path": [] },
-    }))
-    .expect("the edit request");
-    assert!(fixture.request().ready(&fixture.workspace, false).is_none());
-
-    let answer =
-        crate::document::edit_view(&fixture.workspace, fixture.target.as_str(), revision, &edit)
-            .expect("the edit saved");
-    let crate::document::EditAnswerView::Edited(state) = answer else {
-        panic!("the edit should be accepted: {answer:?}");
-    };
-    assert_eq!(state.revision, revision + 1);
-    assert!(fixture.request().ready(&fixture.workspace, false).is_some());
-}
-
-#[test]
 fn old_completions_cannot_replace_current_rows_in_either_order() {
     for old_route in Route::BOTH {
         for old_first in [true, false] {
@@ -279,7 +351,7 @@ fn old_completions_cannot_replace_current_rows_in_either_order() {
             if old_first {
                 fixture.finish(old);
                 assert!(fixture.stored(&old_key).is_none());
-                assert!(fixture.request().ready(&fixture.workspace, false).is_none());
+                assert!(fixture.ready(&fixture.request(), false).is_none());
                 fixture.finish(new);
             } else {
                 fixture.finish(new);
@@ -326,13 +398,13 @@ fn an_equal_key_does_not_cross_a_workspace_generation() {
 
             if old_first {
                 fixture.finish(old);
-                assert!(fixture.request().ready(&fixture.workspace, false).is_none());
+                assert!(fixture.ready(&fixture.request(), false).is_none());
                 fixture.finish(new);
             } else {
                 fixture.finish(new);
                 fixture.finish(old);
             }
-            assert!(old_request.ready(&fixture.workspace, false).is_none());
+            assert!(fixture.ready(&old_request, false).is_none());
             fixture.assert_ready(&current, &["1", "2", "3"]);
         }
     }
@@ -344,7 +416,7 @@ fn a_retired_workspace_drops_pending_work_and_refuses_late_publication() {
     let active = fixture.candidate(Route::Background);
     let foreground = fixture.candidate(Route::Foreground);
     fixture.finish(fixture.candidate(Route::Foreground));
-    assert!(fixture.request().ready(&fixture.workspace, false).is_some());
+    assert!(fixture.ready(&fixture.request(), false).is_some());
     let key = active.entry.key.clone();
     let reservation = active
         .reservation
@@ -397,7 +469,7 @@ fn replacing_a_source_before_publication_rejects_the_collected_rows() {
             if old_first {
                 fixture.finish(old);
                 assert!(fixture.stored(&old_key).is_none());
-                assert!(fixture.request().ready(&fixture.workspace, false).is_none());
+                assert!(fixture.ready(&fixture.request(), false).is_none());
                 fixture.finish(new);
             } else {
                 fixture.finish(new);
@@ -408,8 +480,3 @@ fn replacing_a_source_before_publication_rejects_the_collected_rows() {
         }
     }
 }
-
-mod campaign;
-
-mod recovery;
-mod worker;

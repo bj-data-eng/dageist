@@ -10,6 +10,10 @@
 //! node by node through the engine, without reading rows, and reports each
 //! node's columns and [problems](Problem).
 //!
+//! The [`Preparations`] of a workspace keep the working rows of its transforms ready under
+//! a key that names the source file and the documents they came from, and refresh them as
+//! the session is saved.
+//!
 //! A session is saved to a [workspace](workspace::Workspace), a folder of files
 //! in a git repository, through [`Session::saved`], and opened from one through
 //! [`Session::from_saved`]. Every edit is saved as a commit with the words
@@ -19,6 +23,7 @@
 #![forbid(unsafe_code)]
 
 mod messages;
+mod preparations;
 mod session;
 mod source_stamp;
 mod walk;
@@ -32,6 +37,7 @@ pub mod workspace {
 }
 
 pub use messages::{graph_message, place_message, steps_message};
+pub use preparations::{CheckedSeed, Preparations, PreparedInput, Request, Seed, WORKING_ROWS};
 pub use session::{DocumentError, SavedError, Session, Stale};
 pub use walk::{Bindings, Problem, Worked, Workings};
 pub use worked_cache::{WorkedCache, WorkedCacheStage};

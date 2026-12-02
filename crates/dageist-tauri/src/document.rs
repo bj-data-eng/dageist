@@ -19,7 +19,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use dageist::{DocumentError, Stale, WorkedCacheStage};
+use dageist::{CheckedSeed, DocumentError, Request, Seed, Stale, WorkedCacheStage};
 use dageist_editor::allowed::{Literal, Place as OfferPlace};
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::RunError;
@@ -37,10 +37,6 @@ use crate::graph::{WorkedSnapshot, Workspace, known_id};
 use crate::offers::PlaceRequest;
 use crate::report::{EditPlace, PlaceView, RunView, place_view};
 use crate::sample_table::{ErrorKind, ErrorView};
-
-mod preparation_queue;
-pub(crate) mod preparations;
-mod prepared_input;
 
 /// One call of the document: the entry of the catalogue it uses and the arguments it was
 /// given, each by Python's name for its parameter, in the order they were given.
@@ -902,7 +898,7 @@ pub fn document_state_view(
         .session
         .document(&node)
         .ok_or_else(|| document_error(DocumentError::NoSuchTransform(node.clone())))?;
-    let request = preparations::Request::new(&snapshot.session, snapshot.generation, &node);
+    let request = Request::new(&snapshot.session, snapshot.generation, &node);
     let (state, publication) = prepared_state(
         workspace,
         &snapshot,
@@ -918,7 +914,7 @@ pub fn document_state_view(
 
 #[derive(Default)]
 struct PreparedPublication {
-    seed: Option<preparations::Seed>,
+    seed: Option<Seed>,
     worked: Option<WorkedCacheStage>,
 }
 
@@ -932,7 +928,7 @@ impl PreparedPublication {
             worked = None;
         }
         CheckedPublication {
-            seed: self.seed.and_then(preparations::Seed::revalidate),
+            seed: self.seed.and_then(Seed::revalidate),
             worked,
         }
     }
@@ -949,7 +945,7 @@ impl PreparedPublication {
 }
 
 struct CheckedPublication {
-    seed: Option<preparations::CheckedSeed>,
+    seed: Option<CheckedSeed>,
     worked: Option<WorkedCacheStage>,
 }
 
@@ -962,7 +958,7 @@ impl CheckedPublication {
         current: bool,
     ) {
         if let Some(seed) = self.seed.take() {
-            seed.publish(workspace, live);
+            seed.publish(workspace.preparations(), live);
         }
         if current && let Some(stage) = &mut self.worked {
             snapshot.cache.publish(stage, workspace.engine());
@@ -978,21 +974,21 @@ enum PreparedRead {
 fn prepared_state(
     workspace: &Workspace,
     snapshot: &WorkedSnapshot,
-    request: preparations::Request,
+    request: Request,
     document: &Document,
     revision: u64,
     read: PreparedRead,
     engine: EngineContext<'_>,
 ) -> Result<(DocumentStateView, PreparedPublication), ErrorView> {
     let join = matches!(read, PreparedRead::Report { join: true });
-    let cached = if let Some(input) = request.ready(workspace, join) {
+    let cached = if let Some(input) = request.ready(workspace.preparations(), join) {
         match input.run(document, &Inputs::new(), engine) {
-            Ok(run) => Some(run),
+            Ok(report) => Some(RunView::of_report(&report)),
             Err(RunError::Engine(error))
                 if matches!(read, PreparedRead::Report { .. }) && error.is_engine_ended() =>
             {
                 engine.request.check()?;
-                request.invalidate_ready(workspace, &input);
+                request.invalidate_ready(workspace.preparations(), &input);
                 None
             }
             Err(error) => return Err(error.into()),
@@ -1007,7 +1003,7 @@ fn prepared_state(
         let (bindings, stage) = crate::node::bindings_cached(snapshot, request.target(), engine)?;
         let seed = request.seed(attempt, &bindings, engine)?;
         let run = if let Some(seed) = &seed {
-            seed.input().run(document, &bindings.inputs, engine)?
+            RunView::of_report(&seed.input().run(document, &bindings.inputs, engine)?)
         } else {
             crate::node::run_view(document, &bindings, engine)?
         };
@@ -1071,7 +1067,7 @@ pub fn edit_view(
             });
         }
     };
-    let request = preparations::Request::new(&snapshot.session, snapshot.generation, &node);
+    let request = Request::new(&snapshot.session, snapshot.generation, &node);
     let (state, publication) = prepared_state(
         workspace,
         &snapshot,

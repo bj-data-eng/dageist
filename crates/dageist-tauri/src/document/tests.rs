@@ -15,6 +15,9 @@ use crate::graph::tests::NODE;
 use crate::node::tests::{documents_of, invoke_on, json};
 use crate::sample_table::{ErrorKind, ErrorView};
 
+#[cfg(unix)]
+mod prepared;
+
 /// Set to rewrite the snapshots instead of checking them.
 const REFRESH: &str = "DAGEIST_REFRESH_EDITS";
 
@@ -104,7 +107,11 @@ fn replacing_the_workspace_invalidates_a_document_edit_at_the_same_revision() {
     {
         let mut session = workspace.lock();
         *session = replacement;
-        workspace.preparations().replace_workspace(true);
+        drop(
+            workspace
+                .preparations()
+                .replace_worked_workspace(true, std::sync::Arc::default()),
+        );
     }
 
     let result = super::commit_edit(

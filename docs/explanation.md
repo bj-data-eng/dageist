@@ -3747,6 +3747,16 @@ workspace snapshot and the observed files before retaining staged results.
 Parked output frames let the worker retire while idle.
 [Worked-result cache](../src/worked_cache.rs)
 
+The same check of a source file, in one place, serves the prepared working rows
+of a transform: the capped rows its report and its step previews are read from.
+The core's preparations keep them ready for a workspace, key them by the source
+file's identity, the lineage and its documents, and refresh them after each
+accepted save. Rows collected before a save, a replaced file, a retired engine
+or a reopened workspace are not published afterwards. The host holds the
+workspace, tells the preparations of each save and asks them for rows; it has
+no scheduler or file check of its own.
+[Source stamps](../src/source_stamp.rs), [preparations](../src/preparations.rs)
+
 The host keeps the graph, authored documents and revisions across a restart.
 An interrupted command can return `engineStopped`, and a command that cannot
 be served because the engine cannot be started returns `engineUnavailable`. A

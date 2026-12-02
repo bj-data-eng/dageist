@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
-use dageist::{Problem, Session, Workings};
+use dageist::{Preparations, Problem, Session, Workings};
 use dageist::{WorkedCache, WorkedCacheStage};
 use dageist_engine_client::EngineClient;
 use dageist_engine_contract::{Engine, EngineContext, EngineError, RequestContext};
@@ -26,7 +26,6 @@ use dageist_graph::{
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Runtime, State};
 
-use crate::document::preparations::Preparations;
 use crate::report::FieldView;
 use crate::sample_table::{ErrorKind, ErrorView};
 
@@ -461,7 +460,7 @@ impl WorkedSnapshot {
     }
 
     pub(crate) fn is_current(&self, workspace: &Workspace, live: &Session) -> bool {
-        workspace.preparations.current_workspace(self.generation) && same_work(&self.session, live)
+        workspace.preparations.current_workspace(self.generation) && self.session.same_work(live)
     }
 }
 
@@ -469,14 +468,6 @@ impl WorkedSnapshot {
 
 /// What a node is.
 type WorkedView = (Workings, Option<WorkedCacheStage>);
-
-pub(crate) fn same_work(before: &Session, live: &Session) -> bool {
-    before.graph_revision() == live.graph_revision()
-        && before.graph().nodes().all(|(node, _)| {
-            before.document(node).map(|(_, revision)| revision)
-                == live.document(node).map(|(_, revision)| revision)
-        })
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
