@@ -1481,13 +1481,24 @@ mod tests {
     #[test]
     fn a_padding_is_counted_for_the_table_however_polars_cuts_its_rows_into_batches() {
         // Polars evaluates the rows of a table in as many chunks as its pool has threads, and a
-        // chunk's longest rows are not counted again: a thousand rows of 62,257 characters count
-        // under the budget as one table, and are taken.
-        let (rows, length) = (1000, 62_257);
+        // chunk's longest rows are not counted again: the longest padding of a thousand rows that
+        // counts under the budget as one table, on the pool the machine has, is taken.
+        let rows = 1000;
         let table: Column = Series::new("s".into(), vec!["a"; rows]).into();
-        assert!(
+        let fits = |length: u64| {
             padded_bytes(&table, &[length], 1, pool_threads()) <= Made::Bytes.limit().maximum()
-        );
+        };
+        let (mut low, mut high) = (1_u64, MAX_MADE_VALUES);
+        while low < high {
+            let middle = low + (high - low).div_ceil(2);
+            if fits(middle) {
+                low = middle;
+            } else {
+                high = middle - 1;
+            }
+        }
+        let length = low;
+        assert!(fits(length) && !fits(length + 1), "{length}");
         let padded = collect(padding(rows, length as i64, false, false)).expect("under the budget");
         assert_eq!(padded.height(), rows);
     }
