@@ -4,6 +4,7 @@
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use dageist::{Session, WorkedCache, Workings};
 use dageist_engine_contract::polars::{
@@ -25,6 +26,8 @@ use super::{Engine, InProcessEngine, RequestContext, WorkingRows, engine, source
 struct Interrupted {
     failures: Mutex<VecDeque<EngineError>>,
     scans: Mutex<usize>,
+    /// The deadline each scan was asked under.
+    deadlines: Mutex<Vec<Option<Instant>>>,
     /// What happens as the first failure is given, as a caller cancelling would.
     on_failure: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
@@ -34,12 +37,17 @@ impl Interrupted {
         Self {
             failures: Mutex::new(failures.into_iter().collect()),
             scans: Mutex::new(0),
+            deadlines: Mutex::new(Vec::new()),
             on_failure: Mutex::new(None),
         }
     }
 
     fn scans(&self) -> usize {
         *self.scans.lock().unwrap()
+    }
+
+    fn deadlines(&self) -> Vec<Option<Instant>> {
+        self.deadlines.lock().unwrap().clone()
     }
 
     fn native(&self) -> &InProcessEngine {
@@ -79,6 +87,7 @@ impl Engine for Interrupted {
         format: FileFormat,
     ) -> OperationResult<EngineFrame> {
         *self.scans.lock().unwrap() += 1;
+        self.deadlines.lock().unwrap().push(request.deadline());
         if let Some(failure) = self.failures.lock().unwrap().pop_front() {
             if let Some(hook) = self.on_failure.lock().unwrap().take() {
                 hook();
@@ -152,7 +161,7 @@ type Way = fn(&Session, &Interrupted, &NodeId) -> Result<Workings, EngineError>;
 const WAYS: [(&str, Way); 6] = [
     ("work_out", |session, engine, _| session.work_out(engine)),
     ("work_out_with", |session, engine, _| {
-        let request = RequestContext::local();
+        let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(60)));
         session.work_out_with(EngineContext::new(engine, &request))
     }),
     ("work_out_until", |session, engine, _| {
@@ -166,7 +175,7 @@ const WAYS: [(&str, Way); 6] = [
             .map(|workings| workings.unwrap())
     }),
     ("work_out_cached", |session, engine, _| {
-        let request = RequestContext::local();
+        let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(60)));
         session
             .work_out_cached(
                 EngineContext::new(engine, &request),
@@ -200,6 +209,25 @@ fn every_way_of_working_the_graph_out_is_made_again_once_after_the_engine_ended(
             assert_eq!(orders_columns(&workings, &orders), ORDERS, "{name}");
             assert_eq!(interrupted.scans(), 2, "{name} scans once for each walk");
         }
+    }
+}
+
+#[test]
+fn every_engine_call_of_a_work_out_has_one_deadline_which_the_second_walk_does_not_renew() {
+    for (name, way) in WAYS {
+        let (session, orders) = one_source();
+        let interrupted = Interrupted::failing([stopped()]);
+        way(&session, &interrupted, &orders).unwrap_or_else(|error| panic!("{name}: {error}"));
+        let deadlines = interrupted.deadlines();
+        assert_eq!(deadlines.len(), 2, "{name} scans once for each walk");
+        assert!(
+            deadlines.iter().all(Option::is_some),
+            "{name} asked the engine without a deadline: {deadlines:?}"
+        );
+        assert_eq!(
+            deadlines[0], deadlines[1],
+            "{name} gave the second walk a fresh deadline"
+        );
     }
 }
 
