@@ -136,5 +136,5 @@ pub fn dageist_polars::Table::block(&self, offset: usize, length: usize, columns
 pub fn dageist_polars::Table::columns(&self) -> &[dageist_engine_contract::operation::ColumnInfo]
 pub fn dageist_polars::Table::height(&self) -> usize
 pub fn dageist_polars::Table::load_keys(directory: &std::path::Path, key_column: &str, keys: u32) -> core::result::Result<Self, dageist_engine_contract::error::EngineError>
-pub fn dageist_polars::generate_documents(directory: &std::path::Path, spec: dageist_engine_contract::operation::SampleSpec) -> core::result::Result<alloc::vec::Vec<std::path::PathBuf>, dageist_engine_contract::error::EngineError>
+pub fn dageist_polars::generate_documents(request: &dageist_engine_contract::request::RequestContext, directory: &std::path::Path, spec: dageist_engine_contract::operation::SampleSpec) -> core::result::Result<alloc::vec::Vec<std::path::PathBuf>, dageist_engine_contract::error::EngineError>
 pub fn dageist_polars::run_engine_worker() -> std::process::ExitCode
