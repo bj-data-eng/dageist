@@ -1191,9 +1191,12 @@ column, an aggregate or any other chain is not, and the count is then not known.
   intervals whose first value is within a day of the first moment, or whose last value plus the longest step the
   interval can take (a month of 31 days and an hour, a week of 6 days and 25 hours, a day of 25 hours, with the
   hours of the offset and a day to spare) passes the last moment, and a range of an interval of hours or less is
-  not refused for it, for Polars steps it in the instant. A refusal of a range it makes is stricter than
+  not refused for it, for Polars steps it in the instant, and neither is a range that starts after it ends, which
+  has no value and takes no step. A refusal of a range it makes is stricter than
   Polars where the clocks would have given a shorter step, which is by design: the margin is worked out from the
-  longest step and not from the zone, and a range that ends a day or more clear of the edge is made.
+  longest step and not from the zone, so that a range is made when its last value is clear of the edge by the
+  longest step of its interval and a day: more than 2 days and an hour for `1d`, 8 days and an hour for `1w`
+  and 32 days and an hour for `1mo`.
 
   A moment made in nanoseconds that nanoseconds cannot hold, from 1677-09-21 00:12:43.145224192 to
   2262-04-11 23:47:16.854775807, is refused before Polars is asked, by the rule `nanosecond-moment-is-held`, as a

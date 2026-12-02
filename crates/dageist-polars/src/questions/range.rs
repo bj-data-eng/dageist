@@ -498,8 +498,10 @@ fn calendar_refusal(
     // through the offset of the zone at the moment, and computes the step after the last value as
     // well: a step, or the offset, that takes a moment out of the calendar panics. The offset is a
     // day at most, and the longest a step may be is what the interval bounds it by, so the engine
-    // keeps both from the edge of the calendar, and refuses the range Polars makes within them.
-    if !plain_zone {
+    // keeps both from the edge of the calendar, and refuses the range Polars makes within them. A
+    // range that starts after it ends has no value, and Polars makes none of it without a step, so
+    // that no step is taken out of the calendar.
+    if !plain_zone && first <= last {
         const DAY: i128 = 86_400_000_000_000;
         const HOUR: i128 = 3_600_000_000_000;
         let longest = i128::from(interval.months()) * (31 * 24 + 1) * HOUR
