@@ -25,7 +25,9 @@ mod save;
 /// so within this test process one fixture at a time is held, under a parent outside the
 /// system's temporary folder, where other host tests make folders. The parent belongs to the
 /// host's test binary alone: a lock held here cannot order another process, such as the core's
-/// tests, which keep a parent of their own.
+/// tests, which keep a parent of their own. A stamp records the change time of `tmp/` too, so
+/// every fixture parent the core's and the host's tests use is made before any fixture is
+/// stamped; the list matches `FIXTURE_PARENTS` in the core's `source_stamp` module.
 pub(super) struct Directory {
     path: PathBuf,
     _exclusive: MutexGuard<'static, ()>,
@@ -35,8 +37,15 @@ impl Directory {
     pub(super) fn new() -> Self {
         static FIXTURES: Mutex<()> = Mutex::new(());
         let exclusive = FIXTURES.lock().unwrap_or_else(PoisonError::into_inner);
-        let parent = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/working-input-fixtures");
-        fs::create_dir_all(&parent).expect("the working-input fixture parent");
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for parent in [
+            "tmp/source-stamp-fixtures",
+            "tmp/core-working-input-fixtures",
+            "tmp/working-input-fixtures",
+        ] {
+            fs::create_dir_all(root.join(parent)).expect("a fixture parent");
+        }
+        let parent = root.join("tmp/working-input-fixtures");
         let path = parent.join(NodeId::mint().as_str());
         fs::create_dir(&path).expect("a new fixture directory");
         Self {

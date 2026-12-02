@@ -132,6 +132,29 @@ fn observe_path(_path: &Path) -> Option<SourceVersion> {
     None
 }
 
+/// The parent folders under `tmp/` in which the core's and the host's tests make the source
+/// files they stamp. A stamp records the change time of every directory on a file's path,
+/// `tmp/` among them, and making one of these parents changes `tmp/`. Every fixture therefore
+/// makes all of them before it stamps anything, so that on a fresh checkout no test makes a
+/// parent under a file another test, in this process or the host's, has already stamped. The
+/// host's tests keep the same list.
+#[cfg(test)]
+pub(crate) const FIXTURE_PARENTS: [&str; 3] = [
+    "tmp/source-stamp-fixtures",
+    "tmp/core-working-input-fixtures",
+    "tmp/working-input-fixtures",
+];
+
+/// Makes every folder in [`FIXTURE_PARENTS`] and returns the checkout's root.
+#[cfg(test)]
+pub(crate) fn make_fixture_parents() -> &'static Path {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for parent in FIXTURE_PARENTS {
+        std::fs::create_dir_all(root.join(parent)).expect("a fixture parent");
+    }
+    root
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use std::fs::{self, FileTimes};
@@ -146,8 +169,7 @@ mod tests {
         fn new() -> Self {
             // Under a folder of its own, so that nothing made in the system's temporary
             // folder changes the change time of a directory the stamps read.
-            let parent = Path::new(env!("CARGO_MANIFEST_DIR")).join("tmp/source-stamp-fixtures");
-            fs::create_dir_all(&parent).expect("the fixture parent");
+            let parent = make_fixture_parents().join("tmp/source-stamp-fixtures");
             let path = parent.join(format!(
                 "{}-{:?}",
                 std::process::id(),

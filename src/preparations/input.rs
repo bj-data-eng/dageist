@@ -331,12 +331,12 @@ pub(super) mod tests {
             // Publication checks ancestor change times. Within this test process hold one
             // fixture at a time, under a parent that only this test binary uses, outside
             // the system temp directory. Another test binary, such as the host's, keeps its
-            // own parent, because a lock held here cannot order two processes.
+            // own parent, because a lock held here cannot order two processes. Every
+            // fixture parent is made first, as `make_fixture_parents` explains.
             static FIXTURES: Mutex<()> = Mutex::new(());
             let exclusive = FIXTURES.lock().unwrap_or_else(PoisonError::into_inner);
             let parent =
-                Path::new(env!("CARGO_MANIFEST_DIR")).join("tmp/core-working-input-fixtures");
-            fs::create_dir_all(&parent).expect("the working-input fixture parent");
+                crate::source_stamp::make_fixture_parents().join("tmp/core-working-input-fixtures");
             let path = parent.join(NodeId::mint().as_str());
             fs::create_dir(&path).expect("a new fixture directory");
             Self {
