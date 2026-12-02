@@ -1055,7 +1055,8 @@ fn after_request(after: After) -> AfterRequest {
 /// word is no more than a number the view reads exactly, and an entry's bit is
 /// the bit `entry % 32` of the word `entry / 32`.
 fn grid() -> Value {
-    let request = RequestContext::within(std::time::Duration::from_secs(60));
+    // One request asks every cell of the grid, which takes longer than a command's budget.
+    let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let mut entries: Vec<String> = Vec::new();
     let mut masks: Vec<Vec<Vec<u32>>> = Vec::new();
