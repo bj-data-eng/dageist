@@ -53,8 +53,8 @@ pub(crate) use dageist_catalog::allowed::{
     rule_forbids_a_name_written_twice, rule_forbids_a_parameter_given_more_than_one_value,
     rule_forbids_a_range_that_cannot_be_made, rule_forbids_a_repeated_pair_of_key_names,
     rule_forbids_a_window_over_a_count, rule_forbids_a_window_over_a_widened_value,
-    rule_forbids_arrays_of_other_widths, rule_forbids_replacement_values_of_other_numbers,
-    rule_forbids_values_of_other_counts,
+    rule_forbids_arrays_of_other_widths, rule_forbids_group_keys_that_read_no_column,
+    rule_forbids_replacement_values_of_other_numbers, rule_forbids_values_of_other_counts,
 };
 pub(crate) use dageist_catalog::allowed::{
     Loose, Receiver, adapted_dtype, adapts_numbers_only, broadcasts, could_be_taken_by_a_number,

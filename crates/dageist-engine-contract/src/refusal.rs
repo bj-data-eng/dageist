@@ -166,6 +166,12 @@ pub enum Rule {
     /// as many as the table has rows: Polars refuses a key that takes some of the values, as the
     /// first of them or those that are not null, for lengths that differ.
     KeptOrderNeedsKeysOfTheRows,
+    /// A group by that goes on to count its groups has a key that reads a column of the table or is
+    /// no value made of values typed in: where every key is made of values typed in, one of which
+    /// makes values (a range, a repeat or a linear space), and every aggregate reads no column
+    /// either, as the count of the groups does, Polars' streaming engine sizes the groups from a
+    /// column of the table it has pruned to none, and panics.
+    GroupKeysReadAColumn,
     /// A join's own key, and the key of a window in what a group by evaluates in `agg` or `having`
     /// (what the window groups by, and what it orders by), is elementwise: it holds no aggregate beside a column,
     /// no column compared with a null, no comparison of missing values of a column of whole numbers
@@ -239,7 +245,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 35] = [
+    pub const ALL: [Self; 36] = [
         Self::ArraysMeetAtOneWidth,
         Self::ConditionPredicateIsBoolean,
         Self::DurationIsValid,
@@ -250,6 +256,7 @@ impl Rule {
         Self::FieldNamesFitTheStruct,
         Self::FilterPredicateIsBoolean,
         Self::FoldedFunctionIsNoJoinKey,
+        Self::GroupKeysReadAColumn,
         Self::GroupedNamesAreDistinct,
         Self::HavingCastsToBoolean,
         Self::HavingGivesOneValue,
@@ -292,6 +299,7 @@ impl Rule {
             Self::FieldNamesFitTheStruct => "field-names-fit-the-struct",
             Self::FilterPredicateIsBoolean => "filter-predicate-is-boolean",
             Self::FoldedFunctionIsNoJoinKey => "folded-function-is-no-join-key",
+            Self::GroupKeysReadAColumn => "group-keys-read-a-column",
             Self::GroupedNamesAreDistinct => "grouped-names-are-distinct",
             Self::HavingCastsToBoolean => "having-casts-to-boolean",
             Self::HavingGivesOneValue => "having-gives-one-value",

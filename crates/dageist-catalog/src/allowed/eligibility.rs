@@ -211,6 +211,16 @@ pub fn rule_forbids_replacement_values_of_other_numbers() -> Result<(), Refusal>
     Err(rule_refusal(Rule::ReplacementValuesMatchInNumber))
 }
 
+/// The refusal of a group by that goes on to count its groups, whose keys the caller has found all
+/// made of values typed in, one of which makes values, which panics Polars' streaming engine.
+///
+/// # Errors
+///
+/// The rule, as a refusal that says it in its words.
+pub fn rule_forbids_group_keys_that_read_no_column() -> Result<(), Refusal> {
+    Err(rule_refusal(Rule::GroupKeysReadAColumn))
+}
+
 /// The refusal of a literal that a method of a group maps or replaces the values of, given values
 /// beside it, which the caller has found: `given` says what the parameter was given, as `the values
 /// of the group` or `one value that an aggregate gave`.

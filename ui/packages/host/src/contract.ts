@@ -637,6 +637,7 @@ export const RULE_NAMES = [
   'element-only-in-pivot-aggregate',
   'filter-predicate-is-boolean',
   'folded-function-is-no-join-key',
+  'group-keys-read-a-column',
   'join-key-names-are-not-repeated',
   'key-is-elementwise',
   'literal-beside-values-in-a-group',

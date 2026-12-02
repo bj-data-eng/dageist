@@ -533,6 +533,10 @@
       "statement": "a moment or a length of time made of numbers typed in is folded by Polars into a literal named by an alias, which a join's key may not hold: give it a column among its parts, or make it in a step before the join"
     },
     {
+      "name": "group-keys-read-a-column",
+      "statement": "a group by that goes on to count its groups may not have keys that are all made of values typed in, one of which makes a count of them, as a range, a repeat or a linear space does: Polars' streaming engine plans the groups by sizing them from a column of the table, and where every key reads none and every aggregate reads none either, as `len` does, the table has been pruned to no column and the plan panics on `input_schema.get_at_index(0).unwrap()` (`crates/polars-stream/src/physical_plan/lower_group_by.rs:1244`, Python Polars 2.2.0); an aggregate of a column, of a literal, or none at all, gives it a plan that works; give a key that reads a column, or make the values in a step before the group by"
+    },
+    {
       "name": "grouped-names-are-distinct",
       "statement": "the columns a group by gives must be named differently: a key is named by the column it reads or the name it is given, an aggregate by the column its chain reads or the name it is given, and Polars refuses two that are named alike, as a key and an aggregate of the same column are"
     },
