@@ -208,3 +208,89 @@ fn a_range_or_a_repeat_the_engine_says_makes_more_than_the_budget_is_refused_by_
     let walk = walk_with(|_| Ok(RangeCount::Exact(5)));
     assert_eq!(walk.refusal(), None);
 }
+
+/// The walk of a group by of `keys` on a table of a text, `s`, and whole numbers, `a` and `n`,
+/// finished by `len`.
+fn walked_group_by(keys: Vec<Value>) -> Walk {
+    use crate::support::grouping;
+
+    let request = RequestContext::within(std::time::Duration::from_secs(3600));
+    // Every range or repeat makes three values.
+    let engine = crate::support::FixtureEngine::with_range(|_| {
+        Ok(dageist_engine_contract::polars::RangeCount::Exact(3))
+    });
+    let context = engine.context(&request);
+    let written = document(vec![grouping(
+        "g",
+        json!({ "by": { "many": keys } }),
+        vec![call("LazyGroupBy.len", json!({}))],
+    )]);
+    Document::read(&written, TimeZonePolicy::Validate)
+        .expect("a document")
+        .steps()[0]
+        .walk(
+            0,
+            &schema([
+                ("s", Dtype::String),
+                ("a", Dtype::Int64),
+                ("n", Dtype::Int64),
+            ]),
+            &Inputs::new().facts(context.engine, context.request),
+            context.questions(),
+        )
+        .expect("the scripted editor questions are answered")
+}
+
+#[test]
+fn a_group_by_of_keys_all_typed_in_one_of_which_makes_a_count_is_refused_by_the_rule() {
+    let range = chain(
+        call(
+            "polars.int_range",
+            json!({ "start": whole(0), "end": whole(3) }),
+        ),
+        vec![],
+    );
+    let repeat = chain(
+        call("polars.repeat", json!({ "value": whole(1), "n": whole(3) })),
+        vec![],
+    );
+    let literal = chain(
+        call("polars.lit", json!({ "value": { "integer": 1 } })),
+        vec![],
+    );
+    for keys in [
+        vec![range.clone()],
+        vec![repeat.clone()],
+        vec![repeat, range.clone()],
+        vec![literal, range],
+    ] {
+        let walk = walked_group_by(keys);
+        assert_eq!(the_rule_of(&walk), "group-keys-read-a-column");
+    }
+}
+
+#[test]
+fn a_group_by_with_a_key_that_reads_a_column_or_of_one_literal_is_taken() {
+    let range = chain(
+        call(
+            "polars.int_range",
+            json!({ "start": whole(0), "end": whole(3) }),
+        ),
+        vec![],
+    );
+    let literal = chain(
+        call("polars.lit", json!({ "value": { "integer": 1 } })),
+        vec![],
+    );
+    let column = field_then("a", vec![]);
+    // A column among the keys gives the table a column to size the groups by, and one literal is
+    // planned apart from the range, as the Polars draft on it says.
+    for keys in [vec![column.clone()], vec![range, column], vec![literal]] {
+        let walk = walked_group_by(keys);
+        // Another rule may refuse the keys, as one that makes a count of values beside the rows
+        // is, but not this one.
+        if walk.refusal().is_some() {
+            assert_ne!(the_rule_of(&walk), "group-keys-read-a-column");
+        }
+    }
+}

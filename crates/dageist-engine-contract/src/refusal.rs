@@ -178,6 +178,9 @@ pub enum Rule {
     /// gave. Polars cannot replace a literal by values for each row, and refuses a map of one value
     /// beside many as of another length.
     LiteralBesideValuesInAGroup,
+    /// A group by whose keys all read no column, and one of which is a range, a repeat or a linear
+    /// space of values typed in, which panics Polars' streaming engine when it plans the groups.
+    GroupKeysReadAColumn,
     /// A parameter that Polars reads as one value is given one: not the rows, not a count of values
     /// that the data or the arguments decide, and, for the places a shift and a difference look back
     /// by and the value a shift fills with, not one value that a method took of one value.
@@ -240,7 +243,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 35] = [
+    pub const ALL: [Self; 36] = [
         Self::ArraysMeetAtOneWidth,
         Self::ConditionPredicateIsBoolean,
         Self::DurationIsValid,
@@ -251,6 +254,7 @@ impl Rule {
         Self::FieldNamesFitTheStruct,
         Self::FilterPredicateIsBoolean,
         Self::FoldedFunctionIsNoJoinKey,
+        Self::GroupKeysReadAColumn,
         Self::GroupedNamesAreDistinct,
         Self::HavingCastsToBoolean,
         Self::HavingGivesOneValue,
@@ -301,6 +305,7 @@ impl Rule {
             Self::KeptOrderNeedsKeysOfTheRows => "kept-order-needs-keys-of-the-rows",
             Self::KeyIsElementwise => "key-is-elementwise",
             Self::LiteralBesideValuesInAGroup => "literal-beside-values-in-a-group",
+            Self::GroupKeysReadAColumn => "group-keys-read-a-column",
             Self::MomentsShareAZone => "moments-share-a-zone",
             Self::NanosecondMomentIsHeld => "nanosecond-moment-is-held",
             Self::OneColumnIsNeeded => "one-column-is-needed",

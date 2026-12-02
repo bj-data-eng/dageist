@@ -1452,7 +1452,7 @@ fn run_the_grid() {
             "the walk refuses the call by a rule of the place it stands in (a count of values that \
              the data decide may not end an expression there, a join key is elementwise, a having \
              gives one value for each group, a window takes a value as long as its group, a \
-             pivot's aggregate names no column, a float or a text is no whole count), which judges the call by its \
+             pivot's aggregate names no column, the keys of a group by read a column, a float or a text is no whole count), which judges the call by its \
              shape and names no value of the count, so that no plan is made and the check of the \
              budget is not asked",
         )
