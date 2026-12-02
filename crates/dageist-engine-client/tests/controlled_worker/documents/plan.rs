@@ -31,6 +31,8 @@ struct BorrowedPlanGate<'a> {
     caller: thread::ThreadId,
     visits: Rc<Cell<usize>>,
     scenario: PlanFixture,
+    /// The policy the worker was launched under, which every walk turn is held to.
+    policy: TimeZonePolicy,
 }
 
 impl<'doc> DocumentGate<'doc> for BorrowedPlanGate<'doc> {
@@ -41,6 +43,7 @@ impl<'doc> DocumentGate<'doc> for BorrowedPlanGate<'doc> {
         assert_eq!(turn.id, &self.steps[index]);
         assert_eq!(turn.schema, self.schema);
         assert!(std::ptr::eq(turn.questions.request, self.request));
+        assert_eq!(turn.questions.time_zone_policy(), self.policy);
         assert_eq!(
             turn.input_facts.literal("limit"),
             Some(InputLiteral::Value(&Dtype::Int64))
@@ -91,9 +94,24 @@ fn portable_plan_checks_terminal_authority() {
     }
 }
 
+#[test]
+fn the_client_and_every_walk_turn_report_the_policy_the_worker_was_launched_under() {
+    for policy in [TimeZonePolicy::Validate, TimeZonePolicy::Bypass] {
+        verify_document_plan_under(PlanFixture::Complete, policy);
+        let fixture = Fixture::new();
+        let client = fixture.client(PlanFixture::Complete.name(), policy);
+        assert_eq!(client.time_zone_policy(), policy);
+        client.shutdown().unwrap();
+    }
+}
+
 fn verify_document_plan(scenario: PlanFixture) {
+    verify_document_plan_under(scenario, TimeZonePolicy::Validate);
+}
+
+fn verify_document_plan_under(scenario: PlanFixture, policy: TimeZonePolicy) {
     let fixture = Fixture::new();
-    let client = fixture.client(scenario.name(), TimeZonePolicy::Validate);
+    let client = fixture.client(scenario.name(), policy);
     let hello = ready(&client);
     assert!(hello.welcome.capabilities.contains(&Capability::Documents));
     let source = scan_fixture(&client);
@@ -123,6 +141,7 @@ fn verify_document_plan(scenario: PlanFixture) {
         caller: thread::current().id(),
         visits: Rc::clone(&visits),
         scenario,
+        policy,
     };
     let report = client.execute_document(
         &request,

@@ -5,7 +5,23 @@
 //! reader here is written from that description, not from the code that writes
 //! a frame.
 
+use dageist_engine_client::{EngineClient, WorkerLaunch};
+use dageist_engine_contract::TimeZonePolicy;
 use serde_json::Value;
+
+/// A supervised engine launched under `policy`, as the host launches its worker. Its worker is
+/// started on demand and no test here asks it for anything, so it reports the policy it was
+/// launched under and is never started.
+pub(crate) fn engine_under(policy: TimeZonePolicy) -> EngineClient {
+    EngineClient::new(WorkerLaunch {
+        executable: std::path::PathBuf::from("/nonexistent/dageist-engine"),
+        arguments: Vec::new(),
+        spill_root: std::env::temp_dir().join("dageist-engine-under-policy"),
+        compatibility: dageist_catalog::compatibility_digest(),
+        time_zone_policy: policy,
+    })
+    .expect("a supervisor that has started no worker")
+}
 
 /// Splits the frame `bytes` into its header and its Arrow bytes.
 ///

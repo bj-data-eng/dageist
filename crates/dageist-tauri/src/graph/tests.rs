@@ -797,6 +797,111 @@ fn a_graph_edit_committed_before_checkout_failure_survives_the_next_save() {
     );
 }
 
+/// Makes a workspace on disk in `folder` holding one transform whose steps hold a dtype in a time
+/// zone outside the database, which only the bypass reads.
+fn workspace_with_a_zone_outside_the_database(folder: &std::path::Path) -> NodeId {
+    let zone = "Datetime(time_unit='us', time_zone='Not/AZone')";
+    let text = json!({ "version": 1, "steps": [{
+        "id": "literal",
+        "call": { "entry": "LazyFrame.select", "arguments": { "exprs": { "many": [
+            { "expression": { "start": {
+                "entry": "polars.lit",
+                "arguments": { "value": { "integer": 1 }, "dtype": { "dtype": zone } }
+            }, "then": [] } }
+        ] } } }
+    }] })
+    .to_string();
+    let document =
+        Document::read(&text, TimeZonePolicy::Bypass).expect("the bypass keeps the zone");
+    let mut session = Session::new(0);
+    let id = NodeId::mint();
+    session
+        .edit_graph(
+            0,
+            &dageist_graph::Edit::Add {
+                id: id.clone(),
+                kind: dageist_graph::Kind::Transform,
+                follows: None,
+                name: None,
+            },
+        )
+        .expect("at its revision")
+        .expect("added");
+    session
+        .edit_document(&id, 0, |_| Ok::<_, ()>(document))
+        .expect("the transform's document")
+        .expect("set");
+    dageist::workspace::Workspace::create(
+        folder,
+        &session.saved(),
+        dageist::unsigned_author(),
+        dageist::workspace::Options::default(),
+    )
+    .expect("made")
+    .close()
+    .expect("closed");
+    id
+}
+
+#[test]
+fn a_workspace_is_read_under_the_policy_the_engine_was_launched_under() {
+    let folder = folder();
+    let other = folder.join("other");
+    let node = workspace_with_a_zone_outside_the_database(&other);
+    let path = other.to_str().expect("a path");
+    let data = folder.join("data");
+    workspace_with_a_zone_outside_the_database(&crate::sample_workspace::sample_root(&data));
+    for policy in [TimeZonePolicy::Validate, TimeZonePolicy::Bypass] {
+        let engine = std::sync::Arc::new(crate::test_support::engine_under(policy));
+        let workspace = Workspace::of(Session::new(0), engine.clone());
+        let mut read = false;
+        let opened = super::open_workspace_view_with(&workspace, path, |candidate| {
+            read = true;
+            let (steps, _) = candidate.document(&node).expect("the transform's steps");
+            assert!(steps.write().contains("Not/AZone"));
+            Err(interrupted_graph_work())
+        });
+        let error = opened.expect_err("the closure stops the open, or the steps are refused");
+        match policy {
+            // The steps are refused as the engine's validation refuses the zone, before the
+            // workspace is worked out.
+            TimeZonePolicy::Validate => {
+                assert!(!read, "validation read the zone");
+                let error = serde_json::to_value(error).unwrap();
+                assert_eq!(error["kind"], "failed");
+                assert!(
+                    error["message"]
+                        .as_str()
+                        .is_some_and(|words| words.contains("Not/AZone")),
+                    "{error}"
+                );
+            }
+            // The bypass keeps the zone, so the steps are read and the work-out is reached.
+            TimeZonePolicy::Bypass => assert!(read, "the bypass did not read the zone: {error:?}"),
+        }
+        workspace.close().expect("closed");
+
+        // The sample the application starts on is read under the same policy.
+        let sample = Workspace::sample(&data, 0, engine.clone());
+        match policy {
+            TimeZonePolicy::Validate => {
+                let error = sample.expect_err("validation refuses the zone");
+                assert!(
+                    serde_json::to_value(error).unwrap()["message"]
+                        .as_str()
+                        .is_some_and(|words| words.contains("Not/AZone"))
+                );
+            }
+            TimeZonePolicy::Bypass => sample
+                .expect("the bypass keeps the zone")
+                .close()
+                .expect("closed"),
+        }
+        engine.shutdown().expect("the idle supervisor stops");
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
 /// Makes a workspace on disk in `folder` holding one source, `Elsewhere`.
 pub(crate) fn other_workspace(folder: &std::path::Path) -> dageist_graph::NodeId {
     let mut session = dageist::Session::new(0);
