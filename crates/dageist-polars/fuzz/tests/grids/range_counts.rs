@@ -124,7 +124,7 @@ struct Point {
     closed: Option<Option<RangeClosed>>,
 }
 
-const SPANS: [(&str, Span); 18] = [
+const SPANS: [(&str, Span); 20] = [
     (
         "across a clock going forward in New York",
         Span {
@@ -279,6 +279,24 @@ const SPANS: [(&str, Span); 18] = [
         },
     ),
     (
+        "back from the calendar's last day",
+        Span {
+            start: (262_142, 12, 31, 1),
+            end: (262_142, 12, 30, 0),
+            microseconds: 0,
+            raw: None,
+        },
+    ),
+    (
+        "in the last hour of the calendar's last day",
+        Span {
+            start: (262_142, 12, 31, 23),
+            end: (262_142, 12, 31, 23),
+            microseconds: 10,
+            raw: None,
+        },
+    ),
+    (
         "moments from the calendar to past it",
         Span {
             start: (2024, 1, 1, 0),
@@ -291,8 +309,9 @@ const SPANS: [(&str, Span); 18] = [
 
 /// The spans that are far, which no range of a few values of the intervals above reaches the end
 /// of, or whose ends no calendar reads.
-const FAR_SPANS: [&str; 9] = [
+const FAR_SPANS: [&str; 10] = [
     "ending within a day of the calendar's last day",
+    "in the last hour of the calendar's last day",
     "ending a week before the calendar's last day",
     "starting at the calendar's first day",
     "starting four days after the calendar's first day",
@@ -1054,10 +1073,19 @@ fn judge(point: &Point) -> Judged<Verdict> {
             Verdict(Kind::Agreed, String::new())
         }
         (Ok(Err(_)), Polars::Refuses(_)) => Verdict(Kind::Agreed, String::new()),
-        (Ok(Err(_)), Polars::Makes(0)) if reversed => {
+        // An interval that is none, or below the unit, which Polars does not read of a range that
+        // makes no value. A range with any other interval makes none, and the engine says so.
+        (Ok(Err(_)), Polars::Makes(0)) if reversed && (interval.least == 0 || refused_at_once) => {
             Verdict(Kind::Stricter, "an interval of an empty range".to_owned())
         }
         (Ok(Ok(RangeCount::Unknown)), Polars::Makes(0)) if reversed => {
+            Verdict(Kind::Uncounted, "a reversed range".to_owned())
+        }
+        // Bounds that Polars cannot hold in the unit its interval counts in, which it refuses with
+        // a conversion and not a panic, where the engine does not count them.
+        (Ok(Ok(RangeCount::Unknown)), Polars::Refuses(reason))
+            if reversed && reason.contains("conversion from") =>
+        {
             Verdict(Kind::Uncounted, "a reversed range".to_owned())
         }
         (Ok(Err(error)), Polars::Panics(panic)) if error.to_string() != *panic => {
@@ -1112,7 +1140,10 @@ fn a_range_typed_in_is_counted_as_polars_makes_it_and_never_asked_to_panic() {
         known.push(
             Known::new(
                 Kind::Stricter,
-                Pattern::new().is("span", "four days back"),
+                Pattern::new().one_of(
+                    "span",
+                    ["four days back", "back from the calendar's last day"],
+                ),
                 "Polars returns no value for a range that starts after it ends, before it reads \
                  its interval; the engine refuses an interval that is none, or below the unit, \
                  wherever the range stands, as it does of a value that Polars skips and the engine \
@@ -1123,10 +1154,15 @@ fn a_range_typed_in_is_counted_as_polars_makes_it_and_never_asked_to_panic() {
         known.push(
             Known::new(
                 Kind::Uncounted,
-                Pattern::new().is("span", "four days back"),
+                Pattern::new().one_of(
+                    "span",
+                    ["four days back", "back from the calendar's last day"],
+                ),
                 "the engine bounds the number of values it asks Polars to make by the distance \
                  between the ends, whichever end is first, so that a reversed range of intervals \
-                 below a second is not counted, where Polars gives none",
+                 below a second is not counted, where Polars gives none, or refuses the bounds it \
+                 cannot convert to the unit of the interval, as the years the calendar reads and \
+                 nanoseconds do not hold, with a conversion and not a panic",
             )
             .saying("a reversed range"),
         );
@@ -1149,6 +1185,7 @@ fn a_range_typed_in_is_counted_as_polars_makes_it_and_never_asked_to_panic() {
                     "span",
                     [
                         "ending within a day of the calendar's last day",
+                        "in the last hour of the calendar's last day",
                         "starting at the calendar's first day",
                     ],
                 ),
@@ -1178,7 +1215,10 @@ fn a_range_typed_in_is_counted_as_polars_makes_it_and_never_asked_to_panic() {
                         .one_of("closed", ["omitted", "both", "left"]),
                     "Polars asserts in a debug build that every zoned day has 24 hours, in the \
                      estimate of the size of a range of days, weeks or months in a zone; the \
-                     assertion fails across a clock going forward, and the release builds the range",
+                     assertion fails across a clock going forward, and the release builds the range. \
+                     The closing `left` is among those named, as `both` and the default are, \
+                     because Polars' `debug_assert!(size >= ts.len())` is on its path too; the \
+                     cells of the closings `right` and `none` did not reach it",
                 )
                 .saying("assertion failed: size >= ts.len()"),
             );

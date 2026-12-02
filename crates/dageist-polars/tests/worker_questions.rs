@@ -705,7 +705,8 @@ fn native_worker_refuses_a_zoned_calendar_range_at_the_edge_of_the_calendar_and_
         };
         assert!(said.contains("calendar"), "{probe}: {said}");
     }
-    // Ten days from the last moment, and a few days from the first, are counted as Polars counts them.
+    // Ten days from the last moment, a few days from the first, and a range that has no value at the
+    // last day, are counted as Polars counts them.
     for (probe, asked, count) in [
         (
             "a week before the last day",
@@ -726,6 +727,16 @@ fn native_worker_refuses_a_zoned_calendar_range_at_the_edge_of_the_calendar_and_
                 "America/New_York",
             ),
             5,
+        ),
+        (
+            "a range that starts after it ends, at the last day",
+            zoned_range(
+                ([262_142, 12, 31, 1, 0], [262_142, 12, 30, 0, 0]),
+                None,
+                "1mo",
+                "Europe/Berlin",
+            ),
+            0,
         ),
     ] {
         agrees(
