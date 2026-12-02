@@ -17,10 +17,12 @@
 //! own in-memory engine, which refuses the count with an error where the streaming engine unwraps
 //! it.
 
+use std::sync::Arc;
+
 use dageist_engine_contract::limits::{Limit, LimitExceeded};
 use dageist_engine_contract::{BuildError, EngineError};
 use polars::prelude::{
-    AnyValue, ChunkAgg, Column, DataType, Expr, Field, PolarsError, PolarsResult,
+    AnyValue, ChunkAgg, Column, DataType, Expr, Field, PolarsError, PolarsResult, Schema,
 };
 
 /// The words every error of a check begins with.
@@ -122,32 +124,63 @@ fn widest_of(column: &Column) -> Option<u64> {
 
 /// The key of a group by that counts its groups that Polars' streaming engine panics on the plan of
 /// the groups for, or none where it does not: the first key that is not one value where no key reads
-/// a column of the table, which is Polars' own analysis of the keys.
+/// the input, which is Polars' own analysis of the keys.
 ///
-/// Polars plans the groups by sizing them from a column of the table, and where every key reads none
-/// and every aggregate reads none either, as the count of the groups does, the projection has pruned
-/// the table to no column and the plan panics. A key that is one value, as a literal or the sum of
-/// values is, is planned apart, and so is any key where one reads a column. Whether a key is one value
-/// is what its expression says of its height, with no table given: `Expr::meta().is_scalar`.
-pub(crate) fn key_that_panics_a_count_of_groups(keys: &[Expr]) -> Option<usize> {
-    if keys.is_empty() || !keys.iter().all(reads_no_column) {
+/// Polars plans the groups by sizing them from a column of the table, and where every key is
+/// independent of the input and every aggregate reads none either, as the count of the groups does,
+/// the projection has pruned the table to no column and the plan panics. A key that is one value, as
+/// a literal or the sum of values is, is planned apart, and so is any key that depends on the input.
+/// Whether a key is one value is what its expression says of its height against `schema`, the table
+/// the step reads: `Expr::meta().is_scalar`. Where Polars cannot say it of a key, the key is not one
+/// value, so that the group by is refused and Polars is not asked.
+pub(crate) fn key_that_panics_a_count_of_groups(keys: &[Expr], schema: &Schema) -> Option<usize> {
+    if keys.is_empty() || !keys.iter().all(is_input_independent) {
         return None;
     }
-    keys.iter().position(|key| !is_one_value(key))
+    keys.iter().position(|key| !is_one_value(key, schema))
 }
 
-/// Whether `key` reads no column of the table: no column, no selector of columns and not the length
-/// of the table is in it.
-fn reads_no_column(key: &Expr) -> bool {
-    key.clone().meta().root_names().is_empty()
-        && !key
-            .into_iter()
-            .any(|part| matches!(part, Expr::Column(_) | Expr::Selector(_) | Expr::Len))
+/// Whether `key` depends on the input as Polars' streaming engine takes it to: a column, a selector
+/// of columns, the length of the table, a window over the table's rows, a rolling window and a field
+/// of a struct that no expression of its own makes are in it.
+///
+/// The streaming engine does not look into the body of an `eval`, and into the body of a struct
+/// evaluation only for a column or the length of the table.
+fn is_input_independent(key: &Expr) -> bool {
+    let stripped = key.clone().map_expr(|part| match part {
+        Expr::Eval { expr, .. } => Arc::unwrap_or_clone(expr),
+        Expr::StructEval {
+            expr, evaluation, ..
+        } => {
+            if evaluation.iter().any(|body| {
+                body.into_iter()
+                    .any(|part| matches!(part, Expr::Column(_) | Expr::Len))
+            }) {
+                Expr::Len
+            } else {
+                Arc::unwrap_or_clone(expr)
+            }
+        }
+        other => other,
+    });
+    stripped.clone().meta().root_names().is_empty()
+        && !stripped.into_iter().any(|part| {
+            matches!(
+                part,
+                Expr::Column(_)
+                    | Expr::Selector(_)
+                    | Expr::Len
+                    | Expr::Over { .. }
+                    | Expr::Rolling { .. }
+                    | Expr::Field(_)
+            )
+        })
 }
 
-/// Whether `key` is one value to Polars, which it cannot tell of an expression it cannot resolve.
-fn is_one_value(key: &Expr) -> bool {
-    key.clone().meta().is_scalar(None).unwrap_or(true)
+/// Whether `key` is one value to Polars against the table `schema`, which it may fail to say of an
+/// expression it cannot resolve: that is not one value.
+fn is_one_value(key: &Expr, schema: &Schema) -> bool {
+    key.clone().meta().is_scalar(Some(schema)).unwrap_or(false)
 }
 
 /// The number a literal is, where the expression is one whole number typed in.
@@ -397,6 +430,24 @@ mod tests {
             "a column and a range" => col("a") + range(),
             "all the columns" => Expr::from(polars::prelude::all()),
             "the rows" => polars::prelude::len(),
+            "a literal over a literal" => lit(1).over([lit(2)]).unwrap(),
+            "a literal over a range" => lit(1).over([range()]).unwrap(),
+            "the sum of a range over a literal" => range().sum().over([lit(2)]).unwrap(),
+            "the running sum of a literal over a literal" => {
+                lit(1).cum_sum(false).over([lit(2)]).unwrap()
+            }
+            "the head of a literal over a literal" => lit(1).head(Some(1)).over([lit(2)]).unwrap(),
+            "a literal joined over a literal" => lit(1)
+                .over_with_options(Some([lit(2)]), None, polars::prelude::WindowMapping::Join)
+                .unwrap(),
+            "the value counts of a literal unnested" => lit(1)
+                .value_counts(false, false, "count", false)
+                .struct_()
+                .field_by_name("*"),
+            "the value counts of a range unnested" => range()
+                .value_counts(false, false, "count", false)
+                .struct_()
+                .field_by_name("*"),
             "a connected list" => items(),
             "a literal looked up in a connected list" => lit(1).is_in(items().implode(true), false),
             other => panic!("no key {other}"),
@@ -422,6 +473,18 @@ mod tests {
             // as one list.
             (vec!["a connected list"], true),
             (vec!["a literal looked up in a connected list"], false),
+            // A window is planned from the table's rows, whatever it holds, so is a key that reads
+            // the input; Polars does not plan the groups apart, and does not panic on them.
+            (vec!["a literal over a literal"], false),
+            (vec!["a literal over a range"], false),
+            (vec!["the sum of a range over a literal"], false),
+            (vec!["the running sum of a literal over a literal"], false),
+            (vec!["the head of a literal over a literal"], false),
+            (vec!["a literal joined over a literal"], false),
+            // Polars cannot say of a struct it unnests how many values it holds without the table
+            // the struct is made against, which is not one value.
+            (vec!["the value counts of a literal unnested"], true),
+            (vec!["the value counts of a range unnested"], true),
             // A key that reads a column, or the rows, is planned from the input.
             (vec!["a column"], false),
             (vec!["a column and a range"], false),
@@ -430,8 +493,9 @@ mod tests {
             (vec!["the rows"], false),
         ] {
             let keys: Vec<Expr> = shapes.iter().map(|shape| key_of(shape)).collect();
+            let schema = Schema::from_iter([Field::new("a".into(), DataType::Int64)]);
             assert_eq!(
-                key_that_panics_a_count_of_groups(&keys).is_some(),
+                key_that_panics_a_count_of_groups(&keys, &schema).is_some(),
                 panics,
                 "{shapes:?}"
             );

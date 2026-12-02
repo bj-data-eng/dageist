@@ -397,6 +397,7 @@ fn run_step_with_schema(
         traces: Vec::new(),
         written: Vec::new(),
         grouping: None,
+        schema: schema.clone(),
     };
     let mut frame = match builder.step(step, input) {
         Ok(frame) => frame,
@@ -495,6 +496,8 @@ struct Builder<'a> {
     /// The keys of the group by the step makes, once its call is built: the aggregates and the
     /// predicates after it are evaluated on the rows of each group.
     grouping: Option<Vec<Expr>>,
+    /// The schema of the table the step reads, against which Polars resolves the keys of a group by.
+    schema: SchemaRef,
 }
 
 impl Builder<'_> {
@@ -597,7 +600,11 @@ impl Builder<'_> {
             }
             Build::Grouping(build) => {
                 self.grouping = Some(self.built(group_keys(&arguments))?);
-                let positional = self.built(arguments.expressions("by"))?.len();
+                let positional = match arguments.get("by") {
+                    None => 0,
+                    Some(Argument::Many(items)) => items.len(),
+                    Some(_) => 1,
+                };
                 let mut group = self.built(build(input, &arguments))?;
                 for (at, link) in step.links.iter().enumerate() {
                     self.path.push(Segment::Link(at));
@@ -626,14 +633,14 @@ impl Builder<'_> {
     }
 
     /// Refuses a group by that counts its groups where Polars' own analysis of its keys says its streaming
-    /// engine panics on the plan of the groups, at the key that makes it: no key reads a column of the
-    /// table and one is not one value. `positional` is how many keys are given by position, which
+    /// engine panics on the plan of the groups, at the key that makes it: no key depends on the table
+    /// and one is not one value, as Polars resolves it against the schema the step reads. `positional` is how many keys are given by position, which
     /// are placed under `by`, and the rest under `named_by`.
     fn keys_make_values(&self, positional: usize) -> Result<(), Stop> {
         let Some(keys) = &self.grouping else {
             return Ok(());
         };
-        let Some(at) = crate::catalog::key_that_panics_a_count_of_groups(keys) else {
+        let Some(at) = crate::catalog::key_that_panics_a_count_of_groups(keys, &self.schema) else {
             return Ok(());
         };
         let Err(refusal) = allowed::rule_forbids_group_keys_that_read_no_column() else {
