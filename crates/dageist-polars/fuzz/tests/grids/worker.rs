@@ -1,5 +1,6 @@
 //! Optional actual-worker document comparison for the named Quick tier.
 
+use dageist_engine_contract::Previews;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -11,7 +12,7 @@ use dageist_editor::document::{Outcome, Report, RowsError, RunError};
 use dageist_engine_client::{EngineClient, WorkerLaunch};
 use dageist_engine_contract::wire::{Capability, Epoch, WireEngineError, WireStepRefusal};
 use dageist_engine_contract::{
-    Engine, EngineContext, EngineError, FileFormat, FirstValues, Inputs, Preview, RequestContext,
+    EngineContext, EngineError, FileFormat, FirstValues, Inputs, Preview, RequestContext,
     Resolution, StepRows, WorkingRows, time_zone_policy,
 };
 use dageist_fuzz::grid::Judged;

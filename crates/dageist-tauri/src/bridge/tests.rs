@@ -5,6 +5,7 @@
 //! host's Tauri tests hold equal to what the Tauri commands return, so the
 //! bridge is compared with the application and not with itself.
 
+use dageist_engine_contract::polars::PolarsEngine;
 use std::fs;
 use std::io::{Cursor, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream, UdpSocket};
@@ -1171,7 +1172,7 @@ fn serve_edit_latency() {
     use std::time::{Duration, Instant};
 
     use dageist_engine_client::{EngineClient, WorkerLaunch};
-    use dageist_engine_contract::{Engine, RequestContext, time_zone_policy};
+    use dageist_engine_contract::{RequestContext, time_zone_policy};
 
     let folder = |name| PathBuf::from(std::env::var_os(name).expect("a driver folder"));
     let fixture = folder("DAGEIST_EDIT_MEASURE_FIXTURE");
@@ -1196,7 +1197,7 @@ fn serve_edit_latency() {
     };
     let initial = worker.as_deref().map(readiness);
     let _polars = worker.is_none().then(dageist_polars::PolarsSession::start);
-    let engine: Arc<dyn Engine> = match &worker {
+    let engine: Arc<dyn PolarsEngine> = match &worker {
         Some(worker) => worker.clone(),
         None => crate::test_support::fixture_engine().clone(),
     };
@@ -1394,7 +1395,7 @@ fn failed_cold_boot(mode: &str) {
 fn startup_serves_the_orders_document_with_the_selected_worker() {
     use dageist_engine_client::WorkerLaunch;
     use dageist_engine_contract::wire::{Capability, PROTOCOL_VERSION};
-    use dageist_engine_contract::{Engine, RequestContext, TimeZonePolicy};
+    use dageist_engine_contract::{RequestContext, TimeZonePolicy};
 
     // This checkpoint runs separately from the host test suite so Cargo never
     // has to build or guess a worker binary during a host test.
@@ -1444,7 +1445,7 @@ fn startup_serves_the_orders_document_with_the_selected_worker() {
         workspace.supervised_engine().unwrap(),
         &worker
     ));
-    let selected: &dyn Engine = worker.as_ref();
+    let selected: &dyn PolarsEngine = worker.as_ref();
     assert!(
         std::ptr::addr_eq(workspace.engine(), selected),
         "the workspace commands use the exact supervised client"

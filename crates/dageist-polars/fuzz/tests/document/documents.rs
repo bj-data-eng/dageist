@@ -13,9 +13,9 @@ use crate::support::{
 use dageist_catalog::Laziness;
 use dageist_editor::document::{Document, Outcome, Report, StepReport};
 use dageist_engine_contract::{
-    Engine, ExpressionDtypes, FileFormat, Inputs, ListOrigin, Resolution, Segment, StepId,
-    TimeZonePolicy,
+    ExpressionDtypes, FileFormat, Inputs, ListOrigin, Resolution, Segment, StepId, TimeZonePolicy,
 };
+use dageist_engine_contract::{FrameColumns, FrameRows, FrameScans};
 use dageist_test_support::corpus::{timing_steps, timing_table};
 use polars::prelude::*;
 

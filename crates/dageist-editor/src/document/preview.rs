@@ -1,7 +1,9 @@
 //! The editor's request for a through-step preview.
 
 use dageist_engine_contract::polars::QueryError;
-use dageist_engine_contract::{EngineContext, Inputs, Preview, StepId, WorkingRows};
+use dageist_engine_contract::{
+    DocumentRuns, EngineContext, Inputs, Preview, Previews, StepId, WorkingRows,
+};
 
 use super::model::Document;
 use super::run::RowsError;
@@ -23,7 +25,7 @@ impl Document {
         working: &WorkingRows,
         through: &StepId,
         limit: usize,
-        engine: EngineContext<'_>,
+        engine: EngineContext<'_, impl DocumentRuns + Previews + ?Sized>,
     ) -> Result<Preview, RowsError> {
         let rows = self.rows(inputs, working, through, limit, engine)?;
         engine

@@ -6,6 +6,7 @@
 
 #![cfg(unix)]
 
+use dageist_engine_contract::Engine;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -174,7 +175,7 @@ impl Fixture {
         let bindings =
             bindings_of(&snapshot, &self.target, engine).expect("the working input is bound");
         let request = RequestContext::within(std::time::Duration::from_secs(60));
-        let context = EngineContext::new(engine, &request);
+        let context = EngineContext::<dyn Engine>::new(engine, &request);
         Request::new(&snapshot, generation, &self.target)
             .seed(attempt, &bindings, context)
             .expect("the inputs were collected")
@@ -190,7 +191,7 @@ impl Fixture {
 
     pub(super) fn assert_rows(&self, input: &dageist::PreparedInput, values: &[&str]) {
         let request = RequestContext::within(std::time::Duration::from_secs(60));
-        let context = EngineContext::new(self.workspace.engine(), &request);
+        let context = EngineContext::<dyn Engine>::new(self.workspace.engine(), &request);
         let snapshot = self.workspace.snapshot();
         let document = snapshot.document(&self.target).expect("the target").0;
         let through = StepId::new("step").expect("the step id");
@@ -220,7 +221,7 @@ fn a_failed_foreground_report_leaves_its_seed_unpublished() {
     let attempt = fixture.workspace.preparations().current_attempt();
     let bindings = bindings_of(&snapshot, &fixture.target, engine).expect("the input bindings");
     let request = RequestContext::within(std::time::Duration::from_secs(60));
-    let context = EngineContext::new(engine, &request);
+    let context = EngineContext::<dyn Engine>::new(engine, &request);
     let seed = Request::new(&snapshot, generation, &fixture.target)
         .seed(attempt, &bindings, context)
         .expect("the inputs were collected")

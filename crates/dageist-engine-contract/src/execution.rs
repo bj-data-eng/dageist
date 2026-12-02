@@ -1,27 +1,39 @@
 //! The turns and final report from one document request.
 
-use crate::polars::QuestionContext;
+use crate::polars::{LocalPolarsQuestions, QuestionContext};
 use crate::{
     Call, ColumnChange, Engine, EngineError, ExpressionDtypes, Frame, InputFacts, RequestContext,
     Schema, StepId, StepRefusal, StepRows, WorkingRows,
 };
 
 /// The engine and request borrowed for one document operation.
-#[derive(Clone, Copy)]
-pub struct EngineContext<'a> {
+///
+/// The engine is any type that offers what the operation uses: a whole [`Engine`] unless the
+/// operation names the capabilities it needs.
+pub struct EngineContext<'a, E: ?Sized + 'a = dyn Engine + 'a> {
     /// The engine executing the operation.
-    pub engine: &'a dyn Engine,
-    /// The request shared by execution and its editor questions.
+    pub engine: &'a E,
+    /// The request shared by the operation's calls.
     pub request: &'a RequestContext,
 }
 
-impl<'a> EngineContext<'a> {
+impl<'a, E: ?Sized + 'a> Clone for EngineContext<'a, E> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<'a, E: ?Sized + 'a> Copy for EngineContext<'a, E> {}
+
+impl<'a, E: ?Sized + 'a> EngineContext<'a, E> {
     /// Borrows an engine and request for a document operation.
     #[must_use]
-    pub const fn new(engine: &'a dyn Engine, request: &'a RequestContext) -> Self {
+    pub const fn new(engine: &'a E, request: &'a RequestContext) -> Self {
         Self { engine, request }
     }
+}
 
+impl<'a, E: LocalPolarsQuestions + 'a> EngineContext<'a, E> {
     /// Uses the same engine and request for pure questions.
     #[must_use]
     pub fn questions(self) -> QuestionContext<'a> {

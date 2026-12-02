@@ -1,14 +1,13 @@
 //! The session works a graph out through the engine: tests on the small files
 //! in `tests/corpus`, each shaped for the case it tests.
 
+use dageist_engine_contract::{FrameRows, InputReads};
 use std::cell::Cell;
 use std::sync::OnceLock;
 
 use dageist::{Problem, Session, Stale};
 use dageist_editor::document::Document;
-use dageist_engine_contract::{
-    Engine, Frame as EngineFrame, RequestContext, TimeZonePolicy, WorkingRows,
-};
+use dageist_engine_contract::{Frame as EngineFrame, RequestContext, TimeZonePolicy, WorkingRows};
 use dageist_graph::{
     Edit, File, Format, Frame, Gap, InputKind, Kind, Name, NodeId, Parameter, ParameterName, Place,
     Reference, Slot,

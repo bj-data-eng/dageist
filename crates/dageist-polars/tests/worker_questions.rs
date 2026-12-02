@@ -1,5 +1,9 @@
 //! Parity between the supervised native worker and the in-process engine.
 
+use dageist_engine_contract::{
+    DocumentRuns, FrameColumns, FrameRows, FrameScans, FrameSchemas, InputReads, Previews,
+    SampleTables, StoredTables,
+};
 use std::fmt::{Debug, Display};
 use std::fs;
 use std::io::Cursor;
@@ -9,16 +13,17 @@ use std::time::{Duration, Instant};
 use dageist_engine_client::{EngineClient, WorkerLaunch};
 use dageist_engine_contract::limits::Limit;
 use dageist_engine_contract::polars::{
-    DateParts, DurationUse, LocalPolarsQuestions, MomentDtype, PolarsQuestions, QueryError,
-    RangeBound, RangeCount, RangeError, RangeRequest, TemporalConstant, TemporalRange, TimeParts,
+    DateParts, DurationUse, LocalPolarsQuestions, MomentDtype, PolarsEngine, PolarsQuestions,
+    QueryError, RangeBound, RangeCount, RangeError, RangeRequest, TemporalConstant, TemporalRange,
+    TimeParts,
 };
 use dageist_engine_contract::sample::{DOCUMENT_COLUMNS, documents_generated};
 use dageist_engine_contract::wire::{Capability, CompatibilityDigest, FrameKind, PROTOCOL_VERSION};
 use dageist_engine_contract::{
-    Block, ColumnDescription, ColumnInfo, ConnectedColumn, DocumentDtype, Dtype, Engine,
-    EngineError, FileFormat, FirstValues, Frame, InputDescription, InputError, InputKind, Inputs,
-    ListOrigin, LiteralValue, Origin, RequestContext, SampleSpec, Scalar, ScalarValue,
-    TableMetadata, TableRef, TimeUnit, TimeZonePolicy,
+    Block, ColumnDescription, ColumnInfo, ConnectedColumn, DocumentDtype, Dtype, EngineError,
+    FileFormat, FirstValues, Frame, InputDescription, InputError, InputKind, Inputs, ListOrigin,
+    LiteralValue, Origin, RequestContext, SampleSpec, Scalar, ScalarValue, TableMetadata, TableRef,
+    TimeUnit, TimeZonePolicy,
 };
 use dageist_polars::InProcessEngine;
 use dageist_test_support::corpus::timing_table;
@@ -758,7 +763,7 @@ fn native_worker_refuses_a_zoned_calendar_range_at_the_edge_of_the_calendar_and_
 fn native_worker_resolves_frames_and_preserves_schema_rejections() {
     let spill = SpillRoot::new("frames");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
-    let portable: &dyn Engine = &worker;
+    let portable: &dyn PolarsEngine = &worker;
     let startup = RequestContext::new(Instant::now() + Duration::from_secs(5));
     let ready = worker.readiness(&startup).expect("a verified Welcome");
     assert!(ready.welcome.capabilities.contains(&Capability::Frames));
@@ -800,7 +805,7 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
     );
 
     let literal = LiteralValue::Integer(7);
-    for engine in [&local as &dyn Engine, portable] {
+    for engine in [&local as &dyn PolarsEngine, portable] {
         assert_eq!(
             engine
                 .literal_dtype(&request, &literal)
@@ -1527,8 +1532,8 @@ fn native_worker_refuses_a_request_just_past_each_limit_and_keeps_running() {
         .read_column(&request, &remote_at_limit, "value")
         .expect("a column at the limit");
     for (engine, frame) in [
-        (&local as &dyn Engine, &local_frame),
-        (&worker as &dyn Engine, &remote_frame),
+        (&local as &dyn PolarsEngine, &local_frame),
+        (&worker as &dyn PolarsEngine, &remote_frame),
     ] {
         let Err(QueryError::Rejected(InputError::Unreadable(error))) =
             engine.read_column(&request, frame, "value")

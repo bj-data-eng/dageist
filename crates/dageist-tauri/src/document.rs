@@ -29,7 +29,7 @@ use dageist_editor::document::{
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Call, DocumentDtype, EngineContext, Expression, Inputs, Start, TimeZonePolicy, Value,
+    Call, DocumentDtype, Engine, EngineContext, Expression, Inputs, Start, TimeZonePolicy, Value,
 };
 use serde::{Deserialize, Serialize};
 
@@ -900,7 +900,7 @@ pub fn document_state_view(
     node: &str,
 ) -> Result<DocumentStateView, ErrorView> {
     let editor_request = Work::Graph.request();
-    let engine = EngineContext::new(workspace.engine(), &editor_request);
+    let engine = EngineContext::<dyn Engine>::new(workspace.engine(), &editor_request);
     let node = known_id(node)?;
     let snapshot = workspace.worked_snapshot();
     let (document, revision) = snapshot
@@ -1054,7 +1054,7 @@ pub fn edit_view(
     request: &EditRequest,
 ) -> Result<EditAnswerView, ErrorView> {
     let editor_request = Work::Graph.request();
-    let engine = EngineContext::new(workspace.engine(), &editor_request);
+    let engine = EngineContext::<dyn Engine>::new(workspace.engine(), &editor_request);
     let node = known_id(node)?;
     let snapshot = workspace.worked_snapshot();
     // A stale edit is said to be stale before anything else about it.
@@ -1065,7 +1065,10 @@ pub fn edit_view(
     if current != revision {
         return Err(stale(revision, current));
     }
-    let edited = match request.make(document, engine.questions())? {
+    let edited = match request.make(
+        document,
+        QuestionContext::new(workspace.engine(), engine.request),
+    )? {
         Ok(edited) => edited,
         Err(error) => {
             return Ok(EditAnswerView::Refused {

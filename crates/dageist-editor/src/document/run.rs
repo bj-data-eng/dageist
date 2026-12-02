@@ -15,9 +15,9 @@ use dageist_catalog::Laziness;
 use crate::catalog::english;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
-    AllowedStep, ColumnChange, DocumentExecution, DocumentGate, DocumentMode, EngineContext,
-    EngineError, ExpressionDtypes, Frame, Inputs, NativeOutcome, Place, RunCause, Schema,
-    StepDecision, StepId, StepRefusal, StepRows, WalkTurn, WorkingRows,
+    AllowedStep, ColumnChange, DocumentExecution, DocumentGate, DocumentMode, DocumentRuns,
+    EngineContext, EngineError, ExpressionDtypes, Frame, Inputs, NativeOutcome, Place, RunCause,
+    Schema, StepDecision, StepId, StepRefusal, StepRows, WalkTurn, WorkingRows,
 };
 
 use super::model::{Document, Step};
@@ -275,7 +275,7 @@ impl Document {
         &self,
         inputs: &Inputs,
         source: &Frame,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, impl DocumentRuns + ?Sized>,
     ) -> Result<Report, RunError> {
         self.run_frame_until(inputs, source, &|| false, context)?
             .ok_or_else(|| RunError::Engine(invalid_execution("planning stopped unexpectedly")))
@@ -291,7 +291,7 @@ impl Document {
         inputs: &Inputs,
         source: &Frame,
         stop: &dyn Fn() -> bool,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, impl DocumentRuns + ?Sized>,
     ) -> Result<Option<Report>, RunError> {
         let Some(report) = self.report(inputs, DocumentMode::Plan { source, stop }, context)?
         else {
@@ -309,7 +309,7 @@ impl Document {
         &self,
         inputs: &Inputs,
         working: &WorkingRows,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, impl DocumentRuns + ?Sized>,
     ) -> Result<Report, RunError> {
         self.report(inputs, DocumentMode::Counted(working), context)?
             .ok_or_else(|| RunError::Engine(invalid_execution("counting stopped unexpectedly")))
@@ -319,7 +319,7 @@ impl Document {
         &self,
         inputs: &Inputs,
         mode: DocumentMode<'_>,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, impl DocumentRuns + ?Sized>,
     ) -> Result<Option<Report>, RunError> {
         let ids: Vec<_> = self.steps().iter().map(|step| step.id().clone()).collect();
         let mut gate = EditorGate::new(self.steps(), true);
@@ -349,7 +349,7 @@ impl Document {
         working: &WorkingRows,
         through: &StepId,
         limit: usize,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, impl DocumentRuns + ?Sized>,
     ) -> Result<WorkingRows, RowsError> {
         let last = self
             .steps()

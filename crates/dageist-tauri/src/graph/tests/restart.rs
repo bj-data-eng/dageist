@@ -5,6 +5,11 @@
 //! succeeds. A worker that ends while it is idle leaves the frame it issued stale, and the walk
 //! that meets the stale frame is made again too.
 
+use dageist_engine_contract::polars::PolarsEngine;
+use dageist_engine_contract::{
+    DocumentRuns, FrameCaching, FrameColumns, FrameRows, FrameScans, FrameSchemas, InputReads,
+    Previews, SampleTables, StoredTables,
+};
 use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Write};
@@ -26,10 +31,9 @@ use dageist_engine_contract::wire::{
 };
 use dageist_engine_contract::{
     Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
-    DocumentMode, Dtype, Engine, EngineError, FileFormat, Frame, InputDescription, InputError,
-    Inputs, LiteralValue, OperationResult, ParquetTable, Preview, RequestContext, SampleSpec,
-    Scalar, Schema, StaleHandle, StepId, Table, TableMetadata, TableRef, TimeZonePolicy,
-    WorkingRows,
+    DocumentMode, Dtype, EngineError, FileFormat, Frame, InputDescription, InputError, Inputs,
+    LiteralValue, OperationResult, ParquetTable, Preview, RequestContext, SampleSpec, Scalar,
+    Schema, StaleHandle, StepId, Table, TableMetadata, TableRef, TimeZonePolicy, WorkingRows,
 };
 use dageist_graph::{Edit, File, Format, Kind, NodeId};
 use serde_json::{Value, json};
@@ -217,7 +221,7 @@ impl Fixture {
         ending: usize,
         idle: usize,
         violating: usize,
-        wrap: impl FnOnce(Arc<EngineClient>, &Path) -> Arc<dyn Engine>,
+        wrap: impl FnOnce(Arc<EngineClient>, &Path) -> Arc<dyn PolarsEngine>,
     ) -> Self {
         let scratch = Scratch::new();
         let root = scratch.0.clone();
@@ -487,7 +491,9 @@ impl LocalPolarsQuestions for AfterAnIdleEnd {
     }
 }
 
-impl Engine for AfterAnIdleEnd {
+impl FrameCaching for AfterAnIdleEnd {}
+
+impl FrameScans for AfterAnIdleEnd {
     fn scan(
         &self,
         request: &RequestContext,
@@ -501,7 +507,15 @@ impl Engine for AfterAnIdleEnd {
         }
         Ok(frame)
     }
+}
 
+impl FrameSchemas for AfterAnIdleEnd {
+    delegate! {
+        fn schema(request: &RequestContext, frame: &Frame) -> OperationResult<Schema>;
+    }
+}
+
+impl FrameColumns for AfterAnIdleEnd {
     fn columns(
         &self,
         request: &RequestContext,
@@ -516,7 +530,16 @@ impl Engine for AfterAnIdleEnd {
         }
         columns
     }
+}
 
+impl FrameRows for AfterAnIdleEnd {
+    delegate! {
+        fn working_rows(request: &RequestContext, frame: &Frame, rows: usize, stop: &dyn Fn() -> bool)
+            -> OperationResult<Option<WorkingRows>>;
+    }
+}
+
+impl DocumentRuns for AfterAnIdleEnd {
     fn execute_document<'doc>(
         &self,
         request: &RequestContext,
@@ -528,19 +551,33 @@ impl Engine for AfterAnIdleEnd {
         self.worker
             .execute_document(request, inputs, mode, steps, gate)
     }
+}
 
+impl Previews for AfterAnIdleEnd {
     delegate! {
-        fn schema(request: &RequestContext, frame: &Frame) -> OperationResult<Schema>;
-        fn working_rows(request: &RequestContext, frame: &Frame, rows: usize, stop: &dyn Fn() -> bool)
-            -> OperationResult<Option<WorkingRows>>;
         fn render_preview(request: &RequestContext, rows: &WorkingRows) -> OperationResult<Preview>;
+    }
+}
+
+impl InputReads for AfterAnIdleEnd {
+    delegate! {
         fn read_column(request: &RequestContext, frame: &Frame, column: &str)
             -> Result<ConnectedColumn, QueryError<InputError>>;
         fn read_parameter(request: &RequestContext, dtype: &str, text: &str) -> Result<Scalar, QueryError<InputError>>;
         fn describe_inputs(request: &RequestContext, inputs: &Inputs) -> Result<Vec<InputDescription>, QueryError<InputError>>;
+    }
+}
+
+impl SampleTables for AfterAnIdleEnd {
+    delegate! {
         fn generate_sample(request: &RequestContext, directory: &Path, spec: SampleSpec)
             -> OperationResult<Vec<PathBuf>>;
         fn load_keys(request: &RequestContext, directory: &Path, key_column: &str, keys: u32) -> OperationResult<Table>;
+    }
+}
+
+impl StoredTables for AfterAnIdleEnd {
+    delegate! {
         fn open_parquet(request: &RequestContext, directory: &Path) -> OperationResult<ParquetTable>;
         fn table_metadata(request: &RequestContext, table: TableRef<'_>) -> OperationResult<TableMetadata>;
         fn block(request: &RequestContext, table: TableRef<'_>, offset: usize, length: usize, columns: &[String])

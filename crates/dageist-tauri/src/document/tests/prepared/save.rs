@@ -1,5 +1,6 @@
 //! A save that fails leaves the live document and the worked cache as they were.
 
+use dageist_engine_contract::Engine;
 use std::sync::Arc;
 
 use dageist_engine_contract::{EngineContext, RequestContext};
@@ -40,7 +41,7 @@ fn a_failed_save_leaves_the_live_document_and_worked_cache_unchanged() {
     set_steps(&mut candidate, &fixture.ancestor, "LazyFrame.head");
     let edited = candidate.document(&fixture.ancestor).unwrap().0.clone();
     let request = RequestContext::within(std::time::Duration::from_secs(60));
-    let context = EngineContext::new(workspace.engine(), &request);
+    let context = EngineContext::<dyn Engine>::new(workspace.engine(), &request);
     let (_, stage) = candidate
         .work_out_cached(context, &snapshot.cache)
         .expect("candidate is fully worked");

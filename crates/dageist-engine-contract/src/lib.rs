@@ -29,7 +29,10 @@ pub mod wire;
 pub use build_error::BuildError;
 pub use call::{Call, Expression, Given, Start, Value};
 pub use dtype::{DocumentDtype, DtypeError, TimeZoneDiagnostic};
-pub use engine::{Engine, FrameCache, OperationResult};
+pub use engine::{
+    DocumentRuns, Engine, FrameCache, FrameCaching, FrameColumns, FrameRows, FrameScans,
+    FrameSchemas, InputReads, OperationResult, Previews, SampleTables, StoredTables,
+};
 pub use error::{EngineError, StaleHandle};
 pub use execution::{
     AllowedStep, DocumentExecution, DocumentGate, DocumentMode, EngineContext, NativeOutcome,

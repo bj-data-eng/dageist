@@ -1,5 +1,6 @@
 //! Reads recover from an engine whose handle owner retired, through the host's own paths.
 
+use dageist_engine_contract::Engine;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -229,7 +230,7 @@ fn a_late_foreground_completion_cannot_publish_retired_rows_at_the_same_key() {
     let snapshot = fixture.workspace.worked_snapshot();
     let (document, revision) = snapshot.session.document(&fixture.target).unwrap();
     let engine_request = RequestContext::within(std::time::Duration::from_secs(60));
-    let context = EngineContext::new(fixture.workspace.engine(), &engine_request);
+    let context = EngineContext::<dyn Engine>::new(fixture.workspace.engine(), &engine_request);
     // Use the normal report path and hold its successful result before publication.
     let (report, publication) = prepared_state(
         &fixture.workspace,

@@ -485,6 +485,9 @@ fn wait_for_test_child_with_budget(mut child: Child, budget: Duration) -> Output
 }
 
 mod streams {
+    use dageist_engine_contract::{
+        DocumentRuns, FrameRows, FrameScans, Previews, SampleTables, StoredTables,
+    };
     use std::io::{BufRead as _, BufReader};
     use std::process::ChildStdin;
 
@@ -877,8 +880,8 @@ mod streams {
             WireDocumentMode, WireDocumentRequest, WireNativeOutcome, WireStepId, WireWalkTurn,
         };
         use dageist_engine_contract::{
-            Call, DocumentExecution, DocumentGate, DocumentMode, Engine, EngineError, FileFormat,
-            Given, Inputs, RequestContext, Schema, StepDecision, StepId, Value, WalkTurn,
+            Call, DocumentExecution, DocumentGate, DocumentMode, EngineError, FileFormat, Given,
+            Inputs, RequestContext, Schema, StepDecision, StepId, Value, WalkTurn,
         };
 
         const TEST: &str = "engine_worker::tests::streams::native_plan_sends_the_ordered_large_schema_as_a_walk_packet";
@@ -1195,7 +1198,7 @@ mod streams {
             WireDocumentMode, WireDocumentRequest, WireNativeOutcome, WireStepId,
         };
         use dageist_engine_contract::{
-            AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, Engine, EngineError,
+            AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, EngineError,
             Expression, Field, FileFormat, Given, Inputs, RequestContext, Schema, Start,
             StepDecision, StepId, Value, WalkTurn,
         };
@@ -2108,8 +2111,8 @@ mod streams {
             WireDocumentMode, WireDocumentRequest, WireDocumentTurn, WireNativeOutcome, WireStepId,
         };
         use dageist_engine_contract::{
-            AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, Engine, EngineError,
-            Field, FileFormat, Given, Inputs, RequestContext, Schema, StepDecision, StepId, Value,
+            AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, EngineError, Field,
+            FileFormat, Given, Inputs, RequestContext, Schema, StepDecision, StepId, Value,
             WalkTurn,
         };
 
@@ -2392,8 +2395,8 @@ mod streams {
         };
         use dageist_engine_contract::{
             AllowedStep, Call, DocumentDtype, DocumentExecution, DocumentGate, DocumentMode,
-            Engine, EngineError, Field, FileFormat, Given, Inputs, RequestContext, Schema,
-            StepDecision, StepId, Value, WalkTurn,
+            EngineError, Field, FileFormat, Given, Inputs, RequestContext, Schema, StepDecision,
+            StepId, Value, WalkTurn,
         };
 
         const TEST: &str = "engine_worker::tests::streams::native_plan_streams_a_large_typed_literal_lookup_in_both_directions";
@@ -3273,7 +3276,7 @@ mod streams {
     fn block_pins_the_table_and_scopes_the_arrow_to_its_reply() {
         use crate::{InProcessEngine, PolarsSession};
         use dageist_engine_contract::polars::QueryError;
-        use dageist_engine_contract::{Engine, RequestContext, TableRef};
+        use dageist_engine_contract::{RequestContext, TableRef};
 
         const TEST: &str =
             "engine_worker::tests::streams::block_pins_the_table_and_scopes_the_arrow_to_its_reply";

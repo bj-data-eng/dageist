@@ -18,8 +18,9 @@ use dageist_engine_contract::wire::{
     WireResult, WireScalar, WireSchema, WireTableMetadata,
 };
 use dageist_engine_contract::{
-    Block, ConnectedColumn, Engine, EngineError, FileFormat, Frame, InputError, Inputs,
-    OperationResult, ParquetTable, RequestContext, SampleSpec, Schema, Table, TimeZonePolicy,
+    Block, ConnectedColumn, EngineError, FileFormat, Frame, FrameColumns, FrameRows, FrameScans,
+    FrameSchemas, InputError, InputReads, Inputs, OperationResult, ParquetTable, Previews,
+    RequestContext, SampleSpec, SampleTables, Schema, StoredTables, Table, TimeZonePolicy,
     WorkingRows,
 };
 
