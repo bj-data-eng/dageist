@@ -1,50 +1,48 @@
 //! Every call that makes values of a count, a length, an interval or bounds, crossed with counts
-//! at, under and over the budget of values a call may make, typed in and decided by the rows.
+//! at, under and over the budget of values a call may make, typed in and decided by the rows, in
+//! every place the call stands, over one row or many.
 //!
 //! The calls are found in the catalogue: the functions that start a range, a repeat or a linear
 //! space, the methods that pad a text to a length, and the methods that split a text into as many
-//! fields as they are told. A count that passes the budget is never asked of Polars. Where it is
-//! typed in, the walk refuses it by the rule `values-fit-the-budget`, and the cell is judged from
-//! its count. Where the rows decide it, the cell is run on counts of at most twice the budget,
-//! which Polars makes in a moment, and the engine must refuse the run before the call makes a
-//! value. A count of more is not run: a run that is not refused would ask Polars for more than a
-//! machine holds.
+//! fields as they are told. The budget counts what one call makes in all, across the rows, the
+//! groups and the batches of one run, so a cell is sized by that total before it is judged:
+//!
+//! - a count that one value of it passes is typed in and walked, never run: the walk refuses it by
+//!   the rule `values-fit-the-budget`, and the cell is judged from its count;
+//! - a total over many rows or groups that passes the budget, though no one value does, is run
+//!   only up to twice the budget, where the engine must refuse the run with the limit it passed
+//!   before the call makes a value;
+//! - a total of more is never run: a run that were not refused would ask Polars for more than a
+//!   machine holds.
 
 use dageist_catalog::{Counting, Entry, Role};
-use dageist_editor::document::{Document, Walk};
-use dageist_engine_contract::limits::{MAX_MADE_VALUES, MAX_ZFILL_CHARACTERS};
-use dageist_engine_contract::{Inputs, RefusalSource, StepRows};
+use dageist_engine_contract::Inputs;
+use dageist_engine_contract::limits::{Limit, MAX_MADE_VALUES, MAX_ZFILL_CHARACTERS};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Kind as GridKind, Known, Outcome, Pattern};
-use dageist_polars::polars_types::from_polars_schema;
 use dageist_polars_fuzz::doc::{
-    call, chain, column_then as field_then, document, many, step, whole,
+    call, chain, column, column_then, dtype, fraction, grouping, many, text, whole,
 };
-use dageist_polars_fuzz::{fixture_engine, with_engine};
-use polars::prelude::{DataFrame, DataType, NamedFrom, Series, TimeUnit};
+use dageist_polars_fuzz::fixture_engine;
+use polars::prelude::{DataFrame, DataType, IntoLazy, NamedFrom, Series, TimeUnit, df};
 use serde_json::{Value, json};
 
+use super::budget_support::{
+    Came, RULE, came, days_from_civil, document_of, document_with, first_of, interval, ran,
+    rule_of, typed_date, typed_moment, typed_time, walked, whole_count,
+};
 use super::support;
 
 /// The most values a call may make, as the engine states it.
 const BUDGET: u64 = MAX_MADE_VALUES;
 
-/// The rule that refuses a call that makes more.
-const RULE: &str = "values-fit-the-budget";
-
-/// The most values a cell whose count the rows decide is run on: a count that Polars makes in a
-/// moment, were the engine not to refuse it.
+/// The most a cell is run on in all: a total that Polars makes in a moment, were the engine not to
+/// refuse it.
 const MOST_RUN: u64 = 2 * BUDGET;
 
-/// The most fields of a struct that a cell is run on: Polars makes a field of a split in about
-/// twenty microseconds, so that the budget is twenty seconds.
-const MOST_FIELDS_RUN: u64 = 20_000;
-
-/// The most characters `str.zfill` pads a text to: Polars writes its zeros by a width that a
-/// format holds in 16 bits, and panics on a longer one.
-const ZFILL_MOST: u64 = MAX_ZFILL_CHARACTERS;
-
-/// The rows of the table the text calls run on.
-const ROWS: usize = 3;
+/// The most fields of a struct in all that a cell that the engine takes is run on: Polars makes a
+/// field of a split in microseconds, which is seconds in a debug build for a struct of hundreds of
+/// thousands, so that a split of more is judged from its count in the walk.
+const MOST_FIELDS_RUN: u64 = 60_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Source {
@@ -54,23 +52,68 @@ enum Source {
     Rows,
 }
 
+/// How many rows the table of a cell has.
+const TABLES: [(&str, usize); 2] = [("3 rows", 3), ("1000 rows", 1000)];
+
+/// How a count typed in is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Form {
+    /// A whole number typed without a dtype.
+    Integer,
+    /// A whole number given a dtype.
+    Dtyped,
+    /// A number with a fraction part of nothing.
+    Float,
+    /// A text of a number.
+    Text,
+}
+
+/// The place a call stands in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Place {
+    Select,
+    WithColumns,
+    Filter,
+    Sort,
+    Join,
+    Aggregate,
+    Window,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Shape {
+    place: Place,
+    form: Form,
+}
+
 #[derive(Default)]
 struct Point {
     call: Option<&'static Entry>,
-    count: Option<u64>,
+    count: Option<Count>,
     source: Option<Source>,
+    shape: Option<Shape>,
+    table: Option<usize>,
 }
 
-/// The most a call may make: the budget, and for `str.zfill` what Polars writes zeros for.
+/// A count of what a call makes of one value, or of what a budget holds of the rows.
+#[derive(Debug, Clone, Copy)]
+enum Count {
+    /// This many.
+    Of(u64),
+    /// As many as the budget holds of the rows or the groups, or one more.
+    Holds(i64),
+}
+
+/// The most a call may make of one value: the budget, and for `str.zfill` what Polars writes zeros
+/// for.
 fn most_of(entry: &Entry) -> u64 {
     if entry.id().as_str() == "Expr.str.zfill" {
-        ZFILL_MOST
+        MAX_ZFILL_CHARACTERS
     } else {
         BUDGET
     }
 }
 
-/// What a call counts that the budget bounds.
 fn counted(entry: &Entry) -> bool {
     makes_values(entry) || pads(entry) || splits(entry)
 }
@@ -78,6 +121,14 @@ fn counted(entry: &Entry) -> bool {
 /// A function that starts a range, a repeat or a linear space.
 fn makes_values(entry: &Entry) -> bool {
     Counting::of(entry, &[]) == Some(Counting::TheArguments)
+}
+
+/// A function of moments, which the grid of the edges of the budget judges.
+fn temporal(entry: &Entry) -> bool {
+    matches!(
+        entry.id().as_str(),
+        "polars.date_range" | "polars.datetime_range" | "polars.time_range"
+    )
 }
 
 /// A method that pads a text to the length it is given.
@@ -107,24 +158,31 @@ fn calls() -> Choices<&'static Entry> {
     axis
 }
 
-const COUNTS: [(&str, u64); 14] = [
-    ("none", 0),
-    ("one", 1),
-    ("seven", 7),
-    ("twenty thousand", 20_000),
-    ("the most zfill pads to", ZFILL_MOST),
-    ("one past what zfill pads to", ZFILL_MOST + 1),
-    ("one under the budget", BUDGET - 1),
-    ("the budget", BUDGET),
-    ("one over the budget", BUDGET + 1),
-    ("twice the budget", 2 * BUDGET),
-    ("2^31", 1 << 31),
-    ("2^32", 1 << 32),
-    ("2^40", 1 << 40),
-    ("the most a whole number holds", i64::MAX as u64),
+const COUNTS: [(&str, Count); 15] = [
+    ("none", Count::Of(0)),
+    ("one", Count::Of(1)),
+    ("seven", Count::Of(7)),
+    ("twenty thousand", Count::Of(20_000)),
+    ("the most zfill pads to", Count::Of(MAX_ZFILL_CHARACTERS)),
+    (
+        "one past what zfill pads to",
+        Count::Of(MAX_ZFILL_CHARACTERS + 1),
+    ),
+    ("what the budget holds of the rows", Count::Holds(0)),
+    (
+        "one more than the budget holds of the rows",
+        Count::Holds(1),
+    ),
+    ("twice what the budget holds of the rows", Count::Holds(-1)),
+    ("the budget", Count::Of(BUDGET)),
+    ("one over the budget", Count::Of(BUDGET + 1)),
+    ("2^31", Count::Of(1 << 31)),
+    ("2^32", Count::Of(1 << 32)),
+    ("2^40", Count::Of(1 << 40)),
+    ("the most a whole number holds", Count::Of(i64::MAX as u64)),
 ];
 
-fn counts() -> Choices<u64> {
+fn counts() -> Choices<Count> {
     Choices::of("count", COUNTS)
 }
 
@@ -135,356 +193,492 @@ fn sources() -> Choices<Source> {
     )
 }
 
-/// The days from 1970-01-01 to a date, and the date of a number of days.
-fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
-    let year = if month <= 2 { year - 1 } else { year };
-    let era = year.div_euclid(400);
-    let of_era = year.rem_euclid(400);
-    let of_year = (153 * (if month > 2 { month - 3 } else { month + 9 }) + 2) / 5 + day - 1;
-    let of_day = of_era * 365 + of_era / 4 - of_era / 100 + of_year;
-    era * 146_097 + of_day - 719_468
+fn tables() -> Choices<usize> {
+    Choices::of("table", TABLES)
 }
 
-fn civil_from_days(days: i64) -> (i64, i64, i64) {
-    let shifted = days + 719_468;
-    let era = shifted.div_euclid(146_097);
-    let of_era = shifted.rem_euclid(146_097);
-    let of_year = (of_era - of_era / 1_460 + of_era / 36_524 - of_era / 146_096) / 365;
-    let year = of_year + era * 400;
-    let of_day = of_era - (365 * of_year + of_year / 4 - of_year / 100);
-    let shifted_month = (5 * of_day + 2) / 153;
-    let day = of_day - (153 * shifted_month + 2) / 5 + 1;
-    let month = if shifted_month < 10 {
-        shifted_month + 3
-    } else {
-        shifted_month - 9
-    };
-    (if month <= 2 { year + 1 } else { year }, month, day)
+fn shapes() -> Choices<Shape> {
+    let at = |place, form| Shape { place, form };
+    Choices::of(
+        "shape",
+        [
+            ("a select", at(Place::Select, Form::Integer)),
+            ("a select, with a dtype", at(Place::Select, Form::Dtyped)),
+            ("a select, as a float", at(Place::Select, Form::Float)),
+            ("a select, as a text", at(Place::Select, Form::Text)),
+            ("with_columns", at(Place::WithColumns, Form::Integer)),
+            ("a filter", at(Place::Filter, Form::Integer)),
+            ("a sort key", at(Place::Sort, Form::Integer)),
+            ("a join key", at(Place::Join, Form::Integer)),
+            ("an aggregate", at(Place::Aggregate, Form::Integer)),
+            ("a window", at(Place::Window, Form::Integer)),
+        ],
+    )
 }
 
-/// What a cell is made of: the expression of the select, the table it runs on, the values it
-/// makes where it is under the budget, and what the budget counts.
+/// What a cell is made of.
 struct Built {
-    expression: Value,
+    document: Document,
     table: DataFrame,
-    makes: u64,
-    counted: u64,
+    /// The rows the step gives where the engine takes it, or none where they are not said.
+    rows: Option<u64>,
+    /// What one value of the count makes, and the most the call may make of one.
+    single: u64,
+    most_single: u64,
+    /// What the call makes in all, over the rows or the groups, and the limits it passes.
+    total: u64,
+    single_limit: Limit,
+    total_limit: Limit,
+    /// Whether the cell makes fields, which Polars makes slowly.
+    fields: bool,
 }
 
-fn typed_date(days: i64) -> Value {
-    let (year, month, day) = civil_from_days(days);
-    chain(
-        call(
-            "polars.date",
-            json!({ "year": whole(year), "month": whole(month), "day": whole(day) }),
-        ),
-        vec![],
-    )
-}
-
-/// A moment of a number of milliseconds past 1970, made of its parts.
-fn typed_moment(milliseconds: i64) -> Value {
-    let days = milliseconds.div_euclid(86_400_000);
-    let of_day = milliseconds.rem_euclid(86_400_000);
-    let (year, month, day) = civil_from_days(days);
-    chain(
-        call(
-            "polars.datetime",
-            json!({
-                "year": whole(year),
-                "month": whole(month),
-                "day": whole(day),
-                "hour": whole(of_day / 3_600_000),
-                "minute": whole(of_day / 60_000 % 60),
-                "second": whole(of_day / 1_000 % 60),
-                "microsecond": whole(of_day % 1_000 * 1_000),
-            }),
-        ),
-        vec![],
-    )
-}
-
-/// A time of day of a number of microseconds past midnight, made of its parts.
-fn typed_time(microseconds: u64) -> Value {
-    let microseconds = i64::try_from(microseconds).expect("a time of day");
-    chain(
-        call(
-            "polars.time",
-            json!({
-                "hour": whole(microseconds / 3_600_000_000),
-                "minute": whole(microseconds / 60_000_000 % 60),
-                "second": whole(microseconds / 1_000_000 % 60),
-                "microsecond": whole(microseconds % 1_000_000),
-            }),
-        ),
-        vec![],
-    )
-}
-
-fn first_of(column: &str) -> Value {
-    field_then(column, vec![call("Expr.first", json!({}))])
-}
-
-fn interval(text: &str) -> Value {
-    json!({ "duration": text })
-}
-
-fn whole_count(count: u64) -> Result<i64, String> {
-    i64::try_from(count).map_err(|_| "a count no whole number holds".to_owned())
-}
-
-/// The table of the cell: one row for what the rows decide a count of, or the rows of text.
-fn table(count: u64, spans: &[(&str, DataType, i64)]) -> DataFrame {
+/// The table of a cell: a text, a count the rows hold, a key that holds each row alone, and a list.
+fn table(count: u64, rows: usize, spans: &[(&str, DataType, i64)]) -> DataFrame {
+    let texts = ["a", "bb", "ccc"];
     let mut columns = vec![
-        Series::new("n".into(), vec![whole_count(count).unwrap_or(0); ROWS]).into(),
-        Series::new("s".into(), ["a", "bb", "ccc"]).into(),
+        Series::new(
+            "n".into(),
+            vec![i64::try_from(count).unwrap_or(i64::MAX); rows],
+        )
+        .into(),
+        Series::new(
+            "s".into(),
+            (0..rows).map(|at| texts[at % 3]).collect::<Vec<_>>(),
+        )
+        .into(),
+        Series::new("k".into(), (0..rows as i64).collect::<Vec<_>>()).into(),
+        Series::new(
+            "l".into(),
+            (0..rows)
+                .map(|at| Series::new("".into(), [at as i64]))
+                .collect::<Vec<_>>(),
+        )
+        .into(),
     ];
     for (name, dtype, value) in spans {
         columns.push(
-            Series::new((*name).into(), vec![*value; ROWS])
+            Series::new((*name).into(), vec![*value; rows])
                 .cast(dtype)
                 .expect("a count of days, moments or times casts to its dtype")
                 .into(),
         );
     }
-    DataFrame::new(ROWS, columns).expect("columns of equal length")
+    DataFrame::new(rows, columns).expect("columns of equal length")
 }
 
-/// The cell of a call, a count and where the count comes from, or why it cannot be built.
+/// A count of a form, as an argument.
+fn written(form: Form, signed: i64) -> Value {
+    match form {
+        Form::Integer => whole(signed),
+        Form::Dtyped => chain(
+            call(
+                "polars.lit",
+                json!({ "value": { "integer": signed }, "dtype": dtype("Int64") }),
+            ),
+            vec![],
+        ),
+        Form::Float => fraction(signed as f64),
+        Form::Text => text(&signed.to_string()),
+    }
+}
+
+/// The characters a text padded to `count` characters holds in all over `rows` rows, where the
+/// texts hold one, two and three.
+fn padded_in_all(count: u64, rows: usize) -> u64 {
+    (0..rows)
+        .map(|at| count.max(1 + (at % 3) as u64))
+        .fold(0, u64::saturating_add)
+}
+
+/// The count of one value that the budget holds of `rows` rows or groups, and `more` past it.
+fn holds(rows: usize, more: i64) -> u64 {
+    let most = BUDGET / rows as u64;
+    match more {
+        0 => most,
+        1 => most + 1,
+        _ => 2 * most,
+    }
+}
+
+/// The document of the step that holds the `links` that follow a text, `texts` being the text a
+/// place reads, in its place.
+fn at_place(place: Place, expression: &Value) -> Result<Document, String> {
+    Ok(match place {
+        Place::Select => document_of(expression),
+        Place::WithColumns => document_with(
+            "LazyFrame.with_columns",
+            &json!({ "exprs": many(vec![expression.clone()]) }),
+        ),
+        Place::Filter => document_with(
+            "LazyFrame.filter",
+            &json!({ "predicates": many(vec![chain(
+                expression["expression"]["start"].clone(),
+                expression["expression"]["then"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default()
+                    .into_iter()
+                    .chain([
+                        call("Expr.str.len_chars", json!({})),
+                        call("Expr.gt", json!({ "other": whole(0) })),
+                    ])
+                    .collect(),
+            )]) }),
+        ),
+        Place::Sort => document_with(
+            "LazyFrame.sort",
+            &json!({ "by": many(vec![expression.clone()]) }),
+        ),
+        Place::Join => document_with(
+            "LazyFrame.join",
+            &json!({
+                "other": { "table": "other" },
+                "left_on": many(vec![expression.clone()]),
+                "right_on": many(vec![column("s")]),
+            }),
+        ),
+        Place::Aggregate => dageist_editor::document::Document::read(
+            &dageist_polars_fuzz::doc::document(vec![grouping(
+                "s",
+                json!({ "by": many(vec![column("k")]) }),
+                vec![call(
+                    "LazyGroupBy.agg",
+                    json!({ "aggs": many(vec![expression.clone()]) }),
+                )],
+            )]),
+            dageist_polars_fuzz::asked_policy(),
+        )
+        .map_err(|error| error.to_string())?,
+        Place::Window => {
+            let mut links = expression["expression"]["then"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            links.push(call(
+                "Expr.over",
+                json!({ "partition_by": many(vec![column("k")]) }),
+            ));
+            document_of(&chain(expression["expression"]["start"].clone(), links))
+        }
+    })
+}
+
+use dageist_editor::document::Document;
+
+/// The cell of a call, a count, where the count comes from, and the shape it stands in, or why it
+/// cannot be built.
 #[allow(clippy::too_many_lines)]
-fn build(entry: &'static Entry, count: u64, source: Source) -> Result<Built, String> {
-    let signed = whole_count(count)?;
+fn build(
+    entry: &'static Entry,
+    count: Count,
+    source: Source,
+    shape: Shape,
+    rows: usize,
+) -> Result<Built, String> {
+    let id = entry.id().as_str();
+    let single = match count {
+        Count::Of(count) => count,
+        Count::Holds(more) => holds(
+            if makes_values(entry) && shape.place == Place::Select {
+                1
+            } else {
+                rows
+            },
+            more,
+        ),
+    };
+    // A split into `n` pieces makes `n + 1` fields where it keeps the rest, so that what the
+    // budget holds is one fewer.
+    let single = if id == "Expr.str.split_exact" && matches!(count, Count::Holds(_)) {
+        single.saturating_sub(1)
+    } else {
+        single
+    };
+    let signed = whole_count(single)?;
     let typed = source == Source::Typed;
+    if !typed && shape.form != Form::Integer {
+        return Err("the rows hold the count, in no form".to_owned());
+    }
+    if temporal(entry) && shape.place != Place::Select {
+        return Err(
+            "a range of moments is judged in the grid of the edges of the budget".to_owned(),
+        );
+    }
     let amount = |column: &str| {
         if typed {
-            whole(signed)
+            written(shape.form, signed)
         } else {
             first_of(column)
         }
     };
-    let id = entry.id();
-    let (expression, makes, counted, spans): (Value, u64, u64, Vec<(&str, DataType, i64)>) =
-        match id.as_str() {
-            "polars.int_range" => (
+    let text_call = |entry: &str, arguments: Value| call(entry, arguments);
+    // What the call makes, as an expression where the text it reads is the column of texts.
+    let (expression, rows_out, groups_make, spans) = match id {
+        "polars.int_range" => (
+            chain(
+                call(
+                    "polars.int_range",
+                    json!({ "start": whole(0), "end": amount("n") }),
+                ),
+                vec![],
+            ),
+            single,
+            true,
+            vec![],
+        ),
+        "polars.repeat" => (
+            chain(
+                call(
+                    "polars.repeat",
+                    json!({ "value": whole(1), "n": amount("n") }),
+                ),
+                vec![],
+            ),
+            single,
+            true,
+            vec![],
+        ),
+        "polars.linear_space" => (
+            chain(
+                call(
+                    "polars.linear_space",
+                    json!({ "start": whole(0), "end": whole(1), "num_samples": amount("n") }),
+                ),
+                vec![],
+            ),
+            single,
+            true,
+            vec![],
+        ),
+        "polars.date_range" => {
+            // A day for each value, from the first of January 2000.
+            let first = days_from_civil(2000, 1, 1);
+            if signed > days_from_civil(262_000, 1, 1) - first {
+                return Err("no calendar holds so many days from 2000".to_owned());
+            }
+            let last = first + signed - 1;
+            let (start, end) = if typed {
+                (typed_date(first), typed_date(last))
+            } else {
+                (first_of("d0"), first_of("d1"))
+            };
+            (
                 chain(
                     call(
-                        "polars.int_range",
-                        json!({ "start": whole(0), "end": amount("n") }),
+                        "polars.date_range",
+                        json!({ "start": start, "end": end, "interval": interval("1d") }),
                     ),
                     vec![],
                 ),
-                count,
-                count,
-                vec![],
-            ),
-            "polars.repeat" => (
-                chain(
-                    call(
-                        "polars.repeat",
-                        json!({ "value": whole(1), "n": amount("n") }),
-                    ),
-                    vec![],
-                ),
-                count,
-                count,
-                vec![],
-            ),
-            "polars.linear_space" => (
-                chain(
-                    call(
-                        "polars.linear_space",
-                        json!({ "start": whole(0), "end": whole(1), "num_samples": amount("n") }),
-                    ),
-                    vec![],
-                ),
-                count,
-                count,
-                vec![],
-            ),
-            "polars.date_range" => {
-                // A day for each value, from the first of January 2000.
-                let first = days_from_civil(2000, 1, 1);
-                if signed > days_from_civil(262_000, 1, 1) - first {
-                    return Err("no calendar holds so many days from 2000".to_owned());
-                }
-                let last = first + signed - 1;
-                let (start, end) = if typed {
-                    (typed_date(first), typed_date(last))
-                } else {
-                    (first_of("d0"), first_of("d1"))
-                };
-                (
-                    chain(
-                        call(
-                            "polars.date_range",
-                            json!({ "start": start, "end": end, "interval": interval("1d") }),
-                        ),
-                        vec![],
-                    ),
-                    count,
-                    count,
-                    vec![("d0", DataType::Date, first), ("d1", DataType::Date, last)],
-                )
-            }
-            "polars.datetime_range" => {
-                // A millisecond for each value, from the first of January 2000.
-                let first = days_from_civil(2000, 1, 1) * 86_400_000;
-                if signed > 1 << 41 {
-                    return Err("no calendar holds so many milliseconds from 2000".to_owned());
-                }
-                let last = first + signed - 1;
-                let (start, end) = if typed {
-                    (typed_moment(first), typed_moment(last))
-                } else {
-                    (first_of("t0"), first_of("t1"))
-                };
-                (
-                    chain(
-                        call(
-                            "polars.datetime_range",
-                            json!({ "start": start, "end": end, "interval": interval("1ms") }),
-                        ),
-                        vec![],
-                    ),
-                    count,
-                    count,
-                    vec![
-                        (
-                            "t0",
-                            DataType::Datetime(TimeUnit::Milliseconds, None),
-                            first,
-                        ),
-                        ("t1", DataType::Datetime(TimeUnit::Milliseconds, None), last),
-                    ],
-                )
-            }
-            "polars.time_range" => {
-                // A microsecond for each value, from midnight, within the day.
-                if count > 86_400_000_000 {
-                    return Err("a day holds no more microseconds than 86400000000".to_owned());
-                }
-                if count == 0 {
-                    return Err("no time of day is before midnight".to_owned());
-                }
-                let last = signed - 1;
-                let (start, end) = if typed {
-                    (typed_time(0), typed_time(count.saturating_sub(1)))
-                } else {
-                    (first_of("m0"), first_of("m1"))
-                };
-                (
-                    chain(
-                        call(
-                            "polars.time_range",
-                            json!({ "start": start, "end": end, "interval": interval("1us") }),
-                        ),
-                        vec![],
-                    ),
-                    count,
-                    count,
-                    vec![
-                        ("m0", DataType::Time, 0),
-                        ("m1", DataType::Time, last * 1_000),
-                    ],
-                )
-            }
-            "Expr.str.pad_start" | "Expr.str.pad_end" | "Expr.str.zfill" => {
-                let length = if typed {
-                    whole(signed)
-                } else {
-                    field_then("n", vec![])
-                };
-                (
-                    field_then("s", vec![call(id.as_str(), json!({ "length": length }))]),
-                    ROWS as u64,
-                    count,
-                    vec![],
-                )
-            }
-            "Expr.str.splitn" | "Expr.str.split_exact" => {
-                if !typed {
-                    return Err("the number of fields is a number typed in".to_owned());
-                }
-                let by = chain(
-                    call("polars.lit", json!({ "value": { "string": "," } })),
-                    vec![],
-                );
-                let fields = if id.as_str() == "Expr.str.split_exact" {
-                    count + 1
-                } else {
-                    count
-                };
-                (
-                    field_then(
-                        "s",
-                        vec![call(
-                            id.as_str(),
-                            json!({ "by": by, "n": { "integer": signed } }),
-                        )],
-                    ),
-                    ROWS as u64,
-                    fields,
-                    vec![],
-                )
-            }
-            other => return Err(format!("the grid builds no cell of {other}")),
-        };
-    let spans: Vec<(&str, DataType, i64)> = spans;
-    Ok(Built {
-        expression,
-        table: table(count, &spans),
-        makes,
-        counted,
-    })
-}
-
-fn document_of(expression: &Value) -> Document {
-    Document::read(
-        &document(vec![step(
-            "s",
-            "LazyFrame.select",
-            json!({ "exprs": many(vec![expression.clone()]) }),
-        )]),
-        dageist_polars_fuzz::asked_policy(),
-    )
-    .expect("a document")
-}
-
-/// What the walk says of the step, and never what Polars does: a count over the budget must not
-/// reach it.
-fn walked(document: &Document, table: &DataFrame) -> Walk {
-    with_engine(|context| {
-        document.steps()[0]
-            .walk(
-                0,
-                &from_polars_schema(table.schema()),
-                &Inputs::new().facts(context.engine, context.request),
-                context.questions(),
+                single,
+                false,
+                vec![("d0", DataType::Date, first), ("d1", DataType::Date, last)],
             )
-            .expect("the engine answers the walk's questions")
+        }
+        "polars.datetime_range" => {
+            // A millisecond for each value, from the first of January 2000.
+            let first = days_from_civil(2000, 1, 1) * 86_400_000;
+            if signed > 1 << 41 {
+                return Err("no calendar holds so many milliseconds from 2000".to_owned());
+            }
+            let last = first + signed - 1;
+            let (start, end) = if typed {
+                (typed_moment(first), typed_moment(last))
+            } else {
+                (first_of("t0"), first_of("t1"))
+            };
+            (
+                chain(
+                    call(
+                        "polars.datetime_range",
+                        json!({ "start": start, "end": end, "interval": interval("1ms") }),
+                    ),
+                    vec![],
+                ),
+                single,
+                false,
+                vec![
+                    (
+                        "t0",
+                        DataType::Datetime(TimeUnit::Milliseconds, None),
+                        first,
+                    ),
+                    ("t1", DataType::Datetime(TimeUnit::Milliseconds, None), last),
+                ],
+            )
+        }
+        "polars.time_range" => {
+            // A microsecond for each value, from midnight, within the day.
+            if single > 86_400_000_000 {
+                return Err("a day holds no more microseconds than 86400000000".to_owned());
+            }
+            if single == 0 {
+                return Err("no time of day is before midnight".to_owned());
+            }
+            let last = signed - 1;
+            let (start, end) = if typed {
+                (typed_time(0), typed_time(single - 1))
+            } else {
+                (first_of("m0"), first_of("m1"))
+            };
+            (
+                chain(
+                    call(
+                        "polars.time_range",
+                        json!({ "start": start, "end": end, "interval": interval("1us") }),
+                    ),
+                    vec![],
+                ),
+                single,
+                false,
+                vec![
+                    ("m0", DataType::Time, 0),
+                    ("m1", DataType::Time, last * 1_000),
+                ],
+            )
+        }
+        "Expr.str.pad_start" | "Expr.str.pad_end" | "Expr.str.zfill" => {
+            let length = if typed {
+                written(shape.form, signed)
+            } else {
+                column("n")
+            };
+            let pad = text_call(id, json!({ "length": length }));
+            if shape.place == Place::Aggregate {
+                (
+                    column_then("s", vec![pad, call("Expr.first", json!({}))]),
+                    rows as u64,
+                    false,
+                    vec![],
+                )
+            } else {
+                (column_then("s", vec![pad]), rows as u64, false, vec![])
+            }
+        }
+        "Expr.str.splitn" | "Expr.str.split_exact" => {
+            if !typed {
+                return Err("the number of fields is a number typed in".to_owned());
+            }
+            if shape.form != Form::Integer {
+                return Err(
+                    "the number of fields is a number typed in as a whole number".to_owned(),
+                );
+            }
+            if !matches!(
+                shape.place,
+                Place::Select | Place::WithColumns | Place::Aggregate
+            ) {
+                return Err(
+                    "a struct stands in a select, with_columns or an aggregate only".to_owned(),
+                );
+            }
+            let by = chain(
+                call("polars.lit", json!({ "value": { "string": "," } })),
+                vec![],
+            );
+            let split = text_call(id, json!({ "by": by, "n": { "integer": signed } }));
+            let split = if shape.place == Place::Aggregate {
+                column_then("s", vec![split, call("Expr.first", json!({}))])
+            } else {
+                column_then("s", vec![split])
+            };
+            (split, rows as u64, false, vec![])
+        }
+        other => return Err(format!("the grid builds no cell of {other}")),
+    };
+    // Ranges and repeats stand in a select, or in an aggregate, where each group makes its own.
+    let ranges = makes_values(entry);
+    if ranges && !matches!(shape.place, Place::Select | Place::Aggregate) {
+        return Err("a count of values stands in a select or an aggregate only".to_owned());
+    }
+    if ranges && shape.place == Place::Aggregate && temporal(entry) {
+        return Err(
+            "a range of moments is judged in the grid of the edges of the budget".to_owned(),
+        );
+    }
+    if !ranges
+        && !temporal(entry)
+        && shape.place == Place::Select
+        && shape.form != Form::Integer
+        && !typed
+    {
+        return Err("the rows hold the count, in no form".to_owned());
+    }
+    let table = table(single, rows, &spans);
+    let fields_per = if id == "Expr.str.split_exact" {
+        single.saturating_add(1)
+    } else {
+        single
+    };
+    let (total, rows_made) = if pads(entry) {
+        (padded_in_all(single, rows), Some(rows as u64))
+    } else if splits(entry) {
+        ((rows as u64).saturating_mul(fields_per), Some(rows as u64))
+    } else if shape.place == Place::Aggregate && groups_make {
+        // A group makes its own range: as many groups as rows.
+        (single.saturating_mul(rows as u64), Some(rows as u64))
+    } else {
+        (single, Some(rows_out))
+    };
+    let (document, rows_made) = match shape.place {
+        Place::Sort | Place::Filter | Place::Join | Place::WithColumns | Place::Window
+            if !pads(entry) && !splits(entry) =>
+        {
+            return Err("a count of values stands in a select or an aggregate only".to_owned());
+        }
+        Place::Join => (at_place(Place::Join, &expression)?, None),
+        place => (at_place(place, &expression)?, rows_made),
+    };
+    let limits = (
+        if id == "Expr.str.zfill" {
+            Limit::MadeZeros
+        } else if pads(entry) {
+            Limit::MadeCharacters
+        } else if splits(entry) {
+            Limit::MadeFields
+        } else {
+            Limit::MadeValues
+        },
+        if pads(entry) {
+            Limit::MadeCharacters
+        } else if splits(entry) {
+            Limit::MadeFields
+        } else {
+            Limit::MadeValues
+        },
+    );
+    Ok(Built {
+        document,
+        table,
+        rows: rows_made,
+        single: if splits(entry) { fields_per } else { single },
+        most_single: if splits(entry) {
+            BUDGET
+        } else {
+            most_of(entry)
+        },
+        total,
+        single_limit: limits.0,
+        total_limit: limits.1,
+        fields: splits(entry),
     })
-}
-
-fn rule_of(walk: &Walk) -> Option<String> {
-    walk.refusal()
-        .map(|refusal| match refusal.refusal().source() {
-            RefusalSource::Rule(rule) => rule.name().to_owned(),
-            other => format!("{other:?}: {}", refusal.refusal().reason()),
-        })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Kind {
     /// The walk takes it and Polars makes the values it counts.
     Agreed,
-    /// A count over the budget, typed in: the walk refuses it by the rule, and Polars is not
-    /// asked.
+    /// A count one value of which passes the budget, typed in: the walk refuses it by the rule, and
+    /// Polars is not asked.
     OverTheBudget,
-    /// A count over the budget that the rows decide: the engine refuses the run, and the call
+    /// A total that passes the budget: the engine refuses the run with the limit, and the call
     /// makes no value.
     Refused,
-    /// A count under the budget that is not run, for Polars would take too long to make it.
+    /// A cell under the budget that is not run, for Polars would take too long to make it.
     NotRun,
+    /// A count written in a form that Polars or the walk refuses for no reason of the budget.
+    Elsewhere,
     Unbuildable,
     Differs,
 }
@@ -495,6 +689,7 @@ impl GridKind for Kind {
         Self::OverTheBudget,
         Self::Refused,
         Self::NotRun,
+        Self::Elsewhere,
         Self::Unbuildable,
         Self::Differs,
     ];
@@ -503,8 +698,9 @@ impl GridKind for Kind {
         match self {
             Self::Agreed => "agreed",
             Self::OverTheBudget => "over the budget, judged from its count",
-            Self::Refused => "over the budget, refused when the rows run",
+            Self::Refused => "over the budget, refused when it runs",
             Self::NotRun => "not run",
+            Self::Elsewhere => "refused for another reason",
             Self::Unbuildable => "unbuildable",
             Self::Differs => "differs",
         }
@@ -537,114 +733,160 @@ impl Outcome for Verdict {
 const WALK_DECIDED: &str = "the walk's words";
 const ROWS_DECIDED: &str = "the rows";
 
+fn other_inputs() -> Inputs {
+    let mut inputs = Inputs::new();
+    inputs
+        .add_frame(
+            "other",
+            "Other",
+            &fixture_engine()
+                .frame_from_lazy(df!("s" => ["a", "bb", "ccc"]).expect("a table").lazy()),
+        )
+        .expect("a first input");
+    inputs
+}
+
 fn judge(point: &Point) -> Judged<Verdict> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| judged(point))).unwrap_or_else(
+        |payload| {
+            let said = payload
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| {
+                    payload
+                        .downcast_ref::<&str>()
+                        .map(|text| (*text).to_owned())
+                })
+                .unwrap_or_default();
+            Judged::new(Verdict(
+                Kind::Differs,
+                format!("the judge panicked: {said}"),
+            ))
+        },
+    )
+}
+
+fn judged(point: &Point) -> Judged<Verdict> {
     let entry = point.call.expect("a call");
     let count = point.count.expect("a count");
     let source = point.source.expect("a source");
-    let built = match build(entry, count, source) {
+    let shape = point.shape.expect("a shape");
+    let rows = point.table.expect("a table");
+    let built = match build(entry, count, source, shape, rows) {
         Ok(built) => built,
         Err(reason) => {
             return Judged::new(Verdict(Kind::Unbuildable, reason)).decided_by(WALK_DECIDED);
         }
     };
-    let document = document_of(&built.expression);
-    let over = built.counted > most_of(entry);
-    match (source, over) {
+    let inputs = other_inputs();
+    let single_over = built.single > built.most_single;
+    let total_over = built.total > BUDGET;
+    match (source, single_over) {
         (Source::Typed, true) => {
-            let walk = walked(&document, &built.table);
+            let walk = walked(&built.document, &built.table, &inputs);
             let said = rule_of(&walk);
             let verdict = if said.as_deref() == Some(RULE) {
                 Verdict(
                     Kind::OverTheBudget,
                     "the walk refuses it by the rule".to_owned(),
                 )
+            } else if shape.form != Form::Integer
+                && said
+                    .as_deref()
+                    .is_some_and(|said| said.starts_with("Polars("))
+            {
+                Verdict(
+                    Kind::Elsewhere,
+                    "Polars refuses a count so written".to_owned(),
+                )
             } else {
                 Verdict(
                     Kind::Differs,
                     format!(
-                        "{} are more than the budget and the walk says {said:?}",
-                        built.counted
+                        "{} are more than one value may make and the walk says {said:?}",
+                        built.single
                     ),
                 )
             };
-            Judged::new(verdict).decided_by(WALK_DECIDED)
+            return Judged::new(verdict).decided_by(WALK_DECIDED);
         }
-        (Source::Rows, true) if built.counted > MOST_RUN => Judged::new(Verdict(
-            Kind::Unbuildable,
-            "a count of more than twice the budget is never run".to_owned(),
-        ))
-        .decided_by(WALK_DECIDED),
-        (_, false) if splits(entry) && built.counted > MOST_FIELDS_RUN => {
-            let walk = walked(&document, &built.table);
-            let verdict = match rule_of(&walk) {
-                None => Verdict(Kind::NotRun, "a struct of that many fields".to_owned()),
-                Some(said) => Verdict(
-                    Kind::Differs,
-                    format!("the walk refuses a count under the budget: {said}"),
-                ),
-            };
-            Judged::new(verdict).decided_by(WALK_DECIDED)
+        (Source::Rows, true) if built.total > MOST_RUN => {
+            return Judged::new(Verdict(
+                Kind::Unbuildable,
+                "a total of more than twice the budget is never run".to_owned(),
+            ))
+            .decided_by(WALK_DECIDED);
         }
-        _ => {
-            let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                with_engine(|context| {
-                    document.run_on(
-                        &Inputs::new(),
-                        &fixture_engine().working_rows_from_native(built.table.clone()),
-                        context,
-                    )
-                })
-                .expect("the table has a schema")
-            }));
-            let report = match ran {
-                Ok(report) => report,
-                Err(payload) => {
-                    let said = payload
-                        .downcast_ref::<String>()
-                        .cloned()
-                        .or_else(|| {
-                            payload
-                                .downcast_ref::<&str>()
-                                .map(|text| (*text).to_owned())
-                        })
-                        .unwrap_or_default();
-                    return Judged::new(Verdict(
-                        Kind::Differs,
-                        format!("Polars panicked on a count of {}: {said}", built.counted),
-                    ))
-                    .decided_by(ROWS_DECIDED);
-                }
-            };
-            let step = &report.steps()[0];
-            let walk_said = step
-                .walk()
-                .refusal()
-                .map(|refusal| refusal.refusal().reason().to_owned());
-            let verdict = match (step.rows(), over, walk_said) {
-                (StepRows::Counted(rows), false, None) if rows.kept() as u64 == built.makes => {
-                    Verdict(Kind::Agreed, String::new())
-                }
-                (StepRows::Failed(_), true, None) => {
-                    Verdict(Kind::Refused, "the run is refused".to_owned())
-                }
-                (rows, over, walk) => Verdict(
-                    Kind::Differs,
-                    format!(
-                        "{} counted, {} made; over the budget is {over}; the walk says {walk:?}; \
-                         the rows are {}",
-                        built.counted,
-                        built.makes,
-                        match rows {
-                            StepRows::Counted(rows) => format!("counted as {}", rows.kept()),
-                            StepRows::Failed(error) => format!("failed: {error}"),
-                            other => format!("{other:?}"),
-                        }
-                    ),
-                ),
-            };
-            Judged::new(verdict).decided_by(ROWS_DECIDED)
-        }
+        _ => {}
     }
+    if built.total > MOST_RUN {
+        return Judged::new(Verdict(
+            Kind::Unbuildable,
+            "a total of more than twice the budget is never run".to_owned(),
+        ))
+        .decided_by(WALK_DECIDED);
+    }
+    if built.fields && total_over && built.total > BUDGET + 5_000 {
+        return Judged::new(Verdict(
+            Kind::Unbuildable,
+            "a struct of more fields than a run is asked to make is never run".to_owned(),
+        ))
+        .decided_by(WALK_DECIDED);
+    }
+    if built.fields && !total_over && built.total > MOST_FIELDS_RUN {
+        let walk = walked(&built.document, &built.table, &inputs);
+        let verdict = match rule_of(&walk) {
+            None => Verdict(Kind::NotRun, "a struct of that many fields".to_owned()),
+            Some(said) => Verdict(
+                Kind::Differs,
+                format!("the walk refuses a total under the budget: {said}"),
+            ),
+        };
+        return Judged::new(verdict).decided_by(WALK_DECIDED);
+    }
+    let report = match ran(&built.document, &built.table, &inputs) {
+        Ok(report) => report,
+        Err(said) => {
+            return Judged::new(Verdict(
+                Kind::Differs,
+                format!("Polars panicked on a total of {}: {said}", built.total),
+            ))
+            .decided_by(ROWS_DECIDED);
+        }
+    };
+    let came = came(&report);
+    let expected_limit = if single_over {
+        built.single_limit
+    } else {
+        built.total_limit
+    };
+    let verdict = match (&came, single_over || total_over) {
+        (Came::Rows(kept), false) if built.rows.is_none_or(|rows| *kept as u64 == rows) => {
+            Verdict(Kind::Agreed, String::new())
+        }
+        (Came::Limit(limit, requested), true) if *limit == expected_limit && *requested > 0 => {
+            Verdict(Kind::Refused, "the run is refused by the limit".to_owned())
+        }
+        (Came::Else(said), _)
+            if shape.form != Form::Integer
+                && (said.contains("must be numeric")
+                    || said.contains("expected expression of dtype")
+                    || said.contains("conversion from")) =>
+        {
+            Verdict(
+                Kind::Elsewhere,
+                "Polars refuses a count so written".to_owned(),
+            )
+        }
+        (came, over) => Verdict(
+            Kind::Differs,
+            format!(
+                "{} one value and {} in all; over the budget is {over}; the run came to {came:?}",
+                built.single, built.total
+            ),
+        ),
+    };
+    Judged::new(verdict).decided_by(ROWS_DECIDED)
 }
 
 #[test]
@@ -661,41 +903,114 @@ fn run_the_grid() {
         Known::new(
             Kind::OverTheBudget,
             Pattern::new().is("source", "typed in"),
-            "the count is more than the budget, so that Polars is not asked to make it: the cell is \
-             judged from its count, and the walk must refuse it by the rule",
+            "one value of the count is more than a call may make, so that Polars is not asked to \
+             make it: the cell is judged from its count, and the walk must refuse it by the rule",
         )
         .saying("the walk refuses it by the rule"),
         Known::new(
             Kind::Refused,
-            Pattern::new().is("source", "the rows"),
-            "the rows decide a count that is more than the budget, so that the walk cannot know it \
-             and the engine refuses the run where it builds the call, before the call makes a \
-             value: Polars is asked for the count alone",
+            Pattern::new(),
+            "the call makes more in all than the budget, over the rows, the groups or the values of \
+             one value of the count, which the walk cannot know where it is the rows that multiply \
+             it, so that the engine refuses the run with the limit it passed, where it builds the \
+             call and before the call makes a value: Polars is asked for the arguments alone",
         )
-        .saying("the run is refused"),
+        .saying("the run is refused by the limit"),
+        Known::new(
+            Kind::Elsewhere,
+            Pattern::new().one_of(
+                "shape",
+                ["a select, as a float", "a select, as a text"],
+            ),
+            "Polars takes a count of a repeat, a range or a padding as a whole number, and refuses a \
+             float or a text of one: the refusal is not the budget's, and the cell asks nothing of \
+             Polars that the refusal does not stop",
+        )
+        .saying("Polars refuses a count so written"),
         Known::new(
             Kind::NotRun,
             Pattern::new().one_of("call", ["Expr.str.splitn", "Expr.str.split_exact"]),
-            "Polars makes a struct of as many fields as it is told, which it does in about twenty \
-             microseconds a field, so that a struct of a million fields takes it twenty seconds: the \
-             walk must take the count, and Polars is not asked",
+            "Polars makes a struct of as many fields as it is told, and takes seconds in a debug \
+             build to make hundreds of thousands: the walk must take the count, and Polars is not \
+             asked",
         )
         .saying("a struct of that many fields"),
         Known::new(
             Kind::Unbuildable,
+            Pattern::new().is("call", "polars.date_range"),
+            "a date range of a day for each value reaches the end of the calendar before it makes \
+             the count, and no day of it is judged here",
+        )
+        .saying("no calendar holds so many days"),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new().is("call", "polars.datetime_range"),
+            "a moment range of a millisecond for each value reaches the end of the calendar before \
+             it makes the count",
+        )
+        .saying("no calendar holds so many milliseconds"),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new().is("call", "polars.time_range"),
+            "a day holds only so many microseconds, and no time of day is before midnight",
+        )
+        .saying_one_of(&[
+            "a day holds no more microseconds",
+            "no time of day is before midnight",
+        ]),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new().one_of("call", ["Expr.str.splitn", "Expr.str.split_exact"]),
+            "the number of fields is a number typed in, of the one form a whole number is given",
+        )
+        .saying_one_of(&[
+            "the number of fields is a number typed in",
+            "the number of fields is a number typed in as a whole number",
+        ]),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new().is("source", "the rows"),
+            "the rows hold the count as a column, in no form of a number typed in",
+        )
+        .saying("the rows hold the count, in no form"),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new().one_of("call", ["Expr.str.splitn", "Expr.str.split_exact"]),
+            "Polars makes a struct of as many fields as it is told, so that a run of a struct of \
+             more than the budget by much is not asked of it, though the engine must refuse it",
+        )
+        .saying("a struct of more fields than a run is asked to make is never run"),
+        Known::new(
+            Kind::Unbuildable,
             Pattern::new(),
-            "the cell cannot be made, or is not run: a count that no calendar, day or struct of \
-             text holds, one the rows hold of more than twice the budget, which a run that were \
-             not refused would ask Polars to make, or a number of fields that is a number typed in",
-        ),
+            "a total of more than twice the budget is never run, for a run that were not refused \
+             would ask Polars to make more than a machine holds",
+        )
+        .saying("a total of more than twice the budget is never run"),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new(),
+            "a range of moments is judged in the grid of the edges of the budget, and a count of \
+             values stands only where it gives a count, a select or an aggregate, and a call of \
+             text where a list's eval reads a text",
+        )
+        .saying_one_of(&[
+            "a range of moments is judged in the grid of the edges of the budget",
+            "a struct stands in a select, with_columns or an aggregate only",
+            "a count of values stands in a select or an aggregate only",
+            "a list's eval holds a call of text only",
+            "the place is built around a text",
+        ]),
     ];
-    let size = calls().len() * counts().len() * sources().len();
+    let size = calls().len() * counts().len() * sources().len() * shapes().len() * tables().len();
     let verdicts = Grid::<Point>::new("value-budget")
         .axis(calls(), |point, entry| point.call = Some(*entry))
         .axis(counts(), |point, count| point.count = Some(*count))
         .axis(sources(), |point, source| point.source = Some(*source))
+        .axis(shapes(), |point, shape| point.shape = Some(*shape))
+        .axis(tables(), |point, rows| point.table = Some(*rows))
         .judge(judge);
     // What fails the run is said by the default hook.
     drop(std::panic::take_hook());
-    verdicts.assert_agree(&known, size / 4);
+    verdicts.assert_agree(&known, size / 20);
 }

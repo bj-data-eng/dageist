@@ -247,6 +247,12 @@ fn native_worker_refuses_a_range_a_repeat_and_a_padding_over_the_budget_and_keep
             pad("Expr.str.zfill", whole(2 * BUDGET)),
         ),
         (
+            // Three texts of half a million characters are a million and a half, though no one
+            // value passes the budget.
+            "pad_start of a typed length over the rows",
+            pad("Expr.str.pad_start", whole(BUDGET / 2)),
+        ),
+        (
             "pad_start of a length of the rows",
             pad("Expr.str.pad_start", column("n", vec![])),
         ),
@@ -302,10 +308,10 @@ fn native_worker_refuses_a_range_a_repeat_and_a_padding_over_the_budget_and_keep
                 other => panic!("{name}: refused for another cause: {other:?}"),
             },
             (NativeOutcome::Valid { .. }, StepRows::Failed(error)) => error.limit(),
-            (_, other) => panic!("{name}: more values than the budget were made: {other:?}"),
+            (_, _) => panic!("{name}: more values than the budget were made"),
         };
         let exceeded = refused.unwrap_or_else(|| panic!("{name}: the refusal is no limit"));
-        assert!(exceeded.requested() >= 2 * MAX_MADE_VALUES, "{name}");
+        assert!(exceeded.requested() > MAX_MADE_VALUES, "{name}");
         let again = worker
             .readiness(&request)
             .unwrap_or_else(|error| panic!("{name}: the worker no longer answers: {error}"));
