@@ -2051,7 +2051,7 @@ mod tests {
     /// The cost of a field is not smooth in the rows: about 1.5 KB for each row up to as many rows as
     /// the pool has threads, where it peaks (11 KB at 8 threads, 19 KB at 16, 31 KB at 32), and a
     /// part of that from there on. Rows of 1 to 16, 20 to 150 and 300 to 10,000 are all here.
-    const SPLIT_PEAKS: [(u64, usize, u64, usize, u64); 105] = [
+    const SPLIT_PEAKS: [(u64, usize, u64, usize, u64); 133] = [
         (8, 1, 1_000, 5, 1_998_848),
         (8, 1, 4_000, 5, 6_963_200),
         (8, 1, 5_000, 5, 8_454_144),
@@ -2157,6 +2157,34 @@ mod tests {
         (32, 2_000, 151, 5, 11_091_968),
         (32, 30_000, 3, 80, 16_138_240),
         (32, 20, 2, 400_000, 35_373_056),
+        (8, 1, 2, 500_000, 7_127_040),
+        (8, 1, 2, 800_000, 11_255_808),
+        (8, 1, 2, 1_040_000, 15_286_272),
+        (8, 1, 2, 2_000_000, 31_129_600),
+        (8, 1, 2, 4_000_000, 64_471_040),
+        (8, 2, 2, 600_000, 7_077_888),
+        (8, 4, 2, 520_000, 12_107_776),
+        (8, 3, 2, 1_040_000, 18_202_624),
+        (8, 4, 2, 1_040_000, 23_609_344),
+        (8, 6, 2, 500_000, 16_990_208),
+        (8, 16, 2, 250_000, 12_124_160),
+        (32, 1, 2, 500_000, 8_404_992),
+        (32, 1, 2, 800_000, 14_696_448),
+        (32, 1, 2, 1_040_000, 17_612_800),
+        (32, 1, 2, 2_000_000, 33_243_136),
+        (32, 1, 2, 4_000_000, 72_351_744),
+        (32, 2, 2, 600_000, 7_667_712),
+        (32, 4, 2, 520_000, 12_042_240),
+        (32, 3, 2, 1_040_000, 18_579_456),
+        (32, 4, 2, 1_040_000, 24_723_456),
+        (32, 6, 2, 500_000, 17_727_488),
+        (32, 16, 2, 250_000, 20_611_072),
+        (16, 1, 2, 1_040_000, 15_532_032),
+        (16, 6, 2, 500_000, 17_121_280),
+        (16, 16, 2, 250_000, 19_972_096),
+        (16, 32, 2, 120_000, 11_747_328),
+        (32, 32, 2, 120_000, 18_710_528),
+        (8, 1, 3, 1_040_000, 16_285_696),
     ];
 
     /// What Python Polars 2.2.0 takes to make `str.pad_end(length, fill)` or the like of `rows` rows of
@@ -2165,7 +2193,7 @@ mod tests {
     /// row is the first not null), measured. A padding takes about once what it makes, and the rows
     /// that run at once, as many as the pool has threads, three times over, besides a few megabytes;
     /// a row that is null takes a part of what one that is not does.
-    const PAD_PEAKS: [(u64, usize, u64, usize, u64, usize, u64); 111] = [
+    const PAD_PEAKS: [(u64, usize, u64, usize, u64, usize, u64); 140] = [
         (8, 1, 1_040_000, 1, 1, 0, 3_457_024),
         (8, 2, 1_040_000, 1, 1, 0, 7_094_272),
         (8, 3, 1_040_000, 1, 1, 0, 9_895_936),
@@ -2277,6 +2305,35 @@ mod tests {
         (32, 5, 450_000, 1, 2, 0, 14_843_904),
         (32, 50_000, 300, 20, 1, 0, 25_509_888),
         (32, 24, 60_000, 3, 1, 0, 11_599_872),
+        (8, 1, 10, 500_000, 1, 0, 6_406_144),
+        (8, 1, 10, 1_048_576, 1, 0, 15_630_336),
+        (8, 1, 10, 1_500_000, 1, 0, 23_412_736),
+        (8, 1, 10, 2_000_000, 1, 0, 31_408_128),
+        (8, 1, 10, 3_000_000, 1, 0, 47_464_448),
+        (8, 1, 10, 4_000_000, 1, 0, 64_782_336),
+        (8, 2, 10, 2_000_000, 1, 0, 23_117_824),
+        (8, 4, 10, 900_000, 1, 0, 20_660_224),
+        (8, 8, 10, 500_000, 1, 0, 22_298_624),
+        (8, 3, 10, 1_200_000, 1, 0, 20_824_064),
+        (8, 16, 10, 250_000, 1, 0, 10_403_840),
+        (32, 1, 10, 500_000, 1, 0, 9_486_336),
+        (32, 1, 10, 1_048_576, 1, 0, 17_154_048),
+        (32, 1, 10, 1_500_000, 1, 0, 26_902_528),
+        (32, 1, 10, 2_000_000, 1, 0, 39_419_904),
+        (32, 1, 10, 3_000_000, 1, 0, 52_936_704),
+        (32, 1, 10, 4_000_000, 1, 0, 72_613_888),
+        (32, 2, 10, 2_000_000, 1, 0, 23_953_408),
+        (32, 4, 10, 900_000, 1, 0, 21_250_048),
+        (32, 8, 10, 500_000, 1, 0, 22_331_392),
+        (32, 3, 10, 1_200_000, 1, 0, 20_889_600),
+        (32, 16, 10, 250_000, 1, 0, 19_365_888),
+        (16, 1, 10, 1_500_000, 1, 0, 23_986_176),
+        (16, 4, 10, 900_000, 1, 0, 20_725_760),
+        (16, 16, 10, 250_000, 1, 0, 19_677_184),
+        (16, 32, 10, 120_000, 1, 0, 10_469_376),
+        (32, 32, 10, 120_000, 1, 0, 18_104_320),
+        (8, 1, 5_000_000, 2_000_000, 1, 0, 43_401_216),
+        (8, 1, 10, 6_000_000, 1, 0, 103_000_000),
     ];
 
     #[test]
@@ -2312,6 +2369,48 @@ mod tests {
                 found.push(format!(
                     "{rows} rows ({nulls}) padded to {length} by {fill} bytes: counted {counted}, \
                      measured {measured}"
+                ));
+            }
+        }
+        assert!(found.is_empty(), "{}", found.join("\n"));
+    }
+
+    /// The same of tables whose texts are not all of one length: the pool's threads, how many texts
+    /// there are of each length in bytes, the length they are padded to, the bytes of the fill,
+    /// measured.
+    const MIXED_PAD_PEAKS: [(u64, &[(usize, usize)], u64, u64, u64); 2] = [
+        (
+            8,
+            &[(1, 200_000), (1, 400_000), (1, 990_000)],
+            10,
+            1,
+            10_944_512,
+        ),
+        (
+            32,
+            &[(1, 200_000), (1, 400_000), (1, 990_000)],
+            10,
+            1,
+            11_304_960,
+        ),
+    ];
+
+    #[test]
+    fn a_padding_of_texts_of_different_lengths_is_counted_for_at_least_a_quarter_more_than_measured()
+     {
+        use polars::prelude::NamedFrom;
+
+        let mut found = Vec::new();
+        for (threads, groups, length, fill, measured) in MIXED_PAD_PEAKS {
+            let texts: Vec<String> = groups
+                .iter()
+                .flat_map(|(count, bytes)| std::iter::repeat_n("x".repeat(*bytes), *count))
+                .collect();
+            let texts: Column = Series::new("s".into(), texts).into();
+            let counted = padded_bytes(&texts, &[length], fill, threads);
+            if counted.saturating_mul(4) < measured.saturating_mul(5) {
+                found.push(format!(
+                    "{groups:?} padded to {length}: counted {counted}, measured {measured}"
                 ));
             }
         }
