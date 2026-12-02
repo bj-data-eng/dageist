@@ -829,29 +829,49 @@ mod tests {
     }
 
     /// A plan of a thing that makes no value but charges each of `bytes` to one counter of its own
-    /// where it runs, as the checks of a call do: what a call makes in a run, without Polars
-    /// making it.
-    fn charging(bytes: &[u64]) -> LazyFrame {
+    /// where it runs, one after the other, the `pause` before each, as the checks of a call do:
+    /// what a call makes in a run, without Polars making it.
+    fn charging_in_steps(bytes: &[u64], pause: std::time::Duration) -> LazyFrame {
         use polars::prelude::{IntoLazy, col, df};
 
         let (total, name) = Total::named();
-        let charges = bytes.iter().enumerate().map(|(at, bytes)| {
-            let (total, bytes) = (Arc::clone(&total), *bytes);
-            col("n")
-                .map_many(
-                    move |columns: &mut [Column]| {
-                        total.charge(Made::Bytes, bytes)?;
-                        Ok(std::mem::take(&mut columns[0]))
-                    },
-                    &[name.clone()],
-                    |_, fields| passed(&fields[0]),
-                )
-                .alias(format!("charge{at}"))
-        });
+        let bytes = bytes.to_vec();
+        let charge = col("n").map_many(
+            move |columns: &mut [Column]| {
+                for bytes in &bytes {
+                    std::thread::sleep(pause);
+                    total.charge(Made::Bytes, *bytes)?;
+                }
+                Ok(std::mem::take(&mut columns[0]))
+            },
+            &[name],
+            |_, fields| passed(&fields[0]),
+        );
         df!("n" => [1_i64])
             .expect("a table")
             .lazy()
-            .select(charges.collect::<Vec<_>>())
+            .select([charge])
+    }
+
+    fn charging(bytes: &[u64]) -> LazyFrame {
+        charging_in_steps(bytes, std::time::Duration::ZERO)
+    }
+
+    /// The results of collecting one plan twice, the second `stagger` after the first starts, each
+    /// on a thread of its own.
+    fn collected_at_once(
+        frame: &LazyFrame,
+        stagger: std::time::Duration,
+    ) -> [PolarsResult<DataFrame>; 2] {
+        std::thread::scope(|scope| {
+            let first = scope.spawn(|| collect(frame.clone()));
+            std::thread::sleep(stagger);
+            let second = scope.spawn(|| collect(frame.clone()));
+            [
+                first.join().expect("a collect that ends"),
+                second.join().expect("a collect that ends"),
+            ]
+        })
     }
 
     const MEBIBYTE: u64 = 1024 * 1024;
@@ -966,6 +986,36 @@ mod tests {
             .expect_err("more in all than the budget");
         let exceeded = over_budget_of(&error).expect("the error of a check");
         assert_eq!(exceeded.limit(), Limit::MadeBytes);
+    }
+
+    // The two tests below let the runs overlap by pauses inside the call, the elapsed time being what
+    // makes them overlap: a run that has begun is half way when the other begins.
+
+    #[test]
+    fn a_plan_collected_at_once_by_two_threads_holds_each_run_to_its_own_total() {
+        use std::time::Duration;
+        // A hundred mebibytes is under the budget for a run, and two hundred are over it: where the
+        // two runs share a count, the second is refused for what the first made.
+        let frame = charging_in_steps(&[100 * MEBIBYTE], Duration::from_millis(200));
+        for result in collected_at_once(&frame, Duration::from_millis(50)) {
+            assert!(result.is_ok(), "a run of its own: {result:?}");
+        }
+    }
+
+    #[test]
+    fn a_run_that_makes_more_than_the_budget_is_refused_whatever_another_run_of_its_plan_does() {
+        use std::time::Duration;
+        // Each run makes two hundred mebibytes in all, in two steps. The second run begins between the
+        // first run's steps: if it started the count again, the first would be taken for a hundred.
+        let frame = charging_in_steps(
+            &[100 * MEBIBYTE, 100 * MEBIBYTE],
+            Duration::from_millis(200),
+        );
+        for result in collected_at_once(&frame, Duration::from_millis(300)) {
+            let error = result.expect_err("more in all than the budget");
+            let exceeded = over_budget_of(&error).expect("the error of a check");
+            assert_eq!(exceeded.limit(), Limit::MadeBytes);
+        }
     }
 
     #[test]
