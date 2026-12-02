@@ -947,6 +947,53 @@ fn a_call_that_makes_more_values_than_the_budget_is_refused_and_never_asked_of_p
     });
 }
 
+/// What the grid says of a padding in a select, over `rows` rows, of `count` characters.
+fn padding_cell(id: &str, count: u64, source: Source, rows: usize) -> Kind {
+    let point = Point {
+        call: Some(dageist_catalog::entry(id).expect("an entry")),
+        count: Some(Count::Of(count)),
+        source: Some(source),
+        shape: Some(Shape {
+            place: Place::Select,
+            form: Form::Integer,
+        }),
+        table: Some(rows),
+    };
+    judge(&point).outcome().0
+}
+
+#[test]
+fn a_short_padding_over_the_working_rows_agrees_and_a_long_one_over_many_rows_is_refused() {
+    // zfill(12) over a hundred thousand rows is 1.2 million characters and 1.3 megabytes: Polars
+    // makes it and the engine takes it, whether the length is typed in or held by the rows.
+    for source in [Source::Typed, Source::Rows] {
+        assert_eq!(
+            padding_cell("Expr.str.zfill", 12, source, MAX_WORKING_ROWS),
+            Kind::Agreed,
+            "{source:?}"
+        );
+    }
+    assert_eq!(
+        padding_cell("Expr.str.pad_start", 12, Source::Typed, MAX_WORKING_ROWS),
+        Kind::Agreed
+    );
+    // Two hundred thousand characters over a thousand rows is two hundred million bytes, which no
+    // one text passes: the engine refuses the run with the limit of the bytes.
+    assert_eq!(
+        padding_cell("Expr.str.pad_start", 200_000, Source::Typed, 1000),
+        Kind::Refused
+    );
+    // A million characters over ten thousand rows, or over the working rows, is ten gigabytes or
+    // a hundred, which no cell asks Polars for: it is judged from its count.
+    for rows in [10_000, MAX_WORKING_ROWS] {
+        assert_eq!(
+            padding_cell("Expr.str.pad_start", BUDGET, Source::Typed, rows),
+            Kind::Unbuildable,
+            "{rows}"
+        );
+    }
+}
+
 fn run_the_grid() {
     let known = vec![
         Known::new(
