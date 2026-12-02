@@ -14,6 +14,7 @@ use dageist_engine_contract::{
 };
 use dageist_graph::{Body, Format, InputKind, InputName, NodeId, ParameterName, Reference};
 
+use crate::source_stamp::{SourceIdentity, SourceVersion};
 use crate::{Bindings, Session, Worked, Workings};
 
 const ENTRIES: usize = 96;
@@ -43,7 +44,7 @@ struct CacheState {
 #[derive(Default)]
 pub struct WorkedCacheStage {
     scope: Option<(Arc<AtomicU64>, FrameCacheGeneration)>,
-    observations: BTreeMap<PathBuf, Option<FileIdentity>>,
+    observations: BTreeMap<PathBuf, Option<SourceIdentity>>,
     entries: Vec<Arc<Entry>>,
     discarded: Vec<Arc<Entry>>,
     files_current: bool,
@@ -73,7 +74,7 @@ impl WorkedCacheStage {
             && self.observations.iter().all(|(path, before)| {
                 before
                     .as_ref()
-                    .is_none_or(|before| observe_file(path).as_ref() == Some(before))
+                    .is_none_or(|before| SourceIdentity::observe(path).as_ref() == Some(before))
             });
         self.files_current
     }
@@ -246,9 +247,9 @@ impl<'a> CacheWalk<'a> {
         let files = paths
             .into_iter()
             .map(|path| {
-                let current = ReadVersion::observe(path)?;
+                let current = SourceVersion::observe(path)?;
                 let expected = self.stage.observations.get(path)?.as_ref()?;
-                (&current.file == expected).then(|| (path.clone(), current))
+                (current.identity() == expected).then(|| (path.clone(), current))
             })
             .collect::<Option<_>>()?;
         Some(ReadWindow(files))
@@ -275,9 +276,9 @@ impl<'a> CacheWalk<'a> {
                     .stage
                     .observations
                     .entry(path.to_owned())
-                    .or_insert_with(|| observe_file(path))
+                    .or_insert_with(|| SourceIdentity::observe(path))
                     .as_ref()?;
-                let weight = 512 + file.path.len() + observation.parents.len() * 32;
+                let weight = 512 + file.path.len() + observation.depth() * 32;
                 Some((
                     Key::Source {
                         path: path.to_owned(),
@@ -509,7 +510,7 @@ pub(crate) enum Key {
     Source {
         path: PathBuf,
         format: Format,
-        file: FileIdentity,
+        file: SourceIdentity,
     },
     Transform {
         document: Document,
@@ -634,105 +635,14 @@ fn debug_weight(value: &impl fmt::Debug, bound: usize) -> Option<usize> {
     Some(weight.bytes)
 }
 
-#[derive(Clone, Eq, PartialEq)]
-pub(crate) struct FileIdentity {
-    file: Stat,
-    parents: Vec<(u64, u64)>,
-}
-
 /// Versions are strict during a native read. Once the read is complete, later
 /// reuse and publication compare file and directory identities instead.
-pub(crate) struct ReadWindow(Vec<(PathBuf, ReadVersion)>);
+pub(crate) struct ReadWindow(Vec<(PathBuf, SourceVersion)>);
 
 impl ReadWindow {
     pub(crate) fn is_current(&self) -> bool {
         self.0
             .iter()
-            .all(|(path, before)| ReadVersion::observe(path).as_ref() == Some(before))
+            .all(|(path, before)| SourceVersion::observe(path).as_ref() == Some(before))
     }
-}
-
-#[derive(Eq, PartialEq)]
-struct ReadVersion {
-    file: FileIdentity,
-    ancestor_changes: Vec<(i64, i64)>,
-}
-
-impl ReadVersion {
-    fn observe(path: &Path) -> Option<Self> {
-        let mut ancestor_changes = Vec::new();
-        let file = observe_path(path, |changed| ancestor_changes.push(changed))?;
-        Some(Self {
-            file,
-            ancestor_changes,
-        })
-    }
-}
-
-#[derive(Clone, Copy, Eq, PartialEq)]
-struct Stat {
-    device: u64,
-    inode: u64,
-    size: u64,
-    modified: (i64, i64),
-    changed: (i64, i64),
-}
-
-fn observe_file(path: &Path) -> Option<FileIdentity> {
-    observe_path(path, |_| {})
-}
-
-#[cfg(unix)]
-fn observe_path(path: &Path, mut observe_ancestor: impl FnMut((i64, i64))) -> Option<FileIdentity> {
-    use std::fs::{Metadata, symlink_metadata};
-    use std::os::unix::fs::MetadataExt;
-
-    fn stamp(meta: &Metadata) -> Option<Stat> {
-        let changed = (meta.ctime(), meta.ctime_nsec());
-        if meta.ino() == 0 || changed == (0, 0) {
-            return None;
-        }
-        Some(Stat {
-            device: meta.dev(),
-            inode: meta.ino(),
-            size: meta.len(),
-            modified: (meta.mtime(), meta.mtime_nsec()),
-            changed,
-        })
-    }
-
-    if !path.is_absolute()
-        || path.to_str()?.contains(['*', '?', '[', ']', '{', '}'])
-        || path.canonicalize().ok()?.as_os_str() != path.as_os_str()
-    {
-        return None;
-    }
-    let meta = symlink_metadata(path).ok()?;
-    if !meta.is_file() || meta.modified().is_err() {
-        return None;
-    }
-    let initial = stamp(&meta)?;
-    let mut parents = Vec::new();
-    for parent in path.ancestors().skip(1) {
-        let meta = symlink_metadata(parent).ok()?;
-        if !meta.is_dir() {
-            return None;
-        }
-        let identity = stamp(&meta)?;
-        parents.push((identity.device, identity.inode));
-        observe_ancestor(identity.changed);
-    }
-    let file_after = symlink_metadata(path).ok()?;
-    if !file_after.is_file() || stamp(&file_after)? != initial {
-        return None;
-    }
-    Some(FileIdentity {
-        file: initial,
-        parents,
-    })
-}
-
-#[cfg(not(unix))]
-fn observe_path(_path: &Path, _observe_ancestor: impl FnMut((i64, i64))) -> Option<FileIdentity> {
-    None
 }

@@ -20,6 +20,7 @@
 
 mod messages;
 mod session;
+mod source_stamp;
 mod walk;
 mod worked_cache;
 
