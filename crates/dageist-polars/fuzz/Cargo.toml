@@ -14,7 +14,7 @@ workspace = true
 [dependencies]
 dageist-catalog = { path = "../../dageist-catalog", version = "=0.1.0" }
 dageist-engine-contract = { path = "../../dageist-engine-contract", version = "=0.1.0" }
-dageist-polars = { path = ".." }
+dageist-polars = { path = "..", features = ["test-util"] }
 dageist-editor = { path = "../../dageist-editor" }
 # The grids and the campaign target run on this framework's grid and property runner. The
 # fuzz framework depends on no production crate, and no production crate depends on this one.

@@ -36,7 +36,7 @@ tauri-plugin-dialog = "=2.8.4"
 tauri-build = "=2.7.4"
 
 [dev-dependencies]
-dageist-polars = { path = "../dageist-polars", version = "=0.1.0" }
+dageist-polars = { path = "../dageist-polars", version = "=0.1.0", features = ["test-util"] }
 dageist-fuzz = { path = "../dageist-fuzz", features = ["property"] }
 # The corpus of step documents builds the tables it runs them on, which the engine's public API
 # does not hand out. The engine builds Polars with its features; this adds none.

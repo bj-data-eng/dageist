@@ -23,11 +23,13 @@ use crate::text::text_of;
 use crate::values::first_values_of_series;
 
 impl InProcessEngine {
-    /// Issues a connected column from existing Polars values for native fixtures.
-    #[must_use]
-    pub fn connected_column_from_native(&self, values: Series) -> ConnectedColumn {
-        let dtype = from_polars_dtype(values.dtype());
-        ConnectedColumn::with_payload(self.handle_owner(), values, dtype)
+    test_util_pub! {
+        /// Issues a connected column from existing Polars values for native fixtures.
+        #[must_use]
+        fn connected_column_from_native(&self, values: Series) -> ConnectedColumn {
+            let dtype = from_polars_dtype(values.dtype());
+            ConnectedColumn::with_payload(self.handle_owner(), values, dtype)
+        }
     }
 }
 

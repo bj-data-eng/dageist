@@ -73,19 +73,9 @@ pub mod dageist_polars::polars_types
 pub fn dageist_polars::polars_types::from_polars_dtype(dtype: &polars_core::datatypes::dtype::DataType) -> dageist_engine_contract::types::Dtype
 pub fn dageist_polars::polars_types::from_polars_scalar(scalar: &polars_core::scalar::Scalar) -> core::result::Result<dageist_engine_contract::scalar::Scalar, dageist_engine_contract::scalar::ScalarError>
 pub fn dageist_polars::polars_types::from_polars_schema(schema: &polars_core::schema::Schema) -> dageist_engine_contract::types::Schema
-pub fn dageist_polars::polars_types::polars_example_dtype(class: dageist_catalog::allowed::dtype::Representative) -> polars_core::datatypes::dtype::DataType
 pub fn dageist_polars::polars_types::try_to_polars_dtype(dtype: &dageist_engine_contract::types::Dtype) -> core::result::Result<polars_core::datatypes::dtype::DataType, polars_error::PolarsError>
 pub macro dageist_polars::declare_polars_allocator!
 pub struct dageist_polars::InProcessEngine
-impl dageist_polars::InProcessEngine
-pub fn dageist_polars::InProcessEngine::connected_column_from_native(&self, values: polars_core::series::Series) -> dageist_engine_contract::handles::ConnectedColumn
-impl dageist_polars::InProcessEngine
-pub fn dageist_polars::InProcessEngine::frame_from_lazy(&self, frame: polars_lazy::frame::LazyFrame) -> dageist_engine_contract::handles::Frame
-pub fn dageist_polars::InProcessEngine::frame_native<'a>(&self, frame: &'a dageist_engine_contract::handles::Frame) -> core::result::Result<&'a polars_lazy::frame::LazyFrame, dageist_engine_contract::handles::HandleError>
-pub fn dageist_polars::InProcessEngine::parquet_table_native<'a>(&self, table: &'a dageist_engine_contract::handles::ParquetTable) -> core::result::Result<&'a dageist_polars::ParquetTable, dageist_engine_contract::handles::HandleError>
-pub fn dageist_polars::InProcessEngine::table_native<'a>(&self, table: &'a dageist_engine_contract::handles::Table) -> core::result::Result<&'a dageist_polars::Table, dageist_engine_contract::handles::HandleError>
-pub fn dageist_polars::InProcessEngine::working_rows_from_native(&self, rows: polars_core::frame::dataframe::DataFrame) -> dageist_engine_contract::handles::WorkingRows
-pub fn dageist_polars::InProcessEngine::working_rows_native<'a>(&self, rows: &'a dageist_engine_contract::handles::WorkingRows) -> core::result::Result<&'a polars_core::frame::dataframe::DataFrame, dageist_engine_contract::handles::HandleError>
 impl dageist_polars::InProcessEngine
 pub fn dageist_polars::InProcessEngine::new() -> Self
 impl core::default::Default for dageist_polars::InProcessEngine

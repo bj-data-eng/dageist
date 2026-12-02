@@ -1104,6 +1104,7 @@ dependencies = [
  "dageist-catalog",
  "dageist-engine-client",
  "dageist-engine-contract",
+ "dageist-polars",
  "polars",
  "polars-core",
  "polars-lazy",

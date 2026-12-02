@@ -22,38 +22,46 @@ use crate::stored::ParquetTable as Stored;
 use crate::table::Table as Window;
 
 impl InProcessEngine {
-    /// Issues a frame for an existing Polars plan, for native fixtures and adapter use.
-    #[must_use]
-    pub fn frame_from_lazy(&self, frame: LazyFrame) -> Frame {
-        Frame::with_payload(self.handle_owner(), frame)
+    test_util_pub! {
+        /// Issues a frame for an existing Polars plan, for native fixtures and adapter use.
+        #[must_use]
+        fn frame_from_lazy(&self, frame: LazyFrame) -> Frame {
+            Frame::with_payload(self.handle_owner(), frame)
+        }
     }
 
-    /// Borrows this engine's Polars plan from a frame.
-    ///
-    /// # Errors
-    ///
-    /// When the frame has another owner or stores a different representation.
-    pub fn frame_native<'a>(&self, frame: &'a Frame) -> Result<&'a LazyFrame, HandleError> {
-        frame.payload(self.handle_owner())
+    test_util_pub! {
+        /// Borrows this engine's Polars plan from a frame.
+        ///
+        /// # Errors
+        ///
+        /// When the frame has another owner or stores a different representation.
+        fn frame_native<'a>(&self, frame: &'a Frame) -> Result<&'a LazyFrame, HandleError> {
+            frame.payload(self.handle_owner())
+        }
     }
 
-    /// Issues working rows from a native frame and records the estimated visible bytes.
-    #[must_use]
-    pub fn working_rows_from_native(&self, rows: DataFrame) -> WorkingRows {
-        let estimated_bytes = rows.estimated_size(true);
-        WorkingRows::with_payload(self.handle_owner(), rows, estimated_bytes)
+    test_util_pub! {
+        /// Issues working rows from a native frame and records the estimated visible bytes.
+        #[must_use]
+        fn working_rows_from_native(&self, rows: DataFrame) -> WorkingRows {
+            let estimated_bytes = rows.estimated_size(true);
+            WorkingRows::with_payload(self.handle_owner(), rows, estimated_bytes)
+        }
     }
 
-    /// Borrows this engine's Polars rows from a working set.
-    ///
-    /// # Errors
-    ///
-    /// When the working set has another owner or stores a different representation.
-    pub fn working_rows_native<'a>(
-        &self,
-        rows: &'a WorkingRows,
-    ) -> Result<&'a DataFrame, HandleError> {
-        rows.payload(self.handle_owner())
+    test_util_pub! {
+        /// Borrows this engine's Polars rows from a working set.
+        ///
+        /// # Errors
+        ///
+        /// When the working set has another owner or stores a different representation.
+        fn working_rows_native<'a>(
+            &self,
+            rows: &'a WorkingRows,
+        ) -> Result<&'a DataFrame, HandleError> {
+            rows.payload(self.handle_owner())
+        }
     }
 
     /// Borrows this engine's native key window for fixture comparisons.
@@ -61,6 +69,7 @@ impl InProcessEngine {
     /// # Errors
     ///
     /// When the handle has another owner or stores a different representation.
+    #[cfg(feature = "test-util")]
     pub fn table_native<'a>(&self, table: &'a Table) -> Result<&'a Window, HandleError> {
         table.payload(self.handle_owner())
     }
@@ -70,6 +79,7 @@ impl InProcessEngine {
     /// # Errors
     ///
     /// When the handle has another owner or stores a different representation.
+    #[cfg(feature = "test-util")]
     pub fn parquet_table_native<'a>(
         &self,
         table: &'a ParquetTable,

@@ -203,6 +203,7 @@ const fn to_polars_unit(unit: TimeUnit) -> PolarsTimeUnit {
 }
 
 /// Builds the exact native fixture dtype for a measured representative.
+#[cfg(feature = "test-util")]
 #[must_use]
 pub fn polars_example_dtype(class: dageist_catalog::allowed::Representative) -> DataType {
     try_to_polars_dtype(&class.example_dtype())
