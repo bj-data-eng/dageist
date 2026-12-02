@@ -116,7 +116,10 @@ export function EngineProvider({
   // Starts the engine again and fetches the parts once it has; where it cannot be started, that is
   // what the window says.
   const retry = (): void => {
+    const asked = newest.current;
     void restartEngine(host).then((failure) => {
+      // The window was closed, or the parts were asked for again, while the engine started.
+      if (newest.current !== asked) return;
       if (failure === null) {
         fetchParts();
       } else {

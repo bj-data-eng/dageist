@@ -36,6 +36,7 @@ import { GraphEdits } from './edits';
 import type { GraphBoxNode } from './Boxes';
 import { loadFailureOf, restartEngine } from './failure';
 import type { LoadFailure } from './failure';
+import { singleFlight } from './singleFlight';
 import { canvasGraph, connectEdit, guessedHeight, placesOf } from './graph';
 import type { CanvasGraph, Place } from './graph';
 import { RoutedWire } from './RoutedWire';
@@ -440,8 +441,12 @@ export function FlowCanvas({ host, onEditSteps, onGraph }: FlowCanvasProps): Rea
   }, [host]);
   // Starts the engine again and asks for the graph once it has; where it cannot be started, that is
   // what the canvas says.
-  const retry = useCallback(() => {
-    void restartEngine(host).then((failure) => {
+  // A second click while the engine is being started again does nothing. The action is made again
+  // for each host, which it starts the engine of.
+  const restart = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    restart.current = singleFlight(async () => {
+      const failure = await restartEngine(host);
       if (!live.current) return;
       if (failure === null) {
         setLoaded({ kind: 'loading' });
@@ -451,6 +456,9 @@ export function FlowCanvas({ host, onEditSteps, onGraph }: FlowCanvasProps): Rea
       }
     });
   }, [host, load]);
+  const retry = useCallback(() => {
+    restart.current();
+  }, []);
   useEffect(() => {
     live.current = true;
     load();
