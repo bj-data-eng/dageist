@@ -1313,9 +1313,11 @@ Before asking Polars, count what the question makes, with arithmetic and without
 
 - a range makes at most `(end - start) / step + 1` values, a repeat or a linear space as many as its
   count, a padding as many characters as its length (`str.zfill` no more than 65,535), and a split as many fields as it is told,
-  each of one value no more than a column holds; and what a call makes in all in one run is those times the rows or groups it
-  is made for, in bytes: a text its bytes and the fill beside it, a value eight bytes at the least, a field of a split sixteen
-  bytes for each row and sixty-four for its name, which is at most the 128 MiB of one set of working rows;
+  each of one value no more than a column holds (a split no more than 16,384 fields); and what a call makes in all in one run
+  is those times the rows or groups it is made for, in bytes: a text its bytes and the fill beside it, a value eight bytes at
+  the least, a field of a split 6 KiB and 96 bytes for each row, which is at most the 128 MiB of one set of working rows;
+- measure what Polars takes of memory by the peak resident set (`ru_maxrss`) of one process for each point, with the bytes
+  of the point worked out first and well under that 128 MiB, and never of a count whose bytes are not;
 - a count that passes the budget is not asked. Judge the cell from its count: the engine must refuse
   it, and the cell is named by a `Known` line that says Polars was not asked;
 - a count that the rows decide is asked only of a table whose bytes in all are at most twice the 128 MiB, where

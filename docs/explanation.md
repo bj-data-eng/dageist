@@ -1253,24 +1253,33 @@ the methods of text that pad to a length, and the two that split into a number o
 | Values of one range, repeat or linear space | `int_range`, `date_range`, `datetime_range`, `time_range`, `linear_space`, `repeat` | 1,000,000 |
 | Characters of one padded text | `str.pad_start`, `str.pad_end`, `str.zfill` | 1,000,000 |
 | Characters of one text, written as zeros | `str.zfill` | 65,535 |
-| Fields of one split | `str.splitn` (as many as it is told), `str.split_exact` (one more) | 1,000,000 |
+| Fields of one split | `str.splitn` (as many as it is told), `str.split_exact` (one more) | 16,384 |
 
-The most of one value is the most values a column of the engine holds, `MAX_COLUMN_VALUES`. `zfill` is held to what Polars
-writes zeros for as well: it writes them by a width that a format holds in 16 bits and panics on a longer one, in every build,
+The most of one value is the most values a column of the engine holds, `MAX_COLUMN_VALUES`, but for a split, which is held to
+`MAX_SPLIT_FIELDS`: a field of a struct takes about 1.2 KB of memory at the least whatever the rows hold, so that a split into a
+million fields would make over a gigabyte. `zfill` is held to what Polars writes zeros for as well: it writes them by a width that a format holds in 16 bits and panics on a longer one, in every build,
 which ends the worker.
 
 **What one call makes in all, in one run, is held in bytes to the bytes of one set of working rows.** The danger is memory, and
 memory is bytes, not values: `zfill(12)` over a hundred thousand rows is 1.2 million characters and 1.3 megabytes, which Polars
 makes without trouble, while `pad_start(1_000_000)` over ten thousand rows is ten gigabytes. The sum is taken across every row,
 every group and every batch that the run is made in, so that the streamed batches of one run are held to the same total as one
-pass over the rows, and it is held to `MAX_WORKING_ROWS_BYTES`, 128 MiB. Each estimate is made so as never to be less than the
-bytes Polars makes:
+pass over the rows, and it is held to `MAX_WORKING_ROWS_BYTES`, 128 MiB. The budget is of one call: a document of many calls
+makes the sum of what each makes, and each call is held alone. A call is refused where its bytes pass it, though no one value
+does: a thousand rows each padded to 140,000 characters make 140 MB and are refused, and the same padding of 100,000 rows to
+twelve characters is taken. Each estimate is made so as never to be less than the bytes Polars makes:
 
 | What the call makes | Bytes counted |
 | --- | --- |
 | A padded text | for each text, its bytes, which the padded text keeps, and the length it is padded to times the width of the fill in UTF-8, whether the text is shorter than the length or not |
 | A value of a range, a linear space or a repeat | the width of its dtype, and eight bytes at the least; a 128-bit number or a decimal sixteen; a repeated text a view of sixteen bytes and its longest value |
-| A split | for each row, a view of sixteen bytes for each field, the bytes of the text its pieces are cut from, and sixty-four bytes for the name and header of each field |
+| A split | for each field, 6 KiB for the field whatever the rows hold, and 96 bytes for each row of it, with the bytes of the text the pieces are cut from |
+
+The constants of a split are from Python Polars 2.2.0's peak resident memory (`ru_maxrss`) for `str.splitn` of rows of a short
+text, one process for each of nine points of at most 100,000 fields and 2.5 million cells, less the 11.8 MB that a call of one
+row and one field takes: 1.8 MB for 1,000 fields of one row, 32 MB for 20,000, 152 MB for 100,000; 83 MB for 20,000 fields of
+three rows; 50 MB for 5,000 fields of a hundred rows; 52 MB for 2,000 fields of a thousand. The count is no less than a quarter
+more than each of them, which the unit tests of `catalog/budget.rs` state with the points themselves.
 
 Where each count is refused:
 
@@ -1283,7 +1292,9 @@ Where each count is refused:
   or of days or weeks in a zone, is refused up to about a tenth under the budget, by design. A range of fixed steps, or of days
   in no zone, is refused when it makes more than the budget and not before. Polars cuts the nanoseconds of an interval to the
   unit the range is made in, by whole division, so that `1500ns` in microseconds steps one microsecond: the step is counted as
-  Polars takes it, and an interval that is cut to nothing is Polars' to refuse before it makes a value. A range that starts
+  Polars takes it, and an interval that is cut to nothing is Polars' to refuse before it makes a value. It cuts the bounds to
+  that unit too, down, so that the moments 0.9 and 10.1 milliseconds past 1970 in milliseconds are the milliseconds 0 and 10
+  and make eleven values, which is what the count of the bounds says as well. A range that starts
   after it ends makes none and is never refused for its width. The refusal is made before Polars is asked: the question of a
   range counts from the bounds, and asks Polars only of a range that makes at most the budget.
 - **Built.** The builder of the call refuses the same numbers typed in, as a typed `BuildError::OverBudget` that names the
@@ -1296,15 +1307,18 @@ Where each count is refused:
   holds in a preview, in the counted rows of a step, in the read of a working window and in
   the read of another node's column. The engine answers an error of the check with the typed `LimitExceeded` of the limit, and
   not with Polars' words, so that the view and the worker's client tell it from a failure. Polars is asked for the arguments
-  alone: no value of the call is made. The check also refuses a count of a repeat that is null, below nothing or no number,
-  and a null or negative count of a linear space, with a diagnostic of its own: Polars refuses them where they are typed in,
-  and its streaming executor unwraps them and panics once the count is a column, which ends the worker.
+  alone: no value of the call is made. The check also refuses, with Polars' own words, what Polars' in-memory engine
+  refuses of a count it is given as a literal: a count of a repeat that is no integer, null or below nothing, and a null or
+  negative number of samples of a linear space. Made a column by the check, such a count goes to Polars' streaming engine, which
+  takes any number and panics on a null or a negative one, which ends the worker. The check refuses nothing else of a count, so
+  that what Polars takes stays taken.
 - **A run of its own.** The counter is named in the plan, and every collect of a plan the engine makes reads the plan for the
   names, takes those counters for the whole run, and starts them from nothing, so that a plan collected twice, a preview and
   then its replay, or the blocks of one lease, does not carry what it made before. A counter is held by one run until it
   ends, however it ends: a plan collected by two threads at once, or two plans that share a call (a node's plan holds the
   plan of the node it reads), run one after the other, each held to the total it makes itself and never to what another
-  makes. The counters are taken in the order of their numbers, so that no two runs wait on each other.
+  makes. The counters are taken in the order of their numbers, so that no two runs wait on each other, and a run waits
+  against the deadline and the cancellation of its request, and gives up with them.
 
 What the budget does not bound, and why:
 
