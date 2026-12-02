@@ -1315,7 +1315,7 @@ Before asking Polars, count what the question makes, with arithmetic and without
   count, a padding as many characters as its length (`str.zfill` no more than 65,535), and a split as many fields as it is told,
   each of one value no more than a column holds (a split no more than 8,192 fields); and what a call makes in all in one run
   is those times the rows or groups it is made for, in bytes: a text its bytes and the fill beside it, a value eight bytes at
-  the least, a field of a split 2.25 KB for each row up to a cap that grows with the threads of Polars' pool (15 KiB at eight), and 40 bytes for each row, a padding's longest rows, as many as the pool has threads, once more, which is at most the 128 MiB of one set of working rows;
+  the least, a field of a split 2.25 KB for each row up to a cap that grows with the threads of Polars' pool (15 KiB at eight), and 40 bytes for each row, a padding's longest rows and a split's or a padding's longest texts, as many as the pool has threads, once and twenty times more, which is at most the 128 MiB of one set of working rows;
 - measure what Polars takes of memory by the peak resident set (`ru_maxrss`) of one process for each point, as the greater of
   the peak of a fresh process less that of one that collects a call of one row, and the growth of the peak over the
   `collect()` with no warm-up, with the bytes of the point worked out first and well under that 128 MiB, and never of a count

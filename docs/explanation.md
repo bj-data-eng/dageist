@@ -1271,14 +1271,15 @@ twelve characters is taken. Each estimate is made so as never to be less than th
 
 | What the call makes | Bytes counted |
 | --- | --- |
-| A padded text | the bytes of each text, which the padded text keeps, and the length it is padded to times the width of the fill in UTF-8, whether the text is shorter than the length or not, twice over, and the longest rows of the run, as many as Polars' pool has threads, two and a half times more, with 64 bytes for each row, null or not, and 8 MiB for the call |
+| A padded text | the bytes of each text, which the padded text keeps, and the length it is padded to times the width of the fill in UTF-8, whether the text is shorter than the length or not, twice over, and the longest rows of the run, as many as Polars' pool has threads, two and a half times more, with 64 bytes for each row, null or not, the longest texts it is given, as many as the pool has threads, twenty times over, and 8 MiB for the call |
 | A value of a range, a linear space or a repeat | the width of its dtype, and eight bytes at the least; a 128-bit number or a decimal sixteen; a repeated text a view of sixteen bytes and its longest value |
-| A split | for each field, 2.25 KB for each of the rows of the run and 7 KiB and 1 KiB for each thread of Polars' pool from there (15 KiB at eight threads), and 40 bytes for each row of it, with the text the pieces are cut from five and a half times over, 64 bytes for each row, 4 MiB for the call, and 48 MiB more for a text of a megabyte or more |
+| A split | for each field, 2.25 KB for each of the rows of the run and 7 KiB and 1 KiB for each thread of Polars' pool from there (15 KiB at eight threads), and 40 bytes for each row of it, with the text the pieces are cut from five and a half times over, 64 bytes for each row, the longest texts it is given, as many as the pool has threads, twenty times over, and 4 MiB for the call |
 
-The fixed costs (8 MiB of a padding, 4 MiB of a split, 48 MiB of a large text) are counted once in a run, however many batches
-it is made in, and so are the two parts that are not a sum of the batches: the fields of a split are counted by the rows the
-run has split so far, and a padding's longest rows by the longest rows it has padded so far, for Polars cuts the rows of a table
-into as many batches as its pool has threads, and the count is the same however it cuts them. The pool is the one Polars runs
+The fixed costs (8 MiB of a padding, 4 MiB of a split) are counted once in a run, however many batches it is made in, and so are
+the three parts that are not a sum of the batches: the fields of a split are counted by the rows the run has split so far, a
+padding's longest rows by the longest rows it has padded so far, and the longest texts by the longest texts the run has been
+given so far, for Polars cuts the rows of a table into as many batches as its pool has threads, and the count is the same
+however it cuts them. The pool is the one Polars runs
 on, `POLARS_MAX_THREADS` or the machine's cores, and is counted as eight threads at the least. On a pool of more than eight
 threads one split of the most fields, 8,192, over a table of seven rows or more counts over the 128 MiB, and the run is refused
 where it is made: the number of threads is the machine's, which the rule cannot know.
@@ -1292,12 +1293,17 @@ of one row. A pool of 16 or 32 threads is stood in for by `POLARS_MAX_THREADS`, 
 are worked out first and kept under about 70 MB. The cost is not smooth in the rows: a field of a split takes 1.7 KB for a
 table of one row, and about 1.5 KB more for each row up to as many rows as the pool has threads, where it peaks (11 KB at eight
 threads, 19 KB at sixteen, 31 KB at thirty-two), and less from there on, 12 to 14 KB for a hundred rows and 29 KB for a
-thousand; the text a split cuts is made 1.5 to 4.1 times over, and a text of 3 MB took 24 to 52 MB by the two measures; a
-padding of short texts over many rows takes twice what it makes (3.6 to 6 MB for a hundred thousand rows padded to twelve), and one of long texts three times what the rows that run at once make, up to as many as the
-pool has threads, and once the rest (24 MB of eight rows of a million characters at eight threads, 70 MB of thirty-two rows of
-650,000 at thirty-two), where a row that is null takes a part of what one that is not does. The unit tests state 105
-points of a split and 111 of a padding. One split of 8,192 fields counts under 128 MiB for tables of up to about
-eight rows at eight threads, and takes about 90 MB for eight.
+thousand; the text a split cuts is made 1.5 to 4.1 times over; a padding of short texts over many rows takes twice what it
+makes (3.6 to 6 MB for a hundred thousand rows padded to twelve), and one of long texts three times what the rows that run at
+once make, up to as many as the pool has threads, and once the rest (24 MB of eight rows of a million characters at eight
+threads, 70 MB of thirty-two rows of 650,000 at thirty-two), where a row that is null takes a part of what one that is not
+does. One long text takes much more than that, from a text of 500 kB: a padding or a split of one text of 1 MB took 11 to 17
+MB, one of 3 MB 47 to 53 MB, and one of 4 MB 65 MB at eight threads and 73 to 76 MB at thirty-two, which is 11 to 19 times the
+text, where a table of several long texts takes about five times what it holds; the longest texts are counted at twenty times
+their bytes for that. The unit tests state 197 points of a split, 190 of a padding and 2 of texts of different lengths. The
+16- and 32-thread points were measured by `POLARS_MAX_THREADS` on a machine of eight cores. One split of 8,192 fields of short
+texts counts under 128 MiB for tables of up to 12 rows at eight threads and up to 6 on a larger pool, and takes about 90 MB for
+eight rows at eight threads.
 
 Where each count is refused:
 
