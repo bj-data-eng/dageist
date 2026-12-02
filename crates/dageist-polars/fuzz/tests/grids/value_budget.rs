@@ -114,6 +114,8 @@ enum Place {
     GroupKey,
     /// The predicate of a having.
     Having,
+    /// The partition of a window.
+    Partition,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -249,6 +251,7 @@ fn shapes() -> Choices<Shape> {
             ),
             ("a group key", at(Place::GroupKey, Form::Integer)),
             ("a having", at(Place::Having, Form::Integer)),
+            ("a window's partition", at(Place::Partition, Form::Integer)),
         ],
     )
 }
@@ -465,6 +468,13 @@ fn at_place(place: Place, expression: &Value, text: bool) -> Result<Document, St
                 }),
             )
         }
+        Place::Partition => document_of(&column_then(
+            "n",
+            vec![call(
+                "Expr.over",
+                json!({ "partition_by": many(vec![expression.clone()]) }),
+            )],
+        )),
         Place::Window => {
             let mut links = expression["expression"]["then"]
                 .as_array()
@@ -725,7 +735,9 @@ fn build(
         let each = once.saturating_mul(rows as u64);
         match shape.place {
             Place::Aggregate => (each, each),
-            Place::Having | Place::Window | Place::Pivot => (once, each.max(once)),
+            Place::Having | Place::Window | Place::Pivot | Place::Partition => {
+                (once, each.max(once))
+            }
             _ => (once, once),
         }
     } else {
@@ -782,6 +794,9 @@ fn native_call(entry: &Entry, single: u64, typed: bool, form: Form) -> Result<Ex
             Form::Float => lit(signed as f64),
             Form::Text => lit(signed.to_string()),
         }
+    } else if pads(entry) {
+        // A padding is given the column of lengths, as the document gives it.
+        col("n")
     } else {
         col("n").first()
     };
@@ -895,6 +910,9 @@ fn native_plan(
             let aggregate = if text { expression.first() } else { expression };
             frame.group_by([col("k")]).agg([aggregate])
         }
+        Place::Partition => frame.select([col("n")
+            .over([expression])
+            .map_err(|error| error.to_string())?]),
         Place::Window => frame.select([expression
             .over([col("k")])
             .map_err(|error| error.to_string())?]),
@@ -1402,7 +1420,7 @@ fn run_the_grid() {
             Kind::Unbuildable,
             Pattern::new().one_of(
                 "shape",
-                ["a having", "a window", "a pivot's aggregate"],
+                ["a having", "a window", "a window's partition", "a pivot's aggregate"],
             ),
             "how many times a having, a window or a pivot evaluates a call is not a count of the \
              rows, so that a count that would pass the bytes in some of them and not in others has \
@@ -1424,6 +1442,7 @@ fn run_the_grid() {
                     "a group key",
                     "a having",
                     "a window",
+                    "a window's partition",
                     "a pivot's aggregate",
                     "with_columns",
                     "a select, as a float",
@@ -1438,23 +1457,6 @@ fn run_the_grid() {
              budget is not asked",
         )
         .saying("the walk refuses it by a rule of its place"),
-        Known::new(
-            Kind::Differs,
-            Pattern::new().is("shape", "a group key"),
-            "Polars panics on a group by whose key is a range or a repeat typed in, where the key \
-             is no column of the table, and the engine takes it, for the check makes the arguments \
-             of the call a column of rows: open, the engine takes what Polars panics on",
-        )
-        .saying("Polars panics on it and the engine takes it"),
-        Known::new(
-            Kind::Differs,
-            Pattern::new().one_of("shape", ["a join key", "a join key on the right"]),
-            "Polars refuses a join key of a padding whose length is typed in (\"all join key \
-             expressions must be elementwise\"), and the engine takes it, for the check makes the \
-             text of the call an elementwise function of rows: open, the engine takes what Polars \
-             refuses",
-        )
-        .saying("Polars refuses it and the engine takes it"),
     ];
     let size = calls().len() * counts().len() * sources().len() * shapes().len() * tables().len();
     let verdicts = Grid::<Point>::new("value-budget")
