@@ -10,6 +10,8 @@ pub dageist_engine_contract::limits::Limit::ColumnValues
 pub dageist_engine_contract::limits::Limit::LiveLeases
 pub dageist_engine_contract::limits::Limit::LiveWindows
 pub dageist_engine_contract::limits::Limit::LiveWorkingBytes
+pub dageist_engine_contract::limits::Limit::SampleFillerColumns
+pub dageist_engine_contract::limits::Limit::SampleKeys
 pub dageist_engine_contract::limits::Limit::WindowKeys
 pub dageist_engine_contract::limits::Limit::WorkingRows
 pub dageist_engine_contract::limits::Limit::WorkingRowsBytes
@@ -31,10 +33,13 @@ pub const dageist_engine_contract::limits::MAX_COLUMN_VALUES: usize
 pub const dageist_engine_contract::limits::MAX_LIVE_LEASES: usize
 pub const dageist_engine_contract::limits::MAX_LIVE_WINDOWS: usize
 pub const dageist_engine_contract::limits::MAX_LIVE_WORKING_BYTES: usize
+pub const dageist_engine_contract::limits::MAX_SAMPLE_FILLER_COLUMNS: u16
+pub const dageist_engine_contract::limits::MAX_SAMPLE_KEYS: u32
 pub const dageist_engine_contract::limits::MAX_WINDOW_KEYS: u32
 pub const dageist_engine_contract::limits::MAX_WORKING_ROWS: usize
 pub const dageist_engine_contract::limits::MAX_WORKING_ROWS_BYTES: usize
 pub fn dageist_engine_contract::limits::check_block_rows(rows: usize) -> core::result::Result<(), dageist_engine_contract::EngineError>
+pub fn dageist_engine_contract::limits::check_sample(spec: dageist_engine_contract::SampleSpec) -> core::result::Result<(), dageist_engine_contract::EngineError>
 pub fn dageist_engine_contract::limits::check_window_keys(keys: u32) -> core::result::Result<(), dageist_engine_contract::EngineError>
 pub fn dageist_engine_contract::limits::check_working_rows(rows: usize) -> core::result::Result<(), dageist_engine_contract::EngineError>
 pub mod dageist_engine_contract::polars
