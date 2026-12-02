@@ -1,18 +1,15 @@
 //! An engine that records the native work a walk and a collection do.
 
-use dageist_engine_contract::{
-    DocumentRuns, FrameCaching, FrameColumns, FrameRows, FrameScans, FrameSchemas, InputReads,
-    Previews, SampleTables, StoredTables,
-};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
     Block, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
-    FileFormat, Frame, FrameCache, InputDescription, InputError, Inputs, OperationResult,
-    ParquetTable, Preview, RequestContext, SampleSpec, Scalar, Schema, StepId, Table,
-    TableMetadata, TableRef, WorkingRows,
+    DocumentRuns, FileFormat, Frame, FrameCache, FrameCaching, FrameColumns, FrameRows, FrameScans,
+    FrameSchemas, InputDescription, InputError, InputReads, Inputs, OperationResult, ParquetTable,
+    Preview, Previews, RequestContext, SampleSpec, SampleTables, Scalar, Schema, StepId,
+    StoredTables, Table, TableMetadata, TableRef, WorkingRows,
 };
 use dageist_polars::InProcessEngine;
 

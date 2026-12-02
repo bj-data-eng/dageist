@@ -1,6 +1,5 @@
 //! Starting, replacing and stopping the worker, and the faults of its output.
 
-use dageist_engine_contract::EnvironmentChange;
 use std::env;
 use std::error::Error;
 use std::ffi::OsStr;
@@ -13,7 +12,7 @@ use std::time::{Duration, Instant};
 use dageist_engine_client::{EngineClient, WorkerFailure};
 use dageist_engine_contract::polars::LocalPolarsQuestions;
 use dageist_engine_contract::wire::{Capability, Epoch, PROTOCOL_VERSION, RequestId};
-use dageist_engine_contract::{EngineError, RequestContext, TimeZonePolicy};
+use dageist_engine_contract::{EngineError, EnvironmentChange, RequestContext, TimeZonePolicy};
 
 use crate::scenarios::*;
 use crate::support::*;
