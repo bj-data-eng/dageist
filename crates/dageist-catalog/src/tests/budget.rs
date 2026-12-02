@@ -1,5 +1,5 @@
 use dageist_engine_contract::limits::{
-    Limit, LimitExceeded, MAX_MADE_VALUES, MAX_SPLIT_FIELDS, MAX_ZFILL_CHARACTERS,
+    Limit, LimitExceeded, MAX_SPLIT_FIELDS, MAX_ZFILL_CHARACTERS,
 };
 use dageist_engine_contract::{Call, Expression, Given, Start, Value};
 
