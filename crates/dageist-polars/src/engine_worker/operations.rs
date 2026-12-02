@@ -966,6 +966,43 @@ mod tests {
     }
 
     #[test]
+    fn a_sample_past_a_limit_is_refused_before_anything_is_generated() {
+        const KEYS: u32 = 1_000_000;
+        const FILLER_COLUMNS: u16 = 512;
+        let resources = Resources::new(Epoch::new(1).unwrap());
+        for (keys, filler_columns) in [(KEYS + 1, 0), (1, FILLER_COLUMNS + 1)] {
+            let operation = Operation::admit(
+                WireOperation::GenerateSample {
+                    directory: NativePath::from_path(Path::new("unused-sample"))
+                        .expect("native path"),
+                    spec: WireSampleSpec {
+                        keys,
+                        filler_columns,
+                    },
+                },
+                &resources,
+            )
+            .expect("admit the sample");
+            // A request that is stopped already generates nothing, even if it is taken.
+            let request = RequestContext::within(Duration::from_secs(60));
+            request.cancel();
+            let outcome = operation
+                .execute(
+                    &InProcessEngine::new(),
+                    &request,
+                    TimeZonePolicy::Validate,
+                    None,
+                )
+                .expect("encode the reply");
+            let Outcome::Reply(WireReply::GenerateSample(WireResult::Rejected(error))) = outcome
+            else {
+                panic!("{keys} keys and {filler_columns} filler columns must be refused");
+            };
+            assert!(error.into_model().to_string().contains("sample"));
+        }
+    }
+
+    #[test]
     fn generate_sample_preserves_the_native_rejection() {
         let resources = Resources::new(Epoch::new(1).unwrap());
         let engine = InProcessEngine::new();

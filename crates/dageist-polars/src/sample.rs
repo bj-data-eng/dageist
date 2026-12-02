@@ -463,6 +463,21 @@ mod tests {
     }
 
     #[test]
+    fn a_stopped_request_writes_no_partition_of_the_sample() {
+        let root = TestRoot::new();
+        let directory = root.0.join("cache");
+        let request = RequestContext::within(Duration::from_secs(60));
+        HOOK.set(Some((Phase::StagingCreated, RequestContext::cancel)));
+        // Three partitions of keys, none of which is written once the request has stopped.
+        assert!(matches!(
+            generate_documents_for_request(&request, &directory, spec(2 * 25_000 + 1)),
+            Err(QueryError::Engine(error)) if error.is_cancelled()
+        ));
+        let written = fs::read_dir(root.0.join("cache.partial")).unwrap().count();
+        assert_eq!(written, 0, "{written} partitions were written");
+    }
+
+    #[test]
     fn cancellation_before_publication_preserves_the_previous_sample() {
         let root = TestRoot::new();
         let directory = root.0.join("cache");
