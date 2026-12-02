@@ -10,12 +10,14 @@ use dageist_engine_contract::{
 
 pub type DurationReply = fn(&str, DurationUse, &MomentDtype) -> Result<(), DurationError>;
 pub type TypedLiteralReply = fn(&LiteralValue, &DocumentDtype) -> Result<Scalar, LiteralError>;
+pub type RangeReply = fn(&RangeRequest) -> Result<RangeCount, RangeError>;
 
 #[derive(Default)]
 pub struct FixtureQuestions {
     pub basic_literals: bool,
     pub duration: Option<DurationReply>,
     pub typed_literal: Option<TypedLiteralReply>,
+    pub range: Option<RangeReply>,
 }
 
 impl LocalPolarsQuestions for FixtureQuestions {
@@ -106,9 +108,13 @@ impl LocalPolarsQuestions for FixtureQuestions {
 
     fn range_count(
         &self,
-        _: &RequestContext,
+        context: &RequestContext,
         request: &RangeRequest,
     ) -> Result<RangeCount, QueryError<RangeError>> {
-        panic!("unexpected range question: {request:?}")
+        context.check().map_err(QueryError::Engine)?;
+        match self.range {
+            Some(reply) => reply(request).map_err(QueryError::Rejected),
+            None => panic!("unexpected range question: {request:?}"),
+        }
     }
 }

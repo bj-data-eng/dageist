@@ -21,7 +21,7 @@ mod document_json;
 mod editor_questions;
 
 pub use document_json::*;
-use editor_questions::{DurationReply, FixtureQuestions, TypedLiteralReply};
+use editor_questions::{DurationReply, FixtureQuestions, RangeReply, TypedLiteralReply};
 
 pub struct FixtureEngine {
     owner: HandleOwner,
@@ -48,6 +48,14 @@ impl FixtureEngine {
     pub fn with_typed_literal(reply: TypedLiteralReply) -> Self {
         let mut engine = Self::new();
         engine.questions.typed_literal = Some(reply);
+        engine
+    }
+
+    pub fn with_range(reply: RangeReply) -> Self {
+        let mut engine = Self::new();
+        engine.questions.range = Some(reply);
+        // An interval is read as a duration whatever its words, so that the range is what is asked.
+        engine.questions.duration = Some(|_, _, _| Ok(()));
         engine
     }
 
