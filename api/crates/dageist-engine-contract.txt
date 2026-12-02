@@ -21,10 +21,20 @@ pub dageist_engine_contract::limits::Limit::WorkingRows
 pub dageist_engine_contract::limits::Limit::WorkingRowsBytes
 impl dageist_engine_contract::limits::Limit
 pub fn dageist_engine_contract::limits::Limit::check(self, requested: u64) -> core::result::Result<(), dageist_engine_contract::EngineError>
-pub const fn dageist_engine_contract::limits::Limit::check_made(self, requested: u64) -> core::result::Result<(), dageist_engine_contract::limits::LimitExceeded>
+pub const fn dageist_engine_contract::limits::Limit::made(self) -> core::option::Option<dageist_engine_contract::limits::Made>
 pub const fn dageist_engine_contract::limits::Limit::maximum(self) -> u64
 impl core::fmt::Display for dageist_engine_contract::limits::Limit
 pub fn dageist_engine_contract::limits::Limit::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum dageist_engine_contract::limits::Made
+pub dageist_engine_contract::limits::Made::Characters
+pub dageist_engine_contract::limits::Made::Fields
+pub dageist_engine_contract::limits::Made::Values
+pub dageist_engine_contract::limits::Made::Zeros
+impl dageist_engine_contract::limits::Made
+pub const fn dageist_engine_contract::limits::Made::check(self, requested: u64) -> core::result::Result<(), dageist_engine_contract::limits::LimitExceeded>
+pub fn dageist_engine_contract::limits::Made::from_name(name: &str) -> core::option::Option<Self>
+pub const fn dageist_engine_contract::limits::Made::limit(self) -> dageist_engine_contract::limits::Limit
+pub const fn dageist_engine_contract::limits::Made::name(self) -> &'static str
 pub struct dageist_engine_contract::limits::LimitExceeded
 impl dageist_engine_contract::limits::LimitExceeded
 pub const fn dageist_engine_contract::limits::LimitExceeded::limit(self) -> dageist_engine_contract::limits::Limit
