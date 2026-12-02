@@ -152,11 +152,49 @@ fn followed_by(expression: &Value, entry: &str, arguments: Value) -> Value {
     chain(expression["expression"]["start"].clone(), links)
 }
 
+/// A condition of `predicate` that gives `then` where it holds and `otherwise` where it does not.
+fn when_then_otherwise(predicate: Value, then: Value, otherwise: Value) -> Value {
+    chain(
+        call(
+            "polars.when",
+            json!({ "predicates": { "many": [predicate] } }),
+        ),
+        vec![
+            call("When.then", json!({ "statement": then })),
+            call("Then.otherwise", json!({ "statement": otherwise })),
+        ],
+    )
+}
+
+fn flag(flag: bool) -> Value {
+    chain(
+        call("polars.lit", json!({ "value": { "flag": flag } })),
+        vec![],
+    )
+}
+
+/// The range cast to text and split into lists, which a method of a list then reads.
+fn lists_of_the_range(last: &str) -> Value {
+    let text = followed_by(
+        &range(),
+        "Expr.cast",
+        json!({ "dtype": { "dtype": "String" } }),
+    );
+    let split = followed_by(
+        &text,
+        "Expr.str.split",
+        json!({ "by": crate::support::text(" ") }),
+    );
+    followed_by(&split, last, json!({}))
+}
+
 #[test]
 fn a_group_by_of_a_key_that_makes_values_of_a_call_it_is_given_is_refused_where_it_counts_its_groups()
  {
-    // Polars plans a key that reads no column and is not one value as it plans the call itself,
-    // whether the call starts the key or only stands in it.
+    // The walk reckons the count of a key as it does where the values of items meet: a key that reads
+    // no column and is not one value is planned by Polars as the call itself is, whether the call
+    // starts the key or stands in it, and whatever the methods that follow it do per value.
+    let sum = || followed_by(&range(), "Expr.sum", json!({}));
     for (label, key) in [
         (
             "a literal that the range is added to",
@@ -186,6 +224,34 @@ fn a_group_by_of_a_key_that_makes_values_of_a_call_it_is_given_is_refused_where_
             "the head of a range",
             followed_by(&range(), "Expr.head", json!({ "n": whole(1) })),
         ),
+        (
+            "the length of the lists a range's text splits into",
+            lists_of_the_range("Expr.list.len"),
+        ),
+        (
+            "the largest of the lists a range's text splits into",
+            lists_of_the_range("Expr.list.max"),
+        ),
+        (
+            "a condition compared on a range",
+            when_then_otherwise(
+                followed_by(&range(), "Expr.gt", json!({ "other": whole(1) })),
+                whole(1),
+                whole(2),
+            ),
+        ),
+        (
+            "a condition of a range",
+            when_then_otherwise(flag(true), range(), whole(2)),
+        ),
+        (
+            "a condition of one value or a range",
+            when_then_otherwise(flag(true), whole(1), range()),
+        ),
+        (
+            "the sum of a range, a range added to it",
+            followed_by(&sum(), "Expr.add", json!({ "other": range() })),
+        ),
     ] {
         let walk = walked_grouping(vec![key], count_of_the_groups());
         assert_eq!(the_rule_of(&walk), RULE, "{label}");
@@ -193,32 +259,71 @@ fn a_group_by_of_a_key_that_makes_values_of_a_call_it_is_given_is_refused_where_
 }
 
 #[test]
-fn a_group_by_of_a_key_that_gives_one_value_of_a_range_or_reads_a_column_is_not_refused_by_the_rule()
- {
+fn a_group_by_of_a_key_that_gives_one_value_of_a_range_is_taken() {
+    let sum = || followed_by(&range(), "Expr.sum", json!({}));
     for (label, key) in [
-        (
-            "the sum of a range",
-            followed_by(&range(), "Expr.sum", json!({})),
-        ),
+        ("the sum of a range", sum()),
         (
             "a literal added to the sum of a range",
-            literal_then(
+            literal_then("Expr.add", "other", sum()),
+        ),
+        (
+            "the absolute value of the sum of a range",
+            followed_by(&sum(), "Expr.abs", json!({})),
+        ),
+        (
+            "the sum of a range and a literal",
+            followed_by(&sum(), "Expr.add", json!({ "other": whole(1) })),
+        ),
+        (
+            "the largest of a range and a literal",
+            followed_by(
+                &followed_by(&range(), "Expr.max", json!({})),
                 "Expr.add",
-                "other",
-                followed_by(&range(), "Expr.sum", json!({})),
+                json!({ "other": whole(1) }),
             ),
         ),
         (
-            "a column that a range is added to",
-            chain(
-                call("polars.col", json!({ "name": { "columns": ["a"] } })),
-                vec![call("Expr.add", json!({ "other": range() }))],
+            "the first of a range and a literal",
+            followed_by(
+                &followed_by(&range(), "Expr.first", json!({})),
+                "Expr.add",
+                json!({ "other": whole(1) }),
             ),
+        ),
+        (
+            "the sum of a range and the sum of a range",
+            followed_by(&sum(), "Expr.add", json!({ "other": sum() })),
+        ),
+        (
+            "a literal that a range replaces by a range",
+            chain(
+                call("polars.lit", json!({ "value": { "integer": 1 } })),
+                vec![call(
+                    "Expr.replace",
+                    json!({ "old": range(), "new": range() }),
+                )],
+            ),
+        ),
+        (
+            "a condition of one value and the sum of a range",
+            when_then_otherwise(flag(true), whole(1), sum()),
         ),
     ] {
         let walk = walked_grouping(vec![key], count_of_the_groups());
-        if walk.refusal().is_some() {
-            assert_ne!(the_rule_of(&walk), RULE, "{label}");
-        }
+        assert_eq!(walk.refusal(), None, "{label}");
+    }
+}
+
+#[test]
+fn a_group_by_of_a_key_that_reads_a_column_is_not_refused_by_the_rule() {
+    let key = chain(
+        call("polars.col", json!({ "name": { "columns": ["a"] } })),
+        vec![call("Expr.add", json!({ "other": range() }))],
+    );
+    let walk = walked_grouping(vec![key], count_of_the_groups());
+    // The values of the range are met with the rows by another rule.
+    if walk.refusal().is_some() {
+        assert_ne!(the_rule_of(&walk), RULE);
     }
 }

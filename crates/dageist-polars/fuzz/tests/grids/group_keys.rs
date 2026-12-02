@@ -18,12 +18,13 @@ use dageist_catalog::{Counting, Entry};
 use dageist_editor::document::Document;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_then, document, grouping, many, named, whole,
+    call, chain, column, column_then, document, dtype, grouping, many, named, text as text_of,
+    whole,
 };
 use polars::lazy::dsl::{date_range, time_range};
 use polars::prelude::{
     ClosedInterval, ClosedWindow, DataType, Duration, Expr, TimeUnit, col, datetime_range,
-    int_range, len, linear_space, lit, repeat,
+    int_range, len, linear_space, lit, repeat, when,
 };
 use serde_json::{Value, json};
 
@@ -62,6 +63,36 @@ enum Keys {
     LiteralAddedToSumOfCall,
     /// A column of the table that the call is added to.
     ColumnAddedToCall,
+    /// The length of the lists that the call's values, cast to text, split into.
+    ListLenOfTextOfCall,
+    /// The largest of the lists that the call's values, cast to text, split into.
+    ListMaxOfTextOfCall,
+    /// A condition that the call is compared in, of one value and another.
+    WhenCallIsTheCondition,
+    /// A condition whose value is the call.
+    WhenCallIsTheValue,
+    /// A condition whose other value is the call.
+    WhenCallIsTheOtherwise,
+    /// A condition that the sum of the call is compared in.
+    WhenSumIsTheCondition,
+    /// A condition whose value is the sum of the call.
+    WhenSumIsTheValue,
+    /// A condition whose other value is the sum of the call.
+    WhenSumIsTheOtherwise,
+    /// The absolute value of the sum of the call.
+    AbsOfSum,
+    /// The sum of the call, a literal added to it.
+    SumPlusLiteral,
+    /// The largest of the call, a literal added to it.
+    MaxPlusLiteral,
+    /// The first of the call, a literal added to it.
+    FirstPlusLiteral,
+    /// The sum of the call, the sum of the call added to it.
+    SumPlusSum,
+    /// The sum of the call, the call added to it.
+    SumPlusCall,
+    /// A literal that the call replaces by the call.
+    LiteralReplacedByCall,
     /// A column of the table alone, which no call makes.
     ColumnAlone,
     /// A literal alone, which no call makes.
@@ -127,6 +158,54 @@ fn keys() -> Choices<Keys> {
                 Keys::LiteralAddedToSumOfCall,
             ),
             ("a column added to the call", Keys::ColumnAddedToCall),
+            (
+                "the length of the lists of the call's text",
+                Keys::ListLenOfTextOfCall,
+            ),
+            (
+                "the largest of the lists of the call's text",
+                Keys::ListMaxOfTextOfCall,
+            ),
+            (
+                "a condition the call is compared in",
+                Keys::WhenCallIsTheCondition,
+            ),
+            ("a condition of the call", Keys::WhenCallIsTheValue),
+            (
+                "a condition of one value or the call",
+                Keys::WhenCallIsTheOtherwise,
+            ),
+            (
+                "a condition the sum of the call is compared in",
+                Keys::WhenSumIsTheCondition,
+            ),
+            (
+                "a condition of the sum of the call",
+                Keys::WhenSumIsTheValue,
+            ),
+            (
+                "a condition of one value or the sum of the call",
+                Keys::WhenSumIsTheOtherwise,
+            ),
+            ("the absolute value of the sum of the call", Keys::AbsOfSum),
+            ("the sum of the call and a literal", Keys::SumPlusLiteral),
+            (
+                "the largest of the call and a literal",
+                Keys::MaxPlusLiteral,
+            ),
+            (
+                "the first of the call and a literal",
+                Keys::FirstPlusLiteral,
+            ),
+            (
+                "the sum of the call and the sum of the call",
+                Keys::SumPlusSum,
+            ),
+            ("the sum of the call and the call", Keys::SumPlusCall),
+            (
+                "a literal replaced by the call",
+                Keys::LiteralReplacedByCall,
+            ),
             ("a column alone", Keys::ColumnAlone),
             ("a literal alone", Keys::LiteralAlone),
         ],
@@ -288,6 +367,28 @@ fn on_literal(entry: &str, parameter: &str, other: Value) -> Value {
     )
 }
 
+/// The condition of `predicate`, which gives `then` where it holds and `otherwise` where it does not.
+fn when_json(predicate: Value, then: Value, otherwise: Value) -> Value {
+    chain(
+        call(
+            "polars.when",
+            json!({ "predicates": many(vec![predicate]) }),
+        ),
+        vec![
+            call("When.then", json!({ "statement": then })),
+            call("Then.otherwise", json!({ "statement": otherwise })),
+        ],
+    )
+}
+
+/// A flag typed in.
+fn flag(flag: bool) -> Value {
+    chain(
+        call("polars.lit", json!({ "value": { "flag": flag } })),
+        vec![],
+    )
+}
+
 /// The arguments of `group_by` that give the keys of the cell, as the document says them, and the
 /// keys written for Polars, in the order the call gives them: those given by position, then those given
 /// by name. The keys that are made of values typed in are named, apart from one another, as the
@@ -400,6 +501,217 @@ fn keys_of(entry: &Entry, keys: Keys) -> Result<(Value, Vec<Expr>), String> {
             ),
             vec![(col("n") + native).alias("made")],
         ),
+        Keys::ListLenOfTextOfCall | Keys::ListMaxOfTextOfCall => {
+            let last = if keys == Keys::ListLenOfTextOfCall {
+                "Expr.list.len"
+            } else {
+                "Expr.list.max"
+            };
+            let text = with_link(json, "Expr.cast", json!({ "dtype": dtype("String") }));
+            let split = with_link(text, "Expr.str.split", json!({ "by": text_of(" ") }));
+            let split_native = native.cast(DataType::String).str().split(lit(" "));
+            let (listed, native) = if keys == Keys::ListLenOfTextOfCall {
+                (with_link(split, last, json!({})), split_native.list().len())
+            } else {
+                (with_link(split, last, json!({})), split_native.list().max())
+            };
+            (
+                by(vec![], vec![("made", listed)]),
+                vec![native.alias("made")],
+            )
+        }
+        Keys::WhenCallIsTheCondition => (
+            by(
+                vec![],
+                vec![(
+                    "made",
+                    when_json(
+                        with_link(json, "Expr.gt", json!({ "other": whole(1) })),
+                        whole(1),
+                        whole(2),
+                    ),
+                )],
+            ),
+            vec![
+                when(native.gt(lit(1)))
+                    .then(lit(1))
+                    .otherwise(lit(2))
+                    .alias("made"),
+            ],
+        ),
+        Keys::WhenCallIsTheValue => (
+            by(
+                vec![],
+                vec![("made", when_json(flag(true), json, whole(2)))],
+            ),
+            vec![when(lit(true)).then(native).otherwise(lit(2)).alias("made")],
+        ),
+        Keys::WhenCallIsTheOtherwise => (
+            by(
+                vec![],
+                vec![("made", when_json(flag(true), whole(1), json))],
+            ),
+            vec![when(lit(true)).then(lit(1)).otherwise(native).alias("made")],
+        ),
+        Keys::WhenSumIsTheCondition => (
+            by(
+                vec![],
+                vec![(
+                    "made",
+                    when_json(
+                        with_link(
+                            with_link(json, "Expr.sum", json!({})),
+                            "Expr.gt",
+                            json!({ "other": whole(1) }),
+                        ),
+                        whole(1),
+                        whole(2),
+                    ),
+                )],
+            ),
+            vec![
+                when(native.sum().gt(lit(1)))
+                    .then(lit(1))
+                    .otherwise(lit(2))
+                    .alias("made"),
+            ],
+        ),
+        Keys::WhenSumIsTheValue => (
+            by(
+                vec![],
+                vec![(
+                    "made",
+                    when_json(flag(true), with_link(json, "Expr.sum", json!({})), whole(2)),
+                )],
+            ),
+            vec![
+                when(lit(true))
+                    .then(native.sum())
+                    .otherwise(lit(2))
+                    .alias("made"),
+            ],
+        ),
+        Keys::WhenSumIsTheOtherwise => (
+            by(
+                vec![],
+                vec![(
+                    "made",
+                    when_json(flag(true), whole(1), with_link(json, "Expr.sum", json!({}))),
+                )],
+            ),
+            vec![
+                when(lit(true))
+                    .then(lit(1))
+                    .otherwise(native.sum())
+                    .alias("made"),
+            ],
+        ),
+        Keys::AbsOfSum => (
+            by(
+                vec![],
+                vec![(
+                    "made",
+                    with_link(
+                        with_link(json, "Expr.sum", json!({})),
+                        "Expr.abs",
+                        json!({}),
+                    ),
+                )],
+            ),
+            vec![native.sum().abs().alias("made")],
+        ),
+        Keys::SumPlusLiteral => (
+            by(
+                vec![],
+                vec![(
+                    "made",
+                    with_link(
+                        with_link(json, "Expr.sum", json!({})),
+                        "Expr.add",
+                        json!({ "other": whole(1) }),
+                    ),
+                )],
+            ),
+            vec![(native.sum() + lit(1)).alias("made")],
+        ),
+        Keys::MaxPlusLiteral => (
+            by(
+                vec![],
+                vec![(
+                    "made",
+                    with_link(
+                        with_link(json, "Expr.max", json!({})),
+                        "Expr.add",
+                        json!({ "other": whole(1) }),
+                    ),
+                )],
+            ),
+            vec![(native.max() + lit(1)).alias("made")],
+        ),
+        Keys::FirstPlusLiteral => (
+            by(
+                vec![],
+                vec![(
+                    "made",
+                    with_link(
+                        with_link(json, "Expr.first", json!({})),
+                        "Expr.add",
+                        json!({ "other": whole(1) }),
+                    ),
+                )],
+            ),
+            vec![(native.first() + lit(1)).alias("made")],
+        ),
+        Keys::SumPlusSum => {
+            let (other, other_native) = made(entry)?;
+            (
+                by(
+                    vec![],
+                    vec![(
+                        "made",
+                        with_link(
+                            with_link(json, "Expr.sum", json!({})),
+                            "Expr.add",
+                            json!({ "other": with_link(other, "Expr.sum", json!({})) }),
+                        ),
+                    )],
+                ),
+                vec![(native.sum() + other_native.sum()).alias("made")],
+            )
+        }
+        Keys::SumPlusCall => {
+            let (other, other_native) = made(entry)?;
+            (
+                by(
+                    vec![],
+                    vec![(
+                        "made",
+                        with_link(
+                            with_link(json, "Expr.sum", json!({})),
+                            "Expr.add",
+                            json!({ "other": other }),
+                        ),
+                    )],
+                ),
+                vec![(native.sum() + other_native).alias("made")],
+            )
+        }
+        Keys::LiteralReplacedByCall => {
+            let (other, other_native) = made(entry)?;
+            (
+                by(
+                    vec![],
+                    vec![(
+                        "made",
+                        chain(
+                            call("polars.lit", json!({ "value": { "integer": 1 } })),
+                            vec![call("Expr.replace", json!({ "old": json, "new": other }))],
+                        ),
+                    )],
+                ),
+                vec![lit(1).replace(native, other_native).alias("made")],
+            )
+        }
         Keys::ColumnAlone => (by(vec![column("n")], vec![]), vec![col("n")]),
         Keys::LiteralAlone => (
             by(vec![], vec![("typed", whole(1))]),
