@@ -630,7 +630,8 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::ValuesMeetInCount => Some(Rule::WindowInputIsNotCounted),
         Rule::WindowInputIsNotCounted => Some(Rule::WindowInputIsNotWidened),
         Rule::WindowInputIsNotWidened => Some(Rule::WrittenNamesAreDistinct),
-        Rule::WrittenNamesAreDistinct => None,
+        Rule::WrittenNamesAreDistinct => Some(Rule::ZfillWidthFits),
+        Rule::ZfillWidthFits => None,
     }
 }
 

@@ -231,11 +231,15 @@ pub enum Rule {
     /// that the rows decide: Polars converts the parts with chrono, and unwraps the conversion of a
     /// moment that an `i64` of nanoseconds does not hold, which panics in every build.
     NanosecondMomentIsHeld,
+    /// A text is padded with zeros to no more characters than Polars writes: it writes the zeros
+    /// through a formatting width of 16 bits, and panics where the padding is wider than 65,535
+    /// characters, in every build.
+    ZfillWidthFits,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 34] = [
+    pub const ALL: [Self; 35] = [
         Self::ArraysMeetAtOneWidth,
         Self::ConditionPredicateIsBoolean,
         Self::DurationIsValid,
@@ -270,6 +274,7 @@ impl Rule {
         Self::WindowInputIsNotCounted,
         Self::WindowInputIsNotWidened,
         Self::WrittenNamesAreDistinct,
+        Self::ZfillWidthFits,
     ];
 
     /// The name the tables give the rule.
@@ -310,6 +315,7 @@ impl Rule {
             Self::WindowInputIsNotCounted => "window-input-is-not-counted",
             Self::WindowInputIsNotWidened => "window-input-is-not-widened",
             Self::WrittenNamesAreDistinct => "written-names-are-distinct",
+            Self::ZfillWidthFits => "zfill-width-fits",
         }
     }
 

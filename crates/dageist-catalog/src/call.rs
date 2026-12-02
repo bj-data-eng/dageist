@@ -1,5 +1,6 @@
 //! Catalogue validation and parameter facts for authored calls.
 
+use dageist_engine_contract::limits::{Limit, LimitExceeded};
 use dageist_engine_contract::polars::DurationUse;
 use dageist_engine_contract::{Call, Expression, Given, Segment, Start, Value};
 
@@ -359,6 +360,39 @@ pub fn moment_parts(call: &Call, entry: &Entry) -> Option<Parts> {
         second: part("second"),
         microsecond: part("microsecond"),
     })
+}
+
+/// What a call of `str.zfill` asks for where it is given a width typed in that Polars cannot write,
+/// or none where it is not: the width is not typed in, so that the rows decide it and the engine
+/// holds it where it builds the call, or it is no more than Polars writes.
+#[must_use]
+pub fn zfill_too_wide(call: &Call, entry: &Entry) -> Option<LimitExceeded> {
+    if entry.id().as_str() != "Expr.str.zfill" {
+        return None;
+    }
+    let typed = match call.argument("length")? {
+        Value::Integer(number) => *number,
+        Value::Expression(expression) => typed_whole(expression)?,
+        _ => return None,
+    };
+    Limit::ZfillCharacters
+        .within(u64::try_from(typed).ok()?)
+        .err()
+}
+
+/// The whole number `expression` is when it is one typed in, of whatever dtype it is given, and no
+/// methods follow it.
+fn typed_whole(expression: &Expression) -> Option<i64> {
+    if !expression.links().is_empty() {
+        return None;
+    }
+    let Start::Call(call) = expression.start() else {
+        return None;
+    };
+    match (call.entry_id(), call.argument("value")?) {
+        ("polars.lit", Value::Integer(number)) => Some(*number),
+        _ => None,
+    }
 }
 
 /// The number `expression` is when it is a number typed in and nothing more: a literal with no dtype

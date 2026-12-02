@@ -5,6 +5,10 @@
 //! the requests that follow. A limit is a fixed number, so it is the same for every client:
 //! the host does not repeat it, it asks the engine's own functions.
 //!
+//! One limit is of a call and not of what the engine keeps: [`Limit::ZfillCharacters`], the characters
+//! `str.zfill` pads a text to, which Polars panics on past 65,535. How much memory a request may take
+//! is the engine's settings and Polars' own to bound, so no limit here counts the memory of a call.
+//!
 //! The limits on what the engine keeps for its caller (leases, windows and working-row bytes) are
 //! checked against what is live when a request is admitted, and requests in flight are not
 //! counted. The engine can therefore pass each of them, by at most one lease, one window or one
@@ -29,6 +33,9 @@ pub const MAX_BLOCK_ROWS: usize = 10_000;
 pub const MAX_WORKING_ROWS: usize = 100_000;
 /// The most values one connected column may hold.
 pub const MAX_COLUMN_VALUES: usize = 1_000_000;
+/// The most characters `str.zfill` pads a text to. Polars writes the zeros through a formatting
+/// width of 16 bits, and panics where the padding is wider, in every build.
+pub const MAX_ZFILL_CHARACTERS: u64 = 65_535;
 /// The most keys a generated sample may have. The application's own sample has 400,000.
 pub const MAX_SAMPLE_KEYS: u32 = 1_000_000;
 /// The most filler columns a generated sample may add after the document columns. The
@@ -84,6 +91,8 @@ pub enum Limit {
     LiveWindows,
     /// The estimated bytes of all live working rows.
     LiveWorkingBytes,
+    /// The characters a text is padded with zeros to by one call of `str.zfill`.
+    ZfillCharacters,
 }
 
 impl Limit {
@@ -102,7 +111,20 @@ impl Limit {
             Self::LiveLeases => MAX_LIVE_LEASES as u64,
             Self::LiveWindows => MAX_LIVE_WINDOWS as u64,
             Self::LiveWorkingBytes => MAX_LIVE_WORKING_BYTES as u64,
+            Self::ZfillCharacters => MAX_ZFILL_CHARACTERS,
         }
+    }
+
+    /// Whether `requested` of this is no more than the engine allows.
+    ///
+    /// # Errors
+    ///
+    /// The [`LimitExceeded`] naming this limit and the amount asked for, where it is more.
+    pub const fn within(self, requested: u64) -> Result<(), LimitExceeded> {
+        if requested > self.maximum() {
+            return Err(LimitExceeded::new(self, requested));
+        }
+        Ok(())
     }
 
     /// Refuses `requested` of this when it is more than the engine allows.
@@ -111,12 +133,7 @@ impl Limit {
     ///
     /// A [`LimitExceeded`] error naming this limit and the amount asked for.
     pub fn check(self, requested: u64) -> Result<(), EngineError> {
-        if requested > self.maximum() {
-            return Err(EngineError::limit_exceeded(LimitExceeded::new(
-                self, requested,
-            )));
-        }
-        Ok(())
+        self.within(requested).map_err(EngineError::limit_exceeded)
     }
 }
 
@@ -143,6 +160,9 @@ impl fmt::Display for Limit {
                 f,
                 "the engine keeps at most {maximum} bytes of working rows at a time"
             ),
+            Self::ZfillCharacters => {
+                write!(f, "str.zfill pads a text to at most {maximum} characters")
+            }
         }
     }
 }
@@ -177,7 +197,15 @@ impl LimitExceeded {
 
 impl fmt::Display for LimitExceeded {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.limit.fmt(f)
+        match self.limit {
+            // What a call asks for is said with its count, which is the point of refusing it.
+            Limit::ZfillCharacters => write!(
+                f,
+                "asks to pad a text to {} characters, and {}",
+                self.requested, self.limit
+            ),
+            _ => self.limit.fmt(f),
+        }
     }
 }
 
@@ -223,6 +251,27 @@ pub fn check_sample(spec: SampleSpec) -> Result<(), EngineError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_text_padded_with_zeros_to_65535_characters_is_taken_and_one_more_is_refused() {
+        assert_eq!(Limit::ZfillCharacters.within(MAX_ZFILL_CHARACTERS), Ok(()));
+        let over = Limit::ZfillCharacters
+            .within(MAX_ZFILL_CHARACTERS + 1)
+            .unwrap_err();
+        assert_eq!(
+            over,
+            LimitExceeded::new(Limit::ZfillCharacters, MAX_ZFILL_CHARACTERS + 1)
+        );
+        assert_eq!(
+            over.to_string(),
+            "asks to pad a text to 65536 characters, and str.zfill pads a text to at most 65535 \
+             characters"
+        );
+        assert_eq!(
+            Limit::ZfillCharacters.check(u64::MAX).unwrap_err().limit(),
+            Some(LimitExceeded::new(Limit::ZfillCharacters, u64::MAX))
+        );
+    }
 
     #[test]
     fn a_request_at_a_limit_is_taken_and_one_past_it_is_refused_in_the_limit_s_words() {

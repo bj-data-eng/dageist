@@ -346,6 +346,15 @@ pub enum WireBuildError {
         /// The words that refuse it.
         reason: String,
     },
+    /// A count or a length typed in that passes a limit of one call.
+    OverLimit {
+        /// The parameter name.
+        parameter: String,
+        /// The limit it passes.
+        limit: Limit,
+        /// What it asks for.
+        requested: u64,
+    },
     /// A backend build error.
     Polars {
         /// The underlying diagnostic.
@@ -406,6 +415,14 @@ impl WireBuildError {
             BuildError::NanosecondMoment(reason) => Self::NanosecondMoment {
                 reason: reason.clone(),
             },
+            BuildError::OverLimit {
+                parameter,
+                exceeded,
+            } => Self::OverLimit {
+                parameter: parameter.to_string(),
+                limit: exceeded.limit(),
+                requested: exceeded.requested(),
+            },
             BuildError::Polars(error) => Self::Polars {
                 error: WireEngineError::from_model(error),
             },
@@ -460,6 +477,14 @@ impl WireBuildError {
                 error: error.into_model(),
             },
             Self::NanosecondMoment { reason } => BuildError::NanosecondMoment(reason),
+            Self::OverLimit {
+                parameter,
+                limit,
+                requested,
+            } => BuildError::OverLimit {
+                parameter: parameter.into(),
+                exceeded: LimitExceeded::new(limit, requested),
+            },
             Self::Polars { error } => BuildError::Polars(error.into_model()),
         }
     }

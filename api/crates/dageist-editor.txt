@@ -116,6 +116,7 @@ pub const fn dageist_editor::allowed::Chosen<'a>::with_patterns(self, patterns: 
 pub const fn dageist_editor::allowed::Chosen<'a>::with_time_zones(self, time_zones: &'a [(&'a str, core::option::Option<&'a str>)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_unclassed(self, unclassed: &'a [&'a str]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_unread_rounds(self, unread: bool) -> Self
+pub const fn dageist_editor::allowed::Chosen<'a>::with_zfill_too_wide(self, asked: core::option::Option<dageist_engine_contract::limits::LimitExceeded>) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_zone_clash(self, clash: core::option::Option<(&'a str, &'a str)>) -> Self
 pub struct dageist_editor::allowed::DefaultArgument
 impl dageist_editor::allowed::DefaultArgument

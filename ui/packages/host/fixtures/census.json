@@ -627,6 +627,10 @@
     {
       "name": "written-names-are-distinct",
       "statement": "the columns that the items of a select or of with_columns write must be named differently: an unnest and a field read write the names of the fields, and Polars refuses two items that write one name"
+    },
+    {
+      "name": "zfill-width-fits",
+      "statement": "a text is padded with zeros to no more than 65535 characters: Polars writes the zeros through a formatting width of 16 bits and panics where the padding is wider, in every build, and a width that the rows decide is held to the same most where the call is built"
     }
   ],
   "notKnown": [

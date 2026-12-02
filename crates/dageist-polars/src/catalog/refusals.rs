@@ -1,0 +1,225 @@
+//! The calls Polars panics on because of a size or a count, refused where the call is built.
+//!
+//! A width typed in is refused where the call is built, with a typed [`BuildError`]. A width the
+//! rows decide is wrapped in a check that Polars runs on it before the call it is an argument of:
+//! the check reads the widths, ends the run with an error that names the limit where one passes
+//! it, and gives the widths on unchanged otherwise. The check is a function of the call's
+//! arguments only, so that it runs as they are evaluated, in every mode and engine of Polars, and
+//! before the call pads a value. It gives each value on as one value, so that what Polars gives of
+//! an empty table, of no group and of a group by is what it gives of the call without the check,
+//! which the grid of the width holds.
+//!
+//! The error of a check is a Polars error whose words begin with a marker and name what the call
+//! asked for, which [`engine_error`] reads back where a run is collected, so that the engine
+//! answers with the typed limit and not with Polars' words.
+
+use dageist_engine_contract::limits::{Limit, LimitExceeded};
+use dageist_engine_contract::{BuildError, EngineError};
+use polars::prelude::{
+    AnyValue, ChunkAgg, Column, DataType, Expr, Field, PolarsError, PolarsResult,
+};
+
+/// The words every error of a check begins with.
+const MARKER: &str = "str.zfill width";
+
+/// Wraps `length`, the width `str.zfill` pads to, in a check that ends the run where a width of it
+/// is more than Polars writes, or refuses it where it is typed in.
+///
+/// # Errors
+///
+/// A [`BuildError::OverLimit`] that names `length`, for a width typed in that Polars cannot write.
+pub(super) fn zfill_width(length: Expr) -> Result<Expr, BuildError> {
+    if let Some(number) = typed_whole(&length) {
+        // A width below nothing is Polars' to refuse.
+        if let Ok(width) = u64::try_from(number) {
+            Limit::ZfillCharacters
+                .within(width)
+                .map_err(|exceeded| BuildError::OverLimit {
+                    parameter: "length".into(),
+                    exceeded,
+                })?;
+        }
+        return Ok(length);
+    }
+    Ok(length.map(
+        |column: Column| {
+            if let Some(widest) = widest_of(&column) {
+                Limit::ZfillCharacters.within(widest).map_err(error_of)?;
+            }
+            Ok(column)
+        },
+        |_, field| passed(field),
+    ))
+}
+
+/// The field of a column that a check passes on, whose dtype Polars needs to know where it is the
+/// dtype of a number typed in that no dtype is chosen for yet.
+fn passed(field: &Field) -> PolarsResult<Field> {
+    Ok(Field::new(
+        field.name().clone(),
+        field.dtype().clone().materialize_unknown(true)?,
+    ))
+}
+
+/// The widest a column of widths holds, as a whole number, where it holds one above nothing: a
+/// width that is null, below nothing or no number is Polars' to refuse, and one past what a `u64`
+/// holds is far past the limit.
+fn widest_of(column: &Column) -> Option<u64> {
+    let floats = column.cast(&DataType::Float64).ok()?;
+    let widest = floats.as_materialized_series().f64().ok()?.max()?;
+    if widest.is_nan() || widest <= 0.0 {
+        return None;
+    }
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    Some(widest.ceil() as u64)
+}
+
+/// The number a literal is, where the expression is one whole number typed in.
+fn typed_whole(expression: &Expr) -> Option<i128> {
+    let Expr::Literal(value) = expression else {
+        return None;
+    };
+    match value.to_any_value()? {
+        AnyValue::Int8(number) => Some(i128::from(number)),
+        AnyValue::Int16(number) => Some(i128::from(number)),
+        AnyValue::Int32(number) => Some(i128::from(number)),
+        AnyValue::Int64(number) => Some(i128::from(number)),
+        AnyValue::UInt8(number) => Some(i128::from(number)),
+        AnyValue::UInt16(number) => Some(i128::from(number)),
+        AnyValue::UInt32(number) => Some(i128::from(number)),
+        AnyValue::UInt64(number) => Some(i128::from(number)),
+        _ => None,
+    }
+}
+
+/// The error of a check, whose first words say what [`exceeded_by`] reads back.
+fn error_of(exceeded: LimitExceeded) -> PolarsError {
+    PolarsError::ComputeError(format!("{MARKER} [{}]: {exceeded}", exceeded.requested()).into())
+}
+
+/// What a call asked for, where `error` is the error of a check, which may be wrapped in the
+/// context Polars adds to the error of an expression.
+fn exceeded_by(error: &PolarsError) -> Option<LimitExceeded> {
+    match error {
+        PolarsError::ComputeError(message) => {
+            let requested = message
+                .strip_prefix(MARKER)?
+                .strip_prefix(" [")?
+                .split_once("]: ")?
+                .0;
+            Some(LimitExceeded::new(
+                Limit::ZfillCharacters,
+                requested.parse().ok()?,
+            ))
+        }
+        PolarsError::Context { error, .. }
+        | PolarsError::ExprContext { error, .. }
+        | PolarsError::Attached { error, .. } => exceeded_by(error),
+        _ => None,
+    }
+}
+
+/// The error a run is refused with where `error` is the error of a check, and otherwise the
+/// diagnostic of Polars, under the context of the operation that collected.
+pub(crate) fn engine_error(context: &'static str, error: PolarsError) -> EngineError {
+    match exceeded_by(&error) {
+        Some(exceeded) => EngineError::limit_exceeded(exceeded),
+        None => EngineError::with_backend(context, error),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use polars::prelude::{IntoLazy, col, df, lit};
+
+    #[test]
+    fn the_error_of_a_check_is_read_back_as_what_the_call_asked_through_the_context_polars_adds() {
+        let asked = LimitExceeded::new(Limit::ZfillCharacters, 70_000);
+        let error = error_of(asked);
+        assert_eq!(exceeded_by(&error), Some(asked));
+        let wrapped = PolarsError::Context {
+            error: Box::new(error),
+            msg: "while evaluating".into(),
+        };
+        assert_eq!(exceeded_by(&wrapped), Some(asked));
+        assert_eq!(
+            exceeded_by(&PolarsError::ComputeError("something else".into())),
+            None
+        );
+    }
+
+    /// The table of `rows` texts `s` and the width `w` of each, padded by `length`.
+    fn padded(rows: usize, width: i64, length: Expr) -> PolarsResult<polars::prelude::DataFrame> {
+        df!("s" => vec!["a"; rows], "w" => vec![width; rows])?
+            .lazy()
+            .select([col("s").str().zfill(zfill_width(length).expect("a width"))])
+            .collect()
+    }
+
+    #[test]
+    fn a_width_the_rows_hold_past_what_polars_writes_ends_the_run_as_the_limit_it_passed() {
+        let error = padded(3, 70_000, col("w")).expect_err("a width Polars panics on");
+        assert_eq!(
+            exceeded_by(&error),
+            Some(LimitExceeded::new(Limit::ZfillCharacters, 70_000))
+        );
+        let made = padded(3, 65_535, col("w")).expect("the most Polars writes");
+        assert_eq!(made.height(), 3);
+    }
+
+    #[test]
+    fn a_width_typed_in_past_what_polars_writes_is_refused_where_the_call_is_built() {
+        for width in [65_536_i64, i64::MAX] {
+            let Err(BuildError::OverLimit {
+                parameter,
+                exceeded,
+            }) = zfill_width(lit(width))
+            else {
+                panic!("{width} is refused");
+            };
+            assert_eq!(parameter, "length");
+            assert_eq!(
+                exceeded,
+                LimitExceeded::new(Limit::ZfillCharacters, width as u64)
+            );
+        }
+        assert!(zfill_width(lit(65_535_i64)).is_ok());
+        assert!(zfill_width(lit(-1_i64)).is_ok());
+    }
+
+    #[test]
+    fn a_check_gives_what_polars_gives_of_a_table_of_no_rows_and_of_no_group() {
+        // The same call with and without the check, over rows and over none, in a select and where
+        // a group by evaluates it for each group, of which a table of no rows makes none.
+        let with = |checked: bool, rows: usize, grouped: bool| {
+            let length = if checked {
+                zfill_width(lit(2_i64) * lit(3_i64)).expect("a width")
+            } else {
+                lit(2_i64) * lit(3_i64)
+            };
+            let table = df!(
+                "s" => vec!["a"; rows],
+                "k" => vec!["x"; rows]
+            )
+            .expect("a table")
+            .lazy();
+            let padded = col("s").str().zfill(length);
+            if grouped {
+                table.group_by([col("k")]).agg([padded.first()]).collect()
+            } else {
+                table.select([padded]).collect()
+            }
+            .expect("Polars takes the call")
+        };
+        for rows in [0, 3] {
+            for grouped in [false, true] {
+                let (checked, plain) = (with(true, rows, grouped), with(false, rows, grouped));
+                assert!(
+                    checked.equals_missing(&plain),
+                    "{rows} rows, grouped {grouped}: {checked:?} is not {plain:?}"
+                );
+            }
+        }
+    }
+}
