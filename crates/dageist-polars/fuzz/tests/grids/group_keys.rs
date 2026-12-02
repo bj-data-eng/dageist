@@ -39,6 +39,26 @@ enum Keys {
     LiteralAndCall,
     /// A column of the table and the call.
     ColumnAndCall,
+    /// A literal that the call is added to, which makes the sum the call's values.
+    LiteralAddedToCall,
+    /// The call, a literal added to it.
+    CallAddedToLiteral,
+    /// A literal that the call fills the nulls of.
+    LiteralFilledByCall,
+    /// A literal that the call gathers the places of.
+    LiteralGatheredByCall,
+    /// A literal that the call clips from above.
+    LiteralClippedByCall,
+    /// The first value of the call, taken as `head(1)` takes it.
+    HeadOfCall,
+    /// The call, summed to one value.
+    SumOfCall,
+    /// The first value of the call.
+    FirstOfCall,
+    /// A literal that the sum of the call is added to.
+    LiteralAddedToSumOfCall,
+    /// A column of the table that the call is added to.
+    ColumnAddedToCall,
     /// A column of the table alone, which no call makes.
     ColumnAlone,
     /// A literal alone, which no call makes.
@@ -85,6 +105,25 @@ fn keys() -> Choices<Keys> {
             ("the call alone", Keys::Alone),
             ("a literal and the call", Keys::LiteralAndCall),
             ("a column and the call", Keys::ColumnAndCall),
+            (
+                "a literal that the call is added to",
+                Keys::LiteralAddedToCall,
+            ),
+            ("the call, a literal added to it", Keys::CallAddedToLiteral),
+            ("a literal filled by the call", Keys::LiteralFilledByCall),
+            (
+                "a literal gathered by the call",
+                Keys::LiteralGatheredByCall,
+            ),
+            ("a literal clipped by the call", Keys::LiteralClippedByCall),
+            ("the head of the call", Keys::HeadOfCall),
+            ("the sum of the call", Keys::SumOfCall),
+            ("the first of the call", Keys::FirstOfCall),
+            (
+                "a literal added to the sum of the call",
+                Keys::LiteralAddedToSumOfCall,
+            ),
+            ("a column added to the call", Keys::ColumnAddedToCall),
             ("a column alone", Keys::ColumnAlone),
             ("a literal alone", Keys::LiteralAlone),
         ],
@@ -228,6 +267,24 @@ fn made(entry: &Entry) -> Result<(Value, Expr), String> {
     })
 }
 
+/// The expression `expression` followed by the call `entry` given `arguments`.
+fn with_link(expression: Value, entry: &str, arguments: Value) -> Value {
+    let mut links = expression["expression"]["then"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    links.push(call(entry, arguments));
+    chain(expression["expression"]["start"].clone(), links)
+}
+
+/// The literal 1, followed by the call `entry` given `other` as the parameter `parameter`.
+fn on_literal(entry: &str, parameter: &str, other: Value) -> Value {
+    chain(
+        call("polars.lit", json!({ "value": { "integer": 1 } })),
+        vec![call(entry, json!({ parameter: other }))],
+    )
+}
+
 /// The arguments of `group_by` that give the keys of the cell, as the document says them, and the
 /// keys written for Polars, in the order the call gives them: those given by position, then those given
 /// by name. The keys that are made of values typed in are named, apart from one another, as the
@@ -254,6 +311,91 @@ fn keys_of(entry: &Entry, keys: Keys) -> Result<(Value, Vec<Expr>), String> {
         Keys::ColumnAndCall => (
             by(vec![column("n")], vec![("made", json)]),
             vec![col("n"), native],
+        ),
+        Keys::LiteralAddedToCall => (
+            by(
+                vec![],
+                vec![("made", on_literal("Expr.add", "other", json))],
+            ),
+            vec![(lit(1) + native).alias("made")],
+        ),
+        Keys::CallAddedToLiteral => (
+            by(
+                vec![],
+                vec![(
+                    "made",
+                    with_link(json, "Expr.add", json!({ "other": whole(1) })),
+                )],
+            ),
+            vec![(native + lit(1)).alias("made")],
+        ),
+        Keys::LiteralFilledByCall => (
+            by(
+                vec![],
+                vec![("made", on_literal("Expr.fill_null", "value", json))],
+            ),
+            vec![lit(1).fill_null(native).alias("made")],
+        ),
+        Keys::LiteralGatheredByCall => (
+            by(
+                vec![],
+                vec![("made", on_literal("Expr.gather", "indices", json))],
+            ),
+            vec![lit(1).gather(native, false).alias("made")],
+        ),
+        Keys::LiteralClippedByCall => (
+            by(
+                vec![],
+                vec![("made", on_literal("Expr.clip", "upper_bound", json))],
+            ),
+            vec![lit(1).clip_max(native).alias("made")],
+        ),
+        Keys::HeadOfCall => (
+            by(
+                vec![],
+                vec![(
+                    "made",
+                    with_link(json, "Expr.head", json!({ "n": whole(1) })),
+                )],
+            ),
+            vec![native.slice(lit(0), lit(1)).alias("made")],
+        ),
+        Keys::SumOfCall => (
+            by(
+                vec![],
+                vec![("made", with_link(json, "Expr.sum", json!({})))],
+            ),
+            vec![native.sum().alias("made")],
+        ),
+        Keys::FirstOfCall => (
+            by(
+                vec![],
+                vec![("made", with_link(json, "Expr.first", json!({})))],
+            ),
+            vec![native.first().alias("made")],
+        ),
+        Keys::LiteralAddedToSumOfCall => (
+            by(
+                vec![],
+                vec![(
+                    "made",
+                    on_literal("Expr.add", "other", with_link(json, "Expr.sum", json!({}))),
+                )],
+            ),
+            vec![(lit(1) + native.sum()).alias("made")],
+        ),
+        Keys::ColumnAddedToCall => (
+            by(
+                vec![],
+                vec![(
+                    "made",
+                    chain(
+                        call("polars.col", json!({ "name": { "columns": ["n"] } })),
+                        vec![call("Expr.add", json!({ "other": json }))],
+                    ),
+                )],
+            ),
+            vec![(col("n") + native).alias("made")],
         ),
         Keys::ColumnAlone => (by(vec![column("n")], vec![]), vec![col("n")]),
         Keys::LiteralAlone => (
@@ -324,11 +466,12 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Stricter,
             Pattern::new()
-                .is("keys", "a column and the call")
+                .one_of("keys", ["a column and the call", "a column added to the call"])
                 .is("table", "3 rows"),
-            "the call makes as many values as the table has rows, which Polars takes beside a column, \
-             and the walk refuses a count of values that the data or the arguments decide beside a \
-             column by the rule values-meet-in-count, whatever the count is: stricter by design",
+            "the call makes as many values as the table has rows, which Polars takes beside a column or \
+             added to one, and the walk refuses a count of values that the data or the arguments \
+             decide beside a column by the rule values-meet-in-count, whatever the count is: \
+             stricter by design",
         )
         .saying("values-meet-in-count"),
     ]
