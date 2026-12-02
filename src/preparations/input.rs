@@ -1,130 +1,20 @@
 //! A materialized working input for a transform with a single, supported source lineage.
 //! The cache owner checks the key on reuse and after collecting, before publishing rows.
 
-#[cfg(unix)]
+use std::fmt;
 use std::path::Path;
-use std::path::PathBuf;
-use std::time::SystemTime;
 
-use dageist::{Bindings, Session};
-use dageist_editor::document::{Document, RowsError, RunError};
-use dageist_engine_contract::WorkingRows;
-use dageist_engine_contract::{EngineContext, Inputs, Preview, Start, StepId, Value};
+use dageist_editor::document::{Document, Report, RowsError, RunError};
+use dageist_engine_contract::polars::QueryError;
+use dageist_engine_contract::{
+    EngineContext, EngineError, Inputs, Preview, Start, StepId, Value, WorkingRows,
+};
 use dageist_graph::{Body, File, NodeId, Reference};
 
-use crate::report::RunView;
-use crate::sample_table::ErrorView;
+use crate::source_stamp::{SourceIdentity, SourceVersion};
+use crate::{Bindings, Session};
 
 const MAX_ANCESTORS: usize = 32;
-
-/// An observed version of a regular file and the directories that resolve its path. Directory
-/// change times let a swap invalidate the version after the original leaf has returned. Each
-/// check reads one stamp per component, without listing directories or reading the file. It
-/// observes versions at the checks and does not lock the path against a later change.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct SourceVersion {
-    canonical: PathBuf,
-    identity: FileIdentity,
-    parents: Vec<MetadataVersion>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct FileIdentity {
-    version: MetadataVersion,
-    bytes: u64,
-    modified: SystemTime,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct MetadataVersion {
-    device: u64,
-    inode: u64,
-    changed: (i64, i64),
-}
-
-impl SourceVersion {
-    fn same_input(&self, other: &Self) -> bool {
-        self.canonical == other.canonical
-            && self.identity == other.identity
-            && self
-                .parents
-                .iter()
-                .map(|parent| (parent.device, parent.inode))
-                .eq(other
-                    .parents
-                    .iter()
-                    .map(|parent| (parent.device, parent.inode)))
-    }
-
-    #[cfg(unix)]
-    fn read(path: &str) -> Option<Self> {
-        // A scan pattern or a remote location can refer to inputs other than the file stat sees.
-        if path.contains("://") || path.contains(['*', '?', '[', ']', '{', '}']) {
-            return None;
-        }
-        let path = Path::new(path);
-        let canonical = path.canonicalize().ok()?;
-        // The scan uses the configured path. An alias can be retargeted during collection and
-        // restored before the next check, so only prepare from the canonical component path.
-        if path != canonical.as_path() {
-            return None;
-        }
-        let identity = FileIdentity::read(path)?;
-        let parents = canonical
-            .ancestors()
-            .skip(1)
-            .map(|directory| {
-                let facts = std::fs::symlink_metadata(directory)
-                    .ok()
-                    .filter(std::fs::Metadata::is_dir)?;
-                MetadataVersion::of(&facts)
-            })
-            .collect::<Option<Vec<_>>>()?;
-        Some(Self {
-            canonical,
-            identity,
-            parents,
-        })
-    }
-
-    #[cfg(not(unix))]
-    fn read(_: &str) -> Option<Self> {
-        // This host has no equivalent change-time and file-identity check on these platforms.
-        None
-    }
-}
-
-#[cfg(unix)]
-impl FileIdentity {
-    fn read(path: &Path) -> Option<Self> {
-        let facts = std::fs::symlink_metadata(path).ok()?;
-        if !facts.is_file() {
-            return None;
-        }
-        Some(Self {
-            version: MetadataVersion::of(&facts)?,
-            bytes: facts.len(),
-            modified: facts.modified().ok()?,
-        })
-    }
-}
-
-#[cfg(unix)]
-impl MetadataVersion {
-    fn of(facts: &std::fs::Metadata) -> Option<Self> {
-        use std::os::unix::fs::MetadataExt;
-
-        let changed = (facts.ctime(), facts.ctime_nsec());
-        if facts.ino() == 0 || changed == (0, 0) {
-            return None;
-        }
-        Some(Self {
-            device: facts.dev(),
-            inode: facts.ino(),
-            changed,
-        })
-    }
-}
 
 #[derive(Clone, Debug, PartialEq)]
 struct Ancestor {
@@ -136,7 +26,7 @@ struct Ancestor {
 /// The checked dependencies of a target's working input. The target's own document is applied
 /// to that input and can change without rebuilding it.
 #[derive(Clone, Debug)]
-pub(crate) struct Key {
+pub(super) struct Key {
     target: NodeId,
     source: NodeId,
     file: File,
@@ -150,15 +40,15 @@ impl PartialEq for Key {
             && self.source == other.source
             && self.file == other.file
             && self.ancestors == other.ancestors
-            && self.version.same_input(&other.version)
+            && self.version.identity() == other.version.identity()
     }
 }
 
 impl Key {
     /// Returns a key only for a start-only chain of supported transforms over a regular file.
-    pub(crate) fn read(session: &Session, target: &NodeId) -> Option<Self> {
+    pub(super) fn read(session: &Session, target: &NodeId) -> Option<Self> {
         let lineage = Lineage::supported(session, target)?;
-        let version = SourceVersion::read(&lineage.file.path)?;
+        let version = SourceVersion::observe(Path::new(&lineage.file.path))?;
         Some(Self {
             target: target.clone(),
             source: lineage.source.clone(),
@@ -194,20 +84,20 @@ impl Key {
     }
 
     pub(super) fn source_matches_publication(&self) -> bool {
-        SourceVersion::read(&self.file.path).as_ref() == Some(&self.version)
+        SourceVersion::observe(Path::new(&self.file.path)).as_ref() == Some(&self.version)
     }
 
     #[cfg(test)]
-    pub(crate) fn is_current(&self, session: &Session) -> bool {
+    pub(super) fn is_current(&self, session: &Session) -> bool {
         self.matches_session(session) && self.source_matches_publication()
     }
 
     /// Checks whether already-collected rows still match the file and the directory identities.
     /// Parent change times matter during collection, since a transient swap could affect the
     /// rows read, but once collected an unrelated change under a directory is harmless.
-    pub(crate) fn source_is_current(&self) -> bool {
-        SourceVersion::read(&self.file.path)
-            .is_some_and(|current| self.version.same_input(&current))
+    pub(super) fn source_is_current(&self) -> bool {
+        SourceIdentity::observe(Path::new(&self.file.path)).as_ref()
+            == Some(self.version.identity())
     }
 
     /// Whether a saved document edit changes a target's possible working input.
@@ -335,32 +225,44 @@ fn supports(document: &Document) -> bool {
 }
 
 /// The capped working rows shared by report execution and selected-step preview.
-pub(crate) struct PreparedInput {
+pub struct PreparedInput {
     working: WorkingRows,
     estimated_bytes: usize,
 }
 
+impl fmt::Debug for PreparedInput {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("PreparedInput")
+            .field("estimated_bytes", &self.estimated_bytes)
+            .finish_non_exhaustive()
+    }
+}
+
 impl PreparedInput {
-    pub(crate) fn load(
+    /// Collects at most `row_limit` working rows of the bindings' start.
+    pub(super) fn load(
         bindings: &Bindings,
         row_limit: usize,
         context: EngineContext<'_>,
-    ) -> Result<Self, ErrorView> {
+    ) -> Result<Self, QueryError<EngineError>> {
         Ok(Self::load_until(bindings, row_limit, &|| false, context)?
             .expect("foreground collection cannot stop"))
     }
 
     /// Prepares rows if the work is still wanted at the engine's native collection boundary.
-    pub(crate) fn load_until(
+    pub(super) fn load_until(
         bindings: &Bindings,
         row_limit: usize,
         should_stop: &dyn Fn() -> bool,
         context: EngineContext<'_>,
-    ) -> Result<Option<Self>, ErrorView> {
-        let Some(working) = context
-            .engine
-            .working_rows(context.request, &bindings.start, row_limit, should_stop)
-            .map_err(ErrorView::from)?
+    ) -> Result<Option<Self>, QueryError<EngineError>> {
+        let Some(working) = context.engine.working_rows(
+            context.request,
+            &bindings.start,
+            row_limit,
+            should_stop,
+        )?
         else {
             return Ok(None);
         };
@@ -372,21 +274,30 @@ impl PreparedInput {
     }
 
     /// Polars' estimate of visible row buffers, which can share a larger allocation.
-    pub(crate) const fn estimated_bytes(&self) -> usize {
+    pub(super) const fn estimated_bytes(&self) -> usize {
         self.estimated_bytes
     }
 
-    pub(crate) fn run(
+    /// Runs `document` over the rows and reports each step.
+    ///
+    /// # Errors
+    ///
+    /// When the document cannot be run.
+    pub fn run(
         &self,
         document: &Document,
         inputs: &Inputs,
         context: EngineContext<'_>,
-    ) -> Result<RunView, RunError> {
-        let report = document.run_on(inputs, &self.working, context)?;
-        Ok(RunView::of_report(&report))
+    ) -> Result<Report, RunError> {
+        document.run_on(inputs, &self.working, context)
     }
 
-    pub(crate) fn preview(
+    /// The rows after `step`, at most `limit` of them.
+    ///
+    /// # Errors
+    ///
+    /// When the step cannot be previewed.
+    pub fn preview(
         &self,
         document: &Document,
         inputs: &Inputs,
@@ -399,10 +310,9 @@ impl PreparedInput {
 }
 
 #[cfg(all(test, unix))]
-pub(in crate::document) mod tests {
-    mod counted;
-
+pub(super) mod tests {
     use std::fs;
+    use std::path::PathBuf;
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
     use dageist_engine_contract::FileFormat;
@@ -411,20 +321,22 @@ pub(in crate::document) mod tests {
 
     use super::*;
 
-    pub(in crate::document) struct Directory {
+    pub(in crate::preparations) struct Directory {
         path: PathBuf,
         _exclusive: MutexGuard<'static, ()>,
     }
 
     impl Directory {
-        pub(in crate::document) fn new() -> Self {
-            // Publication checks ancestor change times. Hold one fixture at a time under
-            // a parent outside the system temp directory used by other host tests.
+        pub(in crate::preparations) fn new() -> Self {
+            // Publication checks ancestor change times. Within this test process hold one
+            // fixture at a time, under a parent that only this test binary uses, outside
+            // the system temp directory. Another test binary, such as the host's, keeps its
+            // own parent, because a lock held here cannot order two processes. Every
+            // fixture parent is made first, as `make_fixture_parents` explains.
             static FIXTURES: Mutex<()> = Mutex::new(());
             let exclusive = FIXTURES.lock().unwrap_or_else(PoisonError::into_inner);
             let parent =
-                Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/working-input-fixtures");
-            fs::create_dir_all(&parent).expect("the working-input fixture parent");
+                crate::source_stamp::make_fixture_parents().join("tmp/core-working-input-fixtures");
             let path = parent.join(NodeId::mint().as_str());
             fs::create_dir(&path).expect("a new fixture directory");
             Self {
@@ -435,7 +347,7 @@ pub(in crate::document) mod tests {
             }
         }
 
-        pub(in crate::document) fn file(&self, name: &str, contents: &str) -> PathBuf {
+        pub(in crate::preparations) fn file(&self, name: &str, contents: &str) -> PathBuf {
             let path = self.path.join(name);
             fs::write(&path, contents).expect("a fixture source");
             path
@@ -448,14 +360,14 @@ pub(in crate::document) mod tests {
         }
     }
 
-    pub(in crate::document) fn change(session: &mut Session, edit: Edit) -> Option<NodeId> {
+    pub(in crate::preparations) fn change(session: &mut Session, edit: Edit) -> Option<NodeId> {
         session
             .edit_graph(session.graph_revision(), &edit)
             .expect("the current graph revision")
             .expect("a valid graph edit")
     }
 
-    pub(in crate::document) fn add(
+    pub(in crate::preparations) fn add(
         session: &mut Session,
         kind: Kind,
         follows: Option<&NodeId>,
@@ -501,7 +413,7 @@ pub(in crate::document) mod tests {
         .expect("a single-step document")
     }
 
-    pub(in crate::document) fn set_steps(session: &mut Session, node: &NodeId, entry: &str) {
+    pub(in crate::preparations) fn set_steps(session: &mut Session, node: &NodeId, entry: &str) {
         let revision = session.document(node).expect("a transform").1;
         session
             .edit_document(node, revision, |_| {
@@ -546,27 +458,6 @@ pub(in crate::document) mod tests {
     }
 
     #[test]
-    fn an_atomic_replacement_at_the_same_path_invalidates_its_file_version() {
-        let files = Directory::new();
-        let path = files.file("source.csv", "value\n1\n");
-        let path_word = path.to_str().expect("fixture path");
-        let before = SourceVersion::read(path_word).expect("a regular file version");
-        let replacement = files.file("replacement.csv", "value\n2\n");
-        fs::OpenOptions::new()
-            .write(true)
-            .open(&replacement)
-            .expect("open the replacement")
-            .set_times(fs::FileTimes::new().set_modified(before.identity.modified))
-            .expect("hold the modification time fixed");
-        fs::rename(replacement, &path).expect("replace the source at the same path");
-        let after = SourceVersion::read(path_word).expect("a replacement file version");
-        assert_eq!(before.canonical, after.canonical);
-        assert_eq!(before.identity.bytes, after.identity.bytes);
-        assert_eq!(before.identity.modified, after.identity.modified);
-        assert_ne!(before, after);
-    }
-
-    #[test]
     fn a_restored_parent_allows_ready_reuse_but_invalidates_an_in_flight_result() {
         let files = Directory::new();
         let parent = files.path.join("parent");
@@ -590,7 +481,7 @@ pub(in crate::document) mod tests {
 
         let after = Key::read(&session, &target).expect("the restored key");
         assert_eq!(before, after);
-        assert_ne!(before.version.parents, after.version.parents);
+        assert_ne!(before.version, after.version);
         assert!(before.source_is_current());
         assert!(!before.is_current(&session));
     }
@@ -623,18 +514,24 @@ pub(in crate::document) mod tests {
         symlink(&files.path, &directory_alias).expect("a directory alias");
         let through_directory = directory_alias.join("source.csv");
 
-        assert!(SourceVersion::read(source.to_str().expect("source path")).is_some());
-        assert!(SourceVersion::read(alias.to_str().expect("file alias path")).is_none());
-        assert!(
-            SourceVersion::read(through_directory.to_str().expect("directory alias path"))
-                .is_none()
-        );
+        let eligible = |path: &Path| {
+            let mut session = Session::new(1);
+            let source = add_source(&mut session, path);
+            let target = add(&mut session, Kind::Transform, Some(&source));
+            Key::read(&session, &target).is_some()
+        };
+        assert!(eligible(&source));
+        assert!(!eligible(&alias));
+        assert!(!eligible(&through_directory));
     }
 
     #[test]
     fn report_and_selected_step_preview_share_the_original_capped_rows() {
         let request = RequestContext::local();
-        let context = EngineContext::new(crate::test_support::fixture_engine().as_ref(), &request);
+        let context = EngineContext::new(
+            crate::preparations::tests::fixture_engine().as_ref(),
+            &request,
+        );
         let files = Directory::new();
         let path = files.file("source.csv", "value\n1\n2\n3\n");
         let bindings = Bindings {
@@ -656,19 +553,17 @@ pub(in crate::document) mod tests {
             .expect("the independent report");
         let preparation_request = RequestContext::local();
         let preparation = EngineContext::new(
-            crate::test_support::fixture_engine().as_ref(),
+            crate::preparations::tests::fixture_engine().as_ref(),
             &preparation_request,
         );
         let prepared = PreparedInput::load(&bindings, 2, preparation).expect("a prepared input");
         preparation_request.cancel();
 
         fs::remove_file(path).expect("remove the backing file after materialization");
-        assert_eq!(
-            prepared
-                .run(&document, &bindings.inputs, context)
-                .expect("a report over prepared rows"),
-            RunView::of_report(&expected),
-        );
+        let report = prepared
+            .run(&document, &bindings.inputs, context)
+            .expect("a report over prepared rows");
+        assert_eq!(format!("{report:?}"), format!("{expected:?}"));
         let step = StepId::new("step").expect("a step id");
         let preview = prepared
             .preview(&document, &bindings.inputs, &step, 10, context)
@@ -687,7 +582,10 @@ pub(in crate::document) mod tests {
     #[test]
     fn stopped_preparation_skips_collection_of_its_unreadable_source() {
         let request = RequestContext::local();
-        let context = EngineContext::new(crate::test_support::fixture_engine().as_ref(), &request);
+        let context = EngineContext::new(
+            crate::preparations::tests::fixture_engine().as_ref(),
+            &request,
+        );
         let files = Directory::new();
         let path = files.file("source.csv", "value\n1\n2\n3\n");
         let bindings = Bindings {

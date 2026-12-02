@@ -159,6 +159,17 @@ impl Session {
             .map(|held| (&held.document, held.revision))
     }
 
+    /// Whether `live` is at the graph revision and at the revision of every transform's
+    /// document that this session had, so that work done on this session holds for `live`.
+    #[must_use]
+    pub fn same_work(&self, live: &Self) -> bool {
+        self.graph_revision == live.graph_revision
+            && self.graph.nodes().all(|(node, _)| {
+                self.document(node).map(|(_, revision)| revision)
+                    == live.document(node).map(|(_, revision)| revision)
+            })
+    }
+
     fn check(asked: u64, current: u64) -> Result<(), Stale> {
         if asked == current {
             Ok(())

@@ -12,8 +12,8 @@ use dageist_fuzz::{
 
 use super::*;
 
-const TARGET: &str = "dageist-tauri::prepared-input-publication";
-const PARITY: &str = "dageist-tauri::published-input-is-current";
+const TARGET: &str = "dageist-core::prepared-input-publication";
+const PARITY: &str = "dageist-core::published-input-is-current";
 const SEED: u64 = 284_202;
 const STEPS: usize = 96;
 const CASES: u32 = 128;
@@ -392,7 +392,10 @@ impl<'a> Case<'a> {
             .stored
             .map(|id| &self.held[id])
             .filter(|held| self.open && held.version == self.version);
-        let actual = self.fixture.request().ready(&self.fixture.workspace, false);
+        let actual = self
+            .fixture
+            .request()
+            .ready(self.fixture.workspace.preparations(), false);
         check_identity("current request", expected, actual.as_ref())?;
         if check_rows && let Some(input) = actual {
             let snapshot = self.fixture.workspace.snapshot();
@@ -438,19 +441,19 @@ impl Target {
         Self {
             descriptor: TargetDescriptor::new(TargetDescriptorSpec {
                 id: TargetId::new(TARGET).expect("publication target identifier"),
-                owner: "dageist-tauri".to_owned(),
-                binary: "dageist-tauri".to_owned(),
+                owner: "dageist-core".to_owned(),
+                binary: "dageist".to_owned(),
                 properties: vec![parity()],
                 source_references: vec![
-                    "crates/dageist-tauri/src/document/preparations.rs".to_owned(),
-                    "crates/dageist-tauri/src/document/prepared_input.rs".to_owned(),
+                    "src/preparations.rs".to_owned(),
+                    "src/preparations/input.rs".to_owned(),
                 ],
                 format: CaseFormat::new(TARGET, 1).expect("publication case format"),
-                generator_identity: GeneratorIdentity::new("dageist-tauri::publication-events", 1)
+                generator_identity: GeneratorIdentity::new("dageist-core::publication-events", 1)
                     .expect("publication event codec"),
                 encoding: InputEncoding::RawBytes,
                 limits: InputLimits::new(STEPS as u64, 0, 0, 0, 0).expect("finite event limit"),
-                requirements: BuildRequirements::new(vec![], vec![]).expect("host unit-test build"),
+                requirements: BuildRequirements::new(vec![], vec![]).expect("core unit-test build"),
                 min_evaluated: 1,
                 max_generation_rejections: 0,
             })

@@ -8,7 +8,7 @@
 //! Tauri can serve the same views. The shapes mirror `NodeView`, `DocumentStateView`, `EditAnswerView` and
 //! `RowsView` in `ui/packages/host/src/contract.ts`.
 
-use dageist::{Bindings, Session, WorkedCacheStage, Workings};
+use dageist::{Bindings, Request, Session, WORKING_ROWS, WorkedCacheStage, Workings};
 use dageist_editor::document::{Document, RowsError};
 #[cfg(test)]
 use dageist_engine_contract::Engine;
@@ -31,10 +31,6 @@ use crate::sample_table::{ErrorKind, ErrorView};
 /// The most rows a preview may hold. A preview is what a step list shows
 /// beside its steps, so it stays a window.
 const MAX_PREVIEW_ROWS: usize = 1_000;
-
-/// The most rows of the table a transform's steps start from that its steps are counted and
-/// previewed on.
-pub(crate) const WORKING_ROWS: usize = 10_000;
 
 /// What supplies an input to the node.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -283,21 +279,20 @@ pub fn rows_view(
             },
         )));
     }
-    let request =
-        crate::document::preparations::Request::new(&snapshot.session, snapshot.generation, &node);
+    let request = Request::new(&snapshot.session, snapshot.generation, &node);
     if let Ok(step) = StepId::new(step)
         && document
             .steps()
             .iter()
             .any(|candidate| candidate.id() == &step)
-        && let Some(input) = request.ready(workspace, false)
+        && let Some(input) = request.ready(workspace.preparations(), false)
     {
         let preview = input.preview(document, &Inputs::new(), &step, limit, engine);
         if !matches!(&preview, Err(RowsError::Engine(error)) if error.is_engine_ended()) {
             return preview_view(preview, &step);
         }
         engine.request.check()?;
-        request.invalidate_ready(workspace, &input);
+        request.invalidate_ready(workspace.preparations(), &input);
         let (bindings, stage) = bindings_cached(&snapshot, &node, engine)?;
         let view = preview_view(
             document.preview(

@@ -526,6 +526,58 @@ fn an_edit_against_an_old_revision_is_stale_and_changes_nothing() {
 }
 
 #[test]
+fn work_done_on_a_session_holds_for_a_live_session_only_while_no_revision_it_used_has_moved() {
+    let mut session = Session::new(1);
+    let transform = edit(
+        &mut session,
+        Edit::Add {
+            id: NodeId::mint(),
+            kind: Kind::Transform,
+            follows: None,
+            name: None,
+        },
+    )
+    .unwrap();
+    let before = session.clone();
+    assert!(before.same_work(&session));
+
+    // A move of a box changes the layout and nothing a walk reads.
+    let layout = session.layout_revision();
+    session
+        .place(
+            layout,
+            &transform,
+            Frame {
+                place: Place { x: 10, y: 20 },
+                size: None,
+            },
+        )
+        .unwrap()
+        .unwrap();
+    assert!(before.same_work(&session));
+
+    let mut edited_document = session.clone();
+    set_steps(
+        &mut edited_document,
+        &transform,
+        r#"{"version":1,"steps":[{"id":"step","call":{"entry":"LazyFrame.reverse","arguments":{}}}]}"#,
+    );
+    assert!(!before.same_work(&edited_document));
+
+    let mut edited_graph = session.clone();
+    edit(
+        &mut edited_graph,
+        Edit::Add {
+            id: NodeId::mint(),
+            kind: Kind::Source,
+            follows: None,
+            name: None,
+        },
+    );
+    assert!(!before.same_work(&edited_graph));
+}
+
+#[test]
 fn a_transform_has_a_document_of_its_own_and_removing_it_drops_its_document_and_place() {
     let mut session = Session::new(1);
     let transform = edit(

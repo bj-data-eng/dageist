@@ -12,9 +12,9 @@ use dageist_fuzz::{
 
 use super::{Completion, PreparationQueue, PreparationToken, WorkerAction, WorkerToken};
 
-const OWNER: &str = "dageist-tauri";
-const TARGET: &str = "dageist-tauri::preparation-queue";
-const PARITY: &str = "dageist-tauri::preparation-queue-agrees";
+const OWNER: &str = "dageist-core";
+const TARGET: &str = "dageist-core::preparation-queue";
+const PARITY: &str = "dageist-core::preparation-queue-agrees";
 const SEED: u64 = 284_200;
 const STEPS: usize = 192;
 const TARGETS: u8 = 4;
@@ -323,17 +323,15 @@ impl Target {
             TargetDescriptor::new(TargetDescriptorSpec {
                 id: TargetId::new(TARGET).expect("queue target identifier"),
                 owner: OWNER.to_owned(),
-                binary: "dageist-tauri".to_owned(),
+                binary: "dageist".to_owned(),
                 properties: vec![parity()],
-                source_references: vec![
-                    "crates/dageist-tauri/src/document/preparation_queue.rs".to_owned(),
-                ],
+                source_references: vec!["src/preparations/queue.rs".to_owned()],
                 format: CaseFormat::new(TARGET, 1).expect("queue case format"),
-                generator_identity: GeneratorIdentity::new("dageist-tauri::queue-steps", 1)
+                generator_identity: GeneratorIdentity::new("dageist-core::queue-steps", 1)
                     .expect("queue command codec"),
                 encoding: InputEncoding::RawBytes,
                 limits: InputLimits::new(STEPS as u64, 0, 0, 0, 0).expect("finite command limit"),
-                requirements: BuildRequirements::new(vec![], vec![]).expect("host unit-test build"),
+                requirements: BuildRequirements::new(vec![], vec![]).expect("core unit-test build"),
                 min_evaluated: 1,
                 max_generation_rejections: 0,
             })

@@ -1,16 +1,16 @@
+//! Reads recover from an engine whose handle owner retired, through the host's own paths.
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use dageist::Session;
 use dageist_engine_client::WorkerFailure;
 use dageist_engine_contract::{EngineContext, RequestContext};
-use dageist_graph::{Kind, NodeId};
 use serde_json::{Value, json};
 
-use super::super::ENTRY_LIMIT;
-use super::{Entry, Fixture, Key, PreparedInput, Route, Workspace};
-use crate::document::prepared_input::tests::add;
+use super::Fixture;
 use crate::document::{PreparedRead, document_state_view, prepared_state};
+use crate::graph::Workspace;
 use crate::graph::tests::git;
 use crate::graph::tests::recovery::{
     Operation, RecoveringEngine, retired_worker_failure, saved_files,
@@ -25,22 +25,12 @@ struct SavedFixture {
     before: Session,
     head: String,
     bytes: Vec<(String, Vec<u8>)>,
-    cache_neighbors: Vec<NodeId>,
 }
 
 impl SavedFixture {
     fn new() -> Self {
-        Self::with_cache_neighbors(0)
-    }
-
-    fn with_cache_neighbors(count: usize) -> Self {
         let engine = Arc::new(RecoveringEngine::preparing_rows());
-        let mut cache_neighbors = Vec::new();
-        let fixture = Fixture::with_workspace(|mut session, source| {
-            let ancestor: NodeId = session.graph().order()[1].clone();
-            for _ in 0..count {
-                cache_neighbors.push(add(&mut session, Kind::Transform, Some(&ancestor)));
-            }
+        let fixture = Fixture::with_workspace(|session, source| {
             let kept = dageist::workspace::Workspace::create(
                 &source.with_file_name("workspace"),
                 &session.saved(),
@@ -62,7 +52,6 @@ impl SavedFixture {
             engine,
             retired_rows,
             store,
-            cache_neighbors,
         }
     }
 
@@ -145,11 +134,7 @@ fn a_read_recollects_ready_rows(first: FirstRead) {
         .expect("the report seeds the actual working input");
     saved.assert_report(&before);
     SavedFixture::assert_preview(&saved.preview().expect("the ready input has the exact rows"));
-    let old = fixture.request();
-    let key = old.key.as_ref().expect("an eligible preparation");
-    let preexisting = old
-        .ready(&fixture.workspace, false)
-        .expect("the row input is ready");
+    let preexisting = fixture.ready().expect("the row input is ready");
     assert_eq!(
         saved.engine.take_operations(),
         [
@@ -163,9 +148,11 @@ fn a_read_recollects_ready_rows(first: FirstRead) {
     );
 
     saved.retire();
-    let request = fixture.request();
-    assert_eq!(request.generation, old.generation);
-    assert_eq!(request.key.as_ref(), Some(key));
+    // The retirement leaves the request's generation and key as they were.
+    assert!(Arc::ptr_eq(
+        &fixture.ready().expect("the same input is still ready"),
+        &preexisting
+    ));
     let result = match first {
         FirstRead::Report => saved.report(),
         FirstRead::Preview => saved.preview(),
@@ -200,9 +187,7 @@ fn a_read_recollects_ready_rows(first: FirstRead) {
         saved.report().expect("the report works after retirement"),
         before
     );
-    let replacement = request
-        .ready(&fixture.workspace, false)
-        .expect("the new input is ready");
+    let replacement = fixture.ready().expect("the new input is ready");
     assert!(!Arc::ptr_eq(&preexisting, &replacement));
     saved.engine.take_operations();
     SavedFixture::assert_preview(&saved.preview().expect("preview uses the replacement"));
@@ -224,79 +209,24 @@ fn a_preview_recollects_ready_rows_from_a_retired_generation() {
     a_read_recollects_ready_rows(FirstRead::Preview);
 }
 
-/// Each neighboring target starts from the same ancestor, so these collected rows are a
-/// complete input for its distinct key. Normal bounded publication evicts the oldest entry.
-fn evict_while_the_reader_holds_the_input(saved: &SavedFixture, warm: &Arc<PreparedInput>) {
+#[test]
+fn a_late_foreground_completion_cannot_publish_retired_rows_at_the_same_key() {
+    let saved = SavedFixture::new();
     let fixture = &saved.fixture;
-    let (snapshot, generation) = fixture.workspace.preparation_snapshot();
-    assert_eq!(saved.cache_neighbors.len(), ENTRY_LIMIT);
-    let attempt = fixture.workspace.preparations().current_attempt();
-    let neighbors: Vec<_> = saved
-        .cache_neighbors
-        .iter()
-        .map(|target| {
-            Entry {
-                target: target.clone(),
-                key: Key::read(&snapshot, target).expect("a valid sibling preparation"),
-                attempt,
-                input: Arc::clone(warm),
-            }
-            .revalidate()
-            .expect("the neighboring file observation is current")
-        })
-        .collect();
-    let actor = Arc::clone(fixture.workspace.preparations());
-    let session = Arc::clone(fixture.workspace.preparation_session());
-    let target = fixture.target.clone();
-    let key = Key::read(&snapshot, &target).expect("the observed input key");
-    let observed = Arc::clone(warm);
-    saved.engine.before_stale_rows(move || {
-        let session = session.try_lock().expect("the report runs on a snapshot");
-        assert!(Arc::ptr_eq(
-            &actor
-                .lock()
-                .ready(&target, &key)
-                .expect("the reader holds a cache hit"),
-            &observed,
-        ));
-        for entry in neighbors {
-            actor.publish(&session, generation, entry);
-        }
-        let state = actor.lock();
-        assert!(state.accepts(generation));
-        assert_eq!(state.ready.len(), ENTRY_LIMIT);
-        assert!(
-            state.ready(&target, &key).is_none(),
-            "ordinary capacity eviction"
-        );
-    });
-}
-
-fn late_completion_after_retirement(late_route: Route, evicted_during_hit: bool) {
-    let saved =
-        SavedFixture::with_cache_neighbors(if evicted_during_hit { ENTRY_LIMIT } else { 0 });
-    let fixture = &saved.fixture;
-    // Admit both collections before retirement, holding one completion across the report's
-    // handoff of fresh input.
-    let late = fixture.candidate(late_route);
-    let warm = fixture.candidate(Route::Foreground);
-    let key = late.entry.key.clone();
-    let late_input = Arc::clone(&late.entry.input);
-    assert_eq!(warm.entry.key, key);
-    let ready = Arc::clone(&warm.entry.input);
-    fixture.assert_rows(&late_input, &["1", "2", "3"]);
-    fixture.finish(warm);
-    fixture.assert_ready(&ready, &["1", "2", "3"]);
+    // Collect both before the engine retires, and hold one across the report's handoff of
+    // fresh input.
+    let late = fixture.seed();
+    let warm = fixture.seed();
+    fixture.assert_rows(late.input(), &["1", "2", "3"]);
+    fixture.assert_rows(warm.input(), &["1", "2", "3"]);
+    fixture.publish(warm);
+    let ready = fixture.ready().expect("the warm rows are ready");
+    fixture.assert_rows(&ready, &["1", "2", "3"]);
     saved.engine.take_operations();
 
     saved.retire();
-    if evicted_during_hit {
-        evict_while_the_reader_holds_the_input(&saved, &ready);
-    }
     let request = fixture.request();
     let snapshot = fixture.workspace.worked_snapshot();
-    assert_eq!(late.generation, snapshot.generation);
-    assert_eq!(request.key.as_ref(), Some(&key));
     let (document, revision) = snapshot.session.document(&fixture.target).unwrap();
     let engine_request = RequestContext::local();
     let context = EngineContext::new(fixture.workspace.engine(), &engine_request);
@@ -321,14 +251,12 @@ fn late_completion_after_retirement(late_route: Route, evicted_during_hit: bool)
         [Operation::Scan(1), plans @ .., Operation::Collect(1), Operation::Count(1)]
             if plans.len() >= 2 && plans.iter().all(|operation| *operation == Operation::Plan(1))
     ));
-    assert!(fixture.stored(&key).is_none());
+    assert!(fixture.ready().is_none());
     saved.assert_preserved();
 
-    fixture.finish(late);
+    fixture.publish(late);
     assert!(
-        fixture
-            .stored(&key)
-            .is_none_or(|offered| !Arc::ptr_eq(&offered, &late_input)),
+        fixture.ready().is_none(),
         "a same-key completion cannot offer rows from a now-retired generation",
     );
     publication.publish(&fixture.workspace, &snapshot);
@@ -339,21 +267,4 @@ fn late_completion_after_retirement(late_route: Route, evicted_during_hit: bool)
         .workspace
         .close()
         .expect("the workspace and pending controller close");
-}
-
-#[test]
-fn a_late_completion_cannot_publish_retired_rows_at_the_same_key() {
-    for route in Route::BOTH {
-        late_completion_after_retirement(route, false);
-    }
-}
-
-#[test]
-fn an_evicted_hit_still_fences_a_late_foreground_completion() {
-    late_completion_after_retirement(Route::Foreground, true);
-}
-
-#[test]
-fn an_evicted_hit_still_fences_a_late_background_completion() {
-    late_completion_after_retirement(Route::Background, true);
 }

@@ -20,7 +20,9 @@ dageist-graph = { path = "crates/dageist-graph", version = "=0.1.0" }
 dageist-workspace = { path = "crates/dageist-workspace", version = "=0.1.0" }
 
 [dev-dependencies]
+dageist-fuzz = { path = "crates/dageist-fuzz", features = ["property"] }
 dageist-polars = { path = "crates/dageist-polars", version = "=0.1.0" }
+serde_json = "=1.0.151"
 
 [lints]
 workspace = true
