@@ -118,6 +118,10 @@ enum Place {
     Having,
     /// The partition of a window.
     Partition,
+    /// The key of a group by that goes on to aggregate a column of the table.
+    GroupKeyOfAColumn,
+    /// The key of a group by that goes on to aggregate a literal, which reads no column.
+    GroupKeyOfALiteral,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -252,6 +256,14 @@ fn shapes() -> Choices<Shape> {
                 at(Place::JoinRight, Form::Integer),
             ),
             ("a group key", at(Place::GroupKey, Form::Integer)),
+            (
+                "a group key, aggregating a column",
+                at(Place::GroupKeyOfAColumn, Form::Integer),
+            ),
+            (
+                "a group key, aggregating a literal",
+                at(Place::GroupKeyOfALiteral, Form::Integer),
+            ),
             ("a having", at(Place::Having, Form::Integer)),
             ("a window's partition", at(Place::Partition, Form::Integer)),
         ],
@@ -444,6 +456,33 @@ fn at_place(place: Place, expression: &Value, text: bool) -> Result<Document, St
             dageist_polars_fuzz::asked_policy(),
         )
         .map_err(|error| error.to_string())?,
+        Place::GroupKeyOfAColumn => dageist_editor::document::Document::read(
+            &dageist_polars_fuzz::doc::document(vec![grouping(
+                "s",
+                json!({ "by": many(vec![expression.clone()]) }),
+                vec![call(
+                    "LazyGroupBy.agg",
+                    json!({ "aggs": many(vec![column_then("n", vec![call("Expr.sum", json!({}))])]) }),
+                )],
+            )]),
+            dageist_polars_fuzz::asked_policy(),
+        )
+        .map_err(|error| error.to_string())?,
+        Place::GroupKeyOfALiteral => dageist_editor::document::Document::read(
+            &dageist_polars_fuzz::doc::document(vec![grouping(
+                "s",
+                json!({ "by": many(vec![expression.clone()]) }),
+                vec![call(
+                    "LazyGroupBy.agg",
+                    json!({ "named_aggs": dageist_polars_fuzz::doc::named(vec![(
+                        "out",
+                        chain(call("polars.lit", json!({ "value": { "integer": 1 } })), vec![]),
+                    )]) }),
+                )],
+            )]),
+            dageist_polars_fuzz::asked_policy(),
+        )
+        .map_err(|error| error.to_string())?,
         Place::Having => dageist_editor::document::Document::read(
             &dageist_polars_fuzz::doc::document(vec![grouping(
                 "s",
@@ -547,9 +586,6 @@ fn build(
     };
     let signed = whole_count(single)?;
     let typed = source == Source::Typed;
-    if rows == 0 && !typed {
-        return Err("a table of no rows holds no value of the count".to_owned());
-    }
     if shape.place == Place::Pivot && matches!(count, Count::Holds(_)) {
         return Err(
             "a pivot makes a group of each key and each column it is given, more than the rows, so \
@@ -566,6 +602,11 @@ fn build(
     }
     if !typed && shape.form != Form::Integer {
         return Err("the rows hold the count, in no form".to_owned());
+    }
+    if rows == 0 && !typed && !matches!(count, Count::Of(7)) {
+        return Err(
+            "a table of no rows holds the same null for every count the rows could hold".to_owned(),
+        );
     }
     let amount = |column: &str| {
         if typed {
@@ -934,6 +975,8 @@ fn native_plan(
             )
             .map_err(|error| error.to_string())?,
         Place::GroupKey => frame.group_by([expression]).agg([len()]),
+        Place::GroupKeyOfAColumn => frame.group_by([expression]).agg([col("n").sum()]),
+        Place::GroupKeyOfALiteral => frame.group_by([expression]).agg([lit(1).alias("out")]),
         Place::Having => frame
             .group_by([col("k")])
             .having(predicate(expression))
@@ -969,6 +1012,57 @@ enum Said {
     Panics,
 }
 
+/// Whether the rows the engine's own plan of the step gives are those Polars gives of the step
+/// written by hand, row for row where the order is the rows' and as sets of rows where a group or a
+/// join makes it.
+fn values_agree(built: &Built) -> Result<(), String> {
+    use dageist_polars_fuzz::ask::{Connected, collect};
+
+    let other = |name: &str| {
+        (name == "other").then(|| df!("s" => ["a", "bb", "ccc"]).expect("a table").lazy())
+    };
+    let engine = collect(
+        &built.document.steps()[0],
+        0,
+        &built.table,
+        Connected::tables(&other),
+        usize::MAX,
+    )
+    .map_err(|said| format!("the engine's own plan of it says {said}"))?;
+    let polars = built
+        .native
+        .clone()
+        .collect()
+        .map_err(|error| error.to_string())?;
+    let sorted = |frame: DataFrame| {
+        let names: Vec<String> = frame
+            .get_column_names()
+            .iter()
+            .map(|name| name.to_string())
+            .collect();
+        frame
+            .sort(names, SortMultipleOptions::default().with_nulls_last(true))
+            .unwrap_or(frame)
+    };
+    // A column is named by the bound a range wraps, which the document and the hand write alike
+    // for a column and differently for a number typed in, so the columns are compared by place.
+    let by_place = |mut frame: DataFrame| {
+        let names: Vec<String> = (0..frame.width()).map(|at| format!("c{at}")).collect();
+        frame
+            .set_column_names(&names)
+            .expect("as many names as columns");
+        frame
+    };
+    if engine.width() != polars.width() {
+        return Err("the engine's columns are not those of Polars".to_owned());
+    }
+    if sorted(by_place(engine)).equals_missing(&sorted(by_place(polars))) {
+        Ok(())
+    } else {
+        Err("the engine's values are not those of Polars".to_owned())
+    }
+}
+
 fn polars_says(plan: &LazyFrame) -> Said {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| plan.clone().collect())) {
         Ok(Ok(rows)) => Said::Rows(rows.height()),
@@ -998,8 +1092,12 @@ enum Kind {
     NotRun,
     /// A count written in a form that Polars or the walk refuses for no reason of the budget.
     Elsewhere,
-    /// The walk refuses the call by a rule of the place it stands in, before any plan is made.
+    /// The walk refuses the call by a rule of the place it stands in, before any plan is made, where
+    /// Polars refuses or panics on it too.
     Place,
+    /// The walk refuses by a rule of its place what Polars takes: the engine is stricter, which is
+    /// by design where the rule says why.
+    Stricter,
     Unbuildable,
     Differs,
 }
@@ -1012,6 +1110,7 @@ impl GridKind for Kind {
         Self::NotRun,
         Self::Elsewhere,
         Self::Place,
+        Self::Stricter,
         Self::Unbuildable,
         Self::Differs,
     ];
@@ -1024,6 +1123,7 @@ impl GridKind for Kind {
             Self::NotRun => "not run",
             Self::Elsewhere => "refused for another reason",
             Self::Place => "refused by a rule of its place",
+            Self::Stricter => "engine stricter",
             Self::Unbuildable => "unbuildable",
             Self::Differs => "differs",
         }
@@ -1034,7 +1134,7 @@ impl GridKind for Kind {
     }
 
     fn is_judged(self) -> bool {
-        matches!(self, Self::Agreed | Self::Differs)
+        matches!(self, Self::Agreed | Self::Differs | Self::Stricter)
     }
 }
 
@@ -1204,10 +1304,27 @@ fn judged(point: &Point) -> Judged<Verdict> {
     let verdict = if let Came::Else(said) = &came
         && (said.starts_with("the walk refuses it") || said == "NotCounted")
     {
-        Verdict(
-            Kind::Place,
-            "the walk refuses it by a rule of its place".to_owned(),
-        )
+        // Under the budget Polars is asked too: a rule of the place that Polars takes the call
+        // under is the engine being stricter, and says why.
+        match (single_over || total_over, polars_says(&built.native)) {
+            (false, Said::Rows(_)) => {
+                let rule = rule_of(&walked(&built.document, &built.table, &inputs));
+                Verdict(
+                    Kind::Stricter,
+                    format!(
+                        "the walk refuses by the rule {} what Polars takes",
+                        rule.map_or_else(
+                            || "none".to_owned(),
+                            |rule| rule.chars().take(40).collect::<String>()
+                        )
+                    ),
+                )
+            }
+            _ => Verdict(
+                Kind::Place,
+                "the walk refuses it by a rule of its place".to_owned(),
+            ),
+        }
     } else if single_over || total_over {
         match &came {
             Came::Limit(limit, requested) if *limit == expected_limit && *requested > 0 => {
@@ -1224,15 +1341,17 @@ fn judged(point: &Point) -> Judged<Verdict> {
     } else {
         // Under the budget the engine must say what Polars says of the call, written by hand.
         match (&came, polars_says(&built.native)) {
-            (Came::Rows(kept), Said::Rows(rows)) if *kept == rows => {
-                Verdict(Kind::Agreed, String::new())
-            }
+            (Came::Rows(kept), Said::Rows(rows)) if *kept == rows => match values_agree(&built) {
+                Ok(()) => Verdict(Kind::Agreed, String::new()),
+                Err(why) => Verdict(Kind::Differs, why),
+            },
             (Came::Else(_), Said::Refuses(_)) => {
                 Verdict(Kind::Elsewhere, "Polars refuses it too".to_owned())
             }
-            (Came::Else(_), Said::Panics) => {
-                Verdict(Kind::Elsewhere, "Polars refuses it too".to_owned())
-            }
+            (Came::Else(_), Said::Panics) => Verdict(
+                Kind::Elsewhere,
+                "Polars panics on it and the engine refuses it".to_owned(),
+            ),
             (Came::Rows(_), Said::Panics) => Verdict(
                 Kind::Differs,
                 "Polars panics on it and the engine takes it".to_owned(),
@@ -1364,6 +1483,72 @@ fn run_the_grid() {
         )
         .saying("Polars refuses a count so written"),
         Known::new(
+            Kind::Elsewhere,
+            Pattern::new()
+                .is("call", "polars.repeat")
+                .is("source", "the rows")
+                .is("table", "no rows"),
+            "the count of a repeat that the rows hold is the first value of a column of no rows, a \
+             null, which Polars' streaming engine panics on once it is no literal, and the engine \
+             refuses with Polars' own words for it",
+        )
+        .saying("Polars panics on it and the engine refuses it"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of("shape", ["a filter", "a sort key", "a window's partition"])
+                .one_of("count", ["none", "one"]),
+            "Polars broadcasts a count of none or of one to the rows of a filter, a sort key or a \
+             partition, and the walk refuses a count of values that the data or the arguments \
+             decide there from the shape of the expression, whatever the number is, with the \
+             words of the tables: the engine is stricter by design, where Polars skips a part",
+        )
+        .saying(
+            "the walk refuses by the rule Polars(Rows): a count of values that the what Polars takes",
+        ),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .is("shape", "with_columns")
+                .one_of("count", ["none", "one"]),
+            "Polars broadcasts a count of none or of one to the rows of an item of with_columns, and \
+             the rule values-meet-in-count refuses a count of values that the data or the arguments \
+             decide from the shape of the expression, whatever the number is: the engine is \
+             stricter by design, where Polars skips a part",
+        )
+        .saying("the walk refuses by the rule values-meet-in-count what Polars takes"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new().is("shape", "a window"),
+            "the rule window-input-is-not-counted refuses a count of values that the data or the \
+             arguments decide under a window, from the shape of the expression, whatever the \
+             number is, and Polars takes these cells, which the tables of the rule record for \
+             counts the rows decide: the engine is stricter by design, where Polars skips a part",
+        )
+        .saying("the walk refuses by the rule window-input-is-not-counted what Polars takes"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .is("shape", "a having")
+                .is("table", "no rows"),
+            "a having's predicate must give one value for each group by the rule \
+             having-gives-one-value, from the shape of the expression, and a table of no rows has \
+             no group, so that Polars takes any predicate over it: the engine is stricter by \
+             design, where Polars skips a part",
+        )
+        .saying("the walk refuses by the rule having-gives-one-value what Polars takes"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new().is("shape", "a select, as a text"),
+            "the catalogue records that Polars casts a length written as a text to a number and \
+             refuses one that is no number, as its tables measure it, and the walk refuses a text \
+             for a length from that record, whatever the text is; Polars takes a text of a \
+             number: the engine is stricter by design",
+        )
+        .saying(
+            "the walk refuses by the rule Polars(Rows): conversion from `str` to ` what Polars takes",
+        ),
+        Known::new(
             Kind::NotRun,
             Pattern::new().one_of("call", ["Expr.str.splitn", "Expr.str.split_exact"]),
             "Polars makes a struct of as many fields as it is told, and takes seconds in a debug \
@@ -1405,6 +1590,13 @@ fn run_the_grid() {
         ]),
         Known::new(
             Kind::Unbuildable,
+            Pattern::new().is("table", "no rows").is("source", "the rows"),
+            "a table of no rows holds one null for every count the rows could hold, so that one \
+             count, seven, stands for them in the cell of the null count",
+        )
+        .saying("a table of no rows holds the same null for every count the rows could hold"),
+        Known::new(
+            Kind::Unbuildable,
             Pattern::new().is("source", "the rows"),
             "the rows hold the count as a column, in no form of a number typed in",
         )
@@ -1423,14 +1615,6 @@ fn run_the_grid() {
              would ask Polars to make more than a machine holds",
         )
         .saying("a total of more than twice the bytes is never run"),
-        Known::new(
-            Kind::Unbuildable,
-            Pattern::new().is("table", "no rows"),
-            "a table of no rows holds no value of the count, so that a count the rows decide has no \
-             cell there; one typed in does, and what Polars does with it on a table with no rows, in \
-             a select and in the aggregate of a group by or a pivot, is what the engine must give",
-        )
-        .saying("a table of no rows holds no value of the count"),
         Known::new(
             Kind::Unbuildable,
             Pattern::new().is("shape", "a pivot's aggregate"),
@@ -1472,6 +1656,8 @@ fn run_the_grid() {
                     "a join key",
                     "a join key on the right",
                     "a group key",
+                    "a group key, aggregating a column",
+                    "a group key, aggregating a literal",
                     "a having",
                     "a window",
                     "a window's partition",

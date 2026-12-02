@@ -1377,16 +1377,29 @@ mod tests {
         assert!(most_values(i128::from(i64::MIN), i128::from(i64::MAX), 1).is_some());
     }
 
-    /// What collecting a plan gives, as the height of its rows or the first line of what Polars said.
-    fn outcome(result: PolarsResult<DataFrame>) -> Result<usize, String> {
-        result.map(|rows| rows.height()).map_err(|error| {
-            error
-                .to_string()
-                .lines()
-                .next()
-                .unwrap_or_default()
-                .to_owned()
-        })
+    /// What collecting a plan gives, as the text of its rows with their dtypes and values, in the
+    /// order of their values where a group or a pivot makes the order, or the first line of what
+    /// Polars said.
+    fn outcome(result: PolarsResult<DataFrame>) -> Result<String, String> {
+        result
+            .map(|rows| {
+                let names: Vec<String> = rows
+                    .get_column_names()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect();
+                rows.sort(names, polars::prelude::SortMultipleOptions::default())
+                    .unwrap_or(rows)
+                    .to_string()
+            })
+            .map_err(|error| {
+                error
+                    .to_string()
+                    .lines()
+                    .next()
+                    .unwrap_or_default()
+                    .to_owned()
+            })
     }
 
     /// The plan that pivots a table of `rows` rows with `aggregate` standing as the pivot's
@@ -1395,19 +1408,24 @@ mod tests {
         use polars::frame::PivotColumnNaming;
         use polars::prelude::{IntoLazy, cols, df};
 
-        df!("g" => vec!["x"; rows], "k" => vec![1_i64; rows], "a" => vec![2_i64; rows])
-            .expect("a table")
-            .lazy()
-            .pivot(
-                cols(["g"]),
-                Arc::new(df!("g" => ["x"]).expect("a table")),
-                cols(["k"]),
-                cols(["a"]),
-                aggregate,
-                false,
-                "_".into(),
-                PivotColumnNaming::Auto,
-            )
+        // Rows of two columns and three keys, so that the aggregate is made for several groups.
+        df!(
+            "g" => (0..rows).map(|at| ["x", "y"][at % 2]).collect::<Vec<_>>(),
+            "k" => (0..rows).map(|at| (at / 2) as i64).collect::<Vec<_>>(),
+            "a" => vec![2_i64; rows]
+        )
+        .expect("a table")
+        .lazy()
+        .pivot(
+            cols(["g"]),
+            Arc::new(df!("g" => ["x", "y"]).expect("a table")),
+            cols(["k"]),
+            cols(["a"]),
+            aggregate,
+            false,
+            "_".into(),
+            PivotColumnNaming::Auto,
+        )
     }
 
     /// The expression a builder makes of `arguments`, which are expressions.
@@ -1507,7 +1525,7 @@ mod tests {
         ];
         let mut found = Vec::new();
         for (id, checked, native) in cases {
-            for rows in [0, 3] {
+            for rows in [0, 3, 6] {
                 let ours = outcome(collect(pivoted(checked.clone().first(), rows)));
                 let polars = outcome(pivoted(native.clone().first(), rows).collect());
                 if ours != polars {
@@ -1672,7 +1690,7 @@ mod tests {
         ];
         let mut found = Vec::new();
         for (id, checked, native) in cases {
-            for rows in [0, 3] {
+            for rows in [0, 3, 6] {
                 let table = || {
                     df!("k" => vec![1_i64; rows], "g" => vec!["x"; rows], "a" => vec![2_i64; rows])
                         .expect("a table")
