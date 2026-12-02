@@ -218,18 +218,24 @@ pub(super) fn refuse_typed(
         })
 }
 
-/// The number of values the arguments of a check say, as many as the longest of them is: a
-/// literal is one, and a column the rows of a batch or the groups of an aggregate.
+/// The number of values the arguments of a check say, as Polars broadcasts them: an argument of
+/// one value stands for as many as the others are, an argument of none makes none, and otherwise
+/// it is as many as the longest is. An aggregate with no group gives a column of none beside the
+/// literals of its call.
 fn units(columns: &[Column]) -> usize {
+    if columns.iter().any(Column::is_empty) {
+        return 0;
+    }
     columns.iter().map(Column::len).max().unwrap_or(0)
 }
 
 /// The first argument of a check, as the call it is an argument of is to be given it: a value that
 /// stands for the groups of an aggregate, a literal that is the same for each of them, is given as
-/// many times as there are groups.
+/// many times as there are groups, and as none where there are none, for Polars refuses a column
+/// whose length is not that of its arguments.
 fn passed_on(columns: &mut [Column], units: usize) -> Column {
     let column = std::mem::take(&mut columns[0]);
-    if column.len() == 1 && units > 1 {
+    if column.len() == 1 && units != 1 {
         column.new_from_index(0, units)
     } else {
         column
@@ -263,34 +269,40 @@ fn counts_of(column: &Column) -> Vec<u64> {
         .collect()
 }
 
-/// Refuses a count that is null, below nothing or no number, as Polars refuses it where it is typed in. Asked
-/// of a count that a check has made no longer a literal, Polars' streaming executor reads the number
-/// of a repeat by an unwrap and panics on such a count, which ends the worker.
+/// Refuses a count that Polars refuses, in Polars' own words, where the check has made it a
+/// column of rows and no longer a literal: Polars reads a count it is given as a literal by the
+/// rules of its in-memory engine, and one it is given as a column by its streaming engine, which
+/// takes any number and panics on a null or a number below nothing, which ends the worker.
+///
+/// A repeat reads the first value of its count: an integer it is, as the in-memory engine says,
+/// and not null and not below nothing. A linear space casts its count where it can, so that only
+/// a number that is null or below nothing is refused, as its own check says.
 fn refuse_unmakeable(parameter: &str, column: &Column) -> PolarsResult<()> {
-    if !column.dtype().is_primitive_numeric() && column.dtype() != &DataType::Null {
-        // A repeat refuses a count that is no number as it stands, and accepts it once a check has
-        // made it a column of rows; a linear space casts a text to its number either way.
-        if parameter != "n" {
-            return Ok(());
-        }
-        return Err(PolarsError::ComputeError(
-            format!(
-                "the {parameter} of values to make must be a number, not {}",
-                column.dtype()
-            )
-            .into(),
-        ));
-    }
-    let unmakeable = column.null_count() > 0
-        || column
-            .cast(&DataType::Float64)
-            .ok()
-            .and_then(|floats| floats.as_materialized_series().f64().ok().cloned())
-            .is_some_and(|floats| floats.iter().flatten().any(|count| count < 0.0));
-    if unmakeable {
-        return Err(PolarsError::ComputeError(
-            format!("the {parameter} of values to make must be a number that is not below nothing")
+    let first = column.get(0).ok();
+    let negative = |value: &AnyValue| value.extract::<f64>().is_some_and(|count| count < 0.0);
+    if parameter == "n" {
+        if !column.dtype().is_integer() {
+            return Err(PolarsError::SchemaMismatch(
+                format!(
+                    "expected expression of dtype 'integer', got '{}'",
+                    column.dtype()
+                )
                 .into(),
+            ));
+        }
+        if let Some(value) = first
+            && (value.is_null() || negative(&value))
+        {
+            return Err(PolarsError::ComputeError(
+                format!("could not parse value '{value}' as a size.").into(),
+            ));
+        }
+    } else if (column.dtype().is_primitive_numeric() || column.dtype() == &DataType::Null)
+        && let Some(value) = first
+        && (value.is_null() || negative(&value))
+    {
+        return Err(PolarsError::ComputeError(
+            format!("'{parameter}' must be non-negative integer, got {value}").into(),
         ));
     }
     Ok(())
@@ -324,9 +336,13 @@ pub(super) fn counted(
     value: Option<Expr>,
 ) -> Result<Expr, BuildError> {
     if let Some(number) = typed_whole(&count)
-        && let Ok(number) = u64::try_from(number)
+        && number >= 0
     {
-        refuse_typed(parameter, Made::Values, number)?;
+        refuse_typed(
+            parameter,
+            Made::Values,
+            u64::try_from(number).unwrap_or(u64::MAX),
+        )?;
     }
     let (total, name) = Total::named();
     let mut inputs = vec![len(), name];
@@ -450,9 +466,9 @@ fn split_bytes(text: &Column, fields: u64) -> u64 {
 pub(super) fn padded(text: Expr, length: Expr, zeros: bool, fill: u64) -> Result<Expr, BuildError> {
     let single = if zeros { Made::Zeros } else { Made::Characters };
     if let Some(number) = typed_whole(&length)
-        && let Ok(number) = u64::try_from(number)
+        && number >= 0
     {
-        refuse_typed("length", single, number)?;
+        refuse_typed("length", single, u64::try_from(number).unwrap_or(u64::MAX))?;
     }
     let (total, name) = Total::named();
     Ok(text.map_many(
@@ -466,7 +482,8 @@ pub(super) fn padded(text: Expr, length: Expr, zeros: bool, fill: u64) -> Result
                 }
                 total.charge(Made::Bytes, padded_bytes(text, &lengths, fill))?;
             }
-            Ok(std::mem::take(&mut columns[0]))
+            let units = units(columns);
+            Ok(passed_on(columns, units))
         },
         &[length, name],
         |_, fields| passed(&fields[0]),
@@ -480,7 +497,8 @@ pub(super) fn split(text: Expr, fields: u64) -> Expr {
     text.map_many(
         move |columns: &mut [Column]| {
             total.charge(Made::Bytes, split_bytes(&columns[0], fields))?;
-            Ok(std::mem::take(&mut columns[0]))
+            let units = units(columns);
+            Ok(passed_on(columns, units))
         },
         &[name],
         |_, fields| passed(&fields[0]),
@@ -1382,6 +1400,110 @@ mod tests {
                     found.push(format!(
                         "{call} of {name}: {ours:?}, Polars gives {polars:?}"
                     ));
+                }
+            }
+        }
+        assert!(found.is_empty(), "{}", found.join("\n"));
+    }
+
+    #[test]
+    fn a_count_typed_in_past_what_a_u64_holds_is_refused_as_the_largest_there_is() {
+        use polars::prelude::lit;
+
+        for count in [lit(1e30_f64), lit(f64::MAX), lit(u64::MAX)] {
+            let error = counted("n", count, None).expect_err("past the budget");
+            let BuildError::OverBudget { exceeded, .. } = error else {
+                panic!("a refusal of the budget: {error:?}");
+            };
+            assert_eq!(exceeded.limit(), Limit::MadeValues);
+        }
+    }
+
+    /// The expression a method builds of `receiver` and `arguments`.
+    fn built_on(
+        id: &str,
+        receiver: Expr,
+        arguments: Vec<(&str, crate::catalog::Argument)>,
+    ) -> Expr {
+        use crate::catalog::{Arguments, Build, builder};
+
+        let entry = dageist_catalog::entry(id).expect("an entry");
+        let arguments = Arguments::for_entry(entry, arguments).expect("arguments");
+        let Some(Build::Expression(build)) = builder(&entry.id()) else {
+            panic!("{id} is a method");
+        };
+        build(receiver, &arguments).expect("a call")
+    }
+
+    #[test]
+    fn a_literal_text_padded_or_split_gives_what_polars_gives_of_no_group_and_of_groups() {
+        use crate::catalog::Argument;
+        use polars::prelude::{IntoLazy, col, df, len, lit};
+
+        let literal = || lit("a,b");
+        let cases: Vec<(&str, Expr, Expr)> = vec![
+            (
+                "pad_start",
+                built_on(
+                    "Expr.str.pad_start",
+                    literal(),
+                    vec![("length", Argument::Expression(lit(5)))],
+                ),
+                literal().str().pad_start(lit(5), ' '),
+            ),
+            (
+                "zfill",
+                built_on(
+                    "Expr.str.zfill",
+                    literal(),
+                    vec![("length", Argument::Expression(lit(5)))],
+                ),
+                literal().str().zfill(lit(5)),
+            ),
+            (
+                "splitn",
+                built_on(
+                    "Expr.str.splitn",
+                    literal(),
+                    vec![
+                        ("by", Argument::Expression(lit(","))),
+                        ("n", Argument::Integer(2)),
+                    ],
+                ),
+                literal().str().splitn(lit(","), 2),
+            ),
+        ];
+        let mut found = Vec::new();
+        for (id, checked, native) in cases {
+            for rows in [0, 3] {
+                let table = || {
+                    df!("k" => vec![1_i64; rows], "g" => vec!["x"; rows], "a" => vec![2_i64; rows])
+                        .expect("a table")
+                        .lazy()
+                };
+                let by = |aggregate: Expr| table().group_by([col("k")]).agg([aggregate.first()]);
+                for (place, ours, polars) in [
+                    (
+                        "an aggregate",
+                        outcome(collect(by(checked.clone()))),
+                        outcome(by(native.clone()).collect()),
+                    ),
+                    (
+                        "a pivot",
+                        outcome(collect(pivoted(checked.clone().first(), rows))),
+                        outcome(pivoted(native.clone().first(), rows).collect()),
+                    ),
+                    (
+                        "a select",
+                        outcome(collect(table().select([checked.clone().first(), len()]))),
+                        outcome(table().select([native.clone().first(), len()]).collect()),
+                    ),
+                ] {
+                    if ours != polars {
+                        found.push(format!(
+                            "{id} in {place} over {rows} rows: {ours:?}, Polars gives {polars:?}"
+                        ));
+                    }
                 }
             }
         }
