@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::env;
 use std::ffi::OsString;
 
+use dageist_engine_contract::TimeZonePolicy;
 use dageist_engine_contract::wire::{BuildIdentity, CompatibilityDigest};
-use dageist_engine_contract::{TimeZonePolicy, time_zone_policy};
 
 #[path = "build_fingerprint.rs"]
 mod build_fingerprint;
@@ -14,12 +14,16 @@ use build_fingerprint::Fingerprint;
 
 const COMPILED: &[u8; 32] = include_bytes!(concat!(env!("OUT_DIR"), "/polars-build-fingerprint"));
 
-pub(super) fn identity(compatibility: CompatibilityDigest) -> BuildIdentity {
+/// The identity of this build under the policy the worker read at its start.
+pub(super) fn identity(
+    compatibility: CompatibilityDigest,
+    policy: TimeZonePolicy,
+) -> BuildIdentity {
     compose(
         COMPILED,
         compatibility,
         cfg!(debug_assertions),
-        time_zone_policy(),
+        policy,
         env::vars_os(),
     )
 }

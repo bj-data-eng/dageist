@@ -275,7 +275,7 @@ fn negotiate(
                 Capability::Tables,
                 Capability::Documents,
             ],
-            build: build_identity::identity(compatibility),
+            build: build_identity::identity(compatibility, policy),
         }),
     )
     .map_err(WorkerError::Control)?;
