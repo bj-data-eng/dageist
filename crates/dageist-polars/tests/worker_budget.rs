@@ -27,6 +27,9 @@ dageist_polars::declare_polars_allocator!();
 /// The most values a call may make, as the engine states it.
 const BUDGET: i64 = MAX_MADE_VALUES as i64;
 
+/// The rows of the source the documents run on.
+const ROWS: usize = 1000;
+
 struct SpillRoot(PathBuf);
 
 impl SpillRoot {
@@ -214,7 +217,11 @@ fn native_worker_refuses_a_range_a_repeat_and_a_padding_over_the_budget_and_keep
     // A document of a call whose count a walk that cannot tell has allowed is refused by the
     // engine before Polars makes a value of it, wherever the count is typed or decided by rows.
     let source = spill.0.join("budget-source.parquet");
-    let mut rows = df!("s" => ["a", "bb", "ccc"], "n" => [2 * BUDGET; 3]).unwrap();
+    let mut rows = df!(
+        "s" => (0..ROWS).map(|at| ["a", "bb", "ccc"][at % 3]).collect::<Vec<_>>(),
+        "n" => vec![2 * BUDGET; ROWS]
+    )
+    .unwrap();
     ParquetWriter::new(fs::File::create(&source).unwrap())
         .finish(&mut rows)
         .unwrap();
@@ -222,7 +229,7 @@ fn native_worker_refuses_a_range_a_repeat_and_a_padding_over_the_budget_and_keep
         .scan(&request, &source, FileFormat::Parquet)
         .expect("a scan of the source");
     let working = worker
-        .working_rows(&request, &frame, 8, &|| false)
+        .working_rows(&request, &frame, ROWS, &|| false)
         .expect("the source's rows")
         .expect("working rows");
     let id = StepId::new("made").unwrap();
@@ -237,24 +244,29 @@ fn native_worker_refuses_a_range_a_repeat_and_a_padding_over_the_budget_and_keep
         (
             "pad_start of a typed length",
             pad("Expr.str.pad_start", whole(2 * BUDGET)),
+            Limit::MadeCharacters,
         ),
         (
             "pad_end of a typed length",
             pad("Expr.str.pad_end", whole(2 * BUDGET)),
+            Limit::MadeCharacters,
         ),
         (
             "zfill of a typed length",
             pad("Expr.str.zfill", whole(2 * BUDGET)),
+            Limit::MadeZeros,
         ),
         (
-            // Three texts of half a million characters are a million and a half, though no one
-            // value passes the budget.
+            // A thousand texts of two hundred thousand characters are two hundred million bytes,
+            // more than the bytes a call may make in all, though no one text passes its budget.
             "pad_start of a typed length over the rows",
-            pad("Expr.str.pad_start", whole(BUDGET / 2)),
+            pad("Expr.str.pad_start", whole(200_000)),
+            Limit::MadeBytes,
         ),
         (
             "pad_start of a length of the rows",
             pad("Expr.str.pad_start", column("n", vec![])),
+            Limit::MadeCharacters,
         ),
         (
             "repeat of a typed count",
@@ -262,6 +274,7 @@ fn native_worker_refuses_a_range_a_repeat_and_a_padding_over_the_budget_and_keep
                 "polars.repeat",
                 vec![("value", whole(1)), ("n", whole(2 * BUDGET))],
             )),
+            Limit::MadeValues,
         ),
         (
             "repeat of a count of the rows",
@@ -269,6 +282,7 @@ fn native_worker_refuses_a_range_a_repeat_and_a_padding_over_the_budget_and_keep
                 "polars.repeat",
                 vec![("value", whole(1)), ("n", first("n"))],
             )),
+            Limit::MadeValues,
         ),
         (
             "int_range of a typed end",
@@ -276,6 +290,7 @@ fn native_worker_refuses_a_range_a_repeat_and_a_padding_over_the_budget_and_keep
                 "polars.int_range",
                 vec![("start", whole(0)), ("end", whole(2 * BUDGET))],
             )),
+            Limit::MadeValues,
         ),
         (
             "int_range of an end of the rows",
@@ -283,9 +298,10 @@ fn native_worker_refuses_a_range_a_repeat_and_a_padding_over_the_budget_and_keep
                 "polars.int_range",
                 vec![("start", whole(0)), ("end", first("n"))],
             )),
+            Limit::MadeValues,
         ),
     ];
-    for (name, call) in &documents {
+    for (name, call, limit) in &documents {
         let mut gate = Allows { id: &id, call };
         let execution = worker
             .execute_document(
@@ -311,6 +327,7 @@ fn native_worker_refuses_a_range_a_repeat_and_a_padding_over_the_budget_and_keep
             (_, _) => panic!("{name}: more values than the budget were made"),
         };
         let exceeded = refused.unwrap_or_else(|| panic!("{name}: the refusal is no limit"));
+        assert_eq!(exceeded.limit(), *limit, "{name}");
         assert!(exceeded.requested() > MAX_MADE_VALUES, "{name}");
         let again = worker
             .readiness(&request)
@@ -319,7 +336,9 @@ fn native_worker_refuses_a_range_a_repeat_and_a_padding_over_the_budget_and_keep
     }
 
     // What is within the budget is still made.
-    let small = pad("Expr.str.pad_start", whole(5));
+    // A thousand texts of two thousand characters are two million characters and two megabytes,
+    // far under the bytes a call may make in all.
+    let small = pad("Expr.str.pad_start", whole(2_000));
     let mut gate = Allows {
         id: &id,
         call: &small,
@@ -338,8 +357,8 @@ fn native_worker_refuses_a_range_a_repeat_and_a_padding_over_the_budget_and_keep
         panic!("a document run reports");
     };
     assert!(
-        matches!(&steps[0].rows, StepRows::Counted(counted) if counted.kept() == 3),
-        "a padding to five characters is made: {:?}",
+        matches!(&steps[0].rows, StepRows::Counted(counted) if counted.kept() == ROWS),
+        "a padding to two thousand characters is made: {:?}",
         steps[0].rows
     );
     worker

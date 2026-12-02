@@ -4,20 +4,26 @@
 //!
 //! The calls are found in the catalogue: the functions that start a range, a repeat or a linear
 //! space, the methods that pad a text to a length, and the methods that split a text into as many
-//! fields as they are told. The budget counts what one call makes in all, across the rows, the
-//! groups and the batches of one run, so a cell is sized by that total before it is judged:
+//! fields as they are told. The budget holds each count or length of one value to the most a
+//! column holds, and what one call makes in all, across the rows, the groups and the batches of
+//! one run, to the bytes of one set of working rows, so a cell is sized by both before it is
+//! judged:
 //!
 //! - a count that one value of it passes is typed in and walked, never run: the walk refuses it by
 //!   the rule `values-fit-the-budget`, and the cell is judged from its count;
-//! - a total over many rows or groups that passes the budget, though no one value does, is run
-//!   only up to twice the budget, where the engine must refuse the run with the limit it passed
+//! - a total over many rows or groups that passes the bytes, though no one value does, is run
+//!   only up to twice the bytes, where the engine must refuse the run with the limit it passed
 //!   before the call makes a value;
 //! - a total of more is never run: a run that were not refused would ask Polars for more than a
-//!   machine holds.
+//!   machine holds;
+//! - a short padding over the rows a set of working rows holds is run and must be taken, though
+//!   the characters it makes in all pass the most a column holds.
 
 use dageist_catalog::{Counting, Entry, Role};
 use dageist_engine_contract::Inputs;
-use dageist_engine_contract::limits::{Limit, MAX_MADE_VALUES, MAX_ZFILL_CHARACTERS};
+use dageist_engine_contract::limits::{
+    Limit, MAX_MADE_VALUES, MAX_WORKING_ROWS, MAX_WORKING_ROWS_BYTES, MAX_ZFILL_CHARACTERS,
+};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Kind as GridKind, Known, Outcome, Pattern};
 use dageist_polars_fuzz::doc::{
     call, chain, column, column_then, dtype, fraction, grouping, many, text, whole,
@@ -35,9 +41,20 @@ use super::support;
 /// The most values a call may make, as the engine states it.
 const BUDGET: u64 = MAX_MADE_VALUES;
 
-/// The most a cell is run on in all: a total that Polars makes in a moment, were the engine not to
-/// refuse it.
-const MOST_RUN: u64 = 2 * BUDGET;
+/// The bytes a call may make in all in one run, as the engine states it.
+const BYTES: u64 = MAX_WORKING_ROWS_BYTES as u64;
+
+/// The most bytes a cell is run on in all: a total that Polars makes in a moment, were the engine
+/// not to refuse it.
+const MOST_RUN: u64 = 2 * BYTES;
+
+/// The bytes a value of a range, a repeat or a linear space is counted as, at the least.
+const WIDTH: u64 = 8;
+
+/// The bytes of the view of a field of a split, and of the name and header of a field, as the
+/// engine counts them.
+const VIEW: u64 = 16;
+const FIELD_NAME: u64 = 64;
 
 /// The most fields of a struct in all that a cell that the engine takes is run on: Polars makes a
 /// field of a split in microseconds, which is seconds in a debug build for a struct of hundreds of
@@ -53,7 +70,11 @@ enum Source {
 }
 
 /// How many rows the table of a cell has.
-const TABLES: [(&str, usize); 2] = [("3 rows", 3), ("1000 rows", 1000)];
+const TABLES: [(&str, usize); 3] = [
+    ("3 rows", 3),
+    ("1000 rows", 1000),
+    ("100000 rows", MAX_WORKING_ROWS),
+];
 
 /// How a count typed in is written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -225,12 +246,12 @@ struct Built {
     /// What one value of the count makes, and the most the call may make of one.
     single: u64,
     most_single: u64,
-    /// What the call makes in all, over the rows or the groups, and the limits it passes.
+    /// The bytes the call makes in all, over the rows or the groups, and the limits it passes.
     total: u64,
     single_limit: Limit,
     total_limit: Limit,
-    /// Whether the cell makes fields, which Polars makes slowly.
-    fields: bool,
+    /// The fields the cell makes in all, which Polars makes slowly, or none where it makes none.
+    fields: u64,
 }
 
 /// The table of a cell: a text, a count the rows hold, a key that holds each row alone, and a list.
@@ -248,14 +269,18 @@ fn table(count: u64, rows: usize, spans: &[(&str, DataType, i64)]) -> DataFrame 
         )
         .into(),
         Series::new("k".into(), (0..rows as i64).collect::<Vec<_>>()).into(),
-        Series::new(
-            "l".into(),
-            (0..rows)
-                .map(|at| Series::new("".into(), [at as i64]))
-                .collect::<Vec<_>>(),
-        )
-        .into(),
     ];
+    if rows <= 1000 {
+        columns.push(
+            Series::new(
+                "l".into(),
+                (0..rows)
+                    .map(|at| Series::new("".into(), [at as i64]))
+                    .collect::<Vec<_>>(),
+            )
+            .into(),
+        );
+    }
     for (name, dtype, value) in spans {
         columns.push(
             Series::new((*name).into(), vec![*value; rows])
@@ -283,17 +308,40 @@ fn written(form: Form, signed: i64) -> Value {
     }
 }
 
-/// The characters a text padded to `count` characters holds in all over `rows` rows, where the
-/// texts hold one, two and three.
-fn padded_in_all(count: u64, rows: usize) -> u64 {
-    (0..rows)
-        .map(|at| count.max(1 + (at % 3) as u64))
-        .fold(0, u64::saturating_add)
+/// The bytes of the texts of `rows` rows, which hold one, two and three bytes in turn.
+fn texts_bytes(rows: usize) -> u64 {
+    (0..rows).map(|at| 1 + (at % 3) as u64).sum()
 }
 
-/// The count of one value that the budget holds of `rows` rows or groups, and `more` past it.
-fn holds(rows: usize, more: i64) -> u64 {
-    let most = BUDGET / rows as u64;
+/// The bytes a text padded to `count` characters with a fill of one byte makes in all over `rows`
+/// rows, as the engine counts them: each text, and the fill that is asked for beside it.
+fn padded_bytes(count: u64, rows: usize) -> u64 {
+    texts_bytes(rows).saturating_add(count.saturating_mul(rows as u64))
+}
+
+/// The bytes a split into `fields` fields makes in all over `rows` rows: a view for each field of
+/// each row, the texts the pieces are cut from, and the name of each field.
+fn split_bytes(fields: u64, rows: usize) -> u64 {
+    texts_bytes(rows)
+        .saturating_add(fields.saturating_mul(VIEW * rows as u64))
+        .saturating_add(fields.saturating_mul(FIELD_NAME))
+}
+
+/// The count of one value that the bytes hold of `rows` rows or groups, and `more` past it.
+fn holds(entry: &Entry, place: Place, rows: usize, more: i64) -> u64 {
+    let most = if pads(entry) {
+        (BYTES - texts_bytes(rows)) / rows as u64
+    } else if splits(entry) {
+        (BYTES - texts_bytes(rows)) / (VIEW * rows as u64 + FIELD_NAME)
+    } else {
+        // A range or a repeat in a select is made once, and in an aggregate by each group.
+        let made = if place == Place::Select {
+            1
+        } else {
+            rows as u64
+        };
+        BYTES / (WIDTH * made)
+    };
     match more {
         0 => most,
         1 => most + 1,
@@ -379,14 +427,7 @@ fn build(
     let id = entry.id().as_str();
     let single = match count {
         Count::Of(count) => count,
-        Count::Holds(more) => holds(
-            if makes_values(entry) && shape.place == Place::Select {
-                1
-            } else {
-                rows
-            },
-            more,
-        ),
+        Count::Holds(more) => holds(entry, shape.place, rows, more),
     };
     // A split into `n` pieces makes `n + 1` fields where it keeps the rest, so that what the
     // budget holds is one fewer.
@@ -397,6 +438,13 @@ fn build(
     };
     let signed = whole_count(single)?;
     let typed = source == Source::Typed;
+    if rows > 1000 && !(pads(entry) && matches!(shape.place, Place::Select | Place::WithColumns)) {
+        return Err(
+            "the rows a set of working rows holds are held in a select or with_columns of a \
+             padding"
+                .to_owned(),
+        );
+    }
     if !typed && shape.form != Form::Integer {
         return Err("the rows hold the count, in no form".to_owned());
     }
@@ -612,14 +660,17 @@ fn build(
         single
     };
     let (total, rows_made) = if pads(entry) {
-        (padded_in_all(single, rows), Some(rows as u64))
+        (padded_bytes(single, rows), Some(rows as u64))
     } else if splits(entry) {
-        ((rows as u64).saturating_mul(fields_per), Some(rows as u64))
+        (split_bytes(fields_per, rows), Some(rows as u64))
     } else if shape.place == Place::Aggregate && groups_make {
         // A group makes its own range: as many groups as rows.
-        (single.saturating_mul(rows as u64), Some(rows as u64))
+        (
+            single.saturating_mul(rows as u64).saturating_mul(WIDTH),
+            Some(rows as u64),
+        )
     } else {
-        (single, Some(rows_out))
+        (single.saturating_mul(WIDTH), Some(rows_out))
     };
     let (document, rows_made) = match shape.place {
         Place::Sort | Place::Filter | Place::Join | Place::WithColumns | Place::Window
@@ -640,13 +691,7 @@ fn build(
         } else {
             Limit::MadeValues
         },
-        if pads(entry) {
-            Limit::MadeCharacters
-        } else if splits(entry) {
-            Limit::MadeFields
-        } else {
-            Limit::MadeValues
-        },
+        Limit::MadeBytes,
     );
     Ok(Built {
         document,
@@ -661,7 +706,11 @@ fn build(
         total,
         single_limit: limits.0,
         total_limit: limits.1,
-        fields: splits(entry),
+        fields: if splits(entry) {
+            (rows as u64).saturating_mul(fields_per)
+        } else {
+            0
+        },
     })
 }
 
@@ -780,7 +829,7 @@ fn judged(point: &Point) -> Judged<Verdict> {
     };
     let inputs = other_inputs();
     let single_over = built.single > built.most_single;
-    let total_over = built.total > BUDGET;
+    let total_over = built.total > BYTES;
     match (source, single_over) {
         (Source::Typed, true) => {
             let walk = walked(&built.document, &built.table, &inputs);
@@ -822,18 +871,18 @@ fn judged(point: &Point) -> Judged<Verdict> {
     if built.total > MOST_RUN {
         return Judged::new(Verdict(
             Kind::Unbuildable,
-            "a total of more than twice the budget is never run".to_owned(),
+            "a total of more than twice the bytes is never run".to_owned(),
         ))
         .decided_by(WALK_DECIDED);
     }
-    if built.fields && total_over && built.total > BUDGET + 5_000 {
+    if built.fields > MOST_FIELDS_RUN && total_over {
         return Judged::new(Verdict(
             Kind::Unbuildable,
             "a struct of more fields than a run is asked to make is never run".to_owned(),
         ))
         .decided_by(WALK_DECIDED);
     }
-    if built.fields && !total_over && built.total > MOST_FIELDS_RUN {
+    if built.fields > MOST_FIELDS_RUN {
         let walk = walked(&built.document, &built.table, &inputs);
         let verdict = match rule_of(&walk) {
             None => Verdict(Kind::NotRun, "a struct of that many fields".to_owned()),
@@ -983,10 +1032,20 @@ fn run_the_grid() {
         Known::new(
             Kind::Unbuildable,
             Pattern::new(),
-            "a total of more than twice the budget is never run, for a run that were not refused \
+            "a total of more than twice the bytes is never run, for a run that were not refused \
              would ask Polars to make more than a machine holds",
         )
-        .saying("a total of more than twice the budget is never run"),
+        .saying("a total of more than twice the bytes is never run"),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new().is("table", "100000 rows"),
+            "the rows a set of working rows holds are run for a short padding in a select or \
+             with_columns, which is what makes the characters in all pass what a column holds \
+             and not the bytes; any other call is held by the tables of fewer rows",
+        )
+        .saying(
+            "the rows a set of working rows holds are held in a select or with_columns of a padding",
+        ),
         Known::new(
             Kind::Unbuildable,
             Pattern::new(),
