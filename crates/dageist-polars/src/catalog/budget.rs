@@ -20,8 +20,12 @@
 //!
 //! The total is a counter made with the call, and named in the plan by a text that the check is
 //! given beside its arguments. The engine begins a run by [`collect`], which reads the plan for the
-//! names and starts the counters of the calls in it again, so that a plan collected twice, a
-//! preview and then a replay, or the blocks of one lease, does not carry what it made before.
+//! names, takes those counters for the run, and starts them from nothing, so that a plan collected
+//! twice, a preview and then a replay, or the blocks of one lease, does not carry what it made
+//! before. A counter is held by one run until it ends: a plan collected by two threads at once, or
+//! two plans that share a call, run one after the other, so that each run is held to the total it
+//! makes itself and never to what another makes, and a run cannot be let through by another run
+//! starting the count again half way.
 //!
 //! The error of a check is a Polars error whose words begin with a marker and name what the call
 //! made, which [`over_budget_of`] reads back where a run is collected, so that the engine answers
@@ -29,7 +33,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Condvar, Mutex, Weak};
 
 use dageist_engine_contract::limits::{LimitExceeded, Made};
 use dageist_engine_contract::{BuildError, EngineError};
@@ -58,34 +62,62 @@ static COUNTERS: Mutex<Option<HashMap<u64, Weak<Total>>>> = Mutex::new(None);
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
 /// Collects a plan that a builder made, as a run of its own: what the checks of its calls counted
-/// before is not held against it.
+/// before is not held against it, and no other run of a plan that shares a counter with it begins
+/// until it ends, so that a run is held to what it makes itself and never to what another makes.
+///
+/// A plan is not collected from inside a call of itself, where it would wait for its own run.
 ///
 /// # Errors
 ///
 /// What Polars says of the plan, or the error of a check that the run passed.
 pub(crate) fn collect(frame: LazyFrame) -> PolarsResult<DataFrame> {
-    begin(&frame);
+    let _run = Run::begin(&frame);
     frame.collect()
 }
 
-/// Starts again the counters of the calls that the plan holds, which it names, and drops those of
-/// calls that are gone.
-fn begin(frame: &LazyFrame) {
-    let named = frame.describe_plan().ok().map(|text| names_in(&text));
-    let mut counters = COUNTERS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let Some(counters) = counters.as_mut() else {
-        return;
-    };
-    counters.retain(|_, total| total.strong_count() > 0);
-    for (id, total) in counters.iter() {
-        // A plan that cannot be read for its names starts every counter again, which holds a call
-        // to less than the budget in all and never to more.
-        if named.as_ref().is_none_or(|ids| ids.contains(id))
-            && let Some(total) = total.upgrade()
-        {
-            total.made.store(0, Ordering::Relaxed);
+/// A run's hold on the counters of the calls in its plan, which it has to itself until it ends.
+struct Run {
+    held: Vec<Arc<Total>>,
+}
+
+impl Run {
+    /// Waits for each counter that the plan names to be free, taking them in the order of their
+    /// numbers, which is the same for every run so that two runs cannot wait on each other, and
+    /// starts each from nothing.
+    fn begin(frame: &LazyFrame) -> Self {
+        let named = frame.describe_plan().ok().map(|text| names_in(&text));
+        let mut held: Vec<(u64, Arc<Total>)> = {
+            let mut counters = COUNTERS
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let Some(counters) = counters.as_mut() else {
+                return Self { held: Vec::new() };
+            };
+            counters.retain(|_, total| total.strong_count() > 0);
+            counters
+                .iter()
+                // A plan that cannot be read for its names holds every counter, which holds a call
+                // to less than the budget in all and never to more.
+                .filter(|(id, _)| named.as_ref().is_none_or(|ids| ids.contains(id)))
+                .filter_map(|(id, total)| total.upgrade().map(|total| (*id, total)))
+                .collect()
+        };
+        held.sort_by_key(|(id, _)| *id);
+        let held = held
+            .into_iter()
+            .map(|(_, total)| {
+                total.acquire();
+                total
+            })
+            .collect();
+        Self { held }
+    }
+}
+
+impl Drop for Run {
+    fn drop(&mut self) {
+        for total in &self.held {
+            total.release();
         }
     }
 }
@@ -93,7 +125,8 @@ fn begin(frame: &LazyFrame) {
 /// The numbers of the counters that a plan, written out, names.
 fn names_in(text: &str) -> Vec<u64> {
     let prefix = format!("{MARKER} #");
-    text.match_indices(&prefix)
+    let mut names: Vec<u64> = text
+        .match_indices(&prefix)
         .filter_map(|(at, _)| {
             let digits: String = text[at + prefix.len()..]
                 .chars()
@@ -101,16 +134,48 @@ fn names_in(text: &str) -> Vec<u64> {
                 .collect();
             digits.parse().ok()
         })
-        .collect()
+        .collect();
+    names.sort_unstable();
+    names.dedup();
+    names
 }
 
 /// What a call has made in the run.
 #[derive(Default)]
 struct Total {
     made: AtomicU64,
+    /// Whether a run holds the counter, which no other run of a plan that names it begins until it
+    /// is released.
+    busy: Mutex<bool>,
+    free: Condvar,
 }
 
 impl Total {
+    /// Waits until no run holds the counter, takes it, and starts it from nothing.
+    fn acquire(&self) {
+        let mut busy = self
+            .busy
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        while *busy {
+            busy = self
+                .free
+                .wait(busy)
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+        }
+        *busy = true;
+        self.made.store(0, Ordering::Relaxed);
+    }
+
+    /// Frees the counter for the next run.
+    fn release(&self) {
+        *self
+            .busy
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = false;
+        self.free.notify_one();
+    }
+
     /// A counter that plans can name, and the text that names it, as an argument of a check.
     fn named() -> (Arc<Self>, Expr) {
         let total = Arc::new(Self::default());
@@ -1015,6 +1080,24 @@ mod tests {
             let error = result.expect_err("more in all than the budget");
             let exceeded = over_budget_of(&error).expect("the error of a check");
             assert_eq!(exceeded.limit(), Limit::MadeBytes);
+        }
+    }
+
+    #[test]
+    fn a_plan_that_holds_another_runs_after_it_where_both_are_collected_at_once() {
+        use polars::prelude::col;
+        use std::time::Duration;
+        // The plan of a node that reads another node's plan shares its counters with it: the two
+        // runs wait for each other in turn and neither is refused for what the other made.
+        let inner = charging_in_steps(&[100 * MEBIBYTE], Duration::from_millis(100));
+        let outer = inner.clone().select([col("n")]);
+        let results = std::thread::scope(|scope| {
+            let first = scope.spawn(|| collect(inner.clone()));
+            let second = scope.spawn(|| collect(outer.clone()));
+            [first.join().expect("a run"), second.join().expect("a run")]
+        });
+        for result in results {
+            assert!(result.is_ok(), "a run of its own: {result:?}");
         }
     }
 
