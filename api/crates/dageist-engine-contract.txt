@@ -10,6 +10,10 @@ pub dageist_engine_contract::limits::Limit::ColumnValues
 pub dageist_engine_contract::limits::Limit::LiveLeases
 pub dageist_engine_contract::limits::Limit::LiveWindows
 pub dageist_engine_contract::limits::Limit::LiveWorkingBytes
+pub dageist_engine_contract::limits::Limit::MadeCharacters
+pub dageist_engine_contract::limits::Limit::MadeFields
+pub dageist_engine_contract::limits::Limit::MadeValues
+pub dageist_engine_contract::limits::Limit::MadeZeros
 pub dageist_engine_contract::limits::Limit::SampleFillerColumns
 pub dageist_engine_contract::limits::Limit::SampleKeys
 pub dageist_engine_contract::limits::Limit::WindowKeys
@@ -17,6 +21,7 @@ pub dageist_engine_contract::limits::Limit::WorkingRows
 pub dageist_engine_contract::limits::Limit::WorkingRowsBytes
 impl dageist_engine_contract::limits::Limit
 pub fn dageist_engine_contract::limits::Limit::check(self, requested: u64) -> core::result::Result<(), dageist_engine_contract::EngineError>
+pub const fn dageist_engine_contract::limits::Limit::check_made(self, requested: u64) -> core::result::Result<(), dageist_engine_contract::limits::LimitExceeded>
 pub const fn dageist_engine_contract::limits::Limit::maximum(self) -> u64
 impl core::fmt::Display for dageist_engine_contract::limits::Limit
 pub fn dageist_engine_contract::limits::Limit::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -33,11 +38,13 @@ pub const dageist_engine_contract::limits::MAX_COLUMN_VALUES: usize
 pub const dageist_engine_contract::limits::MAX_LIVE_LEASES: usize
 pub const dageist_engine_contract::limits::MAX_LIVE_WINDOWS: usize
 pub const dageist_engine_contract::limits::MAX_LIVE_WORKING_BYTES: usize
+pub const dageist_engine_contract::limits::MAX_MADE_VALUES: u64
 pub const dageist_engine_contract::limits::MAX_SAMPLE_FILLER_COLUMNS: u16
 pub const dageist_engine_contract::limits::MAX_SAMPLE_KEYS: u32
 pub const dageist_engine_contract::limits::MAX_WINDOW_KEYS: u32
 pub const dageist_engine_contract::limits::MAX_WORKING_ROWS: usize
 pub const dageist_engine_contract::limits::MAX_WORKING_ROWS_BYTES: usize
+pub const dageist_engine_contract::limits::MAX_ZFILL_CHARACTERS: u64
 pub fn dageist_engine_contract::limits::check_block_rows(rows: usize) -> core::result::Result<(), dageist_engine_contract::EngineError>
 pub fn dageist_engine_contract::limits::check_sample(spec: dageist_engine_contract::SampleSpec) -> core::result::Result<(), dageist_engine_contract::EngineError>
 pub fn dageist_engine_contract::limits::check_window_keys(keys: u32) -> core::result::Result<(), dageist_engine_contract::EngineError>
@@ -112,9 +119,9 @@ pub dageist_engine_contract::polars::RangeError::NanosecondMoment(alloc::string:
 pub dageist_engine_contract::polars::RangeError::NegativeRepeats(i64)
 pub dageist_engine_contract::polars::RangeError::NegativeSamples(i64)
 pub dageist_engine_contract::polars::RangeError::NonPositiveInterval
+pub dageist_engine_contract::polars::RangeError::OverBudget(dageist_engine_contract::limits::LimitExceeded)
 pub dageist_engine_contract::polars::RangeError::Polars(alloc::string::String)
 pub dageist_engine_contract::polars::RangeError::TimeIntervalUnit(&'static str)
-pub dageist_engine_contract::polars::RangeError::TooManyValues(u64)
 pub dageist_engine_contract::polars::RangeError::ZeroStep
 impl core::error::Error for dageist_engine_contract::polars::RangeError
 impl core::fmt::Display for dageist_engine_contract::polars::RangeError
@@ -197,7 +204,6 @@ pub dageist_engine_contract::polars::TimeParts::hour: core::option::Option<alloc
 pub dageist_engine_contract::polars::TimeParts::microsecond: core::option::Option<alloc::boxed::Box<dageist_engine_contract::polars::TemporalConstant>>
 pub dageist_engine_contract::polars::TimeParts::minute: core::option::Option<alloc::boxed::Box<dageist_engine_contract::polars::TemporalConstant>>
 pub dageist_engine_contract::polars::TimeParts::second: core::option::Option<alloc::boxed::Box<dageist_engine_contract::polars::TemporalConstant>>
-pub const dageist_engine_contract::polars::MAX_RANGE_VALUES: u64
 pub trait dageist_engine_contract::polars::LocalPolarsQuestions
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::check_duration(&self, context: &dageist_engine_contract::RequestContext, text: &str, using: dageist_engine_contract::polars::DurationUse, on: &dageist_engine_contract::polars::MomentDtype) -> core::result::Result<(), dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::DurationError>>
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::check_pattern(&self, context: &dageist_engine_contract::RequestContext, text: &str) -> core::result::Result<(), dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
@@ -400,6 +406,10 @@ pub dageist_engine_contract::wire::WireBuildError::OutOfOrder::found: alloc::str
 pub dageist_engine_contract::wire::WireBuildError::OutOfRange
 pub dageist_engine_contract::wire::WireBuildError::OutOfRange::expected: alloc::string::String
 pub dageist_engine_contract::wire::WireBuildError::OutOfRange::parameter: alloc::string::String
+pub dageist_engine_contract::wire::WireBuildError::OverBudget
+pub dageist_engine_contract::wire::WireBuildError::OverBudget::limit: dageist_engine_contract::limits::Limit
+pub dageist_engine_contract::wire::WireBuildError::OverBudget::parameter: alloc::string::String
+pub dageist_engine_contract::wire::WireBuildError::OverBudget::requested: u64
 pub dageist_engine_contract::wire::WireBuildError::Polars
 pub dageist_engine_contract::wire::WireBuildError::Polars::error: dageist_engine_contract::wire::WireEngineError
 pub dageist_engine_contract::wire::WireBuildError::Repeated
@@ -688,12 +698,13 @@ pub dageist_engine_contract::wire::WireRangeError::NegativeRepeats::count: i64
 pub dageist_engine_contract::wire::WireRangeError::NegativeSamples
 pub dageist_engine_contract::wire::WireRangeError::NegativeSamples::count: i64
 pub dageist_engine_contract::wire::WireRangeError::NonPositiveInterval
+pub dageist_engine_contract::wire::WireRangeError::OverBudget
+pub dageist_engine_contract::wire::WireRangeError::OverBudget::limit: dageist_engine_contract::limits::Limit
+pub dageist_engine_contract::wire::WireRangeError::OverBudget::requested: u64
 pub dageist_engine_contract::wire::WireRangeError::Polars
 pub dageist_engine_contract::wire::WireRangeError::Polars::message: alloc::string::String
 pub dageist_engine_contract::wire::WireRangeError::TimeIntervalUnit
 pub dageist_engine_contract::wire::WireRangeError::TimeIntervalUnit::unit: dageist_engine_contract::wire::WireCalendarUnit
-pub dageist_engine_contract::wire::WireRangeError::TooManyValues
-pub dageist_engine_contract::wire::WireRangeError::TooManyValues::count: u64
 pub dageist_engine_contract::wire::WireRangeError::ZeroStep
 impl dageist_engine_contract::wire::WireRangeError
 pub fn dageist_engine_contract::wire::WireRangeError::from_model(error: &dageist_engine_contract::polars::RangeError) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
@@ -1075,6 +1086,9 @@ pub dageist_engine_contract::BuildError::OutOfOrder::found: alloc::borrow::Cow<'
 pub dageist_engine_contract::BuildError::OutOfRange
 pub dageist_engine_contract::BuildError::OutOfRange::expected: alloc::borrow::Cow<'static, str>
 pub dageist_engine_contract::BuildError::OutOfRange::parameter: alloc::borrow::Cow<'static, str>
+pub dageist_engine_contract::BuildError::OverBudget
+pub dageist_engine_contract::BuildError::OverBudget::exceeded: dageist_engine_contract::limits::LimitExceeded
+pub dageist_engine_contract::BuildError::OverBudget::parameter: alloc::borrow::Cow<'static, str>
 pub dageist_engine_contract::BuildError::Polars(dageist_engine_contract::EngineError)
 pub dageist_engine_contract::BuildError::Repeated
 pub dageist_engine_contract::BuildError::Repeated::parameter: alloc::borrow::Cow<'static, str>
@@ -1270,12 +1284,13 @@ pub dageist_engine_contract::Rule::StructArithmeticNeedsNumbers
 pub dageist_engine_contract::Rule::StructIsFilledForwardOrBackward
 pub dageist_engine_contract::Rule::TimeZoneIsValid
 pub dageist_engine_contract::Rule::ToStructNamesAreDistinct
+pub dageist_engine_contract::Rule::ValuesFitTheBudget
 pub dageist_engine_contract::Rule::ValuesMeetInCount
 pub dageist_engine_contract::Rule::WindowInputIsNotCounted
 pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 34]
+pub const dageist_engine_contract::Rule::ALL: [Self; 35]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

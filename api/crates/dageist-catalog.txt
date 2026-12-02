@@ -315,6 +315,7 @@ pub fn dageist_catalog::allowed::refuse_a_count_that_may_not_end(context: dageis
 pub fn dageist_catalog::allowed::refuse_a_receiver_not_judged(entry: &'static dageist_catalog::Entry, receiver: &dageist_engine_contract::types::Dtype) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::refuse_an_argument_not_judged(entry: &'static dageist_catalog::Entry, argument: &dageist_engine_contract::types::Dtype) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids(entry: &dageist_catalog::Entry, context: dageist_catalog::allowed::Context) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
+pub fn dageist_catalog::allowed::rule_forbids_a_call_that_makes_more_than_the_budget(said: &str) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_folded_function_in_a_join_key(context: dageist_catalog::allowed::Context) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_grouped_name_given_twice(name: &str) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_key_known_not_elementwise(context: dageist_catalog::allowed::Context) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
@@ -375,6 +376,7 @@ pub fn dageist_catalog::call::Position::accepts(self, entry: &dageist_catalog::E
 pub const fn dageist_catalog::call::Position::name(self) -> &'static str
 pub fn dageist_catalog::call::durations<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str, dageist_engine_contract::polars::duration::DurationUse)>
 pub fn dageist_catalog::call::first_non_finite(given: &[dageist_engine_contract::call::Given]) -> core::option::Option<alloc::vec::Vec<dageist_engine_contract::location::Segment>>
+pub fn dageist_catalog::call::made_over_budget(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<dageist_engine_contract::limits::LimitExceeded>
 pub fn dageist_catalog::call::moment_parts(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<dageist_catalog::moment::Parts>
 pub fn dageist_catalog::call::names<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str)>
 pub fn dageist_catalog::call::numbers(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, i64)>
