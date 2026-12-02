@@ -62,9 +62,9 @@ const VIEW_BYTES: u64 = 16;
 const MIN_POOL_THREADS: u64 = 8;
 
 /// What a field of a split costs for each of the first rows of a table: 1.5 KB measured for each
-/// row, counted at 2.25 KB, and no more than [`FIELD_BYTES_BASE`] and [`FIELD_BYTES_PER_THREAD`] for each thread from there on, for the cost of
-/// a field stops growing where there are as many rows as threads to cut them. Python Polars 2.2.0,
-/// the unit tests state each of the points.
+/// row, counted at 2.25 KB, and no more than [`FIELD_BYTES_BASE`] and [`FIELD_BYTES_PER_THREAD`]
+/// for each thread from there on, for the cost of a field stops growing where there are as many
+/// rows as threads to cut them. Python Polars 2.2.0, the unit tests state each of the points.
 const FIELD_ROW_BYTES: u64 = 2304;
 
 /// What the most counted for a field of a split besides its cells starts from, 7 KiB, and what each
