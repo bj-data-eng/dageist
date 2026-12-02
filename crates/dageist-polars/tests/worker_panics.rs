@@ -9,12 +9,14 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use dageist_editor::document::Document;
 use dageist_engine_client::{EngineClient, WorkerLaunch};
 use dageist_engine_contract::wire::CompatibilityDigest;
 use dageist_engine_contract::{
-    AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, EngineError, Expression,
-    FileFormat, Given, Inputs, NativeOutcome, RequestContext, RunCause, Start, StepDecision,
-    StepId, StepRefusal, StepRows, TimeZonePolicy, Value, WalkTurn, WorkingRows,
+    AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, EngineContext, EngineError,
+    Expression, FileFormat, Given, Inputs, NativeOutcome, RefusalSource, RequestContext, RunCause,
+    Start, StepDecision, StepId, StepRefusal, StepRows, TimeZonePolicy, Value, WalkTurn,
+    WorkingRows,
 };
 use polars::prelude::{ParquetWriter, df};
 
@@ -238,6 +240,83 @@ fn native_worker_refuses_a_text_padded_with_zeros_past_what_polars_writes_and_ke
     assert!(
         matches!(&rows, StepRows::Counted(counted) if counted.kept() == ROWS),
         "{name}: a text padded to the most is made: {rows:?}"
+    );
+    running.still_runs(name);
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
+/// The report of the document `text` run on the rows of the worker, which the walk judges first.
+fn run_document(running: &Running, text: &str) -> dageist_editor::document::Report {
+    Document::read(text, TimeZonePolicy::Validate)
+        .expect("a document")
+        .run_on(
+            &Inputs::new(),
+            &running.working,
+            EngineContext::new(&running.worker, &running.request),
+        )
+        .expect("the worker answers the run")
+}
+
+#[test]
+fn native_worker_run_refuses_a_group_by_of_keys_typed_in_that_counts_its_groups_and_keeps_answering()
+ {
+    use dageist_test_support::document_json::{
+        call, chain, document, field_then, grouping, many, whole,
+    };
+    use serde_json::json;
+
+    let running = Running::over(
+        "group-keys",
+        df!("s" => ["a", "bb", "ccc"], "n" => [1_i64, 2, 3]).unwrap(),
+    );
+    let range = chain(
+        call(
+            "polars.int_range",
+            json!({ "start": whole(0), "end": whole(3) }),
+        ),
+        vec![],
+    );
+    let group_by = |then: Vec<serde_json::Value>| {
+        document(vec![grouping(
+            "g",
+            json!({ "by": many(vec![range.clone()]) }),
+            then,
+        )])
+    };
+
+    // The count of the groups of keys that read no column is refused by its rule, which the host
+    // names, and Polars is never asked: its streaming engine panics on the plan of such a group by.
+    let name = "a count of the groups of keys typed in";
+    let report = run_document(
+        &running,
+        &group_by(vec![call("LazyGroupBy.len", json!({}))]),
+    );
+    let refusal = report.steps()[0].walk().refusal().unwrap_or_else(|| {
+        panic!(
+            "{name}: the group by was allowed: {:?}",
+            report.steps()[0].rows()
+        )
+    });
+    let RefusalSource::Rule(rule) = refusal.refusal().source() else {
+        panic!("{name}: refused by no rule: {refusal:?}");
+    };
+    assert_eq!(rule.name(), "group-keys-read-a-column", "{name}");
+    running.still_runs(name);
+
+    // The same keys with an aggregate of a column are made.
+    let name = "an aggregate of a column of the groups of keys typed in";
+    let aggregate = call(
+        "LazyGroupBy.agg",
+        json!({ "aggs": many(vec![field_then("n", vec![call("Expr.sum", json!({}))])]) }),
+    );
+    let report = run_document(&running, &group_by(vec![aggregate]));
+    assert!(
+        matches!(report.steps()[0].rows(), StepRows::Counted(counted) if counted.kept() == ROWS),
+        "{name}: {:?}",
+        report.steps()[0].rows()
     );
     running.still_runs(name);
     running

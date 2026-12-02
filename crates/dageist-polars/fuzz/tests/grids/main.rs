@@ -8,6 +8,7 @@ use dageist_test_support::process as support;
 mod datetime_constants;
 mod durations;
 mod group;
+mod group_keys;
 mod join_keys;
 mod kernels;
 mod lists;
