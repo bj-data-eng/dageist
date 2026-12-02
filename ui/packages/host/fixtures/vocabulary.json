@@ -22,7 +22,7 @@
     "field-names-fit-the-struct",
     "filter-predicate-is-boolean",
     "folded-function-is-no-join-key",
-    "group-keys-read-a-column",
+    "group-keys-depend-on-the-table",
     "grouped-names-are-distinct",
     "having-casts-to-boolean",
     "having-gives-one-value",

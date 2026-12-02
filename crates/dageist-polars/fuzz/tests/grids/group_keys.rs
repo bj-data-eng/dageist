@@ -10,7 +10,7 @@
 //! either, as the count of the groups does, the projection has pruned the table to no column, and
 //! the plan panics. The engine asks Polars' own analysis of each key where it builds a group by that
 //! counts its groups: whether it reads a column and whether it is one value. The engine refuses the
-//! group by, by the rule `group-keys-read-a-column`, before Polars is asked, where no key reads a
+//! group by, by the rule `group-keys-depend-on-the-table`, before Polars is asked, where no key reads a
 //! column and one is not one value. Polars is asked of the document by the harness's asker, which
 //! builds through the catalogue's functions and holds no check of the keys, and of a plan written
 //! by hand for the keys that read a connected list. Every call makes three values.
@@ -840,6 +840,7 @@ fn finish_of(finish: Finish) -> (Vec<Value>, Vec<Expr>) {
 /// The shapes whose values are not compared, only the height of the rows: Polars gives the key of
 /// a window over a literal that aggregates a count of values the bytes of memory it did not write,
 /// so its values differ from one run to the next, though the groups are as many as the engine's.
+/// Refusing such a key is tracked by #345.
 const VALUES_POLARS_DOES_NOT_WRITE: [&str; 1] = ["the sum of the call over a literal"];
 
 fn cell(point: &Point) -> Result<Cell, String> {

@@ -1260,7 +1260,7 @@ pub dageist_engine_contract::Rule::FieldIsOfTheStruct
 pub dageist_engine_contract::Rule::FieldNamesFitTheStruct
 pub dageist_engine_contract::Rule::FilterPredicateIsBoolean
 pub dageist_engine_contract::Rule::FoldedFunctionIsNoJoinKey
-pub dageist_engine_contract::Rule::GroupKeysReadAColumn
+pub dageist_engine_contract::Rule::GroupKeysDependOnTheTable
 pub dageist_engine_contract::Rule::GroupedNamesAreDistinct
 pub dageist_engine_contract::Rule::HavingCastsToBoolean
 pub dageist_engine_contract::Rule::HavingGivesOneValue

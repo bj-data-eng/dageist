@@ -176,7 +176,7 @@ pub enum Rule {
     /// panics. The engine asks Polars' own analysis of each key against the table the step reads where
     /// it builds the group by, and a key Polars cannot resolve is not one value, so the refusal is the
     /// engine's, given before Polars is asked, and the walk guesses nothing of it.
-    GroupKeysReadAColumn,
+    GroupKeysDependOnTheTable,
     /// A join's own key, and the key of a window in what a group by evaluates in `agg` or `having`
     /// (what the window groups by, and what it orders by), is elementwise: it holds no aggregate beside a column,
     /// no column compared with a null, no comparison of missing values of a column of whole numbers
@@ -261,7 +261,7 @@ impl Rule {
         Self::FieldNamesFitTheStruct,
         Self::FilterPredicateIsBoolean,
         Self::FoldedFunctionIsNoJoinKey,
-        Self::GroupKeysReadAColumn,
+        Self::GroupKeysDependOnTheTable,
         Self::GroupedNamesAreDistinct,
         Self::HavingCastsToBoolean,
         Self::HavingGivesOneValue,
@@ -304,7 +304,7 @@ impl Rule {
             Self::FieldNamesFitTheStruct => "field-names-fit-the-struct",
             Self::FilterPredicateIsBoolean => "filter-predicate-is-boolean",
             Self::FoldedFunctionIsNoJoinKey => "folded-function-is-no-join-key",
-            Self::GroupKeysReadAColumn => "group-keys-read-a-column",
+            Self::GroupKeysDependOnTheTable => "group-keys-depend-on-the-table",
             Self::GroupedNamesAreDistinct => "grouped-names-are-distinct",
             Self::HavingCastsToBoolean => "having-casts-to-boolean",
             Self::HavingGivesOneValue => "having-gives-one-value",

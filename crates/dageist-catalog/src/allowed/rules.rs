@@ -47,7 +47,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::FoldedFunctionIsNoJoinKey => {
             "a moment or a length of time made of numbers typed in is folded by Polars into a literal named by an alias, which a join's key may not hold: give it a column among its parts, or make it in a step before the join"
         }
-        Rule::GroupKeysReadAColumn => {
+        Rule::GroupKeysDependOnTheTable => {
             "a group by that goes on to count its groups needs a key that depends on the table, or keys that are one value each: where no key depends on the table, as a column, a selection of columns, the length of the table, a window over its rows, a rolling window and the field of a struct do, and one is not one value, as a range, a repeat, a linear space, a connected list, a literal's head, the value counts of a literal that are unnested or what is made of them value by value are not, Polars' streaming engine plans the groups by sizing them from a column of the table, and where every aggregate reads none either, as `len` does, the table has been pruned to no column and the plan panics on `input_schema.get_at_index(0).unwrap()` (`crates/polars-stream/src/physical_plan/lower_group_by.rs:1244`, Python Polars 2.2.0); the engine asks Polars' own analysis of each key against the table the step reads, as the group by is built, whether it depends on the table and whether it is one value, and a key Polars cannot resolve is not one value; a key that depends on the table, as a literal in a window over a literal does, or is one value, as a literal, an aggregate of values or a condition of literals is, and an aggregate of a column, of a literal, or none at all, give it a plan that works; give a key that reads a column, or make the values in a step before the group by"
         }
         Rule::GroupedNamesAreDistinct => {
@@ -143,7 +143,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::NanosecondMomentIsHeld
         | Rule::FieldIsOfTheStruct
         | Rule::FieldNamesFitTheStruct
-        | Rule::GroupKeysReadAColumn
+        | Rule::GroupKeysDependOnTheTable
         | Rule::GroupedNamesAreDistinct
         | Rule::IsInTakesAList
         | Rule::KeptOrderNeedsKeysOfTheRows
@@ -355,7 +355,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::HavingGivesOneValue
         | Rule::ElementOnlyInPivotAggregate
         | Rule::FoldedFunctionIsNoJoinKey
-        | Rule::GroupKeysReadAColumn
+        | Rule::GroupKeysDependOnTheTable
         | Rule::JoinKeyNamesAreNotRepeated
         | Rule::KeyIsElementwise
         | Rule::KeptOrderNeedsKeysOfTheRows

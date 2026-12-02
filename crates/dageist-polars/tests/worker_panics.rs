@@ -318,7 +318,7 @@ fn native_worker_run_refuses_a_group_by_of_keys_typed_in_that_counts_its_groups_
     let RefusalSource::Rule(rule) = refused.source() else {
         panic!("{name}: refused by no rule: {refused:?}");
     };
-    assert_eq!(rule.name(), "group-keys-read-a-column", "{name}");
+    assert_eq!(rule.name(), "group-keys-depend-on-the-table", "{name}");
     running.still_runs(name);
 
     // The same keys with an aggregate of a column are made.
@@ -502,7 +502,7 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
         let RefusalSource::Rule(rule) = refused.source() else {
             panic!("{name}: refused by no rule: {refused:?}");
         };
-        assert_eq!(rule.name(), "group-keys-read-a-column", "{name}");
+        assert_eq!(rule.name(), "group-keys-depend-on-the-table", "{name}");
         running.still_runs(name);
     }
 

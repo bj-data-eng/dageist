@@ -634,8 +634,9 @@ impl Builder<'_> {
 
     /// Refuses a group by that counts its groups where Polars' own analysis of its keys says its streaming
     /// engine panics on the plan of the groups, at the key that makes it: no key depends on the table
-    /// and one is not one value, as Polars resolves it against the schema the step reads. `positional` is how many keys are given by position, which
-    /// are placed under `by`, and the rest under `named_by`.
+    /// and one is not one value, as Polars resolves it against the schema the step reads. `positional`
+    /// is how many keys are given by position, which are placed under `by`, and the rest under
+    /// `named_by`.
     fn keys_make_values(&self, positional: usize) -> Result<(), Stop> {
         let Some(keys) = &self.grouping else {
             return Ok(());
@@ -643,7 +644,7 @@ impl Builder<'_> {
         let Some(at) = crate::catalog::key_that_panics_a_count_of_groups(keys, &self.schema) else {
             return Ok(());
         };
-        let Err(refusal) = allowed::rule_forbids_group_keys_that_read_no_column() else {
+        let Err(refusal) = allowed::rule_forbids_group_keys_that_depend_on_the_table() else {
             return Ok(());
         };
         let mut path = self.path.clone();

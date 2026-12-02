@@ -1288,7 +1288,7 @@ document can give, and the engine refuses each before Polars is asked, with a re
   that does not is Polars' to plan apart only where it is one value, which is what `Expr::meta().is_scalar` says of its
   height against the schema of the table the step reads, so a key that unnests a struct, which Polars cannot resolve without
   that table, is resolved against it, and a key it still cannot resolve is not one value. If no key depends on the table
-  and one is not one value, the step is refused by the rule `group-keys-read-a-column` before Polars is asked, as a refused
+  and one is not one value, the step is refused by the rule `group-keys-depend-on-the-table` before Polars is asked, as a refused
   step of the run: the refusal travels as the cause `NotAllowed`, with the rule as its source and the key that makes it as
   its place, from the engine through the worker's report to the view, as the refusal of a walk does. A range, a repeat or a
   linear space, a connected list, a literal's head or tail or slice or unique values, a literal clipped or tested between
@@ -1297,7 +1297,9 @@ document can give, and the engine refuses each before Polars is asked, with a re
   methods, casts and string methods, and a condition of literals are, whatever is made of them. A literal in a window over a
   literal, or the sum of a call over a literal, depends on the table, as Polars takes it, and is Polars' to take. A key that
   reads a column, and a group by that aggregates a column, a literal or nothing, give the plan something to read or a plan
-  that is not made so, and are Polars' to take.
+  that is not made so, and are Polars' to take. A key that is an aggregate of a range over a literal partition gives values
+  that Polars never wrote, so the grid compares only how many groups it makes; [#345](https://github.com/bj-data-eng/dageist/issues/345)
+  tracks refusing it.
 
 What each of these refuses is held to Polars by a grid in
 [`crates/dageist-polars/fuzz/tests/grids/`](../crates/dageist-polars/fuzz/tests/grids/main.rs): the width and the count, at
@@ -2706,7 +2708,7 @@ and referenced from the lines of the context table they govern:
 | `element-dtype-is-implemented` | A method of the `list` or the `arr` namespace is run on an element dtype that Polars implements it for. Polars panics where the rows run, on a thread of its own that its streaming executor may not recover from, on `arr.min` and `arr.max` of an array of anything but whole numbers and floats, on `reverse` of one, and on `list.mean` of a list of `Float16`. The tables never run such a combination, a call is refused with what the element lacks before the tables are read, and a document that holds one is refused by the walk, at the call, before Polars is asked: the step is not run, as any step the walk refuses is not, a pivot's aggregate included. A test runs each combination Polars panics on in a process of its own, and holds the rule to those and no other. The `set_*` methods panic on a list of `Null`, and the rule will name them where they are catalogued. |
 | `window-input-is-not-counted` | A window takes a value as long as its group, which a count of values that the data or the arguments decide is not, nor is the one value that a method took of one value, as `head(2)` of a sum is. Polars refuses it with "expressions must have matching group lengths", unless the window joins the values of a group into a list or explodes them. |
 | `zfill-width-fits` | A text is padded with zeros to no more than 65,535 characters. Polars writes the zeros through a formatting width of 16 bits and panics on a padding that is wider, in every build; a width typed in is refused by the walk and one the rows decide where the call is built, with a typed limit. |
-| `group-keys-read-a-column` | A group by that goes on to count its groups has a key that depends on the table, as a column, the rows or a window over them does, or keys that are one value each, which the engine asks Polars' own analysis of, against the table the step reads, where it builds the group by. Where no key depends on the table and one is not one value, as a range is, or what is made of it value by value, and the count reads no column either, Polars' streaming engine has pruned the table to none and panics on the plan of the groups. An aggregate of a column or of a literal, or none, gives the plan a plan that works. |
+| `group-keys-depend-on-the-table` | A group by that goes on to count its groups has a key that depends on the table, as a column, the rows or a window over them does, or keys that are one value each, which the engine asks Polars' own analysis of, against the table the step reads, where it builds the group by. Where no key depends on the table and one is not one value, as a range is, or what is made of it value by value, and the count reads no column either, Polars' streaming engine has pruned the table to none and panics on the plan of the groups. An aggregate of a column or of a literal, or none, gives the plan a plan that works. |
 
 `dageist_editor::allowed::offers` answers which entries may stand at a place,
 given the context and what the expression has so far: nothing, a value of a

@@ -32,8 +32,9 @@ pub use eligibility::{
     rule_forbids_a_range_that_cannot_be_made, rule_forbids_a_receiver,
     rule_forbids_a_repeated_pair_of_key_names, rule_forbids_a_window_over_a_count,
     rule_forbids_a_window_over_a_widened_value, rule_forbids_arrays_of_other_widths,
-    rule_forbids_group_keys_that_read_no_column, rule_forbids_replacement_values_of_other_numbers,
-    rule_forbids_values_of_other_counts, rule_refusal, rule_refusal_because,
+    rule_forbids_group_keys_that_depend_on_the_table,
+    rule_forbids_replacement_values_of_other_numbers, rule_forbids_values_of_other_counts,
+    rule_refusal, rule_refusal_because,
 };
 pub use rules::{
     boolean_needed, forbids, forbids_a_folded_function_in_a_key, forbids_argument, forbids_end,

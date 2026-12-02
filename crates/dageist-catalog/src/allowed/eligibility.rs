@@ -217,8 +217,8 @@ pub fn rule_forbids_replacement_values_of_other_numbers() -> Result<(), Refusal>
 /// # Errors
 ///
 /// The rule, as a refusal that says it in its words.
-pub fn rule_forbids_group_keys_that_read_no_column() -> Result<(), Refusal> {
-    Err(rule_refusal(Rule::GroupKeysReadAColumn))
+pub fn rule_forbids_group_keys_that_depend_on_the_table() -> Result<(), Refusal> {
+    Err(rule_refusal(Rule::GroupKeysDependOnTheTable))
 }
 
 /// The refusal of a literal that a method of a group maps or replaces the values of, given values
