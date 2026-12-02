@@ -3869,8 +3869,8 @@ a typed refusal: a rejection that names the limit and the amount asked for. The
 worker goes on serving the requests that follow, and the refusal never ends the
 engine. A request to make working rows is admitted while one more worst-case
 set still fits under the live byte limit, so the working rows the engine holds
-never pass it. A counted document makes no working rows, so that limit does
-not hold it back.
+never pass it. Only a preview document makes working rows. A plan and a counted
+document make no working rows, so that limit does not hold them back.
 
 The limits on what the engine keeps are soft by the requests in flight. The
 count of leases, the count of windows and the bytes of working rows are checked
@@ -3888,13 +3888,22 @@ the count of windows bounds it. A connected column's length is known only when
 it is read, so the adapter reads at most one value past the limit and refuses a
 longer column. A sample is collected one partition of keys at a time, so its
 keys and its filler columns are limited at admission, and the request is asked
-before each partition. The client refuses an announcement of more block bytes
+before each partition. At the largest sample the limits allow, a partition of
+25,000 keys has about 125,000 rows (at most 200,000), and its 512 filler columns
+take about 340 MB (at most about 550 MB), besides its intermediate columns and
+the Parquet writer's buffers. The whole sample has about 5 million rows, about
+14 GB before compression, and roughly 9 GB of Parquet at an assumed ratio of
+about two thirds. These figures are computed from the generator's column types
+and its average of five rows a key, not measured. A generation that is cancelled
+leaves its `.partial` directory, which the next generation of the same sample
+clears. The client refuses an announcement of more block bytes
 than a block may carry before it reads any body, as a worker that violates the
 contract, retiring that generation.
 
-The host asks the contract's own functions, before it generates or loads
-anything, and presents a refusal to the view as the `limit` kind. It repeats no
-limit. [Contract limits](../crates/dageist-engine-contract/src/limits.rs), [worker admission](../crates/dageist-polars/src/engine_worker/operations.rs), [the host's table commands](../crates/dageist-tauri/src/sample_table.rs)
+The host asks the contract's own functions, before it loads a window or reads
+a block, and presents a refusal to the view as the `limit` kind. It repeats no
+limit. The sample it generates is fixed, and a check at compile time holds its
+keys and filler columns to the sample limits. [Contract limits](../crates/dageist-engine-contract/src/limits.rs), [worker admission](../crates/dageist-polars/src/engine_worker/operations.rs), [the host's table commands](../crates/dageist-tauri/src/sample_table.rs)
 
 ### The wire and the worker
 

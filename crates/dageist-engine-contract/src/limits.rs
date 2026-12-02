@@ -33,7 +33,13 @@ pub const MAX_COLUMN_VALUES: usize = 1_000_000;
 pub const MAX_SAMPLE_KEYS: u32 = 1_000_000;
 /// The most filler columns a generated sample may add after the document columns. The
 /// application's own sample has 292. A partition of 25,000 keys is collected in memory, so this
-/// bounds its width: at about five rows a key it takes some 520 MB at the most.
+/// bounds its width. At this limit a partition has about 125,000 rows (at most 200,000), and its
+/// filler columns take about 340 MB (at most about 550 MB), besides its intermediate columns and
+/// the Parquet writer's buffers. With [`MAX_SAMPLE_KEYS`] the sample has about 5 million rows,
+/// about 14 GB before compression and roughly 9 GB of Parquet at an assumed ratio of about two
+/// thirds. These figures are computed from the generator's column types and its average of five
+/// rows a key, not measured. A generation that is cancelled leaves its `.partial` directory until
+/// the next generation of the same sample clears it.
 pub const MAX_SAMPLE_FILLER_COLUMNS: u16 = 512;
 /// The most estimated bytes one set of working rows may hold.
 pub const MAX_WORKING_ROWS_BYTES: usize = 128 * 1024 * 1024;

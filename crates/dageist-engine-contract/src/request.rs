@@ -46,8 +46,9 @@ impl RequestContext {
 
     /// Starts a request that must finish within `budget` from now.
     ///
-    /// A budget the monotonic clock cannot reach is cut to the furthest it can, a deadline so far
-    /// away that it never arrives in practice.
+    /// A budget the monotonic clock cannot reach is halved until it can be reached, so the
+    /// deadline is far: more than half of the furthest the clock reaches, and at most the
+    /// furthest. Such a deadline never arrives in practice.
     #[must_use]
     pub fn within(budget: Duration) -> Self {
         let now = Instant::now();
