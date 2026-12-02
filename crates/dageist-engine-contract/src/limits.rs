@@ -486,4 +486,12 @@ mod tests {
             Some(over)
         );
     }
+
+    #[test]
+    fn a_split_makes_no_more_fields_than_the_memory_each_takes_leaves_one_set_of_working_rows() {
+        // Each field of a struct takes about 1.2 KB of memory at the least, measured of Python
+        // Polars 2.2.0 with a table of one row, so that a split of more than 16,384 fields makes
+        // more than a set of working rows holds.
+        assert_eq!(Limit::MadeFields.maximum(), 16_384);
+    }
 }

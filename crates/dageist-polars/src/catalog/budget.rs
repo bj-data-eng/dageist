@@ -1566,4 +1566,61 @@ mod tests {
         );
         assert_eq!(made, 3);
     }
+
+    /// What Python Polars 2.2.0 takes of resident memory to make `str.splitn(",", fields)` of
+    /// `rows` rows of "a,b,c": the growth of the process's peak resident set (`ru_maxrss`) over
+    /// the call of `collect()` on a table made beforehand, one process for each point, with
+    /// `rows * fields` kept under 2.5 million and `fields` under 100,000, less 11.8 MB, which a
+    /// call of one row and one field takes, the first growth of the interpreter's own threads.
+    /// The peak is what a machine must hold, so that it is no less than the call makes.
+    const SPLIT_PEAKS: [(usize, u64, u64); 9] = [
+        (1, 1_000, 1_815_104),
+        (1, 5_000, 8_237_632),
+        (1, 20_000, 32_141_888),
+        (1, 50_000, 89_141_824),
+        (1, 100_000, 151_745_088),
+        (3, 20_000, 83_112_512),
+        (100, 5_000, 50_033_216),
+        (1_000, 2_000, 52_441_664),
+        (10_000, 100, 19_722_816),
+    ];
+
+    /// The growth of the resident set that a reviewer measured of the same call, by the same
+    /// bounded method, with the memory of the process before and after: a lower figure, which the
+    /// peak above does not undercut.
+    const SPLIT_GROWTH: [(usize, u64, u64); 3] = [
+        (1, 100_000, 72_500_000),
+        (3, 20_000, 9_000_000),
+        (1_000, 2_000, 44_400_000),
+    ];
+
+    #[test]
+    fn a_split_is_counted_for_at_least_a_quarter_more_than_polars_was_measured_to_make_of_it() {
+        use polars::prelude::NamedFrom;
+
+        let mut found = Vec::new();
+        for (rows, fields, measured) in SPLIT_PEAKS.iter().chain(&SPLIT_GROWTH) {
+            let texts: Column = Series::new("s".into(), vec!["a,b,c"; *rows]).into();
+            let counted = split_bytes(&texts, *fields);
+            if counted.saturating_mul(4) < measured.saturating_mul(5) {
+                found.push(format!(
+                    "{rows} rows of {fields} fields: counted {counted}, measured {measured}"
+                ));
+            }
+        }
+        assert!(found.is_empty(), "{}", found.join("\n"));
+    }
+
+    #[test]
+    fn the_most_fields_one_split_may_make_are_counted_to_fit_one_set_of_working_rows() {
+        use polars::prelude::NamedFrom;
+
+        let one: Column = Series::new("s".into(), ["a,b,c"]).into();
+        let most = Limit::MadeFields.maximum();
+        assert!(
+            split_bytes(&one, most) <= MAX_WORKING_ROWS_BYTES as u64,
+            "{most} fields of one row"
+        );
+        assert!(split_bytes(&one, most + 1) > 0);
+    }
 }
