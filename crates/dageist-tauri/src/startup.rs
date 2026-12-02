@@ -5,12 +5,12 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerLaunch};
 use dageist_engine_contract::wire::Capability;
 use dageist_engine_contract::{EngineError, RequestContext, time_zone_policy};
 
+use crate::budget::Work;
 use crate::graph::Workspace;
 use crate::sample_table::{ErrorKind, ErrorView};
 
@@ -135,7 +135,7 @@ pub(crate) fn supervise_worker(launch: WorkerLaunch) -> Result<Arc<EngineClient>
 }
 
 fn startup_context() -> RequestContext {
-    RequestContext::new(Instant::now() + Duration::from_secs(5))
+    Work::Startup.request()
 }
 
 pub(crate) fn retry_engine_view(worker: &EngineClient) -> Result<(), ErrorView> {
@@ -200,7 +200,7 @@ mod tests {
             std::env::temp_dir().join(format!("dageist-retry-{}", std::process::id())),
         );
         let worker = silent_worker(&cache.0);
-        let context = RequestContext::new(Instant::now() + Duration::from_millis(300));
+        let context = RequestContext::within(std::time::Duration::from_millis(300));
 
         let error = retry_engine_within(&worker, &context).expect_err("the worker never answers");
 

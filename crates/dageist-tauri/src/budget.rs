@@ -23,12 +23,15 @@ pub(crate) enum Work {
     OpenTable,
     /// Reading one block of the open table.
     ReadBlock,
+    /// Starting the engine, or starting it again at the view's request, until it is ready.
+    Startup,
 }
 
 impl Work {
     /// The time all of this work may take.
     pub(crate) const fn budget(self) -> Duration {
         Duration::from_secs(match self {
+            Self::Startup => 5,
             Self::Question => 30,
             Self::Graph | Self::ReadBlock => 60,
             // The sample's generation has had up to two minutes and the load of a window one.
@@ -55,6 +58,7 @@ mod tests {
             (Work::Graph, 60),
             (Work::OpenTable, 180),
             (Work::ReadBlock, 60),
+            (Work::Startup, 5),
         ] {
             let before = Instant::now();
             let request = work.request();
