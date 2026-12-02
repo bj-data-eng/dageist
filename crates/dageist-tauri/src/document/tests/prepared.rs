@@ -22,8 +22,10 @@ mod recovery;
 mod save;
 
 /// A folder for source files. Publication checks the change times of a source's directories,
-/// so one fixture at a time is held under a parent outside the system's temporary folder,
-/// where other host tests make folders.
+/// so within this test process one fixture at a time is held, under a parent outside the
+/// system's temporary folder, where other host tests make folders. The parent belongs to the
+/// host's test binary alone: a lock held here cannot order another process, such as the core's
+/// tests, which keep a parent of their own.
 pub(super) struct Directory {
     path: PathBuf,
     _exclusive: MutexGuard<'static, ()>,
