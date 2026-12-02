@@ -493,6 +493,7 @@ struct Counted {
 
 impl Counted {
     /// All of it, as the call counts for one batch.
+    #[cfg(test)]
     fn whole(&self) -> u64 {
         self.variable
             .saturating_add(self.fixed)

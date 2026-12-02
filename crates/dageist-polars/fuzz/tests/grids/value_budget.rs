@@ -1418,10 +1418,11 @@ fn a_short_padding_over_the_working_rows_agrees_and_a_long_one_over_many_rows_is
         padding_cell("Expr.str.pad_start", 12, Source::Typed, MAX_WORKING_ROWS),
         Kind::Agreed
     );
-    // Two hundred thousand characters over a thousand rows is two hundred million bytes, which no
-    // one text passes: the engine refuses the run with the limit of the bytes.
+    // Eighty thousand characters over a thousand rows is eighty million bytes, counted at a hundred
+    // and seventy-six million, which no one text passes: the engine refuses the run with the limit
+    // of the bytes.
     assert_eq!(
-        padding_cell("Expr.str.pad_start", 200_000, Source::Typed, 1000),
+        padding_cell("Expr.str.pad_start", 80_000, Source::Typed, 1000),
         Kind::Refused
     );
     // A million characters over ten thousand rows, or over the working rows, is ten gigabytes or
