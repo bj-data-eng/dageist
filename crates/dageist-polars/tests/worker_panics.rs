@@ -89,6 +89,7 @@ fn select(expression: Value) -> Call {
 struct Allows<'doc> {
     id: &'doc StepId,
     call: &'doc Call,
+    links: &'doc [Call],
 }
 
 impl<'doc> DocumentGate<'doc> for Allows<'doc> {
@@ -98,7 +99,7 @@ impl<'doc> DocumentGate<'doc> for Allows<'doc> {
             id: self.id,
             ordinal: turn.ordinal,
             call: self.call,
-            links: &[],
+            links: self.links,
             unjudged: false,
         }))
     }
@@ -145,8 +146,18 @@ impl Running {
 
     /// What the worker answers of the one step `call`, as a walk that allows it asks.
     fn run(&self, name: &str, call: &Call) -> (NativeOutcome, StepRows) {
+        self.run_chain(name, call, &[])
+    }
+
+    /// What the worker answers of the one step `call` followed by `links`, as a walk that allows it
+    /// asks.
+    fn run_chain(&self, name: &str, call: &Call, links: &[Call]) -> (NativeOutcome, StepRows) {
         let id = StepId::new("made").unwrap();
-        let mut gate = Allows { id: &id, call };
+        let mut gate = Allows {
+            id: &id,
+            call,
+            links,
+        };
         let execution = self
             .worker
             .execute_document(
@@ -395,6 +406,120 @@ fn native_worker_refuses_a_repeat_by_a_count_the_rows_decide_that_polars_panics_
         let (_, rows) = running.run(name, &repeat(count));
         assert!(
             matches!(&rows, StepRows::Counted(counted) if counted.kept() == 3),
+            "{name}: {rows:?}"
+        );
+        running.still_runs(name);
+    }
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
+#[test]
+fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_counts_and_keeps_answering()
+ {
+    let running = Running::over(
+        "group-keys-engine",
+        df!("s" => ["a", "bb", "ccc"], "n" => [1_i64, 2, 3]).unwrap(),
+    );
+    let literal = |number: i64| {
+        Call::from_parts(
+            "polars.lit",
+            vec![Given::new("value", Value::Integer(number))],
+        )
+    };
+    let expression = |start: Call, links: Vec<Call>| {
+        Value::Expression(Expression::from_parts(Start::Call(start), links))
+    };
+    let range = || {
+        Call::from_parts(
+            "polars.int_range",
+            vec![Given::new("start", whole(0)), Given::new("end", whole(3))],
+        )
+    };
+    let method = |entry: &'static str, arguments: Vec<(&'static str, Value)>| {
+        Call::from_parts(
+            entry,
+            arguments
+                .into_iter()
+                .map(|(name, value)| Given::new(name, value))
+                .collect(),
+        )
+    };
+    let group_by = |key: Value| {
+        Call::from_parts(
+            "LazyFrame.group_by",
+            vec![Given::new("by", Value::Many(vec![key]))],
+        )
+    };
+    let count = [Call::from_parts("LazyGroupBy.len", vec![])];
+
+    // The engine asks Polars' own analysis of the keys where it builds a group by that counts its
+    // groups, and refuses one whose keys read no column and are not one value, by its rule, where
+    // Polars' streaming engine would panic on the plan of the groups.
+    for (name, key) in [
+        ("a range", expression(range(), vec![])),
+        (
+            "a literal clipped by a range",
+            expression(
+                literal(1),
+                vec![method(
+                    "Expr.clip",
+                    vec![
+                        ("lower_bound", whole(0)),
+                        ("upper_bound", expression(range(), vec![])),
+                    ],
+                )],
+            ),
+        ),
+        (
+            "the head of a literal",
+            expression(literal(1), vec![method("Expr.head", vec![("n", whole(1))])]),
+        ),
+    ] {
+        let (outcome, _) = running.run_chain(name, &group_by(key), &count);
+        let refusal = built_refusal(name, &outcome);
+        let RunCause::NotAllowed(refused) = refusal.cause() else {
+            panic!("{name}: refused for another cause: {:?}", refusal.cause());
+        };
+        let RefusalSource::Rule(rule) = refused.source() else {
+            panic!("{name}: refused by no rule: {refused:?}");
+        };
+        assert_eq!(rule.name(), "group-keys-read-a-column", "{name}");
+        running.still_runs(name);
+    }
+
+    // Keys that are one value, and a group by that reads a column, are made.
+    for (name, key, links) in [
+        (
+            "a sum of literals",
+            expression(
+                literal(1),
+                vec![method("Expr.add", vec![("other", whole(2))])],
+            ),
+            &count[..],
+        ),
+        (
+            "the sum of a range",
+            expression(range(), vec![method("Expr.sum", vec![])]),
+            &count[..],
+        ),
+        (
+            "a range beside an aggregate of a column",
+            expression(range(), vec![]),
+            &[method(
+                "LazyGroupBy.agg",
+                vec![(
+                    "aggs",
+                    Value::Many(vec![column("n", vec![method("Expr.sum", vec![])])]),
+                )],
+            )][..],
+        ),
+    ] {
+        let (_, rows) = running.run_chain(name, &group_by(key), links);
+        assert!(
+            matches!(&rows, StepRows::Counted(counted) if counted.kept() > 0),
             "{name}: {rows:?}"
         );
         running.still_runs(name);

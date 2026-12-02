@@ -8,9 +8,9 @@
 //! call makes a few hundred thousand values at most.
 
 use dageist_catalog::allowed::{Context, Nested, Outer, boolean_needed};
-use dageist_editor::document::{Document, Report};
+use dageist_editor::document::{Document, Outcome as RunOutcome, Report};
 use dageist_engine_contract::limits::Limit;
-use dageist_engine_contract::{Inputs, RefusalSource, StepRows};
+use dageist_engine_contract::{Inputs, ListOrigin, RefusalSource, RunCause, StepRows};
 use dageist_fuzz::grid::{Kind as GridKind, Outcome};
 use dageist_polars_fuzz::ask::{Connected, collect};
 use dageist_polars_fuzz::doc::{call, chain, whole};
@@ -18,8 +18,8 @@ use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::World;
 use dageist_polars_fuzz::{fixture_engine, with_engine};
 use polars::prelude::{
-    DataFrame, Expr, IntoLazy, JoinArgs, JoinType, LazyFrame, Series, SortMultipleOptions,
-    SortOptions, WindowMapping, col, len, lit, when,
+    DataFrame, Expr, IntoLazy, JoinArgs, JoinType, LazyFrame, NamedFrom, Series,
+    SortMultipleOptions, SortOptions, WindowMapping, col, len, lit, when,
 };
 use serde_json::{Value, json};
 
@@ -94,7 +94,10 @@ pub(super) struct Cell {
     pub(super) document: Document,
     pub(super) table: DataFrame,
     pub(super) other: DataFrame,
-    pub(super) native: LazyFrame,
+    /// The plan written for Polars by hand, where the cell has one, and otherwise Polars is asked of
+    /// the document by the harness's asker, which builds through the catalogue's functions and holds
+    /// none of the engine's refusals of what Polars panics on at the place a call is built.
+    pub(super) native: Option<LazyFrame>,
 }
 
 /// The cell of the call `made` standing at `context`, run on `table`.
@@ -115,7 +118,7 @@ pub(super) fn at(
         document: case.document,
         table,
         other,
-        native,
+        native: Some(native),
     })
 }
 
@@ -192,9 +195,21 @@ fn native_at(
     })
 }
 
-/// The inputs a cell's document is run with: the table a join takes.
+/// The list a cell's document reads as the input `items`: three whole numbers.
+pub(super) fn items() -> Series {
+    Series::new("items".into(), [1_i64, 2, 3])
+}
+
+/// The inputs a cell's document is run with: the table a join takes, and the list `items`.
 pub(super) fn inputs_of(other: &DataFrame) -> Inputs {
     let mut inputs = Inputs::new();
+    inputs
+        .add_list(
+            "items",
+            ListOrigin::Parameter,
+            fixture_engine().connected_column_from_native(items()),
+        )
+        .expect("a first list");
     inputs
         .add_frame(
             OTHER,
@@ -271,6 +286,15 @@ fn came(report: &Report) -> Came {
             other => format!("{other:?}: {}", refusal.refusal().reason()),
         });
     }
+    // The engine refuses a call by a rule where it builds the call, which the worker's gate allowed.
+    if let RunOutcome::Refused(refused) = step.outcome()
+        && let RunCause::NotAllowed(refusal) = refused.cause()
+    {
+        return Came::Walk(match refusal.source() {
+            RefusalSource::Rule(rule) => rule.name().to_owned(),
+            other => format!("{other:?}: {}", refusal.reason()),
+        });
+    }
     match step.rows() {
         StepRows::Counted(rows) => Came::Rows(rows.kept()),
         StepRows::Failed(error) => match error.limit() {
@@ -303,6 +327,32 @@ pub(super) fn polars_says(plan: &LazyFrame) -> Said {
     }
 }
 
+/// What Polars says of the cell: of the plan written by hand where the cell has one, and otherwise of
+/// the document as the harness's asker builds it, which holds no check of what Polars panics on of
+/// the keys of a group by.
+pub(super) fn polars_of(cell: &Cell) -> Said {
+    if let Some(native) = &cell.native {
+        return polars_says(native);
+    }
+    let other = cell.other.clone();
+    let tables = |name: &str| (name == OTHER).then(|| other.clone().lazy());
+    let literals = |name: &str| (name == "items").then(|| lit(items()));
+    let asked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        collect(
+            &cell.document.steps()[0],
+            0,
+            &cell.table,
+            Connected::new(&tables, &literals),
+            usize::MAX,
+        )
+    }));
+    match asked {
+        Ok(Ok(rows)) => Said::Rows(rows),
+        Ok(Err(said)) => Said::Refuses(said),
+        Err(payload) => Said::Panics(panic_words(&*payload)),
+    }
+}
+
 /// Whether the rows the engine's own plan of the step gives are those Polars gives of the plan
 /// written by hand, row for row where the place gives the rows an order and as sets of rows where a
 /// group or a join makes it.
@@ -313,11 +363,12 @@ pub(super) fn values_agree(
 ) -> Result<(), String> {
     let other = cell.other.clone();
     let tables = |name: &str| (name == OTHER).then(|| other.clone().lazy());
+    let literals = |name: &str| (name == "items").then(|| lit(items()));
     let engine = collect(
         &cell.document.steps()[0],
         0,
         &cell.table,
-        Connected::tables(&tables),
+        Connected::new(&tables, &literals),
         usize::MAX,
     )
     .map_err(|said| format!("the engine's own plan of it says {said}"))?;

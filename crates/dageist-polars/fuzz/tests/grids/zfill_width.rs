@@ -19,7 +19,7 @@ use dageist_polars_fuzz::world::World;
 use polars::prelude::{DataType, Expr, NULL, NamedFrom, Series, col, lit};
 use serde_json::{Value, json};
 
-use super::panic_support::{Cell, Kind, Made, Verdict, at, polars_says, ran, sort, tables};
+use super::panic_support::{Cell, Kind, Made, Verdict, at, polars_of, ran, sort, tables};
 use super::support;
 
 /// The most characters a text is padded to that the engine takes.
@@ -226,7 +226,7 @@ fn judged(point: &Point) -> Judged<Verdict> {
     // What a cell makes is counted before Polars is asked of it: three rows of the wider of the width
     // and the long texts, and none over no rows.
     let polars = (rows == 0 || width.asked().is_some_and(|width| width <= MOST_RUN))
-        .then(|| polars_says(&cell.native));
+        .then(|| polars_of(&cell));
     Judged::new(sort(&cell, context, &engine, polars.as_ref())).decided_by("the rows")
 }
 

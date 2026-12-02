@@ -1,105 +1,34 @@
 //! The keys of a group by, each a call that makes values of what is typed in, alone, beside a column
 //! or a literal, as an operand or an argument of a literal, in a condition, read per list, reduced to
-//! one value and made of what is reduced, with every finish of a group by that reads a column, a
-//! literal or nothing, over a table of no rows and of three.
+//! one value, made of what is reduced, and the keys that make no values at all: a literal, a method
+//! of a literal that takes some of its values, a connected list, a struct, a text, a condition of
+//! literals. Each stands with every finish of a group by that reads a column, a literal or nothing,
+//! over a table of no rows and of three.
 //!
 //! Polars' streaming engine plans the groups of a group by by sizing them from a column of the
 //! table, and where no key reads one, one key is not one value and every aggregate reads none
 //! either, as the count of the groups does, the projection has pruned the table to no column, and
-//! the plan panics. Whether a key is one value is reckoned in order along the chain: a call that
-//! makes the values may start the key or stand in it, a method of a list reads each list, an
-//! aggregate in the middle of a chain gives one value that what follows makes another of, and a
-//! condition is as many as its values are. The walk refuses a group by that goes on to count its
-//! groups, where no key reads a column and the walk cannot tell every key is one value, by the rule
-//! `group-keys-read-a-column`. The keys with a column, the keys that give one value and the group by
-//! that aggregates a column or a literal are Polars' to take, and the cells ask it of each. Every
-//! call makes three values.
+//! the plan panics. The engine asks Polars' own analysis of each key where it builds a group by that
+//! counts its groups: whether it reads a column and whether it is one value. The engine refuses the
+//! group by, by the rule `group-keys-read-a-column`, before Polars is asked, where no key reads a
+//! column and one is not one value. Polars is asked of the document by the harness's asker, which
+//! builds through the catalogue's functions and holds no check of the keys, and of a plan written
+//! by hand for the keys that read a connected list. Every call makes three values.
+
+use std::sync::LazyLock;
 
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_catalog::{Counting, Entry};
 use dageist_editor::document::Document;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_then, document, dtype, grouping, many, named, text as text_of,
-    whole,
+    call, chain, column, column_then, document, dtype, fraction, grouping, many, named, text, whole,
 };
-use polars::lazy::dsl::{date_range, time_range};
-use polars::prelude::{
-    ClosedInterval, ClosedWindow, DataType, Duration, Expr, TimeUnit, col, datetime_range,
-    int_range, len, linear_space, lit, repeat, when,
-};
+use polars::prelude::{Expr, IntoLazy, col, len, lit};
 use serde_json::{Value, json};
 
-use super::panic_support::{Cell, Kind, Verdict, polars_says, ran, sort, tables};
+use super::panic_support::{Cell, Kind, Verdict, items, polars_of, ran, sort, tables};
 use super::support;
-
-/// The days from 1970-01-01 to 2000-01-01.
-const DAYS_TO_2000: i32 = 10_957;
-
-/// How the keys of the group by are made.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Keys {
-    /// The call alone.
-    Alone,
-    /// A literal and the call.
-    LiteralAndCall,
-    /// A column of the table and the call.
-    ColumnAndCall,
-    /// A literal that the call is added to, which makes the sum the call's values.
-    LiteralAddedToCall,
-    /// The call, a literal added to it.
-    CallAddedToLiteral,
-    /// A literal that the call fills the nulls of.
-    LiteralFilledByCall,
-    /// A literal that the call gathers the places of.
-    LiteralGatheredByCall,
-    /// A literal that the call clips from above.
-    LiteralClippedByCall,
-    /// The first value of the call, taken as `head(1)` takes it.
-    HeadOfCall,
-    /// The call, summed to one value.
-    SumOfCall,
-    /// The first value of the call.
-    FirstOfCall,
-    /// A literal that the sum of the call is added to.
-    LiteralAddedToSumOfCall,
-    /// A column of the table that the call is added to.
-    ColumnAddedToCall,
-    /// The length of the lists that the call's values, cast to text, split into.
-    ListLenOfTextOfCall,
-    /// The largest of the lists that the call's values, cast to text, split into.
-    ListMaxOfTextOfCall,
-    /// A condition that the call is compared in, of one value and another.
-    WhenCallIsTheCondition,
-    /// A condition whose value is the call.
-    WhenCallIsTheValue,
-    /// A condition whose other value is the call.
-    WhenCallIsTheOtherwise,
-    /// A condition that the sum of the call is compared in.
-    WhenSumIsTheCondition,
-    /// A condition whose value is the sum of the call.
-    WhenSumIsTheValue,
-    /// A condition whose other value is the sum of the call.
-    WhenSumIsTheOtherwise,
-    /// The absolute value of the sum of the call.
-    AbsOfSum,
-    /// The sum of the call, a literal added to it.
-    SumPlusLiteral,
-    /// The largest of the call, a literal added to it.
-    MaxPlusLiteral,
-    /// The first of the call, a literal added to it.
-    FirstPlusLiteral,
-    /// The sum of the call, the sum of the call added to it.
-    SumPlusSum,
-    /// The sum of the call, the call added to it.
-    SumPlusCall,
-    /// A literal that the call replaces by the call.
-    LiteralReplacedByCall,
-    /// A column of the table alone, which no call makes.
-    ColumnAlone,
-    /// A literal alone, which no call makes.
-    LiteralAlone,
-}
 
 /// What finishes the group by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -117,9 +46,23 @@ enum Finish {
 #[derive(Default)]
 struct Point {
     call: Option<&'static Entry>,
-    keys: Option<Keys>,
+    keys: Option<usize>,
     finish: Option<Finish>,
     rows: Option<usize>,
+}
+
+/// The keys of a group by: those given by position, those given by name, and, where Polars is asked
+/// of a plan written by hand, the keys as that plan has them.
+struct KeySet {
+    positional: Vec<Value>,
+    named: Vec<(&'static str, Value)>,
+    native: Option<Vec<Expr>>,
+}
+
+/// How the keys are made of the call that makes values, which the shapes that make none ignore.
+struct Shape {
+    label: String,
+    build: Box<dyn Fn(&Value) -> KeySet + Send + Sync>,
 }
 
 /// The entries of the catalogue that make a count of values of their arguments: a range, a repeat
@@ -132,86 +75,6 @@ fn calls() -> Choices<&'static Entry> {
         }
     }
     axis
-}
-
-fn keys() -> Choices<Keys> {
-    Choices::of(
-        "keys",
-        [
-            ("the call alone", Keys::Alone),
-            ("a literal and the call", Keys::LiteralAndCall),
-            ("a column and the call", Keys::ColumnAndCall),
-            (
-                "a literal that the call is added to",
-                Keys::LiteralAddedToCall,
-            ),
-            ("the call, a literal added to it", Keys::CallAddedToLiteral),
-            ("a literal filled by the call", Keys::LiteralFilledByCall),
-            (
-                "a literal gathered by the call",
-                Keys::LiteralGatheredByCall,
-            ),
-            ("a literal clipped by the call", Keys::LiteralClippedByCall),
-            ("the head of the call", Keys::HeadOfCall),
-            ("the sum of the call", Keys::SumOfCall),
-            ("the first of the call", Keys::FirstOfCall),
-            (
-                "a literal added to the sum of the call",
-                Keys::LiteralAddedToSumOfCall,
-            ),
-            ("a column added to the call", Keys::ColumnAddedToCall),
-            (
-                "the length of the lists of the call's text",
-                Keys::ListLenOfTextOfCall,
-            ),
-            (
-                "the largest of the lists of the call's text",
-                Keys::ListMaxOfTextOfCall,
-            ),
-            (
-                "a condition the call is compared in",
-                Keys::WhenCallIsTheCondition,
-            ),
-            ("a condition of the call", Keys::WhenCallIsTheValue),
-            (
-                "a condition of one value or the call",
-                Keys::WhenCallIsTheOtherwise,
-            ),
-            (
-                "a condition the sum of the call is compared in",
-                Keys::WhenSumIsTheCondition,
-            ),
-            (
-                "a condition of the sum of the call",
-                Keys::WhenSumIsTheValue,
-            ),
-            (
-                "a condition of one value or the sum of the call",
-                Keys::WhenSumIsTheOtherwise,
-            ),
-            ("the absolute value of the sum of the call", Keys::AbsOfSum),
-            ("the sum of the call and a literal", Keys::SumPlusLiteral),
-            (
-                "the largest of the call and a literal",
-                Keys::MaxPlusLiteral,
-            ),
-            (
-                "the first of the call and a literal",
-                Keys::FirstPlusLiteral,
-            ),
-            (
-                "the sum of the call and the sum of the call",
-                Keys::SumPlusSum,
-            ),
-            ("the sum of the call and the call", Keys::SumPlusCall),
-            (
-                "a literal replaced by the call",
-                Keys::LiteralReplacedByCall,
-            ),
-            ("a column alone", Keys::ColumnAlone),
-            ("a literal alone", Keys::LiteralAlone),
-        ],
-    )
 }
 
 fn finishes() -> Choices<Finish> {
@@ -269,90 +132,41 @@ fn interval(text: &str) -> Value {
     json!({ "duration": text })
 }
 
-/// The call of `entry` that makes three values, as the document says it and written for Polars.
-fn made(entry: &Entry) -> Result<(Value, Expr), String> {
+/// The call of `entry` that makes three values, as the document says it.
+fn made(entry: &Entry) -> Result<Value, String> {
     let calls = |id: &str, arguments: Value| chain(call(id, arguments), vec![]);
-    let moment_of = |microseconds: i64| {
-        lit(microseconds).cast(DataType::Datetime(TimeUnit::Microseconds, None))
-    };
     Ok(match entry.id().as_str() {
-        "polars.int_range" => (
-            calls(
-                "polars.int_range",
-                json!({ "start": whole(0), "end": whole(3) }),
-            ),
-            int_range(lit(0), lit(3), 1, DataType::Int64),
+        "polars.int_range" => calls(
+            "polars.int_range",
+            json!({ "start": whole(0), "end": whole(3) }),
         ),
-        "polars.repeat" => (
-            calls("polars.repeat", json!({ "value": whole(1), "n": whole(3) })),
-            repeat(lit(1), lit(3)),
+        "polars.repeat" => calls("polars.repeat", json!({ "value": whole(1), "n": whole(3) })),
+        "polars.linear_space" => calls(
+            "polars.linear_space",
+            json!({ "start": whole(0), "end": whole(1), "num_samples": whole(3) }),
         ),
-        "polars.linear_space" => (
-            calls(
-                "polars.linear_space",
-                json!({ "start": whole(0), "end": whole(1), "num_samples": whole(3) }),
-            ),
-            linear_space(lit(0), lit(1), lit(3), ClosedInterval::Both),
+        "polars.date_range" => calls(
+            "polars.date_range",
+            json!({ "start": date(1), "end": date(3), "interval": interval("1d") }),
         ),
-        "polars.date_range" => (
-            calls(
-                "polars.date_range",
-                json!({ "start": date(1), "end": date(3), "interval": interval("1d") }),
-            ),
-            date_range(
-                Some(lit(DAYS_TO_2000).cast(DataType::Date)),
-                Some(lit(DAYS_TO_2000 + 2).cast(DataType::Date)),
-                Some(Duration::parse("1d")),
-                None,
-                ClosedWindow::Both,
-            )
-            .map_err(|error| error.to_string())?,
+        "polars.datetime_range" => calls(
+            "polars.datetime_range",
+            json!({ "start": moment(0), "end": moment(2_000), "interval": interval("1ms") }),
         ),
-        "polars.datetime_range" => {
-            let first = i64::from(DAYS_TO_2000) * 86_400_000_000;
-            (
-                calls(
-                    "polars.datetime_range",
-                    json!({
-                        "start": moment(0),
-                        "end": moment(2_000),
-                        "interval": interval("1ms"),
-                    }),
-                ),
-                datetime_range(
-                    Some(moment_of(first)),
-                    Some(moment_of(first + 2_000)),
-                    Some(Duration::parse("1ms")),
-                    None,
-                    ClosedWindow::Both,
-                    None,
-                    None,
-                )
-                .map_err(|error| error.to_string())?,
-            )
-        }
-        "polars.time_range" => (
-            calls(
-                "polars.time_range",
-                json!({
-                    "start": time_of_day(0),
-                    "end": time_of_day(2),
-                    "interval": interval("1us"),
-                }),
-            ),
-            time_range(
-                lit(0).cast(DataType::Time),
-                lit(2_000).cast(DataType::Time),
-                Duration::parse("1us"),
-                ClosedWindow::Both,
-            ),
+        "polars.time_range" => calls(
+            "polars.time_range",
+            json!({
+                "start": time_of_day(0),
+                "end": time_of_day(2),
+                "interval": interval("1us"),
+            }),
         ),
         other => return Err(format!("the grid writes no call of {other} for Polars")),
     })
 }
 
 /// The expression `expression` followed by the call `entry` given `arguments`.
-fn with_link(expression: Value, entry: &str, arguments: Value) -> Value {
+fn with_link(expression: &Value, entry: &str, arguments: Value) -> Value {
     let mut links = expression["expression"]["then"]
         .as_array()
         .cloned()
@@ -361,12 +175,14 @@ fn with_link(expression: Value, entry: &str, arguments: Value) -> Value {
     chain(expression["expression"]["start"].clone(), links)
 }
 
-/// The literal 1, followed by the call `entry` given `other` as the parameter `parameter`.
-fn on_literal(entry: &str, parameter: &str, other: Value) -> Value {
-    chain(
-        call("polars.lit", json!({ "value": { "integer": 1 } })),
-        vec![call(entry, json!({ parameter: other }))],
-    )
+/// The literal 1.
+fn one() -> Value {
+    whole(1)
+}
+
+/// The literal 1, followed by the call `entry` given `arguments`.
+fn on_literal(entry: &str, arguments: Value) -> Value {
+    with_link(&one(), entry, arguments)
 }
 
 /// The condition of `predicate`, which gives `then` where it holds and `otherwise` where it does not.
@@ -383,7 +199,6 @@ fn when_json(predicate: Value, then: Value, otherwise: Value) -> Value {
     )
 }
 
-/// A flag typed in.
 fn flag(flag: bool) -> Value {
     chain(
         call("polars.lit", json!({ "value": { "flag": flag } })),
@@ -391,337 +206,499 @@ fn flag(flag: bool) -> Value {
     )
 }
 
-/// The arguments of `group_by` that give the keys of the cell, as the document says them, and the
-/// keys written for Polars, in the order the call gives them: those given by position, then those given
-/// by name. The keys that are made of values typed in are named, apart from one another, as the
-/// document names what it makes, so that no cell is refused for two keys of one name.
-fn keys_of(entry: &Entry, keys: Keys) -> Result<(Value, Vec<Expr>), String> {
-    let (json, native) = made(entry)?;
-    let native = native.alias("made");
-    let by = |positional: Vec<Value>, named_keys: Vec<(&str, Value)>| {
-        let mut arguments = serde_json::Map::new();
-        if !positional.is_empty() {
-            arguments.insert("by".to_owned(), many(positional));
-        }
-        if !named_keys.is_empty() {
-            arguments.insert("named_by".to_owned(), named(named_keys));
-        }
-        Value::Object(arguments)
-    };
-    Ok(match keys {
-        Keys::Alone => (by(vec![], vec![("made", json)]), vec![native]),
-        Keys::LiteralAndCall => (
-            by(vec![], vec![("typed", whole(1)), ("made", json)]),
-            vec![lit(1).alias("typed"), native],
-        ),
-        Keys::ColumnAndCall => (
-            by(vec![column("n")], vec![("made", json)]),
-            vec![col("n"), native],
-        ),
-        Keys::LiteralAddedToCall => (
-            by(
-                vec![],
-                vec![("made", on_literal("Expr.add", "other", json))],
-            ),
-            vec![(lit(1) + native).alias("made")],
-        ),
-        Keys::CallAddedToLiteral => (
-            by(
-                vec![],
-                vec![(
-                    "made",
-                    with_link(json, "Expr.add", json!({ "other": whole(1) })),
-                )],
-            ),
-            vec![(native + lit(1)).alias("made")],
-        ),
-        Keys::LiteralFilledByCall => (
-            by(
-                vec![],
-                vec![("made", on_literal("Expr.fill_null", "value", json))],
-            ),
-            vec![lit(1).fill_null(native).alias("made")],
-        ),
-        Keys::LiteralGatheredByCall => (
-            by(
-                vec![],
-                vec![("made", on_literal("Expr.gather", "indices", json))],
-            ),
-            vec![lit(1).gather(native, false).alias("made")],
-        ),
-        Keys::LiteralClippedByCall => (
-            by(
-                vec![],
-                vec![("made", on_literal("Expr.clip", "upper_bound", json))],
-            ),
-            vec![lit(1).clip_max(native).alias("made")],
-        ),
-        Keys::HeadOfCall => (
-            by(
-                vec![],
-                vec![(
-                    "made",
-                    with_link(json, "Expr.head", json!({ "n": whole(1) })),
-                )],
-            ),
-            vec![native.slice(lit(0), lit(1)).alias("made")],
-        ),
-        Keys::SumOfCall => (
-            by(
-                vec![],
-                vec![("made", with_link(json, "Expr.sum", json!({})))],
-            ),
-            vec![native.sum().alias("made")],
-        ),
-        Keys::FirstOfCall => (
-            by(
-                vec![],
-                vec![("made", with_link(json, "Expr.first", json!({})))],
-            ),
-            vec![native.first().alias("made")],
-        ),
-        Keys::LiteralAddedToSumOfCall => (
-            by(
-                vec![],
-                vec![(
-                    "made",
-                    on_literal("Expr.add", "other", with_link(json, "Expr.sum", json!({}))),
-                )],
-            ),
-            vec![(lit(1) + native.sum()).alias("made")],
-        ),
-        Keys::ColumnAddedToCall => (
-            by(
-                vec![],
-                vec![(
-                    "made",
-                    chain(
-                        call("polars.col", json!({ "name": { "columns": ["n"] } })),
-                        vec![call("Expr.add", json!({ "other": json }))],
-                    ),
-                )],
-            ),
-            vec![(col("n") + native).alias("made")],
-        ),
-        Keys::ListLenOfTextOfCall | Keys::ListMaxOfTextOfCall => {
-            let last = if keys == Keys::ListLenOfTextOfCall {
-                "Expr.list.len"
-            } else {
-                "Expr.list.max"
-            };
-            let text = with_link(json, "Expr.cast", json!({ "dtype": dtype("String") }));
-            let split = with_link(text, "Expr.str.split", json!({ "by": text_of(" ") }));
-            let split_native = native.cast(DataType::String).str().split(lit(" "));
-            let (listed, native) = if keys == Keys::ListLenOfTextOfCall {
-                (with_link(split, last, json!({})), split_native.list().len())
-            } else {
-                (with_link(split, last, json!({})), split_native.list().max())
-            };
-            (
-                by(vec![], vec![("made", listed)]),
-                vec![native.alias("made")],
-            )
-        }
-        Keys::WhenCallIsTheCondition => (
-            by(
-                vec![],
-                vec![(
-                    "made",
-                    when_json(
-                        with_link(json, "Expr.gt", json!({ "other": whole(1) })),
-                        whole(1),
-                        whole(2),
-                    ),
-                )],
-            ),
-            vec![
-                when(native.gt(lit(1)))
-                    .then(lit(1))
-                    .otherwise(lit(2))
-                    .alias("made"),
-            ],
-        ),
-        Keys::WhenCallIsTheValue => (
-            by(
-                vec![],
-                vec![("made", when_json(flag(true), json, whole(2)))],
-            ),
-            vec![when(lit(true)).then(native).otherwise(lit(2)).alias("made")],
-        ),
-        Keys::WhenCallIsTheOtherwise => (
-            by(
-                vec![],
-                vec![("made", when_json(flag(true), whole(1), json))],
-            ),
-            vec![when(lit(true)).then(lit(1)).otherwise(native).alias("made")],
-        ),
-        Keys::WhenSumIsTheCondition => (
-            by(
-                vec![],
-                vec![(
-                    "made",
-                    when_json(
-                        with_link(
-                            with_link(json, "Expr.sum", json!({})),
-                            "Expr.gt",
-                            json!({ "other": whole(1) }),
-                        ),
-                        whole(1),
-                        whole(2),
-                    ),
-                )],
-            ),
-            vec![
-                when(native.sum().gt(lit(1)))
-                    .then(lit(1))
-                    .otherwise(lit(2))
-                    .alias("made"),
-            ],
-        ),
-        Keys::WhenSumIsTheValue => (
-            by(
-                vec![],
-                vec![(
-                    "made",
-                    when_json(flag(true), with_link(json, "Expr.sum", json!({})), whole(2)),
-                )],
-            ),
-            vec![
-                when(lit(true))
-                    .then(native.sum())
-                    .otherwise(lit(2))
-                    .alias("made"),
-            ],
-        ),
-        Keys::WhenSumIsTheOtherwise => (
-            by(
-                vec![],
-                vec![(
-                    "made",
-                    when_json(flag(true), whole(1), with_link(json, "Expr.sum", json!({}))),
-                )],
-            ),
-            vec![
-                when(lit(true))
-                    .then(lit(1))
-                    .otherwise(native.sum())
-                    .alias("made"),
-            ],
-        ),
-        Keys::AbsOfSum => (
-            by(
-                vec![],
-                vec![(
-                    "made",
-                    with_link(
-                        with_link(json, "Expr.sum", json!({})),
-                        "Expr.abs",
-                        json!({}),
-                    ),
-                )],
-            ),
-            vec![native.sum().abs().alias("made")],
-        ),
-        Keys::SumPlusLiteral => (
-            by(
-                vec![],
-                vec![(
-                    "made",
-                    with_link(
-                        with_link(json, "Expr.sum", json!({})),
-                        "Expr.add",
-                        json!({ "other": whole(1) }),
-                    ),
-                )],
-            ),
-            vec![(native.sum() + lit(1)).alias("made")],
-        ),
-        Keys::MaxPlusLiteral => (
-            by(
-                vec![],
-                vec![(
-                    "made",
-                    with_link(
-                        with_link(json, "Expr.max", json!({})),
-                        "Expr.add",
-                        json!({ "other": whole(1) }),
-                    ),
-                )],
-            ),
-            vec![(native.max() + lit(1)).alias("made")],
-        ),
-        Keys::FirstPlusLiteral => (
-            by(
-                vec![],
-                vec![(
-                    "made",
-                    with_link(
-                        with_link(json, "Expr.first", json!({})),
-                        "Expr.add",
-                        json!({ "other": whole(1) }),
-                    ),
-                )],
-            ),
-            vec![(native.first() + lit(1)).alias("made")],
-        ),
-        Keys::SumPlusSum => {
-            let (other, other_native) = made(entry)?;
-            (
-                by(
-                    vec![],
-                    vec![(
-                        "made",
-                        with_link(
-                            with_link(json, "Expr.sum", json!({})),
-                            "Expr.add",
-                            json!({ "other": with_link(other, "Expr.sum", json!({})) }),
-                        ),
-                    )],
-                ),
-                vec![(native.sum() + other_native.sum()).alias("made")],
-            )
-        }
-        Keys::SumPlusCall => {
-            let (other, other_native) = made(entry)?;
-            (
-                by(
-                    vec![],
-                    vec![(
-                        "made",
-                        with_link(
-                            with_link(json, "Expr.sum", json!({})),
-                            "Expr.add",
-                            json!({ "other": other }),
-                        ),
-                    )],
-                ),
-                vec![(native.sum() + other_native).alias("made")],
-            )
-        }
-        Keys::LiteralReplacedByCall => {
-            let (other, other_native) = made(entry)?;
-            (
-                by(
-                    vec![],
-                    vec![(
-                        "made",
-                        chain(
-                            call("polars.lit", json!({ "value": { "integer": 1 } })),
-                            vec![call("Expr.replace", json!({ "old": json, "new": other }))],
-                        ),
-                    )],
-                ),
-                vec![lit(1).replace(native, other_native).alias("made")],
-            )
-        }
-        Keys::ColumnAlone => (by(vec![column("n")], vec![]), vec![col("n")]),
-        Keys::LiteralAlone => (
-            by(vec![], vec![("typed", whole(1))]),
-            vec![lit(1).alias("typed")],
-        ),
-    })
+/// The connected list `items`.
+fn list() -> Value {
+    chain(json!({ "input": "items" }), vec![])
 }
 
+/// The struct of `expression` named `x`, and its field `x`.
+fn field_of_struct(expression: Value) -> Value {
+    chain(
+        call(
+            "polars.struct",
+            json!({ "named_exprs": named(vec![("x", expression)]) }),
+        ),
+        vec![call(
+            "Expr.struct.field",
+            json!({ "name": { "field": "x" } }),
+        )],
+    )
+}
+
+/// One key, named `made`.
+fn alone(key: Value) -> KeySet {
+    KeySet {
+        positional: vec![],
+        named: vec![("made", key)],
+        native: None,
+    }
+}
+
+/// The shapes a key takes. The first are made of the call that makes values; the others are not.
+fn shapes() -> Vec<Shape> {
+    let mut shapes: Vec<Shape> = Vec::new();
+    let mut add = |label: &str, build: Box<dyn Fn(&Value) -> KeySet + Send + Sync>| {
+        shapes.push(Shape {
+            label: label.to_owned(),
+            build,
+        });
+    };
+    let sum = |expression: &Value| with_link(expression, "Expr.sum", json!({}));
+    add("the call alone", Box::new(|c| alone(c.clone())));
+    add(
+        "a literal and the call",
+        Box::new(|c| KeySet {
+            positional: vec![],
+            named: vec![("typed", one()), ("made", c.clone())],
+            native: None,
+        }),
+    );
+    add(
+        "a column and the call",
+        Box::new(|c| KeySet {
+            positional: vec![column("n")],
+            named: vec![("made", c.clone())],
+            native: None,
+        }),
+    );
+    add(
+        "a literal that the call is added to",
+        Box::new(|c| alone(on_literal("Expr.add", json!({ "other": c })))),
+    );
+    add(
+        "the call, a literal added to it",
+        Box::new(|c| alone(with_link(c, "Expr.add", json!({ "other": whole(1) })))),
+    );
+    add(
+        "a literal filled by the call",
+        Box::new(|c| alone(on_literal("Expr.fill_null", json!({ "value": c })))),
+    );
+    add(
+        "a literal gathered by the call",
+        Box::new(|c| alone(on_literal("Expr.gather", json!({ "indices": c })))),
+    );
+    add(
+        "a literal clipped by the call",
+        Box::new(|c| alone(on_literal("Expr.clip", json!({ "upper_bound": c })))),
+    );
+    add(
+        "a literal clipped below by the call",
+        Box::new(|c| {
+            alone(on_literal(
+                "Expr.clip",
+                json!({ "lower_bound": c, "upper_bound": whole(5) }),
+            ))
+        }),
+    );
+    add(
+        "a literal clipped above by the call",
+        Box::new(|c| {
+            alone(on_literal(
+                "Expr.clip",
+                json!({ "lower_bound": whole(0), "upper_bound": c }),
+            ))
+        }),
+    );
+    add(
+        "a literal between a literal and the call",
+        Box::new(|c| {
+            alone(on_literal(
+                "Expr.is_between",
+                json!({ "lower_bound": whole(1), "upper_bound": c }),
+            ))
+        }),
+    );
+    add(
+        "a literal between the call and a literal",
+        Box::new(|c| {
+            alone(on_literal(
+                "Expr.is_between",
+                json!({ "lower_bound": c, "upper_bound": whole(1) }),
+            ))
+        }),
+    );
+    add(
+        "the head of the call",
+        Box::new(|c| alone(with_link(c, "Expr.head", json!({ "n": whole(1) })))),
+    );
+    add("the sum of the call", Box::new(move |c| alone(sum(c))));
+    add(
+        "the first of the call",
+        Box::new(|c| alone(with_link(c, "Expr.first", json!({})))),
+    );
+    add(
+        "a literal added to the sum of the call",
+        Box::new(|c| {
+            alone(on_literal(
+                "Expr.add",
+                json!({ "other": with_link(c, "Expr.sum", json!({})) }),
+            ))
+        }),
+    );
+    add(
+        "a column added to the call",
+        Box::new(|c| {
+            alone(chain(
+                call("polars.col", json!({ "name": { "columns": ["n"] } })),
+                vec![call("Expr.add", json!({ "other": c }))],
+            ))
+        }),
+    );
+    for (label, last) in [
+        (
+            "the length of the lists of the call's text",
+            "Expr.list.len",
+        ),
+        (
+            "the largest of the lists of the call's text",
+            "Expr.list.max",
+        ),
+    ] {
+        add(
+            label,
+            Box::new(move |c| {
+                let text_of = with_link(c, "Expr.cast", json!({ "dtype": dtype("String") }));
+                let split = with_link(&text_of, "Expr.str.split", json!({ "by": text(" ") }));
+                alone(with_link(&split, last, json!({})))
+            }),
+        );
+    }
+    add(
+        "a condition the call is compared in",
+        Box::new(|c| {
+            alone(when_json(
+                with_link(c, "Expr.gt", json!({ "other": whole(1) })),
+                whole(1),
+                whole(2),
+            ))
+        }),
+    );
+    add(
+        "a condition of the call",
+        Box::new(|c| alone(when_json(flag(true), c.clone(), whole(2)))),
+    );
+    add(
+        "a condition of one value or the call",
+        Box::new(|c| alone(when_json(flag(true), whole(1), c.clone()))),
+    );
+    add(
+        "a condition the sum of the call is compared in",
+        Box::new(|c| {
+            alone(when_json(
+                with_link(
+                    &with_link(c, "Expr.sum", json!({})),
+                    "Expr.gt",
+                    json!({ "other": whole(1) }),
+                ),
+                whole(1),
+                whole(2),
+            ))
+        }),
+    );
+    add(
+        "a condition of the sum of the call",
+        Box::new(|c| {
+            alone(when_json(
+                flag(true),
+                with_link(c, "Expr.sum", json!({})),
+                whole(2),
+            ))
+        }),
+    );
+    add(
+        "a condition of one value or the sum of the call",
+        Box::new(|c| {
+            alone(when_json(
+                flag(true),
+                whole(1),
+                with_link(c, "Expr.sum", json!({})),
+            ))
+        }),
+    );
+    add(
+        "the absolute value of the sum of the call",
+        Box::new(|c| {
+            alone(with_link(
+                &with_link(c, "Expr.sum", json!({})),
+                "Expr.abs",
+                json!({}),
+            ))
+        }),
+    );
+    add(
+        "the sum of the call and a literal",
+        Box::new(|c| {
+            alone(with_link(
+                &with_link(c, "Expr.sum", json!({})),
+                "Expr.add",
+                json!({ "other": whole(1) }),
+            ))
+        }),
+    );
+    add(
+        "the largest of the call and a literal",
+        Box::new(|c| {
+            alone(with_link(
+                &with_link(c, "Expr.max", json!({})),
+                "Expr.add",
+                json!({ "other": whole(1) }),
+            ))
+        }),
+    );
+    add(
+        "the first of the call and a literal",
+        Box::new(|c| {
+            alone(with_link(
+                &with_link(c, "Expr.first", json!({})),
+                "Expr.add",
+                json!({ "other": whole(1) }),
+            ))
+        }),
+    );
+    add(
+        "the sum of the call and the sum of the call",
+        Box::new(|c| {
+            alone(with_link(
+                &with_link(c, "Expr.sum", json!({})),
+                "Expr.add",
+                json!({ "other": with_link(c, "Expr.sum", json!({})) }),
+            ))
+        }),
+    );
+    add(
+        "the sum of the call and the call",
+        Box::new(|c| {
+            alone(with_link(
+                &with_link(c, "Expr.sum", json!({})),
+                "Expr.add",
+                json!({ "other": c }),
+            ))
+        }),
+    );
+    add(
+        "a literal replaced by the call",
+        Box::new(|c| alone(on_literal("Expr.replace", json!({ "old": c, "new": c })))),
+    );
+    add(
+        "a literal looked up in the call imploded",
+        Box::new(|c| {
+            alone(on_literal(
+                "Expr.is_in",
+                json!({ "other": with_link(c, "Expr.implode", json!({})) }),
+            ))
+        }),
+    );
+    add(
+        "the field of a struct of the call",
+        Box::new(|c| alone(field_of_struct(c.clone()))),
+    );
+    // The keys that make no values.
+    add(
+        "a column alone",
+        Box::new(|_| KeySet {
+            positional: vec![column("n")],
+            named: vec![],
+            native: None,
+        }),
+    );
+    add(
+        "a literal alone",
+        Box::new(|_| KeySet {
+            positional: vec![],
+            named: vec![("typed", one())],
+            native: None,
+        }),
+    );
+    for (label, entry, arguments) in [
+        ("head", "Expr.head", json!({ "n": whole(1) })),
+        ("tail", "Expr.tail", json!({ "n": whole(1) })),
+        (
+            "slice",
+            "Expr.slice",
+            json!({ "offset": whole(0), "length": whole(1) }),
+        ),
+        ("limit", "Expr.limit", json!({ "n": whole(1) })),
+        ("unique", "Expr.unique", json!({})),
+        ("arg_unique", "Expr.arg_unique", json!({})),
+        ("bottom_k", "Expr.bottom_k", json!({ "k": whole(1) })),
+        ("top_k", "Expr.top_k", json!({ "k": whole(1) })),
+        ("mode", "Expr.mode", json!({})),
+        ("unique_counts", "Expr.unique_counts", json!({})),
+        ("value_counts", "Expr.value_counts", json!({})),
+    ] {
+        let alone_args = arguments.clone();
+        add(
+            &format!("a literal's {label}"),
+            Box::new(move |_| alone(on_literal(entry, alone_args.clone()))),
+        );
+        add(
+            &format!("the sum of a literal's {label}"),
+            Box::new(move |_| {
+                alone(with_link(
+                    &on_literal(entry, arguments.clone()),
+                    "Expr.sum",
+                    json!({}),
+                ))
+            }),
+        );
+    }
+    for (label, receiver, entry, arguments) in [
+        (
+            "a literal added to a literal",
+            one(),
+            "Expr.add",
+            json!({ "other": whole(2) }),
+        ),
+        (
+            "a literal to a power",
+            one(),
+            "Expr.pow",
+            json!({ "exponent": whole(2) }),
+        ),
+        (
+            "a literal compared with a literal",
+            one(),
+            "Expr.gt",
+            json!({ "other": whole(0) }),
+        ),
+        (
+            "a literal with its nulls filled",
+            one(),
+            "Expr.fill_null",
+            json!({ "value": whole(0) }),
+        ),
+        (
+            "the log of a literal",
+            one(),
+            "Expr.log",
+            json!({ "base": fraction(2.0) }),
+        ),
+        (
+            "a literal shifted",
+            one(),
+            "Expr.shift",
+            json!({ "n": whole(1) }),
+        ),
+        (
+            "a literal clipped by literals",
+            one(),
+            "Expr.clip",
+            json!({ "lower_bound": whole(0), "upper_bound": whole(5) }),
+        ),
+        (
+            "a literal cast to text",
+            one(),
+            "Expr.cast",
+            json!({ "dtype": dtype("String") }),
+        ),
+        (
+            "the characters of a text",
+            text("ab"),
+            "Expr.str.len_chars",
+            json!({}),
+        ),
+        (
+            "a text that starts with a literal",
+            text("ab"),
+            "Expr.str.starts_with",
+            json!({ "prefix": text("a") }),
+        ),
+    ] {
+        let (receiver_alone, arguments_alone) = (receiver.clone(), arguments.clone());
+        add(
+            label,
+            Box::new(move |_| alone(with_link(&receiver_alone, entry, arguments_alone.clone()))),
+        );
+        add(
+            &format!("the sum of {label}"),
+            Box::new(move |_| {
+                alone(with_link(
+                    &with_link(&receiver, entry, arguments.clone()),
+                    "Expr.sum",
+                    json!({}),
+                ))
+            }),
+        );
+    }
+    add(
+        "the field of a struct of a literal",
+        Box::new(|_| alone(field_of_struct(one()))),
+    );
+    add(
+        "the sum of the field of a struct of a literal",
+        Box::new(|_| alone(with_link(&field_of_struct(one()), "Expr.sum", json!({})))),
+    );
+    add(
+        "a condition of literals",
+        Box::new(|_| alone(when_json(flag(true), whole(1), whole(2)))),
+    );
+    add(
+        "the sum of a condition of literals",
+        Box::new(|_| {
+            alone(with_link(
+                &when_json(flag(true), whole(1), whole(2)),
+                "Expr.sum",
+                json!({}),
+            ))
+        }),
+    );
+    // A connected list: the engine reads it as a literal of its values, a series of three.
+    let items_expr = || lit(items());
+    add(
+        "a connected list",
+        Box::new(move |_| KeySet {
+            positional: vec![],
+            named: vec![("made", list())],
+            native: Some(vec![lit(items()).alias("made")]),
+        }),
+    );
+    add(
+        "the head of a connected list",
+        Box::new(move |_| KeySet {
+            positional: vec![],
+            named: vec![(
+                "made",
+                with_link(&list(), "Expr.head", json!({ "n": whole(1) })),
+            )],
+            native: Some(vec![items_expr().head(Some(1)).alias("made")]),
+        }),
+    );
+    add(
+        "the sum of a connected list",
+        Box::new(move |_| KeySet {
+            positional: vec![],
+            named: vec![("made", with_link(&list(), "Expr.sum", json!({})))],
+            native: Some(vec![items_expr().sum().alias("made")]),
+        }),
+    );
+    add(
+        "a literal looked up in a connected list",
+        Box::new(move |_| KeySet {
+            positional: vec![],
+            named: vec![("made", on_literal("Expr.is_in", json!({ "other": list() })))],
+            native: Some(vec![
+                lit(1)
+                    .is_in(items_expr().implode(true), false)
+                    .alias("made"),
+            ]),
+        }),
+    );
+    shapes
+}
+
+static SHAPES: LazyLock<Vec<Shape>> = LazyLock::new(shapes);
+
+fn keys() -> Choices<usize> {
+    Choices::of(
+        "keys",
+        SHAPES
+            .iter()
+            .enumerate()
+            .map(|(at, shape)| (shape.label.clone(), at)),
+    )
+}
+
+/// What finishes the group by, as the document says it, and as a plan written for Polars has it.
 fn finish_of(finish: Finish) -> (Vec<Value>, Vec<Expr>) {
     match finish {
         Finish::Len => (vec![call("LazyGroupBy.len", json!({}))], vec![len()]),
@@ -745,15 +722,23 @@ fn finish_of(finish: Finish) -> (Vec<Value>, Vec<Expr>) {
 
 fn cell(point: &Point) -> Result<Cell, String> {
     let entry = point.call.expect("a call");
-    let (arguments, native_keys) = keys_of(entry, point.keys.expect("keys"))?;
+    let shape = &SHAPES[point.keys.expect("keys")];
+    let keys = (shape.build)(&made(entry)?);
     let (then, aggregates) = finish_of(point.finish.expect("a finish"));
     let (table, other) = tables(&[], &[], point.rows.expect("a table"));
-    let written = document(vec![grouping("s", arguments, then)]);
+    let mut arguments = serde_json::Map::new();
+    if !keys.positional.is_empty() {
+        arguments.insert("by".to_owned(), many(keys.positional));
+    }
+    if !keys.named.is_empty() {
+        arguments.insert("named_by".to_owned(), named(keys.named));
+    }
+    let written = document(vec![grouping("s", Value::Object(arguments), then)]);
     let document = Document::read(&written, dageist_polars_fuzz::asked_policy())
         .map_err(|error| format!("not a document: {error}"))?;
-    let native = polars::prelude::IntoLazy::lazy(table.clone())
-        .group_by(native_keys)
-        .agg(aggregates);
+    let native = keys
+        .native
+        .map(|keys| table.clone().lazy().group_by(keys).agg(aggregates));
     Ok(Cell {
         document,
         table,
@@ -762,13 +747,38 @@ fn cell(point: &Point) -> Result<Cell, String> {
     })
 }
 
+/// What the judge says of the cell, and what it says where Polars panics where the judge asks it of
+/// the rows the engine and Polars both gave: the cell differs.
 fn judged(point: &Point) -> Judged<Verdict> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| judged_cell(point))).unwrap_or_else(
+        |payload| {
+            let said = payload
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| {
+                    payload
+                        .downcast_ref::<&str>()
+                        .map(|text| (*text).to_owned())
+                })
+                .unwrap_or_default();
+            Judged::new(Verdict(
+                Kind::Differs,
+                format!(
+                    "the judge panicked: {}",
+                    said.lines().next().unwrap_or_default()
+                ),
+            ))
+        },
+    )
+}
+
+fn judged_cell(point: &Point) -> Judged<Verdict> {
     let cell = match cell(point) {
         Ok(cell) => cell,
         Err(reason) => return Judged::new(Verdict(Kind::Unbuildable, reason)),
     };
     let engine = ran(&cell);
-    let polars = polars_says(&cell.native);
+    let polars = polars_of(&cell);
     Judged::new(sort(
         &cell,
         Context::step(Outer::GroupKey),
@@ -779,30 +789,16 @@ fn judged(point: &Point) -> Judged<Verdict> {
 }
 
 fn known() -> Vec<Known<Kind>> {
-    vec![
-        Known::new(
-            Kind::Stricter,
-            Pattern::new()
-                .one_of("keys", ["a column and the call", "a column added to the call"])
-                .is("table", "3 rows"),
-            "the call makes as many values as the table has rows, which Polars takes beside a column or \
-             added to one, and the walk refuses a count of values that the data or the arguments \
-             decide beside a column by the rule values-meet-in-count, whatever the count is: \
-             stricter by design",
-        )
-        .saying("values-meet-in-count"),
-        Known::new(
-            Kind::Stricter,
-            Pattern::new()
-                .is("keys", "a condition the sum of the call is compared in")
-                .is("finish", "len"),
-            "the walk cannot work out the count of a condition whose predicate holds an aggregate of the \
-             call beside values that are one each, so it cannot tell the key is one value, which Polars \
-             plans as one, and the rule refuses a key that reads no column and that the walk cannot tell \
-             is one value: stricter by design",
-        )
-        .saying("group-keys-read-a-column"),
-    ]
+    vec![Known::new(
+        Kind::Stricter,
+        Pattern::new()
+            .one_of("keys", ["a column and the call", "a column added to the call"])
+            .is("table", "3 rows"),
+        "the call makes as many values as the table has rows, which Polars takes beside a column or \
+         added to one, and the walk refuses a count of values that the data or the arguments decide \
+         beside a column by the rule values-meet-in-count, whatever the count is: stricter by design",
+    )
+    .saying("values-meet-in-count")]
 }
 
 #[test]
@@ -818,6 +814,6 @@ fn a_group_by_of_keys_typed_in_is_held_to_polars_beside_every_finish() {
             .axis(rows(), |point, rows| point.rows = Some(*rows))
             .judge(judged);
         drop(std::panic::take_hook());
-        verdicts.assert_agree(&known(), 40);
+        verdicts.assert_agree(&known(), 100);
     });
 }

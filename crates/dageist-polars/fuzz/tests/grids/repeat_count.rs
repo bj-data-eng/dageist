@@ -15,7 +15,7 @@ use dageist_polars_fuzz::places::places;
 use polars::prelude::{DataType, NamedFrom, Series, col, lit, repeat};
 use serde_json::json;
 
-use super::panic_support::{Cell, Kind, Made, Verdict, at, polars_says, ran, sort, tables};
+use super::panic_support::{Cell, Kind, Made, Verdict, at, polars_of, ran, sort, tables};
 use super::support;
 
 /// How the count is given.
@@ -126,7 +126,7 @@ fn judged(point: &Point) -> Judged<Verdict> {
         Err(reason) => return Judged::new(Verdict(Kind::Unbuildable, reason)),
     };
     let engine = ran(&cell);
-    let polars = polars_says(&cell.native);
+    let polars = polars_of(&cell);
     Judged::new(sort(&cell, context, &engine, Some(&polars))).decided_by("the rows")
 }
 
