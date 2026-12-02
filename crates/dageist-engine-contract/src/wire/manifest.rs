@@ -45,6 +45,7 @@ const CONTRACT: &[(&str, &[u8])] = &[
     ("handles.rs", include_bytes!("../handles.rs")),
     ("inputs.rs", include_bytes!("../inputs.rs")),
     ("lib.rs", include_bytes!("../lib.rs")),
+    ("limits.rs", include_bytes!("../limits.rs")),
     ("location.rs", include_bytes!("../location.rs")),
     ("number.rs", include_bytes!("../number.rs")),
     ("observations.rs", include_bytes!("../observations.rs")),

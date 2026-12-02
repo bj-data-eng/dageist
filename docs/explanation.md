@@ -3778,7 +3778,7 @@ display values. A working table window keeps whole keys in memory, up to
 range and ordered columns needed by each block. A block has up to 10,000 rows.
 The worker sends the dimensions, its build duration and opaque Arrow IPC
 bytes. The host preserves the existing view envelope and the application
-needs no Arrow reader. [Current table window and block limits](../crates/dageist-tauri/src/sample_table.rs)
+needs no Arrow reader. [The engine's limits](../crates/dageist-engine-contract/src/limits.rs)
 
 Step results preserve the variant, place, phase and available rule, build or
 backend cause, with the existing display words. Request failures distinguish
@@ -3841,6 +3841,42 @@ host checks the selection and epoch when it binds a reopened table and
 before it returns a block. While a failed worker remains unavailable, the
 block request returns the engine failure.
 [Table selection and block reads](../crates/dageist-tauri/src/sample_table.rs)
+
+### Limits the engine owns
+
+The engine owns what one request may make it hold, so that no client can
+drive the worker's memory without bound. The contract names each limit:
+
+| Limit | Most |
+| --- | --- |
+| Keys of a working window | 50,000 |
+| Rows of a block | 10,000 |
+| Bytes of a block, in the [wire's chunk module](../crates/dageist-engine-contract/src/wire/chunks.rs) | 256 MiB |
+| Rows one collection of working rows may ask for | 100,000 |
+| Estimated bytes of one set of working rows | 128 MiB |
+| Values of a connected column | 1,000,000 |
+| Live leases of every kind | 16,384 |
+| Live working windows | 8 |
+| Estimated bytes of live working rows | 1 GiB |
+
+The worker checks a request against its limits when it admits the request, as
+it checks the size of a batch of questions, and answers a request past one with
+a typed refusal: a rejection that names the limit and the amount asked for. The
+worker goes on serving the requests that follow, and the refusal never ends the
+engine. A request to make working rows is admitted while one more worst-case
+set still fits under the live byte limit, so the working rows the engine holds
+never pass it. Requests in flight are not counted, so the engine can hold one
+more set for each of its outstanding requests. A window's size is known only
+after it is loaded, so the count of windows bounds it. A connected column's
+length is known only when it is read, so the adapter reads at most one value
+past the limit and refuses a longer column. The worker checks the bytes of a
+block when it has built it and refuses one past the limit instead of streaming
+it, and the client refuses an announcement of more bytes before it reads any
+body, as a worker that violates the contract, retiring that generation.
+
+The host asks the contract's own functions, before it generates or loads
+anything, and presents a refusal to the view as the `limit` kind. It repeats no
+limit. [Contract limits](../crates/dageist-engine-contract/src/limits.rs), [worker admission](../crates/dageist-polars/src/engine_worker/operations.rs), [the host's table commands](../crates/dageist-tauri/src/sample_table.rs)
 
 ### The wire and the worker
 

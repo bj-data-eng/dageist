@@ -5,6 +5,8 @@ use std::error::Error;
 use std::fmt;
 use std::io;
 
+use crate::limits::LimitExceeded;
+
 /// An operation the engine could not complete.
 ///
 /// A stopped engine, an unavailable engine and a stale handle are conclusions of the client of the
@@ -31,6 +33,7 @@ pub(crate) enum EngineErrorSource {
     Stopped(Box<dyn Error + Send + Sync>),
     Unavailable(Box<dyn Error + Send + Sync>),
     StaleHandle(StaleHandle),
+    LimitExceeded(LimitExceeded),
 }
 
 /// The kind of handle a request named after the engine that issued it ended.
@@ -152,6 +155,16 @@ impl EngineError {
         }
     }
 
+    /// A request asked for more than the engine allows. The engine refused it before doing the
+    /// work, and goes on serving the requests that follow.
+    #[must_use]
+    pub const fn limit_exceeded(exceeded: LimitExceeded) -> Self {
+        Self {
+            context: Cow::Borrowed(""),
+            source: EngineErrorSource::LimitExceeded(exceeded),
+        }
+    }
+
     /// Whether the caller cancelled the operation.
     #[must_use]
     pub const fn is_cancelled(&self) -> bool {
@@ -175,6 +188,15 @@ impl EngineError {
     #[must_use]
     pub const fn is_unavailable(&self) -> bool {
         matches!(self.source, EngineErrorSource::Unavailable(_))
+    }
+
+    /// What the request asked for more of than the engine allows, when it was refused for that.
+    #[must_use]
+    pub const fn limit(&self) -> Option<LimitExceeded> {
+        match self.source {
+            EngineErrorSource::LimitExceeded(exceeded) => Some(exceeded),
+            _ => None,
+        }
     }
 
     /// The handle the request named, when the engine that issued it has ended.
@@ -218,6 +240,12 @@ impl fmt::Display for EngineError {
                 write!(f, "{}: {source}", self.context)
             }
             EngineErrorSource::StaleHandle(handle) => write!(f, "{}: {handle}", self.context),
+            EngineErrorSource::LimitExceeded(exceeded) if self.context.is_empty() => {
+                exceeded.fmt(f)
+            }
+            EngineErrorSource::LimitExceeded(exceeded) => {
+                write!(f, "{}: {exceeded}", self.context)
+            }
         }
     }
 }
@@ -233,7 +261,8 @@ impl Error for EngineError {
             EngineErrorSource::Request(_)
             | EngineErrorSource::Cancelled
             | EngineErrorSource::DeadlineExceeded
-            | EngineErrorSource::StaleHandle(_) => None,
+            | EngineErrorSource::StaleHandle(_)
+            | EngineErrorSource::LimitExceeded(_) => None,
         }
     }
 }

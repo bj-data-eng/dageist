@@ -8,6 +8,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use crate::{InProcessEngine, PolarsSession};
+use dageist_engine_contract::limits::{self, Limit};
 use dageist_engine_contract::polars::QueryError;
 #[cfg(test)]
 use dageist_engine_contract::wire::RequestId;
@@ -36,6 +37,8 @@ pub(super) const MAX_QUESTIONS: usize = 256;
 pub(super) type WorkingRowsObserver = fn(RequestId, &RequestContext);
 
 pub(super) enum Operation {
+    /// A request the engine refused before doing any work, for asking more than it allows.
+    Refused(Refusal),
     Document(Box<super::document::Execution>),
     AskBatch(Vec<WireQuery>),
     Scan {
@@ -80,6 +83,81 @@ pub(super) enum Operation {
     },
 }
 
+/// The refusal of a request that asks for more than the engine allows, in the reply of the
+/// operation it refused.
+pub(super) enum Refusal {
+    Scan(WireEngineError),
+    /// The collection keeps the stop signal an admitted one has, as its caller settles it.
+    WorkingRows(WireEngineError, StopSignal),
+    ReadColumn(WireInputError),
+    LoadKeys(WireEngineError),
+    OpenParquet(WireEngineError),
+    Block(WireEngineError),
+}
+
+impl Refusal {
+    /// Holds an operation to what it may ask of the engine, given the leases the engine keeps.
+    ///
+    /// A request to make a lease is refused when the engine keeps as many as it may. A window,
+    /// working rows and a block are held to their own limits before that.
+    fn of(operation: &WireOperation, resources: &Resources) -> Option<Self> {
+        let refused = |error: EngineError| WireEngineError::from_model(&error);
+        match operation {
+            WireOperation::Scan { .. } => resources
+                .admit_lease()
+                .err()
+                .map(|error| Self::Scan(refused(error))),
+            WireOperation::WorkingRows { rows, .. } => Limit::WorkingRows
+                .check(*rows)
+                .and_then(|()| resources.admit_lease())
+                .and_then(|()| resources.admit_working_rows())
+                .err()
+                .map(|error| Self::WorkingRows(refused(error), StopSignal::default())),
+            WireOperation::ReadColumn { .. } => resources.admit_lease().err().map(|error| {
+                Self::ReadColumn(WireInputError::from_model(&InputError::Unreadable(error)))
+            }),
+            WireOperation::LoadKeys { keys, .. } => limits::check_window_keys(*keys)
+                .and_then(|()| resources.admit_lease())
+                .and_then(|()| resources.admit_window())
+                .err()
+                .map(|error| Self::LoadKeys(refused(error))),
+            WireOperation::OpenParquet { .. } => resources
+                .admit_lease()
+                .err()
+                .map(|error| Self::OpenParquet(refused(error))),
+            WireOperation::Block { length, .. } => Limit::BlockRows
+                .check(*length)
+                .err()
+                .map(|error| Self::Block(refused(error))),
+            _ => None,
+        }
+    }
+
+    fn reply(&self) -> WireReply {
+        match self {
+            Self::Scan(error) => WireReply::Scan(WireResult::Rejected(error.clone())),
+            Self::WorkingRows(error, _) => {
+                WireReply::WorkingRows(WireResult::Rejected(error.clone()))
+            }
+            Self::ReadColumn(error) => WireReply::ReadColumn(WireResult::Rejected(error.clone())),
+            Self::LoadKeys(error) => WireReply::LoadKeys(WireResult::Rejected(error.clone())),
+            Self::OpenParquet(error) => WireReply::OpenParquet(WireResult::Rejected(error.clone())),
+            Self::Block(error) => WireReply::Block(WireResult::Rejected(error.clone())),
+        }
+    }
+
+    fn expired(&self) -> WireReply {
+        match self {
+            Self::Scan(_) => WireReply::Scan(WireResult::Engine(deadline_error())),
+            Self::WorkingRows(..) => WireReply::WorkingRows(WireResult::Engine(deadline_error())),
+            Self::ReadColumn(_) => WireReply::ReadColumn(WireResult::Engine(deadline_error())),
+            Self::LoadKeys(_) => WireReply::LoadKeys(WireResult::Engine(deadline_error())),
+            Self::OpenParquet(_) => WireReply::OpenParquet(WireResult::Engine(deadline_error())),
+            Self::Block(_) => WireReply::Block(WireResult::Engine(deadline_error())),
+        }
+    }
+}
+
 pub(super) enum PlanLookup {
     Schema(Frame),
     AskBatch(Vec<WireQuery>),
@@ -119,6 +197,9 @@ impl StopSignal {
 
 impl Operation {
     pub(super) fn admit(operation: WireOperation, frames: &Resources) -> Result<Self, WorkerError> {
+        if let Some(refusal) = Refusal::of(&operation, frames) {
+            return Ok(Self::Refused(refusal));
+        }
         match operation {
             WireOperation::Document(request) => Ok(Self::Document(Box::new(
                 super::document::Execution::admit(request, frames)?,
@@ -196,7 +277,9 @@ impl Operation {
 
     pub(super) fn stop(&self) -> Option<&StopSignal> {
         match self {
-            Self::WorkingRows { stop, .. } => Some(stop),
+            Self::WorkingRows { stop, .. } | Self::Refused(Refusal::WorkingRows(_, stop)) => {
+                Some(stop)
+            }
             _ => None,
         }
     }
@@ -233,6 +316,7 @@ impl Operation {
 
     pub(super) fn expired(&self) -> WireReply {
         match self {
+            Self::Refused(refusal) => refusal.expired(),
             Self::Document(_) => WireReply::Document(WireResult::Engine(deadline_error())),
             Self::AskBatch(queries) => WireReply::AskBatch(questions::deadline_answers(queries)),
             Self::Scan { .. } => WireReply::Scan(WireResult::Engine(deadline_error())),
@@ -273,6 +357,7 @@ impl Operation {
         #[cfg(test)] checkpoint: Option<(RequestId, WorkingRowsObserver)>,
     ) -> Result<Outcome, ModelError> {
         let reply = match self {
+            Self::Refused(refusal) => refusal.reply(),
             Self::Document(document) => {
                 return Ok(Outcome::Document(document.execute(engine, context, policy)));
             }

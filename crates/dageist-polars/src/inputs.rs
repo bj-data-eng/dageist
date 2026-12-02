@@ -3,13 +3,14 @@
 use std::sync::Arc;
 
 use dageist_catalog::allowed::{describe_columns, dtype_name};
+use dageist_engine_contract::limits::{Limit, MAX_COLUMN_VALUES};
 use dageist_engine_contract::{
     ConnectedColumn, EngineError, InputBinding, InputDescription, InputError, InputKind, Inputs,
     Scalar, ScalarValue,
 };
 use polars::prelude::{
-    AnyValue, DataType, Expr, LazyFrame, PolarsError, Scalar as PolarsScalar, Series, col, lit,
-    pf16,
+    AnyValue, DataType, Expr, IdxSize, LazyFrame, PolarsError, Scalar as PolarsScalar, Series, col,
+    lit, pf16,
 };
 
 use crate::engine::handle_error;
@@ -39,11 +40,17 @@ pub(crate) fn read_column(
     let unreadable = |error: PolarsError| {
         InputError::Unreadable(EngineError::with_backend("reading the column", error))
     };
+    // One value past the limit shows the column is too long, without reading it whole.
+    let most = MAX_COLUMN_VALUES + 1;
     let collected = frame
         .clone()
         .select([col(column)])
+        .limit(IdxSize::try_from(most).unwrap_or(IdxSize::MAX))
         .collect()
         .map_err(unreadable)?;
+    Limit::ColumnValues
+        .check(collected.height() as u64)
+        .map_err(InputError::Unreadable)?;
     let values = collected
         .column(column)
         .map_err(unreadable)?

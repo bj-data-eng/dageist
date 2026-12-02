@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerLaunch};
+use dageist_engine_contract::limits::Limit;
 use dageist_engine_contract::polars::{
     DateParts, DurationUse, LocalPolarsQuestions, MomentDtype, PolarsQuestions, QueryError,
     RangeBound, RangeCount, RangeError, RangeRequest, TemporalConstant, TemporalRange, TimeParts,
@@ -1463,6 +1464,7 @@ fn native_worker_refuses_a_request_just_past_each_limit_and_keeps_running() {
     // A window of more keys than a window may hold is refused, though the table has few keys.
     worker_refusal(
         "a window one key past the limit",
+        Limit::WindowKeys,
         worker.load_keys(&request, &parts, "document_id", WINDOW_KEYS + 1),
     );
     still_running();
@@ -1471,13 +1473,16 @@ fn native_worker_refuses_a_request_just_past_each_limit_and_keeps_running() {
         .expect("a window at the limit");
 
     // A block of more rows than a block may hold is refused, though the table has few rows.
-    let remote_stored = worker.open_parquet(&request, &parts).expect("a stored table");
+    let remote_stored = worker
+        .open_parquet(&request, &parts)
+        .expect("a stored table");
     for (role, remote) in [
         ("window", TableRef::Window(&remote_window)),
         ("stored", TableRef::Stored(&remote_stored)),
     ] {
         worker_refusal(
             &format!("a {role} block one row past the limit"),
+            Limit::BlockRows,
             worker.block(&request, remote, 0, BLOCK_ROWS + 1, &[]),
         );
         still_running();
@@ -1502,6 +1507,7 @@ fn native_worker_refuses_a_request_just_past_each_limit_and_keeps_running() {
         .expect("a remote scan");
     worker_refusal(
         "working rows one row past the limit",
+        Limit::WorkingRows,
         worker.working_rows(&request, &remote_frame, WORKING_ROWS + 1, &|| false),
     );
     still_running();
@@ -1511,8 +1517,8 @@ fn native_worker_refuses_a_request_just_past_each_limit_and_keeps_running() {
 
     // A column of more values than a list may hold is refused, and one at the limit is read.
     let at_limit = spill.0.join("at-limit.parquet");
-    let mut column = df!("value" => (1..=COLUMN_VALUES).collect::<Vec<_>>())
-        .expect("a column at the limit");
+    let mut column =
+        df!("value" => (1..=COLUMN_VALUES).collect::<Vec<_>>()).expect("a column at the limit");
     ParquetWriter::new(fs::File::create(&at_limit).expect("a test-owned Parquet file"))
         .finish(&mut column)
         .expect("write the column");
@@ -1531,6 +1537,8 @@ fn native_worker_refuses_a_request_just_past_each_limit_and_keeps_running() {
         else {
             panic!("a column one value past the limit must be refused");
         };
+        let exceeded = error.limit().expect("a typed refusal");
+        assert_eq!(exceeded.limit(), Limit::ColumnValues);
         assert!(error.to_string().contains("1000000"), "{error}");
     }
     still_running();
@@ -1541,8 +1549,11 @@ fn native_worker_refuses_a_request_just_past_each_limit_and_keeps_running() {
         .expect("close the pipes and reap the worker");
 }
 
+/// The refusal a worker gives a request past `limit`: typed, and neither a failure of the
+/// request nor the end of the worker.
 fn worker_refusal<T: Debug>(
     probe: &str,
+    limit: Limit,
     worker: Result<T, QueryError<EngineError>>,
 ) -> EngineError {
     let Err(QueryError::Rejected(error)) = worker else {
@@ -1552,6 +1563,9 @@ fn worker_refusal<T: Debug>(
         !error.is_cancelled() && !error.is_deadline_exceeded() && !error.is_engine_ended(),
         "{probe}: {error}"
     );
+    let exceeded = error.limit().unwrap_or_else(|| panic!("{probe}: {error}"));
+    assert_eq!(exceeded.limit(), limit, "{probe}");
+    assert_eq!(exceeded.requested(), limit.maximum() + 1, "{probe}");
     error
 }
 

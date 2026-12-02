@@ -1,0 +1,214 @@
+//! The limits the engine holds a request to.
+//!
+//! The engine owns what one request may make it hold. A caller that asks for more is
+//! refused with a [`LimitExceeded`] before the work starts, and the engine goes on serving
+//! the requests that follow. A limit is a fixed number, so it is the same for every client:
+//! the host does not repeat it, it asks the engine's own functions.
+
+use std::fmt;
+
+use serde::{Deserialize, Serialize};
+
+use crate::EngineError;
+use crate::wire::MAX_BLOCK_BYTES;
+
+/// The most keys a working window may hold. A window lives in memory, so it has to stay a
+/// sample.
+pub const MAX_WINDOW_KEYS: u32 = 50_000;
+/// The most rows one block may hold. A block is what is near the screen.
+pub const MAX_BLOCK_ROWS: usize = 10_000;
+/// The most rows one collection of working rows may ask for.
+pub const MAX_WORKING_ROWS: usize = 100_000;
+/// The most values one connected column may hold.
+pub const MAX_COLUMN_VALUES: usize = 1_000_000;
+/// The most estimated bytes one set of working rows may hold.
+pub const MAX_WORKING_ROWS_BYTES: usize = 128 * 1024 * 1024;
+/// The most estimated bytes of working rows the engine holds for its caller at a time.
+///
+/// A request that would make working rows is admitted while this much, less the most one set
+/// may hold, is free, so the live rows never pass it. Requests in flight are not counted, so
+/// the most the engine holds is this and the most one set may hold for each outstanding
+/// request.
+pub const MAX_LIVE_WORKING_BYTES: usize = 1024 * 1024 * 1024;
+/// The most live leases the engine holds for its caller at a time: lazy frames, working
+/// rows, connected columns and tables together.
+pub const MAX_LIVE_LEASES: usize = 16_384;
+/// The most working windows the engine holds for its caller at a time. A window is
+/// the largest lease: it holds its rows, and the count is the only bound on it that is known
+/// before it is loaded.
+pub const MAX_LIVE_WINDOWS: usize = 8;
+
+/// What a request asked for more of than the engine allows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Limit {
+    /// The keys of a working window.
+    WindowKeys,
+    /// The rows of one block.
+    BlockRows,
+    /// The bytes of one block.
+    BlockBytes,
+    /// The rows of one collection of working rows.
+    WorkingRows,
+    /// The estimated bytes of one set of working rows.
+    WorkingRowsBytes,
+    /// The values of one connected column.
+    ColumnValues,
+    /// The live leases of all kinds.
+    LiveLeases,
+    /// The live working windows.
+    LiveWindows,
+    /// The estimated bytes of all live working rows.
+    LiveWorkingBytes,
+}
+
+impl Limit {
+    /// The most the engine allows of this.
+    #[must_use]
+    pub const fn maximum(self) -> u64 {
+        match self {
+            Self::WindowKeys => MAX_WINDOW_KEYS as u64,
+            Self::BlockRows => MAX_BLOCK_ROWS as u64,
+            Self::BlockBytes => MAX_BLOCK_BYTES,
+            Self::WorkingRows => MAX_WORKING_ROWS as u64,
+            Self::WorkingRowsBytes => MAX_WORKING_ROWS_BYTES as u64,
+            Self::ColumnValues => MAX_COLUMN_VALUES as u64,
+            Self::LiveLeases => MAX_LIVE_LEASES as u64,
+            Self::LiveWindows => MAX_LIVE_WINDOWS as u64,
+            Self::LiveWorkingBytes => MAX_LIVE_WORKING_BYTES as u64,
+        }
+    }
+
+    /// Refuses `requested` of this when it is more than the engine allows.
+    ///
+    /// # Errors
+    ///
+    /// A [`LimitExceeded`] error naming this limit and the amount asked for.
+    pub fn check(self, requested: u64) -> Result<(), EngineError> {
+        if requested > self.maximum() {
+            return Err(EngineError::limit_exceeded(LimitExceeded::new(
+                self, requested,
+            )));
+        }
+        Ok(())
+    }
+}
+
+impl fmt::Display for Limit {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let maximum = self.maximum();
+        match self {
+            Self::WindowKeys => write!(f, "a working window holds at most {maximum} keys"),
+            Self::BlockRows => write!(f, "a block holds at most {maximum} rows"),
+            Self::BlockBytes => write!(f, "a block holds at most {maximum} bytes"),
+            Self::WorkingRows => write!(f, "working rows hold at most {maximum} rows"),
+            Self::WorkingRowsBytes => write!(f, "working rows hold at most {maximum} bytes"),
+            Self::ColumnValues => write!(f, "a column holds at most {maximum} values"),
+            Self::LiveLeases => write!(f, "the engine keeps at most {maximum} leases at a time"),
+            Self::LiveWindows => write!(
+                f,
+                "the engine keeps at most {maximum} working windows at a time"
+            ),
+            Self::LiveWorkingBytes => write!(
+                f,
+                "the engine keeps at most {maximum} bytes of working rows at a time"
+            ),
+        }
+    }
+}
+
+/// A request asked for more than a [`Limit`] allows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LimitExceeded {
+    limit: Limit,
+    requested: u64,
+}
+
+impl LimitExceeded {
+    /// A request for `requested` of what `limit` bounds.
+    #[must_use]
+    pub const fn new(limit: Limit, requested: u64) -> Self {
+        Self { limit, requested }
+    }
+
+    /// What the request asked for more of than the engine allows.
+    #[must_use]
+    pub const fn limit(self) -> Limit {
+        self.limit
+    }
+
+    /// The amount the request asked for, or the least amount known to be past the limit when
+    /// the engine stopped counting.
+    #[must_use]
+    pub const fn requested(self) -> u64 {
+        self.requested
+    }
+}
+
+impl fmt::Display for LimitExceeded {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.limit.fmt(f)
+    }
+}
+
+impl std::error::Error for LimitExceeded {}
+
+/// Refuses a working window of `keys` whole keys when it is more than a window may hold.
+///
+/// # Errors
+///
+/// A [`LimitExceeded`] error for [`Limit::WindowKeys`].
+pub fn check_window_keys(keys: u32) -> Result<(), EngineError> {
+    Limit::WindowKeys.check(u64::from(keys))
+}
+
+/// Refuses a block of `rows` rows when it is more than a block may hold.
+///
+/// # Errors
+///
+/// A [`LimitExceeded`] error for [`Limit::BlockRows`].
+pub fn check_block_rows(rows: usize) -> Result<(), EngineError> {
+    Limit::BlockRows.check(rows as u64)
+}
+
+/// Refuses a collection of `rows` working rows when it is more than a collection may ask for.
+///
+/// # Errors
+///
+/// A [`LimitExceeded`] error for [`Limit::WorkingRows`].
+pub fn check_working_rows(rows: usize) -> Result<(), EngineError> {
+    Limit::WorkingRows.check(rows as u64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_request_at_a_limit_is_taken_and_one_past_it_is_refused_in_the_limit_s_words() {
+        assert!(check_window_keys(MAX_WINDOW_KEYS).is_ok());
+        let error = check_window_keys(MAX_WINDOW_KEYS + 1).unwrap_err();
+        assert_eq!(
+            error.limit(),
+            Some(LimitExceeded::new(
+                Limit::WindowKeys,
+                u64::from(MAX_WINDOW_KEYS) + 1
+            ))
+        );
+        assert_eq!(
+            error.to_string(),
+            "a working window holds at most 50000 keys"
+        );
+
+        assert!(check_block_rows(MAX_BLOCK_ROWS).is_ok());
+        assert_eq!(
+            check_block_rows(MAX_BLOCK_ROWS + 1)
+                .unwrap_err()
+                .to_string(),
+            "a block holds at most 10000 rows"
+        );
+        assert!(check_working_rows(MAX_WORKING_ROWS).is_ok());
+        assert!(check_working_rows(MAX_WORKING_ROWS + 1).is_err());
+        assert!(check_block_rows(usize::MAX).is_err());
+    }
+}

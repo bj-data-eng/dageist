@@ -87,7 +87,14 @@ impl Execution {
         };
         let inputs = input_bindings::admit(request.inputs, resources)?;
         let inputs = inputs.map_err(EngineError::backend);
-        let bindings = source.and_then(|source| inputs.map(|inputs| (source, inputs)));
+        // A document can make a frame and working rows, so it is refused as a request for
+        // either would be.
+        let room = resources
+            .admit_lease()
+            .and_then(|()| resources.admit_working_rows());
+        let bindings = room
+            .and_then(|()| source)
+            .and_then(|source| inputs.map(|inputs| (source, inputs)));
         let named_frames = match &bindings {
             Ok((_, inputs)) => NamedFrames::admitted(named, inputs)?,
             Err(_) => NamedFrames::default(),
