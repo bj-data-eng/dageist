@@ -7,7 +7,9 @@ use crate::support::{
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, Place as OfferPlace};
 use dageist_editor::document::{Document, Walk};
-use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Rule, Schema, Segment};
+use dageist_engine_contract::{
+    Dtype, Inputs, RefusalSource, Rule, Schema, Segment, TimeZonePolicy,
+};
 use serde_json::{Value, json};
 
 fn source() -> Schema {
@@ -34,8 +36,11 @@ fn walk_on(entry: &str, arguments: Value, source: &Schema) -> Walk {
         .expect("a first input");
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
-    let document =
-        Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");
+    let document = Document::read(
+        &document(vec![step("s", entry, arguments)]),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document");
     document.steps()[0]
         .walk(
             0,

@@ -1,7 +1,7 @@
 //! Running group-by chains and inspecting their reports and outputs.
 
 use dageist_editor::document::{Document, Outcome, Report};
-use dageist_engine_contract::{Dtype, Place, Resolution, Segment, StepId};
+use dageist_engine_contract::{Dtype, Place, Resolution, Segment, StepId, TimeZonePolicy};
 use polars::prelude::*;
 use serde_json::{Value, json};
 
@@ -47,7 +47,7 @@ fn table() -> DataFrame {
 }
 
 fn run(steps: Vec<Value>) -> Report {
-    Document::read(&document(steps))
+    Document::read(&document(steps), TimeZonePolicy::Validate)
         .expect("a document")
         .run_on(
             &dageist_engine_contract::Inputs::new(),

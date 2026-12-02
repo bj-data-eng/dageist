@@ -148,7 +148,7 @@ pub(crate) fn serve_cooperative_plan_fixture(
             );
             assert_eq!(
                 dtype.clone().into_model(TimeZonePolicy::Validate).unwrap(),
-                DocumentDtype::new(Dtype::String).unwrap()
+                DocumentDtype::new(Dtype::String, TimeZonePolicy::Validate).unwrap()
             );
             let value = Scalar::new(
                 Dtype::String,
@@ -1555,7 +1555,7 @@ pub(crate) fn serve_multipart_typed_literal_fixture(
     };
     assert_eq!(
         dtype.into_model(TimeZonePolicy::Validate).unwrap(),
-        DocumentDtype::new(Dtype::String).unwrap()
+        DocumentDtype::new(Dtype::String, TimeZonePolicy::Validate).unwrap()
     );
     let LiteralValue::String(received) = value.into_model().unwrap() else {
         panic!("expected the full authored UTF-8 string");

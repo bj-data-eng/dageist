@@ -11,11 +11,16 @@ use dageist_engine_contract::polars::{
 };
 use dageist_engine_contract::{
     DocumentDtype, Dtype, EngineError, LiteralValue, RequestContext, Scalar, TimeUnit,
+    TimeZonePolicy,
 };
 
 struct FixtureQuestions;
 
 impl LocalPolarsQuestions for FixtureQuestions {
+    fn time_zone_policy(&self) -> TimeZonePolicy {
+        TimeZonePolicy::Validate
+    }
+
     fn literal_dtype(
         &self,
         request: &RequestContext,

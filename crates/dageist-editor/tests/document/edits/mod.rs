@@ -11,7 +11,7 @@ mod steps;
 mod values;
 
 use dageist_editor::document::{Document, EditError};
-use dageist_engine_contract::{Place, Segment};
+use dageist_engine_contract::{Place, Segment, TimeZonePolicy};
 use serde_json::{Value, json};
 
 pub use crate::support::hole;
@@ -19,7 +19,7 @@ use crate::support::{document, field, step};
 
 /// The document the text of `steps` reads as.
 pub fn read(steps: Vec<Value>) -> Document {
-    Document::read(&document(steps)).expect("a document")
+    Document::read(&document(steps), TimeZonePolicy::Validate).expect("a document")
 }
 
 /// The JSON a document is written as.
@@ -32,7 +32,8 @@ pub fn assert_steps(edited: &Document, steps: Vec<Value>) {
     let expected: Value = serde_json::from_str(&document(steps)).expect("JSON");
     assert_eq!(json_of(edited), expected);
     assert_eq!(
-        &Document::read(&edited.write()).expect("the edited document reads"),
+        &Document::read(&edited.write(), TimeZonePolicy::Validate)
+            .expect("the edited document reads"),
         edited
     );
 }

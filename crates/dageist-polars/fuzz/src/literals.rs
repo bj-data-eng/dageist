@@ -135,7 +135,7 @@ pub fn one_of(class: Representative) -> Option<Literal> {
         return None;
     }
     let word = || {
-        DocumentDtype::new(class.example_dtype())
+        DocumentDtype::new(class.example_dtype(), crate::asked_policy())
             .ok()
             .map(|dtype| dtype.to_string())
     };
@@ -162,7 +162,11 @@ pub fn null_of(class: Representative) -> Option<Literal> {
     }
     Some(Literal {
         value: Some(Written::Null),
-        word: Some(DocumentDtype::new(class.example_dtype()).ok()?.to_string()),
+        word: Some(
+            DocumentDtype::new(class.example_dtype(), crate::asked_policy())
+                .ok()?
+                .to_string(),
+        ),
     })
 }
 
@@ -491,7 +495,7 @@ pub fn dtype_words() -> Choices<Option<String>> {
             );
             continue;
         }
-        match DocumentDtype::new(class.example_dtype()) {
+        match DocumentDtype::new(class.example_dtype(), crate::asked_policy()) {
             Ok(word) => axis = axis.with(class.name(), Some(word.to_string())),
             Err(error) => {
                 axis = axis.leave_out(

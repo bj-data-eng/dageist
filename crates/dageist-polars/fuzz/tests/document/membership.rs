@@ -11,7 +11,9 @@ use crate::support::{
     native_dtype, step, whole, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Walk};
-use dageist_engine_contract::{Inputs, ListOrigin, RefusalSource, RunCause, StepId};
+use dageist_engine_contract::{
+    Inputs, ListOrigin, RefusalSource, RunCause, StepId, TimeZonePolicy,
+};
 use dageist_polars::polars_types::from_polars_schema;
 use polars::prelude::*;
 use serde_json::{Value, json};
@@ -60,7 +62,7 @@ fn selecting(expression: Value) -> String {
 fn walk_of(expression: Value) -> Walk {
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let context = engine_context(&request);
-    Document::read(&selecting(expression))
+    Document::read(&selecting(expression), TimeZonePolicy::Validate)
         .expect("a document")
         .steps()[0]
         .walk(
@@ -74,7 +76,7 @@ fn walk_of(expression: Value) -> Walk {
 
 /// The first column of the rows the document gives, as Polars writes them.
 fn cells(expression: Value) -> Vec<Option<String>> {
-    Document::read(&selecting(expression))
+    Document::read(&selecting(expression), TimeZonePolicy::Validate)
         .expect("a document")
         .preview(
             &inputs(),
@@ -98,7 +100,7 @@ fn cell_texts(cells: &[&str]) -> Vec<Option<String>> {
 
 /// The dtype of the one column the document gives.
 fn dtype_of(expression: Value) -> DataType {
-    let report = Document::read(&selecting(expression))
+    let report = Document::read(&selecting(expression), TimeZonePolicy::Validate)
         .expect("a document")
         .run_on(
             &inputs(),
@@ -212,7 +214,7 @@ fn is_in_given_what_is_nested_as_the_value_it_follows_is_refused_by_a_rule_that_
             said.contains("implode") && said.contains("list"),
             "{name}: {said}"
         );
-        let report = Document::read(&selecting(given))
+        let report = Document::read(&selecting(given), TimeZonePolicy::Validate)
             .expect("a document")
             .run_on(
                 &inputs(),
@@ -248,7 +250,7 @@ fn a_value_typed_in_looked_up_in_a_value_typed_in_is_refused_and_not_run_into_a_
         call("polars.lit", json!({ "value": { "integer": 5 } })),
         vec![is_in(whole(1))],
     );
-    let report = Document::read(&selecting(given))
+    let report = Document::read(&selecting(given), TimeZonePolicy::Validate)
         .expect("a document")
         .run_on(
             &inputs(),
@@ -390,7 +392,7 @@ fn is_in_in_the_deprecated_form_of_a_dtype_no_class_holds_is_refused_by_the_rule
         ("s", "en"),
     ] {
         let given = field_then(receiver, vec![is_in(field(other))]);
-        let report = Document::read(&selecting(given))
+        let report = Document::read(&selecting(given), TimeZonePolicy::Validate)
             .expect("a document")
             .run_on(
                 &inputs(),

@@ -6,6 +6,7 @@
 //! expected texts are written by hand from the form the crate documents.
 
 use dageist_editor::document::{Cause, Document};
+use dageist_engine_contract::TimeZonePolicy;
 use dageist_text::{Problem, read, write};
 
 /// A call of `entry` given `arguments`, as a document's JSON holds it.
@@ -61,8 +62,11 @@ fn step(id: &str, entry: &str, arguments: &str) -> String {
 }
 
 fn document(steps: &[String]) -> Document {
-    Document::read(&format!(r#"{{"version":1,"steps":[{}]}}"#, steps.join(",")))
-        .expect("a document")
+    Document::read(
+        &format!(r#"{{"version":1,"steps":[{}]}}"#, steps.join(",")),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document")
 }
 
 fn by_k() -> String {
@@ -85,8 +89,14 @@ fn on_one_line(calls: &[&str]) -> String {
 /// one line, as the same document.
 fn written_as(held: &Document, calls: &[&str]) {
     assert_eq!(write(held).expect("written"), laid_out(calls));
-    assert_eq!(read(&laid_out(calls)).expect("read"), *held);
-    assert_eq!(read(&on_one_line(calls)).expect("read"), *held);
+    assert_eq!(
+        read(&laid_out(calls), TimeZonePolicy::Validate).expect("read"),
+        *held
+    );
+    assert_eq!(
+        read(&on_one_line(calls), TimeZonePolicy::Validate).expect("read"),
+        *held
+    );
 }
 
 /// The document of one step that groups by `k`, finished by `finishing`, written as the group by
@@ -296,7 +306,7 @@ fn a_step_that_groups_stands_among_the_steps_before_and_after_it() {
         .map(|part| text.find(part).expect("written"))
         .collect();
     assert!(order.windows(2).all(|pair| pair[0] < pair[1]), "{text}");
-    assert_eq!(read(&text).expect("read"), held);
+    assert_eq!(read(&text, TimeZonePolicy::Validate).expect("read"), held);
     assert_eq!(
         held.steps()
             .iter()
@@ -314,13 +324,13 @@ fn a_step_that_groups_keeps_its_name_through_a_comment() {
         text,
         "(\n    lf\n    # step: totals\n    .group_by(pl.col(\"k\"))\n    .len()\n)\n"
     );
-    assert_eq!(read(&text).expect("read"), held);
+    assert_eq!(read(&text, TimeZonePolicy::Validate).expect("read"), held);
 }
 
 /// Reads `text`, which is refused as the document refuses a step that groups, and checks the
 /// cause, the line and the columns of the span the refusal is at.
 fn refused(text: &str, at: (usize, usize, usize), cause: fn(&Cause) -> bool) {
-    let error = read(text).expect_err("the text is refused");
+    let error = read(text, TimeZonePolicy::Validate).expect_err("the text is refused");
     let span = error.span();
     assert_eq!(
         (

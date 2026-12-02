@@ -9,7 +9,7 @@ use crate::support::{
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, Place as OfferPlace};
 use dageist_editor::document::{Document, Outcome, RowsError};
-use dageist_engine_contract::{Inputs, Segment};
+use dageist_engine_contract::{Inputs, Segment, TimeZonePolicy};
 use polars::prelude::*;
 use serde_json::{Value, json};
 
@@ -47,7 +47,7 @@ fn a_step_with_a_hole_is_incomplete_at_the_hole_and_walked_up_to_it() {
             json!({ "exprs": many(vec![field("a")]) }),
         ),
     ]);
-    let document = Document::read(&text).expect("a document");
+    let document = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
     let report = document
         .run_frame(
             &Inputs::new(),
@@ -106,7 +106,7 @@ fn a_step_with_a_hole_gives_no_rows() {
         "LazyFrame.select",
         json!({ "exprs": many(vec![hole(vec![])]) }),
     )]);
-    let document = Document::read(&text).expect("a document");
+    let document = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
     let id = document.steps()[0].id().clone();
     let error = document
         .rows(

@@ -5,7 +5,7 @@
 //! the engine.
 
 use dageist_editor::document::{Document, Outcome, Report, RowsError};
-use dageist_engine_contract::{Inputs, RunCause, StepId, StepRows};
+use dageist_engine_contract::{Inputs, RunCause, StepId, StepRows, TimeZonePolicy};
 use polars::prelude::{DataFrame, DataType, IntoLazy, NamedFrom, Series};
 use serde_json::{Value, json};
 
@@ -39,7 +39,7 @@ fn one(entry: &str, arguments: Value) -> String {
 }
 
 fn report(text: &str) -> Report {
-    Document::read(text)
+    Document::read(text, TimeZonePolicy::Validate)
         .expect("a document")
         .run_on(
             &Inputs::new(),
@@ -53,7 +53,7 @@ fn report(text: &str) -> Report {
 
 /// The rows of the table the step `s` gives, as text, or the reason it gives none.
 fn rows_through(text: &str, through: &str) -> Result<Vec<Vec<Option<String>>>, RowsError> {
-    Document::read(text)
+    Document::read(text, TimeZonePolicy::Validate)
         .expect("a document")
         .preview(
             &Inputs::new(),
@@ -414,7 +414,7 @@ fn the_step_after_one_that_changes_the_rows_is_given_the_rows_it_kept() {
     assert_eq!(rows_through(&text, "t").expect("rows"), expected);
     expected.reverse();
     assert_eq!(rows_through(&text, "u").expect("rows"), expected);
-    let reported = Document::read(&text)
+    let reported = Document::read(&text, TimeZonePolicy::Validate)
         .expect("a document")
         .run_on(
             &Inputs::new(),

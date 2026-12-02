@@ -494,7 +494,9 @@ mod streams {
         WireInput, WireInputError, WireInputs, WireListOrigin, WireLiteralValue, WireScalar,
         WireTableRef,
     };
-    use dageist_engine_contract::{Dtype, InputKind, LiteralValue, Origin, Scalar, ScalarValue};
+    use dageist_engine_contract::{
+        Dtype, InputKind, LiteralValue, Origin, Scalar, ScalarValue, TimeZonePolicy,
+    };
 
     use super::*;
 
@@ -2469,7 +2471,7 @@ mod streams {
         let step = StepId::new("literal-head").unwrap();
         let call = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
         let expected_rows = [vec![Some("1".to_owned())], vec![Some("2".to_owned())]];
-        let dtype = DocumentDtype::new(Dtype::String).unwrap();
+        let dtype = DocumentDtype::new(Dtype::String, TimeZonePolicy::Validate).unwrap();
 
         // Lambda contributes two UTF-8 bytes. The final accented and ASCII
         // characters survive the same ordinary typed literal probe.

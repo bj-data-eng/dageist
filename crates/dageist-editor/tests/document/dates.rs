@@ -4,6 +4,7 @@ use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::polars::LiteralError;
 use dageist_engine_contract::{
     DocumentDtype, Dtype, Inputs, LiteralValue, RefusalSource, Scalar, ScalarValue, TimeUnit,
+    TimeZonePolicy,
 };
 use serde_json::{Value, json};
 
@@ -36,7 +37,9 @@ fn walked(text: &str) -> Walk {
         ("owner", Dtype::String),
         ("row_days", Dtype::Int64),
     ]);
-    Document::read(text).expect("a document").steps()[0]
+    Document::read(text, TimeZonePolicy::Validate)
+        .expect("a document")
+        .steps()[0]
         .walk(
             0,
             &source,

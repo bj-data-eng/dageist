@@ -4,7 +4,7 @@ use crate::support::{RequestContext, call, chain, document, engine_context, many
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, Place as OfferPlace};
 use dageist_editor::document::{Document, ReadError};
-use dageist_engine_contract::{Dtype, Inputs, Segment};
+use dageist_engine_contract::{Dtype, Inputs, Segment, TimeZonePolicy};
 use serde_json::{Value, json};
 
 /// The expression argument that starts with nothing picked and continues with `then`.
@@ -26,7 +26,7 @@ fn a_hole_is_read_and_written_back_as_it_was() {
         "LazyFrame.select",
         json!({ "exprs": many(vec![shift_by_a_hole()]) }),
     )]);
-    let read = Document::read(&text).expect("a document with a hole");
+    let read = Document::read(&text, TimeZonePolicy::Validate).expect("a document with a hole");
     let written: Value = serde_json::from_str(&read.write()).expect("JSON");
     let expected: Value = serde_json::from_str(&text).expect("JSON");
     assert_eq!(written, expected);
@@ -39,7 +39,9 @@ fn a_hole_that_is_not_null_is_refused_with_its_place() {
         "LazyFrame.select",
         json!({ "exprs": many(vec![chain(json!({ "hole": 1 }), vec![])]) }),
     )]);
-    let ReadError::Refused(refusal) = Document::read(&text).expect_err("refused") else {
+    let ReadError::Refused(refusal) =
+        Document::read(&text, TimeZonePolicy::Validate).expect_err("refused")
+    else {
         panic!("a syntax error");
     };
     assert_eq!(refusal.place().step_index(), Some(0));
@@ -53,7 +55,7 @@ fn a_hole_keeps_the_walked_place_before_its_argument() {
         "LazyFrame.select",
         json!({ "exprs": many(vec![shift_by_a_hole()]) }),
     )]);
-    let document = Document::read(&text).expect("a document");
+    let document = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
     let walk = document.steps()[0]

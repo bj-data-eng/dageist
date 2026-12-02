@@ -3,7 +3,9 @@
 //! Every expected value is written out by hand from the documents below and the engine's
 //! document format.
 
-use dageist_engine_contract::{Place, Segment};
+use dageist_editor::document::Document;
+use dageist_engine_contract::polars::QuestionContext;
+use dageist_engine_contract::{Place, RequestContext, Segment, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use super::{
@@ -530,6 +532,42 @@ fn a_request_that_names_a_dtype_the_engine_has_no_word_for_is_a_failed_command()
     )
     .expect_err("a rejection");
     assert_eq!(failed["kind"], "unknownName");
+}
+
+#[test]
+fn a_dtype_in_a_zone_outside_the_database_is_read_under_the_policy_the_engine_was_launched_under() {
+    let zone = "Datetime(time_unit='us', time_zone='Not/AZone')";
+    let request: EditRequest = serde_json::from_value(json!({
+        "kind": "setArgument",
+        "place": place(0, "sort", json!([{ "kind": "parameter", "name": "descending" }])),
+        "value": { "kind": "dtype", "name": zone },
+    }))
+    .expect("an edit");
+    let document = Document::read(&small_text(), TimeZonePolicy::Validate).expect("a document");
+    let asked = RequestContext::within(std::time::Duration::from_secs(60));
+    for policy in [TimeZonePolicy::Validate, TimeZonePolicy::Bypass] {
+        let engine = crate::test_support::engine_under(policy);
+        let made = request.make(&document, QuestionContext::new(&engine, &asked));
+        match policy {
+            // The dtype is refused as a name the engine has no word for, before the edit is made.
+            TimeZonePolicy::Validate => {
+                let failed = made.expect_err("validation refuses the zone");
+                assert_eq!(json(&failed)["kind"], "unknownName");
+                assert!(
+                    json(&failed)["message"]
+                        .as_str()
+                        .is_some_and(|words| words.contains("Not/AZone")),
+                    "{failed:?}"
+                );
+            }
+            // The bypass keeps the zone, so the request is read as an edit, which the engine then
+            // refuses for the place it names: a parameter that holds no dtype.
+            TimeZonePolicy::Bypass => {
+                assert!(made.expect("the request reads").is_err());
+            }
+        }
+        engine.shutdown().expect("the idle supervisor stops");
+    }
 }
 
 #[test]

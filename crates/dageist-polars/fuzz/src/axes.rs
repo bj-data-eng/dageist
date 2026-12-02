@@ -144,7 +144,7 @@ pub fn filler(param: &Parameter, column: Option<&Column>) -> Result<Value, Strin
         Kind::TimeZone => serde_json::json!({ "time_zone": "UTC" }),
         Kind::Dtype => match column {
             Some(column) => doc::dtype(
-                &DocumentDtype::new(from_polars_dtype(&column.dtype))
+                &DocumentDtype::new(from_polars_dtype(&column.dtype), crate::asked_policy())
                     .map_err(|error| error.to_string())?
                     .to_string(),
             ),

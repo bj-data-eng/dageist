@@ -3,13 +3,13 @@
 
 use dageist_catalog::{Applies, entry};
 use dageist_editor::document::{Cause, Document, ReadError, Refusal, SyntaxProblem, checked_call};
-use dageist_engine_contract::{BuildError, DtypeError, Expression, Segment, Value};
+use dageist_engine_contract::{BuildError, DtypeError, Expression, Segment, TimeZonePolicy, Value};
 use serde_json::{Value as Json, json};
 
 use crate::support::{call, chain, col_call, document, field, field_then, many, named, step, text};
 
 fn refused(text: &str) -> Refusal {
-    match Document::read(text) {
+    match Document::read(text, TimeZonePolicy::Validate) {
         Err(ReadError::Refused(refusal)) => refusal,
         other => panic!("not refused: {other:?} for {text}"),
     }
@@ -49,13 +49,23 @@ fn add_x(expression: Json) -> Json {
 
 #[test]
 fn text_that_is_not_json_is_a_syntax_error() {
-    assert!(matches!(Document::read("{"), Err(ReadError::Syntax(_))));
-    assert!(matches!(Document::read(""), Err(ReadError::Syntax(_))));
+    assert!(matches!(
+        Document::read("{", TimeZonePolicy::Validate),
+        Err(ReadError::Syntax(_))
+    ));
+    assert!(matches!(
+        Document::read("", TimeZonePolicy::Validate),
+        Err(ReadError::Syntax(_))
+    ));
 }
 
 #[test]
 fn a_repeated_field_is_a_syntax_error_not_a_last_one_wins() {
-    let error = Document::read(r#"{"version":1,"version":1,"steps":[]}"#).expect_err("repeated");
+    let error = Document::read(
+        r#"{"version":1,"version":1,"steps":[]}"#,
+        TimeZonePolicy::Validate,
+    )
+    .expect_err("repeated");
     let ReadError::Syntax(error) = error else {
         panic!("not a syntax error: {error:?}");
     };
@@ -68,14 +78,18 @@ fn a_repeated_field_is_a_syntax_error_not_a_last_one_wins() {
 
     let twice = r#"{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[]},"exprs":{"many":[]}}}}"#;
     assert!(matches!(
-        Document::read(&format!(r#"{{"version":1,"steps":[{twice}]}}"#)),
+        Document::read(
+            &format!(r#"{{"version":1,"steps":[{twice}]}}"#),
+            TimeZonePolicy::Validate
+        ),
         Err(ReadError::Syntax(_))
     ));
 }
 
 #[test]
 fn a_document_of_no_steps_is_valid() {
-    let document = Document::read(r#"{"version":1,"steps":[]}"#).expect("a document");
+    let document = Document::read(r#"{"version":1,"steps":[]}"#, TimeZonePolicy::Validate)
+        .expect("a document");
     assert!(document.steps().is_empty());
 }
 
@@ -484,7 +498,8 @@ fn a_condition_that_has_its_then_is_an_expression_and_methods_may_follow_it() {
         call("When.then", statement(text("x"))),
         call("Expr.is_null", json!({})),
     ];
-    let document = Document::read(&document(vec![when_then(links)])).expect("a document");
+    let document = Document::read(&document(vec![when_then(links)]), TimeZonePolicy::Validate)
+        .expect("a document");
     assert_eq!(document.steps().len(), 1);
 }
 
@@ -768,11 +783,12 @@ fn a_dtype_is_read_as_python_polars_spells_it() {
         );
         sort_by(many(vec![chain(value, vec![])]))
     };
-    assert!(Document::read(&document(vec![lit("Int8")])).is_ok());
+    assert!(Document::read(&document(vec![lit("Int8")]), TimeZonePolicy::Validate).is_ok());
     assert!(
-        Document::read(&document(vec![lit(
-            "Datetime(time_unit='ms', time_zone=None)"
-        )]))
+        Document::read(
+            &document(vec![lit("Datetime(time_unit='ms', time_zone=None)")]),
+            TimeZonePolicy::Validate
+        )
         .is_ok()
     );
 

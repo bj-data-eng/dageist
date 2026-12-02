@@ -138,7 +138,8 @@ impl Case {
         working: DataFrame,
         connections: Connections,
     ) -> Result<Self, String> {
-        let document = Document::read(text).map_err(|error| format!("not a document: {error}"))?;
+        let document = Document::read(text, crate::asked_policy())
+            .map_err(|error| format!("not a document: {error}"))?;
         Ok(Self {
             document,
             working,

@@ -5,7 +5,7 @@
 
 use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::polars::{RangeCount, RangeError, RangeRequest};
-use dageist_engine_contract::{Dtype, Inputs, RefusalSource};
+use dageist_engine_contract::{Dtype, Inputs, RefusalSource, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{
@@ -25,7 +25,9 @@ fn walked(expression: Value, reply: fn(&RangeRequest) -> Result<RangeCount, Rang
         "LazyFrame.select",
         json!({ "exprs": { "many": [expression] } }),
     )]);
-    Document::read(&written).expect("a document").steps()[0]
+    Document::read(&written, TimeZonePolicy::Validate)
+        .expect("a document")
+        .steps()[0]
         .walk(
             0,
             &schema([("a", Dtype::Int64)]),

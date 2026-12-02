@@ -17,7 +17,7 @@ use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema};
 use dageist_polars_fuzz::doc::{
     call, chain, column as field, column_call as col_call, document, many, named, step, whole,
 };
-use dageist_polars_fuzz::{ask as direct, axes, fixture_engine, with_engine, world};
+use dageist_polars_fuzz::{ask as direct, asked_policy, axes, fixture_engine, with_engine, world};
 use polars::prelude::*;
 use serde_json::{Value, json};
 
@@ -636,8 +636,8 @@ struct Found {
 
 fn ask(case: &Case) -> Result<Found, String> {
     let (value, path) = case.document();
-    let document =
-        Document::read(&document(vec![value])).map_err(|error| format!("unreadable: {error}"))?;
+    let document = Document::read(&document(vec![value]), asked_policy())
+        .map_err(|error| format!("unreadable: {error}"))?;
     // A panic of Polars' is a refusal where the rows run, as the tables count it.
     let (report, panicked) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         with_engine(|context| {
@@ -1187,7 +1187,8 @@ fn polars_and_walk_say(
     links: Vec<Value>,
 ) -> Result<(Said, Said, Option<Dtype>), String> {
     let (value, path) = step_of(Place::Select, column, links);
-    let document = Document::read(&document(vec![value])).map_err(|error| error.to_string())?;
+    let document = Document::read(&document(vec![value]), asked_policy())
+        .map_err(|error| error.to_string())?;
     let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         with_engine(|context| {
             document.run_on(

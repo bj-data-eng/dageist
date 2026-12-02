@@ -16,7 +16,7 @@ use dageist_engine_contract::{
     DocumentMode, Dtype, EngineContext, EngineError, FileFormat, Frame as EngineFrame, FrameCache,
     FrameCacheGeneration, InputDescription, InputError, Inputs, LiteralValue, OperationResult,
     ParkedFrame, ParquetTable, Preview, SampleSpec, Scalar, Schema, StepDecision, StepId, Table,
-    TableMetadata, TableRef, WalkTurn,
+    TableMetadata, TableRef, TimeZonePolicy, WalkTurn,
 };
 use dageist_graph::{InputKind, InputName, Parameter, ParameterName, Reference, Slot};
 
@@ -147,6 +147,10 @@ macro_rules! delegate {
 }
 
 impl LocalPolarsQuestions for TestEngine {
+    fn time_zone_policy(&self) -> TimeZonePolicy {
+        self.backends[0].time_zone_policy()
+    }
+
     fn literal_dtype(
         &self,
         request: &RequestContext,

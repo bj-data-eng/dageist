@@ -4,7 +4,7 @@
 
 use dageist_catalog::{OmittedForm, omitted_forms};
 use dageist_editor::document::{Document, Walk};
-use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Schema};
+use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Schema, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{
@@ -37,9 +37,12 @@ fn step_holding(form: &OmittedForm) -> Value {
 fn walk_of(form: &OmittedForm) -> Walk {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
-    Document::read(&document(vec![step_holding(form)]))
-        .expect("a document")
-        .steps()[0]
+    Document::read(
+        &document(vec![step_holding(form)]),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document")
+    .steps()[0]
         .walk(
             0,
             &table(),

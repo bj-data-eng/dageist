@@ -7,7 +7,9 @@ use dageist_editor::allowed::Literal as Typed;
 use dageist_editor::document::{
     Document, Refusal, Step, checked_call, checked_expression, value_from_literal,
 };
-use dageist_engine_contract::{Call, DocumentDtype, Expression, Segment, Start, StepId, Value};
+use dageist_engine_contract::{
+    Call, DocumentDtype, Expression, Segment, Start, StepId, TimeZonePolicy, Value,
+};
 use dageist_syntax::{
     Argument, ArgumentKind, Chain, Comment, Expr, ExprKind, Link, LiteralValue, Span,
 };
@@ -24,12 +26,15 @@ use crate::spans::{self, CallSpans, ExpressionSpans, Parts, ValueSpans};
 /// document is then made with the constructors an edit in the step editor uses, so that what they
 /// refuse, the text is refused for. See the crate's documentation for the form of the text.
 ///
+/// The time zones of dtypes are read under `policy`, which is the one the engine that runs the
+/// document resolves them under.
+///
 /// # Errors
 ///
 /// When the text is not the notation, names what the catalogue lacks or leaves out, gives an
 /// argument the catalogue refuses, or puts a call where it cannot stand. The error has the span of
 /// the part of the text refused, and the reason.
-pub fn read(text: &str) -> Result<Document, ReadError> {
+pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
     let source = dageist_syntax::parse(text)
         .map_err(|error| ReadError::new(error.span(), Problem::Syntax(error.problem().clone())))?;
     if let Some(comment) = source
@@ -55,7 +60,7 @@ pub fn read(text: &str) -> Result<Document, ReadError> {
         let (arguments, _) = group.called()?;
         let given = step_name(group)?;
         let entry = resolve(Owner::Frame, group)?;
-        let (call, _) = bind(entry, arguments, group.name_span())?;
+        let (call, _) = bind(entry, arguments, group.name_span(), policy)?;
         // A step is checked for where it stands as it is read; its name is known once every
         // step's entry and given name are.
         let placeholder = StepId::new(names::stem(entry))
@@ -71,7 +76,7 @@ pub fn read(text: &str) -> Result<Document, ReadError> {
                 };
                 next.no_step_name()?;
                 let (arguments, _) = next.called()?;
-                let (link, _) = bind(called, arguments, next.name_span())?;
+                let (link, _) = bind(called, arguments, next.name_span(), policy)?;
                 linked.push(link);
                 at += 1;
                 if matches!(called.kind(), EntryKind::GroupedEnd) {
@@ -309,6 +314,7 @@ fn bind(
     entry: &'static Entry,
     arguments: &[Argument],
     name: Span,
+    policy: TimeZonePolicy,
 ) -> Result<(Call, CallSpans), ReadError> {
     let parameters = entry.parameters();
     let star = parameters
@@ -343,13 +349,13 @@ fn bind(
                         bound.push(None);
                         Gathered::new(value.span)
                     });
-                    let (read, spans) = read_kind(parameter.kind(), value)?;
+                    let (read, spans) = read_kind(parameter.kind(), value, policy)?;
                     gathered.values.push(read);
                     gathered.spans.push(spans);
                     gathered.span = gathered.span.to(value.span);
                 }
                 Some(parameter) => {
-                    bound.push(Some(read_bound(parameter, value)?));
+                    bound.push(Some(read_bound(parameter, value, policy)?));
                     next += 1;
                 }
                 None => {
@@ -372,7 +378,7 @@ fn bind(
                         Gathered::new(argument.span)
                     });
                     for item in list {
-                        let (read, spans) = read_kind(parameter.kind(), item)?;
+                        let (read, spans) = read_kind(parameter.kind(), item, policy)?;
                         gathered.values.push(read);
                         gathered.spans.push(spans);
                     }
@@ -391,14 +397,14 @@ fn bind(
                 let starred =
                     star.filter(|parameter| parameter.name() == keyword && double.is_none());
                 if let Some(parameter) = named.or(starred) {
-                    bound.push(Some(read_bound(parameter, value)?));
+                    bound.push(Some(read_bound(parameter, value, policy)?));
                 } else if let Some(Kind::Pairs(_, kind)) = double.map(Parameter::kind) {
                     let gathered = pairs.get_or_insert_with(|| {
                         pairs_at = Some(bound.len());
                         bound.push(None);
                         Gathered::new(argument.span)
                     });
-                    let (read, spans) = read_kind(*kind, value)?;
+                    let (read, spans) = read_kind(*kind, value, policy)?;
                     gathered
                         .values
                         .push((Value::Columns(vec![keyword.clone()]), read));
@@ -423,8 +429,9 @@ fn bind(
                         Gathered::new(argument.span)
                     });
                     for (key, entry_value) in entries {
-                        let (key_read, key_spans) = read_kind(*key_kind, key)?;
-                        let (value_read, value_spans) = read_kind(*value_kind, entry_value)?;
+                        let (key_read, key_spans) = read_kind(*key_kind, key, policy)?;
+                        let (value_read, value_spans) =
+                            read_kind(*value_kind, entry_value, policy)?;
                         gathered.values.push((key_read, value_read));
                         gathered.pairs.push((key_spans, value_spans));
                     }
@@ -478,13 +485,17 @@ fn bind(
 
 /// The argument for `parameter`, in its shape: a parameter of many takes a list, or one item that
 /// is a list of one; one of an item each takes one or a list.
-fn read_bound(parameter: &Parameter, written: &Expr) -> Result<Bound, ReadError> {
+fn read_bound(
+    parameter: &Parameter,
+    written: &Expr,
+    policy: TimeZonePolicy,
+) -> Result<Bound, ReadError> {
     let (value, spans) = match (parameter.shape(), &written.kind) {
         (Shape::Many | Shape::PerItem(_), ExprKind::List(list)) => {
-            read_list(parameter.kind(), list, written.span)?
+            read_list(parameter.kind(), list, written.span, policy)?
         }
         (Shape::Many, _) => {
-            let (value, spans) = read_kind(parameter.kind(), written)?;
+            let (value, spans) = read_kind(parameter.kind(), written, policy)?;
             (
                 Value::Many(vec![value]),
                 ValueSpans {
@@ -493,7 +504,7 @@ fn read_bound(parameter: &Parameter, written: &Expr) -> Result<Bound, ReadError>
                 },
             )
         }
-        _ => read_kind(parameter.kind(), written)?,
+        _ => read_kind(parameter.kind(), written, policy)?,
     };
     Ok(Bound {
         name: parameter.name(),
@@ -502,11 +513,16 @@ fn read_bound(parameter: &Parameter, written: &Expr) -> Result<Bound, ReadError>
     })
 }
 
-fn read_list(kind: Kind, list: &[Expr], span: Span) -> Result<(Value, ValueSpans), ReadError> {
+fn read_list(
+    kind: Kind,
+    list: &[Expr],
+    span: Span,
+    policy: TimeZonePolicy,
+) -> Result<(Value, ValueSpans), ReadError> {
     let mut values = Vec::with_capacity(list.len());
     let mut spans = Vec::with_capacity(list.len());
     for item in list {
-        let (value, item_spans) = read_kind(kind, item)?;
+        let (value, item_spans) = read_kind(kind, item, policy)?;
         values.push(value);
         spans.push(item_spans);
     }
@@ -572,11 +588,15 @@ fn form(kind: Kind, written: &Expr) -> ReadError {
 
 /// One value of `kind`, as it is written. A form the kind does not hold, where there is a value
 /// of its own, is read as that value, for the catalogue to refuse with its reason.
-fn read_kind(kind: Kind, written: &Expr) -> Result<(Value, ValueSpans), ReadError> {
+fn read_kind(
+    kind: Kind,
+    written: &Expr,
+    policy: TimeZonePolicy,
+) -> Result<(Value, ValueSpans), ReadError> {
     let leaf = |value: Value| Ok((value, ValueSpans::leaf(written.span)));
     match (kind, &written.kind) {
         (Kind::Expression(_), _) => {
-            let (expression, spans) = read_expression(written)?;
+            let (expression, spans) = read_expression(written, policy)?;
             Ok((
                 Value::Expression(expression),
                 ValueSpans {
@@ -602,8 +622,8 @@ fn read_kind(kind: Kind, written: &Expr) -> Result<(Value, ValueSpans), ReadErro
             let mut values = Vec::with_capacity(entries.len());
             let mut spans = Vec::with_capacity(entries.len());
             for (key, value) in entries {
-                let (key_read, key_spans) = read_kind(*key_kind, key)?;
-                let (value_read, value_spans) = read_kind(*value_kind, value)?;
+                let (key_read, key_spans) = read_kind(*key_kind, key, policy)?;
+                let (value_read, value_spans) = read_kind(*value_kind, value, policy)?;
                 values.push((key_read, value_read));
                 spans.push((key_spans, value_spans));
             }
@@ -615,10 +635,10 @@ fn read_kind(kind: Kind, written: &Expr) -> Result<(Value, ValueSpans), ReadErro
                 },
             ))
         }
-        (Kind::Dtype, ExprKind::Chain(_)) => leaf(read_dtype(written)?),
+        (Kind::Dtype, ExprKind::Chain(_)) => leaf(read_dtype(written, policy)?),
         (Kind::Table, ExprKind::Name(name)) => leaf(Value::Table(free(name, written.span)?)),
         (_, ExprKind::Literal(literal)) => leaf(literal_value(kind, &literal.value, written)?),
-        (_, ExprKind::List(list)) => read_list(kind, list, written.span),
+        (_, ExprKind::List(list)) => read_list(kind, list, written.span, policy),
         _ => Err(form(kind, written)),
     }
 }
@@ -664,7 +684,10 @@ fn literal_value(kind: Kind, value: &LiteralValue, written: &Expr) -> Result<Val
 
 /// An expression: a chain from `pl.<function>(…)`, an input or `...`, or a number, `True` or
 /// `False` alone, which is `pl.lit` of it.
-fn read_expression(written: &Expr) -> Result<(Expression, ExpressionSpans), ReadError> {
+fn read_expression(
+    written: &Expr,
+    policy: TimeZonePolicy,
+) -> Result<(Expression, ExpressionSpans), ReadError> {
     let word = |expression: Expression| {
         Ok((
             expression,
@@ -685,7 +708,7 @@ fn read_expression(written: &Expr) -> Result<(Expression, ExpressionSpans), Read
         ExprKind::Ellipsis => word(Expression::hole()),
         ExprKind::Name(name) => word(Expression::input(free(name, written.span)?)),
         ExprKind::List(_) | ExprKind::Dict(_) => Err(form(Kind::Expression(&[]), written)),
-        ExprKind::Chain(chain) => chain_expression(chain),
+        ExprKind::Chain(chain) => chain_expression(chain, policy),
     }
 }
 
@@ -714,7 +737,10 @@ fn literal_expression(
     ))
 }
 
-fn chain_expression(chain: &Chain) -> Result<(Expression, ExpressionSpans), ReadError> {
+fn chain_expression(
+    chain: &Chain,
+    policy: TimeZonePolicy,
+) -> Result<(Expression, ExpressionSpans), ReadError> {
     let groups = groups(&chain.links)?;
     let head = &chain.head;
     let (start, start_spans, rest, mut class) = match &head.kind {
@@ -726,7 +752,7 @@ fn chain_expression(chain: &Chain) -> Result<(Expression, ExpressionSpans), Read
             let (arguments, _) = first.called()?;
             let module = if name == POLARS { "polars" } else { "dageist" };
             let entry = resolve(Owner::Function(module), first)?;
-            let (call, spans) = bind(entry, arguments, first.name_span())?;
+            let (call, spans) = bind(entry, arguments, first.name_span(), policy)?;
             (
                 Start::Call(call),
                 spans::Start::Call(spans),
@@ -757,7 +783,7 @@ fn chain_expression(chain: &Chain) -> Result<(Expression, ExpressionSpans), Read
         group.no_step_name()?;
         let (arguments, _) = group.called()?;
         let entry = resolve(Owner::Method(class), group)?;
-        let (call, spans) = bind(entry, arguments, group.name_span())?;
+        let (call, spans) = bind(entry, arguments, group.name_span(), policy)?;
         class = names::class_given(entry);
         links.push(call);
         link_spans.push(spans);
@@ -775,9 +801,9 @@ fn chain_expression(chain: &Chain) -> Result<(Expression, ExpressionSpans), Read
 /// A dtype, written as Python Polars writes one: `pl.Int64`, `pl.List(pl.String)`,
 /// `pl.Datetime("ms", "UTC")`, `pl.Duration(time_unit="us")`. The engine reads it from its own
 /// spelling, which Python Polars prints.
-fn read_dtype(written: &Expr) -> Result<Value, ReadError> {
+fn read_dtype(written: &Expr, policy: TimeZonePolicy) -> Result<Value, ReadError> {
     let spelling = dtype_spelling(written)?;
-    DocumentDtype::from_str(&spelling)
+    DocumentDtype::parse(&spelling, policy)
         .map(Value::Dtype)
         .map_err(|error| ReadError::new(written.span, Problem::Dtype(error)))
 }

@@ -224,7 +224,7 @@ fn authored_dtypes_apply_the_supplied_policy_and_check_the_unchecked_bit() {
 #[test]
 fn authored_dtypes_keep_the_editor_grammar_and_list_limit() {
     let spelling = format!("{}Int64{}", "List(".repeat(32), ")".repeat(32));
-    let dtype: DocumentDtype = spelling.parse().unwrap();
+    let dtype = DocumentDtype::parse(&spelling, TimeZonePolicy::Validate).unwrap();
     let encoded = WireDocumentDtype::from_model(&dtype).unwrap();
     assert_eq!(encoded.into_model(TimeZonePolicy::Validate).unwrap(), dtype);
     let deeper = format!("List({spelling})");

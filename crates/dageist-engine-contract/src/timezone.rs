@@ -15,14 +15,32 @@ pub enum TimeZonePolicy {
     Bypass,
 }
 
-/// The current process policy. Polars enables its bypass only for the exact value `1`.
+impl TimeZonePolicy {
+    /// The policy a setting of `POLARS_IGNORE_TIMEZONE_PARSE_ERROR` asks for, `None` where it is
+    /// unset. Polars enables its bypass only for the exact value `1`.
+    fn from_bypass_setting(setting: Option<&str>) -> Self {
+        if setting == Some("1") {
+            Self::Bypass
+        } else {
+            Self::Validate
+        }
+    }
+}
+
+/// The policy this process's environment asks for.
+///
+/// This reads the environment, so only the start of a process that chooses the policy calls it:
+/// the host reads it once and gives it to its engine worker, which answers the editor's questions
+/// under it, and the worker reads it once to hold the host to it. Everything else takes the policy
+/// from its caller, so that no part of one process resolves time zones under a policy another
+/// does not.
 #[must_use]
 pub fn time_zone_policy() -> TimeZonePolicy {
-    if std::env::var("POLARS_IGNORE_TIMEZONE_PARSE_ERROR").as_deref() == Ok("1") {
-        TimeZonePolicy::Bypass
-    } else {
-        TimeZonePolicy::Validate
-    }
+    TimeZonePolicy::from_bypass_setting(
+        std::env::var("POLARS_IGNORE_TIMEZONE_PARSE_ERROR")
+            .ok()
+            .as_deref(),
+    )
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -216,6 +234,29 @@ mod tests {
             assert!(!zone.is_unchecked());
             assert_eq!(zone.into_name(), expected);
         }
+    }
+
+    #[test]
+    fn only_the_exact_value_one_asks_for_the_bypass() {
+        assert_eq!(
+            TimeZonePolicy::from_bypass_setting(Some("1")),
+            TimeZonePolicy::Bypass
+        );
+        for setting in [
+            None,
+            Some(""),
+            Some("0"),
+            Some("true"),
+            Some("01"),
+            Some(" 1"),
+        ] {
+            assert_eq!(
+                TimeZonePolicy::from_bypass_setting(setting),
+                TimeZonePolicy::Validate,
+                "{setting:?}"
+            );
+        }
+        assert_eq!(TimeZonePolicy::default(), TimeZonePolicy::Validate);
     }
 
     #[test]

@@ -138,6 +138,10 @@ macro_rules! unused_operations {
 }
 
 impl LocalPolarsQuestions for RecoveringEngine {
+    fn time_zone_policy(&self) -> TimeZonePolicy {
+        TimeZonePolicy::Validate
+    }
+
     unused_operations! {
         fn literal_dtype(_request: &RequestContext, _value: &LiteralValue)
             -> Result<Option<Dtype>, QueryError<LiteralError>>;
@@ -517,6 +521,7 @@ fn fixture_graph(root: &Path) -> (Session, [NodeId; 3]) {
                 }],
             })
             .to_string(),
+            TimeZonePolicy::Validate,
         )
         .expect("one well-formed step");
         session

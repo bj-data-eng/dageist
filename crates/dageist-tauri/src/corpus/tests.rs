@@ -13,7 +13,7 @@ use dageist_catalog::Applies;
 use dageist_catalog::allowed::{Context, Representative, Shape};
 use dageist_editor::allowed::{After, Unknown};
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Call, Start, Value};
+use dageist_engine_contract::{Call, Start, TimeZonePolicy, Value};
 use dageist_engine_contract::{RefusalSource, Rule, Stage};
 use serde_json::Value as Json;
 
@@ -625,7 +625,7 @@ fn every_document_writes_as_text_that_reads_back_as_the_same_document() {
                 continue;
             }
         };
-        match dageist_text::read(&text) {
+        match dageist_text::read(&text, TimeZonePolicy::Validate) {
             Ok(read) if read == reported.model => {}
             Ok(read) => failures.push(format!(
                 "{} reads back as another document:\n{text}\n{}\n{}",

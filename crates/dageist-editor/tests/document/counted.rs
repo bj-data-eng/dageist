@@ -14,7 +14,9 @@ use crate::support::{
 use dageist_catalog::allowed::{Count, Inner, Representative, Shape};
 use dageist_editor::allowed::{After, Ending};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
-use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Rule, Schema, Segment, Stage};
+use dageist_engine_contract::{
+    Dtype, Inputs, RefusalSource, Rule, Schema, Segment, Stage, TimeZonePolicy,
+};
 use serde_json::{Value, json};
 
 fn source() -> Schema {
@@ -43,8 +45,11 @@ fn inputs() -> Inputs {
 fn walk_of(entry: &str, arguments: Value) -> Walk {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
-    let document =
-        Document::read(&document(vec![step("s", entry, arguments)])).expect("a document");
+    let document = Document::read(
+        &document(vec![step("s", entry, arguments)]),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document");
     document.steps()[0]
         .walk(
             0,

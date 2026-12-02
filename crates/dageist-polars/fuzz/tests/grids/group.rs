@@ -24,7 +24,7 @@
 
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::{Applies, Entry};
-use dageist_engine_contract::DocumentDtype;
+use dageist_engine_contract::{DocumentDtype, TimeZonePolicy};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::axes;
@@ -131,7 +131,7 @@ fn known_reverse_of_non_numeric_arrays(axis: &'static str) -> Known<Kind> {
 fn known_cast_target_the_document_cannot_write(axis: &'static str) -> Known<Kind> {
     let columns = classes();
     let unwritable = columns.iter().filter_map(|(label, column)| {
-        DocumentDtype::new(from_polars_dtype(&column.dtype))
+        DocumentDtype::new(from_polars_dtype(&column.dtype), TimeZonePolicy::Validate)
             .is_err()
             .then_some(label)
     });
@@ -1696,7 +1696,7 @@ fn a_chain_that_does_not_end_in_one_finishing_call_is_refused_before_polars_is_a
 fn a_column_that_is_not_aggregated_is_a_list_of_its_dtype_for_each_group_and_an_aggregate_is_not() {
     use dageist_editor::document::{Document, Outcome as Reported};
     use dageist_engine_contract::Dtype;
-    use dageist_engine_contract::{Inputs, Place, Resolution, Segment, StepId};
+    use dageist_engine_contract::{Inputs, Place, Resolution, Segment, StepId, TimeZonePolicy};
     let world = World::get();
     let mut checked = 0;
     for (label, held) in world.columns("column").iter() {
@@ -1710,7 +1710,7 @@ fn a_column_that_is_not_aggregated_is_a_list_of_its_dtype_for_each_group_and_an_
                 json!({ "named_aggs": named(vec![("all", column(&held.name)), ("one", first)]) }),
             )],
         )]);
-        let document = Document::read(&text).expect("a document");
+        let document = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
         let report = with_engine(|context| {
             document.run_on(
                 &Inputs::new(),

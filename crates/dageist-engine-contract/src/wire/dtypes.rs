@@ -154,8 +154,8 @@ impl WireDocumentDtype {
     /// Returns an error if the spelling is invalid under the policy or its
     /// timezone-check status differs from the received bit.
     pub fn into_model(self, policy: TimeZonePolicy) -> Result<DocumentDtype, ModelError> {
-        let dtype = DocumentDtype::parse_with_policy(&self.spelling, policy)
-            .map_err(ModelError::DocumentDtype)?;
+        let dtype =
+            DocumentDtype::parse(&self.spelling, policy).map_err(ModelError::DocumentDtype)?;
         if dtype.has_unchecked_time_zone() != self.unchecked_time_zone {
             return Err(ModelError::invalid(
                 "unchecked_time_zone",

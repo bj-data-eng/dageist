@@ -21,7 +21,6 @@ use super::super::model::{
 };
 use super::error::EditProblem;
 use super::path::{Fault, with_given};
-use dageist_engine_contract::DocumentDtype;
 use dageist_engine_contract::{Call, Expression, Start, Value};
 
 /// What `kind` takes of an expression, for a setting that stands for one.
@@ -55,10 +54,6 @@ fn value_of(
         Setting::Text(text) if kind == Kind::Field => Value::Field(text.clone()),
         Setting::Text(text) => value_from_literal(&allowed::Literal::String(text.clone()), kind),
         Setting::Word(word) => match kind {
-            Kind::Dtype => Value::Dtype(
-                word.parse::<DocumentDtype>()
-                    .map_err(|error| Refusal::new(Cause::Dtype(error)))?,
-            ),
             Kind::Column => Value::Columns(vec![word.clone()]),
             Kind::Field => Value::Field(word.clone()),
             Kind::Table => Value::Table(word.clone()),

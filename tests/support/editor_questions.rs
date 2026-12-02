@@ -5,7 +5,7 @@ use dageist_engine_contract::polars::{
     PatternError, QueryError, RangeCount, RangeError, RangeRequest,
 };
 use dageist_engine_contract::{
-    DocumentDtype, Dtype, LiteralValue, RequestContext, Scalar, ScalarValue,
+    DocumentDtype, Dtype, LiteralValue, RequestContext, Scalar, ScalarValue, TimeZonePolicy,
 };
 
 pub type DurationReply = fn(&str, DurationUse, &MomentDtype) -> Result<(), DurationError>;
@@ -18,9 +18,15 @@ pub struct FixtureQuestions {
     pub duration: Option<DurationReply>,
     pub typed_literal: Option<TypedLiteralReply>,
     pub range: Option<RangeReply>,
+    /// The policy these questions resolve time zones under; validation unless a test chooses.
+    pub time_zone_policy: TimeZonePolicy,
 }
 
 impl LocalPolarsQuestions for FixtureQuestions {
+    fn time_zone_policy(&self) -> TimeZonePolicy {
+        self.time_zone_policy
+    }
+
     fn literal_dtype(
         &self,
         context: &RequestContext,

@@ -3,6 +3,7 @@
 //! an output, as a workspace's files. The expected values are written out by hand from that
 //! graph.
 
+use dageist_engine_contract::TimeZonePolicy;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -78,7 +79,8 @@ fn corpus_in(root: &Path, first_revision: u64) -> (dageist::workspace::Workspace
         dageist::workspace::Options::default(),
     )
     .expect("the corpus is a workspace");
-    let session = Session::from_saved(saved, first_revision).expect("the corpus's steps read");
+    let session = Session::from_saved(saved, first_revision, TimeZonePolicy::Validate)
+        .expect("the corpus's steps read");
     (kept, session)
 }
 
@@ -111,8 +113,8 @@ fn shared_corpus() -> &'static dageist::workspace::Saved {
 /// The corpus with `steps` as its transform's document, saved nowhere. Every revision starts at
 /// 0, and the document, set once, is at revision 1.
 pub(crate) fn sample_of(steps: Document) -> Workspace {
-    let mut session =
-        Session::from_saved(shared_corpus().clone(), 0).expect("the corpus's steps read");
+    let mut session = Session::from_saved(shared_corpus().clone(), 0, TimeZonePolicy::Validate)
+        .expect("the corpus's steps read");
     session
         .edit_document(&starting_transform(), 0, |_| Ok::<_, ()>(steps))
         .expect("the transform's document")
@@ -122,7 +124,9 @@ pub(crate) fn sample_of(steps: Document) -> Workspace {
 
 /// The corpus with its own steps.
 pub(crate) fn sample() -> Workspace {
-    sample_of(Document::read(&corpus_steps()).expect("the corpus's steps"))
+    sample_of(
+        Document::read(&corpus_steps(), TimeZonePolicy::Validate).expect("the corpus's steps"),
+    )
 }
 
 /// What the corpus's transform runs on.
@@ -720,7 +724,8 @@ fn a_document_edit_committed_before_checkout_failure_survives_the_next_save() {
     );
     assert_ne!(git(&kept, &["rev-parse", "HEAD"]), before_head);
     let saved_steps = git(&kept, &["show", &format!("HEAD:nodes/{NODE}/steps.json")]);
-    let expected = Document::read(&saved_steps).expect("the committed document");
+    let expected =
+        Document::read(&saved_steps, TimeZonePolicy::Validate).expect("the committed document");
     assert!(
         expected
             .steps()
@@ -740,7 +745,7 @@ fn a_document_edit_committed_before_checkout_failure_survives_the_next_save() {
     assert_eq!(std::fs::read_to_string(path).unwrap(), saved_steps);
     let reopened = reopen_after_save_failure(&workspace, &kept);
     assert_eq!(
-        Document::read(&reopened.documents[&node]).unwrap(),
+        Document::read(&reopened.documents[&node], TimeZonePolicy::Validate).unwrap(),
         expected
     );
 }
@@ -790,6 +795,111 @@ fn a_graph_edit_committed_before_checkout_failure_survives_the_next_save() {
         reopened.graph.node(&node).unwrap().name().as_str(),
         "Step timing"
     );
+}
+
+/// Makes a workspace on disk in `folder` holding one transform whose steps hold a dtype in a time
+/// zone outside the database, which only the bypass reads.
+fn workspace_with_a_zone_outside_the_database(folder: &std::path::Path) -> NodeId {
+    let zone = "Datetime(time_unit='us', time_zone='Not/AZone')";
+    let text = json!({ "version": 1, "steps": [{
+        "id": "literal",
+        "call": { "entry": "LazyFrame.select", "arguments": { "exprs": { "many": [
+            { "expression": { "start": {
+                "entry": "polars.lit",
+                "arguments": { "value": { "integer": 1 }, "dtype": { "dtype": zone } }
+            }, "then": [] } }
+        ] } } }
+    }] })
+    .to_string();
+    let document =
+        Document::read(&text, TimeZonePolicy::Bypass).expect("the bypass keeps the zone");
+    let mut session = Session::new(0);
+    let id = NodeId::mint();
+    session
+        .edit_graph(
+            0,
+            &dageist_graph::Edit::Add {
+                id: id.clone(),
+                kind: dageist_graph::Kind::Transform,
+                follows: None,
+                name: None,
+            },
+        )
+        .expect("at its revision")
+        .expect("added");
+    session
+        .edit_document(&id, 0, |_| Ok::<_, ()>(document))
+        .expect("the transform's document")
+        .expect("set");
+    dageist::workspace::Workspace::create(
+        folder,
+        &session.saved(),
+        dageist::unsigned_author(),
+        dageist::workspace::Options::default(),
+    )
+    .expect("made")
+    .close()
+    .expect("closed");
+    id
+}
+
+#[test]
+fn a_workspace_is_read_under_the_policy_the_engine_was_launched_under() {
+    let folder = folder();
+    let other = folder.join("other");
+    let node = workspace_with_a_zone_outside_the_database(&other);
+    let path = other.to_str().expect("a path");
+    let data = folder.join("data");
+    workspace_with_a_zone_outside_the_database(&crate::sample_workspace::sample_root(&data));
+    for policy in [TimeZonePolicy::Validate, TimeZonePolicy::Bypass] {
+        let engine = std::sync::Arc::new(crate::test_support::engine_under(policy));
+        let workspace = Workspace::of(Session::new(0), engine.clone());
+        let mut read = false;
+        let opened = super::open_workspace_view_with(&workspace, path, |candidate| {
+            read = true;
+            let (steps, _) = candidate.document(&node).expect("the transform's steps");
+            assert!(steps.write().contains("Not/AZone"));
+            Err(interrupted_graph_work())
+        });
+        let error = opened.expect_err("the closure stops the open, or the steps are refused");
+        match policy {
+            // The steps are refused as the engine's validation refuses the zone, before the
+            // workspace is worked out.
+            TimeZonePolicy::Validate => {
+                assert!(!read, "validation read the zone");
+                let error = serde_json::to_value(error).unwrap();
+                assert_eq!(error["kind"], "failed");
+                assert!(
+                    error["message"]
+                        .as_str()
+                        .is_some_and(|words| words.contains("Not/AZone")),
+                    "{error}"
+                );
+            }
+            // The bypass keeps the zone, so the steps are read and the work-out is reached.
+            TimeZonePolicy::Bypass => assert!(read, "the bypass did not read the zone: {error:?}"),
+        }
+        workspace.close().expect("closed");
+
+        // The sample the application starts on is read under the same policy.
+        let sample = Workspace::sample(&data, 0, engine.clone());
+        match policy {
+            TimeZonePolicy::Validate => {
+                let error = sample.expect_err("validation refuses the zone");
+                assert!(
+                    serde_json::to_value(error).unwrap()["message"]
+                        .as_str()
+                        .is_some_and(|words| words.contains("Not/AZone"))
+                );
+            }
+            TimeZonePolicy::Bypass => sample
+                .expect("the bypass keeps the zone")
+                .close()
+                .expect("closed"),
+        }
+        engine.shutdown().expect("the idle supervisor stops");
+    }
+    let _ = std::fs::remove_dir_all(&folder);
 }
 
 /// Makes a workspace on disk in `folder` holding one source, `Elsewhere`.

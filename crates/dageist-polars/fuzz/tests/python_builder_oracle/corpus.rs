@@ -1,6 +1,7 @@
 //! Existing persisted documents and their bounded single-source bindings.
 
 use dageist_editor::document::Document;
+use dageist_engine_contract::TimeZonePolicy;
 use dageist_polars_fuzz::judge::{Case, Connections};
 use polars::prelude::DataFrame;
 
@@ -12,7 +13,8 @@ const ORDERS_CATEGORY: &str = include_str!(
 );
 
 pub(super) fn category(world: &DataFrame) -> Fixture {
-    let document = Document::read(ORDERS_CATEGORY).expect("the saved Orders category document");
+    let document = Document::read(ORDERS_CATEGORY, TimeZonePolicy::Validate)
+        .expect("the saved Orders category document");
     assert_eq!(
         document.steps().len(),
         1,

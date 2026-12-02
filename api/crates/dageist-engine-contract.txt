@@ -185,6 +185,7 @@ pub dageist_engine_contract::polars::QuestionContext::engine: &'a dyn dageist_en
 pub dageist_engine_contract::polars::QuestionContext::request: &'a dageist_engine_contract::RequestContext
 impl<'a> dageist_engine_contract::polars::QuestionContext<'a>
 pub const fn dageist_engine_contract::polars::QuestionContext<'a>::new(engine: &'a dyn dageist_engine_contract::polars::LocalPolarsQuestions, request: &'a dageist_engine_contract::RequestContext) -> Self
+pub fn dageist_engine_contract::polars::QuestionContext<'a>::time_zone_policy(&self) -> dageist_engine_contract::TimeZonePolicy
 pub struct dageist_engine_contract::polars::TemporalRange
 pub dageist_engine_contract::polars::TemporalRange::closed: core::option::Option<dageist_engine_contract::polars::RangeClosed>
 pub dageist_engine_contract::polars::TemporalRange::eager: bool
@@ -204,6 +205,7 @@ pub fn dageist_engine_contract::polars::LocalPolarsQuestions::literal_dtype(&sel
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::pattern_groups(&self, context: &dageist_engine_contract::RequestContext, text: &str) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::range_count(&self, context: &dageist_engine_contract::RequestContext, request: &dageist_engine_contract::polars::RangeRequest) -> core::result::Result<dageist_engine_contract::polars::RangeCount, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::RangeError>>
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::read_date(&self, context: &dageist_engine_contract::RequestContext, text: &str) -> core::result::Result<alloc::string::String, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::DateReadError>>
+pub fn dageist_engine_contract::polars::LocalPolarsQuestions::time_zone_policy(&self) -> dageist_engine_contract::TimeZonePolicy
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::typed_literal(&self, context: &dageist_engine_contract::RequestContext, value: &dageist_engine_contract::LiteralValue, dtype: &dageist_engine_contract::DocumentDtype) -> core::result::Result<dageist_engine_contract::Scalar, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::LiteralError>>
 pub trait dageist_engine_contract::polars::PolarsQuestions: dageist_engine_contract::polars::LocalPolarsQuestions + core::marker::Send + core::marker::Sync
 impl<T: dageist_engine_contract::polars::LocalPolarsQuestions + core::marker::Send + core::marker::Sync + ?core::marker::Sized> dageist_engine_contract::polars::PolarsQuestions for T
@@ -1447,12 +1449,10 @@ pub const fn dageist_engine_contract::DocumentDtype::as_dtype(&self) -> &dageist
 pub const fn dageist_engine_contract::DocumentDtype::has_unchecked_time_zone(&self) -> bool
 pub fn dageist_engine_contract::DocumentDtype::into_dtype(self) -> dageist_engine_contract::Dtype
 pub fn dageist_engine_contract::DocumentDtype::listed() -> alloc::vec::Vec<Self>
-pub fn dageist_engine_contract::DocumentDtype::new(dtype: dageist_engine_contract::Dtype) -> core::result::Result<Self, dageist_engine_contract::DtypeError>
+pub fn dageist_engine_contract::DocumentDtype::new(dtype: dageist_engine_contract::Dtype, policy: dageist_engine_contract::TimeZonePolicy) -> core::result::Result<Self, dageist_engine_contract::DtypeError>
+pub fn dageist_engine_contract::DocumentDtype::parse(written: &str, policy: dageist_engine_contract::TimeZonePolicy) -> core::result::Result<Self, dageist_engine_contract::DtypeError>
 impl core::fmt::Display for dageist_engine_contract::DocumentDtype
 pub fn dageist_engine_contract::DocumentDtype::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::str::traits::FromStr for dageist_engine_contract::DocumentDtype
-pub type dageist_engine_contract::DocumentDtype::Err = dageist_engine_contract::DtypeError
-pub fn dageist_engine_contract::DocumentDtype::from_str(written: &str) -> core::result::Result<Self, Self::Err>
 pub struct dageist_engine_contract::DuplicateField(_)
 impl dageist_engine_contract::DuplicateField
 pub fn dageist_engine_contract::DuplicateField::name(&self) -> &str

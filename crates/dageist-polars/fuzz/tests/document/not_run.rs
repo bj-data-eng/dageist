@@ -14,7 +14,7 @@ use crate::support::{
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use dageist_editor::document::{Document, Outcome, RowsError, WalkRefusal};
-use dageist_engine_contract::{Inputs, RefusalSource, RunCause, StepId, StepRows};
+use dageist_engine_contract::{Inputs, RefusalSource, RunCause, StepId, StepRows, TimeZonePolicy};
 use polars::prelude::*;
 use serde_json::{Value, json};
 
@@ -102,7 +102,8 @@ fn working_keyed(a: Series, key: &DataType) -> DataFrame {
 }
 
 fn read(step: Value) -> (Document, StepId) {
-    let document = Document::read(&document(vec![step])).expect("a document");
+    let document =
+        Document::read(&document(vec![step]), TimeZonePolicy::Validate).expect("a document");
     let id = document.steps()[0].id().clone();
     (document, id)
 }
@@ -410,7 +411,8 @@ fn a_running_sum_of_the_first_of_an_array_in_a_pivot_is_not_run_into_a_panic() {
 fn a_step_after_one_the_walk_refuses_is_not_run() {
     let refused = a_date_as_the_predicate_of_a_sort_key();
     let after = step("after", "LazyFrame.select", json!({}));
-    let read = Document::read(&document(vec![refused, after])).expect("a document");
+    let read = Document::read(&document(vec![refused, after]), TimeZonePolicy::Validate)
+        .expect("a document");
     let working = working(whole_numbers());
     let report = read
         .run_on(

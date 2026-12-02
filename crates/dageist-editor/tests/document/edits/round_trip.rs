@@ -9,7 +9,9 @@ use dageist_catalog::{Applies, Entry, Kind, Shape, ValueType, Variadic};
 use dageist_editor::catalog::{self, StepFrame};
 use dageist_editor::document::{Document, EditError, field_start};
 use dageist_engine_contract::polars::QuestionContext;
-use dageist_engine_contract::{Call, Expression, Place, RequestContext, Segment, Start, Value};
+use dageist_engine_contract::{
+    Call, DocumentDtype, Expression, Place, RequestContext, Segment, Start, TimeZonePolicy, Value,
+};
 
 use super::{json_of, parameter, step_at};
 
@@ -24,7 +26,8 @@ fn tables() -> Vec<String> {
 /// Asserts that writing `document` and reading it again gives `document`.
 fn assert_reads_back(document: &Document, after: &str) {
     let text = document.write();
-    let read = Document::read(&text).unwrap_or_else(|error| panic!("{after}: {error}\n{text}"));
+    let read = Document::read(&text, TimeZonePolicy::Validate)
+        .unwrap_or_else(|error| panic!("{after}: {error}\n{text}"));
     assert_eq!(&read, document, "{after}");
 }
 
@@ -64,8 +67,8 @@ fn a_link_of_every_method_of_the_catalogue_can_be_added_and_reads_back_as_itself
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let base = Document::read(
-        r#"{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[]}}]}}}}]}"#,
-    )
+        r#"{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[]}}]}}}}]}"#, TimeZonePolicy::Validate,
+)
     .expect("a document");
     let expression = Place::of_step(0, None)
         .then(parameter("exprs"))
@@ -460,7 +463,7 @@ fn value_for(parameter: &dageist_catalog::Parameter) -> Option<Value> {
         Kind::Value(ValueType::Integer) => Value::Integer(3),
         Kind::Value(ValueType::Float) => Value::Float(1.5),
         Kind::Value(_) => Value::String("x".to_owned()),
-        Kind::Dtype => Value::Dtype("Int64".parse().ok()?),
+        Kind::Dtype => Value::Dtype(DocumentDtype::parse("Int64", TimeZonePolicy::Validate).ok()?),
         Kind::Duration => Value::Duration("1d".to_owned()),
         Kind::Pattern => Value::Pattern("[a-z]".to_owned()),
         Kind::TimeZone => Value::TimeZone(Some("UTC".to_owned())),

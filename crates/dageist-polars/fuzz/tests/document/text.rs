@@ -5,7 +5,9 @@
 use dageist_catalog::allowed::Representative;
 use dageist_editor::allowed::After;
 use dageist_editor::document::{Document, Outcome};
-use dageist_engine_contract::{RefusalSource, RunCause, Segment, Stage, StepId, StepRows};
+use dageist_engine_contract::{
+    RefusalSource, RunCause, Segment, Stage, StepId, StepRows, TimeZonePolicy,
+};
 use polars::prelude::{Engine, IntoLazy, col};
 use serde_json::{Value, json};
 
@@ -25,7 +27,7 @@ fn selecting(expression: Value) -> String {
 }
 
 fn report_of(text: &str) -> dageist_editor::document::Report {
-    Document::read(text)
+    Document::read(text, TimeZonePolicy::Validate)
         .expect("a document")
         .run_on(
             &inputs(),
@@ -91,7 +93,7 @@ fn a_chain_of_text_methods_runs_and_previews_what_is_left_of_each_owner() {
             Some(Representative::UInt32)
         ]
     );
-    let preview = Document::read(&written)
+    let preview = Document::read(&written, TimeZonePolicy::Validate)
         .expect("a document")
         .preview(
             &inputs(),
@@ -170,7 +172,7 @@ fn a_split_by_a_pattern_runs_and_one_by_text_is_not_a_pattern() {
             report.steps()[0].outcome()
         );
         assert_eq!(walk_refusal(&report), None);
-        let preview = Document::read(&written)
+        let preview = Document::read(&written, TimeZonePolicy::Validate)
             .expect("a document")
             .preview(
                 &inputs(),
@@ -223,7 +225,7 @@ fn text_joined_into_one_value_is_an_aggregate_beside_a_column_in_a_select() {
         report.steps()[0].outcome()
     );
     // Polars broadcasts the one value, as the preview of the rows shows.
-    let preview = Document::read(&written)
+    let preview = Document::read(&written, TimeZonePolicy::Validate)
         .expect("a document")
         .preview(
             &inputs(),
@@ -263,7 +265,7 @@ fn a_test_for_a_prefix_is_a_condition_a_filter_may_hold() {
         "LazyFrame.filter",
         json!({ "predicates": crate::support::many(vec![starts]) }),
     )]);
-    let preview = Document::read(&written)
+    let preview = Document::read(&written, TimeZonePolicy::Validate)
         .expect("a document")
         .preview(
             &inputs(),
@@ -341,7 +343,7 @@ fn a_trim_that_is_given_no_characters_is_complete_and_trims_whitespace() {
         step.outcome()
     );
     assert_eq!(step.walk().refusal(), None);
-    let preview = Document::read(&written)
+    let preview = Document::read(&written, TimeZonePolicy::Validate)
         .expect("a document")
         .preview(
             &inputs(),

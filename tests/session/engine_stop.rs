@@ -16,6 +16,7 @@ use dageist_engine_contract::{
     DocumentMode, Dtype, EngineContext, EngineError, FileFormat, Frame as EngineFrame,
     InputDescription, InputError, Inputs, LiteralValue, OperationResult, ParquetTable, Preview,
     SampleSpec, Scalar, Schema, StaleHandle, StepId, Table, TableMetadata, TableRef,
+    TimeZonePolicy,
 };
 use dageist_graph::NodeId;
 use std::io;
@@ -64,6 +65,10 @@ macro_rules! delegate {
 }
 
 impl LocalPolarsQuestions for Interrupted {
+    fn time_zone_policy(&self) -> TimeZonePolicy {
+        TimeZonePolicy::Validate
+    }
+
     delegate! {
         fn literal_dtype(request: &RequestContext, value: &LiteralValue)
             -> Result<Option<Dtype>, QueryError<LiteralError>>;

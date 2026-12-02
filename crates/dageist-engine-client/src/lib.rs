@@ -66,6 +66,8 @@ pub struct EngineClient {
     shutdown: watch::Sender<bool>,
     retry_attempt: watch::Receiver<Arc<()>>,
     thread: Mutex<Option<JoinHandle<Result<(), Failure>>>>,
+    /// The policy the worker was launched under, which the editor's questions are answered under.
+    time_zone_policy: TimeZonePolicy,
 }
 
 impl EngineClient {
@@ -111,6 +113,7 @@ impl EngineClient {
         let frames = Arc::new(FrameLeases::new());
         let worker_frames = Arc::clone(&frames);
         let required_capabilities = required_capabilities.to_vec();
+        let time_zone_policy = launch.time_zone_policy;
         let thread = std::thread::Builder::new()
             .name("dageist-engine-supervisor".into())
             .spawn(move || {
@@ -132,6 +135,7 @@ impl EngineClient {
             shutdown,
             retry_attempt,
             thread: Mutex::new(Some(thread)),
+            time_zone_policy,
         })
     }
 

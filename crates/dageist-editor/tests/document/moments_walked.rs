@@ -10,7 +10,7 @@ use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, Ending, Place as OfferPlace};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::{
-    Dtype, Inputs, RefusalSource, Rule, Schema, Segment, Stage, TimeUnit,
+    Dtype, Inputs, RefusalSource, Rule, Schema, Segment, Stage, TimeUnit, TimeZonePolicy,
 };
 use serde_json::{Value, json};
 
@@ -34,7 +34,9 @@ fn walk_of(function: &str, arguments: Value) -> Walk {
         "LazyFrame.select",
         json!({ "exprs": many(vec![chain(call(function, arguments), vec![])]) }),
     )]);
-    Document::read(&written).expect("a document").steps()[0]
+    Document::read(&written, TimeZonePolicy::Validate)
+        .expect("a document")
+        .steps()[0]
         .walk(
             0,
             &source(),
@@ -203,7 +205,9 @@ fn join_keys_walk(left: Vec<Value>, right: Vec<Value>) -> Walk {
             "right_on": many(right),
         }),
     )]);
-    Document::read(&written).expect("a document").steps()[0]
+    Document::read(&written, TimeZonePolicy::Validate)
+        .expect("a document")
+        .steps()[0]
         .walk(
             0,
             &source(),
@@ -377,7 +381,9 @@ fn truncated_in(zone: &str, every: &str) -> Walk {
         "LazyFrame.select",
         json!({ "exprs": many(vec![chain(moment, vec![truncate])]) }),
     )]);
-    Document::read(&written).expect("a document").steps()[0]
+    Document::read(&written, TimeZonePolicy::Validate)
+        .expect("a document")
+        .steps()[0]
         .walk(
             0,
             &source(),

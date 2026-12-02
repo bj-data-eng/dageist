@@ -4,7 +4,7 @@
 //! from the calendar, and the dtypes are what Python Polars documents for each function.
 
 use dageist_editor::document::{Document, Outcome, Report};
-use dageist_engine_contract::StepId;
+use dageist_engine_contract::{StepId, TimeZonePolicy};
 use polars::prelude::{DataType, TimeUnit, TimeZone};
 use serde_json::{Value, json};
 
@@ -24,7 +24,7 @@ fn selecting(expression: Value) -> String {
 }
 
 fn report_of(text: &str) -> Report {
-    Document::read(text)
+    Document::read(text, TimeZonePolicy::Validate)
         .expect("a document")
         .run_on(
             &inputs(),
@@ -50,7 +50,7 @@ fn dtype_of(written: &str) -> DataType {
 }
 
 fn cells(written: &str) -> Vec<Option<String>> {
-    Document::read(written)
+    Document::read(written, TimeZonePolicy::Validate)
         .expect("a document")
         .preview(
             &inputs(),

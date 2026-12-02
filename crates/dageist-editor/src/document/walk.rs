@@ -19,7 +19,7 @@
 //! on, and the walk says it cannot tell.
 
 use dageist_engine_contract::polars::{QueryError, QuestionContext};
-use dageist_engine_contract::{EngineError, resolve_time_zone, time_zone_policy};
+use dageist_engine_contract::{EngineError, TimeZonePolicy, resolve_time_zone};
 use std::borrow::Cow;
 
 use crate::allowed::{
@@ -696,11 +696,10 @@ fn time_unit_word(call: &Call, parameter: &str) -> Option<String> {
 
 /// The dtype a function that makes a date, a time, a moment or a length of time gives, where its
 /// arguments decide it: the unit and the zone it is given, which Python reads as it builds it,
-/// and the unit a count since 1970 is read in.
-fn made_dtype(start: &Call) -> Option<Dtype> {
+/// and the unit a count since 1970 is read in. A zone is read under `policy`.
+fn made_dtype(start: &Call, policy: TimeZonePolicy) -> Option<Dtype> {
     let time_zone = |text: &str| {
-        resolve_time_zone(text, time_zone_policy())
-            .map(|zone| zone.map(|zone| zone.as_str().to_owned()))
+        resolve_time_zone(text, policy).map(|zone| zone.map(|zone| zone.as_str().to_owned()))
     };
     let unit = |word: &str| match word {
         "ns" => TimeUnit::Nanoseconds,
@@ -971,8 +970,13 @@ fn incompatible_bounds(start: &Call, arguments: &[(String, Operand)]) -> Option<
 
 /// The class of what a range or a repeat gives where it is the arguments that decide it: the dtype
 /// a repeat is given or the dtype of its value, the number or the moment a linear space is made of,
-/// and the moments of a range of moments, in the zone they are given or that their bounds have.
-fn range_class(start: &Call, arguments: &[(String, Operand)]) -> Option<Representative> {
+/// and the moments of a range of moments, in the zone they are given, read under `policy`, or that
+/// their bounds have.
+fn range_class(
+    start: &Call,
+    arguments: &[(String, Operand)],
+    policy: TimeZonePolicy,
+) -> Option<Representative> {
     use Representative as R;
     let class_of = |name: &str| {
         arguments
@@ -1030,7 +1034,7 @@ fn range_class(start: &Call, arguments: &[(String, Operand)]) -> Option<Represen
             let zone_given = matches!(
                 start.argument("time_zone"),
                 Some(Value::TimeZone(Some(text)))
-                    if matches!(resolve_time_zone(text, time_zone_policy()), Ok(Some(_)))
+                    if matches!(resolve_time_zone(text, policy), Ok(Some(_)))
             );
             match (class_of("start"), class_of("end")) {
                 _ if zone_given => Some(R::DatetimeZoned),
@@ -2175,7 +2179,7 @@ impl Walker<'_> {
                 };
                 self.source.get(name).map(Cow::Borrowed)
             }
-            _ => made_dtype(start).map(Cow::Owned),
+            _ => made_dtype(start, self.questions.time_zone_policy()).map(Cow::Owned),
         }
     }
 
@@ -2434,7 +2438,9 @@ impl Walker<'_> {
             "polars.element" => self.group_of(),
             // A struct is the class of a struct, whatever fields it is made of.
             "polars.struct" => Some(Representative::Struct),
-            _ => made_dtype(start).as_ref().and_then(Representative::of),
+            _ => made_dtype(start, self.questions.time_zone_policy())
+                .as_ref()
+                .and_then(Representative::of),
         })
     }
 
@@ -2526,7 +2532,9 @@ impl Walker<'_> {
                 // Polars may refuse it for its dtype.
                 let class = self
                     .start_class(start)?
-                    .or_else(|| range_class(start, &start_arguments))
+                    .or_else(|| {
+                        range_class(start, &start_arguments, self.questions.time_zone_policy())
+                    })
                     .filter(|_| {
                         !takes_expressions
                             || counted_by_arguments

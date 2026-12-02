@@ -11,7 +11,7 @@ use crate::allowed::table::{
     self, ContextLine, DtypeLine, OptionLine, Outcome, Shape, Tables, lines, measured_classes,
 };
 use crate::{self as catalog, Applies, Kind, ParameterDefault};
-use dageist_engine_contract::{DocumentDtype, Rule, Stage};
+use dageist_engine_contract::{DocumentDtype, Rule, Stage, TimeZonePolicy};
 
 /// Each line of a table, read and written again, is the line.
 fn round_trips(text: &'static str, name: &str, read: impl Fn(&str) -> Option<String>) {
@@ -223,7 +223,7 @@ fn the_context_table_has_a_line_for_every_entry_that_is_not_a_step_in_every_cont
 fn option_values(entry: &catalog::Entry) -> Vec<(usize, bool, bool)> {
     let classes = Representative::MEASURED
         .into_iter()
-        .filter(|class| DocumentDtype::new(class.example_dtype()).is_ok())
+        .filter(|class| DocumentDtype::new(class.example_dtype(), TimeZonePolicy::Validate).is_ok())
         .count();
     entry
         .parameters()

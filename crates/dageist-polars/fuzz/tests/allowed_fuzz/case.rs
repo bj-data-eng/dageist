@@ -19,6 +19,7 @@
 
 use dageist_catalog::allowed::Representative;
 use dageist_editor::document::Document;
+use dageist_engine_contract::TimeZonePolicy;
 use dageist_fuzz::{FuzzError, FuzzErrorKind, Result};
 
 use super::structs::{Fieldset, Structs};
@@ -144,7 +145,8 @@ impl Case {
                 receiver: named(A_STRUCT, "a", receiver)?,
                 argument: named(B_STRUCT, "b", argument)?,
             },
-            document: Document::read(document).map_err(|error| invalid(error.to_string()))?,
+            document: Document::read(document, TimeZonePolicy::Validate)
+                .map_err(|error| invalid(error.to_string()))?,
         };
         if case.encode() != bytes {
             return Err(invalid("the case is not written as the codec writes it"));

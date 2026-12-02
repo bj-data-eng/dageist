@@ -2,8 +2,8 @@
 //! return. Every expected value is written out by hand from the document-timing
 //! sample's seven rows and its steps.
 
-use dageist_engine_contract::EngineContext;
 use dageist_engine_contract::RequestContext;
+use dageist_engine_contract::{EngineContext, TimeZonePolicy};
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, mock_builder, mock_context, noop_assets};
@@ -41,12 +41,12 @@ fn window(workspace: Workspace) -> WebviewWindow<MockRuntime> {
 
 /// The document written as `text`.
 pub(crate) fn read(text: &str) -> Document {
-    Document::read(text).expect("a document")
+    Document::read(text, TimeZonePolicy::Validate).expect("a document")
 }
 
 /// The starting graph, whose transform's steps are written as `text`.
 pub(crate) fn documents_of(text: &str) -> Workspace {
-    sample_of(Document::read(text).expect("a document"))
+    sample_of(Document::read(text, TimeZonePolicy::Validate).expect("a document"))
 }
 
 /// Calls `command` as the view's IPC does on a node whose steps are the sample's, and gives the

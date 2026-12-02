@@ -8,7 +8,7 @@ use dageist_editor::document::{
     field_expression, field_start, literal_expression,
 };
 use dageist_engine_contract::polars::QuestionContext;
-use dageist_engine_contract::{Expression, RequestContext, Segment, Value};
+use dageist_engine_contract::{Expression, RequestContext, Segment, TimeZonePolicy, Value};
 use serde_json::json;
 
 use super::{inside, parameter, read, refused, select, step_at};
@@ -314,7 +314,7 @@ fn what_an_expression_is_made_of_one_word_reads_back_as_itself() {
                 Value::Expression(word.clone()),
             )
             .expect("set");
-        let again = Document::read(&edited.write()).expect("reads");
+        let again = Document::read(&edited.write(), TimeZonePolicy::Validate).expect("reads");
         assert_eq!(again, edited);
         assert_eq!(
             again.steps()[0].call().argument("exprs"),

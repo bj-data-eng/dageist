@@ -7,7 +7,7 @@
 use dageist_catalog::allowed::Representative;
 use dageist_editor::allowed::{After, Ending, Unknown};
 use dageist_editor::document::Document;
-use dageist_engine_contract::Inputs;
+use dageist_engine_contract::{Inputs, TimeZonePolicy};
 use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema};
 use polars::prelude::*;
 use serde_json::{Value, json};
@@ -43,7 +43,7 @@ fn walked(item: Value) -> Option<Representative> {
         "LazyFrame.select",
         json!({ "exprs": many(vec![item]) }),
     )]);
-    let document = Document::read(&text).expect("a document");
+    let document = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
     let walk = document.steps()[0]
         .walk(
             0,
@@ -232,7 +232,7 @@ fn walked_in(entry: &str, parameter: &str, item: Value) -> Option<Representative
         entry,
         json!({ parameter: many(vec![item]) }),
     )]);
-    let document = Document::read(&text).expect("a document");
+    let document = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
     let walk = document.steps()[0]
         .walk(
             0,
@@ -300,7 +300,7 @@ fn a_boolean_floor_divided_by_a_number_with_a_fraction_is_refused_as_polars_refu
             "LazyFrame.select",
             json!({ "exprs": many(vec![item]) }),
         )]);
-        let document = Document::read(&text).expect("a document");
+        let document = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
         let walk = document.steps()[0]
             .walk(
                 0,
@@ -433,7 +433,7 @@ fn what_follows_a_number_beside_a_column_is_asked_of_the_tables() {
             "LazyFrame.select",
             json!({ "exprs": many(vec![item]) }),
         )]);
-        let document = Document::read(&text).expect("a document");
+        let document = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
         let walk = document.steps()[0]
             .walk(
                 0,
@@ -538,7 +538,7 @@ fn a_number_that_is_a_conditions_predicate_is_refused_as_polars_refuses_it() {
         "LazyFrame.select",
         json!({ "exprs": many(vec![item]) }),
     )]);
-    let document = Document::read(&text).expect("a document");
+    let document = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
     let walk = document.steps()[0]
         .walk(
             0,
@@ -594,7 +594,7 @@ fn a_condition_with_no_otherwise_that_holds_a_number_is_not_known_to_end() {
         "LazyFrame.select",
         json!({ "exprs": many(vec![item]) }),
     )]);
-    let read = Document::read(&text).expect("a document");
+    let read = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
     let walk = read.steps()[0]
         .walk(
             0,
@@ -621,7 +621,7 @@ fn a_condition_with_no_otherwise_that_holds_a_number_is_not_known_to_end() {
         "LazyFrame.select",
         json!({ "exprs": many(vec![typed]) }),
     )]);
-    let read = Document::read(&text).expect("a document");
+    let read = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
     let walk = read.steps()[0]
         .walk(
             0,

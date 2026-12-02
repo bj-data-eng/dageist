@@ -6,7 +6,9 @@ use std::sync::OnceLock;
 
 use dageist::{Problem, Session, Stale};
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Engine, Frame as EngineFrame, RequestContext, WorkingRows};
+use dageist_engine_contract::{
+    Engine, Frame as EngineFrame, RequestContext, TimeZonePolicy, WorkingRows,
+};
 use dageist_graph::{
     Edit, File, Format, Frame, Gap, InputKind, Kind, Name, NodeId, Parameter, ParameterName, Place,
     Reference, Slot,
@@ -121,7 +123,7 @@ fn problems(session: &Session, node: &NodeId) -> Vec<Problem> {
 
 /// Sets the steps of the transform `node` to the document `json`.
 fn set_steps(session: &mut Session, node: &NodeId, json: &str) {
-    let document = Document::read(json).unwrap();
+    let document = Document::read(json, TimeZonePolicy::Validate).unwrap();
     let revision = session.document(node).unwrap().1;
     session
         .edit_document(node, revision, |_| Ok::<_, ()>(document))
@@ -699,7 +701,7 @@ fn a_session_saved_and_read_back_holds_the_same_graph_layout_and_steps() {
         .unwrap();
     let saved = session.saved();
     assert_eq!(saved.documents.len(), 1);
-    let read = Session::from_saved(saved.clone(), 9).unwrap();
+    let read = Session::from_saved(saved.clone(), 9, TimeZonePolicy::Validate).unwrap();
     assert_eq!(read.saved(), saved);
     assert_eq!(read.graph_revision(), 9);
     assert_eq!(read.document(&transform).unwrap().1, 9);
@@ -712,16 +714,16 @@ fn a_transform_saved_without_steps_starts_with_none_and_other_steps_are_refused(
     let (session, transform, holidays, _) = connected();
     let mut saved = session.saved();
     saved.documents.remove(&transform);
-    let read = Session::from_saved(saved.clone(), 1).unwrap();
+    let read = Session::from_saved(saved.clone(), 1, TimeZonePolicy::Validate).unwrap();
     assert!(read.document(&transform).unwrap().0.steps().is_empty());
     saved
         .documents
         .insert(transform.clone(), "{\"version\": 1}".to_owned());
-    let refused = Session::from_saved(saved.clone(), 1).unwrap_err();
+    let refused = Session::from_saved(saved.clone(), 1, TimeZonePolicy::Validate).unwrap_err();
     assert!(matches!(refused, dageist::SavedError::UnreadSteps { node, .. } if node == transform));
     saved.documents.remove(&transform);
     saved.documents.insert(holidays.clone(), "{}".to_owned());
-    let refused = Session::from_saved(saved, 1).unwrap_err();
+    let refused = Session::from_saved(saved, 1, TimeZonePolicy::Validate).unwrap_err();
     assert!(matches!(refused, dageist::SavedError::NotATransform(node) if node == holidays));
 }
 
@@ -745,7 +747,7 @@ fn a_session_saved_to_a_workspace_opens_as_it_was() {
         dageist::workspace::Options::default(),
     )
     .unwrap();
-    let read = Session::from_saved(saved, 1).unwrap();
+    let read = Session::from_saved(saved, 1, TimeZonePolicy::Validate).unwrap();
     std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(read.saved(), session.saved());
     assert_eq!(columns(&read, &transform), columns(&session, &transform));

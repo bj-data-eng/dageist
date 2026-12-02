@@ -34,7 +34,9 @@ use dageist_editor::document::ValueKind;
 use dageist_engine_contract::EngineError;
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
-use dageist_engine_contract::{Change, Place, Rule, Stage, Start, Value as Held};
+use dageist_engine_contract::{
+    Change, DocumentDtype, Place, Rule, Stage, Start, TimeZonePolicy, Value as Held,
+};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -367,7 +369,9 @@ fn held_values() -> Vec<Held> {
         String => [Held::String(String::new())],
         Flag => [Held::Flag(Some(true))],
         Choice => [Held::Choice(String::new())],
-        Dtype => [Held::Dtype("Int64".parse().expect("a dtype"))],
+        Dtype => [Held::Dtype(
+            DocumentDtype::parse("Int64", TimeZonePolicy::Validate).expect("a dtype")
+        )],
         Duration => [Held::Duration(String::new())],
         Pattern => [Held::Pattern(String::new())],
         TimeZone => [Held::TimeZone(None)],

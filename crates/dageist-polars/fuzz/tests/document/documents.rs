@@ -16,6 +16,7 @@ use dageist_catalog::Laziness;
 use dageist_editor::document::{Document, Outcome, Report, StepReport};
 use dageist_engine_contract::{
     Engine, ExpressionDtypes, FileFormat, Inputs, ListOrigin, Resolution, Segment, StepId,
+    TimeZonePolicy,
 };
 use polars::prelude::*;
 
@@ -120,7 +121,8 @@ pub fn storyboard_text() -> String {
 }
 
 fn storyboard() -> Document {
-    Document::read(&storyboard_text()).expect("the storyboard's steps are a document")
+    Document::read(&storyboard_text(), TimeZonePolicy::Validate)
+        .expect("the storyboard's steps are a document")
 }
 
 fn run() -> Report {

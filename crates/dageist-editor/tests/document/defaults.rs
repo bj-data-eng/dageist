@@ -5,11 +5,11 @@
 
 use crate::support::{call, chain, document, field, field_then, many, named, step, whole};
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Place, Segment};
+use dageist_engine_contract::{Place, Segment, TimeZonePolicy};
 use serde_json::{Value as Json, json};
 
 fn read(steps: Vec<Json>) -> Document {
-    Document::read(&document(steps)).expect("a document")
+    Document::read(&document(steps), TimeZonePolicy::Validate).expect("a document")
 }
 
 /// The places of the arguments at their defaults in the first step, each as the words of the

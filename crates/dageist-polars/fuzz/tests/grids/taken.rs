@@ -15,7 +15,7 @@ use dageist_catalog::{Applies, Counting, Dtypes, Entry, Kind, Parameter};
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, checked_expression};
 use dageist_engine_contract::DocumentDtype;
-use dageist_engine_contract::{Call, Expression, Inputs, Start, StepId, Value};
+use dageist_engine_contract::{Call, Expression, Inputs, Start, StepId, TimeZonePolicy, Value};
 use dageist_engine_contract::{RefusalSource, Rule};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
 use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema};
@@ -118,7 +118,9 @@ fn plain(parameter: &Parameter, receiver_dtype: &DataType) -> Option<Value> {
         Kind::Value(dageist_catalog::ValueType::String) => Value::String("iso".to_owned()),
         Kind::Flag => Value::Flag(Some(false)),
         Kind::Choice(words) => Value::Choice((*words.first()?).to_owned()),
-        Kind::Dtype => Value::Dtype(DocumentDtype::new(from_polars_dtype(receiver_dtype)).ok()?),
+        Kind::Dtype => Value::Dtype(
+            DocumentDtype::new(from_polars_dtype(receiver_dtype), TimeZonePolicy::Validate).ok()?,
+        ),
         Kind::Duration => Value::Duration("1d".to_owned()),
         Kind::Pattern => Value::Pattern("(?<g>a)".to_owned()),
         Kind::TimeZone => Value::TimeZone(Some("UTC".to_owned())),

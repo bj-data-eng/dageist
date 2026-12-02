@@ -1,7 +1,7 @@
 //! What the walk decides about the column kinds a frame operation examines.
 
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Stage};
+use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Stage, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{RequestContext, document, engine_context, schema, step};
@@ -18,7 +18,7 @@ fn one(entry: &str, arguments: Value) -> String {
 fn walked(text: &str) -> dageist_editor::document::Walk {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
-    let document = Document::read(text).expect("a document");
+    let document = Document::read(text, TimeZonePolicy::Validate).expect("a document");
     document.steps()[0]
         .walk(
             0,

@@ -5,7 +5,9 @@
 use dageist_catalog::allowed::Representative;
 use dageist_editor::allowed::After;
 use dageist_editor::document::{Document, Outcome, Report};
-use dageist_engine_contract::{RefusalSource, Rule, RunCause, Segment, StepId, StepRows};
+use dageist_engine_contract::{
+    RefusalSource, Rule, RunCause, Segment, StepId, StepRows, TimeZonePolicy,
+};
 use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
@@ -24,7 +26,7 @@ fn selecting(expression: Value) -> String {
 }
 
 fn report_of(text: &str) -> Report {
-    Document::read(text)
+    Document::read(text, TimeZonePolicy::Validate)
         .expect("a document")
         .run_on(
             &inputs(),
@@ -42,7 +44,7 @@ fn owner_then(id: &str, arguments: Value) -> Value {
 }
 
 fn cells(written: &str) -> Vec<Option<String>> {
-    Document::read(written)
+    Document::read(written, TimeZonePolicy::Validate)
         .expect("a document")
         .preview(
             &inputs(),
@@ -207,7 +209,7 @@ fn a_replacement_of_a_literal_text_by_many_values_runs_and_polars_refuses_it_for
     } }));
     let report = report_of(&written);
     assert_eq!(report.steps()[0].walk().refusal(), None);
-    let no_rows = Document::read(&written)
+    let no_rows = Document::read(&written, TimeZonePolicy::Validate)
         .expect("a document")
         .run_on(
             &inputs(),
@@ -254,7 +256,7 @@ fn a_replacement_of_an_aggregate_by_many_values_is_met_by_each_as_polars_meets_i
     assert_eq!(cells.len(), 7);
     assert_eq!(cells[0].as_deref(), Some("Company Company A"));
     assert_eq!(cells[2].as_deref(), Some("Company Company B"));
-    let no_rows = Document::read(&written)
+    let no_rows = Document::read(&written, TimeZonePolicy::Validate)
         .expect("a document")
         .run_on(
             &inputs(),

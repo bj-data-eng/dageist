@@ -7,7 +7,7 @@ use crate::support::{
 };
 use dageist_editor::document::{Document, Outcome, Report, RowsError};
 use dageist_engine_contract::{
-    BuildError, RefusalSource, Rule, RunCause, Segment, StepId, StepRefusal,
+    BuildError, RefusalSource, Rule, RunCause, Segment, StepId, StepRefusal, TimeZonePolicy,
 };
 use polars::prelude::*;
 use serde_json::{Value, json};
@@ -20,7 +20,7 @@ fn parameter(name: &str) -> Segment {
 }
 
 fn run(steps: Vec<Value>) -> Report {
-    Document::read(&document(steps))
+    Document::read(&document(steps), TimeZonePolicy::Validate)
         .expect("a document")
         .run_frame(
             &inputs(),
@@ -432,18 +432,21 @@ fn a_missing_argument_of_a_link_is_refused_at_the_link_and_its_parameter() {
 
 #[test]
 fn rows_of_a_refused_step_or_an_unknown_step_are_errors() {
-    let document = Document::read(&document(vec![
-        step(
-            "fine",
-            "LazyFrame.select",
-            json!({ "exprs": many(vec![field("document_id")]) }),
-        ),
-        step(
-            "bad",
-            "LazyFrame.select",
-            json!({ "exprs": many(vec![field("nope")]) }),
-        ),
-    ]))
+    let document = Document::read(
+        &document(vec![
+            step(
+                "fine",
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![field("document_id")]) }),
+            ),
+            step(
+                "bad",
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![field("nope")]) }),
+            ),
+        ]),
+        TimeZonePolicy::Validate,
+    )
     .expect("a document");
     let working = documents();
     let id = |text: &str| StepId::new(text).expect("an id");
@@ -507,7 +510,7 @@ fn a_date_part_of_text_passes_schema_resolution_and_fails_when_rows_are_collecte
             field_then("document_id", vec![call("Expr.dt.date", json!({}))]),
         )]) }),
     )];
-    let document = Document::read(&document(steps)).expect("a document");
+    let document = Document::read(&document(steps), TimeZonePolicy::Validate).expect("a document");
     let query = documents()
         .lazy()
         .with_column(col("document_id").dt().date().alias("day"));

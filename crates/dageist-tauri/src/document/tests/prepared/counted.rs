@@ -10,7 +10,8 @@ use dageist_engine_contract::{
     Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
     DocumentMode, Dtype, Engine, EngineContext, EngineError, FileFormat, Frame, InputDescription,
     InputError, Inputs, LiteralValue, OperationResult, ParquetTable, Preview, RequestContext,
-    SampleSpec, Scalar, Schema, StepId, Table, TableMetadata, TableRef, WorkingRows,
+    SampleSpec, Scalar, Schema, StepId, Table, TableMetadata, TableRef, TimeZonePolicy,
+    WorkingRows,
 };
 use serde_json::Value;
 
@@ -31,6 +32,10 @@ macro_rules! unexpected_operations {
 }
 
 impl LocalPolarsQuestions for CountedFailure {
+    fn time_zone_policy(&self) -> TimeZonePolicy {
+        TimeZonePolicy::Validate
+    }
+
     unexpected_operations! {
         literal_dtype(_cx: &RequestContext, _value: &LiteralValue) -> Result<Option<Dtype>, QueryError<LiteralError>>;
         typed_literal(_cx: &RequestContext, _value: &LiteralValue, _dtype: &DocumentDtype) -> Result<Scalar, QueryError<LiteralError>>;

@@ -600,6 +600,7 @@ impl<'doc> DocumentGate<'doc> for MultipartTypedLiteralGate<'doc> {
                 .get("category")
                 .expect("the lookup's string column")
                 .clone(),
+            TimeZonePolicy::Validate,
         )
         .unwrap();
         assert!(!self.queried.replace(true));

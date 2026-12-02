@@ -28,7 +28,9 @@ use dageist_editor::document::{
     literal_expression,
 };
 use dageist_engine_contract::polars::QuestionContext;
-use dageist_engine_contract::{Call, EngineContext, Expression, Inputs, Start, Value};
+use dageist_engine_contract::{
+    Call, DocumentDtype, EngineContext, Expression, Inputs, Start, TimeZonePolicy, Value,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::budget::Work;
@@ -330,7 +332,7 @@ pub(crate) enum ValueRequest {
 }
 
 impl ValueRequest {
-    fn value(&self) -> Result<Value, ErrorView> {
+    fn value(&self, policy: TimeZonePolicy) -> Result<Value, ErrorView> {
         Ok(match self {
             Self::Expression { expression } => Value::Expression(expression.expression()?),
             Self::Columns { names } => Value::Columns(names.clone()),
@@ -340,12 +342,14 @@ impl ValueRequest {
             Self::String { value } => Value::String(value.clone()),
             Self::Flag { value } => Value::Flag(*value),
             Self::Choice { word } => Value::Choice(word.clone()),
-            Self::Dtype { name } => Value::Dtype(name.parse().map_err(|error| {
-                ErrorView::of(
-                    ErrorKind::UnknownName,
-                    format!("{name:?} is not a dtype: {error}"),
-                )
-            })?),
+            Self::Dtype { name } => {
+                Value::Dtype(DocumentDtype::parse(name, policy).map_err(|error| {
+                    ErrorView::of(
+                        ErrorKind::UnknownName,
+                        format!("{name:?} is not a dtype: {error}"),
+                    )
+                })?)
+            }
             Self::Duration { text } => Value::Duration(text.clone()),
             Self::Pattern { text } => Value::Pattern(text.clone()),
             Self::TimeZone { zone } => Value::TimeZone(zone.clone()),
@@ -354,13 +358,13 @@ impl ValueRequest {
             Self::Pairs { entries } => Value::Pairs(
                 entries
                     .iter()
-                    .map(|entry| Ok((entry.key.value()?, entry.value.value()?)))
+                    .map(|entry| Ok((entry.key.value(policy)?, entry.value.value(policy)?)))
                     .collect::<Result<_, ErrorView>>()?,
             ),
             Self::Many { items } => Value::Many(
                 items
                     .iter()
-                    .map(ValueRequest::value)
+                    .map(|item| item.value(policy))
                     .collect::<Result<_, _>>()?,
             ),
         })
@@ -486,6 +490,7 @@ impl EditRequest {
     /// When the request names a place, a dtype or a position the engine has no word for: that is
     /// no edit of the engine's to refuse.
     fn make(&self, document: &Document, questions: QuestionContext<'_>) -> Result<Made, ErrorView> {
+        let policy = questions.time_zone_policy();
         let place = |view: &EditPlace| view.place().map_err(bad_place);
         let standing = |request: &Option<PlaceRequest>| -> Result<Option<OfferPlace>, ErrorView> {
             request.as_ref().map(PlaceRequest::place).transpose()
@@ -510,7 +515,7 @@ impl EditRequest {
             Self::RemoveStep { step } => document.remove_step(&place(step)?),
             Self::MoveStep { step, to } => document.move_step(&place(step)?, *to),
             Self::SetArgument { place: at, value } => {
-                document.set_argument(&place(at)?, value.value()?)
+                document.set_argument(&place(at)?, value.value(policy)?)
             }
             Self::ClearArgument { place: at } => document.clear_argument(&place(at)?),
             Self::AddOption { call, parameter } => document.add_option(&place(call)?, parameter),
@@ -519,9 +524,9 @@ impl EditRequest {
                 parameter,
                 item,
                 value,
-            } => document.set_for_item(&place(call)?, parameter, *item, value.value()?),
+            } => document.set_for_item(&place(call)?, parameter, *item, value.value(policy)?),
             Self::InsertItem { list, at, item } => {
-                document.insert_item(&place(list)?, *at, item.value()?)
+                document.insert_item(&place(list)?, *at, item.value(policy)?)
             }
             Self::RemoveItem { item } => document.remove_item(&place(item)?),
             Self::InsertTest { list, at } => document.insert_test(&place(list)?, *at),
@@ -530,7 +535,12 @@ impl EditRequest {
                 at,
                 key,
                 value,
-            } => document.insert_entry(&place(pairs)?, *at, key.value()?, value.value()?),
+            } => document.insert_entry(
+                &place(pairs)?,
+                *at,
+                key.value(policy)?,
+                value.value(policy)?,
+            ),
             Self::RemoveEntry { entry } => document.remove_entry(&place(entry)?),
             Self::SetStart { expression, start } => {
                 document.set_start(&place(expression)?, start.start()?)

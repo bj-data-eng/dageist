@@ -25,7 +25,8 @@
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::{Entry, entry};
 use dageist_engine_contract::EngineContext;
-use dageist_engine_contract::polars::QuestionContext;
+use dageist_engine_contract::TimeZonePolicy;
+use dageist_engine_contract::polars::{LocalPolarsQuestions, QuestionContext};
 use dageist_engine_contract::{Call, RequestContext};
 use dageist_polars::InProcessEngine;
 use polars::prelude::DataType;
@@ -51,6 +52,13 @@ pub fn with_engine<T>(run: impl FnOnce(EngineContext<'_>) -> T) -> T {
     // only stops a run that hangs.
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
     run(EngineContext::new(fixture_engine(), &request))
+}
+
+/// The time zone policy of the Polars this harness asks, which is the policy its asker reports:
+/// what the harness reads a document or a dtype under cannot disagree with that Polars.
+#[must_use]
+pub fn asked_policy() -> TimeZonePolicy {
+    fixture_engine().time_zone_policy()
 }
 
 /// The adapter that owns native fixtures for this test executable.

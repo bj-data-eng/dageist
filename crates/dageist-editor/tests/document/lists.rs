@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use dageist_catalog::allowed::{Inner, Representative};
 use dageist_editor::allowed::After;
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Dtype, Field, Inputs, Schema, Segment};
+use dageist_engine_contract::{Dtype, Field, Inputs, Schema, Segment, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{
@@ -59,11 +59,14 @@ fn the_walk_names_the_classes_of_the_columns_by_the_tables() {
 
 fn walked_class(schema: &Schema, expression: Value) -> Option<Representative> {
     let path = [Segment::Parameter("exprs".to_owned()), Segment::Item(0)];
-    let document = Document::read(&document(vec![step(
-        "s",
-        "LazyFrame.select",
-        json!({ "exprs": many(vec![expression]) }),
-    )]))
+    let document = Document::read(
+        &document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![expression]) }),
+        )]),
+        TimeZonePolicy::Validate,
+    )
     .expect("a document");
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);

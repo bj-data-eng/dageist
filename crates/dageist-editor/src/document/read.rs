@@ -12,11 +12,12 @@ use super::VERSION;
 use super::error::{Cause, Position, ReadError, Refusal, Segment};
 use super::json::{Json, Number};
 use super::model::{Document, Step, check_position, checked_call, checked_expression};
-use dageist_engine_contract::DocumentDtype;
 use dageist_engine_contract::{Call, Expression, Start, StepId, Value};
+use dageist_engine_contract::{DocumentDtype, TimeZonePolicy};
 
 impl Document {
-    /// Reads a document from JSON text.
+    /// Reads a document from JSON text, with the time zones of its dtypes read under `policy`,
+    /// which is the policy the engine that runs the document resolves them under.
     ///
     /// The text is an object of the fields `version`, which is 1, and `steps`.
     /// A step is `{ "id": …, "call": … }`, and, for a step that groups, whose call is
@@ -34,9 +35,9 @@ impl Document {
     /// and objects deeper than [`MAX_NESTING`](super::MAX_NESTING), or is not
     /// a document in every respect above. A syntax error names its line and
     /// column; a refusal names its place.
-    pub fn read(text: &str) -> Result<Self, ReadError> {
+    pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Self, ReadError> {
         let json = Json::parse(text).map_err(ReadError::Syntax)?;
-        read_document(&json).map_err(ReadError::Refused)
+        read_document(&json, policy).map_err(ReadError::Refused)
     }
 }
 
@@ -96,7 +97,7 @@ fn array<'a>(what: &'static str, json: &'a Json) -> Result<&'a [Json], Refusal> 
     }
 }
 
-fn read_document(json: &Json) -> Result<Document, Refusal> {
+fn read_document(json: &Json, policy: TimeZonePolicy) -> Result<Document, Refusal> {
     let entries = entries("the document", json)?;
     let version = field(entries, "version")?;
     match version {
@@ -109,19 +110,20 @@ fn read_document(json: &Json) -> Result<Document, Refusal> {
     let steps = array("steps", field(entries, "steps")?)?
         .iter()
         .enumerate()
-        .map(|(at, step)| read_step(at, step))
+        .map(|(at, step)| read_step(at, step, policy))
         .collect::<Result<Vec<_>, _>>()?;
     Document::new(steps)
 }
 
-fn read_step(index: usize, json: &Json) -> Result<Step, Refusal> {
+fn read_step(index: usize, json: &Json, policy: TimeZonePolicy) -> Result<Step, Refusal> {
     let early = |refusal: Refusal| refusal.in_step(index, None);
     let entries = entries("a step", json).map_err(early)?;
     let id = string("id", field(entries, "id").map_err(early)?).map_err(early)?;
     let id = StepId::new(id).map_err(|_| early(Refusal::new(Cause::EmptyStepId)))?;
     let at = |refusal: Refusal| refusal.in_step(index, Some(id.clone()));
     object("a step", json, &["id", "call", "then"]).map_err(at)?;
-    let call = read_call(field(entries, "call").map_err(at)?, Position::Step).map_err(at)?;
+    let call =
+        read_call(field(entries, "call").map_err(at)?, Position::Step, policy).map_err(at)?;
     // The calls on a group by that follow `group_by`, which no other step has.
     let links = match find(entries, "then") {
         None => Vec::new(),
@@ -130,7 +132,7 @@ fn read_step(index: usize, json: &Json) -> Result<Step, Refusal> {
             .iter()
             .enumerate()
             .map(|(link, json)| {
-                read_call(json, Position::Grouped)
+                read_call(json, Position::Grouped, policy)
                     .map_err(|refusal| refusal.under(Segment::Link(link)))
             })
             .collect::<Result<Vec<_>, _>>()
@@ -139,7 +141,7 @@ fn read_step(index: usize, json: &Json) -> Result<Step, Refusal> {
     Step::chain(id.clone(), call, links).map_err(at)
 }
 
-fn read_call(json: &Json, position: Position) -> Result<Call, Refusal> {
+fn read_call(json: &Json, position: Position, policy: TimeZonePolicy) -> Result<Call, Refusal> {
     let fields = object("a call", json, &["entry", "arguments"])?;
     let name = string("entry", field(fields, "entry")?)?;
     let entry = entry(name).ok_or_else(|| Refusal::new(Cause::UnknownEntry(name.to_owned())))?;
@@ -148,7 +150,7 @@ fn read_call(json: &Json, position: Position) -> Result<Call, Refusal> {
     let arguments = given
         .iter()
         .map(|(parameter, argument)| {
-            read_value(argument)
+            read_value(argument, policy)
                 .map(|value| (parameter.as_str(), value))
                 .map_err(|refusal| refusal.under(Segment::Parameter(parameter.clone())))
         })
@@ -168,14 +170,14 @@ fn strings(what: &'static str, json: &Json) -> Result<Vec<String>, Refusal> {
         .collect()
 }
 
-fn read_value(json: &Json) -> Result<Value, Refusal> {
+fn read_value(json: &Json, policy: TimeZonePolicy) -> Result<Value, Refusal> {
     let [(kind, inner)] = entries("an argument", json)? else {
         return Err(Refusal::new(Cause::ArgumentKeys(
             entries("an argument", json)?.len(),
         )));
     };
     Ok(match kind.as_str() {
-        "expression" => Value::Expression(read_expression(inner)?),
+        "expression" => Value::Expression(read_expression(inner, policy)?),
         "columns" => Value::Columns(strings("columns", inner)?),
         "field" => Value::Field(string("field", inner)?.to_owned()),
         "integer" => match inner {
@@ -200,8 +202,7 @@ fn read_value(json: &Json) -> Result<Value, Refusal> {
         },
         "choice" => Value::Choice(string("choice", inner)?.to_owned()),
         "dtype" => Value::Dtype(
-            string("dtype", inner)?
-                .parse::<DocumentDtype>()
+            DocumentDtype::parse(string("dtype", inner)?, policy)
                 .map_err(|error| Refusal::new(Cause::Dtype(error)))?,
         ),
         "duration" => Value::Duration(string("duration", inner)?.to_owned()),
@@ -216,7 +217,7 @@ fn read_value(json: &Json) -> Result<Value, Refusal> {
             array("pairs", inner)?
                 .iter()
                 .enumerate()
-                .map(|(at, pair)| read_pair(at, pair))
+                .map(|(at, pair)| read_pair(at, pair, policy))
                 .collect::<Result<_, _>>()?,
         ),
         "many" => Value::Many(
@@ -224,7 +225,7 @@ fn read_value(json: &Json) -> Result<Value, Refusal> {
                 .iter()
                 .enumerate()
                 .map(|(at, item)| {
-                    read_value(item).map_err(|refusal| refusal.under(Segment::Item(at)))
+                    read_value(item, policy).map_err(|refusal| refusal.under(Segment::Item(at)))
                 })
                 .collect::<Result<_, _>>()?,
         ),
@@ -233,34 +234,35 @@ fn read_value(json: &Json) -> Result<Value, Refusal> {
 }
 
 /// One entry of pairs: an array of a key and a value, each an argument.
-fn read_pair(at: usize, json: &Json) -> Result<(Value, Value), Refusal> {
+fn read_pair(at: usize, json: &Json, policy: TimeZonePolicy) -> Result<(Value, Value), Refusal> {
     let [key, value] = array("a pair", json).map_err(|refusal| refusal.under(Segment::Item(at)))?
     else {
         let size = array("a pair", json)?.len();
         return Err(Refusal::new(Cause::PairSize(size)).under(Segment::Item(at)));
     };
     Ok((
-        read_value(key).map_err(|refusal| refusal.under(Segment::Key(at)))?,
-        read_value(value).map_err(|refusal| refusal.under(Segment::Value(at)))?,
+        read_value(key, policy).map_err(|refusal| refusal.under(Segment::Key(at)))?,
+        read_value(value, policy).map_err(|refusal| refusal.under(Segment::Value(at)))?,
     ))
 }
 
-fn read_expression(json: &Json) -> Result<Expression, Refusal> {
+fn read_expression(json: &Json, policy: TimeZonePolicy) -> Result<Expression, Refusal> {
     let fields = object("an expression", json, &["start", "then"])?;
-    let start =
-        read_start(field(fields, "start")?).map_err(|refusal| refusal.under(Segment::Start))?;
+    let start = read_start(field(fields, "start")?, policy)
+        .map_err(|refusal| refusal.under(Segment::Start))?;
     let links = array("then", field(fields, "then")?)?
         .iter()
         .enumerate()
         .map(|(at, link)| {
-            read_call(link, Position::Link).map_err(|refusal| refusal.under(Segment::Link(at)))
+            read_call(link, Position::Link, policy)
+                .map_err(|refusal| refusal.under(Segment::Link(at)))
         })
         .collect::<Result<Vec<_>, _>>()?;
     checked_expression(start, links)
 }
 
 /// A start is a call, `{ "input": "<name>" }`, or `{ "hole": null }`.
-fn read_start(json: &Json) -> Result<Start, Refusal> {
+fn read_start(json: &Json, policy: TimeZonePolicy) -> Result<Start, Refusal> {
     if let Json::Object(fields) = json
         && find(fields, "hole").is_some()
         && find(fields, "entry").is_none()
@@ -279,5 +281,5 @@ fn read_start(json: &Json) -> Result<Start, Refusal> {
         let name = string("input", field(fields, "input")?)?;
         return Ok(Start::Input(name.to_owned()));
     }
-    read_call(json, Position::Start).map(Start::Call)
+    read_call(json, Position::Start, policy).map(Start::Call)
 }

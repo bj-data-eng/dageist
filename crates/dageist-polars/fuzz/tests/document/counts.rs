@@ -9,14 +9,14 @@ use crate::support::{
     named, native_rows, step, whole, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report};
-use dageist_engine_contract::{Change, ColumnChange, Counted, StepRows};
+use dageist_engine_contract::{Change, ColumnChange, Counted, StepRows, TimeZonePolicy};
 use polars::prelude::IntoLazy;
 use serde_json::json;
 
 use crate::documents::{documents, inputs, storyboard_text};
 
 fn run_on(text: &str) -> Report {
-    Document::read(text)
+    Document::read(text, TimeZonePolicy::Validate)
         .expect("a document")
         .run_on(
             &inputs(),
@@ -304,7 +304,7 @@ fn a_pivot_adds_a_column_for_each_value_and_keeps_a_row_for_each_key() {
 fn every_step_of_a_run_is_counted_as_the_rows_after_it_are() {
     let text = storyboard_text();
     let report = run_on(&text);
-    let steps = Document::read(&text).expect("a document");
+    let steps = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
     let mut before = documents().height();
     for reported in report.steps() {
         let count = counted(&report, reported.id().as_str());
@@ -332,7 +332,7 @@ fn every_step_of_a_run_is_counted_as_the_rows_after_it_are() {
 
 #[test]
 fn a_run_that_reads_no_rows_counts_none() {
-    let report = Document::read(&storyboard_text())
+    let report = Document::read(&storyboard_text(), TimeZonePolicy::Validate)
         .expect("a document")
         .run_frame(
             &inputs(),
@@ -537,7 +537,7 @@ fn the_first_values_of_every_step_are_the_first_rows_the_preview_gives_for_it() 
     // documents: Polars does not promise any order for a join that is not.
     let text = storyboard_text();
     let report = run_on(&text);
-    let steps = Document::read(&text).expect("a document");
+    let steps = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
     for reported in report.steps() {
         let count = counted(&report, reported.id().as_str());
         let preview = steps

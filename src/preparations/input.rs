@@ -315,8 +315,8 @@ pub(super) mod tests {
     use std::path::PathBuf;
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
-    use dageist_engine_contract::FileFormat;
     use dageist_engine_contract::RequestContext;
+    use dageist_engine_contract::{FileFormat, TimeZonePolicy};
     use dageist_graph::{Edit, Format, InputKind, InputName, Kind};
 
     use super::*;
@@ -409,6 +409,7 @@ pub(super) mod tests {
                 }],
             })
             .to_string(),
+            TimeZonePolicy::Validate,
         )
         .expect("a single-step document")
     }

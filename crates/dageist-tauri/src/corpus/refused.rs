@@ -6,7 +6,7 @@ use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, Literal, Place as OfferPlace};
 use dageist_editor::document::Document;
 use dageist_editor::document::{checked_expression, field_start, literal_expression};
-use dageist_engine_contract::{Place, RefusalSource, Segment, Start, Value};
+use dageist_engine_contract::{Place, RefusalSource, Segment, Start, TimeZonePolicy, Value};
 
 use super::Case;
 use super::chains::Planner;
@@ -481,7 +481,8 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     // A step that groups by a column and gives the count of its rows the name of that column gives
     // two columns of one name.
     let named = |text: &str| {
-        Document::read(text).unwrap_or_else(|error| panic!("a document of the corpus: {error}"))
+        Document::read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|error| panic!("a document of the corpus: {error}"))
     };
     let key = |name: &str| {
         format!(

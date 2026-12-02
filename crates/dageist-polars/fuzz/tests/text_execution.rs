@@ -2,7 +2,7 @@
 
 use dageist_editor::document::Outcome;
 use dageist_engine_contract::polars::QuestionContext;
-use dageist_engine_contract::{EngineContext, Inputs, RequestContext, StepId};
+use dageist_engine_contract::{EngineContext, Inputs, RequestContext, StepId, TimeZonePolicy};
 use dageist_polars::InProcessEngine;
 use dageist_text::read;
 use polars::prelude::{DataFrame, NamedFrom, Series};
@@ -30,7 +30,7 @@ fn a_step_read_from_text_runs_and_reports_as_the_same_step_made_in_the_editor() 
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let made = editor_fixture::previous_order(QuestionContext::new(&engine, &request));
     let text = "lf.with_columns(previous_order=pl.col(\"ordered_at\").shift(1).over(pl.col(\"customer_id\")))";
-    let read = read(text).expect("read");
+    let read = read(text, TimeZonePolicy::Validate).expect("read");
     let inputs = Inputs::new();
     let table = engine.working_rows_from_native(table());
     let context = EngineContext::new(&engine, &request);

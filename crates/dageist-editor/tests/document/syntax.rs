@@ -3,10 +3,11 @@
 //! Columns count characters, from 1; a line ends at `\n`.
 
 use dageist_editor::document::{Document, ReadError, SyntaxProblem};
+use dageist_engine_contract::TimeZonePolicy;
 
 /// The syntax error reading `text` gives.
 fn syntax(text: &str) -> (SyntaxProblem, usize, usize) {
-    match Document::read(text) {
+    match Document::read(text, TimeZonePolicy::Validate) {
         Err(ReadError::Syntax(error)) => (error.problem().clone(), error.line(), error.column()),
         other => panic!("expected a syntax error for {text:?}, got {other:?}"),
     }
@@ -79,7 +80,10 @@ fn an_unescaped_control_character_in_a_string_is_refused() {
 fn a_string_may_hold_what_is_not_a_control_character_unescaped() {
     // DEL, a quote's neighbour, and characters beyond ASCII need no escape.
     let text = "{\"version\":1,\"steps\":[],\"\u{7f}é😀\":0}";
-    assert!(matches!(Document::read(text), Err(ReadError::Refused(_))));
+    assert!(matches!(
+        Document::read(text, TimeZonePolicy::Validate),
+        Err(ReadError::Refused(_))
+    ));
 }
 
 #[test]
@@ -114,7 +118,7 @@ fn half_a_surrogate_pair_is_refused_at_its_escape() {
 #[test]
 fn escapes_and_surrogate_pairs_read_as_the_characters_they_name() {
     let text = r#"{"version":1,"steps":[{"id":"a\u00e9\ud83d\ude00\n\/\"\\\b\f\r\t\u0000\uD83D\uDE00","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[]}}}}]}"#;
-    let document = Document::read(text).expect("a document");
+    let document = Document::read(text, TimeZonePolicy::Validate).expect("a document");
     assert_eq!(
         document.steps()[0].id().as_str(),
         "a\u{e9}\u{1f600}\n/\"\\\u{8}\u{c}\r\t\u{0}\u{1f600}"
@@ -126,7 +130,7 @@ fn escapes_and_surrogate_pairs_read_as_the_characters_they_name() {
         "{written}"
     );
     assert_eq!(
-        Document::read(&written).expect("the text just written"),
+        Document::read(&written, TimeZonePolicy::Validate).expect("the text just written"),
         document
     );
 }
@@ -168,7 +172,7 @@ fn a_repeated_key_is_refused_at_the_second_one() {
     );
     // The same key in two objects is no repeat.
     assert!(matches!(
-        Document::read(r#"{"a":{"k":1},"b":{"k":2}}"#),
+        Document::read(r#"{"a":{"k":1},"b":{"k":2}}"#, TimeZonePolicy::Validate),
         Err(ReadError::Refused(_))
     ));
 }
@@ -217,13 +221,16 @@ fn the_place_counts_lines_by_newline_and_columns_by_character() {
 #[test]
 fn whitespace_of_json_is_skipped_everywhere() {
     let text = " \t\r\n{ \"version\" \n:\t1 ,\r\"steps\" : [ ] \n}\n ";
-    let document = Document::read(text).expect("a document");
+    let document = Document::read(text, TimeZonePolicy::Validate).expect("a document");
     assert!(document.steps().is_empty());
 }
 
 #[test]
 fn a_syntax_error_says_where_in_words() {
-    let Err(error) = Document::read("{\n  \"version\": 1,\n  \"steps\": [1,]\n}") else {
+    let Err(error) = Document::read(
+        "{\n  \"version\": 1,\n  \"steps\": [1,]\n}",
+        TimeZonePolicy::Validate,
+    ) else {
         panic!("an error");
     };
     let words = error.to_string();
@@ -244,7 +251,10 @@ fn json_with_the_wrong_meaning_is_a_refusal_not_a_syntax_error() {
         r#"0"#,
     ] {
         assert!(
-            matches!(Document::read(text), Err(ReadError::Refused(_))),
+            matches!(
+                Document::read(text, TimeZonePolicy::Validate),
+                Err(ReadError::Refused(_))
+            ),
             "{text}"
         );
     }

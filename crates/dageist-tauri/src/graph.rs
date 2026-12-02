@@ -179,7 +179,7 @@ impl Workspace {
             dageist::workspace::Options::default(),
         )
         .map_err(|error| ErrorView::new(format!("opening {}: {error}", root.display())))?;
-        let session = Session::from_saved(saved, first_revision)
+        let session = Session::from_saved(saved, first_revision, engine.time_zone_policy())
             .map_err(|error| ErrorView::new(format!("opening {}: {error}", root.display())))?;
         Ok(Self::kept(session, kept, engine))
     }
@@ -309,7 +309,7 @@ impl Workspace {
             dageist::workspace::Options::default(),
         )
         .map_err(|error| ErrorView::new(format!("opening {}: {error}", folder.display())))?;
-        let read = Session::from_saved(saved, first_revision)
+        let read = Session::from_saved(saved, first_revision, self.engine().time_zone_policy())
             .map_err(|error| ErrorView::new(format!("opening {}: {error}", folder.display())))?;
         let cache: Arc<WorkedCache> = Arc::default();
         let (workings, mut stage) = work_out(&read, &cache)?;

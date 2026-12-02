@@ -13,7 +13,9 @@ use crate::support::{
 use dageist_catalog::allowed::{Representative, dtype_name};
 use dageist_editor::allowed::Unknown;
 use dageist_editor::document::{Document, Outcome, Report};
-use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Resolution, Segment, StepRows};
+use dageist_engine_contract::{
+    Dtype, Inputs, RefusalSource, Resolution, Segment, StepRows, TimeZonePolicy,
+};
 use dageist_polars::polars_types::from_polars_dtype;
 use polars::prelude::*;
 use serde_json::{Value, json};
@@ -166,7 +168,8 @@ impl Found {
 }
 
 fn ask_step(step: Value) -> Found {
-    let document = Document::read(&document(vec![step])).expect("a document that reads");
+    let document = Document::read(&document(vec![step]), TimeZonePolicy::Validate)
+        .expect("a document that reads");
     let report = document
         .run_on(
             &inputs(),
