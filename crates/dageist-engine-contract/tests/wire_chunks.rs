@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use dageist_engine_contract::wire::{
-    ChunkAddress, ChunkError, Epoch, FrameKind, RequestId, StreamId, WireBlockStream, WireChunk,
-    WireFrame,
+    ChunkAddress, ChunkError, Epoch, FrameKind, MAX_BLOCK_BYTES, ModelError, RequestId, StreamId,
+    WireBlockStream, WireChunk, WireFrame, WireReply, WireResult,
 };
 
 #[test]
@@ -114,6 +114,35 @@ fn block_header_rejects_unrepresentable_lengths_without_allocating_the_body() {
             WireReply::Block(WireResult::Value(invalid))
                 .validate()
                 .is_err()
+        );
+    }
+}
+
+#[test]
+fn a_block_header_past_the_byte_limit_decodes_and_is_refused_by_its_receiver_with_a_typed_error() {
+    let stream = StreamId::new(9).unwrap();
+    let at = WireBlockStream::new(stream, MAX_BLOCK_BYTES, 1, 1, Duration::ZERO);
+    assert_eq!(at.checked_length().unwrap() as u64, MAX_BLOCK_BYTES);
+    assert!(WireReply::Block(WireResult::Value(at)).validate().is_ok());
+
+    let past = WireBlockStream::new(stream, MAX_BLOCK_BYTES + 1, 1, 1, Duration::ZERO);
+    // The length is one a byte vector can hold, so the header is well formed.
+    let decoded: WireBlockStream =
+        serde_json::from_value(serde_json::to_value(past).unwrap()).unwrap();
+    assert_eq!(decoded.length_usize().unwrap() as u64, MAX_BLOCK_BYTES + 1);
+    for refused in [
+        decoded.checked_length().unwrap_err(),
+        WireReply::Block(WireResult::Value(decoded))
+            .validate()
+            .unwrap_err(),
+    ] {
+        assert!(
+            matches!(
+                refused,
+                ModelError::BlockTooLarge { length, maximum: MAX_BLOCK_BYTES }
+                    if length == MAX_BLOCK_BYTES + 1
+            ),
+            "{refused:?}"
         );
     }
 }

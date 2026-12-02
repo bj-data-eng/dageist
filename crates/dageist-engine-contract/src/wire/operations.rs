@@ -914,7 +914,7 @@ impl WireReply {
     pub fn validate(&self) -> Result<(), ModelError> {
         match self {
             Self::Block(WireResult::Value(block)) => {
-                block.length_usize()?;
+                block.checked_length()?;
             }
             Self::Scan(WireResult::Value(frame)) => frame.require_kind(HandleKind::Frame)?,
             Self::WorkingRows(WireResult::Value(Some(rows))) => rows.validate()?,

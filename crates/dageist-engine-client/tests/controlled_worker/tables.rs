@@ -7,7 +7,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerFailure};
-use dageist_engine_contract::wire::{Capability, ChunkError, ModelError, RequestId};
+use dageist_engine_contract::wire::{
+    Capability, ChunkError, MAX_BLOCK_BYTES, ModelError, RequestId,
+};
 use dageist_engine_contract::{
     ColumnInfo, HandleError, HandleOwner, ParquetTable, RequestContext, Table, TableMetadata,
     TableRef, TimeZonePolicy,
@@ -482,7 +484,10 @@ fn malformed_block_streams_retire_generation() {
                     }
                 ) | (
                     "frame-table-block-too-large",
-                    WorkerFailure::Model(_)
+                    WorkerFailure::Model(ModelError::BlockTooLarge {
+                        maximum: MAX_BLOCK_BYTES,
+                        ..
+                    })
                 ) | (
                     "frame-table-block-underrun",
                     WorkerFailure::BlockIncomplete {

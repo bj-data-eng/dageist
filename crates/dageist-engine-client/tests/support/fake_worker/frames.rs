@@ -9,11 +9,12 @@ use std::time::Duration;
 
 use dageist_engine_contract::wire::{
     ChunkAddress, ControlBody, ControlStream, ControlTransfer, Epoch, FrameKind, HandleKind,
-    RequestId, StreamId, TransferRole, WireBlockStream, WireChunk, WireColumnDescription,
-    WireColumnInfo, WireConnectedColumn, WireControl, WireDtype, WireEngineError, WireFileFormat,
-    WireFirstValues, WireHandle, WireInput, WireInputDescription, WireInputKind, WireInputs,
-    WireListOrigin, WireOperation, WireOrigin, WirePreview, WireQuery, WireQueryAnswer, WireReply,
-    WireResult, WireScalar, WireSchema, WireTableMetadata, WireTableRef, WireWorkingRows,
+    MAX_BLOCK_BYTES, RequestId, StreamId, TransferRole, WireBlockStream, WireChunk,
+    WireColumnDescription, WireColumnInfo, WireConnectedColumn, WireControl, WireDtype,
+    WireEngineError, WireFileFormat, WireFirstValues, WireHandle, WireInput, WireInputDescription,
+    WireInputKind, WireInputs, WireListOrigin, WireOperation, WireOrigin, WirePreview, WireQuery,
+    WireQueryAnswer, WireReply, WireResult, WireScalar, WireSchema, WireTableMetadata,
+    WireTableRef, WireWorkingRows,
 };
 use dageist_engine_contract::{Dtype, EngineError, Field, Scalar, ScalarValue, Schema};
 
@@ -855,7 +856,7 @@ pub(crate) fn write_faulty_block(
     let expected_length = match scenario {
         "frame-table-block-overrun" => 3,
         // One byte more than a block may hold.
-        "frame-table-block-too-large" => 256 * 1024 * 1024 + 1,
+        "frame-table-block-too-large" => MAX_BLOCK_BYTES + 1,
         _ => 8,
     };
     let rows = if scenario == "frame-table-block-wrong-rows" {

@@ -268,6 +268,26 @@ impl WireBlockStream {
         Ok(self.length as usize)
     }
 
+    /// Returns the stream length when a block may carry that many bytes.
+    ///
+    /// A receiver checks this before it reads any body, so that a declaration reserves
+    /// nothing and no announcement makes it hold more than [`MAX_BLOCK_BYTES`].
+    ///
+    /// # Errors
+    ///
+    /// [`ModelError::BlockTooLarge`] when the declaration is more than a block may carry, and the
+    /// error of [`WireBlockStream::length_usize`] when it cannot be represented.
+    pub fn checked_length(&self) -> Result<usize, ModelError> {
+        let length = self.length_usize()?;
+        if self.length > MAX_BLOCK_BYTES {
+            return Err(ModelError::BlockTooLarge {
+                length: self.length,
+                maximum: MAX_BLOCK_BYTES,
+            });
+        }
+        Ok(length)
+    }
+
     /// Declares the facts accompanying a block's byte stream.
     #[must_use]
     pub const fn new(

@@ -333,7 +333,7 @@ impl BlockPacket {
             block.columns(),
             build_duration,
         );
-        description.length_usize().map_err(WorkerError::Model)?;
+        description.checked_length().map_err(WorkerError::Model)?;
         let header = reply(epoch, id, WireReply::Block(WireResult::Value(description)))?;
         Ok(Self {
             header,
