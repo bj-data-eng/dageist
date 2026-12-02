@@ -1,0 +1,247 @@
+//! The calls Polars panics on because of a size or a count, through the real worker process: each
+//! is refused in a typed way and the worker goes on answering, where Polars would have ended the
+//! run it is asked in.
+//!
+//! The sizes here are the least that Polars panics on, so that the test never asks it for more than
+//! a few hundred thousand characters even where a refusal were missing.
+
+use std::fs;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use dageist_engine_client::{EngineClient, WorkerLaunch};
+use dageist_engine_contract::wire::CompatibilityDigest;
+use dageist_engine_contract::{
+    AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, EngineError, Expression,
+    FileFormat, Given, Inputs, NativeOutcome, RequestContext, RunCause, Start, StepDecision,
+    StepId, StepRefusal, StepRows, TimeZonePolicy, Value, WalkTurn, WorkingRows,
+};
+use polars::prelude::{ParquetWriter, df};
+
+dageist_polars::declare_polars_allocator!();
+
+/// The rows of the source the documents run on.
+const ROWS: usize = 3;
+
+/// The most characters a text is padded with zeros to that Polars writes.
+const MOST_ZFILL: i64 = 65_535;
+
+struct SpillRoot(PathBuf);
+
+impl SpillRoot {
+    fn new(test: &str) -> Self {
+        let path =
+            std::env::temp_dir().join(format!("dageist-worker-{test}-{}", std::process::id()));
+        fs::create_dir(&path).expect("a new private worker spill directory");
+        Self(path)
+    }
+}
+
+impl Drop for SpillRoot {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn launch_worker(spill: &SpillRoot, compatibility: CompatibilityDigest) -> EngineClient {
+    EngineClient::new(WorkerLaunch {
+        executable: PathBuf::from(env!("CARGO_BIN_EXE_dageist-polars-engine")),
+        arguments: Vec::new(),
+        spill_root: spill.0.clone(),
+        compatibility,
+        time_zone_policy: TimeZonePolicy::Validate,
+    })
+    .expect("a client for the native worker")
+}
+
+fn whole(number: i64) -> Value {
+    Value::Expression(Expression::from_parts(
+        Start::Call(Call::from_parts(
+            "polars.lit",
+            vec![Given::new("value", Value::Integer(number))],
+        )),
+        vec![],
+    ))
+}
+
+fn column(name: &str, links: Vec<Call>) -> Value {
+    Value::Expression(Expression::from_parts(
+        Start::Call(Call::from_parts(
+            "polars.col",
+            vec![Given::new("name", Value::Columns(vec![name.to_owned()]))],
+        )),
+        links,
+    ))
+}
+
+/// The step `select(expression)`.
+fn select(expression: Value) -> Call {
+    Call::from_parts(
+        "LazyFrame.select",
+        vec![Given::new("exprs", Value::Many(vec![expression]))],
+    )
+}
+
+/// A gate that allows the one step it is given, as a walk that cannot tell what the rows hold
+/// would, so that what the engine does of a call the walk has not refused is what is asked.
+struct Allows<'doc> {
+    id: &'doc StepId,
+    call: &'doc Call,
+}
+
+impl<'doc> DocumentGate<'doc> for Allows<'doc> {
+    fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
+        Ok(StepDecision::Allow(AllowedStep {
+            index: turn.index,
+            id: self.id,
+            ordinal: turn.ordinal,
+            call: self.call,
+            links: &[],
+            unjudged: false,
+        }))
+    }
+}
+
+/// A worker, the rows of a source it scanned, and the epoch it started in.
+struct Running {
+    worker: EngineClient,
+    working: WorkingRows,
+    request: RequestContext,
+    epoch: dageist_engine_contract::wire::Epoch,
+    _spill: SpillRoot,
+}
+
+impl Running {
+    /// A worker over a source of `ROWS` texts, `s`, and the widths `w`, `n` and `rows` of them.
+    fn over(test: &str, columns: polars::prelude::DataFrame) -> Self {
+        let spill = SpillRoot::new(test);
+        let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+        let request = RequestContext::new(Instant::now() + Duration::from_secs(120));
+        let ready = worker
+            .readiness(&request)
+            .expect("a verified Welcome from the native worker");
+        let source = spill.0.join("source.parquet");
+        let mut rows = columns;
+        ParquetWriter::new(fs::File::create(&source).unwrap())
+            .finish(&mut rows)
+            .unwrap();
+        let frame = worker
+            .scan(&request, &source, FileFormat::Parquet)
+            .expect("a scan of the source");
+        let working = worker
+            .working_rows(&request, &frame, ROWS, &|| false)
+            .expect("the source's rows")
+            .expect("working rows");
+        Self {
+            worker,
+            working,
+            request,
+            epoch: ready.epoch,
+            _spill: spill,
+        }
+    }
+
+    /// What the worker answers of the one step `call`, as a walk that allows it asks.
+    fn run(&self, name: &str, call: &Call) -> (NativeOutcome, StepRows) {
+        let id = StepId::new("made").unwrap();
+        let mut gate = Allows { id: &id, call };
+        let execution = self
+            .worker
+            .execute_document(
+                &self.request,
+                &Inputs::new(),
+                DocumentMode::Counted(&self.working),
+                std::slice::from_ref(&id),
+                &mut gate,
+            )
+            .unwrap_or_else(|error| panic!("{name}: the request is answered: {error:?}"))
+            .expect("a report");
+        let DocumentExecution::Report { mut steps, .. } = execution else {
+            panic!("{name}: a document run reports");
+        };
+        let step = steps.remove(0);
+        (step.outcome, step.rows)
+    }
+
+    /// Checks that the worker answers, and is the one that started.
+    fn still_runs(&self, name: &str) {
+        let again = self
+            .worker
+            .readiness(&self.request)
+            .unwrap_or_else(|error| panic!("{name}: the worker no longer answers: {error}"));
+        assert_eq!(again.epoch, self.epoch, "{name}: the worker was replaced");
+    }
+}
+
+/// The refusal of the call where the engine builds it: its cause.
+fn built_refusal<'a>(name: &str, outcome: &'a NativeOutcome) -> &'a StepRefusal {
+    match outcome {
+        NativeOutcome::Refused(refusal) => refusal,
+        NativeOutcome::Valid { .. } => panic!("{name}: the call was built and planned"),
+    }
+}
+
+#[test]
+fn native_worker_refuses_a_text_padded_with_zeros_past_what_polars_writes_and_keeps_answering() {
+    let running = Running::over(
+        "zfill-width",
+        df!(
+            "s" => ["a", "bb", "ccc"],
+            "w" => [MOST_ZFILL + 5; ROWS]
+        )
+        .unwrap(),
+    );
+    let pad = |length: Value| {
+        select(column(
+            "s",
+            vec![Call::from_parts(
+                "Expr.str.zfill",
+                vec![Given::new("length", length)],
+            )],
+        ))
+    };
+
+    // A width typed in is refused where the call is built, naming the width and the most.
+    let name = "zfill of a typed width";
+    let (outcome, _) = running.run(name, &pad(whole(MOST_ZFILL + 5)));
+    let refusal = built_refusal(name, &outcome);
+    let RunCause::Build(error) = refusal.cause() else {
+        panic!("{name}: refused for another cause: {:?}", refusal.cause());
+    };
+    let words = error.to_string();
+    assert!(
+        words.contains("65540") && words.contains("65535"),
+        "{name}: the width and the most are in the words: {words}"
+    );
+    running.still_runs(name);
+
+    // A width the rows hold is refused where the run builds the call, with the limit it passed.
+    let name = "zfill of a width of the rows";
+    let (outcome, rows) = running.run(name, &pad(column("w", vec![])));
+    assert!(
+        matches!(outcome, NativeOutcome::Valid { .. }),
+        "{name}: the plan is made"
+    );
+    let StepRows::Failed(error) = rows else {
+        panic!("{name}: a text was padded past what Polars writes: {rows:?}");
+    };
+    let exceeded = error
+        .limit()
+        .unwrap_or_else(|| panic!("{name}: the refusal is no limit: {error}"));
+    assert_eq!(exceeded.limit().maximum(), MOST_ZFILL as u64, "{name}");
+    assert_eq!(exceeded.requested(), (MOST_ZFILL + 5) as u64, "{name}");
+    running.still_runs(name);
+
+    // The most Polars writes is still made.
+    let name = "zfill of the most";
+    let (_, rows) = running.run(name, &pad(whole(MOST_ZFILL)));
+    assert!(
+        matches!(&rows, StepRows::Counted(counted) if counted.kept() == ROWS),
+        "{name}: a text padded to the most is made: {rows:?}"
+    );
+    running.still_runs(name);
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
