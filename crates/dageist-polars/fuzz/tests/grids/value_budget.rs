@@ -161,14 +161,6 @@ fn makes_values(entry: &Entry) -> bool {
     Counting::of(entry, &[]) == Some(Counting::TheArguments)
 }
 
-/// A function of moments, which the grid of the edges of the budget judges.
-fn temporal(entry: &Entry) -> bool {
-    matches!(
-        entry.id().as_str(),
-        "polars.date_range" | "polars.datetime_range" | "polars.time_range"
-    )
-}
-
 /// A method that pads a text to the length it is given.
 fn pads(entry: &Entry) -> bool {
     entry.parameters().iter().any(|parameter| {
@@ -1080,6 +1072,15 @@ fn judged(point: &Point) -> Judged<Verdict> {
                     Kind::Elsewhere,
                     "Polars refuses a count so written".to_owned(),
                 )
+            } else if said.is_none() && shape.form != Form::Integer && makes_values(entry) {
+                // The walk reads a count of a range or a repeat only where it is a whole number
+                // with no dtype, and the builder of the call refuses the rest where it builds the
+                // step, which no cell here runs: a builder that did not would ask Polars for it.
+                Verdict(
+                    Kind::OverTheBudget,
+                    "the builder refuses a count so written, which the walk does not read"
+                        .to_owned(),
+                )
             } else if said.is_some() {
                 Verdict(
                     Kind::Place,
@@ -1274,6 +1275,19 @@ fn run_the_grid() {
              make it: the cell is judged from its count, and the walk must refuse it by the rule",
         )
         .saying("the walk refuses it by the rule"),
+        Known::new(
+            Kind::OverTheBudget,
+            Pattern::new().one_of(
+                "shape",
+                ["a select, as a float", "a select, as a text", "a select, with a dtype"],
+            ),
+            "one value of the count is more than a call may make, written as a float, a text or a \
+             number of a dtype, which the walk does not read for a range or a repeat, so that it \
+             is refused where the builder of the call builds the step, by the typed limit, and the \
+             cell is not run: a builder that did not refuse it would ask Polars for it, so the \
+             builder's own tests state the refusal",
+        )
+        .saying("the builder refuses a count so written, which the walk does not read"),
         Known::new(
             Kind::Refused,
             Pattern::new(),

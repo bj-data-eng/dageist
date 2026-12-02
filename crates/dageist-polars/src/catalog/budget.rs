@@ -894,7 +894,9 @@ pub(crate) fn engine_error(context: &'static str, error: PolarsError) -> EngineE
 
 #[cfg(test)]
 mod tests {
-    use dageist_engine_contract::limits::{Limit, MAX_WORKING_ROWS, MAX_WORKING_ROWS_BYTES};
+    use dageist_engine_contract::limits::{
+        Limit, MAX_MADE_VALUES, MAX_WORKING_ROWS, MAX_WORKING_ROWS_BYTES,
+    };
     use polars::prelude::{NamedFrom, Series};
 
     fn interval(text: &str) -> Interval {
@@ -1753,5 +1755,32 @@ mod tests {
         assert!(wide >= VIEW_BYTES + 8_000, "{wide}");
         assert!(wide > 100 * small, "{wide} against {small}");
         assert_eq!(wide, value_width(&lists(&[1_000, 1, 1])));
+    }
+
+    #[test]
+    fn a_count_typed_in_past_the_budget_is_refused_where_it_is_built_as_a_float_a_text_or_a_dtype()
+    {
+        use polars::prelude::{Scalar, lit};
+
+        let past = MAX_MADE_VALUES as i64 + 1;
+        let forms = [
+            lit(past),
+            lit(Scalar::new(DataType::Int64, AnyValue::Int64(past))),
+            lit(past as f64),
+            lit(past.to_string()),
+        ];
+        for count in forms {
+            for refused in [
+                counted("n", count.clone(), None).map(|_| ()),
+                ranged(lit(0), count.clone(), Step::Whole(1), 8).map(|_| ()),
+            ] {
+                let BuildError::OverBudget { exceeded, .. } =
+                    refused.expect_err("a count past the budget")
+                else {
+                    panic!("a refusal of the budget");
+                };
+                assert_eq!(exceeded.limit(), Limit::MadeValues);
+            }
+        }
     }
 }
