@@ -17,7 +17,7 @@ use polars::prelude::{
 };
 use polars::series::ops::NullBehavior;
 
-use super::refusals::zfill_width;
+use super::refusals::{repeat_count, zfill_width};
 use super::{
     Argument, Arguments, BuildError, Conditional, PatternMeans, backend_error, nested, structs,
 };
@@ -2834,5 +2834,8 @@ fn polars_repeat(arguments: &Arguments) -> Result<Expr, BuildError> {
         Some(dtype) => value.cast(dtype),
         None => value,
     };
-    Ok(repeat(value, arguments.required_expression("n")?))
+    Ok(repeat(
+        value,
+        repeat_count(arguments.required_expression("n")?),
+    ))
 }

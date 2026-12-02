@@ -1,17 +1,18 @@
 //! The calls Polars panics on because of a size or a count, refused where the call is built.
 //!
-//! A width typed in is refused where the call is built, with a typed [`BuildError`]. A width the
-//! rows decide is wrapped in a check that Polars runs on it before the call it is an argument of:
-//! the check reads the widths, ends the run with an error that names the limit where one passes
-//! it, and gives the widths on unchanged otherwise. The check is a function of the call's
+//! A width typed in is refused where the call is built, with a typed [`BuildError`]. A width or a
+//! count the rows decide is wrapped in a check that Polars runs on it before the call it is an
+//! argument of: the check reads the widths, or the count, ends the run with an error where one is
+//! more than Polars writes or is a count it panics on, and gives them on unchanged otherwise. The check is a function of the call's
 //! arguments only, so that it runs as they are evaluated, in every mode and engine of Polars, and
 //! before the call pads a value. It gives each value on as one value, so that what Polars gives of
 //! an empty table, of no group and of a group by is what it gives of the call without the check,
 //! which the grid of the width holds.
 //!
-//! The error of a check is a Polars error whose words begin with a marker and name what the call
-//! asked for, which [`engine_error`] reads back where a run is collected, so that the engine
-//! answers with the typed limit and not with Polars' words.
+//! The error of a check of a width is a Polars error whose words begin with a marker and name what
+//! the call asked for, which [`engine_error`] reads back where a run is collected, so that the engine
+//! answers with the typed limit. The error of a check of a count is in the words of Polars' own
+//! in-memory engine, which refuses the count with an error where the streaming engine unwraps it.
 
 use dageist_engine_contract::limits::{Limit, LimitExceeded};
 use dageist_engine_contract::{BuildError, EngineError};
@@ -50,6 +51,47 @@ pub(super) fn zfill_width(length: Expr) -> Result<Expr, BuildError> {
         },
         |_, field| passed(field),
     ))
+}
+
+/// Wraps `count`, the number of times `repeat` repeats its value, in a check that ends the run where
+/// the first value of the count is one that Polars' streaming engine cannot read as a size, which it
+/// unwraps and panics on, and passes the count on unchanged otherwise. A count typed in is left as it
+/// is, for Polars reads and refuses a literal before it plans the repeat.
+pub(super) fn repeat_count(count: Expr) -> Expr {
+    if matches!(count, Expr::Literal(_)) {
+        return count;
+    }
+    count.map(
+        |column: Column| {
+            refuse_unreadable_size(&column)?;
+            Ok(column)
+        },
+        |_, field| passed(field),
+    )
+}
+
+/// Refuses a column of counts whose first value is no size, in the words of the in-memory engine,
+/// which reads the count of a repeat from the first value of a column of integers. A column of no
+/// value, and a first value that reads as a size, are left to Polars, as is a count of a dtype that
+/// no integer is, which the streaming engine reads where it can: nothing it takes is refused.
+fn refuse_unreadable_size(column: &Column) -> PolarsResult<()> {
+    let Ok(first) = column.get(0) else {
+        return Ok(());
+    };
+    if first.extract::<usize>().is_some() {
+        return Ok(());
+    }
+    Err(if column.dtype().is_integer() {
+        PolarsError::ComputeError(format!("could not parse value '{first}' as a size.").into())
+    } else {
+        PolarsError::SchemaMismatch(
+            format!(
+                "expected expression of dtype 'integer', got '{}'",
+                column.dtype()
+            )
+            .into(),
+        )
+    })
 }
 
 /// The field of a column that a check passes on, whose dtype Polars needs to know where it is the
@@ -131,7 +173,7 @@ pub(crate) fn engine_error(context: &'static str, error: PolarsError) -> EngineE
 #[cfg(test)]
 mod tests {
     use super::*;
-    use polars::prelude::{IntoLazy, col, df, lit};
+    use polars::prelude::{IntoLazy, NamedFrom, Series, col, df, lit, repeat};
 
     #[test]
     fn the_error_of_a_check_is_read_back_as_what_the_call_asked_through_the_context_polars_adds() {
@@ -221,5 +263,58 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// The table of `rows` of the counts `counts` holds, repeated by the first of them.
+    fn repeated(counts: Series, rows: usize) -> PolarsResult<polars::prelude::DataFrame> {
+        let table = polars::prelude::DataFrame::new(rows, vec![counts.head(Some(rows)).into()])?;
+        table
+            .lazy()
+            .select([repeat(lit(1), repeat_count(col("n").first()))])
+            .collect()
+    }
+
+    #[test]
+    fn a_count_the_rows_hold_that_is_null_or_below_nothing_is_refused_in_the_words_of_polars() {
+        let count = |values: Series| Series::new("n".into(), values);
+        for (counts, words) in [
+            (
+                count(Series::new("".into(), [-1_i64; 3])),
+                "could not parse value '-1' as a size.",
+            ),
+            (
+                count(Series::new("".into(), [None::<i64>; 3])),
+                "could not parse value 'null' as a size.",
+            ),
+            (
+                count(Series::new("".into(), [-1.0_f64; 3])),
+                "expected expression of dtype 'integer', got 'f64'",
+            ),
+        ] {
+            let error = repeated(counts, 3).expect_err("a count Polars panics on");
+            assert!(error.to_string().contains(words), "{error}");
+        }
+        // A table of no rows has no first value, which Polars' streaming engine reads as a null.
+        let error = repeated(Series::new("n".into(), [3_i64; 3]), 0)
+            .expect_err("the first value of no rows is null");
+        assert!(error.to_string().contains("'null' as a size"), "{error}");
+    }
+
+    #[test]
+    fn a_count_polars_takes_is_given_on_to_it_whatever_its_dtype() {
+        for (counts, made) in [
+            (Series::new("n".into(), [3_i64; 3]), 3),
+            (Series::new("n".into(), [0_i64; 3]), 0),
+            (Series::new("n".into(), [3.0_f64; 3]), 3),
+        ] {
+            let rows = repeated(counts, 3).expect("a count Polars takes").height();
+            assert_eq!(rows, made);
+        }
+    }
+
+    #[test]
+    fn a_count_typed_in_is_left_to_polars_as_it_is() {
+        assert!(matches!(repeat_count(lit(-1_i64)), Expr::Literal(_)));
+        assert!(matches!(repeat_count(lit(3_i64)), Expr::Literal(_)));
     }
 }
