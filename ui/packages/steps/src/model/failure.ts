@@ -5,7 +5,7 @@
  */
 
 import type { Host } from '@dageist/host';
-import { engineStateOf } from '@dageist/host';
+import { engineFailureOf, restartEngine as restart } from '@dageist/host';
 
 /** What a window draws of a failure: what happened, the host's words for it, and whether to offer a retry. */
 export interface FailureView {
@@ -24,17 +24,13 @@ function wordsOf(error: unknown): string {
 
 /** Returns what a window draws of `error`. */
 export function failureOf(error: unknown): FailureView {
-  const state = engineStateOf(error);
-  switch (state) {
-    case 'stopped':
-      return { summary: 'The engine stopped.', detail: wordsOf(error), retry: true };
-    case 'unavailable':
-      return { summary: 'The engine cannot be started.', detail: wordsOf(error), retry: false };
-    case null:
-      return { summary: wordsOf(error), detail: null, retry: false };
-    default:
-      return state satisfies never;
-  }
+  const engine = engineFailureOf(error);
+  if (engine === null) return { summary: wordsOf(error), detail: null, retry: false };
+  return {
+    summary: engine.state === 'stopped' ? 'The engine stopped.' : 'The engine cannot be started.',
+    detail: engine.detail,
+    retry: engine.retry,
+  };
 }
 
 /**
@@ -42,10 +38,6 @@ export function failureOf(error: unknown): FailureView {
  * to be drawn of the failure when it is not.
  */
 export async function restartEngine(host: Pick<Host, 'retryEngine'>): Promise<FailureView | null> {
-  try {
-    await host.retryEngine();
-    return null;
-  } catch (error) {
-    return failureOf(error);
-  }
+  const restarted = await restart(host);
+  return restarted.ready ? null : failureOf(restarted.error);
 }

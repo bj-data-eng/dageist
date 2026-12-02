@@ -5,7 +5,7 @@
  * the text.
  */
 
-import type { ErrorKind } from './contract';
+import type { ErrorKind, Host } from './contract';
 import { ERROR_KINDS } from './contract';
 import { DecodeError, ROOT, readField, readRecord, readString, readWord } from './decode';
 
@@ -51,6 +51,41 @@ export function engineStateOf(reason: unknown): EngineState | null {
       return null;
     default:
       return reason.kind satisfies never;
+  }
+}
+
+/** What a failure says of the engine, and what a window may do about it. */
+export interface EngineFailure {
+  readonly state: EngineState;
+  /** What the host said, as it said it. */
+  readonly detail: string;
+  /** Whether the engine can be started again, so that a window offers Retry. */
+  readonly retry: boolean;
+}
+
+/**
+ * What `reason` says of the engine, or `null` when it says nothing. The engine can be started
+ * again where it stopped, and cannot where it is unavailable.
+ */
+export function engineFailureOf(reason: unknown): EngineFailure | null {
+  const state = engineStateOf(reason);
+  if (state === null) return null;
+  return { state, detail: wordsOf(reason), retry: state === 'stopped' };
+}
+
+/** What asking the host to start the engine again came to. */
+export type Restarted =
+  | { readonly ready: true }
+  /** The engine could not be started; `error` is what the host rejected with. */
+  | { readonly ready: false; readonly error: unknown };
+
+/** Asks the host to start the engine again, and says whether it is ready. */
+export async function restartEngine(host: Pick<Host, 'retryEngine'>): Promise<Restarted> {
+  try {
+    await host.retryEngine();
+    return { ready: true };
+  } catch (error) {
+    return { ready: false, error };
   }
 }
 

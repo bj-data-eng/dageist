@@ -148,6 +148,6 @@ export { decodeBlock } from './decode-block';
 export { decodeRetried } from './decode-engine';
 export { decodeIdentity, decodeTable } from './decode-sample';
 export { deliverMessage, sealMessage } from './envelope';
-export { HostError, decodeFailure, engineStateOf } from './failure';
-export type { EngineState } from './failure';
+export { HostError, decodeFailure, engineFailureOf, engineStateOf, restartEngine } from './failure';
+export type { EngineFailure, EngineState, Restarted } from './failure';
 export { tauriHost } from './tauri';

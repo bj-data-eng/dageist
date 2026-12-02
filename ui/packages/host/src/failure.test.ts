@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { bridgeHost } from './bridge';
-import { HostError, decodeFailure, engineStateOf } from './failure';
+import { HostError, decodeFailure, engineFailureOf, engineStateOf, restartEngine } from './failure';
 import { tauriHost } from './tauri';
 
 // The host rejects a failed command with its kind beside its message. The view decides on the
@@ -92,6 +92,54 @@ describe('what a failure says of the engine', () => {
     expect(engineStateOf(new Error('graph: the engine stopped'))).toBeNull();
     expect(engineStateOf('engineStopped')).toBeNull();
     expect(engineStateOf({ kind: 'engineStopped', message: 'stopped' })).toBeNull();
+  });
+});
+
+describe('what a window may do about a failure of the engine', () => {
+  it('is to retry a stopped engine, with the host’s words', () => {
+    expect(engineFailureOf(new HostError('graph', 'engineStopped', 'worker exited'))).toEqual({
+      state: 'stopped',
+      detail: 'graph: worker exited',
+      retry: true,
+    });
+  });
+
+  it('is nothing for an engine that cannot be started, with the host’s words', () => {
+    expect(engineFailureOf(new HostError('graph', 'engineUnavailable', 'incompatible'))).toEqual({
+      state: 'unavailable',
+      detail: 'graph: incompatible',
+      retry: false,
+    });
+  });
+
+  it('is nothing at all for a failure that does not speak of the engine', () => {
+    expect(engineFailureOf(new HostError('graph', 'failed', 'the engine stopped'))).toBeNull();
+    expect(engineFailureOf(new Error('the engine stopped'))).toBeNull();
+  });
+});
+
+describe('asking the host to start the engine again', () => {
+  it('says the engine is ready once the host answers', async () => {
+    let asked = 0;
+    const host = {
+      retryEngine: async () => {
+        asked += 1;
+      },
+    };
+
+    await expect(restartEngine(host)).resolves.toEqual({ ready: true });
+    expect(asked).toBe(1);
+  });
+
+  it('gives what the host rejected with when the engine could not be started', async () => {
+    const error = new HostError('retry_engine', 'engineUnavailable', 'incompatible');
+    const host = {
+      retryEngine: async () => {
+        throw error;
+      },
+    };
+
+    await expect(restartEngine(host)).resolves.toEqual({ ready: false, error });
   });
 });
 
