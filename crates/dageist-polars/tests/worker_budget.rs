@@ -9,22 +9,23 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerLaunch};
+use dageist_engine_contract::limits::{Limit, MAX_MADE_VALUES};
 use dageist_engine_contract::polars::{
-    DateParts, LocalPolarsQuestions, QueryError, RangeBound, RangeRequest, TemporalConstant,
-    TemporalRange, TimeParts,
+    DateParts, LocalPolarsQuestions, QueryError, RangeBound, RangeError, RangeRequest,
+    TemporalConstant, TemporalRange, TimeParts,
 };
 use dageist_engine_contract::wire::CompatibilityDigest;
 use dageist_engine_contract::{
-    AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, EngineError, Expression,
-    FileFormat, Given, Inputs, LiteralValue, NativeOutcome, RequestContext, Start, StepDecision,
-    StepId, StepRows, TimeZonePolicy, Value, WalkTurn,
+    AllowedStep, BuildError, Call, DocumentExecution, DocumentGate, DocumentMode, EngineError,
+    Expression, FileFormat, Given, Inputs, LiteralValue, NativeOutcome, RequestContext, RunCause,
+    Start, StepDecision, StepId, StepRows, TimeZonePolicy, Value, WalkTurn,
 };
 use polars::prelude::{ParquetWriter, df};
 
 dageist_polars::declare_polars_allocator!();
 
 /// The most values a call may make, as the engine states it.
-const BUDGET: i64 = 1_000_000;
+const BUDGET: i64 = MAX_MADE_VALUES as i64;
 
 struct SpillRoot(PathBuf);
 
@@ -195,6 +196,11 @@ fn native_worker_refuses_a_range_a_repeat_and_a_padding_over_the_budget_and_keep
             Err(QueryError::Rejected(error)) => error,
             other => panic!("{name}: more values than the budget are refused, not {other:?}"),
         };
+        let RangeError::OverBudget(exceeded) = &error else {
+            panic!("{name}: the refusal is of the budget, not {error:?}");
+        };
+        assert_eq!(exceeded.limit(), Limit::MadeValues, "{name}");
+        assert!(exceeded.requested() > MAX_MADE_VALUES, "{name}");
         assert!(
             error.to_string().contains("budget"),
             "{name}: the refusal says the budget: {error}"
@@ -288,11 +294,18 @@ fn native_worker_refuses_a_range_a_repeat_and_a_padding_over_the_budget_and_keep
         let DocumentExecution::Report { steps, .. } = execution else {
             panic!("{name}: a document run reports");
         };
-        let counted = match &steps[0].outcome {
-            NativeOutcome::Refused(_) => false,
-            NativeOutcome::Valid { .. } => matches!(steps[0].rows, StepRows::Counted(_)),
+        // A count typed in is refused where the call is built, and one the rows decide where the
+        // run builds it, both with the limit of one call and what the call asked for.
+        let refused = match (&steps[0].outcome, &steps[0].rows) {
+            (NativeOutcome::Refused(refusal), _) => match refusal.cause() {
+                RunCause::Build(BuildError::OverBudget { exceeded, .. }) => Some(*exceeded),
+                other => panic!("{name}: refused for another cause: {other:?}"),
+            },
+            (NativeOutcome::Valid { .. }, StepRows::Failed(error)) => error.limit(),
+            (_, other) => panic!("{name}: more values than the budget were made: {other:?}"),
         };
-        assert!(!counted, "{name}: more values than the budget are not made");
+        let exceeded = refused.unwrap_or_else(|| panic!("{name}: the refusal is no limit"));
+        assert!(exceeded.requested() >= 2 * MAX_MADE_VALUES, "{name}");
         let again = worker
             .readiness(&request)
             .unwrap_or_else(|error| panic!("{name}: the worker no longer answers: {error}"));

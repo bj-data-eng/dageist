@@ -346,6 +346,15 @@ pub enum WireBuildError {
         /// The words that refuse it.
         reason: String,
     },
+    /// A count or a length typed in that makes more than the budget of one call.
+    OverBudget {
+        /// The parameter name.
+        parameter: String,
+        /// The limit of one call that it passes.
+        limit: Limit,
+        /// What it asks to make.
+        requested: u64,
+    },
     /// A backend build error.
     Polars {
         /// The underlying diagnostic.
@@ -406,6 +415,14 @@ impl WireBuildError {
             BuildError::NanosecondMoment(reason) => Self::NanosecondMoment {
                 reason: reason.clone(),
             },
+            BuildError::OverBudget {
+                parameter,
+                exceeded,
+            } => Self::OverBudget {
+                parameter: parameter.to_string(),
+                limit: exceeded.limit(),
+                requested: exceeded.requested(),
+            },
             BuildError::Polars(error) => Self::Polars {
                 error: WireEngineError::from_model(error),
             },
@@ -460,6 +477,14 @@ impl WireBuildError {
                 error: error.into_model(),
             },
             Self::NanosecondMoment { reason } => BuildError::NanosecondMoment(reason),
+            Self::OverBudget {
+                parameter,
+                limit,
+                requested,
+            } => BuildError::OverBudget {
+                parameter: parameter.into(),
+                exceeded: LimitExceeded::new(limit, requested),
+            },
             Self::Polars { error } => BuildError::Polars(error.into_model()),
         }
     }
@@ -659,10 +684,12 @@ pub enum WireRangeError {
         /// The greatest value, as canonical signed decimal.
         most: String,
     },
-    /// The requested number of values exceeds the column length limit.
-    TooManyValues {
-        /// The requested count.
-        count: u64,
+    /// The range or repeat makes more values than the budget of one call.
+    OverBudget {
+        /// The limit of one call that it passes.
+        limit: Limit,
+        /// What it asks to make.
+        requested: u64,
     },
     /// Linear spacing has a negative sample count.
     NegativeSamples {
@@ -731,7 +758,10 @@ impl WireRangeError {
                 least: least.to_string(),
                 most: most.to_string(),
             },
-            RangeError::TooManyValues(count) => Self::TooManyValues { count: *count },
+            RangeError::OverBudget(exceeded) => Self::OverBudget {
+                limit: exceeded.limit(),
+                requested: exceeded.requested(),
+            },
             RangeError::NegativeSamples(count) => Self::NegativeSamples { count: *count },
             RangeError::NegativeRepeats(count) => Self::NegativeRepeats { count: *count },
             RangeError::NonPositiveInterval => Self::NonPositiveInterval {},
@@ -776,7 +806,9 @@ impl WireRangeError {
                 least: decode_decimal("least", &least)?,
                 most: decode_decimal("most", &most)?,
             },
-            Self::TooManyValues { count } => RangeError::TooManyValues(count),
+            Self::OverBudget { limit, requested } => {
+                RangeError::OverBudget(LimitExceeded::new(limit, requested))
+            }
             Self::NegativeSamples { count } => RangeError::NegativeSamples(count),
             Self::NegativeRepeats { count } => RangeError::NegativeRepeats(count),
             Self::NonPositiveInterval {} => RangeError::NonPositiveInterval,

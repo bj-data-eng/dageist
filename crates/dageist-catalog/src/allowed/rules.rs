@@ -110,6 +110,9 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::ReplacementValuesMatchInNumber => {
             "a replacement takes as many new values as old ones, or one, and a strict one a default of as many values as what it follows, or one"
         }
+        Rule::ValuesFitTheBudget => {
+            "a call may make no more than the budget of values: a range, a repeat or a linear space no more than a million values, a text padded or split no more than a million characters or fields, and a text padded with zeros no more than 65535 characters, as Polars builds them all at once without refusing a size, and writes the zeros of a longer one by a width it panics on; a count that the rows decide is held to the same budget where the call is built"
+        }
     }
 }
 
@@ -150,6 +153,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::StructIsFilledForwardOrBackward
         | Rule::TimeZoneIsValid
         | Rule::ToStructNamesAreDistinct
+        | Rule::ValuesFitTheBudget
         | Rule::ValuesMeetInCount
         | Rule::WindowInputIsNotCounted
         | Rule::WindowInputIsNotWidened
@@ -370,6 +374,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::StructIsFilledForwardOrBackward
         | Rule::TimeZoneIsValid
         | Rule::ToStructNamesAreDistinct
+        | Rule::ValuesFitTheBudget
         | Rule::ValuesMeetInCount
         | Rule::WindowInputIsNotCounted
         | Rule::WindowInputIsNotWidened

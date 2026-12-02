@@ -35,7 +35,7 @@ use dageist_catalog::allowed::{
     Context, Count, Nested, Outer, Position as Slot, Representative, Shape,
 };
 use dageist_catalog::call::{
-    durations, moment_parts, names, numbers, patterns, time_zones, unread_rounds,
+    durations, made_over_budget, moment_parts, names, numbers, patterns, time_zones, unread_rounds,
 };
 use dageist_catalog::{Applies, AsManyAs, Comparison, Counting, Entry, Kind, Role};
 use dageist_engine_contract::Refusal;
@@ -2656,6 +2656,12 @@ impl Walker<'_> {
                                 )
                                 .err();
                             }
+                            if let Some(Made::OverBudget(said)) = &made {
+                                return allowed::rule_forbids_a_call_that_makes_more_than_the_budget(
+                                    said,
+                                )
+                                .err();
+                            }
                             let said = match &made {
                                 Some(Made::Refused(said)) => Some(said.clone()),
                                 _ => incompatible_bounds(start, &start_arguments),
@@ -3615,6 +3621,7 @@ impl Walker<'_> {
         let durations = durations(link, entry);
         let unread_rounds = unread_rounds(link, entry);
         let moment = moment_parts(link, entry);
+        let over_budget = made_over_budget(link, entry);
         let time_zones = time_zones(link, entry);
         let place = OfferPlace::new(context, after);
         // Two arguments that meet in the supertype of their dtypes are judged each apart, so
@@ -3708,6 +3715,7 @@ impl Walker<'_> {
                     .with_durations(&durations)
                     .with_unread_rounds(unread_rounds)
                     .with_moment(moment)
+                    .with_over_budget(over_budget)
                     .with_time_zones(&time_zones)
                     .following(unit)
                     .following_width(width)
@@ -3880,6 +3888,7 @@ impl Walker<'_> {
             .with_durations(&durations)
             .with_unread_rounds(unread_rounds)
             .with_moment(moment)
+            .with_over_budget(over_budget)
             .with_time_zones(&time_zones)
             .following(unit)
             .following_width(width)

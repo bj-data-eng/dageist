@@ -12,6 +12,7 @@
 
 use dageist_catalog::{Counting, Entry, Role};
 use dageist_editor::document::{Document, Walk};
+use dageist_engine_contract::limits::{MAX_MADE_VALUES, MAX_ZFILL_CHARACTERS};
 use dageist_engine_contract::{Inputs, RefusalSource, StepRows};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Kind as GridKind, Known, Outcome, Pattern};
 use dageist_polars::polars_types::from_polars_schema;
@@ -25,7 +26,7 @@ use serde_json::{Value, json};
 use super::support;
 
 /// The most values a call may make, as the engine states it.
-const BUDGET: u64 = 1_000_000;
+const BUDGET: u64 = MAX_MADE_VALUES;
 
 /// The rule that refuses a call that makes more.
 const RULE: &str = "values-fit-the-budget";
@@ -40,7 +41,7 @@ const MOST_FIELDS_RUN: u64 = 20_000;
 
 /// The most characters `str.zfill` pads a text to: Polars writes its zeros by a width that a
 /// format holds in 16 bits, and panics on a longer one.
-const ZFILL_MOST: u64 = u16::MAX as u64;
+const ZFILL_MOST: u64 = MAX_ZFILL_CHARACTERS;
 
 /// The rows of the table the text calls run on.
 const ROWS: usize = 3;

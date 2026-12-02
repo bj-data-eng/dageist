@@ -1,6 +1,7 @@
 //! Checks of catalogue metadata and structural argument validation.
 
 mod arguments;
+mod budget;
 mod comparison;
 mod condition;
 mod defaults;

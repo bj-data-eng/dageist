@@ -5,6 +5,16 @@
 //! the requests that follow. A limit is a fixed number, so it is the same for every client:
 //! the host does not repeat it, it asks the engine's own functions.
 //!
+//! The budget of values one call may make is held beside them. Polars builds a range, a repeat, a
+//! padded text or a split text at once and refuses no size first, so that a call whose count a
+//! number decides can ask for more than a machine holds. A call that makes values of a count, a
+//! length, an interval or bounds is therefore refused before Polars is asked: where its arguments
+//! are typed in the walk refuses it by the rule `values-fit-the-budget`, and where the rows decide
+//! the count the engine refuses the run where it builds the call, before the call makes a value. A
+//! call is counted by what it makes of its arguments (a value of a range, a character of a padded
+//! text, a field of a split struct) and not by the rows a table already has, so that a text padded
+//! in each of many rows is bounded by the limits on working rows and not by the budget.
+//!
 //! The limits on what the engine keeps for its caller (leases, windows and working-row bytes) are
 //! checked against what is live when a request is admitted, and requests in flight are not
 //! counted. The engine can therefore pass each of them, by at most one lease, one window or one
@@ -29,6 +39,13 @@ pub const MAX_BLOCK_ROWS: usize = 10_000;
 pub const MAX_WORKING_ROWS: usize = 100_000;
 /// The most values one connected column may hold.
 pub const MAX_COLUMN_VALUES: usize = 1_000_000;
+/// The most values, characters or fields one call may make: a range, a repeat, a linear space, a
+/// padded text or a split text. It is the most values a column holds, so that no call makes more
+/// than a column.
+pub const MAX_MADE_VALUES: u64 = MAX_COLUMN_VALUES as u64;
+/// The most characters `str.zfill` pads a text to. Polars writes the zeros by a width that a format
+/// holds in 16 bits, and panics on a longer one, so that it is the budget of `zfill`.
+pub const MAX_ZFILL_CHARACTERS: u64 = 65_535;
 /// The most keys a generated sample may have. The application's own sample has 400,000.
 pub const MAX_SAMPLE_KEYS: u32 = 1_000_000;
 /// The most filler columns a generated sample may add after the document columns. The
@@ -84,6 +101,14 @@ pub enum Limit {
     LiveWindows,
     /// The estimated bytes of all live working rows.
     LiveWorkingBytes,
+    /// The values one range, repeat or linear space makes.
+    MadeValues,
+    /// The characters one padded text holds.
+    MadeCharacters,
+    /// The characters one text padded with zeros holds.
+    MadeZeros,
+    /// The fields of one struct a text is split into.
+    MadeFields,
 }
 
 impl Limit {
@@ -102,7 +127,33 @@ impl Limit {
             Self::LiveLeases => MAX_LIVE_LEASES as u64,
             Self::LiveWindows => MAX_LIVE_WINDOWS as u64,
             Self::LiveWorkingBytes => MAX_LIVE_WORKING_BYTES as u64,
+            Self::MadeValues | Self::MadeCharacters | Self::MadeFields => MAX_MADE_VALUES,
+            Self::MadeZeros => MAX_ZFILL_CHARACTERS,
         }
+    }
+
+    /// What one call makes that this limit counts, where it is the budget of a call.
+    const fn made(self) -> Option<&'static str> {
+        match self {
+            Self::MadeValues => Some("values"),
+            Self::MadeCharacters | Self::MadeZeros => Some("characters"),
+            Self::MadeFields => Some("fields"),
+            _ => None,
+        }
+    }
+
+    /// Refuses a call that asks to make `requested` of what this counts, where that is more than
+    /// the budget of a call. Unlike [`Limit::check`] it gives the refusal itself, which a refusal
+    /// of a call carries until the engine answers with it.
+    ///
+    /// # Errors
+    ///
+    /// A [`LimitExceeded`] that names this limit and the count.
+    pub const fn check_made(self, requested: u64) -> Result<(), LimitExceeded> {
+        if requested > self.maximum() {
+            return Err(LimitExceeded::new(self, requested));
+        }
+        Ok(())
     }
 
     /// Refuses `requested` of this when it is more than the engine allows.
@@ -143,6 +194,15 @@ impl fmt::Display for Limit {
                 f,
                 "the engine keeps at most {maximum} bytes of working rows at a time"
             ),
+            Self::MadeValues => write!(f, "one call makes at most {maximum} values"),
+            Self::MadeCharacters => {
+                write!(f, "one call pads a text to at most {maximum} characters")
+            }
+            Self::MadeZeros => write!(
+                f,
+                "one call pads a text with zeros to at most {maximum} characters"
+            ),
+            Self::MadeFields => write!(f, "one call splits a text into at most {maximum} fields"),
         }
     }
 }
@@ -177,7 +237,16 @@ impl LimitExceeded {
 
 impl fmt::Display for LimitExceeded {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.limit.fmt(f)
+        // What a call asks to make is said with its count, which is the point of refusing it.
+        match self.limit.made() {
+            Some(made) => write!(
+                f,
+                "asks for {} {made}, more than the budget of {} that one call may make",
+                self.requested,
+                self.limit.maximum()
+            ),
+            None => self.limit.fmt(f),
+        }
     }
 }
 
@@ -271,5 +340,32 @@ mod tests {
             Some(Limit::SampleFillerColumns)
         );
         assert!(check_sample(sample(u32::MAX, u16::MAX)).is_err());
+    }
+
+    #[test]
+    fn a_call_at_its_budget_is_taken_and_one_past_it_is_refused_with_its_count_in_the_words() {
+        for (limit, words) in [
+            (Limit::MadeValues, "values"),
+            (Limit::MadeCharacters, "characters"),
+            (Limit::MadeZeros, "characters"),
+            (Limit::MadeFields, "fields"),
+        ] {
+            let most = limit.maximum();
+            assert_eq!(limit.check_made(0), Ok(()), "{limit:?}");
+            assert_eq!(limit.check_made(most), Ok(()), "{limit:?}");
+            let over = limit.check_made(most + 1).unwrap_err();
+            assert_eq!(over, LimitExceeded::new(limit, most + 1));
+            assert_eq!(
+                over.to_string(),
+                format!(
+                    "asks for {} {words}, more than the budget of {most} that one call may make",
+                    most + 1
+                )
+            );
+            let error = limit.check(most + 1).unwrap_err();
+            assert_eq!(error.limit(), Some(over));
+        }
+        assert_eq!(MAX_MADE_VALUES, MAX_COLUMN_VALUES as u64);
+        assert_eq!(Limit::MadeZeros.maximum(), 65_535);
     }
 }

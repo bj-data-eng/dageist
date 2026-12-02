@@ -1,5 +1,6 @@
 //! Catalogue validation and parameter facts for authored calls.
 
+use dageist_engine_contract::limits::{Limit, LimitExceeded};
 use dageist_engine_contract::polars::DurationUse;
 use dageist_engine_contract::{Call, Expression, Given, Segment, Start, Value};
 
@@ -359,6 +360,50 @@ pub fn moment_parts(call: &Call, entry: &Entry) -> Option<Parts> {
         second: part("second"),
         microsecond: part("microsecond"),
     })
+}
+
+/// The refusal of a call that makes more than the budget of one call from a count or a length typed
+/// in: a text padded to a length, or split into a number of fields. A count that the rows decide
+/// is the engine's to refuse where it builds the call, and a range or a repeat is counted by the
+/// engine, which is asked.
+///
+/// `str.zfill` is held to what Polars writes zeros for, which is less than the budget.
+#[must_use]
+pub fn made_over_budget(call: &Call, entry: &Entry) -> Option<LimitExceeded> {
+    let (parameter, limit) = match entry.id().as_str() {
+        "Expr.str.pad_start" | "Expr.str.pad_end" => ("length", Limit::MadeCharacters),
+        "Expr.str.zfill" => ("length", Limit::MadeZeros),
+        "Expr.str.splitn" | "Expr.str.split_exact" => ("n", Limit::MadeFields),
+        _ => return None,
+    };
+    let typed = match call.argument(parameter)? {
+        Value::Integer(number) => *number,
+        Value::Expression(expression) => typed_count(expression)?,
+        _ => return None,
+    };
+    let count = u64::try_from(typed).ok()?;
+    // A split into `n` pieces after `n` splits has one more field than it was told.
+    let fields = if entry.id().as_str() == "Expr.str.split_exact" {
+        count.saturating_add(1)
+    } else {
+        count
+    };
+    limit.check_made(fields).err()
+}
+
+/// The whole number `expression` is when it is a literal of one, of whatever dtype it is given,
+/// and no methods follow it.
+fn typed_count(expression: &Expression) -> Option<i64> {
+    if !expression.links().is_empty() {
+        return None;
+    }
+    let Start::Call(call) = expression.start() else {
+        return None;
+    };
+    match (call.entry_id(), call.argument("value")?) {
+        ("polars.lit", Value::Integer(number)) => Some(*number),
+        _ => None,
+    }
 }
 
 /// The number `expression` is when it is a number typed in and nothing more: a literal with no dtype

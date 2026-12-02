@@ -231,11 +231,16 @@ pub enum Rule {
     /// that the rows decide: Polars converts the parts with chrono, and unwraps the conversion of a
     /// moment that an `i64` of nanoseconds does not hold, which panics in every build.
     NanosecondMomentIsHeld,
+    /// A call makes no more values, characters or fields than the budget of one call allows: a
+    /// range, a repeat, a linear space, a padded text and a split text are built by Polars at once,
+    /// without a refusal of a size, so that a count a number decides can ask for more than a machine
+    /// holds. `str.zfill` is held to what Polars writes zeros for.
+    ValuesFitTheBudget,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 34] = [
+    pub const ALL: [Self; 35] = [
         Self::ArraysMeetAtOneWidth,
         Self::ConditionPredicateIsBoolean,
         Self::DurationIsValid,
@@ -266,6 +271,7 @@ impl Rule {
         Self::StructIsFilledForwardOrBackward,
         Self::TimeZoneIsValid,
         Self::ToStructNamesAreDistinct,
+        Self::ValuesFitTheBudget,
         Self::ValuesMeetInCount,
         Self::WindowInputIsNotCounted,
         Self::WindowInputIsNotWidened,
@@ -306,6 +312,7 @@ impl Rule {
             Self::StructIsFilledForwardOrBackward => "struct-is-filled-forward-or-backward",
             Self::TimeZoneIsValid => "time-zone-is-valid",
             Self::ToStructNamesAreDistinct => "to-struct-names-are-distinct",
+            Self::ValuesFitTheBudget => "values-fit-the-budget",
             Self::ValuesMeetInCount => "values-meet-in-count",
             Self::WindowInputIsNotCounted => "window-input-is-not-counted",
             Self::WindowInputIsNotWidened => "window-input-is-not-widened",

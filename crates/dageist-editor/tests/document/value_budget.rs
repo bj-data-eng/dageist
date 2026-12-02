@@ -7,7 +7,7 @@ use dageist_engine_contract::{Dtype, Inputs, RefusalSource, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, document, field_then, fixture_engine, schema, step, whole,
+    RequestContext, call, chain, document, field_then, fixture_engine, schema, step, whole,
 };
 
 const RULE: &str = "values-fit-the-budget";
@@ -71,8 +71,12 @@ fn a_text_padded_to_more_characters_than_the_budget_is_refused_by_the_rule() {
             reason.contains("1000001"),
             "the count is in the words: {reason}"
         );
-        let walk = walked(padded(entry, whole(i64::MAX)));
-        assert_eq!(the_rule_of(&walk), RULE, "{entry} at the largest length");
+        let walk = walked(padded(entry, whole(i64::from(i32::MAX))));
+        assert_eq!(
+            the_rule_of(&walk),
+            RULE,
+            "{entry} at the largest length a literal is read as"
+        );
     }
 }
 
@@ -146,4 +150,61 @@ fn a_padded_text_is_refused_wherever_the_call_stands() {
     ] {
         assert_eq!(the_rule_of(&walked(expression)), RULE, "{place}");
     }
+}
+
+/// The walk of a repeat of a value, a number of times that the engine says passes the budget.
+#[test]
+fn a_range_or_a_repeat_the_engine_says_makes_more_than_the_budget_is_refused_by_the_rule() {
+    use dageist_engine_contract::limits::{Limit, LimitExceeded};
+    use dageist_engine_contract::polars::{RangeCount, RangeError, RangeRequest};
+
+    use crate::support::FixtureEngine;
+
+    let repeat = chain(
+        call(
+            "polars.repeat",
+            json!({ "value": whole(1), "n": whole(BUDGET + 1) }),
+        ),
+        vec![],
+    );
+    let walk_with = |reply: fn(&RangeRequest) -> Result<RangeCount, RangeError>| {
+        let request = RequestContext::within(std::time::Duration::from_secs(3600));
+        let engine = FixtureEngine::with_range(reply);
+        let context = engine.context(&request);
+        let written = document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": { "many": [repeat.clone()] } }),
+        )]);
+        Document::read(&written, TimeZonePolicy::Validate)
+            .expect("a document")
+            .steps()[0]
+            .walk(
+                0,
+                &schema([("a", Dtype::Int64)]),
+                &Inputs::new().facts(context.engine, context.request),
+                context.questions(),
+            )
+            .expect("the scripted editor questions are answered")
+    };
+    let walk = walk_with(|_| {
+        Err(RangeError::OverBudget(LimitExceeded::new(
+            Limit::MadeValues,
+            1_000_001,
+        )))
+    });
+    assert_eq!(the_rule_of(&walk), RULE);
+    let reason = walk
+        .refusal()
+        .expect("refused")
+        .refusal()
+        .reason()
+        .to_owned();
+    assert!(
+        reason.contains("1000001"),
+        "the count is in the words: {reason}"
+    );
+    // The same repeat the engine counts within the budget is made.
+    let walk = walk_with(|_| Ok(RangeCount::Exact(5)));
+    assert_eq!(walk.refusal(), None);
 }

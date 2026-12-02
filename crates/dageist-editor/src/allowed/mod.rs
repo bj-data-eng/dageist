@@ -46,9 +46,9 @@ pub use candidates::{
 };
 pub(crate) use dageist_catalog::allowed::refusal_of_a_connected_list;
 pub(crate) use dageist_catalog::allowed::{
-    Count, Inner, ResultDtype, options, rule_forbids_a_folded_function_in_a_join_key,
-    rule_forbids_a_grouped_name_given_twice, rule_forbids_a_key_known_not_elementwise,
-    rule_forbids_a_key_that_takes_some_values_in_order,
+    Count, Inner, ResultDtype, options, rule_forbids_a_call_that_makes_more_than_the_budget,
+    rule_forbids_a_folded_function_in_a_join_key, rule_forbids_a_grouped_name_given_twice,
+    rule_forbids_a_key_known_not_elementwise, rule_forbids_a_key_that_takes_some_values_in_order,
     rule_forbids_a_literal_beside_values_in_a_group, rule_forbids_a_moment_nanoseconds_do_not_hold,
     rule_forbids_a_name_written_twice, rule_forbids_a_parameter_given_more_than_one_value,
     rule_forbids_a_range_that_cannot_be_made, rule_forbids_a_repeated_pair_of_key_names,

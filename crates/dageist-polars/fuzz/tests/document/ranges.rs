@@ -497,9 +497,11 @@ fn a_range_whose_arguments_are_not_typed_in_has_a_count_that_is_not_known() {
 }
 
 #[test]
-fn a_range_of_more_values_than_polars_holds_is_refused_where_the_step_is_walked() {
+fn a_range_of_more_values_than_the_budget_is_refused_where_the_step_is_walked() {
     // Polars is built with an index of 32 bits, so a column of more than 4294967295 values panics
-    // with "Polars' maximum length reached": the plan is built, which no rows are run on.
+    // with "Polars' maximum length reached", and the engine holds a call to a budget far below
+    // that, a million values: the walk refuses each by the rule of the budget, and Polars is not
+    // asked to plan them.
     let too_many = [
         (
             "int_range of one past the most",
@@ -533,7 +535,7 @@ fn a_range_of_more_values_than_polars_holds_is_refused_where_the_step_is_walked(
     let mut found = Vec::new();
     for (name, start) in too_many {
         let report = planned("LazyFrame.select", json!({ "exprs": many(vec![start]) }));
-        if walk_says(&report) != Said::Refuses("range-is-valid".to_owned()) {
+        if walk_says(&report) != Said::Refuses("values-fit-the-budget".to_owned()) {
             found.push(format!("{name}: the walk says {:?}", walk_says(&report)));
         }
     }
@@ -858,7 +860,8 @@ fn a_condition_of_identical_branches_drops_its_predicate_only_where_they_are_one
 fn a_range_of_times_is_not_asked_of_polars_where_its_bounds_are_not_read() {
     // The walk runs on every edit, so it never makes a range it has not found the length of: bounds
     // of dtypes that are not read, whole numbers that are unsigned, of 128 bits, and floats, make a
-    // range of 25 million nanoseconds a count that is not known, as one of `Int64` is.
+    // range of 25 million nanoseconds a count that is not known, as one of `Int64` is, or one that
+    // the budget refuses, which the bounds that are read give.
     let bound = |dtype: Option<&str>, number: Value| match dtype {
         Some(dtype) => lit(json!({ "value": number, "dtype": { "dtype": dtype } })),
         None => lit(json!({ "value": number })),
@@ -891,15 +894,17 @@ fn a_range_of_times_is_not_asked_of_polars_where_its_bounds_are_not_read() {
         ]);
         let report = planned("LazyFrame.select", json!({ "exprs": many(vec![start]) }));
         let counted = item(&report, 0).count();
+        let refused = walk_says(&report) == Said::Refuses("values-fit-the-budget".to_owned());
         // 60,000 values are made and counted; more than a million are not asked.
-        let expected = if dtype == Some("UInt16") {
-            Some(Count::Exactly(60_001))
+        let held = if dtype == Some("UInt16") {
+            counted == Some(Count::Exactly(60_001))
         } else {
-            Some(Count::NotKnown)
+            counted == Some(Count::NotKnown) || (counted.is_none() && refused)
         };
-        if counted != expected {
+        if !held {
             found.push(format!(
-                "{name}: the walk says {counted:?}, not {expected:?}"
+                "{name}: the walk says {counted:?} and {:?}",
+                walk_says(&report)
             ));
         }
     }

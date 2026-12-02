@@ -11,6 +11,6 @@ pub use interface::{LocalPolarsQuestions, PolarsQuestions, QueryError, QuestionC
 pub use literal::{DateReadError, LiteralError};
 pub use pattern::PatternError;
 pub use range::{
-    DateParts, MAX_RANGE_VALUES, RangeAmbiguity, RangeBound, RangeClosed, RangeCount,
-    RangeEndpoint, RangeError, RangeRequest, TemporalConstant, TemporalRange, TimeParts,
+    DateParts, RangeAmbiguity, RangeBound, RangeClosed, RangeCount, RangeEndpoint, RangeError,
+    RangeRequest, TemporalConstant, TemporalRange, TimeParts,
 };

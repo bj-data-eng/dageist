@@ -286,6 +286,17 @@ pub fn rule_forbids_a_moment_nanoseconds_do_not_hold(said: &str) -> Result<(), R
     Err(rule_refusal_because(Rule::NanosecondMomentIsHeld, &said))
 }
 
+/// The refusal of a call that makes more than the budget of one call, which the caller has found: a
+/// range or a repeat the engine counted, or a padding or a split of a count typed in. `said` is what
+/// the call makes, in the words of the budget.
+///
+/// # Errors
+///
+/// The rule, as a refusal that says it in its words and what the call makes.
+pub fn rule_forbids_a_call_that_makes_more_than_the_budget(said: &str) -> Result<(), Refusal> {
+    Err(rule_refusal_because(Rule::ValuesFitTheBudget, &said))
+}
+
 /// The refusal of a window given a count of values that the data or the arguments decide, which the
 /// caller has found: the window gives each row of its group the value it gives the group, so it
 /// takes a value as long as the group, unless it joins the values of a group or explodes them.

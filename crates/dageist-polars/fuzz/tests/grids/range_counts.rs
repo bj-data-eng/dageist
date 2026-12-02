@@ -10,6 +10,7 @@
 //! more values than the budget of a call is refused by the engine from its bounds and its
 //! interval, and is never asked of Polars: the cell is judged from its count.
 
+use dageist_engine_contract::limits::Limit;
 use dageist_engine_contract::polars::{
     DateParts, LocalPolarsQuestions, QueryError, RangeBound, RangeClosed, RangeCount, RangeError,
     RangeRequest, TemporalConstant, TemporalRange, TimeParts,
@@ -366,7 +367,7 @@ const TOO_LARGE_INTERVALS: [&str; 4] =
     ["99999999999y", "9223372036854775808ns", "106752d", "15250w"];
 
 /// The most values a call may make, and the most the engine asks Polars to make: a million.
-const MOST_ASKED: i128 = 1_000_000;
+const MOST_ASKED: i128 = dageist_engine_contract::limits::MAX_MADE_VALUES as i128;
 
 fn shapes() -> Choices<Shape> {
     let mut shapes = vec![
@@ -1053,7 +1054,10 @@ fn judge(point: &Point) -> Judged<Verdict> {
         && span.nanoseconds(shape.of) / interval.least > MOST_ASKED
     {
         let verdict = match &engine {
-            Ok(Err(QueryError::Rejected(error))) if error.to_string().contains("budget") => {
+            Ok(Err(QueryError::Rejected(RangeError::OverBudget(exceeded))))
+                if exceeded.limit() == Limit::MadeValues
+                    && exceeded.requested() > MOST_ASKED as u64 =>
+            {
                 Verdict(Kind::OverTheBudget, "more than the budget".to_owned())
             }
             // The bounds are asked of Polars alone, which makes no range: where it refuses them,

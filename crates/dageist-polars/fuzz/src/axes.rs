@@ -6,11 +6,13 @@ use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_catalog::{Applies, Entry, Kind, Parameter, Role, ValueType};
 use dageist_editor::allowed::{self, After, Chosen, Place};
 use dageist_engine_contract::DocumentDtype;
+use dageist_engine_contract::limits::{MAX_MADE_VALUES, MAX_ZFILL_CHARACTERS};
 use dageist_fuzz::grid::{Choices, Scale};
 use dageist_polars::polars_types::from_polars_dtype;
 use serde_json::Value;
 
 use crate::doc;
+use crate::judge::OVER_THE_BUDGET;
 use crate::literals::{Literal, Written};
 use crate::with_questions;
 use crate::world::Column;
@@ -204,12 +206,19 @@ pub fn method_given(
     column: &Column,
     literal_first: bool,
 ) -> Result<Value, String> {
-    // A text padded to millions of characters for each row takes Polars longer than a cell may.
-    if param.role() == Role::Length
-        && param.entry.family() == dageist_catalog::Family::Text
-        && literal.written().is_at_least(f64::from(1_u32 << 24))
-    {
-        return Err("Polars never ends: it pads a text to the length it is given".to_owned());
+    // A text padded to more characters than the budget of one call is not asked of Polars, which
+    // builds it at once: the engine refuses it, and the cell is judged from its count.
+    if param.role() == Role::Length && param.entry.family() == dageist_catalog::Family::Text {
+        let most = if param.entry.id().as_str() == "Expr.str.zfill" {
+            MAX_ZFILL_CHARACTERS
+        } else {
+            MAX_MADE_VALUES
+        };
+        if literal.written().is_at_least(most as f64 + 1.0) {
+            return Err(format!(
+                "{OVER_THE_BUDGET}: it pads a text to more than the {most} characters of one call"
+            ));
+        }
     }
     Ok(if literal_first {
         doc::chain(

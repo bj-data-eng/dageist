@@ -25,6 +25,7 @@ pub use eligibility::{
     on_receiver, options, read_as_of, recorded_refusal, refusal_of_a_connected_list,
     refuse_a_call_the_tables_refuse_after_lists, refuse_a_count_that_may_not_end,
     refuse_a_receiver_not_judged, refuse_an_argument_not_judged, rule_forbids,
+    rule_forbids_a_call_that_makes_more_than_the_budget,
     rule_forbids_a_folded_function_in_a_join_key, rule_forbids_a_grouped_name_given_twice,
     rule_forbids_a_key_known_not_elementwise, rule_forbids_a_key_that_takes_some_values_in_order,
     rule_forbids_a_literal_beside_values_in_a_group, rule_forbids_a_moment_nanoseconds_do_not_hold,

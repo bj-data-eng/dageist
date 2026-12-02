@@ -2,8 +2,10 @@
 //! methods of the `struct` namespace, `polars.struct`, the calls of text and of lists and arrays
 //! that give a struct, and `value_counts`.
 
+use dageist_engine_contract::limits::Limit;
 use polars::prelude::{Expr, PlSmallStr, PolarsError, as_struct};
 
+use super::budget::refuse_typed;
 use super::builders::lazily;
 use super::{Argument, Arguments, BuildError, backend_error};
 
@@ -39,16 +41,25 @@ fn given_names(
 
 /// The number of splits given for the required `parameter`, which Python passes on as an unsigned
 /// whole number.
-fn parts(arguments: &Arguments, parameter: &'static str) -> Result<usize, BuildError> {
+///
+/// A text is split into as many fields as the splits given and `extra` more, which the budget of
+/// one call holds a call to.
+fn parts(arguments: &Arguments, parameter: &'static str, extra: u64) -> Result<usize, BuildError> {
     match arguments.get(parameter) {
         None => Err(BuildError::Missing {
             parameter: parameter.into(),
         }),
         Some(Argument::Integer(value)) => {
-            usize::try_from(*value).map_err(|_| BuildError::OutOfRange {
+            let parts = usize::try_from(*value).map_err(|_| BuildError::OutOfRange {
                 parameter: parameter.into(),
                 expected: "a whole number from 0".into(),
-            })
+            })?;
+            refuse_typed(
+                parameter,
+                Limit::MadeFields,
+                (parts as u64).saturating_add(extra),
+            )?;
+            Ok(parts)
         }
         Some(other) => Err(Arguments::wrong(parameter, "a whole number", other)),
     }
@@ -116,7 +127,7 @@ pub(super) fn polars_struct(arguments: &Arguments) -> Built {
 
 pub(super) fn str_split_exact(expr: Expr, arguments: &Arguments) -> Built {
     let by = arguments.required_expression("by")?;
-    let n = parts(arguments, "n")?;
+    let n = parts(arguments, "n", 1)?;
     Ok(if arguments.flag("inclusive", false)? {
         expr.str().split_exact_inclusive(by, n)
     } else {
@@ -125,9 +136,10 @@ pub(super) fn str_split_exact(expr: Expr, arguments: &Arguments) -> Built {
 }
 
 pub(super) fn str_splitn(expr: Expr, arguments: &Arguments) -> Built {
-    Ok(expr
-        .str()
-        .splitn(arguments.required_expression("by")?, parts(arguments, "n")?))
+    Ok(expr.str().splitn(
+        arguments.required_expression("by")?,
+        parts(arguments, "n", 0)?,
+    ))
 }
 
 pub(super) fn list_to_struct(expr: Expr, arguments: &Arguments) -> Built {

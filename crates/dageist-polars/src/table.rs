@@ -53,7 +53,7 @@ impl Table {
                 EngineError::with_backend("joining the working window's keys", source)
             })?
             .collect()
-            .map_err(|source| EngineError::with_backend("loading the working window", source))?;
+            .map_err(|source| crate::catalog::engine_error("loading the working window", source))?;
         let columns = column_infos(frame.schema());
         Ok(Self { frame, columns })
     }

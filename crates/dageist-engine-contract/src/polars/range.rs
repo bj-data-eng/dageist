@@ -2,10 +2,8 @@
 
 use std::{error::Error, fmt};
 
+use crate::limits::LimitExceeded;
 use crate::{Dtype, LiteralValue, TimeUnit};
-
-/// The largest column in the engine's 32-bit index build.
-pub const MAX_RANGE_VALUES: u64 = u32::MAX as u64;
 
 /// A range argument, distinguished by whether the author supplied a constant.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -191,8 +189,8 @@ pub enum RangeError {
         /// The greatest value the count can use.
         most: i128,
     },
-    /// The number of values exceeds the build's column length limit.
-    TooManyValues(u64),
+    /// The range or the repeat makes more values than the budget of one call.
+    OverBudget(LimitExceeded),
     /// Linear spacing asks for a negative number of samples.
     NegativeSamples(i64),
     /// A value is repeated a negative number of times.
@@ -234,10 +232,7 @@ impl fmt::Display for RangeError {
                     "the {name} {value} is no whole number {dtype} holds, which are from {least} to {most}"
                 )
             }
-            Self::TooManyValues(count) => write!(
-                formatter,
-                "{count} values are more than Polars holds in a column, which is at most {MAX_RANGE_VALUES}"
-            ),
+            Self::OverBudget(over) => fmt::Display::fmt(over, formatter),
             Self::NegativeSamples(count) => {
                 write!(formatter, "num_samples must be a non-negative integer, got {count}")
             }

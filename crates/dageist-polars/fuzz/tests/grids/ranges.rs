@@ -313,7 +313,7 @@ fn compare(report: &Ran, required: Option<bool>) -> Judged<Verdict> {
 }
 
 /// The most values a call may make, as the engine states it, and the rule that refuses more.
-const BUDGET: u64 = 1_000_000;
+const BUDGET: u64 = dageist_engine_contract::limits::MAX_MADE_VALUES;
 const BUDGET_RULE: &str = "values-fit-the-budget";
 
 const DST_CASE: &str = "datetime_range by the day across a change of clock";

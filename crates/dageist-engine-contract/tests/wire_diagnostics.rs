@@ -209,6 +209,13 @@ fn all_build_variants_keep_fields_and_display_and_remote_strings_are_owned() {
             "span is not a duration: bad span",
         ),
         (
+            BuildError::OverBudget {
+                parameter: "length".into(),
+                exceeded: LimitExceeded::new(Limit::MadeCharacters, 2_000_000),
+            },
+            "length asks for 2000000 characters, more than the budget of 1000000 that one call may make",
+        ),
+        (
             BuildError::Polars(EngineError::backend(io::Error::other("failed to build"))),
             "failed to build",
         ),
@@ -337,7 +344,7 @@ fn range_failures_keep_their_numeric_dtype_and_calendar_details() {
             least: i128::MIN,
             most: i128::MAX,
         },
-        RangeError::TooManyValues(u64::MAX),
+        RangeError::OverBudget(LimitExceeded::new(Limit::MadeValues, u64::MAX)),
         RangeError::NegativeSamples(i64::MIN),
         RangeError::NegativeRepeats(-1),
         RangeError::NonPositiveInterval,

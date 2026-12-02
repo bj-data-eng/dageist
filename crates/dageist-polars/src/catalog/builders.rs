@@ -17,8 +17,10 @@ use polars::prelude::{
 };
 use polars::series::ops::NullBehavior;
 
+use super::budget::{Step, counted, ranged};
 use super::{
-    Argument, Arguments, BuildError, Conditional, PatternMeans, backend_error, nested, structs,
+    Argument, Arguments, BuildError, Conditional, Interval, PatternMeans, backend_error, is_zoned,
+    nested, structs,
 };
 #[cfg(test)]
 use dageist_catalog::EntryKind;
@@ -29,6 +31,7 @@ use dageist_catalog::choices::{
 };
 use dageist_catalog::moment::{Part as MomentPart, Parts as MomentParts, nanosecond_refusal};
 use dageist_catalog::{Entry, Kind, Writes};
+use dageist_engine_contract::limits::Limit;
 
 /// The function that builds an entry in Polars from its filled-in arguments.
 #[derive(Clone, Copy)]
@@ -1513,20 +1516,35 @@ fn str_tail(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
 
 fn str_pad_start(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.str().pad_start(
-        arguments.required_expression("length")?,
+        counted(
+            "length",
+            Limit::MadeCharacters,
+            0,
+            arguments.required_expression("length")?,
+        )?,
         one_character(arguments, "fill_char", ' ')?,
     ))
 }
 
 fn str_pad_end(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.str().pad_end(
-        arguments.required_expression("length")?,
+        counted(
+            "length",
+            Limit::MadeCharacters,
+            0,
+            arguments.required_expression("length")?,
+        )?,
         one_character(arguments, "fill_char", ' ')?,
     ))
 }
 
 fn str_zfill(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.str().zfill(arguments.required_expression("length")?))
+    Ok(expr.str().zfill(counted(
+        "length",
+        Limit::MadeZeros,
+        0,
+        arguments.required_expression("length")?,
+    )?))
 }
 
 /// As Python's `split` takes its arguments: by plain text where `literal` is true, and otherwise by
@@ -2736,16 +2754,26 @@ fn polars_int_range(arguments: &Arguments) -> Result<Expr, BuildError> {
         None => (lit(0), start),
     };
     let dtype = optional_dtype(arguments, "dtype")?.unwrap_or(DataType::Int64);
-    Ok(int_range(start, end, whole(arguments, "step", 1)?, dtype))
+    let step = whole(arguments, "step", 1)?;
+    let (start, end) = ranged(start, end, Step::Whole(step))?;
+    Ok(int_range(start, end, step, dtype))
 }
 
 /// `polars.date_range`: the dates from `start` to `end`, an interval apart.
 fn polars_date_range(arguments: &Arguments) -> Result<Expr, BuildError> {
     lazily(arguments)?;
     let (_, interval) = interval(arguments, "1d")?;
+    let (start, end) = ranged(
+        arguments.required_expression("start")?,
+        arguments.required_expression("end")?,
+        Step::Interval {
+            interval: Interval::of(&interval),
+            zoned: false,
+        },
+    )?;
     date_range(
-        Some(arguments.required_expression("start")?),
-        Some(arguments.required_expression("end")?),
+        Some(start),
+        Some(end),
         Some(interval),
         None,
         closed_window(arguments)?,
@@ -2767,9 +2795,17 @@ fn polars_datetime_range(arguments: &Arguments) -> Result<Expr, BuildError> {
         None => None,
         Some(_) => arguments.time_zone("time_zone", true)?,
     };
+    let (start, end) = ranged(
+        arguments.required_expression("start")?,
+        arguments.required_expression("end")?,
+        Step::Interval {
+            interval: Interval::of(&interval),
+            zoned: is_zoned(time_zone.as_ref(), []),
+        },
+    )?;
     datetime_range(
-        Some(arguments.required_expression("start")?),
-        Some(arguments.required_expression("end")?),
+        Some(start),
+        Some(end),
         Some(interval),
         None,
         closed_window(arguments)?,
@@ -2803,6 +2839,14 @@ fn polars_time_range(arguments: &Arguments) -> Result<Expr, BuildError> {
     let end = arguments
         .expression("end")?
         .unwrap_or_else(|| time_of_day(23, 59, 59, 999_999));
+    let (start, end) = ranged(
+        start,
+        end,
+        Step::Interval {
+            interval: Interval::of(&interval),
+            zoned: false,
+        },
+    )?;
     Ok(time_range(start, end, interval, closed_window(arguments)?))
 }
 
@@ -2818,7 +2862,12 @@ fn polars_linear_space(arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(linear_space(
         arguments.required_expression("start")?,
         arguments.required_expression("end")?,
-        arguments.required_expression("num_samples")?,
+        counted(
+            "num_samples",
+            Limit::MadeValues,
+            0,
+            arguments.required_expression("num_samples")?,
+        )?,
         closed,
     ))
 }
@@ -2831,5 +2880,13 @@ fn polars_repeat(arguments: &Arguments) -> Result<Expr, BuildError> {
         Some(dtype) => value.cast(dtype),
         None => value,
     };
-    Ok(repeat(value, arguments.required_expression("n")?))
+    Ok(repeat(
+        value,
+        counted(
+            "n",
+            Limit::MadeValues,
+            0,
+            arguments.required_expression("n")?,
+        )?,
+    ))
 }

@@ -1,22 +1,23 @@
 //! Counting ranges and repeats from authored constants.
 
+use dageist_engine_contract::limits::{Limit, MAX_MADE_VALUES};
 use dageist_engine_contract::polars::{
-    DateParts, MAX_RANGE_VALUES as MOST_HELD, RangeAmbiguity, RangeBound, RangeClosed, RangeCount,
-    RangeEndpoint, RangeError, RangeRequest, TemporalConstant, TemporalRange, TimeParts,
+    DateParts, RangeAmbiguity, RangeBound, RangeClosed, RangeCount, RangeEndpoint, RangeError,
+    RangeRequest, TemporalConstant, TemporalRange, TimeParts,
 };
 use polars::prelude::{
     AnyValue, DataFrame, Duration, Expr, IntoLazy, NamedFrom, Series, TimeUnit as NativeTimeUnit,
+    TimeZone,
 };
 
-use crate::catalog::{self, Argument, Build, time_of_day};
+use crate::catalog::{
+    self, Argument, Build, Interval, is_zoned, most_values, time_of_day, whole_values,
+};
 use crate::polars_types::try_to_polars_dtype;
 use dageist_catalog::moment::{Part as MomentPart, Parts as MomentParts, nanosecond_refusal};
 use dageist_engine_contract::{Dtype, LiteralValue, TimeUnit};
 
 use super::literal::literal_argument;
-
-/// The most temporal values the engine asks Polars to make to establish a count.
-const MOST_ASKED: u128 = 1_000_000;
 
 /// Counts a range from authored constants and the range's defaults.
 ///
@@ -53,12 +54,12 @@ pub fn range_count(request: &RangeRequest) -> Result<RangeCount, RangeError> {
     }
 }
 
+/// A range of `count` values, which a call may make where it is no more than the budget.
 fn held(count: u64) -> Result<RangeCount, RangeError> {
-    if count > MOST_HELD {
-        Err(RangeError::TooManyValues(count))
-    } else {
-        Ok(RangeCount::Exact(count))
-    }
+    Limit::MadeValues
+        .check_made(count)
+        .map_err(RangeError::OverBudget)?;
+    Ok(RangeCount::Exact(count))
 }
 
 fn times(
@@ -128,17 +129,7 @@ fn whole_numbers(
     let (Some(start), Some(end)) = (start.map(i128::from), end.map(i128::from)) else {
         return Ok(RangeCount::Unknown);
     };
-    let step = i128::from(step);
-    let (distance, by) = if step > 0 {
-        (end - start, step)
-    } else {
-        (start - end, -step)
-    };
-    let count = if distance > 0 {
-        (distance + by - 1) / by
-    } else {
-        0
-    };
+    let count = whole_values(start, end, i128::from(step));
     u64::try_from(count).map_or_else(|_| held(u64::MAX), held)
 }
 
@@ -397,10 +388,26 @@ fn moments(
     {
         return Err(RangeError::Polars(refusal));
     }
-    // Keep the same cap without overflowing for extreme signed bounds.
-    let step = shortest_step(&interval).max(1).unsigned_abs();
-    if exceeds_temporal_cap(first, last, step) {
-        return Ok(RangeCount::Unknown);
+    // A range makes at most one value more than its width holds of its shortest step, so that one
+    // of more values than the budget is refused from its bounds, and Polars is asked only to make
+    // what the budget holds. A range that runs backwards makes none, and where it is too wide to be
+    // asked, which a width that Polars sizes by a subtraction that wraps may be, its count is not
+    // known.
+    let zoned = is_zoned(
+        time_zone
+            .and_then(|zone| TimeZone::opt_try_new(Some(zone)).ok().flatten())
+            .as_ref(),
+        bounds.iter().flatten(),
+    );
+    let step = Interval::of(&interval).shortest(zoned).max(1);
+    match most_values(first, last, step) {
+        Some(most) => Limit::MadeValues
+            .check_made(u64::try_from(most).unwrap_or(u64::MAX))
+            .map_err(RangeError::OverBudget)?,
+        None if first.abs_diff(last) / step.unsigned_abs() >= u128::from(MAX_MADE_VALUES) - 1 => {
+            return Ok(RangeCount::Unknown);
+        }
+        None => {}
     }
     match asked(vec![range]) {
         Asked::Made(frame) => Ok(RangeCount::Exact(frame.height() as u64)),
@@ -605,10 +612,6 @@ fn calendar_refusal(
     None
 }
 
-fn exceeds_temporal_cap(first: i128, last: i128, step: u128) -> bool {
-    last.abs_diff(first) / step > MOST_ASKED - 2
-}
-
 /// What a bound of a range is.
 enum Bound {
     /// The nanoseconds from the start of 1970 or of the day that it is, where it is a moment, a time
@@ -653,15 +656,6 @@ fn bound_of(value: &AnyValue<'_>) -> Bound {
     }
 }
 
-/// The shortest step an interval makes, in nanoseconds: a month is 28 days, a day 23 hours.
-fn shortest_step(interval: &Duration) -> i128 {
-    const HOUR: i128 = 3_600_000_000_000;
-    i128::from(interval.months()) * 28 * 24 * HOUR
-        + i128::from(interval.weeks()) * 7 * 24 * HOUR
-        + i128::from(interval.days()) * 23 * HOUR
-        + i128::from(interval.nanoseconds())
-}
-
 /// What came of asking Polars to make a table of one row of some expressions.
 enum Asked {
     /// Polars made the table.
@@ -700,8 +694,9 @@ fn first_paragraph(text: &str) -> String {
 mod tests {
     use super::{
         DateParts, RangeBound, RangeClosed, RangeCount, RangeEndpoint, RangeError, RangeRequest,
-        TemporalConstant, TemporalRange, exceeds_temporal_cap, range_count,
+        TemporalConstant, TemporalRange, range_count,
     };
+    use dageist_engine_contract::limits::{Limit, LimitExceeded, MAX_MADE_VALUES};
     use dageist_engine_contract::{Dtype, LiteralValue, TimeUnit};
 
     #[test]
@@ -734,13 +729,16 @@ mod tests {
             samples: RangeBound::Constant(-1),
         };
         assert_eq!(range_count(&samples), Err(RangeError::NegativeSamples(-1)));
-        let count = i64::from(u32::MAX) + 1;
+        let count = i64::try_from(MAX_MADE_VALUES).unwrap() + 1;
         let repeat = RangeRequest::Repeat {
             count: RangeBound::Constant(count),
         };
         assert_eq!(
             range_count(&repeat),
-            Err(RangeError::TooManyValues(u64::from(u32::MAX) + 1))
+            Err(RangeError::OverBudget(LimitExceeded::new(
+                Limit::MadeValues,
+                MAX_MADE_VALUES + 1
+            )))
         );
         let repeat = RangeRequest::Repeat {
             count: RangeBound::Dynamic,
@@ -775,7 +773,8 @@ mod tests {
     }
 
     #[test]
-    fn omitted_clock_bounds_default_and_dynamic_bounds_remain_unknown() {
+    fn omitted_clock_bounds_default_and_dynamic_bounds_remain_unknown_and_a_day_of_nanoseconds_is_over_the_budget()
+     {
         let mut range = TemporalRange {
             start: RangeBound::Omitted,
             end: RangeBound::Omitted,
@@ -788,10 +787,15 @@ mod tests {
             Ok(RangeCount::Exact(3))
         );
 
+        // From midnight to the last microsecond of the day, a nanosecond apart, is more values than
+        // the budget, whatever Polars would make of them.
         range.interval = Some("1ns".to_owned());
         assert_eq!(
             range_count(&RangeRequest::Time(range.clone())),
-            Ok(RangeCount::Unknown)
+            Err(RangeError::OverBudget(LimitExceeded::new(
+                Limit::MadeValues,
+                86_399_999_999_001
+            )))
         );
 
         range.interval = Some("6h".to_owned());
@@ -803,11 +807,42 @@ mod tests {
     }
 
     #[test]
-    fn the_temporal_cap_handles_extreme_distances_and_keeps_its_cutoff() {
-        assert!(exceeds_temporal_cap(i128::MIN, i128::MAX, 1));
-        assert!(exceeds_temporal_cap(i128::MAX, i128::MIN, 1));
-        assert!(!exceeds_temporal_cap(0, 999_998, 1));
-        assert!(exceeds_temporal_cap(0, 999_999, 1));
+    fn a_range_of_times_is_taken_at_the_budget_and_refused_by_the_most_it_can_make_over_it() {
+        let literal = |value| {
+            Some(Box::new(TemporalConstant::Literal {
+                value: LiteralValue::Integer(value),
+                dtype: None,
+                allow_object: false,
+            }))
+        };
+        // From midnight to a number of microseconds past it, a microsecond apart: one value more
+        // than the microseconds.
+        let up_to = |microsecond| {
+            RangeRequest::Time(TemporalRange {
+                start: RangeBound::Omitted,
+                end: RangeBound::Constant(Box::new(TemporalConstant::Time(
+                    dageist_engine_contract::polars::TimeParts {
+                        second: literal(microsecond / 1_000_000),
+                        microsecond: literal(microsecond % 1_000_000),
+                        ..dageist_engine_contract::polars::TimeParts::default()
+                    },
+                ))),
+                interval: Some("1us".to_owned()),
+                closed: None,
+                eager: false,
+            })
+        };
+        assert_eq!(
+            range_count(&up_to(i64::try_from(MAX_MADE_VALUES).unwrap() - 1)),
+            Ok(RangeCount::Exact(MAX_MADE_VALUES))
+        );
+        assert_eq!(
+            range_count(&up_to(i64::try_from(MAX_MADE_VALUES).unwrap())),
+            Err(RangeError::OverBudget(LimitExceeded::new(
+                Limit::MadeValues,
+                MAX_MADE_VALUES + 1
+            )))
+        );
     }
 
     #[test]

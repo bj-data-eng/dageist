@@ -218,6 +218,9 @@ impl Question {
     pub fn judge(&self, built: Result<Case, String>) -> Judged<Outcome> {
         match built {
             Ok(case) => judge_case(&case, self),
+            Err(reason) if reason.starts_with(OVER_THE_BUDGET) => {
+                Judged::new(Outcome::OverTheBudget(reason)).decided_by(SCHEMA)
+            }
             Err(reason) => Judged::new(Outcome::Unbuildable(reason)).decided_by(SCHEMA),
         }
     }
@@ -247,6 +250,9 @@ pub enum Outcome {
     /// The walk panicked.
     WalkPanicked(String),
     Unbuildable(String),
+    /// A count or a length typed in makes more than the budget of one call, which the engine
+    /// refuses before Polars is asked: the cell is judged from its count and Polars is not asked.
+    OverTheBudget(String),
     /// The catalogue refuses to build the step, which the engine refuses before the walk is
     /// asked, and the walk allows it: a literal whose value does not cast to its dtype, a count
     /// the catalogue takes in a narrower range than Python does.
@@ -269,6 +275,7 @@ pub enum Kind {
     PolarsRefusesOnly,
     WalkPanicked,
     Unbuildable,
+    OverTheBudget,
     BuildRefusesOnly,
     SetAside,
     DtypeDiffers,
@@ -284,6 +291,7 @@ impl grid::Kind for Kind {
         Self::PolarsRefusesOnly,
         Self::WalkPanicked,
         Self::Unbuildable,
+        Self::OverTheBudget,
         Self::BuildRefusesOnly,
         Self::SetAside,
         Self::DtypeDiffers,
@@ -299,6 +307,7 @@ impl grid::Kind for Kind {
             Self::PolarsRefusesOnly => "Polars refuses only",
             Self::WalkPanicked => "the walk panicked",
             Self::Unbuildable => "unbuildable",
+            Self::OverTheBudget => "over the budget, judged from its count",
             Self::BuildRefusesOnly => "the catalogue refuses only",
             Self::SetAside => "set aside",
             Self::DtypeDiffers => "the dtype differs",
@@ -339,6 +348,7 @@ impl grid::Outcome for Outcome {
             Self::PolarsRefusesOnly { .. } => Kind::PolarsRefusesOnly,
             Self::WalkPanicked(_) => Kind::WalkPanicked,
             Self::Unbuildable(_) => Kind::Unbuildable,
+            Self::OverTheBudget(_) => Kind::OverTheBudget,
             Self::BuildRefusesOnly(_) => Kind::BuildRefusesOnly,
             Self::SetAside(_) => Kind::SetAside,
             Self::DtypeDiffers(_) => Kind::DtypeDiffers,
@@ -357,12 +367,17 @@ impl grid::Outcome for Outcome {
             Self::BuildRefusesOnly(reason) => {
                 format!("the catalogue refuses to build the step: {reason}; the walk allows it")
             }
-            Self::Unbuildable(reason) | Self::SetAside(reason) | Self::DtypeDiffers(reason) => {
-                reason.clone()
-            }
+            Self::Unbuildable(reason)
+            | Self::OverTheBudget(reason)
+            | Self::SetAside(reason)
+            | Self::DtypeDiffers(reason) => reason.clone(),
         }
     }
 }
+
+/// What a reason that a cell cannot be built begins with where the cell makes more than the budget
+/// of one call, which Polars is not asked: the cell is judged from its count.
+pub const OVER_THE_BUDGET: &str = "over the budget";
 
 /// What decided a cell: Polars' schema, with no row read.
 const SCHEMA: &str = "the schema";

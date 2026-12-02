@@ -5,6 +5,7 @@ use std::fmt;
 
 use dageist_catalog::moment::{Parts as MomentParts, nanosecond_refusal};
 use dageist_catalog::{Applies, Entry, Kind};
+use dageist_engine_contract::limits::LimitExceeded;
 use dageist_engine_contract::polars::{DurationUse, MomentDtype, QueryError, QuestionContext};
 use dageist_engine_contract::{
     EngineError, Refusal, RefusalSource, Rule, Stage, TimeUnit, resolve_time_zone,
@@ -97,6 +98,8 @@ pub struct Chosen<'a> {
     unread_rounds: bool,
     /// The parts of the moment that `polars.datetime` is given.
     moment: Option<MomentParts>,
+    /// What the call makes of a count or a length typed in, where that passes the budget of a call.
+    over_budget: Option<LimitExceeded>,
     time_zones: &'a [(&'a str, Option<&'a str>)],
     unit: Option<TimeUnit>,
     pub(super) width: Option<usize>,
@@ -193,6 +196,14 @@ impl<'a> Chosen<'a> {
     #[must_use]
     pub const fn with_moment(mut self, moment: Option<MomentParts>) -> Self {
         self.moment = moment;
+        self
+    }
+
+    /// What the call makes of a count or a length typed in, where that passes the budget of one
+    /// call, which the rule `values-fit-the-budget` refuses.
+    #[must_use]
+    pub const fn with_over_budget(mut self, over: Option<LimitExceeded>) -> Self {
+        self.over_budget = over;
         self
     }
 
@@ -1041,6 +1052,11 @@ fn judge(
     // Polars' reason may be a panic.
     if let Some(rule) = forbids(id, place.context) {
         return refuse(rule_refusal(rule));
+    }
+    // A call that makes more than the budget of one call is refused before Polars is asked, which
+    // builds what a count or a length says all at once and refuses no size.
+    if let Some(over) = chosen.over_budget {
+        return refuse(rule_refusal_because(Rule::ValuesFitTheBudget, &over));
     }
     // What Polars panics on is refused before it is asked, in words that say what the element lacks.
     if let After::Value { dtype, .. } = place.after

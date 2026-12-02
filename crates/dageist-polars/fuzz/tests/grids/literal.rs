@@ -29,12 +29,13 @@
 
 use dageist_catalog::allowed::{Context, Nested, Outer, Representative};
 use dageist_catalog::{Applies, Family, Kind as ParameterKind, ValueType};
+use dageist_engine_contract::limits::MAX_MADE_VALUES;
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes::{self, Param};
 use dageist_polars_fuzz::doc::{
     call, chain, column, column_call, column_then, integer, many, whole,
 };
-use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
+use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, OVER_THE_BUDGET, Question};
 use dageist_polars_fuzz::literals::{self, Literal, Written};
 use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, World};
@@ -468,12 +469,12 @@ fn counted_case(point: &Counted) -> Result<Case, String> {
     let param = point.param.as_ref().expect("a parameter");
     let number = point.number.as_ref().expect("a number");
     // A call that gives a struct of text makes a field for each piece it is told to make.
-    if number.is_at_least(1e6)
+    if number.is_at_least(MAX_MADE_VALUES as f64)
         && axes::gives_after(param.entry, Representative::String) == Some(Representative::Struct)
     {
-        return Err(
-            "Polars never ends: it makes a struct of as many fields as it is given".to_owned(),
-        );
+        return Err(format!(
+            "{OVER_THE_BUDGET}: it makes a struct of as many fields as it is given, up to {MAX_MADE_VALUES}"
+        ));
     }
     let column = World::get().column("Int64");
     let mut arguments = Map::new();
@@ -688,12 +689,14 @@ fn known_integers() -> Vec<Known<Kind>> {
         )
         .saying("overflows on dataframe with height"),
         Known::new(
-            Kind::Unbuildable,
+            Kind::OverTheBudget,
             Pattern::new(),
             "a call that splits text into a struct makes a field for each piece it is told to \
-             make, so a count above what memory holds is no cell to run",
+             make, so that a count that is the budget of one call or more is not asked of Polars: \
+             the cell is judged from its count, and the engine refuses it, as the grid of the \
+             value budget holds",
         )
-        .saying("Polars never ends: it makes a struct"),
+        .saying("over the budget: it makes a struct"),
     ]
 }
 
@@ -780,12 +783,13 @@ fn known_counts() -> Vec<Known<Kind>> {
         )
         .saying("to `null` failed"),
         Known::new(
-            Kind::Unbuildable,
+            Kind::OverTheBudget,
             Pattern::new(),
-            "Polars never ends: it pads a text to the length it is given, so a length of millions \
-             of characters is no cell to run within a cell's deadline",
+            "Polars builds a padded text at once and refuses no length first, so that a length \
+             past the budget of one call is not asked of it: the cell is judged from its count, \
+             and the engine refuses it, as the grid of the value budget holds",
         )
-        .saying("Polars never ends: it pads"),
+        .saying("over the budget: it pads"),
     ]
 }
 

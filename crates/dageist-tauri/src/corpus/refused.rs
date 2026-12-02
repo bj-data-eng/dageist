@@ -322,7 +322,7 @@ fn typed(literal: &Literal) -> Value {
 
 /// The documents refused by a rule that the walk applies to what a call is given or to the keys of a
 /// join, which the offers at a place do not give a call: a pattern, a duration and a time zone that
-/// are not valid, a range that cannot be made, a key that is no elementwise, two pairs of keys
+/// are not valid, a range that cannot be made, a text padded past the budget of a call, a key that is no elementwise, two pairs of keys
 /// named alike, a window given a count of values, and a value looked up in a column of its own dtype.
 pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let whole = column_of(Representative::Int64);
@@ -455,6 +455,19 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     cases.push(Case {
         name: "a range with a step of nothing".to_owned(),
         document: filled(&range),
+    });
+
+    // A text padded to more characters than the budget of one call makes is refused before Polars
+    // builds it, which it does at once and without refusing a length.
+    cases.push(Case {
+        name: "a text padded past the budget of a call".to_owned(),
+        document: method_given(
+            planner,
+            Representative::String,
+            Shape::Many,
+            "Expr.str.pad_start",
+            vec![("length", typed(&Literal::Integer(1_000_001)))],
+        ),
     });
 
     // A key that holds an aggregate beside a column is not elementwise.

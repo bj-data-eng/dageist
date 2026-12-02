@@ -238,7 +238,7 @@ pub(crate) fn execute_native<'doc>(
                     .limit(IdxSize::try_from(limit).unwrap_or(IdxSize::MAX))
                     .collect()
                     .map(|rows| engine.working_rows_from_native(rows))
-                    .map_err(|error| QueryError::Rejected(EngineError::backend(error)))
+                    .map_err(|error| QueryError::Rejected(crate::catalog::engine_error("", error)))
             })
             .transpose();
         request.check().map_err(QueryError::Engine)?;
@@ -319,7 +319,7 @@ fn count_steps(
                 frame = collected;
             }
             Err(error) => {
-                observed.rows = StepRows::Failed(Arc::new(EngineError::backend(error)));
+                observed.rows = StepRows::Failed(Arc::new(crate::catalog::engine_error("", error)));
                 failed = Some(step.id.clone());
             }
         }
@@ -528,6 +528,7 @@ impl Builder<'_> {
                 | BuildError::NotAPattern { parameter, .. }
                 | BuildError::NotADuration { parameter, .. }
                 | BuildError::NotATimeZone { parameter, .. }
+                | BuildError::OverBudget { parameter, .. }
                 | BuildError::Repeated { parameter } => Some(parameter.to_string()),
                 BuildError::UnknownParameter { parameter } => Some(parameter.clone()),
                 BuildError::OutOfOrder { .. }

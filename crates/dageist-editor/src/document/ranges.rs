@@ -21,6 +21,9 @@ pub(super) enum Made {
     /// A moment made in nanoseconds that nanoseconds do not hold, or of a part the rows decide,
     /// which Polars panics on: the rule of such a moment says it.
     NanosecondMomentNotHeld(String),
+    /// A range or a repeat that makes more values than the budget of one call: the rule of the
+    /// budget says it, in these words.
+    OverBudget(String),
 }
 
 /// The count a call's authored arguments fix, or the refusal they cause.
@@ -64,6 +67,9 @@ pub(super) fn made_by(
         Ok(RangeCount::Unknown) => Made::Counts(Count::NotKnown),
         Err(QueryError::Rejected(RangeError::NanosecondMoment(said))) => {
             Made::NanosecondMomentNotHeld(said)
+        }
+        Err(QueryError::Rejected(RangeError::OverBudget(exceeded))) => {
+            Made::OverBudget(exceeded.to_string())
         }
         Err(QueryError::Rejected(error)) => Made::Refused(error.to_string()),
         Err(QueryError::Engine(error)) => return Err(error),

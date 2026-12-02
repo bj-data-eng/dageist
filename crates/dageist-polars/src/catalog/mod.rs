@@ -5,6 +5,7 @@ use dageist_engine_contract::{BuildError, EngineError};
 use polars::prelude::PolarsError;
 
 mod arguments;
+mod budget;
 mod builders;
 mod condition;
 mod duration;
@@ -18,6 +19,7 @@ mod condition_stages;
 mod tests;
 
 pub use arguments::{Argument, Arguments, PatternMeans};
+pub(crate) use budget::{Interval, engine_error, is_zoned, most_values, whole_values};
 pub use builders::Build;
 pub use condition::Conditional;
 pub(crate) use duration::{TOO_LARGE, fits_polars};
