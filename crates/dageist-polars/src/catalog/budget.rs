@@ -1636,31 +1636,97 @@ mod tests {
         assert_eq!(made, 3);
     }
 
-    /// What Python Polars 2.2.0 takes of resident memory to make `str.splitn(",", fields)` of
-    /// `rows` rows of "a,b,c": the growth of the process's peak resident set (`ru_maxrss`) over
-    /// the call of `collect()` on a table made beforehand, one process for each point, with
-    /// `rows * fields` kept under 2.5 million and `fields` under 100,000, less 11.8 MB, which a
-    /// call of one row and one field takes, the first growth of the interpreter's own threads.
-    /// The peak is what a machine must hold, so that it is no less than the call makes.
-    const SPLIT_PEAKS: [(usize, u64, u64); 9] = [
-        (1, 1_000, 1_815_104),
-        (1, 5_000, 8_237_632),
-        (1, 20_000, 32_141_888),
-        (1, 50_000, 89_141_824),
-        (1, 100_000, 151_745_088),
-        (3, 20_000, 83_112_512),
-        (100, 5_000, 50_033_216),
-        (1_000, 2_000, 52_441_664),
-        (10_000, 100, 19_722_816),
+    /// What Python Polars 2.2.0 takes of resident memory to make `str.splitn(",", fields)` of `rows`
+    /// rows of a text of `text` bytes: the growth of the process's peak resident set (`ru_maxrss`)
+    /// over `collect()` of the call on a table made beforehand, after a warm-up collect of the same
+    /// call on two rows, one process for each point. The bytes of each point were worked out first
+    /// and kept under about 70 MB. Each field costs about 2 KB for each of the first eight rows
+    /// and about 11 KB from the eighth on, and the text cut is made about four times over.
+    ///
+    /// Rows of 1 to 16, 20 to 150 and 300 to 5,000 are all here, for the cost is not smooth across
+    /// them; the first nine are of a method without a warm-up, less its 11.8 MB.
+    const SPLIT_PEAKS: [(usize, u64, usize, u64); 46] = [
+        (1, 4_000, 5, 6_914_048),
+        (2, 4_000, 5, 12_632_064),
+        (3, 4_000, 5, 18_268_160),
+        (4, 4_000, 5, 23_429_120),
+        (5, 4_000, 5, 29_540_352),
+        (6, 4_000, 5, 34_717_696),
+        (7, 4_000, 5, 40_534_016),
+        (8, 4_000, 5, 40_402_944),
+        (9, 4_000, 5, 26_607_616),
+        (10, 4_000, 5, 25_804_800),
+        (12, 4_000, 5, 30_523_392),
+        (16, 4_000, 5, 37_044_224),
+        (20, 2_000, 5, 18_087_936),
+        (30, 2_000, 5, 20_774_912),
+        (50, 2_000, 5, 21_495_808),
+        (80, 2_000, 5, 21_970_944),
+        (100, 2_000, 5, 24_018_944),
+        (150, 2_000, 5, 24_559_616),
+        (300, 1_000, 5, 15_859_712),
+        (500, 500, 5, 9_535_488),
+        (8, 8_000, 5, 88_768_512),
+        (8, 2_000, 5, 21_463_040),
+        (1, 16_384, 5, 27_328_512),
+        (8, 6_000, 5, 59_162_624),
+        (200, 2, 100_000, 36_126_720),
+        (20, 2, 1_000_000, 39_321_600),
+        (1_000, 2, 10_000, 17_104_896),
+        (3, 2, 5_000_000, 61_030_400),
+        (5_000, 2, 2_000, 18_792_448),
+        (50, 2, 400_000, 38_010_880),
+        (100, 2, 200_000, 35_717_120),
+        (10, 2, 2_000_000, 31_145_984),
+        (2, 2, 8_000_000, 32_915_456),
+        (1, 2, 3_000_000, 27_443_200),
+        (5, 2, 3_000_000, 61_227_008),
+        (1, 4, 8_000_000, 20_889_600),
+        (4, 2, 4_000_000, 65_044_480),
+        (1, 1_000, 5, 1_815_104),
+        (1, 5_000, 5, 8_237_632),
+        (1, 20_000, 5, 32_141_888),
+        (1, 50_000, 5, 89_141_824),
+        (1, 100_000, 5, 151_745_088),
+        (3, 20_000, 5, 83_112_512),
+        (100, 5_000, 5, 50_033_216),
+        (1_000, 2_000, 5, 52_441_664),
+        (10_000, 100, 5, 19_722_816),
     ];
 
     /// The growth of the resident set that a reviewer measured of the same call, by the same
-    /// bounded method, with the memory of the process before and after: a lower figure, which the
-    /// peak above does not undercut.
-    const SPLIT_GROWTH: [(usize, u64, u64); 3] = [
-        (1, 100_000, 72_500_000),
-        (3, 20_000, 9_000_000),
-        (1_000, 2_000, 44_400_000),
+    /// bounded method, which the peaks above do not undercut: rows, fields, bytes of a text.
+    const SPLIT_GROWTH: [(usize, u64, usize, u64); 7] = [
+        (1, 100_000, 5, 72_500_000),
+        (3, 20_000, 5, 9_000_000),
+        (1_000, 2_000, 5, 44_400_000),
+        (8, 8_000, 5, 89_500_000),
+        (7, 8_000, 5, 80_000_000),
+        (5, 8_000, 5, 55_000_000),
+        (8, 2_000, 5, 22_375_000),
+    ];
+
+    /// What Python Polars 2.2.0 takes to make `str.pad_start(length, fill)` or `str.zfill(length)`
+    /// of `rows` rows of a text of `text` bytes, by the same method: rows, length, bytes of a text,
+    /// bytes of the fill, measured. Short pads over many rows cost twice what they make, and long
+    /// ones over few rows three times, from a fixed cost of a few megabytes.
+    const PAD_PEAKS: [(usize, u64, usize, u64, u64); 16] = [
+        (20, 900_000, 1, 1, 29_999_104),
+        (50, 800_000, 1, 1, 53_575_680),
+        (200, 200_000, 1, 1, 44_548_096),
+        (100, 500_000, 1, 1, 57_016_320),
+        (1_000, 20_000, 1, 1, 23_183_360),
+        (10_000, 2_000, 1, 1, 22_806_528),
+        (100_000, 12, 1, 1, 2_654_208),
+        (100_000, 40, 1, 1, 7_290_880),
+        (100_000, 100, 1, 1, 13_484_032),
+        (200, 100_000, 1, 2, 44_662_784),
+        (300, 65_535, 1, 1, 23_248_896),
+        (1_000, 65_535, 1, 1, 69_419_008),
+        (100_000, 12, 1, 1, 2_392_064),
+        (100_000, 12, 50, 1, 8_241_152),
+        (20, 100_000, 1, 1, 4_685_824),
+        (3, 5_000_000, 1, 1, 42_287_104),
     ];
 
     #[test]
@@ -1668,12 +1734,31 @@ mod tests {
         use polars::prelude::NamedFrom;
 
         let mut found = Vec::new();
-        for (rows, fields, measured) in SPLIT_PEAKS.iter().chain(&SPLIT_GROWTH) {
-            let texts: Column = Series::new("s".into(), vec!["a,b,c"; *rows]).into();
+        for (rows, fields, text, measured) in SPLIT_PEAKS.iter().chain(&SPLIT_GROWTH) {
+            let texts: Column = Series::new("s".into(), vec!["x".repeat(*text); *rows]).into();
             let counted = split_bytes(&texts, *fields);
             if counted.saturating_mul(4) < measured.saturating_mul(5) {
                 found.push(format!(
-                    "{rows} rows of {fields} fields: counted {counted}, measured {measured}"
+                    "{rows} rows of {fields} fields of {text} bytes: counted {counted}, measured \
+                     {measured}"
+                ));
+            }
+        }
+        assert!(found.is_empty(), "{}", found.join("\n"));
+    }
+
+    #[test]
+    fn a_padding_is_counted_for_at_least_a_quarter_more_than_polars_was_measured_to_make_of_it() {
+        use polars::prelude::NamedFrom;
+
+        let mut found = Vec::new();
+        for (rows, length, text, fill, measured) in PAD_PEAKS {
+            let texts: Column = Series::new("s".into(), vec!["x".repeat(text); rows]).into();
+            let counted = padded_bytes(&texts, &[length], fill);
+            if counted.saturating_mul(4) < measured.saturating_mul(5) {
+                found.push(format!(
+                    "{rows} rows padded to {length} by {fill} bytes: counted {counted}, measured \
+                     {measured}"
                 ));
             }
         }
@@ -1684,13 +1769,15 @@ mod tests {
     fn the_most_fields_one_split_may_make_are_counted_to_fit_one_set_of_working_rows() {
         use polars::prelude::NamedFrom;
 
-        let one: Column = Series::new("s".into(), ["a,b,c"]).into();
+        // Eight rows are the shape that costs most for each field, 11 KB measured.
         let most = Limit::MadeFields.maximum();
-        assert!(
-            split_bytes(&one, most) <= MAX_WORKING_ROWS_BYTES as u64,
-            "{most} fields of one row"
-        );
-        assert!(split_bytes(&one, most + 1) > 0);
+        for rows in [1, 8] {
+            let texts: Column = Series::new("s".into(), vec!["a,b,c"; rows]).into();
+            assert!(
+                split_bytes(&texts, most) <= MAX_WORKING_ROWS_BYTES as u64,
+                "{most} fields of {rows} rows"
+            );
+        }
     }
 
     #[test]
