@@ -235,6 +235,25 @@ fn every_engine_call_of_a_work_out_has_the_callers_deadline_which_the_second_wal
 }
 
 #[test]
+fn a_deadline_that_passes_as_the_engine_ends_stops_the_second_walk() {
+    for (name, way) in WAYS {
+        let (session, orders) = one_source();
+        let interrupted = Interrupted::failing([stopped()]);
+        let request = RequestContext::within(Duration::from_millis(100));
+        let deadline = request.deadline();
+        // The engine ends only after the deadline has passed, which is the behavior under test,
+        // so the wait is for exactly that time.
+        *interrupted.on_failure.lock().unwrap() = Some(Box::new(move || {
+            std::thread::sleep(deadline.saturating_duration_since(Instant::now()));
+            std::thread::sleep(Duration::from_millis(10));
+        }));
+        let error = way(&session, &interrupted, &orders, &request).expect_err(name);
+        assert!(error.is_deadline_exceeded(), "{name}: {error}");
+        assert_eq!(interrupted.scans(), 1, "{name} is not walked again");
+    }
+}
+
+#[test]
 fn a_second_end_of_the_engine_is_reported_as_the_stop_it_is() {
     for (name, way) in WAYS {
         let (session, orders) = one_source();
