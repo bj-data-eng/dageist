@@ -8,12 +8,13 @@
 //! The budget of values one call may make is held beside them. Polars builds a range, a repeat, a
 //! padded text or a split text at once and refuses no size first, so that a call whose count a
 //! number decides can ask for more than a machine holds. A call that makes values of a count, a
-//! length, an interval or bounds is therefore refused before Polars is asked: where its arguments
-//! are typed in the walk refuses it by the rule `values-fit-the-budget`, and where the rows decide
-//! the count the engine refuses the run where it builds the call, before the call makes a value. A
-//! call is counted by what it makes of its arguments (a value of a range, a character of a padded
-//! text, a field of a split struct) and not by the rows a table already has, so that a text padded
-//! in each of many rows is bounded by the limits on working rows and not by the budget.
+//! length, an interval or bounds is therefore refused before Polars is asked: where one value of
+//! its typed arguments passes the budget the walk refuses it by the rule `values-fit-the-budget`,
+//! and where the rows, the groups or the batches of a run make more in all than the budget, the
+//! engine refuses the run where it builds the call, before the call makes a value. A call is
+//! counted by what it makes of its arguments in one run (a value of a range, a character of a
+//! padded text, a field of a split struct), across all its rows and groups, and not by what the
+//! table it reads already holds.
 //!
 //! The limits on what the engine keeps for its caller (leases, windows and working-row bytes) are
 //! checked against what is live when a request is admitted, and requests in flight are not
@@ -133,27 +134,15 @@ impl Limit {
     }
 
     /// What one call makes that this limit counts, where it is the budget of a call.
-    const fn made(self) -> Option<&'static str> {
+    #[must_use]
+    pub const fn made(self) -> Option<Made> {
         match self {
-            Self::MadeValues => Some("values"),
-            Self::MadeCharacters | Self::MadeZeros => Some("characters"),
-            Self::MadeFields => Some("fields"),
+            Self::MadeValues => Some(Made::Values),
+            Self::MadeCharacters => Some(Made::Characters),
+            Self::MadeZeros => Some(Made::Zeros),
+            Self::MadeFields => Some(Made::Fields),
             _ => None,
         }
-    }
-
-    /// Refuses a call that asks to make `requested` of what this counts, where that is more than
-    /// the budget of a call. Unlike [`Limit::check`] it gives the refusal itself, which a refusal
-    /// of a call carries until the engine answers with it.
-    ///
-    /// # Errors
-    ///
-    /// A [`LimitExceeded`] that names this limit and the count.
-    pub const fn check_made(self, requested: u64) -> Result<(), LimitExceeded> {
-        if requested > self.maximum() {
-            return Err(LimitExceeded::new(self, requested));
-        }
-        Ok(())
     }
 
     /// Refuses `requested` of this when it is more than the engine allows.
@@ -207,6 +196,75 @@ impl fmt::Display for Limit {
     }
 }
 
+/// What one call makes that the budget of a call counts: the only limits a call is held to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Made {
+    /// The values of a range, a repeat or a linear space, in all.
+    Values,
+    /// The characters of the texts a padding makes, in all.
+    Characters,
+    /// The characters of one text padded with zeros, which Polars cannot write past a width of 16
+    /// bits.
+    Zeros,
+    /// The fields of the structs a text is split into, in all.
+    Fields,
+}
+
+impl Made {
+    /// The limit of a call that this is held to.
+    #[must_use]
+    pub const fn limit(self) -> Limit {
+        match self {
+            Self::Values => Limit::MadeValues,
+            Self::Characters => Limit::MadeCharacters,
+            Self::Zeros => Limit::MadeZeros,
+            Self::Fields => Limit::MadeFields,
+        }
+    }
+
+    /// Refuses a call that asks to make `requested` of this where that is more than it may. Unlike
+    /// [`Limit::check`] it gives the refusal itself, which a refusal of a call carries until the
+    /// engine answers with it.
+    ///
+    /// # Errors
+    ///
+    /// A [`LimitExceeded`] that names the limit and the count.
+    pub const fn check(self, requested: u64) -> Result<(), LimitExceeded> {
+        let limit = self.limit();
+        if requested > limit.maximum() {
+            return Err(LimitExceeded::new(limit, requested));
+        }
+        Ok(())
+    }
+
+    /// The word that names what is made, as the words of a refusal and an error of a run say it.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Values => "values",
+            Self::Characters => "characters",
+            Self::Zeros => "zeros",
+            Self::Fields => "fields",
+        }
+    }
+
+    /// What is made that a word names.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Self::Values, Self::Characters, Self::Zeros, Self::Fields]
+            .into_iter()
+            .find(|made| made.name() == name)
+    }
+
+    const fn words(self) -> &'static str {
+        match self {
+            Self::Values => "values",
+            Self::Characters | Self::Zeros => "characters",
+            Self::Fields => "fields",
+        }
+    }
+}
+
 /// A request asked for more than a [`Limit`] allows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LimitExceeded {
@@ -241,8 +299,9 @@ impl fmt::Display for LimitExceeded {
         match self.limit.made() {
             Some(made) => write!(
                 f,
-                "asks for {} {made}, more than the budget of {} that one call may make",
+                "asks for {} {}, more than the budget of {} that one call may make",
                 self.requested,
+                made.words(),
                 self.limit.maximum()
             ),
             None => self.limit.fmt(f),
@@ -344,16 +403,19 @@ mod tests {
 
     #[test]
     fn a_call_at_its_budget_is_taken_and_one_past_it_is_refused_with_its_count_in_the_words() {
-        for (limit, words) in [
-            (Limit::MadeValues, "values"),
-            (Limit::MadeCharacters, "characters"),
-            (Limit::MadeZeros, "characters"),
-            (Limit::MadeFields, "fields"),
+        for (made, words) in [
+            (Made::Values, "values"),
+            (Made::Characters, "characters"),
+            (Made::Zeros, "characters"),
+            (Made::Fields, "fields"),
         ] {
+            let limit = made.limit();
+            assert_eq!(limit.made(), Some(made));
+            assert_eq!(Made::from_name(made.name()), Some(made));
             let most = limit.maximum();
-            assert_eq!(limit.check_made(0), Ok(()), "{limit:?}");
-            assert_eq!(limit.check_made(most), Ok(()), "{limit:?}");
-            let over = limit.check_made(most + 1).unwrap_err();
+            assert_eq!(made.check(0), Ok(()), "{limit:?}");
+            assert_eq!(made.check(most), Ok(()), "{limit:?}");
+            let over = made.check(most + 1).unwrap_err();
             assert_eq!(over, LimitExceeded::new(limit, most + 1));
             assert_eq!(
                 over.to_string(),

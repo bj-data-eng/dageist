@@ -17,7 +17,7 @@ use polars::prelude::{
 };
 use polars::series::ops::NullBehavior;
 
-use super::budget::{Step, counted, ranged};
+use super::budget::{Step, counted, padded, ranged};
 use super::{
     Argument, Arguments, BuildError, Conditional, Interval, PatternMeans, backend_error, is_zoned,
     nested, structs,
@@ -31,7 +31,7 @@ use dageist_catalog::choices::{
 };
 use dageist_catalog::moment::{Part as MomentPart, Parts as MomentParts, nanosecond_refusal};
 use dageist_catalog::{Entry, Kind, Writes};
-use dageist_engine_contract::limits::Limit;
+use dageist_engine_contract::limits::Made;
 
 /// The function that builds an entry in Polars from its filled-in arguments.
 #[derive(Clone, Copy)]
@@ -1515,36 +1515,22 @@ fn str_tail(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
 }
 
 fn str_pad_start(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.str().pad_start(
-        counted(
-            "length",
-            Limit::MadeCharacters,
-            0,
-            arguments.required_expression("length")?,
-        )?,
-        one_character(arguments, "fill_char", ' ')?,
-    ))
+    let length = arguments.required_expression("length")?;
+    Ok(padded(expr, length.clone(), false)?
+        .str()
+        .pad_start(length, one_character(arguments, "fill_char", ' ')?))
 }
 
 fn str_pad_end(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.str().pad_end(
-        counted(
-            "length",
-            Limit::MadeCharacters,
-            0,
-            arguments.required_expression("length")?,
-        )?,
-        one_character(arguments, "fill_char", ' ')?,
-    ))
+    let length = arguments.required_expression("length")?;
+    Ok(padded(expr, length.clone(), false)?
+        .str()
+        .pad_end(length, one_character(arguments, "fill_char", ' ')?))
 }
 
 fn str_zfill(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.str().zfill(counted(
-        "length",
-        Limit::MadeZeros,
-        0,
-        arguments.required_expression("length")?,
-    )?))
+    let length = arguments.required_expression("length")?;
+    Ok(padded(expr, length.clone(), true)?.str().zfill(length))
 }
 
 /// As Python's `split` takes its arguments: by plain text where `literal` is true, and otherwise by
@@ -2867,8 +2853,7 @@ fn polars_linear_space(arguments: &Arguments) -> Result<Expr, BuildError> {
         arguments.required_expression("end")?,
         counted(
             "num_samples",
-            Limit::MadeValues,
-            0,
+            Made::Values,
             arguments.required_expression("num_samples")?,
         )?,
         closed,
@@ -2885,11 +2870,6 @@ fn polars_repeat(arguments: &Arguments) -> Result<Expr, BuildError> {
     };
     Ok(repeat(
         value,
-        counted(
-            "n",
-            Limit::MadeValues,
-            0,
-            arguments.required_expression("n")?,
-        )?,
+        counted("n", Made::Values, arguments.required_expression("n")?)?,
     ))
 }

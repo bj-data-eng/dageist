@@ -1056,7 +1056,10 @@ fn judge(
     // A call that makes more than the budget of one call is refused before Polars is asked, which
     // builds what a count or a length says all at once and refuses no size.
     if let Some(over) = chosen.over_budget {
-        return refuse(rule_refusal_because(Rule::ValuesFitTheBudget, &over));
+        return refuse(rule_refusal_because(
+            Rule::ValuesFitTheBudget,
+            &format!("{id} {over}"),
+        ));
     }
     // What Polars panics on is refused before it is asked, in words that say what the element lacks.
     if let After::Value { dtype, .. } = place.after

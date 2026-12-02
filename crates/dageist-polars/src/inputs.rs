@@ -44,12 +44,17 @@ pub(crate) fn read_column(
     };
     // One value past the limit shows the column is too long, without reading it whole.
     let most = MAX_COLUMN_VALUES + 1;
-    let collected = frame
-        .clone()
-        .select([col(column)])
-        .limit(IdxSize::try_from(most).unwrap_or(IdxSize::MAX))
-        .collect()
-        .map_err(unreadable)?;
+    // The column of another node may be made by a call that the budget holds, whose refusal is the
+    // limit it passed and no unreadable column.
+    let collected = crate::catalog::collect(
+        frame
+            .clone()
+            .select([col(column)])
+            .limit(IdxSize::try_from(most).unwrap_or(IdxSize::MAX)),
+    )
+    .map_err(|error| {
+        InputError::Unreadable(crate::catalog::engine_error("reading the column", error))
+    })?;
     Limit::ColumnValues
         .check(collected.height() as u64)
         .map_err(InputError::Unreadable)?;

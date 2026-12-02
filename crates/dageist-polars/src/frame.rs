@@ -52,8 +52,7 @@ fn working_plan(frame: &LazyFrame, rows: usize) -> LazyFrame {
 }
 
 fn collect_working(working: LazyFrame) -> Result<DataFrame, EngineError> {
-    working
-        .collect()
+    crate::catalog::collect(working)
         .map_err(|error| crate::catalog::engine_error("collecting the working rows", error))
 }
 

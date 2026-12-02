@@ -234,11 +234,11 @@ pub(crate) fn execute_native<'doc>(
     if let Some((_, limit)) = preview {
         let rows = prefix
             .map(|frame| {
-                frame
-                    .limit(IdxSize::try_from(limit).unwrap_or(IdxSize::MAX))
-                    .collect()
-                    .map(|rows| engine.working_rows_from_native(rows))
-                    .map_err(|error| QueryError::Rejected(crate::catalog::engine_error("", error)))
+                crate::catalog::collect(
+                    frame.limit(IdxSize::try_from(limit).unwrap_or(IdxSize::MAX)),
+                )
+                .map(|rows| engine.working_rows_from_native(rows))
+                .map_err(|error| QueryError::Rejected(crate::catalog::engine_error("", error)))
             })
             .transpose();
         request.check().map_err(QueryError::Engine)?;
@@ -310,7 +310,7 @@ fn count_steps(
             // A native build could stop despite having planned the step on the schema.
             break;
         };
-        let counted = next.collect().and_then(|collected| {
+        let counted = crate::catalog::collect(next).and_then(|collected| {
             counted(frame.height(), &collected, changes).map(|count| (collected, count))
         });
         match counted {

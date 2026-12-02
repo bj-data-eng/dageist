@@ -1,6 +1,6 @@
 //! Counting ranges and repeats from authored constants.
 
-use dageist_engine_contract::limits::{Limit, MAX_MADE_VALUES};
+use dageist_engine_contract::limits::{MAX_MADE_VALUES, Made};
 use dageist_engine_contract::polars::{
     DateParts, RangeAmbiguity, RangeBound, RangeClosed, RangeCount, RangeEndpoint, RangeError,
     RangeRequest, TemporalConstant, TemporalRange, TimeParts,
@@ -56,9 +56,7 @@ pub fn range_count(request: &RangeRequest) -> Result<RangeCount, RangeError> {
 
 /// A range of `count` values, which a call may make where it is no more than the budget.
 fn held(count: u64) -> Result<RangeCount, RangeError> {
-    Limit::MadeValues
-        .check_made(count)
-        .map_err(RangeError::OverBudget)?;
+    Made::Values.check(count).map_err(RangeError::OverBudget)?;
     Ok(RangeCount::Exact(count))
 }
 
@@ -421,8 +419,8 @@ fn moments(
     // A step cut to nothing is refused by Polars before it makes a value.
     if step > 0 {
         match most_values(first, last, step) {
-            Some(most) => Limit::MadeValues
-                .check_made(u64::try_from(most).unwrap_or(u64::MAX))
+            Some(most) => Made::Values
+                .check(u64::try_from(most).unwrap_or(u64::MAX))
                 .map_err(RangeError::OverBudget)?,
             None if first.abs_diff(last) / step.unsigned_abs()
                 >= u128::from(MAX_MADE_VALUES) - 1 =>

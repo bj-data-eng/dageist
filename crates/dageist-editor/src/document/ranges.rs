@@ -69,7 +69,7 @@ pub(super) fn made_by(
             Made::NanosecondMomentNotHeld(said)
         }
         Err(QueryError::Rejected(RangeError::OverBudget(exceeded))) => {
-            Made::OverBudget(exceeded.to_string())
+            Made::OverBudget(format!("{} {exceeded}", call.entry_id()))
         }
         Err(QueryError::Rejected(error)) => Made::Refused(error.to_string()),
         Err(QueryError::Engine(error)) => return Err(error),
@@ -87,7 +87,7 @@ fn project_bound<T>(
     }
 }
 
-/// The whole number an expression is where it is one typed in with no dtype and nothing after it.
+/// The whole number an expression is where it is one typed in, of whatever dtype, and nothing after it.
 fn typed_whole(value: &Value) -> Option<i64> {
     let Value::Expression(expression) = value else {
         return None;
@@ -95,14 +95,16 @@ fn typed_whole(value: &Value) -> Option<i64> {
     let Start::Call(start) = expression.start() else {
         return None;
     };
-    if !expression.links().is_empty()
-        || start.entry_id() != "polars.lit"
-        || start.argument("dtype").is_some()
-    {
+    // A whole number is the number it is of whatever dtype it is given, which the range casts.
+    if !expression.links().is_empty() || start.entry_id() != "polars.lit" {
         return None;
     }
     match start.argument("value")? {
         Value::Integer(number) => Some(*number),
+        // A number with no fraction, or a text of a whole number, is the number it says where
+        // Polars casts it: a count so written is held to the budget as one written plainly is.
+        Value::Float(number) if number.is_finite() && number.fract() == 0.0 => Some(*number as i64),
+        Value::String(text) => text.trim().parse().ok(),
         _ => None,
     }
 }

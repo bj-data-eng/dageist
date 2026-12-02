@@ -2,10 +2,10 @@
 //! methods of the `struct` namespace, `polars.struct`, the calls of text and of lists and arrays
 //! that give a struct, and `value_counts`.
 
-use dageist_engine_contract::limits::Limit;
+use dageist_engine_contract::limits::Made;
 use polars::prelude::{Expr, PlSmallStr, PolarsError, as_struct};
 
-use super::budget::refuse_typed;
+use super::budget::{refuse_typed, split};
 use super::builders::lazily;
 use super::{Argument, Arguments, BuildError, backend_error};
 
@@ -56,7 +56,7 @@ fn parts(arguments: &Arguments, parameter: &'static str, extra: u64) -> Result<u
             })?;
             refuse_typed(
                 parameter,
-                Limit::MadeFields,
+                Made::Fields,
                 (parts as u64).saturating_add(extra),
             )?;
             Ok(parts)
@@ -128,6 +128,7 @@ pub(super) fn polars_struct(arguments: &Arguments) -> Built {
 pub(super) fn str_split_exact(expr: Expr, arguments: &Arguments) -> Built {
     let by = arguments.required_expression("by")?;
     let n = parts(arguments, "n", 1)?;
+    let expr = split(expr, n as u64 + 1);
     Ok(if arguments.flag("inclusive", false)? {
         expr.str().split_exact_inclusive(by, n)
     } else {
@@ -136,10 +137,10 @@ pub(super) fn str_split_exact(expr: Expr, arguments: &Arguments) -> Built {
 }
 
 pub(super) fn str_splitn(expr: Expr, arguments: &Arguments) -> Built {
-    Ok(expr.str().splitn(
-        arguments.required_expression("by")?,
-        parts(arguments, "n", 0)?,
-    ))
+    let n = parts(arguments, "n", 0)?;
+    Ok(split(expr, n as u64)
+        .str()
+        .splitn(arguments.required_expression("by")?, n))
 }
 
 pub(super) fn list_to_struct(expr: Expr, arguments: &Arguments) -> Built {

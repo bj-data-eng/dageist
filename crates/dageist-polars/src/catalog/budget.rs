@@ -1,30 +1,203 @@
 //! How a call is kept to the budget of values one call may make.
 //!
 //! Polars builds a range, a repeat, a padded text or a split text at once and refuses no size
-//! first, so the builders of those calls hold the budget themselves. A count typed in is refused
-//! where the call is built, with a typed [`BuildError`]. A count the rows decide is wrapped in a
-//! check that Polars runs before the call it is an argument of: the check reads the count, and
-//! ends the run with an error that says the budget where the count passes it, so that the call
-//! never makes a value. The check is a function of the arguments only, so it runs as the arguments
-//! are evaluated, in every mode and engine of Polars, and it passes the values on unchanged.
+//! first, so the builders of those calls hold the budget themselves. The budget counts what one
+//! call makes in all, across every row, every group and every batch of one run.
+//!
+//! A count typed in that one value of passes the budget is refused where the call is built, with a
+//! typed [`BuildError`]. Every call is also wrapped, where it is built, in a check that Polars runs
+//! on the arguments before the call: it reads what the call is about to make of the rows, the
+//! groups or the batch it is given, adds it to what the call has made in the run so far, and ends
+//! the run with an error that says the budget where the total passes it. The check is a function of
+//! the arguments only, so it holds in every mode and engine of Polars, in the batches of a streamed
+//! run as well, and it passes the values on unchanged.
+//!
+//! The total is a counter made with the call, and named in the plan by a text that the check is
+//! given beside its arguments. The engine begins a run by [`collect`], which reads the plan for the
+//! names and starts the counters of the calls in it again, so that a plan collected twice, a
+//! preview and then a replay, or the blocks of one lease, does not carry what it made before. A plan
+//! collected twice at once shares its counters, so that the two runs are held to the budget together.
 //!
 //! The error of a check is a Polars error whose words begin with a marker and name what the call
 //! made, which [`over_budget_of`] reads back where a run is collected, so that the engine answers
 //! with the typed refusal and not with Polars' words.
 
-use dageist_engine_contract::limits::{Limit, LimitExceeded};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, Weak};
+
+use dageist_engine_contract::limits::{LimitExceeded, Made};
 use dageist_engine_contract::{BuildError, EngineError};
 use polars::prelude::{
-    AnyValue, ChunkAgg, Column, DataType, Duration, Expr, Field, PolarsError, PolarsResult,
-    TimeUnit, TimeZone,
+    AnyValue, Column, DataFrame, DataType, Duration, Expr, Field, LazyFrame, PolarsError,
+    PolarsResult, TimeUnit, TimeZone, len, lit,
 };
 
 /// The words every error of a check begins with.
 const MARKER: &str = "value budget";
 
-/// Wraps `count`, a count or a length the rows decide, in a check that ends the run with the error
-/// of the budget where a value of it, with `extra` for what the call adds to it, is more than
-/// `limit` allows; or refuses it where it is typed in.
+/// The counters of the calls built and not yet dropped, by the number their plans name them by.
+static COUNTERS: Mutex<Option<HashMap<u64, Weak<Total>>>> = Mutex::new(None);
+
+/// The number the next counter is named by.
+static NEXT: AtomicU64 = AtomicU64::new(0);
+
+/// Collects a plan that a builder made, as a run of its own: what the checks of its calls counted
+/// before is not held against it.
+///
+/// # Errors
+///
+/// What Polars says of the plan, or the error of a check that the run passed.
+pub(crate) fn collect(frame: LazyFrame) -> PolarsResult<DataFrame> {
+    begin(&frame);
+    frame.collect()
+}
+
+/// Starts again the counters of the calls that the plan holds, which it names, and drops those of
+/// calls that are gone.
+fn begin(frame: &LazyFrame) {
+    let named = frame.describe_plan().ok().map(|text| names_in(&text));
+    let mut counters = COUNTERS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some(counters) = counters.as_mut() else {
+        return;
+    };
+    counters.retain(|_, total| total.strong_count() > 0);
+    for (id, total) in counters.iter() {
+        // A plan that cannot be read for its names starts every counter again, which holds a call
+        // to less than the budget in all and never to more.
+        if named.as_ref().is_none_or(|ids| ids.contains(id))
+            && let Some(total) = total.upgrade()
+        {
+            total.made.store(0, Ordering::Relaxed);
+        }
+    }
+}
+
+/// The numbers of the counters that a plan, written out, names.
+fn names_in(text: &str) -> Vec<u64> {
+    let prefix = format!("{MARKER} #");
+    text.match_indices(&prefix)
+        .filter_map(|(at, _)| {
+            let digits: String = text[at + prefix.len()..]
+                .chars()
+                .take_while(char::is_ascii_digit)
+                .collect();
+            digits.parse().ok()
+        })
+        .collect()
+}
+
+/// What a call has made in the run.
+#[derive(Default)]
+struct Total {
+    made: AtomicU64,
+}
+
+impl Total {
+    /// A counter that plans can name, and the text that names it, as an argument of a check.
+    fn named() -> (Arc<Self>, Expr) {
+        let total = Arc::new(Self::default());
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        COUNTERS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get_or_insert_with(HashMap::new)
+            .insert(id, Arc::downgrade(&total));
+        (total, lit(format!("{MARKER} #{id}")))
+    }
+
+    /// Adds what the call is about to make, and gives what it has made in all in this run.
+    fn add(&self, count: u64) -> u64 {
+        self.made
+            .fetch_add(count, Ordering::Relaxed)
+            .saturating_add(count)
+    }
+
+    /// Holds the call to the budget of `made` in all.
+    fn charge(&self, made: Made, count: u64) -> PolarsResult<()> {
+        made.check(self.add(count)).map_err(error_of)
+    }
+}
+
+/// Refuses a count that is typed in where one value of it passes the budget.
+///
+/// # Errors
+///
+/// A [`BuildError::OverBudget`] that names `parameter`.
+pub(super) fn refuse_typed(
+    parameter: &'static str,
+    made: Made,
+    count: u64,
+) -> Result<(), BuildError> {
+    made.check(count)
+        .map_err(|exceeded| BuildError::OverBudget {
+            parameter: parameter.into(),
+            exceeded,
+        })
+}
+
+/// The number of values the arguments of a check say, as many as the longest of them is: a
+/// literal is one, and a column the rows of a batch or the groups of an aggregate.
+fn units(columns: &[Column]) -> usize {
+    columns.iter().map(Column::len).max().unwrap_or(0)
+}
+
+/// The first argument of a check, as the call it is an argument of is to be given it: a value that
+/// stands for the groups of an aggregate, a literal that is the same for each of them, is given as
+/// many times as there are groups.
+fn passed_on(columns: &mut [Column], units: usize) -> Column {
+    let column = std::mem::take(&mut columns[0]);
+    if column.len() == 1 && units > 1 {
+        column.new_from_index(0, units)
+    } else {
+        column
+    }
+}
+
+/// The counts a column holds, as whole numbers: a null and a number below nothing are none, which
+/// Polars refuses, and a number past a `u64` is the largest.
+fn counts_of(column: &Column) -> Vec<u64> {
+    let Ok(floats) = column.cast(&DataType::Float64) else {
+        return Vec::new();
+    };
+    let Ok(floats) = floats.as_materialized_series().f64().cloned() else {
+        return Vec::new();
+    };
+    floats
+        .iter()
+        .map(|count| {
+            count.map_or(0, |count| {
+                if count.is_nan() || count <= 0.0 {
+                    0
+                } else {
+                    // A count past what a `u64` holds is far past the budget.
+                    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                    {
+                        count.ceil() as u64
+                    }
+                }
+            })
+        })
+        .collect()
+}
+
+/// The sum of `count` of each of `units` values, those that `counts` holds going round.
+fn sum_of(counts: &[u64], units: usize) -> u64 {
+    if counts.is_empty() {
+        return 0;
+    }
+    (0..units)
+        .map(|at| counts[at % counts.len()])
+        .fold(0, u64::saturating_add)
+}
+
+/// Wraps `count`, a count of values or the number of samples of a call that makes them, in a
+/// check that adds what the call makes of each of its values to what it has made in the run, and
+/// ends the run where that passes the budget. The check reads the number of groups beside the
+/// count, so that a count typed in is charged for each group that makes its own. A count typed in
+/// that passes the budget alone is refused where it is built.
 ///
 /// # Errors
 ///
@@ -32,46 +205,93 @@ const MARKER: &str = "value budget";
 /// budget.
 pub(super) fn counted(
     parameter: &'static str,
-    limit: Limit,
-    extra: u64,
+    made: Made,
     count: Expr,
 ) -> Result<Expr, BuildError> {
-    if let Some(number) = typed_whole(&count) {
-        // A count below nothing is Polars' to refuse.
-        if let Ok(number) = u64::try_from(number) {
-            refuse_typed(parameter, limit, number.saturating_add(extra))?;
-        }
-        return Ok(count);
+    if let Some(number) = typed_whole(&count)
+        && let Ok(number) = u64::try_from(number)
+    {
+        refuse_typed(parameter, made, number)?;
     }
-    Ok(count.map(
-        move |column: Column| {
-            if let Some(most) = most_of(&column) {
-                limit
-                    .check_made(most.saturating_add(extra))
-                    .map_err(error_of)?;
-            }
-            Ok(column)
+    let (total, name) = Total::named();
+    Ok(count.map_many(
+        move |columns: &mut [Column]| {
+            let units = units(columns);
+            let counts = counts_of(&columns[0]);
+            total.charge(made, sum_of(&counts, units))?;
+            Ok(passed_on(columns, units))
         },
-        |_, field| passed(field),
+        &[len(), name],
+        |_, fields| passed(&fields[0]),
     ))
 }
 
-/// Refuses a count that is typed in where it passes the budget.
+/// Wraps the text that a padding reads in a check that adds the characters the call makes of each
+/// text, as long as the text or as the length it is padded to, whichever is more, to what it has
+/// made in the run. `str.zfill` is held to what Polars writes zeros for as well, whatever the
+/// rows hold. A length typed in that passes the budget alone is refused where it is built.
 ///
 /// # Errors
 ///
-/// A [`BuildError::OverBudget`] that names `parameter`.
-pub(super) fn refuse_typed(
-    parameter: &'static str,
-    limit: Limit,
-    count: u64,
-) -> Result<(), BuildError> {
-    limit
-        .check_made(count)
-        .map_err(|exceeded| BuildError::OverBudget {
-            parameter: parameter.into(),
-            exceeded,
-        })
+/// A [`BuildError::OverBudget`] that names `length`, for a length typed in that passes the budget.
+pub(super) fn padded(text: Expr, length: Expr, zeros: bool) -> Result<Expr, BuildError> {
+    let single = if zeros { Made::Zeros } else { Made::Characters };
+    if let Some(number) = typed_whole(&length)
+        && let Ok(number) = u64::try_from(number)
+    {
+        refuse_typed("length", single, number)?;
+    }
+    let (total, name) = Total::named();
+    Ok(text.map_many(
+        move |columns: &mut [Column]| {
+            if let [text, length, _] = columns
+                && text.dtype() == &DataType::String
+            {
+                let lengths = counts_of(length);
+                if zeros && let Some(most) = lengths.iter().max() {
+                    Made::Zeros.check(*most).map_err(error_of)?;
+                }
+                let units = text.len().max(length.len());
+                let strings = text.as_materialized_series().str().ok().cloned();
+                let made = strings.map_or(0, |texts| {
+                    if lengths.is_empty() || texts.is_empty() {
+                        return 0;
+                    }
+                    let mut made = 0_u64;
+                    for at in 0..units {
+                        if let Some(text) = texts.get(at % texts.len()) {
+                            let wanted = lengths[at % lengths.len()];
+                            made = made.saturating_add(wanted.max(text.chars().count() as u64));
+                            // Past the budget the total is only needed to say that it is.
+                            if made > Made::Characters.limit().maximum() {
+                                break;
+                            }
+                        }
+                    }
+                    made
+                });
+                total.charge(Made::Characters, made)?;
+            }
+            Ok(std::mem::take(&mut columns[0]))
+        },
+        &[length, name],
+        |_, fields| passed(&fields[0]),
+    ))
+}
+
+/// Wraps the text that a split reads in a check that adds the fields the call makes of each of
+/// its rows to what it has made in the run.
+pub(super) fn split(text: Expr, fields: u64) -> Expr {
+    let (total, name) = Total::named();
+    text.map_many(
+        move |columns: &mut [Column]| {
+            let rows = columns[0].len() as u64;
+            total.charge(Made::Fields, rows.saturating_mul(fields))?;
+            Ok(std::mem::take(&mut columns[0]))
+        },
+        &[name],
+        |_, fields| passed(&fields[0]),
+    )
 }
 
 /// How far apart the values of a range are, at the least.
@@ -172,9 +392,10 @@ fn passed(field: &Field) -> PolarsResult<Field> {
 }
 
 /// Wraps the bound of a range that is not a number typed in, or `start` where both are, in a check
-/// that reads both bounds and ends the run with the error of the budget where the range would make
-/// more values than one call may, and passes the bound on unchanged. A range of whole numbers whose
-/// bounds are both typed in is refused where it is built.
+/// that reads both bounds and the number of groups beside them, adds the values the range makes
+/// for each to what it has made in the run, and passes the bound on unchanged. A range of whole
+/// numbers whose bounds are both typed in that passes the budget alone is refused where it is
+/// built; one beside the count of the rows of the frame is left as it is, for the rows bound it.
 ///
 /// # Errors
 ///
@@ -185,30 +406,33 @@ pub(super) fn ranged(start: Expr, end: Expr, step: Step) -> Result<(Expr, Expr),
         let count = whole_values(first, last, i128::from(by));
         refuse_typed(
             "end",
-            Limit::MadeValues,
+            Made::Values,
             u64::try_from(count).unwrap_or(u64::MAX),
         )?;
+    }
+    // The rows of a frame are what bound a range to them, and Polars reads its row count apart
+    // from its values.
+    if matches!(end, Expr::Len) && first.is_some() {
         return Ok((start, end));
     }
-    // A number typed in has no dtype yet, and is left as it is: the bound that the rows decide is
-    // the one that is wrapped, and the other is read beside it.
-    let wrap_end = first.is_some();
+    // A number typed in has no dtype yet, and is left as it is where the other bound can be wrapped.
+    let wrap_end = first.is_some() && last.is_none();
     let (wrapped, beside) = if wrap_end { (end, start) } else { (start, end) };
+    let (total, name) = Total::named();
     let checked = wrapped.map_many(
         move |columns: &mut [Column]| {
-            if let [wrapped, beside] = columns {
+            let units = units(columns);
+            if let [wrapped, beside, _, _] = columns {
                 let (start, end) = if wrap_end {
                     (&*beside, &*wrapped)
                 } else {
                     (&*wrapped, &*beside)
                 };
-                if let Some(count) = values_between(start, end, step) {
-                    Limit::MadeValues.check_made(count).map_err(error_of)?;
-                }
+                total.charge(Made::Values, values_between(start, end, units, step))?;
             }
-            Ok(std::mem::take(&mut columns[0]))
+            Ok(passed_on(columns, units))
         },
-        std::slice::from_ref(&beside),
+        &[beside.clone(), len(), name],
         |_, fields| passed(&fields[0]),
     );
     Ok(if wrap_end {
@@ -239,11 +463,16 @@ pub(crate) fn most_values(first: i128, last: i128, step: i128) -> Option<u128> {
     (first <= last).then(|| last.abs_diff(first) / step.unsigned_abs().max(1) + 1)
 }
 
-/// What a range of the two bounds makes, as far as their values say, or nothing where they do not
-/// say it: a bound that holds no value, or that no range counts.
-fn values_between(start: &Column, end: &Column, step: Step) -> Option<u64> {
-    let count = match step {
-        Step::Whole(by) => whole_values(whole_of(start)?, whole_of(end)?, i128::from(by)),
+/// What the ranges of the bounds `start` and `end` make in all, for each of `units` values of
+/// them, the shorter of the two going round, as far as their values say: a bound that holds no
+/// value, or that no range counts, makes none.
+fn values_between(start: &Column, end: &Column, units: usize, step: Step) -> u64 {
+    let (starts, ends, shortest) = match step {
+        Step::Whole(by) => (
+            readings(start, &DataType::Int128, 1),
+            readings(end, &DataType::Int128, 1),
+            i128::from(by),
+        ),
         Step::Interval {
             interval,
             zoned,
@@ -252,59 +481,57 @@ fn values_between(start: &Column, end: &Column, step: Step) -> Option<u64> {
             let bounds = [start.dtype(), end.dtype()];
             let zoned = zoned || is_zoned(None, bounds);
             // An interval cut to nothing is Polars' to refuse, before it makes a value.
-            let step = interval.shortest(zoned, tick_of(unit, bounds));
-            if step <= 0 {
-                return None;
-            }
-            most_values(nanoseconds_of(start)?, nanoseconds_of(end)?, step)?
+            let shortest = interval.shortest(zoned, tick_of(unit, bounds));
+            (
+                readings(start, &DataType::Int64, scale_of(start)),
+                readings(end, &DataType::Int64, scale_of(end)),
+                shortest,
+            )
         }
     };
-    Some(u64::try_from(count).unwrap_or(u64::MAX))
-}
-
-fn first_value(column: &Column, dtype: &DataType) -> Option<AnyValue<'static>> {
-    let cast = column.to_physical_repr().cast(dtype).ok()?;
-    if cast.is_empty() {
-        return None;
+    if shortest == 0 || starts.is_empty() || ends.is_empty() {
+        return 0;
     }
-    cast.get(0).ok().map(AnyValue::into_static)
+    (0..units)
+        .map(|at| {
+            let (Some(first), Some(last)) = (starts[at % starts.len()], ends[at % ends.len()])
+            else {
+                return 0;
+            };
+            let made = match step {
+                Step::Whole(_) => whole_values(first, last, shortest),
+                Step::Interval { .. } => most_values(first, last, shortest).unwrap_or(0),
+            };
+            u64::try_from(made).unwrap_or(u64::MAX)
+        })
+        .fold(0, u64::saturating_add)
 }
 
-fn whole_of(column: &Column) -> Option<i128> {
-    match first_value(column, &DataType::Int128)? {
-        AnyValue::Int128(value) => Some(value),
-        _ => None,
-    }
-}
-
-/// The nanoseconds a moment, a date or a time of day is from its origin.
-fn nanoseconds_of(column: &Column) -> Option<i128> {
-    let scale: i128 = match column.dtype() {
+/// The nanoseconds in a tick of a bound of moments: a date is a day, a moment of a unit its
+/// own, and a time of day nanoseconds.
+fn scale_of(column: &Column) -> i128 {
+    match column.dtype() {
         DataType::Date => 86_400_000_000_000,
-        DataType::Datetime(unit, _) => match unit {
-            polars::prelude::TimeUnit::Nanoseconds => 1,
-            polars::prelude::TimeUnit::Microseconds => 1_000,
-            polars::prelude::TimeUnit::Milliseconds => 1_000_000,
-        },
-        DataType::Time => 1,
-        _ => return None,
-    };
-    match first_value(column, &DataType::Int64)? {
-        AnyValue::Int64(value) => Some(i128::from(value) * scale),
-        _ => None,
+        DataType::Datetime(TimeUnit::Nanoseconds, _) | DataType::Time => 1,
+        DataType::Datetime(TimeUnit::Microseconds, _) => 1_000,
+        DataType::Datetime(TimeUnit::Milliseconds, _) => 1_000_000,
+        _ => 1,
     }
 }
 
-/// The most a column of counts holds, as a whole number, where it holds one.
-fn most_of(column: &Column) -> Option<u64> {
-    let floats = column.cast(&DataType::Float64).ok()?;
-    let most = floats.as_materialized_series().f64().ok()?.max()?;
-    if most.is_nan() || most <= 0.0 {
-        return None;
-    }
-    // A count beyond what a `u64` holds is far past the budget.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    Some(most.ceil() as u64)
+/// What a column holds of the physical numbers of a bound, each times `scale`, or none where it
+/// holds no number that counts.
+fn readings(column: &Column, dtype: &DataType, scale: i128) -> Vec<Option<i128>> {
+    let Ok(cast) = column.to_physical_repr().cast(dtype) else {
+        return Vec::new();
+    };
+    (0..cast.len())
+        .map(|at| match cast.get(at).ok()? {
+            AnyValue::Int128(value) => Some(value * scale),
+            AnyValue::Int64(value) => Some(i128::from(value) * scale),
+            _ => None,
+        })
+        .collect()
 }
 
 /// The number a literal is, where the expression is one whole number typed in.
@@ -321,16 +548,16 @@ fn typed_whole(expression: &Expr) -> Option<i128> {
         AnyValue::UInt16(number) => Some(i128::from(number)),
         AnyValue::UInt32(number) => Some(i128::from(number)),
         AnyValue::UInt64(number) => Some(i128::from(number)),
-        _ => None,
-    }
-}
-
-fn limit_word(limit: Limit) -> Option<&'static str> {
-    match limit {
-        Limit::MadeValues => Some("values"),
-        Limit::MadeCharacters => Some("characters"),
-        Limit::MadeZeros => Some("zeros"),
-        Limit::MadeFields => Some("fields"),
+        // A number with no fraction, or a text of a whole number, is the count it says where Polars
+        // casts it: a count so written is held to the budget as one written plainly is.
+        AnyValue::Float32(number) if number.fract() == 0.0 && number.is_finite() => {
+            Some(number as i128)
+        }
+        AnyValue::Float64(number) if number.fract() == 0.0 && number.is_finite() => {
+            Some(number as i128)
+        }
+        AnyValue::String(text) => text.trim().parse().ok(),
+        AnyValue::StringOwned(text) => text.trim().parse().ok(),
         _ => None,
     }
 }
@@ -340,7 +567,7 @@ fn error_of(exceeded: LimitExceeded) -> PolarsError {
     PolarsError::ComputeError(
         format!(
             "{MARKER} [{} {}]: {exceeded}",
-            limit_word(exceeded.limit()).unwrap_or("values"),
+            exceeded.limit().made().map_or("values", Made::name),
             exceeded.requested()
         )
         .into(),
@@ -367,14 +594,10 @@ fn read(message: &str) -> Option<LimitExceeded> {
         .split_once("]: ")?
         .0;
     let (word, count) = inside.split_once(' ')?;
-    let limit = match word {
-        "values" => Limit::MadeValues,
-        "characters" => Limit::MadeCharacters,
-        "zeros" => Limit::MadeZeros,
-        "fields" => Limit::MadeFields,
-        _ => return None,
-    };
-    Some(LimitExceeded::new(limit, count.parse().ok()?))
+    Some(LimitExceeded::new(
+        Made::from_name(word)?.limit(),
+        count.parse().ok()?,
+    ))
 }
 
 /// The error a run is refused with where `error` is the error of a check, and otherwise the
@@ -388,6 +611,8 @@ pub(crate) fn engine_error(context: &'static str, error: PolarsError) -> EngineE
 
 #[cfg(test)]
 mod tests {
+    use dageist_engine_contract::limits::Limit;
+
     fn interval(text: &str) -> Interval {
         Interval::of(&Duration::try_parse(text).expect("a duration"))
     }
@@ -434,6 +659,78 @@ mod tests {
     }
 
     use super::*;
+
+    /// The plan that pads each of `rows` texts to `length` characters, as a document builds it.
+    fn padding(rows: usize, length: i64, zeros: bool) -> LazyFrame {
+        padding_by(rows, length, zeros, false)
+    }
+
+    /// The same, the length typed in or held by the column `n`.
+    fn padding_by(rows: usize, length: i64, zeros: bool, by_rows: bool) -> LazyFrame {
+        use crate::catalog::{Argument, Arguments, Build, builder};
+        use polars::prelude::{IntoLazy, col, df, lit};
+
+        let id = if zeros {
+            "Expr.str.zfill"
+        } else {
+            "Expr.str.pad_start"
+        };
+        let entry = dageist_catalog::entry(id).expect("an entry");
+        let arguments = Arguments::for_entry(
+            entry,
+            [(
+                "length",
+                Argument::Expression(if by_rows { col("n") } else { lit(length) }),
+            )],
+        )
+        .expect("a length");
+        let Some(Build::Expression(build)) = builder(&entry.id()) else {
+            panic!("a method");
+        };
+        df!("s" => vec!["a"; rows], "n" => vec![length; rows])
+            .expect("a table")
+            .lazy()
+            .select([build(col("s"), &arguments).expect("a padding")])
+    }
+
+    #[test]
+    fn a_padding_is_held_to_the_budget_in_all_its_rows_and_a_plan_collected_twice_starts_again() {
+        let frame = padding(4, 200_000, false);
+        // Four texts of two hundred thousand characters are eight hundred thousand.
+        assert_eq!(
+            collect(frame.clone()).expect("under the budget").height(),
+            4
+        );
+        // The same plan collected again does not carry what it made: a stale total of one and a
+        // half million would refuse it.
+        assert_eq!(
+            collect(frame.clone()).expect("a run of its own").height(),
+            4
+        );
+        // Six of the same are a million and two hundred thousand, though no one passes it.
+        let error = collect(padding(6, 200_000, false)).expect_err("over the budget in all");
+        let exceeded = over_budget_of(&error).expect("the error of a check");
+        assert_eq!(exceeded.limit(), Made::Characters.limit());
+        assert_eq!(exceeded.requested(), 1_200_000);
+    }
+
+    #[test]
+    fn two_plans_collected_apart_do_not_start_each_others_counters_again() {
+        let first = padding(4, 200_000, false);
+        let other = padding(1, 10, false);
+        // Collecting another plan between the two runs of one does not change what it counted.
+        assert!(collect(first.clone()).is_ok());
+        assert!(collect(other).is_ok());
+        assert!(collect(first).is_ok());
+    }
+
+    #[test]
+    fn a_zfill_is_held_to_the_width_polars_writes_zeros_by_whatever_the_rows_hold() {
+        let error =
+            collect(padding_by(1, 70_000, true, true)).expect_err("a width Polars panics on");
+        let exceeded = over_budget_of(&error).expect("the error of a check");
+        assert_eq!(exceeded.limit(), Made::Zeros.limit());
+    }
 
     #[test]
     fn the_error_of_a_check_is_read_back_as_what_the_call_made_through_the_context_polars_adds() {

@@ -1,6 +1,6 @@
 //! Catalogue validation and parameter facts for authored calls.
 
-use dageist_engine_contract::limits::{Limit, LimitExceeded};
+use dageist_engine_contract::limits::{LimitExceeded, Made};
 use dageist_engine_contract::polars::DurationUse;
 use dageist_engine_contract::{Call, Expression, Given, Segment, Start, Value};
 
@@ -370,10 +370,10 @@ pub fn moment_parts(call: &Call, entry: &Entry) -> Option<Parts> {
 /// `str.zfill` is held to what Polars writes zeros for, which is less than the budget.
 #[must_use]
 pub fn made_over_budget(call: &Call, entry: &Entry) -> Option<LimitExceeded> {
-    let (parameter, limit) = match entry.id().as_str() {
-        "Expr.str.pad_start" | "Expr.str.pad_end" => ("length", Limit::MadeCharacters),
-        "Expr.str.zfill" => ("length", Limit::MadeZeros),
-        "Expr.str.splitn" | "Expr.str.split_exact" => ("n", Limit::MadeFields),
+    let (parameter, made) = match entry.id().as_str() {
+        "Expr.str.pad_start" | "Expr.str.pad_end" => ("length", Made::Characters),
+        "Expr.str.zfill" => ("length", Made::Zeros),
+        "Expr.str.splitn" | "Expr.str.split_exact" => ("n", Made::Fields),
         _ => return None,
     };
     let typed = match call.argument(parameter)? {
@@ -388,11 +388,12 @@ pub fn made_over_budget(call: &Call, entry: &Entry) -> Option<LimitExceeded> {
     } else {
         count
     };
-    limit.check_made(fields).err()
+    made.check(fields).err()
 }
 
-/// The whole number `expression` is when it is a literal of one, of whatever dtype it is given,
-/// and no methods follow it.
+/// The whole number `expression` is when it is a literal of one, of whatever dtype it is given, as
+/// a number with no fraction or as a text of one, which Polars casts to a count, and no methods
+/// follow it.
 fn typed_count(expression: &Expression) -> Option<i64> {
     if !expression.links().is_empty() {
         return None;
@@ -402,6 +403,11 @@ fn typed_count(expression: &Expression) -> Option<i64> {
     };
     match (call.entry_id(), call.argument("value")?) {
         ("polars.lit", Value::Integer(number)) => Some(*number),
+        // A count that no whole number holds is past the budget as much as any other.
+        ("polars.lit", Value::Float(number)) if number.is_finite() && number.fract() == 0.0 => {
+            Some(*number as i64)
+        }
+        ("polars.lit", Value::String(text)) => text.trim().parse().ok(),
         _ => None,
     }
 }

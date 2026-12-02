@@ -19,7 +19,9 @@ mod condition_stages;
 mod tests;
 
 pub use arguments::{Argument, Arguments, PatternMeans};
-pub(crate) use budget::{Interval, engine_error, is_zoned, most_values, tick_of, whole_values};
+pub(crate) use budget::{
+    Interval, collect, engine_error, is_zoned, most_values, tick_of, whole_values,
+};
 pub use builders::Build;
 pub use condition::Conditional;
 pub(crate) use duration::{TOO_LARGE, fits_polars};
