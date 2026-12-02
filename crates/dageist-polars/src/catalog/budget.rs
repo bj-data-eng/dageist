@@ -700,10 +700,19 @@ fn values_between(start: &Column, end: &Column, units: usize, step: Step) -> (u6
             let bounds = [start.dtype(), end.dtype()];
             let zoned = zoned || is_zoned(None, bounds);
             // An interval cut to nothing is Polars' to refuse, before it makes a value.
-            let shortest = interval.shortest(zoned, tick_of(unit, bounds));
+            let tick = tick_of(unit, bounds);
+            let shortest = interval.shortest(zoned, tick);
+            // Polars cuts the bounds to the unit the range is made in, down, as it cuts the
+            // interval, so that a range from 0.9 ms to 10.1 ms in milliseconds is from 0 to 10.
+            let cut = |readings: Vec<Option<i128>>| -> Vec<Option<i128>> {
+                readings
+                    .into_iter()
+                    .map(|reading| reading.map(|moment| moment.div_euclid(tick) * tick))
+                    .collect()
+            };
             (
-                readings(start, &DataType::Int64, scale_of(start)),
-                readings(end, &DataType::Int64, scale_of(end)),
+                cut(readings(start, &DataType::Int64, scale_of(start))),
+                cut(readings(end, &DataType::Int64, scale_of(end))),
                 shortest,
             )
         }
