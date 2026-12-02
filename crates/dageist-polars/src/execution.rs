@@ -597,6 +597,7 @@ impl Builder<'_> {
             }
             Build::Grouping(build) => {
                 self.grouping = Some(self.built(group_keys(&arguments))?);
+                let positional = self.built(arguments.expressions("by"))?.len();
                 let mut group = self.built(build(input, &arguments))?;
                 for (at, link) in step.links.iter().enumerate() {
                     self.path.push(Segment::Link(at));
@@ -606,7 +607,12 @@ impl Builder<'_> {
                         Build::GroupedStep(build) => {
                             group = self.built(build(group, &arguments))?
                         }
-                        Build::GroupedEnd(build) => return self.built(build(group, &arguments)),
+                        Build::GroupedEnd(build) => {
+                            if link.entry_id() == "LazyGroupBy.len" {
+                                self.keys_make_values(positional)?;
+                            }
+                            return self.built(build(group, &arguments));
+                        }
                         _ => return self.misplaced(link_entry),
                     }
                     self.path.pop();
@@ -617,6 +623,37 @@ impl Builder<'_> {
             }
             _ => self.misplaced(entry),
         }
+    }
+
+    /// Refuses a group by that counts its groups where Polars' own analysis of its keys says its streaming
+    /// engine panics on the plan of the groups, at the key that makes it: no key reads a column of the
+    /// table and one is not one value. `positional` is how many keys are given by position, which
+    /// are placed under `by`, and the rest under `named_by`.
+    fn keys_make_values(&self, positional: usize) -> Result<(), Stop> {
+        let Some(keys) = &self.grouping else {
+            return Ok(());
+        };
+        let Some(at) = crate::catalog::key_that_panics_a_count_of_groups(keys) else {
+            return Ok(());
+        };
+        let Err(refusal) = allowed::rule_forbids_group_keys_that_read_no_column() else {
+            return Ok(());
+        };
+        let mut path = self.path.clone();
+        // The path ends at the link that finishes the group by, which is not where the key stands.
+        path.pop();
+        path.extend(if at < positional {
+            [Segment::Parameter("by".to_owned()), Segment::Item(at)]
+        } else {
+            [
+                Segment::Parameter("named_by".to_owned()),
+                Segment::Value(at - positional),
+            ]
+        });
+        Err(Stop::Located {
+            path,
+            cause: Some(Box::new(RunCause::NotAllowed(refusal))),
+        })
     }
 
     /// The names of the columns the step writes, as Polars names the

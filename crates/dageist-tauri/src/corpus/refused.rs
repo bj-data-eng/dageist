@@ -322,7 +322,7 @@ fn typed(literal: &Literal) -> Value {
 
 /// The documents refused by a rule that the walk applies to what a call is given or to the keys of a
 /// join, which the offers at a place do not give a call: a pattern, a duration and a time zone that
-/// are not valid, a range that cannot be made, a text padded with zeros past what Polars writes, a
+/// are not valid, a range that cannot be made, a text padded with zeros to a width the engine does not hold, a
 /// key that is no elementwise, two pairs of keys named alike, a window given a count of values, and
 /// a value looked up in a column of its own dtype.
 pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
@@ -460,7 +460,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
 
     // A text padded with zeros to more characters than Polars writes, which it panics on.
     cases.push(Case {
-        name: "a text padded with zeros past what Polars writes".to_owned(),
+        name: "a text padded with zeros to a width the engine does not hold".to_owned(),
         document: method_given(
             planner,
             Representative::String,

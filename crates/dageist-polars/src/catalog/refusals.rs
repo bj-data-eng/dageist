@@ -120,6 +120,36 @@ fn widest_of(column: &Column) -> Option<u64> {
     Some(widest.floor() as u64)
 }
 
+/// The key of a group by that counts its groups that Polars' streaming engine panics on the plan of
+/// the groups for, or none where it does not: the first key that is not one value where no key reads
+/// a column of the table, which is Polars' own analysis of the keys.
+///
+/// Polars plans the groups by sizing them from a column of the table, and where every key reads none
+/// and every aggregate reads none either, as the count of the groups does, the projection has pruned
+/// the table to no column and the plan panics. A key that is one value, as a literal or the sum of
+/// values is, is planned apart, and so is any key where one reads a column. Whether a key is one value
+/// is what its expression says of its height, with no table given: `Expr::meta().is_scalar`.
+pub(crate) fn key_that_panics_a_count_of_groups(keys: &[Expr]) -> Option<usize> {
+    if keys.is_empty() || !keys.iter().all(reads_no_column) {
+        return None;
+    }
+    keys.iter().position(|key| !is_one_value(key))
+}
+
+/// Whether `key` reads no column of the table: no column, no selector of columns and not the length
+/// of the table is in it.
+fn reads_no_column(key: &Expr) -> bool {
+    key.clone().meta().root_names().is_empty()
+        && !key
+            .into_iter()
+            .any(|part| matches!(part, Expr::Column(_) | Expr::Selector(_) | Expr::Len))
+}
+
+/// Whether `key` is one value to Polars, which it cannot tell of an expression it cannot resolve.
+fn is_one_value(key: &Expr) -> bool {
+    key.clone().meta().is_scalar(None).unwrap_or(true)
+}
+
 /// The number a literal is, where the expression is one whole number typed in.
 fn typed_whole(expression: &Expr) -> Option<i128> {
     let Expr::Literal(value) = expression else {
@@ -340,5 +370,71 @@ mod tests {
     fn a_count_typed_in_is_left_to_polars_as_it_is() {
         assert!(matches!(repeat_count(lit(-1_i64)), Expr::Literal(_)));
         assert!(matches!(repeat_count(lit(3_i64)), Expr::Literal(_)));
+    }
+
+    /// The keys written as a document's calls build them, and what Polars' own analysis says of each.
+    fn key_of(shape: &str) -> Expr {
+        use polars::prelude::{DataType, Series, int_range, when};
+        let range = || int_range(lit(0), lit(3), 1, DataType::Int64);
+        let items = || lit(Series::new("items".into(), [1_i64, 2, 3]));
+        match shape {
+            "lit" => lit(1),
+            "range" => range(),
+            "a sum of literals" => lit(1) + lit(2),
+            "the sum of a range" => range().sum(),
+            "a literal looked up in the range imploded" => {
+                lit(1).is_in(range().implode(false), false)
+            }
+            "a literal clipped by a range" => lit(1).clip(lit(0), range()),
+            "a literal's head" => lit(1).head(Some(1)),
+            "a condition of literals" => when(lit(true)).then(lit(1)).otherwise(lit(2)),
+            "the sum of a condition of literals" => {
+                when(lit(true)).then(lit(1)).otherwise(lit(2)).sum()
+            }
+            "a condition of a range" => when(lit(true)).then(range()).otherwise(lit(2)),
+            "a cast literal" => lit(1).cast(DataType::String),
+            "a column" => col("a"),
+            "a column and a range" => col("a") + range(),
+            "all the columns" => Expr::from(polars::prelude::all()),
+            "the rows" => polars::prelude::len(),
+            "a connected list" => items(),
+            "a literal looked up in a connected list" => lit(1).is_in(items().implode(true), false),
+            other => panic!("no key {other}"),
+        }
+    }
+
+    #[test]
+    fn the_key_that_makes_polars_panic_a_count_of_groups_is_the_one_that_is_no_one_value() {
+        for (shapes, panics) in [
+            (vec!["lit"], false),
+            (vec!["a sum of literals"], false),
+            (vec!["the sum of a range"], false),
+            (vec!["a literal looked up in the range imploded"], false),
+            (vec!["a cast literal"], false),
+            (vec!["a condition of literals"], false),
+            (vec!["the sum of a condition of literals"], false),
+            (vec!["range"], true),
+            (vec!["a literal clipped by a range"], true),
+            (vec!["a literal's head"], true),
+            (vec!["a condition of a range"], true),
+            (vec!["lit", "range"], true),
+            // A connected list is read as a literal of its values, a series of three, and looked up
+            // as one list.
+            (vec!["a connected list"], true),
+            (vec!["a literal looked up in a connected list"], false),
+            // A key that reads a column, or the rows, is planned from the input.
+            (vec!["a column"], false),
+            (vec!["a column and a range"], false),
+            (vec!["range", "a column"], false),
+            (vec!["all the columns"], false),
+            (vec!["the rows"], false),
+        ] {
+            let keys: Vec<Expr> = shapes.iter().map(|shape| key_of(shape)).collect();
+            assert_eq!(
+                key_that_panics_a_count_of_groups(&keys).is_some(),
+                panics,
+                "{shapes:?}"
+            );
+        }
     }
 }

@@ -140,7 +140,12 @@ fn made(entry: &Entry) -> Result<Value, String> {
             "polars.int_range",
             json!({ "start": whole(0), "end": whole(3) }),
         ),
-        "polars.repeat" => calls("polars.repeat", json!({ "value": whole(1), "n": whole(3) })),
+        // The value is given its dtype: an untyped whole number repeated and imploded, as a key,
+        // panics the engine where it works out the dtypes of the keys, whatever the group by finishes with.
+        "polars.repeat" => calls(
+            "polars.repeat",
+            json!({ "value": whole(1), "n": whole(3), "dtype": dtype("Int64") }),
+        ),
         "polars.linear_space" => calls(
             "polars.linear_space",
             json!({ "start": whole(0), "end": whole(1), "num_samples": whole(3) }),
@@ -482,9 +487,15 @@ fn shapes() -> Vec<Shape> {
     add(
         "a literal looked up in the call imploded",
         Box::new(|c| {
-            alone(on_literal(
-                "Expr.is_in",
-                json!({ "other": with_link(c, "Expr.implode", json!({})) }),
+            alone(chain(
+                call(
+                    "polars.lit",
+                    json!({ "value": { "integer": 1 }, "dtype": dtype("Int64") }),
+                ),
+                vec![call(
+                    "Expr.is_in",
+                    json!({ "other": with_link(c, "Expr.implode", json!({})) }),
+                )],
             ))
         }),
     );
@@ -739,11 +750,13 @@ fn cell(point: &Point) -> Result<Cell, String> {
     let native = keys
         .native
         .map(|keys| table.clone().lazy().group_by(keys).agg(aggregates));
+    let by_hand = native.is_some();
     Ok(Cell {
         document,
         table,
         other,
         native,
+        compares_values: !by_hand,
     })
 }
 
@@ -798,7 +811,23 @@ fn known() -> Vec<Known<Kind>> {
          added to one, and the walk refuses a count of values that the data or the arguments decide \
          beside a column by the rule values-meet-in-count, whatever the count is: stricter by design",
     )
-    .saying("values-meet-in-count")]
+    .saying("values-meet-in-count"),
+    Known::new(
+        Kind::Stricter,
+        Pattern::new().one_of(
+            "keys",
+            [
+                "the field of a struct of the call",
+                "the field of a struct of a literal",
+                "the sum of the field of a struct of a literal",
+            ],
+        ),
+        "the tables of allowed combinations hold nothing for polars.struct as the start of a key, so the \
+         walk refuses the key by its structure, whatever it makes: stricter by design, where Polars \
+         takes a struct of values that are one value or of a count that a finish other than the count \
+         of the groups gives something to read",
+    )
+    .saying("the tables hold nothing for polars.struct")]
 }
 
 #[test]

@@ -7,7 +7,6 @@ mod defaults;
 mod edits;
 mod floats;
 mod frames;
-mod group_keys;
 mod groupings;
 mod holes;
 mod inputs;

@@ -37,7 +37,7 @@ use dageist_catalog::allowed::{
 use dageist_catalog::call::{
     durations, moment_parts, names, numbers, patterns, time_zones, unread_rounds, zfill_too_wide,
 };
-use dageist_catalog::{Applies, AsManyAs, Comparison, Counting, Entry, EntryKind, Kind, Role};
+use dageist_catalog::{Applies, AsManyAs, Comparison, Counting, Entry, Kind, Role};
 use dageist_engine_contract::Refusal;
 
 use super::model::{Step, admitted_entry, checked_call, checked_expression};
@@ -1485,36 +1485,6 @@ impl Walker<'_> {
             && !matches!(self.step.argument("named_by"), Some(Value::Pairs(pairs)) if !pairs.is_empty())
     }
 
-    /// The keys a call of `group_by` is given, each with the place it stands in.
-    fn group_keys_of<'a>(&self, call: &'a Call) -> Vec<(Place, &'a Expression)> {
-        let mut keys = Vec::new();
-        if let Some(Value::Many(items)) = call.argument("by") {
-            for (at, item) in items.iter().enumerate() {
-                if let Value::Expression(expression) = item {
-                    let place = self
-                        .base
-                        .clone()
-                        .then(Segment::Parameter("by".to_owned()))
-                        .then(Segment::Item(at));
-                    keys.push((place, expression));
-                }
-            }
-        }
-        if let Some(Value::Pairs(pairs)) = call.argument("named_by") {
-            for (at, (_, entry)) in pairs.iter().enumerate() {
-                if let Value::Expression(expression) = entry {
-                    let place = self
-                        .base
-                        .clone()
-                        .then(Segment::Parameter("named_by".to_owned()))
-                        .then(Segment::Value(at));
-                    keys.push((place, expression));
-                }
-            }
-        }
-        keys
-    }
-
     /// The checks of a step that groups: the columns it gives are named differently, and a
     /// shortcut that finishes it is asked of the tables for each column it aggregates.
     fn grouping(&mut self, step: &Step) -> Result<(), EngineError> {
@@ -1572,30 +1542,6 @@ impl Walker<'_> {
                     argument_unknown: false,
                 });
             }
-        }
-        // Where no key reads a column, and the walk cannot tell every key is one value, as it works
-        // out the count of the items of a select where they meet, and the group by goes on to count
-        // its groups, which reads no column either, the plan of the groups panics Polars' streaming
-        // engine, which the rule says. An aggregate of a column, of a literal, or none at all, gives
-        // the plan a column to work from or a plan that is not made so.
-        let by_keys = self.group_keys_of(step.call());
-        if finish.entry_id() == "LazyGroupBy.len"
-            && !by_keys.is_empty()
-            && by_keys.iter().all(|(_, key)| is_typed_in(key))
-            && let Some((place, _)) = by_keys.iter().find(|(place, _)| {
-                !self
-                    .selected
-                    .iter()
-                    .any(|(held, shape, _)| held == place && *shape == Shape::One)
-            })
-            && let Err(refusal) = allowed::rule_forbids_group_keys_that_read_no_column()
-        {
-            self.refusal.get_or_insert(WalkRefusal {
-                place: place.clone(),
-                refusal,
-                at_end: true,
-                argument_unknown: false,
-            });
         }
         let mut seen: Vec<&String> = Vec::new();
         for (place, name) in &given {
@@ -4835,32 +4781,6 @@ fn replaces_by_another_count(
 
 // ---------------------------------------------------------------------------
 // Keys
-
-/// Whether an expression is made of values typed in alone, the calls that make them and the calls
-/// that follow: it reads no column of the table.
-fn is_typed_in(expression: &Expression) -> bool {
-    let typed = |call: &Call| {
-        let entry = admitted_entry(call);
-        (call.entry_id() == "polars.lit"
-            || Counting::of(entry, &[]) == Some(Counting::TheArguments)
-            || takes_expressions(entry)
-            || matches!(
-                entry.kind(),
-                EntryKind::Condition | EntryKind::ConditionStep | EntryKind::ConditionEnd
-            )
-            || call.entry_id().starts_with("Expr."))
-            && call.entry_id() != "polars.element"
-            && operands(call).into_iter().all(is_typed_in)
-            && !call
-                .arguments()
-                .iter()
-                .any(|given| matches!(given.value(), Value::Columns(_) | Value::Field(_)))
-    };
-    match expression.start() {
-        Start::Call(start) => typed(start) && expression.links().iter().all(typed),
-        Start::Input(_) | Start::Hole => false,
-    }
-}
 
 /// The expressions a call is given.
 fn operands(call: &Call) -> Vec<&Expression> {

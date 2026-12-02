@@ -9,7 +9,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use dageist_editor::document::Document;
+use dageist_editor::document::{Document, Outcome};
 use dageist_engine_client::{EngineClient, WorkerLaunch};
 use dageist_engine_contract::wire::CompatibilityDigest;
 use dageist_engine_contract::{
@@ -300,19 +300,23 @@ fn native_worker_run_refuses_a_group_by_of_keys_typed_in_that_counts_its_groups_
 
     // The count of the groups of keys that read no column is refused by its rule, which the host
     // names, and Polars is never asked: its streaming engine panics on the plan of such a group by.
+    // The worker's engine refuses it where it builds the group by.
     let name = "a count of the groups of keys typed in";
     let report = run_document(
         &running,
         &group_by(vec![call("LazyGroupBy.len", json!({}))]),
     );
-    let refusal = report.steps()[0].walk().refusal().unwrap_or_else(|| {
+    let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
         panic!(
-            "{name}: the group by was allowed: {:?}",
-            report.steps()[0].rows()
-        )
-    });
-    let RefusalSource::Rule(rule) = refusal.refusal().source() else {
-        panic!("{name}: refused by no rule: {refusal:?}");
+            "{name}: the group by was not refused: {:?}",
+            report.steps()[0].outcome()
+        );
+    };
+    let RunCause::NotAllowed(refused) = refusal.cause() else {
+        panic!("{name}: refused for another cause: {:?}", refusal.cause());
+    };
+    let RefusalSource::Rule(rule) = refused.source() else {
+        panic!("{name}: refused by no rule: {refused:?}");
     };
     assert_eq!(rule.name(), "group-keys-read-a-column", "{name}");
     running.still_runs(name);

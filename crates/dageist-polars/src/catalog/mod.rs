@@ -23,7 +23,7 @@ pub use builders::Build;
 pub use condition::Conditional;
 pub(crate) use duration::{TOO_LARGE, fits_polars};
 pub use duration::{any_moment, check_duration};
-pub(crate) use refusals::engine_error;
+pub(crate) use refusals::{engine_error, key_that_panics_a_count_of_groups};
 pub use timezone::check_time_zone;
 
 pub(crate) use builders::{group_keys, time_of_day, typed_literal, written_columns};

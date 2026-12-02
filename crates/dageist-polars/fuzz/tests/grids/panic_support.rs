@@ -98,6 +98,10 @@ pub(super) struct Cell {
     /// the document by the harness's asker, which builds through the catalogue's functions and holds
     /// none of the engine's refusals of what Polars panics on at the place a call is built.
     pub(super) native: Option<LazyFrame>,
+    /// Whether the rows both give are compared in their values, which the engine's own plan of the
+    /// document makes: not where Polars is given a plan written by hand that the document's does not
+    /// match, as a list read by the engine as a literal series is.
+    pub(super) compares_values: bool,
 }
 
 /// The cell of the call `made` standing at `context`, run on `table`.
@@ -119,6 +123,7 @@ pub(super) fn at(
         table,
         other,
         native: Some(native),
+        compares_values: true,
     })
 }
 
@@ -495,6 +500,9 @@ pub(super) fn sort(cell: &Cell, context: Context, engine: &Came, polars: Option<
             Kind::Differs,
             format!("a panic reaches the caller of the run: {said}"),
         ),
+        (Came::Rows(kept), Said::Rows(rows)) if *kept == rows.height() && !cell.compares_values => {
+            Verdict(Kind::Agreed, String::new())
+        }
         (Came::Rows(kept), Said::Rows(rows)) if *kept == rows.height() => {
             match values_agree(cell, rows, context) {
                 Ok(()) => Verdict(Kind::Agreed, String::new()),
