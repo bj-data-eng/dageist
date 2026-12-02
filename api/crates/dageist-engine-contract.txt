@@ -53,6 +53,7 @@ pub const dageist_engine_contract::limits::MAX_LIVE_WORKING_BYTES: usize
 pub const dageist_engine_contract::limits::MAX_MADE_VALUES: u64
 pub const dageist_engine_contract::limits::MAX_SAMPLE_FILLER_COLUMNS: u16
 pub const dageist_engine_contract::limits::MAX_SAMPLE_KEYS: u32
+pub const dageist_engine_contract::limits::MAX_SPLIT_FIELDS: u64
 pub const dageist_engine_contract::limits::MAX_WINDOW_KEYS: u32
 pub const dageist_engine_contract::limits::MAX_WORKING_ROWS: usize
 pub const dageist_engine_contract::limits::MAX_WORKING_ROWS_BYTES: usize
