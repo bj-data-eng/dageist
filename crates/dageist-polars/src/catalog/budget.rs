@@ -1509,4 +1509,52 @@ mod tests {
         }
         assert!(found.is_empty(), "{}", found.join("\n"));
     }
+
+    #[test]
+    fn bounds_finer_than_the_unit_are_cut_to_it_before_a_range_is_counted_as_polars_does() {
+        use polars::prelude::{NamedFrom, Series};
+
+        let moment = |name: &str, microseconds: i64, unit: TimeUnit| -> Column {
+            Series::new(name.into(), [microseconds])
+                .cast(&DataType::Datetime(unit, None))
+                .expect("a moment")
+                .into()
+        };
+        let step = |unit| Step::Interval {
+            interval: Interval::of(&Duration::parse("1ms")),
+            zoned: false,
+            unit: Some(unit),
+        };
+        // Polars cuts 0.9 ms and 10.1 ms to 0 and 10 ms, and makes the eleven milliseconds between.
+        let (made, most) = values_between(
+            &moment("a", 900, TimeUnit::Microseconds),
+            &moment("b", 10_100, TimeUnit::Microseconds),
+            1,
+            step(TimeUnit::Milliseconds),
+        );
+        assert_eq!((made, most), (11, 11));
+        // Bounds that are whole milliseconds, and a unit that is the bounds' own, are counted as ever.
+        let (made, _) = values_between(
+            &moment("a", 1_000, TimeUnit::Microseconds),
+            &moment("b", 10_000, TimeUnit::Microseconds),
+            1,
+            step(TimeUnit::Milliseconds),
+        );
+        assert_eq!(made, 10);
+        let (made, _) = values_between(
+            &moment("a", 900, TimeUnit::Microseconds),
+            &moment("b", 10_100, TimeUnit::Microseconds),
+            1,
+            step(TimeUnit::Microseconds),
+        );
+        assert_eq!(made, 10);
+        // A bound before 1970 is cut down, as Polars floors it.
+        let (made, _) = values_between(
+            &moment("a", -100, TimeUnit::Microseconds),
+            &moment("b", 1_100, TimeUnit::Microseconds),
+            1,
+            step(TimeUnit::Milliseconds),
+        );
+        assert_eq!(made, 3);
+    }
 }

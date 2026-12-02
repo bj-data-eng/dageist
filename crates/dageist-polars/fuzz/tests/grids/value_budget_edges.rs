@@ -49,6 +49,10 @@ enum Made {
     Whole(i64),
     /// Moments that run backwards.
     Backwards,
+    /// Moments made in milliseconds whose bounds are finer than that: Polars cuts both to the
+    /// millisecond before it counts, so that a bound 900 microseconds past a millisecond is the
+    /// millisecond, and one 100 microseconds past is too.
+    FinerThanTheUnit,
 }
 
 #[derive(Default)]
@@ -99,6 +103,10 @@ fn shapes() -> Choices<(&'static str, Made)> {
             ("int_range by 3", ("int_range by 3", Made::Whole(3))),
             ("int_range by -2", ("int_range by -2", Made::Whole(-2))),
             ("backwards", ("backwards", Made::Backwards)),
+            (
+                "bounds finer than the unit",
+                ("bounds finer than the unit", Made::FinerThanTheUnit),
+            ),
         ],
     )
 }
@@ -148,6 +156,9 @@ fn build(made: Made, count: u64, source: Source) -> Result<Edge, String> {
     let typed = source == Source::Typed;
     if !typed && matches!(made, Made::Moments { interval, .. } if interval.contains("ns")) {
         return Err("the interval says nanoseconds, which Polars counts in".to_owned());
+    }
+    if !typed && matches!(made, Made::FinerThanTheUnit) {
+        return Err("the unit the bounds are cut to is given only by a range typed in".to_owned());
     }
     let width = i64::try_from(count - 1).map_err(|_| "a count no moment holds".to_owned())?;
     const DAY_US: i64 = 86_400_000_000;
@@ -259,6 +270,31 @@ fn build(made: Made, count: u64, source: Source) -> Result<Edge, String> {
                     vec![
                         Series::new("a".into(), vec![start]).into(),
                         Series::new("b".into(), vec![end]).into(),
+                    ],
+                    count,
+                    u128::from(count),
+                )
+            }
+            Made::FinerThanTheUnit => {
+                // 900 microseconds past a millisecond to 100 past another: Polars makes the
+                // milliseconds from the first to the last, one more than the width says.
+                let (start, end) = (START + 900, START + width * 1_000 + 100);
+                (
+                    chain(
+                        call(
+                            "polars.datetime_range",
+                            json!({
+                                "start": typed_moment_us(start),
+                                "end": typed_moment_us(end),
+                                "interval": interval("1ms"),
+                                "time_unit": { "choice": "ms" },
+                            }),
+                        ),
+                        vec![],
+                    ),
+                    vec![
+                        moment_column("t0", start, TimeUnit::Microseconds, 1),
+                        moment_column("t1", end, TimeUnit::Microseconds, 1),
                     ],
                     count,
                     u128::from(count),
@@ -512,6 +548,13 @@ fn a_range_is_held_to_the_budget_by_what_polars_steps_and_never_asked_over_it() 
                 "a range of days in a zone is judged typed in only",
             )
             .saying("a day in a zone is judged typed in only"),
+            Known::new(
+                Kind::Unbuildable,
+                Pattern::new().is("range", "bounds finer than the unit"),
+                "a range is cut to the unit it is given, which only a range typed in gives, and \
+                 not to that of the bounds the rows hold",
+            )
+            .saying("the unit the bounds are cut to is given only by a range typed in"),
             Known::new(
                 Kind::Unbuildable,
                 Pattern::new().is("source", "the rows"),
