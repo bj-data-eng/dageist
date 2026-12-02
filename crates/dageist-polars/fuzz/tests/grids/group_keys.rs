@@ -6,12 +6,13 @@
 //! over a table of no rows and of three.
 //!
 //! Polars' streaming engine plans the groups of a group by by sizing them from a column of the
-//! table, and where no key reads one, one key is not one value and every aggregate reads none
-//! either, as the count of the groups does, the projection has pruned the table to no column, and
-//! the plan panics. The engine asks Polars' own analysis of each key where it builds a group by that
-//! counts its groups: whether it reads a column and whether it is one value. The engine refuses the
-//! group by, by the rule `group-keys-depend-on-the-table`, before Polars is asked, where no key reads a
-//! column and one is not one value. Polars is asked of the document by the harness's asker, which
+//! table, and where no key depends on the table, one key is not one value and every aggregate reads
+//! no column either, as the count of the groups does, the projection has pruned the table to no
+//! column, and the plan panics. The engine asks Polars' own analysis of each key where it builds a
+//! group by that counts its groups: whether it depends on the table, as a column, the rows or a
+//! window over them does, and whether it is one value. The engine refuses the group by, by the rule
+//! `group-keys-depend-on-the-table`, before Polars is asked, where no key depends on the table and
+//! one is not one value. Polars is asked of the document by the harness's asker, which
 //! builds through the catalogue's functions and holds no check of the keys, and of a plan written
 //! by hand for the keys that read a connected list. Every call makes three values.
 
