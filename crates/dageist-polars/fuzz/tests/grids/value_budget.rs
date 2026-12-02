@@ -352,6 +352,14 @@ fn texts_bytes(rows: usize) -> u64 {
     (0..rows).map(|at| 1 + (at % 3) as u64).sum()
 }
 
+/// The bytes of the longest texts of `rows` rows, as many as the pool has threads, which the
+/// engine counts twenty times over.
+fn longest_texts_bytes(rows: usize) -> u64 {
+    let mut each: Vec<u64> = (0..rows).map(|at| 1 + (at % 3) as u64).collect();
+    each.sort_unstable_by(|left, right| right.cmp(left));
+    each.iter().take(threads() as usize).sum::<u64>() * 20
+}
+
 /// The threads Polars runs on, at the least eight, as the engine counts them.
 fn threads() -> u64 {
     (polars_core::runtime::THREAD_POOL.current_num_threads() as u64).max(8)
@@ -359,8 +367,8 @@ fn threads() -> u64 {
 
 /// The bytes a text padded to `count` characters with a fill of one byte makes in all over `rows`
 /// rows, as the engine counts them: the texts and the fills twice over, the longest rows, as many
-/// as the pool has threads, two and a half times over besides, sixty-four bytes for each row, and
-/// the fixed cost of a call.
+/// as the pool has threads, two and a half times over besides, sixty-four bytes for each row, the
+/// longest texts, as many as the pool has threads, twenty times over, and the fixed cost of a call.
 fn padded_bytes(count: u64, rows: usize) -> u64 {
     if rows == 0 {
         return 0;
@@ -377,12 +385,14 @@ fn padded_bytes(count: u64, rows: usize) -> u64 {
         .saturating_div(10)
         .saturating_add(longest.saturating_mul(25) / 10)
         .saturating_add(64 * rows as u64)
+        .saturating_add(longest_texts_bytes(rows))
         .saturating_add(8 * MEGABYTE)
 }
 
 /// The bytes a split into `fields` fields makes in all over `rows` rows, as the engine counts
 /// them: each field, which stops growing where the rows are as many as the pool has threads, the
-/// cells of each field, the text the pieces are cut from, each row, and the fixed cost of a call.
+/// cells of each field, the text the pieces are cut from, the longest texts twenty times over, each
+/// row, and the fixed cost of a call.
 fn split_bytes(fields: u64, rows: usize) -> u64 {
     if rows == 0 {
         return 0;
@@ -391,6 +401,7 @@ fn split_bytes(fields: u64, rows: usize) -> u64 {
     fields
         .saturating_mul(per_field)
         .saturating_add(texts_bytes(rows) * 55 / 10)
+        .saturating_add(longest_texts_bytes(rows))
         .saturating_add(64 * rows as u64)
         .saturating_add(4 * MEGABYTE)
 }
