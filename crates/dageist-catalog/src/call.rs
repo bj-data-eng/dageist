@@ -380,8 +380,8 @@ pub fn zfill_too_wide(call: &Call, entry: &Entry) -> Option<LimitExceeded> {
         .err()
 }
 
-/// The whole number `expression` is when it is one typed in, of whatever dtype it is given, and no
-/// methods follow it.
+/// The whole number `expression` is when it is one typed in and nothing more: a literal with no dtype,
+/// which would cast it, and no methods after it.
 fn typed_whole(expression: &Expression) -> Option<i64> {
     if !expression.links().is_empty() {
         return None;
@@ -389,6 +389,9 @@ fn typed_whole(expression: &Expression) -> Option<i64> {
     let Start::Call(call) = expression.start() else {
         return None;
     };
+    if call.arguments().len() != 1 {
+        return None;
+    }
     match (call.entry_id(), call.argument("value")?) {
         ("polars.lit", Value::Integer(number)) => Some(*number),
         _ => None,
