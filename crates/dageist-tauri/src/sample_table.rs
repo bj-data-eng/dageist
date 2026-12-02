@@ -38,6 +38,11 @@ const SAMPLE: SampleSpec = SampleSpec {
     keys: 400_000,
     filler_columns: 292,
 };
+// The engine refuses a sample past its limits, so the application's own must be within them.
+const _: () = assert!(
+    SAMPLE.keys <= limits::MAX_SAMPLE_KEYS
+        && SAMPLE.filler_columns <= limits::MAX_SAMPLE_FILLER_COLUMNS
+);
 /// The column whose values are kept whole in a working window.
 const KEY_COLUMN: &str = "document_id";
 
