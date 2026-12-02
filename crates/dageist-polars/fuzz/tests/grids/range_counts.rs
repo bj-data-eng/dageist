@@ -1146,8 +1146,9 @@ fn a_range_typed_in_is_counted_as_polars_makes_it_and_never_asked_to_panic() {
                 ),
                 "Polars returns no value for a range that starts after it ends, before it reads \
                  its interval; the engine refuses an interval that is none, or below the unit, \
-                 wherever the range stands, as it does of a value that Polars skips and the engine \
-                 does not",
+                 or a time range given units of the calendar (years, months, weeks or days), or a \
+                 date range given less than a day, wherever the range stands, as it does of a \
+                 value that Polars skips and the engine does not",
             )
             .saying("an interval of an empty range"),
         );
@@ -1194,7 +1195,11 @@ fn a_range_typed_in_is_counted_as_polars_makes_it_and_never_asked_to_panic() {
                  the moment, and computes the step after the last value; a moment of the calendar \
                  within the offset or the step of its edge is panicked on, or not, by the offset \
                  and the step the engine does not read, so that it keeps a day and the longest \
-                 step from the edge, and refuses a range Polars makes there",
+                 step from the edge, and refuses a range Polars makes there. Among them are the \
+                 cells of the span in the last hour in milliseconds, closed on the left, whose \
+                 start and end are the same instant in the unit: Polars makes no value of them \
+                 without taking a step, and the engine refuses them by the margin, stricter by \
+                 design",
             )
             .saying("within a day of the calendar's edge"),
         );
@@ -1217,8 +1222,14 @@ fn a_range_typed_in_is_counted_as_polars_makes_it_and_never_asked_to_panic() {
                      estimate of the size of a range of days, weeks or months in a zone; the \
                      assertion fails across a clock going forward, and the release builds the range. \
                      The closing `left` is among those named, as `both` and the default are, \
-                     because Polars' `debug_assert!(size >= ts.len())` is on its path too; the \
-                     cells of the closings `right` and `none` did not reach it",
+                     because Polars' `debug_assert!(size >= ts.len())` is on its path too. Polars \
+                     estimates `size = (end - start) / 24h + 1`; `right` and `none` start at \
+                     `i = 1`, so they push one value fewer, and a single clock change forward adds \
+                     one local day. `left` passes the estimate only when its last value stays below \
+                     the end, which it does only for bounds in UTC cast to a zone. In Berlin, from \
+                     3/29 to 4/2 by `1d`, where the size is 4, bounds in the zone or in none give \
+                     5 values closed on both, 4 on the left, 4 on the right and 3 on none, and \
+                     bounds in UTC cast to the zone give 5, 5, 4 and 4",
                 )
                 .saying("assertion failed: size >= ts.len()"),
             );
