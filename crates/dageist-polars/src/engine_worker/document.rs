@@ -657,7 +657,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_document_that_grants_working_rows_waits_on_the_live_byte_limit() {
+    fn only_a_preview_waits_on_the_live_byte_limit_for_the_working_rows_it_grants() {
         use dageist_engine_contract::wire::{HandleKind, WireInputs};
         use dageist_engine_contract::{HandleOwner, WorkingRows};
 
@@ -694,7 +694,7 @@ mod tests {
             .requires_native()
         };
         assert!(admitted(WireDocumentMode::Counted { source: rows }));
-        assert!(!admitted(WireDocumentMode::Plan { source: frame }));
+        assert!(admitted(WireDocumentMode::Plan { source: frame }));
         assert!(!admitted(WireDocumentMode::Preview {
             source: rows,
             limit: 10
