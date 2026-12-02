@@ -583,6 +583,17 @@ fn window_known() -> Vec<Known<VerdictKind>> {
         )
         .saying("walk: parameter-takes-one-value;")
     }));
+    known.push(
+        Known::new(
+            VerdictKind::Disagrees,
+            Pattern::new().is("parameter", "Expr.dt.round(every)"),
+            "the length of a round that is no text typed in is read when the rows run, and Polars \
+             divides by it in the unit of a moment with no zone or in UTC, so the walk refuses it \
+             there, as it refuses the column the window takes the first value of: stricter by \
+             design, the one value being a length of nothing in the unit being what it cannot tell",
+        )
+        .saying("duration-is-valid"),
+    );
     known
 }
 
@@ -636,6 +647,16 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
             .saying("the walk refuses the call of one value as a fill")
         }),
     );
+    known.push(
+        Known::new(
+            VerdictKind::Unavailable,
+            Pattern::new().is("parameter", "Expr.dt.round(every)"),
+            "the length of a round that is no text typed in is read when the rows run, and Polars \
+             divides by it in the unit of a moment with no zone or in UTC, so the walk refuses it \
+             there, whatever stands in the shift's fill",
+        )
+        .saying("duration-is-valid"),
+    );
     known
 }
 
@@ -673,7 +694,7 @@ fn a_window_and_a_shift_fill_judge_taken_values_for_each_parameter_as_polars_doe
             let checked = check(param.entry, param.parameter, &frame);
             Judged::new(fill_verdict(checked.fill, &param.label()))
         })
-        .assert_agree(&fill_known(), 89);
+        .assert_agree(&fill_known(), 88);
 }
 
 /// How many values the argument gives, including one value whose shape is only known on rows.

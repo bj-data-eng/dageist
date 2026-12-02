@@ -374,10 +374,12 @@ pub fn dageist_catalog::call::Position::accepts(self, entry: &dageist_catalog::E
 pub const fn dageist_catalog::call::Position::name(self) -> &'static str
 pub fn dageist_catalog::call::durations<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str, dageist_engine_contract::polars::duration::DurationUse)>
 pub fn dageist_catalog::call::first_non_finite(given: &[dageist_engine_contract::call::Given]) -> core::option::Option<alloc::vec::Vec<dageist_engine_contract::location::Segment>>
+pub fn dageist_catalog::call::moment_parts(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<dageist_catalog::moment::Parts>
 pub fn dageist_catalog::call::names<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str)>
 pub fn dageist_catalog::call::numbers(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, i64)>
 pub fn dageist_catalog::call::patterns<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str)>
 pub fn dageist_catalog::call::time_zones<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, core::option::Option<&'a str>)>
+pub fn dageist_catalog::call::unread_rounds(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> bool
 pub fn dageist_catalog::call::validate_givens(entry: &dageist_catalog::Entry, given: &[dageist_engine_contract::call::Given]) -> core::result::Result<(), dageist_catalog::ArgumentError>
 pub mod dageist_catalog::choices
 pub const dageist_catalog::choices::AMBIGUOUS: &[&str]
@@ -399,6 +401,21 @@ pub const dageist_catalog::choices::ROUND_MODE: &[&str]
 pub const dageist_catalog::choices::SEARCH_SIDE: &[&str]
 pub const dageist_catalog::choices::TIME_UNIT: &[&str]
 pub const dageist_catalog::choices::VALIDATE: &[&str]
+pub mod dageist_catalog::moment
+pub enum dageist_catalog::moment::Part
+pub dageist_catalog::moment::Part::Fraction(f64)
+pub dageist_catalog::moment::Part::Rows
+pub dageist_catalog::moment::Part::Whole(i64)
+pub struct dageist_catalog::moment::Parts
+pub dageist_catalog::moment::Parts::day: dageist_catalog::moment::Part
+pub dageist_catalog::moment::Parts::hour: dageist_catalog::moment::Part
+pub dageist_catalog::moment::Parts::microsecond: dageist_catalog::moment::Part
+pub dageist_catalog::moment::Parts::minute: dageist_catalog::moment::Part
+pub dageist_catalog::moment::Parts::month: dageist_catalog::moment::Part
+pub dageist_catalog::moment::Parts::second: dageist_catalog::moment::Part
+pub dageist_catalog::moment::Parts::year: dageist_catalog::moment::Part
+pub fn dageist_catalog::moment::calendar_bounds(per_second: i128) -> (i128, i128)
+pub fn dageist_catalog::moment::nanosecond_refusal(parts: &dageist_catalog::moment::Parts) -> core::option::Option<alloc::string::String>
 pub enum dageist_catalog::Applies
 pub dageist_catalog::Applies::Condition
 pub dageist_catalog::Applies::Expression

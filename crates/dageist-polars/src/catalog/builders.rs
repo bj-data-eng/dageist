@@ -18,8 +18,7 @@ use polars::prelude::{
 use polars::series::ops::NullBehavior;
 
 use super::{
-    Argument, Arguments, BuildError, Conditional, MomentParts, PatternMeans, backend_error,
-    beyond_nanoseconds, nested, structs,
+    Argument, Arguments, BuildError, Conditional, PatternMeans, backend_error, nested, structs,
 };
 #[cfg(test)]
 use dageist_catalog::EntryKind;
@@ -28,6 +27,7 @@ use dageist_catalog::choices::{
     ERROR_TIGHTNESS, FILL_STRATEGY, HOW, MAINTAIN_ORDER, MAPPING_STRATEGY, NON_EXISTENT,
     NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD, ROUND_MODE, SEARCH_SIDE, TIME_UNIT, VALIDATE,
 };
+use dageist_catalog::moment::{Part as MomentPart, Parts as MomentParts, nanosecond_refusal};
 use dageist_catalog::{Entry, Kind, Writes};
 
 /// The function that builds an entry in Polars from its filled-in arguments.
@@ -2602,36 +2602,49 @@ fn polars_datetime(arguments: &Arguments) -> Result<Expr, BuildError> {
         ambiguous: lit(arguments.choice("ambiguous", AMBIGUOUS, "raise")?),
     };
     // Polars unwraps the conversion of a moment that nanoseconds do not hold and panics on it, in
-    // every build, when it runs the rows: where the parts are constants it is refused here.
+    // every build, when it runs the rows: it is refused here, and so is a part the rows decide.
     if parts.time_unit == TimeUnit::Nanoseconds
-        && let Some(refusal) = constant_moment(&parts).and_then(beyond_nanoseconds)
+        && let Some(refusal) = nanosecond_refusal(&moment_parts(&parts))
     {
         return Err(backend_error(PolarsError::ComputeError(refusal.into())));
     }
     Ok(datetime(parts))
 }
 
-/// The parts of a moment where every one is a whole number typed in.
-fn constant_moment(args: &DatetimeArgs) -> Option<MomentParts> {
-    Some(MomentParts {
-        year: constant_integer(&args.year)?,
-        month: constant_integer(&args.month)?,
-        day: constant_integer(&args.day)?,
-        hour: constant_integer(&args.hour)?,
-        minute: constant_integer(&args.minute)?,
-        second: constant_integer(&args.second)?,
-        microsecond: constant_integer(&args.microsecond)?,
-    })
+/// The parts of a moment, as they are typed in: a number, or what the rows decide.
+fn moment_parts(args: &DatetimeArgs) -> MomentParts {
+    MomentParts {
+        year: moment_part(&args.year),
+        month: moment_part(&args.month),
+        day: moment_part(&args.day),
+        hour: moment_part(&args.hour),
+        minute: moment_part(&args.minute),
+        second: moment_part(&args.second),
+        microsecond: moment_part(&args.microsecond),
+    }
 }
 
-/// The whole number an expression is, where it is one typed in.
-fn constant_integer(expression: &Expr) -> Option<i64> {
+/// A part of a moment: a number typed in, whole or with a fraction, or what the rows decide.
+fn moment_part(expression: &Expr) -> MomentPart {
     let Expr::Literal(value) = expression else {
-        return None;
+        return MomentPart::Rows;
     };
-    match value.to_any_value()? {
-        AnyValue::Boolean(_) | AnyValue::Float32(_) | AnyValue::Float64(_) => None,
-        number => number.extract::<i64>(),
+    match value.to_any_value() {
+        Some(AnyValue::Float32(number)) => MomentPart::Fraction(f64::from(number)),
+        Some(AnyValue::Float64(number)) => MomentPart::Fraction(number),
+        Some(
+            number @ (AnyValue::Int8(_)
+            | AnyValue::Int16(_)
+            | AnyValue::Int32(_)
+            | AnyValue::Int64(_)
+            | AnyValue::UInt8(_)
+            | AnyValue::UInt16(_)
+            | AnyValue::UInt32(_)
+            | AnyValue::UInt64(_)),
+        ) => number
+            .extract::<i64>()
+            .map_or(MomentPart::Fraction(f64::INFINITY), MomentPart::Whole),
+        _ => MomentPart::Rows,
     }
 }
 

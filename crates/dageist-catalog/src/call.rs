@@ -4,6 +4,7 @@ use dageist_engine_contract::polars::DurationUse;
 use dageist_engine_contract::{Call, Expression, Given, Segment, Start, Value};
 
 use crate::arguments::validate_argument_sequence;
+use crate::moment::{Part, Parts};
 use crate::{
     ArgumentError, ArgumentValue, ArgumentView, DefaultValue, Entry, EntryKind, Kind, ValueType,
 };
@@ -322,6 +323,61 @@ pub fn durations<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a st
             }
         })
         .collect()
+}
+
+/// Whether the call is given, to a parameter that holds a duration string a round reads, an
+/// expression that is no text typed in: a column, or a text made of another, which Polars reads
+/// when it runs the rows and where a length of nothing makes it divide by zero.
+pub fn unread_rounds(call: &Call, entry: &Entry) -> bool {
+    entry.parameters().iter().any(|parameter| {
+        parameter.duration_string() == Some(DurationUse::Round)
+            && matches!(
+                call.argument(parameter.name()),
+                Some(Value::Expression(expression)) if typed_text(expression).is_none()
+            )
+    })
+}
+
+/// The parts of a moment that `polars.datetime` is given, each a number typed in or what the rows
+/// decide. A part that is not given is the number 0, which the call does not take of a year, a
+/// month or a day, so a missing one is left to the call's own refusal.
+pub fn moment_parts(call: &Call, entry: &Entry) -> Option<Parts> {
+    if entry.id().as_str() != "polars.datetime" {
+        return None;
+    }
+    let part = |name: &str| match call.argument(name) {
+        None => Part::Whole(0),
+        Some(Value::Expression(expression)) => typed_number(expression).unwrap_or(Part::Rows),
+        Some(_) => Part::Rows,
+    };
+    Some(Parts {
+        year: part("year"),
+        month: part("month"),
+        day: part("day"),
+        hour: part("hour"),
+        minute: part("minute"),
+        second: part("second"),
+        microsecond: part("microsecond"),
+    })
+}
+
+/// The number `expression` is when it is a number typed in and nothing more: a literal with no dtype
+/// and no methods after it.
+fn typed_number(expression: &Expression) -> Option<Part> {
+    if !expression.links().is_empty() {
+        return None;
+    }
+    let Start::Call(call) = expression.start() else {
+        return None;
+    };
+    if call.entry_id() != "polars.lit" || call.arguments().len() != 1 {
+        return None;
+    }
+    match call.argument("value")? {
+        Value::Integer(number) => Some(Part::Whole(*number)),
+        Value::Float(number) => Some(Part::Fraction(*number)),
+        _ => None,
+    }
 }
 
 /// The time zones the call was given, each by its parameter's name and as typed. A call given

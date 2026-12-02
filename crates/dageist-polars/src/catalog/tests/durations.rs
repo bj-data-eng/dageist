@@ -187,7 +187,7 @@ fn a_moment_of_constants_that_nanoseconds_cannot_hold_is_refused_at_the_build_an
             function("polars.datetime", &parts(year, "ns")).expect_err("beyond nanoseconds");
         assert!(
             error.to_string().contains(&format!(
-                "the moment {year}-01-01 00:00:00.000000 is outside"
+                "the moment {year}-01-01 00:00:00.000000000 is outside"
             )),
             "{year}: {error}"
         );

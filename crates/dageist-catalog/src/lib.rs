@@ -12,6 +12,7 @@ mod defaults;
 mod engine_compatibility;
 mod entries;
 mod left_out;
+pub mod moment;
 mod omitted;
 
 #[cfg(test)]

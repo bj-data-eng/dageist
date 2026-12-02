@@ -8,7 +8,6 @@ mod arguments;
 mod builders;
 mod condition;
 mod duration;
-mod moment;
 mod nested;
 mod structs;
 mod timezone;
@@ -23,7 +22,6 @@ pub use builders::Build;
 pub use condition::Conditional;
 pub(crate) use duration::{TOO_LARGE, fits_polars};
 pub use duration::{any_moment, check_duration};
-pub(crate) use moment::{Parts as MomentParts, beyond_nanoseconds};
 pub use timezone::check_time_zone;
 
 pub(crate) use builders::{group_keys, time_of_day, typed_literal, written_columns};
