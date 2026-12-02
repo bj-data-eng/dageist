@@ -1061,11 +1061,15 @@ pisct run --timeout-seconds 3600 -- cargo test --offline --locked \
   -p dageist-polars --lib engine_worker::
 pisct run --timeout-seconds 3600 -- cargo test --offline --locked \
   -p dageist-polars --test worker_questions
+pisct run --timeout-seconds 3600 -- cargo test --offline --locked \
+  -p dageist-polars --test worker_panics
 ```
 
 Cargo supplies the standalone binary path to the integration tests. They use
 the portable client to negotiate with the worker and compare its results with
-the in-process engine.
+the in-process engine. `worker_panics` sends the calls Polars panics on of a size
+or a count through the worker and holds that each is refused in a typed way and
+that the worker goes on answering.
 
 After building the view, check the host's early worker dispatch in both feature
 modes.
@@ -1297,6 +1301,35 @@ When a campaign finds a case that disagrees, reduce it as described above and th
 value of its literal is a choice on the axis of the values; a call, a class or a place the grid does not
 cross widens the axis that names it, which comes from the framework, so the grid holds the finding and every
 neighbour of it, and the campaign need not find the next one.
+
+### Ask Polars Only A Size You Have Counted
+
+Polars builds a range, a repeat, a padding, a linear space and any column that a count or a length decides at once, and
+refuses no size first. A probe that asks for a range of moments by a step that is too fine, or for a padding to a
+length that is too long, can fill the memory of the machine it runs on. So before a probe, a grid or a test asks Polars of
+such a call, in Python or through the engine:
+
+1. Compute how many values, characters or fields the call makes, from the arguments, with no call to Polars: a
+   range from its bounds and its step, a repeat or a padding from its count or its length, over the rows or the groups
+   that evaluate it.
+2. Ask only where that is under about a million values. A cell that makes more is judged from its count, and says so: in a
+   grid it is a cell of the kind that is not asked, with a `Known` line that gives the reason.
+3. Never run a batch of probes in parallel unless each of them is bounded this way.
+
+A call that Polars panics on before it makes a value, as `str.zfill` does at a width past 65,535, is counted by what it
+makes, which is nothing, and is safe to ask; say so where the cell is built. The grids of
+[what Polars panics on](explanation.md#what-polars-panics-on-of-a-size-or-a-count) ask Polars of a plan they write by
+hand with no check in it, in `crates/dageist-polars/fuzz/tests/grids/panic_support.rs`, because the plan the engine builds
+holds the checks and the harness's own asker builds through the same functions. They run like any grid:
+
+```sh
+cargo test --offline --locked -p dageist-polars-fuzz --test grids zfill_width
+cargo test --offline --locked -p dageist-polars-fuzz --test grids repeat_count
+cargo test --offline --locked -p dageist-polars-fuzz --test grids group_keys
+```
+
+How much memory a query may take, and how many threads it may use, are not decided here: they are settings the engine's
+worker is started with (issue #343), and Polars bounds its own memory by them.
 
 ## Check The Build Against The Polars Release
 

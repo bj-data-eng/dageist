@@ -389,13 +389,15 @@ Worker startup checks from the repository root. The client tests a controlled
 child without Polars. The adapter's library target owns the worker unit tests.
 The `worker_questions` integration target launches the standalone executable
 for parity across questions, frames, previews, connected inputs, table reads,
-metadata, Arrow blocks and sample generation. Build the view before running
-the host dispatch checks.
+metadata, Arrow blocks and sample generation. The `worker_panics` target sends
+the calls Polars panics on of a size or a count through it and holds each refusal
+typed. Build the view before running the host dispatch checks.
 
 ```sh
 cargo test --offline --locked -p dageist-engine-client
 cargo test --offline --locked -p dageist-polars --lib engine_worker::
 cargo test --offline --locked -p dageist-polars --test worker_questions
+cargo test --offline --locked -p dageist-polars --test worker_panics
 cargo test --offline --locked -p dageist-tauri --no-default-features --test worker_dispatch
 cargo test --offline --locked -p dageist-tauri --features embedded-polars --test worker_dispatch
 cargo clippy --offline --locked -p dageist-engine-client --all-targets --no-deps -- -F unsafe-code -D warnings
