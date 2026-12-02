@@ -318,11 +318,14 @@ fn a_group_by_of_typed_keys_that_aggregates_a_column_or_a_literal_is_taken() {
     );
     let of_none = call("LazyGroupBy.agg", json!({}));
     // Polars' streaming engine panics only where no aggregate reads a column either, as the count of
-    // the groups does, so the rule does not refuse these.
-    for then in [of_a_column, of_a_literal, of_none] {
+    // the groups does, so the rule does not refuse these: the walk takes the step with an aggregate
+    // of a column or of a literal, and refuses one with none by no rule of the keys.
+    for then in [of_a_column, of_a_literal] {
         let walk = walked_grouping(vec![range.clone()], vec![then]);
-        if walk.refusal().is_some() {
-            assert_ne!(the_rule_of(&walk), "group-keys-read-a-column");
-        }
+        assert!(walk.refusal().is_none(), "refused: {:?}", walk.refusal());
+    }
+    let walk = walked_grouping(vec![range], vec![of_none]);
+    if walk.refusal().is_some() {
+        assert_ne!(the_rule_of(&walk), "group-keys-read-a-column");
     }
 }
