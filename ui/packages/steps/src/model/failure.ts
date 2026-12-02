@@ -4,7 +4,7 @@
  * they are.
  */
 
-import type { Host } from '@dageist/host';
+import type { EngineState, Host } from '@dageist/host';
 import { engineFailureOf, restartEngine as restart } from '@dageist/host';
 
 /** What a window draws of a failure: what happened, the host's words for it, and whether to offer a retry. */
@@ -17,6 +17,12 @@ export interface FailureView {
   readonly retry: boolean;
 }
 
+/** What a window says of each state of the engine. */
+const ENGINE_SUMMARY: Record<EngineState, string> = {
+  stopped: 'The engine stopped.',
+  unavailable: 'The engine cannot be started.',
+};
+
 /** Says what went wrong, in words. */
 function wordsOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -27,7 +33,7 @@ export function failureOf(error: unknown): FailureView {
   const engine = engineFailureOf(error);
   if (engine === null) return { summary: wordsOf(error), detail: null, retry: false };
   return {
-    summary: engine.state === 'stopped' ? 'The engine stopped.' : 'The engine cannot be started.',
+    summary: ENGINE_SUMMARY[engine.state],
     detail: engine.detail,
     retry: engine.retry,
   };

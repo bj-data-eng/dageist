@@ -21,6 +21,7 @@ import {
   useState,
 } from 'react';
 
+import { singleFlight } from '@dageist/design';
 import type {
   DocumentStateView,
   EditRequest,
@@ -34,7 +35,7 @@ import type {
 import type { Action, Session, Sent } from './editSession';
 import { NOT_LOADED, createSession } from './editSession';
 import type { FailureView } from './model/failure';
-import { restartEngine } from './model/failure';
+import { failureOf, restartEngine } from './model/failure';
 import type { Path, StepAt } from './model/doc';
 import { placeOf } from './model/doc';
 
@@ -129,8 +130,23 @@ export function useEditor(host: Host, node: string, graph: number): Editor {
     setNotice(null);
   }, []);
 
+  // A second click while the engine is being started again does nothing.
+  const restart = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    const guarded = singleFlight(
+      async () => {
+        await session.current?.retry();
+      },
+      (error) => {
+        setFailure(failureOf(error));
+      },
+    );
+    restart.current = () => {
+      void guarded();
+    };
+  }, []);
   const retry = useCallback(async (): Promise<void> => {
-    await session.current?.retry();
+    restart.current();
   }, []);
 
   return useMemo(

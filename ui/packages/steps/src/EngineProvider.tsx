@@ -8,7 +8,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
-import { Panel } from '@dageist/design';
+import { Panel, singleFlight } from '@dageist/design';
 import type { Host, NodeView } from '@dageist/host';
 
 import { FailureNotice } from './FailureNotice';
@@ -115,18 +115,33 @@ export function EngineProvider({
 
   // Starts the engine again and fetches the parts once it has; where it cannot be started, that is
   // what the window says.
+  // A second click while the engine is being started again does nothing. The action is made again
+  // for each host and graph it starts the engine of.
+  const restart = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    const guarded = singleFlight(
+      async () => {
+        const asked = newest.current;
+        const failure = await restartEngine(host);
+        // The window was closed, or the parts were asked for again, while the engine started.
+        if (newest.current !== asked) return;
+        if (failure === null) {
+          fetchParts();
+        } else {
+          newest.current += 1;
+          setFetched({ host, graph, outcome: { state: 'failed', failure } });
+        }
+      },
+      (error) => {
+        setFetched({ host, graph, outcome: { state: 'failed', failure: failureOf(error) } });
+      },
+    );
+    restart.current = () => {
+      void guarded();
+    };
+  }, [host, graph, fetchParts]);
   const retry = (): void => {
-    const asked = newest.current;
-    void restartEngine(host).then((failure) => {
-      // The window was closed, or the parts were asked for again, while the engine started.
-      if (newest.current !== asked) return;
-      if (failure === null) {
-        fetchParts();
-      } else {
-        newest.current += 1;
-        setFetched({ host, graph, outcome: { state: 'failed', failure } });
-      }
-    });
+    restart.current();
   };
 
   // What was fetched from another host is not what this one serves. What was fetched at an

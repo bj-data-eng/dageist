@@ -25,7 +25,7 @@ import {
 } from '@xyflow/react';
 import type { Connection, EdgeTypes, NodeChangeset, NodeTypes } from '@xyflow/react';
 
-import { Skeleton } from '@dageist/design';
+import { Skeleton, singleFlight } from '@dageist/design';
 import { HostError, engineStateOf } from '@dageist/host';
 import type { FrameView, GraphEdit, GraphView, Host, NodeKind, SlotView } from '@dageist/host';
 
@@ -36,7 +36,6 @@ import { GraphEdits } from './edits';
 import type { GraphBoxNode } from './Boxes';
 import { loadFailureOf, restartEngine } from './failure';
 import type { LoadFailure } from './failure';
-import { singleFlight } from './singleFlight';
 import { canvasGraph, connectEdit, guessedHeight, placesOf } from './graph';
 import type { CanvasGraph, Place } from './graph';
 import { RoutedWire } from './RoutedWire';
@@ -445,16 +444,24 @@ export function FlowCanvas({ host, onEditSteps, onGraph }: FlowCanvasProps): Rea
   // for each host, which it starts the engine of.
   const restart = useRef<() => void>(() => undefined);
   useEffect(() => {
-    restart.current = singleFlight(async () => {
-      const failure = await restartEngine(host);
-      if (!live.current) return;
-      if (failure === null) {
-        setLoaded({ kind: 'loading' });
-        load();
-      } else {
-        setLoaded({ kind: 'failed', failure });
-      }
-    });
+    const guarded = singleFlight(
+      async () => {
+        const failure = await restartEngine(host);
+        if (!live.current) return;
+        if (failure === null) {
+          setLoaded({ kind: 'loading' });
+          load();
+        } else {
+          setLoaded({ kind: 'failed', failure });
+        }
+      },
+      (error) => {
+        if (live.current) setLoaded({ kind: 'failed', failure: loadFailureOf(error) });
+      },
+    );
+    restart.current = () => {
+      void guarded();
+    };
   }, [host, load]);
   const retry = useCallback(() => {
     restart.current();

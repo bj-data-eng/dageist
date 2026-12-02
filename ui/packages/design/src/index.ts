@@ -29,6 +29,7 @@ export type { ToggleButtonProps } from './ToggleButton';
 export { TypedBlock } from './TypedBlock';
 export type { TypedBlockProps, TypedKind } from './TypedBlock';
 export { cx } from './cx';
+export { singleFlight } from './singleFlight';
 
 // Components copied from shadcn/ui, with the changes their files note.
 export {

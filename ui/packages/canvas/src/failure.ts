@@ -4,7 +4,7 @@
  * are shown as they are.
  */
 
-import type { Host } from '@dageist/host';
+import type { EngineState, Host } from '@dageist/host';
 import { engineFailureOf, restartEngine as restart } from '@dageist/host';
 
 /** What the canvas draws of a failure to give the graph. */
@@ -16,6 +16,12 @@ export interface LoadFailure {
   /** Whether the engine can be started again, so the canvas offers to. */
   readonly retry: boolean;
 }
+
+/** What the canvas says of each state of the engine. */
+const ENGINE_SUMMARY: Record<EngineState, string> = {
+  stopped: 'The engine stopped.',
+  unavailable: 'The engine cannot be started.',
+};
 
 /** Says what went wrong, in words. */
 function wordsOf(error: unknown): string {
@@ -29,7 +35,7 @@ export function loadFailureOf(error: unknown): LoadFailure {
     return { summary: `The host did not answer: ${wordsOf(error)}`, detail: null, retry: false };
   }
   return {
-    summary: engine.state === 'stopped' ? 'The engine stopped.' : 'The engine cannot be started.',
+    summary: ENGINE_SUMMARY[engine.state],
     detail: engine.detail,
     retry: engine.retry,
   };

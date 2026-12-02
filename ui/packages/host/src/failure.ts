@@ -70,7 +70,15 @@ export interface EngineFailure {
 export function engineFailureOf(reason: unknown): EngineFailure | null {
   const state = engineStateOf(reason);
   if (state === null) return null;
-  return { state, detail: wordsOf(reason), retry: state === 'stopped' };
+  const detail = wordsOf(reason);
+  switch (state) {
+    case 'stopped':
+      return { state, detail, retry: true };
+    case 'unavailable':
+      return { state, detail, retry: false };
+    default:
+      return state satisfies never;
+  }
 }
 
 /** What asking the host to start the engine again came to. */
