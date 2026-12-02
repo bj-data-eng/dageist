@@ -1573,10 +1573,13 @@ impl Walker<'_> {
                 });
             }
         }
-        // Where every key is made of values typed in, and one makes a count of them, the plan of
-        // the groups panics Polars' streaming engine, which the rule says.
+        // Where every key is made of values typed in, one makes a count of them, and the group by
+        // goes on to count its groups, which reads no column either, the plan of the groups panics
+        // Polars' streaming engine, which the rule says. An aggregate of a column, of a literal,
+        // or none at all, gives the plan a column to work from or a plan that is not made so.
         let by_keys = self.group_keys_of(step.call());
-        if !by_keys.is_empty()
+        if finish.entry_id() == "LazyGroupBy.len"
+            && !by_keys.is_empty()
             && by_keys.iter().all(|(_, key)| is_typed_in(key))
             && let Some((place, _)) = by_keys.iter().find(|(_, key)| makes_a_count_typed_in(key))
             && let Err(refusal) = allowed::rule_forbids_group_keys_that_read_no_column()

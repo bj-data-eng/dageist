@@ -212,6 +212,11 @@ fn a_range_or_a_repeat_the_engine_says_makes_more_than_the_budget_is_refused_by_
 /// The walk of a group by of `keys` on a table of a text, `s`, and whole numbers, `a` and `n`,
 /// finished by `len`.
 fn walked_group_by(keys: Vec<Value>) -> Walk {
+    walked_grouping(keys, vec![call("LazyGroupBy.len", json!({}))])
+}
+
+/// The walk of a group by of `keys` finished by `then`.
+fn walked_grouping(keys: Vec<Value>, then: Vec<Value>) -> Walk {
     use crate::support::grouping;
 
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
@@ -220,11 +225,7 @@ fn walked_group_by(keys: Vec<Value>) -> Walk {
         Ok(dageist_engine_contract::polars::RangeCount::Exact(3))
     });
     let context = engine.context(&request);
-    let written = document(vec![grouping(
-        "g",
-        json!({ "by": { "many": keys } }),
-        vec![call("LazyGroupBy.len", json!({}))],
-    )]);
+    let written = document(vec![grouping("g", json!({ "by": { "many": keys } }), then)]);
     Document::read(&written, TimeZonePolicy::Validate)
         .expect("a document")
         .steps()[0]
@@ -289,6 +290,37 @@ fn a_group_by_with_a_key_that_reads_a_column_or_of_one_literal_is_taken() {
         let walk = walked_group_by(keys);
         // Another rule may refuse the keys, as one that makes a count of values beside the rows
         // is, but not this one.
+        if walk.refusal().is_some() {
+            assert_ne!(the_rule_of(&walk), "group-keys-read-a-column");
+        }
+    }
+}
+
+#[test]
+fn a_group_by_of_typed_keys_that_aggregates_a_column_or_a_literal_is_taken() {
+    let range = chain(
+        call(
+            "polars.int_range",
+            json!({ "start": whole(0), "end": whole(3) }),
+        ),
+        vec![],
+    );
+    let of_a_column = call(
+        "LazyGroupBy.agg",
+        json!({ "aggs": { "many": [field_then("a", vec![call("Expr.sum", json!({}))])] } }),
+    );
+    let of_a_literal = call(
+        "LazyGroupBy.agg",
+        json!({ "named_aggs": { "pairs": [[
+            { "columns": ["out"] },
+            chain(call("polars.lit", json!({ "value": { "integer": 1 } })), vec![]),
+        ]] } }),
+    );
+    let of_none = call("LazyGroupBy.agg", json!({}));
+    // Polars' streaming engine panics only where no aggregate reads a column either, as the count of
+    // the groups does, so the rule does not refuse these.
+    for then in [of_a_column, of_a_literal, of_none] {
+        let walk = walked_grouping(vec![range.clone()], vec![then]);
         if walk.refusal().is_some() {
             assert_ne!(the_rule_of(&walk), "group-keys-read-a-column");
         }

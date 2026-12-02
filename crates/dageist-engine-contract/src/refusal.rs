@@ -178,8 +178,9 @@ pub enum Rule {
     /// gave. Polars cannot replace a literal by values for each row, and refuses a map of one value
     /// beside many as of another length.
     LiteralBesideValuesInAGroup,
-    /// A group by whose keys all read no column, and one of which is a range, a repeat or a linear
-    /// space of values typed in, which panics Polars' streaming engine when it plans the groups.
+    /// A group by whose keys all read no column, one of which is a range, a repeat or a linear
+    /// space of values typed in, and whose aggregates read none either, as the count of its groups
+    /// does, which panics Polars' streaming engine when it plans the groups.
     GroupKeysReadAColumn,
     /// A parameter that Polars reads as one value is given one: not the rows, not a count of values
     /// that the data or the arguments decide, and, for the places a shift and a difference look back
