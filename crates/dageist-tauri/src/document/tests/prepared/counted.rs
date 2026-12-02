@@ -1,7 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use dageist::{Bindings, PreparedInput};
 use dageist_engine_client::WorkerFailure;
 use dageist_engine_contract::polars::{
     DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
@@ -15,7 +14,8 @@ use dageist_engine_contract::{
 };
 use serde_json::Value;
 
-use super::{Directory, one_step};
+use super::{Fixture, one_step};
+use crate::node::bindings_of;
 
 enum CountedFailure {
     WorkerExited,
@@ -93,22 +93,18 @@ impl Engine for CountedFailure {
 }
 
 fn report_errors(failure: &CountedFailure) -> [Value; 2] {
-    let files = Directory::new();
-    let path = files.file("source.csv", "value\n1\n2\n");
-    let request = RequestContext::local();
-    let fixture = crate::test_support::fixture_engine().as_ref();
-    let bindings = Bindings {
-        start_name: "source".to_owned(),
-        start: fixture.scan(&request, &path, FileFormat::Csv).unwrap(),
-        inputs: Inputs::new(),
-    };
+    let fixture = Fixture::new();
+    let seed = fixture.seed();
+    let snapshot = fixture.workspace.snapshot();
+    let bindings = bindings_of(&snapshot, &fixture.target, fixture.workspace.engine())
+        .expect("the working input is bound");
     let document = one_step("LazyFrame.reverse");
-    let prepared =
-        PreparedInput::load(&bindings, 2, EngineContext::new(fixture, &request)).unwrap();
+    let request = RequestContext::local();
     let context = EngineContext::new(failure, &request);
 
     let cold = crate::node::run_view(&document, &bindings, context).expect_err("cold report");
-    let warm = prepared
+    let warm = seed
+        .input()
         .run(&document, &bindings.inputs, context)
         .expect_err("prepared report");
     [cold, warm.into()].map(|error| serde_json::to_value(error).unwrap())

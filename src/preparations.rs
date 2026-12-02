@@ -38,6 +38,7 @@ const JOIN_LIMIT: Duration = Duration::from_secs(2);
 
 type SessionLock = Arc<Mutex<Session>>;
 
+#[derive(Debug)]
 struct Entry {
     target: NodeId,
     key: Key,
@@ -45,6 +46,7 @@ struct Entry {
     input: Arc<PreparedInput>,
 }
 
+#[derive(Debug)]
 struct RevalidatedEntry(Entry);
 
 impl Entry {
@@ -599,6 +601,7 @@ impl Preparations {
 }
 
 /// The input identity belonging to a particular request snapshot.
+#[derive(Debug)]
 pub struct Request {
     generation: u64,
     target: NodeId,
@@ -678,6 +681,7 @@ impl Request {
 }
 
 /// A foreground collection that can be published after its report succeeds.
+#[derive(Debug)]
 pub struct Seed {
     generation: u64,
     entry: Entry,
@@ -701,6 +705,7 @@ impl Seed {
 }
 
 /// Prepared input whose file observation was rechecked outside the session lock.
+#[derive(Debug)]
 pub struct CheckedSeed {
     generation: u64,
     entry: RevalidatedEntry,

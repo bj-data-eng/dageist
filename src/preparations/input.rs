@@ -1,6 +1,7 @@
 //! A materialized working input for a transform with a single, supported source lineage.
 //! The cache owner checks the key on reuse and after collecting, before publishing rows.
 
+use std::fmt;
 use std::path::Path;
 
 use dageist_editor::document::{Document, Report, RowsError, RunError};
@@ -229,13 +230,18 @@ pub struct PreparedInput {
     estimated_bytes: usize,
 }
 
+impl fmt::Debug for PreparedInput {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("PreparedInput")
+            .field("estimated_bytes", &self.estimated_bytes)
+            .finish_non_exhaustive()
+    }
+}
+
 impl PreparedInput {
     /// Collects at most `row_limit` working rows of the bindings' start.
-    ///
-    /// # Errors
-    ///
-    /// When the engine cannot collect the rows.
-    pub fn load(
+    pub(super) fn load(
         bindings: &Bindings,
         row_limit: usize,
         context: EngineContext<'_>,
