@@ -1429,6 +1429,132 @@ fn native_worker_loads_windows_and_stored_tables_with_exact_metadata() {
         .expect("close the pipes and reap the worker");
 }
 
+/// The limits the engine holds a request to, one request past each.
+#[test]
+fn native_worker_refuses_a_request_just_past_each_limit_and_keeps_running() {
+    const WINDOW_KEYS: u32 = 50_000;
+    const BLOCK_ROWS: usize = 10_000;
+    const WORKING_ROWS: usize = 100_000;
+    const COLUMN_VALUES: i64 = 1_000_000;
+
+    let spill = SpillRoot::new("limits");
+    let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let ready = worker.readiness(&startup).expect("a verified Welcome");
+    let local = InProcessEngine::new();
+    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(60)));
+
+    let parts = spill.0.join("parts");
+    fs::create_dir(&parts).expect("the table directory");
+    write_key_part(
+        &parts.join("part-00000.parquet"),
+        &[Some(100), Some(5), Some(100)],
+    );
+    let still_running = || {
+        assert_eq!(
+            worker
+                .readiness(&request)
+                .expect("the worker is still available after a refusal")
+                .epoch,
+            ready.epoch
+        );
+    };
+
+    // A window of more keys than a window may hold is refused, though the table has few keys.
+    worker_refusal(
+        "a window one key past the limit",
+        worker.load_keys(&request, &parts, "document_id", WINDOW_KEYS + 1),
+    );
+    still_running();
+    let remote_window = worker
+        .load_keys(&request, &parts, "document_id", WINDOW_KEYS)
+        .expect("a window at the limit");
+
+    // A block of more rows than a block may hold is refused, though the table has few rows.
+    let remote_stored = worker.open_parquet(&request, &parts).expect("a stored table");
+    for (role, remote) in [
+        ("window", TableRef::Window(&remote_window)),
+        ("stored", TableRef::Stored(&remote_stored)),
+    ] {
+        worker_refusal(
+            &format!("a {role} block one row past the limit"),
+            worker.block(&request, remote, 0, BLOCK_ROWS + 1, &[]),
+        );
+        still_running();
+        let at_limit = worker
+            .block(&request, remote, 0, BLOCK_ROWS, &[])
+            .expect("a block at the limit");
+        assert_eq!(at_limit.rows(), 3, "{role}");
+    }
+
+    // More working rows than a lease may hold are refused, though the plan has few rows.
+    let values = spill.0.join("values.parquet");
+    let mut column = df!("value" => (1..=COLUMN_VALUES + 1).collect::<Vec<_>>())
+        .expect("a column one value past the limit");
+    ParquetWriter::new(fs::File::create(&values).expect("a test-owned Parquet file"))
+        .finish(&mut column)
+        .expect("write the column");
+    let local_frame = local
+        .scan(&request, &values, FileFormat::Parquet)
+        .expect("a native scan");
+    let remote_frame = worker
+        .scan(&request, &values, FileFormat::Parquet)
+        .expect("a remote scan");
+    worker_refusal(
+        "working rows one row past the limit",
+        worker.working_rows(&request, &remote_frame, WORKING_ROWS + 1, &|| false),
+    );
+    still_running();
+    worker
+        .working_rows(&request, &remote_frame, WORKING_ROWS, &|| false)
+        .expect("working rows at the limit");
+
+    // A column of more values than a list may hold is refused, and one at the limit is read.
+    let at_limit = spill.0.join("at-limit.parquet");
+    let mut column = df!("value" => (1..=COLUMN_VALUES).collect::<Vec<_>>())
+        .expect("a column at the limit");
+    ParquetWriter::new(fs::File::create(&at_limit).expect("a test-owned Parquet file"))
+        .finish(&mut column)
+        .expect("write the column");
+    let remote_at_limit = worker
+        .scan(&request, &at_limit, FileFormat::Parquet)
+        .expect("a remote scan");
+    worker
+        .read_column(&request, &remote_at_limit, "value")
+        .expect("a column at the limit");
+    for (engine, frame) in [
+        (&local as &dyn Engine, &local_frame),
+        (&worker as &dyn Engine, &remote_frame),
+    ] {
+        let Err(QueryError::Rejected(InputError::Unreadable(error))) =
+            engine.read_column(&request, frame, "value")
+        else {
+            panic!("a column one value past the limit must be refused");
+        };
+        assert!(error.to_string().contains("1000000"), "{error}");
+    }
+    still_running();
+
+    drop((remote_window, remote_stored, remote_frame, remote_at_limit));
+    worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
+fn worker_refusal<T: Debug>(
+    probe: &str,
+    worker: Result<T, QueryError<EngineError>>,
+) -> EngineError {
+    let Err(QueryError::Rejected(error)) = worker else {
+        panic!("{probe} must be refused as a request the worker cannot take: {worker:?}");
+    };
+    assert!(
+        !error.is_cancelled() && !error.is_deadline_exceeded() && !error.is_engine_ended(),
+        "{probe}: {error}"
+    );
+    error
+}
+
 fn write_key_part(path: &Path, keys: &[Option<i64>]) {
     let mut part = df!(
         "document_id" => keys,

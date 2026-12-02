@@ -711,7 +711,10 @@ mod tests {
 
     use std::path::Path;
 
-    use dageist_engine_contract::wire::WireSampleSpec;
+    use dageist_engine_contract::wire::{HandleKind, WireFileFormat, WireHandle, WireSampleSpec};
+    use dageist_engine_contract::{HandleOwner, Table};
+
+    use crate::engine_worker::resources::{PinnedTable, Resource};
 
     use super::*;
 
@@ -743,6 +746,138 @@ mod tests {
             resources,
         )
         .expect("admit the native sample operation")
+    }
+
+    fn lease(resources: &mut Resources, resource: Resource) -> WireHandle {
+        let kind = match &resource {
+            Resource::Frame(_) => HandleKind::Frame,
+            Resource::WorkingRows(_) => HandleKind::WorkingRows,
+            Resource::ConnectedColumn(_) => HandleKind::ConnectedColumn,
+            Resource::Table(PinnedTable::Window(_)) => HandleKind::Table,
+            Resource::Table(PinnedTable::Stored(_)) => HandleKind::ParquetTable,
+        };
+        let handle = resources.next_handle(kind).expect("a prospective token");
+        resources.publish(handle, resource).expect("a live lease");
+        handle
+    }
+
+    fn admitted_scan(resources: &Resources) -> Operation {
+        Operation::admit(
+            WireOperation::Scan {
+                path: NativePath::from_path(Path::new("unused.parquet")).expect("native path"),
+                format: WireFileFormat::Parquet,
+            },
+            resources,
+        )
+        .expect("admit the scan")
+    }
+
+    fn refused_reply(operation: Operation) -> WireReply {
+        let outcome = operation
+            .execute(
+                &InProcessEngine::new(),
+                &RequestContext::local(),
+                TimeZonePolicy::Validate,
+                None,
+            )
+            .expect("encode the refusal");
+        let Outcome::Reply(reply) = outcome else {
+            panic!("a refused request is answered without native work");
+        };
+        reply
+    }
+
+    #[test]
+    fn a_request_that_makes_a_lease_is_refused_once_the_engine_keeps_as_many_as_it_may() {
+        const MOST: usize = 16_384;
+        let owner = HandleOwner::new();
+        let mut resources = Resources::new(Epoch::new(1).unwrap());
+        let mut held = Vec::new();
+        for _ in 1..MOST {
+            held.push(lease(
+                &mut resources,
+                Resource::Frame(Frame::with_payload(&owner, ())),
+            ));
+        }
+        assert!(matches!(admitted_scan(&resources), Operation::Scan { .. }));
+
+        held.push(lease(
+            &mut resources,
+            Resource::Frame(Frame::with_payload(&owner, ())),
+        ));
+        let WireReply::Scan(WireResult::Rejected(error)) = refused_reply(admitted_scan(&resources))
+        else {
+            panic!("a scan past the lease limit must be refused");
+        };
+        assert!(error.into_model().to_string().contains("leases"));
+
+        resources.release(&held[..1]).unwrap();
+        assert!(matches!(admitted_scan(&resources), Operation::Scan { .. }));
+    }
+
+    #[test]
+    fn a_window_is_refused_once_the_engine_keeps_as_many_as_it_may() {
+        const MOST: usize = 8;
+        let owner = HandleOwner::new();
+        let mut resources = Resources::new(Epoch::new(1).unwrap());
+        let load = |resources: &Resources| {
+            Operation::admit(
+                WireOperation::LoadKeys {
+                    directory: NativePath::from_path(Path::new("unused")).expect("native path"),
+                    key_column: "key".to_owned(),
+                    keys: 1,
+                },
+                resources,
+            )
+            .expect("admit the window")
+        };
+        let mut held = Vec::new();
+        for _ in 0..MOST {
+            assert!(matches!(load(&resources), Operation::LoadKeys { .. }));
+            held.push(lease(
+                &mut resources,
+                Resource::Table(PinnedTable::Window(Table::with_payload(&owner, ()))),
+            ));
+        }
+        let WireReply::LoadKeys(WireResult::Rejected(error)) = refused_reply(load(&resources))
+        else {
+            panic!("a window past the limit must be refused");
+        };
+        assert!(error.into_model().to_string().contains("windows"));
+        resources.release(&held[..1]).unwrap();
+        assert!(matches!(load(&resources), Operation::LoadKeys { .. }));
+    }
+
+    #[test]
+    fn working_rows_are_refused_while_a_worst_case_set_would_pass_the_live_byte_limit() {
+        const MOST: usize = 1024 * 1024 * 1024;
+        const PER_SET: usize = 128 * 1024 * 1024;
+        let owner = HandleOwner::new();
+        let mut resources = Resources::new(Epoch::new(1).unwrap());
+        let frame = lease(
+            &mut resources,
+            Resource::Frame(Frame::with_payload(&owner, ())),
+        );
+        let collect = |resources: &Resources| {
+            Operation::admit(WireOperation::WorkingRows { frame, rows: 1 }, resources)
+                .expect("admit the collection")
+        };
+        let held = lease(
+            &mut resources,
+            Resource::WorkingRows(WorkingRows::with_payload(&owner, (), MOST - PER_SET)),
+        );
+        assert!(matches!(collect(&resources), Operation::WorkingRows { .. }));
+        resources.release(&[held]).unwrap();
+        lease(
+            &mut resources,
+            Resource::WorkingRows(WorkingRows::with_payload(&owner, (), MOST - PER_SET + 1)),
+        );
+        let WireReply::WorkingRows(WireResult::Rejected(error)) =
+            refused_reply(collect(&resources))
+        else {
+            panic!("a collection that could pass the limit must be refused");
+        };
+        assert!(error.into_model().to_string().contains("working rows"));
     }
 
     #[test]
