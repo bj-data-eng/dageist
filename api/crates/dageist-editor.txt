@@ -406,10 +406,10 @@ pub fn dageist_editor::document::ReadError::source(&self) -> core::option::Optio
 impl core::fmt::Display for dageist_editor::document::ReadError
 pub fn dageist_editor::document::ReadError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_editor::document::RowsError
+pub dageist_editor::document::RowsError::Collecting(dageist_engine_contract::error::EngineError)
 pub dageist_editor::document::RowsError::Engine(dageist_engine_contract::error::EngineError)
 pub dageist_editor::document::RowsError::Incomplete(dageist_engine_contract::location::Place)
 pub dageist_editor::document::RowsError::NoSuchStep(dageist_engine_contract::location::StepId)
-pub dageist_editor::document::RowsError::Polars(dageist_engine_contract::error::EngineError)
 pub dageist_editor::document::RowsError::Refused(dageist_engine_contract::observations::StepRefusal)
 impl core::error::Error for dageist_editor::document::RowsError
 pub fn dageist_editor::document::RowsError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
@@ -417,7 +417,7 @@ impl core::fmt::Display for dageist_editor::document::RowsError
 pub fn dageist_editor::document::RowsError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_editor::document::RunError
 pub dageist_editor::document::RunError::Engine(dageist_engine_contract::error::EngineError)
-pub dageist_editor::document::RunError::Polars(dageist_engine_contract::error::EngineError)
+pub dageist_editor::document::RunError::Planning(dageist_engine_contract::error::EngineError)
 impl core::convert::From<dageist_engine_contract::error::EngineError> for dageist_editor::document::RunError
 pub fn dageist_editor::document::RunError::from(error: dageist_engine_contract::error::EngineError) -> Self
 impl core::error::Error for dageist_editor::document::RunError
@@ -517,14 +517,14 @@ impl dageist_editor::document::Document
 pub fn dageist_editor::document::Document::new(steps: alloc::vec::Vec<dageist_editor::document::Step>) -> core::result::Result<Self, dageist_editor::document::Refusal>
 pub fn dageist_editor::document::Document::steps(&self) -> &[dageist_editor::document::Step]
 impl dageist_editor::document::Document
-pub fn dageist_editor::document::Document::preview(&self, inputs: &dageist_engine_contract::inputs::Inputs, working: &dageist_engine_contract::handles::WorkingRows, through: &dageist_engine_contract::location::StepId, limit: usize, engine: dageist_engine_contract::execution::EngineContext<'_>) -> core::result::Result<dageist_engine_contract::operation::Preview, dageist_editor::document::RowsError>
+pub fn dageist_editor::document::Document::preview(&self, inputs: &dageist_engine_contract::inputs::Inputs, working: &dageist_engine_contract::handles::WorkingRows, through: &dageist_engine_contract::location::StepId, limit: usize, engine: dageist_engine_contract::execution::EngineContext<'_, impl dageist_engine_contract::engine::DocumentRuns + dageist_engine_contract::engine::Previews + ?core::marker::Sized>) -> core::result::Result<dageist_engine_contract::operation::Preview, dageist_editor::document::RowsError>
 impl dageist_editor::document::Document
 pub fn dageist_editor::document::Document::read(text: &str, policy: dageist_engine_contract::timezone::TimeZonePolicy) -> core::result::Result<Self, dageist_editor::document::ReadError>
 impl dageist_editor::document::Document
-pub fn dageist_editor::document::Document::rows(&self, inputs: &dageist_engine_contract::inputs::Inputs, working: &dageist_engine_contract::handles::WorkingRows, through: &dageist_engine_contract::location::StepId, limit: usize, context: dageist_engine_contract::execution::EngineContext<'_>) -> core::result::Result<dageist_engine_contract::handles::WorkingRows, dageist_editor::document::RowsError>
-pub fn dageist_editor::document::Document::run_frame(&self, inputs: &dageist_engine_contract::inputs::Inputs, source: &dageist_engine_contract::handles::Frame, context: dageist_engine_contract::execution::EngineContext<'_>) -> core::result::Result<dageist_editor::document::Report, dageist_editor::document::RunError>
-pub fn dageist_editor::document::Document::run_frame_until(&self, inputs: &dageist_engine_contract::inputs::Inputs, source: &dageist_engine_contract::handles::Frame, stop: &dyn core::ops::function::Fn() -> bool, context: dageist_engine_contract::execution::EngineContext<'_>) -> core::result::Result<core::option::Option<dageist_editor::document::Report>, dageist_editor::document::RunError>
-pub fn dageist_editor::document::Document::run_on(&self, inputs: &dageist_engine_contract::inputs::Inputs, working: &dageist_engine_contract::handles::WorkingRows, context: dageist_engine_contract::execution::EngineContext<'_>) -> core::result::Result<dageist_editor::document::Report, dageist_editor::document::RunError>
+pub fn dageist_editor::document::Document::rows(&self, inputs: &dageist_engine_contract::inputs::Inputs, working: &dageist_engine_contract::handles::WorkingRows, through: &dageist_engine_contract::location::StepId, limit: usize, context: dageist_engine_contract::execution::EngineContext<'_, impl dageist_engine_contract::engine::DocumentRuns + ?core::marker::Sized>) -> core::result::Result<dageist_engine_contract::handles::WorkingRows, dageist_editor::document::RowsError>
+pub fn dageist_editor::document::Document::run_frame(&self, inputs: &dageist_engine_contract::inputs::Inputs, source: &dageist_engine_contract::handles::Frame, context: dageist_engine_contract::execution::EngineContext<'_, impl dageist_engine_contract::engine::DocumentRuns + ?core::marker::Sized>) -> core::result::Result<dageist_editor::document::Report, dageist_editor::document::RunError>
+pub fn dageist_editor::document::Document::run_frame_until(&self, inputs: &dageist_engine_contract::inputs::Inputs, source: &dageist_engine_contract::handles::Frame, stop: &dyn core::ops::function::Fn() -> bool, context: dageist_engine_contract::execution::EngineContext<'_, impl dageist_engine_contract::engine::DocumentRuns + ?core::marker::Sized>) -> core::result::Result<core::option::Option<dageist_editor::document::Report>, dageist_editor::document::RunError>
+pub fn dageist_editor::document::Document::run_on(&self, inputs: &dageist_engine_contract::inputs::Inputs, working: &dageist_engine_contract::handles::WorkingRows, context: dageist_engine_contract::execution::EngineContext<'_, impl dageist_engine_contract::engine::DocumentRuns + ?core::marker::Sized>) -> core::result::Result<dageist_editor::document::Report, dageist_editor::document::RunError>
 impl dageist_editor::document::Document
 pub fn dageist_editor::document::Document::write(&self) -> alloc::string::String
 pub fn dageist_editor::document::Document::write_indented(&self) -> alloc::string::String
