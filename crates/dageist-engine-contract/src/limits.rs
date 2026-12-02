@@ -110,6 +110,8 @@ pub enum Limit {
     MadeZeros,
     /// The fields of one struct a text is split into.
     MadeFields,
+    /// The estimated bytes one call makes in all in one run.
+    MadeBytes,
 }
 
 impl Limit {
@@ -130,6 +132,7 @@ impl Limit {
             Self::LiveWorkingBytes => MAX_LIVE_WORKING_BYTES as u64,
             Self::MadeValues | Self::MadeCharacters | Self::MadeFields => MAX_MADE_VALUES,
             Self::MadeZeros => MAX_ZFILL_CHARACTERS,
+            Self::MadeBytes => MAX_WORKING_ROWS_BYTES as u64,
         }
     }
 
@@ -141,6 +144,7 @@ impl Limit {
             Self::MadeCharacters => Some(Made::Characters),
             Self::MadeZeros => Some(Made::Zeros),
             Self::MadeFields => Some(Made::Fields),
+            Self::MadeBytes => Some(Made::Bytes),
             _ => None,
         }
     }
@@ -192,6 +196,10 @@ impl fmt::Display for Limit {
                 "one call pads a text with zeros to at most {maximum} characters"
             ),
             Self::MadeFields => write!(f, "one call splits a text into at most {maximum} fields"),
+            Self::MadeBytes => write!(
+                f,
+                "one call makes at most {maximum} estimated bytes in all in one run"
+            ),
         }
     }
 }
@@ -199,15 +207,18 @@ impl fmt::Display for Limit {
 /// What one call makes that the budget of a call counts: the only limits a call is held to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Made {
-    /// The values of a range, a repeat or a linear space, in all.
+    /// The values of one range, repeat or linear space.
     Values,
-    /// The characters of the texts a padding makes, in all.
+    /// The characters of one padded text.
     Characters,
     /// The characters of one text padded with zeros, which Polars cannot write past a width of 16
     /// bits.
     Zeros,
-    /// The fields of the structs a text is split into, in all.
+    /// The fields of one struct a text is split into.
     Fields,
+    /// The estimated bytes that the values, texts and fields one call makes hold in all, across
+    /// every row, group and batch of one run.
+    Bytes,
 }
 
 impl Made {
@@ -219,6 +230,7 @@ impl Made {
             Self::Characters => Limit::MadeCharacters,
             Self::Zeros => Limit::MadeZeros,
             Self::Fields => Limit::MadeFields,
+            Self::Bytes => Limit::MadeBytes,
         }
     }
 
@@ -245,15 +257,22 @@ impl Made {
             Self::Characters => "characters",
             Self::Zeros => "zeros",
             Self::Fields => "fields",
+            Self::Bytes => "bytes",
         }
     }
 
     /// What is made that a word names.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
-        [Self::Values, Self::Characters, Self::Zeros, Self::Fields]
-            .into_iter()
-            .find(|made| made.name() == name)
+        [
+            Self::Values,
+            Self::Characters,
+            Self::Zeros,
+            Self::Fields,
+            Self::Bytes,
+        ]
+        .into_iter()
+        .find(|made| made.name() == name)
     }
 
     const fn words(self) -> &'static str {
@@ -261,6 +280,7 @@ impl Made {
             Self::Values => "values",
             Self::Characters | Self::Zeros => "characters",
             Self::Fields => "fields",
+            Self::Bytes => "bytes",
         }
     }
 }
@@ -297,6 +317,13 @@ impl fmt::Display for LimitExceeded {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         // What a call asks to make is said with its count, which is the point of refusing it.
         match self.limit.made() {
+            Some(Made::Bytes) => write!(
+                f,
+                "asks for {} bytes, more than the budget of {} bytes that one call may make in \
+                 all in one run",
+                self.requested,
+                self.limit.maximum()
+            ),
             Some(made) => write!(
                 f,
                 "asks for {} {}, more than the budget of {} that one call may make",
@@ -429,5 +456,28 @@ mod tests {
         }
         assert_eq!(MAX_MADE_VALUES, MAX_COLUMN_VALUES as u64);
         assert_eq!(Limit::MadeZeros.maximum(), 65_535);
+    }
+
+    #[test]
+    fn what_a_call_makes_in_all_is_held_to_the_bytes_of_one_set_of_working_rows() {
+        let most = MAX_WORKING_ROWS_BYTES as u64;
+        assert_eq!(Limit::MadeBytes.maximum(), most);
+        assert_eq!(Limit::MadeBytes.made(), Some(Made::Bytes));
+        assert_eq!(Made::from_name("bytes"), Some(Made::Bytes));
+        assert_eq!(Made::Bytes.check(most), Ok(()));
+        let over = Made::Bytes.check(most + 1).unwrap_err();
+        assert_eq!(over, LimitExceeded::new(Limit::MadeBytes, most + 1));
+        assert_eq!(
+            over.to_string(),
+            format!(
+                "asks for {} bytes, more than the budget of {most} bytes that one call may make \
+                 in all in one run",
+                most + 1
+            )
+        );
+        assert_eq!(
+            Limit::MadeBytes.check(most + 1).unwrap_err().limit(),
+            Some(over)
+        );
     }
 }
