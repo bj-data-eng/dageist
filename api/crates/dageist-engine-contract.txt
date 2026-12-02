@@ -1367,8 +1367,6 @@ pub fn dageist_engine_contract::TimeUnit::fmt(&self, formatter: &mut core::fmt::
 pub enum dageist_engine_contract::TimeZonePolicy
 pub dageist_engine_contract::TimeZonePolicy::Bypass
 pub dageist_engine_contract::TimeZonePolicy::Validate
-impl dageist_engine_contract::TimeZonePolicy
-pub fn dageist_engine_contract::TimeZonePolicy::from_bypass_setting(setting: core::option::Option<&str>) -> Self
 pub enum dageist_engine_contract::Value
 pub dageist_engine_contract::Value::Choice(alloc::string::String)
 pub dageist_engine_contract::Value::Columns(alloc::vec::Vec<alloc::string::String>)

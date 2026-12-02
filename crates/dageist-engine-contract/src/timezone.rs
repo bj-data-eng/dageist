@@ -18,8 +18,7 @@ pub enum TimeZonePolicy {
 impl TimeZonePolicy {
     /// The policy a setting of `POLARS_IGNORE_TIMEZONE_PARSE_ERROR` asks for, `None` where it is
     /// unset. Polars enables its bypass only for the exact value `1`.
-    #[must_use]
-    pub fn from_bypass_setting(setting: Option<&str>) -> Self {
+    fn from_bypass_setting(setting: Option<&str>) -> Self {
         if setting == Some("1") {
             Self::Bypass
         } else {
