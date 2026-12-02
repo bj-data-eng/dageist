@@ -300,10 +300,10 @@ fn native_worker_refuses_a_range_interval_polars_panics_on_and_keeps_answering()
 }
 
 /// A range of days whose bounds are both the moment typed in, counted in nanoseconds.
-fn nanosecond_moment_range(parts: [i64; 7]) -> RangeRequest {
-    let literal = |value: i64| {
+fn nanosecond_moment_range(parts: [LiteralValue; 7]) -> RangeRequest {
+    let literal = |value: LiteralValue| {
         Box::new(TemporalConstant::Literal {
-            value: LiteralValue::Integer(value),
+            value,
             dtype: None,
             allow_object: false,
         })
@@ -311,15 +311,15 @@ fn nanosecond_moment_range(parts: [i64; 7]) -> RangeRequest {
     let moment = || {
         RangeBound::Constant(Box::new(TemporalConstant::Datetime {
             date: DateParts {
-                year: literal(parts[0]),
-                month: literal(parts[1]),
-                day: literal(parts[2]),
+                year: literal(parts[0].clone()),
+                month: literal(parts[1].clone()),
+                day: literal(parts[2].clone()),
             },
             time: TimeParts {
-                hour: Some(literal(parts[3])),
-                minute: Some(literal(parts[4])),
-                second: Some(literal(parts[5])),
-                microsecond: Some(literal(parts[6])),
+                hour: Some(literal(parts[3].clone())),
+                minute: Some(literal(parts[4].clone())),
+                second: Some(literal(parts[5].clone())),
+                microsecond: Some(literal(parts[6].clone())),
             },
             time_unit: Some(TimeUnit::Nanoseconds),
             time_zone: None,
@@ -363,9 +363,21 @@ fn native_worker_refuses_a_moment_nanoseconds_cannot_hold_and_keeps_answering() 
             [2262, 4, 11, 23, 47, 16, 854_776],
         ),
         ("-262143-01-01", [-262_143, 1, 1, 0, 0, 0, 0]),
+        (
+            "2262-04-11 23:47:59 and a leap second of a second",
+            [2262, 4, 11, 23, 47, 59, 1_000_000],
+        ),
+        (
+            "2300-01-01 00:00:59 and a leap second of a second and a half",
+            [2300, 1, 1, 0, 0, 59, 1_500_000],
+        ),
+        (
+            "2300-01-01 and microseconds that wrap in an i32",
+            [2300, 1, 1, 0, 0, 0, 4_294_968],
+        ),
     ];
     for (probe, parts) in beyond {
-        let asked = nanosecond_moment_range(parts);
+        let asked = nanosecond_moment_range(parts.map(LiteralValue::Integer));
         let over_the_pipe = worker.range_count(&request, &asked);
         let again = worker
             .readiness(&request)
@@ -396,8 +408,12 @@ fn native_worker_refuses_a_moment_nanoseconds_cannot_hold_and_keeps_answering() 
             [2262, 4, 11, 23, 47, 16, 854_775],
         ),
         ("2024-01-01", [2024, 1, 1, 0, 0, 0, 0]),
+        (
+            "1970-01-01 00:00:59 and a leap second of a second",
+            [1970, 1, 1, 0, 0, 59, 1_000_000],
+        ),
     ] {
-        let held = nanosecond_moment_range(parts);
+        let held = nanosecond_moment_range(parts.map(LiteralValue::Integer));
         agrees(
             probe,
             in_process.range_count(&request, &held),
@@ -405,6 +421,170 @@ fn native_worker_refuses_a_moment_nanoseconds_cannot_hold_and_keeps_answering() 
             RangeCount::Exact(1),
         );
     }
+    worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+    fs::remove_dir_all(&spill.0).expect("remove the disposable spill directory after shutdown");
+}
+
+/// A moment whose year is a number with a fraction, which Polars cuts to a whole number, or a part
+/// that is text, which it casts, panics in nanoseconds as a whole number does.
+#[test]
+fn native_worker_refuses_a_nanosecond_moment_of_a_fraction_or_a_text_and_keeps_answering() {
+    let spill = SpillRoot::new("panicking-fractions");
+    let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(120)));
+    let ready = worker
+        .readiness(&request)
+        .expect("a verified Welcome from the native worker");
+    let in_process = InProcessEngine::new();
+    let parts = |year: LiteralValue| {
+        [
+            year,
+            LiteralValue::Integer(1),
+            LiteralValue::Integer(1),
+            LiteralValue::Integer(0),
+            LiteralValue::Integer(0),
+            LiteralValue::Integer(0),
+            LiteralValue::Integer(0),
+        ]
+    };
+    for (probe, year) in [
+        (
+            "the year 2300.0",
+            LiteralValue::float(2300.0).expect("finite"),
+        ),
+        (
+            "the year 1676.5",
+            LiteralValue::float(1676.5).expect("finite"),
+        ),
+        ("the year \"1500\"", LiteralValue::String("1500".to_owned())),
+    ] {
+        let asked = nanosecond_moment_range(parts(year));
+        let over_the_pipe = worker.range_count(&request, &asked);
+        let again = worker
+            .readiness(&request)
+            .unwrap_or_else(|error| panic!("{probe}: the worker no longer answers: {error}"));
+        assert_eq!(again.epoch, ready.epoch, "{probe}: the worker was replaced");
+        let error = agrees_on_refusal(
+            probe,
+            in_process.range_count(&request, &asked),
+            over_the_pipe,
+        );
+        assert!(matches!(error, RangeError::Polars(_)), "{probe}: {error:?}");
+    }
+    worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+    fs::remove_dir_all(&spill.0).expect("remove the disposable spill directory after shutdown");
+}
+
+/// A range of intervals that need the calendar, stepped from its start through chrono and sized by
+/// a subtraction of its ends, which Polars panics on before it makes a value where the ends are
+/// wider than an `i64` of the unit or no calendar reads the start.
+#[test]
+fn native_worker_refuses_a_calendar_range_polars_panics_on_and_keeps_answering() {
+    let spill = SpillRoot::new("panicking-calendars");
+    let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(120)));
+    let ready = worker
+        .readiness(&request)
+        .expect("a verified Welcome from the native worker");
+    let in_process = InProcessEngine::new();
+    let literal = |value: i64| {
+        Box::new(TemporalConstant::Literal {
+            value: LiteralValue::Integer(value),
+            dtype: None,
+            allow_object: false,
+        })
+    };
+    let moment = |year: i64| {
+        RangeBound::Constant(Box::new(TemporalConstant::Datetime {
+            date: DateParts {
+                year: literal(year),
+                month: literal(1),
+                day: literal(1),
+            },
+            time: TimeParts::default(),
+            time_unit: None,
+            time_zone: None,
+            ambiguous: None,
+        }))
+    };
+    let counted_in = |start: RangeBound<_>, end, interval: &str, unit| RangeRequest::Datetime {
+        range: TemporalRange {
+            start,
+            end,
+            interval: Some(interval.to_owned()),
+            closed: None,
+            eager: false,
+        },
+        time_unit: unit,
+        time_zone: None,
+    };
+    let raw = |count: i64| {
+        RangeBound::Constant(Box::new(TemporalConstant::Literal {
+            value: LiteralValue::Integer(count),
+            dtype: Some(Dtype::Datetime(TimeUnit::Microseconds, None)),
+            allow_object: false,
+        }))
+    };
+    let refused = [
+        (
+            "five centuries by the month, in nanoseconds",
+            counted_in(
+                moment(1700),
+                moment(2200),
+                "1mo",
+                Some(TimeUnit::Nanoseconds),
+            ),
+            "wider than an i64",
+        ),
+        (
+            "half a million years by the year, in microseconds",
+            counted_in(moment(-262_000), moment(262_000), "1y", None),
+            "wider than an i64",
+        ),
+        (
+            "moments no calendar reads by the month",
+            counted_in(
+                raw(9_000_000_000_000_000_000),
+                raw(9_100_000_000_000_000_000),
+                "1mo",
+                None,
+            ),
+            "out of range for the calendar",
+        ),
+    ];
+    for (probe, asked, words) in refused {
+        let over_the_pipe = worker.range_count(&request, &asked);
+        let again = worker
+            .readiness(&request)
+            .unwrap_or_else(|error| panic!("{probe}: the worker no longer answers: {error}"));
+        assert_eq!(again.epoch, ready.epoch, "{probe}: the worker was replaced");
+        let error = agrees_on_refusal(
+            probe,
+            in_process.range_count(&request, &asked),
+            over_the_pipe,
+        );
+        let RangeError::Polars(said) = error else {
+            panic!("{probe}: a refusal of Polars' kind, not {error:?}");
+        };
+        assert!(said.contains(words), "{probe}: {said}");
+    }
+    // A range a century wide by the month is counted, in nanoseconds too.
+    let century = counted_in(
+        moment(1700),
+        moment(1800),
+        "1mo",
+        Some(TimeUnit::Nanoseconds),
+    );
+    agrees(
+        "a century by the month",
+        in_process.range_count(&request, &century),
+        worker.range_count(&request, &century),
+        RangeCount::Exact(1201),
+    );
     worker
         .shutdown()
         .expect("close the pipes and reap the worker");

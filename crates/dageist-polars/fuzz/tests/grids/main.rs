@@ -19,6 +19,7 @@ mod nulls;
 mod open;
 mod range_counts;
 mod ranges;
+mod round_every;
 mod round_receivers;
 mod taken;
 mod timezone;

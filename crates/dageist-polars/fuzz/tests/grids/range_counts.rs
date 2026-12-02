@@ -8,11 +8,11 @@
 //! clocks going forward, which the release builds, the engine's answer is that panic, and the
 //! cell is named by a line that only a build with debug assertions holds.
 
-use dageist_engine_contract::TimeUnit;
 use dageist_engine_contract::polars::{
     DateParts, LocalPolarsQuestions, QueryError, RangeBound, RangeClosed, RangeCount, RangeError,
     RangeRequest, TemporalConstant, TemporalRange, TimeParts,
 };
+use dageist_engine_contract::{Dtype, TimeUnit};
 use dageist_engine_contract::{LiteralValue, RequestContext};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Kind as GridKind, Known, Outcome, Pattern};
 use dageist_polars_fuzz::fixture_engine;
@@ -32,46 +32,69 @@ enum Of {
     Datetime,
 }
 
-/// A shape of range: what it is of, the unit it counts in where it says one, and its zone.
+/// A shape of range: what it is of, the unit it counts in where it says one, the unit its bounds
+/// are made in where it is not that, and its zone.
 #[derive(Clone)]
 struct Shape {
     of: Of,
     unit: Option<TimeUnit>,
+    /// The unit of the moments that bound it, which is `unit` unless it says otherwise.
+    bounds: Option<TimeUnit>,
     zone: Option<&'static str>,
 }
 
-/// A span in local civil time: a date and an hour at each end, and microseconds past the end.
+/// A span in local civil time: a date and an hour at each end, and microseconds past the end, or
+/// the counts of microseconds that a moment of its own bounds it, which a date and an hour do not
+/// reach.
 #[derive(Clone, Copy)]
 struct Span {
     start: (i64, i64, i64, i64),
     end: (i64, i64, i64, i64),
     microseconds: i64,
+    raw: Option<[i64; 2]>,
+}
+
+/// The nanoseconds from 1970-01-01 to a date and an hour, clocks left alone.
+fn civil_nanoseconds((year, month, day, hour): (i64, i64, i64, i64)) -> i128 {
+    const HOUR: i128 = 3_600_000_000_000;
+    let (year, month) = if month <= 2 {
+        (year - 1, month + 12)
+    } else {
+        (year, month)
+    };
+    let era = year.div_euclid(400);
+    let of_era = year.rem_euclid(400);
+    let of_year = (153 * (month - 3) + 2) / 5 + day - 1;
+    let of_day = of_era * 365 + of_era / 4 - of_era / 100 + of_year;
+    i128::from(era * 146_097 + of_day - 719_468) * 24 * HOUR + i128::from(hour) * HOUR
 }
 
 impl Span {
+    /// The nanoseconds from 1970-01-01 to its start and to its end, in the local time the range of
+    /// `of` is made in.
+    fn ends(&self, of: Of) -> (i128, i128) {
+        const HOUR: i128 = 3_600_000_000_000;
+        if let (Some([start, end]), Of::Datetime) = (self.raw, of) {
+            return (i128::from(start) * 1_000, i128::from(end) * 1_000);
+        }
+        let micro = i128::from(self.microseconds) * 1_000;
+        match of {
+            Of::Time => (
+                i128::from(self.start.3) * HOUR,
+                i128::from(self.end.3) * HOUR + micro,
+            ),
+            Of::Date | Of::Datetime => (
+                civil_nanoseconds(self.start),
+                civil_nanoseconds(self.end) + micro,
+            ),
+        }
+    }
+
     /// The length in nanoseconds of what the range of `of` goes over between the ends, clocks left
     /// alone: the days and the hours of a date or a moment, the hours of a time of day.
     fn nanoseconds(&self, of: Of) -> i128 {
-        const HOUR: i128 = 3_600_000_000_000;
-        let days = |(year, month, day, hour): (i64, i64, i64, i64)| -> i128 {
-            // Days from civil, for the dates the spans hold.
-            let (year, month) = if month <= 2 {
-                (year - 1, month + 12)
-            } else {
-                (year, month)
-            };
-            let era = year.div_euclid(400);
-            let of_era = year.rem_euclid(400);
-            let of_year = (153 * (month - 3) + 2) / 5 + day - 1;
-            let of_day = of_era * 365 + of_era / 4 - of_era / 100 + of_year;
-            i128::from(era * 146_097 + of_day) * 24 * HOUR + i128::from(hour) * HOUR
-        };
-        let hours = (i128::from(self.end.3) - i128::from(self.start.3)) * HOUR;
-        let micro = i128::from(self.microseconds) * 1_000;
-        match of {
-            Of::Time => hours + micro,
-            Of::Date | Of::Datetime => days(self.end) - days(self.start) + micro,
-        }
+        let (start, end) = self.ends(of);
+        end - start
     }
 }
 
@@ -98,13 +121,14 @@ struct Point {
     closed: Option<Option<RangeClosed>>,
 }
 
-const SPANS: [(&str, Span); 9] = [
+const SPANS: [(&str, Span); 14] = [
     (
         "across a clock going forward in New York",
         Span {
             start: (2024, 3, 9, 0),
             end: (2024, 3, 12, 0),
             microseconds: 0,
+            raw: None,
         },
     ),
     (
@@ -113,6 +137,7 @@ const SPANS: [(&str, Span); 9] = [
             start: (2024, 11, 2, 0),
             end: (2024, 11, 5, 0),
             microseconds: 0,
+            raw: None,
         },
     ),
     (
@@ -121,6 +146,7 @@ const SPANS: [(&str, Span); 9] = [
             start: (2024, 3, 29, 0),
             end: (2024, 4, 2, 0),
             microseconds: 0,
+            raw: None,
         },
     ),
     (
@@ -129,6 +155,7 @@ const SPANS: [(&str, Span); 9] = [
             start: (2024, 10, 26, 0),
             end: (2024, 10, 29, 0),
             microseconds: 0,
+            raw: None,
         },
     ),
     (
@@ -137,6 +164,7 @@ const SPANS: [(&str, Span); 9] = [
             start: (2024, 1, 1, 0),
             end: (2024, 1, 5, 0),
             microseconds: 0,
+            raw: None,
         },
     ),
     (
@@ -145,6 +173,7 @@ const SPANS: [(&str, Span); 9] = [
             start: (2024, 1, 5, 0),
             end: (2024, 1, 1, 0),
             microseconds: 0,
+            raw: None,
         },
     ),
     (
@@ -153,6 +182,7 @@ const SPANS: [(&str, Span); 9] = [
             start: (2024, 1, 1, 0),
             end: (2024, 1, 1, 0),
             microseconds: 0,
+            raw: None,
         },
     ),
     (
@@ -161,6 +191,7 @@ const SPANS: [(&str, Span); 9] = [
             start: (2024, 1, 1, 0),
             end: (2024, 1, 1, 0),
             microseconds: 10,
+            raw: None,
         },
     ),
     (
@@ -169,8 +200,64 @@ const SPANS: [(&str, Span); 9] = [
             start: (2024, 1, 1, 0),
             end: (2025, 1, 1, 0),
             microseconds: 0,
+            raw: None,
         },
     ),
+    (
+        "five centuries",
+        Span {
+            start: (1700, 1, 1, 0),
+            end: (2200, 1, 1, 0),
+            microseconds: 0,
+            raw: None,
+        },
+    ),
+    (
+        "a million years",
+        Span {
+            start: (-262_000, 1, 1, 0),
+            end: (262_000, 1, 1, 0),
+            microseconds: 0,
+            raw: None,
+        },
+    ),
+    (
+        "moments past what the calendar reads",
+        Span {
+            start: (2024, 1, 1, 0),
+            end: (2024, 1, 1, 0),
+            microseconds: 0,
+            raw: Some([9_000_000_000_000_000_000, 9_100_000_000_000_000_000]),
+        },
+    ),
+    (
+        "moments before what the calendar reads",
+        Span {
+            start: (2024, 1, 1, 0),
+            end: (2024, 1, 1, 0),
+            microseconds: 0,
+            raw: Some([-9_100_000_000_000_000_000, -9_000_000_000_000_000_000]),
+        },
+    ),
+    (
+        "moments from the calendar to past it",
+        Span {
+            start: (2024, 1, 1, 0),
+            end: (2024, 1, 1, 0),
+            microseconds: 0,
+            raw: Some([8_000_000_000_000_000_000, 9_000_000_000_000_000_000]),
+        },
+    ),
+];
+
+/// The spans that are far, which no range of a few values of the intervals above reaches the end
+/// of, or whose ends no calendar reads.
+const FAR_SPANS: [&str; 5] = [
+    "five centuries",
+    "a million years",
+    "moments past what the calendar reads",
+    "moments before what the calendar reads",
+    "moments from the calendar to past it",
 ];
 
 /// The intervals at the edges of the units, and the forms Polars refuses or panics on.
@@ -224,6 +311,7 @@ fn shapes() -> Choices<Shape> {
             Shape {
                 of: Of::Date,
                 unit: None,
+                bounds: None,
                 zone: None,
             },
         ),
@@ -232,6 +320,7 @@ fn shapes() -> Choices<Shape> {
             Shape {
                 of: Of::Time,
                 unit: None,
+                bounds: None,
                 zone: None,
             },
         ),
@@ -254,6 +343,28 @@ fn shapes() -> Choices<Shape> {
                 Shape {
                     of: Of::Datetime,
                     unit,
+                    bounds: unit,
+                    zone,
+                },
+            ));
+        }
+    }
+    // The bounds of a range made in a unit are made in microseconds unless they say another: the
+    // range casts them.
+    for (unit, word) in [
+        (TimeUnit::Nanoseconds, "ns"),
+        (TimeUnit::Milliseconds, "ms"),
+    ] {
+        for zone in [None, Some("UTC"), Some("Europe/Berlin")] {
+            shapes.push((
+                format!(
+                    "datetime_range, {word} of bounds in microseconds, {}",
+                    zone.unwrap_or("no zone")
+                ),
+                Shape {
+                    of: Of::Datetime,
+                    unit: Some(unit),
+                    bounds: None,
                     zone,
                 },
             ));
@@ -319,23 +430,31 @@ fn date_parts((year, month, day, _): (i64, i64, i64, i64)) -> DateParts {
 }
 
 /// The constant at one end of the span: a date, a moment or a time of day.
-fn constant(
-    shape: &Shape,
-    end: (i64, i64, i64, i64),
-    microseconds: i64,
-) -> RangeBound<Box<TemporalConstant>> {
+fn constant(shape: &Shape, span: &Span, at_end: bool) -> RangeBound<Box<TemporalConstant>> {
+    let (day, microseconds) = if at_end {
+        (span.end, span.microseconds)
+    } else {
+        (span.start, 0)
+    };
+    if let (Some(raw), Of::Datetime) = (span.raw, shape.of) {
+        return RangeBound::Constant(Box::new(TemporalConstant::Literal {
+            value: LiteralValue::Integer(raw[usize::from(at_end)]),
+            dtype: Some(Dtype::Datetime(TimeUnit::Microseconds, None)),
+            allow_object: false,
+        }));
+    }
     let clock = TimeParts {
-        hour: Some(literal(end.3)),
+        hour: Some(literal(day.3)),
         microsecond: (microseconds != 0).then(|| literal(microseconds)),
         ..TimeParts::default()
     };
     RangeBound::Constant(Box::new(match shape.of {
-        Of::Date => TemporalConstant::Date(date_parts(end)),
+        Of::Date => TemporalConstant::Date(date_parts(day)),
         Of::Time => TemporalConstant::Time(clock),
         Of::Datetime => TemporalConstant::Datetime {
-            date: date_parts(end),
+            date: date_parts(day),
             time: clock,
-            time_unit: shape.unit,
+            time_unit: shape.bounds,
             time_zone: shape.zone.map(str::to_owned),
             ambiguous: None,
         },
@@ -349,8 +468,8 @@ fn request(
     closed: Option<RangeClosed>,
 ) -> RangeRequest {
     let range = TemporalRange {
-        start: constant(shape, span.start, 0),
-        end: constant(shape, span.end, span.microseconds),
+        start: constant(shape, span, false),
+        end: constant(shape, span, true),
         interval: Some(interval.to_owned()),
         closed,
         eager: false,
@@ -397,6 +516,14 @@ fn polars_makes(shape: &Shape, span: &Span, interval: &str, closed: Option<Range
                 TimeZone::opt_try_new(Some(name)).map_err(|error| first(&error.to_string()))?
             }
         };
+        let raw = |at_end: bool| {
+            span.raw.filter(|_| shape.of == Of::Datetime).map(|raw| {
+                lit(Scalar::new(
+                    DataType::Datetime(NativeUnit::Microseconds, None),
+                    AnyValue::Datetime(raw[usize::from(at_end)], NativeUnit::Microseconds, None),
+                ))
+            })
+        };
         let moment = |end: (i64, i64, i64, i64), microseconds: i64| {
             datetime(DatetimeArgs {
                 year: lit(end.0),
@@ -406,7 +533,7 @@ fn polars_makes(shape: &Shape, span: &Span, interval: &str, closed: Option<Range
                 minute: lit(0_i64),
                 second: lit(0_i64),
                 microsecond: lit(microseconds),
-                time_unit: shape.unit.map_or(NativeUnit::Microseconds, native_unit),
+                time_unit: shape.bounds.map_or(NativeUnit::Microseconds, native_unit),
                 time_zone: zone.clone(),
                 ambiguous: lit("raise"),
             })
@@ -442,8 +569,8 @@ fn polars_makes(shape: &Shape, span: &Span, interval: &str, closed: Option<Range
                 ))
             }
             Of::Datetime => datetime_range(
-                Some(moment(span.start, 0)),
-                Some(moment(span.end, span.microseconds)),
+                Some(raw(false).unwrap_or_else(|| moment(span.start, 0))),
+                Some(raw(true).unwrap_or_else(|| moment(span.end, span.microseconds))),
                 Some(parsed),
                 None,
                 closed,
@@ -493,6 +620,9 @@ enum Kind {
     NotCounted,
     /// An interval whose amounts overflow, which Polars is not asked.
     NotAsked,
+    /// A far range of intervals that need the calendar, which Polars panics on or refuses before it
+    /// makes a value, of more values than the grid asks Polars to make.
+    NotMade,
     /// A build with debug assertions panics, in the engine and in Polars, in the same words.
     DebugAssertion,
     /// The engine refuses an interval of a range that starts after it ends, which Polars makes no
@@ -509,6 +639,7 @@ impl GridKind for Kind {
         Self::Prevented,
         Self::NotCounted,
         Self::NotAsked,
+        Self::NotMade,
         Self::DebugAssertion,
         Self::Stricter,
         Self::Uncounted,
@@ -521,7 +652,8 @@ impl GridKind for Kind {
             Self::Prevented => "Polars panics, the engine refuses first",
             Self::NotCounted => "not counted",
             Self::NotAsked => "Polars not asked",
-            Self::DebugAssertion => "debug assertion",
+            Self::NotMade => "refused before it is made",
+            Self::DebugAssertion => "the engine panics as Polars does",
             Self::Stricter => "engine stricter",
             Self::Uncounted => "count not known",
             Self::Differs => "differs",
@@ -533,7 +665,7 @@ impl GridKind for Kind {
     }
 
     fn is_judged(self) -> bool {
-        !matches!(self, Self::NotCounted | Self::NotAsked)
+        !matches!(self, Self::NotCounted | Self::NotAsked | Self::NotMade)
     }
 }
 
@@ -550,6 +682,96 @@ impl Outcome for Verdict {
     fn said(&self) -> String {
         self.1.clone()
     }
+}
+
+/// The amounts of an interval: its months, weeks, days and nanoseconds.
+fn amounts(text: &str) -> (i128, i128, i128, i128) {
+    let (mut months, mut weeks, mut days, mut nanoseconds) = (0, 0, 0, 0);
+    let mut rest = text.trim_start_matches(['+', '-']);
+    while let Some(at) = rest.find(|character: char| !character.is_ascii_digit()) {
+        let amount: i128 = rest[..at].parse().unwrap_or(0);
+        let unit_length = rest[at..]
+            .find(|character: char| character.is_ascii_digit())
+            .unwrap_or(rest.len() - at);
+        match &rest[at..at + unit_length] {
+            "y" => months += 12 * amount,
+            "q" => months += 3 * amount,
+            "mo" => months += amount,
+            "w" => weeks += amount,
+            "d" => days += amount,
+            "h" => nanoseconds += amount * 3_600_000_000_000,
+            "m" => nanoseconds += amount * 60_000_000_000,
+            "s" => nanoseconds += amount * 1_000_000_000,
+            "ms" => nanoseconds += amount * 1_000_000,
+            "us" => nanoseconds += amount * 1_000,
+            "ns" => nanoseconds += amount,
+            _ => {}
+        }
+        rest = &rest[at + unit_length..];
+    }
+    (months, weeks, days, nanoseconds)
+}
+
+/// Whether Polars, which steps a range from its start through chrono where its interval needs the
+/// calendar, panics on it or refuses it before it makes a value, worked out as its source says:
+/// a start or an end that no calendar reads, and a width in the unit that an `i64` holds twice
+/// over, by which it sizes the range.
+fn doomed(
+    shape: &Shape,
+    span: &Span,
+    interval: &Interval,
+    closed: Option<RangeClosed>,
+    tick: i128,
+) -> bool {
+    // A moment made in nanoseconds that nanoseconds do not hold, which Polars panics on as it makes it.
+    if shape.of == Of::Datetime && shape.bounds == Some(TimeUnit::Nanoseconds) && span.raw.is_none()
+    {
+        let (first, last) = span.ends(Of::Datetime);
+        let held = i128::from(i64::MIN)..=i128::from(i64::MAX);
+        if !held.contains(&first) || !held.contains(&last) {
+            return true;
+        }
+    }
+    let (months, weeks, days, nanoseconds) = amounts(interval.text);
+    let plain_zone = matches!(shape.zone, None | Some("UTC"));
+    // Bounds cast to a zone other than UTC are read through chrono, whatever the interval is.
+    if shape.of == Of::Datetime && !plain_zone {
+        let (first, last) = span.ends(shape.of);
+        let chrono_first = civil_nanoseconds((-262_143, 1, 1, 0));
+        let chrono_last = civil_nanoseconds((262_142, 12, 31, 0)) + 86_400_000_000_000 - 1;
+        if !(chrono_first..=chrono_last).contains(&first)
+            || !(chrono_first..=chrono_last).contains(&last)
+        {
+            return true;
+        }
+    }
+    let needs_the_calendar =
+        shape.of != Of::Time && (months != 0 || (!plain_zone && (weeks != 0 || days != 0)));
+    if !needs_the_calendar {
+        return false;
+    }
+    // A date range is made in microseconds.
+    let tick = if shape.of == Of::Date { 1_000 } else { tick };
+    let (first, last) = span.ends(shape.of);
+    let (start, end) = (first.div_euclid(tick), last.div_euclid(tick));
+    if start > end {
+        return false;
+    }
+    let held = i128::from(i64::MIN)..=i128::from(i64::MAX);
+    if !held.contains(&start) || !held.contains(&end) {
+        return false;
+    }
+    let chrono_first = civil_nanoseconds((-262_143, 1, 1, 0)).div_euclid(tick);
+    let chrono_last =
+        (civil_nanoseconds((262_142, 12, 31, 0)) + 86_400_000_000_000 - 1).div_euclid(tick);
+    let steps_from_start = !(closed == Some(RangeClosed::Left) && start == end);
+    let day = 86_400_000_000_000 / tick;
+    let duration = months * 28 * day + weeks * 7 * day + days * day + nanoseconds / tick;
+    let wide = end - start;
+    let wraps = wide > i128::from(i64::MAX) && duration > 0 && (wide - (1 << 64)) / duration <= -2;
+    (steps_from_start && !(chrono_first..=chrono_last).contains(&start))
+        || end > chrono_last
+        || wraps
 }
 
 fn judge(point: &Point) -> Judged<Verdict> {
@@ -592,6 +814,46 @@ fn judge(point: &Point) -> Judged<Verdict> {
         });
     }
     let reversed = span.nanoseconds(shape.of) < 0;
+    // A range of intervals that need the calendar that Polars panics on, or refuses, before it
+    // makes a value: asked only where it would make a million values or fewer.
+    if !refused_at_once
+        && !interval.too_large
+        && interval.least > 0
+        && doomed(shape, span, interval, closed, tick)
+    {
+        if span.nanoseconds(shape.of) / interval.least > MOST_ASKED {
+            return Judged::new(match &engine {
+                Ok(Err(_)) => Verdict(Kind::NotMade, "refused before it is made".to_owned()),
+                other => Verdict(
+                    Kind::Differs,
+                    format!("Polars cannot make the range, and the engine says {other:?}"),
+                ),
+            });
+        }
+        let polars = polars_makes(shape, span, interval.text, closed);
+        let verdict = match (&engine, &polars) {
+            (Ok(Err(_)), Polars::Refuses(_)) => Verdict(Kind::Agreed, String::new()),
+            (Ok(Err(error)), Polars::Panics(panic)) if error.to_string() != *panic => {
+                Verdict(Kind::Prevented, panic.clone())
+            }
+            (engine, polars) => Verdict(
+                Kind::Differs,
+                format!(
+                    "the engine says {}; Polars {}",
+                    match engine {
+                        Ok(answer) => format!("{answer:?}"),
+                        Err(payload) => format!("panics ({})", payload_words(payload.as_ref())),
+                    },
+                    match polars {
+                        Polars::Makes(count) => format!("makes {count} values"),
+                        Polars::Refuses(reason) => format!("refuses ({reason})"),
+                        Polars::Panics(panic) => format!("panics ({panic})"),
+                    }
+                ),
+            ),
+        };
+        return Judged::new(verdict).decided_by("the range made");
+    }
     // More values than a million are not made by the engine, and are not asked of Polars here.
     if !refused_at_once
         && interval.least > 0
@@ -690,11 +952,33 @@ fn a_range_typed_in_is_counted_as_polars_makes_it_and_never_asked_to_panic() {
             )
             .saying("a reversed range"),
         );
+        known.push(
+            Known::new(
+                Kind::NotMade,
+                Pattern::new().one_of("span", FAR_SPANS),
+                "Polars steps a range of intervals that need the calendar from its start through \
+                 chrono, which it `expect`s to read it, and sizes the range by an `i64` subtraction \
+                 of its ends that wraps, and panics or refuses before it makes a value; of more \
+                 values than a million it is not asked, as the engine does not ask for them, and \
+                 the engine refuses it",
+            )
+            .saying("refused before it is made"),
+        );
         if cfg!(debug_assertions) {
             known.push(
                 Known::new(
                     Kind::DebugAssertion,
-                    Pattern::new(),
+                    Pattern::new()
+                        .contains_one_of("shape", ["America/New_York", "Europe/Berlin"])
+                        .one_of(
+                            "span",
+                            [
+                                "across a clock going forward in New York",
+                                "across a clock going forward in Berlin",
+                            ],
+                        )
+                        .one_of("interval", ["1d", "1d1ns", "2d"])
+                        .one_of("closed", ["omitted", "both"]),
                     "Polars asserts in a debug build that every zoned day has 24 hours, in the \
                      estimate of the size of a range of days, weeks or months in a zone; the \
                      assertion fails across a clock going forward, and the release builds the range",
