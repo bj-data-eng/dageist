@@ -213,8 +213,8 @@ fn all_build_variants_keep_fields_and_display_and_remote_strings_are_owned() {
                 parameter: "length".into(),
                 exceeded: LimitExceeded::new(Limit::ZfillCharacters, 70_000),
             },
-            "length asks to pad a text to 70000 characters, and str.zfill pads a text to at most \
-             65535 characters",
+            "length asks to pad a text to 70000 characters, and the engine holds the width of \
+             str.zfill to at most 65535 characters",
         ),
         (
             BuildError::Polars(EngineError::backend(io::Error::other("failed to build"))),

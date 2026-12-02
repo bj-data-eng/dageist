@@ -264,8 +264,8 @@ mod tests {
         );
         assert_eq!(
             over.to_string(),
-            "asks to pad a text to 65536 characters, and str.zfill pads a text to at most 65535 \
-             characters"
+            "asks to pad a text to 65536 characters, and the engine holds the width of str.zfill \
+             to at most 65535 characters"
         );
         assert_eq!(
             Limit::ZfillCharacters.check(u64::MAX).unwrap_err().limit(),
