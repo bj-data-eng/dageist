@@ -17,7 +17,7 @@ const RULE: &str = "nanosecond-moment-is-held";
 /// The walk of `select(expression)` on a table of one column, `a`, of whole numbers, by an engine
 /// that answers a question of a range with `reply`.
 fn walked(expression: Value, reply: fn(&RangeRequest) -> Result<RangeCount, RangeError>) -> Walk {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let engine = FixtureEngine::with_range(reply);
     let context = engine.context(&request);
     let written = document(vec![step(

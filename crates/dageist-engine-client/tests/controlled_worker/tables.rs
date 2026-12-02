@@ -386,7 +386,7 @@ fn partial_blocks_observe_context_stop() {
                 )
             });
             wait_for_path(&epoch_marker(&fixture.0, "partial-block", initial.epoch));
-            assert!(Instant::now() < request.deadline().unwrap());
+            assert!(Instant::now() < request.deadline());
             if cancel {
                 request.cancel();
             }
@@ -507,7 +507,7 @@ fn malformed_block_streams_retire_generation() {
             "{scenario}: {failure:?}"
         );
         assert!(
-            Instant::now() < request.deadline().unwrap(),
+            Instant::now() < request.deadline(),
             "{scenario}: caller deadline is still live"
         );
         wait_for_worker_exit(&fixture, initial.epoch);

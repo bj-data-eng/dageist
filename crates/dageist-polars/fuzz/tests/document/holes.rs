@@ -52,7 +52,9 @@ fn a_step_with_a_hole_is_incomplete_at_the_hole_and_walked_up_to_it() {
         .run_frame(
             &Inputs::new(),
             &fixture_engine().frame_from_lazy(source().lazy()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("a report");
     let first = &report.steps()[0];
@@ -112,7 +114,9 @@ fn a_step_with_a_hole_gives_no_rows() {
             &working_rows(&source()),
             &id,
             10,
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect_err("a step with a hole gives no rows");
     let RowsError::Incomplete(place) = error else {

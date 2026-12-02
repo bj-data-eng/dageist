@@ -341,7 +341,7 @@ impl<'a> Case<'a> {
     }
 
     fn check_visible_state(&self, check_rows: bool) -> Check {
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let context = EngineContext::new(self.fixture.workspace.engine(), &request);
         let actor = self.fixture.workspace.preparations();
         let key = self.current_key()?;

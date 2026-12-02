@@ -5854,7 +5854,7 @@ mod input_facts_tests {
         let facts = FailingTableFacts {
             requested: RefCell::new(Vec::new()),
         };
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let engine = FixtureQuestions::default();
         let questions = QuestionContext::new(&engine, &request);
         let schema = Schema::default();

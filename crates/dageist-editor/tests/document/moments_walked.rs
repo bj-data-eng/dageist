@@ -27,7 +27,7 @@ fn source() -> Schema {
 
 /// The walk of `LazyFrame.select(function(**arguments))`.
 fn walk_of(function: &str, arguments: Value) -> Walk {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
     let written = document(vec![step(
         "s",
@@ -184,7 +184,7 @@ fn join_walk(key: Value) -> Walk {
 
 /// The walk of `LazyFrame.join(other, left_on=left, right_on=right)`.
 fn join_keys_walk(left: Vec<Value>, right: Vec<Value>) -> Walk {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
     let mut inputs = Inputs::new();
     inputs
@@ -356,7 +356,7 @@ fn what_a_function_gives_is_not_said_where_the_dtype_of_an_argument_is_not_known
 
 /// The walk of `select(polars.datetime(2026, 3, 5, time_zone=zone).dt.truncate(every))`.
 fn truncated_in(zone: &str, every: &str) -> Walk {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let engine = crate::support::FixtureEngine::with_duration(truncate_reply);
     let context = engine.context(&request);
     let moment = call(

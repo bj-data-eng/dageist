@@ -44,7 +44,9 @@ fn report(text: &str) -> Report {
         .run_on(
             &Inputs::new(),
             &working_rows(&table()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the table has a schema")
 }
@@ -58,7 +60,9 @@ fn rows_through(text: &str, through: &str) -> Result<Vec<Vec<Option<String>>>, R
             &working_rows(&table()),
             &StepId::new(through).expect("an id"),
             100,
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .map(|preview| preview.rows().to_vec())
 }
@@ -415,7 +419,9 @@ fn the_step_after_one_that_changes_the_rows_is_given_the_rows_it_kept() {
         .run_on(
             &Inputs::new(),
             &working_rows(&table()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("a schema");
     let counted: Vec<(usize, usize)> = reported

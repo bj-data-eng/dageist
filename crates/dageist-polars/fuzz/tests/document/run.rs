@@ -50,7 +50,7 @@ mod tests {
             .collect();
         let engine = InProcessEngine::new();
         let source = engine.frame_from_lazy(DataFrame::empty_with_schema(&schema).lazy());
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(3600));
         let report = document
             .run_frame(
                 &Inputs::new(),
@@ -85,7 +85,7 @@ mod tests {
     fn a_source_schema_failure_preserves_cancellation_arriving_during_the_query() {
         let document = Document::read(r#"{"version": 1, "steps": []}"#).unwrap();
         let run = |cancel| {
-            let request = Arc::new(RequestContext::local());
+            let request = Arc::new(RequestContext::within(std::time::Duration::from_secs(3600)));
             let schema_request = Arc::clone(&request);
             let engine = InProcessEngine::new();
             let source = engine.frame_from_lazy(

@@ -171,7 +171,9 @@ fn ask_step(step: Value) -> Found {
         .run_on(
             &inputs(),
             &working_rows(&frame()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("a document that runs on a schema");
     let mut polars = polars_says(&report);
@@ -181,7 +183,9 @@ fn ask_step(step: Value) -> Found {
             .run_on(
                 &inputs(),
                 &working_rows(&empty),
-                engine_context(&RequestContext::local()),
+                engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                    3600,
+                ))),
             )
             .expect("a document that runs on no rows");
         if polars_says(&on_none) != Said::Accepts {

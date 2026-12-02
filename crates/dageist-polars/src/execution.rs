@@ -1216,7 +1216,7 @@ mod tests {
 
         let engine = InProcessEngine::new();
         let source = engine.frame_from_lazy(DataFrame::empty().lazy());
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let id = StepId::new("selected").unwrap();
         let run = |call, links, ordinal| {
             execute_native(
@@ -1329,7 +1329,7 @@ mod tests {
     fn cancellation_during_the_gate_takes_precedence_over_admission() {
         let engine = InProcessEngine::new();
         let source = engine.frame_from_lazy(DataFrame::empty().lazy());
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let id = StepId::new("selected").unwrap();
         let call = Call::from_parts("polars.unknown_test_call", Vec::new());
         let result = execute_native(
@@ -1373,7 +1373,7 @@ mod tests {
         );
         let foreign = other.frame_from_lazy(source.clone());
         let local = engine.frame_from_lazy(source);
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let id = StepId::new("head").unwrap();
         let call = Call::from_parts("LazyFrame.head", Vec::new());
         let mut connected = Inputs::new();
@@ -1454,7 +1454,7 @@ mod tests {
                 )
             };
 
-            let ordinary = RequestContext::local();
+            let ordinary = RequestContext::within(std::time::Duration::from_secs(60));
             let Ok(built) = run(&ordinary) else {
                 panic!("an authored rejection is a step result");
             };
@@ -1476,7 +1476,7 @@ mod tests {
                 _ => panic!("unexpected refusal: {refusal}"),
             }
 
-            let stopped = RequestContext::local();
+            let stopped = RequestContext::within(std::time::Duration::from_secs(60));
             stopped.cancel();
             let Err(error) = run(&stopped) else {
                 panic!("a cancelled query is an engine error");

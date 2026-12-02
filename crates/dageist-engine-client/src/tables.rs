@@ -1,5 +1,4 @@
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{ModelError, NativePath, WireOperation, WireTableRef};
@@ -11,10 +10,7 @@ use dageist_engine_contract::{
 use crate::EngineClient;
 use crate::failure::WorkerFailure;
 use crate::frames::TableRecovery;
-use crate::request::{DEFAULT_BUDGET, Demand, InputPin, Response, call_with_budget};
-
-const TABLE_READ_BUDGET: Duration = Duration::from_secs(60);
-const SAMPLE_GENERATION_BUDGET: Duration = Duration::from_secs(120);
+use crate::request::{Demand, InputPin, Response, call};
 
 enum TableAdmission {
     Open,
@@ -24,8 +20,6 @@ enum TableAdmission {
 
 impl EngineClient {
     /// Writes the sample to the directory and returns the generated paths in order.
-    ///
-    /// Uses a 120-second budget when the request has no explicit deadline.
     ///
     /// # Errors
     ///
@@ -37,17 +31,12 @@ impl EngineClient {
         directory: &Path,
         spec: SampleSpec,
     ) -> OperationResult<Vec<PathBuf>> {
-        match self.table_operation(
-            request,
-            SAMPLE_GENERATION_BUDGET,
-            TableAdmission::Open,
-            || {
-                Ok(WireOperation::GenerateSample {
-                    directory: NativePath::from_path(directory)?,
-                    spec: spec.into(),
-                })
-            },
-        )? {
+        match self.table_operation(request, TableAdmission::Open, || {
+            Ok(WireOperation::GenerateSample {
+                directory: NativePath::from_path(directory)?,
+                spec: spec.into(),
+            })
+        })? {
             Response::GenerateSample(outcome) => outcome,
             _ => Err(wrong_reply()),
         }
@@ -101,7 +90,7 @@ impl EngineClient {
         keys: u32,
         admission: TableAdmission,
     ) -> OperationResult<Table> {
-        match self.table_operation(request, TABLE_READ_BUDGET, admission, || {
+        match self.table_operation(request, admission, || {
             Ok(WireOperation::LoadKeys {
                 directory: NativePath::from_path(directory)?,
                 key_column: key_column.to_owned(),
@@ -149,7 +138,7 @@ impl EngineClient {
         directory: &Path,
         admission: TableAdmission,
     ) -> OperationResult<ParquetTable> {
-        match self.table_operation(request, TABLE_READ_BUDGET, admission, || {
+        match self.table_operation(request, admission, || {
             Ok(WireOperation::OpenParquet {
                 directory: NativePath::from_path(directory)?,
             })
@@ -183,7 +172,7 @@ impl EngineClient {
         table: TableRef<'_>,
     ) -> OperationResult<TableMetadata> {
         let (pin, table) = self.pin_table(request, table)?;
-        match self.table_operation(request, DEFAULT_BUDGET, TableAdmission::Bound(pin), || {
+        match self.table_operation(request, TableAdmission::Bound(pin), || {
             Ok(WireOperation::TableMetadata { table })
         })? {
             Response::TableMetadata(outcome) => outcome,
@@ -207,19 +196,14 @@ impl EngineClient {
         columns: &[String],
     ) -> OperationResult<Block> {
         let (pin, table) = self.pin_table(request, table)?;
-        match self.table_operation(
-            request,
-            TABLE_READ_BUDGET,
-            TableAdmission::Bound(pin),
-            || {
-                Ok(WireOperation::Block {
-                    table,
-                    offset: wire_count("block offset", offset)?,
-                    length: wire_count("block length", length)?,
-                    columns: columns.to_vec(),
-                })
-            },
-        )? {
+        match self.table_operation(request, TableAdmission::Bound(pin), || {
+            Ok(WireOperation::Block {
+                table,
+                offset: wire_count("block offset", offset)?,
+                length: wire_count("block length", length)?,
+                columns: columns.to_vec(),
+            })
+        })? {
             Response::Block(outcome) => outcome,
             _ => Err(wrong_reply()),
         }
@@ -248,11 +232,10 @@ impl EngineClient {
     fn table_operation(
         &self,
         request: &RequestContext,
-        fallback_budget: Duration,
         admission: TableAdmission,
         operation: impl FnOnce() -> Result<WireOperation, ModelError>,
     ) -> OperationResult<Response> {
-        call_with_budget(self, request, fallback_budget, || {
+        call(self, request, || {
             let wire = operation().map_err(WorkerFailure::Model)?;
             Ok(match admission {
                 TableAdmission::Open => Demand::operation(wire, Vec::new()),

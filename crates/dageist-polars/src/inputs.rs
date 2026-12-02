@@ -261,7 +261,7 @@ mod tests {
         inputs
             .add_frame("other", "Other", &broken_frame(&engine))
             .expect("binding a frame does not ask for its schema");
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let facts = inputs.facts(&engine, &request);
 
         assert!(

@@ -285,7 +285,7 @@ mod tests {
                 shape: Shape::Many,
             },
         );
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         request.cancel();
         let engine = FixtureQuestions::default();
         let questions = QuestionContext::new(&engine, &request);

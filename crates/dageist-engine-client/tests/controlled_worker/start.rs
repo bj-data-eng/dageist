@@ -333,7 +333,7 @@ fn explicit_retry_recovers_after_automatic_replacement_stops() {
     let cancelled = context(CALL_BUDGET);
     cancelled.cancel();
     assert!(client.retry(&cancelled).unwrap_err().is_cancelled());
-    let expired = RequestContext::new(Some(Instant::now()));
+    let expired = RequestContext::new(Instant::now());
     assert!(client.retry(&expired).unwrap_err().is_deadline_exceeded());
     assert_eq!(fixture.launches().len(), 2);
 

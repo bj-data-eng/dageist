@@ -56,11 +56,20 @@ fn generating_a_smaller_table_leaves_no_files_of_the_larger_one() {
         keys: 60,
         filler_columns: 0,
     };
-    generate_documents(&sample.path, two_files).expect("the larger table is generated");
+    generate_documents(
+        &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(600)),
+        &sample.path,
+        two_files,
+    )
+    .expect("the larger table is generated");
     assert_eq!(parquet_files(&sample.path).len(), 2);
 
-    let written =
-        generate_documents(&sample.path, one_file).expect("the smaller table is generated");
+    let written = generate_documents(
+        &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(600)),
+        &sample.path,
+        one_file,
+    )
+    .expect("the smaller table is generated");
 
     assert_eq!(written.len(), 1);
     assert_eq!(parquet_files(&sample.path), ["documents-0000.parquet"]);
@@ -82,7 +91,12 @@ fn generated_table_is_reported_only_where_it_was_written() {
     };
 
     assert!(!documents_generated(&sample.path));
-    let written = generate_documents(&sample.path, spec).expect("the table is generated");
+    let written = generate_documents(
+        &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(600)),
+        &sample.path,
+        spec,
+    )
+    .expect("the table is generated");
 
     assert!(documents_generated(&sample.path));
     assert!(written.iter().all(|file| file.starts_with(&sample.path)));
@@ -103,7 +117,12 @@ fn leftovers_of_an_interrupted_run_are_cleared_and_never_count_as_a_table() {
     };
 
     assert!(!documents_generated(&sample.path));
-    generate_documents(&sample.path, spec).expect("the table is generated");
+    generate_documents(
+        &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(600)),
+        &sample.path,
+        spec,
+    )
+    .expect("the table is generated");
 
     assert!(!staging.exists());
     assert!(ParquetTable::open(&sample.path).is_ok());

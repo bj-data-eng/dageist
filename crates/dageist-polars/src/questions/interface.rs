@@ -142,7 +142,7 @@ mod tests {
     #[test]
     fn in_process_questions_are_object_safe_and_keep_domain_rejections() {
         let questions: &dyn PolarsQuestions = &InProcessEngine::new();
-        let context = RequestContext::local();
+        let context = RequestContext::within(std::time::Duration::from_secs(60));
         let date = questions.read_date(&context, "10/03/2026").expect("a date");
         assert_eq!(date, "2026-03-10");
         let text = "not a date";
@@ -156,11 +156,11 @@ mod tests {
     #[test]
     fn expiry_and_cancellation_are_distinct_and_skip_the_probe() {
         let deadline = Instant::now();
-        let expired = RequestContext::new(Some(deadline));
-        let local = RequestContext::local();
+        let expired = RequestContext::new(deadline);
+        let local = RequestContext::within(std::time::Duration::from_secs(60));
         assert_ne!(expired.id(), local.id());
-        assert_eq!(expired.deadline(), Some(deadline));
-        assert_eq!(local.deadline(), None);
+        assert_eq!(expired.deadline(), deadline);
+        assert!(local.deadline() > deadline);
         let ask = || -> Result<(), ()> { panic!("an interrupted request ran") };
         assert!(matches!(
             probe(&expired, ask),
@@ -178,7 +178,7 @@ mod tests {
 
     #[test]
     fn a_cancelled_request_discards_even_a_completed_domain_answer() {
-        let context = RequestContext::local();
+        let context = RequestContext::within(std::time::Duration::from_secs(60));
         let result = probe(&context, || {
             context.cancel();
             Err::<(), _>("a domain rejection")

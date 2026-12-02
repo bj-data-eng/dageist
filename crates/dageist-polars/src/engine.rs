@@ -380,7 +380,10 @@ mod tests {
             .restore_frame(&generation, &parked)
             .expect("the parked plan is retained");
         let schema = engine
-            .schema(&RequestContext::local(), &restored)
+            .schema(
+                &RequestContext::within(std::time::Duration::from_secs(60)),
+                &restored,
+            )
             .expect("the restored plan executes");
         assert_eq!(schema.get("z"), Some(&Dtype::Int64));
 
@@ -402,7 +405,7 @@ mod tests {
     fn schema_and_working_rows_use_the_plan_and_preserve_column_order() {
         let adapter = InProcessEngine::new();
         let engine: &dyn Engine = &adapter;
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let frame = adapter.frame_from_lazy(frame());
 
         let schema = engine.schema(&request, &frame).expect("the schema");
@@ -446,7 +449,7 @@ mod tests {
     fn native_failure_cooperative_stop_and_context_cancellation_stay_distinct() {
         let adapter = InProcessEngine::new();
         let engine: &dyn Engine = &adapter;
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let broken = adapter.frame_from_lazy(frame().select([col("unknown")]));
 
         assert!(matches!(
@@ -473,7 +476,7 @@ mod tests {
         let adapter = InProcessEngine::new();
         let foreign = InProcessEngine::new().frame_from_lazy(frame());
         let malformed = Frame::with_payload(adapter.handle_owner(), 42_u32);
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
 
         for (frame, expected) in [
             (foreign, HandleError::ForeignOwner),
@@ -495,7 +498,7 @@ mod tests {
     fn binding_questions_keep_the_native_reason_and_request_failure_separate() {
         let adapter = InProcessEngine::new();
         let engine: &dyn Engine = &adapter;
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         assert!(matches!(
             engine.read_parameter(&request, "Boolean", "yes"),
             Err(QueryError::Rejected(InputError::Unreadable(reason)))

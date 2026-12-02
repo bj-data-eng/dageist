@@ -67,7 +67,9 @@ fn is_valid(written: &str) -> bool {
                 .run_on(
                     &inputs(),
                     &working_rows(&documents()),
-                    engine_context(&RequestContext::local()),
+                    engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                        3600,
+                    ))),
                 )
                 .is_ok_and(|report| matches!(report.steps()[0].outcome(), Outcome::Valid { .. }))
                 && document
@@ -76,7 +78,9 @@ fn is_valid(written: &str) -> bool {
                         &working_rows(&documents()),
                         &StepId::new("s").expect("an id"),
                         100,
-                        engine_context(&RequestContext::local()),
+                        engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                            3600,
+                        ))),
                     )
                     .is_ok()
         }

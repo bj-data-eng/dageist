@@ -67,7 +67,7 @@ fn native_worker_negotiates_and_matches_all_seven_questions() {
     let worker = launch_worker(&spill, compatibility);
 
     let startup_end = Instant::now() + Duration::from_secs(5);
-    let startup_context = RequestContext::new(Some(startup_end));
+    let startup_context = RequestContext::new(startup_end);
     let ready = worker
         .readiness(&startup_context)
         .expect("a verified Welcome within the five-second startup budget");
@@ -86,7 +86,7 @@ fn native_worker_negotiates_and_matches_all_seven_questions() {
     assert_ne!(ready.welcome.build.as_bytes(), &[0; 32]);
 
     let in_process = InProcessEngine::new();
-    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(30)));
+    let request = RequestContext::new(Instant::now() + Duration::from_secs(30));
     literals(&in_process, &worker, &request);
     dates_and_patterns(&in_process, &worker, &request);
     durations_and_ranges(&in_process, &worker, &request);
@@ -99,7 +99,7 @@ fn native_worker_negotiates_and_matches_all_seven_questions() {
     assert_eq!(still_ready.epoch, ready.epoch);
     assert_eq!(still_ready.welcome.build, ready.welcome.build);
 
-    let stream_request = RequestContext::new(Some(Instant::now() + Duration::from_secs(30)));
+    let stream_request = RequestContext::new(Instant::now() + Duration::from_secs(30));
     streamed_literal(&in_process, &worker, &stream_request);
     agrees(
         "small question after streaming",
@@ -128,7 +128,7 @@ fn native_worker_negotiates_and_matches_all_seven_questions() {
 fn native_worker_refuses_a_duration_polars_panics_on_and_keeps_answering() {
     let spill = SpillRoot::new("panicking-durations");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
-    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(120)));
+    let request = RequestContext::new(Instant::now() + Duration::from_secs(120));
     let ready = worker
         .readiness(&request)
         .expect("a verified Welcome from the native worker");
@@ -258,7 +258,7 @@ fn january_moments(interval: &str) -> RangeRequest {
 fn native_worker_refuses_a_range_interval_polars_panics_on_and_keeps_answering() {
     let spill = SpillRoot::new("panicking-ranges");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
-    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(120)));
+    let request = RequestContext::new(Instant::now() + Duration::from_secs(120));
     let ready = worker
         .readiness(&request)
         .expect("a verified Welcome from the native worker");
@@ -346,7 +346,7 @@ fn nanosecond_moment_range(parts: [LiteralValue; 7]) -> RangeRequest {
 fn native_worker_refuses_a_moment_nanoseconds_cannot_hold_and_keeps_answering() {
     let spill = SpillRoot::new("panicking-moments");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
-    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(120)));
+    let request = RequestContext::new(Instant::now() + Duration::from_secs(120));
     let ready = worker
         .readiness(&request)
         .expect("a verified Welcome from the native worker");
@@ -434,7 +434,7 @@ fn native_worker_refuses_a_moment_nanoseconds_cannot_hold_and_keeps_answering() 
 fn native_worker_refuses_a_nanosecond_moment_of_a_fraction_or_a_text_and_keeps_answering() {
     let spill = SpillRoot::new("panicking-fractions");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
-    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(120)));
+    let request = RequestContext::new(Instant::now() + Duration::from_secs(120));
     let ready = worker
         .readiness(&request)
         .expect("a verified Welcome from the native worker");
@@ -490,7 +490,7 @@ fn native_worker_refuses_a_nanosecond_moment_of_a_fraction_or_a_text_and_keeps_a
 fn native_worker_refuses_a_calendar_range_polars_panics_on_and_keeps_answering() {
     let spill = SpillRoot::new("panicking-calendars");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
-    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(120)));
+    let request = RequestContext::new(Instant::now() + Duration::from_secs(120));
     let ready = worker
         .readiness(&request)
         .expect("a verified Welcome from the native worker");
@@ -647,7 +647,7 @@ fn zoned_range(
 fn native_worker_refuses_a_zoned_calendar_range_at_the_edge_of_the_calendar_and_keeps_answering() {
     let spill = SpillRoot::new("panicking-zoned-ranges");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
-    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(120)));
+    let request = RequestContext::new(Instant::now() + Duration::from_secs(120));
     let ready = worker
         .readiness(&request)
         .expect("a verified Welcome from the native worker");
@@ -758,12 +758,12 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
     let spill = SpillRoot::new("frames");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
     let portable: &dyn Engine = &worker;
-    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let startup = RequestContext::new(Instant::now() + Duration::from_secs(5));
     let ready = worker.readiness(&startup).expect("a verified Welcome");
     assert!(ready.welcome.capabilities.contains(&Capability::Frames));
 
     let local = InProcessEngine::new();
-    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(30)));
+    let request = RequestContext::new(Instant::now() + Duration::from_secs(30));
     let source = document_source();
     let in_process = local
         .scan(&request, &source, FileFormat::Parquet)
@@ -847,7 +847,7 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
         );
     }
 
-    let expired = RequestContext::new(Some(Instant::now()));
+    let expired = RequestContext::new(Instant::now());
     assert!(matches!(
         portable.schema(&expired, &remote),
         Err(QueryError::Engine(error)) if error.is_deadline_exceeded()
@@ -908,14 +908,14 @@ fn native_worker_materializes_rows_and_renders_the_same_preview() {
     const LIMIT: usize = 3;
     let spill = SpillRoot::new("working-rows");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
-    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let startup = RequestContext::new(Instant::now() + Duration::from_secs(5));
     let ready = worker.readiness(&startup).expect("a verified Welcome");
     assert!(ready.welcome.capabilities.contains(&Capability::Frames));
 
     let source = spill.0.join("documents-with-null.parquet");
     write_documents_with_missing_owner(&source);
     let local = InProcessEngine::new();
-    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(30)));
+    let request = RequestContext::new(Instant::now() + Duration::from_secs(30));
     let in_process = local
         .scan(&request, &source, FileFormat::Parquet)
         .expect("a native scan");
@@ -935,7 +935,7 @@ fn native_worker_materializes_rows_and_renders_the_same_preview() {
             .expect("cooperative worker stop")
             .is_none()
     );
-    let cancelled = RequestContext::local();
+    let cancelled = RequestContext::within(std::time::Duration::from_secs(60));
     cancelled.cancel();
     for result in [
         local.working_rows(&cancelled, &in_process, LIMIT, &|| true),
@@ -1035,8 +1035,11 @@ fn native_worker_reads_connected_inputs_and_preserves_their_descriptions() {
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
     let local = InProcessEngine::new();
     let empty = Inputs::new();
-    let native_empty = local.describe_inputs(&RequestContext::local(), &empty);
-    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let native_empty = local.describe_inputs(
+        &RequestContext::within(std::time::Duration::from_secs(60)),
+        &empty,
+    );
+    let startup = RequestContext::new(Instant::now() + Duration::from_secs(5));
     agrees(
         "empty input descriptions before readiness",
         native_empty,
@@ -1045,7 +1048,7 @@ fn native_worker_reads_connected_inputs_and_preserves_their_descriptions() {
     );
     let ready = worker.readiness(&startup).expect("the verified Welcome");
 
-    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(30)));
+    let request = RequestContext::new(Instant::now() + Duration::from_secs(30));
     input_parameters(&local, &worker, &request);
     let local_cutoff = local
         .read_parameter(&request, "Date", "2024-02-29")
@@ -1329,11 +1332,11 @@ fn connected_descriptions(cutoff: InputDescription) -> Vec<InputDescription> {
 fn native_worker_loads_windows_and_stored_tables_with_exact_metadata() {
     let spill = SpillRoot::new("table-metadata");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
-    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let startup = RequestContext::new(Instant::now() + Duration::from_secs(5));
     let ready = worker.readiness(&startup).expect("a verified Welcome");
     assert!(ready.welcome.capabilities.contains(&Capability::Tables));
     let local = InProcessEngine::new();
-    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(60)));
+    let request = RequestContext::new(Instant::now() + Duration::from_secs(60));
 
     let parts = spill.0.join("parts");
     fs::create_dir(&parts).expect("the table directory");
@@ -1440,10 +1443,10 @@ fn native_worker_refuses_a_request_just_past_each_limit_and_keeps_running() {
 
     let spill = SpillRoot::new("limits");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
-    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let startup = RequestContext::new(Instant::now() + Duration::from_secs(5));
     let ready = worker.readiness(&startup).expect("a verified Welcome");
     let local = InProcessEngine::new();
-    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(60)));
+    let request = RequestContext::new(Instant::now() + Duration::from_secs(60));
 
     let parts = spill.0.join("parts");
     fs::create_dir(&parts).expect("the table directory");
@@ -1681,7 +1684,7 @@ fn non_utf8_table_path(
 fn native_worker_streams_exact_window_and_stored_arrow_blocks() {
     let spill = SpillRoot::new("arrow-blocks");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
-    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let startup = RequestContext::new(Instant::now() + Duration::from_secs(5));
     let ready = worker.readiness(&startup).expect("a verified Welcome");
     assert!(ready.welcome.capabilities.contains(&Capability::Tables));
 
@@ -1697,7 +1700,7 @@ fn native_worker_streams_exact_window_and_stored_arrow_blocks() {
     );
 
     let local = InProcessEngine::new();
-    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(60)));
+    let request = RequestContext::new(Instant::now() + Duration::from_secs(60));
     let local_window = local
         .load_keys(&request, &directory, "document_id", 2)
         .expect("native window");
@@ -1805,7 +1808,7 @@ fn native_worker_preserves_stored_wildcard_projection() {
         .expect("write the Parquet part");
 
     let local = InProcessEngine::new();
-    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(30)));
+    let request = RequestContext::new(Instant::now() + Duration::from_secs(30));
     let stored = local
         .open_parquet(&request, &spill.0)
         .expect("a native stored table");
@@ -1816,7 +1819,7 @@ fn native_worker_preserves_stored_wildcard_projection() {
     assert_eq!((native.rows(), native.columns()), (2, 2));
 
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
-    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let startup = RequestContext::new(Instant::now() + Duration::from_secs(5));
     let ready = worker.readiness(&startup).expect("a verified Welcome");
     let remote = worker
         .open_parquet(&request, &spill.0)
@@ -1916,11 +1919,11 @@ fn native_worker_sample_generation_matches_replacement_and_empty_native_output()
     let local = InProcessEngine::new();
     let native = spill.0.join("native");
     let remote = spill.0.join("remote");
-    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let startup = RequestContext::new(Instant::now() + Duration::from_secs(5));
     let ready = worker.readiness(&startup).expect("a verified Welcome");
     assert!(ready.welcome.capabilities.contains(&Capability::Tables));
 
-    let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(60)));
+    let request = RequestContext::new(Instant::now() + Duration::from_secs(60));
     let full = SampleSpec {
         keys: 12,
         filler_columns: 3,
@@ -2060,7 +2063,7 @@ fn native_worker_generation_respects_a_held_destination_lock() {
     let stage = spill.0.join("shared.partial");
     let neighbor = spill.0.join("neighbor.partial");
     let local = InProcessEngine::new();
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let original = SampleSpec {
         keys: 8,
         filler_columns: 2,
@@ -2087,7 +2090,7 @@ fn native_worker_generation_respects_a_held_destination_lock() {
         .expect("hold the generation lock independently of the worker");
 
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
-    let startup = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let startup = RequestContext::new(Instant::now() + Duration::from_secs(5));
     let ready = worker
         .readiness(&startup)
         .expect("a ready worker before contention");
@@ -2095,7 +2098,7 @@ fn native_worker_generation_respects_a_held_destination_lock() {
         keys: 2,
         filler_columns: 1,
     };
-    let cancelled = RequestContext::local();
+    let cancelled = RequestContext::within(std::time::Duration::from_secs(60));
     cancelled.cancel();
     assert!(matches!(
         worker.generate_sample(&cancelled, &destination, replacement),
@@ -2108,13 +2111,13 @@ fn native_worker_generation_respects_a_held_destination_lock() {
             .epoch,
         ready.epoch
     );
-    let expiry = RequestContext::new(Some(Instant::now() + Duration::from_secs(2)));
+    let expiry = RequestContext::new(Instant::now() + Duration::from_secs(2));
     assert!(matches!(
         worker.generate_sample(&expiry, &destination, replacement),
         Err(QueryError::Engine(error)) if error.is_deadline_exceeded() && !error.is_cancelled()
     ));
 
-    let restart = RequestContext::new(Some(Instant::now() + Duration::from_secs(10)));
+    let restart = RequestContext::new(Instant::now() + Duration::from_secs(10));
     // The deadline may return to the caller before the supervisor settles the retired epoch.
     let recovered = loop {
         match worker.readiness(&restart) {
@@ -2410,7 +2413,7 @@ fn durations_and_ranges(
 }
 
 fn check_interruption(questions: &dyn PolarsQuestions) {
-    let request = RequestContext::new(Some(Instant::now()));
+    let request = RequestContext::new(Instant::now());
     assert!(matches!(
         questions.read_date(&request, "not a date"),
         Err(QueryError::Engine(error)) if error.is_deadline_exceeded() && !error.is_cancelled()
@@ -2449,7 +2452,7 @@ fn native_worker_collects_while_public_sample_generation_is_held() {
         let worker = &worker;
         let destination = &destination;
         scope.spawn(move || {
-            let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(30)));
+            let request = RequestContext::new(Instant::now() + Duration::from_secs(30));
             let result = worker.generate_sample(
                 &request,
                 destination,
@@ -2477,7 +2480,7 @@ fn native_worker_collects_while_public_sample_generation_is_held() {
         }
         assert_sample_pending();
 
-        let collect = RequestContext::new(Some(Instant::now() + Duration::from_secs(8)));
+        let collect = RequestContext::new(Instant::now() + Duration::from_secs(8));
         let frame = worker
             .scan(&collect, &source, FileFormat::Parquet)
             .expect("a later native scan while generation stays held");
@@ -2515,7 +2518,7 @@ fn native_worker_collects_while_public_sample_generation_is_held() {
         assert_eq!(paths, [destination.join("documents-0000.parquet")]);
         assert!(documents_generated(destination));
         assert!(!partial.try_exists().expect("inspect the sample stage"));
-        let check = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+        let check = RequestContext::new(Instant::now() + Duration::from_secs(5));
         assert_eq!(
             worker
                 .readiness(&check)
@@ -2786,7 +2789,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
     // InProcessEngine uses Engine; EngineClient exposes the same operations directly.
     macro_rules! observe {
         ($engine:ident) => {{
-            let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(30)));
+            let request = RequestContext::new(Instant::now() + Duration::from_secs(30));
             let scan = |path: &Path| $engine.scan(&request, path, FileFormat::Parquet).unwrap();
             let materialize = |frame: &Frame| {
                 $engine
@@ -2913,7 +2916,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
 
     let local = InProcessEngine::new();
     let worker = launch_worker(&root, dageist_catalog::compatibility_digest());
-    let ready = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let ready = RequestContext::new(Instant::now() + Duration::from_secs(5));
     let initial = worker.readiness(&ready).unwrap();
     assert!(
         initial
@@ -2922,7 +2925,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
             .contains(&Capability::Documents)
     );
     assert_eq!(observe!(local), observe!(worker));
-    let ready = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+    let ready = RequestContext::new(Instant::now() + Duration::from_secs(5));
     assert_eq!(worker.readiness(&ready).unwrap().epoch, initial.epoch);
     worker.shutdown().unwrap();
 }
@@ -2973,7 +2976,7 @@ fn native_worker_reaps_a_cancelled_admitted_document_and_replaces_its_leases() {
     }
 
     let with_deadline =
-        |seconds| RequestContext::new(Some(Instant::now() + Duration::from_secs(seconds)));
+        |seconds| RequestContext::new(Instant::now() + Duration::from_secs(seconds));
     let spill = SpillRoot::new("cancel-admitted-document");
     let source = spill.0.join("values.csv");
     fs::write(&source, b"value\n1\n2\n3\n").unwrap();

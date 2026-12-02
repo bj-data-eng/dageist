@@ -151,7 +151,7 @@ fn a_method_is_no_start_of_an_expression() {
 
 #[test]
 fn a_link_added_where_the_tables_allow_polars_default_is_given_it() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = read(vec![select(field("a"))]);
     let edited = document
@@ -175,7 +175,7 @@ fn a_link_added_where_the_tables_allow_polars_default_is_given_it() {
 
 #[test]
 fn a_link_added_where_nothing_is_known_of_the_place_has_a_hole_for_its_argument() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let edited = read(vec![select(field("a"))])
         .insert_link(&item(), 0, "Expr.shift", None, questions)
@@ -191,7 +191,7 @@ fn a_link_added_where_nothing_is_known_of_the_place_has_a_hole_for_its_argument(
 
 #[test]
 fn a_method_that_takes_no_argument_is_added_with_none() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let edited = read(vec![select(field("a"))])
         .insert_link(
@@ -210,7 +210,7 @@ fn a_method_that_takes_no_argument_is_added_with_none() {
 
 #[test]
 fn a_method_whose_argument_may_be_left_to_polars_is_added_without_it() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let edited = read(vec![select(field("a"))])
         .insert_link(&item(), 0, "Expr.str.strip_chars", None, questions)
@@ -227,7 +227,7 @@ fn a_method_whose_argument_may_be_left_to_polars_is_added_without_it() {
 
 #[test]
 fn what_a_method_must_be_given_besides_its_argument_starts_as_a_hole_or_is_left_out() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let edited = read(vec![select(field("a"))])
         .insert_link(&item(), 0, "Expr.str.replace", None, questions)
@@ -244,7 +244,7 @@ fn what_a_method_must_be_given_besides_its_argument_starts_as_a_hole_or_is_left_
 
 #[test]
 fn a_link_is_put_in_the_middle_of_a_chain() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = read(vec![select(field_then(
         "a",
@@ -268,7 +268,7 @@ fn a_link_is_put_in_the_middle_of_a_chain() {
 
 #[test]
 fn swapping_a_comparison_keeps_what_it_compares_with() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let compare = |entry: &str, other: Json| {
         step(
@@ -296,7 +296,7 @@ fn swapping_a_comparison_keeps_what_it_compares_with() {
 
 #[test]
 fn swapping_a_method_keeps_the_options_the_new_method_has_too() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let replacing = |entry: &str, extra: Json| {
         let mut arguments = json!({
@@ -372,7 +372,7 @@ fn a_link_of_a_condition_that_would_stand_out_of_order_is_refused_where_it_would
 
 #[test]
 fn a_method_cannot_come_before_the_then_of_a_condition_it_follows() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let (start, links) = started_condition();
     let document = read(vec![select(chain(start, links))]);
@@ -430,7 +430,7 @@ fn the_field_a_test_reads_is_the_start_of_its_expression() {
 
 #[test]
 fn swapping_a_method_carries_the_argument_into_the_shape_the_new_method_holds() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let shifted = read(vec![select(field_then(
         "a",
@@ -477,7 +477,7 @@ fn the_start_that_reads_a_field_is_the_start_of_the_expression_that_reads_it() {
 
 #[test]
 fn swapping_a_method_where_the_tables_say_where_it_stands_gives_the_new_method_polars_default() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = read(vec![select(field_then(
         "a",

@@ -135,7 +135,7 @@ pub(crate) fn supervise_worker(launch: WorkerLaunch) -> Result<Arc<EngineClient>
 }
 
 fn startup_context() -> RequestContext {
-    RequestContext::new(Some(Instant::now() + Duration::from_secs(5)))
+    RequestContext::new(Instant::now() + Duration::from_secs(5))
 }
 
 pub(crate) fn retry_engine_view(worker: &EngineClient) -> Result<(), ErrorView> {
@@ -200,7 +200,7 @@ mod tests {
             std::env::temp_dir().join(format!("dageist-retry-{}", std::process::id())),
         );
         let worker = silent_worker(&cache.0);
-        let context = RequestContext::new(Some(Instant::now() + Duration::from_millis(300)));
+        let context = RequestContext::new(Instant::now() + Duration::from_millis(300));
 
         let error = retry_engine_within(&worker, &context).expect_err("the worker never answers");
 

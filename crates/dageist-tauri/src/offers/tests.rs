@@ -378,7 +378,7 @@ fn an_expression_is_found_by_a_position_of_a_step_first() {
     .expect_err("a nested position cannot be first");
     assert_eq!(nested_first["kind"], "unknownName");
     // A place inside a window's key is judged by the position of the step and the innermost one.
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let inside = offers_view(
         &[
@@ -404,7 +404,7 @@ fn an_expression_is_found_by_a_position_of_a_step_first() {
 
 #[test]
 fn an_expired_date_read_returns_the_engine_command_error() {
-    let request = RequestContext::new(Some(Instant::now()));
+    let request = RequestContext::new(Instant::now());
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let error = read_view(
         "2026-03-10",
@@ -1055,7 +1055,7 @@ fn after_request(after: After) -> AfterRequest {
 /// word is no more than a number the view reads exactly, and an entry's bit is
 /// the bit `entry % 32` of the word `entry / 32`.
 fn grid() -> Value {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let mut entries: Vec<String> = Vec::new();
     let mut masks: Vec<Vec<Vec<u32>>> = Vec::new();
@@ -1154,7 +1154,7 @@ fn the_grid_holds_a_cell_for_every_place_and_sets_a_bit_for_every_entry_that_may
 
 #[test]
 fn the_snapshots_are_what_the_commands_return() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let select = outer(Outer::Select);
     let snapshots = [

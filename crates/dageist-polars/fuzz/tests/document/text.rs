@@ -30,7 +30,9 @@ fn report_of(text: &str) -> dageist_editor::document::Report {
         .run_on(
             &inputs(),
             &working_rows(&documents()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the documents have a schema")
 }
@@ -96,7 +98,9 @@ fn a_chain_of_text_methods_runs_and_previews_what_is_left_of_each_owner() {
             &working_rows(&documents()),
             &StepId::new("s").expect("an id"),
             100,
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the rows");
     assert_eq!(
@@ -173,7 +177,9 @@ fn a_split_by_a_pattern_runs_and_one_by_text_is_not_a_pattern() {
                 &working_rows(&documents()),
                 &StepId::new("s").expect("an id"),
                 100,
-                engine_context(&RequestContext::local()),
+                engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                    3600,
+                ))),
             )
             .expect("the rows");
         preview.rows()[0][0].clone().expect("a value")
@@ -224,7 +230,9 @@ fn text_joined_into_one_value_is_an_aggregate_beside_a_column_in_a_select() {
             &working_rows(&documents()),
             &StepId::new("s").expect("an id"),
             100,
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the rows");
     assert_eq!(preview.rows().len(), 7);
@@ -262,7 +270,9 @@ fn a_test_for_a_prefix_is_a_condition_a_filter_may_hold() {
             &working_rows(&documents()),
             &StepId::new("keep").expect("an id"),
             100,
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the rows");
     // Four of the seven documents are with Company A.
@@ -338,7 +348,9 @@ fn a_trim_that_is_given_no_characters_is_complete_and_trims_whitespace() {
             &working_rows(&documents()),
             &StepId::new("s").expect("an id"),
             100,
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the rows");
     let cells: Vec<Option<&str>> = preview.rows().iter().map(|row| row[0].as_deref()).collect();

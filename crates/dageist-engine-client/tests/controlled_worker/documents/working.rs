@@ -188,7 +188,7 @@ fn a_working_document_preserves_its_mode(case: WorkingDocumentFixture) {
         }
         (other, _) => panic!("wrong document outcome {other:?}"),
     }
-    assert!(Instant::now() < request.deadline().unwrap());
+    assert!(Instant::now() < request.deadline());
     assert_eq!(ready(&client).epoch, epoch);
     client.shutdown().unwrap();
     assert_eq!(fixture.launches().len(), 1);

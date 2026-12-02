@@ -33,12 +33,12 @@ use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::block::CONTENT_TYPE;
+use crate::budget::Work;
 use crate::catalogue::english_catalogue;
 use crate::dialog::{Dialogs, Purpose, serve_dialogs};
 use crate::document::{EditRequest, document_state_view, edit_view};
@@ -375,7 +375,7 @@ impl Command {
             }
             Self::OffersAt => {
                 let OffersArguments { positions, after } = arguments(body)?;
-                let request = RequestContext::local();
+                let request = Work::Question.request();
                 let questions = QuestionContext::new(session.workspace.engine(), &request);
                 json(&offers_view(&positions, after, questions)?)
             }
@@ -385,7 +385,7 @@ impl Command {
                     argument,
                     candidates,
                 } = arguments(body)?;
-                let request = RequestContext::local();
+                let request = Work::Question.request();
                 let questions = QuestionContext::new(session.workspace.engine(), &request);
                 json(&fits_view(
                     start.as_deref(),
@@ -401,7 +401,7 @@ impl Command {
                     start,
                     argument,
                 } = arguments(body)?;
-                let request = RequestContext::local();
+                let request = Work::Question.request();
                 let questions = QuestionContext::new(session.workspace.engine(), &request);
                 json(&read_view(
                     &text,

@@ -80,7 +80,9 @@ fn run(entry: &str, arguments: Value) -> Report {
         .run_on(
             &inputs(),
             &working_rows(&frame()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the table has a schema")
 }
@@ -92,7 +94,9 @@ fn planned(entry: &str, arguments: Value) -> Report {
         .run_frame(
             &inputs(),
             &fixture_engine().frame_from_lazy(frame().lazy()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the table has a schema")
 }

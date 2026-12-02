@@ -142,7 +142,7 @@ fn only_a_step_that_groups_holds_calls_after_its_own() {
 }
 
 fn walk_of(then: Vec<Value>) -> dageist_editor::document::Walk {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
     let document = Document::read(&document(vec![grouping(
         "g",

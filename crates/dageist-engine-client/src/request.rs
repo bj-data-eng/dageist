@@ -21,7 +21,6 @@ use crate::{EngineClient, WorkerReadiness};
 
 pub(crate) const CALL_CAPACITY: usize = dageist_engine_contract::wire::MAX_OUTSTANDING_REQUESTS;
 pub(crate) const CONTEXT_POLL: Duration = Duration::from_millis(5);
-pub(crate) const DEFAULT_BUDGET: Duration = Duration::from_secs(30);
 const SENDING: u8 = 1;
 const CANCELLED: u8 = 2;
 const EXPIRED: u8 = 4;
@@ -345,16 +344,7 @@ pub(crate) fn call(
     context: &RequestContext,
     demand: impl FnOnce() -> Result<Demand, EngineError>,
 ) -> Result<Response, EngineError> {
-    call_with_budget(client, context, DEFAULT_BUDGET, demand)
-}
-
-pub(crate) fn call_with_budget(
-    client: &EngineClient,
-    context: &RequestContext,
-    fallback_budget: Duration,
-    demand: impl FnOnce() -> Result<Demand, EngineError>,
-) -> Result<Response, EngineError> {
-    call_impl(client, context, None, fallback_budget, demand)
+    call_impl(client, context, None, demand)
 }
 
 pub(crate) fn call_with_stop(
@@ -363,20 +353,17 @@ pub(crate) fn call_with_stop(
     stop: &dyn Fn() -> bool,
     demand: impl FnOnce() -> Result<Demand, EngineError>,
 ) -> Result<Response, EngineError> {
-    call_impl(client, context, Some(stop), DEFAULT_BUDGET, demand)
+    call_impl(client, context, Some(stop), demand)
 }
 
 fn call_impl(
     client: &EngineClient,
     context: &RequestContext,
     stop: Option<&dyn Fn() -> bool>,
-    fallback_budget: Duration,
     demand: impl FnOnce() -> Result<Demand, EngineError>,
 ) -> Result<Response, EngineError> {
-    let deadline = context
-        .deadline()
-        .unwrap_or_else(|| Instant::now() + fallback_budget);
-    let state = Arc::new(CallState::new(deadline));
+    // The caller chose the deadline; the client has none of its own to fall back on.
+    let state = Arc::new(CallState::new(context.deadline()));
     let Some(permit) = acquire(client, context, &state, stop)? else {
         return no_work(&state, context);
     };
@@ -456,11 +443,13 @@ pub(crate) fn acquire(
 mod tests {
     use super::*;
 
+    const TEST_BUDGET: Duration = Duration::from_secs(30);
+
     #[test]
     fn cancellation_after_reservation_prevents_sent_disposition_and_stream_authority() {
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let parent = CallState::document(
-            Instant::now() + DEFAULT_BUDGET,
+            Instant::now() + TEST_BUDGET,
             request.cancellation_observer(),
         );
         let child = parent.document_child();
@@ -489,9 +478,9 @@ mod tests {
 
     #[test]
     fn reserved_opening_preserves_an_already_latched_expiry() {
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let state = CallState::document(
-            Instant::now() + DEFAULT_BUDGET,
+            Instant::now() + TEST_BUDGET,
             request.cancellation_observer(),
         );
         state.phase.store(CLAIMING, Ordering::Release);
@@ -508,9 +497,9 @@ mod tests {
 
     #[test]
     fn cancellation_after_document_claim_preserves_sent_disposition_and_stream_authority() {
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let state = CallState::document(
-            Instant::now() + DEFAULT_BUDGET,
+            Instant::now() + TEST_BUDGET,
             request.cancellation_observer(),
         );
         let stream = StreamId::new(5);
@@ -532,7 +521,7 @@ mod tests {
         // Only this fixture owns the state. Model the deadline advancing after the
         // claim without sleeping or requiring the runtime timer to be ready.
         state.deadline = Instant::now();
-        let request = RequestContext::new(Some(state.deadline));
+        let request = RequestContext::new(state.deadline);
         assert!(matches!(
             state.check_caller(&request),
             Err(Failure::Deadline)
@@ -552,7 +541,7 @@ mod tests {
 
     #[test]
     fn a_delayed_retry_cannot_claim_the_next_attempt() {
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let failed = Arc::new(());
         let delayed = Demand::retry(Arc::clone(&failed), &request);
         assert!(delayed.retry_attempt_is(&failed));
@@ -565,8 +554,8 @@ mod tests {
 
     #[test]
     fn a_queued_retry_observes_cancellation_before_admission() {
-        let request = RequestContext::local();
-        let state = Arc::new(CallState::new(Instant::now() + DEFAULT_BUDGET));
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
+        let state = Arc::new(CallState::new(Instant::now() + TEST_BUDGET));
         let (outbox, mut inbox) = tokio::sync::mpsc::channel(1);
         let (reply, _answer) = mpsc::sync_channel(1);
         let permit = Arc::new(tokio::sync::Semaphore::new(1))
@@ -622,7 +611,7 @@ mod tests {
             retry_attempt,
             thread: Mutex::new(None),
         };
-        let request = RequestContext::new(Some(Instant::now() + Duration::from_secs(5)));
+        let request = RequestContext::new(Instant::now() + Duration::from_secs(5));
         let actor = tokio::runtime::Builder::new_current_thread()
             .enable_time()
             .build()
@@ -658,7 +647,7 @@ mod tests {
     fn a_terminal_reply_closes_stop_while_the_callback_is_running() {
         let state = CallState::new(Instant::now() + Duration::from_secs(5));
         assert!(matches!(state.claim(None).unwrap(), WriteClaim::Started));
-        let context = RequestContext::local();
+        let context = RequestContext::within(std::time::Duration::from_secs(60));
         state
             .observe_caller(
                 &context,

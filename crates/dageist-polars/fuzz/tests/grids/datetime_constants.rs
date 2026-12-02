@@ -439,7 +439,10 @@ fn nanosecond_range(parts: Parts) -> RangeRequest {
 fn judge_edge(edge: &Edge) -> Judged<Edged> {
     let parts = edge.moment.expect("a moment");
     let panics = polars_panics(parts);
-    let answer = fixture_engine().range_count(&RequestContext::local(), &nanosecond_range(parts));
+    let answer = fixture_engine().range_count(
+        &RequestContext::within(std::time::Duration::from_secs(3600)),
+        &nanosecond_range(parts),
+    );
     let refuses = matches!(
         &answer,
         Err(QueryError::Rejected(RangeError::NanosecondMoment(_)))

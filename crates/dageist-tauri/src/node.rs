@@ -13,7 +13,6 @@ use dageist_editor::document::{Document, RowsError};
 #[cfg(test)]
 use dageist_engine_contract::Engine;
 use dageist_engine_contract::EngineContext;
-use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{EngineError, Frame, WorkingRows};
 use dageist_engine_contract::{InputKind, Inputs, Origin, StepId};
@@ -21,6 +20,7 @@ use dageist_graph::NodeId;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, Runtime};
 
+use crate::budget::Work;
 use crate::document::{
     DocumentStateView, EditAnswerView, EditRequest, document_error, document_state_view, edit_view,
 };
@@ -123,7 +123,14 @@ pub(crate) fn bindings_of(
     engine: &dyn Engine,
 ) -> Result<Bindings, ErrorView> {
     let (bindings, ()) = from_workings(session, node, || {
-        session.work_out(engine).map(|workings| (workings, ()))
+        session
+            .work_out_with(dageist_engine_contract::EngineContext::new(
+                engine,
+                &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(
+                    60,
+                )),
+            ))
+            .map(|workings| (workings, ()))
     })?;
     Ok(bindings)
 }
@@ -170,7 +177,7 @@ fn from_workings<T>(
 /// When the graph has no such transform, or its steps have no table to start from.
 pub fn node_view(workspace: &Workspace, node: &str) -> Result<NodeView, ErrorView> {
     let node = known_id(node)?;
-    let editor_request = RequestContext::local();
+    let editor_request = Work::WorkOut.request();
     let engine = EngineContext::new(workspace.engine(), &editor_request);
     let snapshot = workspace.worked_snapshot();
     let (bindings, stage) = bindings_cached(&snapshot, &node, engine)?;
@@ -257,7 +264,7 @@ pub fn rows_view(
     step: &str,
     limit: usize,
 ) -> Result<RowsView, ErrorView> {
-    let editor_request = RequestContext::local();
+    let editor_request = Work::WorkOut.request();
     let engine = EngineContext::new(workspace.engine(), &editor_request);
     if limit > MAX_PREVIEW_ROWS {
         return Err(ErrorView::of(

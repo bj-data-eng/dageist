@@ -98,7 +98,7 @@ fn late_completion_after_the_engine_ended(late_route: Route, evicted_during_hit:
         &fixture.target,
         fixture.workspace.engine(),
     );
-    let engine_request = RequestContext::local();
+    let engine_request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = EngineContext::new(fixture.workspace.engine(), &engine_request);
     let seed = fixture
         .request()

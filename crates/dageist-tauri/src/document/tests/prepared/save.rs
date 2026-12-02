@@ -39,7 +39,7 @@ fn a_failed_save_leaves_the_live_document_and_worked_cache_unchanged() {
     let mut candidate = snapshot.session.clone();
     set_steps(&mut candidate, &fixture.ancestor, "LazyFrame.head");
     let edited = candidate.document(&fixture.ancestor).unwrap().0.clone();
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = EngineContext::new(workspace.engine(), &request);
     let (_, stage) = candidate
         .work_out_cached(context, &snapshot.cache)

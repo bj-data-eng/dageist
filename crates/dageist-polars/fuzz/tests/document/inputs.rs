@@ -9,7 +9,10 @@ use dageist_engine_contract::{
 use polars::prelude::*;
 
 fn describe(inputs: &Inputs) -> Result<Vec<InputDescription>, QueryError<InputError>> {
-    fixture_engine().describe_inputs(&RequestContext::local(), inputs)
+    fixture_engine().describe_inputs(
+        &RequestContext::within(std::time::Duration::from_secs(3600)),
+        inputs,
+    )
 }
 
 /// A column as its accessors give it.

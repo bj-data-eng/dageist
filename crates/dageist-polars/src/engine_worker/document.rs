@@ -168,9 +168,7 @@ impl Execution {
             engine,
             context,
             policy,
-            deadline: context
-                .deadline()
-                .expect("a native operation has a deadline"),
+            deadline: context.deadline(),
         };
         engine.execute_document(context, &inputs, mode, &self.steps, &mut gate)
     }
@@ -296,7 +294,7 @@ impl Gate<'_> {
                     operation,
                 } => {
                     self.context.check()?;
-                    let context = RequestContext::new(Some(cutoff.min(self.deadline)));
+                    let context = RequestContext::new(cutoff.min(self.deadline));
                     let answer = operation.answer(self.engine, &context, self.policy);
                     if !send_event(
                         &self.port.events,

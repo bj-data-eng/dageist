@@ -32,7 +32,11 @@ fn fixture(mode: &str) -> (SampleFolder, Arc<EngineClient>, Bridge) {
     fs::write(folder.path.join("scenario"), mode).unwrap();
     let data = folder.path.join("documents");
     crate::test_support::fixture_engine()
-        .generate_sample(&RequestContext::local(), &data, SMALL)
+        .generate_sample(
+            &RequestContext::within(std::time::Duration::from_secs(60)),
+            &data,
+            SMALL,
+        )
         .expect("a small completed sample");
     let worker = Arc::new(
         EngineClient::new(WorkerLaunch {
@@ -142,10 +146,13 @@ fn a_block_from_a_retired_epoch_does_not_become_a_successful_response() {
         // another exact admitted operation, then complete the explicit retry handshake.
         fs::write(directory.join("retire-on-open"), []).unwrap();
         owned
-            .open_parquet(&RequestContext::local(), &directory.join("documents"))
+            .open_parquet(
+                &RequestContext::within(std::time::Duration::from_secs(60)),
+                &directory.join("documents"),
+            )
             .expect_err("the prior epoch exits at an admitted open");
         owned
-            .retry(&RequestContext::local())
+            .retry(&RequestContext::within(std::time::Duration::from_secs(60)))
             .expect("the next epoch is ready");
     });
     let retired = block(&bridge);
@@ -186,7 +193,10 @@ fn recovered_table_matches_selection(mode: &str, selection: &str, arguments: &Va
     // An ordinary unrelated demand can ask for the allowed automatic replacement. It also
     // exits at its first operation, before proving itself, so the supervisor latches failure.
     worker
-        .open_parquet(&RequestContext::local(), &folder.path.join("documents"))
+        .open_parquet(
+            &RequestContext::within(std::time::Duration::from_secs(60)),
+            &folder.path.join("documents"),
+        )
         .expect_err("the automatic replacement also exits");
     let failed = launches(&folder.path);
     assert_eq!(failed.len(), 2);
@@ -354,7 +364,7 @@ fn a_controlled_sample_table_worker() {
     );
 
     let native = crate::test_support::fixture_engine();
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let mut next = NonZeroU64::MIN;
     let mut resources = HashMap::new();
     let mut held = None;

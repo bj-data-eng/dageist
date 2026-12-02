@@ -22,12 +22,12 @@ use dageist_editor::allowed::{
 };
 use dageist_editor::catalog::{self, StepFrame};
 use dageist_engine_contract::EngineError;
-use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use tauri::{AppHandle, Manager, Runtime};
 
+use crate::budget::Work;
 use crate::graph::Workspace;
 use crate::report::{
     ConditionStateView, OfferPlaceView, RefusalView, ValueShapeView, VerdictView, offer_place_view,
@@ -657,7 +657,7 @@ pub async fn offers_at<R: Runtime>(
 ) -> Result<OffersView, ErrorView> {
     crate::native_ipc::blocking(move || {
         let workspace = app.state::<Workspace>();
-        let request = RequestContext::local();
+        let request = Work::Question.request();
         let questions = QuestionContext::new(workspace.engine(), &request);
         offers_view(&positions, after, questions)
     })
@@ -675,7 +675,7 @@ pub async fn candidate_fits<R: Runtime>(
 ) -> Result<FitsView, ErrorView> {
     crate::native_ipc::blocking(move || {
         let workspace = app.state::<Workspace>();
-        let request = RequestContext::local();
+        let request = Work::Question.request();
         let questions = QuestionContext::new(workspace.engine(), &request);
         fits_view(start.as_deref(), argument.as_ref(), &candidates, questions)
     })
@@ -694,7 +694,7 @@ pub async fn read_typed<R: Runtime>(
 ) -> Result<ReadingsView, ErrorView> {
     crate::native_ipc::blocking(move || {
         let workspace = app.state::<Workspace>();
-        let request = RequestContext::local();
+        let request = Work::Question.request();
         let questions = QuestionContext::new(workspace.engine(), &request);
         read_view(&text, typed, start.as_deref(), argument.as_ref(), questions)
     })

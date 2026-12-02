@@ -3734,13 +3734,14 @@ again before it commits and saves. A refused or incomplete step belongs in a
 report. A worker failure before commit fails the command. [Current edit transaction](../crates/dageist-tauri/src/document.rs)
 
 Working the graph out has one retry policy, in the core. Every way of working
-it out as a whole (`work_out`, `work_out_with`, `work_out_until`,
-`work_out_cached` and the two that take targets) walks again once when the
-engine ended during the first walk, because every frame the walk made belongs
-to that engine. The second walk is of the same session and under the same
-request, and it is not made when the request was cancelled or expired. A
-second end of the engine, and any failure of another kind, is the caller's to
-report. The host adds no retry of its own, so the commands that work the whole
+it out as a whole (`work_out_with`, `work_out_until`, `work_out_cached` and
+the two that take targets) takes the caller's request and walks again once
+when the engine ended during the first walk, because every frame the walk
+made belongs to that engine. The second walk is of the same session and under
+the same request, and so under the same deadline: the whole work-out has one
+total bound, and the second walk has only what the first left. It is not made
+when the request was cancelled or expired. A second end of the engine, and any
+failure of another kind, is the caller's to report. The host adds no retry of its own, so the commands that work the whole
 graph out all share it: the graph read, a graph edit and the opening of a
 workspace. The run of a document, a block read and a question are single
 engine requests, not walks: they are not made again, and they report the stop
@@ -3990,12 +3991,22 @@ lacks a capability is an unavailable engine. The `retry_engine` command can
 start a new attempt for a retryable failure, which is a stopped engine and never
 an unavailable one. Requests have their own monotonic
 deadlines for queueing,
-transport, execution and walk turns. Interactive and metadata work have
-30 seconds, window and block loads have 60 seconds, and sample generation
-has 120 seconds. The first two budgets follow the bridge's request and
-response bounds. Sample generation uses twice the larger budget because
-it writes the cache. The edit measurements use a separate latency budget.
-[Shared startup](../crates/dageist-tauri/src/startup.rs), [bridge time limits](../crates/dageist-tauri/src/bridge.rs)
+transport, execution and walk turns. A request cannot be made without a
+deadline: the caller chooses it when it makes the request, and neither the
+client nor the worker supplies one of its own. The host chooses the budget for
+each kind of work, once for all the engine calls of a command:
+
+| Work | Budget |
+| --- | --- |
+| A question about the steps | 30 seconds |
+| Working the graph out, with the document run or node read that comes with it | 60 seconds |
+| Opening a table, generating the sample where it is not stored | 180 seconds |
+| Reading a block | 60 seconds |
+
+A work-out has one total deadline for all its engine calls, including the walk
+the core makes again after an engine stop. The edit measurements use a separate
+latency budget.
+[Shared startup](../crates/dageist-tauri/src/startup.rs), [the host's budgets](../crates/dageist-tauri/src/budget.rs), [bridge time limits](../crates/dageist-tauri/src/bridge.rs)
 
 Expiry or cancellation of an unsent request removes it from the queue. Once
 a request starts going over the pipe, expiry or explicit cancellation ends the

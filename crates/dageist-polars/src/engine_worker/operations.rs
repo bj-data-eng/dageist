@@ -810,7 +810,7 @@ mod tests {
             path: PathBuf::from("unused-expired-path.parquet"),
             format: FileFormat::Parquet,
         };
-        let context = RequestContext::new(Some(Instant::now()));
+        let context = RequestContext::new(Instant::now());
         let answer = runner.answer(operation, &context, None).unwrap();
         let Outcome::Reply(WireReply::Scan(WireResult::Engine(error))) = answer else {
             panic!("an expired scan must keep its typed terminal");
@@ -861,7 +861,7 @@ mod tests {
         let outcome = operation
             .execute(
                 &InProcessEngine::new(),
-                &RequestContext::local(),
+                &RequestContext::within(std::time::Duration::from_secs(60)),
                 TimeZonePolicy::Validate,
                 None,
             )
@@ -972,7 +972,7 @@ mod tests {
         let outcome = generate_sample(&resources)
             .execute(
                 &engine,
-                &RequestContext::local(),
+                &RequestContext::within(std::time::Duration::from_secs(60)),
                 TimeZonePolicy::Validate,
                 None,
             )
@@ -992,7 +992,7 @@ mod tests {
     fn generate_sample_preserves_the_worker_request_context_and_reply_kind() {
         let resources = Resources::new(Epoch::new(1).unwrap());
         let engine = InProcessEngine::new();
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         request.cancel();
         let outcome = generate_sample(&resources)
             .execute(&engine, &request, TimeZonePolicy::Validate, None)

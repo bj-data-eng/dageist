@@ -26,7 +26,7 @@ fn typed_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, 
 }
 
 fn walked(text: &str) -> Walk {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let engine = FixtureEngine::with_typed_literal(typed_literal);
     let context = engine.context(&request);
     let source = schema([

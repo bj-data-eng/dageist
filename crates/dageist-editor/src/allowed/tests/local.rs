@@ -148,7 +148,7 @@ pub(super) fn fixture_engine() -> &'static dyn PolarsQuestions {
 }
 
 fn ask<T>(question: impl FnOnce(QuestionContext<'_>) -> Result<T, EngineError>) -> T {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     question(QuestionContext::new(fixture_engine(), &request))
         .expect("the in-process engine answers the question")
 }

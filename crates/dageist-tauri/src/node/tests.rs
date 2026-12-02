@@ -805,7 +805,7 @@ fn a_refused_step_is_rejected_as_refused_and_the_step_after_it_as_not_run() {
 
 #[test]
 fn a_run_reports_the_summary_of_each_step() {
-    let editor_request = RequestContext::local();
+    let editor_request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = EngineContext::new(
         crate::test_support::fixture_engine().as_ref(),
         &editor_request,
@@ -830,7 +830,7 @@ fn a_run_reports_the_summary_of_each_step() {
 
 #[test]
 fn a_run_reports_the_arguments_of_each_step_that_are_at_their_default() {
-    let editor_request = RequestContext::local();
+    let editor_request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = EngineContext::new(
         crate::test_support::fixture_engine().as_ref(),
         &editor_request,
@@ -860,7 +860,7 @@ fn a_run_reports_the_arguments_of_each_step_that_are_at_their_default() {
 
 #[test]
 fn the_snapshots_are_what_the_commands_return() {
-    let editor_request = RequestContext::local();
+    let editor_request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = EngineContext::new(
         crate::test_support::fixture_engine().as_ref(),
         &editor_request,

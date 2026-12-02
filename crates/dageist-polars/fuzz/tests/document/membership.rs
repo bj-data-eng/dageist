@@ -58,7 +58,7 @@ fn selecting(expression: Value) -> String {
 }
 
 fn walk_of(expression: Value) -> Walk {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let context = engine_context(&request);
     Document::read(&selecting(expression))
         .expect("a document")
@@ -81,7 +81,9 @@ fn cells(expression: Value) -> Vec<Option<String>> {
             &working_rows(&table()),
             &StepId::new("s").expect("an id"),
             100,
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the rows")
         .rows()
@@ -101,7 +103,9 @@ fn dtype_of(expression: Value) -> DataType {
         .run_on(
             &inputs(),
             &working_rows(&table()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the table has a schema");
     match report.steps()[0].outcome() {
@@ -213,7 +217,9 @@ fn is_in_given_what_is_nested_as_the_value_it_follows_is_refused_by_a_rule_that_
             .run_on(
                 &inputs(),
                 &working_rows(&table()),
-                engine_context(&RequestContext::local()),
+                engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                    3600,
+                ))),
             )
             .expect("the table has a schema");
         assert!(
@@ -247,7 +253,9 @@ fn a_value_typed_in_looked_up_in_a_value_typed_in_is_refused_and_not_run_into_a_
         .run_on(
             &inputs(),
             &working_rows(&table()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the table has a schema");
     let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
@@ -387,7 +395,9 @@ fn is_in_in_the_deprecated_form_of_a_dtype_no_class_holds_is_refused_by_the_rule
             .run_on(
                 &inputs(),
                 &working_rows(&table),
-                engine_context(&RequestContext::local()),
+                engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                    3600,
+                ))),
             )
             .expect("the table has a schema");
         let Outcome::Refused(refusal) = report.steps()[0].outcome() else {

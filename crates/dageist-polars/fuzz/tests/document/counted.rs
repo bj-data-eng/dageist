@@ -53,7 +53,9 @@ fn walk_of(entry: &str, arguments: Value) -> Walk {
         .run_frame(
             &inputs(),
             &fixture_engine().frame_from_lazy(source().lazy()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("a report")
         .steps()[0]

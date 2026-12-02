@@ -29,7 +29,9 @@ fn report_of(text: &str) -> Report {
         .run_on(
             &inputs(),
             &working_rows(&documents()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the documents have a schema")
 }
@@ -47,7 +49,9 @@ fn cells(written: &str) -> Vec<Option<String>> {
             &working_rows(&documents()),
             &StepId::new("s").expect("an id"),
             100,
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the rows")
         .rows()
@@ -208,7 +212,9 @@ fn a_replacement_of_a_literal_text_by_many_values_runs_and_polars_refuses_it_for
         .run_on(
             &inputs(),
             &working_rows(&documents().clear()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the documents have a schema");
     let StepRows::Failed(error) = no_rows.steps()[0].rows() else {
@@ -253,7 +259,9 @@ fn a_replacement_of_an_aggregate_by_many_values_is_met_by_each_as_polars_meets_i
         .run_on(
             &inputs(),
             &working_rows(&documents().clear()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the documents have a schema");
     assert!(

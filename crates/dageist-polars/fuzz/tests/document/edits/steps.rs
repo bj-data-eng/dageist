@@ -61,7 +61,9 @@ fn a_join_with_no_table_to_bring_in_starts_without_one_and_is_refused_when_run()
         .run_frame(
             &Inputs::new(),
             &fixture_engine().frame_from_lazy(source.lazy()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("a report");
     assert!(
@@ -82,7 +84,9 @@ fn a_step_that_is_added_is_incomplete_where_something_is_still_to_be_picked() {
         .run_frame(
             &Inputs::new(),
             &fixture_engine().frame_from_lazy(source.lazy()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("a report");
     let Outcome::Incomplete { place } = report.steps()[0].outcome() else {

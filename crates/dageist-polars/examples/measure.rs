@@ -33,6 +33,7 @@ fn main() -> Result<(), EngineError> {
     } else {
         let started = Instant::now();
         let files = generate_documents(
+            &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(600)),
             &directory,
             SampleSpec {
                 keys: KEYS,

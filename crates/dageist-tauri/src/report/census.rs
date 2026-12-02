@@ -842,7 +842,7 @@ fn starts(typed_values: &[Value]) -> Vec<Value> {
 
 /// Every variant the step editor has to handle, as the view's census test reads it.
 pub(crate) fn census() -> Value {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let typed_values = typed_values(questions);
     json!({

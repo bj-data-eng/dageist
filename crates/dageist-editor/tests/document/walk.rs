@@ -68,7 +68,7 @@ fn document_of(entry: &str, arguments: Value) -> Document {
 }
 
 fn walk_of(entry: &str, arguments: Value) -> Walk {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
     let document = document_of(entry, arguments);
     document.steps()[0]
@@ -1881,7 +1881,7 @@ fn an_input_that_is_not_connected_leaves_what_follows_it_not_known() {
 
 #[test]
 fn and_and_or_given_no_operand_are_refused_after_a_float_as_they_are_with_one() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
     // Polars lets them through with none, but a step always gives one, so they are judged with
     // one: after a float no operand suits, and after a whole number or a Boolean one does.

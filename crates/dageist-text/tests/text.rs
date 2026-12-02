@@ -18,7 +18,7 @@ use editor_fixture::added;
 use editor_questions::FixtureQuestions;
 
 fn previous_order() -> Document {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let replies = FixtureQuestions {
         basic_literals: true,
         ..FixtureQuestions::default()

@@ -28,6 +28,7 @@ use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, Runtime};
 
 use crate::block::frame;
+use crate::budget::Work;
 use crate::figures::{elapsed, quantity};
 use crate::graph::Workspace;
 
@@ -491,7 +492,7 @@ pub fn sample_window_view(
 ) -> Result<TableView, ErrorView> {
     let started = Instant::now();
     limits::check_window_keys(keys)?;
-    let request = RequestContext::local();
+    let request = Work::OpenTable.request();
     let table = open_window(engine, &request, gate, &sample.directory, sample.spec, keys)?;
     show(engine, &request, open, table, started.elapsed())
 }
@@ -507,7 +508,7 @@ pub fn sample_result_view(
     sample: &Sample,
 ) -> Result<TableView, ErrorView> {
     let started = Instant::now();
-    let request = RequestContext::local();
+    let request = Work::OpenTable.request();
     let table = open_stored(engine, &request, gate, &sample.directory, sample.spec)?;
     show(engine, &request, open, table, started.elapsed())
 }
@@ -540,7 +541,7 @@ pub fn table_block_bytes(
     let selection = open
         .current()
         .ok_or_else(|| ErrorView::new("no table is open"))?;
-    let request = RequestContext::local();
+    let request = Work::ReadBlock.request();
     let table = open.grant(&selection, &request)?;
     let started = Instant::now();
     let block = engine
@@ -680,7 +681,7 @@ mod tests {
     ) -> Result<Opened, ErrorView> {
         super::open_window(
             crate::test_support::fixture_engine().as_ref(),
-            &RequestContext::local(),
+            &RequestContext::within(std::time::Duration::from_secs(60)),
             gate,
             directory,
             spec,
@@ -695,7 +696,7 @@ mod tests {
     ) -> Result<Opened, ErrorView> {
         super::open_stored(
             crate::test_support::fixture_engine().as_ref(),
-            &RequestContext::local(),
+            &RequestContext::within(std::time::Duration::from_secs(60)),
             gate,
             directory,
             spec,
@@ -728,7 +729,7 @@ mod tests {
         let view = table
             .view(
                 crate::test_support::fixture_engine().as_ref(),
-                &RequestContext::local(),
+                &RequestContext::within(std::time::Duration::from_secs(60)),
                 Duration::from_millis(12),
             )
             .expect("the engine gives the table metadata");
@@ -1065,7 +1066,7 @@ mod tests {
         let window = open_window(&gate, &sample.path, SMALL, 10).expect("the window opens");
         let stored = open_stored(&gate, &sample.path, SMALL).expect("the result opens");
         let opened = Duration::from_millis(12);
-        let request = RequestContext::local();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         let table_view = |table: &Opened| {
             let view = table
                 .view(

@@ -47,7 +47,7 @@ fn corpus(name: &str) -> PathBuf {
 /// The table in the corpus's Parquet file `name`, read through the engine, which sets Polars up
 /// as the release does before it reads.
 fn table(name: &str) -> DataFrame {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let engine = fixture_engine();
     let frame = engine
         .scan(&request, &corpus(name), FileFormat::Parquet)
@@ -128,7 +128,9 @@ fn run() -> Report {
         .run_frame(
             &inputs(),
             &fixture_engine().frame_from_lazy(documents().lazy()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the documents have a schema")
 }
@@ -219,7 +221,9 @@ fn rows_through(id: &str, limit: usize) -> DataFrame {
             &working_rows(&documents()),
             &StepId::new(id).expect("an id"),
             limit,
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the rows");
     native_rows(&rows).clone()
@@ -290,7 +294,9 @@ fn the_corpus_runs_its_steps_on_its_own_rows_and_inputs() {
         .run_on(
             &inputs(),
             &working_rows(&documents()),
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the documents have a schema");
     assert_eq!(report.steps().len(), 12);
@@ -303,7 +309,10 @@ fn the_corpus_runs_its_steps_on_its_own_rows_and_inputs() {
     let engine = fixture_engine();
     let input = engine.frame_from_lazy(documents().lazy());
     let source: Vec<_> = engine
-        .columns(&RequestContext::local(), &input)
+        .columns(
+            &RequestContext::within(std::time::Duration::from_secs(3600)),
+            &input,
+        )
         .expect("the source columns and dtypes")
         .iter()
         .map(|column| (column.name().to_owned(), column.dtype().to_owned()))
@@ -325,7 +334,9 @@ fn the_corpus_runs_its_steps_on_its_own_rows_and_inputs() {
             &working_rows(&documents()),
             &StepId::new("pivot").expect("an id"),
             100,
-            engine_context(&RequestContext::local()),
+            engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                3600,
+            ))),
         )
         .expect("the pivot's rows");
     let names: Vec<_> = preview
@@ -617,7 +628,7 @@ fn rows_of_the_pivot_collect_there_and_give_one_row_for_each_key() {
 
 #[test]
 fn cancelled_questions_fail_a_document_run_before_it_returns_a_report() {
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(3600));
     request.cancel();
     let result = storyboard().run_on(
         &dageist_engine_contract::Inputs::default(),

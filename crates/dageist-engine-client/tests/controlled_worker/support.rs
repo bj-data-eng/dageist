@@ -86,7 +86,7 @@ impl Drop for Fixture {
 }
 
 pub(crate) fn context(budget: Duration) -> RequestContext {
-    RequestContext::new(Some(Instant::now() + budget))
+    RequestContext::new(Instant::now() + budget)
 }
 
 pub(crate) fn ready(client: &EngineClient) -> WorkerReadiness {

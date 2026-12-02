@@ -172,7 +172,7 @@ fn queries() -> [WireQuery; 7] {
 
 #[test]
 fn each_wire_query_checks_its_input_and_uses_the_supplied_context() {
-    let context = RequestContext::local();
+    let context = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = Questions::new(&context);
     let answers = queries().map(|query| {
         query
@@ -236,7 +236,7 @@ fn typed_literals_use_the_explicit_timezone_policy_before_dispatch() {
         }
     }
 
-    let context = RequestContext::local();
+    let context = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = Questions::new(&context);
     assert!(matches!(
         unchecked_query().execute(&questions, &context, TimeZonePolicy::Validate),
@@ -292,7 +292,7 @@ fn malformed_wire_values_and_rejections_are_conversion_errors() {
 
 #[test]
 fn a_range_domain_error_survives_both_conversions() {
-    let context = RequestContext::local();
+    let context = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = Questions::new(&context);
     let request = RangeRequest::Repeat {
         count: RangeBound::Constant(-2),

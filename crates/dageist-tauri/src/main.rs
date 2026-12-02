@@ -19,6 +19,7 @@ dageist_polars::declare_polars_allocator!();
 
 mod block;
 mod bridge;
+mod budget;
 mod catalogue;
 mod cli;
 #[cfg(test)]

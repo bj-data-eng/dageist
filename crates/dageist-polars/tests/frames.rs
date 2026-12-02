@@ -26,7 +26,7 @@ fn names(columns: Vec<ColumnDescription>) -> Vec<String> {
 #[test]
 fn the_corpus_tables_scan_from_their_files_with_their_columns_and_rows() {
     let engine = InProcessEngine::new();
-    let request = RequestContext::local();
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
     let documents = engine
         .scan(&request, &corpus("documents.parquet"), FileFormat::Parquet)
         .unwrap();
