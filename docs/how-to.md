@@ -176,7 +176,7 @@ and that `ui/packages/host/fixtures/catalogue.json`, the copy of that view the
 view's tests decode and the bridge's tests compare its answers with, is current.
 
 The node commands are tested through the same IPC layer, on the transform of
-the host's timing corpus (`crates/dageist-tauri/tests/corpus/timing`):
+the timing corpus (`crates/dageist-test-support/corpus/timing`):
 `node_inputs` gives the table the steps start from and each other input with
 its columns or dtype; `node_document` gives the document the
 host holds, its revision and the report of each step, whether valid, refused at
@@ -495,6 +495,38 @@ Cargo's offline mode needs every crate in [Cargo.lock](../Cargo.lock) in the
 local cache, including crates for other platforms. If the check reports a
 crate it cannot download, fetch the locked crates once with
 `cargo fetch --locked`.
+
+### Check That The Application Side Has No Polars
+
+Polars is the engine's: the adapter and the harness that holds it to Polars
+build and run it, and the host embeds the adapter. Every other package of the
+workspace is the application side, so a package added to the workspace is on it
+until the check says otherwise. None of them may have a package built from
+`vendor/polars`, or a Polars crate from any other source, in its dependency
+tree:
+
+```sh
+python3 api/check-application-side.py
+```
+
+The check reads `cargo metadata` with every feature on, offline and locked, and
+follows each application-side package's normal, build and development
+dependencies. The core's development dependencies are left out, because its
+integration tests inject the adapter. A failure prints, for each package that
+reaches Polars, the first path to it, such as
+`dageist-editor -> dageist-polars -> polars`, and exits with status 1.
+
+A test that needs Polars is a test of the harness, `dageist-polars-fuzz`, or of
+the adapter. A test of an application-side package uses the fakes and builders
+of `dageist-test-support`, which has no Polars either.
+
+The native access that only tests use is behind the adapter's `test-util`
+feature, which is off by default and absent from the audited API. It is on in
+test builds, since the adapter's own tests, the harness, the core's tests and
+the host's tests turn it on in their dependency: Cargo builds the adapter once
+with it for those tests, including the `dageist-tauri` test binary and the
+engine binary built during `cargo test -p dageist-polars`. It is never on in a
+product build, such as `cargo build -p dageist-tauri --features embedded-polars`.
 
 ### Check Native Allocator Selection
 

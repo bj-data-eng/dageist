@@ -22,14 +22,12 @@
 
 #![forbid(unsafe_code)]
 
-use dageist_catalog::allowed::Representative;
 use dageist_catalog::{Entry, entry};
 use dageist_engine_contract::EngineContext;
 use dageist_engine_contract::TimeZonePolicy;
 use dageist_engine_contract::polars::{LocalPolarsQuestions, QuestionContext};
 use dageist_engine_contract::{Call, RequestContext};
 use dageist_polars::InProcessEngine;
-use polars::prelude::DataType;
 use std::sync::OnceLock;
 
 pub mod ask;
@@ -72,8 +70,6 @@ pub fn entry_of(call: &Call) -> &'static Entry {
     entry(call.entry_id()).expect("a checked fixture call has a catalogue entry")
 }
 
-/// Gives a measured class its native example dtype for direct Polars fixtures.
-pub fn polars_example_dtype(class: Representative) -> DataType {
-    dageist_polars::polars_types::try_to_polars_dtype(&class.example_dtype())
-        .expect("a measured class has a native example dtype")
-}
+/// Gives a measured class its native example dtype for direct Polars fixtures. The adapter holds
+/// the one definition, which its own tests use too.
+pub use dageist_polars::polars_types::polars_example_dtype;

@@ -11,6 +11,15 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+# Makes public the native access that tests of other packages use, which the product does not:
+# `InProcessEngine::{frame_from_lazy, frame_native, working_rows_from_native,
+# working_rows_native, table_native, parquet_table_native, connected_column_from_native}` and
+# `polars_types::polars_example_dtype`. Off by default, so the audited API is what the product
+# uses. This package's own tests turn it on through the dev-dependency on itself, and a package
+# that tests against the engine turns it on in its dependency on this one.
+test-util = []
+
 [dependencies]
 dageist-catalog = { path = "../dageist-catalog", version = "=0.1.0" }
 dageist-engine-contract = { path = "../dageist-engine-contract", version = "=0.1.0" }
@@ -186,7 +195,11 @@ sha2 = { version = "=0.11.0", default-features = false }
 sha2 = { version = "=0.11.0", default-features = false }
 
 [dev-dependencies]
+# Turns the package's own `test-util` feature on for its tests.
+dageist-polars = { path = ".", features = ["test-util"] }
 dageist-engine-client = { path = "../dageist-engine-client", version = "=0.1.0" }
+# The helpers and the timing corpus that the tests of several packages share, without Polars.
+dageist-test-support = { path = "../dageist-test-support" }
 # The timezone oracle compares the authored resolver with the pinned database.
 chrono-tz = { version = "=0.10.4", default-features = false }
 # Builds and compares JSON in the step document's tests. The version Cargo.lock already

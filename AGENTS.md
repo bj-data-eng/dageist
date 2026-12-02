@@ -77,6 +77,9 @@ and current source establishes behavior.
 | Window, bundle, view location and content security policy | [crates/dageist-tauri/tauri.conf.json](crates/dageist-tauri/tauri.conf.json) |
 | Webview permissions | [crates/dageist-tauri/capabilities/](crates/dageist-tauri/capabilities/) |
 | Polars adapter, dependencies and pinned features | [crates/dageist-polars/Cargo.toml](crates/dageist-polars/Cargo.toml) |
+| The native access that only tests use, behind the adapter's `test-util` feature | [crates/dageist-polars/src/lib.rs](crates/dageist-polars/src/lib.rs), [engine.rs](crates/dageist-polars/src/engine.rs) |
+| What the tests of several packages share without Polars: the fakes, the document builders, the helpers and the timing corpus | [crates/dageist-test-support/](crates/dageist-test-support/src/lib.rs) |
+| Which packages are the application side, free of Polars, and the check that holds them to it | [api/check-application-side.py](api/check-application-side.py) |
 | Shared schemas, scalars, handles, requests and engine operations | [crates/dageist-engine-contract/src/lib.rs](crates/dageist-engine-contract/src/lib.rs) |
 | The limits the engine holds a request to, and its typed refusals | [crates/dageist-engine-contract/src/limits.rs](crates/dageist-engine-contract/src/limits.rs), [worker admission](crates/dageist-polars/src/engine_worker/operations.rs) |
 | The time the host lets each kind of work take; every request carries its caller's deadline | [crates/dageist-tauri/src/budget.rs](crates/dageist-tauri/src/budget.rs), [request.rs](crates/dageist-engine-contract/src/request.rs) |
@@ -191,7 +194,7 @@ Source remains authoritative; never hand-edit generated artifacts.
 | `ui/dist/` (ignored) | `npm --prefix ui run build` |
 | `ui/packages/host/fixtures/catalogue.json` | the host's catalogue view, written by its snapshot test; [refresh procedure](docs/how-to.md#refresh-the-catalogue-snapshot) |
 | `ui/packages/host/fixtures/{node-inputs,node-document,step-report,step-report-refused,step-report-incomplete,step-report-variants,step-rows,vocabulary}.json` | the host's node commands' views, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-step-report-snapshots) |
-| `ui/packages/host/fixtures/graph.json` | the host's graph view of its timing corpus, `crates/dageist-tauri/tests/corpus/timing`, written by its snapshot test; [refresh procedure](docs/how-to.md#refresh-the-graph-snapshot) |
+| `ui/packages/host/fixtures/graph.json` | the host's graph view of the timing corpus, `crates/dageist-test-support/corpus/timing`, written by its snapshot test; [refresh procedure](docs/how-to.md#refresh-the-graph-snapshot) |
 | `ui/packages/host/fixtures/{edit-edited,edit-refused}.json` | the host's answers to an edit that was made and one the engine refused, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-edit-snapshots) |
 | `ui/packages/host/fixtures/{offers-start,offers-value,offers-condition,fits-start,fits-argument,options,offers-grid}.json` | the host's offers commands' views, and the grid of every call at every place from which the view lists what it cannot offer, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-offers-snapshots) |
 | `ui/packages/host/fixtures/census.json` | the host's census of every variant the step editor has to handle, written from the Rust types by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-census-snapshot) |
@@ -345,7 +348,12 @@ cargo clippy --offline --locked -p dageist-editor --all-targets --no-deps -- -F 
 ```
 
 Adapter checks from the repository root. Its tests exercise native Polars
-through the adapter's own contracts.
+through the adapter's own contracts. The native access that only tests use is
+behind its off-by-default `test-util` feature, which the adapter's own tests
+and each package that tests against the engine turn on in their dependency;
+the audited API holds none of it. What the tests of several packages share
+without Polars is in `dageist-test-support`, and no package includes another's
+test file.
 
 ```sh
 cargo test --offline --locked -p dageist-polars
@@ -434,11 +442,15 @@ cargo clippy --offline --locked -p dageist-tauri --all-targets --no-deps -- -F u
 
 API audit checks from the repository root. The tool's own tests and its
 fixtures that run Cargo and rustdoc are in the
-[audit procedures](docs/how-to.md#check-the-api-tool):
+[audit procedures](docs/how-to.md#check-the-api-tool). The last command
+[checks that the application side has no Polars](docs/how-to.md#check-that-the-application-side-has-no-polars):
+no package but the adapter, the harness and the host has a package built from
+`vendor/polars` in its dependency tree.
 
 ```sh
 CARGO_NET_OFFLINE=true cargo run --offline --locked --manifest-path api/generator/Cargo.toml -- --check
 CARGO_NET_OFFLINE=true cargo run --offline --locked --manifest-path api/generator/Cargo.toml -- --check-release
+python3 api/check-application-side.py
 ```
 
 Run the release check after any change to a manifest, `Cargo.lock`,

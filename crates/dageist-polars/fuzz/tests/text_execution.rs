@@ -4,11 +4,9 @@ use dageist_editor::document::Outcome;
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{EngineContext, Inputs, RequestContext, StepId, TimeZonePolicy};
 use dageist_polars::InProcessEngine;
+use dageist_test_support::authored as editor_fixture;
 use dageist_text::read;
 use polars::prelude::{DataFrame, NamedFrom, Series};
-
-#[path = "../../../dageist-text/tests/support/editor_fixture.rs"]
-mod editor_fixture;
 
 dageist_polars::declare_polars_allocator!();
 

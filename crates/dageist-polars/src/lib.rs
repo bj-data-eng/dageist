@@ -1,6 +1,27 @@
 //! Native Polars operations for the Dageist engine contract.
+//!
+//! The `test-util` feature is off by default. It makes public the native access that tests of
+//! other packages use: issuing a handle from a Polars value, borrowing the value of a handle and
+//! giving a measured class its dtype. The adapter reaches for what it needs from within the
+//! crate, so the audited API holds what the product uses.
 
 #![deny(clippy::dbg_macro, clippy::print_stderr, clippy::print_stdout)]
+
+/// Declares a method or function that the adapter calls itself and that tests of other packages
+/// call too: public with the `test-util` feature, visible to the crate alone without it.
+///
+/// The declaration is written once, as an ordinary `fn` with its documentation.
+macro_rules! test_util_pub {
+    ($(#[$meta:meta])* fn $($declaration:tt)*) => {
+        $(#[$meta])*
+        #[cfg(feature = "test-util")]
+        pub fn $($declaration)*
+
+        $(#[$meta])*
+        #[cfg(not(feature = "test-util"))]
+        pub(crate) fn $($declaration)*
+    };
+}
 
 mod allocator;
 mod block;

@@ -21,6 +21,7 @@ use dageist_engine_contract::{
     TableMetadata, TableRef, TimeUnit, TimeZonePolicy,
 };
 use dageist_polars::InProcessEngine;
+use dageist_test_support::corpus::timing_table;
 use polars::prelude::{
     IpcStreamReader, NamedFrom, ParquetReader, ParquetWriter, SerReader, Series, df,
 };
@@ -764,7 +765,7 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
 
     let local = InProcessEngine::new();
     let request = RequestContext::new(Instant::now() + Duration::from_secs(30));
-    let source = document_source();
+    let source = timing_table("documents.parquet");
     let in_process = local
         .scan(&request, &source, FileFormat::Parquet)
         .expect("plan the corpus scan in process");
@@ -871,16 +872,8 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
         .expect("close the pipes and reap the worker");
 }
 
-fn document_source() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join("corpus")
-        .join("timing")
-        .join("documents.parquet")
-}
-
 fn write_documents_with_missing_owner(path: &Path) {
-    let source = fs::File::open(document_source()).expect("the timing corpus");
+    let source = fs::File::open(timing_table("documents.parquet")).expect("the timing corpus");
     let mut documents = ParquetReader::new(source)
         .finish()
         .expect("the timing rows");
@@ -2462,8 +2455,7 @@ fn native_worker_collects_while_public_sample_generation_is_held() {
     let spill = SpillRoot(root.0.join("worker-spill"));
     let destination = root.0.join("generated");
     let partial = root.0.join("generated.partial");
-    let source =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/corpus/timing/documents.parquet");
+    let source = timing_table("documents.parquet");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
     assert!(!spill.0.try_exists().expect("inspect the worker spill path"));
 

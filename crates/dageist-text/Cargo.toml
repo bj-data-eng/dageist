@@ -16,3 +16,6 @@ dageist-catalog = { path = "../dageist-catalog", version = "=0.1.0" }
 dageist-engine-contract = { path = "../dageist-engine-contract", version = "=0.1.0" }
 dageist-editor = { path = "../dageist-editor", version = "=0.1.0" }
 dageist-syntax = { path = "../dageist-syntax", version = "=0.1.0" }
+
+[dev-dependencies]
+dageist-test-support = { path = "../dageist-test-support" }

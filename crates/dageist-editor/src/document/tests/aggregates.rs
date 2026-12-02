@@ -4,10 +4,10 @@
 
 use crate::allowed::{After, Chosen, Place, offer};
 use crate::document::walk::ONE_VALUE;
-use crate::test_questions::FixtureQuestions;
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
+use dageist_test_support::questions::FixtureQuestions;
 
 #[test]
 fn every_method_the_walk_counts_as_one_value_gives_one_value_in_the_tables() {

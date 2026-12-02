@@ -18,6 +18,7 @@ mod nesting;
 mod nulls;
 mod omitted;
 mod order;
+mod ranges;
 mod reading;
 mod shown;
 mod statistics;

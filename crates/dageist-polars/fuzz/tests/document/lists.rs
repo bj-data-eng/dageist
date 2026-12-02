@@ -17,12 +17,9 @@ use dageist_engine_contract::{
     Inputs, Resolution, RunCause, Segment, StepId, StepRows, TimeZonePolicy,
 };
 use dageist_polars::polars_types::from_polars_dtype;
+use dageist_polars_fuzz::polars_example_dtype;
 use polars::prelude::*;
 use serde_json::{Value, json};
-
-fn polars_example_dtype(class: Representative) -> DataType {
-    crate::support::native_dtype(&class.example_dtype())
-}
 
 /// The methods under test, each with the words that set its options, as Python builds the call.
 /// A method that takes an option is asked with its default and with each word.

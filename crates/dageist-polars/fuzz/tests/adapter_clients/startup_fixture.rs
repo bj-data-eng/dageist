@@ -10,7 +10,7 @@ const PLAN: &str = "DAGEIST_TEST_SQL_PLAN";
 /// in SQL, built here, in the process that starts it. Building one constructs an
 /// SQL context, which registers the resolver in this process only; the process
 /// that is started reads the plan as text and never constructs a context.
-pub(super) fn plan_variables() -> Vec<(&'static str, String)> {
+pub fn plan_variables() -> Vec<(&'static str, String)> {
     let mut context = SQLContext::new();
     context.register(
         "numbers",
@@ -27,7 +27,7 @@ pub(super) fn plan_variables() -> Vec<(&'static str, String)> {
 }
 
 /// Collects the plan the process was given, which resolves its SQL.
-pub(super) fn sql_resolves() {
+pub fn sql_resolves() {
     let json = std::env::var(PLAN).expect("the process is given a plan");
     let plan = DslPlan::deserialize_json_from_str(&json).expect("the plan is read");
     let rows = LazyFrame::from(plan)
@@ -36,6 +36,6 @@ pub(super) fn sql_resolves() {
     assert_eq!(rows.height(), 2);
 }
 
-pub(super) fn small_table() -> DataFrame {
+pub fn small_table() -> DataFrame {
     df!("a" => [3_i64, 1, 2]).expect("a table")
 }
