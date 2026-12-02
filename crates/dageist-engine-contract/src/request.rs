@@ -124,6 +124,13 @@ mod tests {
     }
 
     #[test]
+    fn a_budget_the_clock_cannot_reach_is_a_far_deadline_and_not_a_panic() {
+        let request = RequestContext::within(Duration::MAX);
+        assert!(request.check().is_ok());
+        assert!(request.deadline() > Instant::now() + Duration::from_secs(365 * 24 * 60 * 60));
+    }
+
+    #[test]
     fn owned_observer_reads_the_original_request_cancellation() {
         let request = RequestContext::within(Duration::from_secs(60));
         let observer = request.cancellation_observer();

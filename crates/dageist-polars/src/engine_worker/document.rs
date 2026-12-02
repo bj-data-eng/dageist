@@ -649,6 +649,51 @@ mod tests {
     }
 
     #[test]
+    fn only_a_document_that_grants_working_rows_waits_on_the_live_byte_limit() {
+        use dageist_engine_contract::wire::{HandleKind, WireInputs};
+        use dageist_engine_contract::{HandleOwner, WorkingRows};
+
+        use super::super::resources::Resource;
+
+        const MOST: usize = 1024 * 1024 * 1024;
+        const PER_SET: usize = 128 * 1024 * 1024;
+        let mut resources = Resources::new(Epoch::new(3).unwrap());
+        let owner = HandleOwner::new();
+        let mut issue = |resource: Resource, kind| {
+            let handle = resources.next_handle(kind).unwrap();
+            resources.publish(handle, resource).unwrap();
+            handle
+        };
+        let frame = issue(
+            Resource::Frame(Frame::with_payload(&owner, ())),
+            HandleKind::Frame,
+        );
+        // The rows already live leave less than one worst-case set of room.
+        let rows = issue(
+            Resource::WorkingRows(WorkingRows::with_payload(&owner, (), MOST - PER_SET + 1)),
+            HandleKind::WorkingRows,
+        );
+        let admitted = |mode| {
+            Execution::admit(
+                WireDocumentRequest {
+                    mode,
+                    steps: Vec::new(),
+                    inputs: WireInputs(Vec::new()),
+                },
+                &resources,
+            )
+            .unwrap()
+            .requires_native()
+        };
+        assert!(admitted(WireDocumentMode::Counted { source: rows }));
+        assert!(!admitted(WireDocumentMode::Plan { source: frame }));
+        assert!(!admitted(WireDocumentMode::Preview {
+            source: rows,
+            limit: 10
+        }));
+    }
+
+    #[test]
     fn a_decision_waits_for_its_own_walk_claim_and_acknowledgement() {
         let (sender, decisions) = sync_channel(1);
         let mut conversation = Conversation::new(sender);
