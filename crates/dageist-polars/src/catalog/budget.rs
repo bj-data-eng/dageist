@@ -36,7 +36,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 
 use dageist_engine_contract::limits::{LimitExceeded, Made};
-use dageist_engine_contract::{BuildError, EngineError};
+use dageist_engine_contract::{BuildError, EngineError, RequestContext};
 use polars::prelude::{
     AnyValue, Column, DataFrame, DataType, Duration, Expr, Field, LazyFrame, PolarsError,
     PolarsResult, TimeUnit, TimeZone, len, lit,
@@ -77,7 +77,7 @@ static NEXT: AtomicU64 = AtomicU64::new(0);
 /// # Errors
 ///
 /// What Polars says of the plan, or the error of a check that the run passed.
-pub(crate) fn collect(frame: LazyFrame) -> PolarsResult<DataFrame> {
+pub(crate) fn collect(frame: LazyFrame, _request: &RequestContext) -> PolarsResult<DataFrame> {
     let _run = Run::begin(&frame);
     frame.collect()
 }
@@ -895,6 +895,14 @@ mod tests {
     }
 
     use super::*;
+
+    /// Collects a plan within a minute, as a request does.
+    fn collect(frame: LazyFrame) -> PolarsResult<DataFrame> {
+        super::collect(
+            frame,
+            &RequestContext::within(std::time::Duration::from_secs(60)),
+        )
+    }
 
     /// The plan that pads each of `rows` texts to `length` characters, as a document builds it, the
     /// length typed in or held by the column `n`.

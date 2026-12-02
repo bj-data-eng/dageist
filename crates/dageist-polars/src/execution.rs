@@ -236,6 +236,7 @@ pub(crate) fn execute_native<'doc>(
             .map(|frame| {
                 crate::catalog::collect(
                     frame.limit(IdxSize::try_from(limit).unwrap_or(IdxSize::MAX)),
+                    request,
                 )
                 .map(|rows| engine.working_rows_from_native(rows))
                 .map_err(|error| QueryError::Rejected(crate::catalog::engine_error("", error)))
@@ -310,7 +311,7 @@ fn count_steps(
             // A native build could stop despite having planned the step on the schema.
             break;
         };
-        let counted = crate::catalog::collect(next).and_then(|collected| {
+        let counted = crate::catalog::collect(next, questions.request).and_then(|collected| {
             counted(frame.height(), &collected, changes).map(|count| (collected, count))
         });
         match counted {

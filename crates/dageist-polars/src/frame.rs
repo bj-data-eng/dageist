@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use dageist_engine_contract::{EngineError, FileFormat, PARAMETER_DTYPES, Schema};
+use dageist_engine_contract::{EngineError, FileFormat, PARAMETER_DTYPES, RequestContext, Schema};
 use polars::prelude::{
     AnyValue, DataFrame, DataType, IdxSize, IntoLazy, LazyCsvReader, LazyFileListReader, LazyFrame,
     PlRefPath, Scalar, ScanArgsParquet, StrptimeOptions, col, df,
@@ -36,12 +36,13 @@ pub(crate) fn working_until(
     frame: &LazyFrame,
     rows: usize,
     stop: &dyn Fn() -> bool,
+    request: &RequestContext,
 ) -> Result<Option<DataFrame>, EngineError> {
     let working = working_plan(frame, rows);
     if stop() {
         return Ok(None);
     }
-    collect_working(working).map(Some)
+    collect_working(working, request).map(Some)
 }
 
 fn working_plan(frame: &LazyFrame, rows: usize) -> LazyFrame {
@@ -51,8 +52,8 @@ fn working_plan(frame: &LazyFrame, rows: usize) -> LazyFrame {
         .limit(IdxSize::try_from(rows).unwrap_or(IdxSize::MAX))
 }
 
-fn collect_working(working: LazyFrame) -> Result<DataFrame, EngineError> {
-    crate::catalog::collect(working)
+fn collect_working(working: LazyFrame, request: &RequestContext) -> Result<DataFrame, EngineError> {
+    crate::catalog::collect(working, request)
         .map_err(|error| crate::catalog::engine_error("collecting the working rows", error))
 }
 
@@ -110,16 +111,22 @@ pub(crate) fn parameter_value(dtype: &str, text: &str) -> Result<Scalar, String>
 #[cfg(test)]
 mod tests {
     use super::{PARAMETER_DTYPES, collect_working, parameter_value, working_plan, working_until};
+    use dageist_engine_contract::RequestContext;
 
     #[test]
     fn working_until_can_stop_before_resolving_the_native_plan() {
         use polars::prelude::{DataFrame, IntoLazy, col};
 
         let frame = DataFrame::empty().lazy().select([col("missing")]);
-        assert!(working_until(&frame, 1, &|| true).unwrap().is_none());
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
+        assert!(
+            working_until(&frame, 1, &|| true, &request)
+                .unwrap()
+                .is_none()
+        );
 
-        let ordinary = collect_working(working_plan(&frame, 1)).unwrap_err();
-        let uninterrupted = working_until(&frame, 1, &|| false).unwrap_err();
+        let ordinary = collect_working(working_plan(&frame, 1), &request).unwrap_err();
+        let uninterrupted = working_until(&frame, 1, &|| false, &request).unwrap_err();
         assert_eq!(ordinary.to_string(), uninterrupted.to_string());
     }
 

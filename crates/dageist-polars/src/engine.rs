@@ -172,7 +172,7 @@ impl Engine for InProcessEngine {
     ) -> OperationResult<Option<WorkingRows>> {
         operation(request, || {
             let frame = self.frame_native(frame).map_err(handle_error)?;
-            frame::working_until(frame, rows, &|| stop() || request.check().is_err())
+            frame::working_until(frame, rows, &|| stop() || request.check().is_err(), request)
                 .map(|rows| rows.map(|rows| self.working_rows_from_native(rows)))
         })
     }
@@ -210,7 +210,7 @@ impl Engine for InProcessEngine {
             let frame = self
                 .frame_native(frame)
                 .map_err(|error| InputError::Unreadable(handle_error(error)))?;
-            inputs::read_column(self, frame, column)
+            inputs::read_column(self, frame, column, request)
         })
     }
 

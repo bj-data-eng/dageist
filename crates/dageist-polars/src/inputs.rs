@@ -6,7 +6,7 @@ use dageist_catalog::allowed::{describe_columns, dtype_name};
 use dageist_engine_contract::limits::{Limit, MAX_COLUMN_VALUES};
 use dageist_engine_contract::{
     ConnectedColumn, EngineError, InputBinding, InputDescription, InputError, InputKind, Inputs,
-    Scalar, ScalarValue,
+    RequestContext, Scalar, ScalarValue,
 };
 use polars::prelude::{
     AnyValue, DataType, Expr, IdxSize, LazyFrame, PolarsError, Scalar as PolarsScalar, Series, col,
@@ -37,6 +37,7 @@ pub(crate) fn read_column(
     engine: &InProcessEngine,
     frame: &LazyFrame,
     column: &str,
+    request: &RequestContext,
 ) -> Result<ConnectedColumn, InputError> {
     crate::startup::ensure();
     let unreadable = |error: PolarsError| {
@@ -51,6 +52,7 @@ pub(crate) fn read_column(
             .clone()
             .select([col(column)])
             .limit(IdxSize::try_from(most).unwrap_or(IdxSize::MAX)),
+        request,
     )
     .map_err(|error| {
         InputError::Unreadable(crate::catalog::engine_error("reading the column", error))
@@ -282,8 +284,9 @@ mod tests {
     #[test]
     fn a_column_another_node_makes_of_more_than_the_budget_is_refused_as_the_limit_it_passed() {
         let engine = InProcessEngine::new();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
         // A text of two million characters, which the rows decide, passes the budget.
-        let error = read_column(&engine, &padded(1, 2_000_000), "s")
+        let error = read_column(&engine, &padded(1, 2_000_000), "s", &request)
             .expect_err("a padding of more than the budget is refused");
         let InputError::Unreadable(error) = error else {
             panic!("expected an unreadable column: {error}");
@@ -294,7 +297,7 @@ mod tests {
             "{error}"
         );
         // The same call that makes less is read.
-        assert!(read_column(&engine, &padded(3, 5), "s").is_ok());
+        assert!(read_column(&engine, &padded(3, 5), "s", &request).is_ok());
     }
 
     #[test]
