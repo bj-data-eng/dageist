@@ -2535,7 +2535,9 @@ mod tests {
     /// The same of tables whose texts are not all of one length: the pool's threads, how many texts
     /// there are of each length in bytes, the length they are padded to, the bytes of the fill,
     /// measured.
-    const MIXED_PAD_PEAKS: [(u64, &[(usize, usize)], u64, u64, u64); 2] = [
+    type MixedPad = (u64, &'static [(usize, usize)], u64, u64, u64);
+
+    const MIXED_PAD_PEAKS: [MixedPad; 2] = [
         (
             8,
             &[(1, 200_000), (1, 400_000), (1, 990_000)],
