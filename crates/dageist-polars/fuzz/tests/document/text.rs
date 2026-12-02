@@ -293,7 +293,7 @@ fn a_negative_length_typed_as_a_whole_number_is_refused_by_polars_and_gives_the_
     let report = report_of(&selecting(padded));
     let step = &report.steps()[0];
     assert!(
-        matches!(step.outcome(), Outcome::Refused(refusal) if matches!(refusal.cause(), RunCause::Polars(_))),
+        matches!(step.outcome(), Outcome::Refused(refusal) if matches!(refusal.cause(), RunCause::Planning(_))),
         "{:?}",
         step.outcome()
     );

@@ -394,7 +394,7 @@ pub(crate) fn working_document_row_error() -> EngineError {
 pub(crate) fn working_document_refusal(step: StepId) -> StepRefusal {
     StepRefusal::new(
         Place::of_step(0, Some(step)).then(Segment::Start),
-        RunCause::Polars(Arc::new(EngineError::backend(io::Error::other(
+        RunCause::Planning(Arc::new(EngineError::backend(io::Error::other(
             "column absent was not found",
         )))),
     )

@@ -86,8 +86,8 @@ pub enum BuildError {
         /// What the call asks for, and the limit it passes.
         exceeded: LimitExceeded,
     },
-    /// Polars refused the arguments.
-    Polars(EngineError),
+    /// The engine rejected the arguments when it built the call.
+    Rejected(EngineError),
 }
 
 impl std::fmt::Display for BuildError {
@@ -135,7 +135,7 @@ impl std::fmt::Display for BuildError {
                 parameter,
                 exceeded,
             } => write!(formatter, "{parameter} {exceeded}"),
-            Self::Polars(error) => write!(formatter, "{error}"),
+            Self::Rejected(error) => write!(formatter, "{error}"),
         }
     }
 }
@@ -147,7 +147,7 @@ impl std::error::Error for BuildError {
             Self::NotADuration { error, .. } => Some(error),
             Self::NotATimeZone { error, .. } => Some(error),
             Self::OverLimit { exceeded, .. } => Some(exceeded),
-            Self::Polars(error) => Some(error),
+            Self::Rejected(error) => Some(error),
             _ => None,
         }
     }

@@ -423,7 +423,7 @@ fn run_step_with_schema(
             Err(error) => {
                 result = Err(StepRefusal::new(
                     base,
-                    RunCause::Polars(native_diagnostic(error)),
+                    RunCause::Planning(native_diagnostic(error)),
                 ));
             }
         }
@@ -536,7 +536,7 @@ impl Builder<'_> {
                 BuildError::UnknownParameter { parameter } => Some(parameter.clone()),
                 BuildError::OutOfOrder { .. }
                 | BuildError::NanosecondMoment(_)
-                | BuildError::Polars(_) => None,
+                | BuildError::Rejected(_) => None,
             };
             path.extend(parameter.map(Segment::Parameter));
             Stop::Located {
@@ -790,7 +790,7 @@ impl Builder<'_> {
                 Argument::Dtype(try_to_polars_dtype(dtype.as_dtype()).map_err(|error| {
                     Stop::Located {
                         path: Vec::new(),
-                        cause: Some(Box::new(RunCause::Polars(native_diagnostic(error)))),
+                        cause: Some(Box::new(RunCause::Planning(native_diagnostic(error)))),
                     }
                 })?)
             }
@@ -1173,13 +1173,13 @@ impl Builder<'_> {
             if let Some((segment, reason)) = refused {
                 return StepRefusal::new(
                     trace.place().clone().then(segment),
-                    RunCause::Polars(reason),
+                    RunCause::Planning(reason),
                 );
             }
         }
         StepRefusal::new(
             self.base.clone(),
-            RunCause::Polars(native_diagnostic(error)),
+            RunCause::Planning(native_diagnostic(error)),
         )
     }
 }

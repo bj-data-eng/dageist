@@ -357,7 +357,7 @@ fn preview_view(
             RowsError::Refused(_) => ErrorKind::NotRun,
             RowsError::Incomplete(place) if place.step_id() == Some(step) => ErrorKind::Refused,
             RowsError::Incomplete(_) => ErrorKind::NotRun,
-            RowsError::Polars(_) => ErrorKind::Failed,
+            RowsError::Collecting(_) => ErrorKind::Failed,
             RowsError::Engine(error) => return error.into(),
         };
         ErrorView::of(kind, format!("previewing the rows: {error}"))

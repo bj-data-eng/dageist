@@ -32,7 +32,7 @@ impl Document {
             .engine
             .render_preview(engine.request, &rows)
             .map_err(|error| match error {
-                QueryError::Rejected(error) => RowsError::Polars(error),
+                QueryError::Rejected(error) => RowsError::Collecting(error),
                 QueryError::Engine(error) => RowsError::Engine(error),
             })
     }

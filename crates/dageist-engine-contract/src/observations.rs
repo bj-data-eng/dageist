@@ -77,8 +77,8 @@ pub enum RunCause {
     /// record Polars refusing. Polars was not asked: a step the walk refuses is not run. Polars
     /// decides what the tables cannot judge, as it builds.
     NotAllowed(Refusal),
-    /// Polars refused the step when it worked out its schema.
-    Polars(Arc<EngineError>),
+    /// The engine rejected the step when it planned the step's schema.
+    Planning(Arc<EngineError>),
 }
 
 impl fmt::Display for RunCause {
@@ -90,7 +90,7 @@ impl fmt::Display for RunCause {
             }
             Self::Build(error) => error.fmt(formatter),
             Self::NotAllowed(refusal) => refusal.fmt(formatter),
-            Self::Polars(error) => error.fmt(formatter),
+            Self::Planning(error) => error.fmt(formatter),
         }
     }
 }
@@ -100,7 +100,7 @@ impl std::error::Error for RunCause {
         match self {
             Self::Build(error) => Some(error),
             Self::NotAllowed(refusal) => Some(refusal),
-            Self::Polars(error) => Some(error.as_ref()),
+            Self::Planning(error) => Some(error.as_ref()),
             _ => None,
         }
     }

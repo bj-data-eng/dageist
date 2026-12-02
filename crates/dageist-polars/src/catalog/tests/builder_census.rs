@@ -343,7 +343,7 @@ fn expect_option(entry: &Entry, name: &str, value: &Argument, result: Result<(),
         // These Python modes are declared and deliberately refused by the step builder.
         (_, "eager" | "allow_object", Argument::Flag(Some(true)))
         | ("polars.struct", "schema", _) => assert!(
-            matches!(result, Err(BuildError::Polars(_))),
+            matches!(result, Err(BuildError::Rejected(_))),
             "{:?}.{name}: {result:?}",
             entry.id(),
         ),

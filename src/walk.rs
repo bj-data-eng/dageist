@@ -589,7 +589,7 @@ impl Session {
                 }
                 worked.report = Some(report);
             }
-            Err(RunError::Polars(error)) => {
+            Err(RunError::Planning(error)) => {
                 worked.problems.push(Problem::RunFailed(error.to_string()))
             }
             Err(RunError::Engine(error)) => return Err(error),

@@ -100,7 +100,7 @@ pub(super) type Plan<'a> = &'a (dyn Fn(&Frames, bool) -> Result<LazyFrame, Build
 fn built(plan: Plan<'_>, frames: &Frames, empty: bool, stage: Stage) -> Result<LazyFrame, Reason> {
     match plan(frames, empty) {
         Ok(frame) => Ok(frame),
-        Err(BuildError::Polars(error)) => {
+        Err(BuildError::Rejected(error)) => {
             let native = error
                 .source()
                 .and_then(|source| source.downcast_ref::<PolarsError>())

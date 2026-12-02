@@ -463,7 +463,7 @@ impl<'a> Asking<'a> {
                 BuildError::UnknownParameter { parameter } => Some(parameter.clone()),
                 BuildError::OutOfOrder { .. }
                 | BuildError::NanosecondMoment(_)
-                | BuildError::Polars(_) => None,
+                | BuildError::Rejected(_) => None,
             };
             path.extend(parameter.map(Segment::Parameter));
             Stop::Refused(Refused {
@@ -625,7 +625,7 @@ impl<'a> Asking<'a> {
             Value::Dtype(dtype) => Argument::Dtype(
                 self.built(
                     try_to_polars_dtype(dtype.as_dtype())
-                        .map_err(|error| BuildError::Polars(EngineError::backend(error))),
+                        .map_err(|error| BuildError::Rejected(EngineError::backend(error))),
                 )?,
             ),
             Value::Duration(text) => Argument::Duration(text.clone()),

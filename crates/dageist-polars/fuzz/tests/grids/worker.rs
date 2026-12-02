@@ -145,7 +145,7 @@ impl GridWorker {
         self.counted.fetch_add(1, Ordering::Relaxed);
         let (report, other) = match (report, other) {
             (Ok(report), Ok(other)) => (report, other),
-            (Err(RunError::Polars(expected)), Err(RunError::Polars(found))) => {
+            (Err(RunError::Planning(expected)), Err(RunError::Planning(found))) => {
                 assert_eq!(
                     WireEngineError::from_model(&expected),
                     WireEngineError::from_model(&found)
@@ -420,7 +420,7 @@ fn preview_rows(
 ) -> Option<(WorkingRows, WorkingRows)> {
     match (expected, found) {
         (Ok(expected), Ok(found)) => return Some((expected, found)),
-        (Err(RowsError::Polars(expected)), Err(RowsError::Polars(found))) => {
+        (Err(RowsError::Collecting(expected)), Err(RowsError::Collecting(found))) => {
             assert_eq!(
                 WireEngineError::from_model(&expected),
                 WireEngineError::from_model(&found)

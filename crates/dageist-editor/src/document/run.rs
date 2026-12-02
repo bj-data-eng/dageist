@@ -197,8 +197,8 @@ pub enum RowsError {
     /// This step, up to the one asked for, holds something still to be picked,
     /// at this place.
     Incomplete(Place),
-    /// Polars could not collect the rows.
-    Polars(EngineError),
+    /// The engine rejected collecting the rows.
+    Collecting(EngineError),
     /// An editor question failed while planning the requested rows.
     Engine(EngineError),
 }
@@ -214,7 +214,7 @@ impl fmt::Display for RowsError {
                     "{place}: something in the step is still to be picked"
                 )
             }
-            Self::Polars(error) => error.fmt(formatter),
+            Self::Collecting(error) => error.fmt(formatter),
             Self::Engine(error) => error.fmt(formatter),
         }
     }
@@ -226,7 +226,7 @@ impl std::error::Error for RowsError {
             Self::NoSuchStep(_) => None,
             Self::Refused(refusal) => Some(refusal),
             Self::Incomplete(_) => None,
-            Self::Polars(error) => Some(error),
+            Self::Collecting(error) => Some(error),
             Self::Engine(error) => Some(error),
         }
     }
@@ -235,8 +235,8 @@ impl std::error::Error for RowsError {
 /// Failure of a document run before its report could be completed.
 #[derive(Debug)]
 pub enum RunError {
-    /// The native planner or input schema could not be read.
-    Polars(EngineError),
+    /// The engine rejected planning the document or reading an input schema.
+    Planning(EngineError),
     /// An editor question failed at the engine boundary.
     Engine(EngineError),
 }
@@ -244,7 +244,7 @@ pub enum RunError {
 impl std::fmt::Display for RunError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Polars(error) => error.fmt(formatter),
+            Self::Planning(error) => error.fmt(formatter),
             Self::Engine(error) => error.fmt(formatter),
         }
     }
@@ -253,7 +253,7 @@ impl std::fmt::Display for RunError {
 impl std::error::Error for RunError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Polars(error) => Some(error),
+            Self::Planning(error) => Some(error),
             Self::Engine(error) => Some(error),
         }
     }
@@ -327,7 +327,7 @@ impl Document {
             .engine
             .execute_document(context.request, inputs, mode, &ids, &mut gate)
             .map_err(|error| match error {
-                QueryError::Rejected(error) => RunError::Polars(error),
+                QueryError::Rejected(error) => RunError::Planning(error),
                 QueryError::Engine(error) => RunError::Engine(error),
             })?;
         let report = native.map(|native| gate.report(native)).transpose()?;
@@ -372,7 +372,7 @@ impl Document {
                 &mut gate,
             )
             .map_err(|error| match error {
-                QueryError::Rejected(error) => RowsError::Polars(error),
+                QueryError::Rejected(error) => RowsError::Collecting(error),
                 QueryError::Engine(error) => RowsError::Engine(error),
             })?;
         match (native, gate.terminal) {
