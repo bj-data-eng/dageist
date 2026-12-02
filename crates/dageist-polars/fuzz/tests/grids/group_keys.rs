@@ -22,7 +22,8 @@ use dageist_catalog::{Counting, Entry};
 use dageist_editor::document::Document;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_then, document, dtype, fraction, grouping, many, named, text, whole,
+    call, chain, choice, column, column_then, document, dtype, fraction, grouping, many, named,
+    pattern, text, whole,
 };
 use polars::prelude::{Expr, IntoLazy, col, len, lit};
 use serde_json::{Value, json};
@@ -140,8 +141,9 @@ fn made(entry: &Entry) -> Result<Value, String> {
             "polars.int_range",
             json!({ "start": whole(0), "end": whole(3) }),
         ),
-        // The value is given its dtype: an untyped whole number repeated and imploded, as a key,
-        // panics the engine where it works out the dtypes of the keys, whatever the group by finishes with.
+        // The value is given its dtype: a literal looked up in an untyped repeat that is imploded
+        // panics Polars where it makes the series of the untyped value (`scalar/mod.rs:101`), in a
+        // select as in a group by, which is no matter of the keys of a group by.
         "polars.repeat" => calls(
             "polars.repeat",
             json!({ "value": whole(1), "n": whole(3), "dtype": dtype("Int64") }),
@@ -503,6 +505,110 @@ fn shapes() -> Vec<Shape> {
         "the field of a struct of the call",
         Box::new(|c| alone(field_of_struct(c.clone()))),
     );
+    // The keys that unnest a struct into columns, which Polars can resolve only against a table.
+    let unnested = |expression: &Value| KeySet {
+        positional: vec![with_link(expression, "Expr.struct.unnest", json!({}))],
+        named: vec![],
+        native: None,
+    };
+    add(
+        "the unnested value counts of a literal",
+        Box::new(move |_| unnested(&with_link(&one(), "Expr.value_counts", json!({})))),
+    );
+    add(
+        "the unnested value counts of the call",
+        Box::new(move |c| unnested(&with_link(c, "Expr.value_counts", json!({})))),
+    );
+    add(
+        "the unnested groups of the text of a literal",
+        Box::new(move |_| {
+            unnested(&with_link(
+                &text("ab"),
+                "Expr.str.extract_groups",
+                json!({ "pattern": pattern("(a)(b)") }),
+            ))
+        }),
+    );
+    add(
+        "the unnested groups of the call's text",
+        Box::new(move |c| {
+            let text_of = with_link(c, "Expr.cast", json!({ "dtype": dtype("String") }));
+            unnested(&with_link(
+                &text_of,
+                "Expr.str.extract_groups",
+                json!({ "pattern": pattern("(.)") }),
+            ))
+        }),
+    );
+    // The keys that stand in a window, which Polars plans as it plans the input they are given.
+    let over =
+        |expression: &Value, arguments: Value| alone(with_link(expression, "Expr.over", arguments));
+    add(
+        "a literal over a literal",
+        Box::new(move |_| over(&one(), json!({ "partition_by": many(vec![whole(2)]) }))),
+    );
+    add(
+        "a literal over the call",
+        Box::new(move |c| over(&one(), json!({ "partition_by": many(vec![c.clone()]) }))),
+    );
+    add(
+        "the sum of a literal over the call",
+        Box::new(move |c| {
+            over(
+                &with_link(&one(), "Expr.sum", json!({})),
+                json!({ "partition_by": many(vec![c.clone()]) }),
+            )
+        }),
+    );
+    add(
+        "the sum of the call over a literal",
+        Box::new(move |c| {
+            over(
+                &with_link(c, "Expr.sum", json!({})),
+                json!({ "partition_by": many(vec![whole(2)]) }),
+            )
+        }),
+    );
+    add(
+        "the running sum of a literal over a literal",
+        Box::new(move |_| {
+            over(
+                &with_link(&one(), "Expr.cum_sum", json!({})),
+                json!({ "partition_by": many(vec![whole(2)]) }),
+            )
+        }),
+    );
+    add(
+        "the head of a literal over a literal",
+        Box::new(move |_| {
+            over(
+                &with_link(&one(), "Expr.head", json!({ "n": whole(1) })),
+                json!({ "partition_by": many(vec![whole(2)]) }),
+            )
+        }),
+    );
+    add(
+        "a literal over a literal, ordered by a literal",
+        Box::new(move |_| {
+            over(
+                &one(),
+                json!({ "partition_by": many(vec![whole(2)]), "order_by": many(vec![whole(3)]) }),
+            )
+        }),
+    );
+    add(
+        "a literal ordered by a literal",
+        Box::new(move |_| over(&one(), json!({ "order_by": many(vec![whole(3)]) }))),
+    );
+    add(
+        "a literal over a literal, joined",
+        Box::new(move |_| {
+            over(
+                &one(),
+                json!({ "partition_by": many(vec![whole(2)]), "mapping_strategy": choice("join") }),
+            )
+        }),
+    );
     // The keys that make no values.
     add(
         "a column alone",
@@ -731,6 +837,11 @@ fn finish_of(finish: Finish) -> (Vec<Value>, Vec<Expr>) {
     }
 }
 
+/// The shapes whose values are not compared, only the height of the rows: Polars gives the key of
+/// a window over a literal that aggregates a count of values the bytes of memory it did not write,
+/// so its values differ from one run to the next, though the groups are as many as the engine's.
+const VALUES_POLARS_DOES_NOT_WRITE: [&str; 1] = ["the sum of the call over a literal"];
+
 fn cell(point: &Point) -> Result<Cell, String> {
     let entry = point.call.expect("a call");
     let shape = &SHAPES[point.keys.expect("keys")];
@@ -756,7 +867,7 @@ fn cell(point: &Point) -> Result<Cell, String> {
         table,
         other,
         native,
-        compares_values: !by_hand,
+        compares_values: !by_hand && !VALUES_POLARS_DOES_NOT_WRITE.contains(&shape.label.as_str()),
     })
 }
 
@@ -802,7 +913,27 @@ fn judged_cell(point: &Point) -> Judged<Verdict> {
 }
 
 fn known() -> Vec<Known<Kind>> {
-    vec![Known::new(
+    vec![
+    Known::new(
+        Kind::Stricter,
+        Pattern::new().one_of(
+            "keys",
+            ["a literal over the call", "the sum of a literal over the call"],
+        ),
+        "the tables of allowed combinations refuse a count of values that the data or the arguments \
+         decide in the partition of a window, as Polars does where its rows are not that count, and \
+         the walk applies the table to a key of a group by, which Polars takes where no column of the \
+         table meets the count: stricter by design",
+    )
+    .saying("over.partition_by"),
+    Known::new(
+        Kind::Stricter,
+        Pattern::new().is("keys", "the head of a literal over a literal"),
+        "the walk refuses a window whose input is a count of values that the arguments decide, by \
+         the rule window-input-is-not-counted, whatever the partition is: stricter by design",
+    )
+    .saying("window-input-is-not-counted"),
+    Known::new(
         Kind::Stricter,
         Pattern::new()
             .one_of("keys", ["a column and the call", "a column added to the call"])
@@ -827,7 +958,8 @@ fn known() -> Vec<Known<Kind>> {
          takes a struct of values that are one value or of a count that a finish other than the count \
          of the groups gives something to read",
     )
-    .saying("the tables hold nothing for polars.struct")]
+    .saying("the tables hold nothing for polars.struct"),
+    ]
 }
 
 #[test]

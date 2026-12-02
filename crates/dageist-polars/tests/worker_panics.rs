@@ -481,6 +481,18 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
             "the head of a literal",
             expression(literal(1), vec![method("Expr.head", vec![("n", whole(1))])]),
         ),
+        // Polars cannot say whether the value counts of a literal are one value without the table
+        // they unnest into, so the engine resolves each key against the table the step reads.
+        (
+            "the unnested value counts of a literal",
+            expression(
+                literal(1),
+                vec![
+                    method("Expr.value_counts", vec![]),
+                    method("Expr.struct.unnest", vec![]),
+                ],
+            ),
+        ),
     ] {
         let (outcome, _) = running.run_chain(name, &group_by(key), &count);
         let refusal = built_refusal(name, &outcome);
@@ -507,6 +519,17 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
         (
             "the sum of a range",
             expression(range(), vec![method("Expr.sum", vec![])]),
+            &count[..],
+        ),
+        (
+            "a literal over a literal",
+            expression(
+                literal(1),
+                vec![method(
+                    "Expr.over",
+                    vec![("partition_by", Value::Many(vec![whole(2)]))],
+                )],
+            ),
             &count[..],
         ),
         (
