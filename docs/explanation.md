@@ -3694,7 +3694,9 @@ read-only lane while a document run waits for the next editor decision.
 The contract gives lazy frames, materialized windows, connected column lists
 and stored tables distinct opaque handle types. A handle names its client
 session, worker epoch and token. A fresh worker has a fresh epoch. Releases
-from an old epoch are discarded, and old handles are reported stale. The
+from an old epoch are discarded, and old handles are reported stale. A handle of
+a worker that failed reports the stop that ended it, a stopped engine, and a
+stale handle follows a worker that retired in order, such as one that idled out. The
 client shares a lease among local clones and sends Release when the last drops.
 The supervisor records releases separately from work admission so a full work
 queue cannot discard one. An admitted request pins its dependencies until it
