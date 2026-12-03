@@ -29,6 +29,7 @@ mod round_every;
 mod round_receivers;
 mod shift_fill;
 mod struct_clip;
+mod struct_fill_key;
 mod taken;
 mod timezone;
 mod untyped;
