@@ -204,6 +204,43 @@ address; and that the cache folder it uses is the one Tauri names. The command
 line's reading of `bridge` and `--port` is tested beside it. The tests do not
 start Tauri, and they serve a small sample from a temporary folder.
 
+### Check The Host Through A Real Worker
+
+The tests above give the host the in-process adapter, so none of them goes through the engine client or a
+worker process. One check does, as the application runs: it serves the sample workspace through the engine
+worker the host starts for itself. Build the view first, then run the host's `real_worker` test with the
+`embedded-polars` feature:
+
+```sh
+pisct run --timeout-seconds 3600 -- cargo test --offline --locked \
+  -p dageist-tauri --features embedded-polars --test real_worker
+```
+
+The test needs no worker to be built beforehand and no variable, and that is why it finds its worker the way it
+does. With the feature the host is its own worker: it starts itself as `dageist engine polars` and talks to
+that child over pipes, as a release does. Cargo builds the host for an integration test and gives the test
+its path as `CARGO_BIN_EXE_dageist`, so the worker is whatever that build holds, with the features the test
+asked for, and cannot be a stale build or another one. The other ways to find a worker, `DAGEIST_POLARS_ENGINE`
+or the `measure` worker beside the host, are a separate build and a variable a test has to trust.
+Each test runs `dageist bridge --port 0` in a home folder of its own, so it never touches the cache or the
+data of an application a person runs, and sends the host the commands the view sends over loopback HTTP, as
+the bridge's own tests do, with no code of the host in the test. The first run builds Polars into the host, and
+a run after it takes a few seconds.
+
+- **Documents.** `node_document` works out the steps of the sample's `Order lines` transform in the worker,
+  and `rows_after_step` reads the rows after its last step. The expected counts and totals are worked out by
+  hand from the sample's rows, and the test holds that one worker process served all of it.
+- **Tables.** `graph` and `node_inputs` give the columns the worker reads from the sample's Parquet and CSV
+  files, and the table and the value a transform's steps start from and take.
+- **Recovery.** One test kills the worker process and reads the same rows again: the host starts the worker
+  that replaces it, which is another process, serves the same nine lines from it, and `retry_engine` answers
+  without starting a third. Another ends the host without asking, as a crash does, and holds that the worker
+  ends with it. Both list the processes of the system, so they run on Unix only; the other tests run wherever
+  the host does.
+
+The large sample table that `open_sample_window` generates is not read here: it is two million rows of
+Parquet, so reading it through a worker is left to the worker's own tests, below.
+
 ### Refresh The Catalogue Snapshot
 
 After a change to the catalogue, its language file or the view of it, the
@@ -1111,42 +1148,79 @@ test, listed with `-- --list` and run alone by its name. The two tests that wait
 a minute for a worker to close on idle are ignored; run them with
 `-- --ignored`.
 
-### Run Quick Grids Through The Worker
+### Hold A Grid To The Real Worker
 
-Build the worker and prepare the grid test binary with the `measure` profile,
-which builds Polars as its release runs. These commands use Cargo's default
-target directory.
+The grids hold the engine to Polars in this process. The application does not run the engine in its own process:
+it runs it in a worker, over pipes, with Parquet files for tables. Every grid can also have its cells judged a
+second time by that worker, with no code of its own, since the second judge is part of the framework's judging of a
+cell ([`parity.rs`](../crates/dageist-polars/fuzz/src/parity.rs), called by `Question::judge`). The worker runs the
+cell's whole document, and what it says is held to what the in-process engine says of the same document: the
+report of every step, each refusal with its words, the rows each step keeps and the preview of the last. A
+difference is the outcome `the worker differs`, which a grid fixes or names with a `Known` line like any other.
+
+Build the worker and the grid test binary in the `measure` profile, which builds Polars as its release runs, and
+name the worker by its absolute path with `DAGEIST_GRID_WORKER`, which is what asks for it. These commands use
+Cargo's default target directory; with another, the worker is `measure/dageist-polars-engine` under it:
 
 ```sh
 pisct run --timeout-seconds 3600 -- cargo build --offline --locked \
   --profile measure -p dageist-polars --bin dageist-polars-engine
-pisct run --timeout-seconds 3600 -- cargo test --offline --locked \
-  --profile measure -p dageist-polars-fuzz --test grids --no-run
 worker="$PWD/target/measure/dageist-polars-engine"
+DAGEIST_GRID_WORKER="$worker" DAGEIST_GRID_SAMPLE=1500 pisct run --timeout-seconds 1800 -- \
+  cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test grids
 ```
 
-Set `worker` to the absolute path under your configured target directory if it
-differs. Run the frame-slice and grouped window-key grids separately:
+Every cell would take too long, so the run chooses which cells the worker judges. What the sample costs was
+measured on a machine with eight cores, over every grid of the suite at the time of writing:
+
+| Run | Cells | In process only | With the worker |
+| --- | --- | --- | --- |
+| `DAGEIST_GRID_SAMPLE=1500` | about 55,000 | about 5 s | 11 to 22 s |
+| `DAGEIST_GRID_SCALE=quick` | about 2.25 million | 76 s | about 95 min, from the cost of a cell: a run was stopped after 12 min with 22 of the 73 grids done |
+| every cell | about 26.7 million | 885 s, the grids' test target in the debug profile | about 17 h, from the same cost, not run whole |
+
+A cell takes about 20 milliseconds of a thread's time with the worker, where Polars in this process takes from a
+fraction of a millisecond to a few, since the worker's share is a round trip over pipes and a Parquet scan and the
+threads of a grid share one worker. So a run of every cell through the worker is about seventeen hours, the quick
+scale about an hour and a half, and the sample is the run to use; the tally of each grid says which cells the
+worker judged. `DAGEIST_GRID_WORKER_EVERY=<n>` gives the worker one cell in `n` of the cells the run judges,
+chosen by a hash of the cell's document, so a run gives it the same cells at any number of threads; use it to put
+the worker on a share of a run that is large for another reason, such as one with `DAGEIST_GRID_SAMPLE` unset.
+
+The tally of every grid says what became of each cell it judged, on the line `second judge`, with
+`--nocapture` and in the `second_judge` object of `DAGEIST_GRID_TALLY_DIR`'s file:
+
+- `the worker judged <n>`: the worker's answer was the in-process engine's. A grid run with the worker reports
+  how many cells it judged, and the cells of a sampled run are the ones the sample chose.
+- `the worker judged, its rows in another order <n>`: the same, with the rows of a group in another order, which
+  a group's rows are from one run to the next.
+- `the worker judged, its values unchecked where a call gives them in no fixed order <n>`: the same in everything
+  but the values of a cell with `mode`, `value_counts` or `unique`, which differ between two runs of one engine.
+- `worker parity skipped: DAGEIST_GRID_WORKER is not set <n>`: the run did not ask. A grid run without the worker
+  says so, and every cell is counted under it.
+- `worker parity skipped: the cell is not in the sample of DAGEIST_GRID_WORKER_EVERY <n>`, `a table of the cell
+  does not come back from Parquet as it went <n>` and `Polars or the walk panicked on the cell <n>`: the cell was
+  not given to the worker, and why.
+- `the worker ended on a panic of Polars, which its panic hook ends the process on <n>`: see below.
+
+A cell that the first judge saw Polars or the walk panic on is never given to the worker. The worker ends on
+any panic, which is its policy: so it does on a panic that Polars survives on a thread of its own in this
+process, which no cell is known to hold before it is given to the worker. The threads of a grid share one
+worker, so a cell that ends it takes the cells being answered at that moment with it. Each of those cells is given
+again, to the worker that replaces it, one at a time with no other cell beside it, and only a cell that ends the
+worker then, on a panic it prints, is counted as one that does. A worker that ends in any other way is a
+difference. The crash grids of the engine's refusals use a child process of their own.
+
+To run one grid through the worker, name it as the test of its file; to see its tally, add `--nocapture`:
 
 ```sh
-env -u DAGEIST_GRID_SAMPLE DAGEIST_GRID_SCALE=quick DAGEIST_GRID_THREADS=4 \
-  DAGEIST_GRID_WORKER="$worker" pisct run --timeout-seconds 600 -- \
-  cargo test --offline --locked --profile measure -p dageist-polars-fuzz \
-  --test grids literal::a_frame_slice_with_or_without_a_length_takes_an_offset_as_polars_does \
-  -- --exact --nocapture
-
-env -u DAGEIST_GRID_SAMPLE DAGEIST_GRID_SCALE=quick DAGEIST_GRID_THREADS=4 \
-  DAGEIST_GRID_WORKER="$worker" pisct run --timeout-seconds 600 -- \
-  cargo test --offline --locked --profile measure -p dageist-polars-fuzz \
-  --test grids kernels::the_key_of_a_window_in_agg_and_in_having_is_what_polars_says \
+DAGEIST_GRID_WORKER="$worker" DAGEIST_GRID_SCALE=quick pisct run --timeout-seconds 600 -- \
+  cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test grids \
+  literal::a_frame_slice_with_or_without_a_length_takes_an_offset_as_polars_does \
   -- --exact --nocapture
 ```
 
-Each command checks every cell selected by Quick for that grid. The examples
-use four judging threads and give each prepared check ten minutes. Repeat the
-same checks with `DAGEIST_GRID_WORKER` unset to use the in-process engine alone.
-The [grid procedure](#hold-a-rule-to-polars-with-a-grid) explains how to read the
-tally and thinning details.
+The [grid procedure](#hold-a-rule-to-polars-with-a-grid) explains the rest of the tally and the thinning.
 
 ## Set Up The Python Polars Oracle
 
@@ -1270,6 +1344,10 @@ axis leaves out and why, how a quick run thinned it, how long the run took or a 
 many cells each line names.
 `DAGEIST_GRID_TALLY_DIR` writes the same as `<grid>.json` in that folder, which is how a change shows that a
 grid keeps or widens its coverage: run the grid before and after, and compare the two files.
+
+A run can also have the real worker judge the cells a second time, with `DAGEIST_GRID_WORKER`: see
+[how to hold a grid to the real worker](#hold-a-grid-to-the-real-worker). Every grid reports on its
+`second judge` line how many cells the worker judged, or that worker parity was skipped.
 
 ### Write a grid
 
