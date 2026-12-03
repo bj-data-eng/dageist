@@ -116,6 +116,11 @@ impl fmt::Display for DiagnosticText {
 impl std::error::Error for DiagnosticText {}
 
 impl WireEngineError {
+    /// The failure of a request that has run out of time.
+    pub(super) fn deadline() -> Self {
+        Self::from_model(&EngineError::deadline_exceeded("engine request"))
+    }
+
     /// Captures the current diagnostic text and engine classification.
     #[must_use]
     pub fn from_model(error: &EngineError) -> Self {

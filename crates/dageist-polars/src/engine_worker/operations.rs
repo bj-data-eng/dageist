@@ -13,9 +13,9 @@ use dageist_engine_contract::polars::QueryError;
 #[cfg(test)]
 use dageist_engine_contract::wire::RequestId;
 use dageist_engine_contract::wire::{
-    MAX_OUTSTANDING_REQUESTS, ModelError, NativePath, WireColumnDescription, WireEngineError,
-    WireInputDescription, WireInputError, WireOperation, WirePreview, WireQuery, WireReply,
-    WireResult, WireScalar, WireSchema, WireTableMetadata,
+    MAX_OUTSTANDING_REQUESTS, ModelError, NativePath, OperationKind, WireColumnDescription,
+    WireEngineError, WireInputDescription, WireInputError, WireOperation, WirePreview, WireQuery,
+    WireReply, WireResult, WireScalar, WireSchema, WireTableMetadata,
 };
 use dageist_engine_contract::{
     Block, ConnectedColumn, EngineError, FileFormat, Frame, FrameColumns, FrameRows, FrameScans,
@@ -154,17 +154,15 @@ impl Refusal {
         }
     }
 
-    fn expired(&self) -> WireReply {
+    fn kind(&self) -> OperationKind {
         match self {
-            Self::Scan(_) => WireReply::Scan(WireResult::Engine(deadline_error())),
-            Self::WorkingRows(..) => WireReply::WorkingRows(WireResult::Engine(deadline_error())),
-            Self::ReadColumn(_) => WireReply::ReadColumn(WireResult::Engine(deadline_error())),
-            Self::LoadKeys(_) => WireReply::LoadKeys(WireResult::Engine(deadline_error())),
-            Self::OpenParquet(_) => WireReply::OpenParquet(WireResult::Engine(deadline_error())),
-            Self::Block(_) => WireReply::Block(WireResult::Engine(deadline_error())),
-            Self::GenerateSample(_) => {
-                WireReply::GenerateSample(WireResult::Engine(deadline_error()))
-            }
+            Self::Scan(_) => OperationKind::Scan,
+            Self::WorkingRows(..) => OperationKind::WorkingRows,
+            Self::ReadColumn(_) => OperationKind::ReadColumn,
+            Self::LoadKeys(_) => OperationKind::LoadKeys,
+            Self::OpenParquet(_) => OperationKind::OpenParquet,
+            Self::Block(_) => OperationKind::Block,
+            Self::GenerateSample(_) => OperationKind::GenerateSample,
         }
     }
 }
@@ -283,7 +281,7 @@ impl Operation {
     /// running, so it neither waits for a lane nor holds one.
     pub(super) fn inline_reply(&self) -> Option<WireReply> {
         match self {
-            Self::Memory => Some(WireReply::Memory(memory::report().into())),
+            Self::Memory => Some(memory_reply()),
             _ => None,
         }
     }
@@ -327,40 +325,35 @@ impl Operation {
         )
     }
 
+    /// What the operation is, as the wire names it.
+    fn kind(&self) -> OperationKind {
+        match self {
+            Self::Refused(refusal) => refusal.kind(),
+            Self::Document(_) => OperationKind::Document,
+            Self::Ask(_) => OperationKind::Ask,
+            Self::Memory => OperationKind::Memory,
+            Self::Scan { .. } => OperationKind::Scan,
+            Self::Schema(_) => OperationKind::Schema,
+            Self::Columns(_) => OperationKind::Columns,
+            Self::WorkingRows { .. } => OperationKind::WorkingRows,
+            Self::RenderPreview(_) => OperationKind::RenderPreview,
+            Self::ReadColumn { .. } => OperationKind::ReadColumn,
+            Self::ReadParameter { .. } => OperationKind::ReadParameter,
+            Self::DescribeInputs(_) => OperationKind::DescribeInputs,
+            Self::GenerateSample { .. } => OperationKind::GenerateSample,
+            Self::LoadKeys { .. } => OperationKind::LoadKeys,
+            Self::OpenParquet { .. } => OperationKind::OpenParquet,
+            Self::TableMetadata(_) => OperationKind::TableMetadata,
+            Self::Block { .. } => OperationKind::Block,
+        }
+    }
+
+    /// The reply of the operation when its request runs out of time, as the wire defines it.
     pub(super) fn expired(&self) -> WireReply {
         match self {
-            Self::Refused(refusal) => refusal.expired(),
-            Self::Document(_) => WireReply::Document(WireResult::Engine(deadline_error())),
+            // A question answers a deadline in the role of its own question.
             Self::Ask(question) => WireReply::Ask(question.deadline_answer()),
-            // The memory of a worker has no deadline to miss: it is read as it is asked.
-            Self::Memory => WireReply::Memory(memory::report().into()),
-            Self::Scan { .. } => WireReply::Scan(WireResult::Engine(deadline_error())),
-            Self::Schema(_) => WireReply::Schema(WireResult::Engine(deadline_error())),
-            Self::Columns(_) => WireReply::Columns(WireResult::Engine(deadline_error())),
-            Self::WorkingRows { .. } => {
-                WireReply::WorkingRows(WireResult::Engine(deadline_error()))
-            }
-            Self::ReadColumn { .. } => WireReply::ReadColumn(WireResult::Engine(deadline_error())),
-            Self::ReadParameter { .. } => {
-                WireReply::ReadParameter(WireResult::Engine(deadline_error()))
-            }
-            Self::DescribeInputs(_) => {
-                WireReply::DescribeInputs(WireResult::Engine(deadline_error()))
-            }
-            Self::RenderPreview(_) => {
-                WireReply::RenderPreview(WireResult::Engine(deadline_error()))
-            }
-            Self::GenerateSample { .. } => {
-                WireReply::GenerateSample(WireResult::Engine(deadline_error()))
-            }
-            Self::LoadKeys { .. } => WireReply::LoadKeys(WireResult::Engine(deadline_error())),
-            Self::OpenParquet { .. } => {
-                WireReply::OpenParquet(WireResult::Engine(deadline_error()))
-            }
-            Self::TableMetadata(_) => {
-                WireReply::TableMetadata(WireResult::Engine(deadline_error()))
-            }
-            Self::Block { .. } => WireReply::Block(WireResult::Engine(deadline_error())),
+            _ => self.kind().deadline_reply().unwrap_or_else(memory_reply),
         }
     }
 
@@ -377,7 +370,7 @@ impl Operation {
                 return Ok(Outcome::Document(document.execute(engine, context, policy)));
             }
             Self::Ask(question) => question_reply(question, engine, context, policy)?,
-            Self::Memory => WireReply::Memory(memory::report().into()),
+            Self::Memory => memory_reply(),
             Self::Scan { path, format } => {
                 return Ok(Outcome::Scanned(engine.scan(context, &path, format)));
             }
@@ -511,44 +504,12 @@ fn block_index(field: &'static str, index: u64) -> Result<usize, WorkerError> {
 }
 
 pub(super) fn parked_deadline(operation: &WireOperation) -> Result<WireReply, WorkerError> {
-    Ok(match operation {
-        WireOperation::Document(_) => WireReply::Document(WireResult::Engine(deadline_error())),
-        WireOperation::Ask(question) => WireReply::Ask(question.deadline_answer()),
-        WireOperation::Memory => WireReply::Memory(memory::report().into()),
-        WireOperation::Scan { .. } => WireReply::Scan(WireResult::Engine(deadline_error())),
-        WireOperation::Schema { .. } => WireReply::Schema(WireResult::Engine(deadline_error())),
-        WireOperation::Columns { .. } => WireReply::Columns(WireResult::Engine(deadline_error())),
-        WireOperation::WorkingRows { .. } => {
-            WireReply::WorkingRows(WireResult::Engine(deadline_error()))
-        }
-        WireOperation::ReadColumn { .. } => {
-            WireReply::ReadColumn(WireResult::Engine(deadline_error()))
-        }
-        WireOperation::ReadParameter { .. } => {
-            WireReply::ReadParameter(WireResult::Engine(deadline_error()))
-        }
-        WireOperation::DescribeInputs(_) => {
-            WireReply::DescribeInputs(WireResult::Engine(deadline_error()))
-        }
-        WireOperation::RenderPreview { .. } => {
-            WireReply::RenderPreview(WireResult::Engine(deadline_error()))
-        }
-        WireOperation::GenerateSample { .. } => {
-            WireReply::GenerateSample(WireResult::Engine(deadline_error()))
-        }
-        WireOperation::LoadKeys { .. } => WireReply::LoadKeys(WireResult::Engine(deadline_error())),
-        WireOperation::OpenParquet { .. } => {
-            WireReply::OpenParquet(WireResult::Engine(deadline_error()))
-        }
-        WireOperation::TableMetadata { .. } => {
-            WireReply::TableMetadata(WireResult::Engine(deadline_error()))
-        }
-        WireOperation::Block { .. } => WireReply::Block(WireResult::Engine(deadline_error())),
-    })
+    Ok(operation.deadline_reply().unwrap_or_else(memory_reply))
 }
 
-fn deadline_error() -> WireEngineError {
-    WireEngineError::from_model(&EngineError::deadline_exceeded("engine request"))
+/// The reply of an operation that has no deadline to miss: the worker's memory, read as asked.
+fn memory_reply() -> WireReply {
+    WireReply::Memory(memory::report().into())
 }
 
 pub(super) struct Job {

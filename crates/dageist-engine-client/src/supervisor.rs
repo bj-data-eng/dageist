@@ -505,10 +505,11 @@ pub(crate) async fn run(
                     .send(Ok(Response::Ready(current.ready.clone())));
             }
             Demand::Operation(operation) => {
-                if let Some((capability, failure)) = required_capability(&operation.wire)
+                if let Some(capability) = operation.wire.capability()
                     && !current.ready.welcome.capabilities.contains(&capability)
                 {
-                    let failure = Failure::from(failure).correlated(current.ready.epoch, None);
+                    let failure = Failure::from(WorkerFailure::unavailable(capability))
+                        .correlated(current.ready.epoch, None);
                     let _ = command.reply.send(Err(failure));
                     continue;
                 }
@@ -607,34 +608,13 @@ fn stale_binding(
             source.or_else(|| stale_inputs(&document.inputs))
         }
         WireOperation::DescribeInputs(inputs) => stale_inputs(inputs),
-        _ => None,
-    }
-}
-
-fn required_capability(operation: &WireOperation) -> Option<(Capability, WorkerFailure)> {
-    match operation {
-        WireOperation::Document(_) => {
-            Some((Capability::Documents, WorkerFailure::DocumentsUnavailable))
-        }
-
         WireOperation::Scan { .. }
-        | WireOperation::Schema { .. }
-        | WireOperation::Columns { .. }
-        | WireOperation::WorkingRows { .. }
-        | WireOperation::RenderPreview { .. }
-        | WireOperation::ReadColumn { .. }
         | WireOperation::ReadParameter { .. }
-        | WireOperation::DescribeInputs(_) => {
-            Some((Capability::Frames, WorkerFailure::FramesUnavailable))
-        }
-        WireOperation::GenerateSample { .. }
+        | WireOperation::GenerateSample { .. }
         | WireOperation::LoadKeys { .. }
         | WireOperation::OpenParquet { .. }
-        | WireOperation::TableMetadata { .. }
-        | WireOperation::Block { .. } => {
-            Some((Capability::Tables, WorkerFailure::TablesUnavailable))
-        }
-        _ => None,
+        | WireOperation::Ask(_)
+        | WireOperation::Memory => None,
     }
 }
 
@@ -2198,18 +2178,9 @@ async fn negotiate(
     if welcome.time_zone_policy != launch.time_zone_policy {
         return Err(WorkerFailure::TimeZonePolicy.into());
     }
-    if !welcome.capabilities.contains(&Capability::Questions) {
-        return Err(WorkerFailure::QuestionsUnavailable.into());
-    }
-    for required in required_capabilities {
+    for required in std::iter::once(&Capability::Questions).chain(required_capabilities) {
         if !welcome.capabilities.contains(required) {
-            return Err(match required {
-                Capability::Questions => WorkerFailure::QuestionsUnavailable,
-                Capability::Frames => WorkerFailure::FramesUnavailable,
-                Capability::Tables => WorkerFailure::TablesUnavailable,
-                Capability::Documents => WorkerFailure::DocumentsUnavailable,
-            }
-            .into());
+            return Err(WorkerFailure::unavailable(*required).into());
         }
     }
     Ok(welcome)

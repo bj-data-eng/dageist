@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use dageist_engine_contract::polars::ended_for_memory;
 use dageist_engine_contract::wire::{
-    ChunkError, ControlError, Epoch, FrameError, ModelError, RequestId, TransferError,
+    Capability, ChunkError, ControlError, Epoch, FrameError, ModelError, RequestId, TransferError,
 };
 use dageist_engine_contract::{EngineError, StaleHandle};
 
@@ -104,6 +104,17 @@ pub enum WorkerFailure {
 }
 
 impl WorkerFailure {
+    /// The failure of a worker that did not advertise a capability the caller needs.
+    #[must_use]
+    pub const fn unavailable(capability: Capability) -> Self {
+        match capability {
+            Capability::Questions => Self::QuestionsUnavailable,
+            Capability::Documents => Self::DocumentsUnavailable,
+            Capability::Frames => Self::FramesUnavailable,
+            Capability::Tables => Self::TablesUnavailable,
+        }
+    }
+
     /// The affected worker generation and optional request.
     #[must_use]
     pub const fn correlation(&self) -> Option<(Epoch, Option<RequestId>)> {

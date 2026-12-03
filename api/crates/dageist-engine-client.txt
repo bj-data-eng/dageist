@@ -43,6 +43,7 @@ pub dageist_engine_client::WorkerFailure::Version(u16)
 impl dageist_engine_client::WorkerFailure
 pub const fn dageist_engine_client::WorkerFailure::correlation(&self) -> core::option::Option<(dageist_engine_contract::wire::identifiers::Epoch, core::option::Option<dageist_engine_contract::wire::identifiers::RequestId>)>
 pub fn dageist_engine_client::WorkerFailure::retired_epoch(&self) -> core::option::Option<dageist_engine_contract::wire::identifiers::Epoch>
+pub const fn dageist_engine_client::WorkerFailure::unavailable(capability: dageist_engine_contract::wire::control::Capability) -> Self
 pub fn dageist_engine_client::WorkerFailure::underlying(&self) -> &Self
 impl core::convert::From<dageist_engine_client::WorkerFailure> for dageist_engine_contract::error::EngineError
 pub fn dageist_engine_contract::error::EngineError::from(cause: dageist_engine_client::WorkerFailure) -> Self

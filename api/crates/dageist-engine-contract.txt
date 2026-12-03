@@ -357,6 +357,27 @@ pub dageist_engine_contract::wire::NativePath::Windows(alloc::vec::Vec<u16>)
 impl dageist_engine_contract::wire::NativePath
 pub fn dageist_engine_contract::wire::NativePath::from_path(path: &std::path::Path) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
 pub fn dageist_engine_contract::wire::NativePath::into_path(self) -> core::result::Result<std::path::PathBuf, dageist_engine_contract::wire::ModelError>
+pub enum dageist_engine_contract::wire::OperationKind
+pub dageist_engine_contract::wire::OperationKind::Ask
+pub dageist_engine_contract::wire::OperationKind::Block
+pub dageist_engine_contract::wire::OperationKind::Columns
+pub dageist_engine_contract::wire::OperationKind::DescribeInputs
+pub dageist_engine_contract::wire::OperationKind::Document
+pub dageist_engine_contract::wire::OperationKind::GenerateSample
+pub dageist_engine_contract::wire::OperationKind::LoadKeys
+pub dageist_engine_contract::wire::OperationKind::Memory
+pub dageist_engine_contract::wire::OperationKind::OpenParquet
+pub dageist_engine_contract::wire::OperationKind::ReadColumn
+pub dageist_engine_contract::wire::OperationKind::ReadParameter
+pub dageist_engine_contract::wire::OperationKind::RenderPreview
+pub dageist_engine_contract::wire::OperationKind::Scan
+pub dageist_engine_contract::wire::OperationKind::Schema
+pub dageist_engine_contract::wire::OperationKind::TableMetadata
+pub dageist_engine_contract::wire::OperationKind::WorkingRows
+impl dageist_engine_contract::wire::OperationKind
+pub const dageist_engine_contract::wire::OperationKind::ALL: &'static [Self]
+pub const fn dageist_engine_contract::wire::OperationKind::capability(self) -> core::option::Option<dageist_engine_contract::wire::Capability>
+pub fn dageist_engine_contract::wire::OperationKind::deadline_reply(self) -> core::option::Option<dageist_engine_contract::wire::WireReply>
 pub enum dageist_engine_contract::wire::TransferError
 pub dageist_engine_contract::wire::TransferError::AlreadyComplete
 pub dageist_engine_contract::wire::TransferError::BudgetMismatch
@@ -629,6 +650,10 @@ pub dageist_engine_contract::wire::WireOperation::TableMetadata::table: dageist_
 pub dageist_engine_contract::wire::WireOperation::WorkingRows
 pub dageist_engine_contract::wire::WireOperation::WorkingRows::frame: dageist_engine_contract::wire::WireHandle
 pub dageist_engine_contract::wire::WireOperation::WorkingRows::rows: u64
+impl dageist_engine_contract::wire::WireOperation
+pub const fn dageist_engine_contract::wire::WireOperation::capability(&self) -> core::option::Option<dageist_engine_contract::wire::Capability>
+pub fn dageist_engine_contract::wire::WireOperation::deadline_reply(&self) -> core::option::Option<dageist_engine_contract::wire::WireReply>
+pub const fn dageist_engine_contract::wire::WireOperation::kind(&self) -> dageist_engine_contract::wire::OperationKind
 impl dageist_engine_contract::wire::WireOperation
 pub fn dageist_engine_contract::wire::WireOperation::validate(&self) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
 pub enum dageist_engine_contract::wire::WireOrigin

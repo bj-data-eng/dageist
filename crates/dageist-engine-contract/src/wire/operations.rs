@@ -13,9 +13,9 @@ use crate::{
 
 use super::model::required_option;
 use super::{
-    HandleKind, ModelError, WireBlockStream, WireDocumentExecution, WireDocumentRequest, WireDtype,
-    WireEngineError, WireHandle, WireInputError, WireQuery, WireQueryAnswer, WireResult,
-    WireScalar, WireSchema,
+    Capability, HandleKind, ModelError, WireBlockStream, WireDocumentExecution,
+    WireDocumentRequest, WireDtype, WireEngineError, WireHandle, WireInputError, WireQuery,
+    WireQueryAnswer, WireResult, WireScalar, WireSchema,
 };
 
 fn native_count(field: &'static str, value: u64) -> Result<usize, ModelError> {
@@ -763,64 +763,272 @@ impl From<WireMemory> for EngineMemory {
     }
 }
 
-/// A request to the engine. Request and parent correlation live in the envelope.
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case", deny_unknown_fields)]
-pub enum WireOperation {
+/// The pattern of the operation a deadline answers, by how it answers.
+macro_rules! deadline_pattern {
+    ($variant:ident, engine) => {
+        Self::$variant { .. }
+    };
+    ($variant:ident, { $pattern:pat => $reply:expr }) => {
+        $pattern
+    };
+}
+
+/// The reply a deadline gives, by how the operation answers it.
+macro_rules! deadline_reply {
+    ($variant:ident, engine) => {
+        Some(WireReply::$variant(WireResult::Engine(
+            WireEngineError::deadline(),
+        )))
+    };
+    ($variant:ident, { $pattern:pat => $reply:expr }) => {
+        $reply
+    };
+}
+
+/// The reply a deadline gives that the kind of operation alone settles.
+macro_rules! kind_deadline_reply {
+    ($variant:ident, engine) => {
+        Some(WireReply::$variant(WireResult::Engine(
+            WireEngineError::deadline(),
+        )))
+    };
+    ($variant:ident, { $pattern:pat => $reply:expr }) => {
+        None
+    };
+}
+
+/// The capability an operation needs, or none.
+macro_rules! capability_of {
+    (none) => {
+        None
+    };
+    ($capability:ident) => {
+        Some(Capability::$capability)
+    };
+}
+
+/// The one definition of the engine's operations.
+///
+/// Each entry names an operation, its request payload, its reply, the capability a worker must
+/// advertise to serve it and how it answers when its request has run out of time. The macro
+/// derives the request and reply enums, which reply answers which request, the capability and the
+/// deadline reply, so a new operation is one entry here and its implementation where the engine
+/// runs it: every other `match` on an operation is exhaustive and the compiler names it.
+///
+/// `deadline: engine` answers with the engine's deadline failure in the operation's own result.
+/// An operation that answers otherwise gives its arm: `{ pattern => reply }`, where the reply is
+/// an `Option` and `None` says it has no deadline to miss.
+macro_rules! define_operations {
+    (
+        $(
+            $(#[$request_meta:meta])*
+            $variant:ident $( ( $($tuple:tt)* ) )? $( { $($fields:tt)* } )?
+            => $(#[$reply_meta:meta])* $reply:ty,
+            capability: $capability:ident,
+            deadline: $deadline:tt;
+        )*
+    ) => {
+        /// A request to the engine. Request and parent correlation live in the envelope.
+        #[derive(Debug, Serialize, Deserialize)]
+        #[serde(rename_all = "snake_case", deny_unknown_fields)]
+        pub enum WireOperation {
+            $(
+                $(#[$request_meta])*
+                $variant $( ( $($tuple)* ) )? $( { $($fields)* } )?,
+            )*
+        }
+
+        /// A reply with the operation and result type kept together.
+        #[derive(Debug, Serialize, Deserialize)]
+        #[serde(rename_all = "snake_case", deny_unknown_fields)]
+        pub enum WireReply {
+            $(
+                $(#[$reply_meta])*
+                $variant($reply),
+            )*
+        }
+
+        /// What an operation is, without its payload.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        pub enum OperationKind {
+            $(
+                #[doc = concat!("The `", stringify!($variant), "` operation.")]
+                $variant,
+            )*
+        }
+
+        impl OperationKind {
+            /// Every kind of operation, in definition order.
+            pub const ALL: &'static [Self] = &[$( Self::$variant ),*];
+
+            /// The capability a worker must advertise to serve the operation, or none.
+            #[must_use]
+            pub const fn capability(self) -> Option<Capability> {
+                match self {
+                    $( Self::$variant => capability_of!($capability), )*
+                }
+            }
+
+            /// The reply that answers an operation of this kind when its request has run out of
+            /// time, when the kind settles it.
+            ///
+            /// It is absent for an operation whose reply depends on its payload, such as a
+            /// question, and for one with no deadline to miss, such as the worker's memory:
+            /// [`WireOperation::deadline_reply`] gives the reply of an operation at hand.
+            #[must_use]
+            pub fn deadline_reply(self) -> Option<WireReply> {
+                match self {
+                    $( Self::$variant => kind_deadline_reply!($variant, $deadline), )*
+                }
+            }
+        }
+
+        impl WireOperation {
+            /// What the operation is, without its payload.
+            #[must_use]
+            pub const fn kind(&self) -> OperationKind {
+                match self {
+                    $( Self::$variant { .. } => OperationKind::$variant, )*
+                }
+            }
+
+            /// The capability a worker must advertise to serve the operation, or none.
+            #[must_use]
+            pub const fn capability(&self) -> Option<Capability> {
+                self.kind().capability()
+            }
+
+            /// The reply that answers the operation when its request has run out of time.
+            ///
+            /// It is absent for an operation with no deadline to miss, which the worker answers
+            /// at once.
+            #[must_use]
+            pub fn deadline_reply(&self) -> Option<WireReply> {
+                match self {
+                    $( deadline_pattern!($variant, $deadline) => {
+                        deadline_reply!($variant, $deadline)
+                    } )*
+                }
+            }
+        }
+
+        impl WireReply {
+            /// Whether the reply is of the type the operation asks for.
+            fn answers(&self, operation: &WireOperation) -> bool {
+                matches!(
+                    (operation, self),
+                    $( (WireOperation::$variant { .. }, Self::$variant(_)) )|*
+                )
+            }
+        }
+    };
+}
+
+define_operations! {
     /// Open a lazy source plan.
     Scan {
         /// The source path in native units.
         path: NativePath,
         /// The file's format.
         format: WireFileFormat,
-    },
+    }
+    => /// The lazy frame issued by a successful scan.
+        WireResult<WireHandle, WireEngineError>,
+    capability: Frames,
+    deadline: engine;
+
     /// Resolve the exact ordered schema.
     Schema {
         /// The frame whose schema is requested.
         frame: WireHandle,
-    },
+    }
+    => /// The resolved schema.
+        WireResult<WireSchema, WireEngineError>,
+    capability: Frames,
+    deadline: engine;
+
     /// Resolve the columns for display.
     Columns {
         /// The frame whose columns are requested.
         frame: WireHandle,
-    },
+    }
+    => /// Column descriptions in schema order.
+        WireResult<Vec<WireColumnDescription>, WireEngineError>,
+    capability: Frames,
+    deadline: engine;
+
     /// Materialize the bounded editor window.
     WorkingRows {
         /// The frame to collect.
         frame: WireHandle,
         /// The requested maximum row count.
         rows: u64,
-    },
+    }
+    => /// Collected rows, or none when the collection was cooperatively stopped.
+        WireResult<Option<WireWorkingRows>, WireEngineError>,
+    capability: Frames,
+    deadline: engine;
+
     /// Start a whole document transaction.
-    Document(WireDocumentRequest),
+    Document(WireDocumentRequest)
+    => /// Document completion, or none when the transaction was cooperatively stopped.
+        WireResult<Option<WireDocumentExecution>, WireEngineError>,
+    capability: Documents,
+    deadline: engine;
+
     /// Render previously collected rows.
     RenderPreview {
         /// The rows to display.
         rows: WireHandle,
-    },
+    }
+    => /// Rendered columns and rows.
+        WireResult<WirePreview, WireEngineError>,
+    capability: Frames,
+    deadline: engine;
+
     /// Read a bound frame's column.
     ReadColumn {
         /// The frame supplying the column.
         frame: WireHandle,
         /// The exact column name.
         column: String,
-    },
+    }
+    => /// Connected column token and dtype.
+        WireResult<WireConnectedColumn, WireInputError>,
+    capability: Frames,
+    deadline: engine;
+
     /// Read the text of a graph parameter.
     ReadParameter {
         /// The parameter's authored dtype spelling.
         dtype: String,
         /// The authored value.
         text: String,
-    },
+    }
+    => /// The checked parameter scalar.
+        WireResult<WireScalar, WireInputError>,
+    capability: Frames,
+    deadline: engine;
+
     /// Resolve display descriptions for input bindings.
-    DescribeInputs(WireInputs),
+    DescribeInputs(WireInputs)
+    => /// The displayed inputs in their name order.
+        WireResult<Vec<WireInputDescription>, WireInputError>,
+    capability: Frames,
+    deadline: engine;
+
     /// Write the generated sample.
     GenerateSample {
         /// The target directory.
         directory: NativePath,
         /// The data to generate.
         spec: WireSampleSpec,
-    },
+    }
+    => /// The paths written by sample generation.
+        WireResult<Vec<NativePath>, WireEngineError>,
+    capability: Tables,
+    deadline: engine;
+
     /// Load a window containing the first distinct keys.
     LoadKeys {
         /// The sample directory.
@@ -829,17 +1037,32 @@ pub enum WireOperation {
         key_column: String,
         /// The number of distinct keys requested.
         keys: u32,
-    },
+    }
+    => /// The issued in-memory table token.
+        WireResult<WireHandle, WireEngineError>,
+    capability: Tables,
+    deadline: engine;
+
     /// Open a stored Parquet table.
     OpenParquet {
         /// The table's directory.
         directory: NativePath,
-    },
+    }
+    => /// The issued stored-table token.
+        WireResult<WireHandle, WireEngineError>,
+    capability: Tables,
+    deadline: engine;
+
     /// Resolve the table's renderer metadata.
     TableMetadata {
         /// The open table.
         table: WireTableRef,
-    },
+    }
+    => /// The table's dimensions and display metadata.
+        WireResult<WireTableMetadata, WireEngineError>,
+    capability: Tables,
+    deadline: engine;
+
     /// Read an ordered block of a table for display.
     Block {
         /// The open table.
@@ -850,52 +1073,28 @@ pub enum WireOperation {
         length: u64,
         /// The names of the requested columns in output order.
         columns: Vec<String>,
-    },
+    }
+    => /// The stream metadata for the block. Chunks carry the Arrow bytes separately.
+        WireResult<WireBlockStream, WireEngineError>,
+    capability: Tables,
+    deadline: engine;
+
     /// Ask the engine one pure question.
-    Ask(WireQuery),
+    Ask(WireQuery)
+    => /// The question's answer.
+        WireQueryAnswer,
+    capability: Questions,
+    deadline: { Self::Ask(question) => Some(WireReply::Ask(question.deadline_answer())) };
+
     /// Ask the worker how much memory it counts as its own.
     ///
     /// The worker answers at once, whatever its native work is doing, and the client asks it
     /// only of a worker it knows is running.
-    Memory,
-}
-
-/// A reply with the operation and result type kept together.
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case", deny_unknown_fields)]
-pub enum WireReply {
-    /// The lazy frame issued by a successful scan.
-    Scan(WireResult<WireHandle, WireEngineError>),
-    /// The resolved schema.
-    Schema(WireResult<WireSchema, WireEngineError>),
-    /// Column descriptions in schema order.
-    Columns(WireResult<Vec<WireColumnDescription>, WireEngineError>),
-    /// Collected rows, or none when the collection was cooperatively stopped.
-    WorkingRows(WireResult<Option<WireWorkingRows>, WireEngineError>),
-    /// Document completion, or none when the transaction was cooperatively stopped.
-    Document(WireResult<Option<WireDocumentExecution>, WireEngineError>),
-    /// Rendered columns and rows.
-    RenderPreview(WireResult<WirePreview, WireEngineError>),
-    /// Connected column token and dtype.
-    ReadColumn(WireResult<WireConnectedColumn, WireInputError>),
-    /// The checked parameter scalar.
-    ReadParameter(WireResult<WireScalar, WireInputError>),
-    /// The displayed inputs in their name order.
-    DescribeInputs(WireResult<Vec<WireInputDescription>, WireInputError>),
-    /// The paths written by sample generation.
-    GenerateSample(WireResult<Vec<NativePath>, WireEngineError>),
-    /// The issued in-memory table token.
-    LoadKeys(WireResult<WireHandle, WireEngineError>),
-    /// The issued stored-table token.
-    OpenParquet(WireResult<WireHandle, WireEngineError>),
-    /// The table's dimensions and display metadata.
-    TableMetadata(WireResult<WireTableMetadata, WireEngineError>),
-    /// The stream metadata for the block. Chunks carry the Arrow bytes separately.
-    Block(WireResult<WireBlockStream, WireEngineError>),
-    /// The question's answer.
-    Ask(WireQueryAnswer),
-    /// What the worker says of its own memory.
-    Memory(WireMemory),
+    Memory
+    => /// What the worker says of its own memory.
+        WireMemory,
+    capability: none,
+    deadline: { Self::Memory => None };
 }
 
 impl WireOperation {
@@ -966,7 +1165,22 @@ impl WireReply {
                 table.require_kind(HandleKind::ParquetTable)?
             }
             Self::TableMetadata(WireResult::Value(metadata)) => metadata.validate()?,
-            _ => {}
+            Self::Scan(_)
+            | Self::Schema(_)
+            | Self::Columns(_)
+            | Self::WorkingRows(_)
+            | Self::Document(_)
+            | Self::RenderPreview(_)
+            | Self::ReadColumn(_)
+            | Self::ReadParameter(_)
+            | Self::DescribeInputs(_)
+            | Self::GenerateSample(_)
+            | Self::LoadKeys(_)
+            | Self::OpenParquet(_)
+            | Self::TableMetadata(_)
+            | Self::Block(_)
+            | Self::Ask(_)
+            | Self::Memory(_) => {}
         }
         Ok(())
     }
@@ -979,6 +1193,9 @@ impl WireReply {
     ///
     /// When the operation differs or an answer is not of the question's type.
     pub fn validate_for(&self, operation: &WireOperation) -> Result<(), ModelError> {
+        if !self.answers(operation) {
+            return Err(ModelError::shape("engine reply", "the requested operation"));
+        }
         match (operation, self) {
             (WireOperation::DescribeInputs(inputs), Self::DescribeInputs(result)) => {
                 if let WireResult::Value(descriptions) = result {
@@ -986,22 +1203,8 @@ impl WireReply {
                 }
                 Ok(())
             }
-            (WireOperation::Scan { .. }, Self::Scan(_))
-            | (WireOperation::Schema { .. }, Self::Schema(_))
-            | (WireOperation::Columns { .. }, Self::Columns(_))
-            | (WireOperation::WorkingRows { .. }, Self::WorkingRows(_))
-            | (WireOperation::Document(_), Self::Document(_))
-            | (WireOperation::RenderPreview { .. }, Self::RenderPreview(_))
-            | (WireOperation::ReadColumn { .. }, Self::ReadColumn(_))
-            | (WireOperation::ReadParameter { .. }, Self::ReadParameter(_))
-            | (WireOperation::GenerateSample { .. }, Self::GenerateSample(_))
-            | (WireOperation::LoadKeys { .. }, Self::LoadKeys(_))
-            | (WireOperation::OpenParquet { .. }, Self::OpenParquet(_))
-            | (WireOperation::TableMetadata { .. }, Self::TableMetadata(_))
-            | (WireOperation::Block { .. }, Self::Block(_))
-            | (WireOperation::Memory, Self::Memory(_)) => Ok(()),
             (WireOperation::Ask(question), Self::Ask(answer)) => answer.validate_for(question),
-            _ => Err(ModelError::shape("engine reply", "the requested operation")),
+            _ => Ok(()),
         }
     }
 }

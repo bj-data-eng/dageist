@@ -7,9 +7,9 @@ use dageist_engine_contract::polars::{
     RangeRequest, TemporalConstant, TemporalRange, TimeParts,
 };
 use dageist_engine_contract::wire::{
-    Epoch, HandleKind, ModelError, NativePath, WireHandle, WireInputs, WireMomentDtype,
-    WireOperation, WirePreview, WireQuery, WireQueryAnswer, WireRangeCount, WireRangeRequest,
-    WireReply, WireResult,
+    Capability, Epoch, HandleKind, ModelError, NativePath, OperationKind, WireHandle, WireInputs,
+    WireMomentDtype, WireOperation, WirePreview, WireQuery, WireQueryAnswer, WireRangeCount,
+    WireRangeRequest, WireReply, WireResult,
 };
 use dageist_engine_contract::{
     ColumnDescription, Dtype, LiteralValue, Preview, TimeUnit, TimeZonePolicy,
@@ -709,4 +709,113 @@ fn a_memory_reply_keeps_the_count_and_the_limit_and_refuses_an_unfinished_record
     let wrong: WireReply =
         serde_json::from_value(json!({"ask":{"check_pattern":{"value":null}}})).unwrap();
     assert!(wrong.validate_for(&WireOperation::Memory).is_err());
+}
+
+/// One operation of every kind, written as the wire spells it.
+fn one_of_each_operation() -> Vec<WireOperation> {
+    let frame = wire_handle("frame");
+    let rows = wire_handle("working_rows");
+    let path = json!({"unix":[47, 97]});
+    [
+        json!({"scan":{"path":path,"format":"csv"}}),
+        json!({"schema":{"frame":frame}}),
+        json!({"columns":{"frame":frame}}),
+        json!({"working_rows":{"frame":frame,"rows":10}}),
+        json!({"document":{"mode":{"kind":"plan","source":frame},"steps":[],"inputs":[]}}),
+        json!({"render_preview":{"rows":rows}}),
+        json!({"read_column":{"frame":frame,"column":"dates"}}),
+        json!({"read_parameter":{"dtype":"Date","text":"2026-03-12"}}),
+        json!({"describe_inputs":[]}),
+        json!({"generate_sample":{"directory":path,"spec":{"keys":1,"filler_columns":1}}}),
+        json!({"load_keys":{"directory":path,"key_column":"id","keys":5}}),
+        json!({"open_parquet":{"directory":path}}),
+        json!({"table_metadata":{"table":{"window":wire_handle("table")}}}),
+        json!({"block":{"table":{"stored":wire_handle("parquet_table")},"offset":0,"length":1,"columns":[]}}),
+        json!({"ask":{"read_date":{"text":"2026-03-12"}}}),
+        json!("memory"),
+    ]
+    .into_iter()
+    .map(|value| serde_json::from_value(value).unwrap())
+    .collect()
+}
+
+#[test]
+fn each_kind_of_operation_is_named_once_in_the_definition() {
+    let operations = one_of_each_operation();
+    let kinds: Vec<OperationKind> = operations.iter().map(WireOperation::kind).collect();
+    assert_eq!(
+        kinds,
+        OperationKind::ALL,
+        "one sample for each kind, in order"
+    );
+}
+
+#[test]
+fn an_operation_names_the_capability_its_worker_must_advertise() {
+    let needed: Vec<_> = one_of_each_operation()
+        .iter()
+        .map(|operation| (operation.kind(), operation.capability()))
+        .collect();
+    for (kind, capability) in needed {
+        let expected = match kind {
+            OperationKind::Document => Some(Capability::Documents),
+            OperationKind::Ask => Some(Capability::Questions),
+            OperationKind::Memory => None,
+            OperationKind::Scan
+            | OperationKind::Schema
+            | OperationKind::Columns
+            | OperationKind::WorkingRows
+            | OperationKind::RenderPreview
+            | OperationKind::ReadColumn
+            | OperationKind::ReadParameter
+            | OperationKind::DescribeInputs => Some(Capability::Frames),
+            OperationKind::GenerateSample
+            | OperationKind::LoadKeys
+            | OperationKind::OpenParquet
+            | OperationKind::TableMetadata
+            | OperationKind::Block => Some(Capability::Tables),
+        };
+        assert_eq!(capability, expected, "{kind:?}");
+        assert_eq!(kind.capability(), expected, "{kind:?}");
+    }
+}
+
+#[test]
+fn a_deadline_answers_in_the_reply_of_its_own_operation() {
+    for operation in one_of_each_operation() {
+        let kind = operation.kind();
+        let reply = operation.deadline_reply();
+        match kind {
+            OperationKind::Memory => {
+                assert!(reply.is_none(), "memory has no deadline to miss");
+                assert!(kind.deadline_reply().is_none());
+            }
+            OperationKind::Ask => {
+                let reply = reply.expect("a question answers its deadline");
+                reply.validate_for(&operation).unwrap();
+                let WireReply::Ask(WireQueryAnswer::ReadDate(WireResult::Engine(error))) = reply
+                else {
+                    panic!("the answer keeps the question's role");
+                };
+                assert!(error.into_model().is_deadline_exceeded());
+                assert!(kind.deadline_reply().is_none(), "the payload settles it");
+            }
+            _ => {
+                let reply = reply.expect("an operation answers its deadline");
+                reply.validate_for(&operation).unwrap();
+                let from_kind = kind.deadline_reply().expect("the kind settles it");
+                assert_eq!(
+                    serde_json::to_value(&reply).unwrap(),
+                    serde_json::to_value(&from_kind).unwrap(),
+                    "{kind:?}"
+                );
+                let value = serde_json::to_value(&reply).unwrap();
+                let (_, result) = value.as_object().unwrap().iter().next().unwrap();
+                assert_eq!(
+                    result["engine"]["cause"]["kind"], "deadline_exceeded",
+                    "{kind:?}"
+                );
+            }
+        }
+    }
 }

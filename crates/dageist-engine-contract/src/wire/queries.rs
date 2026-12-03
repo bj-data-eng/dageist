@@ -6,7 +6,7 @@ use crate::polars::{
     DateParts, DurationUse, MomentDtype, PolarsQuestions, RangeAmbiguity, RangeBound, RangeClosed,
     RangeCount, RangeRequest, TemporalConstant, TemporalRange, TimeParts,
 };
-use crate::{EngineError, RequestContext, TimeZonePolicy};
+use crate::{RequestContext, TimeZonePolicy};
 
 use super::control::encode_control_payload;
 use super::model::{Postorder, check_depth, required_option};
@@ -153,7 +153,7 @@ impl WireQuery {
     /// The matching operational failure for a question whose request has expired.
     #[must_use]
     pub fn deadline_answer(&self) -> WireQueryAnswer {
-        let error = WireEngineError::from_model(&EngineError::deadline_exceeded("engine request"));
+        let error = WireEngineError::deadline();
         match self {
             Self::LiteralDtype { .. } => WireQueryAnswer::LiteralDtype(WireResult::Engine(error)),
             Self::TypedLiteral { .. } => WireQueryAnswer::TypedLiteral(WireResult::Engine(error)),

@@ -49,9 +49,9 @@ pub use locations::{WirePlace, WireStepId};
 pub use manifest::compatibility_entries;
 pub use model::ModelError;
 pub use operations::{
-    NativePath, WireColumnDescription, WireColumnInfo, WireConnectedColumn, WireFileFormat,
-    WireFirstValues, WireInput, WireInputDescription, WireInputKind, WireInputs, WireListOrigin,
-    WireMemory, WireOperation, WireOrigin, WirePreview, WireReply, WireSampleSpec,
+    NativePath, OperationKind, WireColumnDescription, WireColumnInfo, WireConnectedColumn,
+    WireFileFormat, WireFirstValues, WireInput, WireInputDescription, WireInputKind, WireInputs,
+    WireListOrigin, WireMemory, WireOperation, WireOrigin, WirePreview, WireReply, WireSampleSpec,
     WireTableMetadata, WireTableRef, WireWorkingRows,
 };
 pub use queries::{
