@@ -1092,3 +1092,6 @@ fn compare_previews(
         found.rows()
     ))
 }
+
+#[cfg(test)]
+mod tests;
