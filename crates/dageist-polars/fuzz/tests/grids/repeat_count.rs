@@ -15,7 +15,9 @@ use dageist_polars_fuzz::places::places;
 use polars::prelude::{DataType, NamedFrom, Series, col, lit, repeat};
 use serde_json::json;
 
-use super::panic_support::{Cell, Kind, Made, Verdict, at, polars_of, ran, sort, tables};
+use super::panic_support::{
+    Cell, Kind, Made, Verdict, at, polars_of, ran, sort, tables, with_worker,
+};
 use super::support;
 
 /// How the count is given.
@@ -127,7 +129,8 @@ fn judged(point: &Point) -> Judged<Verdict> {
     };
     let engine = ran(&cell);
     let polars = polars_of(&cell);
-    Judged::new(sort(&cell, context, &engine, Some(&polars))).decided_by("the rows")
+    let judged = Judged::new(sort(&cell, context, &engine, Some(&polars))).decided_by("the rows");
+    with_worker(&cell, &engine, judged)
 }
 
 fn known() -> Vec<Known<Kind>> {

@@ -15,6 +15,7 @@ use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::doc::{
     call, chain, column as field, column_then as field_then, document, many, step, whole,
 };
+use dageist_polars_fuzz::parity;
 use dageist_polars_fuzz::{fixture_engine, with_engine};
 use polars::prelude::*;
 use serde_json::{Value, json};
@@ -429,7 +430,9 @@ fn a_range_typed_in_gives_the_count_polars_gives_it() {
             Choices::of("case", cases.into_iter().map(|case| (case.name, case))),
             |point, case| *point = Some(case.clone()),
         )
-        .judge(|case| compare_count(case.as_ref().expect("a count case")))
+        .judge(|case| {
+            compare_count(case.as_ref().expect("a count case")).second_judge(parity::unwired())
+        })
         .assert_agree(known.as_slice(), 86);
 }
 
@@ -1458,7 +1461,9 @@ fn what_polars_never_makes_a_range_of_is_refused_where_the_step_is_walked() {
         .axis(Choices::of("case", cases), |point, start| {
             point.clone_from(start)
         })
-        .judge(|start| compare(&select_of(vec![start.clone()]), Some(false)))
+        .judge(|start| {
+            compare(&select_of(vec![start.clone()]), Some(false)).second_judge(parity::unwired())
+        })
         .assert_agree(&[], 36);
 }
 
@@ -1692,7 +1697,7 @@ fn every_parameter_of_a_range_is_given_one_value_as_polars_asks_in_every_place()
         .axis(places(), |point, place| point.1 = Some(*place))
         .judge(|(start, place)| {
             let report = place.expect("a place")(start.as_ref().expect("a range"));
-            compare(&report, None)
+            compare(&report, None).second_judge(parity::unwired())
         })
         .assert_agree(&[], 812);
 }
@@ -1806,6 +1811,7 @@ fn a_range_is_not_cut_by_a_length_below_nothing_as_polars_refuses_it() {
                 &select_of(vec![on_start(start, vec![cut.clone()])]),
                 Some(*allowed),
             )
+            .second_judge(parity::unwired())
         })
         .assert_agree(&[], 21);
     Grid::<Value>::new("column-direct-cuts")
@@ -1817,6 +1823,7 @@ fn a_range_is_not_cut_by_a_length_below_nothing_as_polars_refuses_it() {
                 &select_of(vec![on_column("a", vec![cut.clone()])]),
                 Some(false),
             )
+            .second_judge(parity::unwired())
         })
         .assert_agree(&[], 4);
 }
@@ -1921,6 +1928,7 @@ fn chain_cuts(
             let mut links = links.clone();
             links.push(cut.clone());
             compare(&select_of(vec![on_start(start, links)]), Some(false))
+                .second_judge(parity::unwired())
         })
         .assert_agree(&[], cells);
 }
@@ -2114,6 +2122,7 @@ fn a_cut_by_a_length_below_nothing_is_refused_of_a_value_with_a_column_and_of_on
                 &select_of(vec![then(value, vec![cut.clone()])]),
                 Some(false),
             )
+            .second_judge(parity::unwired())
         })
         .assert_agree(&[], 42);
 
@@ -2180,6 +2189,9 @@ fn a_cut_by_a_length_below_nothing_is_refused_of_a_value_with_a_column_and_of_on
             Choices::of("column expression", controls),
             |point, expression| point.clone_from(expression),
         )
-        .judge(|expression| compare(&select_of(vec![expression.clone()]), Some(false)))
+        .judge(|expression| {
+            compare(&select_of(vec![expression.clone()]), Some(false))
+                .second_judge(parity::unwired())
+        })
         .assert_agree(&[], 6);
 }

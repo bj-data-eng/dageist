@@ -12,8 +12,9 @@ use dageist_fuzz::grid::{self, Choices, Grid, Judged};
 use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema};
 use dageist_polars_fuzz::axes::{self, Param};
 use dageist_polars_fuzz::doc::{call, chain, column, column_call, many};
-use dageist_polars_fuzz::judge::{Case, Connections};
+use dageist_polars_fuzz::judge::{Case, Connections, Depth};
 use dageist_polars_fuzz::literals::Written;
+use dageist_polars_fuzz::parity::{self, Difference};
 use dageist_polars_fuzz::polars_example_dtype;
 use dageist_polars_fuzz::with_engine;
 use polars::prelude::{DataFrame, Expr, Field, IntoLazy, Schema, col, lit};
@@ -85,6 +86,8 @@ enum Kind {
     NoClaim,
     Differs,
     Unbuildable,
+    WorkerDiffers,
+    WorkerEnded,
 }
 
 impl grid::Kind for Kind {
@@ -93,6 +96,8 @@ impl grid::Kind for Kind {
         Self::NoClaim,
         Self::Differs,
         Self::Unbuildable,
+        Self::WorkerDiffers,
+        Self::WorkerEnded,
     ];
 
     fn words(self) -> &'static str {
@@ -101,6 +106,8 @@ impl grid::Kind for Kind {
             Self::NoClaim => "the walk makes no dtype claim",
             Self::Differs => "the dtype claim differs",
             Self::Unbuildable => "unbuildable",
+            Self::WorkerDiffers => "the worker differs",
+            Self::WorkerEnded => "the worker ended",
         }
     }
 
@@ -109,7 +116,10 @@ impl grid::Kind for Kind {
     }
 
     fn is_judged(self) -> bool {
-        matches!(self, Self::Matches | Self::Differs)
+        matches!(
+            self,
+            Self::Matches | Self::Differs | Self::WorkerDiffers | Self::WorkerEnded
+        )
     }
 }
 
@@ -119,6 +129,19 @@ enum Claim {
     Unknown,
     Differs(String),
     Unbuildable(String),
+    /// The worker does not say of the document what the engine says in this process.
+    WorkerDiffers(String),
+    /// The worker ended on the document.
+    WorkerEnded(String),
+}
+
+impl From<Difference> for Claim {
+    fn from(difference: Difference) -> Self {
+        match difference {
+            Difference::Differs(said) => Self::WorkerDiffers(said),
+            Difference::Ended(said) => Self::WorkerEnded(said),
+        }
+    }
 }
 
 impl grid::Outcome for Claim {
@@ -130,18 +153,25 @@ impl grid::Outcome for Claim {
             Self::Unknown => Kind::NoClaim,
             Self::Differs(_) => Kind::Differs,
             Self::Unbuildable(_) => Kind::Unbuildable,
+            Self::WorkerDiffers(_) => Kind::WorkerDiffers,
+            Self::WorkerEnded(_) => Kind::WorkerEnded,
         }
     }
 
     fn said(&self) -> String {
         match self {
             Self::Matches | Self::Unknown => String::new(),
-            Self::Differs(words) | Self::Unbuildable(words) => words.clone(),
+            Self::Differs(words)
+            | Self::Unbuildable(words)
+            | Self::WorkerDiffers(words)
+            | Self::WorkerEnded(words) => words.clone(),
         }
     }
 }
 
-fn judge(point: &Point, working: &DataFrame) -> Claim {
+/// What the walk claims of the dtype of the cell's call and Polars gives, with the case the worker
+/// is given where the cell could be built.
+fn judge(point: &Point, working: &DataFrame) -> (Claim, Option<Case>) {
     let name = point.class.expect("a column's class").name();
     let number = point.number.as_ref().expect("an untyped number");
     let operation = point.operation.expect("an operation");
@@ -177,7 +207,7 @@ fn judge(point: &Point, working: &DataFrame) -> Claim {
     );
     let case = match case {
         Ok(case) => case,
-        Err(reason) => return Claim::Unbuildable(reason),
+        Err(reason) => return (Claim::Unbuildable(reason), None),
     };
     let walk = with_engine(|context| {
         case.document.steps()[0].walk(
@@ -206,14 +236,15 @@ fn judge(point: &Point, working: &DataFrame) -> Claim {
             let (_, dtype) = schema.iter().next()?;
             Representative::of(&from_polars_dtype(dtype))
         });
-    match walked {
+    let claim = match walked {
         None => Claim::Unknown,
         Some(class) if Some(class) == polars => Claim::Matches,
         Some(class) => Claim::Differs(format!(
             "the walk gives {}, Polars gives {polars:?}",
             class.name()
         )),
-    }
+    };
+    (claim, Some(case))
 }
 
 fn compare(
@@ -242,7 +273,16 @@ fn compare(
             point.operation = Some(*operation);
         })
         .axis(orders, |point, first| point.literal_first = *first)
-        .judge(|point| Judged::new(judge(point, &working)).decided_by("the schema"))
+        .judge(|point| {
+            let (claim, case) = judge(point, &working);
+            let judged = Judged::new(claim).decided_by("the schema");
+            match case {
+                Some(case) => {
+                    parity::second_judge(&case, Depth::Plan, false).apply(judged, Claim::from)
+                }
+                None => judged,
+            }
+        })
         .assert_agree(&[], minimum_claims);
 }
 

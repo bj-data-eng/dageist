@@ -12,7 +12,8 @@ use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::doc::{
     call, chain, choice, column, column_then, document, dtype, fraction, many, step, then, whole,
 };
-use dageist_polars_fuzz::judge::{Kind, Outcome};
+use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome};
+use dageist_polars_fuzz::parity;
 use dageist_polars_fuzz::{fixture_engine, with_engine};
 use polars::prelude::{DataFrame, DataType, IntoLazy, col, df};
 use serde_json::{Value, json};
@@ -209,7 +210,14 @@ fn judge(trial: &Trial) -> Judged<Outcome> {
             }
         }
     };
-    Judged::new(outcome).decided_by("the plan and up to 100 rows")
+    let judged = Judged::new(outcome).decided_by("the plan and up to 100 rows");
+    // What the worker, which the run may ask of the document, says of it.
+    let case = Case {
+        document: document.clone(),
+        working: trial.source.clone(),
+        connections: Connections::new().table("other", other()),
+    };
+    parity::second_judge(&case, Depth::Rows, false).apply(judged, Outcome::from)
 }
 
 fn judge_named(

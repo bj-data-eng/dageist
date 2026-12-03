@@ -31,7 +31,7 @@ use dageist_polars_fuzz::doc::{
 use polars::prelude::{Expr, IntoLazy, col, len, lit};
 use serde_json::{Value, json};
 
-use super::panic_support::{Cell, Kind, Verdict, items, polars_of, ran, sort, tables};
+use super::panic_support::{Cell, Kind, Verdict, items, polars_of, ran, sort, tables, with_worker};
 use super::support;
 
 /// What finishes the group by.
@@ -896,13 +896,14 @@ fn judged_cell(point: &Point) -> Judged<Verdict> {
     };
     let engine = ran(&cell);
     let polars = polars_of(&cell);
-    Judged::new(sort(
+    let judged = Judged::new(sort(
         &cell,
         Context::step(Outer::GroupKey),
         &engine,
         Some(&polars),
     ))
-    .decided_by("the rows")
+    .decided_by("the rows");
+    with_worker(&cell, &engine, judged)
 }
 
 fn known() -> Vec<Known<Kind>> {

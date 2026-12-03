@@ -21,6 +21,7 @@ use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
 use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema};
 use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::axes::{self, Param};
+use dageist_polars_fuzz::parity;
 use dageist_polars_fuzz::with_engine;
 use polars::prelude::*;
 
@@ -687,14 +688,14 @@ fn a_window_and_a_shift_fill_judge_taken_values_for_each_parameter_as_polars_doe
         .judge(|point| {
             let param = point.parameter.expect("a parameter");
             let checked = check(param.entry, param.parameter, &frame);
-            Judged::new(window_verdict(checked.window))
+            Judged::new(window_verdict(checked.window)).second_judge(parity::unwired())
         })
         .assert_agree(&window_known(), 87);
     parameter_grid("taken-shift-fill", parameters)
         .judge(|point| {
             let param = point.parameter.expect("a parameter");
             let checked = check(param.entry, param.parameter, &frame);
-            Judged::new(fill_verdict(checked.fill, &param.label()))
+            Judged::new(fill_verdict(checked.fill, &param.label())).second_judge(parity::unwired())
         })
         .assert_agree(&fill_known(), 88);
 }
@@ -791,6 +792,6 @@ fn a_parameter_that_polars_reads_as_one_value_is_given_one_as_polars_asks_in_a_s
         })
         .axis(forms, |point, form| point.form = Some(*form))
         .axis(places, |point, windowed| point.windowed = *windowed)
-        .judge(|point| Judged::new(scalar_verdict(point, &frame)))
+        .judge(|point| Judged::new(scalar_verdict(point, &frame)).second_judge(parity::unwired()))
         .assert_agree(&[], 80);
 }
