@@ -47,6 +47,7 @@ export type {
   DefaultArgumentView,
   DefaultView,
   EndingView,
+  EngineMemoryView,
   EntryOfferView,
   ErrorKind,
   EntryView,
@@ -69,6 +70,8 @@ export type {
   InputView,
   KindView,
   LiteralView,
+  MachineMemoryView,
+  MemoryView,
   NestedPosition,
   NodeBoxView,
   NodeKind,
@@ -146,8 +149,16 @@ export {
 export { decodeRun } from './decode-run';
 export { decodeBlock } from './decode-block';
 export { decodeRetried } from './decode-engine';
+export { decodeMemory } from './decode-memory';
 export { decodeIdentity, decodeTable } from './decode-sample';
 export { deliverMessage, sealMessage } from './envelope';
-export { HostError, decodeFailure, engineFailureOf, engineStateOf, restartEngine } from './failure';
+export {
+  HostError,
+  decodeFailure,
+  engineFailureOf,
+  engineStateOf,
+  isUnreadableAnswer,
+  restartEngine,
+} from './failure';
 export type { EngineFailure, EngineState, Restarted } from './failure';
 export { tauriHost } from './tauri';

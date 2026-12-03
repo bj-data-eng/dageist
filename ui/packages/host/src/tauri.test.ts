@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { tauriHost } from './tauri';
+import memoryFixture from '../fixtures/memory.json';
 
 /** Makes `window.__TAURI__` answer every command with `answer`, and records the commands. */
 function tauriAnswers(answer: () => Promise<unknown>): ReturnType<typeof vi.fn> {
@@ -43,4 +44,23 @@ describe('the retry of the engine through Tauri', () => {
       });
     },
   );
+});
+
+describe('the reading of the memory through Tauri', () => {
+  it('invokes engine_memory with no arguments and decodes what the host wrote', async () => {
+    const invoke = tauriAnswers(() => Promise.resolve(memoryFixture.holding));
+
+    await expect(tauriHost()?.engineMemory()).resolves.toMatchObject({
+      machine: { used: '9.5 GB', total: '16.0 GB', percent: 59 },
+      engine: { size: '1.5 GB', counted: '1.2 GB', limit: '12.0 GB' },
+    });
+
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('engine_memory', undefined);
+  });
+
+  it('refuses an answer that is not a reading of the memory', async () => {
+    tauriAnswers(() => Promise.resolve({ machine: null, engine: null }));
+
+    await expect(tauriHost()?.engineMemory()).rejects.toThrow('engine_memory: $.machine: must be');
+  });
 });

@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { bridgeHost } from './bridge';
-import { HostError, decodeFailure, engineFailureOf, engineStateOf, restartEngine } from './failure';
+import {
+  HostError,
+  decodeFailure,
+  engineFailureOf,
+  engineStateOf,
+  isUnreadableAnswer,
+  restartEngine,
+} from './failure';
 import { tauriHost } from './tauri';
 
 // The host rejects a failed command with its kind beside its message. The view decides on the
@@ -227,5 +234,41 @@ describe('a failure that Tauri words itself', () => {
       kind: 'failed',
       message: 'rows_after_step: invalid args `limit` for command `rows_after_step`',
     });
+  });
+});
+
+describe('an answer the view could not read', () => {
+  const unreadable = { machine: null, engine: null };
+
+  it('is told from a command that failed, through the bridge', async () => {
+    bridgeAnswers(() => jsonResponse(unreadable));
+    expect(isUnreadableAnswer(await rejection(bridgeHost().engineMemory()))).toBe(true);
+
+    bridgeAnswers(() => jsonResponse({ kind: 'failed', message: 'the host failed' }, 500));
+    expect(isUnreadableAnswer(await rejection(bridgeHost().engineMemory()))).toBe(false);
+  });
+
+  it('is told from a command that failed, through Tauri', async () => {
+    vi.stubGlobal('window', {
+      __TAURI__: {
+        core: { invoke: vi.fn(() => Promise.resolve(unreadable)) },
+        event: { emit: vi.fn(), listen: vi.fn() },
+      },
+    });
+    const host = tauriHost();
+    expect(isUnreadableAnswer(await rejection(host?.engineMemory() ?? Promise.resolve()))).toBe(
+      true,
+    );
+
+    tauriRejects({ kind: 'failed', message: 'the host failed' });
+    const failing = tauriHost();
+    expect(isUnreadableAnswer(await rejection(failing?.engineMemory() ?? Promise.resolve()))).toBe(
+      false,
+    );
+  });
+
+  it('is nothing of what is not an error of a command', () => {
+    expect(isUnreadableAnswer('unreadable')).toBe(false);
+    expect(isUnreadableAnswer(new Error('unreadable'))).toBe(false);
   });
 });

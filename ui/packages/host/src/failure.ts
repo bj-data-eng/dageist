@@ -87,6 +87,15 @@ export function engineFailureOf(reason: unknown): EngineFailure | null {
   }
 }
 
+/**
+ * Whether a command failed because what the host answered was not the shape the contract gives, as
+ * against a command that did not reach the host or that the host failed. Both hosts keep the
+ * refusal of the decoder as the cause of what they reject with.
+ */
+export function isUnreadableAnswer(reason: unknown): boolean {
+  return reason instanceof Error && reason.cause instanceof DecodeError;
+}
+
 /** What asking the host to start the engine again came to. */
 export type Restarted =
   | { readonly ready: true }
