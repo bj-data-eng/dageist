@@ -44,6 +44,10 @@ const UNORDERED_ROWS: [(&str, Asks); 2] = [
     ("LazyFrame.join", Asks::Choice("maintain_order")),
 ];
 
+/// The sort, whose rows that tie on its keys come in any order unless `maintain_order` asks for
+/// the order they had.
+const UNSTABLE_SORT: [(&str, Asks); 1] = [("LazyFrame.sort", Asks::Flag("maintain_order"))];
+
 /// The steps whose expressions each name a column of the output, so that a call in one of them
 /// feeds the column the expression names.
 const NAMING_STEPS: [&str; 3] = [
@@ -88,12 +92,23 @@ impl Columns {
     }
 }
 
+/// What order the rows of a step's output keep.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Rows {
+    /// The order the step makes, row for row.
+    Kept,
+    /// No order that is kept: the step is a group by or a join that is not asked to keep one.
+    Free,
+    /// The order of the keys the step sorts on, with the rows that tie on them in any order: the
+    /// step is a sort that is not asked to be stable, whose keys are columns of its output.
+    Tied(Vec<String>),
+}
+
 /// What a step of a document leaves free in its output.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Freedom {
-    /// The rows come in no order that is kept: the step is a group by or a join that is not asked
-    /// to keep it.
-    pub(super) rows: bool,
+    /// What order the rows keep.
+    pub(super) rows: Rows,
     /// The columns whose values a call gives in no order that is kept.
     pub(super) values: Columns,
 }
@@ -112,7 +127,7 @@ impl Freedom {
     fn of_step(step: &Value) -> Self {
         let call = &step["call"];
         let thens = step["then"].as_array().map_or(&[][..], Vec::as_slice);
-        let rows = is_free(call, &UNORDERED_ROWS);
+        let rows = rows_of(call);
         let mut values = Columns::none();
         // The calls of the step that name the columns they make: the step's own, or the ones that
         // finish a group by.
@@ -126,6 +141,47 @@ impl Freedom {
         }
         Self { rows, values }
     }
+}
+
+/// What order the rows of the step `call` makes keep.
+fn rows_of(call: &Value) -> Rows {
+    if is_free(call, &UNORDERED_ROWS) {
+        return Rows::Free;
+    }
+    if is_free(call, &UNSTABLE_SORT) {
+        return match sort_keys(&call["arguments"]) {
+            Some(keys) => Rows::Tied(keys),
+            // A key that is an expression is not a column of the output, so the rows are not
+            // known by it.
+            None => Rows::Free,
+        };
+    }
+    Rows::Kept
+}
+
+/// The names of the columns a sort's keys are, where every key is a column and no more, which is
+/// all a comparison can tell the order of.
+fn sort_keys(arguments: &Value) -> Option<Vec<String>> {
+    let mut keys = Vec::new();
+    for parameter in ["by", "more_by"] {
+        let Some(held) = arguments.get(parameter) else {
+            continue;
+        };
+        let items = held["many"].as_array()?;
+        for item in items {
+            let chain = &item["expression"];
+            let plain = chain["then"].as_array().is_some_and(Vec::is_empty)
+                && chain["start"]["entry"] == "polars.col";
+            let names = chain["start"]["arguments"]["name"]["columns"].as_array()?;
+            if !plain {
+                return None;
+            }
+            for name in names {
+                keys.push(name.as_str()?.to_owned());
+            }
+        }
+    }
+    (!keys.is_empty()).then_some(keys)
 }
 
 /// Whether `call` is one of `calls` and is not asked to keep its order.
@@ -287,15 +343,42 @@ pub(super) fn compare(
         .map(|name| freedom.values.holds(name))
         .collect();
     let held: Vec<usize> = (0..names.len()).filter(|at| free[*at].is_none()).collect();
-    if freedom.rows {
-        // Only some of the rows of a table that keeps no order are rows of no one's choosing.
-        if !complete || sorted_rows(expected, &held) != sorted_rows(found, &held) {
-            return None;
+    let rows_reordered = match &freedom.rows {
+        Rows::Kept => {
+            if held.iter().any(|at| expected[*at] != found[*at]) {
+                return None;
+            }
+            false
         }
-    } else if held.iter().any(|at| expected[*at] != found[*at]) {
-        return None;
-    }
-    let mut same = if freedom.rows && held.iter().any(|at| expected[*at] != found[*at]) {
+        Rows::Free => {
+            // Only some of the rows of a table that keeps no order are rows of no one's choosing.
+            if !complete || sorted_rows(expected, &held) != sorted_rows(found, &held) {
+                return None;
+            }
+            held.iter().any(|at| expected[*at] != found[*at])
+        }
+        Rows::Tied(keys) => {
+            let key_at: Vec<usize> = keys
+                .iter()
+                .filter_map(|key| names.iter().position(|name| name == key))
+                .collect();
+            if key_at.len() != keys.len() {
+                // A key that the output does not hold, so that the rows are not known by it.
+                if !complete || sorted_rows(expected, &held) != sorted_rows(found, &held) {
+                    return None;
+                }
+            } else {
+                if key_at.iter().any(|at| expected[*at] != found[*at]) {
+                    return None;
+                }
+                if !tied_rows_agree(expected, found, &held, &key_at, complete) {
+                    return None;
+                }
+            }
+            held.iter().any(|at| expected[*at] != found[*at])
+        }
+    };
+    let mut same = if rows_reordered {
         Same::RowsReordered
     } else {
         Same::ValuesReordered
@@ -321,6 +404,50 @@ pub(super) fn compare(
         same = Same::Unchecked;
     }
     Some(same)
+}
+
+/// Whether the rows that tie on the key columns `keys` are the same rows in each answer, in any
+/// order within a run of rows that tie. The key columns are the same in both, so the runs are. Where
+/// only some of the rows are shown, the last run may be cut where the other cut it, and is not held.
+fn tied_rows_agree(
+    expected: &[Column<'_>],
+    found: &[Column<'_>],
+    held: &[usize],
+    keys: &[usize],
+    complete: bool,
+) -> bool {
+    let rows = expected.first().map_or(0, |column| column.len());
+    let key = |row: usize| {
+        keys.iter()
+            .map(|at| &expected[*at][row])
+            .collect::<Vec<_>>()
+    };
+    let mut from = 0;
+    while from < rows {
+        let mut to = from + 1;
+        while to < rows && key(to) == key(from) {
+            to += 1;
+        }
+        let last = to == rows;
+        if !(last && !complete) {
+            fn run<'a>(
+                columns: &[Column<'a>],
+                held: &[usize],
+                rows: std::ops::Range<usize>,
+            ) -> Vec<Vec<&'a Option<String>>> {
+                let mut each: Vec<Vec<&Option<String>>> = rows
+                    .map(|row| held.iter().map(|at| &columns[*at][row]).collect())
+                    .collect();
+                each.sort_unstable();
+                each
+            }
+            if run(expected, held, from..to) != run(found, held, from..to) {
+                return false;
+            }
+        }
+        from = to;
+    }
+    true
 }
 
 /// The rows of the columns at `held`, each as the values it has in them, in a fixed order.

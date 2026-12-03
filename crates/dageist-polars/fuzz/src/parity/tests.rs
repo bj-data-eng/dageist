@@ -6,7 +6,7 @@ use dageist_engine_contract::{ColumnDescription, FirstValues, Preview};
 use polars::prelude::DataFrame;
 use serde_json::{Value, json};
 
-use super::order::{Columns, Freedom, Same};
+use super::order::{Columns, Freedom, Rows, Same};
 use super::{LIMIT, Leniency, compare_first_values, compare_previews, order};
 use crate::doc::{call, column, column_then, flag, many, named, then, whole};
 use crate::judge::{Case, Connections};
@@ -239,7 +239,7 @@ fn only_the_column_a_free_call_feeds_is_free() {
         column("b"),
     ]);
     assert_eq!(freedom_of(&case).values, columns(&[("a", false)]));
-    assert!(!freedom_of(&case).rows);
+    assert_eq!(freedom_of(&case).rows, Rows::Kept);
     // The other column is held to its order.
     let freedom = freedom_of(&case);
     let swapped = |names: &[&str], expected: &[&[&str]], found: &[&[&str]]| {
@@ -322,7 +322,7 @@ fn the_values_a_group_by_aggregates_with_a_free_call_are_the_free_columns_of_its
     )
     .expect("a document that reads");
     let freedom = freedom_of(&case);
-    assert!(freedom.rows);
+    assert_eq!(freedom.rows, Rows::Free);
     assert_eq!(freedom.values, columns(&[("out", false)]));
 }
 
@@ -373,10 +373,18 @@ fn join_on_k(maintain_order: Option<&str>) -> Case {
 #[test]
 fn the_rows_of_a_join_are_free_unless_a_choice_keeps_an_order() {
     for choice in [None, Some("none")] {
-        assert!(freedom_of(&join_on_k(choice)).rows, "{choice:?}");
+        assert_eq!(
+            freedom_of(&join_on_k(choice)).rows,
+            Rows::Free,
+            "{choice:?}"
+        );
     }
     for choice in ["left", "right", "left_right", "right_left"] {
-        assert!(!freedom_of(&join_on_k(Some(choice))).rows, "{choice}");
+        assert_eq!(
+            freedom_of(&join_on_k(Some(choice))).rows,
+            Rows::Kept,
+            "{choice}"
+        );
     }
 }
 
@@ -429,4 +437,73 @@ fn the_elements_of_a_list_a_free_call_gives_may_come_in_another_order() {
         first_values(&case, &values(&["[1, 2]"], 0), &values(&["[1, 3]"], 0)).is_err(),
         "lists that hold other elements"
     );
+}
+
+fn sort_on(by: Value, maintain_order: Option<bool>) -> Case {
+    let mut arguments = json!({ "by": many(vec![by]) });
+    if let Some(keep) = maintain_order {
+        arguments["maintain_order"] = flag(keep);
+    }
+    case_of("LazyFrame.sort", arguments)
+}
+
+#[test]
+fn the_rows_of_a_sort_keep_the_order_of_its_keys_and_only_the_rows_that_tie_come_in_another() {
+    let case = sort_on(column("k"), None);
+    let freedom = freedom_of(&case);
+    assert_eq!(freedom.rows, Rows::Tied(vec!["k".to_owned()]));
+    let own = |columns: &[&[&str]]| -> Vec<Vec<Option<String>>> {
+        columns
+            .iter()
+            .map(|column| column.iter().map(|text| Some((*text).to_owned())).collect())
+            .collect()
+    };
+    let compare = |expected: &[&[&str]], found: &[&[&str]], complete: bool| {
+        let (expected, found) = (own(expected), own(found));
+        order::compare(
+            &freedom,
+            &["k", "v"],
+            &expected.iter().map(Vec::as_slice).collect::<Vec<_>>(),
+            &found.iter().map(Vec::as_slice).collect::<Vec<_>>(),
+            complete,
+        )
+    };
+    let expected: &[&[&str]] = &[&["1", "1", "2", "3"], &["a", "b", "c", "d"]];
+    // The rows that tie on `k` swap places.
+    assert_eq!(
+        compare(
+            expected,
+            &[&["1", "1", "2", "3"], &["b", "a", "c", "d"]],
+            true
+        ),
+        Some(Same::RowsReordered)
+    );
+    // A row that is in the run of another key is not a tie.
+    assert_eq!(
+        compare(
+            expected,
+            &[&["1", "1", "2", "3"], &["a", "c", "b", "d"]],
+            true
+        ),
+        None
+    );
+    // The keys are not in the order they were sorted in.
+    assert_eq!(
+        compare(
+            expected,
+            &[&["1", "2", "1", "3"], &["a", "c", "b", "d"]],
+            true
+        ),
+        None
+    );
+}
+
+#[test]
+fn a_sort_that_keeps_the_order_it_found_is_held_to_it_and_a_sort_on_an_expression_has_free_rows() {
+    assert_eq!(
+        freedom_of(&sort_on(column("k"), Some(true))).rows,
+        Rows::Kept
+    );
+    let expression = then(column("k"), [call("Expr.abs", json!({}))]);
+    assert_eq!(freedom_of(&sort_on(expression, None)).rows, Rows::Free);
 }
