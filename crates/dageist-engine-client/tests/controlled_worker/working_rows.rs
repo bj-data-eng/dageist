@@ -30,7 +30,7 @@ fn stale_working_rows_never_restart_worker() {
 
     let cause = question_failure(client.schema(&context(CALL_BUDGET), &frame));
     let failure = worker_failure(&cause);
-    assert!(matches!(failure.underlying(), WorkerFailure::Unexpected(_)));
+    assert!(matches!(failure.underlying(), WorkerFailure::Protocol(_)));
     assert_eq!(failure.correlation(), Some((initial.epoch, None)));
     assert_eq!(failure.retired_epoch(), Some(initial.epoch));
     let stale = question_failure(client.render_preview(&context(CALL_BUDGET), &rows));

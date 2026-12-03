@@ -7,7 +7,7 @@ use dageist_engine_contract::wire::{
     ChunkAddress, Epoch, ModelError, RequestId, WireBlockStream, WireChunk, WireFrame,
 };
 
-use crate::failure::WorkerFailure;
+use crate::failure::{ProtocolViolation, WorkerFailure};
 
 pub(crate) struct ReceivedBlock {
     metadata: WireBlockStream,
@@ -76,7 +76,9 @@ impl BlockAssembly {
             self.ordinal,
         );
         if chunk.address() != expected {
-            return Err(WorkerFailure::Unexpected("next addressed block chunk"));
+            return Err(WorkerFailure::Protocol(
+                ProtocolViolation::BlockChunkOutOfOrder,
+            ));
         }
         let attempted = self.bytes.len().saturating_add(chunk.bytes().len());
         if attempted > self.length {
@@ -86,11 +88,9 @@ impl BlockAssembly {
             });
         }
         let ordinal = if attempted < self.length {
-            self.ordinal
-                .checked_add(1)
-                .ok_or(WorkerFailure::Unexpected(
-                    "representable block chunk ordinal",
-                ))?
+            self.ordinal.checked_add(1).ok_or(WorkerFailure::Protocol(
+                ProtocolViolation::BlockChunkOrdinalOverflow,
+            ))?
         } else {
             self.ordinal
         };
@@ -165,8 +165,8 @@ mod tests {
         incomplete.ordinal = u32::MAX;
         assert!(matches!(
             incomplete.push(&chunk(u32::MAX, b"ab")),
-            Err(WorkerFailure::Unexpected(
-                "representable block chunk ordinal"
+            Err(WorkerFailure::Protocol(
+                ProtocolViolation::BlockChunkOrdinalOverflow
             ))
         ));
         assert_eq!(incomplete.received(), 0);

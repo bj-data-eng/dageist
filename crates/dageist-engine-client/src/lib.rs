@@ -27,7 +27,7 @@ use dageist_engine_contract::{EngineError, EnvironmentChange, RequestContext, Ti
 use tokio::sync::{Semaphore, mpsc, watch};
 
 use failure::Failure;
-pub use failure::{RetiredGeneration, WorkerFailure};
+pub use failure::{ProtocolViolation, RetiredGeneration, WorkerFailure};
 use frames::FrameLeases;
 pub use memory::{MachineMemory, MemoryReading, Reading, WorkerMemory};
 use request::{Command, Demand, Response, call};

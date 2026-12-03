@@ -23,7 +23,7 @@ use tokio::task::JoinHandle;
 
 use crate::WorkerLaunch;
 use crate::block_stream::{BlockAssembly, ReceivedBlock};
-use crate::failure::{Failure, WorkerFailure};
+use crate::failure::{Failure, ProtocolViolation, WorkerFailure};
 use crate::request::{CALL_CAPACITY, CallState, WriteClaim};
 
 const STDERR_CAP: usize = 64 * 1024;
@@ -147,8 +147,8 @@ impl ReplyExpectations {
                     .hosted
                     .is_some_and(|hosted| hosted.request == turn.request)
             }) {
-                return Err(WorkerFailure::Unexpected(
-                    "one child for the live document turn",
+                return Err(WorkerFailure::Protocol(
+                    ProtocolViolation::ChildForSettledTurn,
                 ));
             }
         } else if matches!(operation, WireOperation::Memory) {
@@ -223,9 +223,7 @@ impl ReplyExpectations {
                     hosted: expected.hosted,
                 })
             })
-            .ok_or(WorkerFailure::Unexpected(
-                "reply for the active worker request",
-            ))
+            .ok_or(WorkerFailure::Protocol(ProtocolViolation::UnrequestedReply))
     }
 
     fn hosted_parent(
@@ -240,16 +238,16 @@ impl ReplyExpectations {
         let parent = expected
             .get(&scope)
             .filter(|parent| parent.opening.is_some() && parent.state.may_have_written())
-            .ok_or(WorkerFailure::Unexpected(
-                "active document parent for a child",
+            .ok_or(WorkerFailure::Protocol(
+                ProtocolViolation::ChildWithoutParent,
             ))?;
-        let document = parent.document.as_deref().ok_or(WorkerFailure::Unexpected(
-            "active document parent for a child",
+        let document = parent.document.as_deref().ok_or(WorkerFailure::Protocol(
+            ProtocolViolation::ChildWithoutParent,
         ))?;
         if !matches!(document.document_read()?.phase, DocumentReadPhase::Waiting(ordinal) if ordinal == turn.ordinal)
         {
-            return Err(WorkerFailure::Unexpected(
-                "one child for the live document turn",
+            return Err(WorkerFailure::Protocol(
+                ProtocolViolation::ChildForSettledTurn,
             ));
         }
         Ok(parent)
@@ -266,8 +264,8 @@ impl ReplyExpectations {
             .map_err(|_| WorkerFailure::Unexpected("worker reply reservation lock"))?;
         let owner = Self::hosted_parent(&expected, epoch, parent)?;
         if owner.state.latch_failure().is_some() {
-            return Err(WorkerFailure::Unexpected(
-                "child reply for a live document parent",
+            return Err(WorkerFailure::Protocol(
+                ProtocolViolation::ChildReplyForSettledParent,
             ));
         }
         Ok(TransferRole::ChildReply { parent })
@@ -281,14 +279,16 @@ impl ReplyExpectations {
         let owner = expected
             .get(&scope)
             .filter(|expected| expected.opening.is_some() && expected.state.may_have_written())
-            .ok_or(WorkerFailure::Unexpected(
-                "walk for the active document parent",
+            .ok_or(WorkerFailure::Protocol(
+                ProtocolViolation::WalkWithoutParent,
             ))?;
-        let parent = owner.document.clone().ok_or(WorkerFailure::Unexpected(
-            "walk for the active document parent",
+        let parent = owner.document.clone().ok_or(WorkerFailure::Protocol(
+            ProtocolViolation::WalkWithoutParent,
         ))?;
         if owner.state.latch_failure().is_some() {
-            return Err(scope.fault(WorkerFailure::Unexpected("walk for a live document parent")));
+            return Err(scope.fault(WorkerFailure::Protocol(
+                ProtocolViolation::WalkForSettledParent,
+            )));
         }
         Ok(parent)
     }
@@ -462,18 +462,20 @@ impl PreparedRequest {
         };
         let index = usize::try_from(ordinal).ok();
         if expected != Some(ordinal) {
-            return Err(WorkerFailure::Unexpected("exact next document walk"));
+            return Err(WorkerFailure::Protocol(ProtocolViolation::WalkOutOfOrder));
         }
         index
             .and_then(|index| document.steps.get(index))
-            .ok_or(WorkerFailure::Unexpected("exact next document walk"))
+            .ok_or(WorkerFailure::Protocol(ProtocolViolation::WalkOutOfOrder))
     }
 
     fn admit_walk_stream(&self, ordinal: u64, stream: StreamId) -> Result<(), WorkerFailure> {
         let mut document = self.document_read()?;
         self.expected_walk_id(&document.phase, ordinal)?;
         if !document.streams.insert(stream) {
-            return Err(WorkerFailure::Unexpected("distinct document walk stream"));
+            return Err(WorkerFailure::Protocol(
+                ProtocolViolation::RepeatedWalkStream,
+            ));
         }
         Ok(())
     }
@@ -482,7 +484,7 @@ impl PreparedRequest {
         let mut document = self.document_read()?;
         let id = self.expected_walk_id(&document.phase, turn.ordinal)?;
         if turn.index != turn.ordinal || turn.id != *id {
-            return Err(WorkerFailure::Unexpected("exact next document walk"));
+            return Err(WorkerFailure::Protocol(ProtocolViolation::WalkOutOfOrder));
         }
         document.phase = DocumentReadPhase::Waiting(turn.ordinal);
         Ok(())
@@ -516,8 +518,8 @@ impl PreparedRequest {
         let mut document = self.document_read()?;
         terminal_decision(&document.phase)?;
         if !document.streams.insert(stream) {
-            return Err(WorkerFailure::Unexpected(
-                "distinct document terminal stream",
+            return Err(WorkerFailure::Protocol(
+                ProtocolViolation::RepeatedTerminalStream,
             ));
         }
         Ok(())
@@ -644,8 +646,8 @@ fn terminal_decision(
             decision,
             claimed,
         } if claimed.publication().is_some() => Ok(Some((*ordinal, *decision))),
-        _ => Err(WorkerFailure::Unexpected(
-            "terminal after the document decision claim",
+        _ => Err(WorkerFailure::Protocol(
+            ProtocolViolation::TerminalAfterDecisionClaim,
         )),
     }
 }
@@ -1146,8 +1148,8 @@ impl<'a, Input: AsyncRead + Unpin> ReplyReader<'a, Input> {
 
     fn walk_parent(&self, scope: ReplyScope) -> Result<Arc<PreparedRequest>, WorkerFailure> {
         if self.block.is_some() {
-            return Err(self.generation_fault(WorkerFailure::Unexpected(
-                "direct reply while a block is active",
+            return Err(self.generation_fault(WorkerFailure::Protocol(
+                ProtocolViolation::DirectReplyDuringBlock,
             )));
         }
         self.expected_replies
@@ -1166,8 +1168,8 @@ impl<'a, Input: AsyncRead + Unpin> ReplyReader<'a, Input> {
             .map_err(|error| self.generation_fault(WorkerFailure::Control(error)))?;
         let Some(id) = control.request_id() else {
             if self.block.is_some() {
-                return Err(self.generation_fault(WorkerFailure::Unexpected(
-                    "scoped reply while a block is active",
+                return Err(self.generation_fault(WorkerFailure::Protocol(
+                    ProtocolViolation::ScopedReplyDuringBlock,
                 )));
             }
             return Ok(Some(Incoming::Control(control)));
@@ -1236,8 +1238,8 @@ impl<'a, Input: AsyncRead + Unpin> ReplyReader<'a, Input> {
                         None => opened.sent_stream,
                     };
                     if expected != Some(*stream) {
-                        return Err(scope.fault(WorkerFailure::Unexpected(
-                            "expiry for the written request stream",
+                        return Err(scope.fault(WorkerFailure::Protocol(
+                            ProtocolViolation::ExpiryForUnwrittenStream,
                         )));
                     }
                 }
@@ -1245,11 +1247,13 @@ impl<'a, Input: AsyncRead + Unpin> ReplyReader<'a, Input> {
             }
             ControlBody::Reply(WireReply::Block(WireResult::Value(metadata))) => {
                 if self.block.is_some() {
-                    return Err(scope.fault(WorkerFailure::Unexpected("one active block reply")));
+                    return Err(scope.fault(WorkerFailure::Protocol(
+                        ProtocolViolation::RepeatedBlockReply,
+                    )));
                 }
                 let ReplyOpening::Block(block) = opened.opening else {
-                    return Err(scope.fault(WorkerFailure::Unexpected(
-                        "block reply for the active block request",
+                    return Err(scope.fault(WorkerFailure::Protocol(
+                        ProtocolViolation::BlockReplyWithoutBlockRequest,
                     )));
                 };
                 self.start_block(scope, *metadata, block)?;
@@ -1267,8 +1271,8 @@ impl<'a, Input: AsyncRead + Unpin> ReplyReader<'a, Input> {
                 }
                 Ok(Some(Incoming::Control(control)))
             }
-            _ if self.block.is_some() => Err(scope.fault(WorkerFailure::Unexpected(
-                "direct reply while a block is active",
+            _ if self.block.is_some() => Err(scope.fault(WorkerFailure::Protocol(
+                ProtocolViolation::DirectReplyDuringBlock,
             ))),
             ControlBody::Transfer(metadata) => {
                 let role = match opened.hosted {
@@ -1282,8 +1286,8 @@ impl<'a, Input: AsyncRead + Unpin> ReplyReader<'a, Input> {
                     .map_err(|error| scope.fault(WorkerFailure::Transfer(error)))?;
                 if let Some(parent) = &opened.document {
                     if parent.state.latch_failure().is_some() {
-                        return Err(scope.fault(WorkerFailure::Unexpected(
-                            "terminal for a live document parent",
+                        return Err(scope.fault(WorkerFailure::Protocol(
+                            ProtocolViolation::TerminalForSettledParent,
                         )));
                     }
                     parent
@@ -1392,7 +1396,9 @@ async fn read_control_transfer(
                 control.body(),
                 ControlBody::Reply(WireReply::Block(WireResult::Value(_)))
             ) {
-                return Err(WorkerFailure::Unexpected("direct block reply header"));
+                return Err(WorkerFailure::Protocol(
+                    ProtocolViolation::DirectBlockHeader,
+                ));
             }
             return Ok(Some(Incoming::Control(control)));
         }
@@ -1946,7 +1952,7 @@ mod tests {
             };
             assert!(matches!(
                 error.underlying(),
-                WorkerFailure::Unexpected("reply for the active worker request")
+                WorkerFailure::Protocol(ProtocolViolation::UnrequestedReply)
             ));
             assert_eq!(error.correlation(), Some((block.epoch, None)));
             assert_eq!(reserved_block.unfinished_block(), Some((6, 2)));
@@ -2176,7 +2182,7 @@ mod tests {
                 assert_eq!(error.correlation(), Some((later.epoch, Some(later.id))));
                 assert!(matches!(
                     error.underlying(),
-                    WorkerFailure::Unexpected("expiry for the written request stream")
+                    WorkerFailure::Protocol(ProtocolViolation::ExpiryForUnwrittenStream)
                 ));
             }
             assert_eq!(reserved_block.unfinished_block(), Some((6, 2)));
@@ -2220,17 +2226,17 @@ mod tests {
             (
                 promised_date_question(),
                 request,
-                "direct reply while a block is active",
+                ProtocolViolation::DirectReplyDuringBlock,
             ),
             (
                 promised_date_question(),
                 transfer,
-                "direct reply while a block is active",
+                ProtocolViolation::DirectReplyDuringBlock,
             ),
             (
                 block_operation(later.epoch),
                 second_block,
-                "one active block reply",
+                ProtocolViolation::RepeatedBlockReply,
             ),
         ] {
             let expectations = ReplyExpectations::default();
@@ -2252,7 +2258,7 @@ mod tests {
                 panic!("the second request cannot open a stream or send a request here");
             };
             assert!(
-                matches!(error.underlying(), WorkerFailure::Unexpected(message) if *message == reason)
+                matches!(error.underlying(), WorkerFailure::Protocol(violation) if *violation == reason)
             );
             assert_eq!(error.correlation(), Some((later.epoch, Some(later.id))));
             assert_eq!(reserved_block.unfinished_block(), Some((6, 2)));
@@ -2538,10 +2544,10 @@ mod tests {
                     assert!(budget.is_some());
                     assert_eq!(*found, expected);
                 }
-                WorkerFailure::Unexpected("child reply for a live document parent") => {
+                WorkerFailure::Protocol(ProtocolViolation::ChildReplyForSettledParent) => {
                     assert!(cancelled)
                 }
-                WorkerFailure::Unexpected("reply for the active worker request") => {
+                WorkerFailure::Protocol(ProtocolViolation::UnrequestedReply) => {
                     assert!(!claimed)
                 }
                 WorkerFailure::Transfer(TransferError::Incomplete {
@@ -2616,9 +2622,9 @@ mod tests {
             (
                 false,
                 fresh_stream,
-                "terminal after the document decision claim",
+                ProtocolViolation::TerminalAfterDecisionClaim,
             ),
-            (true, walk_stream, "distinct document terminal stream"),
+            (true, walk_stream, ProtocolViolation::RepeatedTerminalStream),
         ] {
             if claimed {
                 decision.commit(None).unwrap();
@@ -2660,7 +2666,7 @@ mod tests {
             };
             assert_eq!(error.correlation(), Some((scope.epoch, Some(scope.id))));
             assert!(
-                matches!(error.underlying(), WorkerFailure::Unexpected(actual) if *actual == fault)
+                matches!(error.underlying(), WorkerFailure::Protocol(actual) if *actual == fault)
             );
         }
 
@@ -2806,7 +2812,7 @@ mod tests {
                 panic!("an inadmissible Walk must not publish");
             };
             assert_eq!(fault.correlation(), Some((scope.epoch, attributed)));
-            assert!(matches!(fault.underlying(), WorkerFailure::Unexpected(_)));
+            assert!(matches!(fault.underlying(), WorkerFailure::Protocol(_)));
             assert!(expectations.0.lock().unwrap()[&scope].opening.is_some());
         }
     }
@@ -3431,8 +3437,12 @@ mod tests {
         .unwrap();
 
         for (claimed, expects_block, message) in [
-            (false, true, "reply for the active worker request"),
-            (true, false, "block reply for the active block request"),
+            (false, true, ProtocolViolation::UnrequestedReply),
+            (
+                true,
+                false,
+                ProtocolViolation::BlockReplyWithoutBlockRequest,
+            ),
         ] {
             let state = reply_state();
             let operation = if expects_block {
@@ -3460,7 +3470,7 @@ mod tests {
                 panic!("an ineligible header opened a block");
             };
             assert!(
-                matches!(fault.underlying(), WorkerFailure::Unexpected(actual) if *actual == message)
+                matches!(fault.underlying(), WorkerFailure::Protocol(actual) if *actual == message)
             );
             assert_eq!(fault.correlation(), Some((epoch, claimed.then_some(id))));
             assert!(reservation.unfinished_block().is_none());
@@ -3477,7 +3487,7 @@ mod tests {
         assert_eq!(fault.correlation(), Some((epoch, None)));
         assert!(matches!(
             fault.underlying(),
-            WorkerFailure::Unexpected("reply for the active worker request")
+            WorkerFailure::Protocol(ProtocolViolation::UnrequestedReply)
         ));
     }
 
@@ -3574,9 +3584,7 @@ mod tests {
         assert_eq!(opening.projection_width, Some(1));
         assert!(matches!(
             expectations.open(block),
-            Err(WorkerFailure::Unexpected(
-                "reply for the active worker request"
-            ))
+            Err(WorkerFailure::Protocol(ProtocolViolation::UnrequestedReply))
         ));
 
         let capacity = u64::try_from(CALL_CAPACITY).unwrap();

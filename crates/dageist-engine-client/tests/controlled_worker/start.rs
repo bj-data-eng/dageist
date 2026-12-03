@@ -9,7 +9,7 @@ use std::process::{self, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use dageist_engine_client::{EngineClient, WorkerFailure};
+use dageist_engine_client::{EngineClient, ProtocolViolation, WorkerFailure};
 use dageist_engine_contract::polars::LocalPolarsQuestions;
 use dageist_engine_contract::wire::{Capability, Epoch, PROTOCOL_VERSION, RequestId};
 use dageist_engine_contract::{EngineError, EnvironmentChange, RequestContext, TimeZonePolicy};
@@ -179,7 +179,7 @@ fn transient_bad_welcome() {
     let client = fixture.client("wrong-welcome-epoch", TimeZonePolicy::Validate);
     let error = client.readiness(&context(CALL_BUDGET)).unwrap_err();
     let failure = worker_failure(&error);
-    assert!(matches!(failure.underlying(), WorkerFailure::Unexpected(_)));
+    assert!(matches!(failure.underlying(), WorkerFailure::Protocol(_)));
     let original = fixture.launches()[0].epoch;
     assert_eq!(failure.correlation(), Some((original, None)));
     assert_eq!(failure.retired_epoch(), None);
@@ -251,9 +251,9 @@ fn corrupt_output_retires_generation() {
             match (scenario, failure.underlying()) {
                 (
                     "wrong-epoch" | "wrong-id" | "duplicate-reply",
-                    WorkerFailure::Unexpected("reply for the active worker request"),
+                    WorkerFailure::Protocol(ProtocolViolation::UnrequestedReply),
                 )
-                | ("wrong-role", WorkerFailure::Unexpected(_))
+                | ("wrong-role", WorkerFailure::Protocol(_))
                 | ("malformed", WorkerFailure::Control(_))
                 | ("stray-bytes", WorkerFailure::Frame(_)) => true,
                 ("truncated", WorkerFailure::Io(_, error)) => {

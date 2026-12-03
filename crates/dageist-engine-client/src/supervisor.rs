@@ -23,7 +23,7 @@ use crate::document::{
     ChildOperation, ChildRequest, DocumentAction, DocumentPort, ObservedWalk, TurnAction,
     stopped_plan_child,
 };
-use crate::failure::{Failure, WorkerFailure};
+use crate::failure::{Failure, ProtocolViolation, WorkerFailure};
 use crate::frames::{FrameLeases, IdleActivity};
 use crate::pipes::{
     CallSignal, DecisionClaim, Incoming, Outgoing, Pipes, PreparedRequest, ReplyReservation,
@@ -1481,17 +1481,17 @@ impl Session {
         let Some((scope, call)) =
             scope.and_then(|scope| self.calls.get_mut(&scope).map(|call| (scope, call)))
         else {
-            let expected = if !self.calls.is_empty() {
-                "reply for the active worker request"
+            let violation = if !self.calls.is_empty() {
+                ProtocolViolation::UnrequestedReply
             } else if self.release_deadline().is_some() {
-                "no reply to frame release"
+                ProtocolViolation::ReplyToRelease
             } else {
-                "no unsolicited worker messages"
+                ProtocolViolation::UnsolicitedMessage
             };
             if self.grace.is_some() {
                 return self.finish_grace(frames);
             }
-            return Some(self.generation_retirement(WorkerFailure::Unexpected(expected).into()));
+            return Some(self.generation_retirement(WorkerFailure::Protocol(violation).into()));
         };
         let reusable = call.reusable();
         if reusable == Some(ReusableCall::WorkingRows) {
@@ -1561,7 +1561,7 @@ impl Session {
         );
         if !answered {
             return Some(self.generation_retirement(
-                WorkerFailure::Unexpected("reply to the question of the worker's memory").into(),
+                WorkerFailure::Protocol(ProtocolViolation::MemoryReplyNotMemory).into(),
             ));
         }
         self.ended_probe = None;
@@ -2067,7 +2067,7 @@ fn decode_call_reply(
         }
     };
     let ControlBody::Reply(reply) = control.into_body() else {
-        return Err(WorkerFailure::Unexpected("worker reply").into());
+        return Err(WorkerFailure::Protocol(ProtocolViolation::NotAReply).into());
     };
     match reply {
         WireReply::Ask(answer) => {
@@ -2093,9 +2093,7 @@ fn validate_request_reply(
             if let Some(id) = control.request_id()
                 && (control.epoch(), id) != (scope.epoch, scope.id)
             {
-                return Err(
-                    WorkerFailure::Unexpected("reply for the active worker request").into(),
-                );
+                return Err(WorkerFailure::Protocol(ProtocolViolation::UnrequestedReply).into());
             }
             if let ControlBody::Reply(reply) = control.body() {
                 reply
@@ -2112,7 +2110,7 @@ fn validate_request_reply(
             Ok(())
         }
         Incoming::Block { .. } => {
-            Err(WorkerFailure::Unexpected("reply for the block operation").into())
+            Err(WorkerFailure::Protocol(ProtocolViolation::BlockReplyForOtherRequest).into())
         }
     }
 }
@@ -2129,13 +2127,13 @@ fn check_response_role(
         ControlBody::TransferExpired { stream } => {
             if request.active_outgoing_stream(state.sent_stream())? != Some(*stream) {
                 return Err(
-                    WorkerFailure::Unexpected("expiry for the written request stream").into(),
+                    WorkerFailure::Protocol(ProtocolViolation::ExpiryForUnwrittenStream).into(),
                 );
             }
             Err(Failure::Deadline)
         }
         ControlBody::Reply(_) => Ok(()),
-        _ => Err(WorkerFailure::Unexpected("worker reply").into()),
+        _ => Err(WorkerFailure::Protocol(ProtocolViolation::NotAReply).into()),
     }
 }
 
@@ -2161,13 +2159,13 @@ async fn negotiate(
         .await?
         .require(WriteReceipt::Hello(epoch), "sent worker hello")?;
     let Incoming::Control(control) = pipes.receive().await? else {
-        return Err(WorkerFailure::Unexpected("worker Welcome as the first message").into());
+        return Err(WorkerFailure::Protocol(ProtocolViolation::NotWelcome).into());
     };
     if control.epoch() != epoch || control.request_id().is_some() {
-        return Err(WorkerFailure::Unexpected("Welcome for the new worker epoch").into());
+        return Err(WorkerFailure::Protocol(ProtocolViolation::WelcomeForOtherEpoch).into());
     }
     let ControlBody::Welcome(welcome) = control.into_body() else {
-        return Err(WorkerFailure::Unexpected("worker Welcome as the first message").into());
+        return Err(WorkerFailure::Protocol(ProtocolViolation::NotWelcome).into());
     };
     if welcome.version != PROTOCOL_VERSION {
         return Err(WorkerFailure::Version(welcome.version).into());

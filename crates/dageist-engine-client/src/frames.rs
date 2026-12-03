@@ -17,7 +17,7 @@ use dageist_engine_contract::{
 use tokio::sync::Notify;
 
 use crate::EngineClient;
-use crate::failure::{Failure, WorkerFailure};
+use crate::failure::{Failure, ProtocolViolation, WorkerFailure};
 use crate::request::{Demand, InputPin, Response, call, call_with_stop};
 
 const RELEASE_BATCH: usize = 256;
@@ -331,34 +331,16 @@ impl FrameLeases {
         epoch: Epoch,
         last_token: &mut u64,
     ) -> Result<ResourceLease, WorkerFailure> {
-        let (expected_epoch, expected_token) = match kind {
-            HandleKind::Frame => (
-                "frame handle from the active epoch",
-                "new frame handle token",
-            ),
-            HandleKind::WorkingRows => (
-                "working rows handle from the active epoch",
-                "new working rows handle token",
-            ),
-            HandleKind::ConnectedColumn => (
-                "connected column handle from the active epoch",
-                "new connected column handle token",
-            ),
-            HandleKind::Table => (
-                "window table handle from the active epoch",
-                "new window table handle token",
-            ),
-            HandleKind::ParquetTable => (
-                "stored table handle from the active epoch",
-                "new stored table handle token",
-            ),
-        };
         handle.require_kind(kind).map_err(WorkerFailure::Model)?;
         if handle.epoch() != epoch {
-            return Err(WorkerFailure::Unexpected(expected_epoch));
+            return Err(WorkerFailure::Protocol(
+                ProtocolViolation::HandleFromOtherEpoch(kind),
+            ));
         }
         if handle.token().get() <= *last_token {
-            return Err(WorkerFailure::Unexpected(expected_token));
+            return Err(WorkerFailure::Protocol(
+                ProtocolViolation::HandleTokenNotNew(kind),
+            ));
         }
         let mut current = self.current();
         let Some(active) = current.as_mut().filter(|active| active.epoch == epoch) else {
@@ -548,7 +530,11 @@ impl FrameLeases {
             ),
             WireReply::Block(outcome) => checked(
                 outcome,
-                |_| Err(WorkerFailure::Unexpected("direct block reply header")),
+                |_| {
+                    Err(WorkerFailure::Protocol(
+                        ProtocolViolation::DirectBlockHeader,
+                    ))
+                },
                 Response::Block,
             ),
             WireReply::Memory(memory) => Ok((Response::Memory(epoch, memory.into()), false)),
