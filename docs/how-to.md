@@ -1457,6 +1457,16 @@ build into line with the new release:
 9. A parameter the release renamed, moved or made keyword-only is held to the
    refreshed `api/polars/python.txt` by an engine test: the catalogue's
    keyword-only and starred marks are those of Python's signature.
+10. Check the engine's settings against the release. Read
+    `vendor/polars/crates/polars-config/src/lib.rs` for the variables that set
+    the threads, the memory stop and the spill budget, their units and how
+    they are parsed, and `vendor/polars/crates/polars-ooc/src/global_alloc.rs`
+    for the words the allocator writes when it ends the process. The
+    [launch environment](../crates/dageist-engine-contract/src/polars/environment.rs)
+    names the variables and recognises the words; the adapter's
+    [engine settings test](../crates/dageist-polars/tests/engine_settings.rs)
+    and [memory stop test](../crates/dageist-polars/tests/worker_memory.rs)
+    hold both to the release.
 
 Update the tag and commit in the [reference](reference.md#vendored-sources),
 and name the tag in the commit message.

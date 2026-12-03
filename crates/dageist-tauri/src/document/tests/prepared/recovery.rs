@@ -59,6 +59,11 @@ impl SavedFixture {
         self.engine.retire_rows(Arc::clone(&self.retired_rows));
     }
 
+    fn retire_for_memory(&self) {
+        self.engine
+            .retire_rows_for_memory(Arc::clone(&self.retired_rows));
+    }
+
     fn report(&self) -> Result<Value, crate::sample_table::ErrorView> {
         document_state_view(&self.fixture.workspace, self.fixture.target.as_str())
             .map(|view| serde_json::to_value(view).unwrap())
@@ -197,6 +202,45 @@ fn a_read_recollects_ready_rows(first: FirstRead) {
         .workspace
         .close()
         .expect("the recovered workspace closes");
+}
+
+fn a_read_is_not_asked_again_when_the_engine_ran_out_of_memory(first: FirstRead) {
+    let saved = SavedFixture::new();
+    saved
+        .report()
+        .expect("the report seeds the actual working input");
+    SavedFixture::assert_preview(&saved.preview().expect("the ready input has the exact rows"));
+    saved.engine.take_operations();
+
+    saved.retire_for_memory();
+    let error = match first {
+        FirstRead::Report => saved.report(),
+        FirstRead::Preview => saved.preview(),
+    }
+    .expect_err("a read whose rows ended with the engine's memory is not made again");
+    assert_eq!(
+        serde_json::to_value(error).unwrap()["kind"],
+        "engineOutOfMemory"
+    );
+    assert!(
+        saved
+            .engine
+            .take_operations()
+            .iter()
+            .all(|operation| !matches!(operation, Operation::Scan(_))),
+        "the read did not start its working input again by itself"
+    );
+    saved.assert_preserved();
+}
+
+#[test]
+fn a_report_is_not_asked_again_when_the_engine_ran_out_of_memory() {
+    a_read_is_not_asked_again_when_the_engine_ran_out_of_memory(FirstRead::Report);
+}
+
+#[test]
+fn a_preview_is_not_asked_again_when_the_engine_ran_out_of_memory() {
+    a_read_is_not_asked_again_when_the_engine_ran_out_of_memory(FirstRead::Preview);
 }
 
 #[test]

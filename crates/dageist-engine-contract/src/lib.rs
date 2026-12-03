@@ -22,6 +22,7 @@ mod refusal;
 mod request;
 pub mod sample;
 mod scalar;
+mod settings;
 mod timezone;
 mod types;
 mod values;
@@ -60,6 +61,9 @@ pub use operation::{
 pub use refusal::{Refusal, RefusalSource, Rule, Stage};
 pub use request::{CancellationObserver, RequestContext};
 pub use scalar::{FiniteFloat, LiteralValue, NonFiniteFloat, Scalar, ScalarError, ScalarValue};
+pub use settings::{
+    EngineSettings, MachinePercent, Megabytes, MemoryAmount, SettingError, ThreadCount,
+};
 pub use timezone::{
     ResolvedTimeZone, TimeZoneError, TimeZonePolicy, resolve_time_zone, time_zone_policy,
 };

@@ -3800,15 +3800,23 @@ when the engine ended during the first walk, because every frame the walk
 made belongs to that engine. The second walk is of the same session and under
 the same request, and so under the same deadline: the whole work-out has one
 total bound, and the second walk has only what the first left. It is not made
-when the request was cancelled or expired. A second end of the engine, and any
-failure of another kind, is the caller's to report. The host adds no retry of
-its own, so the commands that work the whole graph out all share it: the graph
-read, a graph edit and the opening of a workspace. The run of a document, a
-block read and a question are single engine requests, not walks: they are not
-made again, and they report the stop as `engineStopped`, so a document edit
-whose run meets a stopped engine fails before it commits. A report or preview
-read that finds its prepared input retired rebuilds it through a walk, which
-retries as any other. [The walk](../src/walk.rs)
+when the request was cancelled or expired, and it is not made when the engine
+ran out of memory: the same walk takes the same memory again, and each attempt
+would end the engine after it had grown to the stop, so only a person's Retry
+asks it again. A second end of the engine, and any failure of another kind, is
+the caller's to report. The one question that tells the two ends apart is
+`EngineError::is_worth_asking_again`, which the walk and the host's own
+fallbacks all use. The host adds no retry of its own, so the commands that
+work the whole graph out all share it: the graph read, a graph edit and the
+opening of a workspace. The run of a document, a block read and a question are
+single engine requests, not walks: they are not made again, and they report
+the stop as `engineStopped`, or `engineOutOfMemory`, so a document edit whose
+run meets a stopped engine fails before it commits. A report or preview read
+that finds its prepared input retired rebuilds it through a walk, which
+retries as any other, unless the engine ran out of memory; the rows that
+ended with that engine are of no use to the next read, which meets a handle of
+an engine that has ended and starts its input again after Retry.
+[The walk](../src/walk.rs)
 
 The wire carries pure questions in an ordered `AskBatch` frame. The answer
 has one typed result or query error for each item in the same order. A
@@ -3885,16 +3893,35 @@ no scheduler or file check of its own.
 [Source stamps](../src/source_stamp.rs), [preparations](../src/preparations.rs)
 
 The host keeps the graph, authored documents and revisions across a restart.
-An interrupted command can return `engineStopped`, and a command that cannot
-be served because the engine cannot be started returns `engineUnavailable`. A
-graph read, a graph edit or a workspace opening that recovers during the
-core's retry returns the recovered result through its ordinary reply. The view
-says that the engine stopped, on the canvas and in the steps window, and
-offers Retry, which calls `retry_engine` and asks again. The steps window asks
-again by itself the offers, fits and readings that failed with `engineStopped`,
-as it does those that failed because the host was not there, and asks for none
-that failed with `engineUnavailable`. The host drops superseded preview
-replies. The release recovers by replacing its worker.
+An interrupted command can return `engineStopped`, or `engineOutOfMemory` when
+the worker ended for passing the memory it was launched to stop at, and a
+command that cannot be served because the engine cannot be started returns
+`engineUnavailable`. A graph read, a graph edit or a workspace opening that
+recovers during the core's retry returns the recovered result through its
+ordinary reply. The view says that the engine stopped or ran out of memory, on
+the canvas and in the steps window, and offers Retry, which calls
+`retry_engine` and asks again. The steps window asks again by itself the
+offers, fits and readings that failed with `engineStopped`, as it does those
+that failed because the host was not there, and asks for none that failed with
+`engineUnavailable` or `engineOutOfMemory`: the same request would take the
+same memory again, so asking again is the person's, through Retry. The host
+drops superseded preview replies. The release recovers by replacing its worker.
+
+The host stops its worker for memory, so that a query that runs away ends the
+worker and not the machine. It chooses the engine's settings once, at its start,
+for the window and the bridge alike: the memory past which the worker stops and
+the memory past which the streaming engine spills to disk, as shares of the
+machine's memory, 75 and 50 percent, and Polars' own number of threads. The
+stop is above the budget, so that a query the engine can keep within its budget
+by spilling is never stopped; the 25 points between them are what the
+in-memory engine may allocate that spilling does not bound, and the quarter left
+over is room for the window, the system and the cache of its files. Polars counts
+the worker's allocations and ends the process, with a message of its own on its
+diagnostics, when they pass the stop. The client reads that message in the tail
+of the diagnostics of the worker that ended, and the engine error it makes is a
+stop for memory, which is a stopped engine that the view tells from another by
+`engineOutOfMemory`. [Startup](../crates/dageist-tauri/src/startup.rs),
+[settings](../crates/dageist-engine-contract/src/settings.rs)
 
 The host retains the selected table's descriptor. A window keeps its key
 count and sample directory. A stored table keeps its directory. A block
@@ -4130,8 +4157,12 @@ variables to set and to remove over what the host process has. For the Polars
 worker the host asks `dageist_engine_contract::polars::worker_environment`,
 which removes the diagnostic variables the worker refuses to start with
 (`DIAGNOSTIC_VARIABLES`, the one list that the worker, its build identity and
-the launch share), sets the spill directories to a private app cache root and
-sets or removes the time zone bypass. The worker starts with Polars'
+the launch share), sets the spill directories to a private app cache root,
+sets or removes the time zone bypass and gives the worker the host's
+`EngineSettings`: it sets the variable of each setting that is chosen, in
+megabytes or as a fraction of the machine's memory, and removes the others and
+the override of the machine's memory, so that what the host inherited never
+decides them or what a share is a share of. The worker starts with Polars'
 release execution defaults, including generic handling of unknown extensions.
 The worker holds `PolarsSession` through graceful shutdown. On a crash the
 pinned cleaner removes dead-process spill directories at the next startup,

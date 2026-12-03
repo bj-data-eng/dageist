@@ -30,7 +30,7 @@ describe('the retry of the engine through Tauri', () => {
     await expect(tauriHost()?.retryEngine()).rejects.toThrow('retry_engine: $: must be null');
   });
 
-  it.each(['engineStopped', 'engineUnavailable'] as const)(
+  it.each(['engineStopped', 'engineOutOfMemory', 'engineUnavailable'] as const)(
     'rejects with the kind %s when the engine could not be started',
     async (kind) => {
       // Tauri rejects with whatever the command returned, which is not an Error.

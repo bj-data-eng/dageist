@@ -124,7 +124,10 @@ fn main() -> ExitCode {
     // The host chooses the time zone policy once, here, for both jobs: the engine worker is
     // launched under it and held to it, and the editor's questions are answered under it.
     let policy = time_zone_policy();
-    let launch = match startup::stock_launch(&cache, policy) {
+    // It chooses the engine's resources in the same place and for the same reason: the worker is
+    // launched with them, so the window and the bridge give it the same memory to stop at.
+    let settings = startup::engine_settings();
+    let launch = match startup::stock_launch(&cache, policy, &settings) {
         Ok(launch) => launch,
         Err(error) => {
             eprintln!("dageist: {error}");

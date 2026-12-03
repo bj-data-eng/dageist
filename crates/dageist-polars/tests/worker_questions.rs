@@ -2,8 +2,8 @@
 
 use dageist_engine_contract::polars::worker_environment;
 use dageist_engine_contract::{
-    DocumentRuns, FrameColumns, FrameRows, FrameScans, FrameSchemas, InputReads, Previews,
-    SampleTables, StoredTables,
+    DocumentRuns, EngineSettings, FrameColumns, FrameRows, FrameScans, FrameSchemas, InputReads,
+    Previews, SampleTables, StoredTables,
 };
 use std::fmt::{Debug, Display};
 use std::fs;
@@ -61,7 +61,11 @@ fn launch_worker(spill: &SpillRoot, compatibility: CompatibilityDigest) -> Engin
         executable: PathBuf::from(env!("CARGO_BIN_EXE_dageist-polars-engine")),
         arguments: Vec::new(),
         spill_root: spill.0.clone(),
-        environment: worker_environment(&spill.0, TimeZonePolicy::Validate),
+        environment: worker_environment(
+            &spill.0,
+            TimeZonePolicy::Validate,
+            &EngineSettings::default(),
+        ),
         compatibility,
         time_zone_policy: TimeZonePolicy::Validate,
     })

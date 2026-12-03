@@ -9,9 +9,10 @@ use crate::limits::LimitExceeded;
 
 /// An operation the engine could not complete.
 ///
-/// A stopped engine, an unavailable engine and a stale handle are conclusions of the client of the
-/// engine about its worker, and only the client creates them. A worker that reports one on the
-/// wire violates the protocol, and its message is refused when it is read.
+/// A stopped engine, one that ran out of memory, an unavailable engine and a stale handle are
+/// conclusions of the client of the engine about its worker, and only the client creates them. A
+/// worker that reports one on the wire violates the protocol, and its message is refused when it
+/// is read.
 #[derive(Debug)]
 pub struct EngineError {
     context: Cow<'static, str>,
@@ -31,6 +32,7 @@ pub(crate) enum EngineErrorSource {
     Cancelled,
     DeadlineExceeded,
     Stopped(Box<dyn Error + Send + Sync>),
+    OutOfMemory(Box<dyn Error + Send + Sync>),
     Unavailable(Box<dyn Error + Send + Sync>),
     StaleHandle(StaleHandle),
     LimitExceeded(LimitExceeded),
@@ -132,6 +134,21 @@ impl EngineError {
         }
     }
 
+    /// The engine ended because it passed the memory it was launched to stop at. Asking again
+    /// starts it again, as for any stopped engine, but the same work can pass the memory again.
+    ///
+    /// Only the client of an engine creates this kind, as its conclusion about the worker it
+    /// supervises. A worker that sends it violates the protocol.
+    pub fn out_of_memory(
+        context: &'static str,
+        source: impl Error + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            context: Cow::Borrowed(context),
+            source: EngineErrorSource::OutOfMemory(Box::new(source)),
+        }
+    }
+
     /// The engine cannot be started, so asking again cannot help: it is incompatible with
     /// the application, lacks a capability the application needs or could not be cleaned up.
     ///
@@ -178,10 +195,19 @@ impl EngineError {
     }
 
     /// Whether the engine ended before it answered, or could not be started, and asking again
-    /// can start it.
+    /// can start it. An engine that ran out of memory has ended.
     #[must_use]
     pub const fn is_stopped(&self) -> bool {
-        matches!(self.source, EngineErrorSource::Stopped(_))
+        matches!(
+            self.source,
+            EngineErrorSource::Stopped(_) | EngineErrorSource::OutOfMemory(_)
+        )
+    }
+
+    /// Whether the engine ended because it passed the memory it was launched to stop at.
+    #[must_use]
+    pub const fn is_out_of_memory(&self) -> bool {
+        matches!(self.source, EngineErrorSource::OutOfMemory(_))
     }
 
     /// Whether the engine cannot be started and asking again cannot help.
@@ -215,6 +241,17 @@ impl EngineError {
         self.is_stopped() || self.stale().is_some()
     }
 
+    /// Whether the engine this request met ended in a way that asking again by itself can mend: it
+    /// stopped, or the request named a handle it had issued.
+    ///
+    /// An engine that ran out of memory has ended too, but the same work takes the same memory
+    /// again and each attempt ends the engine, so that work is asked again only by a person who
+    /// chooses to.
+    #[must_use]
+    pub const fn is_worth_asking_again(&self) -> bool {
+        self.is_engine_ended() && !self.is_out_of_memory()
+    }
+
     /// Returns whether the caller asked for something that does not exist,
     /// such as an unknown column.
     #[must_use]
@@ -236,7 +273,9 @@ impl fmt::Display for EngineError {
             EngineErrorSource::DeadlineExceeded => {
                 write!(f, "{}: deadline exceeded", self.context)
             }
-            EngineErrorSource::Stopped(source) | EngineErrorSource::Unavailable(source) => {
+            EngineErrorSource::Stopped(source)
+            | EngineErrorSource::OutOfMemory(source)
+            | EngineErrorSource::Unavailable(source) => {
                 write!(f, "{}: {source}", self.context)
             }
             EngineErrorSource::StaleHandle(handle) => write!(f, "{}: {handle}", self.context),
@@ -256,6 +295,7 @@ impl Error for EngineError {
             EngineErrorSource::Backend(source)
             | EngineErrorSource::RemoteIo { source, .. }
             | EngineErrorSource::Stopped(source)
+            | EngineErrorSource::OutOfMemory(source)
             | EngineErrorSource::Unavailable(source) => Some(source.as_ref()),
             EngineErrorSource::Io(source) => Some(source),
             EngineErrorSource::Request(_)
@@ -381,6 +421,19 @@ mod tests {
         );
         assert_eq!(stopped.source().unwrap().to_string(), "closed");
         assert!(stale.source().is_none());
+    }
+
+    #[test]
+    fn an_engine_that_ran_out_of_memory_has_stopped_and_is_told_from_any_other_stop() {
+        let memory = EngineError::out_of_memory("running a request", io::Error::other("passed"));
+        let other = EngineError::stopped("running a request", io::Error::other("closed"));
+
+        assert!(memory.is_out_of_memory() && memory.is_stopped() && memory.is_engine_ended());
+        assert!(!memory.is_worth_asking_again());
+        assert!(!memory.is_unavailable() && memory.stale().is_none());
+        assert!(other.is_stopped() && !other.is_out_of_memory() && other.is_worth_asking_again());
+        assert_eq!(memory.to_string(), "running a request: passed");
+        assert_eq!(memory.source().unwrap().to_string(), "passed");
     }
 
     #[test]

@@ -412,13 +412,18 @@ fn diagnostic_records_reject_unknown_duplicate_and_missing_fields() {
 }
 
 #[test]
-fn a_stopped_engine_an_unavailable_engine_and_a_stale_handle_are_written_for_the_client_to_pass_on()
-{
+fn a_stopped_engine_one_out_of_memory_an_unavailable_engine_and_a_stale_handle_are_written_for_the_client_to_pass_on()
+ {
     let cases = [
         (
             EngineError::stopped("engine subprocess", io::Error::other("worker closed")),
             "engine subprocess: worker closed",
             r#"{"context":"engine subprocess","cause":{"kind":"stopped","message":"worker closed"}}"#,
+        ),
+        (
+            EngineError::out_of_memory("engine subprocess", io::Error::other("passed 16 MB")),
+            "engine subprocess: passed 16 MB",
+            r#"{"context":"engine subprocess","cause":{"kind":"out_of_memory","message":"passed 16 MB"}}"#,
         ),
         (
             EngineError::unavailable("engine subprocess", io::Error::other("incompatible")),
@@ -440,11 +445,13 @@ fn a_stopped_engine_an_unavailable_engine_and_a_stale_handle_are_written_for_the
         assert_eq!(
             (
                 restored.is_stopped(),
+                restored.is_out_of_memory(),
                 restored.is_unavailable(),
                 restored.stale()
             ),
             (
                 original.is_stopped(),
+                original.is_out_of_memory(),
                 original.is_unavailable(),
                 original.stale()
             ),
@@ -456,10 +463,12 @@ fn a_stopped_engine_an_unavailable_engine_and_a_stale_handle_are_written_for_the
 
 #[test]
 fn a_worker_cannot_send_the_clients_own_conclusions() {
-    // A stopped engine, an unavailable one and a stale handle are what the client concludes of its
-    // worker. An error that says so on the wire is not an answer of the worker's.
+    // A stopped engine, one out of memory, an unavailable one and a stale handle are what the
+    // client concludes of its worker. An error that says so on the wire is not an answer of the
+    // worker's.
     let own = [
         r#"{"context":"engine subprocess","cause":{"kind":"stopped","message":"worker closed"}}"#,
+        r#"{"context":"engine subprocess","cause":{"kind":"out_of_memory","message":"passed 16 MB"}}"#,
         r#"{"context":"engine subprocess","cause":{"kind":"unavailable","message":"incompatible"}}"#,
         r#"{"context":"engine handle","cause":{"kind":"stale_handle","handle":"frame"}}"#,
     ];

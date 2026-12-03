@@ -202,9 +202,15 @@ pub dageist_engine_contract::polars::TimeParts::minute: core::option::Option<all
 pub dageist_engine_contract::polars::TimeParts::second: core::option::Option<alloc::boxed::Box<dageist_engine_contract::polars::TemporalConstant>>
 pub const dageist_engine_contract::polars::DIAGNOSTIC_VARIABLES: [&str; 5]
 pub const dageist_engine_contract::polars::MAX_RANGE_VALUES: u64
+pub const dageist_engine_contract::polars::MEMORY_STOP_MEGABYTES_VARIABLE: &str
+pub const dageist_engine_contract::polars::MEMORY_STOP_SHARE_VARIABLE: &str
+pub const dageist_engine_contract::polars::SPILL_BUDGET_MEGABYTES_VARIABLE: &str
+pub const dageist_engine_contract::polars::SPILL_BUDGET_SHARE_VARIABLE: &str
 pub const dageist_engine_contract::polars::SPILL_DIR_VARIABLE: &str
 pub const dageist_engine_contract::polars::TEMP_DIR_VARIABLE: &str
+pub const dageist_engine_contract::polars::THREADS_VARIABLE: &str
 pub const dageist_engine_contract::polars::TIME_ZONE_BYPASS_VARIABLE: &str
+pub const dageist_engine_contract::polars::TOTAL_MEMORY_OVERRIDE_VARIABLE: &str
 pub trait dageist_engine_contract::polars::LocalPolarsQuestions
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::check_duration(&self, context: &dageist_engine_contract::RequestContext, text: &str, using: dageist_engine_contract::polars::DurationUse, on: &dageist_engine_contract::polars::MomentDtype) -> core::result::Result<(), dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::DurationError>>
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::check_pattern(&self, context: &dageist_engine_contract::RequestContext, text: &str) -> core::result::Result<(), dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
@@ -218,7 +224,8 @@ pub trait dageist_engine_contract::polars::PolarsEngine: dageist_engine_contract
 impl<T: dageist_engine_contract::Engine + dageist_engine_contract::polars::PolarsQuestions + ?core::marker::Sized> dageist_engine_contract::polars::PolarsEngine for T
 pub trait dageist_engine_contract::polars::PolarsQuestions: dageist_engine_contract::polars::LocalPolarsQuestions + core::marker::Send + core::marker::Sync
 impl<T: dageist_engine_contract::polars::LocalPolarsQuestions + core::marker::Send + core::marker::Sync + ?core::marker::Sized> dageist_engine_contract::polars::PolarsQuestions for T
-pub fn dageist_engine_contract::polars::worker_environment(spill_root: &std::path::Path, policy: dageist_engine_contract::TimeZonePolicy) -> alloc::vec::Vec<dageist_engine_contract::EnvironmentChange>
+pub fn dageist_engine_contract::polars::ended_for_memory(diagnostics: &[u8]) -> bool
+pub fn dageist_engine_contract::polars::worker_environment(spill_root: &std::path::Path, policy: dageist_engine_contract::TimeZonePolicy, settings: &dageist_engine_contract::EngineSettings) -> alloc::vec::Vec<dageist_engine_contract::EnvironmentChange>
 pub mod dageist_engine_contract::sample
 pub const dageist_engine_contract::sample::DOCUMENT_COLUMNS: [&str; 8]
 pub fn dageist_engine_contract::sample::documents_generated(directory: &std::path::Path) -> bool
@@ -1238,6 +1245,13 @@ pub dageist_engine_contract::LiteralValue::String(alloc::string::String)
 impl dageist_engine_contract::LiteralValue
 pub fn dageist_engine_contract::LiteralValue::float(value: f64) -> core::result::Result<Self, dageist_engine_contract::NonFiniteFloat>
 pub fn dageist_engine_contract::LiteralValue::shown(&self) -> alloc::string::String
+pub enum dageist_engine_contract::MemoryAmount
+pub dageist_engine_contract::MemoryAmount::Fixed(dageist_engine_contract::Megabytes)
+pub dageist_engine_contract::MemoryAmount::Share(dageist_engine_contract::MachinePercent)
+impl core::convert::From<dageist_engine_contract::MachinePercent> for dageist_engine_contract::MemoryAmount
+pub fn dageist_engine_contract::MemoryAmount::from(percent: dageist_engine_contract::MachinePercent) -> Self
+impl core::convert::From<dageist_engine_contract::Megabytes> for dageist_engine_contract::MemoryAmount
+pub fn dageist_engine_contract::MemoryAmount::from(megabytes: dageist_engine_contract::Megabytes) -> Self
 pub enum dageist_engine_contract::NativeOutcome
 pub dageist_engine_contract::NativeOutcome::Refused(dageist_engine_contract::StepRefusal)
 pub dageist_engine_contract::NativeOutcome::Valid
@@ -1350,6 +1364,13 @@ pub dageist_engine_contract::Segment::Link(usize)
 pub dageist_engine_contract::Segment::Parameter(alloc::string::String)
 pub dageist_engine_contract::Segment::Start
 pub dageist_engine_contract::Segment::Value(usize)
+pub enum dageist_engine_contract::SettingError
+pub dageist_engine_contract::SettingError::NoMegabytes
+pub dageist_engine_contract::SettingError::NoThreads
+pub dageist_engine_contract::SettingError::PercentOutOfRange(u8)
+impl core::error::Error for dageist_engine_contract::SettingError
+impl core::fmt::Display for dageist_engine_contract::SettingError
+pub fn dageist_engine_contract::SettingError::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_engine_contract::Stage
 pub dageist_engine_contract::Stage::Empty
 pub dageist_engine_contract::Stage::Rows
@@ -1517,10 +1538,13 @@ pub const fn dageist_engine_contract::EngineError::is_cancelled(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::is_deadline_exceeded(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::is_engine_ended(&self) -> bool
 pub fn dageist_engine_contract::EngineError::is_invalid_request(&self) -> bool
+pub const fn dageist_engine_contract::EngineError::is_out_of_memory(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::is_stopped(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::is_unavailable(&self) -> bool
+pub const fn dageist_engine_contract::EngineError::is_worth_asking_again(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::limit(&self) -> core::option::Option<dageist_engine_contract::limits::LimitExceeded>
 pub const fn dageist_engine_contract::EngineError::limit_exceeded(exceeded: dageist_engine_contract::limits::LimitExceeded) -> Self
+pub fn dageist_engine_contract::EngineError::out_of_memory(context: &'static str, source: impl core::error::Error + core::marker::Send + core::marker::Sync + 'static) -> Self
 pub fn dageist_engine_contract::EngineError::request(context: &'static str, detail: impl core::convert::Into<alloc::string::String>) -> Self
 pub const fn dageist_engine_contract::EngineError::stale(&self) -> core::option::Option<dageist_engine_contract::StaleHandle>
 pub const fn dageist_engine_contract::EngineError::stale_handle(context: &'static str, handle: dageist_engine_contract::StaleHandle) -> Self
@@ -1533,6 +1557,15 @@ impl core::fmt::Display for dageist_engine_contract::EngineError
 pub fn dageist_engine_contract::EngineError::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<E> core::convert::From<dageist_engine_contract::EngineError> for dageist_engine_contract::polars::QueryError<E>
 pub fn dageist_engine_contract::polars::QueryError<E>::from(error: dageist_engine_contract::EngineError) -> Self
+pub struct dageist_engine_contract::EngineSettings
+impl dageist_engine_contract::EngineSettings
+pub const fn dageist_engine_contract::EngineSettings::memory_stop(&self) -> core::option::Option<dageist_engine_contract::MemoryAmount>
+pub const fn dageist_engine_contract::EngineSettings::new() -> Self
+pub const fn dageist_engine_contract::EngineSettings::spill_budget(&self) -> core::option::Option<dageist_engine_contract::MemoryAmount>
+pub const fn dageist_engine_contract::EngineSettings::threads(&self) -> core::option::Option<dageist_engine_contract::ThreadCount>
+pub fn dageist_engine_contract::EngineSettings::with_memory_stop(self, amount: impl core::convert::Into<dageist_engine_contract::MemoryAmount>) -> Self
+pub fn dageist_engine_contract::EngineSettings::with_spill_budget(self, amount: impl core::convert::Into<dageist_engine_contract::MemoryAmount>) -> Self
+pub const fn dageist_engine_contract::EngineSettings::with_threads(self, threads: dageist_engine_contract::ThreadCount) -> Self
 pub struct dageist_engine_contract::Expression
 impl dageist_engine_contract::Expression
 pub const fn dageist_engine_contract::Expression::from_parts(start: dageist_engine_contract::Start, links: alloc::vec::Vec<dageist_engine_contract::Call>) -> Self
@@ -1605,6 +1638,24 @@ pub fn dageist_engine_contract::Inputs::literal_fact(&self, name: &str) -> core:
 pub fn dageist_engine_contract::Inputs::new() -> Self
 impl core::fmt::Debug for dageist_engine_contract::Inputs
 pub fn dageist_engine_contract::Inputs::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct dageist_engine_contract::MachinePercent(_)
+impl dageist_engine_contract::MachinePercent
+pub const fn dageist_engine_contract::MachinePercent::get(self) -> u8
+pub const fn dageist_engine_contract::MachinePercent::new(percent: u8) -> core::result::Result<Self, dageist_engine_contract::SettingError>
+impl core::convert::From<dageist_engine_contract::MachinePercent> for dageist_engine_contract::MemoryAmount
+pub fn dageist_engine_contract::MemoryAmount::from(percent: dageist_engine_contract::MachinePercent) -> Self
+impl core::convert::TryFrom<u8> for dageist_engine_contract::MachinePercent
+pub type dageist_engine_contract::MachinePercent::Error = dageist_engine_contract::SettingError
+pub fn dageist_engine_contract::MachinePercent::try_from(percent: u8) -> core::result::Result<Self, dageist_engine_contract::SettingError>
+pub struct dageist_engine_contract::Megabytes(_)
+impl dageist_engine_contract::Megabytes
+pub const fn dageist_engine_contract::Megabytes::get(self) -> u64
+pub const fn dageist_engine_contract::Megabytes::new(megabytes: u64) -> core::result::Result<Self, dageist_engine_contract::SettingError>
+impl core::convert::From<dageist_engine_contract::Megabytes> for dageist_engine_contract::MemoryAmount
+pub fn dageist_engine_contract::MemoryAmount::from(megabytes: dageist_engine_contract::Megabytes) -> Self
+impl core::convert::TryFrom<u64> for dageist_engine_contract::Megabytes
+pub type dageist_engine_contract::Megabytes::Error = dageist_engine_contract::SettingError
+pub fn dageist_engine_contract::Megabytes::try_from(megabytes: u64) -> core::result::Result<Self, dageist_engine_contract::SettingError>
 pub struct dageist_engine_contract::NativeStep
 pub dageist_engine_contract::NativeStep::expressions: alloc::vec::Vec<dageist_engine_contract::ExpressionDtypes>
 pub dageist_engine_contract::NativeStep::id: dageist_engine_contract::StepId
@@ -1712,6 +1763,13 @@ pub fn dageist_engine_contract::Table::with_payload<T: core::any::Any + core::ma
 pub struct dageist_engine_contract::TableMetadata
 pub dageist_engine_contract::TableMetadata::columns: alloc::vec::Vec<dageist_engine_contract::ColumnInfo>
 pub dageist_engine_contract::TableMetadata::height: usize
+pub struct dageist_engine_contract::ThreadCount(_)
+impl dageist_engine_contract::ThreadCount
+pub const fn dageist_engine_contract::ThreadCount::get(self) -> u32
+pub const fn dageist_engine_contract::ThreadCount::new(threads: u32) -> core::result::Result<Self, dageist_engine_contract::SettingError>
+impl core::convert::TryFrom<u32> for dageist_engine_contract::ThreadCount
+pub type dageist_engine_contract::ThreadCount::Error = dageist_engine_contract::SettingError
+pub fn dageist_engine_contract::ThreadCount::try_from(threads: u32) -> core::result::Result<Self, dageist_engine_contract::SettingError>
 pub struct dageist_engine_contract::TimeZoneDiagnostic(_)
 impl core::error::Error for dageist_engine_contract::TimeZoneDiagnostic
 impl core::fmt::Display for dageist_engine_contract::TimeZoneDiagnostic

@@ -9,7 +9,9 @@ use std::sync::Arc;
 
 use dageist_engine_client::{EngineClient, WorkerLaunch};
 use dageist_engine_contract::wire::Capability;
-use dageist_engine_contract::{EngineError, RequestContext, TimeZonePolicy};
+use dageist_engine_contract::{
+    EngineError, EngineSettings, MachinePercent, RequestContext, TimeZonePolicy,
+};
 
 use crate::budget::Work;
 use crate::graph::Workspace;
@@ -46,12 +48,51 @@ pub(crate) fn run_worker_mode() -> ExitCode {
     }
 }
 
+/// The share of the machine's memory the streaming engine spills to disk to stay within.
+///
+/// Polars' own default is 80 percent, which suits a process that has the machine to itself. The
+/// engine here shares it with the window, the rest of the system and the files it caches, so it
+/// starts to spill once it holds half. It is under [`MEMORY_STOP_SHARE`], so that a query the
+/// engine can keep within its budget by spilling is never the one that is stopped.
+const SPILL_BUDGET_SHARE: MachinePercent = percent(50);
+
+/// The share of the machine's memory the worker stops at, where a query has run past anything
+/// spilling can hold and would take the machine with it.
+///
+/// A quarter of the machine is left to the window, the system and the cache of its files, which is
+/// room to keep working after the stop. The 25 points between the budget and the stop are what the
+/// in-memory engine may allocate that spilling does not bound. Polars counts what the worker
+/// allocates to within a few megabytes for each thread, which is small beside either.
+const MEMORY_STOP_SHARE: MachinePercent = percent(75);
+
+/// `percent` percent of the machine's memory, checked as the program is built.
+const fn percent(percent: u8) -> MachinePercent {
+    match MachinePercent::new(percent) {
+        Ok(share) => share,
+        Err(_) => panic!("a share of the machine's memory is from 1 to 100 percent"),
+    }
+}
+
+/// The resources the host gives its engine worker, chosen once, at its start, for the window and
+/// the bridge alike: the worker's own default number of threads, a budget past which the engine
+/// spills to disk and a memory past which the worker stops.
+///
+/// The stop is what keeps a query that runs away from taking the machine: the worker ends, the
+/// view says the engine ran out of memory, and Retry starts it again.
+pub(crate) fn engine_settings() -> EngineSettings {
+    EngineSettings::new()
+        .with_spill_budget(SPILL_BUDGET_SHARE)
+        .with_memory_stop(MEMORY_STOP_SHARE)
+}
+
 /// The launch of the stock worker under `policy`, the time zone policy the host chose once, at
-/// its start. The worker is held to it when it is welcomed, and the editor's questions are
-/// answered under it by the engine the launch makes, so that both resolve time zones alike.
+/// its start, and `settings`, the resources it chose with it. The worker is held to the policy
+/// when it is welcomed, and the editor's questions are answered under it by the engine the
+/// launch makes, so that both resolve time zones alike.
 pub(crate) fn stock_launch(
     cache: &Path,
     policy: TimeZonePolicy,
+    settings: &EngineSettings,
 ) -> Result<WorkerLaunch, EngineError> {
     #[cfg(feature = "embedded-polars")]
     {
@@ -61,11 +102,17 @@ pub(crate) fn stock_launch(
             executable,
             WORKER_ARGUMENTS.map(OsString::from).into(),
             policy,
+            settings,
         ))
     }
     #[cfg(not(feature = "embedded-polars"))]
     {
-        stock_launch_with(cache, std::env::var_os(DEVELOPMENT_WORKER_OVERRIDE), policy)
+        stock_launch_with(
+            cache,
+            std::env::var_os(DEVELOPMENT_WORKER_OVERRIDE),
+            policy,
+            settings,
+        )
     }
 }
 
@@ -74,9 +121,16 @@ fn stock_launch_with(
     cache: &Path,
     configured: Option<OsString>,
     policy: TimeZonePolicy,
+    settings: &EngineSettings,
 ) -> Result<WorkerLaunch, EngineError> {
     let executable = development_worker(configured, std::env::current_exe)?;
-    Ok(worker_launch(cache, executable, Vec::new(), policy))
+    Ok(worker_launch(
+        cache,
+        executable,
+        Vec::new(),
+        policy,
+        settings,
+    ))
 }
 
 fn worker_launch(
@@ -84,12 +138,13 @@ fn worker_launch(
     executable: PathBuf,
     arguments: Vec<OsString>,
     policy: TimeZonePolicy,
+    settings: &EngineSettings,
 ) -> WorkerLaunch {
     let spill_root = cache.join("engine-spill");
     WorkerLaunch {
         executable,
         arguments,
-        environment: worker_environment(&spill_root, policy),
+        environment: worker_environment(&spill_root, policy, settings),
         spill_root,
         compatibility: dageist_catalog::compatibility_digest(),
         time_zone_policy: policy,
@@ -268,8 +323,12 @@ mod tests {
     #[cfg(feature = "embedded-polars")]
     #[test]
     fn the_release_host_launches_itself_as_the_stock_worker() {
-        let launch = stock_launch(&std::env::temp_dir(), TimeZonePolicy::Validate)
-            .expect("the release stock launch");
+        let launch = stock_launch(
+            &std::env::temp_dir(),
+            TimeZonePolicy::Validate,
+            &engine_settings(),
+        )
+        .expect("the release stock launch");
         assert_eq!(launch.executable, std::env::current_exe().unwrap());
         assert_eq!(launch.arguments, ["engine", "polars"].map(OsString::from));
     }
@@ -277,7 +336,11 @@ mod tests {
     #[cfg(not(feature = "embedded-polars"))]
     #[test]
     fn the_development_host_launches_the_external_stock_worker() {
-        let launch = stock_launch(&std::env::temp_dir(), TimeZonePolicy::Validate);
+        let launch = stock_launch(
+            &std::env::temp_dir(),
+            TimeZonePolicy::Validate,
+            &engine_settings(),
+        );
         let expected = match std::env::var_os("DAGEIST_POLARS_ENGINE").map(PathBuf::from) {
             Some(path) if path.is_absolute() => path,
             Some(_) => {
@@ -305,9 +368,28 @@ mod tests {
     }
 
     #[test]
+    fn the_host_stops_a_worker_at_three_quarters_of_the_machine_above_its_spill_budget() {
+        use dageist_engine_contract::MemoryAmount;
+
+        let settings = engine_settings();
+        let Some(MemoryAmount::Share(stop)) = settings.memory_stop() else {
+            panic!("the host stops its worker at a share of the machine's memory");
+        };
+        let Some(MemoryAmount::Share(budget)) = settings.spill_budget() else {
+            panic!("the host sets the engine's spill budget as a share of the machine's memory");
+        };
+        assert_eq!(stop.get(), 75);
+        // A query the engine can keep within its budget by spilling is never stopped for it.
+        assert!(budget.get() < stop.get());
+        // The worker keeps the number of threads Polars chooses for the machine.
+        assert!(settings.threads().is_none());
+    }
+
+    #[test]
     fn the_stock_launch_carries_the_policy_the_host_chose_and_its_worker_environment() {
         for policy in [TimeZonePolicy::Validate, TimeZonePolicy::Bypass] {
-            let launch = stock_launch_with(&std::env::temp_dir(), None, policy)
+            let settings = engine_settings();
+            let launch = stock_launch_with(&std::env::temp_dir(), None, policy, &settings)
                 .expect("the test executable has a profile ancestor");
             assert_eq!(launch.time_zone_policy, policy);
             // The window and the bridge start the worker through this launch, so the environment
@@ -315,7 +397,7 @@ mod tests {
             // policy's bypass.
             assert_eq!(
                 launch.environment,
-                worker_environment(&launch.spill_root, policy)
+                worker_environment(&launch.spill_root, policy, &settings)
             );
             assert!(!launch.environment.is_empty());
         }

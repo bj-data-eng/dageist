@@ -1183,7 +1183,11 @@ fn serve_edit_latency() {
         crate::startup::supervise_worker(WorkerLaunch {
             executable: PathBuf::from(executable),
             arguments: Vec::new(),
-            environment: worker_environment(&scratch.join("spill"), policy),
+            environment: worker_environment(
+                &scratch.join("spill"),
+                policy,
+                &dageist_engine_contract::EngineSettings::default(),
+            ),
             spill_root: scratch.join("spill"),
             compatibility: dageist_catalog::compatibility_digest(),
             time_zone_policy: policy,

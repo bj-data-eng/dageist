@@ -9,8 +9,10 @@ mod range;
 
 pub use duration::{DurationError, DurationUse, MomentDtype};
 pub use environment::{
-    DIAGNOSTIC_VARIABLES, SPILL_DIR_VARIABLE, TEMP_DIR_VARIABLE, TIME_ZONE_BYPASS_VARIABLE,
-    worker_environment,
+    DIAGNOSTIC_VARIABLES, MEMORY_STOP_MEGABYTES_VARIABLE, MEMORY_STOP_SHARE_VARIABLE,
+    SPILL_BUDGET_MEGABYTES_VARIABLE, SPILL_BUDGET_SHARE_VARIABLE, SPILL_DIR_VARIABLE,
+    TEMP_DIR_VARIABLE, THREADS_VARIABLE, TIME_ZONE_BYPASS_VARIABLE, TOTAL_MEMORY_OVERRIDE_VARIABLE,
+    ended_for_memory, worker_environment,
 };
 pub use interface::{
     LocalPolarsQuestions, PolarsEngine, PolarsQuestions, QueryError, QuestionContext,

@@ -5,6 +5,7 @@ use std::io;
 use std::process::ExitStatus;
 use std::sync::Arc;
 
+use dageist_engine_contract::polars::ended_for_memory;
 use dageist_engine_contract::wire::{
     ChunkError, ControlError, Epoch, FrameError, ModelError, RequestId, TransferError,
 };
@@ -147,6 +148,17 @@ impl WorkerFailure {
         )
     }
 
+    /// The outcome of a worker that ended: a stop for memory when what it wrote before it ended
+    /// says it passed the memory it was launched to stop at, otherwise a stop. This is the one
+    /// place that tells the two apart.
+    fn ended(&self) -> Outcome {
+        if matches!(self.underlying(), Self::Exited { stderr, .. } if ended_for_memory(stderr)) {
+            Outcome::OutOfMemory
+        } else {
+            Outcome::Stopped
+        }
+    }
+
     /// What the failure means for the next request: whether another worker can be started.
     fn outcome(&self) -> Outcome {
         if self.prevents_replacement() {
@@ -157,7 +169,7 @@ impl WorkerFailure {
                 Self::Exited { .. } | Self::GenerationRetired | Self::ReleaseDeadline
             )
         {
-            Outcome::Stopped
+            self.ended()
         } else {
             Outcome::Failed
         }
@@ -169,6 +181,8 @@ impl WorkerFailure {
 enum Outcome {
     /// The worker ended; the next request starts another.
     Stopped,
+    /// The worker ended because it passed its memory threshold; the next request starts another.
+    OutOfMemory,
     /// No worker can be started.
     Unavailable,
     /// The operation failed and the worker did not end.
@@ -181,6 +195,7 @@ impl Outcome {
         const CONTEXT: &str = "engine subprocess";
         match self {
             Self::Stopped => EngineError::stopped(CONTEXT, cause),
+            Self::OutOfMemory => EngineError::out_of_memory(CONTEXT, cause),
             Self::Unavailable => EngineError::unavailable(CONTEXT, cause),
             Self::Failed => EngineError::with_backend(CONTEXT, cause),
         }
@@ -249,6 +264,13 @@ impl Display for WorkerFailure {
                 formatter.write_str("worker missed the release write deadline")
             }
             Self::StartupDeadline => formatter.write_str("worker missed its startup deadline"),
+            Self::Exited { status, .. } if self.ended() == Outcome::OutOfMemory => {
+                formatter.write_str("worker ran out of memory and ended")?;
+                match status {
+                    Some(status) => write!(formatter, " with {status}"),
+                    None => Ok(()),
+                }
+            }
             Self::Exited {
                 status: Some(status),
                 ..
@@ -362,7 +384,7 @@ impl From<Failure> for EngineError {
             Failure::StaleColumn => Self::stale_handle("engine handle", StaleHandle::Column),
             Failure::StaleTable => Self::stale_handle("engine handle", StaleHandle::Table),
             Failure::Backend(cause) => cause.outcome().engine_error(cause),
-            Failure::Stopped(cause) => Outcome::Stopped.engine_error(cause),
+            Failure::Stopped(cause) => cause.ended().engine_error(cause),
         }
     }
 }
@@ -397,6 +419,51 @@ mod tests {
         let error = EngineError::from(retired);
         assert!(error.is_stopped() && error.is_engine_ended());
         assert!(!error.is_unavailable());
+    }
+
+    fn memory_stop() -> WorkerFailure {
+        WorkerFailure::Exited {
+            status: None,
+            stderr: b"a diagnostic\npolars: memory usage exceeded POLARS_OOMKILL_THRESHOLD_MB or \
+                POLARS_OOMKILL_THRESHOLD_FRACTION, aborting\n"
+                .to_vec(),
+        }
+    }
+
+    #[test]
+    fn a_worker_that_wrote_polars_memory_message_before_it_ended_is_an_engine_out_of_memory() {
+        let wrapped = Failure::from(memory_stop())
+            .correlated(epoch(), None)
+            .after_retirement(epoch());
+        let stop_at_start = Failure::from(memory_stop())
+            .correlated(epoch(), None)
+            .of_start();
+        for failure in [Failure::from(memory_stop()), wrapped, stop_at_start] {
+            let error = EngineError::from(failure);
+            assert!(error.is_out_of_memory(), "{error}");
+            assert!(error.is_stopped() && error.is_engine_ended());
+            assert!(!error.is_unavailable());
+            assert!(
+                error
+                    .to_string()
+                    .ends_with("worker ran out of memory and ended"),
+                "{error}"
+            );
+        }
+        let error = EngineError::from(memory_stop());
+        assert!(error.is_out_of_memory());
+    }
+
+    #[test]
+    fn a_worker_that_ended_without_that_message_is_a_stop_that_is_not_for_memory() {
+        let other = WorkerFailure::Exited {
+            status: None,
+            stderr: b"dageist-polars-engine: panic: index out of bounds\n".to_vec(),
+        };
+        for failure in [other, exited(), WorkerFailure::GenerationRetired] {
+            let error = EngineError::from(failure);
+            assert!(error.is_stopped() && !error.is_out_of_memory(), "{error}");
+        }
     }
 
     #[test]

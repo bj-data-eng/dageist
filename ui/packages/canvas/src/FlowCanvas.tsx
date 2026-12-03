@@ -113,7 +113,7 @@ interface FlowProps {
   readonly onView: (view: GraphView) => void;
   /** Asks the host for the graph again, as after an edit made on an old one. */
   readonly onStale: () => void;
-  /** Says that an edit failed because the engine stopped, which the canvas then says and offers to start again. */
+  /** Says that an edit failed because the engine stopped or ran out of memory, which the canvas then says and offers to start again. */
   readonly onStopped: (error: unknown) => void;
   readonly onEditSteps: (node: string, name: string) => void;
 }
@@ -158,7 +158,8 @@ function Flow({
           setNotice(error instanceof Error ? error.message : String(error));
           // An edit made against an old graph asks for the graph as it is now.
           if (error instanceof HostError && error.kind === 'stale') onStale();
-          if (engineStateOf(error) === 'stopped') onStopped(error);
+          const engine = engineStateOf(error);
+          if (engine === 'stopped' || engine === 'outOfMemory') onStopped(error);
         },
       }),
   );

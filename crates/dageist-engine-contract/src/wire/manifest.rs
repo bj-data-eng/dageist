@@ -55,6 +55,7 @@ const CONTRACT: &[(&str, &[u8])] = &[
     ("request.rs", include_bytes!("../request.rs")),
     ("sample.rs", include_bytes!("../sample.rs")),
     ("scalar.rs", include_bytes!("../scalar.rs")),
+    ("settings.rs", include_bytes!("../settings.rs")),
     ("timezone.rs", include_bytes!("../timezone.rs")),
     ("types.rs", include_bytes!("../types.rs")),
     ("values.rs", include_bytes!("../values.rs")),

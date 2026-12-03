@@ -15,6 +15,7 @@ const KINDS = [
   'stale',
   'failed',
   'engineStopped',
+  'engineOutOfMemory',
   'engineUnavailable',
 ] as const;
 
@@ -65,6 +66,12 @@ it('decodes an engineStopped failure with its original message', () => {
   expect(decodeFailure(failure)).toEqual(failure);
 });
 
+it('decodes an engineOutOfMemory failure with its original message', () => {
+  const failure = { kind: 'engineOutOfMemory', message: 'the worker ran out of memory and ended' };
+
+  expect(decodeFailure(failure)).toEqual(failure);
+});
+
 it('decodes an engineUnavailable failure with its original message', () => {
   const failure = { kind: 'engineUnavailable', message: 'incompatible worker catalogue or wire' };
 
@@ -78,6 +85,12 @@ describe('what a failure says of the engine', () => {
     );
     expect(engineStateOf(new HostError('graph', 'engineUnavailable', 'incompatible'))).toBe(
       'unavailable',
+    );
+  });
+
+  it('is outOfMemory for the kind engineOutOfMemory', () => {
+    expect(engineStateOf(new HostError('graph', 'engineOutOfMemory', 'the worker ended'))).toBe(
+      'outOfMemory',
     );
   });
 
@@ -100,6 +113,14 @@ describe('what a window may do about a failure of the engine', () => {
     expect(engineFailureOf(new HostError('graph', 'engineStopped', 'worker exited'))).toEqual({
       state: 'stopped',
       detail: 'graph: worker exited',
+      retry: true,
+    });
+  });
+
+  it('is to retry an engine that ran out of memory, with the host’s words', () => {
+    expect(engineFailureOf(new HostError('graph', 'engineOutOfMemory', 'worker ended'))).toEqual({
+      state: 'outOfMemory',
+      detail: 'graph: worker ended',
       retry: true,
     });
   });

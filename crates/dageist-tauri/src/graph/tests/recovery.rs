@@ -46,6 +46,8 @@ struct WalkState {
     generation: usize,
     interruption: Option<EngineError>,
     retired_rows: Option<Arc<WorkerFailure>>,
+    /// Whether the retired rows' worker ended for passing its memory threshold.
+    retired_for_memory: bool,
     before_scan: Option<Box<dyn FnOnce() + Send>>,
     operations: Vec<Operation>,
     scans: Vec<(u64, Instant)>,
@@ -68,6 +70,7 @@ impl RecoveringEngine {
                 generation: 0,
                 interruption,
                 retired_rows: None,
+                retired_for_memory: false,
                 before_scan: None,
                 operations: Vec::new(),
                 scans: Vec::new(),
@@ -91,6 +94,12 @@ impl RecoveringEngine {
         assert_eq!(state.generation, 0);
         state.generation = 1;
         state.retired_rows = Some(retired_rows);
+    }
+
+    /// As [`Self::retire_rows`], for a worker that ended for passing its memory threshold.
+    pub(crate) fn retire_rows_for_memory(&self, retired_rows: Arc<WorkerFailure>) {
+        self.retire_rows(retired_rows);
+        self.state.lock().unwrap().retired_for_memory = true;
     }
 
     pub(crate) fn take_operations(&self) -> Vec<Operation> {
@@ -124,11 +133,13 @@ impl RecoveringEngine {
                 .as_ref()
                 .expect("that generation retired"),
         );
+        let for_memory = state.retired_for_memory;
         drop(state);
-        Err(QueryError::Engine(EngineError::stopped(
-            "engine subprocess",
-            failure,
-        )))
+        Err(QueryError::Engine(if for_memory {
+            EngineError::out_of_memory("engine subprocess", failure)
+        } else {
+            EngineError::stopped("engine subprocess", failure)
+        }))
     }
 }
 
