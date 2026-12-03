@@ -350,8 +350,12 @@ pub(super) fn compare(
             false
         }
         Rows::Free => {
-            // Only some of the rows of a table that keeps no order are rows of no one's choosing.
-            if !complete || sorted_rows(expected, &held) != sorted_rows(found, &held) {
+            // Only some of the rows of a table that keeps no order are rows of no one's choosing,
+            // and which some are not held.
+            if !complete {
+                return Some(Same::Unchecked);
+            }
+            if sorted_rows(expected, &held) != sorted_rows(found, &held) {
                 return None;
             }
             held.iter().any(|at| expected[*at] != found[*at])
@@ -363,7 +367,10 @@ pub(super) fn compare(
                 .collect();
             if key_at.len() != keys.len() {
                 // A key that the output does not hold, so that the rows are not known by it.
-                if !complete || sorted_rows(expected, &held) != sorted_rows(found, &held) {
+                if !complete {
+                    return Some(Same::Unchecked);
+                }
+                if sorted_rows(expected, &held) != sorted_rows(found, &held) {
                     return None;
                 }
             } else {
