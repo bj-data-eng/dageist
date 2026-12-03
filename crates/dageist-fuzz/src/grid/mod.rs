@@ -23,6 +23,9 @@
 //!   each axis left out and thinned. It is printed, and written as JSON to the folder named by
 //!   `DAGEIST_GRID_TALLY_DIR` where that is set, which is how a grid is shown to keep or widen
 //!   its coverage across a change.
+//! - A judge may give a cell a second judge, another implementation that judges it too, and say
+//!   with [`Judged::second_judge`] what became of the cell's turn with it. The tally counts the
+//!   cells of each, and says where no cell was given to one.
 //! - [`Grid::sample`] judges about as many cells as it is given, spread over every axis, and the
 //!   verdicts project how long the whole grid takes, which the tally records: a grid's cost is
 //!   known before it is run whole.

@@ -19,7 +19,9 @@ use dageist_polars_fuzz::world::World;
 use polars::prelude::{DataType, Expr, NULL, NamedFrom, Series, col, lit};
 use serde_json::{Value, json};
 
-use super::panic_support::{Cell, Kind, Made, Verdict, at, polars_of, ran, sort, tables};
+use super::panic_support::{
+    Cell, Kind, Made, Verdict, at, polars_of, ran, sort, tables, with_worker,
+};
 use super::support;
 
 /// The most characters a text is padded to that the engine takes.
@@ -227,11 +229,12 @@ fn judged(point: &Point) -> Judged<Verdict> {
     // and the long texts, and none over no rows.
     let polars = (rows == 0 || width.asked().is_some_and(|width| width <= MOST_RUN))
         .then(|| polars_of(&cell));
-    Judged::new(sort(&cell, context, &engine, polars.as_ref())).decided_by("the rows")
+    let judged = Judged::new(sort(&cell, context, &engine, polars.as_ref())).decided_by("the rows");
+    with_worker(&cell, &engine, judged)
 }
 
 fn known() -> Vec<Known<Kind>> {
-    vec![
+    let mut known = vec![
         Known::new(
             Kind::FromTheCount,
             Pattern::new().one_of("width", ["2^32", "the most a whole number holds"]),
@@ -329,6 +332,49 @@ fn known() -> Vec<Known<Kind>> {
              none: Polars takes the condition as a Boolean, and no width is why it is refused",
         )
         .saying("filter-predicate-is-boolean"),
+    ];
+    known.extend(known_joins_of_no_rows_in_the_worker());
+    known
+}
+
+/// A join over tables of no rows, the key of which is a width made of numbers typed in: the
+/// engine in process refuses the width, which is stricter by design as the lines above say, and the
+/// worker, which reads its tables from Parquet files, joins them to no rows and takes it, as Polars
+/// takes any width over a table that pads no text: the scan of a file of no rows is given no key
+/// to evaluate, so that the check of the width runs on none.
+fn known_joins_of_no_rows_in_the_worker() -> [Known<Kind>; 2] {
+    let line = |pattern: Pattern| {
+        Known::new(
+            Kind::WorkerDiffers,
+            pattern
+                .one_of("place", ["join_left", "join_left > condition.predicate"])
+                .is("table", "no rows"),
+            "the engine in process refuses by its limit a width made of numbers typed in as a join's \
+             key over tables of no rows, which is stricter by design, and the worker, which reads \
+             its tables from Parquet files, gives the join no rows and takes the width, as Polars \
+             takes any width over a table that pads no text",
+        )
+        .saying("what a step's rows say")
+        .shared()
+    };
+    [
+        line(Pattern::new().is("source", "a sum typed in").one_of(
+            "width",
+            [
+                "below nothing",
+                "one past the most",
+                "two past the most",
+                "a hundred thousand",
+                "2^32",
+                "the most a whole number holds",
+                "a half past one past the most",
+            ],
+        )),
+        line(
+            Pattern::new()
+                .is("source", "typed in")
+                .is("width", "a half past one past the most"),
+        ),
     ]
 }
 

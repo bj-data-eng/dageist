@@ -19,6 +19,7 @@ use dageist_fuzz::grid::{
 use dageist_polars_fuzz::doc::{call, chain, column, fraction, many, whole};
 use dageist_polars_fuzz::fixture_engine;
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
+use dageist_polars_fuzz::parity;
 use polars::prelude::{
     DataFrame, DatetimeArgs, IntoLazy, NamedFrom, Series, TimeUnit as NativeUnit, lit,
 };
@@ -505,7 +506,7 @@ fn the_moments_the_range_question_refuses_in_nanoseconds_are_those_polars_panics
         let count = edges.len();
         let verdicts = Grid::<Edge>::new("datetime-edges")
             .axis(edges, |edge, parts| edge.moment = Some(*parts))
-            .judge(judge_edge);
+            .judge(|point| judge_edge(point).second_judge(parity::unwired()));
         drop(std::panic::take_hook());
         verdicts.assert_agree(&[], count);
     });

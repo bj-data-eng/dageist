@@ -6,11 +6,13 @@ dageist_polars::declare_polars_allocator!();
 
 use dageist_catalog::allowed::{Context, Representative};
 use dageist_catalog::{Applies, Kind, Role};
+use dageist_engine_contract::EngineError;
 use dageist_fuzz::grid::{Choices, Outcome as _};
 use dageist_polars_fuzz::axes::{self, Effect};
-use dageist_polars_fuzz::doc::{call, column_then, many};
+use dageist_polars_fuzz::doc::{call, column_then, many, whole};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
+use dageist_polars_fuzz::parity;
 use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::polars_example_dtype;
 use dageist_polars_fuzz::world::{World, dtypes_without_a_class};
@@ -227,6 +229,46 @@ fn the_judge_sorts_a_cell_both_allow_both_refuse_and_unbuildable_as_polars_says(
     );
 }
 
+/// A grid of one cell, whose step takes the absolute value of a column of whole numbers.
+fn one_cell_grid() -> dageist_fuzz::grid::Grid<()> {
+    dageist_fuzz::grid::Grid::<()>::new("framework-one-cell")
+}
+
+#[test]
+fn a_built_cell_is_given_to_the_worker_the_run_asks_for_and_the_tally_says_what_became_of_it() {
+    let question = Question::any_refusal().at(Depth::Rows);
+    let case = || {
+        let column = World::get().column("Int64");
+        Case::of_step(
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![column_then(&column.name, vec![call("Expr.abs", json!({}))])]) }),
+            World::get().of(&["Int64"]),
+            Connections::new(),
+        )
+    };
+    let verdicts = one_cell_grid().judge(|()| question.judge(case()));
+    // The run asks for the worker with DAGEIST_GRID_WORKER. Where it does, the worker judges the
+    // cell and finds it as the in-process engine does; where it does not, the tally says that
+    // worker parity was skipped, and never that nothing was said.
+    let asked = std::env::var_os(parity::WORKER_VARIABLE).is_some();
+    let expected = if asked {
+        parity::JUDGED
+    } else {
+        parity::NOT_ASKED
+    };
+    assert_eq!(
+        verdicts.second_judge().iter().collect::<Vec<_>>(),
+        [(&expected, &1)]
+    );
+    assert_eq!(
+        verdicts.count(dageist_polars_fuzz::judge::Kind::BothAllow),
+        1
+    );
+    // A cell that cannot be built is not given to the worker, with the run's variable or without.
+    let verdicts = one_cell_grid().judge(|()| question.judge(Err("no case".to_owned())));
+    assert!(verdicts.second_judge().is_empty());
+}
+
 #[test]
 fn every_parameter_the_walk_reads_by_its_role_and_its_siblings_are_on_the_axis_of_literals() {
     let axis = axes::literal_parameters("parameter");
@@ -327,4 +369,205 @@ fn what_a_call_does_after_a_class_is_what_the_tables_say_polars_does() {
             entry.id().as_str()
         );
     }
+}
+
+/// What introduces the expression a message of Polars names.
+const HEADER: &str = "\n\nThis error occurred in the following expression:\n";
+
+#[test]
+fn counted_failure_preserves_physical_column_identity_and_diagnostic_boundaries() {
+    let backend =
+        |context, message| EngineError::with_backend(context, std::io::Error::other(message));
+    let make = |first, second, third, reason, trailing| {
+        format!(
+            "{reason}{HEADER}\tcol(\"_POLARS_TMP_PHYS_{first}\").replace([col(\"_POLARS_TMP_PHYS_{second}\"), col(\"_POLARS_TMP_PHYS_{third}\")])\n{trailing}"
+        )
+    };
+    let native = make(12, 19, 12, "duplicate old values", "context stack");
+    let worker = make(4, 42, 4, "duplicate old values", "context stack");
+    let expected = parity::counted_failure(&backend("counting", native));
+    assert_eq!(
+        expected,
+        parity::counted_failure(&backend("counting", worker.clone()))
+    );
+    for changed in [
+        make(4, 42, 73, "duplicate old values", "context stack"),
+        make(4, 42, 4, "different failure", "context stack"),
+        make(4, 42, 4, "duplicate old values", "different context stack"),
+        worker.replace(
+            "col(\"_POLARS_TMP_PHYS_42\")",
+            "col(\"_POLARS_TMP_PHYS_42x\")",
+        ),
+        worker.replace(
+            "col(\"_POLARS_TMP_PHYS_42\")",
+            "literal_col(\"_POLARS_TMP_PHYS_42\")",
+        ),
+        worker.replace(".replace(", ".replace_strict("),
+    ] {
+        assert_ne!(
+            expected,
+            parity::counted_failure(&backend("counting", changed))
+        );
+    }
+    assert_ne!(
+        expected,
+        parity::counted_failure(&backend("collecting", worker.clone()))
+    );
+    assert_ne!(
+        expected,
+        parity::counted_failure(&EngineError::request("counting", worker))
+    );
+
+    // The column of the reason and the columns of each expression are numbered by one count, so
+    // that a column named in two places keeps its number; a name that is more than a column's is
+    // left as it was.
+    let message = "series '_POLARS_TMP_PHYS_9' is not '_POLARS_TMP_PHYS_12' or '_POLARS_TMP_PHYS_9x'\n\n\
+                   in col(\"_POLARS_TMP_PHYS_12\") and col(\"_POLARS_TMP_PHYS_9\")";
+    assert_eq!(
+        parity::normalize_physical_expression(message).unwrap(),
+        "series '_POLARS_TMP_PHYS_0' is not '_POLARS_TMP_PHYS_1' or '_POLARS_TMP_PHYS_9x'\n\n\
+         in col(\"_POLARS_TMP_PHYS_1\") and col(\"_POLARS_TMP_PHYS_0\")"
+    );
+    assert!(parity::normalize_physical_expression("no column of Polars' own").is_none());
+}
+
+#[test]
+fn a_plan_printed_over_a_frame_and_over_a_scan_of_one_table_is_one_failure() {
+    let plan = |leaf: &str| {
+        format!(
+            "datatypes of join keys don't match\n\nResolved plan until failure:\n\n\t---> FAILED HERE \
+             RESOLVING 'join' <---\n WITH_COLUMNS:\n [col(\"a\").abs()] \n{leaf}\n\nThis error \
+             occurred with the following context stack:\n\t[0] 'join'\n"
+        )
+    };
+    let frame = plan("  DF [\"a\", \"b\"]; PROJECT */2 COLUMNS");
+    let scan = plan(
+        "  Parquet SCAN [/tmp/one/table-3.parquet]\n  PROJECT */2 COLUMNS\n  ESTIMATED ROWS: 4",
+    );
+    assert_ne!(frame, scan);
+    assert_eq!(
+        parity::normalize_plan_leaf(&frame),
+        parity::normalize_plan_leaf(&scan)
+    );
+    // What is above and below the table is kept, so that a change of the step is still a change.
+    let other = scan.replace("abs()", "ceil()");
+    assert_ne!(
+        parity::normalize_plan_leaf(&frame),
+        parity::normalize_plan_leaf(&other)
+    );
+    assert!(parity::normalize_plan_leaf("a message that prints no plan").is_none());
+}
+
+#[test]
+fn a_change_in_what_projection_pushdown_selects_is_not_masked_by_the_plan_leaf() {
+    let plan = |leaf: &str| {
+        format!(
+            "datatypes of join keys don't match\n\nResolved plan until failure:\n\n\t---> FAILED HERE \
+             RESOLVING 'join' <---\n WITH_COLUMNS:\n [col(\"a\").abs()] \n{leaf}\n\nThis error \
+             occurred with the following context stack:\n\t[0] 'join'\n"
+        )
+    };
+    let frame = plan("  DF [\"a\", \"b\"]; PROJECT */2 COLUMNS");
+    let scan = |projection: &str| {
+        plan(&format!(
+            "  Parquet SCAN [/tmp/one/table-3.parquet]\n  PROJECT {projection} COLUMNS\n  ESTIMATED ROWS: 4"
+        ))
+    };
+    // The scan and the frame of one table give the same projection, where the frame prints it on
+    // the line of the table.
+    assert_eq!(
+        parity::normalize_plan_leaf(&frame),
+        parity::normalize_plan_leaf(&scan("*/2"))
+    );
+    // A scan that selects fewer columns than the frame is another failure of the same step.
+    assert_ne!(
+        parity::normalize_plan_leaf(&frame),
+        parity::normalize_plan_leaf(&scan("1/2"))
+    );
+    assert_ne!(
+        parity::normalize_plan_leaf(&scan("2/3")),
+        parity::normalize_plan_leaf(&scan("1/3"))
+    );
+}
+
+#[test]
+fn the_values_a_conversion_names_as_it_fails_are_not_part_of_the_failure() {
+    let failure = |values: &str| {
+        format!(
+            "conversion from `struct[2]` to `struct[2]` failed in column 'c' for 1 out of 3 \
+             values: [{values}]\n\nThis error occurred in the following expression:\n\tcol(\"c\").strict_cast(Int64)\n"
+        )
+    };
+    // Which of the offending values Polars names is the one a thread met first.
+    assert_eq!(
+        parity::normalize_offending_values(&failure("{3,\"c\"}")),
+        parity::normalize_offending_values(&failure("{1,\"a\"}"))
+    );
+    // What it says of how many failed, in which column and to what, is the failure.
+    let other = failure("{3,\"c\"}").replace("1 out of 3", "2 out of 3");
+    assert_ne!(
+        parity::normalize_offending_values(&failure("{3,\"c\"}")),
+        parity::normalize_offending_values(&other)
+    );
+    assert!(parity::normalize_offending_values("a message that names no values").is_none());
+}
+
+/// A document that makes Polars panic where the rows of a date column run: a number at the edge of
+/// 32 bits is a day count past the dates a date holds, and Polars panics when it makes the date to
+/// show. The in-process engine meets the panic on a thread of Polars' own, and refuses; the worker
+/// ends the process on it, as it does on any panic, which is a crash of the application's engine.
+fn a_cell_that_ends_the_worker() -> Result<Case, String> {
+    let column = World::get().column("Date");
+    Case::of_step(
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![column_then(
+            &column.name,
+            vec![call("Expr.clip", json!({ "lower_bound": whole(2_147_483_647) }))],
+        )]) }),
+        World::get().of(&["Date"]),
+        Connections::new(),
+    )
+}
+
+/// Needs `DAGEIST_GRID_WORKER`: the built worker, which this test ends and the run starts again.
+/// It is ignored, so that a run that names no worker does not pass it without running it; run it
+/// with `--ignored`.
+#[test]
+#[ignore = "needs DAGEIST_GRID_WORKER"]
+fn a_cell_that_ends_the_worker_is_no_agreement_and_the_worker_serves_the_next_cell() {
+    assert!(
+        std::env::var_os(parity::WORKER_VARIABLE).is_some(),
+        "{} must name the built worker",
+        parity::WORKER_VARIABLE
+    );
+    let ended = parity::second_judge(
+        &a_cell_that_ends_the_worker().expect("a cell"),
+        Depth::Rows,
+        false,
+    );
+    // The cell is no agreement, and the difference says where Polars panicked.
+    match &ended.differs {
+        Some(parity::Difference::Ended(words)) => assert!(
+            words.contains("vendor/polars/") && words.contains("temporal_conversions.rs"),
+            "{words}"
+        ),
+        other => panic!("the worker ended on a panic of Polars: {other:?}"),
+    }
+    assert_eq!(ended.words, parity::ENDED);
+    assert!(ended.restarted);
+    // The worker is replaced, and answers the cell after it.
+    let next = parity::second_judge(&one_cell("Int64"), Depth::Rows, false);
+    assert!(next.differs.is_none(), "{}", next.words);
+    assert_eq!(next.words, parity::JUDGED);
+}
+
+fn one_cell(label: &str) -> Case {
+    let column = World::get().column(label);
+    Case::of_step(
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![column_then(&column.name, vec![call("Expr.abs", json!({}))])]) }),
+        World::get().of(&[label]),
+        Connections::new(),
+    )
+    .expect("a cell")
 }

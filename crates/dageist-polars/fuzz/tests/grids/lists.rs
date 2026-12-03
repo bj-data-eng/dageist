@@ -17,6 +17,8 @@ use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema};
 use dageist_polars_fuzz::doc::{
     call, chain, column as field, column_call as col_call, document, many, named, step, whole,
 };
+use dageist_polars_fuzz::judge::{Case as WorkerCase, Connections, Depth};
+use dageist_polars_fuzz::parity::{self, Difference};
 use dageist_polars_fuzz::{ask as direct, asked_policy, axes, fixture_engine, with_engine, world};
 use polars::prelude::*;
 use serde_json::{Value, json};
@@ -359,7 +361,7 @@ fn empty_says(document: &Document) -> Said {
         Ok(Ok(answer)) => answer,
         Ok(Err(RunError::Engine(error))) => panic!("the in-process run failed: {error}"),
         Ok(Err(error)) => Said::Refuses(first_line(&error)),
-        Err(_) => Said::Refuses("Polars panicked".to_owned()),
+        Err(_) => Said::Refuses(POLARS_PANICKED.to_owned()),
     }
 }
 
@@ -406,7 +408,7 @@ fn direct_answer(
     }));
     match asked {
         Ok(answer) => answer.map_err(str::to_owned),
-        Err(_) => Ok((Said::Refuses("Polars panicked".to_owned()), None)),
+        Err(_) => Ok((Said::Refuses(POLARS_PANICKED.to_owned()), None)),
     }
 }
 
@@ -679,7 +681,7 @@ fn ask(case: &Case) -> Result<Found, String> {
         });
     }
     let mut polars = if panicked {
-        Said::Refuses("Polars panicked".to_owned())
+        Said::Refuses(POLARS_PANICKED.to_owned())
     } else {
         polars_says(&report)
     };
@@ -779,6 +781,19 @@ enum Kind {
     Dtype,
     Count,
     Shape,
+    /// The worker does not say of the document what the engine says in this process.
+    WorkerDiffers,
+    /// The worker ended on the document.
+    WorkerEnded,
+}
+
+impl From<Difference> for Verdict {
+    fn from(difference: Difference) -> Self {
+        match difference {
+            Difference::Differs(said) => Self(Kind::WorkerDiffers, said),
+            Difference::Ended(said) => Self(Kind::WorkerEnded, said),
+        }
+    }
 }
 
 impl grid::Kind for Kind {
@@ -793,6 +808,8 @@ impl grid::Kind for Kind {
         Self::Dtype,
         Self::Count,
         Self::Shape,
+        Self::WorkerDiffers,
+        Self::WorkerEnded,
     ];
 
     fn words(self) -> &'static str {
@@ -807,6 +824,8 @@ impl grid::Kind for Kind {
             Self::Dtype => "dtypes differ",
             Self::Count => "counts differ",
             Self::Shape => "shapes differ",
+            Self::WorkerDiffers => "the worker differs",
+            Self::WorkerEnded => "the worker ended",
         }
     }
 
@@ -840,13 +859,50 @@ impl grid::Outcome for Verdict {
     }
 }
 
-fn judge_namespace(case: &Case) -> Judged<Verdict> {
-    let verdict = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ask(case))) {
-        Ok(Ok(found)) => compare_namespace(case, &found),
-        Ok(Err(error)) => Verdict(Kind::Unreadable, error),
-        Err(_) => Verdict(Kind::Panics, "the namespace judge panicked".to_owned()),
+/// What Polars said where the rows ran and it panicked, which reached the caller of the run.
+const POLARS_PANICKED: &str = "Polars panicked";
+
+/// The tables the documents of the sweep connect, as the worker is given them.
+fn connected() -> Connections {
+    Connections::new()
+        .table(
+            "other",
+            df!("ra" => ["x", "y", "z"], "rk" => [1_i64, 2, 3]).expect("the other table"),
+        )
+        .table("on_g", df!("g" => ["x", "y"]).expect("the values"))
+}
+
+/// What the worker, which the run may ask of a document of the sweep, says of it, held to what the
+/// engine says in this process. A document Polars panicked on in this process is given to it alone.
+fn with_worker(value: Value, crashed: bool, judged: Judged<Verdict>) -> Judged<Verdict> {
+    let Ok(document) = Document::read(&document(vec![value]), asked_policy()) else {
+        return judged;
     };
-    Judged::new(verdict)
+    let case = WorkerCase {
+        document,
+        working: frame().clone(),
+        connections: connected(),
+    };
+    parity::second_judge(&case, Depth::Rows, crashed).apply(judged, Verdict::from)
+}
+
+fn judge_namespace(case: &Case) -> Judged<Verdict> {
+    let (verdict, crashed) =
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ask(case))) {
+            Ok(Ok(found)) => {
+                let crashed = found.polars == Said::Refuses(POLARS_PANICKED.to_owned());
+                (compare_namespace(case, &found), crashed)
+            }
+            Ok(Err(error)) => (Verdict(Kind::Unreadable, error), false),
+            Err(_) => (
+                Verdict(Kind::Panics, "the namespace judge panicked".to_owned()),
+                true,
+            ),
+        };
+    if verdict.0 == Kind::Unreadable {
+        return Judged::new(verdict);
+    }
+    with_worker(case.document().0, crashed, Judged::new(verdict))
 }
 
 fn compare_namespace(case: &Case, said: &Found) -> Verdict {
@@ -1203,7 +1259,7 @@ fn polars_and_walk_say(
         Ok(Err(RunError::Engine(error))) => panic!("the in-process run failed: {error}"),
         _ => {
             return Ok((
-                Said::Refuses("Polars panicked".to_owned()),
+                Said::Refuses(POLARS_PANICKED.to_owned()),
                 Said::NotKnown,
                 None,
             ));
@@ -1249,7 +1305,12 @@ fn judge_width(point: &WidthPoint) -> Judged<Verdict> {
         }
         _ => Verdict::agrees(),
     };
-    Judged::new(verdict)
+    let crashed = met == Said::Refuses(POLARS_PANICKED.to_owned());
+    with_worker(
+        step_of(Place::Select, &receiver, call.links(&other)).0,
+        crashed,
+        Judged::new(verdict),
+    )
 }
 
 #[test]

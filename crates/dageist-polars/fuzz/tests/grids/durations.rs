@@ -14,6 +14,7 @@ use dageist_catalog::Entry;
 use dageist_engine_contract::polars::DurationUse;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Kind as GridKind, Known, Outcome, Pattern};
 use dageist_polars::catalog::check_duration;
+use dageist_polars_fuzz::parity;
 use dageist_polars_fuzz::world::World;
 use polars::prelude::{
     DataFrame, DataType, IntoLazy, NamedFrom, Series, TimeUnit, TimeZone, col, lit,
@@ -421,7 +422,7 @@ fn a_duration_typed_in_is_held_to_polars_on_every_moment_and_never_asked_to_pani
                 point.moment = Some(moment.clone())
             })
             .axis(lengths, |point, length| point.length = Some(length.clone()))
-            .judge(judge);
+            .judge(|point| judge(point).second_judge(parity::unwired()));
         // What fails the run is said by the default hook.
         drop(std::panic::take_hook());
         verdicts.assert_agree(&known, method_count * moment_count * length_count / 2);

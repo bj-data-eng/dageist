@@ -387,6 +387,19 @@ cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test ta
 cargo clippy --offline --locked -p dageist-polars-fuzz --all-targets --no-deps -- -F unsafe-code -D warnings
 ```
 
+A grid's cells can also be judged a second time by the real worker, the process the application runs, which
+`DAGEIST_GRID_WORKER` asks for and names by absolute path. 52 of the 77 grids have it; the tally of the other 25
+says `worker parity: not wired into this grid`. A cell on which the worker ends is a crash of the application, and a
+`Known` line that cites #352 holds it. Their names, the cost and the tally's words are in
+[the how-to](docs/how-to.md#hold-a-grid-to-the-real-worker); the code is
+[parity.rs](crates/dageist-polars/fuzz/src/parity.rs).
+
+```sh
+cargo build --offline --locked --profile measure -p dageist-polars --bin dageist-polars-engine
+DAGEIST_GRID_WORKER="$PWD/target/measure/dageist-polars-engine" DAGEIST_GRID_SAMPLE=1500 \
+  cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test grids
+```
+
 Worker startup checks from the repository root. The client tests a controlled
 child without Polars. The adapter's library target owns the worker unit tests.
 The `worker_questions` integration target launches the standalone executable
@@ -441,8 +454,12 @@ Host checks embed `ui/dist/`, so build the view first:
 
 ```sh
 cargo test --offline --locked -p dageist-tauri
+cargo test --offline --locked -p dageist-tauri --features embedded-polars --test real_worker
 cargo clippy --offline --locked -p dageist-tauri --all-targets --no-deps -- -F unsafe-code -D warnings
 ```
+
+The `real_worker` target serves the sample workspace through the worker the `embedded-polars` host starts
+for itself, as [the how-to](docs/how-to.md#check-the-host-through-a-real-worker) says.
 
 API audit checks from the repository root. The tool's own tests and its
 fixtures that run Cargo and rustdoc are in the

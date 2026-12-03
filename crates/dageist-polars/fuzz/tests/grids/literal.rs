@@ -837,7 +837,8 @@ fn known_one_value_given_the_column() -> Known<Kind> {
 
 /// A number typed without a dtype beside a date, a moment, a length of time or a time of day.
 fn known_moments() -> Vec<Known<Kind>> {
-    vec![
+    let mut known = known_worker_ended_on_a_bound();
+    known.extend([
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
@@ -854,7 +855,8 @@ fn known_moments() -> Vec<Known<Kind>> {
                 .is("parameter", "Expr.shift(n)"),
             "Polars panics when the rows run where a date, a moment, a length of time or a time \
              of day is shifted and filled with a whole number typed without a dtype, which the \
-             grid gives shift as the fill beside its count (a Polars bug candidate)",
+             grid gives shift as the fill beside its count (a Polars bug candidate). The panic \
+             ends the worker (#352)",
         )
         .saying("should not fail: SchemaMismatch"),
         Known::new(
@@ -922,6 +924,48 @@ fn known_moments() -> Vec<Known<Kind>> {
              number given the column, which the walk allows (#227)",
         )
         .saying("got invalid or ambiguous dtypes"),
+    ]);
+    known
+}
+
+/// What ends the worker where a bound or a replacement is made of a number, which the engine takes
+/// and Polars panics on when the rows run. In process the panic is met on a thread of Polars' own,
+/// and is a refusal; the worker ends on it, as it ends on any panic, which is a crash of the
+/// application's engine (#352). The lines are held by the grids that run through the worker, so
+/// they are shared, and each names only the cells the worker ends on at the place it says.
+fn known_worker_ended_on_a_bound() -> Vec<Known<Kind>> {
+    vec![
+        Known::new(
+            Kind::WorkerEnded,
+            Pattern::new()
+                .is("column", "Date")
+                .one_of(
+                    "parameter",
+                    [
+                        "Expr.clip(lower_bound)",
+                        "Expr.clip(upper_bound)",
+                        "Expr.replace(new)",
+                    ],
+                )
+                .is("order", "the column first"),
+            "a bound of a date, or what replaces one, given as a number whose day count is past the \
+             dates a date holds, which the engine takes and Polars panics on as it makes the date, \
+             ending the worker (#352)",
+        )
+        .saying("polars-arrow/src/temporal_conversions.rs")
+        .shared(),
+        Known::new(
+            Kind::WorkerEnded,
+            Pattern::new()
+                .is("column", "Struct(x: Int64, y: String)")
+                .one_of("parameter", ["Expr.clip(lower_bound)", "Expr.clip(upper_bound)"])
+                .is("order", "the literal first"),
+            "a struct clipped by a bound of a number that a literal gives first, which the engine \
+             takes and Polars panics on where it casts the bound to a struct of that dtype, ending \
+             the worker (#352)",
+        )
+        .saying("polars-core/src/series/mod.rs")
+        .shared(),
     ]
 }
 
@@ -1194,7 +1238,8 @@ fn known_date_past_its_range() -> Known<Kind> {
         Kind::PolarsRefusesOnly,
         Pattern::new().is("dtype", "Date"),
         "Polars panics where a date typed in is past the dates it holds, when it makes the value \
-         to meet the column (a Polars bug candidate)",
+         to meet the column (a Polars bug candidate), which in process surfaces as a refusal and \
+         ends the worker (#352)",
     )
     .saying("out-of-range date")
 }
@@ -1342,7 +1387,8 @@ fn known_datetime_out_of_range_in_text_fill() -> Known<Kind> {
             ),
         "Polars panics when the fill converts a datetime at the edge of the physical i64 \
          range to String. The timestamp is outside the range Polars can format, even in a \
-         release build (a Polars bug candidate)",
+         release build (a Polars bug candidate), which in process surfaces as a refusal and ends \
+         the worker (#352)",
     )
     .saying("Polars panicked: invalid or out-of-range datetime")
 }
@@ -1518,6 +1564,7 @@ fn at_the_rows_of_every_cell_the_walk_takes_clip_with_one_bound_as_polars_does()
 fn known_one_bound_clip() -> Vec<Known<Kind>> {
     let mut known = known_casts();
     known.push(known_texts_measured_as_1d());
+    known.extend(known_worker_ended_on_a_bound());
     known
 }
 
@@ -1584,7 +1631,8 @@ fn known_shift_with_one_argument() -> Vec<Known<Kind>> {
                 .one_of("column", ["Date", "Datetime(us)", "Duration(us)", "Time"])
                 .is("dtype", "none"),
             "Polars panics on rows when a temporal column shifts by the default of one and \
-             fills with a number typed without a dtype (a Polars bug candidate)",
+             fills with a number typed without a dtype (a Polars bug candidate), which ends the \
+             worker (#352)",
         )
         .saying("should not fail: SchemaMismatch")
         .shared(),
@@ -1753,11 +1801,6 @@ fn a_frame_slice_with_or_without_a_length_takes_an_offset_as_polars_does() {
             |point, length_one| point.length_one = *length_one,
         );
     let question = Question::any_refusal().at(Depth::Rows);
-    let worker = super::worker::GridWorker::configured(
-        "literal-frame-slice",
-        super::worker::RowOrder::Positional,
-        || World::get().of(&["Int64"]),
-    );
     grid.judge(|point| {
         let param = point.param.as_ref().expect("a parameter");
         let offset = point.number.as_ref().expect("an offset");
@@ -1765,21 +1808,14 @@ fn a_frame_slice_with_or_without_a_length_takes_an_offset_as_polars_does() {
         if point.length_one {
             arguments.insert("length".to_owned(), integer(1));
         }
-        super::worker::judge(
-            worker.as_ref(),
-            &question,
-            Case::of_step(
-                param.method(),
-                Value::Object(arguments),
-                World::get().of(&["Int64"]),
-                Connections::new(),
-            ),
-        )
+        question.judge(Case::of_step(
+            param.method(),
+            Value::Object(arguments),
+            World::get().of(&["Int64"]),
+            Connections::new(),
+        ))
     })
     .assert_agree(&[], 80);
-    if let Some(worker) = worker {
-        worker.finish();
-    }
 }
 
 #[test]

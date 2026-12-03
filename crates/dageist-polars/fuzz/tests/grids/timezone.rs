@@ -4,6 +4,7 @@ use dageist_engine_contract::polars::LocalPolarsQuestions;
 use dageist_engine_contract::{TimeZonePolicy, resolve_time_zone, time_zone_policy};
 use dageist_fuzz::grid::{Grid, Judged, Kind, Outcome, Scale};
 use dageist_polars::InProcessEngine;
+use dageist_polars_fuzz::parity;
 use dageist_polars_fuzz::timezones::{self, Spelling};
 use polars::prelude::{PlSmallStr, TimeZone};
 
@@ -130,7 +131,9 @@ fn names_grid(grid: &'static str, policy: TimeZonePolicy) {
     Grid::<NameCell>::new(grid)
         .axis(texts, |point, text| point.text.clone_from(text))
         .axis(spellings, |point, spelling| point.spelling = *spelling)
-        .judge(|point| judge(&point.spelling.write(&point.text), policy))
+        .judge(|point| {
+            judge(&point.spelling.write(&point.text), policy).second_judge(parity::unwired())
+        })
         .assert_agree(&[], size);
 }
 
@@ -164,7 +167,7 @@ fn offset_grid(grid: &'static str, policy: TimeZonePolicy) {
         .axis(minutes, |point, value| point.minute.clone_from(value))
         .judge(|point| {
             let text = timezones::offset(point.sign, &point.hour, point.separator, &point.minute);
-            judge(&text, policy)
+            judge(&text, policy).second_judge(parity::unwired())
         })
         .assert_agree(&[], size);
 }
@@ -207,7 +210,7 @@ fn decorated_offset_grid(grid: &'static str, policy: TimeZonePolicy) {
         .axis(spellings, |point, value| point.spelling = *value)
         .judge(|point| {
             let text = timezones::offset(point.sign, &point.hour, point.separator, &point.minute);
-            judge(&point.spelling.write(&text), policy)
+            judge(&point.spelling.write(&text), policy).second_judge(parity::unwired())
         })
         .assert_agree(&[], size);
 }

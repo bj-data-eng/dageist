@@ -125,9 +125,13 @@ A full run also checks for stale lines and too few judged cells. A sample or
 an axis with choices removed can skip the cells that would satisfy those two
 checks.
 
-`Verdicts::tally` records outcomes by kind, line and what decided them, what
-each axis left out or thinned, and how long the run took. `assert_agree`
-prints the tally and writes it as JSON where `DAGEIST_GRID_TALLY_DIR` is set.
+A judge may give a cell a second judge, another implementation that judges it
+too, and say with `Judged::second_judge` what became of the cell's turn with it.
+`Verdicts::tally` records outcomes by kind, line and what decided them, the
+cells by what became of their turn with a second judge (and that no cell was
+given to one), what each axis left out or thinned, and how long the run took.
+`assert_agree` prints the tally and writes it as JSON where
+`DAGEIST_GRID_TALLY_DIR` is set.
 `Grid::sample(cells)`, or `DAGEIST_GRID_SAMPLE=<cells>` for every grid of a run,
 judges about that many cells spread over every axis and projects how long the
 whole grid takes on the same threads. `Grid::draw` picks a cell from `Entropy`,

@@ -5,6 +5,7 @@ use dageist_fuzz::grid::{Choices, Grid, Judged, Kind, Outcome};
 use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::doc::{call, chain, column, column_then, many, whole};
 use dageist_polars_fuzz::judge::{Case, Connections};
+use dageist_polars_fuzz::parity;
 use polars::prelude::*;
 use serde_json::{Value, json};
 
@@ -488,6 +489,11 @@ fn the_named_join_key_cases_match_their_polars_plans() {
             *point = Some(case.clone())
         });
     assert_eq!(grid.size(), 30);
-    grid.judge(|case| case.as_ref().expect("a join case").judge())
-        .assert_agree(&[], 30);
+    grid.judge(|case| {
+        case.as_ref()
+            .expect("a join case")
+            .judge()
+            .second_judge(parity::unwired())
+    })
+    .assert_agree(&[], 30);
 }

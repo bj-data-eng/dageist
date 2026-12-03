@@ -366,11 +366,6 @@ fn windowed_known() -> Vec<Known<Kind>> {
 #[test]
 fn the_key_of_a_window_in_agg_and_in_having_is_what_polars_says() {
     let question = Question::any_refusal().at(Depth::Rows);
-    let worker = super::worker::GridWorker::configured(
-        "kernel-window-keys",
-        super::worker::RowOrder::Groups,
-        || World::get().of(&[]),
-    );
     Grid::<Windowed>::new("kernel-window-keys")
         .axis(contexts(false), |point, context| {
             point.context = Some(*context)
@@ -381,11 +376,8 @@ fn the_key_of_a_window_in_agg_and_in_having_is_what_polars_says() {
             |point, order| point.order = *order,
         )
         .axis(window_keys(), |point, key| point.key = Some(key.clone()))
-        .judge(|point| super::worker::judge(worker.as_ref(), &question, windowed_case(point)))
+        .judge(|point| question.judge(windowed_case(point)))
         .assert_agree(&windowed_known(), 200);
-    if let Some(worker) = worker {
-        worker.finish();
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -606,6 +598,21 @@ fn given_known() -> Vec<Known<Kind>> {
     let paired = || Pattern::new().is("stands", "as an operand");
     vec![
         Known::new(
+            Kind::WorkerDiffers,
+            Pattern::new()
+                .is("stands", "alone")
+                .is("then", "ends")
+                .is("context", "agg")
+                .starts("method", "Expr.dt.replace(")
+                .is("receiver", "literal")
+                .is("argument", "aggregate"),
+            "beside a literal receiver, Polars takes the first value of one group, and not of \
+             each, for every group, and which group's it takes is not the same in every run of \
+             one engine, so the rows of a preview of one request are not those of the next",
+        )
+        .saying("the rows of a preview")
+        .shared(),
+        Known::new(
             Kind::PolarsRefusesOnly,
             paired()
                 .is("method", "Expr.is_in(other)")
@@ -622,7 +629,8 @@ fn given_known() -> Vec<Known<Kind>> {
                 .is("receiver", "literal")
                 .is("argument", "null"),
             "Polars' floor division kernel panics when it tries to borrow the null divisor \
-             as a numeric array",
+             as a numeric array, which in process surfaces as a refusal and ends the worker \
+             (#352)",
         )
         .saying("implementation error, cannot get ref"),
         Known::new(

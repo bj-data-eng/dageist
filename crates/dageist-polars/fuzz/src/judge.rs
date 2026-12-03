@@ -27,6 +27,7 @@ use polars::prelude::{DataFrame, IntoLazy, Series};
 use serde_json::Value;
 
 use crate::ask::{self, Connected};
+use crate::parity::{self, Difference};
 use crate::{doc, fixture_engine, with_engine};
 
 /// What is connected to a step by name: its tables and its lists.
@@ -58,10 +59,27 @@ impl Connections {
         self
     }
 
-    /// Whether the fixture has no input handles to materialize for either engine.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.tables.is_empty() && self.lists.is_empty()
+    /// The tables connected, each by its name.
+    pub(crate) fn tables(&self) -> impl Iterator<Item = (&str, &DataFrame)> {
+        self.tables
+            .iter()
+            .map(|(name, table)| (name.as_str(), table))
+    }
+
+    /// The lists connected, each by its name.
+    pub(crate) fn lists(&self) -> impl Iterator<Item = (&str, &Series)> {
+        self.lists.iter().map(|(name, list)| (name.as_str(), list))
+    }
+
+    /// The names and schemas of what is connected, which tell the connections of two cells apart.
+    pub(crate) fn shapes(&self) -> String {
+        let tables = self
+            .tables()
+            .map(|(name, table)| format!("{name} {:?}", table.schema()));
+        let lists = self
+            .lists()
+            .map(|(name, list)| format!("{name} {:?}", list.dtype()));
+        tables.chain(lists).collect::<Vec<_>>().join("; ")
     }
 
     fn inputs(&self) -> Inputs {
@@ -214,10 +232,22 @@ impl Question {
     }
 
     /// Judges the case a cell built, or names the cell unbuildable with why it could not be.
+    ///
+    /// A cell that is built is given to a second judge as well, the engine's worker, where the
+    /// run asks for it with `DAGEIST_GRID_WORKER`: see [`parity`]. A cell where the worker's
+    /// answer is not the in-process engine's is [`Outcome::WorkerDiffers`], and one where it ended
+    /// on a panic of Polars is [`Outcome::WorkerEnded`]. The tally says what became of every
+    /// cell's turn with the worker, or that the run asked for none.
     #[must_use]
     pub fn judge(&self, built: Result<Case, String>) -> Judged<Outcome> {
         match built {
-            Ok(case) => judge_case(&case, self),
+            Ok(case) => {
+                let (judged, crashed) = judge_case(&case, self);
+                // The worker is asked at the depth the question asks Polars, so that a grid that
+                // reads no rows of its cells does not read them through the worker either.
+                let second = parity::second_judge(&case, self.depth, crashed);
+                second.apply(judged, Outcome::from)
+            }
             Err(reason) => Judged::new(Outcome::Unbuildable(reason)).decided_by(SCHEMA),
         }
     }
@@ -256,6 +286,24 @@ pub enum Outcome {
     /// Both allow the step, and the class the walk gives at a place is not the dtype Polars gives
     /// there, in words that name the place.
     DtypeDiffers(String),
+    /// The engine's worker, which runs the document of the cell as the application does, does not
+    /// say what the in-process engine says of it, in words that name what differs.
+    WorkerDiffers(String),
+    /// The worker ended on a panic of Polars where the document of the cell was given to it
+    /// alone, which the in-process engine meets on a thread of Polars' own and answers with a
+    /// refusal, in words that name where the panic was. A cell the engine takes that ends the
+    /// worker ends the application's engine, so the cell is no agreement: a grid names it with a
+    /// line that cites the issue that refuses what ends it.
+    WorkerEnded(String),
+}
+
+impl From<Difference> for Outcome {
+    fn from(difference: Difference) -> Self {
+        match difference {
+            Difference::Differs(words) => Self::WorkerDiffers(words),
+            Difference::Ended(ending) => Self::WorkerEnded(ending),
+        }
+    }
 }
 
 /// The kinds of a cell's outcome, in the order a tally lists them.
@@ -272,6 +320,8 @@ pub enum Kind {
     BuildRefusesOnly,
     SetAside,
     DtypeDiffers,
+    WorkerDiffers,
+    WorkerEnded,
 }
 
 impl grid::Kind for Kind {
@@ -287,6 +337,8 @@ impl grid::Kind for Kind {
         Self::BuildRefusesOnly,
         Self::SetAside,
         Self::DtypeDiffers,
+        Self::WorkerDiffers,
+        Self::WorkerEnded,
     ];
 
     fn words(self) -> &'static str {
@@ -302,6 +354,8 @@ impl grid::Kind for Kind {
             Self::BuildRefusesOnly => "the catalogue refuses only",
             Self::SetAside => "set aside",
             Self::DtypeDiffers => "the dtype differs",
+            Self::WorkerDiffers => "the worker differs",
+            Self::WorkerEnded => "the worker ended",
         }
     }
 
@@ -322,6 +376,8 @@ impl grid::Kind for Kind {
                 | Self::WalkRefusesOnly
                 | Self::PolarsRefusesOnly
                 | Self::DtypeDiffers
+                | Self::WorkerDiffers
+                | Self::WorkerEnded
         )
     }
 }
@@ -342,6 +398,8 @@ impl grid::Outcome for Outcome {
             Self::BuildRefusesOnly(_) => Kind::BuildRefusesOnly,
             Self::SetAside(_) => Kind::SetAside,
             Self::DtypeDiffers(_) => Kind::DtypeDiffers,
+            Self::WorkerDiffers(_) => Kind::WorkerDiffers,
+            Self::WorkerEnded(_) => Kind::WorkerEnded,
         }
     }
 
@@ -357,6 +415,8 @@ impl grid::Outcome for Outcome {
             Self::BuildRefusesOnly(reason) => {
                 format!("the catalogue refuses to build the step: {reason}; the walk allows it")
             }
+            Self::WorkerDiffers(reason) => format!("the worker: {reason}"),
+            Self::WorkerEnded(ending) => format!("the worker ended on {ending}"),
             Self::Unbuildable(reason) | Self::SetAside(reason) | Self::DtypeDiffers(reason) => {
                 reason.clone()
             }
@@ -393,7 +453,8 @@ fn panic_words(payload: &(dyn std::any::Any + Send)) -> String {
     first_line(&said)
 }
 
-fn judge_case(case: &Case, question: &Question) -> Judged<Outcome> {
+/// Judges the case by the walk and by Polars, and says whether either panicked on it.
+fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
     let step = &case.document.steps()[0];
     let inputs = case.connections.inputs();
     let walk_started = Instant::now();
@@ -432,9 +493,12 @@ fn judge_case(case: &Case, question: &Question) -> Judged<Outcome> {
         }
         Ok(Err(error)) => panic!("the in-process walk failed: {error}"),
         Err(payload) => {
-            return Judged::new(Outcome::WalkPanicked(panic_words(&*payload)))
-                .decided_by(SCHEMA)
-                .spent("the walk", walk_spent);
+            return (
+                Judged::new(Outcome::WalkPanicked(panic_words(&*payload)))
+                    .decided_by(SCHEMA)
+                    .spent("the walk", walk_spent),
+                true,
+            );
         }
     };
     let tables = |name: &str| {
@@ -480,9 +544,12 @@ fn judge_case(case: &Case, question: &Question) -> Judged<Outcome> {
     let (polars, at_build, panicked) = match asked {
         // A step that holds what cannot be asked, a hole, is no cell that Polars judged.
         Ok(None) => {
-            return judged(Outcome::Unbuildable(
-                "Polars cannot be asked of the step: it holds a hole".to_owned(),
-            ));
+            return (
+                judged(Outcome::Unbuildable(
+                    "Polars cannot be asked of the step: it holds a hole".to_owned(),
+                )),
+                false,
+            );
         }
         Ok(Some((polars, at_build))) => (polars, at_build, false),
         Err(payload) => (
@@ -519,9 +586,9 @@ fn judge_case(case: &Case, question: &Question) -> Judged<Outcome> {
     };
     let judged = judged(outcome);
     if panicked {
-        judged.note(POLARS_PANICKED)
+        (judged.note(POLARS_PANICKED), true)
     } else {
-        judged
+        (judged, false)
     }
 }
 

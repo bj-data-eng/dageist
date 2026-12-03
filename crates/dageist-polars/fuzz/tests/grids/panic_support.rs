@@ -11,9 +11,11 @@ use dageist_catalog::allowed::{Context, Nested, Outer, boolean_needed};
 use dageist_editor::document::{Document, Outcome as RunOutcome, Report};
 use dageist_engine_contract::limits::Limit;
 use dageist_engine_contract::{Inputs, ListOrigin, RefusalSource, RunCause, StepRows};
-use dageist_fuzz::grid::{Kind as GridKind, Outcome};
+use dageist_fuzz::grid::{Judged, Kind as GridKind, Outcome};
 use dageist_polars_fuzz::ask::{Connected, collect, collect_on};
 use dageist_polars_fuzz::doc::{call, chain, whole};
+use dageist_polars_fuzz::judge::{Case, Connections, Depth};
+use dageist_polars_fuzz::parity::{self, Difference};
 use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::World;
 use dageist_polars_fuzz::{fixture_engine, with_engine};
@@ -602,6 +604,12 @@ pub(super) enum Kind {
     Differs,
     /// The cell cannot be made.
     Unbuildable,
+    /// The worker, the process the application runs, does not say of the document what the engine
+    /// says of it in this process.
+    WorkerDiffers,
+    /// The worker ended on the document, which the engine takes: a crash of the application's
+    /// engine.
+    WorkerEnded,
 }
 
 impl GridKind for Kind {
@@ -613,6 +621,8 @@ impl GridKind for Kind {
         Self::Takes,
         Self::Differs,
         Self::Unbuildable,
+        Self::WorkerDiffers,
+        Self::WorkerEnded,
     ];
 
     fn words(self) -> &'static str {
@@ -624,6 +634,8 @@ impl GridKind for Kind {
             Self::Takes => "engine takes what Polars refuses",
             Self::Differs => "differs",
             Self::Unbuildable => "unbuildable",
+            Self::WorkerDiffers => "the worker differs",
+            Self::WorkerEnded => "the worker ended",
         }
     }
 
@@ -750,6 +762,25 @@ pub(super) fn sort(cell: &Cell, context: Context, engine: &Came, polars: Option<
             }
         }
     }
+}
+
+/// What the worker, which the run may ask of the cell's document, says of it: the judgement as it was
+/// where the worker says what the engine says in this process, and a difference where it does not.
+/// A cell the engine's run panicked on in this process is asked of the worker alone, and only to
+/// say whether it ends it.
+pub(super) fn with_worker(cell: &Cell, engine: &Came, judged: Judged<Verdict>) -> Judged<Verdict> {
+    let case = Case {
+        document: cell.document.clone(),
+        working: cell.table.clone(),
+        connections: Connections::new()
+            .table(OTHER, cell.other.clone())
+            .list("items", items()),
+    };
+    let crashed = matches!(engine, Came::Panicked(_));
+    parity::second_judge(&case, Depth::Rows, crashed).apply(judged, |difference| match difference {
+        Difference::Differs(said) => Verdict(Kind::WorkerDiffers, said),
+        Difference::Ended(said) => Verdict(Kind::WorkerEnded, said),
+    })
 }
 
 /// Whether the engine's refusal is the panic of Polars made into words, not a refusal of its own.

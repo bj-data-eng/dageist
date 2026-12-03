@@ -330,6 +330,7 @@ impl<P: Default + 'static> Grid<P> {
             whole.counts,
             whole.decided_by,
             whole.notes,
+            whole.second_judge,
             whole.spent,
             whole.listed,
             started.elapsed(),
@@ -345,6 +346,7 @@ pub struct Judged<O> {
     outcome: O,
     decided_by: Option<&'static str>,
     notes: Vec<&'static str>,
+    second_judge: Option<&'static str>,
     spent: Vec<(&'static str, Duration)>,
 }
 
@@ -355,6 +357,7 @@ impl<O> Judged<O> {
             outcome,
             decided_by: None,
             notes: Vec::new(),
+            second_judge: None,
             spent: Vec::new(),
         }
     }
@@ -372,6 +375,16 @@ impl<O> Judged<O> {
     #[must_use]
     pub fn note(mut self, what: &'static str) -> Self {
         self.notes.push(what);
+        self
+    }
+
+    /// The same judgement, which says what became of the cell's turn with a second judge, a
+    /// second implementation that judges the cell too, in words that tell a cell it judged from
+    /// one it did not and why. The tally counts the cells of each, and says where no cell was
+    /// given to one, so that a run never leaves it unsaid that a cell was judged once.
+    #[must_use]
+    pub const fn second_judge(mut self, words: &'static str) -> Self {
+        self.second_judge = Some(words);
         self
     }
 
@@ -393,6 +406,7 @@ struct Partial<O: Outcome> {
     counts: BTreeMap<O::Kind, usize>,
     decided_by: BTreeMap<&'static str, usize>,
     notes: BTreeMap<&'static str, usize>,
+    second_judge: BTreeMap<&'static str, usize>,
     spent: BTreeMap<&'static str, Duration>,
     listed: Vec<(usize, O)>,
 }
@@ -403,6 +417,7 @@ impl<O: Outcome> Default for Partial<O> {
             counts: BTreeMap::new(),
             decided_by: BTreeMap::new(),
             notes: BTreeMap::new(),
+            second_judge: BTreeMap::new(),
             spent: BTreeMap::new(),
             listed: Vec::new(),
         }
@@ -418,6 +433,9 @@ impl<O: Outcome> Partial<O> {
         }
         for note in judged.notes {
             *self.notes.entry(note).or_default() += 1;
+        }
+        if let Some(words) = judged.second_judge {
+            *self.second_judge.entry(words).or_default() += 1;
         }
         for (who, time) in judged.spent {
             *self.spent.entry(who).or_default() += time;
@@ -437,6 +455,9 @@ impl<O: Outcome> Partial<O> {
         }
         for (what, count) in other.notes {
             *self.notes.entry(what).or_default() += count;
+        }
+        for (words, count) in other.second_judge {
+            *self.second_judge.entry(words).or_default() += count;
         }
         for (who, time) in other.spent {
             *self.spent.entry(who).or_default() += time;
