@@ -9,7 +9,7 @@ use dageist_catalog::{Applies, Kind, Role};
 use dageist_engine_contract::EngineError;
 use dageist_fuzz::grid::{Choices, Outcome as _};
 use dageist_polars_fuzz::axes::{self, Effect};
-use dageist_polars_fuzz::doc::{call, column_then, many};
+use dageist_polars_fuzz::doc::{call, column_then, many, whole};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::parity;
@@ -456,4 +456,55 @@ fn a_plan_printed_over_a_frame_and_over_a_scan_of_one_table_is_one_failure() {
         parity::normalize_plan_leaf(&other)
     );
     assert!(parity::normalize_plan_leaf("a message that prints no plan").is_none());
+}
+
+/// A document that makes Polars panic where the rows of a date column run: a number at the edge of
+/// 32 bits is a day count past the dates a date holds, and Polars panics when it makes the date to
+/// show. The in-process engine meets the panic on a thread of Polars' own, and refuses; the worker
+/// ends the process on it, as it does on any panic, which is a crash of the application's engine.
+fn a_cell_that_ends_the_worker() -> Result<Case, String> {
+    let column = World::get().column("Date");
+    Case::of_step(
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![column_then(
+            &column.name,
+            vec![call("Expr.clip", json!({ "lower_bound": whole(2_147_483_647) }))],
+        )]) }),
+        World::get().of(&["Date"]),
+        Connections::new(),
+    )
+}
+
+/// Needs `DAGEIST_GRID_WORKER`: the built worker, which this test ends and the run starts again.
+#[test]
+fn a_cell_that_ends_the_worker_is_no_agreement_and_the_worker_serves_the_next_cell() {
+    if std::env::var_os(parity::WORKER_VARIABLE).is_none() {
+        eprintln!("skipped: {} names no worker", parity::WORKER_VARIABLE);
+        return;
+    }
+    let ending = parity::second_judge(
+        &a_cell_that_ends_the_worker().expect("a cell"),
+        Depth::Rows,
+        false,
+    );
+    assert!(
+        ending.differs.is_some(),
+        "the worker ended on a panic of Polars, and the cell is told as: {}",
+        ending.words
+    );
+    // The worker is replaced, and answers the cell after it.
+    let next = parity::second_judge(&one_cell("Int64"), Depth::Rows, false);
+    assert!(next.differs.is_none(), "{}", next.words);
+    assert_eq!(next.words, parity::JUDGED);
+}
+
+fn one_cell(label: &str) -> Case {
+    let column = World::get().column(label);
+    Case::of_step(
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![column_then(&column.name, vec![call("Expr.abs", json!({}))])]) }),
+        World::get().of(&[label]),
+        Connections::new(),
+    )
+    .expect("a cell")
 }
