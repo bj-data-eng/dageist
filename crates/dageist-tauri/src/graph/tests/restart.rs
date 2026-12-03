@@ -12,7 +12,7 @@ use dageist_engine_contract::{
 };
 use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
-use std::io::{self, Read, Write};
+use std::io::{Read, Write};
 use std::num::NonZeroU64;
 use std::path::Path;
 use std::path::PathBuf;
@@ -25,9 +25,9 @@ use dageist_engine_contract::polars::{
     PatternError, QueryError, RangeCount, RangeError, RangeRequest,
 };
 use dageist_engine_contract::wire::{
-    BuildIdentity, Capability, ControlBody, Epoch, FRAME_HEADER_LEN, FrameHeader, HandleKind,
-    PROTOCOL_VERSION, RequestId, Welcome, WireColumnDescription, WireControl, WireEngineError,
-    WireFrame, WireHandle, WireOperation, WireReply, WireResult,
+    BuildIdentity, Capability, ControlBody, Epoch, FRAME_HEADER_LEN, FrameHeader, FrameKind,
+    HandleKind, PROTOCOL_VERSION, RequestId, Welcome, WireColumnDescription, WireControl,
+    WireEngineError, WireFrame, WireHandle, WireOperation, WireReply, WireResult,
 };
 use dageist_engine_contract::{
     Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
@@ -163,10 +163,21 @@ fn a_controlled_graph_worker() {
             return;
         }
         if ordinal <= violating && !std::mem::replace(&mut violated, true) {
-            // A worker concluding that the engine stopped, which only the client may conclude.
-            let own = EngineError::stopped("engine subprocess", io::Error::other("the worker's"));
+            // A worker concluding that the engine stopped, which only the client may conclude. The
+            // wire type cannot hold the conclusion, so the frame is written as text.
+            let own = EngineError::request("engine subprocess", "the worker's");
             let reply = WireReply::Scan(WireResult::Engine(WireEngineError::from_model(&own)));
-            control_out(&mut output, epoch, Some(id), ControlBody::Reply(reply));
+            let written = WireControl::new(epoch, Some(id), ControlBody::Reply(reply))
+                .unwrap()
+                .encode()
+                .unwrap();
+            let text = String::from_utf8(written.payload().to_vec()).unwrap();
+            assert!(text.contains(r#""kind":"request""#));
+            let text = text.replace(r#""kind":"request""#, r#""kind":"stopped""#);
+            frame_out(
+                &mut output,
+                &WireFrame::new(FrameKind::Control, text.into_bytes()).unwrap(),
+            );
             continue;
         }
         let reply = match message.operation {

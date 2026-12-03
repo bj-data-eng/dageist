@@ -1,11 +1,11 @@
 //! Portable engine diagnostics, with their original classification and wording.
 
-use std::fmt;
+use std::error::Error as _;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::{EngineErrorSource, StaleHandle};
+use crate::error::{DiagnosticText, EngineErrorSource, StaleHandle};
 use crate::limits::{Limit, LimitExceeded};
 use crate::polars::{
     DateReadError, DurationError, LiteralError, PatternError, RangeEndpoint, RangeError,
@@ -21,12 +21,11 @@ use super::numbers::decode_decimal;
 
 pub use crate::error::IoKind as WireIoKind;
 
-/// An engine failure and the operation context in which it occurred.
+/// An engine failure a worker may send, and the operation context in which it occurred.
 ///
 /// A stopped engine, one that ran out of memory, an unavailable engine and a stale handle are the
-/// client's own conclusions about its worker, so a worker never sends them. They are written, so
-/// that the client can pass its own errors on, but reading one is refused: the message that carries
-/// it is not valid.
+/// client's own conclusions about its worker. This type cannot hold one, so a worker cannot write
+/// one, and a message that names one is refused when it is read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "SentEngineError")]
 pub struct WireEngineError {
@@ -39,39 +38,82 @@ pub struct WireEngineError {
 #[serde(deny_unknown_fields)]
 struct SentEngineError {
     context: String,
-    cause: EngineCause,
+    cause: ReadCause,
 }
 
 impl TryFrom<SentEngineError> for WireEngineError {
     type Error = String;
 
     fn try_from(sent: SentEngineError) -> Result<Self, String> {
-        let own = match sent.cause {
-            EngineCause::Stopped { .. } => "stopped",
-            EngineCause::OutOfMemory { .. } => "out_of_memory",
-            EngineCause::Unavailable { .. } => "unavailable",
-            EngineCause::StaleHandle { .. } => "stale_handle",
-            EngineCause::Backend { .. }
-            | EngineCause::Io { .. }
-            | EngineCause::Request { .. }
-            | EngineCause::Cancelled {}
-            | EngineCause::DeadlineExceeded {}
-            | EngineCause::LimitExceeded { .. } => {
-                return Ok(Self {
-                    context: sent.context,
-                    cause: sent.cause,
-                });
+        let cause = match sent.cause {
+            ReadCause::Backend { message } => EngineCause::Backend { message },
+            ReadCause::Io {
+                category,
+                raw_os_error,
+                message,
+            } => EngineCause::Io {
+                category,
+                raw_os_error,
+                message,
+            },
+            ReadCause::Request { message } => EngineCause::Request { message },
+            ReadCause::Cancelled {} => EngineCause::Cancelled {},
+            ReadCause::DeadlineExceeded {} => EngineCause::DeadlineExceeded {},
+            ReadCause::LimitExceeded { limit, requested } => {
+                EngineCause::LimitExceeded { limit, requested }
+            }
+            ReadCause::Stopped { message } => return Err(client_conclusion("stopped", &message)),
+            ReadCause::OutOfMemory { message } => {
+                return Err(client_conclusion("out_of_memory", &message));
+            }
+            ReadCause::Unavailable { message } => {
+                return Err(client_conclusion("unavailable", &message));
+            }
+            ReadCause::StaleHandle { handle } => {
+                return Err(client_conclusion("stale_handle", &format!("{handle:?}")));
             }
         };
-        Err(format!(
-            "an engine error of the kind `{own}` is the client's own conclusion, not a worker's"
-        ))
+        Ok(Self {
+            context: sent.context,
+            cause,
+        })
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+fn client_conclusion(kind: &str, detail: &str) -> String {
+    format!(
+        "an engine error of the kind `{kind}` ({detail}) is the client's own conclusion, not a worker's"
+    )
+}
+
+/// The causes a worker may send.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
 enum EngineCause {
+    Backend {
+        message: String,
+    },
+    Io {
+        category: WireIoKind,
+        raw_os_error: Option<i32>,
+        message: String,
+    },
+    Request {
+        message: String,
+    },
+    Cancelled {},
+    DeadlineExceeded {},
+    LimitExceeded {
+        limit: Limit,
+        requested: u64,
+    },
+}
+
+/// The causes a message may name, which includes the client's own conclusions so that reading one
+/// is refused with its reason instead of as an unknown tag.
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum ReadCause {
     Backend {
         message: String,
     },
@@ -104,28 +146,55 @@ enum EngineCause {
     },
 }
 
-#[derive(Debug)]
-struct DiagnosticText(String);
-
-impl fmt::Display for DiagnosticText {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for DiagnosticText {}
-
 impl WireEngineError {
     /// The failure of a request that has run out of time.
     pub(super) fn deadline() -> Self {
         Self::from_model(&EngineError::deadline_exceeded("engine request"))
     }
 
-    /// Captures the current diagnostic text and engine classification.
+    /// Captures the diagnostic text and engine classification of an error a worker may report.
+    ///
+    /// A stopped engine, one out of memory, an unavailable engine and a stale handle are
+    /// conclusions only a client reaches. A worker that holds one has a fault of its own, which
+    /// this reports as the backend failure it is, with the error's text. Use
+    /// [`WireEngineError::try_from_model`] to refuse such an error instead.
     #[must_use]
     pub fn from_model(error: &EngineError) -> Self {
         let (context, source) = error.parts();
-        let cause = match source {
+        let cause = Self::cause_of(source).unwrap_or_else(|_| EngineCause::Backend {
+            message: error
+                .source()
+                .map_or_else(|| error.to_string(), ToString::to_string),
+        });
+        Self {
+            context: context.to_owned(),
+            cause,
+        }
+    }
+
+    /// Captures the diagnostic text and engine classification of an error a worker may report.
+    ///
+    /// # Errors
+    ///
+    /// When the error is a conclusion only a client reaches: a stopped engine, one out of memory,
+    /// an unavailable engine or a stale handle.
+    pub fn try_from_model(error: &EngineError) -> Result<Self, ModelError> {
+        let (context, source) = error.parts();
+        let cause = Self::cause_of(source).map_err(|kind| {
+            ModelError::invalid(
+                "engine error",
+                format!("the kind `{kind}` is the client's own conclusion, not a worker's"),
+            )
+        })?;
+        Ok(Self {
+            context: context.to_owned(),
+            cause,
+        })
+    }
+
+    /// The cause a worker may report for an error's source, or the kind the client concludes.
+    fn cause_of(source: &EngineErrorSource) -> Result<EngineCause, &'static str> {
+        Ok(match source {
             EngineErrorSource::Backend(source) => EngineCause::Backend {
                 message: source.to_string(),
             },
@@ -148,25 +217,15 @@ impl WireEngineError {
             },
             EngineErrorSource::Cancelled => EngineCause::Cancelled {},
             EngineErrorSource::DeadlineExceeded => EngineCause::DeadlineExceeded {},
-            EngineErrorSource::Stopped(source) => EngineCause::Stopped {
-                message: source.to_string(),
-            },
-            EngineErrorSource::OutOfMemory(source) => EngineCause::OutOfMemory {
-                message: source.to_string(),
-            },
-            EngineErrorSource::Unavailable(source) => EngineCause::Unavailable {
-                message: source.to_string(),
-            },
-            EngineErrorSource::StaleHandle(handle) => EngineCause::StaleHandle { handle: *handle },
             EngineErrorSource::LimitExceeded(exceeded) => EngineCause::LimitExceeded {
                 limit: exceeded.limit(),
                 requested: exceeded.requested(),
             },
-        };
-        Self {
-            context: context.to_owned(),
-            cause,
-        }
+            EngineErrorSource::Stopped(_) => return Err("stopped"),
+            EngineErrorSource::OutOfMemory(_) => return Err("out_of_memory"),
+            EngineErrorSource::Unavailable(_) => return Err("unavailable"),
+            EngineErrorSource::StaleHandle(_) => return Err("stale_handle"),
+        })
     }
 
     /// Reconstructs the diagnostic and its semantic classification.
@@ -188,16 +247,6 @@ impl WireEngineError {
             EngineCause::Request { message } => EngineErrorSource::Request(message),
             EngineCause::Cancelled {} => EngineErrorSource::Cancelled,
             EngineCause::DeadlineExceeded {} => EngineErrorSource::DeadlineExceeded,
-            EngineCause::Stopped { message } => {
-                EngineErrorSource::Stopped(Box::new(DiagnosticText(message)))
-            }
-            EngineCause::OutOfMemory { message } => {
-                EngineErrorSource::OutOfMemory(Box::new(DiagnosticText(message)))
-            }
-            EngineCause::Unavailable { message } => {
-                EngineErrorSource::Unavailable(Box::new(DiagnosticText(message)))
-            }
-            EngineCause::StaleHandle { handle } => EngineErrorSource::StaleHandle(handle),
             EngineCause::LimitExceeded { limit, requested } => {
                 EngineErrorSource::LimitExceeded(LimitExceeded::new(limit, requested))
             }

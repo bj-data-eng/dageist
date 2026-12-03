@@ -12,7 +12,7 @@ use crate::limits::LimitExceeded;
 /// A stopped engine, one that ran out of memory, an unavailable engine and a stale handle are
 /// conclusions of the client of the engine about its worker, and only the client creates them. A
 /// worker that reports one on the wire violates the protocol, and its message is refused when it
-/// is read.
+/// is read. The wire's error type cannot hold one, so a worker cannot write it.
 #[derive(Debug)]
 pub struct EngineError {
     context: Cow<'static, str>,
@@ -65,7 +65,63 @@ impl fmt::Display for StaleHandle {
     }
 }
 
+/// The text of a diagnostic whose original is not kept.
+#[derive(Debug)]
+pub(crate) struct DiagnosticText(pub(crate) String);
+
+impl fmt::Display for DiagnosticText {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl Error for DiagnosticText {}
+
 impl EngineError {
+    /// A copy that keeps the context, the classification and the wording of the error.
+    ///
+    /// An error holds its original cause, which cannot be copied, so the copy holds the cause's
+    /// text in its place.
+    #[must_use]
+    pub fn duplicate(&self) -> Self {
+        let text = |source: &dyn Error| Box::new(DiagnosticText(source.to_string()));
+        let source = match &self.source {
+            EngineErrorSource::Backend(source) => EngineErrorSource::Backend(text(source.as_ref())),
+            EngineErrorSource::Io(source) => EngineErrorSource::RemoteIo {
+                source: text(source),
+                kind: source.kind().into(),
+                raw_os_error: source.raw_os_error(),
+            },
+            EngineErrorSource::RemoteIo {
+                source,
+                kind,
+                raw_os_error,
+            } => EngineErrorSource::RemoteIo {
+                source: text(source.as_ref()),
+                kind: *kind,
+                raw_os_error: *raw_os_error,
+            },
+            EngineErrorSource::Request(message) => EngineErrorSource::Request(message.clone()),
+            EngineErrorSource::Cancelled => EngineErrorSource::Cancelled,
+            EngineErrorSource::DeadlineExceeded => EngineErrorSource::DeadlineExceeded,
+            EngineErrorSource::Stopped(source) => EngineErrorSource::Stopped(text(source.as_ref())),
+            EngineErrorSource::OutOfMemory(source) => {
+                EngineErrorSource::OutOfMemory(text(source.as_ref()))
+            }
+            EngineErrorSource::Unavailable(source) => {
+                EngineErrorSource::Unavailable(text(source.as_ref()))
+            }
+            EngineErrorSource::StaleHandle(handle) => EngineErrorSource::StaleHandle(*handle),
+            EngineErrorSource::LimitExceeded(exceeded) => {
+                EngineErrorSource::LimitExceeded(*exceeded)
+            }
+        };
+        Self {
+            context: Cow::Owned(self.context.to_string()),
+            source,
+        }
+    }
+
     pub(crate) fn parts(&self) -> (&str, &EngineErrorSource) {
         (&self.context, &self.source)
     }

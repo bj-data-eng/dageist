@@ -14,7 +14,6 @@ use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerLaunch};
 use dageist_engine_contract::polars::worker_environment;
-use dageist_engine_contract::wire::WireEngineError;
 use dageist_engine_contract::{
     EngineError, EngineSettings, EnvironmentChange, FileFormat, Megabytes, RequestContext,
     ThreadCount, TimeZonePolicy,
@@ -112,16 +111,6 @@ fn collect_rows(
         .map(drop)
 }
 
-/// The kind the portable form of `error` names.
-fn wire_kind(error: &EngineError) -> String {
-    let written =
-        serde_json::to_value(WireEngineError::from_model(error)).expect("a written error");
-    written["cause"]["kind"]
-        .as_str()
-        .expect("the cause names its kind")
-        .to_owned()
-}
-
 #[test]
 fn a_worker_that_passes_its_memory_threshold_ends_as_a_stop_for_memory_and_answers_again_after_a_retry()
  {
@@ -143,7 +132,6 @@ fn a_worker_that_passes_its_memory_threshold_ends_as_a_stop_for_memory_and_answe
         .expect_err("a request that collects 32 MB passes a threshold of 16 MB");
     assert!(error.is_stopped() && error.is_engine_ended(), "{error}");
     assert!(error.is_out_of_memory(), "{error}");
-    assert_eq!(wire_kind(&error), "out_of_memory", "{error}");
 
     let second = worker
         .retry(&request)

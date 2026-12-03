@@ -13,9 +13,7 @@ use dageist_engine_contract::wire::{
     WireDocumentMode, WireHandle, WireInput, WireInputs, WireOperation, WireReply, WireTableRef,
     WireWalkTurn,
 };
-use dageist_engine_contract::wire::{
-    StreamId, WireContinuation, WireDocumentTurn, WireEngineError,
-};
+use dageist_engine_contract::wire::{StreamId, WireContinuation, WireDocumentTurn};
 use tokio::sync::{Notify, OwnedSemaphorePermit, mpsc, watch};
 use tokio::time::Instant;
 
@@ -1208,7 +1206,7 @@ impl Session {
                 _ => None,
             }
             .expect("a typed retiring child error");
-            let error = WireEngineError::from_model(error).into_model();
+            let error = error.duplicate();
             let child = doc.child.take().expect("the retiring child");
             let retired = self.finish_call(
                 parent,
@@ -1851,8 +1849,7 @@ impl Session {
             match &outcome {
                 Err(failure) => document.fail_children(|| failure.clone().into()),
                 Ok(Response::Document(Err(QueryError::Engine(error)))) if retirement.is_some() => {
-                    let error = WireEngineError::from_model(error);
-                    document.fail_children(|| error.clone().into_model());
+                    document.fail_children(|| error.duplicate());
                 }
                 _ => {}
             }

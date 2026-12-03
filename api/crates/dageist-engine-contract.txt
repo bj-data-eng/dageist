@@ -982,6 +982,7 @@ pub struct dageist_engine_contract::wire::WireEngineError
 impl dageist_engine_contract::wire::WireEngineError
 pub fn dageist_engine_contract::wire::WireEngineError::from_model(error: &dageist_engine_contract::EngineError) -> Self
 pub fn dageist_engine_contract::wire::WireEngineError::into_model(self) -> dageist_engine_contract::EngineError
+pub fn dageist_engine_contract::wire::WireEngineError::try_from_model(error: &dageist_engine_contract::EngineError) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
 pub struct dageist_engine_contract::wire::WireExpressionDtypes
 pub struct dageist_engine_contract::wire::WireFirstValues
 pub dageist_engine_contract::wire::WireFirstValues::more: u64
@@ -1575,6 +1576,7 @@ impl dageist_engine_contract::EngineError
 pub fn dageist_engine_contract::EngineError::backend(source: impl core::error::Error + core::marker::Send + core::marker::Sync + 'static) -> Self
 pub const fn dageist_engine_contract::EngineError::cancelled(context: &'static str) -> Self
 pub const fn dageist_engine_contract::EngineError::deadline_exceeded(context: &'static str) -> Self
+pub fn dageist_engine_contract::EngineError::duplicate(&self) -> Self
 pub fn dageist_engine_contract::EngineError::io(context: &'static str, source: core::io::error::Error) -> Self
 pub const fn dageist_engine_contract::EngineError::is_cancelled(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::is_deadline_exceeded(&self) -> bool
