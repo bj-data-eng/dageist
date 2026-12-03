@@ -1,11 +1,11 @@
 //! A floor division by a null, with the receiver a number typed without a dtype, which Polars keeps
 //! open, and every other receiver beside it.
 //!
-//! Polars divides an open number by a null through a kernel that borrows the null as a series of
-//! the dtype the open number falls back to, and panics where it is none, in both of its engines and
-//! on a thread of its own, so that the engine that asks it ends its process. A number that a call
-//! settles, a typed number, a column and an aggregate are divided by the same null and give a null.
-//! The grid crosses every receiver with every divisor in a select and in the aggregates of a group
+//! Polars divides an open number by a null through a kernel that borrows the null as a series
+//! of the dtype the open number falls back to, and panics where it is none, in both of its
+//! engines, so that the engine that asks it ends its process. A number that a call settles, a
+//! typed number, a column and an aggregate are divided by the same null and give a null. The
+//! grid crosses every receiver with every divisor in a select and in the aggregates of a group
 //! by, and holds the walk to what Polars does with each.
 
 use dageist_catalog::allowed::Representative;
@@ -88,9 +88,11 @@ fn receivers() -> Choices<Value> {
                 axis = axis.leave_out(
                     label,
                     "Polars plans the product of a number with a fraction typed without a dtype as \
-                     Int64 and runs it as Float64, and panics where any kernel after it reads the \
-                     planned dtype, whatever it divides by: a panic of its own, which is no cell of \
-                     the floor division",
+                     Int64 and runs it as Float64, and panics where a kernel reads the planned \
+                     dtype: a floor division in a select, as the receiver or as the divisor, by \
+                     anything planned as a whole number, and every group by or window that holds \
+                     it, whatever it is divided by. The walk does not refuse it yet, and it is a \
+                     panic of its own, not a cell of the division by a null that this grid holds",
                 );
                 continue;
             }
@@ -99,15 +101,6 @@ fn receivers() -> Choices<Value> {
                     label,
                     "its operand is a column of the table of the grid of the open numbers, which \
                      this grid's table does not hold",
-                );
-                continue;
-            }
-            if label.starts_with("an open number with a fraction") && calls == "Expr.log" {
-                axis = axis.leave_out(
-                    label,
-                    "Polars keeps a number with a fraction open through a logarithm, which the \
-                     walk does not follow (the grid of the open numbers names it), so the rule is \
-                     not asked of it",
                 );
                 continue;
             }

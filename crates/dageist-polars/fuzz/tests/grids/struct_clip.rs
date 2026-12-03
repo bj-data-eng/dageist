@@ -1,12 +1,13 @@
 //! A number typed in and clipped by a struct column given as its bound, and a struct column clipped
 //! by a number typed in, with every other column beside them.
 //!
-//! Polars casts the bound of a clip to the dtype of what it clips, and reads a struct as the bound of
-//! a number through a kernel that borrows the number's series from it: it panics there, in both of its
-//! engines and on a thread of its own, so that the engine that asks it ends its process. The grid
-//! crosses every column the table holds, a struct of numbers, of numbers and a text, and numbers and
-//! texts beside them, with every literal, as the receiver and as the bound, in a select and in the
-//! aggregates of a group by, and holds the walk to what Polars does with each.
+//! Polars casts the bound of a clip to the dtype of what it clips, and reads a struct as the
+//! bound of a number through a kernel that borrows the number's series from it: it panics
+//! there, in both of its engines, so that the engine that asks it ends its process. The grid
+//! crosses every column the table holds, a struct of numbers, of numbers and a text, and
+//! numbers and texts beside them, with every literal, as the receiver and as the bound, in a
+//! select and in the aggregates of a group by, and holds the walk to what Polars does with
+//! each.
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known};

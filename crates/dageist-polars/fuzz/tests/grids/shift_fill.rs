@@ -1,12 +1,12 @@
 //! A shift of a column filled with a value of another dtype than the column's, with the fill a
 //! number typed without a dtype, which Polars keeps open, and every other fill beside it.
 //!
-//! Polars plans the shift of a date, a moment, a length of time or a time of day filled with an open
-//! number as the dtype of the column and builds the fill as another, and panics where the rows run,
-//! on a thread of its own, so that the engine that asks it ends its process. The same shift of every
-//! other column, and of a temporal column given a fill that Polars casts, gives a column. The grid
-//! crosses every column of a class with every fill in a select and in the aggregates of a group by,
-//! and holds the walk to what Polars does with each.
+//! Polars plans the shift of a date, a moment, a length of time or a time of day filled with an
+//! open number as the dtype of the column and builds the fill as another, and panics where the
+//! rows run, so that the engine that asks it ends its process. The same shift of every other
+//! column, and of a temporal column given a fill that Polars casts, gives a column. The grid
+//! crosses every column of a class with every fill in a select and in the aggregates of a group
+//! by, and holds the walk to what Polars does with each.
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
@@ -87,9 +87,10 @@ fn fills() -> Choices<Value> {
                 axis = axis.leave_out(
                     label,
                     "Polars plans the product of a number with a fraction typed without a dtype as \
-                     Int64 and runs it as Float64, and panics where any kernel after it reads the \
-                     planned dtype, whatever it is given: a panic of its own, which is no cell of \
-                     the shift",
+                     Int64 and runs it as Float64, and panics where a kernel reads the planned \
+                     dtype: every group by or window that holds it, whatever it fills. The shift \
+                     of a select answers it. The walk does not refuse it yet, and it is a panic of \
+                     its own, not a cell of the shift's fill",
                 );
                 continue;
             }
@@ -98,15 +99,6 @@ fn fills() -> Choices<Value> {
                     label,
                     "its operand is a column of the table of the grid of the open numbers, which \
                      this grid's table does not hold",
-                );
-                continue;
-            }
-            if label.starts_with("an open number with a fraction") && calls == "Expr.log" {
-                axis = axis.leave_out(
-                    label,
-                    "Polars keeps a number with a fraction open through a logarithm, which the \
-                     walk does not follow (the grid of the open numbers names it), so the rule is \
-                     not asked of it",
                 );
                 continue;
             }

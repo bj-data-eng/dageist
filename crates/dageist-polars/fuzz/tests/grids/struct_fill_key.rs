@@ -198,20 +198,6 @@ fn known() -> Vec<Known<Kind>> {
              no cell of the panic",
         )
         .saying("must specify one field in the struct"),
-        // A crash the walk does not refuse yet: it does not follow a number with a fraction that
-        // Polars keeps open through a logarithm, so that the rule of the filled key does not see
-        // the fill. The grid of the open numbers names the same gap.
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new().is("fill", "an open number with a fraction, Expr.log"),
-            "Polars keeps a number with a fraction open through a logarithm and fills a struct \
-             with it as the key of a group by, which panics its streaming engine, or refuses where \
-             the struct holds a text, and the refusal and the panic race; the walk does not follow \
-             an open number through a logarithm (the grid of the open numbers names it), so that \
-             the rule struct-key-is-not-filled-with-a-number does not see the fill: a call that \
-             ends the worker, not yet refused",
-        )
-        .saying_one_of(&["Polars panicked", "conversion from `struct"]),
     ]
 }
 
