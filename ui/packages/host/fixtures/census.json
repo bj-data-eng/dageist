@@ -625,6 +625,10 @@
       "statement": "a struct is filled by a strategy only forward or backward: Polars refuses the smallest, the largest, the mean, zero and one where the struct holds a null, which a pivot's missing cells make, and does nothing where it holds none"
     },
     {
+      "name": "struct-is-no-bound-of-a-literal",
+      "statement": "a struct may not be the bound of the clip of a literal: Polars reads the struct as the bound of the number it clips through a kernel that borrows the number's series from it, and panics, in both its engines, where the literal is a number, and refuses the clip of a text, a flag or a null; clip a field of the struct, or clip a column"
+    },
+    {
       "name": "time-zone-is-valid",
       "statement": "a time zone must be one Polars reads"
     },

@@ -749,6 +749,14 @@ of the rows, and does not refuse it in the aggregates of a group by, where the s
 shift's fill crosses the five moments, and a whole number, a number with a fraction and a text beside them, with each
 fill and eight counts, in a select and in the aggregates of a group by, and names the cells stricter by design.
 
+A literal clipped by a struct, given as either bound of the clip, is refused by Polars in every case, and panics it where
+the literal is a number: Polars reads the struct as the bound of the number through a kernel that borrows the number's
+series from it (`cannot get ref Int32 from Struct`), in both its engines, on a thread of its own, whatever the fields of
+the struct are, in a select as in a group by. A text, a flag and a null clipped the same way are refused as no dtype a clip
+takes. The walk refuses the clip by the rule `struct-is-no-bound-of-a-literal`. A column of numbers clipped by a struct, and
+a struct clipped by a number, are refused as they were, and a literal clipped by a column of numbers is taken. The grid of
+the clip by a struct crosses six columns, three of them structs, with nine literals, as the receiver and as the bound.
+
 The fuzz target draws `is_in`, like `implode`, only where a focus names it, and gives it what to look up in as a list
 or an array column or the operand imploded, so that no case it draws holds the omitted form.
 
@@ -2779,6 +2787,7 @@ and referenced from the lines of the context table they govern:
 | `lookup-list-is-typed` | A value made of literals alone, or that reads a whole number other than an `Int32`, is not looked up with `is_in` in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list. Polars makes the set to look a value of literals in as a series of the open dtype, which it cannot make, and panics in both engines; it folds some of such values into a literal first and the walk cannot tell which, so it refuses every one. The open numbers fall back to an `Int32`, which a whole number of another dtype is refused beside, or panics beside in the engine that runs a group by or a window in memory. Give the numbers a dtype, or cast the column to an `Int32`. |
 | `open-number-is-not-floor-divided-by-a-null` | A number typed without a dtype, or one that the calls that keep it open make of it, is not floor divided by a null that has no dtype of a number: typed in without a dtype, given the dtype `Null`, or made of such nulls. Polars divides it through a kernel that borrows the null as a series of the dtype the open number falls back to, and panics where it is none, in both its engines. Give the number a dtype, divide a column or an aggregate, or give the null a dtype. |
 | `moment-is-not-shifted-in-an-open-number` | A date, a moment, a length of time or a time of day is not shifted with a fill that is a number typed without a dtype, or one that the calls that keep it open make of it. Polars plans the shift as the dtype of what it shifts and builds the fill as another, and panics when it runs the rows. Give the fill a dtype, or leave it out. |
+| `struct-is-no-bound-of-a-literal` | A struct is not the bound of the clip of a literal. Polars reads the struct as the bound of the number it clips through a kernel that borrows the number's series from it, and panics, in both its engines, where the literal is a number, and refuses the clip of a text, a flag or a null. Clip a field of the struct, or clip a column. |
 
 `dageist_editor::allowed::offers` answers which entries may stand at a place,
 given the context and what the expression has so far: nothing, a value of a

@@ -28,7 +28,7 @@ pub use eligibility::{
     rule_forbids_a_folded_function_in_a_join_key, rule_forbids_a_grouped_name_given_twice,
     rule_forbids_a_key_known_not_elementwise, rule_forbids_a_key_that_takes_some_values_in_order,
     rule_forbids_a_literal_beside_values_in_a_group,
-    rule_forbids_a_lookup_in_a_list_of_open_numbers, rule_forbids_a_moment_nanoseconds_do_not_hold,
+    rule_forbids_a_lookup_in_a_list_of_open_numbers, rule_forbids_a_struct_as_the_bound_of_a_literal, rule_forbids_a_moment_nanoseconds_do_not_hold,
     rule_forbids_a_moment_shifted_in_an_open_number, rule_forbids_a_name_written_twice,
     rule_forbids_a_parameter_given_more_than_one_value, rule_forbids_a_range_that_cannot_be_made,
     rule_forbids_a_receiver, rule_forbids_a_repeated_pair_of_key_names,

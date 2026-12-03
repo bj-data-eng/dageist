@@ -962,6 +962,21 @@ fn known_worker_ended_on_a_bound() -> Vec<Known<Kind>> {
         )
         .saying("polars-arrow/src/temporal_conversions.rs")
         .shared(),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", "Struct(x: Int64, y: String)")
+                .one_of(
+                    "parameter",
+                    ["Expr.clip(lower_bound)", "Expr.clip(upper_bound)"],
+                )
+                .is("order", "the literal first"),
+            "a literal clipped by a struct given as its bound, which Polars plans and refuses or \
+             panics on when the rows run, in every cell: the walk refuses it where it is planned, \
+             and the grid of the clip by a struct holds each cell of it to Polars",
+        )
+        .saying("struct-is-no-bound-of-a-literal")
+        .shared(),
     ]
 }
 

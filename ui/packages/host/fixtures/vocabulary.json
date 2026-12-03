@@ -45,6 +45,7 @@
     "replacement-values-match-in-number",
     "struct-arithmetic-needs-numbers",
     "struct-is-filled-forward-or-backward",
+    "struct-is-no-bound-of-a-literal",
     "time-zone-is-valid",
     "to-struct-names-are-distinct",
     "values-meet-in-count",

@@ -401,6 +401,10 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans shifts a date, a moment, a length of time or a time of day and fills it with a number typed without a dtype; the grid of the shift's fill holds each cell of it to Polars",
     ),
     (
+        "struct-is-no-bound-of-a-literal",
+        "no document the corpus plans clips a literal by a struct; the grid of the clip by a struct holds each cell of it to Polars",
+    ),
+    (
         "one-column-is-needed",
         "no document the corpus plans unnests a struct of several fields where a filter needs one column; one was not tried, and may be built",
     ),

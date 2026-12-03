@@ -3552,6 +3552,28 @@ impl Walker<'_> {
                 },
             ));
         }
+        // A literal clipped by a struct: Polars reads the struct as the bound of the number it clips
+        // through a kernel that borrows the number's series from it, and panics, where it refuses
+        // the clip of a text, a flag or a null as no dtype it takes.
+        if matches!(cur, Cur::Value { .. })
+            && receiver_is_literal
+            && link.entry_id() == "Expr.clip"
+            && arguments.iter().any(|(name, operand)| {
+                matches!(name.as_str(), "lower_bound" | "upper_bound")
+                    && operand.known
+                    && operand.dtype == Some(Representative::Struct)
+            })
+            && let Err(refusal) = allowed::rule_forbids_a_struct_as_the_bound_of_a_literal()
+        {
+            self.refuse(&refusal, false);
+            return Ok((
+                Cur::Dead,
+                Standing {
+                    follows: None,
+                    verdict: Some(Verdict::Refused(refusal)),
+                },
+            ));
+        }
         // Moments in two zones that a method is given to compare, subtract, fill or bind by one
         // another have no dtype in common.
         let clash = self

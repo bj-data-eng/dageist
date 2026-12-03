@@ -700,6 +700,7 @@ export const RULE_NAMES = [
   'group-window-reads-the-table',
   'open-number-is-not-floor-divided-by-a-null',
   'moment-is-not-shifted-in-an-open-number',
+  'struct-is-no-bound-of-a-literal',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

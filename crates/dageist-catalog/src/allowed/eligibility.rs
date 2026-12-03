@@ -269,6 +269,17 @@ pub fn rule_forbids_a_moment_shifted_in_an_open_number() -> Result<(), Refusal> 
     Err(rule_refusal(Rule::MomentIsNotShiftedInAnOpenNumber))
 }
 
+/// The refusal of the clip of a literal whose bound is a struct, which the caller has found: Polars
+/// reads the struct as the bound of the number it clips through a kernel that borrows the number's
+/// series from it, and panics where the literal is a number, and refuses a text, a flag or a null.
+///
+/// # Errors
+///
+/// The rule, as a refusal that says it in its words.
+pub fn rule_forbids_a_struct_as_the_bound_of_a_literal() -> Result<(), Refusal> {
+    Err(rule_refusal(Rule::StructIsNoBoundOfALiteral))
+}
+
 /// The refusal of a literal that a method of a group maps or replaces the values of, given values
 /// beside it, which the caller has found: `given` says what the parameter was given, as `the values
 /// of the group` or `one value that an aggregate gave`.

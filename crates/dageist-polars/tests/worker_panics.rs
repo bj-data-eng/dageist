@@ -1217,3 +1217,79 @@ fn native_worker_refuses_a_moment_shifted_in_an_open_number_and_keeps_answering(
         .shutdown()
         .expect("close the pipes and reap the worker");
 }
+
+#[test]
+fn native_worker_refuses_a_literal_clipped_by_a_struct_and_keeps_answering() {
+    use dageist_test_support::document_json::{
+        call, chain, col_call, document, named, step, whole,
+    };
+    use polars::prelude::{IntoSeries, NamedFrom, Series, StructChunked};
+    use serde_json::json;
+
+    let numbers = StructChunked::from_series(
+        "st".into(),
+        3,
+        [Series::new("x".into(), [Some(1_i64), None, Some(3)])].iter(),
+    )
+    .unwrap()
+    .into_series();
+    let table = polars::prelude::DataFrame::new(
+        3,
+        vec![
+            numbers.into(),
+            Series::new("n".into(), [1_i64, 2, 3]).into(),
+        ],
+    )
+    .unwrap();
+    let running = Running::over("clip-struct", table);
+    let clipped = |bound: &str, receiver: serde_json::Value, by: &str| {
+        let item = chain(
+            receiver["expression"]["start"].clone(),
+            vec![call(
+                "Expr.clip",
+                json!({ bound: chain(col_call(by), vec![]) }),
+            )],
+        );
+        document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "named_exprs": named(vec![("out", item)]) }),
+        )])
+    };
+    let refused_by_the_rule = |name: &str, text: &str| {
+        let report = run_document(&running, text);
+        let refusal = report.steps()[0]
+            .walk()
+            .refusal()
+            .unwrap_or_else(|| panic!("{name}: the walk did not refuse it"));
+        let RefusalSource::Rule(rule) = refusal.refusal().source() else {
+            panic!("{name}: refused by no rule: {:?}", refusal.refusal());
+        };
+        assert_eq!(rule.name(), "struct-is-no-bound-of-a-literal", "{name}");
+        running.still_runs(name);
+    };
+
+    // A number typed in, clipped by a struct as either bound, is refused by its rule, which the
+    // host names, and Polars is never asked: it panics, in both of its engines.
+    refused_by_the_rule(
+        "a number clipped by a struct as its lower bound",
+        &clipped("lower_bound", whole(5), "st"),
+    );
+    refused_by_the_rule(
+        "a number clipped by a struct as its upper bound",
+        &clipped("upper_bound", whole(5), "st"),
+    );
+
+    // The same number clipped by a column of numbers is made.
+    let report = run_document(&running, &clipped("lower_bound", whole(5), "n"));
+    assert!(
+        matches!(report.steps()[0].rows(), StepRows::Counted(_)),
+        "a number clipped by a column: {:?}",
+        report.steps()[0].rows()
+    );
+    running.still_runs("a number clipped by a column");
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}

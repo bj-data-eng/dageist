@@ -276,11 +276,16 @@ pub enum Rule {
     /// shifts, builds the fill as another and panics where the rows run. Give the fill a dtype, or fill
     /// nothing.
     MomentIsNotShiftedInAnOpenNumber,
+    /// A struct is not the bound of the clip of a literal: Polars reads the struct as the bound of the
+    /// number it clips through a kernel that borrows the number's series from it, and panics, in both its
+    /// engines, where the literal is a number, and refuses the clip of a text, a flag or a null. Clip the
+    /// struct's field, or clip a column.
+    StructIsNoBoundOfALiteral,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 40] = [
+    pub const ALL: [Self; 41] = [
         Self::ArraysMeetAtOneWidth,
         Self::ConditionPredicateIsBoolean,
         Self::DurationIsValid,
@@ -314,6 +319,7 @@ impl Rule {
         Self::ReplacementValuesMatchInNumber,
         Self::StructArithmeticNeedsNumbers,
         Self::StructIsFilledForwardOrBackward,
+        Self::StructIsNoBoundOfALiteral,
         Self::TimeZoneIsValid,
         Self::ToStructNamesAreDistinct,
         Self::ValuesMeetInCount,
@@ -365,6 +371,7 @@ impl Rule {
             Self::WindowInputIsNotWidened => "window-input-is-not-widened",
             Self::WrittenNamesAreDistinct => "written-names-are-distinct",
             Self::ZfillWidthFits => "zfill-width-fits",
+            Self::StructIsNoBoundOfALiteral => "struct-is-no-bound-of-a-literal",
             Self::MomentIsNotShiftedInAnOpenNumber => "moment-is-not-shifted-in-an-open-number",
             Self::OpenNumberIsNotFloorDividedByANull => {
                 "open-number-is-not-floor-divided-by-a-null"
