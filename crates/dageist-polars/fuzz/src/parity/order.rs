@@ -102,6 +102,9 @@ pub(super) enum Rows {
     /// The order of the keys the step sorts on, with the rows that tie on them in any order: the
     /// step is a sort that is not asked to be stable, whose keys are columns of its output.
     Tied(Vec<String>),
+    /// No order that is read: the step is a sort that is not asked to be stable, with a key that
+    /// is not a column.
+    Unread,
 }
 
 /// What a step of a document leaves free in its output.
@@ -295,6 +298,9 @@ pub(super) enum Same {
     /// a column of a call that gives its values in no order differs too, its values are held as
     /// [`Same::ValuesReordered`] says.
     RowsReordered,
+    /// Every row there, in another order, which a sort gives where rows tie on its keys or its
+    /// keys are not columns of its output.
+    SortReordered,
     /// Every value of a column a free call gives there, in another order.
     ValuesReordered,
     /// The same but for values a free call gives where only some of them are shown, or where a
@@ -349,7 +355,7 @@ pub(super) fn compare(
             }
             false
         }
-        Rows::Free => {
+        Rows::Free | Rows::Unread => {
             // Only some of the rows of a table that keeps no order are rows of no one's choosing,
             // and which some are not held.
             if !complete {

@@ -390,7 +390,7 @@ impl Leniency {
     fn note(&mut self, same: Same) {
         match same {
             Same::Exactly => {}
-            Same::RowsReordered => self.rows_reordered = true,
+            Same::RowsReordered | Same::SortReordered => self.rows_reordered = true,
             Same::ValuesReordered => self.values_reordered = true,
             Same::Unchecked => self.unchecked = true,
         }

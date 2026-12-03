@@ -697,7 +697,7 @@ fn the_rows_of_a_sort_keep_the_order_of_its_keys_and_only_the_rows_that_tie_come
             &[&["1", "1", "2", "3"], &["b", "a", "c", "d"]],
             true
         ),
-        Some(Same::RowsReordered)
+        Some(Same::SortReordered)
     );
     // A row that is in the run of another key is not a tie.
     assert_eq!(
@@ -720,11 +720,31 @@ fn the_rows_of_a_sort_keep_the_order_of_its_keys_and_only_the_rows_that_tie_come
 }
 
 #[test]
-fn a_sort_that_keeps_the_order_it_found_is_held_to_it_and_a_sort_on_an_expression_has_free_rows() {
+fn a_sort_that_keeps_the_order_it_found_is_held_to_it_and_a_sort_on_an_expression_has_rows_it_does_not_read() {
     assert_eq!(
         freedom_of(&sort_on(column("k"), Some(true))).rows,
         Rows::Kept
     );
     let expression = then(column("k"), [call("Expr.abs", json!({}))]);
-    assert_eq!(freedom_of(&sort_on(expression, None)).rows, Rows::Free);
+    assert_eq!(freedom_of(&sort_on(expression, None)).rows, Rows::Unread);
+}
+
+#[test]
+fn rows_a_sort_on_an_expression_gives_in_another_order_are_not_counted_as_a_group_bys() {
+    let expression = then(column("k"), [call("Expr.abs", json!({}))]);
+    let sorted = freedom_of(&sort_on(expression, None));
+    let own = |texts: &[&str]| -> Vec<Option<String>> {
+        texts.iter().map(|text| Some((*text).to_owned())).collect()
+    };
+    let (expected, found) = (own(&["1", "2", "3"]), own(&["3", "1", "2"]));
+    assert_eq!(
+        order::compare(&sorted, &["k"], &[&expected], &[&found], true),
+        Some(Same::SortReordered)
+    );
+    // The rows of a group by are the ones that are counted as a group by's.
+    let grouped = freedom_of(&group_by_k(None));
+    assert_eq!(
+        order::compare(&grouped, &["k"], &[&expected], &[&found], true),
+        Some(Same::RowsReordered)
+    );
 }
