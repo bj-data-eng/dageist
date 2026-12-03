@@ -134,7 +134,16 @@ impl Refusal {
             WireOperation::GenerateSample { spec, .. } => limits::check_sample((*spec).into())
                 .err()
                 .map(|error| Self::GenerateSample(refused(error))),
-            _ => None,
+            // These ask for no lease and name no size to hold to a limit.
+            WireOperation::Schema { .. }
+            | WireOperation::Columns { .. }
+            | WireOperation::RenderPreview { .. }
+            | WireOperation::ReadParameter { .. }
+            | WireOperation::DescribeInputs(_)
+            | WireOperation::TableMetadata { .. }
+            | WireOperation::Document(_)
+            | WireOperation::Ask(_)
+            | WireOperation::Memory => None,
         }
     }
 
@@ -151,6 +160,19 @@ impl Refusal {
             Self::GenerateSample(error) => {
                 WireReply::GenerateSample(WireResult::Rejected(error.clone()))
             }
+        }
+    }
+
+    /// The stop signal of a refused collection, which its caller settles as it does an admitted one.
+    fn stop(&self) -> Option<&StopSignal> {
+        match self {
+            Self::WorkingRows(_, stop) => Some(stop),
+            Self::Scan(_)
+            | Self::ReadColumn(_)
+            | Self::LoadKeys(_)
+            | Self::OpenParquet(_)
+            | Self::Block(_)
+            | Self::GenerateSample(_) => None,
         }
     }
 
@@ -282,47 +304,90 @@ impl Operation {
     pub(super) fn inline_reply(&self) -> Option<WireReply> {
         match self {
             Self::Memory => Some(memory_reply()),
-            _ => None,
+            Self::Refused(_)
+            | Self::Document(_)
+            | Self::Ask(_)
+            | Self::Scan { .. }
+            | Self::Schema(_)
+            | Self::Columns(_)
+            | Self::WorkingRows { .. }
+            | Self::RenderPreview(_)
+            | Self::ReadColumn { .. }
+            | Self::ReadParameter { .. }
+            | Self::DescribeInputs(_)
+            | Self::GenerateSample { .. }
+            | Self::LoadKeys { .. }
+            | Self::OpenParquet { .. }
+            | Self::TableMetadata(_)
+            | Self::Block { .. } => None,
         }
     }
 
     pub(super) fn stop(&self) -> Option<&StopSignal> {
         match self {
-            Self::WorkingRows { stop, .. } | Self::Refused(Refusal::WorkingRows(_, stop)) => {
-                Some(stop)
-            }
-            _ => None,
+            Self::WorkingRows { stop, .. } => Some(stop),
+            Self::Refused(refusal) => refusal.stop(),
+            Self::Document(_)
+            | Self::Ask(_)
+            | Self::Memory
+            | Self::Scan { .. }
+            | Self::Schema(_)
+            | Self::Columns(_)
+            | Self::RenderPreview(_)
+            | Self::ReadColumn { .. }
+            | Self::ReadParameter { .. }
+            | Self::DescribeInputs(_)
+            | Self::GenerateSample { .. }
+            | Self::LoadKeys { .. }
+            | Self::OpenParquet { .. }
+            | Self::TableMetadata(_)
+            | Self::Block { .. } => None,
         }
     }
 
     pub(super) fn plan_stop(&self) -> Option<&StopSignal> {
         match self {
             Self::Document(document) => document.plan_stop(),
-            _ => None,
+            Self::Refused(_)
+            | Self::Ask(_)
+            | Self::Memory
+            | Self::Scan { .. }
+            | Self::Schema(_)
+            | Self::Columns(_)
+            | Self::WorkingRows { .. }
+            | Self::RenderPreview(_)
+            | Self::ReadColumn { .. }
+            | Self::ReadParameter { .. }
+            | Self::DescribeInputs(_)
+            | Self::GenerateSample { .. }
+            | Self::LoadKeys { .. }
+            | Self::OpenParquet { .. }
+            | Self::TableMetadata(_)
+            | Self::Block { .. } => None,
         }
     }
 
+    /// Whether running the operation needs the native session, which starts with its first use.
+    ///
+    /// An operation that was refused, answered inline, or whose handle did not resolve runs
+    /// nothing native, so each operation says so for itself.
     fn requires_native(&self) -> bool {
-        if let Self::Document(document) = self {
-            return document.requires_native();
-        }
-        matches!(
-            self,
+        match self {
+            Self::Document(document) => document.requires_native(),
+            Self::Refused(_) | Self::Memory => false,
             Self::Ask(_)
-                | Self::Scan { .. }
-                | Self::Schema(Ok(_))
-                | Self::Columns(Ok(_))
-                | Self::WorkingRows { frame: Ok(_), .. }
-                | Self::RenderPreview(Ok(_))
-                | Self::ReadColumn { frame: Ok(_), .. }
-                | Self::ReadParameter { .. }
-                | Self::DescribeInputs(Ok(_))
-                | Self::GenerateSample { .. }
-                | Self::LoadKeys { .. }
-                | Self::OpenParquet { .. }
-                | Self::TableMetadata(Ok(_))
-                | Self::Block { table: Ok(_), .. }
-        )
+            | Self::Scan { .. }
+            | Self::ReadParameter { .. }
+            | Self::GenerateSample { .. }
+            | Self::LoadKeys { .. }
+            | Self::OpenParquet { .. } => true,
+            Self::Schema(frame) | Self::Columns(frame) => frame.is_ok(),
+            Self::WorkingRows { frame, .. } => frame.is_ok(),
+            Self::RenderPreview(rows) => rows.is_ok(),
+            Self::ReadColumn { frame, .. } => frame.is_ok(),
+            Self::DescribeInputs(inputs) => inputs.is_ok(),
+            Self::TableMetadata(table) | Self::Block { table, .. } => table.is_ok(),
+        }
     }
 
     /// What the operation is, as the wire names it.
@@ -353,7 +418,13 @@ impl Operation {
         match self {
             // A question answers a deadline in the role of its own question.
             Self::Ask(question) => WireReply::Ask(question.deadline_answer()),
-            _ => self.kind().deadline_reply().unwrap_or_else(memory_reply),
+            // The memory has no deadline to miss: the worker answers it at once.
+            Self::Memory => memory_reply(),
+            // Every other operation answers a deadline in the reply its definition names.
+            _ => self
+                .kind()
+                .deadline_reply()
+                .expect("the definition of an operation names the reply to its deadline"),
         }
     }
 

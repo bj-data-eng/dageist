@@ -538,7 +538,8 @@ impl FrameLeases {
                 Response::Block,
             ),
             WireReply::Memory(memory) => Ok((Response::Memory(epoch, memory.into()), false)),
-            _ => Err(WorkerFailure::Unexpected("reply for the frame operation")),
+            // A question's reply is decoded where the question is asked, before it reaches here.
+            WireReply::Ask(_) => Err(WorkerFailure::Unexpected("reply for the frame operation")),
         }
     }
 }
