@@ -156,19 +156,14 @@ fn request_budget_respects_the_actual_payload_limit() {
     drop(oversized);
 
     let exact = date_request("x".repeat(limit - envelope), u64::MAX);
-    assert_eq!(
-        exact
-            .encode_request_with_budget(|| 9)
-            .unwrap()
-            .payload()
-            .len(),
-        limit
-    );
-    assert!(matches!(
-        exact.encode_request_with_budget(|| 10),
-        Err(ControlError::PayloadLimit { limit: bound, attempted })
-            if bound == limit && attempted == limit + 1
-    ));
+    for budget in [0, 9, 10, u64::MAX] {
+        let frame = exact.encode_request_with_budget(|| budget).unwrap();
+        assert_eq!(frame.payload().len(), limit);
+        let ControlBody::Request(request) = WireControl::decode(&frame).unwrap().into_body() else {
+            panic!("expected a request");
+        };
+        assert_eq!(request.remaining_ms, budget);
+    }
 }
 
 fn date_request(text: String, remaining_ms: u64) -> WireControl {
@@ -252,4 +247,47 @@ fn working_rows_settlement_has_the_original_request_id() {
         decoded.into_body(),
         ControlBody::SettleWorkingRows {}
     ));
+}
+
+#[test]
+fn a_budget_is_twenty_decimal_digits_whatever_its_value() {
+    let control = date_request("x".to_owned(), 0);
+    let widths: Vec<usize> = [0, 7, 1_000_000, u64::MAX]
+        .into_iter()
+        .map(|budget| {
+            control
+                .encode_request_with_budget(|| budget)
+                .unwrap()
+                .payload()
+                .len()
+        })
+        .collect();
+    assert!(widths.windows(2).all(|pair| pair[0] == pair[1]));
+
+    let frame = control.encode_request_with_budget(|| 42).unwrap();
+    let text = std::str::from_utf8(frame.payload()).unwrap();
+    assert!(text.contains(r#""remaining_ms":"00000000000000000042""#));
+}
+
+#[test]
+fn a_budget_that_is_not_twenty_decimal_digits_is_refused() {
+    let frame = date_request("x".to_owned(), 42).encode().unwrap();
+    let text = String::from_utf8(frame.payload().to_vec()).unwrap();
+    for wrong in [
+        "42",
+        "\"42\"",
+        "\"0000000000000000042\"",
+        "\"000000000000000000042\"",
+        "\"0000000000000000004x\"",
+        "\"-0000000000000000042\"",
+        "\"18446744073709551616\"",
+    ] {
+        let bad = text.replace("\"00000000000000000042\"", wrong);
+        assert_ne!(bad, text);
+        let frame = WireFrame::new(FrameKind::Control, bad.into_bytes()).unwrap();
+        assert!(
+            matches!(WireControl::decode(&frame), Err(ControlError::Json(_))),
+            "{wrong}"
+        );
+    }
 }

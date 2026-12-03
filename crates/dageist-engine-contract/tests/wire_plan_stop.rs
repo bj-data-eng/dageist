@@ -43,7 +43,7 @@ fn assert_parent_control(authored: &[u8], tag: &str) {
 
 #[test]
 fn editor_stop_addresses_its_turn_and_keeps_the_ordinary_report_shape() {
-    let decide = decode(br#"{"epoch":3,"id":7,"body":{"decide":{"remaining_ms":900,"ordinal":2,"decision":{"kind":"stop"}}}}"#);
+    let decide = decode(br#"{"epoch":3,"id":7,"body":{"decide":{"remaining_ms":"00000000000000000900","ordinal":2,"decision":{"kind":"stop"}}}}"#);
     assert!(matches!(
         decide.into_body(),
         ControlBody::Decide(continuation)

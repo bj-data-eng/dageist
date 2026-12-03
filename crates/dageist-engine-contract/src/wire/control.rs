@@ -140,6 +140,7 @@ pub(super) fn check_parent(
 #[serde(deny_unknown_fields)]
 pub struct WireRequest {
     /// Time still available at the sender, in milliseconds.
+    #[serde(with = "budget")]
     pub remaining_ms: u64,
     /// The suspended document for a nested pure question or schema request, if any.
     #[serde(deserialize_with = "required_option")]
@@ -153,6 +154,7 @@ pub struct WireRequest {
 #[serde(deny_unknown_fields)]
 pub struct WireContinuation {
     /// The remaining budget at the sender, in milliseconds.
+    #[serde(with = "budget")]
     pub remaining_ms: u64,
     /// Ordinal of the parent document turn being answered.
     pub ordinal: u64,
@@ -336,8 +338,8 @@ impl WireControl {
     ///
     /// # Errors
     ///
-    /// Returns a typed failure when encoding or framing exceeds the allowed size, including
-    /// when the sampled budget adds more digits than the payload can carry.
+    /// Returns a typed failure when encoding or framing exceeds the allowed size. The sampled
+    /// budget never changes the size.
     pub fn encode_request_with_budget(
         &self,
         remaining_ms: impl FnOnce() -> u64,
@@ -378,21 +380,15 @@ impl WireControl {
             },
             limit,
         )?;
-        let marker = br#""remaining_ms":0"#;
         let offset = payload
-            .windows(marker.len())
-            .position(|bytes| bytes == marker)
-            .expect("budgeted encoding writes a zero budget")
-            + marker.len()
+            .windows(budget::MARKER.len())
+            .position(|bytes| bytes == budget::MARKER)
+            .expect("budgeted encoding writes an empty budget")
+            + budget::MARKER.len()
+            - budget::WIDTH
             - 1;
         let budget = remaining_ms();
-        let digits = budget.to_string();
-        let attempted = payload.len() - 1 + digits.len();
-        if attempted > limit {
-            return Err(ControlError::PayloadLimit { limit, attempted });
-        }
-        reserve_payload(&mut payload, attempted, limit);
-        payload.splice(offset..offset + 1, digits.bytes());
+        payload[offset..offset + budget::WIDTH].copy_from_slice(&budget::digits(budget));
         Ok((payload, Some(budget)))
     }
 
@@ -458,6 +454,7 @@ enum BudgetedBody<'a> {
 
 #[derive(Serialize)]
 struct RequestEncodingFields<'a> {
+    #[serde(with = "budget")]
     remaining_ms: u64,
     parent_document: Option<WireDocumentTurn>,
     operation: &'a WireOperation,
@@ -465,9 +462,55 @@ struct RequestEncodingFields<'a> {
 
 #[derive(Serialize)]
 struct DecisionEncodingFields<'a> {
+    #[serde(with = "budget")]
     remaining_ms: u64,
     ordinal: u64,
     decision: &'a WireDecision,
+}
+
+/// The time budget of a request or a decision, as a fixed-width decimal string.
+///
+/// The sender samples the budget after it has encoded the operation, so that the time the
+/// encoding took is not the receiver's to spend. The text has the same width whatever the value,
+/// so the sender writes the sample over the placeholder it encoded, without moving a byte or
+/// checking the payload's limit again, and the budget never changes whether a body is streamed.
+mod budget {
+    use std::borrow::Cow;
+
+    use serde::{Deserialize, Deserializer, Serializer, de};
+
+    /// The digits of the largest 64-bit value.
+    pub(super) const WIDTH: usize = 20;
+
+    /// The encoded placeholder: the field's name and its text for a budget of zero.
+    pub(super) const MARKER: &[u8] = br#""remaining_ms":"00000000000000000000""#;
+
+    pub(super) fn digits(value: u64) -> [u8; WIDTH] {
+        let mut text = [b'0'; WIDTH];
+        let mut rest = value;
+        for digit in text.iter_mut().rev() {
+            *digit = b'0' + (rest % 10) as u8;
+            rest /= 10;
+        }
+        text
+    }
+
+    #[allow(clippy::trivially_copy_pass_by_ref)] // serde passes the field by reference
+    pub(super) fn serialize<S: Serializer>(value: &u64, serializer: S) -> Result<S::Ok, S::Error> {
+        let text = digits(*value);
+        serializer.serialize_str(std::str::from_utf8(&text).expect("ASCII digits"))
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, D::Error> {
+        let text = Cow::<str>::deserialize(deserializer)?;
+        if text.len() != WIDTH || !text.bytes().all(|byte| byte.is_ascii_digit()) {
+            return Err(de::Error::custom(format!(
+                "a time budget is {WIDTH} decimal digits"
+            )));
+        }
+        text.parse()
+            .map_err(|_| de::Error::custom("a time budget is a 64-bit value"))
+    }
 }
 
 pub(super) fn encode_control_payload(

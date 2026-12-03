@@ -150,19 +150,22 @@ fn large_typed_query_and_answer_round_trip_through_sequential_chunks() {
 }
 
 #[test]
-fn final_budget_digits_select_direct_or_streamed_encoding() {
+fn request_size_alone_selects_direct_or_streamed_encoding() {
     let envelope = request("", 0, None).encode().unwrap().payload().len();
     let text = "a".repeat(CONTROL_LIMIT - envelope);
     let control = request(&text, u64::MAX, None);
 
-    let mut direct = ControlPacket::encode_request(&control, STREAM, || 0).unwrap();
-    assert!(direct.stream_id().is_none());
-    let exact = direct.next_frame().unwrap().unwrap();
-    assert_eq!(exact, request(&text, 0, None).encode().unwrap());
-    assert_eq!(exact.payload().len(), CONTROL_LIMIT);
-    assert!(direct.next_frame().unwrap().is_none());
+    for budget in [0, 10, u64::MAX] {
+        let mut direct = ControlPacket::encode_request(&control, STREAM, || budget).unwrap();
+        assert!(direct.stream_id().is_none());
+        let exact = direct.next_frame().unwrap().unwrap();
+        assert_eq!(exact, request(&text, budget, None).encode().unwrap());
+        assert_eq!(exact.payload().len(), CONTROL_LIMIT);
+        assert!(direct.next_frame().unwrap().is_none());
+    }
 
-    let streamed = ControlPacket::encode_request(&control, STREAM, || 10).unwrap();
+    let larger = request(&format!("{text}a"), 0, None);
+    let streamed = ControlPacket::encode_request(&larger, STREAM, || 10).unwrap();
     let control = receive(streamed, TransferRole::Request, Some(10));
     assert!(matches!(control.body(), ControlBody::Request(request) if request.remaining_ms == 10));
 }
@@ -272,10 +275,12 @@ fn aggregate_limit_is_checked_at_declaration_and_before_budget_sampling() {
             && stream.remaining_ms == Some(9)
     ));
     drop(packet);
+    let mut packet = ControlPacket::encode_request(&exact, STREAM, || 10).unwrap();
+    let announcement = WireControl::decode(&packet.next_frame().unwrap().unwrap()).unwrap();
     assert!(matches!(
-        ControlPacket::encode_request(&exact, STREAM, || 10),
-        Err(TransferError::Control(ControlError::PayloadLimit { limit: TRANSFER_LIMIT, attempted }))
-            if attempted == TRANSFER_LIMIT + 1
+        announcement.into_body(),
+        ControlBody::Transfer(stream) if stream.length == u64::try_from(TRANSFER_LIMIT).unwrap()
+            && stream.remaining_ms == Some(10)
     ));
 }
 
@@ -453,26 +458,29 @@ fn document_walk_and_children_use_exact_scoped_control_transfers() {
 }
 
 #[test]
-fn decide_final_budget_selects_the_exact_direct_control_boundary_or_a_scoped_transfer() {
+fn decide_size_alone_selects_the_exact_direct_control_boundary_or_a_scoped_transfer() {
     let ordinal = 2;
     let empty = decide_control(String::new(), ordinal, 0);
     let overhead = empty.encode().unwrap().payload().len();
     let text = "d".repeat(CONTROL_LIMIT - overhead);
     let decision = decide_control(text.clone(), ordinal, u64::MAX);
-    let mut direct = ControlPacket::encode_decide(&decision, STREAM, || 9).unwrap();
-    assert_eq!(direct.stream_id(), None);
-    let frame = direct.next_frame().unwrap().unwrap();
-    assert_eq!(frame.header().kind(), FrameKind::Control);
-    assert_eq!(frame.payload().len(), CONTROL_LIMIT);
-    assert!(direct.next_frame().unwrap().is_none());
-    let ControlBody::Decide(direct) = WireControl::decode(&frame).unwrap().into_body() else {
-        panic!("expected a direct decision");
-    };
-    assert_eq!(direct.remaining_ms, 9);
-    assert_eq!(direct.ordinal, ordinal);
+    for budget in [0, 9, 10, u64::MAX] {
+        let mut direct = ControlPacket::encode_decide(&decision, STREAM, || budget).unwrap();
+        assert_eq!(direct.stream_id(), None);
+        let frame = direct.next_frame().unwrap().unwrap();
+        assert_eq!(frame.header().kind(), FrameKind::Control);
+        assert_eq!(frame.payload().len(), CONTROL_LIMIT);
+        assert!(direct.next_frame().unwrap().is_none());
+        let ControlBody::Decide(direct) = WireControl::decode(&frame).unwrap().into_body() else {
+            panic!("expected a direct decision");
+        };
+        assert_eq!(direct.remaining_ms, budget);
+        assert_eq!(direct.ordinal, ordinal);
+    }
 
+    let larger = decide_control(format!("{text}d"), ordinal, 0);
     let streamed = receive(
-        ControlPacket::encode_decide(&decision, STREAM, || 10).unwrap(),
+        ControlPacket::encode_decide(&larger, STREAM, || 10).unwrap(),
         TransferRole::Decide { ordinal },
         Some(10),
     );
@@ -486,7 +494,7 @@ fn decide_final_budget_selects_the_exact_direct_control_boundary_or_a_scoped_tra
     };
     assert_eq!(
         call.into_model(TimeZonePolicy::Validate).unwrap(),
-        literal_call(text)
+        literal_call(format!("{text}d"))
     );
 }
 
