@@ -13,6 +13,7 @@ import { bridgeHost, tauriHost } from '@dageist/host';
 import { StepsWindow, StepsWorkspace } from '@dageist/steps';
 import { TableViewer } from '@dageist/table';
 
+import { MemoryStatus } from './MemoryStatus';
 import { behaveLikeAnApplication } from './native-feel';
 import { AppSidebar, CONTROLS_ROOM, TOP_ROW } from './Sidebar';
 
@@ -274,18 +275,21 @@ export function App(): React.JSX.Element {
   }
 
   const statusLine = (
-    <output className="flex items-center gap-2">
-      <span
-        aria-hidden="true"
-        className={cx(
-          'size-1.5 rounded-full',
-          status.tone === 'ready' && 'bg-ready',
-          status.tone === 'failed' && 'bg-danger',
-          status.tone === 'pending' && 'bg-muted',
-        )}
-      />
-      {status.text}
-    </output>
+    <div className="flex flex-col gap-2">
+      <output className="flex items-center gap-2">
+        <span
+          aria-hidden="true"
+          className={cx(
+            'size-1.5 rounded-full',
+            status.tone === 'ready' && 'bg-ready',
+            status.tone === 'failed' && 'bg-danger',
+            status.tone === 'pending' && 'bg-muted',
+          )}
+        />
+        {status.text}
+      </output>
+      <MemoryStatus host={host} shown={sidebarOpen} />
+    </div>
   );
 
   // The side panel stands at the left, and the flow canvas fills the rest of

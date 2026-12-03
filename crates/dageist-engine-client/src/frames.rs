@@ -42,6 +42,8 @@ struct EpochLeases {
     activity: IdleActivity,
     retired_by_failure: Arc<AtomicBool>,
     cache_generation: FrameCacheGeneration,
+    /// The operating system's identity of the worker process of this generation, once known.
+    process: Option<u32>,
 }
 
 struct CachedGeneration {
@@ -102,9 +104,30 @@ impl FrameLeases {
             activity: IdleActivity(0),
             retired_by_failure,
             cache_generation,
+            process: None,
         });
         drop(current);
         drop(previous);
+    }
+
+    /// Records the process the worker of `epoch` runs in, while that generation is current.
+    pub(crate) fn note_process(&self, epoch: Epoch, process: u32) {
+        if let Some(active) = self
+            .current()
+            .as_mut()
+            .filter(|active| active.epoch == epoch)
+        {
+            active.process = Some(process);
+        }
+    }
+
+    /// The generation of the worker that is running, with its process, where both are known.
+    ///
+    /// A worker that has been retired, or has not yet been welcomed, is not running.
+    pub(crate) fn running_process(&self) -> Option<(Epoch, u32)> {
+        self.current()
+            .as_ref()
+            .and_then(|active| active.process.map(|process| (active.epoch, process)))
     }
 
     pub(crate) fn retire(&self, epoch: Epoch) {
@@ -528,6 +551,7 @@ impl FrameLeases {
                 |_| Err(WorkerFailure::Unexpected("direct block reply header")),
                 Response::Block,
             ),
+            WireReply::Memory(memory) => Ok((Response::Memory(epoch, memory.into()), false)),
             _ => Err(WorkerFailure::Unexpected("reply for the frame operation")),
         }
     }

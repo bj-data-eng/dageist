@@ -4,7 +4,7 @@
 //! written the same way wherever it is shown.
 //!
 //! The figures are English: groups of three digits are separated by commas, a
-//! unit is a word or symbol in English (`row`, `rows`, `B`, `KB`, `MB`, `µs`,
+//! unit is a word or symbol in English (`row`, `rows`, `B`, `KB`, `MB`, `GB`, `µs`,
 //! `ms`, `s`), and a kilobyte is 1,024 bytes. Other languages and conventions
 //! are not written here yet.
 
@@ -44,10 +44,12 @@ fn with_decimal(tenths: u128) -> String {
 }
 
 /// A size in bytes: whole bytes below a kilobyte of 1,024 bytes, kilobytes with
-/// one decimal below a megabyte, and megabytes with one decimal above.
+/// one decimal below a megabyte, megabytes with one decimal below a gigabyte,
+/// and gigabytes with one decimal above.
 pub(crate) fn size(bytes: usize) -> String {
     const KILOBYTE: u128 = 1024;
     const MEGABYTE: u128 = 1024 * KILOBYTE;
+    const GIGABYTE: u128 = 1024 * MEGABYTE;
     let bytes = u128::try_from(bytes).unwrap_or(u128::MAX);
     if bytes < KILOBYTE {
         return format!("{bytes} B");
@@ -55,9 +57,14 @@ pub(crate) fn size(bytes: usize) -> String {
     // A size that rounds up to 1,024 KB is written as the megabyte it is.
     let kilobytes = tenths(bytes, KILOBYTE);
     if kilobytes < 10 * KILOBYTE {
-        format!("{} KB", with_decimal(kilobytes))
+        return format!("{} KB", with_decimal(kilobytes));
+    }
+    // A size that rounds up to 1,024 MB is written as the gigabyte it is.
+    let megabytes = tenths(bytes, MEGABYTE);
+    if megabytes < 10 * KILOBYTE {
+        format!("{} MB", with_decimal(megabytes))
     } else {
-        format!("{} MB", with_decimal(tenths(bytes, MEGABYTE)))
+        format!("{} GB", with_decimal(tenths(bytes, GIGABYTE)))
     }
 }
 
@@ -117,7 +124,18 @@ mod tests {
     #[test]
     fn a_size_is_in_the_largest_unit_it_fills() {
         let written: Vec<String> = [
-            0, 512, 1023, 1024, 1536, 39_128, 1_048_575, 1_048_576, 10_276_045,
+            0,
+            512,
+            1023,
+            1024,
+            1536,
+            39_128,
+            1_048_575,
+            1_048_576,
+            10_276_045,
+            1_073_741_823,
+            1_073_741_824,
+            17_179_869_184,
         ]
         .into_iter()
         .map(size)
@@ -126,7 +144,7 @@ mod tests {
             written,
             [
                 "0 B", "512 B", "1023 B", "1.0 KB", "1.5 KB", "38.2 KB", "1.0 MB", "1.0 MB",
-                "9.8 MB"
+                "9.8 MB", "1.0 GB", "1.0 GB", "16.0 GB"
             ]
         );
     }

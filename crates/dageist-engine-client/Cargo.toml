@@ -9,6 +9,9 @@ publish = false
 [dependencies]
 dageist-engine-contract = { path = "../dageist-engine-contract", version = "=0.1.0" }
 tokio = { version = "=1.54.1", default-features = false, features = ["io-util", "macros", "process", "rt", "sync", "time"] }
+# Reads the machine's memory and the worker process's. The version and features Cargo.lock already
+# resolves for Polars, so it adds no package and builds nothing differently.
+sysinfo = { version = "=0.39.6", default-features = false, features = ["system"] }
 
 [dev-dependencies]
 dageist-fuzz = { path = "../dageist-fuzz", features = ["property"] }

@@ -14,6 +14,7 @@ mod handles;
 mod inputs;
 pub mod limits;
 mod location;
+mod memory;
 mod number;
 mod observations;
 mod operation;
@@ -50,6 +51,7 @@ pub use inputs::{
     InputLiteral, Inputs, ListOrigin, Origin, PARAMETER_DTYPES,
 };
 pub use location::{EmptyStepId, Place, Segment, StepId};
+pub use memory::{Bytes, EngineMemory};
 pub use number::format_float;
 pub use observations::{
     Change, ColumnChange, ColumnValues, Counted, ExpressionDtypes, Resolution, RunCause,

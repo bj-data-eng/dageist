@@ -51,8 +51,8 @@ pub use model::ModelError;
 pub use operations::{
     NativePath, WireColumnDescription, WireColumnInfo, WireConnectedColumn, WireFileFormat,
     WireFirstValues, WireInput, WireInputDescription, WireInputKind, WireInputs, WireListOrigin,
-    WireOperation, WireOrigin, WirePreview, WireReply, WireSampleSpec, WireTableMetadata,
-    WireTableRef, WireWorkingRows,
+    WireMemory, WireOperation, WireOrigin, WirePreview, WireReply, WireSampleSpec,
+    WireTableMetadata, WireTableRef, WireWorkingRows,
 };
 pub use queries::{
     WireDurationUse, WireMomentDtype, WireQuery, WireQueryAnswer, WireRangeBound, WireRangeCount,
@@ -63,4 +63,7 @@ pub use scalars::{WireLiteralValue, WireScalar};
 pub use transfers::{ControlPacket, ControlTransfer, TransferError, TransferRole};
 
 /// Maximum number of outstanding top-level requests for a worker generation.
+///
+/// The request for the worker's memory is not counted: a worker accepts one beside these, while
+/// none is open, and answers it without a lane, so that its memory can be read whatever they hold.
 pub const MAX_OUTSTANDING_REQUESTS: usize = 8;

@@ -10,6 +10,7 @@ mod scenarios;
 
 mod documents;
 mod frames;
+mod memory;
 mod protocol_fuzz;
 mod pure_cache;
 mod start;

@@ -24,6 +24,7 @@ import {
 } from './decode-graph';
 import { decodeBlock } from './decode-block';
 import { decodeRetried } from './decode-engine';
+import { decodeMemory } from './decode-memory';
 import { decodeIdentity, decodeTable } from './decode-sample';
 import { deliverMessage, sealMessage } from './envelope';
 import { hostError } from './failure';
@@ -66,6 +67,7 @@ export function tauriHost(): Host | null {
       // The command answers `null` once the engine is ready, so there is nothing more to read.
       await invokeDecoded('retry_engine', decodeRetried);
     },
+    engineMemory: async () => invokeDecoded('engine_memory', decodeMemory),
     editGraph: async (revision, edit) =>
       invokeDecoded('edit_graph', decodeGraphEditAnswer, { revision, edit }),
     placeNode: async (revision, node, frame) =>

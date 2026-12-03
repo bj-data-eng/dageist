@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BRIDGE_START_COMMAND, BridgeUnavailableError, bridgeHost } from './bridge';
 import fitsFixture from '../fixtures/fits-argument.json';
+import memoryFixture from '../fixtures/memory.json';
 import nodeFixture from '../fixtures/node-inputs.json';
 import offersFixture from '../fixtures/offers-value.json';
 import optionsFixture from '../fixtures/options.json';
@@ -86,6 +87,32 @@ describe('the retry of the engine through the bridge', () => {
       });
     },
   );
+});
+
+describe('the reading of the memory through the bridge', () => {
+  it('posts engine_memory with no arguments and decodes what the host wrote', async () => {
+    bridgeAnswers(() => jsonResponse(memoryFixture.stopped));
+
+    await expect(bridgeHost().engineMemory()).resolves.toEqual({
+      machine: { used: '9.5 GB', total: '16.0 GB', percent: 59 },
+      engine: null,
+    });
+
+    expect(sent).toEqual([
+      {
+        path: '/bridge/engine_memory',
+        method: 'POST',
+        contentType: 'application/json',
+        body: {},
+      },
+    ]);
+  });
+
+  it('refuses an answer that is not a reading of the memory', async () => {
+    bridgeAnswers(() => jsonResponse({ machine: null, engine: null }));
+
+    await expect(bridgeHost().engineMemory()).rejects.toThrow('engine_memory: $.machine: must be');
+  });
 });
 
 describe('the host that calls the bridge', () => {

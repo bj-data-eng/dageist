@@ -73,6 +73,8 @@ pub fn dageist_engine_client::EngineClient::read_parameter(&self, request: &dage
 impl dageist_engine_client::EngineClient
 pub fn dageist_engine_client::EngineClient::execute_document<'doc>(&self, request: &dageist_engine_contract::request::RequestContext, inputs: &dageist_engine_contract::inputs::Inputs, mode: dageist_engine_contract::execution::DocumentMode<'_>, steps: &[dageist_engine_contract::location::StepId], gate: &mut dyn dageist_engine_contract::execution::DocumentGate<'doc>) -> dageist_engine_contract::engine::OperationResult<core::option::Option<dageist_engine_contract::execution::DocumentExecution>>
 impl dageist_engine_client::EngineClient
+pub fn dageist_engine_client::EngineClient::memory(&self, request: &dageist_engine_contract::request::RequestContext) -> dageist_engine_client::MemoryReading
+impl dageist_engine_client::EngineClient
 pub fn dageist_engine_client::EngineClient::new(launch: dageist_engine_client::WorkerLaunch) -> core::result::Result<Self, dageist_engine_contract::error::EngineError>
 pub fn dageist_engine_client::EngineClient::readiness(&self, context: &dageist_engine_contract::request::RequestContext) -> core::result::Result<dageist_engine_client::WorkerReadiness, dageist_engine_contract::error::EngineError>
 pub fn dageist_engine_client::EngineClient::retry(&self, context: &dageist_engine_contract::request::RequestContext) -> core::result::Result<dageist_engine_client::WorkerReadiness, dageist_engine_contract::error::EngineError>
@@ -114,6 +116,15 @@ pub fn dageist_engine_client::EngineClient::range_count(&self, context: &dageist
 pub fn dageist_engine_client::EngineClient::read_date(&self, context: &dageist_engine_contract::request::RequestContext, text: &str) -> core::result::Result<alloc::string::String, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::literal::DateReadError>>
 pub fn dageist_engine_client::EngineClient::time_zone_policy(&self) -> dageist_engine_contract::timezone::TimeZonePolicy
 pub fn dageist_engine_client::EngineClient::typed_literal(&self, context: &dageist_engine_contract::request::RequestContext, value: &dageist_engine_contract::scalar::LiteralValue, dtype: &dageist_engine_contract::dtype::DocumentDtype) -> core::result::Result<dageist_engine_contract::scalar::Scalar, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::literal::LiteralError>>
+pub struct dageist_engine_client::MachineMemory
+pub dageist_engine_client::MachineMemory::total: dageist_engine_contract::memory::Bytes
+pub dageist_engine_client::MachineMemory::used: dageist_engine_contract::memory::Bytes
+pub struct dageist_engine_client::MemoryReading
+pub dageist_engine_client::MemoryReading::machine: dageist_engine_client::Reading<dageist_engine_client::MachineMemory>
+pub dageist_engine_client::MemoryReading::worker: core::option::Option<dageist_engine_client::WorkerMemory>
+pub struct dageist_engine_client::Reading<T>
+pub dageist_engine_client::Reading::taken: std::time::SystemTime
+pub dageist_engine_client::Reading::value: T
 pub struct dageist_engine_client::RetiredGeneration
 pub struct dageist_engine_client::WorkerLaunch
 pub dageist_engine_client::WorkerLaunch::arguments: alloc::vec::Vec<std::ffi::os_str::OsString>
@@ -122,6 +133,9 @@ pub dageist_engine_client::WorkerLaunch::environment: alloc::vec::Vec<dageist_en
 pub dageist_engine_client::WorkerLaunch::executable: std::path::PathBuf
 pub dageist_engine_client::WorkerLaunch::spill_root: std::path::PathBuf
 pub dageist_engine_client::WorkerLaunch::time_zone_policy: dageist_engine_contract::timezone::TimeZonePolicy
+pub struct dageist_engine_client::WorkerMemory
+pub dageist_engine_client::WorkerMemory::engine: core::option::Option<dageist_engine_client::Reading<dageist_engine_contract::memory::EngineMemory>>
+pub dageist_engine_client::WorkerMemory::resident: core::option::Option<dageist_engine_client::Reading<dageist_engine_contract::memory::Bytes>>
 pub struct dageist_engine_client::WorkerReadiness
 pub dageist_engine_client::WorkerReadiness::epoch: dageist_engine_contract::wire::identifiers::Epoch
 pub dageist_engine_client::WorkerReadiness::welcome: dageist_engine_contract::wire::control::Welcome

@@ -59,6 +59,9 @@ pub(crate) struct ReplyScope {
 }
 
 struct ExpectedReply {
+    /// Whether the reply is to the question of the worker's memory, which has a slot beside the
+    /// calls' rather than one of them.
+    probe: bool,
     state: Arc<CallState>,
     opening: Option<ReplyOpening>,
     document: Option<Arc<PreparedRequest>>,
@@ -148,9 +151,15 @@ impl ReplyExpectations {
                     "one child for the live document turn",
                 ));
             }
+        } else if matches!(operation, WireOperation::Memory) {
+            if expected.values().any(|record| record.probe) {
+                return Err(WorkerFailure::Unexpected(
+                    "one reservation for the worker's memory",
+                ));
+            }
         } else if expected
             .values()
-            .filter(|record| record.hosted.is_none())
+            .filter(|record| record.hosted.is_none() && !record.probe)
             .count()
             >= CALL_CAPACITY
         {
@@ -181,6 +190,7 @@ impl ReplyExpectations {
         expected.insert(
             scope,
             ExpectedReply {
+                probe: matches!(operation, WireOperation::Memory),
                 state,
                 opening: Some(opening),
                 document,
@@ -926,6 +936,11 @@ impl Pipes {
             stderr: Some(tokio::spawn(drain_stderr(stderr, Arc::clone(&stderr_tail)))),
             stderr_tail,
         })
+    }
+
+    /// The operating system's identity of the worker, while it runs.
+    pub(crate) fn process_id(&self) -> Option<u32> {
+        self.child.id()
     }
 
     pub(crate) fn writer(&self) -> WorkerWriter {
@@ -3594,5 +3609,46 @@ mod tests {
             ))
         ));
         assert_eq!(other_reservations.len(), CALL_CAPACITY - 1);
+    }
+
+    #[test]
+    fn the_question_of_the_workers_memory_has_a_reservation_beside_the_calls() {
+        let expectations = ReplyExpectations::default();
+        let capacity = u64::try_from(CALL_CAPACITY).unwrap();
+        let operation = WireOperation::AskBatch(Vec::new());
+        let calls = (1..=capacity)
+            .map(|id| {
+                expectations
+                    .reserve(reply_scope(7, id), reply_state(), &operation)
+                    .unwrap()
+            })
+            .collect::<Vec<_>>();
+
+        let memory = reply_scope(7, capacity + 1);
+        let reservation = expectations
+            .reserve(memory, reply_state(), &WireOperation::Memory)
+            .unwrap();
+        assert!(matches!(
+            expectations.reserve(
+                reply_scope(7, capacity + 2),
+                reply_state(),
+                &WireOperation::Memory
+            ),
+            Err(WorkerFailure::Unexpected(
+                "one reservation for the worker's memory"
+            ))
+        ));
+        assert!(matches!(
+            expectations.reserve(reply_scope(7, capacity + 2), reply_state(), &operation),
+            Err(WorkerFailure::Unexpected(
+                "bounded worker reply reservations"
+            ))
+        ));
+
+        drop(reservation);
+        drop(calls);
+        expectations
+            .reserve(memory, reply_state(), &WireOperation::Memory)
+            .unwrap();
     }
 }

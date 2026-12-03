@@ -347,6 +347,23 @@ test, in `ui/packages/steps/src/model/census.test.ts`, until the editor draws it
 `ui/packages/steps/src/model/limits.ts` declares it as a gap with its reason. Never edit the file by
 hand.
 
+### Refresh The Memory Snapshot
+
+After a change to what the host writes of the memory of the machine and of the engine worker, to
+how a size is written or to the host's `engine_memory` command,
+`memory::tests::the_snapshot_is_what_the_host_reports` fails and names
+`ui/packages/host/fixtures/memory.json`. It holds the views of readings the test builds by hand, so
+it does not depend on the machine it is written on. Write the file, format it, then run the view's
+tests, which decode it:
+
+```sh
+DAGEIST_REFRESH_MEMORY=1 cargo test --offline --locked -p dageist-tauri memory::tests::the_snapshot_is_what_the_host_reports
+npm --prefix ui run format
+npm --prefix ui run test
+```
+
+Review the diff. Never edit the file by hand.
+
 ### Refresh The Corpus Snapshot
 
 After a change to the catalogue, to the tables of allowed combinations, to what the engine's edits

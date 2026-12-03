@@ -4182,6 +4182,81 @@ The historical streaming stall has its own investigation.
 [Crash containment](https://github.com/bj-data-eng/dageist/issues/101),
 [Streaming stall](https://github.com/bj-data-eng/dageist/issues/102)
 
+### How the memory is read
+
+The side panel's foot shows what the machine uses of its memory and what the
+engine worker holds: the machine's used and total, the worker's size, what the
+engine counts as its own and, where one is set, the memory it stops at. The host
+reads and writes every figure, and the view draws the text it is sent.
+[Host command](../crates/dageist-tauri/src/memory.rs),
+[view](../ui/apps/desktop/src/MemoryStatus.tsx)
+
+Three readings make it, and each has the owner that can read it:
+
+- The machine's memory, from the system, read by the client in its own process.
+  The total is the lesser of what the machine has and what a control group
+  limits that process to, where the system has one (on Linux). Polars reckons
+  the total it takes the stop's share of in the worker as the least of the
+  machine's memory, the system's group limit and the limit of the worker's own
+  group, and takes an override from its environment, which the host removes. The
+  figures agree where the worker is in the same group as the client, on macOS
+  and Windows and on a Linux machine with no limit, and can differ where the two
+  groups differ; the view shows the client's reading and the stop the worker
+  reports, and does not compute one from the other.
+- The worker process's size in physical memory, from the system, by the process
+  identity the client records with the generation when the worker is welcomed.
+  A reading never names the process of another generation.
+- What the engine counts as its own and the memory it stops at, from the worker.
+  The count is taken at the allocator and is the memory its work holds; the
+  size is larger while the worker holds memory it freed and has not given back.
+  The stop is read from the setting that makes the worker stop, so the host does
+  not repeat how Polars derives it.
+
+A reading must not wait behind a running query. Reading only the process by its
+identity would not wait, but it gives neither the engine's count nor the stop. A
+file or a socket the worker writes beside its pipe would be a second channel
+with no generation or request in it. The worker already reads its requests on a
+loop of its own, apart from its eight native lanes, and answers some of them
+there without a lane. A memory request is one more: the loop reads the count and
+the stop and replies at once, whatever the lanes hold, and the reply carries the
+epoch and request of every other, so a reply of a replaced worker is refused as
+stale. The reply is published like any other: after a reply that is already
+being written, so it can wait behind that writing, but never behind a query.
+
+The client asks it as a probe, which is not a call and not work. It has a slot
+and a channel of its own beside the eight slots for calls, and the worker
+accepts one memory request beside its eight outstanding ones, so when all eight
+hold a question the count is still read. Only one probe is open at a time: a
+reading asked while one has no answer yet reports no count at once and does not
+ask the worker again, and the view shows no count rather than an old one. A
+probe never starts a worker, so with none running a reading holds the machine
+alone. It does not restart the idle timer and does not count as work that keeps
+the worker running, so a window left open never keeps an idle worker alive: the
+worker retires a minute after its last work, and a probe open then ends with it.
+A probe never proves a replacement either, so a replacement that has only
+answered readings and then fails is still the end of the automatic
+replacements, and the person's Retry still stands.
+
+A probe ends at its caller's deadline or when the caller cancels, and ending it
+does not retire the worker. A missed question of a call retires the generation
+because the worker may be in a state the client cannot know, and a memory
+request leaves none. The client keeps the probe's reply expectation and its slot
+after it ended, until the worker's late answer comes, which it reads and drops,
+or until the generation ends; an answer of another generation is dropped as the
+stale reply it is. A probe that fails any other way, by a failed write or an
+answer that is not a memory reply, is a fault of the worker and retires it as
+any other call would.
+
+The view calls the command again two seconds after its last answer, one at a
+time, rather than receiving pushes. There is no subscription to end and the host
+keeps no state between answers; the desktop window and the bridge call one
+function. It stops when the panel is closed or the page is hidden, which is when
+nothing shows the figures. The command is given two seconds; a reading that takes
+longer is skipped, and the next is asked. The fixture
+`ui/packages/host/fixtures/memory.json` holds the views the host writes for a
+worker that holds a table, one that did not answer, one with no limit and no
+worker.
+
 ### Development and release builds
 
 The feature-off application starts a separate `dageist-polars-engine` from the

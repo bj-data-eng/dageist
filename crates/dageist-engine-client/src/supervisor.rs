@@ -52,6 +52,9 @@ struct Session {
     completed_operation: bool,
     last_frame_token: u64,
     calls: HashMap<ReplyScope, CallRecord>,
+    /// The question of the worker's memory that its caller stopped waiting for and the worker has
+    /// not answered, which holds the slot of the question until it does.
+    ended_probe: Option<EndedProbe>,
     write: Option<PendingWrite>,
     grace: Option<TerminalGrace>,
     activity: Arc<Notify>,
@@ -121,6 +124,15 @@ impl CallOwner {
             popped_ready: None,
         })
     }
+}
+
+/// What stays of a question of the worker's memory once its caller stopped waiting: the
+/// reservation that lets the worker's late answer be read as the answer it is, and the slot, until
+/// that answer is read and dropped or the generation ends.
+struct EndedProbe {
+    scope: ReplyScope,
+    _reservation: ReplyReservation,
+    _slot: OwnedSemaphorePermit,
 }
 
 struct CallRecord {
@@ -279,6 +291,7 @@ impl DocumentCall {
 pub(crate) async fn run(
     launch: WorkerLaunch,
     mut inbox: mpsc::Receiver<Command>,
+    mut probes: mpsc::Receiver<Command>,
     mut stop: watch::Receiver<bool>,
     frames: Arc<FrameLeases>,
     attempt: watch::Sender<Arc<()>>,
@@ -336,16 +349,19 @@ pub(crate) async fn run(
                 retirement = Some(failure);
                 continue;
             }
-            current.next_event(&mut inbox, &mut stop, &frames).await
+            current
+                .next_event(&mut inbox, &mut probes, &mut stop, &frames)
+                .await
         } else {
             tokio::select! {
                 biased;
                 () = stopped(&mut stop) => Event::Shutdown,
                 command = inbox.recv() => Event::Command(command),
+                command = probes.recv() => Event::Probe(command),
             }
         };
         let command = match event {
-            Event::Shutdown | Event::Command(None) => break,
+            Event::Shutdown | Event::Command(None) | Event::Probe(None) => break,
             Event::Changed => continue,
             Event::Idle => {
                 let current = session.as_ref().expect("an active worker may become idle");
@@ -375,6 +391,13 @@ pub(crate) async fn run(
             Event::Release => {
                 let current = session.as_mut().expect("releasing in an active generation");
                 retirement = current.queue_release(&frames);
+                continue;
+            }
+            Event::Probe(Some(command)) => {
+                // A question of the worker's memory is not use of the worker: it neither starts
+                // one nor restarts the minute after which an idle one retires, so a view that asks
+                // every second does not keep it alive.
+                retirement = admit_probe(session.as_mut(), command, &frames);
                 continue;
             }
             Event::Command(Some(command)) => {
@@ -441,6 +464,9 @@ pub(crate) async fn run(
                 Ok(mut opened) => {
                     welcomed = true;
                     frames.publish(opened.ready.epoch);
+                    if let Some(process) = opened.pipes.process_id() {
+                        frames.note_process(opened.ready.epoch, process);
+                    }
                     pure_answers.select_build(opened.ready.welcome.build);
                     opened.pure_answers = std::mem::take(&mut pure_answers);
                     session = Some(opened);
@@ -511,6 +537,35 @@ pub(crate) async fn run(
     }
     fail_waiting(&mut inbox, &shutdown);
     close(&mut session, &frames, true, &mut pure_answers).await
+}
+
+/// Gives a question of the worker's memory to the running worker, or answers it at once that
+/// there is none: it is not a reason to start one, and no failure that is latched for the calls
+/// is its concern.
+fn admit_probe(
+    session: Option<&mut Session>,
+    command: Command,
+    frames: &FrameLeases,
+) -> Option<Retirement> {
+    if let Some(failure) = command.admission_failure() {
+        let _ = command.reply.send(Err(failure));
+        return None;
+    }
+    let Some(session) = session else {
+        let _ = command
+            .reply
+            .send(Err(Failure::from(WorkerFailure::GenerationRetired)));
+        return None;
+    };
+    let Demand::Operation(operation) = command.demand else {
+        unreachable!("the channel of the memory carries only its question");
+    };
+    let owner = CallOwner {
+        state: command.state,
+        reply: command.reply,
+        permit: command._permit,
+    };
+    session.admit(operation, owner, frames)
 }
 
 fn stale_binding(
@@ -690,6 +745,7 @@ impl Session {
                 completed_operation: false,
                 last_frame_token: 0,
                 calls: HashMap::new(),
+                ended_probe: None,
                 write: None,
                 grace: None,
                 activity: Arc::new(Notify::new()),
@@ -757,7 +813,12 @@ impl Session {
         let prepared = (|| {
             let id = id.ok_or(WorkerFailure::IdentityExhausted)?;
             let scope = ReplyScope { epoch, id };
-            if self.calls.len() >= CALL_CAPACITY || self.calls.contains_key(&scope) {
+            let full = if matches!(wire, WireOperation::Memory) {
+                self.probe_open()
+            } else {
+                self.query_calls() >= CALL_CAPACITY
+            };
+            if full || self.calls.contains_key(&scope) {
                 return Err(WorkerFailure::Unexpected("bounded scoped engine calls"));
             }
             let request = Arc::new(PreparedRequest::new(scope, wire)?);
@@ -1332,13 +1393,41 @@ impl Session {
         self.write.is_none() && self.grace.is_none() && !self.pipes.stdout_closed()
     }
 
+    /// Whether the worker has no work in flight, the question of its memory aside.
+    ///
+    /// That question is not work, and is not waited for: the worker retires at the end of the
+    /// minute without any other, however often it is asked, and the question that is open then
+    /// ends with the generation. Writing it, too, is not what an idle worker is kept from; no test
+    /// holds that write open, as it is a frame of a few bytes, so the reading of `write` here is
+    /// held by the idle tests that poll the memory, which write it again and again.
     fn can_idle(&self, inbox: &mpsc::Receiver<Command>) -> bool {
-        self.calls.is_empty() && self.can_write() && inbox.is_empty()
+        let writing_only_a_probe = self.write.as_ref().is_none_or(|write| {
+            matches!(write.role, WriteRole::Opening(scope)
+                if self.calls.get(&scope).is_some_and(CallRecord::is_probe))
+        });
+        self.calls.values().all(CallRecord::is_probe)
+            && writing_only_a_probe
+            && self.grace.is_none()
+            && !self.pipes.stdout_closed()
+            && inbox.is_empty()
+    }
+
+    /// How many calls hold a slot of the calls, which the question of the worker's memory does
+    /// not.
+    fn query_calls(&self) -> usize {
+        self.calls.values().filter(|call| !call.is_probe()).count()
+    }
+
+    /// Whether a question of the worker's memory is open, or its caller stopped waiting and the
+    /// worker has not answered it.
+    fn probe_open(&self) -> bool {
+        self.ended_probe.is_some() || self.calls.values().any(CallRecord::is_probe)
     }
 
     async fn next_event(
         &mut self,
         inbox: &mut mpsc::Receiver<Command>,
+        probes: &mut mpsc::Receiver<Command>,
         stop: &mut watch::Receiver<bool>,
         frames: &FrameLeases,
     ) -> Event {
@@ -1354,12 +1443,14 @@ impl Session {
         };
         let idle_at = self.idle_cutoff.observe(Instant::now(), idle_activity);
         let can_write = self.can_write();
-        let can_admit = can_write && self.calls.len() < CALL_CAPACITY;
+        let can_admit = can_write && self.query_calls() < CALL_CAPACITY;
+        let can_probe = can_write && !self.probe_open();
         let admission = async {
             tokio::select! {
                 biased;
                 () = frames.wait_for_releases(), if can_write => Event::Release,
                 command = inbox.recv(), if can_admit => Event::Command(command),
+                command = probes.recv(), if can_probe => Event::Probe(command),
                 () = frames.wait_for_activity() => Event::Changed,
             }
         };
@@ -1404,6 +1495,13 @@ impl Session {
         };
         if let Some(parent) = scope.and_then(|scope| self.child_owner(scope)) {
             return self.observe_child(parent, incoming, frames);
+        }
+        if scope.is_some_and(|scope| {
+            self.ended_probe
+                .as_ref()
+                .is_some_and(|ended| ended.scope == scope)
+        }) {
+            return self.drop_late_answer(&incoming);
         }
         let Some((scope, call)) =
             scope.and_then(|scope| self.calls.get_mut(&scope).map(|call| (scope, call)))
@@ -1478,6 +1576,59 @@ impl Session {
         }
     }
 
+    /// Reads the answer of a worker to a question of its memory that was given up, which is the
+    /// answer that was expected and is not wanted, and frees the slot of the question.
+    fn drop_late_answer(&mut self, incoming: &Incoming) -> Option<Retirement> {
+        let answered = matches!(
+            incoming,
+            Incoming::Control(control)
+                if matches!(control.body(), ControlBody::Reply(WireReply::Memory(_)))
+        );
+        if !answered {
+            return Some(self.generation_retirement(
+                WorkerFailure::Unexpected("reply to the question of the worker's memory").into(),
+            ));
+        }
+        self.ended_probe = None;
+        None
+    }
+
+    /// Ends a question of the worker's memory that its caller stopped waiting for.
+    ///
+    /// The worker is not retired for it: it is not the work of a call, and a worker that has not
+    /// answered it may answer it late. When its question was written, the reservation and the slot
+    /// stay as [`EndedProbe`] until the answer is read or the generation ends, so that a reading
+    /// asked in the meantime reports no count and does not ask again.
+    fn end_probe(&mut self, scope: ReplyScope, local: Failure) -> Option<Retirement> {
+        let call = self
+            .calls
+            .get_mut(&scope)
+            .expect("the question being ended");
+        if matches!(self.write.as_ref().map(|write| write.role), Some(WriteRole::Opening(open)) if open == scope)
+        {
+            // Its write has not ended, and ends the question when it does.
+            call.phase = WritePhase::OpeningExpired;
+            return None;
+        }
+        let CallRecord {
+            owner, reservation, ..
+        } = self.calls.remove(&scope).expect("the question being ended");
+        let CallOwner {
+            state,
+            reply,
+            permit,
+        } = owner;
+        let _ = reply.send(Err(local));
+        if state.may_have_written() {
+            self.ended_probe = Some(EndedProbe {
+                scope,
+                _reservation: reservation,
+                _slot: permit,
+            });
+        }
+        None
+    }
+
     fn read_fault(&mut self, error: WorkerFailure, frames: &FrameLeases) -> Option<Retirement> {
         if self.grace.is_some() {
             return self.finish_grace(frames);
@@ -1535,6 +1686,14 @@ impl Session {
             .calls
             .get_mut(&scope)
             .expect("a call owns the outstanding write");
+        // A write of a probe that failed retires the worker whether or not the probe had expired
+        // by then: the expiry is the caller's, and the failed write is not.
+        if call.is_probe()
+            && call.owner.state.may_have_written()
+            && let Err(failure) = &result
+        {
+            return self.fail_call(scope, failure.clone(), frames);
+        }
         if let Some(failure) = call.owner.state.latch_failure() {
             if call.owner.state.may_have_written() {
                 return self.fail_call(scope, failure, frames);
@@ -1647,7 +1806,16 @@ impl Session {
         failure: Failure,
         frames: &FrameLeases,
     ) -> Option<Retirement> {
-        let state = &self.calls[&scope].owner.state;
+        let call = &self.calls[&scope];
+        // Only the caller's own deadline or cancellation ends a probe alone: any other failure of
+        // it is a fault of the worker, and retires it.
+        if call.is_probe()
+            && matches!(failure, Failure::Deadline | Failure::Cancelled)
+            && let Some(local) = call.owner.state.latch_failure()
+        {
+            return self.end_probe(scope, local);
+        }
+        let state = &call.owner.state;
         if let Some(local) = state.latch_failure() {
             let retirement = state
                 .may_have_written()
@@ -1690,7 +1858,9 @@ impl Session {
             frames.retire_failed(scope.epoch);
             outcome.map_err(|failure| failure.after_retirement(scope.epoch))
         } else {
-            if outcome.is_ok() {
+            // The answer to a question of the worker's memory is no work: a replacement that has
+            // only answered it has not shown that it can do any.
+            if outcome.is_ok() && !self.calls[&scope].is_probe() {
                 self.completed_operation = true;
             }
             outcome
@@ -1738,6 +1908,10 @@ impl ReusableCall {
 }
 
 impl CallRecord {
+    fn is_probe(&self) -> bool {
+        matches!(self.request.operation(), WireOperation::Memory)
+    }
+
     fn reusable(&self) -> Option<ReusableCall> {
         ReusableCall::for_operation(self.request.operation())
     }
@@ -1798,6 +1972,8 @@ enum Event {
     Written(Receipt),
     Release,
     Command(Option<Command>),
+    /// The question of the worker's memory, which is not a call.
+    Probe(Option<Command>),
 }
 
 async fn next_actor_event(
@@ -2473,5 +2649,60 @@ mod tests {
         )
         .await;
         assert!(matches!(event, Event::Changed));
+    }
+
+    /// A launch whose worker ends at once, and writes a line for each time it was started.
+    fn failing_launch(root: &std::path::Path) -> WorkerLaunch {
+        WorkerLaunch {
+            executable: "/bin/sh".into(),
+            arguments: vec![
+                "-c".into(),
+                format!(
+                    "echo started >> '{}'; exit 1",
+                    root.join("starts").display()
+                )
+                .into(),
+            ],
+            spill_root: root.join("spill"),
+            environment: Vec::new(),
+            compatibility: dageist_engine_contract::wire::CompatibilityDigest::from_bytes([0; 32]),
+            time_zone_policy: dageist_engine_contract::TimeZonePolicy::Validate,
+        }
+    }
+
+    #[test]
+    fn a_question_of_the_memory_with_no_worker_and_a_failure_latched_starts_none() {
+        use dageist_engine_contract::RequestContext;
+
+        let root =
+            std::env::temp_dir().join(format!("dageist-client-probe-{}", std::process::id()));
+        std::fs::create_dir(&root).unwrap();
+        let client = crate::EngineClient::new(failing_launch(&root)).unwrap();
+        let context = || RequestContext::new(std::time::Instant::now() + Duration::from_secs(5));
+        // The first start fails, which is latched until a retry.
+        assert!(client.readiness(&context()).is_err());
+        assert_eq!(
+            std::fs::read_to_string(root.join("starts"))
+                .unwrap()
+                .lines()
+                .count(),
+            1
+        );
+
+        let started = std::time::Instant::now();
+        // The actor has no worker to ask, and answers at once without starting one.
+        assert!(crate::request::probe(&client, &context()).is_none());
+        assert!(started.elapsed() < Duration::from_secs(2));
+        // Its slot is free again.
+        assert!(crate::request::probe(&client, &context()).is_none());
+        assert_eq!(
+            std::fs::read_to_string(root.join("starts"))
+                .unwrap()
+                .lines()
+                .count(),
+            1
+        );
+        client.shutdown().unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

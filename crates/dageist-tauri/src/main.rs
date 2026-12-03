@@ -30,6 +30,7 @@ mod figures;
 mod folders;
 mod graph;
 mod identity;
+mod memory;
 mod native_ipc;
 mod node;
 mod offers;
@@ -64,6 +65,7 @@ fn open_application(context: tauri::Context, workspace: graph::Workspace) -> i32
             catalogue::operation_catalogue,
             graph::graph,
             startup::retry_engine,
+            memory::engine_memory,
             graph::edit_graph,
             graph::place_node,
             graph::open_workspace,

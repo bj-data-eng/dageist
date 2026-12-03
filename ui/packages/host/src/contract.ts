@@ -9,6 +9,37 @@ export interface IdentityView {
   readonly version: string;
 }
 
+/** Mirrors `MemoryView` in crates/dageist-tauri/src/memory.rs. Every figure is the host's text. */
+export interface MemoryView {
+  /** What the machine uses of the memory the application may use. */
+  readonly machine: MachineMemoryView;
+  /** The engine worker, or `null` while none is running. */
+  readonly engine: EngineMemoryView | null;
+}
+
+/** Mirrors `MachineView` in crates/dageist-tauri/src/memory.rs. */
+export interface MachineMemoryView {
+  /** The memory in use. */
+  readonly used: string;
+  /** The memory the application may use. */
+  readonly total: string;
+  /** What is in use, in whole percent of the total, from 0 to 100. */
+  readonly percent: number;
+}
+
+/** Mirrors `EngineView` in crates/dageist-tauri/src/memory.rs. */
+export interface EngineMemoryView {
+  /** The worker process's size in physical memory, or `null` when the system did not say. */
+  readonly size: string | null;
+  /**
+   * What the engine counts as its own, or `null` when the worker did not answer in time or an
+   * earlier question of its memory has no answer yet.
+   */
+  readonly counted: string | null;
+  /** The memory past which the engine stops, or `null` when none is set. */
+  readonly limit: string | null;
+}
+
 /** Mirrors `ColumnView` in crates/dageist-tauri/src/sample_table.rs. */
 export interface ColumnView {
   readonly name: string;
@@ -1443,6 +1474,11 @@ export interface Host {
    * again, and with `engineUnavailable` when it cannot be started.
    */
   readonly retryEngine: () => Promise<void>;
+  /**
+   * Reads the memory of the machine and of the engine worker, now. It starts no worker and does
+   * not wait for a query, so it can be asked again and again at a steady interval.
+   */
+  readonly engineMemory: () => Promise<MemoryView>;
   /**
    * Makes `edit` on the graph, which must be at `revision`, and reports the edited graph, or why
    * the graph refused the edit. It rejects with `stale` when the graph is at another revision.
