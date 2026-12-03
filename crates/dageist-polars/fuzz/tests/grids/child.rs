@@ -1,0 +1,356 @@
+//! A grid's cells asked in a process of their own, for the calls that may end the process asked.
+//!
+//! A segmentation fault ends a process and no `catch_unwind` reaches it. A grid whose cells can
+//! make Polars read memory it does not own asks the engine and Polars in a child: the test starts
+//! its own test binary again, to serve cells over its standard input and output, and reads one
+//! answer for each. Where the child ends, the cell is sorted as what it did: the process the engine
+//! was asked in ended, or, where the engine had answered, the process Polars was asked in did. The
+//! next cell is asked in a child started again.
+//!
+//! A line of the child's output that holds `@@` is the protocol, from there on, and the rest, which
+//! the test harness prints, is ignored. Every wait for the child has a deadline.
+//!
+//! The way the child ended is read as a signal, which only a process of a Unix system has: the
+//! reading is Unix's alone, and the grids that ask in a child are held to Polars on macOS, where
+//! what a process of Windows says is for #204. What the harness assumes is that the test program
+//! can start itself again by its own path, that a child's standard output carries lines the test
+//! harness prints and the protocol's, that a signal is how a process of Polars that read memory it
+//! does not hold ends, and that a child that answers late or ends otherwise is a failure of the
+//! harness, which no cell is judged by.
+
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use dageist_catalog::allowed::Context;
+use dageist_fuzz::grid::Kind as GridKind;
+
+use super::panic_support::{Came, Cell, Kind, Said, Verdict, polars_of, ran, sort};
+
+/// The variable that tells a started test program which grid's cells to serve.
+const SERVING: &str = "DAGEIST_GRID_SERVES";
+
+/// How much sooner than the framework's deadline for a cell the child's is, so that a child that
+/// does not answer is ended and read here, and not by the framework ending the process.
+const MARGIN: Duration = Duration::from_secs(10);
+
+/// The longest a cell is given to be answered: the deadline the framework gives a cell, which its
+/// own variable `DAGEIST_GRID_DEADLINE_SECS` sets and which is a minute where it is unset, less a
+/// margin.
+fn deadline() -> Duration {
+    let seconds = std::env::var("DAGEIST_GRID_DEADLINE_SECS")
+        .ok()
+        .and_then(|text| text.trim().parse::<u64>().ok())
+        .filter(|seconds| *seconds > 0)
+        .unwrap_or(60);
+    Duration::from_secs(seconds)
+        .saturating_sub(MARGIN)
+        .max(Duration::from_secs(5))
+}
+
+/// The longest a child that has closed its output is waited for, before it is ended.
+const WAIT: Duration = Duration::from_secs(10);
+
+/// The beginning of the id of a cell that only Polars is asked of, as a control.
+const ONLY_POLARS: &str = "polars ";
+
+/// The marker of a line of the protocol.
+const MARK: &str = "@@";
+
+/// Serves the cells of the grid `grid` of the process that asked for them, until its input ends:
+/// each line is the id of a cell, which `make` turns into the cell and the context it stands in.
+/// It answers where its own process was asked to serve this grid, and returns at once otherwise.
+pub(super) fn serve(grid: &str, make: impl Fn(&str) -> Result<(Cell, Context), String>) {
+    if std::env::var(SERVING).map_or(true, |named| named != grid) {
+        return;
+    }
+    std::panic::set_hook(Box::new(|_| {}));
+    for line in std::io::stdin().lock().lines() {
+        let Ok(id) = line else { return };
+        if let Some(only) = id.strip_prefix(ONLY_POLARS) {
+            match make(only) {
+                Err(reason) => say("P", &format!("unbuildable {reason}")),
+                Ok((cell, _)) => {
+                    // The harness's engine sets up the process Polars runs in, as it does before
+                    // Polars is asked of a cell of a grid.
+                    let _ = dageist_polars_fuzz::fixture_engine();
+                    say("P", &said_words(&polars_of(&cell)));
+                }
+            }
+            continue;
+        }
+        match make(&id) {
+            Err(reason) => say("V", &format!("unbuildable|{reason}")),
+            Ok((cell, context)) => {
+                let engine = ran(&cell);
+                say("E", &came_words(&engine));
+                let polars = polars_of(&cell);
+                let verdict = sort(&cell, context, &engine, Some(&polars));
+                let at = Kind::ALL
+                    .iter()
+                    .position(|kind| *kind == verdict.0)
+                    .unwrap_or_default();
+                say("V", &format!("{at}|{}", verdict.1));
+            }
+        }
+    }
+}
+
+fn say(tag: &str, text: &str) {
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(out, "{MARK}{tag}|{}", text.replace('\n', " "));
+    let _ = out.flush();
+}
+
+/// What Polars said, in words.
+fn said_words(polars: &Said) -> String {
+    match polars {
+        Said::Rows(rows) => format!("gives {} rows", rows.height()),
+        Said::Refuses(said) => format!("refuses: {said}"),
+        Said::Panics(said) => format!("panics: {said}"),
+        Said::Ends(how) => format!("ends: {how}"),
+        Said::Wrong(why) => format!("gives wrong keys: {why}"),
+    }
+}
+
+/// What the engine did, in the words the protocol carries: a kind and what it said.
+fn came_words(engine: &Came) -> String {
+    match engine {
+        Came::Rows(kept) => format!("rows|{kept}"),
+        Came::Walk(said) => format!("walk|{said}"),
+        Came::Panicked(said) => format!("panicked|{said}"),
+        Came::Ended(said) => format!("ended|{said}"),
+        other => format!("failed|{other:?}"),
+    }
+}
+
+/// What the engine did, read back from its words, for a cell whose process ended after it.
+fn came_of(words: &str) -> Came {
+    let (kind, said) = words.split_once('|').unwrap_or((words, ""));
+    match kind {
+        "rows" => Came::Rows(said.parse().unwrap_or_default()),
+        "walk" => Came::Walk(said.to_owned()),
+        "panicked" => Came::Panicked(said.to_owned()),
+        "ended" => Came::Ended(said.to_owned()),
+        _ => Came::Failed(said.to_owned()),
+    }
+}
+
+/// The child that serves the cells of a grid, and the answers it gives.
+struct Live {
+    child: Child,
+    input: ChildStdin,
+    lines: Receiver<String>,
+}
+
+/// The cells of one grid, asked in a child.
+pub(super) struct Cells {
+    grid: &'static str,
+    /// The test of the grid that serves its cells, named as the test program lists it.
+    test: &'static str,
+    live: Mutex<Option<Live>>,
+}
+
+impl Cells {
+    pub(super) const fn new(grid: &'static str, test: &'static str) -> Self {
+        Self {
+            grid,
+            test,
+            live: Mutex::new(None),
+        }
+    }
+
+    fn start(&self) -> Live {
+        let program = std::env::current_exe().expect("the test program's own path is known");
+        let mut child = Command::new(program)
+            .args(["--exact", self.test, "--nocapture", "--test-threads", "1"])
+            .env(SERVING, self.grid)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("the test program starts again");
+        let input = child.stdin.take().expect("a piped input");
+        let output = child.stdout.take().expect("a piped output");
+        let (sender, lines) = channel();
+        std::thread::spawn(move || {
+            // Bytes, not text: a line that is no text is read as far as it goes, and the thread
+            // ends only where the output does.
+            let mut reader = BufReader::new(output);
+            let mut bytes = Vec::new();
+            loop {
+                bytes.clear();
+                match reader.read_until(b'\n', &mut bytes) {
+                    Ok(0) | Err(_) => return,
+                    Ok(_) => {}
+                }
+                let line = String::from_utf8_lossy(&bytes);
+                // The test harness begins the first line it prints after the name of the test.
+                if let Some((_, protocol)) = line.split_once(MARK)
+                    && sender.send(protocol.trim_end().to_owned()).is_err()
+                {
+                    return;
+                }
+            }
+        });
+        Live {
+            child,
+            input,
+            lines,
+        }
+    }
+
+    /// What the engine and Polars each did of the cell `id`, sorted: asked in the child, and where
+    /// the child ends by a signal, sorted as the end of the process the question was asked in. A
+    /// child that ends otherwise, gives no answer in time or cannot be asked is a failure of the
+    /// harness, which is no cell's verdict: it is unbuildable.
+    pub(super) fn judge(&self, id: &str, cell: &Cell, context: Context) -> Verdict {
+        let mut held = self.live.lock().unwrap_or_else(PoisonError::into_inner);
+        let live = held.get_or_insert_with(|| self.start());
+        let mut engine = None;
+        let ended = if let Err(error) =
+            writeln!(live.input, "{id}").and_then(|()| live.input.flush())
+        {
+            // A child that ended before it was asked has ended on an earlier cell's end or on its
+            // own: what it says is the same as for one that ends in the middle of the cell.
+            match how_it_ended(&mut live.child) {
+                Ending::Signal(signal) => Ending::Signal(signal),
+                Ending::Other(how) => Ending::Other(format!("it was not asked: {error}; {how}")),
+            }
+        } else {
+            let limit = deadline();
+            loop {
+                match live.lines.recv_timeout(limit) {
+                    Ok(line) => {
+                        let (tag, words) = line.split_once('|').unwrap_or((&line, ""));
+                        match tag {
+                            "E" => engine = Some(came_of(words)),
+                            _ => return answer(words),
+                        }
+                    }
+                    Err(RecvTimeoutError::Timeout) => {
+                        let _ = live.child.kill();
+                        let _ = live.child.wait();
+                        break Ending::Other(format!("it gave no answer in {limit:?}"));
+                    }
+                    Err(RecvTimeoutError::Disconnected) => {
+                        break how_it_ended(&mut live.child);
+                    }
+                }
+            }
+        };
+        *held = None;
+        match ended {
+            Ending::Signal(signal) => {
+                let how = format!("it was ended by signal {signal}");
+                match engine {
+                    Some(engine) => sort(cell, context, &engine, Some(&Said::Ends(how))),
+                    None => sort(
+                        cell,
+                        context,
+                        &Came::Ended(how.clone()),
+                        Some(&Said::Ends(how)),
+                    ),
+                }
+            }
+            Ending::Other(how) => Verdict(
+                Kind::Unbuildable,
+                format!("the child that serves the cells failed: {how}"),
+            ),
+        }
+    }
+}
+
+impl Cells {
+    /// What Polars alone says of the cell `id`, asked in the child as a control: its words, which
+    /// begin with `ends` where the child ended by a signal, and with `failed` where the harness
+    /// did.
+    pub(super) fn polars_says(&self, id: &str) -> String {
+        let mut held = self.live.lock().unwrap_or_else(PoisonError::into_inner);
+        let live = held.get_or_insert_with(|| self.start());
+        let ended = if let Err(error) =
+            writeln!(live.input, "{ONLY_POLARS}{id}").and_then(|()| live.input.flush())
+        {
+            Ending::Other(format!("it was not asked: {error}"))
+        } else {
+            let limit = deadline();
+            match live.lines.recv_timeout(limit) {
+                Ok(line) => {
+                    return line
+                        .strip_prefix("P|")
+                        .unwrap_or("failed: it answered out of turn")
+                        .to_owned();
+                }
+                Err(RecvTimeoutError::Timeout) => {
+                    let _ = live.child.kill();
+                    let _ = live.child.wait();
+                    Ending::Other(format!("it gave no answer in {limit:?}"))
+                }
+                Err(RecvTimeoutError::Disconnected) => how_it_ended(&mut live.child),
+            }
+        };
+        *held = None;
+        match ended {
+            Ending::Signal(signal) => format!("ends: it was ended by signal {signal}"),
+            Ending::Other(how) => format!("failed: {how}"),
+        }
+    }
+}
+
+/// The verdict of a cell the child sorted: the index of its kind, and its words.
+fn answer(words: &str) -> Verdict {
+    let (kind, said) = words.split_once('|').unwrap_or((words, ""));
+    if kind == "unbuildable" {
+        return Verdict(Kind::Unbuildable, said.to_owned());
+    }
+    let kind = kind
+        .parse::<usize>()
+        .ok()
+        .and_then(|at| Kind::ALL.get(at).copied())
+        .unwrap_or(Kind::Differs);
+    Verdict(kind, said.to_owned())
+}
+
+/// How a child ended: by a signal, which is what a process of Polars that read memory it does not
+/// hold ends with, or otherwise, which is no end of a cell.
+enum Ending {
+    Signal(i32),
+    Other(String),
+}
+
+/// How a child whose output has closed ended. It is waited for no longer than [`WAIT`], and ended
+/// where it is still alive, which is no end of a cell's: a child that closes its output and lives on
+/// is a failure of the harness.
+fn how_it_ended(child: &mut Child) -> Ending {
+    let until = Instant::now() + WAIT;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return of_status(status),
+            Ok(None) if Instant::now() < until => std::thread::sleep(Duration::from_millis(20)),
+            Ok(None) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Ending::Other(format!("it closed its output and lived on {WAIT:?}"));
+            }
+            Err(error) => return Ending::Other(format!("it could not be waited for: {error}")),
+        }
+    }
+}
+
+/// The signal a status reports where the process was ended by one.
+#[cfg(unix)]
+fn of_status(status: ExitStatus) -> Ending {
+    use std::os::unix::process::ExitStatusExt;
+    status.signal().map_or_else(
+        || Ending::Other(format!("it exited with {status}")),
+        Ending::Signal,
+    )
+}
+
+/// A process of another system has no signal to read: what it ended with is no end of a cell's.
+#[cfg(not(unix))]
+fn of_status(status: ExitStatus) -> Ending {
+    Ending::Other(format!("it exited with {status}"))
+}

@@ -389,6 +389,10 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans gives a method that maps a literal, or replaces the values of one, the values of a group or one value of an aggregate beside it; the grid of the kernels of a group holds each cell of it to Polars",
     ),
     (
+        "lookup-list-is-typed",
+        "no document the corpus plans looks a value made of literals up in a list gathered from numbers typed without a dtype; the grid of the lookup holds each cell of it to Polars",
+    ),
+    (
         "one-column-is-needed",
         "no document the corpus plans unnests a struct of several fields where a filter needs one column; one was not tried, and may be built",
     ),
@@ -411,6 +415,10 @@ const NOT_HELD: &[(&str, &str)] = &[
     (
         "folded-function-is-no-join-key",
         "the one document tried, a date made of numbers typed in as a join's key, is refused by Polars as the tables record it before the rule is asked; another may hold it",
+    ),
+    (
+        "group-window-reads-the-table",
+        "no document the corpus plans holds a window in a group by whose keys and aggregates read no column of the table; the grids of the window in the aggregates and of the window as a key hold each cell of it to Polars, each asked in a process of its own",
     ),
     (
         "group-keys-depend-on-the-table",

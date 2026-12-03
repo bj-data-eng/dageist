@@ -14,7 +14,9 @@
 //! `group-keys-depend-on-the-table`, before Polars is asked, where no key depends on the table and
 //! one is not one value. Polars is asked of the document by the harness's asker, which
 //! builds through the catalogue's functions and holds no check of the keys, and of a plan written
-//! by hand for the keys that read a connected list. Every call makes three values.
+//! by hand for the keys that read a connected list. Every call makes three values. A key that is a
+//! window over a literal of the values of a call is held in `window_keys`, in a process of its own: Polars
+//! gives such a key values it never wrote, and may read memory it does not hold.
 
 use std::sync::LazyLock;
 
@@ -69,14 +71,17 @@ struct Shape {
 
 /// The entries of the catalogue that make a count of values of their arguments: a range, a repeat
 /// and a linear space.
-fn calls() -> Choices<&'static Entry> {
-    let mut axis = Choices::new("call");
-    for entry in dageist_catalog::entries() {
-        if Counting::of(entry, &[]) == Some(Counting::TheArguments) {
-            axis = axis.with(entry.id().as_str().to_owned(), entry);
-        }
-    }
-    axis
+pub(super) fn calls() -> Choices<&'static Entry> {
+    Choices::of(
+        "call",
+        dageist_catalog::entries()
+            .iter()
+            .map(|entry| (entry.id().as_str(), entry)),
+    )
+    .keep_unless(|_, entry| {
+        (Counting::of(entry, &[]) != Some(Counting::TheArguments))
+            .then(|| "it makes no count of values of its arguments".to_owned())
+    })
 }
 
 fn finishes() -> Choices<Finish> {
@@ -135,7 +140,7 @@ fn interval(text: &str) -> Value {
 }
 
 /// The call of `entry` that makes three values, as the document says it.
-fn made(entry: &Entry) -> Result<Value, String> {
+pub(super) fn made(entry: &Entry) -> Result<Value, String> {
     let calls = |id: &str, arguments: Value| chain(call(id, arguments), vec![]);
     Ok(match entry.id().as_str() {
         "polars.int_range" => calls(
@@ -174,7 +179,7 @@ fn made(entry: &Entry) -> Result<Value, String> {
 }
 
 /// The expression `expression` followed by the call `entry` given `arguments`.
-fn with_link(expression: &Value, entry: &str, arguments: Value) -> Value {
+pub(super) fn with_link(expression: &Value, entry: &str, arguments: Value) -> Value {
     let mut links = expression["expression"]["then"]
         .as_array()
         .cloned()
@@ -562,15 +567,6 @@ fn shapes() -> Vec<Shape> {
         }),
     );
     add(
-        "the sum of the call over a literal",
-        Box::new(move |c| {
-            over(
-                &with_link(c, "Expr.sum", json!({})),
-                json!({ "partition_by": many(vec![whole(2)]) }),
-            )
-        }),
-    );
-    add(
         "the running sum of a literal over a literal",
         Box::new(move |_| {
             over(
@@ -838,12 +834,6 @@ fn finish_of(finish: Finish) -> (Vec<Value>, Vec<Expr>) {
     }
 }
 
-/// The shapes whose values are not compared, only the height of the rows: Polars gives the key of
-/// a window over a literal that aggregates a count of values the bytes of memory it did not write,
-/// so its values differ from one run to the next, though the groups are as many as the engine's.
-/// Refusing such a key is tracked by #345.
-const VALUES_POLARS_DOES_NOT_WRITE: [&str; 1] = ["the sum of the call over a literal"];
-
 fn cell(point: &Point) -> Result<Cell, String> {
     let entry = point.call.expect("a call");
     let shape = &SHAPES[point.keys.expect("keys")];
@@ -869,7 +859,8 @@ fn cell(point: &Point) -> Result<Cell, String> {
         table,
         other,
         native,
-        compares_values: !by_hand && !VALUES_POLARS_DOES_NOT_WRITE.contains(&shape.label.as_str()),
+        compares_values: !by_hand,
+        reference: None,
     })
 }
 

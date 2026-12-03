@@ -16,8 +16,8 @@ use dageist_engine_contract::wire::CompatibilityDigest;
 use dageist_engine_contract::{
     AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, EngineContext, EngineError,
     EngineSettings, Expression, FileFormat, Given, Inputs, NativeOutcome, RefusalSource,
-    RequestContext, RunCause, Start, StepDecision, StepId, StepRefusal, StepRows, TimeZonePolicy,
-    Value, WalkTurn, WorkingRows,
+    RequestContext, RunCause, Segment, Start, StepDecision, StepId, StepRefusal, StepRows,
+    TimeZonePolicy, Value, WalkTurn, WorkingRows,
 };
 use polars::prelude::{ParquetWriter, df};
 
@@ -556,6 +556,454 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
             "{name}: {rows:?}"
         );
         running.still_runs(name);
+    }
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
+#[test]
+fn native_worker_refuses_a_literal_looked_up_in_a_list_of_open_numbers_and_keeps_answering() {
+    use dageist_test_support::document_json::{
+        call, chain, col_call, document, grouping, many, named, step, whole,
+    };
+    use serde_json::json;
+
+    let running = Running::over(
+        "lookup-open",
+        df!("s" => ["a", "bb", "ccc"], "n" => [1_i64, 2, 3]).unwrap(),
+    );
+    let repeat = |dtype: Option<&str>| {
+        let mut arguments = json!({ "value": whole(1), "n": whole(3) });
+        if let Some(word) = dtype {
+            arguments["dtype"] = json!({ "dtype": word });
+        }
+        chain(
+            call("polars.repeat", arguments),
+            vec![call("Expr.implode", json!({}))],
+        )
+    };
+    let looked_up = |list: serde_json::Value| {
+        document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![chain(
+                call("polars.lit", json!({ "value": { "integer": 1 } })),
+                vec![call("Expr.is_in", json!({ "other": list }))],
+            )]) }),
+        )])
+    };
+
+    // A number typed in, looked up in the values of a repeat of one, is refused by its rule, which
+    // the host names, and Polars is never asked: it panics in both its engines.
+    let name = "a number typed in looked up in a repeat of one";
+    let report = run_document(&running, &looked_up(repeat(None)));
+    let refusal = report.steps()[0]
+        .walk()
+        .refusal()
+        .unwrap_or_else(|| panic!("{name}: the walk did not refuse it"));
+    let RefusalSource::Rule(rule) = refusal.refusal().source() else {
+        panic!("{name}: refused by no rule: {:?}", refusal.refusal());
+    };
+    assert_eq!(rule.name(), "lookup-list-is-typed", "{name}");
+    running.still_runs(name);
+
+    // The same repeat given a dtype is made.
+    let name = "a number typed in looked up in a repeat of a dtype";
+    let report = run_document(&running, &looked_up(repeat(Some("Int64"))));
+    assert!(
+        matches!(report.steps()[0].rows(), StepRows::Counted(counted) if counted.kept() == 1),
+        "{name}: {:?}",
+        report.steps()[0].rows()
+    );
+    running.still_runs(name);
+
+    // The sum of a column of whole numbers, which is an Int64, looked up in the same list in the
+    // aggregate of a group by is refused by the same rule: the open numbers fall back to an Int32,
+    // and Polars panics in its in-memory engine where the group by has no group. Cast to an Int32
+    // the sum is made.
+    let grouped = |sum: Vec<serde_json::Value>| {
+        document(vec![grouping(
+            "g",
+            json!({ "by": many(vec![chain(col_call("s"), vec![])]) }),
+            vec![call(
+                "LazyGroupBy.agg",
+                json!({ "named_aggs": named(vec![("x", chain(
+                    col_call("n"),
+                    [
+                        sum,
+                        vec![call(
+                            "Expr.is_in",
+                            json!({ "other": repeat(None) }),
+                        )],
+                    ]
+                    .concat(),
+                ))]) }),
+            )],
+        )])
+    };
+    let name = "the sum of a column of Int64 looked up in a repeat of one";
+    let report = run_document(&running, &grouped(vec![call("Expr.sum", json!({}))]));
+    let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
+        panic!("{name}: not refused: {:?}", report.steps()[0].outcome());
+    };
+    let RunCause::NotAllowed(refused) = refusal.cause() else {
+        panic!("{name}: refused for another cause: {:?}", refusal.cause());
+    };
+    let RefusalSource::Rule(rule) = refused.source() else {
+        panic!("{name}: refused by no rule: {refused:?}");
+    };
+    assert_eq!(rule.name(), "lookup-list-is-typed", "{name}");
+    running.still_runs(name);
+
+    let name = "the sum of a column cast to Int32 looked up in a repeat of one";
+    let report = run_document(
+        &running,
+        &grouped(vec![
+            call("Expr.cast", json!({ "dtype": { "dtype": "Int32" } })),
+            call("Expr.sum", json!({})),
+        ]),
+    );
+    assert!(
+        matches!(report.steps()[0].rows(), StepRows::Counted(counted) if counted.kept() == 3),
+        "{name}: {:?}",
+        report.steps()[0].rows()
+    );
+    running.still_runs(name);
+
+    // The same sum looked up in the first value of the list in the body of a window panics Polars
+    // in both its engines, and the walk refuses it where it judges the lookup. Cast to Int32 it is
+    // made.
+    let first_of_repeat = chain(
+        call("polars.repeat", json!({ "value": whole(1), "n": whole(3) })),
+        vec![
+            call("Expr.implode", json!({})),
+            call("Expr.first", json!({})),
+        ],
+    );
+    let windowed = |sum: Vec<serde_json::Value>| {
+        document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![chain(
+                col_call("n"),
+                [
+                    sum,
+                    vec![
+                        call("Expr.is_in", json!({ "other": first_of_repeat })),
+                        call(
+                            "Expr.over",
+                            json!({ "partition_by": many(vec![chain(col_call("s"), vec![])]) }),
+                        ),
+                    ],
+                ]
+                .concat(),
+            )]) }),
+        )])
+    };
+    let name = "the sum of a column of Int64 looked up in a list's first value, in a window";
+    let report = run_document(&running, &windowed(vec![call("Expr.sum", json!({}))]));
+    let refusal = report.steps()[0]
+        .walk()
+        .refusal()
+        .unwrap_or_else(|| panic!("{name}: the walk did not refuse it"));
+    let RefusalSource::Rule(rule) = refusal.refusal().source() else {
+        panic!("{name}: refused by no rule: {:?}", refusal.refusal());
+    };
+    assert_eq!(rule.name(), "lookup-list-is-typed", "{name}");
+    running.still_runs(name);
+
+    let name = "the sum of a column cast to Int32 looked up in a list's first value, in a window";
+    let report = run_document(
+        &running,
+        &windowed(vec![
+            call("Expr.cast", json!({ "dtype": { "dtype": "Int32" } })),
+            call("Expr.sum", json!({})),
+        ]),
+    );
+    assert!(
+        matches!(report.steps()[0].rows(), StepRows::Counted(counted) if counted.kept() == 3),
+        "{name}: {:?}",
+        report.steps()[0].rows()
+    );
+    running.still_runs(name);
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
+#[test]
+fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_answering() {
+    use dageist_test_support::document_json::{
+        call, chain, document, field_then, grouping, many, named, whole,
+    };
+    use serde_json::json;
+
+    let running = Running::over(
+        "group-window",
+        df!("s" => ["a", "bb", "ccc"], "n" => [1_i64, 2, 3]).unwrap(),
+    );
+    let range = |end: i64| {
+        chain(
+            call(
+                "polars.int_range",
+                json!({ "start": whole(0), "end": whole(end) }),
+            ),
+            vec![],
+        )
+    };
+    let window = |input: serde_json::Value| {
+        let mut links = input["expression"]["then"].as_array().cloned().unwrap();
+        links.push(call("Expr.sum", json!({})));
+        links.push(call(
+            "Expr.over",
+            json!({ "partition_by": many(vec![whole(2)]) }),
+        ));
+        chain(input["expression"]["start"].clone(), links)
+    };
+    let rule_of = |name: &str, text: &str| {
+        let report = run_document(&running, text);
+        let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
+            panic!(
+                "{name}: the group by was not refused: {:?}",
+                report.steps()[0].outcome()
+            );
+        };
+        let RunCause::NotAllowed(refused) = refusal.cause() else {
+            panic!("{name}: refused for another cause: {:?}", refusal.cause());
+        };
+        let RefusalSource::Rule(rule) = refused.source() else {
+            panic!("{name}: refused by no rule: {refused:?}");
+        };
+        rule.name().to_owned()
+    };
+    let kept = |name: &str, text: &str| {
+        let report = run_document(&running, text);
+        match report.steps()[0].rows() {
+            StepRows::Counted(counted) => counted.kept(),
+            other => panic!("{name}: the group by was not made: {other:?}"),
+        }
+    };
+
+    // A window of a number typed in in an aggregate, of keys that make more groups than the table
+    // has rows, ends Polars' process, so it is refused by its rule before Polars is asked.
+    let name = "a window in an aggregate of keys that make more groups than the rows";
+    let aggregate = call(
+        "LazyGroupBy.agg",
+        json!({ "named_aggs": named(vec![("x", window(whole(1)))]) }),
+    );
+    let text = document(vec![grouping(
+        "g",
+        json!({ "by": many(vec![range(4)]) }),
+        vec![aggregate.clone()],
+    )]);
+    assert_eq!(
+        rule_of(name, &text),
+        "group-window-reads-the-table",
+        "{name}"
+    );
+    running.still_runs(name);
+
+    // The same window of keys that are one value is made.
+    let name = "a window in an aggregate of a key typed in";
+    let text = document(vec![grouping(
+        "g",
+        json!({ "by": many(vec![whole(2)]) }),
+        vec![aggregate],
+    )]);
+    assert_eq!(kept(name, &text), 1, "{name}");
+    running.still_runs(name);
+
+    // A key that is a window of a count of values over a number typed in is given values Polars
+    // never wrote where no aggregate reads a column, so it is refused by the same rule.
+    let name = "a key that is a window of a range";
+    let key = window(range(3));
+    let text = document(vec![grouping(
+        "g",
+        json!({ "by": many(vec![key.clone()]) }),
+        vec![call("LazyGroupBy.len", json!({}))],
+    )]);
+    assert_eq!(
+        rule_of(name, &text),
+        "group-window-reads-the-table",
+        "{name}"
+    );
+    running.still_runs(name);
+
+    // The same key with an aggregate of a column is made, for the plan then reads the table.
+    let name = "a key that is a window of a range, beside an aggregate of a column";
+    let text = document(vec![grouping(
+        "g",
+        json!({ "by": many(vec![key]) }),
+        vec![call(
+            "LazyGroupBy.agg",
+            json!({ "aggs": many(vec![field_then("n", vec![call("Expr.sum", json!({}))])]) }),
+        )],
+    )]);
+    assert_eq!(kept(name, &text), 1, "{name}");
+    running.still_runs(name);
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
+#[test]
+fn native_worker_places_the_refusal_of_a_window_in_a_group_by_where_the_window_stands() {
+    use dageist_test_support::document_json::{
+        call, chain, document, grouping, many, named, whole,
+    };
+    use serde_json::json;
+
+    let running = Running::over(
+        "group-window-places",
+        df!("s" => ["a", "bb", "ccc"], "n" => [1_i64, 2, 3]).unwrap(),
+    );
+    let range = |end: i64| {
+        chain(
+            call(
+                "polars.int_range",
+                json!({ "start": whole(0), "end": whole(end) }),
+            ),
+            vec![],
+        )
+    };
+    let window = |input: serde_json::Value| {
+        let mut links = input["expression"]["then"].as_array().cloned().unwrap();
+        links.push(call("Expr.sum", json!({})));
+        links.push(call(
+            "Expr.over",
+            json!({ "partition_by": many(vec![whole(2)]) }),
+        ));
+        chain(input["expression"]["start"].clone(), links)
+    };
+    let placed = |name: &str, text: &str| {
+        let report = run_document(&running, text);
+        let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
+            panic!(
+                "{name}: the group by was not refused: {:?}",
+                report.steps()[0].outcome()
+            );
+        };
+        let RunCause::NotAllowed(refused) = refusal.cause() else {
+            panic!("{name}: refused for another cause: {:?}", refusal.cause());
+        };
+        let RefusalSource::Rule(rule) = refused.source() else {
+            panic!("{name}: refused by no rule: {refused:?}");
+        };
+        assert_eq!(rule.name(), "group-window-reads-the-table", "{name}");
+        refusal.place().path().to_vec()
+    };
+    let parameter = |name: &str| Segment::Parameter(name.to_owned());
+
+    // A window as a key given by position and by name.
+    let by_position = document(vec![grouping(
+        "g",
+        json!({ "by": many(vec![window(range(3))]) }),
+        vec![call("LazyGroupBy.len", json!({}))],
+    )]);
+    assert_eq!(
+        placed("a window as a key given by position", &by_position),
+        vec![parameter("by"), Segment::Item(0)]
+    );
+    let by_name = document(vec![grouping(
+        "g",
+        json!({ "named_by": named(vec![("k", window(range(3)))]) }),
+        vec![call("LazyGroupBy.len", json!({}))],
+    )]);
+    assert_eq!(
+        placed("a window as a key given by name", &by_name),
+        vec![parameter("named_by"), Segment::Value(0)]
+    );
+
+    // A window in an aggregate given by position and by name.
+    let aggregates = |arguments: serde_json::Value| {
+        document(vec![grouping(
+            "g",
+            json!({ "named_by": named(vec![("k", range(3))]) }),
+            vec![call("LazyGroupBy.agg", arguments)],
+        )])
+    };
+    assert_eq!(
+        placed(
+            "a window in an aggregate given by position",
+            &aggregates(json!({ "aggs": many(vec![window(whole(1))]) })),
+        ),
+        vec![Segment::Link(0), parameter("aggs"), Segment::Item(0)]
+    );
+    assert_eq!(
+        placed(
+            "a window in an aggregate given by name",
+            &aggregates(json!({ "named_aggs": named(vec![("x", window(whole(1)))]) })),
+        ),
+        vec![Segment::Link(0), parameter("named_aggs"), Segment::Value(0)]
+    );
+
+    // A window in the second aggregate, given by name after one given by position.
+    assert_eq!(
+        placed(
+            "a window in an aggregate given by name beside one given by position",
+            &aggregates(json!({
+                "aggs": many(vec![whole(1)]),
+                "named_aggs": named(vec![("x", window(whole(1)))]),
+            })),
+        ),
+        vec![Segment::Link(0), parameter("named_aggs"), Segment::Value(0)]
+    );
+
+    // A window in the condition of `having`.
+    let having = document(vec![grouping(
+        "g",
+        json!({ "named_by": named(vec![("k", range(3))]) }),
+        vec![
+            call(
+                "LazyGroupBy.having",
+                json!({ "predicates": many(vec![chain(
+                    window(whole(1))["expression"]["start"].clone(),
+                    {
+                        let mut links = window(whole(1))["expression"]["then"]
+                            .as_array()
+                            .cloned()
+                            .unwrap();
+                        links.push(call("Expr.gt", json!({ "other": whole(0) })));
+                        links
+                    },
+                )]) }),
+            ),
+            call(
+                "LazyGroupBy.agg",
+                json!({ "named_aggs": named(vec![("x", whole(1))]) }),
+            ),
+        ],
+    )]);
+    assert_eq!(
+        placed("a window in the condition of having", &having),
+        vec![Segment::Link(0), parameter("predicates"), Segment::Item(0)]
+    );
+
+    // A group by that a call finishes that aggregates every column reads the table, whatever the
+    // window of its keys is made of: it is made.
+    for finish in [
+        "LazyGroupBy.max",
+        "LazyGroupBy.first",
+        "LazyGroupBy.all",
+        "LazyGroupBy.head",
+    ] {
+        let name = format!("a window as a key, finished by {finish}");
+        let text = document(vec![grouping(
+            "g",
+            json!({ "by": many(vec![window(range(3))]) }),
+            vec![call(finish, json!({}))],
+        )]);
+        let report = run_document(&running, &text);
+        assert!(
+            matches!(report.steps()[0].rows(), StepRows::Counted(_)),
+            "{name}: {:?}",
+            report.steps()[0].outcome()
+        );
+        running.still_runs(&name);
     }
     running
         .worker

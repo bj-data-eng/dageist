@@ -177,6 +177,15 @@ pub enum Rule {
     /// it builds the group by, and a key Polars cannot resolve is not one value, so the refusal is the
     /// engine's, given before Polars is asked, and the walk guesses nothing of it.
     GroupKeysDependOnTheTable,
+    /// A window stands in the keys or the aggregates of a group by whose keys and aggregates read no
+    /// column of the table. Polars' streaming engine plans such a group by from a table it has
+    /// pruned to no column, and a window it plans there is given the rows of no column to size it
+    /// by: where an aggregate holds the window and the keys make more groups than the table has
+    /// rows, it reads past what it holds and ends its process, and where a key is the window, the
+    /// keys it gives are values it never wrote. The engine asks Polars' own analysis of the keys,
+    /// the conditions and the aggregates against the table the step reads, and the refusal is the
+    /// engine's, given before Polars is asked.
+    GroupWindowReadsTheTable,
     /// A join's own key, and the key of a window in what a group by evaluates in `agg` or `having`
     /// (what the window groups by, and what it orders by), is elementwise: it holds no aggregate beside a column,
     /// no column compared with a null, no comparison of missing values of a column of whole numbers
@@ -189,6 +198,16 @@ pub enum Rule {
     /// gave. Polars cannot replace a literal by values for each row, and refuses a map of one value
     /// beside many as of another length.
     LiteralBesideValuesInAGroup,
+    /// A value made of literals alone, or that reads a whole number other than an `Int32`, is not
+    /// looked up with `is_in` in a list gathered from numbers typed without a dtype, as a repeat of
+    /// one is, or what the calls that keep it open make of it, nor in what the calls that keep a
+    /// list make of such a list: Polars makes the set it looks a value of literals up in as a
+    /// series of the open dtype, which it cannot make, and panics. The open numbers fall back to an
+    /// `Int32`, which a whole number of another dtype is refused beside, or panics beside where a
+    /// group by or a window runs it in memory. Give the numbers a dtype, or cast the column to an
+    /// `Int32`. A list kept open by `list.head`, `explode` or `concat_list` is not held yet, for
+    /// the catalogue holds none of them.
+    LookupListIsTyped,
     /// A parameter that Polars reads as one value is given one: not the rows, not a count of values
     /// that the data or the arguments decide, and, for the places a shift and a difference look back
     /// by and the value a shift fills with, not one value that a method took of one value.
@@ -250,7 +269,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 36] = [
+    pub const ALL: [Self; 38] = [
         Self::ArraysMeetAtOneWidth,
         Self::ConditionPredicateIsBoolean,
         Self::DurationIsValid,
@@ -262,6 +281,7 @@ impl Rule {
         Self::FilterPredicateIsBoolean,
         Self::FoldedFunctionIsNoJoinKey,
         Self::GroupKeysDependOnTheTable,
+        Self::GroupWindowReadsTheTable,
         Self::GroupedNamesAreDistinct,
         Self::HavingCastsToBoolean,
         Self::HavingGivesOneValue,
@@ -270,6 +290,7 @@ impl Rule {
         Self::KeptOrderNeedsKeysOfTheRows,
         Self::KeyIsElementwise,
         Self::LiteralBesideValuesInAGroup,
+        Self::LookupListIsTyped,
         Self::MomentsShareAZone,
         Self::NanosecondMomentIsHeld,
         Self::OneColumnIsNeeded,
@@ -305,6 +326,7 @@ impl Rule {
             Self::FilterPredicateIsBoolean => "filter-predicate-is-boolean",
             Self::FoldedFunctionIsNoJoinKey => "folded-function-is-no-join-key",
             Self::GroupKeysDependOnTheTable => "group-keys-depend-on-the-table",
+            Self::GroupWindowReadsTheTable => "group-window-reads-the-table",
             Self::GroupedNamesAreDistinct => "grouped-names-are-distinct",
             Self::HavingCastsToBoolean => "having-casts-to-boolean",
             Self::HavingGivesOneValue => "having-gives-one-value",
@@ -313,6 +335,7 @@ impl Rule {
             Self::KeptOrderNeedsKeysOfTheRows => "kept-order-needs-keys-of-the-rows",
             Self::KeyIsElementwise => "key-is-elementwise",
             Self::LiteralBesideValuesInAGroup => "literal-beside-values-in-a-group",
+            Self::LookupListIsTyped => "lookup-list-is-typed",
             Self::MomentsShareAZone => "moments-share-a-zone",
             Self::NanosecondMomentIsHeld => "nanosecond-moment-is-held",
             Self::OneColumnIsNeeded => "one-column-is-needed",

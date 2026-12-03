@@ -1,0 +1,700 @@
+//! A window in the aggregates or in the condition of `having` of a group by, over keys that make as
+//! many groups as the table has rows, fewer or more: the keys are what the catalogue's calls that
+//! make a count of values make, and a column, a number typed in and ranges of one value and of none,
+//! over a table of no rows, of one, of two and of three. The window is what the catalogue's calls
+//! that keep or aggregate values make of a number typed in, over a number, and the options of
+//! `over`; it stands in a named or a positional aggregate, beside another aggregate or alone, or in
+//! the condition of `having`, which every call that finishes a group by follows.
+//!
+//! Polars plans a window of a group by against the rows of the table, and where the keys make more
+//! groups than the table has rows, and the aggregates read no column of it, its plan reads past
+//! the end of what it holds: its process ends with a segmentation fault, which no handler in the
+//! process catches. Each cell is asked in a child process, the engine and Polars both, so that a
+//! cell that ends a process ends only its child, and the grid reads that as what the cell did.
+//!
+//! The engine refuses a group by whose keys make values with no key that reads the table, where an
+//! aggregate or the condition of `having` holds a window, by the rule `group-window-reads-the-table`
+//! before Polars is asked: it cannot say what the keys' count is against the table's rows, which
+//! the table decides.
+
+use std::sync::{LazyLock, Mutex, PoisonError};
+
+use dageist_catalog::allowed::{Context, Outer};
+use dageist_catalog::{Applies, Entry, EntryKind};
+use dageist_editor::document::Document;
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
+use dageist_polars_fuzz::axes::{self, Does};
+use dageist_polars_fuzz::doc::{
+    call, chain, column, column_then, document, grouping, many, named, then, whole,
+};
+use dageist_polars_fuzz::literals;
+use serde_json::{Value, json};
+
+use super::child::{Cells, serve};
+use super::group_keys::{calls, made};
+use super::panic_support::{Cell, Kind, Verdict, tables};
+
+const GRID: &str = "group-window";
+const SERVES: &str = "group_window::serves_cells_for_its_parent";
+const HAVING_GRID: &str = "group-window-having";
+const HAVING_SERVES: &str = "group_window::serves_the_cells_of_having_for_its_parent";
+
+static CELLS: Cells = Cells::new(GRID, SERVES);
+static HAVING_CELLS: Cells = Cells::new(HAVING_GRID, HAVING_SERVES);
+
+#[derive(Default)]
+struct Point {
+    keys: Option<usize>,
+    window: Option<usize>,
+    standing: Option<usize>,
+    finish: Option<usize>,
+    rows: Option<usize>,
+}
+
+/// How the keys of the group by are given: by position and by name.
+#[derive(Clone)]
+pub(super) struct Keys {
+    positional: Vec<Value>,
+    named: Vec<(&'static str, Value)>,
+}
+
+fn range(end: i64) -> Value {
+    chain(
+        call(
+            "polars.int_range",
+            json!({ "start": whole(0), "end": whole(end) }),
+        ),
+        vec![],
+    )
+}
+
+fn over(expression: Value, arguments: Value) -> Value {
+    then(expression, [call("Expr.over", arguments)])
+}
+
+/// The arguments of `over` that partition by a number.
+fn by_a_number() -> Value {
+    json!({ "partition_by": many(vec![whole(2)]) })
+}
+
+/// The keys of the group by: the calls of the catalogue that make a count of values, each made
+/// alone, beside a column and added to one, and the keys that make no call: a column, a number
+/// typed in, its head, and a range of one value and of none, which count the groups the calls make
+/// three of otherwise.
+fn keys() -> Choices<Keys> {
+    let calls = calls();
+    let mut axis = Choices::new("keys");
+    for (label, entry) in calls.iter() {
+        let Ok(made) = made(entry) else { continue };
+        let alone = |key: Value| Keys {
+            positional: vec![],
+            named: vec![("made", key)],
+        };
+        axis = axis
+            .with(label.to_owned(), alone(made.clone()))
+            .with(
+                format!("a column and {label}"),
+                Keys {
+                    positional: vec![column("n")],
+                    named: vec![("made", made.clone())],
+                },
+            )
+            .with(
+                format!("{label} added to a column"),
+                alone(then(
+                    made,
+                    [call("Expr.add", json!({ "other": column("n") }))],
+                )),
+            );
+    }
+    for left in calls.left_out() {
+        axis = axis.leave_out(left.label.clone(), left.reason.clone());
+    }
+    let alone = |key: Value| Keys {
+        positional: vec![],
+        named: vec![("made", key)],
+    };
+    axis.with(
+        "a column",
+        Keys {
+            positional: vec![column("n")],
+            named: vec![],
+        },
+    )
+    .with("a number typed in", alone(whole(2)))
+    .with(
+        "the head of a number typed in",
+        alone(then(
+            whole(1),
+            [call("Expr.head", json!({ "n": whole(1) }))],
+        )),
+    )
+    .with("polars.int_range of one value", alone(range(1)))
+    .with("polars.int_range of none", alone(range(0)))
+}
+
+/// Keeps one call of each behaviour the tables measure: of two that the tables measured alike, in
+/// one family, the first stands for both.
+fn alike(choices: Choices<&'static Entry>) -> Choices<&'static Entry> {
+    let seen = Mutex::new(Vec::<(String, String)>::new());
+    choices.keep_unless(|label, entry| {
+        let behaviour = axes::behaviour(entry);
+        let mut seen = seen.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, first)) = seen.iter().find(|(held, _)| *held == behaviour) {
+            Some(format!(
+                "the tables measure it alike {first}: one family, and what it does after every \
+                 measured class is the same"
+            ))
+        } else {
+            seen.push((behaviour, label.to_owned()));
+            None
+        }
+    })
+}
+
+/// The calls of the catalogue that give a window its value: those that keep the values they follow
+/// and those that take one of them, given a number typed in.
+fn functions() -> Choices<&'static Entry> {
+    alike(
+        axes::calls_that_do("call", Does::Aggregates, &literals::FALLBACKS).and(
+            axes::calls_that_do("call", Does::Keeps, &literals::FALLBACKS),
+        ),
+    )
+}
+
+/// The windows: each function over a number, the sum of a number over a number with each option of
+/// `over` the catalogue gives, and the windows that read a column or make several values.
+fn windows() -> Choices<Value> {
+    let number_over = |function: Value| over(then(whole(1), [function]), by_a_number());
+    let mut axis = Choices::new("window");
+    let functions = functions();
+    for (label, entry) in functions.iter() {
+        let Ok(function) = axes::call_of(entry, None) else {
+            continue;
+        };
+        axis = axis.with(
+            format!("{label} of a number, over a number"),
+            number_over(function),
+        );
+    }
+    for left in functions.left_out() {
+        axis = axis.leave_out(left.label.clone(), left.reason.clone());
+    }
+    axis = axis.with("a number over a number", over(whole(1), by_a_number()));
+    for (label, arguments) in over_options() {
+        axis = axis.with(
+            format!("the sum of a number over a number, with {label}"),
+            over(then(whole(1), [call("Expr.sum", json!({}))]), arguments),
+        );
+    }
+    axis.with(
+        "the sum of the range over a number",
+        over(then(range(3), [call("Expr.sum", json!({}))]), by_a_number()),
+    )
+    .with(
+        "a number over a column",
+        over(whole(1), json!({ "partition_by": many(vec![column("n")]) })),
+    )
+    .with("a column over a number", over(column("m"), by_a_number()))
+    .with(
+        "the sum of a column over a number",
+        over(
+            column_then("m", vec![call("Expr.sum", json!({}))]),
+            by_a_number(),
+        ),
+    )
+}
+
+/// The options of `over` the catalogue gives, each as the arguments that partition by a number and
+/// take that option: an order is given where an option reads one.
+pub(super) fn over_options() -> Vec<(String, Value)> {
+    let over = dageist_catalog::entries()
+        .iter()
+        .find(|entry| entry.id().as_str() == "Expr.over")
+        .expect("the catalogue holds over");
+    axes::settings(over, None)
+        .expect("over needs no parameter a grid cannot give")
+        .into_iter()
+        .map(|setting| {
+            let mut arguments = setting.arguments;
+            arguments["partition_by"] = many(vec![whole(2)]);
+            if setting.label.starts_with("descending") || setting.label.starts_with("nulls_last") {
+                arguments["order_by"] = many(vec![whole(3)]);
+            }
+            (setting.label, arguments)
+        })
+        .collect()
+}
+
+/// How the group by is finished, from the calls of the catalogue that finish one: each is given
+/// what it needs, and the aggregates of `agg` are given by position and by name, of a column and of
+/// a number.
+pub(super) fn finishes() -> Choices<Vec<Value>> {
+    let aggregate = |arguments: Value| vec![call("LazyGroupBy.agg", arguments)];
+    let sum_of_a_column = || column_then("m", vec![call("Expr.sum", json!({}))]);
+    axes::entries("finish", Applies::Grouped)
+        .keep_unless(|_, entry| {
+            (entry.kind() != EntryKind::GroupedEnd)
+                .then(|| "it filters the groups, and a call that finishes follows it".to_owned())
+        })
+        .keep_unless(|_, entry| axes::call_of(entry, None).err())
+        .map(|entry| vec![axes::call_of(entry, None).expect("a call of the entry")])
+        .with(
+            "LazyGroupBy.agg, the sum of a column by position",
+            aggregate(json!({ "aggs": many(vec![sum_of_a_column()]) })),
+        )
+        .with(
+            "LazyGroupBy.agg, the sum of a column by name",
+            aggregate(json!({ "named_aggs": named(vec![("out", sum_of_a_column())]) })),
+        )
+        .with(
+            "LazyGroupBy.agg, a number by position",
+            aggregate(json!({ "aggs": many(vec![whole(1)]) })),
+        )
+        .with(
+            "LazyGroupBy.agg, a number by name",
+            aggregate(json!({ "named_aggs": named(vec![("out", whole(1))]) })),
+        )
+}
+
+/// Where the window stands in the aggregates.
+fn standings() -> Choices<usize> {
+    Choices::of(
+        "standing",
+        [
+            ("a named aggregate", 0),
+            ("a positional aggregate", 1),
+            ("a named aggregate, beside the sum of a column", 2),
+            ("a positional aggregate, beside the sum of a column", 3),
+        ],
+    )
+}
+
+fn standing_finish(at: usize, window: &Value) -> Vec<Value> {
+    let sum_of_a_column = || column_then("m", vec![call("Expr.sum", json!({}))]);
+    vec![call(
+        "LazyGroupBy.agg",
+        match at {
+            0 => json!({ "named_aggs": named(vec![("x", window.clone())]) }),
+            1 => json!({ "aggs": many(vec![window.clone()]) }),
+            2 => json!({ "named_aggs": named(vec![
+                ("x", window.clone()),
+                ("y", sum_of_a_column()),
+            ]) }),
+            _ => json!({ "aggs": many(vec![window.clone(), sum_of_a_column()]) }),
+        },
+    )]
+}
+
+/// The rows the table keeps: the first of them.
+fn rows() -> Choices<usize> {
+    Choices::of(
+        "table",
+        [("no rows", 0), ("1 row", 1), ("2 rows", 2), ("3 rows", 3)],
+    )
+}
+
+static KEYS: LazyLock<Vec<(String, Keys)>> = LazyLock::new(|| {
+    keys()
+        .iter()
+        .map(|(label, keys)| (label.to_owned(), keys.clone()))
+        .collect()
+});
+static WINDOWS: LazyLock<Vec<(String, Value)>> = LazyLock::new(|| {
+    windows()
+        .iter()
+        .map(|(label, window)| (label.to_owned(), window.clone()))
+        .collect()
+});
+static FINISHES: LazyLock<Vec<(String, Vec<Value>)>> = LazyLock::new(|| {
+    finishes()
+        .iter()
+        .map(|(label, finish)| (label.to_owned(), finish.clone()))
+        .collect()
+});
+
+fn keys_at() -> Choices<usize> {
+    Choices::of(
+        "keys",
+        KEYS.iter()
+            .enumerate()
+            .map(|(at, (label, _))| (label.clone(), at)),
+    )
+}
+
+fn windows_at() -> Choices<usize> {
+    Choices::of(
+        "window",
+        WINDOWS
+            .iter()
+            .enumerate()
+            .map(|(at, (label, _))| (label.clone(), at)),
+    )
+}
+
+/// The windows of the condition of `having`: the sum of a number over a number with each mapping
+/// strategy of `over`, and a window of a number, of a column and of a range, each with every
+/// finish. The functions of the catalogue stand in the aggregates, over every count of groups; here
+/// each call that finishes a group by follows the condition, and the other windows are held by the
+/// grid of the aggregates alone.
+fn windows_of_having() -> Choices<usize> {
+    const KEPT: [&str; 7] = [
+        "the sum of a number over a number, with defaults",
+        "the sum of a number over a number, with mapping_strategy join",
+        "the sum of a number over a number, with mapping_strategy explode",
+        "a number over a number",
+        "the sum of the range over a number",
+        "a number over a column",
+        "the sum of a column over a number",
+    ];
+    windows_at().keep_unless(|label, _| {
+        (!KEPT.contains(&label)).then(|| {
+            "the grid of the aggregates holds it over every count of groups; a condition holds \
+             the windows that stand for each way a window reads or sizes the rows"
+                .to_owned()
+        })
+    })
+}
+
+fn finishes_at() -> Choices<usize> {
+    Choices::of(
+        "finish",
+        FINISHES
+            .iter()
+            .enumerate()
+            .map(|(at, (label, _))| (label.clone(), at)),
+    )
+}
+
+fn id_of(point: &Point) -> String {
+    format!(
+        "{},{},{},{},{}",
+        point.keys.expect("keys"),
+        point.window.expect("a window"),
+        point.standing.or(point.finish).expect("where it stands"),
+        point.rows.expect("a table"),
+        usize::from(point.finish.is_some()),
+    )
+}
+
+/// The id of the cell of the keys, the window and what finishes the group by with these labels,
+/// over `rows` rows, the window in the aggregates.
+fn id_named(keys: &str, window: &str, standing: usize, rows: usize) -> String {
+    let at = |labels: Vec<&str>, label: &str| {
+        labels
+            .iter()
+            .position(|each| *each == label)
+            .unwrap_or_else(|| panic!("no choice labelled {label}"))
+    };
+    let keys = at(KEYS.iter().map(|(label, _)| label.as_str()).collect(), keys);
+    let window = at(
+        WINDOWS.iter().map(|(label, _)| label.as_str()).collect(),
+        window,
+    );
+    format!("{keys},{window},{standing},{rows},0")
+}
+
+fn cell_of(id: &str) -> Result<(Cell, Context), String> {
+    let at: Vec<usize> = id.split(',').filter_map(|part| part.parse().ok()).collect();
+    let [keys, window, standing, rows, having] = at[..] else {
+        return Err(format!("not a cell: {id}"));
+    };
+    let (_, keys) = &KEYS[keys];
+    let (_, window) = &WINDOWS[window];
+    let steps = if having == 1 {
+        let (_, finish) = &FINISHES[standing];
+        let condition = then(
+            window.clone(),
+            [call("Expr.gt", json!({ "other": whole(0) }))],
+        );
+        let mut steps = vec![call(
+            "LazyGroupBy.having",
+            json!({ "predicates": many(vec![condition]) }),
+        )];
+        steps.extend(finish.clone());
+        steps
+    } else {
+        standing_finish(standing, window)
+    };
+    let (table, other) = tables(&[], &[], 3);
+    let (table, other) = (table.head(Some(rows)), other.head(Some(rows)));
+    let mut arguments = serde_json::Map::new();
+    if !keys.positional.is_empty() {
+        arguments.insert("by".to_owned(), many(keys.positional.clone()));
+    }
+    if !keys.named.is_empty() {
+        arguments.insert("named_by".to_owned(), named(keys.named.clone()));
+    }
+    let written = document(vec![grouping("s", Value::Object(arguments), steps)]);
+    let document = Document::read(&written, dageist_polars_fuzz::asked_policy())
+        .map_err(|error| format!("not a document: {error}"))?;
+    Ok((
+        Cell {
+            document,
+            table,
+            other,
+            native: None,
+            compares_values: true,
+            reference: None,
+        },
+        Context::step(Outer::GroupKey),
+    ))
+}
+
+fn judged(point: &Point) -> Judged<Verdict> {
+    let id = id_of(point);
+    let (cell, context) = match cell_of(&id) {
+        Ok(made) => made,
+        Err(reason) => return Judged::new(Verdict(Kind::Unbuildable, reason)),
+    };
+    let cells = if point.finish.is_some() {
+        &HAVING_CELLS
+    } else {
+        &CELLS
+    };
+    Judged::new(cells.judge(&id, &cell, context)).decided_by("the rows")
+}
+
+/// The labels of the calls of the catalogue that make a count of values, which stand as keys.
+fn call_labels() -> Vec<String> {
+    calls().iter().map(|(label, _)| label.to_owned()).collect()
+}
+
+/// The keys of the calls beside a column and added to one.
+fn calls_with_a_column() -> Vec<String> {
+    call_labels()
+        .into_iter()
+        .flat_map(|label| {
+            [
+                format!("a column and {label}"),
+                format!("{label} added to a column"),
+            ]
+        })
+        .collect()
+}
+
+/// What the grids of the aggregates and of the condition of `having` hold of the rule that refuses
+/// a window where no key, aggregate or condition reads a column: Polars takes the group by where
+/// its plan has no group to size the window for, or no more than the table has rows for.
+fn known_of_the_rule() -> Vec<Known<Kind>> {
+    let stands = |keys: Vec<String>, tables: &[&str]| {
+        Pattern::new()
+            .one_of("keys", keys)
+            .one_of("table", tables.iter().copied())
+    };
+    vec![
+        Known::new(
+            Kind::Stricter,
+            stands(call_labels(), &["3 rows"])
+                .one_of("standing", ["a named aggregate", "a positional aggregate"]),
+            "the calls make three groups, and a table of three rows has no fewer rows than groups,  \
+                 which Polars plans a window for and takes; the engine does not know how many rows the  \
+                 table has where the group by is built, so it refuses the window whatever they are:  \
+                 stricter by design",
+        )
+        .saying("group-window-reads-the-table"),
+        Known::new(
+            Kind::Stricter,
+            stands(
+                vec![
+                    "polars.int_range of one value".to_owned(),
+                    "the head of a number typed in".to_owned(),
+                ],
+                &["1 row", "2 rows", "3 rows"],
+            )
+            .one_of("standing", ["a named aggregate", "a positional aggregate"]),
+            "the keys make one group, and a table of a row or more has no fewer rows than groups,  \
+                 which Polars plans a window for and takes; the engine does not know how many rows the  \
+                 table has where the group by is built, so it refuses the window whatever they are:  \
+                 stricter by design",
+        )
+        .saying("group-window-reads-the-table"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .is("keys", "polars.int_range of none")
+                .one_of("standing", ["a named aggregate", "a positional aggregate"]),
+            "the keys make no group, so that Polars evaluates no window of the aggregates and takes  \
+                 the group by, whatever the table is; the engine does not know how many rows the table  \
+                 has where the group by is built, so it refuses the window whatever they are: stricter by  \
+                 design",
+        )
+        .saying("group-window-reads-the-table"),
+    ]
+}
+
+fn known() -> Vec<Known<Kind>> {
+    let mut lines = known_of_the_rule();
+    lines.extend([
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of("keys", calls_with_a_column())
+                .is("table", "3 rows"),
+            "the call makes as many values as the table has rows, which Polars takes beside a column \
+             or added to one, and the walk refuses a count of values that the data or the arguments \
+             decide beside a column by the rule values-meet-in-count, whatever the count is: stricter \
+             by design",
+        )
+        .saying("values-meet-in-count"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new().is("window", "Expr.bottom_k of a number, over a number"),
+            "the walk refuses a window whose input is a count of values that the arguments decide, by \
+             the rule window-input-is-not-counted, whatever the partition is: stricter by design",
+        )
+        .saying("window-input-is-not-counted"),
+    ]);
+    lines
+}
+
+fn known_of_having() -> Vec<Known<Kind>> {
+    let finishes_of_agg = [
+        "LazyGroupBy.agg",
+        "LazyGroupBy.agg, a number by name",
+        "LazyGroupBy.agg, a number by position",
+    ];
+    vec![
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .is("finish", "LazyGroupBy.len")
+                .one_of(
+                    "keys",
+                    [
+                        "polars.int_range of none",
+                        "polars.int_range of one value",
+                        "the head of a number typed in",
+                    ],
+                ),
+            "the rule group-keys-depend-on-the-table reads the keys and the finish that counts the \
+             groups, and refuses a group by whose keys no column of the table decides and one is not \
+             one value, as Polars' plan of the groups would panic on where no aggregate reads the \
+             table; these keys make no group or one, which Polars plans and takes, and the engine \
+             does not ask the rows: stricter by design",
+        )
+        .saying("group-keys-depend-on-the-table"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .is("keys", "polars.int_range of none")
+                .one_of("finish", finishes_of_agg),
+            "the keys make no group, so that Polars evaluates no window of the condition and takes the \
+             group by, whatever the table is; the engine does not know how many rows the table has \
+             where the group by is built, so it refuses the window whatever they are: stricter by \
+             design",
+        )
+        .saying("group-window-reads-the-table"),
+    ]
+}
+
+/// Serves the cells of the grid to the test that asks for them in a process of its own.
+#[test]
+fn serves_cells_for_its_parent() {
+    serve(GRID, cell_of);
+}
+
+/// Serves the cells of the grid of `having` to the test that asks for them in a process of its own.
+#[test]
+fn serves_the_cells_of_having_for_its_parent() {
+    serve(HAVING_GRID, cell_of);
+}
+
+/// The id of the cell of the keys, the window and the finish with these labels, over `rows` rows,
+/// the window in the condition of `having`.
+fn id_having(keys: &str, window: &str, finish: &str, rows: usize) -> String {
+    let at = |labels: Vec<&str>, label: &str| {
+        labels
+            .iter()
+            .position(|each| *each == label)
+            .unwrap_or_else(|| panic!("no choice labelled {label}"))
+    };
+    let keys = at(KEYS.iter().map(|(label, _)| label.as_str()).collect(), keys);
+    let window = at(
+        WINDOWS.iter().map(|(label, _)| label.as_str()).collect(),
+        window,
+    );
+    let finish = at(
+        FINISHES.iter().map(|(label, _)| label.as_str()).collect(),
+        finish,
+    );
+    format!("{keys},{window},{finish},{rows},1")
+}
+
+/// Polars alone, asked in a child as a control, of the cells the engine's end is judged against:
+/// where the keys make more groups than the table has rows and an aggregate or the condition of
+/// `having` holds a window that reads no column, its process ends by a signal, and where they make
+/// as many or fewer, or an aggregate reads a column, it gives the groups.
+#[test]
+fn polars_ends_where_the_keys_make_more_groups_than_the_table_has_rows() {
+    let window = "the sum of a number over a number, with defaults";
+    let mut asked = Vec::new();
+    for (keys, rows, ends) in [
+        ("polars.int_range", 0, true),
+        ("polars.int_range", 1, true),
+        ("polars.int_range", 2, true),
+        ("polars.int_range", 3, false),
+        ("polars.int_range of one value", 0, true),
+        ("polars.int_range of one value", 1, false),
+        ("polars.int_range of none", 0, false),
+    ] {
+        asked.push((
+            keys,
+            rows,
+            ends,
+            CELLS.polars_says(&id_named(keys, window, 0, rows)),
+            "in an aggregate",
+        ));
+        asked.push((
+            keys,
+            rows,
+            ends,
+            HAVING_CELLS.polars_says(&id_having(keys, window, "LazyGroupBy.len", rows)),
+            "in the condition of having",
+        ));
+    }
+    asked.push((
+        "polars.int_range",
+        1,
+        false,
+        CELLS.polars_says(&id_named("polars.int_range", window, 2, 1)),
+        "in an aggregate beside the sum of a column",
+    ));
+    for (keys, rows, ends, said, stands) in asked {
+        assert_eq!(
+            said.starts_with("ends: it was ended by signal"),
+            ends,
+            "{keys}, a window {stands}, {rows} rows: Polars says {said}"
+        );
+        assert!(
+            !said.starts_with("failed"),
+            "{keys}, {rows} rows: the harness failed: {said}"
+        );
+    }
+}
+
+#[test]
+fn a_window_in_the_aggregates_of_a_group_by_is_held_to_polars_over_every_count_of_groups() {
+    let verdicts = Grid::<Point>::new(GRID)
+        .axis(keys_at(), |point, keys| point.keys = Some(*keys))
+        .axis(windows_at(), |point, window| point.window = Some(*window))
+        .axis(standings(), |point, standing| {
+            point.standing = Some(*standing);
+        })
+        .axis(rows(), |point, rows| point.rows = Some(*rows))
+        .judge(judged);
+    verdicts.assert_agree(&known(), 100);
+}
+
+#[test]
+fn a_window_in_the_condition_of_having_is_held_to_polars_over_every_finish_and_count_of_groups() {
+    let verdicts = Grid::<Point>::new(HAVING_GRID)
+        .axis(keys_at(), |point, keys| point.keys = Some(*keys))
+        .axis(windows_of_having(), |point, window| {
+            point.window = Some(*window)
+        })
+        .axis(finishes_at(), |point, finish| point.finish = Some(*finish))
+        .axis(rows(), |point, rows| point.rows = Some(*rows))
+        .judge(judged);
+    verdicts.assert_agree(&known_of_having(), 100);
+}

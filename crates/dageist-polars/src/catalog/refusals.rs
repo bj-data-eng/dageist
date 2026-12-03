@@ -23,6 +23,7 @@ use dageist_engine_contract::limits::{Limit, LimitExceeded};
 use dageist_engine_contract::{BuildError, EngineError};
 use polars::prelude::{
     AnyValue, ChunkAgg, Column, DataType, Expr, Field, PolarsError, PolarsResult, Schema,
+    WindowMapping,
 };
 
 /// The words every error of a check begins with.
@@ -147,7 +148,14 @@ pub(crate) fn key_that_panics_a_count_of_groups(keys: &[Expr], schema: &Schema) 
 /// The streaming engine does not look into the body of an `eval`, and into the body of a struct
 /// evaluation only for a column or the length of the table.
 fn is_input_independent(key: &Expr) -> bool {
-    let stripped = key.clone().map_expr(|part| match part {
+    reads_no_column(key, false)
+}
+
+/// Whether `expression` reads no column of the table, as Polars' streaming engine takes it to, where
+/// a window over nothing that is a column counts as reading none where `windows_read_nothing` is
+/// given, and as reading the table's rows where it is not.
+fn reads_no_column(expression: &Expr, windows_read_nothing: bool) -> bool {
+    let stripped = expression.clone().map_expr(|part| match part {
         Expr::Eval { expr, .. } => Arc::unwrap_or_clone(expr),
         Expr::StructEval {
             expr, evaluation, ..
@@ -170,11 +178,79 @@ fn is_input_independent(key: &Expr) -> bool {
                 Expr::Column(_)
                     | Expr::Selector(_)
                     | Expr::Len
-                    | Expr::Over { .. }
                     | Expr::Rolling { .. }
                     | Expr::Field(_)
-            )
+            ) || (!windows_read_nothing && matches!(part, Expr::Over { .. }))
         })
+}
+
+/// Whether a window stands in `expression`.
+fn holds_a_window(expression: &Expr) -> bool {
+    expression
+        .into_iter()
+        .any(|part| matches!(part, Expr::Over { .. }))
+}
+
+/// Whether a window in `key` gives one value of what is not one value: its function is one value, as
+/// the sum, the first or the maximum of values is, of values that make more than one, as a range
+/// does. Polars gives the window of such a key the value once and the memory that held nothing for
+/// the rest of the rows. The window of a value typed in, and of what is made of it value by value,
+/// is sized by its own height and written whole, and so is a window that explodes the groups it
+/// aggregates, which gives each key the value of its group once.
+fn aggregates_what_is_not_one_value(key: &Expr, schema: &Schema) -> bool {
+    key.into_iter().any(|part| {
+        matches!(part, Expr::Over { function, mapping, .. }
+            if *mapping != WindowMapping::Explode
+                && is_one_value(function, schema)
+                && function.into_iter().any(|inner| !is_one_value(inner, schema)))
+    })
+}
+
+/// Where a window stands in a group by that Polars plans without a column of the table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WindowIn {
+    /// The key of this position among the keys, those given by position first.
+    Key(usize),
+    /// The condition of this position among the conditions of the `having` calls.
+    Condition(usize),
+    /// The aggregate of this position among the aggregates of the call that finishes the group by.
+    Aggregate(usize),
+}
+
+/// The window of a group by that Polars' streaming engine plans without a column of the table, or
+/// none where it plans one: where no key, condition or aggregate reads a column, one key is not one
+/// value, and a key holds a window that gives one value of values that are not one value, or a
+/// condition or an aggregate holds a window.
+///
+/// The engine has pruned the table to no column, so the rows of a window are sized from nothing: a
+/// window in an aggregate or a condition reads past what it holds where the keys make more groups
+/// than the table has rows, and ends the process, and a key that is such a window is given the value
+/// of the window once and the memory that held nothing for the rest. A window that reads a column, a
+/// column read by any other key, aggregate or condition, or keys that are all one value, which make
+/// one group, give the plan a table to size the rows from. The rows the table has are not known
+/// where the group by is built, so the group by is refused whatever they are. Where Polars cannot
+/// say that a key is one value, it is not.
+pub(crate) fn window_planned_without_a_column(
+    keys: &[Expr],
+    conditions: &[Expr],
+    aggregates: &[Expr],
+    schema: &Schema,
+) -> Option<WindowIn> {
+    let reads_none = |expression: &Expr| reads_no_column(expression, true);
+    if keys.is_empty()
+        || !keys.iter().all(reads_none)
+        || !conditions.iter().all(reads_none)
+        || !aggregates.iter().all(reads_none)
+        || keys.iter().all(|key| is_one_value(key, schema))
+    {
+        return None;
+    }
+    let first = |expressions: &[Expr]| expressions.iter().position(holds_a_window);
+    keys.iter()
+        .position(|key| aggregates_what_is_not_one_value(key, schema))
+        .map(WindowIn::Key)
+        .or_else(|| first(conditions).map(WindowIn::Condition))
+        .or_else(|| first(aggregates).map(WindowIn::Aggregate))
 }
 
 /// Whether `key` is one value to Polars against the table `schema`, which it may fail to say of an

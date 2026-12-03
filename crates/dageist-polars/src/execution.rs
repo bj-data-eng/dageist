@@ -19,7 +19,8 @@ use polars::prelude::{
 
 use crate::InProcessEngine;
 use crate::catalog::{
-    Argument, Arguments, Build, Conditional, builder, group_keys, written_columns,
+    Argument, Arguments, Build, Conditional, WindowIn, builder, group_aggregates, group_conditions,
+    group_keys, written_columns,
 };
 use crate::engine::handle_error;
 use crate::inputs::{literal, table, validate_handles};
@@ -397,6 +398,7 @@ fn run_step_with_schema(
         traces: Vec::new(),
         written: Vec::new(),
         grouping: None,
+        conditions: Vec::new(),
         schema: schema.clone(),
     };
     let mut frame = match builder.step(step, input) {
@@ -496,6 +498,9 @@ struct Builder<'a> {
     /// The keys of the group by the step makes, once its call is built: the aggregates and the
     /// predicates after it are evaluated on the rows of each group.
     grouping: Option<Vec<Expr>>,
+    /// The conditions the calls of `having` after the group by keep its groups for, each with the
+    /// path to the call it was given in.
+    conditions: Vec<(Vec<Segment>, Expr)>,
     /// The schema of the table the step reads, against which Polars resolves the keys of a group by.
     schema: SchemaRef,
 }
@@ -612,11 +617,28 @@ impl Builder<'_> {
                     let arguments = self.arguments(link, link_entry)?;
                     match build {
                         Build::GroupedStep(build) => {
+                            if link.entry_id() == "LazyGroupBy.having" {
+                                self.remember_conditions(&arguments)?;
+                            }
                             group = self.built(build(group, &arguments))?
                         }
                         Build::GroupedEnd(build) => {
-                            if link.entry_id() == "LazyGroupBy.len" {
+                            let counts = link.entry_id() == "LazyGroupBy.len";
+                            if counts {
                                 self.keys_make_values(positional)?;
+                            }
+                            // The calls that finish a group by without aggregates of their own,
+                            // `agg` given none and `len`, read no column of the table. The others,
+                            // as the sum, the first values and the head, aggregate every column
+                            // that is no key, which is a column read, so no window stands in a
+                            // group by they finish without a column of the table to size it by.
+                            if matches!(link.entry_id(), "LazyGroupBy.agg" | "LazyGroupBy.len") {
+                                let aggregates = if link.entry_id() == "LazyGroupBy.agg" {
+                                    self.built(group_aggregates(&arguments))?
+                                } else {
+                                    Vec::new()
+                                };
+                                self.window_reads_no_column(positional, &aggregates, &arguments)?;
                             }
                             return self.built(build(group, &arguments));
                         }
@@ -630,6 +652,90 @@ impl Builder<'_> {
             }
             _ => self.misplaced(entry),
         }
+    }
+
+    /// Keeps the conditions of a call of `having`, with where each stands.
+    fn remember_conditions(&mut self, arguments: &Arguments) -> Result<(), Stop> {
+        let conditions = self.built(group_conditions(arguments))?;
+        for (at, condition) in conditions.into_iter().enumerate() {
+            let mut path = self.path.clone();
+            path.extend([
+                Segment::Parameter("predicates".to_owned()),
+                Segment::Item(at),
+            ]);
+            self.conditions.push((path, condition));
+        }
+        Ok(())
+    }
+
+    /// Refuses a group by where Polars' own analysis of its keys, conditions and aggregates says
+    /// that none reads a column of the table, one key is not one value and a window stands in one of
+    /// them: the engine plans the window without a column of the table to size it by. `positional`
+    /// is how many keys are given by position, and `aggregates` are those of the call that finishes
+    /// the group by, those given by position first, as `by` and `aggs` place them.
+    fn window_reads_no_column(
+        &self,
+        positional: usize,
+        aggregates: &[Expr],
+        finishing: &Arguments,
+    ) -> Result<(), Stop> {
+        let Some(keys) = &self.grouping else {
+            return Ok(());
+        };
+        let conditions: Vec<Expr> = self
+            .conditions
+            .iter()
+            .map(|(_, condition)| condition.clone())
+            .collect();
+        let Some(window) = crate::catalog::window_planned_without_a_column(
+            keys,
+            &conditions,
+            aggregates,
+            &self.schema,
+        ) else {
+            return Ok(());
+        };
+        let Err(refusal) = allowed::rule_forbids_a_window_in_a_group_by_that_reads_no_column()
+        else {
+            return Ok(());
+        };
+        // The path ends at the link that finishes the group by, which is not where the window stands.
+        let mut path = self.path.clone();
+        path.pop();
+        let in_keys = |at: usize| {
+            if at < positional {
+                [Segment::Parameter("by".to_owned()), Segment::Item(at)]
+            } else {
+                [
+                    Segment::Parameter("named_by".to_owned()),
+                    Segment::Value(at - positional),
+                ]
+            }
+        };
+        match window {
+            WindowIn::Key(at) => path.extend(in_keys(at)),
+            WindowIn::Condition(at) => path = self.conditions[at].0.clone(),
+            WindowIn::Aggregate(at) => {
+                let given = match finishing.get("aggs") {
+                    None => 0,
+                    Some(Argument::Many(items)) => items.len(),
+                    Some(_) => 1,
+                };
+                path = self.path.clone();
+                path.extend(if at < given {
+                    [Segment::Parameter("aggs".to_owned()), Segment::Item(at)]
+                } else {
+                    [
+                        Segment::Parameter("named_aggs".to_owned()),
+                        Segment::Value(at - given),
+                    ]
+                });
+            }
+        }
+        Err(Stop::Located {
+            path,
+            cause: Some(Box::new(RunCause::NotAllowed(refusal))),
+        })
     }
 
     /// Refuses a group by that counts its groups where Polars' own analysis of its keys says its streaming

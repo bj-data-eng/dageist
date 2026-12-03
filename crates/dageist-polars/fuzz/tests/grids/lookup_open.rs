@@ -1,0 +1,849 @@
+//! A value looked up with `is_in` in a list gathered from numbers typed in without a dtype, in every
+//! place an expression stands, over a table of no rows and of three.
+//!
+//! Polars keeps a number typed in without a dtype open until what it ends settles it. A value that
+//! is made of literals, looked up in a list that gathers what such a number gives, makes the set to
+//! look in as a series of the open dtype, which Polars cannot make, so that it panics in both its
+//! engines. The value as a column, the list of a column, a number given a dtype and a text look up
+//! as they should. The list is read from the arguments alone, so that no cell makes more than a few
+//! values.
+
+use dageist_catalog::Entry;
+use dageist_catalog::allowed::{Context, Inner, Representative};
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
+use dageist_polars_fuzz::axes::{self, Does, Effect};
+use dageist_polars_fuzz::doc::{
+    call, chain, column, column_then, dtype, fraction, many, text, then, whole,
+};
+use dageist_polars_fuzz::literals;
+use dageist_polars_fuzz::places::places;
+use serde_json::{Value, json};
+
+use super::panic_support::{
+    Cell, Kind, Verdict, asked_at, polars_of_every_engine, ran, sort, tables,
+};
+use super::support;
+
+#[derive(Default)]
+struct Point {
+    place: Option<Context>,
+    value: Option<Value>,
+    list: Option<Value>,
+    then: Option<Option<Value>>,
+    rows: Option<usize>,
+}
+
+fn typed(number: i64, word: &str) -> Value {
+    chain(
+        call(
+            "polars.lit",
+            json!({ "value": { "integer": number }, "dtype": dtype(word) }),
+        ),
+        vec![],
+    )
+}
+
+/// Calls written for an axis, and the calls the axis leaves out with why.
+struct Called {
+    calls: Vec<(String, Value)>,
+    left_out: Vec<(String, String)>,
+}
+
+impl Called {
+    /// The calls of the entries of `axis`, each given what a grid gives it, and what the axis leaves
+    /// out, with the entries whose call cannot be written.
+    fn of<E>(axis: &Choices<E>, entry_of: impl Fn(&E) -> &'static Entry) -> Self {
+        let mut calls = Vec::new();
+        let mut left_out: Vec<(String, String)> = axis
+            .left_out()
+            .iter()
+            .map(|left| (left.label.clone(), left.reason.clone()))
+            .collect();
+        for (label, item) in axis.iter() {
+            match axes::call_of(entry_of(item), None) {
+                Ok(called) => calls.push((label.to_owned(), called)),
+                Err(why) => left_out.push((
+                    label.to_owned(),
+                    format!("its call cannot be written: {why}"),
+                )),
+            }
+        }
+        Self { calls, left_out }
+    }
+
+    /// `axis` with what the calls leave out named as `name` says.
+    fn leave_out(&self, mut axis: Choices<Value>, name: impl Fn(&str) -> String) -> Choices<Value> {
+        for (label, reason) in &self.left_out {
+            axis = axis.leave_out(name(label), reason.clone());
+        }
+        axis
+    }
+}
+
+/// The calls that keep what they follow, or take one value of it, with nothing given.
+fn kept() -> Called {
+    Called::of(
+        &axes::calls_that_do("call", Does::Keeps, &literals::FALLBACKS)
+            .and(axes::calls_that_do("call", Does::Aggregates, &literals::FALLBACKS).named("call")),
+        |entry| *entry,
+    )
+}
+
+fn values() -> Choices<Value> {
+    let add = |other: Value| call("Expr.add", json!({ "other": other }));
+    let mut axis = Choices::of(
+        "value",
+        [
+            ("a whole number typed in", whole(1)),
+            ("a whole number given Int64", typed(1, "Int64")),
+            (
+                "a whole number typed in, cast to Int32",
+                then(
+                    whole(1),
+                    [call("Expr.cast", json!({ "dtype": dtype("Int32") }))],
+                ),
+            ),
+            ("a fraction typed in", fraction(1.5)),
+            (
+                "a sum of two whole numbers typed in",
+                then(whole(1), [add(whole(1))]),
+            ),
+            (
+                "the absolute value of a whole number typed in",
+                then(whole(1), [call("Expr.abs", json!({}))]),
+            ),
+            (
+                "the sum of a whole number typed in",
+                then(whole(1), [call("Expr.sum", json!({}))]),
+            ),
+            (
+                "a whole number typed in, cast twice",
+                then(
+                    whole(1),
+                    [
+                        call("Expr.cast", json!({ "dtype": dtype("Int64") })),
+                        call("Expr.cast", json!({ "dtype": dtype("Int32") })),
+                    ],
+                ),
+            ),
+            (
+                "a sum of three whole numbers typed in",
+                then(whole(1), [add(whole(1)), add(whole(1))]),
+            ),
+            ("a text typed in", text("a")),
+            ("a column of whole numbers", column("n")),
+            (
+                "a column of whole numbers, cast to Int32",
+                column_then(
+                    "n",
+                    vec![call("Expr.cast", json!({ "dtype": dtype("Int32") }))],
+                ),
+            ),
+        ],
+    );
+    let kept = kept();
+    for (label, called) in &kept.calls {
+        axis = axis.with(
+            format!("a whole number typed in, then {label}"),
+            then(whole(1), [called.clone()]),
+        );
+    }
+    axis = kept.leave_out(axis, |label| {
+        format!("a whole number typed in, then {label}")
+    });
+    let aggregates = aggregates();
+    for (label, called) in &aggregates.calls {
+        axis = axis.with(
+            format!("a column of whole numbers, then {label}"),
+            column_then("n", vec![called.clone()]),
+        );
+    }
+    aggregates.leave_out(axis, |label| {
+        format!("a column of whole numbers, then {label}")
+    })
+}
+
+/// The calls that take one value of a column of whole numbers and give a number: what the column is
+/// aggregated to, which a lookup in a list may be asked for in a group by. The others, which give
+/// another number of values or a dtype that is no number, are left out with what they do.
+fn aggregates() -> Called {
+    let is_a_number = |class: Representative| {
+        matches!(
+            class,
+            Representative::Int8
+                | Representative::Int16
+                | Representative::Int32
+                | Representative::Int64
+                | Representative::Int128
+                | Representative::UInt8
+                | Representative::UInt16
+                | Representative::UInt32
+                | Representative::UInt64
+                | Representative::UInt128
+                | Representative::Float16
+                | Representative::Float32
+                | Representative::Float64
+        )
+    };
+    Called::of(
+        &axes::calls_on("call", Representative::Int64).keep_unless(
+            |_, (entry, effect)| match effect {
+                Effect::Aggregates => None,
+                Effect::ChangesToOne => match axes::gives_after(entry, Representative::Int64) {
+                    Some(class) if is_a_number(class) => None,
+                    given => Some(format!(
+                        "after a column of whole numbers it gives one value of {given:?}, no number"
+                    )),
+                },
+                _ => Some(format!(
+                    "after a column of whole numbers the tables say it {effect:?}"
+                )),
+            },
+        ),
+        |(entry, _)| *entry,
+    )
+}
+
+fn repeat(value: Value, dtype_given: Option<&str>) -> Value {
+    let mut arguments = json!({ "value": value, "n": whole(3) });
+    if let Some(word) = dtype_given {
+        arguments["dtype"] = dtype(word);
+    }
+    chain(call("polars.repeat", arguments), vec![])
+}
+
+fn gathered(expression: Value) -> Value {
+    then(expression, [call("Expr.implode", json!({}))])
+}
+
+fn lists() -> Choices<Value> {
+    let add = |other: Value| call("Expr.add", json!({ "other": other }));
+    let mut axis = Choices::of(
+        "list",
+        [
+            (
+                "a whole number repeated, gathered",
+                gathered(repeat(whole(1), None)),
+            ),
+            (
+                "a whole number repeated as Int64, gathered",
+                gathered(repeat(whole(1), Some("Int64"))),
+            ),
+            (
+                "the first 2 of a whole number repeated, gathered",
+                gathered(then(
+                    repeat(whole(1), None),
+                    [call("Expr.head", json!({ "n": whole(2) }))],
+                )),
+            ),
+            (
+                "a whole number repeated, added to another, gathered",
+                gathered(then(repeat(whole(1), None), [add(whole(1))])),
+            ),
+            (
+                "the sum of a whole number repeated, gathered",
+                gathered(then(repeat(whole(1), None), [call("Expr.sum", json!({}))])),
+            ),
+            (
+                "a fraction repeated, gathered",
+                gathered(repeat(fraction(1.5), None)),
+            ),
+            (
+                "a text repeated, gathered",
+                gathered(repeat(text("a"), None)),
+            ),
+            (
+                "the first of a column repeated, gathered",
+                gathered(repeat(
+                    column_then("n", vec![call("Expr.first", json!({}))]),
+                    None,
+                )),
+            ),
+            ("a whole number typed in, gathered", gathered(whole(1))),
+            (
+                "a whole number typed in, added to another, gathered",
+                gathered(then(whole(1), [add(whole(1))])),
+            ),
+            (
+                "the absolute value of a whole number typed in, gathered",
+                gathered(then(whole(1), [call("Expr.abs", json!({}))])),
+            ),
+            ("a column of whole numbers, gathered", gathered(column("n"))),
+        ],
+    );
+    let kept = kept();
+    for (label, called) in &kept.calls {
+        axis = axis
+            .with(
+                format!("a whole number repeated, then {label}, gathered"),
+                gathered(then(repeat(whole(1), None), [called.clone()])),
+            )
+            .with(
+                format!("a whole number typed in, then {label}, gathered"),
+                gathered(then(whole(1), [called.clone()])),
+            );
+    }
+    axis = kept.leave_out(axis, |label| {
+        format!("a whole number repeated, then {label}, gathered")
+    });
+    axis = kept.leave_out(axis, |label| {
+        format!("a whole number typed in, then {label}, gathered")
+    });
+    let after = after_a_list();
+    for (label, called) in &after.calls {
+        axis = axis
+            .with(
+                format!("a whole number repeated, gathered, then {label}"),
+                then(gathered(repeat(whole(1), None)), [called.clone()]),
+            )
+            .with(
+                format!("a whole number typed in, gathered, then {label}"),
+                then(gathered(whole(1)), [called.clone()]),
+            )
+            .with(
+                format!("a whole number repeated as Int64, gathered, then {label}"),
+                then(gathered(repeat(whole(1), Some("Int64"))), [called.clone()]),
+            );
+    }
+    for start in [
+        "a whole number repeated, gathered",
+        "a whole number typed in, gathered",
+        "a whole number repeated as Int64, gathered",
+    ] {
+        axis = after.leave_out(axis, |label| format!("{start}, then {label}"));
+    }
+    axis
+}
+
+/// The calls the tables say keep a list of whole numbers, or take one of the lists they follow,
+/// with nothing given: the lists a lookup may be made in after the numbers are gathered. The
+/// others, which give another dtype, a number of values the data decide or what the tables cannot
+/// tell, are left out of the axis with what they do.
+fn after_a_list() -> Called {
+    Called::of(
+        &axes::calls_on("after", Representative::List(Inner::Int64)).keep_unless(
+            |_, (_, effect)| {
+                (!matches!(effect, Effect::Keeps | Effect::Aggregates))
+                    .then(|| format!("after a list of whole numbers the tables say it {effect:?}"))
+            },
+        ),
+        |(entry, _)| *entry,
+    )
+}
+
+/// What a lookup is followed by: nothing, or the window it stands in the body of. A window is held
+/// here, for Polars evaluates a lookup there for each partition. It is one window shape: a window
+/// partitioned by one column, with the default options; its order, its mapping strategy and its
+/// exploding are not crossed, since the rule is decided before `over`, at the lookup. The other
+/// calls that follow a Boolean are left out: the tables measure each of them after a Boolean, and
+/// since the rule is decided at the `is_in` link, a later call cannot change what the engine
+/// refuses.
+fn following() -> Choices<Option<Value>> {
+    let window = Called::of(
+        &axes::calls_on("then", Representative::Boolean).keep_unless(|_, (entry, _)| {
+            (entry.id().as_str() != "Expr.over").then(|| {
+                "the tables measure each call after a Boolean, and the rule is decided at the is_in \
+                 link, so that a later call cannot change what the engine refuses; this grid holds \
+                 only the window, in whose body Polars evaluates the lookup for each partition"
+                    .to_owned()
+            })
+        }),
+        |(entry, _)| *entry,
+    );
+    let mut axis = Choices::of("then", [("nothing", None)]);
+    // The window is partitioned by a column of the table, the one that groups it, for a number
+    // typed in that a grid gives it alone would give one partition of the whole table.
+    for (label, _) in window.calls {
+        axis = axis.with(
+            format!("then {label}"),
+            Some(call(
+                "Expr.over",
+                json!({ "partition_by": many(vec![column("k")]) }),
+            )),
+        );
+    }
+    for (label, reason) in window.left_out {
+        axis = axis.leave_out(format!("then {label}"), reason);
+    }
+    axis
+}
+
+fn rows() -> Choices<usize> {
+    Choices::of("table", [("no rows", 0), ("3 rows", 3)])
+}
+
+fn cell(point: &Point) -> Result<Cell, String> {
+    let context = point.place.expect("a place");
+    let value = point.value.clone().expect("a value");
+    let list = point.list.clone().expect("a list");
+    let rows = point.rows.expect("a table");
+    let (table, other) = tables(&[], &[], rows);
+    let mut links = vec![call("Expr.is_in", json!({ "other": list }))];
+    links.extend(point.then.clone().flatten());
+    let looked = then(value, links);
+    asked_at(context, looked, table, other)
+}
+
+fn judged(point: &Point) -> Judged<Verdict> {
+    let context = point.place.expect("a place");
+    let cell = match cell(point) {
+        Ok(cell) => cell,
+        Err(reason) => return Judged::new(Verdict(Kind::Unbuildable, reason)),
+    };
+    let engine = ran(&cell);
+    let polars = polars_of_every_engine(&cell);
+    Judged::new(sort(&cell, context, &engine, Some(&polars))).decided_by("the rows")
+}
+
+/// The lists of the axis that gather numbers typed in without a dtype, which the rule holds a
+/// lookup in: every list but those of a number given a dtype, of a fraction, of a text and of a
+/// column, which Polars makes the set of as it should.
+fn open_lists() -> Vec<String> {
+    lists()
+        .iter()
+        .map(|(label, _)| label.to_owned())
+        .filter(|label| {
+            !["Int64", "fraction", "text", "column"]
+                .iter()
+                .any(|typed| label.contains(typed))
+        })
+        .collect()
+}
+
+/// The open lists that no `shift` moves: a list that shift moves is a list of a null, which neither
+/// engine makes a set of, at any count of rows.
+fn open_lists_not_shifted() -> Vec<String> {
+    let shifted = lists_after(&["Expr.shift"], true);
+    open_lists()
+        .into_iter()
+        .filter(|label| !shifted.contains(label))
+        .collect()
+}
+
+/// The lists of the axis that are followed by one of `calls`: those that gather numbers typed in
+/// without a dtype where `open` is set, and all of them where it is not.
+fn lists_after(calls: &[&str], open: bool) -> Vec<String> {
+    let open_ones = open_lists();
+    lists()
+        .iter()
+        .map(|(label, _)| label.to_owned())
+        .filter(|label| !open || open_ones.contains(label))
+        .filter(|label| {
+            label
+                .rsplit_once(", then ")
+                .is_some_and(|(_, call)| calls.contains(&call))
+        })
+        .collect()
+}
+
+/// The line for the rule that holds the lookup: the values of the axis that Polars does not always
+/// fold into a literal, which it takes where it does not, beside a list gathered from numbers typed
+/// in without a dtype.
+fn lookup_known() -> Known<Kind> {
+    const ALWAYS_FOLDED: [&str; 3] = [
+        "a whole number typed in",
+        "a whole number given Int64",
+        "a whole number typed in, cast to Int32",
+    ];
+    Known::new(
+        Kind::Stricter,
+        Pattern::new()
+            .one_of(
+                "value",
+                values()
+                    .iter()
+                    .map(|(label, _)| label.to_owned())
+                    .filter(|label| !ALWAYS_FOLDED.contains(&label.as_str()))
+                    .filter(|label| !label.contains("column")),
+            )
+            .one_of("list", open_lists()),
+        "Polars folds a number typed in, a cast of one and the sum of two into a literal before it \
+         looks the value up, which is what makes the set of the open dtype and panics, and takes a \
+         value that another call made, a second sum or a second cast, and the sum of two inside the \
+         key of a window or a condition, which it runs as a column; whether it folds a value is its \
+         optimizer's and no fact of the document, so the walk refuses every value made of literals \
+         alone beside such a list: stricter by design",
+    )
+    .saying("lookup-list-is-typed")
+}
+
+/// The values of the axis that read a column of whole numbers of a dtype other than `Int32`, which
+/// the rule holds a lookup in a list of open numbers of: the column and the numbers it is
+/// aggregated to.
+fn another_whole_number() -> Vec<String> {
+    values()
+        .iter()
+        .map(|(label, _)| label.to_owned())
+        .filter(|label| label.starts_with("a column of whole numbers"))
+        .filter(|label| !label.contains("Int32"))
+        .collect()
+}
+
+/// The places whose order is one expression: the key a table is sorted by and the order of a
+/// window.
+fn ordering_places() -> Vec<String> {
+    places("place")
+        .iter()
+        .map(|(label, _)| label.to_owned())
+        .filter(|label| label == "sort" || label.ends_with("over.order_by"))
+        .collect()
+}
+
+/// The places of a group by that evaluate for each group, and of a window, which evaluates for each
+/// partition: a table of no rows has none.
+fn of_groups_and_windows() -> Vec<String> {
+    places("place")
+        .iter()
+        .map(|(label, _)| label.to_owned())
+        .filter(|label| {
+            label.starts_with("aggregate") || label.starts_with("having") || label.contains("over.")
+        })
+        .collect()
+}
+
+/// The places of a value a condition takes, which a table of no rows has no row to take.
+fn of_a_value_a_condition_takes() -> Vec<String> {
+    places("place")
+        .iter()
+        .map(|(label, _)| label.to_owned())
+        .filter(|label| {
+            label.ends_with("condition.value") && !of_groups_and_windows().contains(label)
+        })
+        .collect()
+}
+
+/// The places that evaluate for each row.
+fn of_rows() -> Vec<String> {
+    let (groups, values) = (of_groups_and_windows(), of_a_value_a_condition_takes());
+    places("place")
+        .iter()
+        .map(|(label, _)| label.to_owned())
+        .filter(|label| !groups.contains(label) && !values.contains(label))
+        .collect()
+}
+
+/// The lines for the rule that holds the lookup of a column in such a list: the cells it refuses
+/// where Polars does not make the set to look in, or does not look the value up.
+fn column_known() -> Vec<Known<Kind>> {
+    vec![
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of("value", another_whole_number())
+                .one_of("list", open_lists())
+                .one_of("place", of_groups_and_windows())
+                .is("table", "no rows"),
+            "a table of no rows has no group or partition to evaluate the lookup for, so that Polars \
+             makes no set to look in and takes the plan, and the walk refuses a whole number other \
+             than an Int32 beside such a list wherever it stands: stricter by design, where Polars \
+             skips a part. The engine that runs a plan in memory, which Polars falls back to for some \
+             plans, does evaluate an aggregate of a column in the aggregate of a group by, and panics: \
+             a cell where it does is one that both refuse, and falls outside this line",
+        )
+        .saying("lookup-list-is-typed"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of("value", another_whole_number())
+                .one_of("list", open_lists())
+                .one_of("place", of_a_value_a_condition_takes())
+                .is("table", "no rows"),
+            "a table of no rows has no row for a condition to take its value for, so that Polars \
+             never evaluates the lookup in either engine, and the walk refuses a whole number other \
+             than an Int32 beside such a list wherever it stands: stricter by design, where Polars \
+             skips a part",
+        )
+        .saying("lookup-list-is-typed"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of("value", another_whole_number())
+                .one_of("list", open_lists_not_shifted())
+                .one_of("place", of_rows())
+                .is("table", "no rows"),
+            "a table of no rows has no row to look a value up for, which Polars' streaming engine \
+             answers without making the set to look in, where its in-memory engine refuses the \
+             lookup of a column wherever a row is evaluated, as in a select, a column added, a \
+             filter, a sort by a column, the key of a group by or of a join and the predicate of a \
+             condition, and takes a sort by one value, which orders nothing in either: which engine \
+             Polars picks is no fact of the document, so the walk refuses a whole number other than \
+             an Int32 beside such a list wherever it stands: stricter by design. A list that shift \
+             moves is not held here, for neither engine refuses it, and the line for it follows",
+        )
+        .saying("lookup-list-is-typed"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of("value", another_whole_number())
+                .one_of("list", lists_after(&["Expr.shift"], true))
+                .is("table", "3 rows"),
+            "a list of one list that shift moves by a place is a list of a null, which Polars looks \
+             a value up in as a null without making the set to look in: the walk refuses a whole \
+             number other than an Int32 beside every list that keeps the open numbers, stricter by \
+             design where Polars skips a part",
+        )
+        .saying("lookup-list-is-typed"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of("value", another_whole_number())
+                .one_of("list", lists_after(&["Expr.shift"], true))
+                .one_of("place", of_rows())
+                .is("table", "no rows"),
+            "a list of one list that shift moves by a place is a list of a null, which neither of \
+             Polars' engines makes a set of, at no rows as at three, wherever a row is \
+             evaluated: the walk refuses a whole number other than an Int32 beside every list that \
+             keeps the open numbers, stricter by design where Polars skips a part",
+        )
+        .saying("lookup-list-is-typed"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of(
+                    "value",
+                    another_whole_number()
+                        .into_iter()
+                        .filter(|label| label.contains(", then ")),
+                )
+                .one_of("list", open_lists())
+                .one_of("place", ordering_places())
+                .is("table", "3 rows"),
+            "a number that a column is aggregated to is one value, which as the key a table is sorted \
+             by or as the order of a window orders nothing, so that Polars takes it without making \
+             the set to look in: the walk refuses a whole number other than an Int32 beside such a \
+             list wherever it stands, stricter by design where Polars skips a part",
+        )
+        .saying("lookup-list-is-typed"),
+    ]
+}
+
+fn known() -> Vec<Known<Kind>> {
+    let mut lines = known_elsewhere();
+    lines.push(lookup_known());
+    lines.extend(column_known());
+    lines
+}
+
+/// What the engine's own plan of a step is refused for where Polars takes the plan the harness's
+/// asker builds of the same step: not what the lookup rule decides, which the grids of those rules
+/// hold.
+fn known_elsewhere() -> Vec<Known<Kind>> {
+    vec![
+        Known::new(
+            Kind::Stricter,
+            Pattern::new().one_of(
+                "place",
+                [
+                    "aggregate > over.partition_by",
+                    "aggregate > over.order_by",
+                    "having > over.partition_by",
+                    "having > over.order_by",
+                ],
+            ),
+            "the engine's own question of the rows refuses the key of a window in what a group by \
+             evaluates as not elementwise where it gathers values, and Polars takes the plan the \
+             asker builds of the same window; the refusal is the engine's rule of the key, not the \
+             lookup's",
+        )
+        .saying("window expression with non-elementwise"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new().is("place", "join_left"),
+            "the engine's own question of the schema refuses a join's key that gathers values as not \
+             elementwise, and Polars takes the join the asker builds of it; the refusal is the \
+             engine's rule of the key, not the lookup's",
+        )
+        .saying("all join key expressions must be elementwise"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new().is("place", "filter > condition.value"),
+            "the walk refuses a condition that gives the predicate of a filter and a null for the \
+             other rows by the rule filter-predicate-is-boolean, whatever the call is: Polars takes \
+             the condition as a Boolean, and the lookup is not why it is refused",
+        )
+        .saying("filter-predicate-is-boolean"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new().starts("place", "having").is("table", "no rows"),
+            "a table of no rows has no group to evaluate a having's predicate for, so that Polars \
+             takes a predicate that gives a list for each group, and the walk refuses it by the rule \
+             having-gives-one-value, whatever it holds: stricter by design, where Polars skips a part",
+        )
+        .saying("having-gives-one-value"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new().is("table", "no rows"),
+            "a table of no rows has no group to evaluate the key of a window for, so that Polars takes \
+             the window, and the walk refuses a key that is not elementwise: stricter by design, where \
+             Polars skips a part",
+        )
+        .saying("key-is-elementwise"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new().one_of(
+                "list",
+                lists_after(
+                    &[
+                        "Expr.approx_quantile",
+                        "Expr.diff",
+                        "Expr.replace",
+                        "Expr.reverse",
+                    ],
+                    true,
+                ),
+            ),
+            "the tables measure a call after a list of a dtype, and the dtype of the values a list \
+             gathers from numbers typed in without one is not measured, so that the walk refuses the \
+             call by element-dtype-is-measured where Polars takes it: the refusal is the call's, not \
+             the lookup's, and stricter by design where the dtype is not known",
+        )
+        .saying("element-dtype-is-measured"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new().one_of("list", lists_after(&["Expr.replace"], false)),
+            "the engine's own question of the rows refuses the arguments of the call cast to a list, \
+             and Polars takes the plan the asker builds of the same call: the refusal is the call's, \
+             not the lookup's",
+        )
+        .saying("to list type is not supported"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of("list", lists_after(&["Expr.gather"], false))
+                .one_of(
+                    "place",
+                    [
+                        "filter > over.order_by",
+                        "group_key > over.order_by",
+                        "select > over.order_by",
+                        "sort > over.order_by",
+                    ],
+                )
+                .is("table", "no rows"),
+            "the engine's own question of the rows refuses the order of a window of a table of no \
+             rows, which it evaluates to a length other than the table's, and Polars takes the plan \
+             the asker builds of the same window: the refusal is the window's, not the lookup's",
+        )
+        .saying("lengths don't match"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new().one_of(
+                "list",
+                lists_after(&["Expr.drop_nans", "Expr.drop_nulls"], false),
+            ),
+            "the walk refuses a call that drops values from a list that a lookup of a column's \
+             values is made in, as it counts the values each side gives, and Polars takes it: the \
+             refusal is the call's, not the lookup's",
+        )
+        .saying("values-meet-in-count"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new().one_of(
+                "list",
+                lists_after(&["Expr.list.reverse", "Expr.list.unique"], true),
+            ),
+            "Polars takes a number looked up in the list that a call that reverses or deduplicates \
+             its values gives back, which it evaluates as a list of the dtype the number falls back \
+             to, where the other calls on it leave the open dtype; which call settles it is its \
+             evaluator's and no fact of the document, so that the walk refuses every call that keeps \
+             the list: stricter by design",
+        )
+        .saying("lookup-list-is-typed"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of(
+                    "list",
+                    lists_after(&["Expr.drop_nans", "Expr.drop_nulls", "Expr.gather"], true),
+                )
+                .is("value", "a whole number typed in, cast to Int32")
+                .one_of(
+                    "place",
+                    [
+                        "aggregate",
+                        "aggregate > condition.predicate",
+                        "aggregate > condition.value",
+                        "having",
+                        "having > condition.predicate",
+                        "having > condition.value",
+                    ],
+                ),
+            "Polars takes a number cast to a dtype that it looks up in the values such a call drops \
+             or takes from a list, in the places of a group by, as it folds the value into a typed \
+             literal first: whether it folds a value is its optimizer's and no fact of the \
+             document, so the walk refuses every call that keeps the list: stricter by design",
+        )
+        .saying("lookup-list-is-typed"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .is("then", "then Expr.over")
+                .is("table", "no rows"),
+            "a table of no rows has no partition to size the input of a window by, so that Polars \
+             takes a window of values whose count the data decide, and the walk refuses it by the rule \
+             window-input-is-not-counted: the refusal is the window's, not the lookup's, stricter by \
+             design where Polars skips a part",
+        )
+        .saying("window-input-is-not-counted"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .is("value", "a column of whole numbers, cast to Int32")
+                .is("list", "a whole number typed in, added to another, gathered")
+                .one_of(
+                    "place",
+                    [
+                        "aggregate > over.order_by",
+                        "aggregate > over.partition_by",
+                        "join_left",
+                        "join_left > condition.predicate",
+                        "join_left > condition.value",
+                    ],
+                )
+                .is("table", "3 rows"),
+            "Polars folds the sum of two numbers typed in into a literal, so that the list is no \
+             aggregate beside a column and the key is elementwise, and the walk reads the list as \
+             one that gathers values: the refusal is the rule of the key, not the lookup's",
+        )
+        .saying("key-is-elementwise"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .is("value", "a column of whole numbers, then Expr.gather")
+                .one_of(
+                    "place",
+                    [
+                        "filter > over.order_by",
+                        "group_key > over.order_by",
+                        "select > over.order_by",
+                        "sort > over.order_by",
+                    ],
+                )
+                .is("table", "no rows"),
+            "the engine's own question of the rows refuses the order of a window of a table of no \
+             rows, which it evaluates to a length other than the table's, and Polars takes the plan \
+             the asker builds of the same window: the refusal is the window's, not the lookup's",
+        )
+        .saying("lengths don't match"),
+    ]
+}
+
+#[test]
+fn a_value_looked_up_in_a_list_of_open_numbers_is_held_to_polars_in_every_place() {
+    const TEST: &str =
+        "lookup_open::a_value_looked_up_in_a_list_of_open_numbers_is_held_to_polars_in_every_place";
+    support::in_fresh_process(TEST, Vec::new, || {
+        std::panic::set_hook(Box::new(|_| {}));
+        let verdicts = Grid::<Point>::new("lookup-open")
+            .axis(places("place"), |point, context| {
+                point.place = Some(*context)
+            })
+            .axis(values(), |point, value| point.value = Some(value.clone()))
+            .axis(lists(), |point, list| point.list = Some(list.clone()))
+            .axis(following(), |point, then| point.then = Some(then.clone()))
+            .axis(rows(), |point, rows| point.rows = Some(*rows))
+            .judge(judged);
+        drop(std::panic::take_hook());
+        verdicts.assert_agree(&known(), 100);
+    });
+}
