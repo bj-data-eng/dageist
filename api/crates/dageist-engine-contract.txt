@@ -1512,9 +1512,13 @@ pub fn dageist_engine_contract::Call::argument(&self, parameter: &str) -> core::
 pub fn dageist_engine_contract::Call::arguments(&self) -> &[dageist_engine_contract::Given]
 pub fn dageist_engine_contract::Call::entry_id(&self) -> &str
 pub fn dageist_engine_contract::Call::from_parts(entry_id: impl core::convert::Into<alloc::borrow::Cow<'static, str>>, arguments: alloc::vec::Vec<dageist_engine_contract::Given>) -> Self
+pub struct dageist_engine_contract::CancelHook
+impl core::ops::drop::Drop for dageist_engine_contract::CancelHook
+pub fn dageist_engine_contract::CancelHook::drop(&mut self)
 pub struct dageist_engine_contract::CancellationObserver
 impl dageist_engine_contract::CancellationObserver
 pub fn dageist_engine_contract::CancellationObserver::is_cancelled(&self) -> bool
+pub fn dageist_engine_contract::CancellationObserver::on_cancel(&self, hook: impl core::ops::function::Fn() + core::marker::Send + core::marker::Sync + 'static) -> dageist_engine_contract::CancelHook
 pub struct dageist_engine_contract::ColumnChange
 impl dageist_engine_contract::ColumnChange
 pub const fn dageist_engine_contract::ColumnChange::change(&self) -> dageist_engine_contract::Change

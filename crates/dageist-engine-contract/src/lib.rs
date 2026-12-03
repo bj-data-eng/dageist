@@ -61,7 +61,7 @@ pub use operation::{
     Block, ColumnDescription, ColumnInfo, FileFormat, Preview, SampleSpec, TableMetadata,
 };
 pub use refusal::{Refusal, RefusalSource, Rule, Stage};
-pub use request::{CancellationObserver, RequestContext};
+pub use request::{CancelHook, CancellationObserver, RequestContext};
 pub use scalar::{FiniteFloat, LiteralValue, NonFiniteFloat, Scalar, ScalarError, ScalarValue};
 pub use settings::{
     EngineSettings, MachinePercent, Megabytes, MemoryAmount, SettingError, ThreadCount,

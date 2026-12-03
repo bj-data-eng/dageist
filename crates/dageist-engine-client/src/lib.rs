@@ -13,6 +13,7 @@ mod memory;
 mod pipes;
 mod pure_answers;
 mod questions;
+mod reply;
 mod request;
 mod supervisor;
 mod tables;

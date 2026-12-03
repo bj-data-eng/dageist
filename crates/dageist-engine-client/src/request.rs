@@ -1,13 +1,14 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
-use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::{Arc, OnceLock};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{Epoch, StreamId, WireOperation};
 use dageist_engine_contract::{
-    Block, CancellationObserver, ColumnDescription, ConnectedColumn, DocumentExecution,
+    Block, CancelHook, CancellationObserver, ColumnDescription, ConnectedColumn, DocumentExecution,
     EngineError, EngineMemory, Frame, InputDescription, InputError, OperationResult, ParquetTable,
     Preview, RequestContext, Scalar, Schema, Table, TableMetadata, WorkingRows,
 };
@@ -17,11 +18,14 @@ use crate::document::DocumentPort;
 use crate::failure::{Failure, WorkerFailure};
 use crate::frames::TableRecovery;
 use crate::pure_answers::QuestionReply;
+use crate::reply::{Reply, reply_channel};
 use crate::{EngineClient, WorkerReadiness};
 
 pub(crate) const CALL_CAPACITY: usize = dageist_engine_contract::wire::MAX_OUTSTANDING_REQUESTS;
 /// How many questions of the worker's memory may be open at once, beside the calls.
 pub(crate) const PROBE_CAPACITY: usize = 1;
+/// How often a caller looks again at what it cannot be woken by: a capacity that frees without a
+/// wake, and a stop predicate that is an opaque function of the caller.
 pub(crate) const CONTEXT_POLL: Duration = Duration::from_millis(5);
 const SENDING: u8 = 1;
 const CANCELLED: u8 = 2;
@@ -133,7 +137,7 @@ pub(crate) enum Response {
 pub(crate) struct Command {
     pub(crate) demand: Demand,
     pub(crate) state: Arc<CallState>,
-    pub(crate) reply: SyncSender<Result<Response, Failure>>,
+    pub(crate) reply: Reply<Result<Response, Failure>>,
     pub(crate) _permit: OwnedSemaphorePermit,
 }
 
@@ -341,8 +345,19 @@ impl CallState {
         u64::try_from(remaining.as_millis()).unwrap_or(u64::MAX)
     }
 
-    pub(crate) fn wait_interval(&self) -> Duration {
-        CONTEXT_POLL.min(self.deadline.saturating_duration_since(Instant::now()))
+    /// Parks the calling thread until something wakes it or the deadline arrives.
+    ///
+    /// An answer, the end of a channel and the cancellation of the request wake it, so a caller
+    /// that has nothing opaque to look at sleeps to its deadline. `polling` is for the caller
+    /// that does: a stop predicate or a capacity that is freed without a wake looks again after
+    /// [`CONTEXT_POLL`].
+    pub(crate) fn wait(&self, polling: bool) {
+        let remaining = self.deadline.saturating_duration_since(Instant::now());
+        thread::park_timeout(if polling {
+            CONTEXT_POLL.min(remaining)
+        } else {
+            remaining
+        });
     }
 
     pub(crate) fn check_caller(&self, context: &RequestContext) -> Result<(), Failure> {
@@ -378,6 +393,7 @@ fn call_impl(
 ) -> Result<Response, EngineError> {
     // The caller chose the deadline; the client has none of its own to fall back on.
     let state = Arc::new(CallState::new(context.deadline()));
+    let _wake = wake_on_cancel(context);
     let Some(permit) = acquire(client, context, &state, stop)? else {
         return no_work(&state, context);
     };
@@ -392,15 +408,23 @@ fn call_impl(
         if state.stopped_before_write() {
             return no_work(&state, context);
         }
-        match response.recv_timeout(state.wait_interval()) {
+        match response.try_recv() {
             Ok(result) => {
                 state.check_caller(context)?;
                 return Ok(result?);
             }
-            Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => return Err(WorkerFailure::Shutdown.into()),
+            Err(TryRecvError::Empty) => state.wait(stop.is_some()),
+            Err(TryRecvError::Disconnected) => return Err(WorkerFailure::Shutdown.into()),
         }
     }
+}
+
+/// Wakes the calling thread when the request is cancelled, while the guard is held.
+pub(crate) fn wake_on_cancel(context: &RequestContext) -> CancelHook {
+    let waiter = thread::current();
+    context
+        .cancellation_observer()
+        .on_cancel(move || waiter.unpark())
 }
 
 /// Asks the running worker how much memory it counts as its own, and gives the generation that
@@ -420,7 +444,8 @@ pub(crate) fn probe(
     }
     let permit = Arc::clone(&client.probe_slot).try_acquire_owned().ok()?;
     let state = Arc::new(CallState::new(context.deadline()));
-    let (reply, response) = mpsc::sync_channel(1);
+    let _wake = wake_on_cancel(context);
+    let (reply, response) = reply_channel();
     client
         .probes
         .try_send(Command {
@@ -432,10 +457,10 @@ pub(crate) fn probe(
         .ok()?;
     loop {
         state.check_caller(context).ok()?;
-        match response.recv_timeout(state.wait_interval()) {
+        match response.try_recv() {
             Ok(Ok(Response::Memory(epoch, memory))) => return Some((epoch, memory)),
-            Ok(_) | Err(RecvTimeoutError::Disconnected) => return None,
-            Err(RecvTimeoutError::Timeout) => {}
+            Ok(_) | Err(TryRecvError::Disconnected) => return None,
+            Err(TryRecvError::Empty) => state.wait(false),
         }
     }
 }
@@ -445,8 +470,8 @@ pub(crate) fn enqueue(
     state: &Arc<CallState>,
     demand: Demand,
     permit: OwnedSemaphorePermit,
-) -> Result<mpsc::Receiver<Result<Response, Failure>>, Failure> {
-    let (reply, response) = mpsc::sync_channel(1);
+) -> Result<Receiver<Result<Response, Failure>>, Failure> {
+    let (reply, response) = reply_channel();
     client
         .commands
         .try_send(Command {
@@ -486,7 +511,7 @@ pub(crate) fn acquire(
         if let Ok(permit) = Arc::clone(&client.capacity).try_acquire_owned() {
             return Ok(Some(permit));
         }
-        std::thread::park_timeout(state.wait_interval());
+        state.wait(true);
     }
 }
 
@@ -495,6 +520,35 @@ mod tests {
     use super::*;
 
     const TEST_BUDGET: Duration = Duration::from_secs(30);
+
+    /// The longest a test waits for a wake that has to come; the deadlines in these tests are far
+    /// beyond it, so a caller that is not woken fails them instead of hanging.
+    const WAKE_BOUND: Duration = Duration::from_secs(20);
+
+    #[test]
+    fn cancelling_a_request_wakes_a_caller_that_is_waiting_for_its_deadline() {
+        let request = RequestContext::within(Duration::from_secs(600));
+        let state = CallState::new(request.deadline());
+        let _wake = wake_on_cancel(&request);
+        let started = Instant::now();
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                thread::sleep(Duration::from_millis(30));
+                request.cancel();
+            });
+            while !request.is_cancelled() {
+                assert!(
+                    started.elapsed() < WAKE_BOUND,
+                    "the caller was not woken by the cancellation"
+                );
+                state.wait(false);
+            }
+        });
+        assert!(matches!(
+            state.check_caller(&request),
+            Err(Failure::Cancelled)
+        ));
+    }
 
     #[test]
     fn cancellation_after_reservation_prevents_sent_disposition_and_stream_authority() {
@@ -608,7 +662,7 @@ mod tests {
         let request = RequestContext::within(std::time::Duration::from_secs(60));
         let state = Arc::new(CallState::new(Instant::now() + TEST_BUDGET));
         let (outbox, mut inbox) = tokio::sync::mpsc::channel(1);
-        let (reply, _answer) = mpsc::sync_channel(1);
+        let (reply, _answer) = reply_channel();
         let permit = Arc::new(tokio::sync::Semaphore::new(1))
             .try_acquire_owned()
             .unwrap();

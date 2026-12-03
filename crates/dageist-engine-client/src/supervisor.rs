@@ -3,7 +3,6 @@ use std::future::pending;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::SyncSender;
 use std::time::Duration;
 
 use dageist_engine_contract::EngineError;
@@ -29,8 +28,9 @@ use crate::pipes::{
 };
 use crate::pure_answers::{PureAnswers, QuestionKey, QuestionReply};
 use crate::questions::{Answer, engine_error};
+use crate::reply::Reply;
 use crate::request::{
-    CALL_CAPACITY, CONTEXT_POLL, CallState, Command, Demand, InputPin, OperationDemand, Response,
+    CALL_CAPACITY, CallState, Command, Demand, InputPin, OperationDemand, Response,
 };
 use crate::{WorkerLaunch, WorkerReadiness};
 
@@ -56,7 +56,6 @@ struct Session {
     write: Option<PendingWrite>,
     grace: Option<TerminalGrace>,
     activity: Arc<Notify>,
-    document_cancellation_poll: Option<Instant>,
     idle_cutoff: IdleCutoff,
     pure_answers: PureAnswers,
 }
@@ -89,7 +88,7 @@ impl IdleCutoff {
 
 struct CallOwner {
     state: Arc<CallState>,
-    reply: SyncSender<Result<Response, Failure>>,
+    reply: Reply<Result<Response, Failure>>,
     permit: OwnedSemaphorePermit,
 }
 
@@ -161,7 +160,7 @@ struct PendingDecision {
 struct DocumentChild {
     request: Arc<PreparedRequest>,
     state: Arc<CallState>,
-    reply: SyncSender<Result<Response, EngineError>>,
+    reply: Reply<Result<Response, EngineError>>,
     reservation: ReplyReservation,
     question_key: Option<QuestionKey>,
     progress: ChildProgress,
@@ -727,7 +726,6 @@ impl Session {
                 write: None,
                 grace: None,
                 activity: Arc::new(Notify::new()),
-                document_cancellation_poll: None,
                 idle_cutoff: IdleCutoff::default(),
                 pure_answers: PureAnswers::default(),
             }),
@@ -848,32 +846,7 @@ impl Session {
         });
     }
 
-    fn poll_document_cancellation(&mut self) {
-        let mut documents = self
-            .calls
-            .values()
-            .filter(|call| call.document.is_some())
-            .peekable();
-        if documents.peek().is_none() {
-            self.document_cancellation_poll = None;
-            return;
-        }
-        let now = Instant::now();
-        if self
-            .document_cancellation_poll
-            .is_some_and(|next| now < next)
-        {
-            return;
-        }
-        for document in documents {
-            document.owner.state.observe_cancellation();
-        }
-        // Only a completed sample moves the absolute next observation.
-        self.document_cancellation_poll = Some(now + CONTEXT_POLL);
-    }
-
     fn advance(&mut self, frames: &FrameLeases) -> Option<Retirement> {
-        self.poll_document_cancellation();
         if let Some(grace) = &self.grace {
             let scope = grace.scope;
             if let Some(failure) = self.calls[&scope].owner.state.latch_failure() {
@@ -1404,11 +1377,7 @@ impl Session {
         stop: &mut watch::Receiver<bool>,
         frames: &FrameLeases,
     ) -> Event {
-        let deadline = self
-            .next_deadline()
-            .into_iter()
-            .chain(self.document_cancellation_poll)
-            .min();
+        let deadline = self.next_deadline();
         let idle_activity = if self.can_idle(inbox) {
             frames.idle_activity(self.ready.epoch)
         } else {
@@ -2186,6 +2155,7 @@ mod tests {
     use std::future::ready;
 
     use super::*;
+    use crate::reply::reply_channel;
 
     const TEST_BUDGET: Duration = Duration::from_secs(30);
 
@@ -2289,7 +2259,7 @@ mod tests {
 
     #[test]
     fn an_earlier_decide_receipt_cannot_unlock_the_pending_document_result() {
-        let (walks, _walk) = std::sync::mpsc::sync_channel(1);
+        let (walks, _walk) = reply_channel();
         let (_action, actions) = std::sync::mpsc::sync_channel(1);
         let mut document = DocumentCall::new(DocumentPort { walks, actions });
         let scope = ReplyScope {
@@ -2336,7 +2306,7 @@ mod tests {
         let capacity = Arc::new(tokio::sync::Semaphore::new(CALL_CAPACITY));
         let enqueue = || {
             let state = Arc::new(CallState::new(std::time::Instant::now() + TEST_BUDGET));
-            let (reply, response) = std::sync::mpsc::sync_channel(1);
+            let (reply, response) = reply_channel();
             inbox_tx
                 .try_send(Command {
                     demand: Demand::operation(crate::questions::any_question(), Vec::new()),
@@ -2381,7 +2351,7 @@ mod tests {
         let (inbox_tx, mut inbox) = mpsc::channel(CALL_CAPACITY);
         let capacity = Arc::new(tokio::sync::Semaphore::new(CALL_CAPACITY));
         let deadline = std::time::Instant::now() + TEST_BUDGET;
-        let (reply, trigger_reply) = std::sync::mpsc::sync_channel(1);
+        let (reply, trigger_reply) = reply_channel();
         let trigger = CallOwner {
             state: Arc::new(CallState::new(deadline)),
             reply,
@@ -2391,7 +2361,7 @@ mod tests {
 
         let cohort = (1..CALL_CAPACITY)
             .map(|_| {
-                let (reply, response) = std::sync::mpsc::sync_channel(1);
+                let (reply, response) = reply_channel();
                 inbox_tx
                     .try_send(Command {
                         demand: Demand::Ready,
@@ -2512,7 +2482,7 @@ mod tests {
         let activity = Notify::new();
         let expired = Some(Instant::now() - Duration::from_secs(1));
         let capacity = Arc::new(tokio::sync::Semaphore::new(1));
-        let (reply, _result) = std::sync::mpsc::sync_channel(1);
+        let (reply, _result) = reply_channel();
         let command = Command {
             demand: Demand::Ready,
             state: Arc::new(CallState::new(std::time::Instant::now() + TEST_BUDGET)),

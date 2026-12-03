@@ -909,7 +909,7 @@ mod tests {
             Response::Frame(Ok(frame)) if leases.wire_handle(frame).unwrap() == token
         ));
 
-        let (reply, receiver) = std::sync::mpsc::sync_channel::<Result<Response, Failure>>(1);
+        let (reply, receiver) = crate::reply::reply_channel::<Result<Response, Failure>>();
         drop(receiver);
         let undelivered = reply
             .send(Ok(response))
@@ -1350,7 +1350,7 @@ mod tests {
             .unwrap();
         assert!(matches!(&response, Response::WorkingRows(Ok(Some(_)))));
 
-        let (reply, receiver) = std::sync::mpsc::sync_channel::<Result<Response, Failure>>(1);
+        let (reply, receiver) = crate::reply::reply_channel::<Result<Response, Failure>>();
         drop(receiver);
         let undelivered = reply
             .send(Ok(response))
@@ -1522,7 +1522,7 @@ mod tests {
             Response::ReadColumn(Ok(column)) if leases.column_handle(column).unwrap() == token
         ));
 
-        let (reply, receiver) = std::sync::mpsc::sync_channel::<Result<Response, Failure>>(1);
+        let (reply, receiver) = crate::reply::reply_channel::<Result<Response, Failure>>();
         drop(receiver);
         let undelivered = reply
             .send(Ok(response))
@@ -1564,7 +1564,7 @@ mod tests {
                 _ => panic!("unexpected table grant role"),
             }
 
-            let (reply, receiver) = std::sync::mpsc::sync_channel::<Result<Response, Failure>>(1);
+            let (reply, receiver) = crate::reply::reply_channel::<Result<Response, Failure>>();
             drop(receiver);
             let undelivered = reply
                 .send(Ok(response))
