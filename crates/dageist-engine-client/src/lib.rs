@@ -196,6 +196,8 @@ impl EngineClient {
     /// Returns an engine error if the supervisor cannot finish cleanup.
     pub fn shutdown(&self) -> Result<(), EngineError> {
         self.shutdown.send_replace(true);
+        // A caller that waits for a slot is woken by the closing, and finds the shutdown.
+        self.capacity.close();
         let mut thread = self
             .thread
             .lock()

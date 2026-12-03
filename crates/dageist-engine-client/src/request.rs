@@ -1,7 +1,9 @@
+use std::future::Future;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::{Arc, OnceLock};
+use std::task::{Context, Poll, Wake, Waker};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -24,8 +26,8 @@ use crate::{EngineClient, WorkerReadiness};
 pub(crate) const CALL_CAPACITY: usize = dageist_engine_contract::wire::MAX_OUTSTANDING_REQUESTS;
 /// How many questions of the worker's memory may be open at once, beside the calls.
 pub(crate) const PROBE_CAPACITY: usize = 1;
-/// How often a caller looks again at what it cannot be woken by: a capacity that frees without a
-/// wake, and a stop predicate that is an opaque function of the caller.
+/// How often a caller looks again at what it cannot be woken by: a stop predicate, which is an
+/// opaque function of the caller.
 pub(crate) const CONTEXT_POLL: Duration = Duration::from_millis(5);
 const SENDING: u8 = 1;
 const CANCELLED: u8 = 2;
@@ -354,8 +356,7 @@ impl CallState {
     ///
     /// An answer, the end of a channel and the cancellation of the request wake it, so a caller
     /// that has nothing opaque to look at sleeps to its deadline. `polling` is for the caller
-    /// that does: a stop predicate or a capacity that is freed without a wake looks again after
-    /// [`CONTEXT_POLL`].
+    /// that does, a stop predicate, and looks again after [`CONTEXT_POLL`].
     pub(crate) fn wait(&self, polling: bool) {
         #[cfg(test)]
         self.parks.fetch_add(1, Ordering::Relaxed);
@@ -501,12 +502,34 @@ fn no_work(state: &CallState, context: &RequestContext) -> Result<Response, Engi
     Ok(Response::WorkingRows(Ok(None)))
 }
 
+/// A waker that unparks the thread which waits on a future.
+struct ThreadWaker(thread::Thread);
+
+impl Wake for ThreadWaker {
+    fn wake(self: Arc<Self>) {
+        self.0.unpark();
+    }
+
+    fn wake_by_ref(self: &Arc<Self>) {
+        self.0.unpark();
+    }
+}
+
+/// Takes one of the slots for calls, waiting for one to be freed.
+///
+/// The wait is for the semaphore's own wake: the thread parks, the semaphore unparks it when a
+/// permit is released or when the client closes the semaphore at its shutdown, the request's
+/// cancellation hook unparks it, and the deadline ends the park. Only a stop predicate, which is
+/// an opaque function of the caller, makes it look again after [`CONTEXT_POLL`].
 pub(crate) fn acquire(
     client: &EngineClient,
     context: &RequestContext,
     state: &CallState,
     stop: Option<&dyn Fn() -> bool>,
 ) -> Result<Option<OwnedSemaphorePermit>, EngineError> {
+    let waker = Waker::from(Arc::new(ThreadWaker(thread::current())));
+    let mut wake = Context::from_waker(&waker);
+    let mut slot = Box::pin(Arc::clone(&client.capacity).acquire_owned());
     loop {
         state.observe_caller(context, stop)?;
         if *client.shutdown.borrow() {
@@ -515,10 +538,11 @@ pub(crate) fn acquire(
         if state.stopped_before_write() {
             return Ok(None);
         }
-        if let Ok(permit) = Arc::clone(&client.capacity).try_acquire_owned() {
-            return Ok(Some(permit));
+        if let Poll::Ready(permit) = slot.as_mut().poll(&mut wake) {
+            // The semaphore is closed only when the client shuts down.
+            return permit.map(Some).map_err(|_| WorkerFailure::Shutdown.into());
         }
-        state.wait(true);
+        state.wait(stop.is_some());
     }
 }
 
