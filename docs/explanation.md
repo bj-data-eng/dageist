@@ -4074,9 +4074,18 @@ end of a channel wakes it through the reply it holds, and the cancellation of it
 request wakes it through a hook that the request runs when it is cancelled. A
 document call's hook also latches the cancellation into the call and wakes the
 supervisor, so the supervisor does not look at the documents' requests either.
-Two waits still look again every five milliseconds, because nothing can wake
-them: the wait for a free slot among the calls, which is freed without a signal,
-and a plan's stop predicate, an opaque function of the caller. Tauri dispatches synchronous
+The wait for a free slot among the calls is woken the same way: the caller polls
+the capacity semaphore's acquire future once with a waker that unparks its
+thread, so a released permit, a cancellation and the deadline each end its park,
+and closing the capacity at shutdown wakes every waiter, which then finds the
+shutdown. One wait still looks again every five milliseconds, and only when the
+caller passes a stop predicate. The predicate is an opaque function of the
+caller, threaded through the contract's engine traits, so nothing can wake the
+call when it turns true. It is not joined to the cancellation hook because the
+two mean different things: a cancellation retires the worker's generation and
+fails the call, while a stop is cooperative, returns the work done so far and
+leaves the worker available. Joining them would also change the public
+signatures of the engine traits. Tauri dispatches synchronous
 engine calls with `spawn_blocking`. Bridge connection threads use the same
 facade, and the harness can exercise either it or the in-process adapter.
 Independently runnable pipe tasks read stdout, write stdin and drain stderr.
@@ -4125,13 +4134,28 @@ client, the worker and the tests read these lists and keep none of their own, so
 a deadline is answered in the reply of its own operation and a worker is asked
 only what it advertised.
 
-Adding an operation is one entry in that list and its implementation. The
-compiler then names the places that must decide what the new operation means:
-the checks of its request and its reply in the contract, the client's test of
-whether a request binds handles of an old epoch, and the worker's admission,
-kind and execution of it. The contract's own tests hold a table of one sample
-and one expected capability for each kind, written apart from the macro so that
-the macro is not its own oracle, and a new kind takes a line in each.
+Adding an operation takes one entry in that list, its implementation, and a
+line in the contract's test table. Every other place that must decide what the
+operation means is an exhaustive `match` over the operations or their kinds,
+with no wildcard arm and no `matches!` list, so the compiler names each one that
+was left out:
+
+- the contract's `WireOperation::validate` and `WireReply::validate`;
+- the client's test of whether a request binds handles of an old epoch
+  (`stale_binding`) and its decoding of a reply (`decode_reply`);
+- the worker's variant of `Operation` and its admission (`admit`), its
+  `kind`, `execute`, `requires_native`, `inline_reply`, `stop`, `plan_stop` and
+  `Refusal::of`, which say whether the operation needs a native session, which
+  reply an operation answers on its own, and how a stop and a refusal reach it;
+- the contract's test table, which holds one sample and one expected capability
+  for each kind, written apart from the macro so that the macro is not its own
+  oracle. A kind left out of the capability table does not compile, and one left
+  out of the samples fails the test that compares them to the list of kinds.
+
+The reply to a deadline is a field of the entry, so the macro refuses an entry
+without one, and the contract's test checks the reply of each kind against that
+of a sample operation. A trial with an added `Ping` operation, left out of each
+of these in turn, showed the compiler or the test naming each of them.
 
 Two operations do not answer a deadline from their kind alone. A question
 answers it in the role of the question it asked, so the entry gives the answer of
