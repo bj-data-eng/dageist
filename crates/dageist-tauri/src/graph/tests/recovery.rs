@@ -418,10 +418,10 @@ fn a_peer_that_exits_after_admitting_a_question() {
     let ControlBody::Request(request) = operation.into_body() else {
         panic!("the ready worker receives a request");
     };
-    let WireOperation::AskBatch(queries) = request.operation else {
+    let WireOperation::Ask(WireQuery::ReadDate { text }) = request.operation else {
         panic!("the caller asks one question");
     };
-    assert!(matches!(queries.as_slice(), [WireQuery::ReadDate { text }] if text == PEER_QUESTION));
+    assert_eq!(text, PEER_QUESTION);
     // Exit normally without replying to the admitted operation.
 }
 

@@ -12,7 +12,7 @@ use dageist_engine_contract::wire::{
 use super::WorkerError;
 use super::dispatch::reply;
 use super::document::{Conversation, NamedFrames};
-use super::operations::{MAX_QUESTIONS, PlanLookup};
+use super::operations::PlanLookup;
 use super::output::capped_direct_frame;
 use super::transport::{FirstWriteClaim, LookupOutput, WriteCommand, WriteExpiry};
 
@@ -125,12 +125,7 @@ impl ActiveDocument {
                         "schema lookup has no admitted named frame",
                     ))?
             }
-            WireOperation::AskBatch(questions) if questions.len() <= MAX_QUESTIONS => {
-                PlanLookup::AskBatch(questions)
-            }
-            WireOperation::AskBatch(_) => {
-                return Err(WorkerError::Protocol("AskBatch has too many questions"));
-            }
+            WireOperation::Ask(question) => PlanLookup::Ask(question),
             _ => return Err(WorkerError::Protocol("unsupported document lookup")),
         };
         let request = LookupRequest { turn, id, cutoff };
@@ -417,6 +412,7 @@ mod tests {
 
     use super::*;
     use crate::engine_worker::document::GateCommand;
+    use crate::engine_worker::operations;
 
     #[test]
     fn arrow_gaps_remember_only_lookup_replies_that_do_not_fit() {
@@ -442,9 +438,9 @@ mod tests {
                 epoch,
                 turn,
                 id,
-                WireReply::AskBatch(vec![WireQueryAnswer::PatternGroups(WireResult::Value(
-                    vec![large],
-                ))]),
+                WireReply::Ask(WireQueryAnswer::PatternGroups(WireResult::Value(vec![
+                    large,
+                ]))),
             )
             .unwrap();
         assert!(matches!(
@@ -468,12 +464,12 @@ mod tests {
         assert!(matches!(
             selected,
             WriteCommand::Lookup { output: LookupOutput::Control(control), .. }
-                if matches!(control.body(), ControlBody::Reply(WireReply::AskBatch(_)))
+                if matches!(control.body(), ControlBody::Reply(WireReply::Ask(_)))
         ));
 
         document.lookup = Some(computing());
         document
-            .answered_lookup(epoch, turn, id, WireReply::AskBatch(Vec::new()))
+            .answered_lookup(epoch, turn, id, operations::examples::answer())
             .unwrap();
         let Some(WriteCommand::Lookup {
             output: LookupOutput::Direct(frame),
@@ -484,9 +480,10 @@ mod tests {
         };
         let small = WireControl::decode(&frame).unwrap();
         assert_eq!(small.request_id(), Some(id));
-        assert!(
-            matches!(small.into_body(), ControlBody::Reply(WireReply::AskBatch(answers)) if answers.is_empty())
-        );
+        assert!(matches!(
+            small.into_body(),
+            ControlBody::Reply(WireReply::Ask(_))
+        ));
     }
 
     #[test]
@@ -522,7 +519,7 @@ mod tests {
             .unwrap();
         document
             .lookup(
-                WireOperation::AskBatch(Vec::new()),
+                operations::examples::question(),
                 turn,
                 id,
                 Instant::now(),
@@ -534,7 +531,7 @@ mod tests {
         );
 
         document
-            .answered_lookup(epoch, turn, id, WireReply::AskBatch(Vec::new()))
+            .answered_lookup(epoch, turn, id, operations::examples::answer())
             .unwrap();
         let WriteCommand::Lookup { claim, .. } = document.publish_lookup(false).unwrap().unwrap()
         else {
@@ -553,13 +550,7 @@ mod tests {
         document.last_answer = Some((turn, first));
         let next = RequestId::new(3).unwrap();
         assert!(matches!(
-            document.lookup(
-                WireOperation::AskBatch(Vec::new()),
-                turn,
-                next,
-                stale,
-                cutoff
-            ),
+            document.lookup(operations::examples::question(), turn, next, stale, cutoff),
             Err(WorkerError::Protocol(
                 "document action before the lookup answer write"
             ))
@@ -579,13 +570,7 @@ mod tests {
 
         assert!(document.after_last_answer(turn.ordinal + 1, stale).is_ok());
         document
-            .lookup(
-                WireOperation::AskBatch(Vec::new()),
-                turn,
-                next,
-                first,
-                cutoff,
-            )
+            .lookup(operations::examples::question(), turn, next, first, cutoff)
             .unwrap();
         assert!(
             matches!(native.try_recv(), Ok(GateCommand::Lookup { id: issued, .. }) if issued == next)

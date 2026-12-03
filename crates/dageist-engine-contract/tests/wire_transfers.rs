@@ -38,10 +38,10 @@ fn request(
         ControlBody::Request(WireRequest {
             remaining_ms,
             parent_document,
-            operation: WireOperation::AskBatch(vec![WireQuery::TypedLiteral {
+            operation: WireOperation::Ask(WireQuery::TypedLiteral {
                 value: WireLiteralValue::from_model(&LiteralValue::String(text.to_owned())),
                 dtype: WireDocumentDtype::from_model(&dtype).unwrap(),
-            }]),
+            }),
         }),
     )
     .unwrap()
@@ -51,9 +51,9 @@ fn reply(value: &Scalar) -> WireControl {
     WireControl::new(
         EPOCH,
         Some(ID),
-        ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::TypedLiteral(
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::TypedLiteral(
             WireResult::Value(WireScalar::from_model(value).unwrap()),
-        )])),
+        ))),
     )
     .unwrap()
 }
@@ -125,11 +125,7 @@ fn large_typed_query_and_answer_round_trip_through_sequential_chunks() {
     };
     assert_eq!(decoded.remaining_ms, 155);
     assert!(decoded.parent_document.is_none());
-    let WireOperation::AskBatch(questions) = decoded.operation else {
-        panic!("typed question expected");
-    };
-    let questions: [WireQuery; 1] = questions.try_into().unwrap();
-    let [WireQuery::TypedLiteral { value, dtype }] = questions else {
+    let WireOperation::Ask(WireQuery::TypedLiteral { value, dtype }) = decoded.operation else {
         panic!("one typed string question expected");
     };
     assert_eq!(
@@ -145,11 +141,9 @@ fn large_typed_query_and_answer_round_trip_through_sequential_chunks() {
     let scalar = Scalar::new(Dtype::String, ScalarValue::String(text)).unwrap();
     let packet = ControlPacket::encode(&reply(&scalar), STREAM).unwrap();
     let decoded = receive(packet, TransferRole::Reply, None);
-    let ControlBody::Reply(WireReply::AskBatch(answers)) = decoded.into_body() else {
-        panic!("completed batch reply expected");
-    };
-    let answers: [WireQueryAnswer; 1] = answers.try_into().unwrap();
-    let [WireQueryAnswer::TypedLiteral(WireResult::Value(value))] = answers else {
+    let ControlBody::Reply(WireReply::Ask(WireQueryAnswer::TypedLiteral(WireResult::Value(value)))) =
+        decoded.into_body()
+    else {
         panic!("one successful scalar answer expected");
     };
     assert_eq!(value.into_model().unwrap(), scalar);
@@ -292,7 +286,7 @@ fn date_request(text: String) -> WireControl {
         ControlBody::Request(WireRequest {
             remaining_ms: 0,
             parent_document: None,
-            operation: WireOperation::AskBatch(vec![WireQuery::ReadDate { text }]),
+            operation: WireOperation::Ask(WireQuery::ReadDate { text }),
         }),
     )
     .unwrap()
@@ -390,9 +384,9 @@ fn transfer_requires_exact_completion_and_checked_inner_scope() {
         reject_completed(&bytes, role, budget);
     }
 
-    let bytes = br#"{"epoch":4,"id":7,"body":{"reply":{"ask_batch":[]}}}"#;
+    let bytes = br#"{"epoch":4,"id":7,"body":{"reply":{"ask":{"check_pattern":{"value":null}}}}}"#;
     reject_completed(bytes, TransferRole::Reply, None);
-    let bytes = br#"{"epoch":3,"id":8,"body":{"reply":{"ask_batch":[]}}}"#;
+    let bytes = br#"{"epoch":3,"id":8,"body":{"reply":{"ask":{"check_pattern":{"value":null}}}}}"#;
     reject_completed(bytes, TransferRole::Reply, None);
     let bytes = br#"{"epoch":3,"id":0,"body":{"release":[]}}"#;
     reject_completed(bytes, TransferRole::Reply, None);
@@ -436,11 +430,7 @@ fn document_walk_and_children_use_exact_scoped_control_transfers() {
     };
     assert_eq!(request.parent_document, Some(parent));
     assert_eq!(request.remaining_ms, 155);
-    let WireOperation::AskBatch(queries) = request.operation else {
-        panic!("expected a question batch");
-    };
-    let queries: [WireQuery; 1] = queries.try_into().unwrap();
-    let [WireQuery::TypedLiteral { value, .. }] = queries else {
+    let WireOperation::Ask(WireQuery::TypedLiteral { value, .. }) = request.operation else {
         panic!("expected one literal question");
     };
     assert!(
@@ -454,11 +444,9 @@ fn document_walk_and_children_use_exact_scoped_control_transfers() {
         TransferRole::ChildReply { parent },
         None,
     );
-    let ControlBody::Reply(WireReply::AskBatch(answers)) = reply.into_body() else {
-        panic!("expected a child question reply");
-    };
-    let answers: [WireQueryAnswer; 1] = answers.try_into().unwrap();
-    let [WireQueryAnswer::TypedLiteral(WireResult::Value(value))] = answers else {
+    let ControlBody::Reply(WireReply::Ask(WireQueryAnswer::TypedLiteral(WireResult::Value(value)))) =
+        reply.into_body()
+    else {
         panic!("expected one typed literal answer");
     };
     assert_eq!(value.into_model().unwrap(), scalar);

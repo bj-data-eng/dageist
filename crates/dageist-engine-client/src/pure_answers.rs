@@ -1,9 +1,6 @@
 use std::collections::VecDeque;
 
-use dageist_engine_contract::wire::{
-    BuildIdentity, ControlBody, Epoch, RequestId, WireControl, WireOperation, WireReply,
-    WireRequest,
-};
+use dageist_engine_contract::wire::{BuildIdentity, WireOperation, WireQuery, WireQueryAnswer};
 
 use crate::questions::Answer;
 use crate::request::Response;
@@ -11,40 +8,32 @@ use crate::request::Response;
 const ENTRY_LIMIT: usize = 16;
 const BYTE_LIMIT: usize = 64 * 1024;
 
+/// The exact question an answer was given to: the canonical encoding of the question, so that two
+/// keys are equal when the questions are the same bytes, including the bits of a literal.
 #[derive(PartialEq, Eq)]
 pub(crate) struct QuestionKey(Box<[u8]>);
 
 impl QuestionKey {
-    pub(crate) fn prepare(operation: WireOperation) -> (WireOperation, Option<Self>) {
-        if !matches!(&operation, WireOperation::AskBatch(questions) if questions.len() == 1) {
-            return (operation, None);
-        }
-
-        // This envelope is only a serialization carrier. All fields other than the
-        // exact typed question are fixed, including time and document-turn scope.
-        let carrier = WireControl::new(
-            Epoch::new(1).expect("a nonzero cache carrier epoch"),
-            RequestId::new(1),
-            ControlBody::Request(WireRequest {
-                remaining_ms: 1,
-                parent_document: None,
-                operation,
-            }),
-        )
-        .expect("a valid standalone question carrier");
-        let key = carrier
-            .encode_payload(BYTE_LIMIT)
-            .ok()
-            .map(|bytes| Self(bytes.into_boxed_slice()));
-        let ControlBody::Request(request) = carrier.into_body() else {
-            unreachable!("the question carrier still holds its request");
+    /// The key of the question an operation asks, or none when it asks another operation or the
+    /// question is too large to keep an answer to.
+    pub(crate) fn of(operation: &WireOperation) -> Option<Self> {
+        let WireOperation::Ask(question) = operation else {
+            return None;
         };
-        (request.operation, key)
+        Self::of_question(question)
     }
 
-    pub(crate) fn capture(&self, reply: &WireControl) -> Option<Box<[u8]>> {
-        reply
-            .encode_payload(BYTE_LIMIT - self.0.len())
+    fn of_question(question: &WireQuery) -> Option<Self> {
+        question
+            .encode(BYTE_LIMIT)
+            .ok()
+            .map(|bytes| Self(bytes.into_boxed_slice()))
+    }
+
+    /// The answer encoded to be kept beside this key, when both fit the cache.
+    pub(crate) fn capture(&self, answer: &WireQueryAnswer) -> Option<Box<[u8]>> {
+        answer
+            .encode(BYTE_LIMIT - self.0.len())
             .ok()
             .map(Vec::into_boxed_slice)
     }
@@ -91,14 +80,11 @@ impl PureAnswers {
 
     pub(crate) fn lookup(&self, key: &QuestionKey) -> Option<Response> {
         let entry = self.entries.iter().find(|entry| &entry.key == key)?;
-        let carrier = WireControl::decode_payload(&entry.reply, BYTE_LIMIT).ok()?;
-        // The stored envelope is evidence for the answer, never a received reply
-        // for the current request. Normal actor admission owns the hit's scope.
-        let ControlBody::Reply(WireReply::AskBatch(mut answers)) = carrier.into_body() else {
-            return None;
-        };
-        let (answer, retires) = Answer::decode(answers.pop()?).ok()?;
-        if retires || answer.engine_error().is_some() || !answers.is_empty() {
+        // The stored answer is evidence for the question, never a received reply for the
+        // current request. Normal actor admission owns the hit's scope.
+        let answer = WireQueryAnswer::decode(&entry.reply, BYTE_LIMIT).ok()?;
+        let (answer, retires) = Answer::decode(answer).ok()?;
+        if retires || answer.engine_error().is_some() {
             return None;
         }
         Some(Response::Question(Box::new(QuestionReply::new(
@@ -132,26 +118,19 @@ impl PureAnswers {
 
 #[cfg(test)]
 mod tests {
-    use dageist_engine_contract::wire::{WireLiteralValue, WireQuery, WireQueryAnswer, WireResult};
+    use dageist_engine_contract::wire::{WireLiteralValue, WireResult};
     use dageist_engine_contract::{FiniteFloat, LiteralValue};
 
     use super::*;
 
     fn key(text: String) -> Option<QuestionKey> {
-        QuestionKey::prepare(WireOperation::AskBatch(vec![WireQuery::ReadDate { text }])).1
+        QuestionKey::of(&WireOperation::Ask(WireQuery::ReadDate { text }))
     }
 
     fn record(cache: &mut PureAnswers, index: usize, result: String) -> bool {
         let key = key(index.to_string()).unwrap();
-        let wire = WireControl::new(
-            Epoch::new(8).unwrap(),
-            RequestId::new(2),
-            ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
-                WireResult::Value(result.clone()),
-            )])),
-        )
-        .unwrap();
-        let captured = key.capture(&wire);
+        let answer = WireQueryAnswer::ReadDate(WireResult::Value(result.clone()));
+        let captured = key.capture(&answer);
         let stored = captured.is_some();
         let mut response = Response::Question(Box::new(QuestionReply::new(
             Answer::ReadDate(Ok(result)),
@@ -169,23 +148,17 @@ mod tests {
     fn canonical_question_identity_includes_the_variant_and_literal_bits() {
         let text = "2024-03-29".to_owned();
         let date = key(text.clone()).unwrap();
-        let pattern =
-            QuestionKey::prepare(WireOperation::AskBatch(vec![WireQuery::CheckPattern {
-                text: text.clone(),
-            }]))
-            .1
-            .unwrap();
+        let pattern = QuestionKey::of(&WireOperation::Ask(WireQuery::CheckPattern {
+            text: text.clone(),
+        }))
+        .unwrap();
         assert!(date == key(text).unwrap());
         assert!(date != pattern);
 
         let literal = |number| {
             let number = FiniteFloat::new(number).unwrap();
             let value = WireLiteralValue::from_model(&LiteralValue::Float(number));
-            QuestionKey::prepare(WireOperation::AskBatch(vec![WireQuery::LiteralDtype {
-                value,
-            }]))
-            .1
-            .unwrap()
+            QuestionKey::of(&WireOperation::Ask(WireQuery::LiteralDtype { value })).unwrap()
         };
         assert!(literal(0.0) != literal(-0.0));
     }

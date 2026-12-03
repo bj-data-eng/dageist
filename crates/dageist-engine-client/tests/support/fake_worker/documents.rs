@@ -136,11 +136,9 @@ pub(crate) fn serve_cooperative_plan_fixture(
                 WireSchema::from_model(&cooperative_plan_lookup_schema()).unwrap(),
             ))
         } else {
-            let WireOperation::AskBatch(queries) = child.operation else {
-                panic!("the held typed question opens as a named AskBatch child");
-            };
-            let [WireQuery::TypedLiteral { value, dtype }] = queries.as_slice() else {
-                panic!("the child owns one exact typed literal question");
+            let WireOperation::Ask(WireQuery::TypedLiteral { value, dtype }) = child.operation
+            else {
+                panic!("the held typed question opens as a named Ask child");
             };
             assert_eq!(
                 value.clone().into_model().unwrap(),
@@ -155,9 +153,9 @@ pub(crate) fn serve_cooperative_plan_fixture(
                 ScalarValue::String(COOPERATIVE_TYPED_TEXT.to_owned()),
             )
             .unwrap();
-            WireReply::AskBatch(vec![WireQueryAnswer::TypedLiteral(WireResult::Value(
+            WireReply::Ask(WireQueryAnswer::TypedLiteral(WireResult::Value(
                 WireScalar::from_model(&value).unwrap(),
-            ))])
+            )))
         };
         fs::write(epoch_marker(root, "plan-stop-child-open", epoch), []).unwrap();
         assert!(matches!(
@@ -504,11 +502,8 @@ pub(crate) fn serve_document_child_fixture(
     for number in 3..=9 {
         let request = exact_request(input, epoch, number);
         assert!(request.parent_document.is_none());
-        let WireOperation::AskBatch(queries) = request.operation else {
+        let WireOperation::Ask(WireQuery::ReadDate { text }) = request.operation else {
             panic!("each earlier public holder opens one ordinary question");
-        };
-        let [WireQuery::ReadDate { text }] = queries.as_slice() else {
-            panic!("each holder has its own date question");
         };
         assert!(
             held.insert(text.clone(), RequestId::new(number).unwrap())
@@ -596,11 +591,8 @@ pub(crate) fn serve_document_child_fixture(
     let literal = exact_request(input, epoch, 12);
     assert_eq!(literal.parent_document, Some(parent));
     assert!(literal.remaining_ms <= schema.remaining_ms);
-    let WireOperation::AskBatch(queries) = literal.operation else {
+    let WireOperation::Ask(WireQuery::LiteralDtype { value }) = literal.operation else {
         panic!("the literal question is a hosted child");
-    };
-    let [WireQuery::LiteralDtype { value }] = queries.as_slice() else {
-        panic!("expected one exact literal question");
     };
     assert_eq!(
         value.clone().into_model().unwrap(),
@@ -610,9 +602,9 @@ pub(crate) fn serve_document_child_fixture(
         output,
         epoch,
         RequestId::new(12),
-        ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::LiteralDtype(
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::LiteralDtype(
             WireResult::Value(Some(WireDtype::from_model(&Dtype::Int32).unwrap())),
-        )])),
+        ))),
     );
 
     let ControlBody::Decide(decide) = exact_control(input, epoch, 10) else {
@@ -674,9 +666,9 @@ pub(crate) fn serve_document_child_fixture(
             output,
             epoch,
             Some(id),
-            ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+            ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
                 WireResult::Value(text),
-            )])),
+            ))),
         );
     }
     while let Some(control) = read_control(input) {
@@ -696,15 +688,16 @@ pub(crate) fn serve_held_document_cancellation(
 ) {
     if !first {
         let operation = read_request_opening(input, epoch, 1);
-        assert!(matches!(operation, WireOperation::AskBatch(queries)
-            if matches!(queries.as_slice(), [WireQuery::ReadDate { text }] if text == "fresh after the gate")));
+        assert!(
+            matches!(operation, WireOperation::Ask(WireQuery::ReadDate { text }) if text == "fresh after the gate")
+        );
         send_control(
             output,
             epoch,
             RequestId::new(1),
-            ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+            ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
                 WireResult::Value("1:fresh after the gate".to_owned()),
-            )])),
+            ))),
         );
         assert!(
             read_control(input).is_none(),
@@ -847,15 +840,16 @@ pub(crate) fn serve_multipart_walk_fixture(
 
     expect_plan_settle(input, epoch, parent);
     let later = read_request_opening(input, epoch, 3);
-    assert!(matches!(later, WireOperation::AskBatch(questions) if
-        matches!(questions.as_slice(), [WireQuery::ReadDate { text }] if text == "ordinary request after multipart Walk")));
+    assert!(
+        matches!(later, WireOperation::Ask(WireQuery::ReadDate { text }) if text == "ordinary request after multipart Walk")
+    );
     send_control(
         output,
         epoch,
         RequestId::new(3),
-        ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
             WireResult::Value("3:ordinary request after multipart Walk".to_owned()),
-        )])),
+        ))),
     );
     assert!(read_control(input).is_none());
 }
@@ -1547,11 +1541,8 @@ pub(crate) fn serve_multipart_typed_literal_fixture(
     };
     assert_eq!(request.parent_document, Some(turn));
     assert_eq!(request.remaining_ms, budget);
-    let WireOperation::AskBatch(queries) = request.operation else {
-        panic!("expected the hosted typed question");
-    };
-    let Ok([WireQuery::TypedLiteral { value, dtype }]) = <[WireQuery; 1]>::try_from(queries) else {
-        panic!("expected a real typed literal question");
+    let WireOperation::Ask(WireQuery::TypedLiteral { value, dtype }) = request.operation else {
+        panic!("expected the hosted typed literal question");
     };
     assert_eq!(
         dtype.into_model(TimeZonePolicy::Validate).unwrap(),
@@ -1572,9 +1563,9 @@ pub(crate) fn serve_multipart_typed_literal_fixture(
     let reply = WireControl::new(
         epoch,
         Some(child),
-        ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::TypedLiteral(
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::TypedLiteral(
             WireResult::Value(WireScalar::from_model(&answer).unwrap()),
-        )])),
+        ))),
     )
     .unwrap();
     let role = TransferRole::ChildReply { parent: turn };

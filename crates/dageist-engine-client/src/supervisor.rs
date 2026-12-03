@@ -799,7 +799,8 @@ impl Session {
             document,
             table_recovery: _,
         } = operation;
-        let (wire, question_key) = QuestionKey::prepare(*wire);
+        let wire = *wire;
+        let question_key = QuestionKey::of(&wire);
         if let Some(cached) = question_key
             .as_ref()
             .and_then(|key| self.pure_answers.lookup(key))
@@ -1075,7 +1076,7 @@ impl Session {
     ) -> Option<Retirement> {
         let call = self.calls.get(&scope).expect("the child's document parent");
         let operation = match child.operation {
-            ChildOperation::Question(query) => Ok(WireOperation::AskBatch(vec![query])),
+            ChildOperation::Question(query) => Ok(WireOperation::Ask(query)),
             ChildOperation::Schema { name, frame } => {
                 let WireOperation::Document(document) = call.request.operation() else {
                     unreachable!("a child belongs to a document request");
@@ -1095,13 +1096,7 @@ impl Session {
             }
         };
         let parent_state = Arc::clone(&call.owner.state);
-        let (operation, question_key) = match operation {
-            Ok(operation) => {
-                let (wire, key) = QuestionKey::prepare(operation);
-                (Ok(wire), key)
-            }
-            Err(error) => (Err(error), None),
-        };
+        let question_key = operation.as_ref().ok().and_then(QuestionKey::of);
         if let Some(cached) = question_key
             .as_ref()
             .and_then(|key| self.pure_answers.lookup(key))
@@ -2091,15 +2086,12 @@ fn decode_call_reply(
             return Ok((Response::Block(Ok(block.into_model())), false));
         }
     };
-    let captured = question_key.and_then(|key| key.capture(&control));
     let ControlBody::Reply(reply) = control.into_body() else {
         return Err(WorkerFailure::Unexpected("worker reply").into());
     };
     match reply {
-        WireReply::AskBatch(mut answers) => {
-            let answer = answers
-                .pop()
-                .ok_or(WorkerFailure::Unexpected("one engine answer"))?;
+        WireReply::Ask(answer) => {
+            let captured = question_key.and_then(|key| key.capture(&answer));
             let (answer, retire) = Answer::decode(answer).map_err(WorkerFailure::Model)?;
             let reply = QuestionReply::new(answer, captured);
             Ok((Response::Question(Box::new(reply)), retire))
@@ -2381,7 +2373,7 @@ mod tests {
             let (reply, response) = std::sync::mpsc::sync_channel(1);
             inbox_tx
                 .try_send(Command {
-                    demand: Demand::operation(WireOperation::AskBatch(Vec::new()), Vec::new()),
+                    demand: Demand::operation(crate::questions::any_question(), Vec::new()),
                     state: Arc::clone(&state),
                     reply,
                     _permit: Arc::clone(&capacity).try_acquire_owned().unwrap(),

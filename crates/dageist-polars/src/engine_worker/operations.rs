@@ -27,12 +27,10 @@ use dageist_engine_contract::{
 use super::{
     Event, WorkerError, input_bindings,
     lifecycle::NativePermit,
-    memory, questions,
+    memory,
     resources::{PinnedTable, Resources},
     send_event,
 };
-
-pub(super) const MAX_QUESTIONS: usize = 256;
 
 #[cfg(test)]
 pub(super) type WorkingRowsObserver = fn(RequestId, &RequestContext);
@@ -41,7 +39,7 @@ pub(super) enum Operation {
     /// A request the engine refused before doing any work, for asking more than it allows.
     Refused(Refusal),
     Document(Box<super::document::Execution>),
-    AskBatch(Vec<WireQuery>),
+    Ask(WireQuery),
     /// A question the dispatcher answers itself, at once, whatever native work is running.
     Memory,
     Scan {
@@ -173,7 +171,7 @@ impl Refusal {
 
 pub(super) enum PlanLookup {
     Schema(Frame),
-    AskBatch(Vec<WireQuery>),
+    Ask(WireQuery),
 }
 
 impl PlanLookup {
@@ -185,11 +183,11 @@ impl PlanLookup {
     ) -> Result<WireReply, ModelError> {
         match self {
             Self::Schema(frame) => schema_reply(engine.schema(context, &frame)),
-            Self::AskBatch(queries) => {
+            Self::Ask(question) => {
                 if context.check().is_err() {
-                    return Ok(WireReply::AskBatch(questions::deadline_answers(&queries)));
+                    return Ok(WireReply::Ask(question.deadline_answer()));
                 }
-                question_reply(queries, engine, context, policy)
+                question_reply(question, engine, context, policy)
             }
         }
     }
@@ -217,12 +215,7 @@ impl Operation {
             WireOperation::Document(request) => Ok(Self::Document(Box::new(
                 super::document::Execution::admit(request, frames)?,
             ))),
-            WireOperation::AskBatch(questions) => {
-                if questions.len() > MAX_QUESTIONS {
-                    return Err(WorkerError::Protocol("AskBatch has too many questions"));
-                }
-                Ok(Self::AskBatch(questions))
-            }
+            WireOperation::Ask(question) => Ok(Self::Ask(question)),
             WireOperation::Memory => Ok(Self::Memory),
             WireOperation::Scan { path, format } => Ok(Self::Scan {
                 path: path.into_path().map_err(WorkerError::Model)?,
@@ -290,9 +283,6 @@ impl Operation {
     /// running, so it neither waits for a lane nor holds one.
     pub(super) fn inline_reply(&self) -> Option<WireReply> {
         match self {
-            Self::AskBatch(questions) if questions.is_empty() => {
-                Some(WireReply::AskBatch(Vec::new()))
-            }
             Self::Memory => Some(WireReply::Memory(memory::report().into())),
             _ => None,
         }
@@ -320,7 +310,7 @@ impl Operation {
         }
         matches!(
             self,
-            Self::AskBatch(_)
+            Self::Ask(_)
                 | Self::Scan { .. }
                 | Self::Schema(Ok(_))
                 | Self::Columns(Ok(_))
@@ -341,7 +331,7 @@ impl Operation {
         match self {
             Self::Refused(refusal) => refusal.expired(),
             Self::Document(_) => WireReply::Document(WireResult::Engine(deadline_error())),
-            Self::AskBatch(queries) => WireReply::AskBatch(questions::deadline_answers(queries)),
+            Self::Ask(question) => WireReply::Ask(question.deadline_answer()),
             // The memory of a worker has no deadline to miss: it is read as it is asked.
             Self::Memory => WireReply::Memory(memory::report().into()),
             Self::Scan { .. } => WireReply::Scan(WireResult::Engine(deadline_error())),
@@ -386,7 +376,7 @@ impl Operation {
             Self::Document(document) => {
                 return Ok(Outcome::Document(document.execute(engine, context, policy)));
             }
-            Self::AskBatch(queries) => question_reply(queries, engine, context, policy)?,
+            Self::Ask(question) => question_reply(question, engine, context, policy)?,
             Self::Memory => WireReply::Memory(memory::report().into()),
             Self::Scan { path, format } => {
                 return Ok(Outcome::Scanned(engine.scan(context, &path, format)));
@@ -523,12 +513,7 @@ fn block_index(field: &'static str, index: u64) -> Result<usize, WorkerError> {
 pub(super) fn parked_deadline(operation: &WireOperation) -> Result<WireReply, WorkerError> {
     Ok(match operation {
         WireOperation::Document(_) => WireReply::Document(WireResult::Engine(deadline_error())),
-        WireOperation::AskBatch(queries) => {
-            if queries.len() > MAX_QUESTIONS {
-                return Err(WorkerError::Protocol("AskBatch has too many questions"));
-            }
-            WireReply::AskBatch(questions::deadline_answers(queries))
-        }
+        WireOperation::Ask(question) => WireReply::Ask(question.deadline_answer()),
         WireOperation::Memory => WireReply::Memory(memory::report().into()),
         WireOperation::Scan { .. } => WireReply::Scan(WireResult::Engine(deadline_error())),
         WireOperation::Schema { .. } => WireReply::Schema(WireResult::Engine(deadline_error())),
@@ -617,16 +602,14 @@ fn schema_reply(result: OperationResult<Schema>) -> Result<WireReply, ModelError
 }
 
 fn question_reply(
-    queries: Vec<WireQuery>,
+    question: WireQuery,
     engine: &InProcessEngine,
     context: &RequestContext,
     policy: TimeZonePolicy,
 ) -> Result<WireReply, ModelError> {
-    queries
-        .into_iter()
-        .map(|query| query.execute(engine, context, policy))
-        .collect::<Result<_, _>>()
-        .map(WireReply::AskBatch)
+    question
+        .execute(engine, context, policy)
+        .map(WireReply::Ask)
 }
 
 fn wire_result<T, W, E>(
@@ -1080,5 +1063,28 @@ mod tests {
             panic!("expected a sample deadline reply");
         };
         assert!(error.into_model().is_deadline_exceeded());
+    }
+}
+
+/// Requests and replies that stand for any ordinary operation, for tests that exercise the
+/// worker's bookkeeping and not what an operation asks.
+#[cfg(test)]
+pub(super) mod examples {
+    use dageist_engine_contract::wire::{
+        WireOperation, WireQuery, WireQueryAnswer, WireReply, WireResult,
+    };
+
+    /// A question that is cheap to answer.
+    pub(in crate::engine_worker) fn question() -> WireOperation {
+        WireOperation::Ask(WireQuery::ReadDate {
+            text: "2026-03-12".to_owned(),
+        })
+    }
+
+    /// The answer to [`question`].
+    pub(in crate::engine_worker) fn answer() -> WireReply {
+        WireReply::Ask(WireQueryAnswer::ReadDate(WireResult::Value(
+            "2026-03-12".to_owned(),
+        )))
     }
 }

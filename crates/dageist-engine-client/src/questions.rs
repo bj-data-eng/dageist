@@ -104,7 +104,7 @@ impl EngineClient {
     ) -> Result<Answer, QueryError<E>> {
         let response = call(self, context, || {
             Ok(Demand::operation(
-                WireOperation::AskBatch(vec![query().map_err(WorkerFailure::Model)?]),
+                WireOperation::Ask(query().map_err(WorkerFailure::Model)?),
                 Vec::new(),
             ))
         })
@@ -240,3 +240,11 @@ macro_rules! use_polars_questions {
 
 use_polars_questions!(EngineClient);
 use_polars_questions!(HostedTurn<'_>);
+
+/// A question that asks nothing of interest, for tests that need a call to hold a slot.
+#[cfg(test)]
+pub(crate) fn any_question() -> WireOperation {
+    WireOperation::Ask(WireQuery::ReadDate {
+        text: String::new(),
+    })
+}

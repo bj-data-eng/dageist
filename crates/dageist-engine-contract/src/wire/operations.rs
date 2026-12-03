@@ -851,8 +851,8 @@ pub enum WireOperation {
         /// The names of the requested columns in output order.
         columns: Vec<String>,
     },
-    /// Ask the engine pure questions in order.
-    AskBatch(Vec<WireQuery>),
+    /// Ask the engine one pure question.
+    Ask(WireQuery),
     /// Ask the worker how much memory it counts as its own.
     ///
     /// The worker answers at once, whatever its native work is doing, and the client asks it
@@ -892,8 +892,8 @@ pub enum WireReply {
     TableMetadata(WireResult<WireTableMetadata, WireEngineError>),
     /// The stream metadata for the block. Chunks carry the Arrow bytes separately.
     Block(WireResult<WireBlockStream, WireEngineError>),
-    /// Each question's result in order.
-    AskBatch(Vec<WireQueryAnswer>),
+    /// The question's answer.
+    Ask(WireQueryAnswer),
     /// What the worker says of its own memory.
     Memory(WireMemory),
 }
@@ -933,7 +933,7 @@ impl WireOperation {
             | Self::GenerateSample { .. }
             | Self::LoadKeys { .. }
             | Self::OpenParquet { .. }
-            | Self::AskBatch(_)
+            | Self::Ask(_)
             | Self::Memory => {}
         }
         Ok(())
@@ -977,7 +977,7 @@ impl WireReply {
     ///
     /// # Errors
     ///
-    /// When the operation differs or a batch has a different count or type of answers.
+    /// When the operation differs or an answer is not of the question's type.
     pub fn validate_for(&self, operation: &WireOperation) -> Result<(), ModelError> {
         match (operation, self) {
             (WireOperation::DescribeInputs(inputs), Self::DescribeInputs(result)) => {
@@ -1000,18 +1000,7 @@ impl WireReply {
             | (WireOperation::TableMetadata { .. }, Self::TableMetadata(_))
             | (WireOperation::Block { .. }, Self::Block(_))
             | (WireOperation::Memory, Self::Memory(_)) => Ok(()),
-            (WireOperation::AskBatch(questions), Self::AskBatch(answers)) => {
-                if questions.len() != answers.len() {
-                    return Err(ModelError::shape(
-                        "question batch",
-                        "one answer per question",
-                    ));
-                }
-                for (question, answer) in questions.iter().zip(answers) {
-                    answer.validate_for(question)?;
-                }
-                Ok(())
-            }
+            (WireOperation::Ask(question), Self::Ask(answer)) => answer.validate_for(question),
             _ => Err(ModelError::shape("engine reply", "the requested operation")),
         }
     }

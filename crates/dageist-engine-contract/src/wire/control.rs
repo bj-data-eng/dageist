@@ -261,7 +261,7 @@ impl WireControl {
                     check_parent(Some(parent), request)?;
                     if !matches!(
                         &request_body.operation,
-                        WireOperation::AskBatch(_) | WireOperation::Schema { .. }
+                        WireOperation::Ask(_) | WireOperation::Schema { .. }
                     ) {
                         return Err(ControlError::UnexpectedParent);
                     }
@@ -470,7 +470,10 @@ struct DecisionEncodingFields<'a> {
     decision: &'a WireDecision,
 }
 
-fn encode_control_payload(value: &impl Serialize, limit: usize) -> Result<Vec<u8>, ControlError> {
+pub(super) fn encode_control_payload(
+    value: &impl Serialize,
+    limit: usize,
+) -> Result<Vec<u8>, ControlError> {
     let mut output = BoundedOutput {
         bytes: Vec::new(),
         limit,
@@ -579,7 +582,7 @@ impl fmt::Display for ControlError {
                 f.write_str("a nested request must have a different ID from its parent")
             }
             Self::UnexpectedParent => {
-                f.write_str("only a question batch or schema request may have a parent document")
+                f.write_str("only a question or a schema request may have a parent document")
             }
             Self::DecisionOrdinal {
                 continuation,

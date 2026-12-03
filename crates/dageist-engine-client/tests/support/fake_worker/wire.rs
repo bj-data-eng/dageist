@@ -131,9 +131,9 @@ pub(crate) fn malformed_reply_transfer(
         ControlBody::Transfer(metadata),
     );
     if scenario == "stream-chunk-kind" {
-        let reply = ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+        let reply = ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
             WireResult::Value("body stays unread".to_owned()),
-        )]));
+        )));
         let frame = WireControl::new(epoch, Some(request), reply)
             .unwrap()
             .encode()

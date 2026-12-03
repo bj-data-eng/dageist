@@ -591,7 +591,7 @@ pub dageist_engine_contract::wire::WireNativeOutcome::Valid
 pub dageist_engine_contract::wire::WireNativeOutcome::Valid::changes: alloc::vec::Vec<dageist_engine_contract::wire::WireColumnChange>
 pub dageist_engine_contract::wire::WireNativeOutcome::Valid::schema: dageist_engine_contract::wire::WireSchema
 pub enum dageist_engine_contract::wire::WireOperation
-pub dageist_engine_contract::wire::WireOperation::AskBatch(alloc::vec::Vec<dageist_engine_contract::wire::WireQuery>)
+pub dageist_engine_contract::wire::WireOperation::Ask(dageist_engine_contract::wire::WireQuery)
 pub dageist_engine_contract::wire::WireOperation::Block
 pub dageist_engine_contract::wire::WireOperation::Block::columns: alloc::vec::Vec<alloc::string::String>
 pub dageist_engine_contract::wire::WireOperation::Block::length: u64
@@ -660,6 +660,7 @@ pub dageist_engine_contract::wire::WireQuery::TypedLiteral::dtype: dageist_engin
 pub dageist_engine_contract::wire::WireQuery::TypedLiteral::value: dageist_engine_contract::wire::WireLiteralValue
 impl dageist_engine_contract::wire::WireQuery
 pub fn dageist_engine_contract::wire::WireQuery::deadline_answer(&self) -> dageist_engine_contract::wire::WireQueryAnswer
+pub fn dageist_engine_contract::wire::WireQuery::encode(&self, limit: usize) -> core::result::Result<alloc::vec::Vec<u8>, dageist_engine_contract::wire::ControlError>
 pub fn dageist_engine_contract::wire::WireQuery::execute(self, questions: &dyn dageist_engine_contract::polars::PolarsQuestions, context: &dageist_engine_contract::RequestContext, policy: dageist_engine_contract::TimeZonePolicy) -> core::result::Result<dageist_engine_contract::wire::WireQueryAnswer, dageist_engine_contract::wire::ModelError>
 pub enum dageist_engine_contract::wire::WireQueryAnswer
 pub dageist_engine_contract::wire::WireQueryAnswer::CheckDuration(dageist_engine_contract::wire::WireResult<(), dageist_engine_contract::wire::WireDurationError>)
@@ -670,6 +671,8 @@ pub dageist_engine_contract::wire::WireQueryAnswer::RangeCount(dageist_engine_co
 pub dageist_engine_contract::wire::WireQueryAnswer::ReadDate(dageist_engine_contract::wire::WireResult<alloc::string::String, dageist_engine_contract::wire::WireDateReadError>)
 pub dageist_engine_contract::wire::WireQueryAnswer::TypedLiteral(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireScalar, dageist_engine_contract::wire::WireLiteralError>)
 impl dageist_engine_contract::wire::WireQueryAnswer
+pub fn dageist_engine_contract::wire::WireQueryAnswer::decode(bytes: &[u8], limit: usize) -> core::result::Result<Self, dageist_engine_contract::wire::ControlError>
+pub fn dageist_engine_contract::wire::WireQueryAnswer::encode(&self, limit: usize) -> core::result::Result<alloc::vec::Vec<u8>, dageist_engine_contract::wire::ControlError>
 pub fn dageist_engine_contract::wire::WireQueryAnswer::validate_for(&self, question: &dageist_engine_contract::wire::WireQuery) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
 pub enum dageist_engine_contract::wire::WireRangeBound<T>
 pub dageist_engine_contract::wire::WireRangeBound::Constant(T)
@@ -740,7 +743,7 @@ impl dageist_engine_contract::wire::WireRangeRequest
 pub fn dageist_engine_contract::wire::WireRangeRequest::from_model(request: &dageist_engine_contract::polars::RangeRequest) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
 pub fn dageist_engine_contract::wire::WireRangeRequest::into_model(self) -> core::result::Result<dageist_engine_contract::polars::RangeRequest, dageist_engine_contract::wire::ModelError>
 pub enum dageist_engine_contract::wire::WireReply
-pub dageist_engine_contract::wire::WireReply::AskBatch(alloc::vec::Vec<dageist_engine_contract::wire::WireQueryAnswer>)
+pub dageist_engine_contract::wire::WireReply::Ask(dageist_engine_contract::wire::WireQueryAnswer)
 pub dageist_engine_contract::wire::WireReply::Block(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireBlockStream, dageist_engine_contract::wire::WireEngineError>)
 pub dageist_engine_contract::wire::WireReply::Columns(dageist_engine_contract::wire::WireResult<alloc::vec::Vec<dageist_engine_contract::wire::WireColumnDescription>, dageist_engine_contract::wire::WireEngineError>)
 pub dageist_engine_contract::wire::WireReply::DescribeInputs(dageist_engine_contract::wire::WireResult<alloc::vec::Vec<dageist_engine_contract::wire::WireInputDescription>, dageist_engine_contract::wire::WireInputError>)

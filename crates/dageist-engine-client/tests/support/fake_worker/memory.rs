@@ -31,11 +31,8 @@ fn read_held_question(input: &mut impl Read, epoch: Epoch) -> Held {
     let ControlBody::Request(request) = control.into_body() else {
         panic!("expected a question");
     };
-    let WireOperation::AskBatch(questions) = request.operation else {
+    let WireOperation::Ask(WireQuery::ReadDate { text }) = request.operation else {
         panic!("expected a question to hold");
-    };
-    let [WireQuery::ReadDate { text }] = questions.as_slice() else {
-        panic!("expected one read-date question");
     };
     Held {
         id,
@@ -48,9 +45,9 @@ fn answer(output: &mut impl Write, epoch: Epoch, held: &Held) {
         output,
         epoch,
         Some(held.id),
-        ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
             WireResult::Value(format!("{}:{}", held.id.get(), held.text)),
-        )])),
+        ))),
     );
 }
 
@@ -93,11 +90,8 @@ pub(crate) fn serve_memory_fixture(
         let ControlBody::Request(request) = control.into_body() else {
             panic!("expected a question");
         };
-        let WireOperation::AskBatch(questions) = request.operation else {
+        let WireOperation::Ask(WireQuery::ReadDate { text }) = request.operation else {
             panic!("expected a question");
-        };
-        let [WireQuery::ReadDate { text }] = questions.as_slice() else {
-            panic!("expected one read-date question");
         };
         answer(
             output,
@@ -135,10 +129,7 @@ pub(crate) fn serve_silent_memory_fixture(
                     fs::write(epoch_marker(root, "memory-asked", epoch), []).unwrap();
                 }
             }
-            WireOperation::AskBatch(questions) => {
-                let [WireQuery::ReadDate { text }] = questions.as_slice() else {
-                    panic!("expected one read-date question");
-                };
+            WireOperation::Ask(WireQuery::ReadDate { text }) => {
                 if epoch_marker(root, "release", epoch).exists()
                     && let Some(late) = unanswered.take()
                 {

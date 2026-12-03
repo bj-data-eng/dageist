@@ -3818,11 +3818,10 @@ ended with that engine are of no use to the next read, which meets a handle of
 an engine that has ended and starts its input again after Retry.
 [The walk](../src/walk.rs)
 
-The wire carries pure questions in an ordered `AskBatch` frame. The answer
-has one typed result or query error for each item in the same order. A
-transport failure fails the batch. The client sends one-item batches for
-the editor's individual queries. The worker services these calls on the
-read-only lane while a document run waits for the next editor decision.
+The wire carries each pure question in its own `Ask` request, and the reply
+is one typed result or query error. A transport failure fails the request.
+The worker services these calls on the read-only lane while a document run
+waits for the next editor decision.
 
 ### Tables and typed failures
 
@@ -3955,9 +3954,8 @@ The last limit is of a call and not of what the engine keeps: Polars panics on a
 characters, so [the width is refused](#what-polars-panics-on-of-a-size-or-a-count) where the call is built. No limit
 counts the memory of a call: that is a setting the worker is started with.
 
-The worker checks a request against its limits when it admits the request, as
-it checks the size of a batch of questions, and answers a request past one with
-a typed refusal: a rejection that names the limit and the amount asked for. The
+The worker checks a request against its limits when it admits the request and
+answers a request past one with a typed refusal: a rejection that names the limit and the amount asked for. The
 worker goes on serving the requests that follow, and the refusal never ends the
 engine. A request to make working rows is admitted while one more worst-case
 set still fits under the live byte limit, so the working rows the engine holds
@@ -4023,8 +4021,8 @@ It contains the eight bytes `DAGEIST` followed by NUL, a kind byte, a reserved
 zero byte, a 16-bit framing version, a 32-bit payload length and a 32-bit CRC-32C
 of the payload. Integers are big-endian. A JSON control frame has the named fields `epoch`, `id` and `body`. The
 body has one tag, such as `request`, `reply`, `walk` or `decide`. ID zero
-marks connection-level messages. A document's schema read or batch of
-questions has its own request ID and names the document request it serves.
+marks connection-level messages. A document's schema read or question
+has its own request ID and names the document request it serves.
 The receiver checks IDs and message roles before converting the body into
 the shared engine types. The checked conversions preserve integer widths,
 float bits, field order, native path units and typed error reasons. The wire

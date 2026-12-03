@@ -14,7 +14,7 @@ const CHILD: &str = r#"{
     "body": {"request": {
         "remaining_ms": 901,
         "parent_document": {"request": 7, "ordinal": 2},
-        "operation": {"ask_batch": []}
+        "operation": {"ask": {"read_date": {"text": ""}}}
     }}
 }"#;
 

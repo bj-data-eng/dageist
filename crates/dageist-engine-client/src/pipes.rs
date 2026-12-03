@@ -1692,7 +1692,7 @@ mod tests {
     use std::task::Poll;
 
     use dageist_engine_contract::wire::{
-        CompatibilityDigest, HandleKind, Hello, PROTOCOL_VERSION, WireHandle,
+        CompatibilityDigest, HandleKind, Hello, PROTOCOL_VERSION, WireHandle, WireQueryAnswer,
     };
 
     use super::*;
@@ -1731,7 +1731,9 @@ mod tests {
         let frame = WireControl::new(
             scope.epoch,
             Some(scope.id),
-            ControlBody::Reply(WireReply::AskBatch(Vec::new())),
+            ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
+                WireResult::Value(String::new()),
+            ))),
         )
         .unwrap()
         .encode()
@@ -1768,9 +1770,9 @@ mod tests {
             .reserve(
                 later,
                 Arc::clone(&later_state),
-                &WireOperation::AskBatch(vec![WireQuery::ReadDate {
+                &WireOperation::Ask(WireQuery::ReadDate {
                     text: "requested".to_owned(),
-                }]),
+                }),
             )
             .unwrap();
         block_state.claim(None).unwrap();
@@ -1795,9 +1797,9 @@ mod tests {
         let direct = WireControl::new(
             later.epoch,
             Some(later.id),
-            ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+            ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
                 WireResult::Value("interleaved date".to_owned()),
-            )])),
+            ))),
         )
         .unwrap()
         .encode()
@@ -1818,12 +1820,12 @@ mod tests {
         };
         assert_eq!(control.epoch(), later.epoch);
         assert_eq!(control.request_id(), Some(later.id));
-        let ControlBody::Reply(WireReply::AskBatch(answers)) = control.into_body() else {
+        let ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(WireResult::Value(text)))) =
+            control.into_body()
+        else {
             panic!("the direct reply keeps its operation");
         };
-        assert!(
-            matches!(answers.as_slice(), [WireQueryAnswer::ReadDate(WireResult::Value(text))] if text == "interleaved date")
-        );
+        assert_eq!(text, "interleaved date");
         assert_eq!(reserved_block.unfinished_block(), Some((6, 2)));
         assert!(expectations.open(later).is_err());
 
@@ -1856,9 +1858,9 @@ mod tests {
     fn promised_date_question() -> WireOperation {
         use dageist_engine_contract::wire::WireQuery;
 
-        WireOperation::AskBatch(vec![WireQuery::ReadDate {
+        WireOperation::Ask(WireQuery::ReadDate {
             text: "requested".to_owned(),
-        }])
+        })
     }
 
     fn duplex_date_reply(scope: ReplyScope) -> WireFrame {
@@ -1867,9 +1869,9 @@ mod tests {
         WireControl::new(
             scope.epoch,
             Some(scope.id),
-            ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+            ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
                 WireResult::Value("interleaved date".to_owned()),
-            )])),
+            ))),
         )
         .unwrap()
         .encode()
@@ -3316,7 +3318,7 @@ mod tests {
         let request = Arc::new(
             PreparedRequest::child(
                 child,
-                WireOperation::AskBatch(vec![WireQuery::ReadDate { text }]),
+                WireOperation::Ask(WireQuery::ReadDate { text }),
                 turn,
             )
             .unwrap(),
@@ -3436,7 +3438,7 @@ mod tests {
             let operation = if expects_block {
                 block_operation(epoch)
             } else {
-                WireOperation::AskBatch(Vec::new())
+                crate::questions::any_question()
             };
             let expectations = ReplyExpectations::default();
             let reservation = expectations
@@ -3486,11 +3488,7 @@ mod tests {
             let state = reply_state();
             let expectations = ReplyExpectations::default();
             let _reservation = expectations
-                .reserve(
-                    scope,
-                    Arc::clone(&state),
-                    &WireOperation::AskBatch(Vec::new()),
-                )
+                .reserve(scope, Arc::clone(&state), &crate::questions::any_question())
                 .unwrap();
             if claimed {
                 state.claim(None).unwrap();
@@ -3513,7 +3511,7 @@ mod tests {
         let second = reply_scope(7, 22);
         let first_state = reply_state();
         let second_state = reply_state();
-        let operation = WireOperation::AskBatch(Vec::new());
+        let operation = crate::questions::any_question();
         let first_reservation = expectations
             .reserve(first, Arc::clone(&first_state), &operation)
             .unwrap();
@@ -3582,7 +3580,7 @@ mod tests {
         ));
 
         let capacity = u64::try_from(CALL_CAPACITY).unwrap();
-        let operation = WireOperation::AskBatch(Vec::new());
+        let operation = crate::questions::any_question();
         let other_reservations = (2..=capacity)
             .map(|id| {
                 expectations
@@ -3615,7 +3613,7 @@ mod tests {
     fn the_question_of_the_workers_memory_has_a_reservation_beside_the_calls() {
         let expectations = ReplyExpectations::default();
         let capacity = u64::try_from(CALL_CAPACITY).unwrap();
-        let operation = WireOperation::AskBatch(Vec::new());
+        let operation = crate::questions::any_question();
         let calls = (1..=capacity)
             .map(|id| {
                 expectations

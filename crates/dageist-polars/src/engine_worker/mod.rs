@@ -25,7 +25,6 @@ mod lookup;
 mod memory;
 mod operations;
 mod output;
-mod questions;
 mod resources;
 mod transport;
 

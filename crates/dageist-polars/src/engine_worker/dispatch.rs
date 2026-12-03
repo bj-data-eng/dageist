@@ -2234,7 +2234,6 @@ mod tests {
     #[test]
     fn working_rows_settlement_closes_only_its_scope_in_either_ack_order() {
         use dageist_engine_contract::EngineError;
-        use dageist_engine_contract::wire::WireOperation;
 
         let epoch = Epoch::new(1).expect("an epoch");
         let other = Epoch::new(2).expect("another epoch");
@@ -2252,7 +2251,7 @@ mod tests {
                 ControlBody::Request(WireRequest {
                     remaining_ms: 5_000,
                     parent_document: None,
-                    operation: WireOperation::AskBatch(Vec::new()),
+                    operation: operations::examples::question(),
                 }),
             )
             .unwrap()
@@ -2287,7 +2286,7 @@ mod tests {
             connection.requests.get_mut(&id).unwrap().phase = Phase::Writing {
                 deadline: Some(WritingDeadline {
                     claim: first_write.clone(),
-                    expired: WireReply::AskBatch(Vec::new()),
+                    expired: operations::examples::answer(),
                 }),
                 settlement: Some(SettlementScope {
                     kind: StopKind::WorkingRows,
@@ -2296,7 +2295,7 @@ mod tests {
                 }),
             };
             let command = WriteCommand::Control(
-                reply(epoch, id, WireReply::AskBatch(Vec::new())).unwrap(),
+                reply(epoch, id, operations::examples::answer()).unwrap(),
                 Some(first_write.clone()),
             );
             assert_eq!(
@@ -2585,7 +2584,7 @@ mod tests {
         );
         connection.writer = Some(scope);
         let original = WriteCommand::Control(
-            reply(epoch, id, WireReply::AskBatch(Vec::new())).unwrap(),
+            reply(epoch, id, operations::examples::answer()).unwrap(),
             Some(claim.clone()),
         );
         let DeadlineAction::Retire(Some(notice)) = connection.expired(id).unwrap() else {
@@ -2623,7 +2622,7 @@ mod tests {
             Phase::Writing {
                 deadline: Some(WritingDeadline {
                     claim: claim.clone(),
-                    expired: WireReply::AskBatch(Vec::new()),
+                    expired: operations::examples::answer(),
                 }),
                 settlement: Some(SettlementScope {
                     kind: StopKind::WorkingRows,
@@ -2634,7 +2633,7 @@ mod tests {
         );
         connection.writer = Some(scope);
         let command = WriteCommand::Control(
-            reply(epoch, id, WireReply::AskBatch(Vec::new())).unwrap(),
+            reply(epoch, id, operations::examples::answer()).unwrap(),
             Some(claim.clone()),
         );
         assert_eq!(
@@ -2652,7 +2651,7 @@ mod tests {
         sender
             .send(Event::Answered {
                 id: later,
-                answer: Ok(operations::Outcome::Reply(WireReply::AskBatch(Vec::new()))),
+                answer: Ok(operations::Outcome::Reply(operations::examples::answer())),
             })
             .unwrap();
         sender
@@ -2714,7 +2713,7 @@ mod tests {
             Phase::Writing {
                 deadline: Some(WritingDeadline {
                     claim: claim.clone(),
-                    expired: WireReply::AskBatch(Vec::new()),
+                    expired: operations::examples::answer(),
                 }),
                 settlement: Some(SettlementScope {
                     kind: StopKind::WorkingRows,
@@ -2760,7 +2759,7 @@ mod tests {
             Phase::Writing {
                 deadline: Some(WritingDeadline {
                     claim,
-                    expired: WireReply::AskBatch(Vec::new()),
+                    expired: operations::examples::answer(),
                 }),
                 settlement: None,
             },
@@ -2794,14 +2793,14 @@ mod tests {
             Phase::Writing {
                 deadline: Some(WritingDeadline {
                     claim: claim.clone(),
-                    expired: WireReply::AskBatch(Vec::new()),
+                    expired: operations::examples::answer(),
                 }),
                 settlement: None,
             },
         );
         connection.writer = Some(scope);
         let command = WriteCommand::Control(
-            reply(epoch, id, WireReply::AskBatch(Vec::new())).unwrap(),
+            reply(epoch, id, operations::examples::answer()).unwrap(),
             Some(claim),
         );
         assert_eq!(connection.due(), Some((id, deadline)));
@@ -2827,7 +2826,6 @@ mod tests {
 
     #[test]
     fn nonfinal_arrow_turn_holds_credit_and_keeps_the_original_deadline() {
-        use dageist_engine_contract::wire::WireOperation;
         use std::sync::mpsc::{self, TryRecvError};
 
         let epoch = Epoch::new(1).unwrap();
@@ -2842,7 +2840,7 @@ mod tests {
         connection.requests.get_mut(&first).unwrap().phase = Phase::Writing {
             deadline: Some(WritingDeadline {
                 claim,
-                expired: WireReply::AskBatch(Vec::new()),
+                expired: operations::examples::answer(),
             }),
             settlement: None,
         };
@@ -2858,7 +2856,7 @@ mod tests {
                 ControlBody::Request(WireRequest {
                     remaining_ms: 10_000,
                     parent_document: None,
-                    operation: WireOperation::AskBatch(Vec::new()),
+                    operation: operations::examples::question(),
                 }),
             )
             .unwrap()
@@ -2959,7 +2957,7 @@ mod tests {
         let first = RequestId::new(1).unwrap();
         let output_deadline = settlement.as_ref().map(|scope| WritingDeadline {
             claim: scope.first_write.clone(),
-            expired: WireReply::AskBatch(Vec::new()),
+            expired: operations::examples::answer(),
         });
         connection.open(
             first,
@@ -2975,7 +2973,7 @@ mod tests {
                 RequestId::new(id).unwrap(),
                 deadline,
                 Phase::Active {
-                    expired: WireReply::AskBatch(Vec::new()),
+                    expired: operations::examples::answer(),
                     stop: None,
                     ready: None,
                 },
@@ -3029,7 +3027,7 @@ mod tests {
         let mut full = full_credit(epoch, deadline, None);
         let (resume, _wait) = ResumeInput::pause();
         full.accept(
-            ask(limit + 1, WireOperation::AskBatch(Vec::new())),
+            ask(limit + 1, operations::examples::question()),
             now,
             resume,
         )
@@ -3275,7 +3273,6 @@ mod tests {
 
     #[test]
     fn parked_direct_expiry_is_typed_and_wakes_the_input() {
-        use dageist_engine_contract::wire::WireOperation;
         use std::sync::mpsc::TryRecvError;
 
         let epoch = Epoch::new(1).unwrap();
@@ -3288,7 +3285,7 @@ mod tests {
             ControlBody::Request(WireRequest {
                 remaining_ms: 0,
                 parent_document: None,
-                operation: WireOperation::AskBatch(Vec::new()),
+                operation: operations::examples::question(),
             }),
         )
         .unwrap();
@@ -3300,7 +3297,11 @@ mod tests {
         };
         assert_eq!(notice.request_id(), Some(next));
         assert!(
-            matches!(notice.into_body(), ControlBody::Reply(WireReply::AskBatch(answers)) if answers.is_empty())
+            matches!(notice.into_body(), ControlBody::Reply(WireReply::Ask(
+                dageist_engine_contract::wire::WireQueryAnswer::ReadDate(
+                    dageist_engine_contract::wire::WireResult::Engine(error)
+                )
+            )) if error.clone().into_model().is_deadline_exceeded())
         );
         assert!(matches!(wait.try_recv(), Err(TryRecvError::Disconnected)));
         assert_eq!(connection.requests.len(), MAX_OUTSTANDING_REQUESTS);
