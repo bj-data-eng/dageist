@@ -720,7 +720,8 @@ fn the_rows_of_a_sort_keep_the_order_of_its_keys_and_only_the_rows_that_tie_come
 }
 
 #[test]
-fn a_sort_that_keeps_the_order_it_found_is_held_to_it_and_a_sort_on_an_expression_has_rows_it_does_not_read() {
+fn a_sort_that_keeps_the_order_it_found_is_held_to_it_and_a_sort_on_an_expression_has_rows_it_does_not_read()
+ {
     assert_eq!(
         freedom_of(&sort_on(column("k"), Some(true))).rows,
         Rows::Kept

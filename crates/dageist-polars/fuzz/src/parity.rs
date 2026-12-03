@@ -59,10 +59,13 @@
 //! `order`. The rows of a group by or a join that is not given `maintain_order` come in any
 //! order, and are compared as whole rows. The values of `mode` and `unique` that are not given
 //! `maintain_order`, of `value_counts` that is not given `sort`, and of `top_k` and `bottom_k`,
-//! come in any order, in the columns the call feeds and in no other. Everything else, a filter, a
-//! sort, a slice, a column no such call feeds, is held to its order. The tally says which
-//! happened: rows in another order, values in another order, or values left unchecked where only
-//! some are shown or a call picks of them.
+//! come in any order, in the columns the call feeds and in no other. The rows of a sort that is not
+//! given `maintain_order` come in the order of its keys, and the rows that tie on them in any
+//! order; where a key is no column of the sort's output, no more is read of it than that the rows
+//! are whole. Everything else, a filter, a slice, a sort's keys, a column no such call feeds, is
+//! held to its order. The tally says which happened: rows in another order where a group by or a
+//! join keeps none, rows in another order where a sort leaves them, values in another order, or
+//! values left unchecked where only some are shown or a call picks of them.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Debug;
@@ -108,6 +111,9 @@ pub const JUDGED: &str = "the worker judged";
 /// next.
 pub const JUDGED_ROWS_REORDERED: &str =
     "the worker judged, its rows in another order where a group by or a join keeps none";
+/// What the tally says of a cell the worker judged and found to hold the same rows in another
+/// order where a sort leaves the rows that tie on its keys in any, or has a key that is no column.
+pub const JUDGED_SORT_REORDERED: &str = "the worker judged, its rows in another order where a sort leaves rows that tie, or keys it cannot read, in any";
 /// What the tally says of a cell the worker judged and found to hold the same values of a column
 /// in another order, where the call that gives them is not asked to keep its order.
 pub const JUDGED_VALUES_REORDERED: &str =
@@ -258,6 +264,7 @@ pub fn second_judge(case: &Case, depth: Depth, crashed: bool) -> Second {
         Ok(Compared::Same) => (JUDGED, None),
         Ok(Compared::Unchecked) => (JUDGED_UNCHECKED, None),
         Ok(Compared::RowsReordered) => (JUDGED_ROWS_REORDERED, None),
+        Ok(Compared::SortReordered) => (JUDGED_SORT_REORDERED, None),
         Ok(Compared::ValuesReordered) => (JUDGED_VALUES_REORDERED, None),
         Ok(Compared::NotParquet) => (NOT_PARQUET, None),
         Ok(Compared::Panicked) => (PANICKED, None),
@@ -364,6 +371,9 @@ struct Leniency {
     freedoms: Vec<Freedom>,
     /// Rows were the same in another order, which a group by or a join that keeps none gives.
     rows_reordered: bool,
+    /// Rows were the same in another order, which a sort gives where rows tie on its keys or its
+    /// keys are no column.
+    sort_reordered: bool,
     /// Values a free call gives were the same in another order.
     values_reordered: bool,
     /// Values a free call gives were left unchecked, since only some of them are shown.
@@ -375,6 +385,7 @@ impl Leniency {
         Self {
             freedoms: Freedom::of_steps(&case.document.write()),
             rows_reordered: false,
+            sort_reordered: false,
             values_reordered: false,
             unchecked: false,
         }
@@ -390,7 +401,8 @@ impl Leniency {
     fn note(&mut self, same: Same) {
         match same {
             Same::Exactly => {}
-            Same::RowsReordered | Same::SortReordered => self.rows_reordered = true,
+            Same::RowsReordered => self.rows_reordered = true,
+            Same::SortReordered => self.sort_reordered = true,
             Same::ValuesReordered => self.values_reordered = true,
             Same::Unchecked => self.unchecked = true,
         }
@@ -404,6 +416,8 @@ enum Compared {
     Unchecked,
     /// The same rows, in another order a group by or a join gives.
     RowsReordered,
+    /// The same rows, in another order a sort gives where rows tie on its keys.
+    SortReordered,
     /// The same values of a column, in another order a free call gives.
     ValuesReordered,
     /// A table of the cell does not come back from Parquet as it went, so the cell cannot be
@@ -884,6 +898,8 @@ impl Worker {
             Compared::Unchecked
         } else if leniency.rows_reordered {
             Compared::RowsReordered
+        } else if leniency.sort_reordered {
+            Compared::SortReordered
         } else if leniency.values_reordered {
             Compared::ValuesReordered
         } else {

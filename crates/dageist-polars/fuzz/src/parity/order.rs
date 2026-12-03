@@ -3,7 +3,9 @@
 //!
 //! Polars leaves an order free only where it is not asked for: the rows of a group by that is not
 //! given `maintain_order`, and the values of `mode` and `unique` that are not given it and of
-//! `value_counts` that is not given `sort`. Two runs of one engine differ in them as two engines
+//! `value_counts` that is not given `sort`, and the rows of a sort that tie on its keys, where it is
+//! not given `maintain_order`. A sort whose keys are no column of its output is read no further
+//! than that its rows are in some order. Two runs of one engine differ in them as two engines
 //! do. Every other step keeps the order of its rows, and a call asked for its order keeps its
 //! values in it, so another order there is a difference.
 //!
@@ -156,7 +158,7 @@ fn rows_of(call: &Value) -> Rows {
             Some(keys) => Rows::Tied(keys),
             // A key that is an expression is not a column of the output, so the rows are not
             // known by it.
-            None => Rows::Free,
+            None => Rows::Unread,
         };
     }
     Rows::Kept
@@ -348,12 +350,12 @@ pub(super) fn compare(
         .map(|name| freedom.values.holds(name))
         .collect();
     let held: Vec<usize> = (0..names.len()).filter(|at| free[*at].is_none()).collect();
-    let rows_reordered = match &freedom.rows {
+    let reordered = match &freedom.rows {
         Rows::Kept => {
             if held.iter().any(|at| expected[*at] != found[*at]) {
                 return None;
             }
-            false
+            None
         }
         Rows::Free | Rows::Unread => {
             // Only some of the rows of a table that keeps no order are rows of no one's choosing,
@@ -364,7 +366,12 @@ pub(super) fn compare(
             if sorted_rows(expected, &held) != sorted_rows(found, &held) {
                 return None;
             }
-            held.iter().any(|at| expected[*at] != found[*at])
+            let moved = held.iter().any(|at| expected[*at] != found[*at]);
+            moved.then_some(if freedom.rows == Rows::Free {
+                Same::RowsReordered
+            } else {
+                Same::SortReordered
+            })
         }
         Rows::Tied(keys) => {
             let key_at: Vec<usize> = keys
@@ -387,14 +394,12 @@ pub(super) fn compare(
                     return None;
                 }
             }
-            held.iter().any(|at| expected[*at] != found[*at])
+            held.iter()
+                .any(|at| expected[*at] != found[*at])
+                .then_some(Same::SortReordered)
         }
     };
-    let mut same = if rows_reordered {
-        Same::RowsReordered
-    } else {
-        Same::ValuesReordered
-    };
+    let mut same = reordered.unwrap_or(Same::ValuesReordered);
     for (at, followed) in free
         .iter()
         .enumerate()
