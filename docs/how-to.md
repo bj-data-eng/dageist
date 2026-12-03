@@ -1314,6 +1314,28 @@ framework, and what an axis leaves out it names, with why:
 A cell that Polars panics on is no crash of the run: a panic is Polars' answer. A cell that does not end
 names itself and ends the run, so build it as unbuildable with the reason `Polars never ends` and list it.
 
+A cell that ends the process it is asked in, as a segmentation fault does, which no `catch_unwind` reaches,
+is asked in a child process, never in the test's own. The module `child` of the grids starts the test
+program again to serve the cells of one grid over its standard input and output: the grid gives the child
+a cell by an id it can build the cell from, with a test that serves its cells, and the child asks the engine
+and then Polars and answers with the cell's sorted verdict. Where the child ends, the cell is sorted as the
+end of the process the engine was asked in or, where the engine had answered, of the process Polars was
+asked in, and the next cell is asked in a child started again. Every wait has a deadline: a cell is given
+the framework's own, `DAGEIST_GRID_DEADLINE_SECS`, less ten seconds, so that a child that does not answer
+is ended and read by the harness and not by the framework ending the process, and a child that closed its
+output is waited for ten seconds and ended. Only an end by a signal is read as the end of a cell: a child
+that gives no answer in time, exits, cannot be started or cannot be asked is a failure of the harness, and
+its cell is unbuildable, which no `Known` line names. The grids `group_window` (the window in the aggregates,
+and the window in the condition of `having`) and `window_keys` are asked so, and `group_window` also holds a
+control that asks Polars alone in a child of the cells that bound what ends it, and asserts that it ends by a
+signal. Where the keys of a group by are held to what Polars gives of the same keys made a column, a cell has
+a `reference`: the select that makes the keys a column, and a group by whose keys are not those values is
+`Wrong`, the values Polars never wrote. The harness assumes a Unix system: that the test program can start
+itself again by its own path, that a child's standard output carries the lines the protocol marks with `@@`
+among the test harness's own, and that a process of Polars that read memory it does not hold ends by a signal,
+which `ExitStatusExt::signal` reads and which is compiled only on Unix; what a process of Windows says is for
+[#204](https://github.com/bj-data-eng/dageist/issues/204).
+
 When a campaign finds a case that disagrees, reduce it as described above and then add it to a grid. The
 value of its literal is a choice on the axis of the values; a call, a class or a place the grid does not
 cross widens the axis that names it, which comes from the framework, so the grid holds the finding and every

@@ -697,6 +697,7 @@ export const RULE_NAMES = [
   'nanosecond-moment-is-held',
   'zfill-width-fits',
   'lookup-list-is-typed',
+  'group-window-reads-the-table',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

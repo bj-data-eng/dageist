@@ -1347,6 +1347,7 @@ pub dageist_engine_contract::Rule::FieldNamesFitTheStruct
 pub dageist_engine_contract::Rule::FilterPredicateIsBoolean
 pub dageist_engine_contract::Rule::FoldedFunctionIsNoJoinKey
 pub dageist_engine_contract::Rule::GroupKeysDependOnTheTable
+pub dageist_engine_contract::Rule::GroupWindowReadsTheTable
 pub dageist_engine_contract::Rule::GroupedNamesAreDistinct
 pub dageist_engine_contract::Rule::HavingCastsToBoolean
 pub dageist_engine_contract::Rule::HavingGivesOneValue
@@ -1374,7 +1375,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 37]
+pub const dageist_engine_contract::Rule::ALL: [Self; 38]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

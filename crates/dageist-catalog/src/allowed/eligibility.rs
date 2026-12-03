@@ -221,6 +221,17 @@ pub fn rule_forbids_group_keys_that_depend_on_the_table() -> Result<(), Refusal>
     Err(rule_refusal(Rule::GroupKeysDependOnTheTable))
 }
 
+/// The refusal of a window in the keys, the aggregates or the condition of a group by whose keys,
+/// aggregates and conditions all read no column of the table and one of whose keys is not one value,
+/// which the caller has found: Polars plans the window without a column to size it by.
+///
+/// # Errors
+///
+/// The rule, as a refusal that says it in its words.
+pub fn rule_forbids_a_window_in_a_group_by_that_reads_no_column() -> Result<(), Refusal> {
+    Err(rule_refusal(Rule::GroupWindowReadsTheTable))
+}
+
 /// The refusal of a value made of literals alone, or that reads a whole number other than an
 /// `Int32`, that `is_in` looks up in a list gathered from numbers typed without a dtype, which the
 /// caller has found: Polars makes the set to look in as a series of the open dtype, which it cannot

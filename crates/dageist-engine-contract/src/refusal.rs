@@ -177,6 +177,15 @@ pub enum Rule {
     /// it builds the group by, and a key Polars cannot resolve is not one value, so the refusal is the
     /// engine's, given before Polars is asked, and the walk guesses nothing of it.
     GroupKeysDependOnTheTable,
+    /// A window stands in the keys or the aggregates of a group by whose keys and aggregates read no
+    /// column of the table. Polars' streaming engine plans such a group by from a table it has
+    /// pruned to no column, and a window it plans there is given the rows of no column to size it
+    /// by: where an aggregate holds the window and the keys make more groups than the table has
+    /// rows, it reads past what it holds and ends its process, and where a key is the window, the
+    /// keys it gives are values it never wrote. The engine asks Polars' own analysis of the keys,
+    /// the conditions and the aggregates against the table the step reads, and the refusal is the
+    /// engine's, given before Polars is asked.
+    GroupWindowReadsTheTable,
     /// A join's own key, and the key of a window in what a group by evaluates in `agg` or `having`
     /// (what the window groups by, and what it orders by), is elementwise: it holds no aggregate beside a column,
     /// no column compared with a null, no comparison of missing values of a column of whole numbers
@@ -260,7 +269,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 37] = [
+    pub const ALL: [Self; 38] = [
         Self::ArraysMeetAtOneWidth,
         Self::ConditionPredicateIsBoolean,
         Self::DurationIsValid,
@@ -272,6 +281,7 @@ impl Rule {
         Self::FilterPredicateIsBoolean,
         Self::FoldedFunctionIsNoJoinKey,
         Self::GroupKeysDependOnTheTable,
+        Self::GroupWindowReadsTheTable,
         Self::GroupedNamesAreDistinct,
         Self::HavingCastsToBoolean,
         Self::HavingGivesOneValue,
@@ -316,6 +326,7 @@ impl Rule {
             Self::FilterPredicateIsBoolean => "filter-predicate-is-boolean",
             Self::FoldedFunctionIsNoJoinKey => "folded-function-is-no-join-key",
             Self::GroupKeysDependOnTheTable => "group-keys-depend-on-the-table",
+            Self::GroupWindowReadsTheTable => "group-window-reads-the-table",
             Self::GroupedNamesAreDistinct => "grouped-names-are-distinct",
             Self::HavingCastsToBoolean => "having-casts-to-boolean",
             Self::HavingGivesOneValue => "having-gives-one-value",

@@ -1316,11 +1316,35 @@ document can give, and the engine refuses each before Polars is asked, with a re
   bounds of which a range is one, a condition of a range, the value counts of a literal or of a call that are unnested, and
   what is made of them value by value are not one value; a literal, the sum or the largest of values, a literal's elementwise
   methods, casts and string methods, and a condition of literals are, whatever is made of them. A literal in a window over a
-  literal, or the sum of a call over a literal, depends on the table, as Polars takes it, and is Polars' to take. A key that
-  reads a column, and a group by that aggregates a column, a literal or nothing, give the plan something to read or a plan
-  that is not made so, and are Polars' to take. A key that is an aggregate of a range over a literal partition gives values
-  that Polars never wrote, so the grid compares only how many groups it makes; [#345](https://github.com/bj-data-eng/dageist/issues/345)
-  tracks refusing it.
+  literal, depends on the table, as Polars takes it, and is Polars' to take. A key that reads a column, and a group by that
+  aggregates a column, a literal or nothing, give the plan something to read or a plan that is not made so, and are Polars'
+  to take. A window in a key or an aggregate, where no column is read, is the next rule's.
+- **A window in a group by that reads no column of the table.** Where no key, condition of `having` or aggregate reads a
+  column and one key is not one value, Polars plans the groups from a table it has pruned to no column, and sizes the rows
+  of a window from nothing. A window in an aggregate or in a condition, where the keys make more groups than the table has
+  rows, reads past what it holds and ends Polars' process with a segmentation fault in both its engines (the engine's own
+  process aborts), so `group_by(pl.int_range(0, 3)).agg(x=pl.lit(1).sum().over(pl.lit(2)))` of a table of no rows ends it.
+  A key that is a window which gives one value of values that are not one value, as the sum, the first or the largest of
+  a range over a literal partition does, is given that value once and the bytes of memory that held nothing for the rest:
+  `group_by(pl.int_range(3).sum().over(pl.lit(2))).len()` makes keys that change from one run to the next, and no error.
+  The window of a value typed in, a running sum of values, a window that explodes its groups and a window that reads a
+  column are sized from their own height and written whole. A call that finishes the group by and aggregates every
+  column, as the sum, the first values, the head and `all` do, reads the table, so no window stands without a column in
+  a group by they finish; `len` and `agg` are the finishes that may read none, and the rule reads only their
+  aggregates. `polars.len` is not catalogued, and Polars' own analysis reads `pl.len()` as a read of the table's rows;
+  once it is catalogued, `group_by(pl.int_range(0, 3)).agg(pl.len(), x=pl.lit(1).sum().over(pl.lit(2)))` ends Polars'
+  process the same way, so the rule must be revisited then. The engine asks Polars' own analysis of the keys, the
+  conditions and the aggregates, against the table the step reads, where it builds the group by, and refuses it by the
+  rule `group-window-reads-the-table`,
+  located at the key, the condition or the aggregate that holds the window, before Polars is asked. The rows the table
+  has are not known where the group by is built, so the refusal does not wait for a count that is more than the rows: it
+  is stricter by design where the keys make no more groups than there are rows, which the grid names. The grids
+  `group_window` and `window_keys` hold it to Polars, each cell asked in a process of its own, for a call that ends its
+  process cannot be asked in the test's; the keys of a window are those of the catalogue's calls that make a count of
+  values, its functions those the catalogue's calls that keep or take one value of a number typed in, and every call that
+  finishes a group by follows the window of its condition or its keys. The second grid of the first module holds the
+  window in the condition of `having`; `window_keys` holds the keys Polars gives to the values of the same keys made a
+  column by a select, which is how it shows that a key's values are ones Polars never wrote.
 
 What each of these refuses is held to Polars by a grid in
 [`crates/dageist-polars/fuzz/tests/grids/`](../crates/dageist-polars/fuzz/tests/grids/main.rs): the width and the count, at
@@ -2730,6 +2754,7 @@ and referenced from the lines of the context table they govern:
 | `window-input-is-not-counted` | A window takes a value as long as its group, which a count of values that the data or the arguments decide is not, nor is the one value that a method took of one value, as `head(2)` of a sum is. Polars refuses it with "expressions must have matching group lengths", unless the window joins the values of a group into a list or explodes them. |
 | `zfill-width-fits` | A text is padded with zeros to no more than 65,535 characters. Polars writes the zeros through a formatting width of 16 bits and panics on a padding that is wider, in every build; a width typed in is refused by the walk and one the rows decide where the call is built, with a typed limit. |
 | `group-keys-depend-on-the-table` | A group by that goes on to count its groups has a key that depends on the table, as a column, the rows or a window over them does, or keys that are one value each, which the engine asks Polars' own analysis of, against the table the step reads, where it builds the group by. Where no key depends on the table and one is not one value, as a range is, or what is made of it value by value, and the count reads no column either, Polars' streaming engine has pruned the table to none and panics on the plan of the groups. An aggregate of a column or of a literal, or none, gives the plan a plan that works. |
+| `group-window-reads-the-table` | A window does not stand in a group by whose keys, conditions and aggregates read no column of the table, where one key is not one value: Polars plans it from a table pruned to no column and sizes the window's rows from nothing. In an aggregate or a condition it reads past the rows where the keys make more groups than the table has rows, and ends the process with a segmentation fault; as a key that gives one value of values that are not one value it makes keys of unwritten memory. The engine refuses it where it builds the group by, by Polars' own analysis against the table the step reads. Add an aggregate of a column beside the window, or read a column in a key. |
 | `lookup-list-is-typed` | A value made of literals alone, or that reads a whole number other than an `Int32`, is not looked up with `is_in` in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list. Polars makes the set to look a value of literals in as a series of the open dtype, which it cannot make, and panics in both engines; it folds some of such values into a literal first and the walk cannot tell which, so it refuses every one. The open numbers fall back to an `Int32`, which a whole number of another dtype is refused beside, or panics beside in the engine that runs a group by or a window in memory. Give the numbers a dtype, or cast the column to an `Int32`. |
 
 `dageist_editor::allowed::offers` answers which entries may stand at a place,

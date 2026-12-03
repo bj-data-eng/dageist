@@ -417,6 +417,10 @@ const NOT_HELD: &[(&str, &str)] = &[
         "the one document tried, a date made of numbers typed in as a join's key, is refused by Polars as the tables record it before the rule is asked; another may hold it",
     ),
     (
+        "group-window-reads-the-table",
+        "no document the corpus plans holds a window in a group by whose keys and aggregates read no column of the table; the grids of the window in the aggregates and of the window as a key hold each cell of it to Polars, each asked in a process of its own",
+    ),
+    (
         "group-keys-depend-on-the-table",
         "no document the corpus plans groups by keys that are all made of values typed in and counts the groups; the grid of the group keys holds each cell of it to Polars",
     ),

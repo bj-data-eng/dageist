@@ -473,8 +473,58 @@ fn calls_with_a_column() -> Vec<String> {
         .collect()
 }
 
+/// What the grids of the aggregates and of the condition of `having` hold of the rule that refuses
+/// a window where no key, aggregate or condition reads a column: Polars takes the group by where
+/// its plan has no group to size the window for, or no more than the table has rows for.
+fn known_of_the_rule() -> Vec<Known<Kind>> {
+    let stands = |keys: Vec<String>, tables: &[&str]| {
+        Pattern::new()
+            .one_of("keys", keys)
+            .one_of("table", tables.iter().copied())
+    };
+    vec![
+        Known::new(
+            Kind::Stricter,
+            stands(call_labels(), &["3 rows"])
+                .one_of("standing", ["a named aggregate", "a positional aggregate"]),
+            "the calls make three groups, and a table of three rows has no fewer rows than groups,  \
+                 which Polars plans a window for and takes; the engine does not know how many rows the  \
+                 table has where the group by is built, so it refuses the window whatever they are:  \
+                 stricter by design",
+        )
+        .saying("group-window-reads-the-table"),
+        Known::new(
+            Kind::Stricter,
+            stands(
+                vec![
+                    "polars.int_range of one value".to_owned(),
+                    "the head of a number typed in".to_owned(),
+                ],
+                &["1 row", "2 rows", "3 rows"],
+            )
+            .one_of("standing", ["a named aggregate", "a positional aggregate"]),
+            "the keys make one group, and a table of a row or more has no fewer rows than groups,  \
+                 which Polars plans a window for and takes; the engine does not know how many rows the  \
+                 table has where the group by is built, so it refuses the window whatever they are:  \
+                 stricter by design",
+        )
+        .saying("group-window-reads-the-table"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .is("keys", "polars.int_range of none")
+                .one_of("standing", ["a named aggregate", "a positional aggregate"]),
+            "the keys make no group, so that Polars evaluates no window of the aggregates and takes  \
+                 the group by, whatever the table is; the engine does not know how many rows the table  \
+                 has where the group by is built, so it refuses the window whatever they are: stricter by  \
+                 design",
+        )
+        .saying("group-window-reads-the-table"),
+    ]
+}
+
 fn known() -> Vec<Known<Kind>> {
-    let mut lines = Vec::new();
+    let mut lines = known_of_the_rule();
     lines.extend([
         Known::new(
             Kind::Stricter,
@@ -524,6 +574,17 @@ fn known_of_having() -> Vec<Known<Kind>> {
              does not ask the rows: stricter by design",
         )
         .saying("group-keys-depend-on-the-table"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .is("keys", "polars.int_range of none")
+                .one_of("finish", finishes_of_agg),
+            "the keys make no group, so that Polars evaluates no window of the condition and takes the \
+             group by, whatever the table is; the engine does not know how many rows the table has \
+             where the group by is built, so it refuses the window whatever they are: stricter by \
+             design",
+        )
+        .saying("group-window-reads-the-table"),
     ]
 }
 

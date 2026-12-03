@@ -23,6 +23,7 @@
     "filter-predicate-is-boolean",
     "folded-function-is-no-join-key",
     "group-keys-depend-on-the-table",
+    "group-window-reads-the-table",
     "grouped-names-are-distinct",
     "having-casts-to-boolean",
     "having-gives-one-value",

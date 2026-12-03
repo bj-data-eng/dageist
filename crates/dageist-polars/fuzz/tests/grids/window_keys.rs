@@ -300,6 +300,25 @@ fn known() -> Vec<Known<Kind>> {
              by design",
         )
         .saying("values-meet-in-count"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of("table", ["no rows", "1 row"])
+                .one_of(
+                    "finish",
+                    [
+                        "LazyGroupBy.len",
+                        "LazyGroupBy.agg",
+                        "LazyGroupBy.agg, a number by name",
+                        "LazyGroupBy.agg, a number by position",
+                    ],
+                ),
+            "a table of no rows makes no group, and one of one row makes one, whose key is the one value \
+             the window gives its row, which Polars writes; the rows are the table's and are not known \
+             where the group by is built, so the engine refuses the window whatever they are: stricter \
+             by design",
+        )
+        .saying("group-window-reads-the-table"),
     ]
 }
 

@@ -2356,6 +2356,16 @@ pub(crate) fn group_keys(arguments: &Arguments) -> Result<Vec<Expr>, BuildError>
     positional_and_named_by(arguments, "by", "named_by")
 }
 
+/// The conditions a call of `having` keeps the groups for.
+pub(crate) fn group_conditions(arguments: &Arguments) -> Result<Vec<Expr>, BuildError> {
+    arguments.expressions("predicates")
+}
+
+/// The aggregates a call of `agg` makes, those given by position followed by those given by name.
+pub(crate) fn group_aggregates(arguments: &Arguments) -> Result<Vec<Expr>, BuildError> {
+    positional_and_named_by(arguments, "aggs", "named_aggs")
+}
+
 /// The expressions of the starred parameter `positional` followed by those of the double-starred
 /// `named`, each of the latter named for its key.
 fn positional_and_named_by(
