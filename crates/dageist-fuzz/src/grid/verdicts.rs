@@ -69,6 +69,9 @@ pub struct Tally {
     pub kinds: BTreeMap<&'static str, usize>,
     pub decided_by: BTreeMap<&'static str, usize>,
     pub notes: BTreeMap<&'static str, usize>,
+    /// The cells by what became of their turn with a second judge, which no cell has where the
+    /// judge gave none to one.
+    pub second_judge: BTreeMap<&'static str, usize>,
     pub known: Vec<KnownTally>,
     /// The cells no line names.
     pub unnamed: usize,
@@ -115,6 +118,7 @@ pub struct Verdicts<O: Outcome> {
     counts: BTreeMap<O::Kind, usize>,
     decided_by: BTreeMap<&'static str, usize>,
     notes: BTreeMap<&'static str, usize>,
+    second_judge: BTreeMap<&'static str, usize>,
     spent: BTreeMap<&'static str, Duration>,
     listed: Vec<(usize, O)>,
     elapsed: Duration,
@@ -134,6 +138,7 @@ impl<O: Outcome> Verdicts<O> {
         counts: BTreeMap<O::Kind, usize>,
         decided_by: BTreeMap<&'static str, usize>,
         notes: BTreeMap<&'static str, usize>,
+        second_judge: BTreeMap<&'static str, usize>,
         spent: BTreeMap<&'static str, Duration>,
         listed: Vec<(usize, O)>,
         elapsed: Duration,
@@ -147,6 +152,7 @@ impl<O: Outcome> Verdicts<O> {
             counts,
             decided_by,
             notes,
+            second_judge,
             spent,
             listed,
             elapsed,
@@ -160,6 +166,13 @@ impl<O: Outcome> Verdicts<O> {
     #[must_use]
     pub const fn sampled(&self) -> Option<usize> {
         self.sampled
+    }
+
+    /// The cells by what became of their turn with a second judge, in the words the judge gave:
+    /// empty where no cell was given to one.
+    #[must_use]
+    pub const fn second_judge(&self) -> &BTreeMap<&'static str, usize> {
+        &self.second_judge
     }
 
     /// How long the run took, on how many threads.
@@ -256,6 +269,11 @@ impl<O: Outcome> Verdicts<O> {
         }
         if !self.notes.is_empty() {
             let _ = write!(text, "\n  of which: {}", counted(&self.notes));
+        }
+        if self.second_judge.is_empty() {
+            text.push_str("\n  second judge: no cell was given to one");
+        } else {
+            let _ = write!(text, "\n  second judge: {}", counted(&self.second_judge));
         }
         let spent: Vec<String> = self
             .spent
@@ -426,6 +444,7 @@ impl<O: Outcome> Verdicts<O> {
                 .collect(),
             decided_by: self.decided_by.clone(),
             notes: self.notes.clone(),
+            second_judge: self.second_judge.clone(),
             known: known
                 .iter()
                 .zip(used)

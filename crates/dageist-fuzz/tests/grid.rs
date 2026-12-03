@@ -484,6 +484,42 @@ fn the_tally_counts_each_kind_what_decided_each_cell_and_is_written_as_json() {
 }
 
 #[test]
+fn the_tally_counts_the_cells_of_each_turn_with_a_second_judge_and_says_where_none_was_given() {
+    // A judge that gives no cell to a second judge says so in the tally, in the failure that
+    // prints it and in the JSON.
+    let alone = grid(&[1, 2], &[1, 2]).judge(toy);
+    assert!(alone.second_judge().is_empty());
+    let failure = failure_of(|| alone.assert_agree(&[], 0));
+    assert!(
+        failure.contains("second judge: no cell was given to one"),
+        "{failure}"
+    );
+    assert!(alone.tally(&[]).second_judge.is_empty());
+
+    // One that gives the cells of a small right to it, and says why it kept back the others.
+    let judged = grid(&[1, 2], &[1, 2]).judge(|point| {
+        toy(point).second_judge(if point.right == 1 {
+            "the second judge judged"
+        } else {
+            "the second judge was not asked: the right is large"
+        })
+    });
+    let tally = judged.tally(&[]);
+    assert_eq!(tally.second_judge["the second judge judged"], 2);
+    assert_eq!(
+        tally.second_judge["the second judge was not asked: the right is large"],
+        2
+    );
+    let failure = failure_of(|| judged.assert_agree(&[], 0));
+    assert!(
+        failure.contains(
+            "second judge: the second judge judged 2, the second judge was not asked: the right is large 2"
+        ),
+        "{failure}"
+    );
+}
+
+#[test]
 fn a_campaign_draws_a_cell_of_the_grid_from_its_entropy() {
     let grid = grid(&[1, 2], &[10, 20, 30]);
     let bytes: Vec<u8> = (0_u8..64).collect();

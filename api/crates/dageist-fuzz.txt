@@ -433,6 +433,7 @@ pub const fn dageist_fuzz::grid::Judged<O>::decided_by(self, what: &'static str)
 pub const fn dageist_fuzz::grid::Judged<O>::new(outcome: O) -> Self
 pub fn dageist_fuzz::grid::Judged<O>::note(self, what: &'static str) -> Self
 pub const fn dageist_fuzz::grid::Judged<O>::outcome(&self) -> &O
+pub const fn dageist_fuzz::grid::Judged<O>::second_judge(self, words: &'static str) -> Self
 pub fn dageist_fuzz::grid::Judged<O>::spent(self, who: &'static str, time: core::time::Duration) -> Self
 pub struct dageist_fuzz::grid::Known<K>
 impl<K: dageist_fuzz::grid::Kind> dageist_fuzz::grid::Known<K>
@@ -472,6 +473,7 @@ pub dageist_fuzz::grid::Tally::known: alloc::vec::Vec<dageist_fuzz::grid::KnownT
 pub dageist_fuzz::grid::Tally::notes: alloc::collections::btree::map::BTreeMap<&'static str, usize>
 pub dageist_fuzz::grid::Tally::projected_seconds: f64
 pub dageist_fuzz::grid::Tally::sampled: core::option::Option<usize>
+pub dageist_fuzz::grid::Tally::second_judge: alloc::collections::btree::map::BTreeMap<&'static str, usize>
 pub dageist_fuzz::grid::Tally::seconds: f64
 pub dageist_fuzz::grid::Tally::stale: alloc::vec::Vec<&'static str>
 pub dageist_fuzz::grid::Tally::threads: usize
@@ -497,6 +499,7 @@ pub fn dageist_fuzz::grid::Verdicts<O>::judged(&self) -> usize
 pub fn dageist_fuzz::grid::Verdicts<O>::listed(&self) -> impl core::iter::traits::iterator::Iterator<Item = dageist_fuzz::grid::Cell<O>> + '_
 pub fn dageist_fuzz::grid::Verdicts<O>::projected(&self) -> core::time::Duration
 pub const fn dageist_fuzz::grid::Verdicts<O>::sampled(&self) -> core::option::Option<usize>
+pub const fn dageist_fuzz::grid::Verdicts<O>::second_judge(&self) -> &alloc::collections::btree::map::BTreeMap<&'static str, usize>
 pub const fn dageist_fuzz::grid::Verdicts<O>::size(&self) -> usize
 pub fn dageist_fuzz::grid::Verdicts<O>::tally(&self, known: &[dageist_fuzz::grid::Known<<O as dageist_fuzz::grid::Outcome>::Kind>]) -> dageist_fuzz::grid::Tally
 pub trait dageist_fuzz::grid::Kind: core::marker::Copy + core::cmp::Ord + core::fmt::Debug + core::marker::Send + core::marker::Sync + 'static
