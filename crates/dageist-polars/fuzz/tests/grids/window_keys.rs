@@ -1,0 +1,321 @@
+//! The keys of a group by that are a window over a number typed in, of what a call that makes
+//! values makes: the sum, the maximum, the first and the running sum of the call over a number,
+//! with each option of `over` the catalogue gives, over a column, beside a column and added to one,
+//! given by name and by position. Each stands with every call of the catalogue that finishes a
+//! group by, and with `agg` given aggregates of a column and of a number by position and by name,
+//! over a table of no rows, of one, of two and of three.
+//!
+//! Polars gives the keys of such a group by values it never wrote where no aggregate reads a column
+//! of the table: the window gives one value, of the count of values of the call, and the keys are
+//! as many as the table has rows, of which the first is that value and the rest are the bytes of
+//! memory that held nothing, which are different from one run to the next. The cell is held to
+//! Polars by what Polars gives of the same keys made a column of the table by a select, where the
+//! sum of the call over a number is that value in each row: the keys of the group by are those
+//! values, once each, or they are not what Polars wrote. Each cell is asked in a child process, the
+//! engine and Polars both, for a window of values read from memory that was not written may be read
+//! from memory that is not held.
+//!
+//! The engine refuses a key whose window reads no column of the table, with a call that makes
+//! values and no aggregate that reads a column of the table, by the rule
+//! `group-window-reads-the-table`, before Polars is asked.
+
+use std::sync::LazyLock;
+
+use dageist_catalog::Entry;
+use dageist_catalog::allowed::{Context, Outer};
+use dageist_editor::document::Document;
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
+use dageist_polars_fuzz::doc::{column, document, grouping, many, named, step, whole};
+use serde_json::{Value, json};
+
+use super::child::{Cells, serve};
+use super::group_keys::{calls, made, with_link};
+use super::group_window::{finishes, over_options};
+use super::panic_support::{Cell, Kind, Reference, Verdict, tables};
+
+const GRID: &str = "window-keys";
+const SERVES: &str = "window_keys::serves_cells_for_its_parent";
+
+static CELLS: Cells = Cells::new(GRID, SERVES);
+
+#[derive(Default)]
+struct Point {
+    call: Option<&'static Entry>,
+    keys: Option<usize>,
+    finish: Option<usize>,
+    rows: Option<usize>,
+}
+
+/// The keys of a group by: those given by position and those given by name.
+struct Made {
+    positional: Vec<Value>,
+    named: Vec<(&'static str, Value)>,
+}
+
+/// How the keys are made of the call.
+struct Keys {
+    label: String,
+    build: Box<dyn Fn(&Value) -> Made + Send + Sync>,
+}
+
+fn partition(partition: Value) -> Value {
+    json!({ "partition_by": many(vec![partition]) })
+}
+
+fn over(expression: &Value, arguments: Value) -> Value {
+    with_link(expression, "Expr.over", arguments)
+}
+
+fn sum(expression: &Value) -> Value {
+    with_link(expression, "Expr.sum", json!({}))
+}
+
+fn keys_of() -> Vec<Keys> {
+    let mut shapes = Vec::new();
+    let mut add = |label: &'static str, window: fn(&Value) -> Value| {
+        shapes.push(Keys {
+            label: label.to_owned(),
+            build: Box::new(move |c| Made {
+                positional: vec![],
+                named: vec![("made", window(c))],
+            }),
+        });
+    };
+    add("the maximum of the call over a number", |c| {
+        over(&with_link(c, "Expr.max", json!({})), partition(whole(2)))
+    });
+    add("the first of the call over a number", |c| {
+        over(&with_link(c, "Expr.first", json!({})), partition(whole(2)))
+    });
+    add("the running sum of the call over a number", |c| {
+        over(
+            &with_link(c, "Expr.cum_sum", json!({})),
+            partition(whole(2)),
+        )
+    });
+    add("the sum of the call over a column", |c| {
+        over(&sum(c), partition(column("n")))
+    });
+    add(
+        "the sum of the call added to a column, over a number",
+        |c| {
+            over(
+                &sum(&with_link(c, "Expr.add", json!({ "other": column("n") }))),
+                partition(whole(2)),
+            )
+        },
+    );
+    add(
+        "the sum of the call over a number, added to a column",
+        |c| {
+            with_link(
+                &over(&sum(c), partition(whole(2))),
+                "Expr.add",
+                json!({ "other": column("n") }),
+            )
+        },
+    );
+    add("the sum of a number over a number", |_| {
+        over(&sum(&whole(1)), partition(whole(2)))
+    });
+    add("the sum of a column over a number", |_| {
+        over(&sum(&column("m")), partition(whole(2)))
+    });
+    add("a number over a number", |_| {
+        over(&whole(1), partition(whole(2)))
+    });
+    for (label, arguments) in over_options() {
+        shapes.push(Keys {
+            label: format!("the sum of the call over a number, with {label}"),
+            build: Box::new(move |c| Made {
+                positional: vec![],
+                named: vec![("made", over(&sum(c), arguments.clone()))],
+            }),
+        });
+    }
+    shapes.push(Keys {
+        label: "the sum of the call over a number, given by position".to_owned(),
+        build: Box::new(|c| Made {
+            positional: vec![over(&sum(c), partition(whole(2)))],
+            named: vec![],
+        }),
+    });
+    shapes.push(Keys {
+        label: "the sum of the call over a number, beside a column".to_owned(),
+        build: Box::new(|c| Made {
+            positional: vec![column("n")],
+            named: vec![("made", over(&sum(c), partition(whole(2))))],
+        }),
+    });
+    shapes
+}
+
+static KEYS: LazyLock<Vec<Keys>> = LazyLock::new(keys_of);
+
+fn keys() -> Choices<usize> {
+    Choices::of(
+        "keys",
+        KEYS.iter()
+            .enumerate()
+            .map(|(at, keys)| (keys.label.clone(), at)),
+    )
+}
+
+static FINISHES: LazyLock<Vec<(String, Vec<Value>)>> = LazyLock::new(|| {
+    finishes()
+        .iter()
+        .map(|(label, finish)| (label.to_owned(), finish.clone()))
+        .collect()
+});
+
+fn finishes_at() -> Choices<usize> {
+    Choices::of(
+        "finish",
+        FINISHES
+            .iter()
+            .enumerate()
+            .map(|(at, (label, _))| (label.clone(), at)),
+    )
+}
+
+fn rows() -> Choices<usize> {
+    Choices::of(
+        "table",
+        [("no rows", 0), ("1 row", 1), ("2 rows", 2), ("3 rows", 3)],
+    )
+}
+
+fn id_of(point: &Point) -> String {
+    format!(
+        "{},{},{},{}",
+        point.call.expect("a call").id().as_str(),
+        point.keys.expect("keys"),
+        point.finish.expect("a finish"),
+        point.rows.expect("a table")
+    )
+}
+
+fn cell_of(id: &str) -> Result<(Cell, Context), String> {
+    let parts: Vec<&str> = id.split(',').collect();
+    let [name, keys, finish_at, rows] = parts[..] else {
+        return Err(format!("not a cell: {id}"));
+    };
+    let entry = dageist_catalog::entries()
+        .iter()
+        .find(|entry| entry.id().as_str() == name)
+        .ok_or_else(|| format!("no entry {name}"))?;
+    let number = |text: &str| text.parse::<usize>().map_err(|error| error.to_string());
+    let (keys, finish_at, rows) = (&KEYS[number(keys)?], number(finish_at)?, number(rows)?);
+    let Made {
+        positional,
+        named: named_keys,
+    } = (keys.build)(&made(entry)?);
+    let (table, other) = tables(&[], &[], 3);
+    let (table, other) = (table.head(Some(rows)), other.head(Some(rows)));
+    let mut arguments = serde_json::Map::new();
+    if !positional.is_empty() {
+        arguments.insert("by".to_owned(), many(positional.clone()));
+    }
+    if !named_keys.is_empty() {
+        arguments.insert("named_by".to_owned(), named(named_keys.clone()));
+    }
+    let written = document(vec![grouping(
+        "s",
+        Value::Object(arguments),
+        FINISHES[finish_at].1.clone(),
+    )]);
+    let document = Document::read(&written, dageist_polars_fuzz::asked_policy())
+        .map_err(|error| format!("not a document: {error}"))?;
+    // The same keys made a column of the table by a select, where the window gives its value in
+    // each row.
+    let selected = document_of_select(&positional, &named_keys)?;
+    Ok((
+        Cell {
+            document,
+            table,
+            other,
+            native: None,
+            compares_values: true,
+            reference: Some(Reference {
+                document: selected,
+                keys: positional.len() + named_keys.len(),
+            }),
+        },
+        Context::step(Outer::GroupKey),
+    ))
+}
+
+fn document_of_select(
+    positional: &[Value],
+    named_keys: &[(&'static str, Value)],
+) -> Result<Document, String> {
+    let mut arguments = serde_json::Map::new();
+    if !positional.is_empty() {
+        arguments.insert("exprs".to_owned(), many(positional.to_vec()));
+    }
+    if !named_keys.is_empty() {
+        arguments.insert("named_exprs".to_owned(), named(named_keys.to_vec()));
+    }
+    let written = document(vec![step(
+        "s",
+        "LazyFrame.select",
+        Value::Object(arguments),
+    )]);
+    Document::read(&written, dageist_polars_fuzz::asked_policy())
+        .map_err(|error| format!("not a document: {error}"))
+}
+
+fn judged(point: &Point) -> Judged<Verdict> {
+    let id = id_of(point);
+    let (cell, context) = match cell_of(&id) {
+        Ok(made) => made,
+        Err(reason) => return Judged::new(Verdict(Kind::Unbuildable, reason)),
+    };
+    Judged::new(CELLS.judge(&id, &cell, context)).decided_by("the rows")
+}
+
+fn known() -> Vec<Known<Kind>> {
+    vec![
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .is("keys", "the running sum of the call over a number")
+                .one_of(
+                    "call",
+                    ["polars.date_range", "polars.datetime_range", "polars.time_range"],
+                )
+                .is("table", "no rows"),
+            "the engine asks Polars of the rows of the step before it runs it, and Polars refuses a \
+             running sum of a date, a moment or a time of day as it plans it; the plan the asker builds \
+             of a table of no rows evaluates no window, so it takes the group by: stricter by design, \
+             as the engine is where Polars skips a part",
+        )
+        .saying("operation not supported for dtype"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new().is("keys", "the sum of the call added to a column, over a number"),
+            "the call makes as many values as the table has rows, which Polars takes beside a column \
+             or added to one, and the walk refuses a count of values that the data or the arguments \
+             decide beside a column by the rule values-meet-in-count, whatever the count is: stricter \
+             by design",
+        )
+        .saying("values-meet-in-count"),
+    ]
+}
+
+/// Serves the cells of the grid to the test that asks for them in a process of its own.
+#[test]
+fn serves_cells_for_its_parent() {
+    serve(GRID, cell_of);
+}
+
+#[test]
+fn a_window_as_a_key_of_a_group_by_is_held_to_what_polars_gives_of_the_same_keys_as_a_column() {
+    let verdicts = Grid::<Point>::new(GRID)
+        .axis(calls(), |point, entry| point.call = Some(*entry))
+        .axis(keys(), |point, keys| point.keys = Some(*keys))
+        .axis(finishes_at(), |point, finish| point.finish = Some(*finish))
+        .axis(rows(), |point, rows| point.rows = Some(*rows))
+        .judge(judged);
+    verdicts.assert_agree(&known(), 100);
+}

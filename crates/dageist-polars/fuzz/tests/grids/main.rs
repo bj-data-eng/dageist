@@ -5,10 +5,12 @@ dageist_polars::declare_polars_allocator!();
 
 use dageist_test_support::process as support;
 
+mod child;
 mod datetime_constants;
 mod durations;
 mod group;
 mod group_keys;
+mod group_window;
 mod join_keys;
 mod kernels;
 mod lists;
@@ -27,5 +29,6 @@ mod round_receivers;
 mod taken;
 mod timezone;
 mod untyped;
+mod window_keys;
 mod worker;
 mod zfill_width;

@@ -115,6 +115,17 @@ pub(super) struct Cell {
     /// document makes: not where Polars is given a plan written by hand that the document's does not
     /// match, as a list read by the engine as a literal series is.
     pub(super) compares_values: bool,
+    /// The step that makes the keys of a group by a column, with how many keys there are, where the
+    /// cell holds Polars' keys to what Polars gives of the same keys as a column of a table: a
+    /// key of a group by that is not the values of that column is a value Polars never wrote.
+    pub(super) reference: Option<Reference>,
+}
+
+/// What a group by's keys are held to: the document that makes them a column of a table, and the
+/// number of keys, which are the first columns Polars gives of the group by.
+pub(super) struct Reference {
+    pub(super) document: Document,
+    pub(super) keys: usize,
 }
 
 /// The cell of the call `made` standing at `context`, run on `table`.
@@ -137,12 +148,15 @@ pub(super) fn at(
         other,
         native: Some(native),
         compares_values: true,
+        reference: None,
     })
 }
 
 /// The cell of the call written as `json` standing at `context`, run on `table`, which Polars is
 /// asked of by the harness's asker: the call is given none of the engine's refusals of what Polars
-/// panics on, for none is built where the asker builds.
+/// ends on, panics on or answers wrongly, for none is built where the asker builds.
+///
+/// At the key of a group by the cell holds Polars' keys to the same expression made a column.
 pub(super) fn asked_at(
     context: Context,
     json: Value,
@@ -154,13 +168,26 @@ pub(super) fn asked_at(
     } else {
         json
     };
-    let case = places::at(context, json, table.clone())?;
+    let case = places::at(context, json.clone(), table.clone())?;
+    let reference = if context.outer() == Outer::GroupKey {
+        let select = Context::all()
+            .into_iter()
+            .find(|held| held.outer() == Outer::Select && held.nested() == context.nested())
+            .ok_or_else(|| format!("no select stands for the place {context}"))?;
+        Some(Reference {
+            document: places::at(select, json, table.clone())?.document,
+            keys: 1,
+        })
+    } else {
+        None
+    };
     Ok(Cell {
         document: case.document,
         table,
         other,
         native: None,
         compares_values: true,
+        reference,
     })
 }
 
@@ -275,6 +302,8 @@ pub(super) enum Came {
     Failed(String),
     /// A panic reached the caller of the run.
     Panicked(String),
+    /// The process the run was made in ended, in the words of how it ended.
+    Ended(String),
 }
 
 impl Came {
@@ -352,6 +381,12 @@ pub(super) enum Said {
     Rows(DataFrame),
     Refuses(String),
     Panics(String),
+    /// The process Polars was asked in ended, in the words of how it ended: it was asked in a
+    /// process of its own, which a panic that cannot be caught, as a segmentation fault is, ends.
+    Ends(String),
+    /// Polars gave rows, and the keys of its group by are not the values of the same keys made a
+    /// column of the table, in the words of what differs.
+    Wrong(String),
 }
 
 pub(super) fn polars_says(plan: &LazyFrame) -> Said {
@@ -373,6 +408,74 @@ pub(super) fn polars_says(plan: &LazyFrame) -> Said {
 /// the document as the harness's asker builds it, which holds no check of what Polars panics on of
 /// the keys of a group by.
 pub(super) fn polars_of(cell: &Cell) -> Said {
+    match polars_asked(cell) {
+        Said::Rows(rows) => match &cell.reference {
+            Some(reference) => match keys_differ(cell, reference, &rows) {
+                Some(why) => Said::Wrong(why),
+                None => Said::Rows(rows),
+            },
+            None => Said::Rows(rows),
+        },
+        other => other,
+    }
+}
+
+/// Why the keys of the group by that Polars gave are not the values of the same keys made a column,
+/// or none where they are, or where Polars cannot make the column.
+fn keys_differ(cell: &Cell, reference: &Reference, grouped: &DataFrame) -> Option<String> {
+    let other = cell.other.clone();
+    let tables = |name: &str| (name == OTHER).then(|| other.clone().lazy());
+    let literals = |name: &str| (name == "items").then(|| lit(items()));
+    let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        collect(
+            &reference.document.steps()[0],
+            0,
+            &cell.table,
+            Connected::new(&tables, &literals),
+            usize::MAX,
+        )
+    }))
+    .ok()?
+    .ok()?;
+    if made.width() < reference.keys || grouped.width() < reference.keys {
+        return None;
+    }
+    let distinct = |frame: &DataFrame, width: usize| {
+        let names: Vec<String> = frame
+            .get_column_names()
+            .iter()
+            .take(width)
+            .map(ToString::to_string)
+            .collect();
+        let mut keys = frame.select(names.clone()).ok()?;
+        let positional: Vec<String> = (0..keys.width()).map(|at| format!("c{at}")).collect();
+        keys.set_column_names(&positional).ok()?;
+        keys.unique_stable(None, polars::prelude::UniqueKeepStrategy::First, None)
+            .ok()?
+            .sort(
+                positional,
+                SortMultipleOptions::default().with_nulls_last(true),
+            )
+            .ok()
+    };
+    let (kept, written) = (
+        distinct(grouped, reference.keys)?,
+        distinct(&made, reference.keys)?,
+    );
+    // Two frames of no key are the same keys, whatever dtype each column of one is given.
+    if kept.height() == 0 && written.height() == 0 {
+        return None;
+    }
+    (!kept.equals_missing(&written)).then(|| {
+        format!(
+            "the group by gives {} keys and the same keys made a column hold {}",
+            kept.height(),
+            written.height()
+        )
+    })
+}
+
+fn polars_asked(cell: &Cell) -> Said {
     if let Some(native) = &cell.native {
         return polars_says(native);
     }
@@ -404,7 +507,7 @@ pub(super) fn polars_of(cell: &Cell) -> Said {
 /// Only a plan asked of the harness's asker is run in them: one written by hand is asked once.
 pub(super) fn polars_of_every_engine(cell: &Cell) -> Said {
     let chosen = polars_of(cell);
-    if cell.native.is_some() || matches!(chosen, Said::Panics(_)) {
+    if cell.native.is_some() || matches!(chosen, Said::Panics(_) | Said::Ends(_)) {
         return chosen;
     }
     let other = cell.other.clone();
@@ -570,6 +673,10 @@ pub(super) fn sort(cell: &Cell, context: Context, engine: &Came, polars: Option<
             Kind::Differs,
             format!("a panic reaches the caller of the run: {said}"),
         ),
+        (Came::Ended(said), _) => Verdict(
+            Kind::Differs,
+            format!("the process the engine runs in ends: {said}"),
+        ),
         (Came::Rows(kept), Said::Rows(rows)) if *kept == rows.height() && !cell.compares_values => {
             Verdict(Kind::Agreed, String::new())
         }
@@ -591,11 +698,47 @@ pub(super) fn sort(cell: &Cell, context: Context, engine: &Came, polars: Option<
             Kind::Takes,
             format!("the engine takes it and Polars panics: {said}"),
         ),
+        (Came::Rows(_), Said::Ends(said)) => Verdict(
+            Kind::Takes,
+            format!("the engine takes it and the process Polars is asked in ends: {said}"),
+        ),
+        (Came::Rows(_), Said::Wrong(said)) => Verdict(
+            Kind::Takes,
+            format!("the engine takes it and Polars gives values it never wrote: {said}"),
+        ),
         (refused, Said::Rows(_)) => Verdict(
             Kind::Stricter,
             format!("the engine refuses it, {refused:?}, and Polars takes it"),
         ),
         (_, Said::Refuses(_)) => Verdict(Kind::BothRefuse, "Polars refuses it too".to_owned()),
+        (refused, Said::Ends(said)) => {
+            if refused.refused_before_polars() {
+                Verdict(
+                    Kind::BothRefuse,
+                    "the process Polars is asked in ends".to_owned(),
+                )
+            } else {
+                Verdict(
+                    Kind::Differs,
+                    format!(
+                        "the engine does not refuse before Polars is asked, {refused:?}, and Polars ends: {said}"
+                    ),
+                )
+            }
+        }
+        (refused, Said::Wrong(_)) => {
+            if refused_by_a_panic(refused) {
+                Verdict(
+                    Kind::Differs,
+                    format!("the engine ends in a panic: {refused:?}"),
+                )
+            } else {
+                Verdict(
+                    Kind::BothRefuse,
+                    "Polars gives values it never wrote".to_owned(),
+                )
+            }
+        }
         (refused, Said::Panics(said)) => {
             if refused_by_a_panic(refused) {
                 Verdict(
