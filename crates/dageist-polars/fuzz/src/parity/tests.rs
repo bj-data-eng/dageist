@@ -218,6 +218,26 @@ fn the_rows_of_a_group_by_that_keeps_its_order_are_held_to_it() {
     );
 }
 
+#[test]
+fn some_of_the_rows_of_a_table_that_keeps_no_order_are_rows_of_no_ones_choosing() {
+    // Four of five rows are shown, and which four is the engine's: of rows in no order, the
+    // ones the other shows may be others, which cannot be held, and are left unchecked.
+    let case = group_by_k(None);
+    let mut leniency = Leniency::of(&case);
+    compare_first_values(
+        0,
+        &["a"],
+        &[&values(&["x", "y"], 1)],
+        &[&values(&["y", "z"], 1)],
+        &mut leniency,
+    )
+    .unwrap_or_else(|why| panic!("{why}"));
+    assert!(leniency.unchecked);
+    // Where the order is kept the rows shown are the first, and others are a difference.
+    let kept = group_by_k(Some(true));
+    assert!(first_values(&kept, &values(&["x", "y"], 1), &values(&["y", "z"], 1)).is_err());
+}
+
 fn freedom_of(case: &Case) -> Freedom {
     Freedom::of_steps(&case.document.write()).remove(0)
 }
