@@ -1240,10 +1240,18 @@ fn open_after(
     // keeps the number open.
     let keeps_the_dtype =
         keeps_the_class(result, receiver) && gives_back_every_number(entry, questions)?;
+    // A logarithm gives a float for a whole number, which settles it, and gives back the float a
+    // number with a fraction is, which Polars keeps open: the tables say it for every number, so
+    // they cannot say it for this one.
+    let keeps_a_fraction_open = entry.id().as_str() == "Expr.log"
+        && matches!(
+            receiver,
+            Some(Representative::Float16 | Representative::Float32 | Representative::Float64)
+        );
     let settled_by_a_typed_operand = arguments.iter().any(|(name, operand)| {
         operand_adapts(entry, name) && !(operand.open || operand.loose.is_some())
     });
-    Ok(keeps_the_dtype && !settled_by_a_typed_operand)
+    Ok((keeps_the_dtype || keeps_a_fraction_open) && !settled_by_a_typed_operand)
 }
 
 /// What a chain is to a lookup in a set that is made of it, as its links go on.
