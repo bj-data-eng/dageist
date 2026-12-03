@@ -19,11 +19,11 @@ fn select_after(dtype: Representative) -> Place {
     at(Context::step(Outer::Select), dtype, Shape::Many)
 }
 
-fn result_of(verdict: &Verdict) -> Option<&str> {
+fn result_of(verdict: &Verdict) -> Option<String> {
     verdict
         .allowance()
         .and_then(|allowance| allowance.result())
-        .map(|result| result.name())
+        .map(ToString::to_string)
 }
 
 #[test]
@@ -34,13 +34,21 @@ fn a_fill_is_offered_with_a_strategy_and_no_value_and_with_a_value_and_no_strate
         &place,
         &Chosen::default().with_arguments(&[("value", Representative::Int64)]),
     );
-    assert_eq!(result_of(&by_value), Some("Int64"), "{by_value:?}");
+    assert_eq!(
+        result_of(&by_value).as_deref(),
+        Some("Int64"),
+        "{by_value:?}"
+    );
     let by_strategy = offer(
         entry("Expr.fill_null"),
         &place,
         &Chosen::default().with_options(&[("strategy", "forward")]),
     );
-    assert_eq!(result_of(&by_strategy), Some("Int64"), "{by_strategy:?}");
+    assert_eq!(
+        result_of(&by_strategy).as_deref(),
+        Some("Int64"),
+        "{by_strategy:?}"
+    );
     // Nothing chosen is judged for some value that fits.
     assert!(offer(entry("Expr.fill_null"), &place, &Chosen::default()).is_allowed());
 }
@@ -63,7 +71,11 @@ fn a_cast_given_no_dtype_gives_no_dtype_and_is_not_known_to_end_a_predicate() {
         Shape::Many,
     );
     let told_nothing = offer(entry("Expr.cast"), &place, &Chosen::default());
-    assert_eq!(result_of(&told_nothing), None, "{told_nothing:?}");
+    assert_eq!(
+        result_of(&told_nothing).as_deref(),
+        None,
+        "{told_nothing:?}"
+    );
     assert!(matches!(
         told_nothing
             .allowance()
@@ -75,7 +87,31 @@ fn a_cast_given_no_dtype_gives_no_dtype_and_is_not_known_to_end_a_predicate() {
         &place,
         &Chosen::default().with_options(&[("dtype", "Boolean")]),
     );
-    assert_eq!(result_of(&boolean), Some("Boolean"), "{boolean:?}");
+    assert_eq!(
+        result_of(&boolean).as_deref(),
+        Some("Boolean"),
+        "{boolean:?}"
+    );
+}
+
+#[test]
+fn a_conversion_to_a_dtype_no_class_stands_for_gives_no_dtype() {
+    // What a strict replacement gives is the dtype it is told to return, where a class is the
+    // dtype's: a word that is no class is a dtype the walk holds nothing of, so it says nothing
+    // of the result.
+    let place = at(
+        Context::step(Outer::Select),
+        Representative::Int64,
+        Shape::Many,
+    );
+    let told = |word: &str| {
+        let options = [("return_dtype", word)];
+        let chosen = Chosen::default().with_options(&options);
+        result_of(&offer(entry("Expr.replace_strict"), &place, &chosen))
+    };
+    assert_eq!(told("Boolean").as_deref(), Some("Boolean"));
+    assert_eq!(told("Binary"), None);
+    assert_eq!(told("Categorical"), None);
 }
 
 #[test]

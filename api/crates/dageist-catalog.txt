@@ -102,6 +102,7 @@ pub const dageist_catalog::allowed::table::DTYPES: &str
 pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 1]
 pub const dageist_catalog::allowed::table::OPTIONS: &str
 pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 23]
+pub fn dageist_catalog::allowed::table::dtype_name(dtype: &dageist_engine_contract::types::Dtype) -> alloc::string::String
 pub fn dageist_catalog::allowed::table::has_a_subject(entry: &dageist_catalog::Entry) -> bool
 pub fn dageist_catalog::allowed::table::is_method(entry: &dageist_catalog::Entry) -> bool
 pub fn dageist_catalog::allowed::table::is_of_nested_dtypes(entry: &str) -> bool
@@ -110,6 +111,7 @@ pub fn dageist_catalog::allowed::table::measured_classes(entry: &str) -> &'stati
 pub fn dageist_catalog::allowed::table::read_as(entry: &str, class: dageist_catalog::allowed::Representative) -> core::option::Option<dageist_catalog::allowed::Representative>
 pub fn dageist_catalog::allowed::table::restored(outcome: &dageist_catalog::allowed::table::Outcome, asked: &[core::option::Option<dageist_catalog::allowed::Representative>], read: &[core::option::Option<dageist_catalog::allowed::Representative>]) -> dageist_catalog::allowed::table::Outcome
 pub fn dageist_catalog::allowed::table::subject_of(entry: &dageist_catalog::Entry) -> core::option::Option<&'static str>
+pub fn dageist_catalog::allowed::table::unknown_dtype() -> dageist_engine_contract::types::Dtype
 pub type dageist_catalog::allowed::table::ContextKey = (&'static str, alloc::vec::Vec<dageist_catalog::allowed::table::OptionValue>, dageist_catalog::allowed::Context)
 pub type dageist_catalog::allowed::table::DtypeKey = (&'static str, core::option::Option<&'static str>, core::option::Option<dageist_catalog::allowed::Representative>, core::option::Option<dageist_catalog::allowed::Representative>)
 pub type dageist_catalog::allowed::table::OptionKey = (&'static str, core::option::Option<dageist_catalog::allowed::Representative>, alloc::vec::Vec<dageist_catalog::allowed::table::OptionValue>)
@@ -219,12 +221,13 @@ pub const dageist_catalog::allowed::Representative::ALL: [Self; 67]
 pub const dageist_catalog::allowed::Representative::MEASURED: [Self; 26]
 pub const fn dageist_catalog::allowed::Representative::element(self) -> core::option::Option<dageist_catalog::allowed::Inner>
 pub fn dageist_catalog::allowed::Representative::example_dtype(self) -> dageist_engine_contract::types::Dtype
-pub fn dageist_catalog::allowed::Representative::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_catalog::allowed::Representative::is_nested(self) -> bool
-pub const fn dageist_catalog::allowed::Representative::name(self) -> &'static str
 pub fn dageist_catalog::allowed::Representative::of(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<Self>
-pub fn dageist_catalog::allowed::Representative::of_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_catalog::allowed::Representative::sibling(self) -> Self
+impl dageist_catalog::allowed::Representative
+pub fn dageist_catalog::allowed::Representative::from_name(name: &str) -> core::option::Option<Self>
+pub const fn dageist_catalog::allowed::Representative::name(self) -> &'static str
+pub fn dageist_catalog::allowed::Representative::of_name(name: &str) -> core::option::Option<Self>
 impl core::fmt::Display for dageist_catalog::allowed::Representative
 pub fn dageist_catalog::allowed::Representative::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_catalog::allowed::Shape
@@ -269,12 +272,15 @@ pub dageist_catalog::allowed::ReceiverFit::result: core::option::Option<dageist_
 pub dageist_catalog::allowed::ReceiverFit::shape: dageist_catalog::allowed::table::Shape
 pub struct dageist_catalog::allowed::ResultDtype
 impl dageist_catalog::allowed::ResultDtype
-pub const fn dageist_catalog::allowed::ResultDtype::class(&self) -> core::option::Option<dageist_catalog::allowed::Representative>
-pub fn dageist_catalog::allowed::ResultDtype::from_name(name: &str) -> Self
-pub fn dageist_catalog::allowed::ResultDtype::name(&self) -> &str
-pub const fn dageist_catalog::allowed::ResultDtype::new(name: alloc::string::String, class: core::option::Option<dageist_catalog::allowed::Representative>) -> Self
-impl dageist_catalog::allowed::ResultDtype
+pub fn dageist_catalog::allowed::ResultDtype::class(&self) -> core::option::Option<dageist_catalog::allowed::Representative>
+pub const fn dageist_catalog::allowed::ResultDtype::dtype(&self) -> core::option::Option<&dageist_engine_contract::types::Dtype>
+pub fn dageist_catalog::allowed::ResultDtype::into_dtype(self) -> core::option::Option<dageist_engine_contract::types::Dtype>
+pub const fn dageist_catalog::allowed::ResultDtype::is_a_moment(&self) -> bool
+pub fn dageist_catalog::allowed::ResultDtype::of_class(class: dageist_catalog::allowed::Representative) -> Self
+pub const fn dageist_catalog::allowed::ResultDtype::of_dtype(dtype: dageist_engine_contract::types::Dtype) -> Self
 pub fn dageist_catalog::allowed::ResultDtype::of_width(&self, width: usize) -> Self
+pub const fn dageist_catalog::allowed::ResultDtype::struct_of_unknown_fields() -> Self
+pub fn dageist_catalog::allowed::ResultDtype::without_class(self) -> Self
 impl core::fmt::Display for dageist_catalog::allowed::ResultDtype
 pub fn dageist_catalog::allowed::ResultDtype::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn dageist_catalog::allowed::adapted_dtype(entry: &dageist_catalog::Entry, name: &str, number: dageist_catalog::allowed::Loose, receiver: dageist_catalog::allowed::Representative) -> core::option::Option<dageist_catalog::allowed::Representative>
@@ -337,7 +343,7 @@ pub fn dageist_catalog::allowed::rule_needs_boolean_end(rule: dageist_engine_con
 pub fn dageist_catalog::allowed::rule_refusal(rule: dageist_engine_contract::refusal::Rule) -> dageist_engine_contract::refusal::Refusal
 pub fn dageist_catalog::allowed::rule_refusal_because(rule: dageist_engine_contract::refusal::Rule, said: &impl core::fmt::Display) -> dageist_engine_contract::refusal::Refusal
 pub const fn dageist_catalog::allowed::rule_statement(rule: dageist_engine_contract::refusal::Rule) -> &'static str
-pub const fn dageist_catalog::allowed::unit_name(unit: dageist_engine_contract::types::TimeUnit) -> &'static str
+pub fn dageist_catalog::allowed::unknown_dtype() -> dageist_engine_contract::types::Dtype
 pub mod dageist_catalog::call
 pub enum dageist_catalog::call::ConditionNeed
 pub dageist_catalog::call::ConditionNeed::KnownLink

@@ -82,7 +82,7 @@ impl Measured {
             return None;
         };
         Some(Produces {
-            result: ResultDtype::from_name(&dtype_name(&from_polars_dtype(dtype))),
+            result: ResultDtype::of_dtype(from_polars_dtype(dtype)),
             // The sample's tables have three rows. Another number of values than one or those is
             // a count that the data or the arguments decide.
             shape: match self.rows.height() {

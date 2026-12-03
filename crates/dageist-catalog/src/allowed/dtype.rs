@@ -1,7 +1,5 @@
-//! The dtypes the tables of allowed combinations are made for, and how a
-//! result's dtype is written.
-
-use std::fmt;
+//! The dtypes the tables of allowed combinations are made for, and the dtype a result is.
+//! How the tables write a dtype is [`table`](super::table)'s.
 
 use dageist_engine_contract::{Dtype, Field, TimeUnit};
 
@@ -125,62 +123,6 @@ impl Inner {
     pub fn of(dtype: &Dtype) -> Option<Self> {
         Self::of_class(Representative::of(dtype)?)
     }
-
-    /// The name of the list of it that the tables write.
-    const fn list_name(self) -> &'static str {
-        match self {
-            Self::Int8 => "List(Int8)",
-            Self::Int16 => "List(Int16)",
-            Self::Int32 => "List(Int32)",
-            Self::Int64 => "List(Int64)",
-            Self::Int128 => "List(Int128)",
-            Self::UInt8 => "List(UInt8)",
-            Self::UInt16 => "List(UInt16)",
-            Self::UInt32 => "List(UInt32)",
-            Self::UInt64 => "List(UInt64)",
-            Self::UInt128 => "List(UInt128)",
-            Self::Float16 => "List(Float16)",
-            Self::Float32 => "List(Float32)",
-            Self::Float64 => "List(Float64)",
-            Self::String => "List(String)",
-            Self::Boolean => "List(Boolean)",
-            Self::Date => "List(Date)",
-            Self::Time => "List(Time)",
-            Self::Datetime => "List(Datetime(us))",
-            Self::DatetimeZoned => "List(Datetime(us, UTC))",
-            Self::Duration => "List(Duration(us))",
-            Self::Null => "List(Null)",
-            Self::Decimal => "List(Decimal(10, 2))",
-        }
-    }
-
-    /// The name of the array of it, of the width the tables measured arrays at, that they write.
-    const fn array_name(self) -> &'static str {
-        match self {
-            Self::Int8 => "Array(Int8, 2)",
-            Self::Int16 => "Array(Int16, 2)",
-            Self::Int32 => "Array(Int32, 2)",
-            Self::Int64 => "Array(Int64, 2)",
-            Self::Int128 => "Array(Int128, 2)",
-            Self::UInt8 => "Array(UInt8, 2)",
-            Self::UInt16 => "Array(UInt16, 2)",
-            Self::UInt32 => "Array(UInt32, 2)",
-            Self::UInt64 => "Array(UInt64, 2)",
-            Self::UInt128 => "Array(UInt128, 2)",
-            Self::Float16 => "Array(Float16, 2)",
-            Self::Float32 => "Array(Float32, 2)",
-            Self::Float64 => "Array(Float64, 2)",
-            Self::String => "Array(String, 2)",
-            Self::Boolean => "Array(Boolean, 2)",
-            Self::Date => "Array(Date, 2)",
-            Self::Time => "Array(Time, 2)",
-            Self::Datetime => "Array(Datetime(us), 2)",
-            Self::DatetimeZoned => "Array(Datetime(us, UTC), 2)",
-            Self::Duration => "Array(Duration(us), 2)",
-            Self::Null => "Array(Null, 2)",
-            Self::Decimal => "Array(Decimal(10, 2), 2)",
-        }
-    }
 }
 
 /// The width the tables measured arrays at.
@@ -194,8 +136,8 @@ pub(super) const MEASURED_WIDTH: usize = 2;
 /// time unit and no zone is [`Representative::Datetime`], a `Decimal` of
 /// any precision is [`Representative::Decimal`], and an `Array` of any width is the array
 /// of its element. Polars treats the members of a class alike, and the tables were measured on
-/// one of them, named by [`Representative::name`]. A list or an array of a list, an array or a
-/// struct has no class.
+/// one of them, [`Representative::example_dtype`], which they write as [`Representative::name`].
+/// A list or an array of a list, an array or a struct has no class.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Representative {
     /// `Int8`.
@@ -314,52 +256,6 @@ impl Representative {
         all
     };
 
-    /// The dtype as the tables write it. A parameterised dtype is written as
-    /// the one the tables were measured on, an array of the width they measured arrays at.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Int8 => "Int8",
-            Self::Int16 => "Int16",
-            Self::Int32 => "Int32",
-            Self::Int64 => "Int64",
-            Self::Int128 => "Int128",
-            Self::UInt8 => "UInt8",
-            Self::UInt16 => "UInt16",
-            Self::UInt32 => "UInt32",
-            Self::UInt64 => "UInt64",
-            Self::UInt128 => "UInt128",
-            Self::Float16 => "Float16",
-            Self::Float32 => "Float32",
-            Self::Float64 => "Float64",
-            Self::String => "String",
-            Self::Boolean => "Boolean",
-            Self::Date => "Date",
-            Self::Time => "Time",
-            Self::Datetime => "Datetime(us)",
-            Self::DatetimeZoned => "Datetime(us, UTC)",
-            Self::Duration => "Duration(us)",
-            Self::Null => "Null",
-            Self::Struct => "Struct(x: Int64, y: String)",
-            Self::Decimal => "Decimal(10, 2)",
-            Self::List(inner) => inner.list_name(),
-            Self::Array(inner) => inner.array_name(),
-        }
-    }
-
-    /// The representative dtype whose name is `name`.
-    #[must_use]
-    pub fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|dtype| dtype.name() == name)
-    }
-
-    /// The class of the dtype written `name` the way [`dtype_name`] writes it,
-    /// such as `Datetime(ns)`, if it is one of the representative classes.
-    #[must_use]
-    pub fn of_name(name: &str) -> Option<Self> {
-        class_of_name(name)
-    }
-
     /// The class of `dtype`, if it is one of the representative classes.
     #[must_use]
     pub fn of(dtype: &Dtype) -> Option<Self> {
@@ -460,222 +356,229 @@ impl Representative {
     }
 }
 
-impl fmt::Display for Representative {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.name())
-    }
-}
-
-pub const fn unit_name(unit: TimeUnit) -> &'static str {
-    match unit {
-        TimeUnit::Nanoseconds => "ns",
-        TimeUnit::Microseconds => "us",
-        TimeUnit::Milliseconds => "ms",
-    }
-}
-
-/// How the tables write `dtype`: Polars' own name, with the parameters
-/// spelled out and no symbol outside ASCII, such as `Datetime(us, UTC)`,
-/// `Duration(ns)`, `List(Int64)` and `Array(Int64, 2)`.
-#[must_use]
-pub fn dtype_name(dtype: &Dtype) -> String {
-    match dtype {
-        Dtype::Datetime(unit, None) => format!("Datetime({})", unit_name(*unit)),
-        Dtype::Datetime(unit, Some(zone)) => {
-            format!("Datetime({}, {zone})", unit_name(*unit))
-        }
-        Dtype::Duration(unit) => format!("Duration({})", unit_name(*unit)),
-        Dtype::List(inner) => format!("List({})", dtype_name(inner)),
-        Dtype::Array(inner, width) => format!("Array({}, {width})", dtype_name(inner)),
-        Dtype::Decimal(precision, scale) => format!("Decimal({precision}, {scale})"),
-        Dtype::Struct(fields) => {
-            let fields: Vec<String> = fields
-                .iter()
-                .map(|field| format!("{}: {}", field.name(), dtype_name(field.dtype())))
-                .collect();
-            format!("Struct({})", fields.join(", "))
-        }
-        Dtype::Unclassified { name, .. } => name.clone(),
-        scalar => Representative::of(scalar)
-            .expect("an unparameterized runtime dtype has a representative class")
-            .name()
-            .to_owned(),
-    }
-}
-
-/// The display spelling used in diagnostics by the pinned Polars release.
-/// Only measured representatives are needed when restoring a substituted table line.
-pub(super) fn diagnostic_dtype_name(class: Representative) -> String {
-    let scalar = |inner| match inner {
-        Inner::Int8 => "i8",
-        Inner::Int16 => "i16",
-        Inner::Int32 => "i32",
-        Inner::Int64 => "i64",
-        Inner::Int128 => "i128",
-        Inner::UInt8 => "u8",
-        Inner::UInt16 => "u16",
-        Inner::UInt32 => "u32",
-        Inner::UInt64 => "u64",
-        Inner::UInt128 => "u128",
-        Inner::Float16 => "f16",
-        Inner::Float32 => "f32",
-        Inner::Float64 => "f64",
-        Inner::String => "str",
-        Inner::Boolean => "bool",
-        Inner::Date => "date",
-        Inner::Time => "time",
-        Inner::Datetime => "datetime[μs]",
-        Inner::DatetimeZoned => "datetime[μs, UTC]",
-        Inner::Duration => "duration[μs]",
-        Inner::Null => "null",
-        Inner::Decimal => "decimal[10,2]",
-    };
-    match class {
-        Representative::List(inner) => format!("list[{}]", scalar(inner)),
-        Representative::Array(inner) => format!("array[{}, {MEASURED_WIDTH}]", scalar(inner)),
-        Representative::Struct => "struct[2]".to_owned(),
-        class => scalar(Inner::of_class(class).expect("a representative scalar")).to_owned(),
-    }
-}
-
-/// The dtype a result is written as, and its class if it has one.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+/// The dtype a result is, and its class if it has one.
+///
+/// The dtype is structural: what the walk knows of a unit, a zone, a width or the fields of a
+/// struct is a part of it, and no word is read out of a name. Where the tables are the source,
+/// the dtype is the one they measured the class on, [`Representative::example_dtype`], and a
+/// call that is told more replaces that part. How the tables write a dtype is the business of
+/// [`table`](super::table), which reads and writes it.
+///
+/// The class is that of the dtype, none for a dtype no class stands for, and none where the walk
+/// keeps the dtype open ([`without_class`](Self::without_class)). A struct whose fields the walk
+/// does not know has the class alone.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResultDtype {
-    name: String,
-    class: Option<Representative>,
+    form: Form,
+}
+
+/// What a result holds of its dtype.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Form {
+    /// A dtype, read as its class unless it is open. It is open only where it has a class to
+    /// lose, so that two results that have none are equal when their dtypes are.
+    Dtype { dtype: Dtype, open: bool },
+    /// A `Struct` whose fields are not known: the class [`Representative::Struct`] and no dtype.
+    StructOfUnknownFields,
 }
 
 impl ResultDtype {
-    /// The result dtype written `name`, of the class `class`: a struct written with the fields the
-    /// walk carries, which no table holds.
-    pub const fn new(name: String, class: Option<Representative>) -> Self {
-        Self { name, class }
-    }
-
-    /// The result dtype written `name` in a table.
-    pub fn from_name(name: &str) -> Self {
+    /// The result that is `dtype`, of the class `dtype` has, if it has one.
+    #[must_use]
+    pub const fn of_dtype(dtype: Dtype) -> Self {
         Self {
-            name: name.to_owned(),
-            class: class_of_name(name),
+            form: Form::Dtype { dtype, open: false },
         }
     }
 
-    /// The dtype as the tables write it, such as `Duration(ns)`.
+    /// The result that is the dtype the tables measured `class` on.
     #[must_use]
-    pub fn name(&self) -> &str {
-        &self.name
+    pub fn of_class(class: Representative) -> Self {
+        Self::of_dtype(class.example_dtype())
+    }
+
+    /// The result that is a struct whose fields are not known.
+    #[must_use]
+    pub const fn struct_of_unknown_fields() -> Self {
+        Self {
+            form: Form::StructOfUnknownFields,
+        }
+    }
+
+    /// The same dtype with no class: where the walk holds a number typed without a dtype, which
+    /// Polars keeps open, so that what the tables say of the class is not said of it.
+    #[must_use]
+    pub fn without_class(self) -> Self {
+        match self.form {
+            Form::Dtype { dtype, .. } => Self {
+                // A dtype that has no class is held open already: the one fact is kept one way.
+                form: Form::Dtype {
+                    open: Representative::of(&dtype).is_some(),
+                    dtype,
+                },
+            },
+            Form::StructOfUnknownFields => self,
+        }
+    }
+
+    /// The dtype, none where it is a struct whose fields are not known.
+    #[must_use]
+    pub const fn dtype(&self) -> Option<&Dtype> {
+        match &self.form {
+            Form::Dtype { dtype, .. } => Some(dtype),
+            Form::StructOfUnknownFields => None,
+        }
+    }
+
+    /// The dtype held, none where it is a struct whose fields are not known.
+    #[must_use]
+    pub fn into_dtype(self) -> Option<Dtype> {
+        match self.form {
+            Form::Dtype { dtype, .. } => Some(dtype),
+            Form::StructOfUnknownFields => None,
+        }
     }
 
     /// The representative class of the dtype, if it has one. Where a result
     /// has none, an expression that continues from it cannot be asked about.
     #[must_use]
-    pub const fn class(&self) -> Option<Representative> {
-        self.class
+    pub fn class(&self) -> Option<Representative> {
+        match &self.form {
+            Form::Dtype { dtype, open } => (!open).then(|| Representative::of(dtype)).flatten(),
+            Form::StructOfUnknownFields => Some(Representative::Struct),
+        }
     }
-}
 
-impl ResultDtype {
-    /// The dtype written for an array of `width`, where this is an array as the tables measured
-    /// it, at the width they measured arrays at; any other dtype as it is.
+    /// Whether the dtype is a `Datetime`, with a time zone or not.
+    #[must_use]
+    pub const fn is_a_moment(&self) -> bool {
+        matches!(self.dtype(), Some(Dtype::Datetime(..)))
+    }
+
+    /// The dtype for an array of `width`, where this is an array as the tables measured it, at
+    /// the width they measured arrays at; any other dtype as it is.
     #[must_use]
     pub fn of_width(&self, width: usize) -> Self {
-        match self.name.strip_suffix(&format!(", {MEASURED_WIDTH})")) {
-            Some(inside) if matches!(self.class, Some(Representative::Array(_))) => Self {
-                name: format!("{inside}, {width})"),
-                class: self.class,
+        match (&self.form, self.class()) {
+            (
+                Form::Dtype {
+                    dtype: Dtype::Array(inner, MEASURED_WIDTH),
+                    open,
+                },
+                Some(Representative::Array(_)),
+            ) => Self {
+                form: Form::Dtype {
+                    dtype: Dtype::Array(inner.clone(), width),
+                    open: *open,
+                },
             },
             _ => self.clone(),
         }
     }
 }
 
-impl fmt::Display for ResultDtype {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.name)
-    }
-}
-
-/// The class of a dtype written as [`dtype_name`] writes it.
-fn class_of_name(name: &str) -> Option<Representative> {
-    if let Some(simple) = Representative::ALL
-        .into_iter()
-        .find(|dtype| dtype.name() == name)
-    {
-        return Some(simple);
-    }
-    if name.starts_with("Datetime(") {
-        return Some(if name.contains(',') {
-            Representative::DatetimeZoned
-        } else {
-            Representative::Datetime
-        });
-    }
-    if name.starts_with("Duration(") {
-        return Some(Representative::Duration);
-    }
-    if name.starts_with("Decimal(") {
-        return Some(Representative::Decimal);
-    }
-    // A struct whose fields the walk does not know is written as the class alone.
-    if name == "Struct" || name.starts_with("Struct(") {
-        return Some(Representative::Struct);
-    }
-    if let Some(inside) = name
-        .strip_prefix("Array(")
-        .and_then(|rest| rest.strip_suffix(')'))
-    {
-        let (inner, width) = inside.rsplit_once(", ")?;
-        width.parse::<usize>().ok()?;
-        return Some(Representative::Array(Inner::of_class(class_of_name(
-            inner,
-        )?)?));
-    }
-    let inner = name.strip_prefix("List(")?.strip_suffix(')')?;
-    Some(Representative::List(Inner::of_class(class_of_name(
-        inner,
-    )?)?))
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{Representative, dtype_name};
-    use dageist_engine_contract::{Dtype, Field, TimeUnit};
+    use super::{Inner, MEASURED_WIDTH, Representative, ResultDtype};
+    use dageist_engine_contract::{Dtype, TimeUnit};
 
     #[test]
-    fn display_spelling_does_not_classify_unclassified_dtypes() {
-        let unclassified = Dtype::Unclassified {
-            name: "Int64".to_owned(),
-            display: "Int64".to_owned(),
-        };
-        assert_eq!(dtype_name(&unclassified), "Int64");
-        assert_eq!(Representative::of(&unclassified), None);
-
-        let array = Dtype::Array(Box::new(unclassified), 3);
-        assert_eq!(dtype_name(&array), "Array(Int64, 3)");
-        assert_eq!(Representative::of(&array), None);
+    fn every_class_is_the_class_of_the_dtype_the_tables_measured_it_on() {
+        for class in Representative::ALL {
+            let result = ResultDtype::of_class(class);
+            assert_eq!(result.dtype(), Some(&class.example_dtype()), "{class:?}");
+            assert_eq!(result.class(), Some(class), "{class:?}");
+            assert_eq!(
+                ResultDtype::of_dtype(class.example_dtype()),
+                result,
+                "{class:?}"
+            );
+        }
     }
 
     #[test]
-    fn parameterized_names_preserve_nested_types_and_field_order() {
-        let dtype = Dtype::Struct(vec![
-            Field::new(
-                "zone",
-                Dtype::Datetime(TimeUnit::Milliseconds, Some("Europe/Berlin".to_owned())),
-            ),
-            Field::new(
-                "bins",
-                Dtype::Array(
-                    Box::new(Dtype::List(Box::new(Dtype::Duration(
-                        TimeUnit::Nanoseconds,
-                    )))),
-                    4,
-                ),
-            ),
-            Field::new("total", Dtype::Decimal(12, 4)),
-        ]);
+    fn a_result_has_the_class_of_its_dtype_and_none_where_no_class_stands_for_it() {
+        let moment = |unit, zone: Option<&str>| {
+            ResultDtype::of_dtype(Dtype::Datetime(unit, zone.map(str::to_owned)))
+        };
         assert_eq!(
-            dtype_name(&dtype),
-            "Struct(zone: Datetime(ms, Europe/Berlin), bins: Array(List(Duration(ns)), 4), total: Decimal(12, 4))",
+            moment(TimeUnit::Nanoseconds, None).class(),
+            Some(Representative::Datetime)
         );
+        assert_eq!(
+            moment(TimeUnit::Milliseconds, Some("Europe/Berlin")).class(),
+            Some(Representative::DatetimeZoned)
+        );
+        let nested = Dtype::List(Box::new(Dtype::List(Box::new(Dtype::Float64))));
+        assert_eq!(ResultDtype::of_dtype(nested).class(), None);
+        let unclassified = Dtype::Unclassified {
+            name: "Categorical".to_owned(),
+            display: "cat".to_owned(),
+        };
+        assert_eq!(ResultDtype::of_dtype(unclassified).class(), None);
+        assert_eq!(
+            ResultDtype::of_dtype(Dtype::List(Box::new(Dtype::Datetime(
+                TimeUnit::Nanoseconds,
+                None
+            ))))
+            .class(),
+            Some(Representative::List(Inner::Datetime))
+        );
+    }
+
+    #[test]
+    fn an_open_dtype_keeps_its_dtype_and_loses_its_class() {
+        let open = ResultDtype::of_class(Representative::Int64).without_class();
+        assert_eq!(open.dtype(), Some(&Dtype::Int64));
+        assert_eq!(open.class(), None);
+        assert_ne!(open, ResultDtype::of_class(Representative::Int64));
+    }
+
+    #[test]
+    fn a_dtype_that_has_no_class_is_the_same_result_open_or_not() {
+        let nested = Dtype::List(Box::new(Dtype::List(Box::new(Dtype::Float64))));
+        let result = ResultDtype::of_dtype(nested);
+        assert_eq!(result.clone().without_class(), result);
+    }
+
+    #[test]
+    fn a_struct_of_unknown_fields_has_a_class_and_no_dtype() {
+        let unknown = ResultDtype::struct_of_unknown_fields();
+        assert_eq!(unknown.dtype(), None);
+        assert_eq!(unknown.class(), Some(Representative::Struct));
+        assert_eq!(unknown.clone().without_class(), unknown);
+        assert_eq!(unknown.of_width(5), unknown);
+    }
+
+    #[test]
+    fn only_an_array_at_the_measured_width_is_given_another_width() {
+        let measured = ResultDtype::of_class(Representative::Array(Inner::DatetimeZoned));
+        assert_eq!(
+            measured.of_width(5).dtype(),
+            Some(&Dtype::Array(
+                Box::new(Dtype::Datetime(
+                    TimeUnit::Microseconds,
+                    Some("UTC".to_owned())
+                )),
+                5
+            ))
+        );
+        assert_eq!(measured.of_width(5).class(), measured.class());
+        assert_eq!(measured.of_width(MEASURED_WIDTH), measured);
+        let other = ResultDtype::of_dtype(Dtype::Array(Box::new(Dtype::Int64), 7));
+        assert_eq!(other.of_width(3), other);
+        let list = ResultDtype::of_class(Representative::List(Inner::Int64));
+        assert_eq!(list.of_width(3), list);
+        let scalar = ResultDtype::of_class(Representative::Int64);
+        assert_eq!(scalar.of_width(3), scalar);
+    }
+
+    #[test]
+    fn a_moment_is_a_datetime_of_any_unit_and_zone() {
+        assert!(ResultDtype::of_class(Representative::Datetime).is_a_moment());
+        assert!(ResultDtype::of_class(Representative::DatetimeZoned).is_a_moment());
+        assert!(!ResultDtype::of_class(Representative::Duration).is_a_moment());
+        assert!(!ResultDtype::of_class(Representative::List(Inner::Datetime)).is_a_moment());
+        assert!(!ResultDtype::struct_of_unknown_fields().is_a_moment());
     }
 }

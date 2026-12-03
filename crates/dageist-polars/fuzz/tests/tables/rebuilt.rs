@@ -100,7 +100,7 @@ fn a_sample_of_the_dtype_table_is_what_polars_does_when_the_call_is_made_by_hand
         match (&line.outcome, seen) {
             (Outcome::Allowed(Some(produces)), Seen::Ran(dtype)) => {
                 assert_eq!(
-                    produces.result.name(),
+                    produces.result.to_string(),
                     dtype_name(&from_polars_dtype(&dtype)),
                     "{context}"
                 );

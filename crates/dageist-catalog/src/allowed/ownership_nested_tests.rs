@@ -117,7 +117,7 @@ fn a_list_or_an_array_of_a_nested_dtype_has_no_class() {
                 dtype_name(&nested)
             );
             assert_eq!(Representative::of_name(&dtype_name(&nested)), None);
-            assert_eq!(ResultDtype::from_name(&dtype_name(&nested)).class(), None);
+            assert_eq!(ResultDtype::of_dtype(nested.clone()).class(), None);
         }
     }
 }

@@ -27,11 +27,11 @@ fn select_after(dtype: Representative) -> Place {
     at(Context::step(Outer::Select), dtype, Shape::Many)
 }
 
-fn result_of(verdict: &Verdict) -> Option<&str> {
+fn result_of(verdict: &Verdict) -> Option<String> {
     verdict
         .allowance()
         .and_then(|allowance| allowance.result())
-        .map(|result| result.name())
+        .map(ToString::to_string)
 }
 
 /// Whether Polars refuses the join on `key` when it works out the schema of the join, with every
@@ -99,7 +99,7 @@ fn a_fill_by_a_strategy_is_offered_for_the_dtypes_polars_runs_it_on_and_gives_wh
         match seen {
             Seen::Ran(dtype) => {
                 assert_eq!(
-                    result_of(&verdict),
+                    result_of(&verdict).as_deref(),
                     Some(dtype_name(&from_polars_dtype(&dtype)).as_str()),
                     "{receiver} {word}: {verdict:?}"
                 );
@@ -195,7 +195,7 @@ fn a_cast_gives_the_dtype_it_is_given_and_is_strict_unless_it_is_not_or_wraps() 
     ] {
         let lenient = cast(Representative::String, options);
         assert_eq!(
-            result_of(&lenient),
+            result_of(&lenient).as_deref(),
             Some("UInt64"),
             "{options:?}: {lenient:?}"
         );
@@ -246,7 +246,11 @@ fn the_tests_of_nan_and_infinity_take_numbers_and_null_and_refuse_the_rest() {
                 "{id} after {receiver}: {verdict:?} against {seen:?}"
             );
             if matches!(seen, Seen::Ran(_)) {
-                assert_eq!(result_of(&verdict), Some("Boolean"), "{id} {receiver}");
+                assert_eq!(
+                    result_of(&verdict).as_deref(),
+                    Some("Boolean"),
+                    "{id} {receiver}"
+                );
             }
         }
     }
@@ -256,13 +260,13 @@ fn the_tests_of_nan_and_infinity_take_numbers_and_null_and_refuse_the_rest() {
 fn a_count_of_nulls_is_one_value_of_the_index_type_and_has_nulls_is_one_boolean() {
     let place = select_after(Representative::String);
     let count = offer(entry("Expr.null_count"), &place, &Chosen::default());
-    assert_eq!(result_of(&count), Some("UInt32"), "{count:?}");
+    assert_eq!(result_of(&count).as_deref(), Some("UInt32"), "{count:?}");
     assert_eq!(
         count.allowance().map(|allowance| allowance.shape()),
         Some(Shape::One)
     );
     let has = offer(entry("Expr.has_nulls"), &place, &Chosen::default());
-    assert_eq!(result_of(&has), Some("Boolean"), "{has:?}");
+    assert_eq!(result_of(&has).as_deref(), Some("Boolean"), "{has:?}");
     assert_eq!(
         has.allowance().map(|allowance| allowance.shape()),
         Some(Shape::One)
@@ -290,7 +294,11 @@ fn the_tests_of_repetition_give_a_value_for_each_row_and_are_not_elementwise() {
             &select_after(Representative::String),
             &Chosen::default(),
         );
-        assert_eq!(result_of(&select), Some("Boolean"), "{id}: {select:?}");
+        assert_eq!(
+            result_of(&select).as_deref(),
+            Some("Boolean"),
+            "{id}: {select:?}"
+        );
         assert_eq!(
             select.allowance().map(|allowance| allowance.shape()),
             Some(Shape::Many)

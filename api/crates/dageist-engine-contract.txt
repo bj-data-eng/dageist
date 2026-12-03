@@ -1406,6 +1406,7 @@ pub dageist_engine_contract::TimeUnit::Microseconds
 pub dageist_engine_contract::TimeUnit::Milliseconds
 pub dageist_engine_contract::TimeUnit::Nanoseconds
 impl dageist_engine_contract::TimeUnit
+pub fn dageist_engine_contract::TimeUnit::from_ascii(word: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::TimeUnit::to_ascii(self) -> &'static str
 impl core::convert::From<dageist_engine_contract::TimeUnit> for dageist_engine_contract::wire::WireTimeUnit
 pub fn dageist_engine_contract::wire::WireTimeUnit::from(unit: dageist_engine_contract::TimeUnit) -> Self

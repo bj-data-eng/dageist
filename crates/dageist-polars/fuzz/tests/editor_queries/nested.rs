@@ -66,9 +66,9 @@ fn a_list_and_an_array_of_each_scalar_dtype_is_a_class_of_its_own() {
             assert_eq!(Representative::from_name(class.name()), Some(class));
             assert_eq!(Representative::of_name(class.name()), Some(class));
             assert_eq!(
-                ResultDtype::from_name(class.name()).class(),
+                ResultDtype::of_dtype(runtime.clone()).class(),
                 Some(class),
-                "a result written {}",
+                "a result that is {}",
                 class.name()
             );
             assert!(
@@ -130,11 +130,10 @@ fn a_cast_is_allowed_as_polars_allows_it_and_gives_the_dtype_it_is_given_after_a
                 {
                     None
                 }
-                (Verdict::Allowed(allowance), Ok(_)) => (allowance
-                    .result()
-                    .map(dageist_catalog::allowed::ResultDtype::name)
-                    != Some(given.name()))
-                .then(|| format!("gives {:?}", allowance.result())),
+                (Verdict::Allowed(allowance), Ok(_)) => {
+                    (allowance.result().map(ToString::to_string).as_deref() != Some(given.name()))
+                        .then(|| format!("gives {:?}", allowance.result()))
+                }
                 (Verdict::Allowed(_), Err(reason)) => {
                     Some(format!("is allowed and Polars refuses it: {}", reason.text))
                 }

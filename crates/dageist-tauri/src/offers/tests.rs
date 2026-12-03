@@ -495,6 +495,40 @@ fn a_field_and_an_input_start_a_predicate_by_their_dtype() {
 }
 
 #[test]
+fn a_struct_column_is_a_candidate_whatever_dtypes_its_fields_have() {
+    // The host writes a column's dtype with the names of the dtypes it does not classify, and
+    // the view asks about a column by what the host wrote.
+    let answer = invoke(
+        "candidate_fits",
+        json!({
+            "start": [{ "kind": "outer", "name": "select" }],
+            "argument": null,
+            "candidates": [
+                { "kind": "field", "dtype": "Struct(a: Categorical)" },
+                { "kind": "field", "dtype": "Struct(a: Binary, b: Int64)" },
+                { "kind": "field", "dtype": "Struct(a: ?)" },
+                { "kind": "input", "dtype": "Struct(a: Object)", "list": false },
+                { "kind": "field", "dtype": "List(Binary)" },
+                { "kind": "field", "dtype": "Categorical" },
+            ]
+        }),
+    )
+    .expect("fits");
+    let kinds: Vec<&str> = answer["fits"]
+        .as_array()
+        .expect("fits")
+        .iter()
+        .map(|fit| fit["kind"].as_str().expect("a kind"))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "judged", "judged", "judged", "judged", "unjudged", "unjudged"
+        ]
+    );
+}
+
+#[test]
 fn an_argument_is_judged_by_what_the_method_takes() {
     let answer = invoke(
         "candidate_fits",

@@ -2,7 +2,7 @@
 //! must be given, and the expressions that stand where an argument is still to be picked, chosen
 //! so that the tables allow the call where it stands.
 
-use dageist_catalog::allowed::{Outer, Representative};
+use dageist_catalog::allowed::{Inner, Outer, Representative};
 use dageist_catalog::{Kind, Parameter, ParameterDefault, Shape, ValueType};
 use dageist_editor::allowed::{self, Literal};
 use dageist_editor::document::Document;
@@ -175,16 +175,16 @@ fn allowed_class(
     .map(|(class, _)| class)
     .collect();
     if call.entry_id() == "Expr.is_in" {
-        let own = format!("List({})", receiver.name());
+        let own = Inner::of_class(receiver).map(Representative::List);
         return classes
             .iter()
             .copied()
-            .find(|class| class.name() == own)
+            .find(|class| Some(*class) == own)
             .or_else(|| {
                 classes
                     .iter()
                     .copied()
-                    .find(|class| class.name().starts_with("List("))
+                    .find(|class| matches!(class, Representative::List(_)))
             });
     }
     classes.first().copied()

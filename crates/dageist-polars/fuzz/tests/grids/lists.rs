@@ -745,7 +745,7 @@ fn ask(case: &Case) -> Result<Found, String> {
         .iter()
         .find(|expression| expression.place().path() == path)
         .and_then(|expression| expression.calls().last()?.verdict()?.allowance())
-        .and_then(|allowance| allowance.result().map(|result| result.name().to_owned()));
+        .and_then(|allowance| allowance.result().map(ToString::to_string));
     let polars_values = (case.place == Place::Select)
         .then(|| {
             rows.as_ref().map(|rows| {

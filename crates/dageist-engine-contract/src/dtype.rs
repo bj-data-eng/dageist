@@ -155,23 +155,6 @@ impl fmt::Display for DocumentDtype {
     }
 }
 
-const fn unit_name(unit: TimeUnit) -> &'static str {
-    match unit {
-        TimeUnit::Nanoseconds => "ns",
-        TimeUnit::Microseconds => "us",
-        TimeUnit::Milliseconds => "ms",
-    }
-}
-
-fn unit_named(name: &str) -> Option<TimeUnit> {
-    match name {
-        "ns" => Some(TimeUnit::Nanoseconds),
-        "us" => Some(TimeUnit::Microseconds),
-        "ms" => Some(TimeUnit::Milliseconds),
-        _ => None,
-    }
-}
-
 /// The dtypes with no parameters, each with its name, in the order a list of
 /// them is given. Reading a name and writing a dtype are both made from it.
 const SIMPLE: [(&str, Dtype); 18] = [
@@ -220,11 +203,11 @@ fn text(dtype: &Dtype, lists: usize) -> Option<String> {
     match dtype {
         Dtype::Datetime(unit, zone) => Some(format!(
             "Datetime(time_unit='{}', time_zone={})",
-            unit_name(*unit),
+            unit.to_ascii(),
             zone.as_ref()
                 .map_or_else(|| "None".to_owned(), |zone| format!("'{zone}'")),
         )),
-        Dtype::Duration(unit) => Some(format!("Duration(time_unit='{}')", unit_name(*unit))),
+        Dtype::Duration(unit) => Some(format!("Duration(time_unit='{}')", unit.to_ascii())),
         Dtype::List(inner) if lists < MAX_LIST_NESTING => {
             text(inner, lists + 1).map(|inner| format!("List({inner})"))
         }
@@ -258,7 +241,7 @@ fn parse(written: &str, lists: usize, policy: TimeZonePolicy) -> Result<Document
         .strip_prefix("Duration(time_unit='")
         .and_then(|rest| rest.strip_suffix("')"))
     {
-        let unit = unit_named(unit).ok_or_else(unknown)?;
+        let unit = TimeUnit::from_ascii(unit).ok_or_else(unknown)?;
         return Ok(DocumentDtype::without_unchecked_time_zone(Dtype::Duration(
             unit,
         )));
@@ -268,7 +251,7 @@ fn parse(written: &str, lists: usize, policy: TimeZonePolicy) -> Result<Document
         .and_then(|rest| rest.strip_suffix(')'))
         .and_then(|rest| rest.split_once("', time_zone="))
     {
-        let unit = unit_named(unit).ok_or_else(unknown)?;
+        let unit = TimeUnit::from_ascii(unit).ok_or_else(unknown)?;
         let zone = zone_named(zone, written, policy)?;
         let unchecked_time_zone = zone.as_ref().is_some_and(ResolvedTimeZone::is_unchecked);
         return Ok(DocumentDtype {

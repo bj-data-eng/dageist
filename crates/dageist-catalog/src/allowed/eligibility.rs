@@ -7,11 +7,11 @@ use dageist_engine_contract::{Dtype, Refusal, RefusalSource, Rule};
 use crate::{self as catalog, DefaultValue, Entry, Kind};
 
 use super::context::Context;
-use super::dtype::{Representative, ResultDtype, dtype_name};
+use super::dtype::{Representative, ResultDtype};
 use super::rules;
 use super::table::{
-    Looked, OptionValue, Outcome, Produces, Reason, SENSITIVE, Shape, Tables, has_a_subject,
-    is_of_nested_dtypes, measured_classes, read_as,
+    Looked, OptionValue, Outcome, Produces, Reason, SENSITIVE, Shape, Tables, dtype_name,
+    has_a_subject, is_of_nested_dtypes, measured_classes, read_as,
 };
 
 /// How the words of the refusal of a count of values begin, before the context it may not end.
@@ -881,7 +881,7 @@ pub fn on_receiver(
 /// What `is_in` gives where the tables do not judge what it looks up in: a `Boolean` for each value.
 fn is_in_gives() -> ReceiverFit {
     ReceiverFit {
-        result: Some(ResultDtype::from_name("Boolean")),
+        result: Some(ResultDtype::of_class(Representative::Boolean)),
         shape: Shape::Many,
     }
 }

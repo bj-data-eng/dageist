@@ -451,7 +451,7 @@ fn last_result_name(report: &Report) -> String {
         .and_then(|standing| standing.verdict())
         .and_then(|verdict| verdict.allowance())
         .and_then(|allowance| allowance.result())
-        .map(|result| result.name().to_owned())
+        .map(|result| result.to_string())
         .expect("the walk says what it gives")
 }
 

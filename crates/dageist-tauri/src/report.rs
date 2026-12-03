@@ -12,7 +12,9 @@
 //! engine's short names, such as `Datetime(us)`.
 
 use dageist_catalog::Laziness;
-use dageist_catalog::allowed::{Context, Nested, Outer, Representative, Shape, dtype_name};
+use dageist_catalog::allowed::{
+    Context, Nested, Outer, Representative, ResultDtype, Shape, dtype_name,
+};
 use dageist_editor::allowed::{
     After, ConditionState, Ending, Fields, Place as OfferPlace, Verdict,
 };
@@ -467,7 +469,7 @@ pub(crate) enum VerdictView {
 pub(crate) fn verdict_view(verdict: &Verdict) -> VerdictView {
     match verdict {
         Verdict::Allowed(allowance) => VerdictView::Allowed {
-            result: allowance.result().map(|result| result.name().to_owned()),
+            result: allowance.result().map(ToString::to_string),
             shape: shape_view(allowance.shape()),
             ending: ending_view(allowance.can_end()),
         },
@@ -512,13 +514,16 @@ struct StructView {
 
 fn struct_view(held: Option<&Fields>) -> StructView {
     StructView {
-        dtype: held.map_or_else(|| "Struct".to_owned(), Fields::written),
+        dtype: held.map_or_else(
+            || ResultDtype::struct_of_unknown_fields().to_string(),
+            Fields::written,
+        ),
         fields: held.map(|fields| {
             fields
                 .iter()
                 .map(|field| FieldView {
                     name: field.name().to_owned(),
-                    dtype: field.shown().to_owned(),
+                    dtype: field.shown(),
                 })
                 .collect()
         }),

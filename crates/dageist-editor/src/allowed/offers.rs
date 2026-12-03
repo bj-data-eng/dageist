@@ -8,7 +8,7 @@ use dageist_catalog::{Applies, Entry, Kind};
 use dageist_engine_contract::limits::LimitExceeded;
 use dageist_engine_contract::polars::{DurationUse, MomentDtype, QueryError, QuestionContext};
 use dageist_engine_contract::{
-    EngineError, Refusal, RefusalSource, Rule, Stage, TimeUnit, resolve_time_zone,
+    Dtype, EngineError, Refusal, RefusalSource, Rule, Stage, TimeUnit, resolve_time_zone,
 };
 
 use super::fields::{self, Fields, Gives, Input};
@@ -17,12 +17,17 @@ use dageist_catalog::allowed::table::{
 };
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_catalog::allowed::{Loose, could_be_taken_by_a_number};
-use dageist_catalog::allowed::{Representative, ResultDtype, unit_name};
+use dageist_catalog::allowed::{Representative, ResultDtype};
 use dageist_catalog::allowed::{
     boolean_needed, check_conversions, check_options, count_refusal, default_word, forbids,
     forbids_argument, forbids_end, forbids_receiver, on_receiver, options, read_as_of,
     recorded_refusal, rule_refusal, rule_refusal_because,
 };
+
+/// The result that is a moment counted in `unit`, in the time zone `zone` or in none.
+fn moment(unit: TimeUnit, zone: Option<&str>) -> ResultDtype {
+    ResultDtype::of_dtype(Dtype::Datetime(unit, zone.map(str::to_owned)))
+}
 
 /// What an expression has so far, where an entry would follow it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1287,20 +1292,15 @@ fn judge(
             .parameters()
             .iter()
             .any(|parameter| parameter.kind() == Kind::TimeZone)
-            && result
-                .as_ref()
-                .is_some_and(|result| result.name().starts_with("Datetime("))
+            && result.as_ref().is_some_and(ResultDtype::is_a_moment)
         {
-            let unit = unit_name(chosen.unit.unwrap_or(TimeUnit::Microseconds));
+            let unit = chosen.unit.unwrap_or(TimeUnit::Microseconds);
             let zone = chosen
                 .time_zones
                 .iter()
                 .find_map(|(_, zone)| *zone)
                 .and_then(|text| resolve_zone(text).ok().flatten());
-            result = Some(ResultDtype::from_name(&match zone {
-                Some(zone) => format!("Datetime({unit}, {zone})"),
-                None => format!("Datetime({unit})"),
-            }));
+            result = Some(moment(unit, zone.as_ref().map(|zone| zone.as_str())));
         }
         function_gives = Some((result, shape));
     }
@@ -1348,7 +1348,7 @@ fn judge(
                 .iter()
                 .find(|(name, _)| !parameter.converts().is_empty() && *name == parameter.name())
             {
-                result = Some(ResultDtype::from_name(word));
+                result = Representative::from_name(word).map(ResultDtype::of_class);
             }
         }
         // A call that is given the dtype it gives, as a cast is, gives nothing until it is told
@@ -1371,15 +1371,13 @@ fn judge(
             .parameters()
             .iter()
             .find(|parameter| parameter.kind() == Kind::TimeZone)
-            && result
-                .as_ref()
-                .is_some_and(|result| result.name().starts_with("Datetime("))
+            && result.as_ref().is_some_and(ResultDtype::is_a_moment)
         {
-            let unit = unit_name(chosen.unit.unwrap_or(TimeUnit::Microseconds));
+            let unit = chosen.unit.unwrap_or(TimeUnit::Microseconds);
             // Polars reads the empty text as no zone: a moment given it has none where the call
             // takes a zone off, and the zone UTC where the call converts, which takes none.
-            let zoned = |zone: &str| ResultDtype::from_name(&format!("Datetime({unit}, {zone})"));
-            let unzoned = || ResultDtype::from_name(&format!("Datetime({unit})"));
+            let zoned = |zone: &str| moment(unit, Some(zone));
+            let unzoned = || moment(unit, None);
             result = match chosen
                 .time_zones
                 .iter()
@@ -1402,7 +1400,7 @@ fn judge(
                 .parameters()
                 .iter()
                 .any(|parameter| parameter.name() == "time_unit")
-            && let Some(kept) = result
+            && let Some(Dtype::Datetime(TimeUnit::Microseconds, zone)) = result
                 .as_ref()
                 .filter(|result| {
                     matches!(
@@ -1410,14 +1408,11 @@ fn judge(
                         Some(Representative::Datetime | Representative::DatetimeZoned)
                     )
                 })
-                .and_then(|result| result.name().strip_prefix("Datetime(us"))
+                .and_then(ResultDtype::dtype)
         {
             // A method of the `dt` namespace keeps the unit of the moment it follows, which the
-            // tables, measured on microseconds, name as they were measured.
-            result = Some(ResultDtype::from_name(&format!(
-                "Datetime({}{kept}",
-                unit_name(known)
-            )));
+            // tables, measured on microseconds, give as they were measured.
+            result = Some(ResultDtype::of_dtype(Dtype::Datetime(known, zone.clone())));
         }
         // A call that was not given what Polars needs to run it gives nothing
         // whatever its options: Polars refuses a window given neither key.
@@ -1438,9 +1433,7 @@ fn judge(
     }
     // What the call says of what it gives, where the tables do not.
     if result.is_none() && !is_method(entry) {
-        result = chosen
-            .gives
-            .map(|dtype| ResultDtype::from_name(dtype.name()));
+        result = chosen.gives.map(ResultDtype::of_class);
     }
     // What the context table says of the entry where it stands.
     // The entry stands there when the chain may go on from it: what Polars

@@ -9,7 +9,7 @@
 
 use std::fmt::Write as _;
 
-use dageist_engine_contract::{Dtype, TimeUnit};
+use dageist_engine_contract::Dtype;
 
 use dageist_engine_contract::{Expression, Start, Value};
 
@@ -125,22 +125,14 @@ fn dtype_python(dtype: &Dtype) -> Option<String> {
             );
             return Some(format!(
                 "pl.Datetime(time_unit='{}', time_zone={zone})",
-                time_unit(*unit)
+                unit.to_ascii()
             ));
         }
         Dtype::Duration(unit) => {
-            return Some(format!("pl.Duration(time_unit='{}')", time_unit(*unit)));
+            return Some(format!("pl.Duration(time_unit='{}')", unit.to_ascii()));
         }
         Dtype::List(inner) => return Some(format!("pl.List({})", dtype_python(inner)?)),
         _ => return None,
     };
     Some(format!("pl.{simple}"))
-}
-
-const fn time_unit(unit: TimeUnit) -> &'static str {
-    match unit {
-        TimeUnit::Nanoseconds => "ns",
-        TimeUnit::Microseconds => "us",
-        TimeUnit::Milliseconds => "ms",
-    }
 }

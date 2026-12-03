@@ -8,12 +8,11 @@
 //! fields it carries none, and says so, as it does for any dtype it does not know.
 
 use dageist_catalog::Entry;
+use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name, unknown_dtype};
 use dageist_engine_contract::polars::{QueryError, QuestionContext};
-use dageist_engine_contract::{Dtype, EngineError};
+use dageist_engine_contract::{Dtype, EngineError, Rule};
 
 use super::offers::Chosen;
-use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
-use dageist_engine_contract::Rule;
 
 /// How many fields a struct the walk makes holds at most: a call that makes more, as `splitn`
 /// does of a number far beyond any text, gives a struct whose fields are not carried.
@@ -23,10 +22,9 @@ const MOST_FIELDS: usize = 4096;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Field {
     name: String,
-    /// The dtype as the tables write it, none where it is not known.
-    written: Option<String>,
-    /// The class of the dtype, none where the tables cover none.
-    class: Option<Representative>,
+    /// The dtype, none where it is not known. A field that is a struct holds the dtype made of its
+    /// fields, in which a dtype that is not known stands as the one the tables write `?`.
+    dtype: Option<Dtype>,
     /// What a field that is a struct holds, where that is known.
     fields: Option<Fields>,
     /// Whether the field was made of a number typed without a dtype, which Polars keeps open: what
@@ -38,22 +36,23 @@ pub struct Field {
 }
 
 impl Field {
-    /// The dtype of the field, as the tables write it.
+    /// The dtype of the field as a result, none where it is not known.
     fn result_dtype(&self) -> Option<ResultDtype> {
+        let result = ResultDtype::of_dtype(self.dtype.clone()?);
         // A number left open meets another as that one's dtype, which the tables do not say.
-        Some(ResultDtype::new(
-            self.written()?.to_owned(),
-            self.class.filter(|_| !self.loose),
-        ))
+        Some(if self.loose {
+            result.without_class()
+        } else {
+            result
+        })
     }
 
-    /// The field `name` of the runtime dtype `dtype`, written as the tables name it.
+    /// The field `name` of the runtime dtype `dtype`.
     #[must_use]
     pub fn of_dtype(name: impl Into<String>, dtype: &Dtype) -> Self {
         Self {
             name: name.into(),
-            written: Some(dtype_name(dtype)),
-            class: Representative::of(dtype),
+            dtype: Some(dtype.clone()),
             fields: Fields::of_dtype(dtype),
             loose: false,
             width: match dtype {
@@ -63,14 +62,13 @@ impl Field {
         }
     }
 
-    /// The field `name` of a class the walk knows, or of none where it does not: written as the
-    /// tables write the class.
+    /// The field `name` of a class the walk knows, or of none where it does not: of the dtype the
+    /// tables measured the class on.
     #[must_use]
     pub fn of_class(name: impl Into<String>, class: Option<Representative>) -> Self {
         Self {
             name: name.into(),
-            written: class.map(|class| class.name().to_owned()),
-            class,
+            dtype: class.map(Representative::example_dtype),
             fields: None,
             loose: false,
             width: None,
@@ -96,20 +94,33 @@ impl Field {
 
     /// The class of the field's dtype, none where the tables cover none.
     #[must_use]
-    pub const fn class(&self) -> Option<Representative> {
-        self.class
+    pub fn class(&self) -> Option<Representative> {
+        self.dtype.as_ref().and_then(Representative::of)
     }
 
-    /// The dtype as the tables write it, none where it is not known.
+    /// The field's dtype, none where it is not known.
     #[must_use]
-    pub fn written(&self) -> Option<&str> {
-        self.written.as_deref()
+    pub const fn dtype(&self) -> Option<&Dtype> {
+        self.dtype.as_ref()
     }
 
     /// The dtype as it is shown: as the tables write it, and `?` where it is not known.
     #[must_use]
-    pub fn shown(&self) -> &str {
-        self.written().unwrap_or("?")
+    pub fn shown(&self) -> String {
+        self.dtype
+            .as_ref()
+            .map_or_else(|| dtype_name(&unknown_dtype()), dtype_name)
+    }
+
+    /// The same field, which is an array of the width `width` where it is one the tables measured.
+    fn at_width(mut self, width: usize) -> Self {
+        self.width = Some(width);
+        self.dtype = self
+            .dtype
+            .take()
+            .map(|dtype| ResultDtype::of_dtype(dtype).of_width(width))
+            .and_then(ResultDtype::into_dtype);
+        self
     }
 
     /// What the field holds where it is a struct and that is known.
@@ -214,15 +225,27 @@ impl Fields {
         self.0.iter().map(Field::name)
     }
 
+    /// The dtype of the struct, in which a field whose dtype is not known holds the one the tables
+    /// write `?`.
+    #[must_use]
+    pub fn dtype(&self) -> Dtype {
+        Dtype::Struct(
+            self.0
+                .iter()
+                .map(|field| {
+                    dageist_engine_contract::Field::new(
+                        field.name.as_str(),
+                        field.dtype.clone().unwrap_or_else(unknown_dtype),
+                    )
+                })
+                .collect(),
+        )
+    }
+
     /// The struct as the tables write the dtype of it: `Struct(x: Int64, y: String)`.
     #[must_use]
     pub fn written(&self) -> String {
-        let fields: Vec<String> = self
-            .0
-            .iter()
-            .map(|field| format!("{}: {}", field.name, field.shown()))
-            .collect();
-        format!("Struct({})", fields.join(", "))
+        dtype_name(&self.dtype())
     }
 
     /// The names of the fields as a sentence says them: `x and y`, or `none`.
@@ -487,17 +510,12 @@ pub(super) fn gives(
                         if let (Some(width), Some(Representative::Array(_))) =
                             (input.width, input.class)
                         {
-                            field.width = Some(width);
-                            field.written = field.written.take().map(|written| {
-                                ResultDtype::new(written, input.class)
-                                    .of_width(width)
-                                    .to_string()
-                            });
+                            field = field.at_width(width);
                         }
                         if let (Some(fields), Some(Representative::Struct)) =
                             (input.fields, input.class)
                         {
-                            field.written = Some(fields.written());
+                            field.dtype = Some(fields.dtype());
                             field.fields = Some(fields.clone());
                         }
                         field
@@ -589,16 +607,11 @@ pub(super) fn gives(
             if receiver == Some(Representative::Struct)
                 && let Some(held) = chosen.fields
             {
-                values.written = Some(held.written());
+                values.dtype = Some(held.dtype());
                 values.fields = Some(held.clone());
             }
             if let (Some(width), Some(Representative::Array(_))) = (chosen.width, receiver) {
-                values.width = Some(width);
-                values.written = values.written.take().map(|written| {
-                    ResultDtype::new(written, receiver)
-                        .of_width(width)
-                        .to_string()
-                });
+                values = values.at_width(width);
             }
             let counts = Field::of_class(
                 counted,
@@ -711,7 +724,7 @@ pub(super) fn arithmetic_refused(
         .flat_map(Fields::iter)
         .find(|field| {
             matches!(
-                field.class,
+                field.class(),
                 Some(
                     Representative::String
                         | Representative::Date
@@ -747,19 +760,10 @@ impl Gives {
         Some(match self {
             Self::Nothing => return None,
             Self::Struct(Some(fields)) => (
-                Some(ResultDtype::new(
-                    fields.written(),
-                    Some(Representative::Struct),
-                )),
+                Some(ResultDtype::of_dtype(fields.dtype())),
                 Some(fields.clone()),
             ),
-            Self::Struct(None) => (
-                Some(ResultDtype::new(
-                    "Struct".to_owned(),
-                    Some(Representative::Struct),
-                )),
-                None,
-            ),
+            Self::Struct(None) => (Some(ResultDtype::struct_of_unknown_fields()), None),
             Self::Field(Some(field)) => (field.result_dtype(), field.fields.clone()),
             Self::Field(None) | Self::Columns(_) | Self::Unknown | Self::Undecided => (None, None),
         })
@@ -796,14 +800,8 @@ impl Gives {
 /// The result a struct-keeping call gives: the struct the call follows, where its fields are known.
 pub(super) fn kept(fields: Option<&Fields>) -> (ResultDtype, Option<Fields>) {
     match fields {
-        Some(fields) => (
-            ResultDtype::new(fields.written(), Some(Representative::Struct)),
-            Some(fields.clone()),
-        ),
-        None => (
-            ResultDtype::new("Struct".to_owned(), Some(Representative::Struct)),
-            None,
-        ),
+        Some(fields) => (ResultDtype::of_dtype(fields.dtype()), Some(fields.clone())),
+        None => (ResultDtype::struct_of_unknown_fields(), None),
     }
 }
 
@@ -836,7 +834,7 @@ mod tests {
             .and_then(Field::fields)
             .and_then(|fields| fields.get("value"))
             .expect("the nested field");
-        assert_eq!(nested.written(), Some("BinaryOffset"));
+        assert_eq!(nested.shown(), "BinaryOffset");
         assert_eq!(nested.class(), None);
         assert_eq!(
             fields.written(),
