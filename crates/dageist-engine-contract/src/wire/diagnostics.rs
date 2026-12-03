@@ -152,19 +152,30 @@ impl WireEngineError {
         Self::from_model(&EngineError::deadline_exceeded("engine request"))
     }
 
-    /// Captures the diagnostic text and engine classification of an error a worker may report.
+    /// Captures the diagnostic text and engine classification of an error a worker reports.
     ///
     /// A stopped engine, one out of memory, an unavailable engine and a stale handle are
-    /// conclusions only a client reaches. A worker that holds one has a fault of its own, which
-    /// this reports as the backend failure it is, with the error's text. Use
-    /// [`WireEngineError::try_from_model`] to refuse such an error instead.
+    /// conclusions only a client reaches, and only the client builds them, so a worker never
+    /// holds one and this is never asked for one. If a worker ever did, that is a fault of the
+    /// worker's own, and it is not hidden: a build with debug assertions panics, and any other
+    /// build reports the backend failure it is, with the error's text, so that the caller still
+    /// gets an answer. Use [`WireEngineError::try_from_model`] to refuse such an error instead.
+    ///
+    /// # Panics
+    ///
+    /// In a build with debug assertions, when the error is one of those conclusions.
     #[must_use]
     pub fn from_model(error: &EngineError) -> Self {
         let (context, source) = error.parts();
-        let cause = Self::cause_of(source).unwrap_or_else(|_| EngineCause::Backend {
-            message: error
-                .source()
-                .map_or_else(|| error.to_string(), ToString::to_string),
+        let cause = Self::cause_of(source).unwrap_or_else(|kind| {
+            if cfg!(debug_assertions) {
+                unreachable!("a worker holds `{kind}`, which only the client concludes");
+            }
+            EngineCause::Backend {
+                message: error
+                    .source()
+                    .map_or_else(|| error.to_string(), ToString::to_string),
+            }
         });
         Self {
             context: context.to_owned(),

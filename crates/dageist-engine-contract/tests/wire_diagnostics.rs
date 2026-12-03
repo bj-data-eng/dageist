@@ -411,43 +411,31 @@ fn diagnostic_records_reject_unknown_duplicate_and_missing_fields() {
     );
 }
 
-#[test]
-fn a_worker_cannot_hold_a_stopped_engine_one_out_of_memory_an_unavailable_one_or_a_stale_handle() {
-    let cases = [
+/// The errors that only a client concludes, each with the kind the strict conversion names.
+fn client_conclusions() -> [(EngineError, &'static str); 4] {
+    [
         (
             EngineError::stopped("engine subprocess", io::Error::other("worker closed")),
             "stopped",
-            r#"{"context":"engine subprocess","cause":{"kind":"backend","message":"worker closed"}}"#,
         ),
         (
             EngineError::out_of_memory("engine subprocess", io::Error::other("passed 16 MB")),
             "out_of_memory",
-            r#"{"context":"engine subprocess","cause":{"kind":"backend","message":"passed 16 MB"}}"#,
         ),
         (
             EngineError::unavailable("engine subprocess", io::Error::other("incompatible")),
             "unavailable",
-            r#"{"context":"engine subprocess","cause":{"kind":"backend","message":"incompatible"}}"#,
         ),
         (
             EngineError::stale_handle("engine handle", StaleHandle::WorkingRows),
             "stale_handle",
-            r#"{"context":"engine handle","cause":{"kind":"backend","message":"engine handle: the working rows belong to an inactive worker generation"}}"#,
         ),
-    ];
-    for (original, kind, exact) in cases {
-        // A worker that holds one has a fault of its own, which it reports as the backend failure
-        // it is: the wire type has no place for the client's conclusion.
-        let wire = WireEngineError::from_model(&original);
-        assert_eq!(serde_json::to_string(&wire).unwrap(), exact);
-        let restored = wire.into_model();
-        assert!(
-            !restored.is_stopped()
-                && !restored.is_out_of_memory()
-                && !restored.is_unavailable()
-                && restored.stale().is_none()
-        );
-        // The strict constructor refuses it and names the kind.
+    ]
+}
+
+#[test]
+fn a_worker_cannot_hold_a_stopped_engine_one_out_of_memory_an_unavailable_one_or_a_stale_handle() {
+    for (original, kind) in client_conclusions() {
         let ModelError::Invalid { field, detail } = WireEngineError::try_from_model(&original)
             .expect_err("a client's conclusion is not a worker's to write")
         else {
@@ -459,6 +447,46 @@ fn a_worker_cannot_hold_a_stopped_engine_one_out_of_memory_an_unavailable_one_or
     }
     let sendable = EngineError::request("reading", "no such column");
     assert!(WireEngineError::try_from_model(&sendable).is_ok());
+}
+
+/// A worker that did hold such an error has a fault of its own: a build with debug assertions
+/// stops there.
+#[cfg(debug_assertions)]
+#[test]
+fn a_client_conclusion_held_by_a_worker_stops_a_build_with_debug_assertions() {
+    for (original, kind) in client_conclusions() {
+        let stopped = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            WireEngineError::from_model(&original)
+        }));
+        let panic = stopped.expect_err("the conversion refuses the conclusion");
+        let message = panic
+            .downcast_ref::<String>()
+            .expect("the panic carries its message");
+        assert!(message.contains(kind), "{message}");
+    }
+}
+
+/// Any other build reports the fault as the backend failure it is, with the error's text.
+#[cfg(not(debug_assertions))]
+#[test]
+fn a_client_conclusion_held_by_a_worker_is_reported_as_a_backend_failure() {
+    let expected = [
+        r#"{"context":"engine subprocess","cause":{"kind":"backend","message":"worker closed"}}"#,
+        r#"{"context":"engine subprocess","cause":{"kind":"backend","message":"passed 16 MB"}}"#,
+        r#"{"context":"engine subprocess","cause":{"kind":"backend","message":"incompatible"}}"#,
+        r#"{"context":"engine handle","cause":{"kind":"backend","message":"engine handle: the working rows belong to an inactive worker generation"}}"#,
+    ];
+    for ((original, _), exact) in client_conclusions().into_iter().zip(expected) {
+        let wire = WireEngineError::from_model(&original);
+        assert_eq!(serde_json::to_string(&wire).unwrap(), exact);
+        let restored = wire.into_model();
+        assert!(
+            !restored.is_stopped()
+                && !restored.is_out_of_memory()
+                && !restored.is_unavailable()
+                && restored.stale().is_none()
+        );
+    }
 }
 
 #[test]
