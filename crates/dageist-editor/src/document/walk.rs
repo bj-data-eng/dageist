@@ -344,6 +344,10 @@ struct Operand {
     /// select, a filter or a sort, and does not match it with the typed dtype of the other table's
     /// key where it ends a join's key.
     open: bool,
+    /// Whether it is the values of such a number gathered into one list, or such a list through
+    /// the calls that keep a list, which `is_in` looks a value up in: Polars makes the set to look
+    /// in as a series of the open dtype and panics where the value is a literal.
+    gathered_open: bool,
     shape: Shape,
     /// Whether it is made of literals alone: a value that no column and no aggregate of the table
     /// is part of.
@@ -1226,14 +1230,37 @@ fn open_after(
     // is not known, as it does not know that of a condition of open numbers or of a field read from
     // a struct that holds one, what the tables say of the call for every number says whether it
     // keeps the number open.
-    let keeps_the_dtype = match (result, receiver) {
-        (Some(given), Some(followed)) => given == followed,
-        _ => true,
-    } && gives_back_every_number(entry, questions)?;
+    let keeps_the_dtype =
+        keeps_the_class(result, receiver) && gives_back_every_number(entry, questions)?;
     let settled_by_a_typed_operand = arguments.iter().any(|(name, operand)| {
         operand_adapts(entry, name) && !(operand.open || operand.loose.is_some())
     });
     Ok(keeps_the_dtype && !settled_by_a_typed_operand)
+}
+
+/// What a chain is to a lookup in a set that is made of it, as its links go on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ForLookup {
+    /// A typed value, or one that Polars settles: a set made of it is typed.
+    Typed,
+    /// A number that Polars keeps open, through the calls that keep it open and through a call that
+    /// meets numbers that are open too, which [`open_after`] does not follow, for it gives such a
+    /// call no dtype. A cumulative sum settles it, for it is made on the dtype the number falls
+    /// back to, so that this is not [`open_after`]'s answer.
+    Open,
+    /// The values of such numbers gathered into a list, kept through the calls that give a list
+    /// back: `is_in` looks a value up in it as a set of the open dtype, which Polars cannot make.
+    Gathered,
+}
+
+/// Whether the class a call gives is the class it follows, where the walk knows both; where it
+/// cannot ask the call, because the dtype of what it follows or of what it gives is not known, the
+/// call is taken to keep it.
+fn keeps_the_class(given: Option<Representative>, followed: Option<Representative>) -> bool {
+    match (given, followed) {
+        (Some(given), Some(followed)) => given == followed,
+        _ => true,
+    }
 }
 
 /// Whether the tables say that `entry`, given nothing, gives back the dtype of each number a number
@@ -2455,6 +2482,7 @@ impl Walker<'_> {
             dtype: None,
             loose: None,
             open: false,
+            gathered_open: false,
             shape: Shape::Many,
             literal: false,
             count: Count::NotKnown,
@@ -2818,6 +2846,7 @@ impl Walker<'_> {
             Start::Call(start) => {
                 loose_number(start).is_some()
                     || (start.entry_id() == "polars.repeat"
+                        && start.argument("dtype").is_none()
                         && start_arguments
                             .iter()
                             .any(|(name, operand)| name == "value" && operand.open))
@@ -2826,6 +2855,13 @@ impl Walker<'_> {
         };
         // Whether each value of the condition the chain holds is a number that Polars keeps open.
         let mut values_open: Vec<bool> = Vec::new();
+        // What the chain is to a lookup: a number that Polars keeps open, or the list that gathers
+        // such numbers.
+        let mut for_lookup = if open {
+            ForLookup::Open
+        } else {
+            ForLookup::Typed
+        };
         for (at, link) in expression.links().iter().enumerate() {
             self.path.push(Segment::Link(at));
             let none_before_the_arguments = self.gave_no_expression;
@@ -2929,6 +2965,25 @@ impl Walker<'_> {
                 && is_one_value(link)
                 && matches!(expression.start(), Start::Call(start)
                     if start.entry_id() == "polars.lit");
+            let followed_for_lookup = if settled_by_an_aggregate {
+                ForLookup::Typed
+            } else {
+                for_lookup
+            };
+            let given_class = standing
+                .verdict()
+                .and_then(Verdict::allowance)
+                .and_then(allowed::Allowance::result)
+                .and_then(allowed::ResultDtype::class);
+            let meets_open_numbers = followed_for_lookup == ForLookup::Open
+                && arguments
+                    .iter()
+                    .any(|(name, _)| operand_adapts(entry, name))
+                && arguments
+                    .iter()
+                    .filter(|(name, _)| operand_adapts(entry, name))
+                    .all(|(_, operand)| operand.open || operand.loose.is_some())
+                && keeps_the_class(given_class, receiver_class);
             open = open_after(
                 entry,
                 &arguments,
@@ -2938,6 +2993,20 @@ impl Walker<'_> {
                 &values_open,
                 self.questions,
             )?;
+            // A cumulative sum is made on the dtype the number falls back to, so that what it gives
+            // is typed. A list keeps what it gathers through the calls that give a list back.
+            for_lookup = match followed_for_lookup {
+                ForLookup::Open if link.entry_id() == "Expr.implode" => ForLookup::Gathered,
+                ForLookup::Open
+                    if (open || meets_open_numbers) && link.entry_id() != "Expr.cum_sum" =>
+                {
+                    ForLookup::Open
+                }
+                ForLookup::Gathered if keeps_the_class(given_class, receiver_class) => {
+                    ForLookup::Gathered
+                }
+                _ => ForLookup::Typed,
+            };
             unit = unit_after(entry, unit, &standing);
             // A field read of an array has the width the field holds.
             width = standing
@@ -3150,6 +3219,7 @@ impl Walker<'_> {
                     _ => None,
                 },
                 open,
+                gathered_open: for_lookup == ForLookup::Gathered,
                 shape,
                 literal: is_made_of_literals(expression, expression.links().len()),
                 count,
@@ -3174,6 +3244,7 @@ impl Walker<'_> {
                 dtype: unify(&values),
                 loose: None,
                 open,
+                gathered_open: false,
                 // A condition that is given one value for each group, and gives one for each, as
                 // its predicates and its values are one value, is one value in a group; elsewhere
                 // it is the rows, as what is made of one value and rows is.
@@ -3383,6 +3454,28 @@ impl Walker<'_> {
             )
             && let Err(refusal) =
                 allowed::rule_forbids_a_literal_beside_values_in_a_group(parameter, given)
+        {
+            self.refuse(&refusal, false);
+            return Ok((
+                Cur::Dead,
+                Standing {
+                    follows: None,
+                    verdict: Some(Verdict::Refused(refusal)),
+                },
+            ));
+        }
+        // A value that `is_in` looks up in a list gathered from numbers typed without a dtype, which
+        // is made of literals alone or reads a whole number other than an `Int32`: Polars makes the
+        // set to look in as a series of the open dtype, and panics where the value is made of
+        // literals, and where it is the other, which is the dtype the open numbers fall back to, as
+        // a group by or a window evaluates it, in the engine that runs it in memory.
+        if ((matches!(cur, Cur::Value { .. }) && receiver_is_literal)
+            || reads_another_whole_number(&cur))
+            && link.entry_id() == "Expr.is_in"
+            && arguments
+                .iter()
+                .any(|(name, operand)| name == "other" && operand.gathered_open)
+            && let Err(refusal) = allowed::rule_forbids_a_lookup_in_a_list_of_open_numbers()
         {
             self.refuse(&refusal, false);
             return Ok((
@@ -4833,6 +4926,7 @@ fn imploded(values: Operand) -> Operand {
         dtype: listed,
         loose: None,
         open: false,
+        gathered_open: false,
         shape: Shape::One,
         count: Count::NotKnown,
         known: values.known && listed.is_some(),
@@ -5774,6 +5868,16 @@ fn fold_of_a_missing_comparison(
         fold = Fold::Undecided;
     }
     Ok(fold)
+}
+
+/// Whether the value a chain has is a whole number of a dtype other than `Int32`, the dtype that
+/// numbers typed in without one fall back to.
+fn reads_another_whole_number(cur: &Cur) -> bool {
+    matches!(
+        cur,
+        Cur::Value { dtype: Some(dtype), .. }
+            if is_a_whole_number(*dtype) && *dtype != Representative::Int32
+    )
 }
 
 /// Whether a dtype holds whole numbers only.

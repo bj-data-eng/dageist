@@ -189,6 +189,16 @@ pub enum Rule {
     /// gave. Polars cannot replace a literal by values for each row, and refuses a map of one value
     /// beside many as of another length.
     LiteralBesideValuesInAGroup,
+    /// A value made of literals alone, or that reads a whole number other than an `Int32`, is not
+    /// looked up with `is_in` in a list gathered from numbers typed without a dtype, as a repeat of
+    /// one is, or what the calls that keep it open make of it, nor in what the calls that keep a
+    /// list make of such a list: Polars makes the set it looks a value of literals up in as a
+    /// series of the open dtype, which it cannot make, and panics. The open numbers fall back to an
+    /// `Int32`, which a whole number of another dtype is refused beside, or panics beside where a
+    /// group by or a window runs it in memory. Give the numbers a dtype, or cast the column to an
+    /// `Int32`. A list kept open by `list.head`, `explode` or `concat_list` is not held yet, for
+    /// the catalogue holds none of them.
+    LookupListIsTyped,
     /// A parameter that Polars reads as one value is given one: not the rows, not a count of values
     /// that the data or the arguments decide, and, for the places a shift and a difference look back
     /// by and the value a shift fills with, not one value that a method took of one value.
@@ -250,7 +260,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 36] = [
+    pub const ALL: [Self; 37] = [
         Self::ArraysMeetAtOneWidth,
         Self::ConditionPredicateIsBoolean,
         Self::DurationIsValid,
@@ -270,6 +280,7 @@ impl Rule {
         Self::KeptOrderNeedsKeysOfTheRows,
         Self::KeyIsElementwise,
         Self::LiteralBesideValuesInAGroup,
+        Self::LookupListIsTyped,
         Self::MomentsShareAZone,
         Self::NanosecondMomentIsHeld,
         Self::OneColumnIsNeeded,
@@ -313,6 +324,7 @@ impl Rule {
             Self::KeptOrderNeedsKeysOfTheRows => "kept-order-needs-keys-of-the-rows",
             Self::KeyIsElementwise => "key-is-elementwise",
             Self::LiteralBesideValuesInAGroup => "literal-beside-values-in-a-group",
+            Self::LookupListIsTyped => "lookup-list-is-typed",
             Self::MomentsShareAZone => "moments-share-a-zone",
             Self::NanosecondMomentIsHeld => "nanosecond-moment-is-held",
             Self::OneColumnIsNeeded => "one-column-is-needed",

@@ -31,6 +31,7 @@
     "kept-order-needs-keys-of-the-rows",
     "key-is-elementwise",
     "literal-beside-values-in-a-group",
+    "lookup-list-is-typed",
     "moments-share-a-zone",
     "nanosecond-moment-is-held",
     "one-column-is-needed",

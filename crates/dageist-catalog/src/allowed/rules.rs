@@ -74,6 +74,9 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::LiteralBesideValuesInAGroup => {
             "in `agg` and `having`, a literal that dt.replace, str.splitn or str.split_exact maps may not be given the values of the group beside it (in a `having` only where it stands beside another value), nor one value that an aggregate gave in a `having`, a literal that sort_by sorts by them may not stand alone, and a literal that replace, replace_strict, str.replace or str.replace_all replaces may not be given either: Polars cannot replace a literal by values for each row, and refuses the map of one value beside many as of another length"
         }
+        Rule::LookupListIsTyped => {
+            "a value made of literals alone, or that reads a whole number other than an Int32, may not be looked up with is_in in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list: Polars makes the set to look in as a series of the open dtype, which it cannot make, and panics, for a value of literals; the open numbers fall back to an Int32, which a whole number of another dtype is refused beside, or panics beside where a group by or a window runs it in memory, so give the numbers a dtype, or cast the column to an Int32"
+        }
         Rule::DurationIsValid => "a duration typed in must be a duration string Polars reads",
         Rule::ElementDtypeIsImplemented => {
             "a method of lists and arrays must be given an element dtype that Polars implements it for: it panics for the others where the rows run, on a thread of its own that its streaming executor may not recover from"
@@ -148,6 +151,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::IsInTakesAList
         | Rule::KeptOrderNeedsKeysOfTheRows
         | Rule::LiteralBesideValuesInAGroup
+        | Rule::LookupListIsTyped
         | Rule::OneColumnIsNeeded
         | Rule::ParameterTakesOneValue
         | Rule::PatternIsValid
@@ -360,6 +364,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::KeyIsElementwise
         | Rule::KeptOrderNeedsKeysOfTheRows
         | Rule::LiteralBesideValuesInAGroup
+        | Rule::LookupListIsTyped
         | Rule::DurationIsValid
         | Rule::ElementDtypeIsImplemented
         | Rule::ElementDtypeIsMeasured

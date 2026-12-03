@@ -389,6 +389,10 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans gives a method that maps a literal, or replaces the values of one, the values of a group or one value of an aggregate beside it; the grid of the kernels of a group holds each cell of it to Polars",
     ),
     (
+        "lookup-list-is-typed",
+        "no document the corpus plans looks a value made of literals up in a list gathered from numbers typed without a dtype; the grid of the lookup holds each cell of it to Polars",
+    ),
+    (
         "one-column-is-needed",
         "no document the corpus plans unnests a struct of several fields where a filter needs one column; one was not tried, and may be built",
     ),

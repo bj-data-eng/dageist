@@ -562,3 +562,174 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
         .shutdown()
         .expect("close the pipes and reap the worker");
 }
+
+#[test]
+fn native_worker_refuses_a_literal_looked_up_in_a_list_of_open_numbers_and_keeps_answering() {
+    use dageist_test_support::document_json::{
+        call, chain, col_call, document, grouping, many, named, step, whole,
+    };
+    use serde_json::json;
+
+    let running = Running::over(
+        "lookup-open",
+        df!("s" => ["a", "bb", "ccc"], "n" => [1_i64, 2, 3]).unwrap(),
+    );
+    let repeat = |dtype: Option<&str>| {
+        let mut arguments = json!({ "value": whole(1), "n": whole(3) });
+        if let Some(word) = dtype {
+            arguments["dtype"] = json!({ "dtype": word });
+        }
+        chain(
+            call("polars.repeat", arguments),
+            vec![call("Expr.implode", json!({}))],
+        )
+    };
+    let looked_up = |list: serde_json::Value| {
+        document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![chain(
+                call("polars.lit", json!({ "value": { "integer": 1 } })),
+                vec![call("Expr.is_in", json!({ "other": list }))],
+            )]) }),
+        )])
+    };
+
+    // A number typed in, looked up in the values of a repeat of one, is refused by its rule, which
+    // the host names, and Polars is never asked: it panics in both its engines.
+    let name = "a number typed in looked up in a repeat of one";
+    let report = run_document(&running, &looked_up(repeat(None)));
+    let refusal = report.steps()[0]
+        .walk()
+        .refusal()
+        .unwrap_or_else(|| panic!("{name}: the walk did not refuse it"));
+    let RefusalSource::Rule(rule) = refusal.refusal().source() else {
+        panic!("{name}: refused by no rule: {:?}", refusal.refusal());
+    };
+    assert_eq!(rule.name(), "lookup-list-is-typed", "{name}");
+    running.still_runs(name);
+
+    // The same repeat given a dtype is made.
+    let name = "a number typed in looked up in a repeat of a dtype";
+    let report = run_document(&running, &looked_up(repeat(Some("Int64"))));
+    assert!(
+        matches!(report.steps()[0].rows(), StepRows::Counted(counted) if counted.kept() == 1),
+        "{name}: {:?}",
+        report.steps()[0].rows()
+    );
+    running.still_runs(name);
+
+    // The sum of a column of whole numbers, which is an Int64, looked up in the same list in the
+    // aggregate of a group by is refused by the same rule: the open numbers fall back to an Int32,
+    // and Polars panics in its in-memory engine where the group by has no group. Cast to an Int32
+    // the sum is made.
+    let grouped = |sum: Vec<serde_json::Value>| {
+        document(vec![grouping(
+            "g",
+            json!({ "by": many(vec![chain(col_call("s"), vec![])]) }),
+            vec![call(
+                "LazyGroupBy.agg",
+                json!({ "named_aggs": named(vec![("x", chain(
+                    col_call("n"),
+                    [
+                        sum,
+                        vec![call(
+                            "Expr.is_in",
+                            json!({ "other": repeat(None) }),
+                        )],
+                    ]
+                    .concat(),
+                ))]) }),
+            )],
+        )])
+    };
+    let name = "the sum of a column of Int64 looked up in a repeat of one";
+    let report = run_document(&running, &grouped(vec![call("Expr.sum", json!({}))]));
+    let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
+        panic!("{name}: not refused: {:?}", report.steps()[0].outcome());
+    };
+    let RunCause::NotAllowed(refused) = refusal.cause() else {
+        panic!("{name}: refused for another cause: {:?}", refusal.cause());
+    };
+    let RefusalSource::Rule(rule) = refused.source() else {
+        panic!("{name}: refused by no rule: {refused:?}");
+    };
+    assert_eq!(rule.name(), "lookup-list-is-typed", "{name}");
+    running.still_runs(name);
+
+    let name = "the sum of a column cast to Int32 looked up in a repeat of one";
+    let report = run_document(
+        &running,
+        &grouped(vec![
+            call("Expr.cast", json!({ "dtype": { "dtype": "Int32" } })),
+            call("Expr.sum", json!({})),
+        ]),
+    );
+    assert!(
+        matches!(report.steps()[0].rows(), StepRows::Counted(counted) if counted.kept() == 3),
+        "{name}: {:?}",
+        report.steps()[0].rows()
+    );
+    running.still_runs(name);
+
+    // The same sum looked up in the first value of the list in the body of a window panics Polars
+    // in both its engines, and the walk refuses it where it judges the lookup. Cast to Int32 it is
+    // made.
+    let first_of_repeat = chain(
+        call("polars.repeat", json!({ "value": whole(1), "n": whole(3) })),
+        vec![
+            call("Expr.implode", json!({})),
+            call("Expr.first", json!({})),
+        ],
+    );
+    let windowed = |sum: Vec<serde_json::Value>| {
+        document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![chain(
+                col_call("n"),
+                [
+                    sum,
+                    vec![
+                        call("Expr.is_in", json!({ "other": first_of_repeat })),
+                        call(
+                            "Expr.over",
+                            json!({ "partition_by": many(vec![chain(col_call("s"), vec![])]) }),
+                        ),
+                    ],
+                ]
+                .concat(),
+            )]) }),
+        )])
+    };
+    let name = "the sum of a column of Int64 looked up in a list's first value, in a window";
+    let report = run_document(&running, &windowed(vec![call("Expr.sum", json!({}))]));
+    let refusal = report.steps()[0]
+        .walk()
+        .refusal()
+        .unwrap_or_else(|| panic!("{name}: the walk did not refuse it"));
+    let RefusalSource::Rule(rule) = refusal.refusal().source() else {
+        panic!("{name}: refused by no rule: {:?}", refusal.refusal());
+    };
+    assert_eq!(rule.name(), "lookup-list-is-typed", "{name}");
+    running.still_runs(name);
+
+    let name = "the sum of a column cast to Int32 looked up in a list's first value, in a window";
+    let report = run_document(
+        &running,
+        &windowed(vec![
+            call("Expr.cast", json!({ "dtype": { "dtype": "Int32" } })),
+            call("Expr.sum", json!({})),
+        ]),
+    );
+    assert!(
+        matches!(report.steps()[0].rows(), StepRows::Counted(counted) if counted.kept() == 3),
+        "{name}: {:?}",
+        report.steps()[0].rows()
+    );
+    running.still_runs(name);
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}

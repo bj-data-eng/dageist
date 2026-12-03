@@ -696,6 +696,7 @@ export const RULE_NAMES = [
   'kept-order-needs-keys-of-the-rows',
   'nanosecond-moment-is-held',
   'zfill-width-fits',
+  'lookup-list-is-typed',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

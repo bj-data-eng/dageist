@@ -421,8 +421,176 @@ fn lists_after(calls: &[&str], open: bool) -> Vec<String> {
         .collect()
 }
 
+/// The line for the rule that holds the lookup: the values of the axis that Polars does not always
+/// fold into a literal, which it takes where it does not, beside a list gathered from numbers typed
+/// in without a dtype.
+fn lookup_known() -> Known<Kind> {
+    const ALWAYS_FOLDED: [&str; 3] = [
+        "a whole number typed in",
+        "a whole number given Int64",
+        "a whole number typed in, cast to Int32",
+    ];
+    Known::new(
+        Kind::Stricter,
+        Pattern::new()
+            .one_of(
+                "value",
+                values()
+                    .iter()
+                    .map(|(label, _)| label.to_owned())
+                    .filter(|label| !ALWAYS_FOLDED.contains(&label.as_str()))
+                    .filter(|label| !label.contains("column")),
+            )
+            .one_of("list", open_lists()),
+        "Polars folds a number typed in, a cast of one and the sum of two into a literal before it \
+         looks the value up, which is what makes the set of the open dtype and panics, and takes a \
+         value that another call made, a second sum or a second cast, and the sum of two inside the \
+         key of a window or a condition, which it runs as a column; whether it folds a value is its \
+         optimizer's and no fact of the document, so the walk refuses every value made of literals \
+         alone beside such a list: stricter by design",
+    )
+    .saying("lookup-list-is-typed")
+}
+
+/// The values of the axis that read a column of whole numbers of a dtype other than `Int32`, which
+/// the rule holds a lookup in a list of open numbers of: the column and the numbers it is
+/// aggregated to.
+fn another_whole_number() -> Vec<String> {
+    values()
+        .iter()
+        .map(|(label, _)| label.to_owned())
+        .filter(|label| label.starts_with("a column of whole numbers"))
+        .filter(|label| !label.contains("Int32"))
+        .collect()
+}
+
+/// The places whose order is one expression: the key a table is sorted by and the order of a
+/// window.
+fn ordering_places() -> Vec<String> {
+    places("place")
+        .iter()
+        .map(|(label, _)| label.to_owned())
+        .filter(|label| label == "sort" || label.ends_with("over.order_by"))
+        .collect()
+}
+
+/// The places of a group by that evaluate for each group, and of a window, which evaluates for each
+/// partition: a table of no rows has none.
+fn of_groups_and_windows() -> Vec<String> {
+    places("place")
+        .iter()
+        .map(|(label, _)| label.to_owned())
+        .filter(|label| {
+            label.starts_with("aggregate") || label.starts_with("having") || label.contains("over.")
+        })
+        .collect()
+}
+
+/// The places of a value a condition takes, which a table of no rows has no row to take.
+fn of_a_value_a_condition_takes() -> Vec<String> {
+    places("place")
+        .iter()
+        .map(|(label, _)| label.to_owned())
+        .filter(|label| {
+            label.ends_with("condition.value") && !of_groups_and_windows().contains(label)
+        })
+        .collect()
+}
+
+/// The places that evaluate for each row.
+fn of_rows() -> Vec<String> {
+    let (groups, values) = (of_groups_and_windows(), of_a_value_a_condition_takes());
+    places("place")
+        .iter()
+        .map(|(label, _)| label.to_owned())
+        .filter(|label| !groups.contains(label) && !values.contains(label))
+        .collect()
+}
+
+/// The lines for the rule that holds the lookup of a column in such a list: the cells it refuses
+/// where Polars does not make the set to look in, or does not look the value up.
+fn column_known() -> Vec<Known<Kind>> {
+    vec![
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of("value", another_whole_number())
+                .one_of("list", open_lists())
+                .one_of("place", of_groups_and_windows())
+                .is("table", "no rows"),
+            "a table of no rows has no group or partition to evaluate the lookup for, so that Polars \
+             makes no set to look in and takes the plan, and the walk refuses a whole number other \
+             than an Int32 beside such a list wherever it stands: stricter by design, where Polars \
+             skips a part. The engine that runs a plan in memory, which Polars falls back to for some \
+             plans, does evaluate an aggregate of a column in the aggregate of a group by, and panics",
+        )
+        .saying("lookup-list-is-typed"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of("value", another_whole_number())
+                .one_of("list", open_lists())
+                .one_of("place", of_a_value_a_condition_takes())
+                .is("table", "no rows"),
+            "a table of no rows has no row for a condition to take its value for, so that Polars \
+             never evaluates the lookup in either engine, and the walk refuses a whole number other \
+             than an Int32 beside such a list wherever it stands: stricter by design, where Polars \
+             skips a part",
+        )
+        .saying("lookup-list-is-typed"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of("value", another_whole_number())
+                .one_of("list", open_lists())
+                .one_of("place", of_rows())
+                .is("table", "no rows"),
+            "a table of no rows has no row to look a value up for, which Polars' streaming engine \
+             answers without making the set to look in, where its in-memory engine refuses the \
+             lookup of a column in a select, a filter, the key of a group by and the predicate of a \
+             condition, and takes a sort by one value, which orders nothing in either: which engine \
+             Polars picks is no fact of the document, so the walk refuses a whole number other than \
+             an Int32 beside such a list wherever it stands: stricter by design",
+        )
+        .saying("lookup-list-is-typed"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of("value", another_whole_number())
+                .one_of("list", lists_after(&["Expr.shift"], true))
+                .is("table", "3 rows"),
+            "a list of one list that shift moves by a place is a list of a null, which Polars looks \
+             a value up in as a null without making the set to look in: the walk refuses a whole \
+             number other than an Int32 beside every list that keeps the open numbers, stricter by \
+             design where Polars skips a part",
+        )
+        .saying("lookup-list-is-typed"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of(
+                    "value",
+                    another_whole_number()
+                        .into_iter()
+                        .filter(|label| label.contains(", then ")),
+                )
+                .one_of("list", open_lists())
+                .one_of("place", ordering_places())
+                .is("table", "3 rows"),
+            "a number that a column is aggregated to is one value, which as the key a table is sorted \
+             by or as the order of a window orders nothing, so that Polars takes it without making \
+             the set to look in: the walk refuses a whole number other than an Int32 beside such a \
+             list wherever it stands, stricter by design where Polars skips a part",
+        )
+        .saying("lookup-list-is-typed"),
+    ]
+}
+
 fn known() -> Vec<Known<Kind>> {
-    known_elsewhere()
+    let mut lines = known_elsewhere();
+    lines.push(lookup_known());
+    lines.extend(column_known());
+    lines
 }
 
 /// What the engine's own plan of a step is refused for where Polars takes the plan the harness's
@@ -537,6 +705,44 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
              refusal is the call's, not the lookup's",
         )
         .saying("values-meet-in-count"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new().one_of(
+                "list",
+                lists_after(&["Expr.list.reverse", "Expr.list.unique"], true),
+            ),
+            "Polars takes a number looked up in the list that a call that reverses or deduplicates \
+             its values gives back, which it evaluates as a list of the dtype the number falls back \
+             to, where the other calls on it leave the open dtype; which call settles it is its \
+             evaluator's and no fact of the document, so that the walk refuses every call that keeps \
+             the list: stricter by design",
+        )
+        .saying("lookup-list-is-typed"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of(
+                    "list",
+                    lists_after(&["Expr.drop_nans", "Expr.drop_nulls", "Expr.gather"], true),
+                )
+                .is("value", "a whole number typed in, cast to Int32")
+                .one_of(
+                    "place",
+                    [
+                        "aggregate",
+                        "aggregate > condition.predicate",
+                        "aggregate > condition.value",
+                        "having",
+                        "having > condition.predicate",
+                        "having > condition.value",
+                    ],
+                ),
+            "Polars takes a number cast to a dtype that it looks up in the values such a call drops \
+             or takes from a list, in the places of a group by, as it folds the value into a typed \
+             literal first: whether it folds a value is its optimizer's and no fact of the \
+             document, so the walk refuses every call that keeps the list: stricter by design",
+        )
+        .saying("lookup-list-is-typed"),
         Known::new(
             Kind::Stricter,
             Pattern::new()

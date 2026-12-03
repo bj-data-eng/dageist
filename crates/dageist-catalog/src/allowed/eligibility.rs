@@ -221,6 +221,20 @@ pub fn rule_forbids_group_keys_that_depend_on_the_table() -> Result<(), Refusal>
     Err(rule_refusal(Rule::GroupKeysDependOnTheTable))
 }
 
+/// The refusal of a value made of literals alone, or that reads a whole number other than an
+/// `Int32`, that `is_in` looks up in a list gathered from numbers typed without a dtype, which the
+/// caller has found: Polars makes the set to look in as a series of the open dtype, which it cannot
+/// make, and panics, and a whole number of another dtype than the `Int32` the open numbers fall
+/// back to is refused beside the list, or panics beside it where a group by or a window runs it in
+/// memory.
+///
+/// # Errors
+///
+/// The rule, as a refusal that says it in its words.
+pub fn rule_forbids_a_lookup_in_a_list_of_open_numbers() -> Result<(), Refusal> {
+    Err(rule_refusal(Rule::LookupListIsTyped))
+}
+
 /// The refusal of a literal that a method of a group maps or replaces the values of, given values
 /// beside it, which the caller has found: `given` says what the parameter was given, as `the values
 /// of the group` or `one value that an aggregate gave`.

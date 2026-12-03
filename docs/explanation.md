@@ -707,6 +707,27 @@ refuse it, and offers `is_in` after every class all the same. The grid of `is_in
 values, which is the current form; a chain that starts from one gives values of their dtype, which is the form Polars
 deprecates, and is refused until it is imploded.
 
+A value made of literals alone, looked up with `is_in` in a list gathered from numbers typed without a dtype, as a
+repeat of one is, panics Polars in both its engines: it makes the set to look in as a series of the open dtype, which it
+cannot make (`constructing a Series with data type Unknown(Int(1))`). Polars folds some of such values into a literal
+before it looks them up, a number typed in, a cast of one and the sum of two, and runs the rest as a column, and which
+it folds is its optimizer's, so the walk refuses every value made of literals alone beside such a list, by the rule
+`lookup-list-is-typed`. A value that reads a column is looked up as the dtype of its own and the open numbers fall back
+to an `Int32`: a column of any whole number dtype but `Int32`, and what a call makes of it that keeps a whole number
+dtype, as its sum, its first value and its count are, is refused by Polars beside such a list, and where a group by or a
+window runs it in memory, which Polars falls back to from its streaming engine for some plans, it panics
+(`cannot get ref Int64 from Int32`) in a group by that has no group and beside a list of one value, so the walk refuses
+it by the same rule wherever it stands, and takes a value of an `Int32`, which Polars looks up as it should in both its
+engines, and a list of numbers given a dtype. The walk tells a list that is open as it tells a number that is open in a join's key, and
+reads the sum of two open numbers as open too, which a key does not yet read, and a cumulative sum as typed, for
+Polars makes it on the dtype the number falls back to. A call that keeps the list, as the tables say of a list of
+whole numbers, leaves it open: the sort, the shift, the first value, the fills and the drops of a list panic as the list
+does, and the walk carries the list through each of them. The list calls `list.reverse` and `list.unique` give a list
+Polars looks the number up in as it should, and the walk refuses a number made of literals beside them all the same,
+for which call settles the list is its evaluator's. `list.head`, `explode` and `concat_list` are not catalogued, so that
+they are not part of the rule yet; a catalogue entry for one of them is held to the lookup by the grid's axis of the
+calls after a list, which the catalogue draws. The grid of the lookup holds it to Polars in every place.
+
 The fuzz target draws `is_in`, like `implode`, only where a focus names it, and gives it what to look up in as a list
 or an array column or the operand imploded, so that no case it draws holds the omitted form.
 
@@ -2709,6 +2730,7 @@ and referenced from the lines of the context table they govern:
 | `window-input-is-not-counted` | A window takes a value as long as its group, which a count of values that the data or the arguments decide is not, nor is the one value that a method took of one value, as `head(2)` of a sum is. Polars refuses it with "expressions must have matching group lengths", unless the window joins the values of a group into a list or explodes them. |
 | `zfill-width-fits` | A text is padded with zeros to no more than 65,535 characters. Polars writes the zeros through a formatting width of 16 bits and panics on a padding that is wider, in every build; a width typed in is refused by the walk and one the rows decide where the call is built, with a typed limit. |
 | `group-keys-depend-on-the-table` | A group by that goes on to count its groups has a key that depends on the table, as a column, the rows or a window over them does, or keys that are one value each, which the engine asks Polars' own analysis of, against the table the step reads, where it builds the group by. Where no key depends on the table and one is not one value, as a range is, or what is made of it value by value, and the count reads no column either, Polars' streaming engine has pruned the table to none and panics on the plan of the groups. An aggregate of a column or of a literal, or none, gives the plan a plan that works. |
+| `lookup-list-is-typed` | A value made of literals alone, or that reads a whole number other than an `Int32`, is not looked up with `is_in` in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list. Polars makes the set to look a value of literals in as a series of the open dtype, which it cannot make, and panics in both engines; it folds some of such values into a literal first and the walk cannot tell which, so it refuses every one. The open numbers fall back to an `Int32`, which a whole number of another dtype is refused beside, or panics beside in the engine that runs a group by or a window in memory. Give the numbers a dtype, or cast the column to an `Int32`. |
 
 `dageist_editor::allowed::offers` answers which entries may stand at a place,
 given the context and what the expression has so far: nothing, a value of a
