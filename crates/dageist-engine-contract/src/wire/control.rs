@@ -512,7 +512,10 @@ mod budget {
         text
     }
 
-    #[allow(clippy::trivially_copy_pass_by_ref)] // serde passes the field by reference
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "serde passes the field by reference"
+    )]
     pub(super) fn serialize<S: Serializer>(value: &u64, serializer: S) -> Result<S::Ok, S::Error> {
         let text = digits(*value);
         serializer.serialize_str(std::str::from_utf8(&text).expect("ASCII digits"))
