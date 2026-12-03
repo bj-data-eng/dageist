@@ -1110,3 +1110,110 @@ fn native_worker_refuses_an_open_number_floor_divided_by_a_null_and_keeps_answer
         .shutdown()
         .expect("close the pipes and reap the worker");
 }
+
+/// The step `select(out = <column>.shift(fill_value = <fill>))` as a document.
+fn shifted_with(name: &str, fill: serde_json::Value) -> String {
+    use dageist_test_support::document_json::{call, chain, col_call, document, named, step};
+    use serde_json::json;
+
+    let shift = chain(
+        col_call(name),
+        vec![call("Expr.shift", json!({ "fill_value": fill }))],
+    );
+    document(vec![step(
+        "s",
+        "LazyFrame.select",
+        json!({ "named_exprs": named(vec![("out", shift)]) }),
+    )])
+}
+
+#[test]
+fn native_worker_refuses_a_moment_shifted_in_an_open_number_and_keeps_answering() {
+    use dageist_test_support::document_json::{call, chain, whole};
+    use polars::prelude::{DataType, NamedFrom, Series};
+    use serde_json::json;
+
+    let table = polars::prelude::DataFrame::new(
+        3,
+        vec![
+            Series::new("d".into(), [18_000_i32, 19_000, 20_000])
+                .cast(&DataType::Date)
+                .unwrap()
+                .into(),
+            Series::new("t".into(), [1_000_i64, 2_000, 3_000])
+                .cast(&DataType::Time)
+                .unwrap()
+                .into(),
+            Series::new("n".into(), [1_i64, 2, 3]).into(),
+        ],
+    )
+    .unwrap();
+    let running = Running::over("shift-fill", table);
+    let refused_by_the_rule = |name: &str, text: &str| {
+        let report = run_document(&running, text);
+        let refusal = report.steps()[0]
+            .walk()
+            .refusal()
+            .unwrap_or_else(|| panic!("{name}: the walk did not refuse it"));
+        let RefusalSource::Rule(rule) = refusal.refusal().source() else {
+            panic!("{name}: refused by no rule: {:?}", refusal.refusal());
+        };
+        assert_eq!(
+            rule.name(),
+            "moment-is-not-shifted-in-an-open-number",
+            "{name}"
+        );
+        running.still_runs(name);
+    };
+    let made = |name: &str, text: &str| {
+        let report = run_document(&running, text);
+        assert!(
+            matches!(report.steps()[0].rows(), StepRows::Counted(_)),
+            "{name}: {:?}",
+            report.steps()[0].rows()
+        );
+        running.still_runs(name);
+    };
+
+    // A date and a time of day filled with a number typed in without a dtype, whole or with a
+    // fraction, are refused by their rule, which the host names, and Polars is never asked: it
+    // panics where the rows run, on a thread of its own.
+    refused_by_the_rule(
+        "a date shifted in a whole number",
+        &shifted_with("d", whole(1)),
+    );
+    refused_by_the_rule(
+        "a date shifted in a number with a fraction",
+        &shifted_with(
+            "d",
+            chain(
+                call("polars.lit", json!({ "value": { "float": 0.5 } })),
+                vec![],
+            ),
+        ),
+    );
+    refused_by_the_rule(
+        "a time shifted in a whole number",
+        &shifted_with("t", whole(1)),
+    );
+
+    // A number shifted in a number, and a date shifted in a null of its own, are made.
+    made("a number shifted in a number", &shifted_with("n", whole(1)));
+    made(
+        "a date shifted in a null of a dtype",
+        &shifted_with(
+            "d",
+            chain(
+                call(
+                    "polars.lit",
+                    json!({ "value": { "flag": null }, "dtype": { "dtype": "Date" } }),
+                ),
+                vec![],
+            ),
+        ),
+    );
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}

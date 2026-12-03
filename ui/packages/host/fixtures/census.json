@@ -577,6 +577,10 @@
       "statement": "a value made of literals alone, or that reads a whole number other than an Int32, may not be looked up with is_in in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list: Polars makes the set to look in as a series of the open dtype, which it cannot make, and panics, for a value of literals; the open numbers fall back to an Int32, which a whole number of another dtype is refused beside, or panics beside where a group by or a window runs it in memory, so give the numbers a dtype, or cast the column to an Int32"
     },
     {
+      "name": "moment-is-not-shifted-in-an-open-number",
+      "statement": "a date, a moment, a length of time or a time of day may not be shifted with a fill that is a number typed without a dtype, or one that the calls that keep it open make of it: Polars plans the shift as the dtype of what it shifts and builds the fill as another, and panics when it runs the rows; give the fill a dtype, or leave the fill out"
+    },
+    {
       "name": "moments-share-a-zone",
       "statement": "moments that are compared, subtracted, filled, bound by one another, or given as the values of a condition or as a replacement's new values and default, must be in one time zone: Polars finds no dtype that two zones have in common, and fails where a shift is filled with a moment of another zone"
     },

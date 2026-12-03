@@ -328,6 +328,7 @@ pub fn dageist_catalog::allowed::rule_forbids_a_key_that_takes_some_values_in_or
 pub fn dageist_catalog::allowed::rule_forbids_a_literal_beside_values_in_a_group(parameter: &str, given: &str) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_lookup_in_a_list_of_open_numbers() -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_moment_nanoseconds_do_not_hold(said: &str) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
+pub fn dageist_catalog::allowed::rule_forbids_a_moment_shifted_in_an_open_number() -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_name_written_twice(name: &str) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_parameter_given_more_than_one_value(parameter: &str, given: &str) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_range_that_cannot_be_made(said: &str) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>

@@ -397,6 +397,10 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans floor divides a number typed without a dtype by a null; the grid of the floor division by a null holds each cell of it to Polars",
     ),
     (
+        "moment-is-not-shifted-in-an-open-number",
+        "no document the corpus plans shifts a date, a moment, a length of time or a time of day and fills it with a number typed without a dtype; the grid of the shift's fill holds each cell of it to Polars",
+    ),
+    (
         "one-column-is-needed",
         "no document the corpus plans unnests a struct of several fields where a filter needs one column; one was not tried, and may be built",
     ),

@@ -738,6 +738,17 @@ dtype, a column and an aggregate are divided by the same null and give a null, a
 null given the dtype of a number, which the walk takes. The grid of the floor division by a null crosses each of
 those receivers with each divisor.
 
+A date, a moment, a length of time or a time of day shifted with `shift` and filled with a number typed without a dtype,
+or one that the calls that keep it open make of it, panics Polars when the rows run, on a thread of its own: it plans
+the shift as the dtype of what it shifts and builds the fill as another (`type Date is incompatible with expected type
+Int32`). The walk refuses the shift by the rule `moment-is-not-shifted-in-an-open-number`. The same shift of a number or
+a text, and of a moment given a null or a fill of a dtype, gives a column, and so does the shift of a moment by a
+count that keeps none of its rows or all of them, which fills them all alike. The rows decide the count that keeps some, so
+the walk refuses every shift of a moment filled with an open number, stricter by design where the count keeps none or all
+of the rows, and does not refuse it in the aggregates of a group by, where the same shift is answered. The grid of the
+shift's fill crosses the five moments, and a whole number, a number with a fraction and a text beside them, with each
+fill and eight counts, in a select and in the aggregates of a group by, and names the cells stricter by design.
+
 The fuzz target draws `is_in`, like `implode`, only where a focus names it, and gives it what to look up in as a list
 or an array column or the operand imploded, so that no case it draws holds the omitted form.
 
@@ -2767,6 +2778,7 @@ and referenced from the lines of the context table they govern:
 | `group-window-reads-the-table` | A window does not stand in a group by whose keys, conditions and aggregates read no column of the table, where one key is not one value: Polars plans it from a table pruned to no column and sizes the window's rows from nothing. In an aggregate or a condition it reads past the rows where the keys make more groups than the table has rows, and ends the process with a segmentation fault; as a key that gives one value of values that are not one value it makes keys of unwritten memory. The engine refuses it where it builds the group by, by Polars' own analysis against the table the step reads. Add an aggregate of a column beside the window, or read a column in a key. |
 | `lookup-list-is-typed` | A value made of literals alone, or that reads a whole number other than an `Int32`, is not looked up with `is_in` in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list. Polars makes the set to look a value of literals in as a series of the open dtype, which it cannot make, and panics in both engines; it folds some of such values into a literal first and the walk cannot tell which, so it refuses every one. The open numbers fall back to an `Int32`, which a whole number of another dtype is refused beside, or panics beside in the engine that runs a group by or a window in memory. Give the numbers a dtype, or cast the column to an `Int32`. |
 | `open-number-is-not-floor-divided-by-a-null` | A number typed without a dtype, or one that the calls that keep it open make of it, is not floor divided by a null that has no dtype of a number: typed in without a dtype, given the dtype `Null`, or made of such nulls. Polars divides it through a kernel that borrows the null as a series of the dtype the open number falls back to, and panics where it is none, in both its engines. Give the number a dtype, divide a column or an aggregate, or give the null a dtype. |
+| `moment-is-not-shifted-in-an-open-number` | A date, a moment, a length of time or a time of day is not shifted with a fill that is a number typed without a dtype, or one that the calls that keep it open make of it. Polars plans the shift as the dtype of what it shifts and builds the fill as another, and panics when it runs the rows. Give the fill a dtype, or leave it out. |
 
 `dageist_editor::allowed::offers` answers which entries may stand at a place,
 given the context and what the expression has so far: nothing, a value of a

@@ -838,6 +838,7 @@ fn known_one_value_given_the_column() -> Known<Kind> {
 /// A number typed without a dtype beside a date, a moment, a length of time or a time of day.
 fn known_moments() -> Vec<Known<Kind>> {
     let mut known = known_worker_ended_on_a_bound();
+    known.push(known_moment_shifted_in_an_open_number());
     known.extend([
         Known::new(
             Kind::PolarsRefusesOnly,
@@ -906,6 +907,33 @@ fn known_moments() -> Vec<Known<Kind>> {
         .saying("got invalid or ambiguous dtypes"),
     ]);
     known
+}
+
+/// A moment shifted and filled with a number typed without a dtype, which the grid gives shift as
+/// its fill beside its count, or as its count beside the fill it fills with.
+fn known_moment_shifted_in_an_open_number() -> Known<Kind> {
+    Known::new(
+        Kind::WalkRefusesOnly,
+        Pattern::new()
+            .one_of(
+                "column",
+                [
+                    "Date",
+                    "Datetime(us)",
+                    "Datetime(us, UTC)",
+                    "Duration(us)",
+                    "Time",
+                ],
+            )
+            .one_of("parameter", ["Expr.shift(n)", "Expr.shift(fill_value)"])
+            .is("order", "the column first"),
+        "Polars panics where a shift keeps some of the rows of a date, a moment, a length of time \
+         or a time of day and fills the others with a number typed without a dtype, and gives a \
+         column where it keeps none or fills all, which the count and the rows decide and the walk \
+         does not read: it refuses every such shift, stricter by design where the count keeps \
+         none, or all, of the rows",
+    )
+    .saying("moment-is-not-shifted-in-an-open-number")
 }
 
 /// What ends the worker where a bound or a replacement is made of a number, which the engine takes

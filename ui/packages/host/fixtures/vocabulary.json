@@ -33,6 +33,7 @@
     "key-is-elementwise",
     "literal-beside-values-in-a-group",
     "lookup-list-is-typed",
+    "moment-is-not-shifted-in-an-open-number",
     "moments-share-a-zone",
     "nanosecond-moment-is-held",
     "one-column-is-needed",

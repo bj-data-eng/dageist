@@ -9,7 +9,7 @@
 //! and holds the walk to what Polars does with each.
 
 use dageist_catalog::allowed::Representative;
-use dageist_fuzz::grid::{Choices, Grid, Known};
+use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
 use dageist_polars_fuzz::doc::{call, chain, column, column_call, fraction, named, then, whole};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals;
@@ -175,7 +175,18 @@ fn case(point: &Point) -> Result<Case, String> {
 }
 
 fn known() -> Vec<Known<Kind>> {
-    Vec::new()
+    vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().one_of("count", ["0", "3", "-3", "100"]),
+            "Polars panics where a shift keeps some of the rows of a moment and fills the others \
+             with a number typed without a dtype, and gives a column where the count keeps none of \
+             the three rows, or all of them, which the rows decide and the walk does not read: it \
+             refuses every such shift, stricter by design where the count keeps none, or all, of \
+             the rows",
+        )
+        .saying("moment-is-not-shifted-in-an-open-number"),
+    ]
 }
 
 #[test]

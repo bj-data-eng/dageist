@@ -258,6 +258,17 @@ pub fn rule_forbids_an_open_number_floor_divided_by_a_null() -> Result<(), Refus
     Err(rule_refusal(Rule::OpenNumberIsNotFloorDividedByANull))
 }
 
+/// The refusal of a shift of a date, a moment, a length of time or a time of day whose fill is a
+/// number typed without a dtype, or what keeps it open, which the caller has found: Polars plans the
+/// shift as the dtype of what it shifts and builds the fill as another, and panics where the rows run.
+///
+/// # Errors
+///
+/// The rule, as a refusal that says it in its words.
+pub fn rule_forbids_a_moment_shifted_in_an_open_number() -> Result<(), Refusal> {
+    Err(rule_refusal(Rule::MomentIsNotShiftedInAnOpenNumber))
+}
+
 /// The refusal of a literal that a method of a group maps or replaces the values of, given values
 /// beside it, which the caller has found: `given` says what the parameter was given, as `the values
 /// of the group` or `one value that an aggregate gave`.

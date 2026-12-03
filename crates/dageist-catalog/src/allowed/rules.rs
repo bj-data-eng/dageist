@@ -83,6 +83,9 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::OpenNumberIsNotFloorDividedByANull => {
             "a number typed without a dtype, or one that the calls that keep it open make of it, may not be floor divided by a null typed without a dtype, given the dtype Null or made of such nulls: Polars divides it through a kernel that borrows the null as a series of the dtype the open number falls back to, and panics where it is none, in both its engines; divide a number of a dtype of its own, a column or an aggregate, or give the null a dtype"
         }
+        Rule::MomentIsNotShiftedInAnOpenNumber => {
+            "a date, a moment, a length of time or a time of day may not be shifted with a fill that is a number typed without a dtype, or one that the calls that keep it open make of it: Polars plans the shift as the dtype of what it shifts and builds the fill as another, and panics when it runs the rows; give the fill a dtype, or leave the fill out"
+        }
         Rule::DurationIsValid => "a duration typed in must be a duration string Polars reads",
         Rule::ElementDtypeIsImplemented => {
             "a method of lists and arrays must be given an element dtype that Polars implements it for: it panics for the others where the rows run, on a thread of its own that its streaming executor may not recover from"
@@ -159,6 +162,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::KeptOrderNeedsKeysOfTheRows
         | Rule::LiteralBesideValuesInAGroup
         | Rule::LookupListIsTyped
+        | Rule::MomentIsNotShiftedInAnOpenNumber
         | Rule::OpenNumberIsNotFloorDividedByANull
         | Rule::OneColumnIsNeeded
         | Rule::ParameterTakesOneValue
@@ -374,6 +378,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::KeptOrderNeedsKeysOfTheRows
         | Rule::LiteralBesideValuesInAGroup
         | Rule::LookupListIsTyped
+        | Rule::MomentIsNotShiftedInAnOpenNumber
         | Rule::OpenNumberIsNotFloorDividedByANull
         | Rule::DurationIsValid
         | Rule::ElementDtypeIsImplemented

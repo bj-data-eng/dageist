@@ -344,6 +344,10 @@ struct Operand {
     /// select, a filter or a sort, and does not match it with the typed dtype of the other table's
     /// key where it ends a join's key.
     open: bool,
+    /// Whether it is a number that Polars keeps open as a call that meets it does, which a
+    /// cumulative sum and a fill of nulls settle and an aggregate gives a dtype to, as
+    /// [`ForLookup::Open`] says.
+    open_as_met: bool,
     /// Whether it is the values of such a number gathered into one list, or such a list through
     /// the calls that keep a list, which `is_in` looks a value up in: Polars makes the set to look
     /// in as a series of the open dtype and panics where the value is a literal.
@@ -2486,6 +2490,7 @@ impl Walker<'_> {
             dtype: None,
             loose: None,
             open: false,
+            open_as_met: false,
             gathered_open: false,
             shape: Shape::Many,
             literal: false,
@@ -3225,6 +3230,7 @@ impl Walker<'_> {
                     _ => None,
                 },
                 open,
+                open_as_met: for_lookup == ForLookup::Open,
                 gathered_open: for_lookup == ForLookup::Gathered,
                 shape,
                 literal: is_made_of_literals(expression, expression.links().len()),
@@ -3250,6 +3256,7 @@ impl Walker<'_> {
                 dtype: unify(&values),
                 loose: None,
                 open,
+                open_as_met: false,
                 gathered_open: false,
                 // A condition that is given one value for each group, and gives one for each, as
                 // its predicates and its values are one value, is one value in a group; elsewhere
@@ -3503,6 +3510,38 @@ impl Walker<'_> {
                 name == "other" && operand.known && operand.dtype == Some(Representative::Null)
             })
             && let Err(refusal) = allowed::rule_forbids_an_open_number_floor_divided_by_a_null()
+        {
+            self.refuse(&refusal, false);
+            return Ok((
+                Cur::Dead,
+                Standing {
+                    follows: None,
+                    verdict: Some(Verdict::Refused(refusal)),
+                },
+            ));
+        }
+        // A date, a moment, a length of time or a time of day shifted with a fill that is a number
+        // typed without a dtype: Polars plans the shift as the dtype of what it shifts, builds the
+        // fill as another, and panics where the rows run, but not where a group by evaluates the
+        // shift of the values of a group, which fills as it casts.
+        if matches!(
+            &cur,
+            Cur::Value {
+                dtype: Some(
+                    Representative::Date
+                        | Representative::Time
+                        | Representative::Datetime
+                        | Representative::DatetimeZoned
+                        | Representative::Duration
+                ),
+                ..
+            }
+        ) && link.entry_id() == "Expr.shift"
+            && !matches!(context.outer(), Outer::Aggregate | Outer::Having)
+            && arguments
+                .iter()
+                .any(|(name, operand)| name == "fill_value" && operand.open_as_met)
+            && let Err(refusal) = allowed::rule_forbids_a_moment_shifted_in_an_open_number()
         {
             self.refuse(&refusal, false);
             return Ok((
@@ -4953,6 +4992,7 @@ fn imploded(values: Operand) -> Operand {
         dtype: listed,
         loose: None,
         open: false,
+        open_as_met: false,
         gathered_open: false,
         shape: Shape::One,
         count: Count::NotKnown,

@@ -271,11 +271,16 @@ pub enum Rule {
     /// back to, and panics where it is none, in both its engines. Divide a number of a dtype of its own,
     /// which the sum of an open number is, a column or an aggregate, or give the null a dtype.
     OpenNumberIsNotFloorDividedByANull,
+    /// A date, a moment, a length of time or a time of day is not shifted with `shift` and filled with a
+    /// number typed without a dtype, or what keeps it open: Polars plans the shift as the dtype of what it
+    /// shifts, builds the fill as another and panics where the rows run. Give the fill a dtype, or fill
+    /// nothing.
+    MomentIsNotShiftedInAnOpenNumber,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 39] = [
+    pub const ALL: [Self; 40] = [
         Self::ArraysMeetAtOneWidth,
         Self::ConditionPredicateIsBoolean,
         Self::DurationIsValid,
@@ -297,6 +302,7 @@ impl Rule {
         Self::KeyIsElementwise,
         Self::LiteralBesideValuesInAGroup,
         Self::LookupListIsTyped,
+        Self::MomentIsNotShiftedInAnOpenNumber,
         Self::MomentsShareAZone,
         Self::NanosecondMomentIsHeld,
         Self::OneColumnIsNeeded,
@@ -359,6 +365,7 @@ impl Rule {
             Self::WindowInputIsNotWidened => "window-input-is-not-widened",
             Self::WrittenNamesAreDistinct => "written-names-are-distinct",
             Self::ZfillWidthFits => "zfill-width-fits",
+            Self::MomentIsNotShiftedInAnOpenNumber => "moment-is-not-shifted-in-an-open-number",
             Self::OpenNumberIsNotFloorDividedByANull => {
                 "open-number-is-not-floor-divided-by-a-null"
             }
