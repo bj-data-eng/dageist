@@ -10,7 +10,7 @@ use super::ending::Ending;
 use super::order::{Columns, Freedom, Rows, Same};
 use super::{
     Compared, Difference, Failure, LIMIT, Leniency, compare_first_values, compare_previews, order,
-    settle,
+    settle, settle_crashed,
 };
 use crate::doc::{call, column, column_then, flag, many, named, then, whole};
 use crate::judge::{Case, Connections};
@@ -615,6 +615,48 @@ fn a_cell_the_worker_ended_on_alone_is_an_end_on_polars_or_a_plain_difference() 
     assert!(matches!(
         settle(Err(Failure::Panicked)),
         Ok(Compared::Panicked)
+    ));
+}
+
+#[test]
+fn a_cell_that_panicked_in_process_and_ended_the_worker_is_an_end_on_polars_or_a_plain_difference()
+{
+    let ended =
+        |printed: &str, status| Failure::Stopped(error_of_a_worker_that_ended(printed, status));
+    let polars = String::from_utf8_lossy(POLARS_PANIC).into_owned();
+    // A panic of Polars is what the tally counts as the end the cell has, and no difference.
+    match settle_crashed(Err(ended(&polars, 70))) {
+        Ok(Compared::Ended(ending)) => assert!(ending.is_polars(), "{ending}"),
+        other => panic!("{:?}", other.map(|_| ())),
+    }
+    // Any other end is a difference that keeps how the worker ended: its status, the place of a
+    // panic that is not in Polars' source and what it printed.
+    let dageist =
+        "dageist-polars-engine: panic: panicked at crates/dageist-polars/src/a.rs:1:2:\nbroke\n";
+    for (printed, status, said) in [
+        (polars.as_str(), 1, "status 1"),
+        (
+            dageist,
+            70,
+            "a panic outside Polars at crates/dageist-polars/src/a.rs:1:2: broke",
+        ),
+        ("went wrong", 70, "\"went wrong\" printed"),
+    ] {
+        match settle_crashed(Err(ended(printed, status))) {
+            Err(Difference::Differs(words)) => {
+                assert!(words.contains("a cell that panicked in process"), "{words}");
+                assert!(words.contains(said), "{said}: {words}");
+            }
+            other => panic!("{said}: {:?}", other.map(|_| ())),
+        }
+    }
+    assert!(matches!(
+        settle_crashed(Ok(Compared::Same)),
+        Ok(Compared::Answered)
+    ));
+    assert!(matches!(
+        settle_crashed(Err(Failure::Differs("x".to_owned()))),
+        Err(Difference::Differs(_))
     ));
 }
 

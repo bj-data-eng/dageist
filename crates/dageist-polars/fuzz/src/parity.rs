@@ -477,6 +477,22 @@ fn settle(result: Result<Compared, Failure>) -> Result<Compared, Difference> {
     }
 }
 
+/// What a cell that panicked in this process comes to once it is given to the worker alone: the
+/// worker answered it, or ended on it.
+fn settle_crashed(result: Result<Compared, Failure>) -> Result<Compared, Difference> {
+    match result {
+        Ok(_) => Ok(Compared::Answered),
+        Err(Failure::Stopped(error)) => {
+            let ending = Ending::of_error(&error).unwrap_or_else(|| Ending::Other {
+                status: None,
+                said: format!("{error:?}"),
+            });
+            Ok(Compared::Ended(ending))
+        }
+        other => settle(other.map(|_| Compared::Answered)),
+    }
+}
+
 /// What the worker answered, or why it did not: a request it refused is nothing to hold a table
 /// to, and an engine that ended is a failure the cell is given again for.
 fn answered<T, E: Debug>(answer: Result<T, QueryError<E>>) -> Result<Option<T>, Failure> {
@@ -594,22 +610,15 @@ impl Worker {
     /// it. The worker is replaced where it does.
     fn asked_alone(&self, case: &Case, depth: Depth) -> Turn {
         let _alone = self.gate.write().expect("no thread panics holding it");
-        let result = match self.compare(case, depth, false) {
-            Ok(_) => Ok(Compared::Answered),
-            Err(Failure::Stopped(error)) => {
-                let ending = Ending::of_error(&error).unwrap_or_else(|| Ending::Other {
-                    status: None,
-                    said: format!("{error:?}"),
-                });
-                let _ = self.restart();
-                return Turn {
-                    result: Ok(Compared::Ended(ending)),
-                    restarted: true,
-                };
-            }
-            other => settle(other.map(|_| Compared::Answered)),
-        };
-        Turn::without_restart(result)
+        let compared = self.compare(case, depth, false);
+        let stopped = matches!(compared, Err(Failure::Stopped(_)));
+        if stopped {
+            let _ = self.restart();
+        }
+        Turn {
+            result: settle_crashed(compared),
+            restarted: stopped,
+        }
     }
 
     /// Has the worker that ended replaced, where none has, and drops every table the one that
