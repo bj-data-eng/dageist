@@ -30,5 +30,4 @@ mod taken;
 mod timezone;
 mod untyped;
 mod window_keys;
-mod worker;
 mod zfill_width;

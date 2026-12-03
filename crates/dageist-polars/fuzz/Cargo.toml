@@ -16,6 +16,8 @@ dageist-catalog = { path = "../../dageist-catalog", version = "=0.1.0" }
 dageist-engine-contract = { path = "../../dageist-engine-contract", version = "=0.1.0" }
 dageist-polars = { path = "..", features = ["test-util"] }
 dageist-editor = { path = "../../dageist-editor" }
+# The real worker the grids hold the in-process engine to: the client that starts and talks to it.
+dageist-engine-client = { path = "../../dageist-engine-client", version = "=0.1.0" }
 # The grids and the campaign target run on this framework's grid and property runner. The
 # fuzz framework depends on no production crate, and no production crate depends on this one.
 dageist-fuzz = { path = "../../dageist-fuzz", features = ["property"] }
@@ -31,10 +33,12 @@ chrono-tz = { version = "=0.10.4", default-features = false }
 # Builds and compares the JSON of step documents. The versions Cargo.lock already resolves for
 # the engine and the fuzz framework, so they add no package.
 serde_json = { version = "=1.0.151", default-features = false, features = ["std"] }
+# Names what the wire types of the engine's diagnostics are serialized with, which the worker
+# parity compares as sent. The version Cargo.lock already resolves.
+serde = { version = "=1.0.229", default-features = false, features = ["std"] }
 # Reads the campaign target's descriptor.
 toml = { version = "=1.2.1", default-features = false, features = ["parse", "serde", "std"] }
 
 [dev-dependencies]
-dageist-engine-client = { path = "../../dageist-engine-client", version = "=0.1.0" }
 dageist-test-support = { path = "../../dageist-test-support" }
 dageist-text = { path = "../../dageist-text", version = "=0.1.0" }

@@ -366,11 +366,6 @@ fn windowed_known() -> Vec<Known<Kind>> {
 #[test]
 fn the_key_of_a_window_in_agg_and_in_having_is_what_polars_says() {
     let question = Question::any_refusal().at(Depth::Rows);
-    let worker = super::worker::GridWorker::configured(
-        "kernel-window-keys",
-        super::worker::RowOrder::Groups,
-        || World::get().of(&[]),
-    );
     Grid::<Windowed>::new("kernel-window-keys")
         .axis(contexts(false), |point, context| {
             point.context = Some(*context)
@@ -381,11 +376,8 @@ fn the_key_of_a_window_in_agg_and_in_having_is_what_polars_says() {
             |point, order| point.order = *order,
         )
         .axis(window_keys(), |point, key| point.key = Some(key.clone()))
-        .judge(|point| super::worker::judge(worker.as_ref(), &question, windowed_case(point)))
+        .judge(|point| question.judge(windowed_case(point)))
         .assert_agree(&windowed_known(), 200);
-    if let Some(worker) = worker {
-        worker.finish();
-    }
 }
 
 // ---------------------------------------------------------------------------
