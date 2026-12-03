@@ -46,6 +46,7 @@ fn every_operation_uses_a_closed_tag_and_preserves_its_fields() {
         json!({"table_metadata":{"table":window}}),
         json!({"block":{"table":stored,"offset":42,"length":100,"columns":["y","x"]}}),
         json!({"ask_batch":[{"read_date":{"text":"2026-03-12"}}]}),
+        json!("memory"),
     ];
     for expected in cases {
         let operation: WireOperation = serde_json::from_value(expected.clone()).unwrap();
@@ -439,6 +440,14 @@ fn every_operation_pairs_with_its_typed_success_and_preserves_the_tags() {
             json!({"block":{"table":{"stored":stored},"offset":0,"length":3,"columns":["i"]}}),
             json!({"block":{"value":block}}),
         ),
+        (
+            json!("memory"),
+            json!({"memory":{"allocated":12_582_912,"stop_at":null}}),
+        ),
+        (
+            json!("memory"),
+            json!({"memory":{"allocated":0,"stop_at":8_000_000_000_u64}}),
+        ),
     ];
     for (sent, received) in cases {
         let operation: WireOperation = serde_json::from_value(sent).unwrap();
@@ -661,4 +670,34 @@ fn input_description_success_must_match_the_bindings_in_native_name_order() {
         validate(wrong_role).is_err(),
         "parameter list replaced by a value"
     );
+}
+
+#[test]
+fn a_memory_reply_keeps_the_count_and_the_limit_and_refuses_an_unfinished_record() {
+    use dageist_engine_contract::{Bytes, EngineMemory};
+
+    let held: WireReply =
+        serde_json::from_value(json!({"memory":{"allocated":5,"stop_at":9}})).unwrap();
+    let WireReply::Memory(held) = held else {
+        panic!("the worker's memory");
+    };
+    let model = EngineMemory::from(held);
+    assert_eq!(model.allocated(), Bytes::new(5));
+    assert_eq!(model.stop_at(), Some(Bytes::new(9)));
+    assert_eq!(dageist_engine_contract::wire::WireMemory::from(model), held);
+
+    for payload in [
+        r#"{"memory":{"allocated":5}}"#,
+        r#"{"memory":{"stop_at":null}}"#,
+        r#"{"memory":{"allocated":-1,"stop_at":null}}"#,
+        r#"{"memory":{"allocated":1,"stop_at":null,"extra":1}}"#,
+        r#"{"memory":{"allocated":1,"allocated":2,"stop_at":null}}"#,
+    ] {
+        assert!(
+            serde_json::from_str::<WireReply>(payload).is_err(),
+            "{payload}"
+        );
+    }
+    let wrong: WireReply = serde_json::from_value(json!({"ask_batch":[]})).unwrap();
+    assert!(wrong.validate_for(&WireOperation::Memory).is_err());
 }

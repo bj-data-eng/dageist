@@ -6,8 +6,9 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ColumnDescription, ColumnInfo, ConnectedColumn, FileFormat, FirstValues, InputDescription,
-    InputKind, ListOrigin, Origin, Preview, SampleSpec, TableMetadata, WorkingRows,
+    Bytes, ColumnDescription, ColumnInfo, ConnectedColumn, EngineMemory, FileFormat, FirstValues,
+    InputDescription, InputKind, ListOrigin, Origin, Preview, SampleSpec, TableMetadata,
+    WorkingRows,
 };
 
 use super::model::required_option;
@@ -736,6 +737,32 @@ impl WireTableMetadata {
     }
 }
 
+/// What the worker says of its own memory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WireMemory {
+    /// The bytes the worker's allocator counts as allocated.
+    pub allocated: u64,
+    /// The bytes past which the worker ends, or null when it has no such limit.
+    #[serde(deserialize_with = "required_option")]
+    pub stop_at: Option<u64>,
+}
+
+impl From<EngineMemory> for WireMemory {
+    fn from(memory: EngineMemory) -> Self {
+        Self {
+            allocated: memory.allocated().get(),
+            stop_at: memory.stop_at().map(Bytes::get),
+        }
+    }
+}
+
+impl From<WireMemory> for EngineMemory {
+    fn from(memory: WireMemory) -> Self {
+        Self::new(Bytes::new(memory.allocated), memory.stop_at.map(Bytes::new))
+    }
+}
+
 /// A request to the engine. Request and parent correlation live in the envelope.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
@@ -826,6 +853,11 @@ pub enum WireOperation {
     },
     /// Ask the engine pure questions in order.
     AskBatch(Vec<WireQuery>),
+    /// Ask the worker how much memory it counts as its own.
+    ///
+    /// The worker answers at once, whatever its native work is doing, and the client asks it
+    /// only of a worker it knows is running.
+    Memory,
 }
 
 /// A reply with the operation and result type kept together.
@@ -862,6 +894,8 @@ pub enum WireReply {
     Block(WireResult<WireBlockStream, WireEngineError>),
     /// Each question's result in order.
     AskBatch(Vec<WireQueryAnswer>),
+    /// What the worker says of its own memory.
+    Memory(WireMemory),
 }
 
 impl WireOperation {
@@ -899,7 +933,8 @@ impl WireOperation {
             | Self::GenerateSample { .. }
             | Self::LoadKeys { .. }
             | Self::OpenParquet { .. }
-            | Self::AskBatch(_) => {}
+            | Self::AskBatch(_)
+            | Self::Memory => {}
         }
         Ok(())
     }
@@ -963,7 +998,8 @@ impl WireReply {
             | (WireOperation::LoadKeys { .. }, Self::LoadKeys(_))
             | (WireOperation::OpenParquet { .. }, Self::OpenParquet(_))
             | (WireOperation::TableMetadata { .. }, Self::TableMetadata(_))
-            | (WireOperation::Block { .. }, Self::Block(_)) => Ok(()),
+            | (WireOperation::Block { .. }, Self::Block(_))
+            | (WireOperation::Memory, Self::Memory(_)) => Ok(()),
             (WireOperation::AskBatch(questions), Self::AskBatch(answers)) => {
                 if questions.len() != answers.len() {
                     return Err(ModelError::shape(

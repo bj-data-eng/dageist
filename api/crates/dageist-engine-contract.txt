@@ -608,6 +608,7 @@ pub dageist_engine_contract::wire::WireOperation::LoadKeys
 pub dageist_engine_contract::wire::WireOperation::LoadKeys::directory: dageist_engine_contract::wire::NativePath
 pub dageist_engine_contract::wire::WireOperation::LoadKeys::key_column: alloc::string::String
 pub dageist_engine_contract::wire::WireOperation::LoadKeys::keys: u32
+pub dageist_engine_contract::wire::WireOperation::Memory
 pub dageist_engine_contract::wire::WireOperation::OpenParquet
 pub dageist_engine_contract::wire::WireOperation::OpenParquet::directory: dageist_engine_contract::wire::NativePath
 pub dageist_engine_contract::wire::WireOperation::ReadColumn
@@ -746,6 +747,7 @@ pub dageist_engine_contract::wire::WireReply::DescribeInputs(dageist_engine_cont
 pub dageist_engine_contract::wire::WireReply::Document(dageist_engine_contract::wire::WireResult<core::option::Option<dageist_engine_contract::wire::WireDocumentExecution>, dageist_engine_contract::wire::WireEngineError>)
 pub dageist_engine_contract::wire::WireReply::GenerateSample(dageist_engine_contract::wire::WireResult<alloc::vec::Vec<dageist_engine_contract::wire::NativePath>, dageist_engine_contract::wire::WireEngineError>)
 pub dageist_engine_contract::wire::WireReply::LoadKeys(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireHandle, dageist_engine_contract::wire::WireEngineError>)
+pub dageist_engine_contract::wire::WireReply::Memory(dageist_engine_contract::wire::WireMemory)
 pub dageist_engine_contract::wire::WireReply::OpenParquet(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireHandle, dageist_engine_contract::wire::WireEngineError>)
 pub dageist_engine_contract::wire::WireReply::ReadColumn(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireConnectedColumn, dageist_engine_contract::wire::WireInputError>)
 pub dageist_engine_contract::wire::WireReply::ReadParameter(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireScalar, dageist_engine_contract::wire::WireInputError>)
@@ -991,6 +993,13 @@ pub struct dageist_engine_contract::wire::WireLiteralValue(_)
 impl dageist_engine_contract::wire::WireLiteralValue
 pub fn dageist_engine_contract::wire::WireLiteralValue::from_model(value: &dageist_engine_contract::LiteralValue) -> Self
 pub fn dageist_engine_contract::wire::WireLiteralValue::into_model(self) -> core::result::Result<dageist_engine_contract::LiteralValue, dageist_engine_contract::wire::ModelError>
+pub struct dageist_engine_contract::wire::WireMemory
+pub dageist_engine_contract::wire::WireMemory::allocated: u64
+pub dageist_engine_contract::wire::WireMemory::stop_at: core::option::Option<u64>
+impl core::convert::From<dageist_engine_contract::EngineMemory> for dageist_engine_contract::wire::WireMemory
+pub fn dageist_engine_contract::wire::WireMemory::from(memory: dageist_engine_contract::EngineMemory) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireMemory> for dageist_engine_contract::EngineMemory
+pub fn dageist_engine_contract::EngineMemory::from(memory: dageist_engine_contract::wire::WireMemory) -> Self
 pub struct dageist_engine_contract::wire::WireNativeStep
 pub dageist_engine_contract::wire::WireNativeStep::expressions: alloc::vec::Vec<dageist_engine_contract::wire::WireExpressionDtypes>
 pub dageist_engine_contract::wire::WireNativeStep::id: dageist_engine_contract::wire::WireStepId
@@ -1450,6 +1459,10 @@ pub const fn dageist_engine_contract::Block::from_ipc(rows: usize, columns: usiz
 pub fn dageist_engine_contract::Block::into_ipc(self) -> alloc::vec::Vec<u8>
 pub fn dageist_engine_contract::Block::ipc(&self) -> &[u8]
 pub const fn dageist_engine_contract::Block::rows(&self) -> usize
+pub struct dageist_engine_contract::Bytes(_)
+impl dageist_engine_contract::Bytes
+pub const fn dageist_engine_contract::Bytes::get(self) -> u64
+pub const fn dageist_engine_contract::Bytes::new(bytes: u64) -> Self
 pub struct dageist_engine_contract::Call
 impl dageist_engine_contract::Call
 pub fn dageist_engine_contract::Call::argument(&self, parameter: &str) -> core::option::Option<&dageist_engine_contract::Value>
@@ -1558,6 +1571,15 @@ impl core::fmt::Display for dageist_engine_contract::EngineError
 pub fn dageist_engine_contract::EngineError::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<E> core::convert::From<dageist_engine_contract::EngineError> for dageist_engine_contract::polars::QueryError<E>
 pub fn dageist_engine_contract::polars::QueryError<E>::from(error: dageist_engine_contract::EngineError) -> Self
+pub struct dageist_engine_contract::EngineMemory
+impl dageist_engine_contract::EngineMemory
+pub const fn dageist_engine_contract::EngineMemory::allocated(&self) -> dageist_engine_contract::Bytes
+pub const fn dageist_engine_contract::EngineMemory::new(allocated: dageist_engine_contract::Bytes, stop_at: core::option::Option<dageist_engine_contract::Bytes>) -> Self
+pub const fn dageist_engine_contract::EngineMemory::stop_at(&self) -> core::option::Option<dageist_engine_contract::Bytes>
+impl core::convert::From<dageist_engine_contract::EngineMemory> for dageist_engine_contract::wire::WireMemory
+pub fn dageist_engine_contract::wire::WireMemory::from(memory: dageist_engine_contract::EngineMemory) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireMemory> for dageist_engine_contract::EngineMemory
+pub fn dageist_engine_contract::EngineMemory::from(memory: dageist_engine_contract::wire::WireMemory) -> Self
 pub struct dageist_engine_contract::EngineSettings
 impl dageist_engine_contract::EngineSettings
 pub const fn dageist_engine_contract::EngineSettings::memory_stop(&self) -> core::option::Option<dageist_engine_contract::MemoryAmount>

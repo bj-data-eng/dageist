@@ -294,6 +294,69 @@ fn a_local_deadline_retires_a_job_that_has_not_returned() {
     assert_deadline_reply(&output);
 }
 
+/// A request for the worker's memory, which the worker answers itself.
+fn memory_request(epoch: Epoch, id: u64) -> WireControl {
+    WireControl::new(
+        epoch,
+        RequestId::new(id),
+        ControlBody::Request(WireRequest {
+            remaining_ms: 5_000,
+            parent_document: None,
+            operation: WireOperation::Memory,
+        }),
+    )
+    .expect("a request")
+}
+
+#[test]
+fn a_memory_request_is_answered_while_a_native_job_has_not_returned() {
+    let live = epoch(3);
+    let (event_tx, events) = mpsc::sync_channel(EVENT_CAPACITY);
+    let (job_tx, jobs) = mpsc::sync_channel(1);
+    let lifecycle = Arc::new(Lifecycle::default());
+    let mut output = Vec::new();
+    // The first request is a native job that the test never runs, so that it holds its lane until
+    // its deadline ends it. The memory is asked of the worker after it, in the same turn.
+    for control in [
+        request(live, 1, 500, None, vec![question()]),
+        memory_request(live, 2),
+    ] {
+        event_tx
+            .send(Event::Received(
+                control,
+                Instant::now(),
+                ResumeInput::detached(),
+            ))
+            .unwrap();
+    }
+
+    serve_to_buffer(live, &events, &event_tx, &job_tx, &lifecycle, &mut output);
+
+    let dispatched = jobs.try_recv().expect("the native job was dispatched");
+    assert_eq!(dispatched.permit.request_id(), RequestId::new(1).unwrap());
+    assert!(
+        jobs.try_recv().is_err(),
+        "the memory request took a native lane"
+    );
+    let mut written = output.as_slice();
+    let (first, _) = transport::read_control(&mut written)
+        .unwrap()
+        .expect("the first reply");
+    assert_eq!(first.request_id(), RequestId::new(2));
+    assert!(matches!(
+        first.into_body(),
+        ControlBody::Reply(WireReply::Memory(_))
+    ));
+    let (second, _) = transport::read_control(&mut written)
+        .unwrap()
+        .expect("the deadline of the job that was held");
+    assert_eq!(second.request_id(), RequestId::new(1));
+    assert!(matches!(
+        second.into_body(),
+        ControlBody::Reply(WireReply::AskBatch(_))
+    ));
+}
+
 fn serve_to_buffer(
     epoch: Epoch,
     events: &Receiver<Event>,

@@ -1,6 +1,6 @@
 //! Serial question admission and deadlines, independent of both pipe threads.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender};
 use std::time::{Duration, Instant};
@@ -223,6 +223,15 @@ enum OpeningBody {
     },
 }
 
+impl Opening {
+    fn asks_memory(&self) -> bool {
+        matches!(
+            &self.body,
+            OpeningBody::Direct { request, .. } if matches!(request.operation, WireOperation::Memory)
+        )
+    }
+}
+
 struct ParkedOpening {
     opening: Opening,
     expiry: WireControl,
@@ -287,6 +296,10 @@ struct Connection {
     last_id: u64,
     resources: Resources,
     requests: HashMap<RequestId, RequestRecord>,
+    /// The requests of the worker's memory, which the limit on outstanding requests does not count
+    /// and which are answered without a lane. At most one is open; another may still be held while
+    /// its reply is written, as any request is until its write is acknowledged.
+    memory: HashSet<RequestId>,
     writer: Option<WriteScope>,
     arrow: Option<ArrowOutput>,
     parked: Option<ParkedOpening>,
@@ -301,6 +314,7 @@ impl Connection {
             last_id: 0,
             resources: Resources::new(epoch),
             requests: HashMap::new(),
+            memory: HashSet::new(),
             writer: writing_welcome.then_some(WriteScope::Connection),
             arrow: None,
             parked: None,
@@ -320,7 +334,17 @@ impl Connection {
                 "another control while a request is reserved",
             ));
         }
-        if self.requests.len() < MAX_OUTSTANDING_REQUESTS {
+        if opening.asks_memory() {
+            // It has a place of its own beside the outstanding requests: a worker that holds as
+            // many as it may is still asked its memory, once at a time.
+            if self.memory_is_open() {
+                return Err(WorkerError::Protocol("another request for the memory"));
+            }
+            self.memory.retain(|id| self.requests.contains_key(id));
+            self.memory.insert(opening.id);
+            return self.admit(opening);
+        }
+        if self.outstanding() < MAX_OUTSTANDING_REQUESTS {
             return self.admit(opening);
         }
         let Some(WriteScope::Request(prior)) = self.writer else {
@@ -360,8 +384,29 @@ impl Connection {
         Ok(())
     }
 
+    /// Whether a request of the memory has not begun to be answered. One whose reply is being
+    /// written is closed, as the client has freed its slot when it has read the reply.
+    fn memory_is_open(&self) -> bool {
+        self.memory.iter().any(|id| {
+            self.requests
+                .get(id)
+                .is_some_and(|record| !matches!(record.phase, Phase::Writing { .. }))
+        })
+    }
+
+    /// The requests that count against the limit: every one but those of the memory, which are
+    /// held until their replies are written.
+    fn outstanding(&self) -> usize {
+        let memory = self
+            .memory
+            .iter()
+            .filter(|id| self.requests.contains_key(id))
+            .count();
+        self.requests.len() - memory
+    }
+
     fn promote_parked(&mut self) -> Result<(), WorkerError> {
-        if self.requests.len() < MAX_OUTSTANDING_REQUESTS
+        if self.outstanding() < MAX_OUTSTANDING_REQUESTS
             && let Some(parked) = self.parked.take()
         {
             self.admit(parked.opening)?;
@@ -1409,11 +1454,11 @@ pub(super) fn serve(
             } else {
                 (None, None)
             };
-            let ready = if operation.is_empty_batch() {
+            let ready = if let Some(reply) = operation.inline_reply() {
                 Some(Box::new(ReadyReply::new(
                     epoch,
                     id,
-                    operations::Outcome::Reply(WireReply::AskBatch(Vec::new())),
+                    operations::Outcome::Reply(reply),
                 )?))
             } else {
                 let Some(permit) = lifecycle.start_native(id)? else {
@@ -2937,6 +2982,103 @@ mod tests {
             );
         }
         connection
+    }
+
+    #[test]
+    fn the_memory_has_a_place_beside_the_outstanding_requests_and_is_open_once() {
+        let epoch = Epoch::new(1).unwrap();
+        let limit = u64::try_from(MAX_OUTSTANDING_REQUESTS).unwrap();
+        let now = Instant::now();
+        let deadline = now + Duration::from_secs(10);
+        let ask = |id: u64, operation: WireOperation| {
+            WireControl::new(
+                epoch,
+                RequestId::new(id),
+                ControlBody::Request(WireRequest {
+                    remaining_ms: 10_000,
+                    parent_document: None,
+                    operation,
+                }),
+            )
+            .unwrap()
+        };
+
+        let mut connection = full_credit(epoch, deadline, None);
+        assert_eq!(connection.outstanding(), MAX_OUTSTANDING_REQUESTS);
+        connection
+            .accept(
+                ask(limit + 1, WireOperation::Memory),
+                now,
+                ResumeInput::detached(),
+            )
+            .expect("the memory has a place of its own");
+        assert_eq!(connection.requests.len(), MAX_OUTSTANDING_REQUESTS + 1);
+        assert_eq!(connection.outstanding(), MAX_OUTSTANDING_REQUESTS);
+        assert!(
+            connection
+                .accept(
+                    ask(limit + 2, WireOperation::Memory),
+                    now,
+                    ResumeInput::detached()
+                )
+                .is_err(),
+            "a second request for the memory while one is open"
+        );
+
+        // A request that is not the memory's still waits for credit when eight are open.
+        let mut full = full_credit(epoch, deadline, None);
+        let (resume, _wait) = ResumeInput::pause();
+        full.accept(
+            ask(limit + 1, WireOperation::AskBatch(Vec::new())),
+            now,
+            resume,
+        )
+        .unwrap();
+        assert_eq!(full.requests.len(), MAX_OUTSTANDING_REQUESTS);
+        assert!(full.parked.is_some());
+    }
+
+    #[test]
+    fn a_memory_request_may_arrive_while_the_reply_to_the_last_is_being_written() {
+        let epoch = Epoch::new(1).unwrap();
+        let limit = u64::try_from(MAX_OUTSTANDING_REQUESTS).unwrap();
+        let now = Instant::now();
+        let ask = |id: u64| {
+            WireControl::new(
+                epoch,
+                RequestId::new(id),
+                ControlBody::Request(WireRequest {
+                    remaining_ms: 10_000,
+                    parent_document: None,
+                    operation: WireOperation::Memory,
+                }),
+            )
+            .unwrap()
+        };
+        let mut connection = full_credit(epoch, now + Duration::from_secs(10), None);
+        connection
+            .accept(ask(limit + 1), now, ResumeInput::detached())
+            .unwrap();
+        // The client frees its slot when it reads the reply, which the worker keeps as a request
+        // until its write is acknowledged, so the next one arrives while the last is written.
+        let first = RequestId::new(limit + 1).unwrap();
+        connection.requests.get_mut(&first).unwrap().phase = Phase::Writing {
+            deadline: None,
+            settlement: None,
+        };
+        assert_eq!(connection.outstanding(), MAX_OUTSTANDING_REQUESTS);
+
+        connection
+            .accept(ask(limit + 2), now, ResumeInput::detached())
+            .expect("a request for the memory while the last reply is written");
+        assert_eq!(connection.requests.len(), MAX_OUTSTANDING_REQUESTS + 2);
+        assert_eq!(connection.outstanding(), MAX_OUTSTANDING_REQUESTS);
+        // The one that is open is still the only one.
+        assert!(
+            connection
+                .accept(ask(limit + 3), now, ResumeInput::detached())
+                .is_err()
+        );
     }
 
     #[test]

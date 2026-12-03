@@ -22,6 +22,7 @@ mod document;
 mod input_bindings;
 mod lifecycle;
 mod lookup;
+mod memory;
 mod operations;
 mod output;
 mod questions;

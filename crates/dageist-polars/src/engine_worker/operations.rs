@@ -27,7 +27,7 @@ use dageist_engine_contract::{
 use super::{
     Event, WorkerError, input_bindings,
     lifecycle::NativePermit,
-    questions,
+    memory, questions,
     resources::{PinnedTable, Resources},
     send_event,
 };
@@ -42,6 +42,8 @@ pub(super) enum Operation {
     Refused(Refusal),
     Document(Box<super::document::Execution>),
     AskBatch(Vec<WireQuery>),
+    /// A question the dispatcher answers itself, at once, whatever native work is running.
+    Memory,
     Scan {
         path: PathBuf,
         format: FileFormat,
@@ -221,6 +223,7 @@ impl Operation {
                 }
                 Ok(Self::AskBatch(questions))
             }
+            WireOperation::Memory => Ok(Self::Memory),
             WireOperation::Scan { path, format } => Ok(Self::Scan {
                 path: path.into_path().map_err(WorkerError::Model)?,
                 format: format.into(),
@@ -282,8 +285,17 @@ impl Operation {
         }
     }
 
-    pub(super) fn is_empty_batch(&self) -> bool {
-        matches!(self, Self::AskBatch(questions) if questions.is_empty())
+    /// The reply of an operation that has nothing to run, which the dispatcher gives itself
+    /// instead of handing the operation to a native lane: it is the same whatever else is
+    /// running, so it neither waits for a lane nor holds one.
+    pub(super) fn inline_reply(&self) -> Option<WireReply> {
+        match self {
+            Self::AskBatch(questions) if questions.is_empty() => {
+                Some(WireReply::AskBatch(Vec::new()))
+            }
+            Self::Memory => Some(WireReply::Memory(memory::report().into())),
+            _ => None,
+        }
     }
 
     pub(super) fn stop(&self) -> Option<&StopSignal> {
@@ -330,6 +342,8 @@ impl Operation {
             Self::Refused(refusal) => refusal.expired(),
             Self::Document(_) => WireReply::Document(WireResult::Engine(deadline_error())),
             Self::AskBatch(queries) => WireReply::AskBatch(questions::deadline_answers(queries)),
+            // The memory of a worker has no deadline to miss: it is read as it is asked.
+            Self::Memory => WireReply::Memory(memory::report().into()),
             Self::Scan { .. } => WireReply::Scan(WireResult::Engine(deadline_error())),
             Self::Schema(_) => WireReply::Schema(WireResult::Engine(deadline_error())),
             Self::Columns(_) => WireReply::Columns(WireResult::Engine(deadline_error())),
@@ -373,6 +387,7 @@ impl Operation {
                 return Ok(Outcome::Document(document.execute(engine, context, policy)));
             }
             Self::AskBatch(queries) => question_reply(queries, engine, context, policy)?,
+            Self::Memory => WireReply::Memory(memory::report().into()),
             Self::Scan { path, format } => {
                 return Ok(Outcome::Scanned(engine.scan(context, &path, format)));
             }
@@ -514,6 +529,7 @@ pub(super) fn parked_deadline(operation: &WireOperation) -> Result<WireReply, Wo
             }
             WireReply::AskBatch(questions::deadline_answers(queries))
         }
+        WireOperation::Memory => WireReply::Memory(memory::report().into()),
         WireOperation::Scan { .. } => WireReply::Scan(WireResult::Engine(deadline_error())),
         WireOperation::Schema { .. } => WireReply::Schema(WireResult::Engine(deadline_error())),
         WireOperation::Columns { .. } => WireReply::Columns(WireResult::Engine(deadline_error())),
