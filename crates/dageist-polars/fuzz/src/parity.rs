@@ -1087,6 +1087,9 @@ fn normalize_messages(value: &mut Value) {
             if let Some(normalized) = normalize_plan_leaf(message) {
                 *message = normalized;
             }
+            if let Some(normalized) = normalize_offending_values(message) {
+                *message = normalized;
+            }
         }
         Value::Array(items) => items.iter_mut().for_each(normalize_messages),
         Value::Object(fields) => fields.values_mut().for_each(normalize_messages),
@@ -1099,7 +1102,9 @@ const PLAN_END: &str = "\n\nThis error occurred with the following context stack
 
 /// The message without the lines that say what table the plan reads, or `None` where it prints no
 /// plan. The plan Polars prints ends in the table it was given, a frame or a scan, which says how
-/// the table was held and not what the step does.
+/// the table was held and not what the step does. What the table gives the step is part of the
+/// failure, so the projection pushdown selected stays: a frame prints it on the line of the table,
+/// after a `; `, and a scan on a line of its own, and both are left as that line.
 #[must_use]
 pub fn normalize_plan_leaf(message: &str) -> Option<String> {
     let (before, rest) = message.split_once(PLAN_HEADER)?;
@@ -1108,12 +1113,17 @@ pub fn normalize_plan_leaf(message: &str) -> Option<String> {
         .map_or((rest, ""), |at| rest.split_at(at));
     let kept: Vec<&str> = plan
         .lines()
-        .filter(|line| {
-            let line = line.trim_start();
-            !(line.starts_with("DF [")
-                || line.starts_with("Parquet SCAN")
-                || line.starts_with("PROJECT ")
-                || line.starts_with("ESTIMATED ROWS"))
+        .filter_map(|line| {
+            let leaf = line.trim_start();
+            if leaf.starts_with("DF [") {
+                leaf.split_once("; ").map(|(_, projection)| projection)
+            } else if leaf.starts_with("Parquet SCAN") || leaf.starts_with("ESTIMATED ROWS") {
+                None
+            } else if leaf.starts_with("PROJECT ") {
+                Some(leaf)
+            } else {
+                Some(line)
+            }
         })
         .collect();
     Some(format!("{before}{PLAN_HEADER}{}{after}", kept.join("\n")))
@@ -1124,7 +1134,14 @@ pub fn normalize_plan_leaf(message: &str) -> Option<String> {
 /// had, so the same failure of two engines names different ones without differing.
 #[must_use]
 pub fn normalize_offending_values(message: &str) -> Option<String> {
-    None
+    const OPENING: &str = " values: [";
+    const CLOSING: &str = "]\n\n";
+    let (before, rest) = message.split_once(OPENING)?;
+    if !before.contains("conversion from") {
+        return None;
+    }
+    let (_, after) = rest.split_once(CLOSING)?;
+    Some(format!("{before}{OPENING}..{CLOSING}{after}"))
 }
 
 const PHYSICAL_COLUMN: &str = "_POLARS_TMP_PHYS_";
