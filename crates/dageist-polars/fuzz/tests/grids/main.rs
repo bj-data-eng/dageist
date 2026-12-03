@@ -28,6 +28,7 @@ mod repeat_count;
 mod round_every;
 mod round_receivers;
 mod shift_fill;
+mod struct_clip;
 mod taken;
 mod timezone;
 mod untyped;

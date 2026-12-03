@@ -1,0 +1,197 @@
+//! A number typed in and clipped by a struct column given as its bound, and a struct column clipped
+//! by a number typed in, with every other column beside them.
+//!
+//! Polars casts the bound of a clip to the dtype of what it clips, and reads a struct as the bound of
+//! a number through a kernel that borrows the number's series from it: it panics there, in both of its
+//! engines and on a thread of its own, so that the engine that asks it ends its process. The grid
+//! crosses every column the table holds, a struct of numbers, of numbers and a text, and numbers and
+//! texts beside them, with every literal, as the receiver and as the bound, in a select and in the
+//! aggregates of a group by, and holds the walk to what Polars does with each.
+
+use dageist_catalog::allowed::Representative;
+use dageist_fuzz::grid::{Choices, Grid, Known};
+use dageist_polars_fuzz::doc::{call, chain, column, column_call, fraction, named, whole};
+use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
+use dageist_polars_fuzz::literals::{self, Written};
+use polars::prelude::{DataFrame, IntoSeries, NamedFrom, Series, StructChunked};
+use serde_json::{Value, json};
+
+/// Where the clip is evaluated.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    /// A select.
+    Select,
+    /// The aggregates of a group by whose key is a column.
+    Aggregate,
+}
+
+#[derive(Default)]
+struct Point {
+    place: Option<Place>,
+    held: Option<&'static str>,
+    literal: Option<Value>,
+    bound: Option<&'static str>,
+    literal_first: Option<bool>,
+}
+
+/// The columns, each given its own name: the structs the grid asks, and what stands beside them.
+fn working() -> DataFrame {
+    let struct_of = |name: &str, fields: Vec<Series>| {
+        StructChunked::from_series(name.into(), 3, fields.iter())
+            .expect("a struct of three rows")
+            .into_series()
+    };
+    DataFrame::new(
+        3,
+        vec![
+            struct_of(
+                "one",
+                vec![Series::new("x".into(), [Some(1_i64), None, Some(3)])],
+            )
+            .into(),
+            struct_of(
+                "numbers",
+                vec![
+                    Series::new("x".into(), [Some(1_i64), None, Some(3)]),
+                    Series::new("y".into(), [Some(2_i64), None, Some(1)]),
+                ],
+            )
+            .into(),
+            struct_of(
+                "mixed",
+                vec![
+                    Series::new("x".into(), [Some(1_i64), None, Some(3)]),
+                    Series::new("y".into(), [Some("a"), None, Some("c")]),
+                ],
+            )
+            .into(),
+            Series::new("n".into(), [1_i64, 2, 3]).into(),
+            Series::new("f".into(), [1.5_f64, 2.5, 3.5]).into(),
+            Series::new("s".into(), ["a", "b", "c"]).into(),
+        ],
+    )
+    .expect("a table of three rows")
+}
+
+fn places() -> Choices<Place> {
+    Choices::of(
+        "place",
+        [
+            ("a select", Place::Select),
+            ("an aggregate of a group", Place::Aggregate),
+        ],
+    )
+}
+
+fn typed(class: Representative) -> Value {
+    literals::one_of(class)
+        .expect("a literal of the class")
+        .expression()
+}
+
+/// What the literal is: numbers typed without a dtype and with one, a text, a flag and a null.
+fn literal_values() -> Choices<Value> {
+    Choices::of(
+        "literal",
+        [
+            ("an open whole number", whole(5)),
+            ("an open number with a fraction", fraction(0.5)),
+            ("an Int32 typed in", typed(Representative::Int32)),
+            ("an Int64 typed in", typed(Representative::Int64)),
+            ("a Float64 typed in", typed(Representative::Float64)),
+            ("a UInt8 typed in", typed(Representative::UInt8)),
+            ("a text", Written::Text("a".to_owned()).expression(None)),
+            ("a flag", Written::Flag(true).expression(None)),
+            ("a null", Written::Null.expression(None)),
+        ],
+    )
+}
+
+/// The columns that hold the other side of the clip.
+fn columns() -> Choices<&'static str> {
+    Choices::of(
+        "column",
+        [
+            ("a struct of one number", "one"),
+            ("a struct of two numbers", "numbers"),
+            ("a struct of a number and a text", "mixed"),
+            ("a column of Int64", "n"),
+            ("a column of Float64", "f"),
+            ("a column of String", "s"),
+        ],
+    )
+}
+
+fn clip(point: &Point) -> Result<Value, String> {
+    let held = point.held.ok_or("no column")?;
+    let literal = point.literal.clone().ok_or("no literal")?;
+    let bound = point.bound.ok_or("no bound")?;
+    let by = column(held);
+    Ok(if point.literal_first.ok_or("no order")? {
+        chain(
+            literal["expression"]["start"].clone(),
+            vec![call("Expr.clip", json!({ bound: by }))],
+        )
+    } else {
+        chain(
+            column_call(held),
+            vec![call("Expr.clip", json!({ bound: literal }))],
+        )
+    })
+}
+
+fn case(point: &Point) -> Result<Case, String> {
+    let place = point.place.ok_or("no place")?;
+    let item = clip(point)?;
+    match place {
+        Place::Select => Case::of_step(
+            "LazyFrame.select",
+            json!({ "named_exprs": named(vec![("out", item)]) }),
+            working(),
+            Connections::new(),
+        ),
+        Place::Aggregate => Case::of_grouping(
+            json!({ "by": json!({ "many": [column("n")] }) }),
+            vec![call(
+                "LazyGroupBy.agg",
+                json!({ "named_aggs": named(vec![("out", item)]) }),
+            )],
+            working(),
+            Connections::new(),
+        ),
+    }
+}
+
+fn known() -> Vec<Known<Kind>> {
+    Vec::new()
+}
+
+#[test]
+fn a_clip_by_a_struct_and_of_one_is_what_polars_says_for_every_literal() {
+    let question = Question::any_refusal().at(Depth::Rows);
+    Grid::<Point>::new("struct-clip")
+        .axis(places(), |point, place| point.place = Some(*place))
+        .axis(columns(), |point, held| point.held = Some(*held))
+        .axis(literal_values(), |point, literal| {
+            point.literal = Some(literal.clone());
+        })
+        .axis(
+            Choices::of(
+                "bound",
+                [
+                    ("lower_bound", "lower_bound"),
+                    ("upper_bound", "upper_bound"),
+                ],
+            ),
+            |point, bound| point.bound = Some(*bound),
+        )
+        .axis(
+            Choices::of(
+                "order",
+                [("the literal first", true), ("the column first", false)],
+            ),
+            |point, first| point.literal_first = Some(*first),
+        )
+        .judge(|point| question.judge(case(point)))
+        .assert_agree(&known(), 200);
+}
