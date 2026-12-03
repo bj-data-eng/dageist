@@ -30,7 +30,7 @@ fn stale_working_rows_never_restart_worker() {
 
     let cause = question_failure(client.schema(&context(CALL_BUDGET), &frame));
     let failure = worker_failure(&cause);
-    assert!(matches!(failure.underlying(), WorkerFailure::Unexpected(_)));
+    assert!(matches!(failure.underlying(), WorkerFailure::Protocol(_)));
     assert_eq!(failure.correlation(), Some((initial.epoch, None)));
     assert_eq!(failure.retired_epoch(), Some(initial.epoch));
     let stale = question_failure(client.render_preview(&context(CALL_BUDGET), &rows));
@@ -212,7 +212,7 @@ fn working_rows_stop_across_checkpoint() {
             drop(retained);
             wait_for_path(&epoch_marker(&fixture.0, "released-2", initial.epoch));
         } else {
-            // An extra StopWorkingRows would arrive before this round trip and
+            // An extra stop of working rows would arrive before this round trip and
             // the fake rejects that control outside the matching request.
             assert_eq!(
                 client

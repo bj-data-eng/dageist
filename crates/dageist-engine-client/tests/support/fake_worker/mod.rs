@@ -283,13 +283,13 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
                     "stream-early-wrong-role" => Some(ControlBody::Request(WireRequest {
                         remaining_ms: metadata.remaining_ms.unwrap(),
                         parent_document: None,
-                        operation: WireOperation::AskBatch(vec![]),
+                        operation: WireOperation::Ask(WireQuery::ReadDate {
+                            text: String::new(),
+                        }),
                     })),
-                    "stream-early-wrong-answer" => {
-                        Some(ControlBody::Reply(WireReply::AskBatch(vec![
-                            WireQueryAnswer::CheckPattern(WireResult::Value(())),
-                        ])))
-                    }
+                    "stream-early-wrong-answer" => Some(ControlBody::Reply(WireReply::Ask(
+                        WireQueryAnswer::CheckPattern(WireResult::Value(())),
+                    ))),
                     _ => None,
                 };
                 if let Some(response) = early_response {
@@ -325,18 +325,15 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
         };
         assert_eq!(request.parent_document, None);
         assert!((1..=CALL_BUDGET.as_millis() as u64).contains(&request.remaining_ms));
-        let WireOperation::AskBatch(questions) = &request.operation else {
+        let WireOperation::Ask(WireQuery::ReadDate { text }) = &request.operation else {
             panic!("expected questions operation");
-        };
-        let [WireQuery::ReadDate { text }] = questions.as_slice() else {
-            panic!("expected one read-date question");
         };
         if scenario == "stream-ceiling" {
             assert!(text == "ordinary query after oversized control");
         }
-        let reply = ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+        let reply = ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
             WireResult::Value(format!("{}:{text}", id.get())),
-        )]));
+        )));
         if terminal_fixture || (first && scenario == "exit-then-stall") {
             process::exit(if first { 41 } else { 42 });
         }
@@ -346,9 +343,9 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
                 &mut output,
                 epoch,
                 RequestId::new(1),
-                ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+                ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
                     WireResult::Value("1:completed earlier".into()),
-                )])),
+                ))),
             );
             continue;
         }

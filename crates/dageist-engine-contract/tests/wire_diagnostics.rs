@@ -411,53 +411,122 @@ fn diagnostic_records_reject_unknown_duplicate_and_missing_fields() {
     );
 }
 
-#[test]
-fn a_stopped_engine_one_out_of_memory_an_unavailable_engine_and_a_stale_handle_are_written_for_the_client_to_pass_on()
- {
-    let cases = [
+/// The errors that only a client concludes, each with the kind the strict conversion names.
+fn client_conclusions() -> [(EngineError, &'static str); 4] {
+    [
         (
             EngineError::stopped("engine subprocess", io::Error::other("worker closed")),
-            "engine subprocess: worker closed",
-            r#"{"context":"engine subprocess","cause":{"kind":"stopped","message":"worker closed"}}"#,
+            "stopped",
         ),
         (
             EngineError::out_of_memory("engine subprocess", io::Error::other("passed 16 MB")),
-            "engine subprocess: passed 16 MB",
-            r#"{"context":"engine subprocess","cause":{"kind":"out_of_memory","message":"passed 16 MB"}}"#,
+            "out_of_memory",
         ),
         (
             EngineError::unavailable("engine subprocess", io::Error::other("incompatible")),
-            "engine subprocess: incompatible",
-            r#"{"context":"engine subprocess","cause":{"kind":"unavailable","message":"incompatible"}}"#,
+            "unavailable",
         ),
         (
             EngineError::stale_handle("engine handle", StaleHandle::WorkingRows),
-            "engine handle: the working rows belong to an inactive worker generation",
-            r#"{"context":"engine handle","cause":{"kind":"stale_handle","handle":"working_rows"}}"#,
+            "stale_handle",
         ),
+    ]
+}
+
+#[test]
+fn a_worker_cannot_hold_a_stopped_engine_one_out_of_memory_an_unavailable_one_or_a_stale_handle() {
+    for (original, kind) in client_conclusions() {
+        let ModelError::Invalid { field, detail } = WireEngineError::try_from_model(&original)
+            .expect_err("a client's conclusion is not a worker's to write")
+        else {
+            panic!("the refusal is an invalid value");
+        };
+        assert_eq!(field, "engine error");
+        assert!(detail.contains(kind), "{detail}");
+        assert!(detail.contains("the client's own conclusion"), "{detail}");
+    }
+    let sendable = EngineError::request("reading", "no such column");
+    assert!(WireEngineError::try_from_model(&sendable).is_ok());
+}
+
+/// A worker that did hold such an error has a fault of its own: a build with debug assertions
+/// stops there.
+#[cfg(debug_assertions)]
+#[test]
+fn a_client_conclusion_held_by_a_worker_stops_a_build_with_debug_assertions() {
+    for (original, kind) in client_conclusions() {
+        let stopped = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            WireEngineError::from_model(&original)
+        }));
+        let panic = stopped.expect_err("the conversion refuses the conclusion");
+        let message = panic
+            .downcast_ref::<String>()
+            .expect("the panic carries its message");
+        assert!(message.contains(kind), "{message}");
+    }
+}
+
+/// Any other build reports the fault as the backend failure it is, with the error's text.
+#[cfg(not(debug_assertions))]
+#[test]
+fn a_client_conclusion_held_by_a_worker_is_reported_as_a_backend_failure() {
+    let expected = [
+        r#"{"context":"engine subprocess","cause":{"kind":"backend","message":"worker closed"}}"#,
+        r#"{"context":"engine subprocess","cause":{"kind":"backend","message":"passed 16 MB"}}"#,
+        r#"{"context":"engine subprocess","cause":{"kind":"backend","message":"incompatible"}}"#,
+        r#"{"context":"engine handle","cause":{"kind":"backend","message":"engine handle: the working rows belong to an inactive worker generation"}}"#,
     ];
-    for (original, text, exact) in cases {
+    for ((original, _), exact) in client_conclusions().into_iter().zip(expected) {
         let wire = WireEngineError::from_model(&original);
         assert_eq!(serde_json::to_string(&wire).unwrap(), exact);
-        // The client passes its own errors on in memory, not through what a worker may send.
-        let restored = wire.clone().into_model();
-        assert_eq!(restored.to_string(), text);
+        let restored = wire.into_model();
+        assert!(
+            !restored.is_stopped()
+                && !restored.is_out_of_memory()
+                && !restored.is_unavailable()
+                && restored.stale().is_none()
+        );
+    }
+}
+
+#[test]
+fn an_error_copied_in_memory_keeps_the_conclusion_of_the_client() {
+    let cases = [
+        EngineError::stopped("engine subprocess", io::Error::other("worker closed")),
+        EngineError::out_of_memory("engine subprocess", io::Error::other("passed 16 MB")),
+        EngineError::unavailable("engine subprocess", io::Error::other("incompatible")),
+        EngineError::stale_handle("engine handle", StaleHandle::WorkingRows),
+        EngineError::io("opening", io::Error::from(io::ErrorKind::PermissionDenied)),
+        EngineError::request("planning", "bad input"),
+        EngineError::cancelled("running"),
+        EngineError::deadline_exceeded("running"),
+        EngineError::limit_exceeded(LimitExceeded::new(Limit::BlockRows, 10_001)),
+    ];
+    for original in cases {
+        let copy = original.duplicate();
+        assert_eq!(copy.to_string(), original.to_string());
         assert_eq!(
             (
-                restored.is_stopped(),
-                restored.is_out_of_memory(),
-                restored.is_unavailable(),
-                restored.stale()
+                copy.is_stopped(),
+                copy.is_out_of_memory(),
+                copy.is_unavailable(),
+                copy.stale(),
+                copy.is_invalid_request(),
+                copy.is_cancelled(),
+                copy.is_deadline_exceeded(),
+                copy.limit(),
             ),
             (
                 original.is_stopped(),
                 original.is_out_of_memory(),
                 original.is_unavailable(),
-                original.stale()
+                original.stale(),
+                original.is_invalid_request(),
+                original.is_cancelled(),
+                original.is_deadline_exceeded(),
+                original.limit(),
             ),
         );
-        assert!(!restored.is_invalid_request() && !restored.is_cancelled());
-        assert_eq!(WireEngineError::from_model(&restored), wire);
     }
 }
 

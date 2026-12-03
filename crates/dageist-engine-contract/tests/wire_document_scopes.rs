@@ -12,9 +12,9 @@ const CHILD: &str = r#"{
     "epoch": 3,
     "id": 8,
     "body": {"request": {
-        "remaining_ms": 901,
+        "remaining_ms": "00000000000000000901",
         "parent_document": {"request": 7, "ordinal": 2},
-        "operation": {"ask_batch": []}
+        "operation": {"ask": {"read_date": {"text": ""}}}
     }}
 }"#;
 
@@ -22,7 +22,7 @@ const DECIDE_STOP: &str = r#"{
     "epoch": 3,
     "id": 7,
     "body": {"decide": {
-        "remaining_ms": 901,
+        "remaining_ms": "00000000000000000901",
         "ordinal": 2,
         "decision": {"kind": "stop"}
     }}

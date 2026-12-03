@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use dageist_engine_contract::wire::{
     ChunkAddress, ControlBody, ControlStream, ControlTransfer, Epoch, FrameKind, HandleKind,
-    MAX_BLOCK_BYTES, RequestId, StreamId, TransferRole, WireBlockStream, WireChunk,
+    MAX_BLOCK_BYTES, RequestId, StoppableCall, StreamId, TransferRole, WireBlockStream, WireChunk,
     WireColumnDescription, WireColumnInfo, WireConnectedColumn, WireControl, WireDtype,
     WireEngineError, WireFileFormat, WireFirstValues, WireHandle, WireInput, WireInputDescription,
     WireInputKind, WireInputs, WireListOrigin, WireOperation, WireOrigin, WirePreview, WireQuery,
@@ -42,12 +42,12 @@ pub(crate) fn serve_parallel_retirement_fixture(
         );
     }
     let first = if native { 2 } else { 1 };
-    let WireOperation::AskBatch(questions) = read_request_opening(input, epoch, first) else {
+    let WireOperation::Ask(WireQuery::ReadDate { text }) =
+        read_request_opening(input, epoch, first)
+    else {
         panic!("the earlier request stays pending");
     };
-    assert!(
-        matches!(questions.as_slice(), [WireQuery::ReadDate { text }] if text == "earlier held request")
-    );
+    assert_eq!(text, "earlier held request");
     fs::write(epoch_marker(root, "parallel-earlier-open", epoch), []).unwrap();
     let initiating = RequestId::new(first + 1).unwrap();
     let later = read_request_opening(input, epoch, initiating.get());
@@ -56,8 +56,9 @@ pub(crate) fn serve_parallel_retirement_fixture(
             matches!(later, WireOperation::WorkingRows { frame: found, rows: 3 } if found == frame)
         );
     } else {
-        assert!(matches!(later, WireOperation::AskBatch(questions)
-            if matches!(questions.as_slice(), [WireQuery::ReadDate { text }] if text == "later deadline request")));
+        assert!(
+            matches!(later, WireOperation::Ask(WireQuery::ReadDate { text }) if text == "later deadline request")
+        );
     }
     fs::write(epoch_marker(root, "parallel-later-open", epoch), []).unwrap();
     if native {
@@ -122,20 +123,20 @@ pub(crate) fn serve_held_opening_fixture(
     let ControlBody::Request(request) = control.into_body() else {
         panic!("completed large question");
     };
-    let WireOperation::AskBatch(questions) = request.operation else {
+    let WireOperation::Ask(WireQuery::ReadDate { text }) = request.operation else {
         panic!("expected only the held question");
     };
     assert!(
-        matches!(questions.as_slice(), [WireQuery::ReadDate { text }]
-        if text.len() > FrameKind::Control.payload_limit() && text.ends_with(" end of controlled streamed text"))
+        text.len() > FrameKind::Control.payload_limit()
+            && text.ends_with(" end of controlled streamed text")
     );
     send_control(
         output,
         epoch,
         Some(id),
-        ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
             WireResult::Value(format!("{number}:held")),
-        )])),
+        ))),
     );
 
     let next = RequestId::new(number + 1).unwrap();
@@ -161,15 +162,16 @@ pub(crate) fn serve_held_opening_fixture(
         fs::write(root.join("frame-releases"), "1\n").unwrap();
         fs::write(epoch_marker(root, "released-1", epoch), []).unwrap();
     } else {
-        assert!(matches!(operation, WireOperation::AskBatch(questions)
-            if matches!(questions.as_slice(), [WireQuery::ReadDate { text }] if text == "after expiry")));
+        assert!(
+            matches!(operation, WireOperation::Ask(WireQuery::ReadDate { text }) if text == "after expiry")
+        );
         send_control(
             output,
             epoch,
             Some(next),
-            ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+            ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
                 WireResult::Value("2:after expiry".to_owned()),
-            )])),
+            ))),
         );
     }
     assert!(
@@ -198,22 +200,21 @@ pub(crate) fn serve_overlap_release_fixture(
     );
 
     let expect_date = |input: &mut _, number, expected: &str| {
-        let WireOperation::AskBatch(questions) = read_request_opening(input, epoch, number) else {
+        let WireOperation::Ask(WireQuery::ReadDate { text }) =
+            read_request_opening(input, epoch, number)
+        else {
             panic!("expected a date question at {number}");
         };
-        assert!(matches!(
-            questions.as_slice(),
-            [WireQuery::ReadDate { text }] if text == expected
-        ));
+        assert_eq!(text, expected);
     };
     let send_date = |output: &mut _, number, text: &str| {
         send_control(
             output,
             epoch,
             RequestId::new(number),
-            ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+            ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
                 WireResult::Value(format!("{number}:{text}")),
-            )])),
+            ))),
         );
     };
     expect_date(input, 2, "held release anchor");
@@ -263,11 +264,10 @@ pub(crate) fn serve_settled_credit_fixture(
     fs::write(marker("credit-first-open"), []).unwrap();
     let mut held = BTreeMap::new();
     for number in 3..=9 {
-        let WireOperation::AskBatch(questions) = read_request_opening(input, epoch, number) else {
+        let WireOperation::Ask(WireQuery::ReadDate { text }) =
+            read_request_opening(input, epoch, number)
+        else {
             panic!("expected a held question at {number}");
-        };
-        let [WireQuery::ReadDate { text }] = questions.as_slice() else {
-            panic!("expected exactly one date question at {number}");
         };
         assert!(
             held.insert(text.clone(), RequestId::new(number).unwrap())
@@ -289,7 +289,9 @@ pub(crate) fn serve_settled_credit_fixture(
         );
         assert!(matches!(
             read_working_rows_control(input, epoch, id),
-            ControlBody::SettleWorkingRows {}
+            ControlBody::Settle {
+                call: StoppableCall::WorkingRows
+            }
         ));
     };
     // The next frame must be the first request's settlement. A ninth opening
@@ -306,7 +308,7 @@ pub(crate) fn serve_settled_credit_fixture(
     wait_for_path(&marker("credit-answer-rest"));
 
     for (text, id) in held {
-        let reply = WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(WireResult::Value(text))]);
+        let reply = WireReply::Ask(WireQueryAnswer::ReadDate(WireResult::Value(text)));
         send_control(output, epoch, Some(id), ControlBody::Reply(reply));
     }
     assert!(
@@ -457,7 +459,9 @@ pub(crate) fn serve_frame_fixture(
                             fs::write(epoch_marker(root, checkpoint, epoch), []).unwrap();
                             assert!(matches!(
                                 read_working_rows_control(input, epoch, id),
-                                ControlBody::StopWorkingRows {}
+                                ControlBody::Stop {
+                                    call: StoppableCall::WorkingRows
+                                }
                             ));
                             record_working_rows_event(root, id, "stop");
                             fs::write(
@@ -511,7 +515,9 @@ pub(crate) fn serve_frame_fixture(
                         }
                         assert!(matches!(
                             read_working_rows_control(input, epoch, id),
-                            ControlBody::SettleWorkingRows {}
+                            ControlBody::Settle {
+                                call: StoppableCall::WorkingRows
+                            }
                         ));
                         record_working_rows_event(root, id, "settle");
                         continue;
@@ -683,14 +689,18 @@ pub(crate) fn serve_frame_fixture(
                     return;
                 }
             }
-            ControlBody::StopWorkingRows {} => {
+            ControlBody::Stop {
+                call: StoppableCall::WorkingRows,
+            } => {
                 fs::write(epoch_marker(root, "unexpected-working-stop", epoch), []).unwrap();
                 if let Some(id) = request_id {
                     record_working_rows_event(root, id, "unexpected stop");
                 }
                 panic!("stop outside its active working-rows request");
             }
-            ControlBody::SettleWorkingRows {} => {
+            ControlBody::Settle {
+                call: StoppableCall::WorkingRows,
+            } => {
                 fs::write(epoch_marker(root, "unexpected-working-settle", epoch), []).unwrap();
                 if let Some(id) = request_id {
                     record_working_rows_event(root, id, "unexpected settle");

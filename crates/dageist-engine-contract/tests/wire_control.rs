@@ -3,7 +3,8 @@ use std::{cell::Cell, num::NonZeroU64};
 use dageist_engine_contract::TimeZonePolicy;
 use dageist_engine_contract::wire::{
     CompatibilityDigest, ControlBody, ControlError, Epoch, FrameKind, HandleKind, Hello, RequestId,
-    WireControl, WireDocumentTurn, WireFrame, WireHandle, WireOperation, WireQuery, WireRequest,
+    StoppableCall, WireControl, WireDocumentTurn, WireFrame, WireHandle, WireOperation, WireQuery,
+    WireRequest,
 };
 
 #[test]
@@ -75,7 +76,9 @@ fn nested_requests_keep_parent_and_own_ids_separate() {
         ControlBody::Request(WireRequest {
             remaining_ms: 1,
             parent_document,
-            operation: WireOperation::AskBatch(vec![]),
+            operation: WireOperation::Ask(WireQuery::ReadDate {
+                text: String::new(),
+            }),
         })
     };
     let control = WireControl::new(epoch, Some(request), issue(Some(parent))).unwrap();
@@ -154,19 +157,14 @@ fn request_budget_respects_the_actual_payload_limit() {
     drop(oversized);
 
     let exact = date_request("x".repeat(limit - envelope), u64::MAX);
-    assert_eq!(
-        exact
-            .encode_request_with_budget(|| 9)
-            .unwrap()
-            .payload()
-            .len(),
-        limit
-    );
-    assert!(matches!(
-        exact.encode_request_with_budget(|| 10),
-        Err(ControlError::PayloadLimit { limit: bound, attempted })
-            if bound == limit && attempted == limit + 1
-    ));
+    for budget in [0, 9, 10, u64::MAX] {
+        let frame = exact.encode_request_with_budget(|| budget).unwrap();
+        assert_eq!(frame.payload().len(), limit);
+        let ControlBody::Request(request) = WireControl::decode(&frame).unwrap().into_body() else {
+            panic!("expected a request");
+        };
+        assert_eq!(request.remaining_ms, budget);
+    }
 }
 
 fn date_request(text: String, remaining_ms: u64) -> WireControl {
@@ -179,7 +177,7 @@ fn date_request(text: String, remaining_ms: u64) -> WireControl {
                 request: RequestId::new(4).unwrap(),
                 ordinal: 0,
             }),
-            operation: WireOperation::AskBatch(vec![WireQuery::ReadDate { text }]),
+            operation: WireOperation::Ask(WireQuery::ReadDate { text }),
         }),
     )
     .unwrap()
@@ -211,12 +209,28 @@ fn decoding_an_envelope_preserves_the_value_for_operation_validation() {
 fn cooperative_working_rows_stop_has_the_original_request_id() {
     let epoch = Epoch::new(4).unwrap();
     let request = RequestId::new(3).unwrap();
-    assert!(WireControl::new(epoch, None, ControlBody::StopWorkingRows {}).is_err());
-    let stop = WireControl::new(epoch, Some(request), ControlBody::StopWorkingRows {}).unwrap();
+    assert!(
+        WireControl::new(
+            epoch,
+            None,
+            ControlBody::Stop {
+                call: StoppableCall::WorkingRows,
+            }
+        )
+        .is_err()
+    );
+    let stop = WireControl::new(
+        epoch,
+        Some(request),
+        ControlBody::Stop {
+            call: StoppableCall::WorkingRows,
+        },
+    )
+    .unwrap();
     let frame = stop.encode().unwrap();
     assert_eq!(
         frame.payload(),
-        br#"{"epoch":4,"id":3,"body":{"stop_working_rows":{}}}"#
+        br#"{"epoch":4,"id":3,"body":{"stop":{"call":"working_rows"}}}"#
     );
     let decoded = WireControl::decode(&frame).unwrap();
     assert_eq!(
@@ -225,7 +239,9 @@ fn cooperative_working_rows_stop_has_the_original_request_id() {
     );
     assert!(matches!(
         decoded.into_body(),
-        ControlBody::StopWorkingRows {}
+        ControlBody::Stop {
+            call: StoppableCall::WorkingRows,
+        }
     ));
 }
 
@@ -233,13 +249,28 @@ fn cooperative_working_rows_stop_has_the_original_request_id() {
 fn working_rows_settlement_has_the_original_request_id() {
     let epoch = Epoch::new(4).unwrap();
     let request = RequestId::new(3).unwrap();
-    assert!(WireControl::new(epoch, None, ControlBody::SettleWorkingRows {}).is_err());
-    let settlement =
-        WireControl::new(epoch, Some(request), ControlBody::SettleWorkingRows {}).unwrap();
+    assert!(
+        WireControl::new(
+            epoch,
+            None,
+            ControlBody::Settle {
+                call: StoppableCall::WorkingRows,
+            }
+        )
+        .is_err()
+    );
+    let settlement = WireControl::new(
+        epoch,
+        Some(request),
+        ControlBody::Settle {
+            call: StoppableCall::WorkingRows,
+        },
+    )
+    .unwrap();
     let frame = settlement.encode().unwrap();
     assert_eq!(
         frame.payload(),
-        br#"{"epoch":4,"id":3,"body":{"settle_working_rows":{}}}"#
+        br#"{"epoch":4,"id":3,"body":{"settle":{"call":"working_rows"}}}"#
     );
     let decoded = WireControl::decode(&frame).unwrap();
     assert_eq!(
@@ -248,6 +279,51 @@ fn working_rows_settlement_has_the_original_request_id() {
     );
     assert!(matches!(
         decoded.into_body(),
-        ControlBody::SettleWorkingRows {}
+        ControlBody::Settle {
+            call: StoppableCall::WorkingRows,
+        }
     ));
+}
+
+#[test]
+fn a_budget_is_twenty_decimal_digits_whatever_its_value() {
+    let control = date_request("x".to_owned(), 0);
+    let widths: Vec<usize> = [0, 7, 1_000_000, u64::MAX]
+        .into_iter()
+        .map(|budget| {
+            control
+                .encode_request_with_budget(|| budget)
+                .unwrap()
+                .payload()
+                .len()
+        })
+        .collect();
+    assert!(widths.windows(2).all(|pair| pair[0] == pair[1]));
+
+    let frame = control.encode_request_with_budget(|| 42).unwrap();
+    let text = std::str::from_utf8(frame.payload()).unwrap();
+    assert!(text.contains(r#""remaining_ms":"00000000000000000042""#));
+}
+
+#[test]
+fn a_budget_that_is_not_twenty_decimal_digits_is_refused() {
+    let frame = date_request("x".to_owned(), 42).encode().unwrap();
+    let text = String::from_utf8(frame.payload().to_vec()).unwrap();
+    for wrong in [
+        "42",
+        "\"42\"",
+        "\"0000000000000000042\"",
+        "\"000000000000000000042\"",
+        "\"0000000000000000004x\"",
+        "\"-0000000000000000042\"",
+        "\"18446744073709551616\"",
+    ] {
+        let bad = text.replace("\"00000000000000000042\"", wrong);
+        assert_ne!(bad, text);
+        let frame = WireFrame::new(FrameKind::Control, bad.into_bytes()).unwrap();
+        assert!(
+            matches!(WireControl::decode(&frame), Err(ControlError::Json(_))),
+            "{wrong}"
+        );
+    }
 }

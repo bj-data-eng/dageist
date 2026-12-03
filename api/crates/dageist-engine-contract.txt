@@ -261,10 +261,10 @@ pub dageist_engine_contract::wire::ControlBody::Hello(dageist_engine_contract::w
 pub dageist_engine_contract::wire::ControlBody::Release(alloc::vec::Vec<dageist_engine_contract::wire::WireHandle>)
 pub dageist_engine_contract::wire::ControlBody::Reply(dageist_engine_contract::wire::WireReply)
 pub dageist_engine_contract::wire::ControlBody::Request(dageist_engine_contract::wire::WireRequest)
-pub dageist_engine_contract::wire::ControlBody::SettlePlan
-pub dageist_engine_contract::wire::ControlBody::SettleWorkingRows
-pub dageist_engine_contract::wire::ControlBody::StopPlan
-pub dageist_engine_contract::wire::ControlBody::StopWorkingRows
+pub dageist_engine_contract::wire::ControlBody::Settle
+pub dageist_engine_contract::wire::ControlBody::Settle::call: dageist_engine_contract::wire::StoppableCall
+pub dageist_engine_contract::wire::ControlBody::Stop
+pub dageist_engine_contract::wire::ControlBody::Stop::call: dageist_engine_contract::wire::StoppableCall
 pub dageist_engine_contract::wire::ControlBody::Transfer(dageist_engine_contract::wire::ControlStream)
 pub dageist_engine_contract::wire::ControlBody::TransferExpired
 pub dageist_engine_contract::wire::ControlBody::TransferExpired::stream: dageist_engine_contract::wire::StreamId
@@ -314,6 +314,10 @@ pub dageist_engine_contract::wire::FrameKind::BinaryChunk
 pub dageist_engine_contract::wire::FrameKind::Control
 impl dageist_engine_contract::wire::FrameKind
 pub const fn dageist_engine_contract::wire::FrameKind::payload_limit(self) -> usize
+pub enum dageist_engine_contract::wire::FrameProgress
+pub dageist_engine_contract::wire::FrameProgress::Frame(dageist_engine_contract::wire::WireFrame)
+pub dageist_engine_contract::wire::FrameProgress::Header(dageist_engine_contract::wire::FrameHeader)
+pub dageist_engine_contract::wire::FrameProgress::Pending
 pub enum dageist_engine_contract::wire::HandleKind
 pub dageist_engine_contract::wire::HandleKind::ConnectedColumn
 pub dageist_engine_contract::wire::HandleKind::Frame
@@ -357,6 +361,30 @@ pub dageist_engine_contract::wire::NativePath::Windows(alloc::vec::Vec<u16>)
 impl dageist_engine_contract::wire::NativePath
 pub fn dageist_engine_contract::wire::NativePath::from_path(path: &std::path::Path) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
 pub fn dageist_engine_contract::wire::NativePath::into_path(self) -> core::result::Result<std::path::PathBuf, dageist_engine_contract::wire::ModelError>
+pub enum dageist_engine_contract::wire::OperationKind
+pub dageist_engine_contract::wire::OperationKind::Ask
+pub dageist_engine_contract::wire::OperationKind::Block
+pub dageist_engine_contract::wire::OperationKind::Columns
+pub dageist_engine_contract::wire::OperationKind::DescribeInputs
+pub dageist_engine_contract::wire::OperationKind::Document
+pub dageist_engine_contract::wire::OperationKind::GenerateSample
+pub dageist_engine_contract::wire::OperationKind::LoadKeys
+pub dageist_engine_contract::wire::OperationKind::Memory
+pub dageist_engine_contract::wire::OperationKind::OpenParquet
+pub dageist_engine_contract::wire::OperationKind::ReadColumn
+pub dageist_engine_contract::wire::OperationKind::ReadParameter
+pub dageist_engine_contract::wire::OperationKind::RenderPreview
+pub dageist_engine_contract::wire::OperationKind::Scan
+pub dageist_engine_contract::wire::OperationKind::Schema
+pub dageist_engine_contract::wire::OperationKind::TableMetadata
+pub dageist_engine_contract::wire::OperationKind::WorkingRows
+impl dageist_engine_contract::wire::OperationKind
+pub const dageist_engine_contract::wire::OperationKind::ALL: &'static [Self]
+pub const fn dageist_engine_contract::wire::OperationKind::capability(self) -> core::option::Option<dageist_engine_contract::wire::Capability>
+pub fn dageist_engine_contract::wire::OperationKind::deadline_reply(self) -> core::option::Option<dageist_engine_contract::wire::WireReply>
+pub enum dageist_engine_contract::wire::StoppableCall
+pub dageist_engine_contract::wire::StoppableCall::Plan
+pub dageist_engine_contract::wire::StoppableCall::WorkingRows
 pub enum dageist_engine_contract::wire::TransferError
 pub dageist_engine_contract::wire::TransferError::AlreadyComplete
 pub dageist_engine_contract::wire::TransferError::BudgetMismatch
@@ -591,7 +619,7 @@ pub dageist_engine_contract::wire::WireNativeOutcome::Valid
 pub dageist_engine_contract::wire::WireNativeOutcome::Valid::changes: alloc::vec::Vec<dageist_engine_contract::wire::WireColumnChange>
 pub dageist_engine_contract::wire::WireNativeOutcome::Valid::schema: dageist_engine_contract::wire::WireSchema
 pub enum dageist_engine_contract::wire::WireOperation
-pub dageist_engine_contract::wire::WireOperation::AskBatch(alloc::vec::Vec<dageist_engine_contract::wire::WireQuery>)
+pub dageist_engine_contract::wire::WireOperation::Ask(dageist_engine_contract::wire::WireQuery)
 pub dageist_engine_contract::wire::WireOperation::Block
 pub dageist_engine_contract::wire::WireOperation::Block::columns: alloc::vec::Vec<alloc::string::String>
 pub dageist_engine_contract::wire::WireOperation::Block::length: u64
@@ -630,6 +658,11 @@ pub dageist_engine_contract::wire::WireOperation::WorkingRows
 pub dageist_engine_contract::wire::WireOperation::WorkingRows::frame: dageist_engine_contract::wire::WireHandle
 pub dageist_engine_contract::wire::WireOperation::WorkingRows::rows: u64
 impl dageist_engine_contract::wire::WireOperation
+pub const fn dageist_engine_contract::wire::WireOperation::capability(&self) -> core::option::Option<dageist_engine_contract::wire::Capability>
+pub fn dageist_engine_contract::wire::WireOperation::deadline_reply(&self) -> core::option::Option<dageist_engine_contract::wire::WireReply>
+pub const fn dageist_engine_contract::wire::WireOperation::kind(&self) -> dageist_engine_contract::wire::OperationKind
+impl dageist_engine_contract::wire::WireOperation
+pub const fn dageist_engine_contract::wire::WireOperation::stoppable_call(&self) -> core::option::Option<dageist_engine_contract::wire::StoppableCall>
 pub fn dageist_engine_contract::wire::WireOperation::validate(&self) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
 pub enum dageist_engine_contract::wire::WireOrigin
 pub dageist_engine_contract::wire::WireOrigin::Column
@@ -660,6 +693,7 @@ pub dageist_engine_contract::wire::WireQuery::TypedLiteral::dtype: dageist_engin
 pub dageist_engine_contract::wire::WireQuery::TypedLiteral::value: dageist_engine_contract::wire::WireLiteralValue
 impl dageist_engine_contract::wire::WireQuery
 pub fn dageist_engine_contract::wire::WireQuery::deadline_answer(&self) -> dageist_engine_contract::wire::WireQueryAnswer
+pub fn dageist_engine_contract::wire::WireQuery::encode(&self, limit: usize) -> core::result::Result<alloc::vec::Vec<u8>, dageist_engine_contract::wire::ControlError>
 pub fn dageist_engine_contract::wire::WireQuery::execute(self, questions: &dyn dageist_engine_contract::polars::PolarsQuestions, context: &dageist_engine_contract::RequestContext, policy: dageist_engine_contract::TimeZonePolicy) -> core::result::Result<dageist_engine_contract::wire::WireQueryAnswer, dageist_engine_contract::wire::ModelError>
 pub enum dageist_engine_contract::wire::WireQueryAnswer
 pub dageist_engine_contract::wire::WireQueryAnswer::CheckDuration(dageist_engine_contract::wire::WireResult<(), dageist_engine_contract::wire::WireDurationError>)
@@ -670,6 +704,8 @@ pub dageist_engine_contract::wire::WireQueryAnswer::RangeCount(dageist_engine_co
 pub dageist_engine_contract::wire::WireQueryAnswer::ReadDate(dageist_engine_contract::wire::WireResult<alloc::string::String, dageist_engine_contract::wire::WireDateReadError>)
 pub dageist_engine_contract::wire::WireQueryAnswer::TypedLiteral(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireScalar, dageist_engine_contract::wire::WireLiteralError>)
 impl dageist_engine_contract::wire::WireQueryAnswer
+pub fn dageist_engine_contract::wire::WireQueryAnswer::decode(bytes: &[u8], limit: usize) -> core::result::Result<Self, dageist_engine_contract::wire::ControlError>
+pub fn dageist_engine_contract::wire::WireQueryAnswer::encode(&self, limit: usize) -> core::result::Result<alloc::vec::Vec<u8>, dageist_engine_contract::wire::ControlError>
 pub fn dageist_engine_contract::wire::WireQueryAnswer::validate_for(&self, question: &dageist_engine_contract::wire::WireQuery) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
 pub enum dageist_engine_contract::wire::WireRangeBound<T>
 pub dageist_engine_contract::wire::WireRangeBound::Constant(T)
@@ -740,7 +776,7 @@ impl dageist_engine_contract::wire::WireRangeRequest
 pub fn dageist_engine_contract::wire::WireRangeRequest::from_model(request: &dageist_engine_contract::polars::RangeRequest) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
 pub fn dageist_engine_contract::wire::WireRangeRequest::into_model(self) -> core::result::Result<dageist_engine_contract::polars::RangeRequest, dageist_engine_contract::wire::ModelError>
 pub enum dageist_engine_contract::wire::WireReply
-pub dageist_engine_contract::wire::WireReply::AskBatch(alloc::vec::Vec<dageist_engine_contract::wire::WireQueryAnswer>)
+pub dageist_engine_contract::wire::WireReply::Ask(dageist_engine_contract::wire::WireQueryAnswer)
 pub dageist_engine_contract::wire::WireReply::Block(dageist_engine_contract::wire::WireResult<dageist_engine_contract::wire::WireBlockStream, dageist_engine_contract::wire::WireEngineError>)
 pub dageist_engine_contract::wire::WireReply::Columns(dageist_engine_contract::wire::WireResult<alloc::vec::Vec<dageist_engine_contract::wire::WireColumnDescription>, dageist_engine_contract::wire::WireEngineError>)
 pub dageist_engine_contract::wire::WireReply::DescribeInputs(dageist_engine_contract::wire::WireResult<alloc::vec::Vec<dageist_engine_contract::wire::WireInputDescription>, dageist_engine_contract::wire::WireInputError>)
@@ -852,6 +888,16 @@ pub fn dageist_engine_contract::wire::FrameHeader::encode(self) -> [u8; 20]
 pub fn dageist_engine_contract::wire::FrameHeader::finish(self, payload: alloc::vec::Vec<u8>) -> core::result::Result<dageist_engine_contract::wire::WireFrame, dageist_engine_contract::wire::FrameError>
 pub const fn dageist_engine_contract::wire::FrameHeader::kind(self) -> dageist_engine_contract::wire::FrameKind
 pub const fn dageist_engine_contract::wire::FrameHeader::payload_len(self) -> usize
+pub struct dageist_engine_contract::wire::FrameReader
+impl dageist_engine_contract::wire::FrameReader
+pub fn dageist_engine_contract::wire::FrameReader::advance(&mut self, count: usize) -> core::result::Result<dageist_engine_contract::wire::FrameProgress, dageist_engine_contract::wire::FrameError>
+pub fn dageist_engine_contract::wire::FrameReader::buffer(&mut self) -> &mut [u8]
+pub const fn dageist_engine_contract::wire::FrameReader::is_idle(&self) -> bool
+pub const fn dageist_engine_contract::wire::FrameReader::new() -> Self
+pub const fn dageist_engine_contract::wire::FrameReader::payload_kind(&self) -> core::option::Option<dageist_engine_contract::wire::FrameKind>
+pub fn dageist_engine_contract::wire::FrameReader::push(&mut self, input: &[u8]) -> core::result::Result<(usize, dageist_engine_contract::wire::FrameProgress), dageist_engine_contract::wire::FrameError>
+impl core::default::Default for dageist_engine_contract::wire::FrameReader
+pub fn dageist_engine_contract::wire::FrameReader::default() -> Self
 pub struct dageist_engine_contract::wire::Hello
 pub dageist_engine_contract::wire::Hello::compatibility: dageist_engine_contract::wire::CompatibilityDigest
 pub dageist_engine_contract::wire::Hello::time_zone_policy: dageist_engine_contract::TimeZonePolicy
@@ -954,6 +1000,7 @@ pub struct dageist_engine_contract::wire::WireEngineError
 impl dageist_engine_contract::wire::WireEngineError
 pub fn dageist_engine_contract::wire::WireEngineError::from_model(error: &dageist_engine_contract::EngineError) -> Self
 pub fn dageist_engine_contract::wire::WireEngineError::into_model(self) -> dageist_engine_contract::EngineError
+pub fn dageist_engine_contract::wire::WireEngineError::try_from_model(error: &dageist_engine_contract::EngineError) -> core::result::Result<Self, dageist_engine_contract::wire::ModelError>
 pub struct dageist_engine_contract::wire::WireExpressionDtypes
 pub struct dageist_engine_contract::wire::WireFirstValues
 pub dageist_engine_contract::wire::WireFirstValues::more: u64
@@ -1469,9 +1516,13 @@ pub fn dageist_engine_contract::Call::argument(&self, parameter: &str) -> core::
 pub fn dageist_engine_contract::Call::arguments(&self) -> &[dageist_engine_contract::Given]
 pub fn dageist_engine_contract::Call::entry_id(&self) -> &str
 pub fn dageist_engine_contract::Call::from_parts(entry_id: impl core::convert::Into<alloc::borrow::Cow<'static, str>>, arguments: alloc::vec::Vec<dageist_engine_contract::Given>) -> Self
+pub struct dageist_engine_contract::CancelHook
+impl core::ops::drop::Drop for dageist_engine_contract::CancelHook
+pub fn dageist_engine_contract::CancelHook::drop(&mut self)
 pub struct dageist_engine_contract::CancellationObserver
 impl dageist_engine_contract::CancellationObserver
 pub fn dageist_engine_contract::CancellationObserver::is_cancelled(&self) -> bool
+pub fn dageist_engine_contract::CancellationObserver::on_cancel(&self, hook: impl core::ops::function::Fn() + core::marker::Send + core::marker::Sync + 'static) -> dageist_engine_contract::CancelHook
 pub struct dageist_engine_contract::ColumnChange
 impl dageist_engine_contract::ColumnChange
 pub const fn dageist_engine_contract::ColumnChange::change(&self) -> dageist_engine_contract::Change
@@ -1547,6 +1598,7 @@ impl dageist_engine_contract::EngineError
 pub fn dageist_engine_contract::EngineError::backend(source: impl core::error::Error + core::marker::Send + core::marker::Sync + 'static) -> Self
 pub const fn dageist_engine_contract::EngineError::cancelled(context: &'static str) -> Self
 pub const fn dageist_engine_contract::EngineError::deadline_exceeded(context: &'static str) -> Self
+pub fn dageist_engine_contract::EngineError::duplicate(&self) -> Self
 pub fn dageist_engine_contract::EngineError::io(context: &'static str, source: core::io::error::Error) -> Self
 pub const fn dageist_engine_contract::EngineError::is_cancelled(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::is_deadline_exceeded(&self) -> bool

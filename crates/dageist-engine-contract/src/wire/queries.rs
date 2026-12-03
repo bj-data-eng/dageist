@@ -6,17 +6,18 @@ use crate::polars::{
     DateParts, DurationUse, MomentDtype, PolarsQuestions, RangeAmbiguity, RangeBound, RangeClosed,
     RangeCount, RangeRequest, TemporalConstant, TemporalRange, TimeParts,
 };
-use crate::{EngineError, RequestContext, TimeZonePolicy};
+use crate::{RequestContext, TimeZonePolicy};
 
+use super::control::encode_control_payload;
 use super::model::{Postorder, check_depth, required_option};
 use super::numbers::decode_decimal;
 use super::{
-    ModelError, WireDateReadError, WireDocumentDtype, WireDtype, WireDurationError,
+    ControlError, ModelError, WireDateReadError, WireDocumentDtype, WireDtype, WireDurationError,
     WireEngineError, WireLiteralError, WireLiteralValue, WirePatternError, WireRangeError,
     WireResult, WireScalar, WireTimeUnit,
 };
 
-/// One pure question, in the order it is submitted with its batch.
+/// One pure question.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum WireQuery {
@@ -81,6 +82,16 @@ pub enum WireQueryAnswer {
 }
 
 impl WireQuery {
+    /// Encodes the question as its canonical JSON, which names it exactly: two questions are the
+    /// same question when their encodings are the same bytes.
+    ///
+    /// # Errors
+    ///
+    /// When the encoding exceeds `limit` bytes.
+    pub fn encode(&self, limit: usize) -> Result<Vec<u8>, ControlError> {
+        encode_control_payload(self, limit)
+    }
+
     /// Validates the wire arguments and asks the matching engine question.
     ///
     /// # Errors
@@ -142,7 +153,7 @@ impl WireQuery {
     /// The matching operational failure for a question whose request has expired.
     #[must_use]
     pub fn deadline_answer(&self) -> WireQueryAnswer {
-        let error = WireEngineError::from_model(&EngineError::deadline_exceeded("engine request"));
+        let error = WireEngineError::deadline();
         match self {
             Self::LiteralDtype { .. } => WireQueryAnswer::LiteralDtype(WireResult::Engine(error)),
             Self::TypedLiteral { .. } => WireQueryAnswer::TypedLiteral(WireResult::Engine(error)),
@@ -156,7 +167,32 @@ impl WireQuery {
 }
 
 impl WireQueryAnswer {
-    /// Checks that this answer belongs to the question at the same batch position.
+    /// Encodes the answer as JSON, for an answer kept beside the encoding of its question.
+    ///
+    /// # Errors
+    ///
+    /// When the encoding exceeds `limit` bytes.
+    pub fn encode(&self, limit: usize) -> Result<Vec<u8>, ControlError> {
+        encode_control_payload(self, limit)
+    }
+
+    /// Reads an answer from bytes that [`WireQueryAnswer::encode`] wrote.
+    ///
+    /// # Errors
+    ///
+    /// When the bytes exceed `limit`, are not an answer, or name an error that only the client
+    /// concludes.
+    pub fn decode(bytes: &[u8], limit: usize) -> Result<Self, ControlError> {
+        if bytes.len() > limit {
+            return Err(ControlError::PayloadLimit {
+                limit,
+                attempted: bytes.len(),
+            });
+        }
+        serde_json::from_slice(bytes).map_err(ControlError::Json)
+    }
+
+    /// Checks that this answer is of the question's type.
     ///
     /// # Errors
     ///

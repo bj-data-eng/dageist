@@ -30,7 +30,7 @@ pub use compatibility::{
 };
 pub use control::{
     BuildIdentity, Capability, ControlBody, ControlError, ControlStream, Hello, PROTOCOL_VERSION,
-    Welcome, WireContinuation, WireControl, WireDocumentTurn, WireRequest,
+    StoppableCall, Welcome, WireContinuation, WireControl, WireDocumentTurn, WireRequest,
 };
 pub use diagnostics::{
     WireBuildError, WireCalendarUnit, WireDateReadError, WireDurationError, WireEngineError,
@@ -43,15 +43,17 @@ pub use document::{
     WireStepRows, WireWalkTurn,
 };
 pub use dtypes::{WireDocumentDtype, WireDtype, WireSchema, WireTimeUnit};
-pub use frame::{FRAME_HEADER_LEN, FrameError, FrameHeader, FrameKind, WireFrame};
+pub use frame::{
+    FRAME_HEADER_LEN, FrameError, FrameHeader, FrameKind, FrameProgress, FrameReader, WireFrame,
+};
 pub use identifiers::{Epoch, HandleKind, RequestId, StreamId, WireHandle};
 pub use locations::{WirePlace, WireStepId};
 pub use manifest::compatibility_entries;
 pub use model::ModelError;
 pub use operations::{
-    NativePath, WireColumnDescription, WireColumnInfo, WireConnectedColumn, WireFileFormat,
-    WireFirstValues, WireInput, WireInputDescription, WireInputKind, WireInputs, WireListOrigin,
-    WireMemory, WireOperation, WireOrigin, WirePreview, WireReply, WireSampleSpec,
+    NativePath, OperationKind, WireColumnDescription, WireColumnInfo, WireConnectedColumn,
+    WireFileFormat, WireFirstValues, WireInput, WireInputDescription, WireInputKind, WireInputs,
+    WireListOrigin, WireMemory, WireOperation, WireOrigin, WirePreview, WireReply, WireSampleSpec,
     WireTableMetadata, WireTableRef, WireWorkingRows,
 };
 pub use queries::{

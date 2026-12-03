@@ -7,9 +7,9 @@ use dageist_engine_contract::polars::{
     RangeRequest, TemporalConstant, TemporalRange, TimeParts,
 };
 use dageist_engine_contract::wire::{
-    Epoch, HandleKind, ModelError, NativePath, WireHandle, WireInputs, WireMomentDtype,
-    WireOperation, WirePreview, WireQuery, WireQueryAnswer, WireRangeCount, WireRangeRequest,
-    WireReply, WireResult,
+    Capability, Epoch, HandleKind, ModelError, NativePath, OperationKind, WireHandle, WireInputs,
+    WireMomentDtype, WireOperation, WirePreview, WireQuery, WireQueryAnswer, WireRangeCount,
+    WireRangeRequest, WireReply, WireResult,
 };
 use dageist_engine_contract::{
     ColumnDescription, Dtype, LiteralValue, Preview, TimeUnit, TimeZonePolicy,
@@ -45,7 +45,7 @@ fn every_operation_uses_a_closed_tag_and_preserves_its_fields() {
         json!({"open_parquet":{"directory":path}}),
         json!({"table_metadata":{"table":window}}),
         json!({"block":{"table":stored,"offset":42,"length":100,"columns":["y","x"]}}),
-        json!({"ask_batch":[{"read_date":{"text":"2026-03-12"}}]}),
+        json!({"ask":{"read_date":{"text":"2026-03-12"}}}),
         json!("memory"),
     ];
     for expected in cases {
@@ -221,50 +221,51 @@ fn windows_paths_preserve_isolated_surrogates_and_reject_unix_units() {
 }
 
 #[test]
-fn question_batch_keeps_heterogeneous_answer_positions_and_types() {
-    let request = WireOperation::AskBatch(vec![
-        WireQuery::ReadDate {
-            text: "2026-03-12".into(),
-        },
-        WireQuery::CheckPattern { text: "(x)".into() },
-        WireQuery::PatternGroups { text: "(x)".into() },
-        WireQuery::CheckDuration {
-            text: "3h".into(),
-            using: DurationUse::Cut.into(),
-            on: WireMomentDtype::from(&MomentDtype::Datetime(
-                TimeUnit::Milliseconds,
-                Some("UTC".into()),
-            )),
-        },
-        WireQuery::RangeCount(
-            WireRangeRequest::from_model(&RangeRequest::Repeat {
-                count: RangeBound::Constant(3),
-            })
-            .unwrap(),
-        ),
-    ]);
+fn a_question_accepts_only_an_answer_of_its_own_type() {
+    let questions = || {
+        vec![
+            WireQuery::ReadDate {
+                text: "2026-03-12".into(),
+            },
+            WireQuery::CheckPattern { text: "(x)".into() },
+            WireQuery::PatternGroups { text: "(x)".into() },
+            WireQuery::CheckDuration {
+                text: "3h".into(),
+                using: DurationUse::Cut.into(),
+                on: WireMomentDtype::from(&MomentDtype::Datetime(
+                    TimeUnit::Milliseconds,
+                    Some("UTC".into()),
+                )),
+            },
+            WireQuery::RangeCount(
+                WireRangeRequest::from_model(&RangeRequest::Repeat {
+                    count: RangeBound::Constant(3),
+                })
+                .unwrap(),
+            ),
+        ]
+    };
     let answers = || {
         vec![
             WireQueryAnswer::ReadDate(WireResult::Value("2026-03-12".into())),
+            // Both of these return unit, so only the tag tells one from the other.
             WireQueryAnswer::CheckPattern(WireResult::Value(())),
             WireQueryAnswer::PatternGroups(WireResult::Value(vec!["1".into()])),
             WireQueryAnswer::CheckDuration(WireResult::Value(())),
             WireQueryAnswer::RangeCount(WireResult::Value(WireRangeCount::Exact(3))),
         ]
     };
-    WireReply::AskBatch(answers())
-        .validate_for(&request)
-        .unwrap();
-    let mut wrong_order = answers();
-    wrong_order.swap(1, 3); // Both return unit, so payload validation cannot detect the swap.
-    assert!(
-        WireReply::AskBatch(wrong_order)
-            .validate_for(&request)
-            .is_err()
-    );
-    let mut short = answers();
-    short.pop();
-    assert!(WireReply::AskBatch(short).validate_for(&request).is_err());
+    for (position, question) in questions().into_iter().enumerate() {
+        let request = WireOperation::Ask(question);
+        for (candidate, answer) in answers().into_iter().enumerate() {
+            let reply = WireReply::Ask(answer);
+            assert_eq!(
+                reply.validate_for(&request).is_ok(),
+                candidate == position,
+                "question {position} with the answer of question {candidate}"
+            );
+        }
+    }
 }
 
 fn constant(number: i64) -> Box<TemporalConstant> {
@@ -472,40 +473,47 @@ fn pure_reply_rejections_and_engine_faults_survive_their_operation_tags() {
         &DocumentDtype::new(Dtype::Float64, TimeZonePolicy::Validate).unwrap(),
     )
     .unwrap();
-    let batch = WireOperation::AskBatch(vec![
-        WireQuery::LiteralDtype { value: literal() },
-        WireQuery::TypedLiteral {
-            value: literal(),
-            dtype,
-        },
-        WireQuery::CheckPattern { text: "[".into() },
-    ]);
-    let reply = WireReply::AskBatch(vec![
-        WireQueryAnswer::LiteralDtype(WireResult::Value(Some(
-            WireDtype::from_model(&Dtype::Float64).unwrap(),
-        ))),
-        WireQueryAnswer::TypedLiteral(WireResult::Rejected(WireLiteralError::from_model(
-            &LiteralError::new("strict cast refused".into()),
-        ))),
-        WireQueryAnswer::CheckPattern(WireResult::Engine(WireEngineError::from_model(
-            &EngineError::cancelled("question"),
-        ))),
-    ]);
-    let received: WireReply = serde_json::from_value(serde_json::to_value(reply).unwrap()).unwrap();
-    received.validate_for(&batch).unwrap();
-    let WireReply::AskBatch(answers) = received else {
-        panic!("batch");
-    };
-    for (index, found) in answers.into_iter().enumerate() {
+    let exchanges = [
+        (
+            WireQuery::LiteralDtype { value: literal() },
+            WireQueryAnswer::LiteralDtype(WireResult::Value(Some(
+                WireDtype::from_model(&Dtype::Float64).unwrap(),
+            ))),
+        ),
+        (
+            WireQuery::TypedLiteral {
+                value: literal(),
+                dtype,
+            },
+            WireQueryAnswer::TypedLiteral(WireResult::Rejected(WireLiteralError::from_model(
+                &LiteralError::new("strict cast refused".into()),
+            ))),
+        ),
+        (
+            WireQuery::CheckPattern { text: "[".into() },
+            WireQueryAnswer::CheckPattern(WireResult::Engine(WireEngineError::from_model(
+                &EngineError::cancelled("question"),
+            ))),
+        ),
+    ];
+    for (index, (question, answer)) in exchanges.into_iter().enumerate() {
+        let request = WireOperation::Ask(question);
+        let reply = WireReply::Ask(answer);
+        let received: WireReply =
+            serde_json::from_value(serde_json::to_value(reply).unwrap()).unwrap();
+        received.validate_for(&request).unwrap();
+        let WireReply::Ask(found) = received else {
+            panic!("an answer");
+        };
         match (index, found) {
             (0, WireQueryAnswer::LiteralDtype(WireResult::Value(Some(dtype)))) => {
-                assert_eq!(dtype.into_model().unwrap(), Dtype::Float64)
+                assert_eq!(dtype.into_model().unwrap(), Dtype::Float64);
             }
             (1, WireQueryAnswer::TypedLiteral(WireResult::Rejected(error))) => {
-                assert_eq!(error.into_model().reason(), "strict cast refused")
+                assert_eq!(error.into_model().reason(), "strict cast refused");
             }
             (2, WireQueryAnswer::CheckPattern(WireResult::Engine(error))) => {
-                assert!(error.into_model().is_cancelled())
+                assert!(error.into_model().is_cancelled());
             }
             (_, actual) => panic!("unexpected answer {actual:?}"),
         }
@@ -698,6 +706,116 @@ fn a_memory_reply_keeps_the_count_and_the_limit_and_refuses_an_unfinished_record
             "{payload}"
         );
     }
-    let wrong: WireReply = serde_json::from_value(json!({"ask_batch":[]})).unwrap();
+    let wrong: WireReply =
+        serde_json::from_value(json!({"ask":{"check_pattern":{"value":null}}})).unwrap();
     assert!(wrong.validate_for(&WireOperation::Memory).is_err());
+}
+
+/// One operation of every kind, written as the wire spells it.
+fn one_of_each_operation() -> Vec<WireOperation> {
+    let frame = wire_handle("frame");
+    let rows = wire_handle("working_rows");
+    let path = json!({"unix":[47, 97]});
+    [
+        json!({"scan":{"path":path,"format":"csv"}}),
+        json!({"schema":{"frame":frame}}),
+        json!({"columns":{"frame":frame}}),
+        json!({"working_rows":{"frame":frame,"rows":10}}),
+        json!({"document":{"mode":{"kind":"plan","source":frame},"steps":[],"inputs":[]}}),
+        json!({"render_preview":{"rows":rows}}),
+        json!({"read_column":{"frame":frame,"column":"dates"}}),
+        json!({"read_parameter":{"dtype":"Date","text":"2026-03-12"}}),
+        json!({"describe_inputs":[]}),
+        json!({"generate_sample":{"directory":path,"spec":{"keys":1,"filler_columns":1}}}),
+        json!({"load_keys":{"directory":path,"key_column":"id","keys":5}}),
+        json!({"open_parquet":{"directory":path}}),
+        json!({"table_metadata":{"table":{"window":wire_handle("table")}}}),
+        json!({"block":{"table":{"stored":wire_handle("parquet_table")},"offset":0,"length":1,"columns":[]}}),
+        json!({"ask":{"read_date":{"text":"2026-03-12"}}}),
+        json!("memory"),
+    ]
+    .into_iter()
+    .map(|value| serde_json::from_value(value).unwrap())
+    .collect()
+}
+
+#[test]
+fn each_kind_of_operation_is_named_once_in_the_definition() {
+    let operations = one_of_each_operation();
+    let kinds: Vec<OperationKind> = operations.iter().map(WireOperation::kind).collect();
+    assert_eq!(
+        kinds,
+        OperationKind::ALL,
+        "one sample for each kind, in order"
+    );
+}
+
+#[test]
+fn an_operation_names_the_capability_its_worker_must_advertise() {
+    let needed: Vec<_> = one_of_each_operation()
+        .iter()
+        .map(|operation| (operation.kind(), operation.capability()))
+        .collect();
+    for (kind, capability) in needed {
+        let expected = match kind {
+            OperationKind::Document => Some(Capability::Documents),
+            OperationKind::Ask => Some(Capability::Questions),
+            OperationKind::Memory => None,
+            OperationKind::Scan
+            | OperationKind::Schema
+            | OperationKind::Columns
+            | OperationKind::WorkingRows
+            | OperationKind::RenderPreview
+            | OperationKind::ReadColumn
+            | OperationKind::ReadParameter
+            | OperationKind::DescribeInputs => Some(Capability::Frames),
+            OperationKind::GenerateSample
+            | OperationKind::LoadKeys
+            | OperationKind::OpenParquet
+            | OperationKind::TableMetadata
+            | OperationKind::Block => Some(Capability::Tables),
+        };
+        assert_eq!(capability, expected, "{kind:?}");
+        assert_eq!(kind.capability(), expected, "{kind:?}");
+    }
+}
+
+#[test]
+fn a_deadline_answers_in_the_reply_of_its_own_operation() {
+    for operation in one_of_each_operation() {
+        let kind = operation.kind();
+        let reply = operation.deadline_reply();
+        match kind {
+            OperationKind::Memory => {
+                assert!(reply.is_none(), "memory has no deadline to miss");
+                assert!(kind.deadline_reply().is_none());
+            }
+            OperationKind::Ask => {
+                let reply = reply.expect("a question answers its deadline");
+                reply.validate_for(&operation).unwrap();
+                let WireReply::Ask(WireQueryAnswer::ReadDate(WireResult::Engine(error))) = reply
+                else {
+                    panic!("the answer keeps the question's role");
+                };
+                assert!(error.into_model().is_deadline_exceeded());
+                assert!(kind.deadline_reply().is_none(), "the payload settles it");
+            }
+            _ => {
+                let reply = reply.expect("an operation answers its deadline");
+                reply.validate_for(&operation).unwrap();
+                let from_kind = kind.deadline_reply().expect("the kind settles it");
+                assert_eq!(
+                    serde_json::to_value(&reply).unwrap(),
+                    serde_json::to_value(&from_kind).unwrap(),
+                    "{kind:?}"
+                );
+                let value = serde_json::to_value(&reply).unwrap();
+                let (_, result) = value.as_object().unwrap().iter().next().unwrap();
+                assert_eq!(
+                    result["engine"]["cause"]["kind"], "deadline_exceeded",
+                    "{kind:?}"
+                );
+            }
+        }
+    }
 }

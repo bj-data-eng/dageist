@@ -6,9 +6,9 @@ use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use dageist_engine_client::{EngineClient, WorkerFailure};
+use dageist_engine_client::{EngineClient, ProtocolViolation, WorkerFailure};
 use dageist_engine_contract::wire::{
-    Capability, ChunkError, MAX_BLOCK_BYTES, ModelError, RequestId,
+    Capability, ChunkError, HandleKind, MAX_BLOCK_BYTES, ModelError, RequestId,
 };
 use dageist_engine_contract::{
     ColumnInfo, HandleError, HandleOwner, ParquetTable, RequestContext, Table, TableMetadata,
@@ -166,7 +166,7 @@ fn stale_tables_never_restart_worker() {
     let error =
         question_failure(client.table_metadata(&context(CALL_BUDGET), TableRef::Window(&window)));
     let failure = worker_failure(&error);
-    assert!(matches!(failure.underlying(), WorkerFailure::Unexpected(_)));
+    assert!(matches!(failure.underlying(), WorkerFailure::Protocol(_)));
     assert_eq!(failure.correlation(), Some((initial.epoch, None)));
     wait_for_worker_exit(&fixture, initial.epoch);
     for table in [TableRef::Window(&window), TableRef::Stored(&stored)] {
@@ -228,13 +228,19 @@ fn malformed_table_grants_retire_generation() {
                     WorkerFailure::Model(ModelError::Shape { .. })
                 ) | (
                     "frame-table-stored-reused",
-                    WorkerFailure::Unexpected("new stored table handle token")
+                    WorkerFailure::Protocol(ProtocolViolation::HandleTokenNotNew(
+                        HandleKind::ParquetTable
+                    ))
                 ) | (
                     "frame-table-window-lower",
-                    WorkerFailure::Unexpected("new window table handle token")
+                    WorkerFailure::Protocol(ProtocolViolation::HandleTokenNotNew(
+                        HandleKind::Table
+                    ))
                 ) | (
                     "frame-table-stored-wrong-epoch",
-                    WorkerFailure::Unexpected("stored table handle from the active epoch")
+                    WorkerFailure::Protocol(ProtocolViolation::HandleFromOtherEpoch(
+                        HandleKind::ParquetTable
+                    ))
                 )
             ),
             "{scenario}: {failure:?}"
@@ -455,13 +461,13 @@ fn malformed_block_streams_retire_generation() {
                 (scenario, failure.underlying()),
                 (
                     "frame-table-block-wrong-request",
-                    WorkerFailure::Unexpected("reply for the active worker request")
+                    WorkerFailure::Protocol(ProtocolViolation::UnrequestedReply)
                 ) | (
                     "frame-table-block-wrong-operation",
-                    WorkerFailure::Unexpected("block reply for the active block request")
+                    WorkerFailure::Protocol(ProtocolViolation::BlockReplyWithoutBlockRequest)
                 ) | (
                     "frame-table-block-json",
-                    WorkerFailure::Unexpected("direct block reply header")
+                    WorkerFailure::Protocol(ProtocolViolation::DirectBlockHeader)
                 ) | (
                     "frame-table-block-wrong-rows" | "frame-table-block-wrong-columns",
                     WorkerFailure::Model(ModelError::Shape {
@@ -472,7 +478,7 @@ fn malformed_block_streams_retire_generation() {
                     "frame-table-block-wrong-stream"
                         | "frame-table-block-wrong-order"
                         | "frame-table-block-wrong-body-epoch",
-                    WorkerFailure::Unexpected("next addressed block chunk")
+                    WorkerFailure::Protocol(ProtocolViolation::BlockChunkOutOfOrder)
                 ) | (
                     "frame-table-block-wrong-kind",
                     WorkerFailure::BlockChunk(ChunkError::WrongKind)

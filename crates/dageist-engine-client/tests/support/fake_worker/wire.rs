@@ -6,8 +6,8 @@ use std::path::Path;
 
 use dageist_engine_contract::wire::{
     ChunkAddress, ControlBody, ControlPacket, ControlStream, ControlTransfer, Epoch,
-    FRAME_HEADER_LEN, FrameHeader, FrameKind, RequestId, StreamId, TransferRole, WireChunk,
-    WireControl, WireFrame, WireOperation, WireQueryAnswer, WireReply, WireResult,
+    FRAME_HEADER_LEN, FrameHeader, FrameKind, RequestId, StoppableCall, StreamId, TransferRole,
+    WireChunk, WireControl, WireFrame, WireOperation, WireQueryAnswer, WireReply, WireResult,
 };
 
 use crate::scenarios::*;
@@ -131,9 +131,9 @@ pub(crate) fn malformed_reply_transfer(
         ControlBody::Transfer(metadata),
     );
     if scenario == "stream-chunk-kind" {
-        let reply = ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(
+        let reply = ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
             WireResult::Value("body stays unread".to_owned()),
-        )]));
+        )));
         let frame = WireControl::new(epoch, Some(request), reply)
             .unwrap()
             .encode()
@@ -176,7 +176,12 @@ pub(crate) fn expect_plan_settle(input: &mut impl Read, epoch: Epoch, request: R
         (settle.epoch(), settle.request_id()),
         (epoch, Some(request))
     );
-    assert!(matches!(settle.into_body(), ControlBody::SettlePlan {}));
+    assert!(matches!(
+        settle.into_body(),
+        ControlBody::Settle {
+            call: StoppableCall::Plan
+        }
+    ));
 }
 
 pub(crate) fn read_control(input: &mut impl Read) -> Option<WireControl> {

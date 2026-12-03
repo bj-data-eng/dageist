@@ -7,10 +7,11 @@ use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use dageist_engine_client::{EngineClient, WorkerFailure};
+use dageist_engine_client::{EngineClient, ProtocolViolation, WorkerFailure};
 use dageist_engine_contract::polars::LocalPolarsQuestions;
 use dageist_engine_contract::wire::{
-    Capability, ChunkError, FrameError, ModelError, RequestId, TransferError, TransferRole,
+    Capability, ChunkError, FrameError, HandleKind, ModelError, RequestId, TransferError,
+    TransferRole,
 };
 use dageist_engine_contract::{
     ColumnDescription, ConnectedColumn, Dtype, FileFormat, FirstValues, Frame, HandleError,
@@ -155,7 +156,7 @@ fn streamed_reply_faults() {
         assert!(
             matches!(
                 (scenario, failure.underlying()),
-                ("stream-scope", WorkerFailure::Unexpected(_))
+                ("stream-scope", WorkerFailure::Protocol(_))
                     | (
                         "stream-role",
                         WorkerFailure::Transfer(TransferError::BudgetRole(TransferRole::Reply))
@@ -221,7 +222,7 @@ fn blocked_request_checks_early_response_scope() {
             assert!(error.is_deadline_exceeded());
         } else {
             let failure = worker_failure(&error);
-            assert!(matches!(failure.underlying(), WorkerFailure::Unexpected(_)));
+            assert!(matches!(failure.underlying(), WorkerFailure::Protocol(_)));
             assert_eq!(
                 failure.correlation(),
                 Some((initial.epoch, RequestId::new(1)))
@@ -299,7 +300,9 @@ fn blocked_request_checks_handle_grant_order_before_write_receipt() {
     );
     assert!(matches!(
         failure.underlying(),
-        WorkerFailure::Unexpected("new connected column handle token")
+        WorkerFailure::Protocol(ProtocolViolation::HandleTokenNotNew(
+            HandleKind::ConnectedColumn
+        ))
     ));
     wait_for_worker_exit(&fixture, initial.epoch);
 }
@@ -476,11 +479,15 @@ fn invalid_frame_replies_retire_generation() {
                 ("frame-wrong-kind", WorkerFailure::Model(_))
                     | (
                         "frame-wrong-epoch",
-                        WorkerFailure::Unexpected("frame handle from the active epoch")
+                        WorkerFailure::Protocol(ProtocolViolation::HandleFromOtherEpoch(
+                            HandleKind::Frame
+                        ))
                     )
                     | (
                         "frame-duplicate-token",
-                        WorkerFailure::Unexpected("new frame handle token")
+                        WorkerFailure::Protocol(ProtocolViolation::HandleTokenNotNew(
+                            HandleKind::Frame
+                        ))
                     )
             ),
             "{scenario}: {failure:?}"
@@ -508,7 +515,7 @@ fn stale_frame_use_and_drop_never_restart_worker() {
     let parked = cache.park_frame(&generation, &frame).unwrap();
     let bad_reply = question_failure(client.schema(&context(CALL_BUDGET), &frame));
     let failed = worker_failure(&bad_reply);
-    assert!(matches!(failed.underlying(), WorkerFailure::Unexpected(_)));
+    assert!(matches!(failed.underlying(), WorkerFailure::Protocol(_)));
     assert_eq!(failed.correlation(), Some((initial.epoch, None)));
     wait_for_worker_exit(&fixture, initial.epoch);
 
@@ -668,7 +675,7 @@ fn stale_connected_inputs_never_restart_worker() {
     let (table, list) = named_handles(&frame, column);
     let error = question_failure(client.schema(&context(CALL_BUDGET), &frame));
     let fault = worker_failure(&error);
-    assert!(matches!(fault.underlying(), WorkerFailure::Unexpected(_)));
+    assert!(matches!(fault.underlying(), WorkerFailure::Protocol(_)));
     assert_eq!(fault.correlation(), Some((initial.epoch, None)));
     wait_for_worker_exit(&fixture, initial.epoch);
 

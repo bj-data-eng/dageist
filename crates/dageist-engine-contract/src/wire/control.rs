@@ -140,6 +140,7 @@ pub(super) fn check_parent(
 #[serde(deny_unknown_fields)]
 pub struct WireRequest {
     /// Time still available at the sender, in milliseconds.
+    #[serde(with = "budget")]
     pub remaining_ms: u64,
     /// The suspended document for a nested pure question or schema request, if any.
     #[serde(deserialize_with = "required_option")]
@@ -153,6 +154,7 @@ pub struct WireRequest {
 #[serde(deny_unknown_fields)]
 pub struct WireContinuation {
     /// The remaining budget at the sender, in milliseconds.
+    #[serde(with = "budget")]
     pub remaining_ms: u64,
     /// Ordinal of the parent document turn being answered.
     pub ordinal: u64,
@@ -175,6 +177,19 @@ pub struct ControlStream {
     pub role: TransferRole,
 }
 
+/// The calls that can be stopped cooperatively, and whose reply is settled afterwards.
+///
+/// A stop and a settlement carry the kind of the call they address, so that a worker refuses
+/// one that does not fit the request it names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StoppableCall {
+    /// A read of working rows.
+    WorkingRows,
+    /// A document executed as a plan, which the editor walks.
+    Plan,
+}
+
 /// One closed kind of control message.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
@@ -193,14 +208,18 @@ pub enum ControlBody {
     Walk(WireWalkTurn),
     /// Accepts, stops or fails the outstanding turn.
     Decide(WireContinuation),
-    /// Cooperatively stop the identified working-row request at its native checkpoint.
-    StopWorkingRows {},
-    /// Finish the exact working-row request's cooperative stop scope.
-    SettleWorkingRows {},
-    /// Requests cooperative stop of the addressed document Plan.
-    StopPlan {},
-    /// Settles the addressed reusable Plan reply after any stop was sent.
-    SettlePlan {},
+    /// Cooperatively stops the addressed request, which is a call of this kind, at its native
+    /// checkpoint.
+    Stop {
+        /// The kind of the call the request is.
+        call: StoppableCall,
+    },
+    /// Settles the addressed request's reply, which is a call of this kind, after any stop was
+    /// sent, and finishes its cooperative stop scope.
+    Settle {
+        /// The kind of the call the request is.
+        call: StoppableCall,
+    },
     /// Announces chunks carrying the encoded control message.
     Transfer(ControlStream),
     /// Ends a request whose declared transfer expired during reception.
@@ -261,7 +280,7 @@ impl WireControl {
                     check_parent(Some(parent), request)?;
                     if !matches!(
                         &request_body.operation,
-                        WireOperation::AskBatch(_) | WireOperation::Schema { .. }
+                        WireOperation::Ask(_) | WireOperation::Schema { .. }
                     ) {
                         return Err(ControlError::UnexpectedParent);
                     }
@@ -336,8 +355,8 @@ impl WireControl {
     ///
     /// # Errors
     ///
-    /// Returns a typed failure when encoding or framing exceeds the allowed size, including
-    /// when the sampled budget adds more digits than the payload can carry.
+    /// Returns a typed failure when encoding or framing exceeds the allowed size. The sampled
+    /// budget never changes the size.
     pub fn encode_request_with_budget(
         &self,
         remaining_ms: impl FnOnce() -> u64,
@@ -378,21 +397,15 @@ impl WireControl {
             },
             limit,
         )?;
-        let marker = br#""remaining_ms":0"#;
         let offset = payload
-            .windows(marker.len())
-            .position(|bytes| bytes == marker)
-            .expect("budgeted encoding writes a zero budget")
-            + marker.len()
+            .windows(budget::MARKER.len())
+            .position(|bytes| bytes == budget::MARKER)
+            .expect("budgeted encoding writes an empty budget")
+            + budget::MARKER.len()
+            - budget::WIDTH
             - 1;
         let budget = remaining_ms();
-        let digits = budget.to_string();
-        let attempted = payload.len() - 1 + digits.len();
-        if attempted > limit {
-            return Err(ControlError::PayloadLimit { limit, attempted });
-        }
-        reserve_payload(&mut payload, attempted, limit);
-        payload.splice(offset..offset + 1, digits.bytes());
+        payload[offset..offset + budget::WIDTH].copy_from_slice(&budget::digits(budget));
         Ok((payload, Some(budget)))
     }
 
@@ -458,6 +471,7 @@ enum BudgetedBody<'a> {
 
 #[derive(Serialize)]
 struct RequestEncodingFields<'a> {
+    #[serde(with = "budget")]
     remaining_ms: u64,
     parent_document: Option<WireDocumentTurn>,
     operation: &'a WireOperation,
@@ -465,12 +479,64 @@ struct RequestEncodingFields<'a> {
 
 #[derive(Serialize)]
 struct DecisionEncodingFields<'a> {
+    #[serde(with = "budget")]
     remaining_ms: u64,
     ordinal: u64,
     decision: &'a WireDecision,
 }
 
-fn encode_control_payload(value: &impl Serialize, limit: usize) -> Result<Vec<u8>, ControlError> {
+/// The time budget of a request or a decision, as a fixed-width decimal string.
+///
+/// The sender samples the budget after it has encoded the operation, so that the time the
+/// encoding took is not the receiver's to spend. The text has the same width whatever the value,
+/// so the sender writes the sample over the placeholder it encoded, without moving a byte or
+/// checking the payload's limit again, and the budget never changes whether a body is streamed.
+mod budget {
+    use std::borrow::Cow;
+
+    use serde::{Deserialize, Deserializer, Serializer, de};
+
+    /// The digits of the largest 64-bit value.
+    pub(super) const WIDTH: usize = 20;
+
+    /// The encoded placeholder: the field's name and its text for a budget of zero.
+    pub(super) const MARKER: &[u8] = br#""remaining_ms":"00000000000000000000""#;
+
+    pub(super) fn digits(value: u64) -> [u8; WIDTH] {
+        let mut text = [b'0'; WIDTH];
+        let mut rest = value;
+        for digit in text.iter_mut().rev() {
+            *digit = b'0' + (rest % 10) as u8;
+            rest /= 10;
+        }
+        text
+    }
+
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "serde passes the field by reference"
+    )]
+    pub(super) fn serialize<S: Serializer>(value: &u64, serializer: S) -> Result<S::Ok, S::Error> {
+        let text = digits(*value);
+        serializer.serialize_str(std::str::from_utf8(&text).expect("ASCII digits"))
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, D::Error> {
+        let text = Cow::<str>::deserialize(deserializer)?;
+        if text.len() != WIDTH || !text.bytes().all(|byte| byte.is_ascii_digit()) {
+            return Err(de::Error::custom(format!(
+                "a time budget is {WIDTH} decimal digits"
+            )));
+        }
+        text.parse()
+            .map_err(|_| de::Error::custom("a time budget is a 64-bit value"))
+    }
+}
+
+pub(super) fn encode_control_payload(
+    value: &impl Serialize,
+    limit: usize,
+) -> Result<Vec<u8>, ControlError> {
     let mut output = BoundedOutput {
         bytes: Vec::new(),
         limit,
@@ -579,7 +645,7 @@ impl fmt::Display for ControlError {
                 f.write_str("a nested request must have a different ID from its parent")
             }
             Self::UnexpectedParent => {
-                f.write_str("only a question batch or schema request may have a parent document")
+                f.write_str("only a question or a schema request may have a parent document")
             }
             Self::DecisionOrdinal {
                 continuation,

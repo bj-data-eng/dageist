@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
+use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError};
 
 use dageist_engine_contract::polars::{QueryError, QuestionContext};
 use dageist_engine_contract::wire::{
@@ -7,9 +7,9 @@ use dageist_engine_contract::wire::{
     WireQuery, WireStepId, WireWalkTurn,
 };
 use dageist_engine_contract::{
-    DocumentExecution, DocumentGate, DocumentMode, EngineError, InputBinding, InputFacts,
-    InputLiteral, Inputs, OperationResult, RequestContext, Schema, StepDecision, StepId,
-    TimeZonePolicy, WalkTurn,
+    CancelHook, DocumentExecution, DocumentGate, DocumentMode, EngineError, InputBinding,
+    InputFacts, InputLiteral, Inputs, OperationResult, RequestContext, Schema, StepDecision,
+    StepId, TimeZonePolicy, WalkTurn,
 };
 
 use crate::EngineClient;
@@ -18,10 +18,11 @@ use crate::frames::FrameLeases;
 use crate::inputs::{encode_inputs, prepare_inputs};
 use crate::pipes::ReplyScope;
 use crate::questions::{Answer, question_answer};
+use crate::reply::{Reply, reply_channel};
 use crate::request::{CallState, Demand, InputPin, Response, acquire, enqueue};
 
 pub(crate) struct DocumentPort {
-    pub(crate) walks: SyncSender<ObservedWalk>,
+    pub(crate) walks: Reply<ObservedWalk>,
     pub(crate) actions: Receiver<DocumentAction>,
 }
 
@@ -60,7 +61,7 @@ pub(crate) enum TurnAction {
 
 pub(crate) struct ChildRequest {
     pub(crate) operation: ChildOperation,
-    pub(crate) reply: SyncSender<Result<Response, EngineError>>,
+    pub(crate) reply: Reply<Result<Response, EngineError>>,
 }
 
 pub(crate) enum ChildOperation {
@@ -79,6 +80,13 @@ struct CallerPort<'a> {
 impl CallerPort<'_> {
     fn observe(&self, request: &RequestContext) -> Result<(), Failure> {
         self.state.observe_caller(request, self.stop)
+    }
+
+    /// Parks until an answer, a walk, the end of a channel or the cancellation wakes the caller.
+    ///
+    /// Only a stop predicate, which is an opaque function of the caller, is looked at again.
+    fn wait(&self) {
+        self.state.wait(self.stop.is_some());
     }
 
     fn send(&self, action: DocumentAction) -> Result<(), ()> {
@@ -135,6 +143,7 @@ impl EngineClient {
             deadline,
             request.cancellation_observer(),
         ));
+        let _cancellation = latch_on_cancel(request, &state);
         let Some(permit) = acquire(self, request, &state, stop)? else {
             return Ok(None);
         };
@@ -143,7 +152,7 @@ impl EngineClient {
             .map_err(EngineError::from)?;
         pins.push(source_pin);
 
-        let (walks, incoming) = mpsc::sync_channel(1);
+        let (walks, incoming) = reply_channel();
         let (actions, responses) = mpsc::sync_channel(1);
         let caller = CallerPort {
             policy: self.time_zone_policy,
@@ -219,6 +228,19 @@ impl EngineClient {
     }
 }
 
+/// Latches the cancellation of the request into the call and wakes its caller, while the guard
+/// is held, so that neither the actor nor the caller has to look at the request again and again.
+fn latch_on_cancel(request: &RequestContext, state: &Arc<CallState>) -> CancelHook {
+    let call = Arc::downgrade(state);
+    let waiter = std::thread::current();
+    request.cancellation_observer().on_cancel(move || {
+        if let Some(call) = call.upgrade() {
+            call.observe_cancellation();
+        }
+        waiter.unpark();
+    })
+}
+
 fn run_gate<'doc>(
     request: &RequestContext,
     inputs: &Inputs,
@@ -240,7 +262,7 @@ fn run_gate<'doc>(
             }
             Err(mpsc::TryRecvError::Empty) => {}
         }
-        match walks.recv_timeout(caller.state.wait_interval()) {
+        match walks.try_recv() {
             Ok(walk) => {
                 caller.observe(request).map_err(EngineError::from)?;
                 if caller.state.stop_requested() {
@@ -301,10 +323,10 @@ fn run_gate<'doc>(
                     return wait_document(request, caller, &terminal);
                 }
             }
-            Err(RecvTimeoutError::Disconnected) => {
+            Err(TryRecvError::Disconnected) => {
                 return wait_document(request, caller, &terminal);
             }
-            Err(RecvTimeoutError::Timeout) => {}
+            Err(TryRecvError::Empty) => caller.wait(),
         }
     }
 }
@@ -316,12 +338,12 @@ fn wait_document(
 ) -> OperationResult<Option<DocumentExecution>> {
     loop {
         caller.observe(request).map_err(EngineError::from)?;
-        match terminal.recv_timeout(caller.state.wait_interval()) {
+        match terminal.try_recv() {
             Ok(response) => return terminal_document(request, &caller.state, response),
-            Err(RecvTimeoutError::Disconnected) => {
+            Err(TryRecvError::Disconnected) => {
                 return Err(QueryError::Engine(WorkerFailure::Shutdown.into()));
             }
-            Err(RecvTimeoutError::Timeout) => {}
+            Err(TryRecvError::Empty) => caller.wait(),
         }
     }
 }
@@ -409,7 +431,7 @@ impl HostedTurn<'_> {
         if self.caller.state.stop_requested() {
             return Err(stopped_plan_child());
         }
-        let (reply, result) = mpsc::sync_channel(1);
+        let (reply, result) = reply_channel();
         self.caller
             .send(DocumentAction {
                 scope: self.scope,
@@ -419,13 +441,13 @@ impl HostedTurn<'_> {
             .map_err(|()| WorkerFailure::Unexpected("active document question turn"))?;
         loop {
             self.caller.observe(context)?;
-            match result.recv_timeout(self.caller.state.wait_interval()) {
+            match result.try_recv() {
                 Ok(result) => {
                     self.caller.state.check_caller(context)?;
                     return result;
                 }
-                Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => return Err(WorkerFailure::Shutdown.into()),
+                Err(TryRecvError::Empty) => self.caller.wait(),
+                Err(TryRecvError::Disconnected) => return Err(WorkerFailure::Shutdown.into()),
             }
         }
     }
@@ -444,5 +466,41 @@ impl HostedTurn<'_> {
             .map_err(EngineError::from)?;
         let response = self.child(context, ChildOperation::Question(query))?;
         question_answer(response).map_err(QueryError::Engine)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use super::*;
+
+    #[test]
+    fn cancelling_the_request_latches_it_into_the_call_without_either_side_looking() {
+        let request = RequestContext::within(Duration::from_secs(60));
+        let state = Arc::new(CallState::document(
+            Instant::now() + Duration::from_secs(60),
+            request.cancellation_observer(),
+        ));
+        let latch = latch_on_cancel(&request, &state);
+        assert!(state.failure().is_none());
+        request.cancel();
+        assert!(matches!(state.failure(), Some(Failure::Cancelled)));
+        drop(latch);
+    }
+
+    #[test]
+    fn the_hook_of_a_finished_call_does_not_keep_the_call_alive() {
+        let request = RequestContext::within(Duration::from_secs(60));
+        let state = Arc::new(CallState::document(
+            Instant::now() + Duration::from_secs(60),
+            request.cancellation_observer(),
+        ));
+        let latch = latch_on_cancel(&request, &state);
+        let weak = Arc::downgrade(&state);
+        drop(state);
+        assert!(weak.upgrade().is_none());
+        request.cancel();
+        drop(latch);
     }
 }

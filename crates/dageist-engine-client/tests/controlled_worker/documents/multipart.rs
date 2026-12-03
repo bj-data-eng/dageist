@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use dageist_engine_client::WorkerFailure;
+use dageist_engine_client::{ProtocolViolation, WorkerFailure};
 use dageist_engine_contract::LiteralValue;
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{Capability, Epoch, FrameKind, RequestId};
@@ -407,7 +407,7 @@ fn check_multipart_decide(case: MultipartDecideFixture) {
             assert_eq!(failure.correlation(), Some((epoch, RequestId::new(2))));
             assert!(matches!(
                 failure.underlying(),
-                WorkerFailure::Unexpected("expiry for the written request stream")
+                WorkerFailure::Protocol(ProtocolViolation::ExpiryForUnwrittenStream)
             ));
         }
         wait_for_worker_exit(&fixture, epoch);
@@ -694,7 +694,7 @@ fn check_multipart_typed_child(case: MultipartTypedChildFixture) {
             assert_eq!(failure.correlation(), Some((epoch, RequestId::new(5))));
             assert!(matches!(
                 failure.underlying(),
-                WorkerFailure::Unexpected("expiry for the written request stream")
+                WorkerFailure::Protocol(ProtocolViolation::ExpiryForUnwrittenStream)
             ));
         }
         wait_for_worker_exit(&fixture, epoch);

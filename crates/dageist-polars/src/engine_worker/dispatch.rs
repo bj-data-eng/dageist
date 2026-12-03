@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 
 use dageist_engine_contract::wire::{
     ControlBody, ControlStream, ControlTransfer, Epoch, MAX_OUTSTANDING_REQUESTS, ModelError,
-    RequestId, StreamId, TransferRole, WireControl, WireDocumentTurn, WireOperation, WireReply,
-    WireRequest,
+    RequestId, StoppableCall, StreamId, TransferRole, WireControl, WireDocumentTurn, WireOperation,
+    WireReply, WireRequest,
 };
 use dageist_engine_contract::{RequestContext, TimeZonePolicy};
 
@@ -98,31 +98,16 @@ fn deadline(received: Instant, remaining_ms: u64) -> Result<Instant, WorkerError
         .ok_or(WorkerError::Protocol("request deadline is out of range"))
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum StopKind {
-    WorkingRows,
-    Plan,
-}
-
-impl StopKind {
-    fn for_operation(self, operation: &Operation) -> Option<&StopSignal> {
-        match self {
-            Self::WorkingRows => operation.stop(),
-            Self::Plan => operation.plan_stop(),
-        }
-    }
-
-    fn settlement_matches(self, body: &ControlBody) -> bool {
-        matches!(
-            (self, body),
-            (Self::WorkingRows, ControlBody::SettleWorkingRows {})
-                | (Self::Plan, ControlBody::SettlePlan {})
-        )
+/// The stop signal that a stop of this kind of call addresses in an operation, when it has one.
+fn stop_of(call: StoppableCall, operation: &Operation) -> Option<&StopSignal> {
+    match call {
+        StoppableCall::WorkingRows => operation.stop(),
+        StoppableCall::Plan => operation.plan_stop(),
     }
 }
 
 struct SettlementScope {
-    kind: StopKind,
+    kind: StoppableCall,
     stop: StopSignal,
     first_write: FirstWriteClaim,
 }
@@ -469,16 +454,8 @@ impl Connection {
             return Ok(());
         }
         match control.body() {
-            ControlBody::StopWorkingRows {} => {
-                self.stop_request(&control, StopKind::WorkingRows)?
-            }
-            ControlBody::StopPlan {} => self.stop_request(&control, StopKind::Plan)?,
-            ControlBody::SettleWorkingRows {} => {
-                self.settle_request(&control, received, StopKind::WorkingRows)?
-            }
-            ControlBody::SettlePlan {} => {
-                self.settle_request(&control, received, StopKind::Plan)?
-            }
+            ControlBody::Stop { call } => self.stop_request(&control, *call)?,
+            ControlBody::Settle { call } => self.settle_request(&control, received, *call)?,
             ControlBody::Release(handles) => {
                 if control.epoch() != self.epoch {
                     return Err(WorkerError::Protocol("release has the wrong epoch"));
@@ -599,7 +576,11 @@ impl Connection {
         document.conversation.queue(observation)
     }
 
-    fn stop_request(&mut self, control: &WireControl, kind: StopKind) -> Result<(), WorkerError> {
+    fn stop_request(
+        &mut self,
+        control: &WireControl,
+        kind: StoppableCall,
+    ) -> Result<(), WorkerError> {
         if control.epoch() != self.epoch {
             return Err(WorkerError::Protocol("stop has the wrong epoch"));
         }
@@ -608,14 +589,16 @@ impl Connection {
             .ok_or(WorkerError::Protocol("stop needs a request ID"))?;
         let missing = || {
             WorkerError::Protocol(match kind {
-                StopKind::WorkingRows => "stop does not name an admitted working rows request",
-                StopKind::Plan => "stop does not name an admitted Plan request",
+                StoppableCall::WorkingRows => "stop does not name an admitted working rows request",
+                StoppableCall::Plan => "stop does not name an admitted Plan request",
             })
         };
         let record = self.requests.get_mut(&id).ok_or_else(missing)?;
         let stop = match &record.phase {
-            Phase::Queued(operation) => kind.for_operation(operation),
-            Phase::Active { stop, .. } if record.document.is_some() == (kind == StopKind::Plan) => {
+            Phase::Queued(operation) => stop_of(kind, operation),
+            Phase::Active { stop, .. }
+                if record.document.is_some() == (kind == StoppableCall::Plan) =>
+            {
                 stop.as_ref()
             }
             Phase::Writing {
@@ -631,14 +614,14 @@ impl Connection {
         };
         let Some(stop) = stop else {
             return Err(WorkerError::Protocol(match kind {
-                StopKind::WorkingRows => "only working rows can be stopped",
-                StopKind::Plan => "only a Plan can be stopped",
+                StoppableCall::WorkingRows => "only working rows can be stopped",
+                StoppableCall::Plan => "only a Plan can be stopped",
             }));
         };
         if !stop.request() {
             return Err(WorkerError::Protocol(match kind {
-                StopKind::WorkingRows => "working rows has already received a stop",
-                StopKind::Plan => "Plan has already received a stop",
+                StoppableCall::WorkingRows => "working rows has already received a stop",
+                StoppableCall::Plan => "Plan has already received a stop",
             }));
         }
         if let Some(document) = &mut record.document {
@@ -651,15 +634,15 @@ impl Connection {
         &mut self,
         control: &WireControl,
         received: Instant,
-        kind: StopKind,
+        kind: StoppableCall,
     ) -> Result<(), WorkerError> {
         if control.epoch() != self.epoch {
             return Err(WorkerError::Protocol("settlement has the wrong epoch"));
         }
         let missing_scope = || {
             WorkerError::Protocol(match kind {
-                StopKind::WorkingRows => "settlement does not name unsettled working rows",
-                StopKind::Plan => "settlement does not name an unsettled Plan",
+                StoppableCall::WorkingRows => "settlement does not name unsettled working rows",
+                StoppableCall::Plan => "settlement does not name an unsettled Plan",
             })
         };
         let id = control.request_id().ok_or_else(missing_scope)?;
@@ -680,8 +663,10 @@ impl Connection {
             .is_some_and(|claimed| claimed <= received)
         {
             return Err(WorkerError::Protocol(match kind {
-                StopKind::WorkingRows => "settlement arrived before the working rows reply write",
-                StopKind::Plan => "settlement arrived before the Plan reply write",
+                StoppableCall::WorkingRows => {
+                    "settlement arrived before the working rows reply write"
+                }
+                StoppableCall::Plan => "settlement arrived before the Plan reply write",
             }));
         }
         if let Phase::Writing { settlement, .. } = &mut record.phase {
@@ -1300,9 +1285,9 @@ impl Connection {
         }
         let settlement = stop.map(|stop| SettlementScope {
             kind: if record.document.is_some() {
-                StopKind::Plan
+                StoppableCall::Plan
             } else {
-                StopKind::WorkingRows
+                StoppableCall::WorkingRows
             },
             stop,
             first_write: claim.clone(),
@@ -1649,13 +1634,13 @@ impl<'a> EventInbox<'a> {
         epoch: Epoch,
         id: RequestId,
         due: Instant,
-        kind: StopKind,
+        kind: StoppableCall,
     ) -> Option<Event> {
         let qualifies = |event: &Event| {
             matches!(event,
                 Event::Received(control, received, _)
                     if *received < due && control.epoch() == epoch && control.request_id() == Some(id)
-                        && kind.settlement_matches(control.body())
+                        && matches!(control.body(), ControlBody::Settle { call } if *call == kind)
             )
         };
         if let Some(index) = self.pending.iter().position(qualifies) {
@@ -1773,8 +1758,22 @@ mod tests {
         let id = RequestId::new(2).unwrap();
         let deadline = Instant::now() + Duration::from_secs(10);
         let terminal = WriteScope::Request(id);
-        let settle = WireControl::new(epoch, Some(id), ControlBody::SettlePlan {}).unwrap();
-        let wrong = WireControl::new(epoch, Some(id), ControlBody::SettleWorkingRows {}).unwrap();
+        let settle = WireControl::new(
+            epoch,
+            Some(id),
+            ControlBody::Settle {
+                call: StoppableCall::Plan,
+            },
+        )
+        .unwrap();
+        let wrong = WireControl::new(
+            epoch,
+            Some(id),
+            ControlBody::Settle {
+                call: StoppableCall::WorkingRows,
+            },
+        )
+        .unwrap();
 
         for settle_before_receipt in [false, true] {
             let mut connection = Connection::new(epoch, false);
@@ -1811,7 +1810,7 @@ mod tests {
             ));
             assert!(
                 connection
-                    .settle_request(&settle, Instant::now(), StopKind::Plan)
+                    .settle_request(&settle, Instant::now(), StoppableCall::Plan)
                     .is_err()
             );
             let command = writer.try_recv().unwrap();
@@ -1832,13 +1831,13 @@ mod tests {
             assert_eq!(error.to_string(), "deciding the Plan: ordinary gate error");
             assert!(
                 connection
-                    .settle_request(&wrong, Instant::now(), StopKind::WorkingRows)
+                    .settle_request(&wrong, Instant::now(), StoppableCall::WorkingRows)
                     .is_err()
             );
 
             if settle_before_receipt {
                 connection
-                    .settle_request(&settle, Instant::now(), StopKind::Plan)
+                    .settle_request(&settle, Instant::now(), StoppableCall::Plan)
                     .unwrap();
                 assert!(connection.requests.contains_key(&id));
                 connection.acknowledge(terminal, Ok(written)).unwrap();
@@ -1846,13 +1845,13 @@ mod tests {
                 connection.acknowledge(terminal, Ok(written)).unwrap();
                 assert!(connection.requests.contains_key(&id));
                 connection
-                    .settle_request(&settle, Instant::now(), StopKind::Plan)
+                    .settle_request(&settle, Instant::now(), StoppableCall::Plan)
                     .unwrap();
             }
             assert!(!connection.requests.contains_key(&id));
             assert!(
                 connection
-                    .settle_request(&settle, Instant::now(), StopKind::Plan)
+                    .settle_request(&settle, Instant::now(), StoppableCall::Plan)
                     .is_err()
             );
         }
@@ -2234,16 +2233,30 @@ mod tests {
     #[test]
     fn working_rows_settlement_closes_only_its_scope_in_either_ack_order() {
         use dageist_engine_contract::EngineError;
-        use dageist_engine_contract::wire::WireOperation;
 
         let epoch = Epoch::new(1).expect("an epoch");
         let other = Epoch::new(2).expect("another epoch");
         let id = RequestId::new(3).expect("a request");
         let next = RequestId::new(4).expect("another request");
-        let stop =
-            |epoch, id| WireControl::new(epoch, Some(id), ControlBody::StopWorkingRows {}).unwrap();
+        let stop = |epoch, id| {
+            WireControl::new(
+                epoch,
+                Some(id),
+                ControlBody::Stop {
+                    call: StoppableCall::WorkingRows,
+                },
+            )
+            .unwrap()
+        };
         let settle = |epoch, id| {
-            WireControl::new(epoch, Some(id), ControlBody::SettleWorkingRows {}).unwrap()
+            WireControl::new(
+                epoch,
+                Some(id),
+                ControlBody::Settle {
+                    call: StoppableCall::WorkingRows,
+                },
+            )
+            .unwrap()
         };
         let next_request = || {
             WireControl::new(
@@ -2252,7 +2265,7 @@ mod tests {
                 ControlBody::Request(WireRequest {
                     remaining_ms: 5_000,
                     parent_document: None,
-                    operation: WireOperation::AskBatch(Vec::new()),
+                    operation: operations::examples::question(),
                 }),
             )
             .unwrap()
@@ -2278,7 +2291,7 @@ mod tests {
             let early = Instant::now();
             assert!(
                 connection
-                    .settle_request(&settle(epoch, id), early, StopKind::WorkingRows)
+                    .settle_request(&settle(epoch, id), early, StoppableCall::WorkingRows)
                     .is_err()
             );
             let first_write = FirstWriteClaim::new(deadline);
@@ -2287,16 +2300,16 @@ mod tests {
             connection.requests.get_mut(&id).unwrap().phase = Phase::Writing {
                 deadline: Some(WritingDeadline {
                     claim: first_write.clone(),
-                    expired: WireReply::AskBatch(Vec::new()),
+                    expired: operations::examples::answer(),
                 }),
                 settlement: Some(SettlementScope {
-                    kind: StopKind::WorkingRows,
+                    kind: StoppableCall::WorkingRows,
                     stop: StopSignal::default(),
                     first_write: first_write.clone(),
                 }),
             };
             let command = WriteCommand::Control(
-                reply(epoch, id, WireReply::AskBatch(Vec::new())).unwrap(),
+                reply(epoch, id, operations::examples::answer()).unwrap(),
                 Some(first_write.clone()),
             );
             assert_eq!(
@@ -2317,17 +2330,17 @@ mod tests {
             assert_eq!(connection.due(), Some((id, deadline)));
             assert!(
                 connection
-                    .settle_request(&settle(epoch, id), early, StopKind::WorkingRows)
+                    .settle_request(&settle(epoch, id), early, StoppableCall::WorkingRows)
                     .is_err()
             );
             assert!(
                 connection
-                    .settle_request(&settle(other, id), claimed, StopKind::WorkingRows)
+                    .settle_request(&settle(other, id), claimed, StoppableCall::WorkingRows)
                     .is_err()
             );
             assert!(
                 connection
-                    .settle_request(&settle(epoch, next), claimed, StopKind::WorkingRows)
+                    .settle_request(&settle(epoch, next), claimed, StoppableCall::WorkingRows)
                     .is_err()
             );
             let next_received = Instant::now();
@@ -2336,22 +2349,22 @@ mod tests {
                 .unwrap();
             assert!(
                 connection
-                    .stop_request(&stop(other, id), StopKind::WorkingRows)
+                    .stop_request(&stop(other, id), StoppableCall::WorkingRows)
                     .is_err()
             );
             assert!(
                 connection
-                    .stop_request(&stop(epoch, next), StopKind::WorkingRows)
+                    .stop_request(&stop(epoch, next), StoppableCall::WorkingRows)
                     .is_err()
             );
             assert!(
                 connection
-                    .stop_request(&stop(epoch, id), StopKind::WorkingRows)
+                    .stop_request(&stop(epoch, id), StoppableCall::WorkingRows)
                     .is_ok()
             );
             assert!(
                 connection
-                    .stop_request(&stop(epoch, id), StopKind::WorkingRows)
+                    .stop_request(&stop(epoch, id), StoppableCall::WorkingRows)
                     .is_err()
             );
 
@@ -2365,17 +2378,17 @@ mod tests {
             assert_eq!(connection.requests.contains_key(&id), !ack_first);
             assert!(
                 connection
-                    .stop_request(&stop(epoch, id), StopKind::WorkingRows)
+                    .stop_request(&stop(epoch, id), StoppableCall::WorkingRows)
                     .is_err()
             );
             assert!(
                 connection
-                    .settle_request(&settle(epoch, id), claimed, StopKind::WorkingRows)
+                    .settle_request(&settle(epoch, id), claimed, StoppableCall::WorkingRows)
                     .is_err()
             );
             assert!(
                 connection
-                    .settle_request(&settle(epoch, next), claimed, StopKind::WorkingRows)
+                    .settle_request(&settle(epoch, next), claimed, StoppableCall::WorkingRows)
                     .is_err()
             );
             if !ack_first {
@@ -2470,8 +2483,14 @@ mod tests {
             ));
             assert!(claim.first().is_none());
 
-            let early =
-                WireControl::new(epoch, Some(id), ControlBody::SettleWorkingRows {}).unwrap();
+            let early = WireControl::new(
+                epoch,
+                Some(id),
+                ControlBody::Settle {
+                    call: StoppableCall::WorkingRows,
+                },
+            )
+            .unwrap();
             events
                 .send(Event::Received(
                     early,
@@ -2585,7 +2604,7 @@ mod tests {
         );
         connection.writer = Some(scope);
         let original = WriteCommand::Control(
-            reply(epoch, id, WireReply::AskBatch(Vec::new())).unwrap(),
+            reply(epoch, id, operations::examples::answer()).unwrap(),
             Some(claim.clone()),
         );
         let DeadlineAction::Retire(Some(notice)) = connection.expired(id).unwrap() else {
@@ -2623,10 +2642,10 @@ mod tests {
             Phase::Writing {
                 deadline: Some(WritingDeadline {
                     claim: claim.clone(),
-                    expired: WireReply::AskBatch(Vec::new()),
+                    expired: operations::examples::answer(),
                 }),
                 settlement: Some(SettlementScope {
-                    kind: StopKind::WorkingRows,
+                    kind: StoppableCall::WorkingRows,
                     stop: StopSignal::default(),
                     first_write: claim.clone(),
                 }),
@@ -2634,7 +2653,7 @@ mod tests {
         );
         connection.writer = Some(scope);
         let command = WriteCommand::Control(
-            reply(epoch, id, WireReply::AskBatch(Vec::new())).unwrap(),
+            reply(epoch, id, operations::examples::answer()).unwrap(),
             Some(claim.clone()),
         );
         assert_eq!(
@@ -2646,13 +2665,21 @@ mod tests {
         let received = claim.first().unwrap();
         let (sender, events) = mpsc::sync_channel(EVENT_CAPACITY);
         let mut inbox = EventInbox::new(&events);
-        let settled =
-            || WireControl::new(epoch, Some(id), ControlBody::SettleWorkingRows {}).unwrap();
+        let settled = || {
+            WireControl::new(
+                epoch,
+                Some(id),
+                ControlBody::Settle {
+                    call: StoppableCall::WorkingRows,
+                },
+            )
+            .unwrap()
+        };
         let (resume, wait) = ResumeInput::pause();
         sender
             .send(Event::Answered {
                 id: later,
-                answer: Ok(operations::Outcome::Reply(WireReply::AskBatch(Vec::new()))),
+                answer: Ok(operations::Outcome::Reply(operations::examples::answer())),
             })
             .unwrap();
         sender
@@ -2666,7 +2693,7 @@ mod tests {
             .unwrap();
 
         let Some(Event::Received(control, stamped, resume)) =
-            inbox.timely_settlement(epoch, id, deadline, StopKind::WorkingRows)
+            inbox.timely_settlement(epoch, id, deadline, StoppableCall::WorkingRows)
         else {
             panic!("the already queued timely settlement must be found")
         };
@@ -2692,7 +2719,7 @@ mod tests {
             .unwrap();
         assert!(
             inbox
-                .timely_settlement(epoch, id, deadline, StopKind::WorkingRows)
+                .timely_settlement(epoch, id, deadline, StoppableCall::WorkingRows)
                 .is_none()
         );
         assert!(
@@ -2714,17 +2741,24 @@ mod tests {
             Phase::Writing {
                 deadline: Some(WritingDeadline {
                     claim: claim.clone(),
-                    expired: WireReply::AskBatch(Vec::new()),
+                    expired: operations::examples::answer(),
                 }),
                 settlement: Some(SettlementScope {
-                    kind: StopKind::WorkingRows,
+                    kind: StoppableCall::WorkingRows,
                     stop: StopSignal::default(),
                     first_write: claim.clone(),
                 }),
             },
         );
         connection.writer = Some(WriteScope::Request(id));
-        let control = WireControl::new(epoch, Some(id), ControlBody::SettleWorkingRows {}).unwrap();
+        let control = WireControl::new(
+            epoch,
+            Some(id),
+            ControlBody::Settle {
+                call: StoppableCall::WorkingRows,
+            },
+        )
+        .unwrap();
         connection
             .accept(control, claim.first().unwrap(), ResumeInput::detached())
             .unwrap();
@@ -2760,7 +2794,7 @@ mod tests {
             Phase::Writing {
                 deadline: Some(WritingDeadline {
                     claim,
-                    expired: WireReply::AskBatch(Vec::new()),
+                    expired: operations::examples::answer(),
                 }),
                 settlement: None,
             },
@@ -2794,14 +2828,14 @@ mod tests {
             Phase::Writing {
                 deadline: Some(WritingDeadline {
                     claim: claim.clone(),
-                    expired: WireReply::AskBatch(Vec::new()),
+                    expired: operations::examples::answer(),
                 }),
                 settlement: None,
             },
         );
         connection.writer = Some(scope);
         let command = WriteCommand::Control(
-            reply(epoch, id, WireReply::AskBatch(Vec::new())).unwrap(),
+            reply(epoch, id, operations::examples::answer()).unwrap(),
             Some(claim),
         );
         assert_eq!(connection.due(), Some((id, deadline)));
@@ -2827,7 +2861,6 @@ mod tests {
 
     #[test]
     fn nonfinal_arrow_turn_holds_credit_and_keeps_the_original_deadline() {
-        use dageist_engine_contract::wire::WireOperation;
         use std::sync::mpsc::{self, TryRecvError};
 
         let epoch = Epoch::new(1).unwrap();
@@ -2842,7 +2875,7 @@ mod tests {
         connection.requests.get_mut(&first).unwrap().phase = Phase::Writing {
             deadline: Some(WritingDeadline {
                 claim,
-                expired: WireReply::AskBatch(Vec::new()),
+                expired: operations::examples::answer(),
             }),
             settlement: None,
         };
@@ -2858,7 +2891,7 @@ mod tests {
                 ControlBody::Request(WireRequest {
                     remaining_ms: 10_000,
                     parent_document: None,
-                    operation: WireOperation::AskBatch(Vec::new()),
+                    operation: operations::examples::question(),
                 }),
             )
             .unwrap()
@@ -2959,7 +2992,7 @@ mod tests {
         let first = RequestId::new(1).unwrap();
         let output_deadline = settlement.as_ref().map(|scope| WritingDeadline {
             claim: scope.first_write.clone(),
-            expired: WireReply::AskBatch(Vec::new()),
+            expired: operations::examples::answer(),
         });
         connection.open(
             first,
@@ -2975,7 +3008,7 @@ mod tests {
                 RequestId::new(id).unwrap(),
                 deadline,
                 Phase::Active {
-                    expired: WireReply::AskBatch(Vec::new()),
+                    expired: operations::examples::answer(),
                     stop: None,
                     ready: None,
                 },
@@ -3029,7 +3062,7 @@ mod tests {
         let mut full = full_credit(epoch, deadline, None);
         let (resume, _wait) = ResumeInput::pause();
         full.accept(
-            ask(limit + 1, WireOperation::AskBatch(Vec::new())),
+            ask(limit + 1, operations::examples::question()),
             now,
             resume,
         )
@@ -3099,7 +3132,7 @@ mod tests {
             epoch,
             received + Duration::from_secs(10),
             Some(SettlementScope {
-                kind: StopKind::WorkingRows,
+                kind: StoppableCall::WorkingRows,
                 stop: StopSignal::default(),
                 first_write,
             }),
@@ -3123,8 +3156,14 @@ mod tests {
         ));
         assert!(connection.parked.is_none());
 
-        let settle =
-            WireControl::new(epoch, Some(first), ControlBody::SettleWorkingRows {}).unwrap();
+        let settle = WireControl::new(
+            epoch,
+            Some(first),
+            ControlBody::Settle {
+                call: StoppableCall::WorkingRows,
+            },
+        )
+        .unwrap();
         connection
             .accept(settle, claimed, ResumeInput::detached())
             .unwrap();
@@ -3275,7 +3314,6 @@ mod tests {
 
     #[test]
     fn parked_direct_expiry_is_typed_and_wakes_the_input() {
-        use dageist_engine_contract::wire::WireOperation;
         use std::sync::mpsc::TryRecvError;
 
         let epoch = Epoch::new(1).unwrap();
@@ -3288,7 +3326,7 @@ mod tests {
             ControlBody::Request(WireRequest {
                 remaining_ms: 0,
                 parent_document: None,
-                operation: WireOperation::AskBatch(Vec::new()),
+                operation: operations::examples::question(),
             }),
         )
         .unwrap();
@@ -3300,7 +3338,11 @@ mod tests {
         };
         assert_eq!(notice.request_id(), Some(next));
         assert!(
-            matches!(notice.into_body(), ControlBody::Reply(WireReply::AskBatch(answers)) if answers.is_empty())
+            matches!(notice.into_body(), ControlBody::Reply(WireReply::Ask(
+                dageist_engine_contract::wire::WireQueryAnswer::ReadDate(
+                    dageist_engine_contract::wire::WireResult::Engine(error)
+                )
+            )) if error.clone().into_model().is_deadline_exceeded())
         );
         assert!(matches!(wait.try_recv(), Err(TryRecvError::Disconnected)));
         assert_eq!(connection.requests.len(), MAX_OUTSTANDING_REQUESTS);

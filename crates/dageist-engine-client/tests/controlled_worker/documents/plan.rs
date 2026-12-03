@@ -621,7 +621,7 @@ fn cooperative_plan_settles(scenario: CooperativePlanFixture) {
             assert!(error.is_invalid_request());
             assert_eq!(error.to_string(), cooperative_plan_gate_error().to_string());
         } else {
-            let result = result.expect("an exact cooperative StopPlan returns ordinary None");
+            let result = result.expect("an exact cooperative plan stop returns ordinary None");
             assert!(
                 result.is_none(),
                 "cooperative stop produces no report or lease"
@@ -640,7 +640,7 @@ fn cooperative_plan_settles(scenario: CooperativePlanFixture) {
         );
         assert!(
             observed_settle.is_file(),
-            "the exact SettlePlan preceded the follow-up"
+            "the exact plan settlement preceded the follow-up"
         );
         assert_eq!(ready(&client).epoch, hello.epoch);
         client.shutdown().unwrap();

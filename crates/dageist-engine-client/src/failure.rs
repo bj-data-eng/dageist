@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 use dageist_engine_contract::polars::ended_for_memory;
 use dageist_engine_contract::wire::{
-    ChunkError, ControlError, Epoch, FrameError, ModelError, RequestId, TransferError,
+    Capability, ChunkError, ControlError, Epoch, FrameError, HandleKind, ModelError, RequestId,
+    TransferError,
 };
 use dageist_engine_contract::{EngineError, StaleHandle};
 
@@ -93,7 +94,9 @@ pub enum WorkerFailure {
         /// Bounded tail of stderr from this worker generation.
         stderr: Vec<u8>,
     },
-    /// The worker sent an unexpected message or correlation identity.
+    /// The worker broke the protocol.
+    Protocol(ProtocolViolation),
+    /// An invariant of the client itself did not hold.
     Unexpected(&'static str),
     /// A worker generation was retired.
     GenerationRetired,
@@ -103,7 +106,151 @@ pub enum WorkerFailure {
     IdentityExhausted,
 }
 
+/// A way a worker broke the protocol after it was admitted: a message in the wrong place, from
+/// the wrong request or out of order.
+///
+/// A fault of the client's own is [`WorkerFailure::Unexpected`] instead.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProtocolViolation {
+    /// The worker issued a handle of another generation.
+    HandleFromOtherEpoch(HandleKind),
+    /// The worker issued a handle whose token is not newer than the last it issued.
+    HandleTokenNotNew(HandleKind),
+    /// The worker replied to a request it was not holding open.
+    UnrequestedReply,
+    /// The worker replied while only the release of frames was awaited.
+    ReplyToRelease,
+    /// The worker sent a message nothing was waiting for.
+    UnsolicitedMessage,
+    /// The worker answered the question of its memory with something else.
+    MemoryReplyNotMemory,
+    /// The worker sent a message that is not a reply where a reply was due.
+    NotAReply,
+    /// A block arrived for a request that did not ask for one.
+    BlockReplyForOtherRequest,
+    /// The worker wrote a block's header as an ordinary reply.
+    DirectBlockHeader,
+    /// The worker reported the expiry of a stream the client had not written.
+    ExpiryForUnwrittenStream,
+    /// The worker opened a child of a document turn that is not the live one.
+    ChildForSettledTurn,
+    /// The worker opened a child with no active document parent.
+    ChildWithoutParent,
+    /// The worker replied to a child of a document parent that has failed.
+    ChildReplyForSettledParent,
+    /// The worker sent a walk with no active document parent.
+    WalkWithoutParent,
+    /// The worker sent a walk for a document parent that has failed.
+    WalkForSettledParent,
+    /// The worker sent a document's terminal reply for a parent that has failed.
+    TerminalForSettledParent,
+    /// The worker sent a document walk that is not the next one.
+    WalkOutOfOrder,
+    /// The worker used one stream for two document walks.
+    RepeatedWalkStream,
+    /// The worker used one stream for two terminal replies of a document.
+    RepeatedTerminalStream,
+    /// The worker sent a terminal reply after the client claimed a document decision.
+    TerminalAfterDecisionClaim,
+    /// The worker sent a reply in the middle of a block.
+    DirectReplyDuringBlock,
+    /// The worker sent a scoped reply in the middle of a block.
+    ScopedReplyDuringBlock,
+    /// The worker began a block while another was still being received.
+    RepeatedBlockReply,
+    /// The worker began a block for a request that did not ask for one.
+    BlockReplyWithoutBlockRequest,
+    /// The worker sent a block chunk that is not the next one of its block.
+    BlockChunkOutOfOrder,
+    /// The worker sent more block chunks than an ordinal can number.
+    BlockChunkOrdinalOverflow,
+    /// The worker's first message was not a welcome.
+    NotWelcome,
+    /// The worker's welcome was not for the generation just started.
+    WelcomeForOtherEpoch,
+}
+
+impl Display for ProtocolViolation {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::HandleFromOtherEpoch(kind) => {
+                write!(formatter, "a {kind:?} handle from another generation")
+            }
+            Self::HandleTokenNotNew(kind) => {
+                write!(formatter, "a {kind:?} handle whose token is not new")
+            }
+            Self::UnrequestedReply => formatter.write_str("a reply for no open request"),
+            Self::ReplyToRelease => formatter.write_str("a reply to the release of frames"),
+            Self::UnsolicitedMessage => {
+                formatter.write_str("a message that nothing was waiting for")
+            }
+            Self::MemoryReplyNotMemory => {
+                formatter.write_str("an answer to the memory question that is not its memory")
+            }
+            Self::NotAReply => formatter.write_str("a message that is not a reply"),
+            Self::BlockReplyForOtherRequest => {
+                formatter.write_str("a block for a request that did not ask for one")
+            }
+            Self::DirectBlockHeader => formatter.write_str("a block header as an ordinary reply"),
+            Self::ExpiryForUnwrittenStream => {
+                formatter.write_str("the expiry of a request stream that was not written")
+            }
+            Self::ChildForSettledTurn => {
+                formatter.write_str("a child for a document turn that is not live")
+            }
+            Self::ChildWithoutParent => {
+                formatter.write_str("a child with no active document parent")
+            }
+            Self::ChildReplyForSettledParent => {
+                formatter.write_str("a child reply for a document parent that is not live")
+            }
+            Self::TerminalForSettledParent => {
+                formatter.write_str("a terminal reply for a document parent that is not live")
+            }
+            Self::WalkWithoutParent => formatter.write_str("a walk with no active document parent"),
+            Self::WalkForSettledParent => {
+                formatter.write_str("a walk for a document parent that is not live")
+            }
+            Self::WalkOutOfOrder => formatter.write_str("a walk that is not the next one"),
+            Self::RepeatedWalkStream => formatter.write_str("two document walks on one stream"),
+            Self::RepeatedTerminalStream => {
+                formatter.write_str("two terminal replies on one stream")
+            }
+            Self::TerminalAfterDecisionClaim => {
+                formatter.write_str("a terminal reply after a claimed decision")
+            }
+            Self::DirectReplyDuringBlock => formatter.write_str("a reply in the middle of a block"),
+            Self::ScopedReplyDuringBlock => {
+                formatter.write_str("a scoped reply in the middle of a block")
+            }
+            Self::RepeatedBlockReply => formatter.write_str("a second block while one is received"),
+            Self::BlockReplyWithoutBlockRequest => {
+                formatter.write_str("a block for a request that did not ask for one")
+            }
+            Self::BlockChunkOutOfOrder => {
+                formatter.write_str("a block chunk that is not the next one")
+            }
+            Self::BlockChunkOrdinalOverflow => {
+                formatter.write_str("more block chunks than can be numbered")
+            }
+            Self::NotWelcome => formatter.write_str("a welcome as the first message"),
+            Self::WelcomeForOtherEpoch => formatter.write_str("a welcome for the new generation"),
+        }
+    }
+}
+
 impl WorkerFailure {
+    /// The failure of a worker that did not advertise a capability the caller needs.
+    #[must_use]
+    pub const fn unavailable(capability: Capability) -> Self {
+        match capability {
+            Capability::Questions => Self::QuestionsUnavailable,
+            Capability::Documents => Self::DocumentsUnavailable,
+            Capability::Frames => Self::FramesUnavailable,
+            Capability::Tables => Self::TablesUnavailable,
+        }
+    }
+
     /// The affected worker generation and optional request.
     #[must_use]
     pub const fn correlation(&self) -> Option<(Epoch, Option<RequestId>)> {
@@ -276,6 +423,9 @@ impl Display for WorkerFailure {
                 ..
             } => write!(formatter, "worker exited with {status}"),
             Self::Exited { status: None, .. } => formatter.write_str("worker closed its output"),
+            Self::Protocol(violation) => {
+                write!(formatter, "worker broke the protocol: {violation}")
+            }
             Self::Unexpected(expected) => write!(formatter, "expected {expected}"),
             Self::GenerationRetired => formatter.write_str("worker generation retired"),
             Self::Shutdown => formatter.write_str("engine supervisor has shut down"),
@@ -506,6 +656,24 @@ mod tests {
     #[test]
     fn a_failed_operation_that_leaves_the_worker_running_is_an_ordinary_failure() {
         let error = EngineError::from(Failure::from(WorkerFailure::Unexpected("a reply")));
+        assert!(!error.is_engine_ended() && !error.is_unavailable());
+        assert!(error.source().is_some());
+    }
+
+    #[test]
+    fn a_protocol_violation_names_itself_and_fails_only_its_request() {
+        let violation = ProtocolViolation::HandleTokenNotNew(HandleKind::Frame);
+        let failure = WorkerFailure::Protocol(violation);
+        assert!(matches!(
+            failure.underlying(),
+            WorkerFailure::Protocol(ProtocolViolation::HandleTokenNotNew(HandleKind::Frame))
+        ));
+        assert!(!failure.prevents_replacement());
+        assert_eq!(
+            failure.to_string(),
+            "worker broke the protocol: a Frame handle whose token is not new"
+        );
+        let error = EngineError::from(Failure::from(failure));
         assert!(!error.is_engine_ended() && !error.is_unavailable());
         assert!(error.source().is_some());
     }

@@ -13,9 +13,9 @@ use dageist_engine_contract::polars::QueryError;
 #[cfg(test)]
 use dageist_engine_contract::wire::RequestId;
 use dageist_engine_contract::wire::{
-    MAX_OUTSTANDING_REQUESTS, ModelError, NativePath, WireColumnDescription, WireEngineError,
-    WireInputDescription, WireInputError, WireOperation, WirePreview, WireQuery, WireReply,
-    WireResult, WireScalar, WireSchema, WireTableMetadata,
+    MAX_OUTSTANDING_REQUESTS, ModelError, NativePath, OperationKind, WireColumnDescription,
+    WireEngineError, WireInputDescription, WireInputError, WireOperation, WirePreview, WireQuery,
+    WireReply, WireResult, WireScalar, WireSchema, WireTableMetadata,
 };
 use dageist_engine_contract::{
     Block, ConnectedColumn, EngineError, FileFormat, Frame, FrameColumns, FrameRows, FrameScans,
@@ -27,12 +27,10 @@ use dageist_engine_contract::{
 use super::{
     Event, WorkerError, input_bindings,
     lifecycle::NativePermit,
-    memory, questions,
+    memory,
     resources::{PinnedTable, Resources},
     send_event,
 };
-
-pub(super) const MAX_QUESTIONS: usize = 256;
 
 #[cfg(test)]
 pub(super) type WorkingRowsObserver = fn(RequestId, &RequestContext);
@@ -41,7 +39,7 @@ pub(super) enum Operation {
     /// A request the engine refused before doing any work, for asking more than it allows.
     Refused(Refusal),
     Document(Box<super::document::Execution>),
-    AskBatch(Vec<WireQuery>),
+    Ask(WireQuery),
     /// A question the dispatcher answers itself, at once, whatever native work is running.
     Memory,
     Scan {
@@ -136,7 +134,16 @@ impl Refusal {
             WireOperation::GenerateSample { spec, .. } => limits::check_sample((*spec).into())
                 .err()
                 .map(|error| Self::GenerateSample(refused(error))),
-            _ => None,
+            // These ask for no lease and name no size to hold to a limit.
+            WireOperation::Schema { .. }
+            | WireOperation::Columns { .. }
+            | WireOperation::RenderPreview { .. }
+            | WireOperation::ReadParameter { .. }
+            | WireOperation::DescribeInputs(_)
+            | WireOperation::TableMetadata { .. }
+            | WireOperation::Document(_)
+            | WireOperation::Ask(_)
+            | WireOperation::Memory => None,
         }
     }
 
@@ -156,24 +163,35 @@ impl Refusal {
         }
     }
 
-    fn expired(&self) -> WireReply {
+    /// The stop signal of a refused collection, which its caller settles as it does an admitted one.
+    fn stop(&self) -> Option<&StopSignal> {
         match self {
-            Self::Scan(_) => WireReply::Scan(WireResult::Engine(deadline_error())),
-            Self::WorkingRows(..) => WireReply::WorkingRows(WireResult::Engine(deadline_error())),
-            Self::ReadColumn(_) => WireReply::ReadColumn(WireResult::Engine(deadline_error())),
-            Self::LoadKeys(_) => WireReply::LoadKeys(WireResult::Engine(deadline_error())),
-            Self::OpenParquet(_) => WireReply::OpenParquet(WireResult::Engine(deadline_error())),
-            Self::Block(_) => WireReply::Block(WireResult::Engine(deadline_error())),
-            Self::GenerateSample(_) => {
-                WireReply::GenerateSample(WireResult::Engine(deadline_error()))
-            }
+            Self::WorkingRows(_, stop) => Some(stop),
+            Self::Scan(_)
+            | Self::ReadColumn(_)
+            | Self::LoadKeys(_)
+            | Self::OpenParquet(_)
+            | Self::Block(_)
+            | Self::GenerateSample(_) => None,
+        }
+    }
+
+    fn kind(&self) -> OperationKind {
+        match self {
+            Self::Scan(_) => OperationKind::Scan,
+            Self::WorkingRows(..) => OperationKind::WorkingRows,
+            Self::ReadColumn(_) => OperationKind::ReadColumn,
+            Self::LoadKeys(_) => OperationKind::LoadKeys,
+            Self::OpenParquet(_) => OperationKind::OpenParquet,
+            Self::Block(_) => OperationKind::Block,
+            Self::GenerateSample(_) => OperationKind::GenerateSample,
         }
     }
 }
 
 pub(super) enum PlanLookup {
     Schema(Frame),
-    AskBatch(Vec<WireQuery>),
+    Ask(WireQuery),
 }
 
 impl PlanLookup {
@@ -185,11 +203,11 @@ impl PlanLookup {
     ) -> Result<WireReply, ModelError> {
         match self {
             Self::Schema(frame) => schema_reply(engine.schema(context, &frame)),
-            Self::AskBatch(queries) => {
+            Self::Ask(question) => {
                 if context.check().is_err() {
-                    return Ok(WireReply::AskBatch(questions::deadline_answers(&queries)));
+                    return Ok(WireReply::Ask(question.deadline_answer()));
                 }
-                question_reply(queries, engine, context, policy)
+                question_reply(question, engine, context, policy)
             }
         }
     }
@@ -217,12 +235,7 @@ impl Operation {
             WireOperation::Document(request) => Ok(Self::Document(Box::new(
                 super::document::Execution::admit(request, frames)?,
             ))),
-            WireOperation::AskBatch(questions) => {
-                if questions.len() > MAX_QUESTIONS {
-                    return Err(WorkerError::Protocol("AskBatch has too many questions"));
-                }
-                Ok(Self::AskBatch(questions))
-            }
+            WireOperation::Ask(question) => Ok(Self::Ask(question)),
             WireOperation::Memory => Ok(Self::Memory),
             WireOperation::Scan { path, format } => Ok(Self::Scan {
                 path: path.into_path().map_err(WorkerError::Model)?,
@@ -290,87 +303,128 @@ impl Operation {
     /// running, so it neither waits for a lane nor holds one.
     pub(super) fn inline_reply(&self) -> Option<WireReply> {
         match self {
-            Self::AskBatch(questions) if questions.is_empty() => {
-                Some(WireReply::AskBatch(Vec::new()))
-            }
-            Self::Memory => Some(WireReply::Memory(memory::report().into())),
-            _ => None,
+            Self::Memory => Some(memory_reply()),
+            Self::Refused(_)
+            | Self::Document(_)
+            | Self::Ask(_)
+            | Self::Scan { .. }
+            | Self::Schema(_)
+            | Self::Columns(_)
+            | Self::WorkingRows { .. }
+            | Self::RenderPreview(_)
+            | Self::ReadColumn { .. }
+            | Self::ReadParameter { .. }
+            | Self::DescribeInputs(_)
+            | Self::GenerateSample { .. }
+            | Self::LoadKeys { .. }
+            | Self::OpenParquet { .. }
+            | Self::TableMetadata(_)
+            | Self::Block { .. } => None,
         }
     }
 
     pub(super) fn stop(&self) -> Option<&StopSignal> {
         match self {
-            Self::WorkingRows { stop, .. } | Self::Refused(Refusal::WorkingRows(_, stop)) => {
-                Some(stop)
-            }
-            _ => None,
+            Self::WorkingRows { stop, .. } => Some(stop),
+            Self::Refused(refusal) => refusal.stop(),
+            Self::Document(_)
+            | Self::Ask(_)
+            | Self::Memory
+            | Self::Scan { .. }
+            | Self::Schema(_)
+            | Self::Columns(_)
+            | Self::RenderPreview(_)
+            | Self::ReadColumn { .. }
+            | Self::ReadParameter { .. }
+            | Self::DescribeInputs(_)
+            | Self::GenerateSample { .. }
+            | Self::LoadKeys { .. }
+            | Self::OpenParquet { .. }
+            | Self::TableMetadata(_)
+            | Self::Block { .. } => None,
         }
     }
 
     pub(super) fn plan_stop(&self) -> Option<&StopSignal> {
         match self {
             Self::Document(document) => document.plan_stop(),
-            _ => None,
+            Self::Refused(_)
+            | Self::Ask(_)
+            | Self::Memory
+            | Self::Scan { .. }
+            | Self::Schema(_)
+            | Self::Columns(_)
+            | Self::WorkingRows { .. }
+            | Self::RenderPreview(_)
+            | Self::ReadColumn { .. }
+            | Self::ReadParameter { .. }
+            | Self::DescribeInputs(_)
+            | Self::GenerateSample { .. }
+            | Self::LoadKeys { .. }
+            | Self::OpenParquet { .. }
+            | Self::TableMetadata(_)
+            | Self::Block { .. } => None,
         }
     }
 
+    /// Whether running the operation needs the native session, which starts with its first use.
+    ///
+    /// An operation that was refused, answered inline, or whose handle did not resolve runs
+    /// nothing native, so each operation says so for itself.
     fn requires_native(&self) -> bool {
-        if let Self::Document(document) = self {
-            return document.requires_native();
+        match self {
+            Self::Document(document) => document.requires_native(),
+            Self::Refused(_) | Self::Memory => false,
+            Self::Ask(_)
+            | Self::Scan { .. }
+            | Self::ReadParameter { .. }
+            | Self::GenerateSample { .. }
+            | Self::LoadKeys { .. }
+            | Self::OpenParquet { .. } => true,
+            Self::Schema(frame) | Self::Columns(frame) => frame.is_ok(),
+            Self::WorkingRows { frame, .. } => frame.is_ok(),
+            Self::RenderPreview(rows) => rows.is_ok(),
+            Self::ReadColumn { frame, .. } => frame.is_ok(),
+            Self::DescribeInputs(inputs) => inputs.is_ok(),
+            Self::TableMetadata(table) | Self::Block { table, .. } => table.is_ok(),
         }
-        matches!(
-            self,
-            Self::AskBatch(_)
-                | Self::Scan { .. }
-                | Self::Schema(Ok(_))
-                | Self::Columns(Ok(_))
-                | Self::WorkingRows { frame: Ok(_), .. }
-                | Self::RenderPreview(Ok(_))
-                | Self::ReadColumn { frame: Ok(_), .. }
-                | Self::ReadParameter { .. }
-                | Self::DescribeInputs(Ok(_))
-                | Self::GenerateSample { .. }
-                | Self::LoadKeys { .. }
-                | Self::OpenParquet { .. }
-                | Self::TableMetadata(Ok(_))
-                | Self::Block { table: Ok(_), .. }
-        )
     }
 
+    /// What the operation is, as the wire names it.
+    fn kind(&self) -> OperationKind {
+        match self {
+            Self::Refused(refusal) => refusal.kind(),
+            Self::Document(_) => OperationKind::Document,
+            Self::Ask(_) => OperationKind::Ask,
+            Self::Memory => OperationKind::Memory,
+            Self::Scan { .. } => OperationKind::Scan,
+            Self::Schema(_) => OperationKind::Schema,
+            Self::Columns(_) => OperationKind::Columns,
+            Self::WorkingRows { .. } => OperationKind::WorkingRows,
+            Self::RenderPreview(_) => OperationKind::RenderPreview,
+            Self::ReadColumn { .. } => OperationKind::ReadColumn,
+            Self::ReadParameter { .. } => OperationKind::ReadParameter,
+            Self::DescribeInputs(_) => OperationKind::DescribeInputs,
+            Self::GenerateSample { .. } => OperationKind::GenerateSample,
+            Self::LoadKeys { .. } => OperationKind::LoadKeys,
+            Self::OpenParquet { .. } => OperationKind::OpenParquet,
+            Self::TableMetadata(_) => OperationKind::TableMetadata,
+            Self::Block { .. } => OperationKind::Block,
+        }
+    }
+
+    /// The reply of the operation when its request runs out of time, as the wire defines it.
     pub(super) fn expired(&self) -> WireReply {
         match self {
-            Self::Refused(refusal) => refusal.expired(),
-            Self::Document(_) => WireReply::Document(WireResult::Engine(deadline_error())),
-            Self::AskBatch(queries) => WireReply::AskBatch(questions::deadline_answers(queries)),
-            // The memory of a worker has no deadline to miss: it is read as it is asked.
-            Self::Memory => WireReply::Memory(memory::report().into()),
-            Self::Scan { .. } => WireReply::Scan(WireResult::Engine(deadline_error())),
-            Self::Schema(_) => WireReply::Schema(WireResult::Engine(deadline_error())),
-            Self::Columns(_) => WireReply::Columns(WireResult::Engine(deadline_error())),
-            Self::WorkingRows { .. } => {
-                WireReply::WorkingRows(WireResult::Engine(deadline_error()))
-            }
-            Self::ReadColumn { .. } => WireReply::ReadColumn(WireResult::Engine(deadline_error())),
-            Self::ReadParameter { .. } => {
-                WireReply::ReadParameter(WireResult::Engine(deadline_error()))
-            }
-            Self::DescribeInputs(_) => {
-                WireReply::DescribeInputs(WireResult::Engine(deadline_error()))
-            }
-            Self::RenderPreview(_) => {
-                WireReply::RenderPreview(WireResult::Engine(deadline_error()))
-            }
-            Self::GenerateSample { .. } => {
-                WireReply::GenerateSample(WireResult::Engine(deadline_error()))
-            }
-            Self::LoadKeys { .. } => WireReply::LoadKeys(WireResult::Engine(deadline_error())),
-            Self::OpenParquet { .. } => {
-                WireReply::OpenParquet(WireResult::Engine(deadline_error()))
-            }
-            Self::TableMetadata(_) => {
-                WireReply::TableMetadata(WireResult::Engine(deadline_error()))
-            }
-            Self::Block { .. } => WireReply::Block(WireResult::Engine(deadline_error())),
+            // A question answers a deadline in the role of its own question.
+            Self::Ask(question) => WireReply::Ask(question.deadline_answer()),
+            // The memory has no deadline to miss: the worker answers it at once.
+            Self::Memory => memory_reply(),
+            // Every other operation answers a deadline in the reply its definition names.
+            _ => self
+                .kind()
+                .deadline_reply()
+                .expect("the definition of an operation names the reply to its deadline"),
         }
     }
 
@@ -386,8 +440,8 @@ impl Operation {
             Self::Document(document) => {
                 return Ok(Outcome::Document(document.execute(engine, context, policy)));
             }
-            Self::AskBatch(queries) => question_reply(queries, engine, context, policy)?,
-            Self::Memory => WireReply::Memory(memory::report().into()),
+            Self::Ask(question) => question_reply(question, engine, context, policy)?,
+            Self::Memory => memory_reply(),
             Self::Scan { path, format } => {
                 return Ok(Outcome::Scanned(engine.scan(context, &path, format)));
             }
@@ -521,49 +575,12 @@ fn block_index(field: &'static str, index: u64) -> Result<usize, WorkerError> {
 }
 
 pub(super) fn parked_deadline(operation: &WireOperation) -> Result<WireReply, WorkerError> {
-    Ok(match operation {
-        WireOperation::Document(_) => WireReply::Document(WireResult::Engine(deadline_error())),
-        WireOperation::AskBatch(queries) => {
-            if queries.len() > MAX_QUESTIONS {
-                return Err(WorkerError::Protocol("AskBatch has too many questions"));
-            }
-            WireReply::AskBatch(questions::deadline_answers(queries))
-        }
-        WireOperation::Memory => WireReply::Memory(memory::report().into()),
-        WireOperation::Scan { .. } => WireReply::Scan(WireResult::Engine(deadline_error())),
-        WireOperation::Schema { .. } => WireReply::Schema(WireResult::Engine(deadline_error())),
-        WireOperation::Columns { .. } => WireReply::Columns(WireResult::Engine(deadline_error())),
-        WireOperation::WorkingRows { .. } => {
-            WireReply::WorkingRows(WireResult::Engine(deadline_error()))
-        }
-        WireOperation::ReadColumn { .. } => {
-            WireReply::ReadColumn(WireResult::Engine(deadline_error()))
-        }
-        WireOperation::ReadParameter { .. } => {
-            WireReply::ReadParameter(WireResult::Engine(deadline_error()))
-        }
-        WireOperation::DescribeInputs(_) => {
-            WireReply::DescribeInputs(WireResult::Engine(deadline_error()))
-        }
-        WireOperation::RenderPreview { .. } => {
-            WireReply::RenderPreview(WireResult::Engine(deadline_error()))
-        }
-        WireOperation::GenerateSample { .. } => {
-            WireReply::GenerateSample(WireResult::Engine(deadline_error()))
-        }
-        WireOperation::LoadKeys { .. } => WireReply::LoadKeys(WireResult::Engine(deadline_error())),
-        WireOperation::OpenParquet { .. } => {
-            WireReply::OpenParquet(WireResult::Engine(deadline_error()))
-        }
-        WireOperation::TableMetadata { .. } => {
-            WireReply::TableMetadata(WireResult::Engine(deadline_error()))
-        }
-        WireOperation::Block { .. } => WireReply::Block(WireResult::Engine(deadline_error())),
-    })
+    Ok(operation.deadline_reply().unwrap_or_else(memory_reply))
 }
 
-fn deadline_error() -> WireEngineError {
-    WireEngineError::from_model(&EngineError::deadline_exceeded("engine request"))
+/// The reply of an operation that has no deadline to miss: the worker's memory, read as asked.
+fn memory_reply() -> WireReply {
+    WireReply::Memory(memory::report().into())
 }
 
 pub(super) struct Job {
@@ -617,16 +634,14 @@ fn schema_reply(result: OperationResult<Schema>) -> Result<WireReply, ModelError
 }
 
 fn question_reply(
-    queries: Vec<WireQuery>,
+    question: WireQuery,
     engine: &InProcessEngine,
     context: &RequestContext,
     policy: TimeZonePolicy,
 ) -> Result<WireReply, ModelError> {
-    queries
-        .into_iter()
-        .map(|query| query.execute(engine, context, policy))
-        .collect::<Result<_, _>>()
-        .map(WireReply::AskBatch)
+    question
+        .execute(engine, context, policy)
+        .map(WireReply::Ask)
 }
 
 fn wire_result<T, W, E>(
@@ -1080,5 +1095,28 @@ mod tests {
             panic!("expected a sample deadline reply");
         };
         assert!(error.into_model().is_deadline_exceeded());
+    }
+}
+
+/// Requests and replies that stand for any ordinary operation, for tests that exercise the
+/// worker's bookkeeping and not what an operation asks.
+#[cfg(test)]
+pub(super) mod examples {
+    use dageist_engine_contract::wire::{
+        WireOperation, WireQuery, WireQueryAnswer, WireReply, WireResult,
+    };
+
+    /// A question that is cheap to answer.
+    pub(in crate::engine_worker) fn question() -> WireOperation {
+        WireOperation::Ask(WireQuery::ReadDate {
+            text: "2026-03-12".to_owned(),
+        })
+    }
+
+    /// The answer to [`question`].
+    pub(in crate::engine_worker) fn answer() -> WireReply {
+        WireReply::Ask(WireQueryAnswer::ReadDate(WireResult::Value(
+            "2026-03-12".to_owned(),
+        )))
     }
 }

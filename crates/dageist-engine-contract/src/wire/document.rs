@@ -169,7 +169,7 @@ impl WireDecision {
             },
             Ok(StepDecision::Stop) => Self::Stop {},
             Err(error) => Self::Engine {
-                error: WireEngineError::from_model(error),
+                error: WireEngineError::try_from_model(error)?,
             },
         })
     }

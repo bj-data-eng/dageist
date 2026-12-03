@@ -13,6 +13,7 @@ mod memory;
 mod pipes;
 mod pure_answers;
 mod questions;
+mod reply;
 mod request;
 mod supervisor;
 mod tables;
@@ -27,7 +28,7 @@ use dageist_engine_contract::{EngineError, EnvironmentChange, RequestContext, Ti
 use tokio::sync::{Semaphore, mpsc, watch};
 
 use failure::Failure;
-pub use failure::{RetiredGeneration, WorkerFailure};
+pub use failure::{ProtocolViolation, RetiredGeneration, WorkerFailure};
 use frames::FrameLeases;
 pub use memory::{MachineMemory, MemoryReading, Reading, WorkerMemory};
 use request::{Command, Demand, Response, call};
@@ -195,6 +196,8 @@ impl EngineClient {
     /// Returns an engine error if the supervisor cannot finish cleanup.
     pub fn shutdown(&self) -> Result<(), EngineError> {
         self.shutdown.send_replace(true);
+        // A caller that waits for a slot is woken by the closing, and finds the shutdown.
+        self.capacity.close();
         let mut thread = self
             .thread
             .lock()

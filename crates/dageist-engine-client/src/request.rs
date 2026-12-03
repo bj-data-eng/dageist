@@ -1,13 +1,16 @@
+use std::future::Future;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
-use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::{Arc, OnceLock};
+use std::task::{Context, Poll, Wake, Waker};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::wire::{Epoch, StreamId, WireOperation};
 use dageist_engine_contract::{
-    Block, CancellationObserver, ColumnDescription, ConnectedColumn, DocumentExecution,
+    Block, CancelHook, CancellationObserver, ColumnDescription, ConnectedColumn, DocumentExecution,
     EngineError, EngineMemory, Frame, InputDescription, InputError, OperationResult, ParquetTable,
     Preview, RequestContext, Scalar, Schema, Table, TableMetadata, WorkingRows,
 };
@@ -17,11 +20,14 @@ use crate::document::DocumentPort;
 use crate::failure::{Failure, WorkerFailure};
 use crate::frames::TableRecovery;
 use crate::pure_answers::QuestionReply;
+use crate::reply::{Reply, reply_channel};
 use crate::{EngineClient, WorkerReadiness};
 
 pub(crate) const CALL_CAPACITY: usize = dageist_engine_contract::wire::MAX_OUTSTANDING_REQUESTS;
 /// How many questions of the worker's memory may be open at once, beside the calls.
 pub(crate) const PROBE_CAPACITY: usize = 1;
+/// How often a caller looks again at what it cannot be woken by: a stop predicate, which is an
+/// opaque function of the caller.
 pub(crate) const CONTEXT_POLL: Duration = Duration::from_millis(5);
 const SENDING: u8 = 1;
 const CANCELLED: u8 = 2;
@@ -133,7 +139,7 @@ pub(crate) enum Response {
 pub(crate) struct Command {
     pub(crate) demand: Demand,
     pub(crate) state: Arc<CallState>,
-    pub(crate) reply: SyncSender<Result<Response, Failure>>,
+    pub(crate) reply: Reply<Result<Response, Failure>>,
     pub(crate) _permit: OwnedSemaphorePermit,
 }
 
@@ -158,6 +164,9 @@ pub(crate) struct CallState {
     sent_stream: AtomicU64,
     activity: OnceLock<Arc<Notify>>,
     cancellation: Option<CancellationObserver>,
+    /// How many times the caller has parked, which the tests of a wait read.
+    #[cfg(test)]
+    parks: AtomicU64,
 }
 
 impl CallState {
@@ -168,6 +177,8 @@ impl CallState {
             sent_stream: AtomicU64::new(0),
             activity: OnceLock::new(),
             cancellation: None,
+            #[cfg(test)]
+            parks: AtomicU64::new(0),
         }
     }
 
@@ -341,8 +352,20 @@ impl CallState {
         u64::try_from(remaining.as_millis()).unwrap_or(u64::MAX)
     }
 
-    pub(crate) fn wait_interval(&self) -> Duration {
-        CONTEXT_POLL.min(self.deadline.saturating_duration_since(Instant::now()))
+    /// Parks the calling thread until something wakes it or the deadline arrives.
+    ///
+    /// An answer, the end of a channel and the cancellation of the request wake it, so a caller
+    /// that has nothing opaque to look at sleeps to its deadline. `polling` is for the caller
+    /// that does, a stop predicate, and looks again after [`CONTEXT_POLL`].
+    pub(crate) fn wait(&self, polling: bool) {
+        #[cfg(test)]
+        self.parks.fetch_add(1, Ordering::Relaxed);
+        let remaining = self.deadline.saturating_duration_since(Instant::now());
+        thread::park_timeout(if polling {
+            CONTEXT_POLL.min(remaining)
+        } else {
+            remaining
+        });
     }
 
     pub(crate) fn check_caller(&self, context: &RequestContext) -> Result<(), Failure> {
@@ -378,6 +401,7 @@ fn call_impl(
 ) -> Result<Response, EngineError> {
     // The caller chose the deadline; the client has none of its own to fall back on.
     let state = Arc::new(CallState::new(context.deadline()));
+    let _wake = wake_on_cancel(context);
     let Some(permit) = acquire(client, context, &state, stop)? else {
         return no_work(&state, context);
     };
@@ -392,15 +416,23 @@ fn call_impl(
         if state.stopped_before_write() {
             return no_work(&state, context);
         }
-        match response.recv_timeout(state.wait_interval()) {
+        match response.try_recv() {
             Ok(result) => {
                 state.check_caller(context)?;
                 return Ok(result?);
             }
-            Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => return Err(WorkerFailure::Shutdown.into()),
+            Err(TryRecvError::Empty) => state.wait(stop.is_some()),
+            Err(TryRecvError::Disconnected) => return Err(WorkerFailure::Shutdown.into()),
         }
     }
+}
+
+/// Wakes the calling thread when the request is cancelled, while the guard is held.
+pub(crate) fn wake_on_cancel(context: &RequestContext) -> CancelHook {
+    let waiter = thread::current();
+    context
+        .cancellation_observer()
+        .on_cancel(move || waiter.unpark())
 }
 
 /// Asks the running worker how much memory it counts as its own, and gives the generation that
@@ -420,7 +452,8 @@ pub(crate) fn probe(
     }
     let permit = Arc::clone(&client.probe_slot).try_acquire_owned().ok()?;
     let state = Arc::new(CallState::new(context.deadline()));
-    let (reply, response) = mpsc::sync_channel(1);
+    let _wake = wake_on_cancel(context);
+    let (reply, response) = reply_channel();
     client
         .probes
         .try_send(Command {
@@ -432,10 +465,10 @@ pub(crate) fn probe(
         .ok()?;
     loop {
         state.check_caller(context).ok()?;
-        match response.recv_timeout(state.wait_interval()) {
+        match response.try_recv() {
             Ok(Ok(Response::Memory(epoch, memory))) => return Some((epoch, memory)),
-            Ok(_) | Err(RecvTimeoutError::Disconnected) => return None,
-            Err(RecvTimeoutError::Timeout) => {}
+            Ok(_) | Err(TryRecvError::Disconnected) => return None,
+            Err(TryRecvError::Empty) => state.wait(false),
         }
     }
 }
@@ -445,8 +478,8 @@ pub(crate) fn enqueue(
     state: &Arc<CallState>,
     demand: Demand,
     permit: OwnedSemaphorePermit,
-) -> Result<mpsc::Receiver<Result<Response, Failure>>, Failure> {
-    let (reply, response) = mpsc::sync_channel(1);
+) -> Result<Receiver<Result<Response, Failure>>, Failure> {
+    let (reply, response) = reply_channel();
     client
         .commands
         .try_send(Command {
@@ -469,12 +502,34 @@ fn no_work(state: &CallState, context: &RequestContext) -> Result<Response, Engi
     Ok(Response::WorkingRows(Ok(None)))
 }
 
+/// A waker that unparks the thread which waits on a future.
+struct ThreadWaker(thread::Thread);
+
+impl Wake for ThreadWaker {
+    fn wake(self: Arc<Self>) {
+        self.0.unpark();
+    }
+
+    fn wake_by_ref(self: &Arc<Self>) {
+        self.0.unpark();
+    }
+}
+
+/// Takes one of the slots for calls, waiting for one to be freed.
+///
+/// The wait is for the semaphore's own wake: the thread parks, the semaphore unparks it when a
+/// permit is released or when the client closes the semaphore at its shutdown, the request's
+/// cancellation hook unparks it, and the deadline ends the park. Only a stop predicate, which is
+/// an opaque function of the caller, makes it look again after [`CONTEXT_POLL`].
 pub(crate) fn acquire(
     client: &EngineClient,
     context: &RequestContext,
     state: &CallState,
     stop: Option<&dyn Fn() -> bool>,
 ) -> Result<Option<OwnedSemaphorePermit>, EngineError> {
+    let waker = Waker::from(Arc::new(ThreadWaker(thread::current())));
+    let mut wake = Context::from_waker(&waker);
+    let mut slot = Box::pin(Arc::clone(&client.capacity).acquire_owned());
     loop {
         state.observe_caller(context, stop)?;
         if *client.shutdown.borrow() {
@@ -483,10 +538,11 @@ pub(crate) fn acquire(
         if state.stopped_before_write() {
             return Ok(None);
         }
-        if let Ok(permit) = Arc::clone(&client.capacity).try_acquire_owned() {
-            return Ok(Some(permit));
+        if let Poll::Ready(permit) = slot.as_mut().poll(&mut wake) {
+            // The semaphore is closed only when the client shuts down.
+            return permit.map(Some).map_err(|_| WorkerFailure::Shutdown.into());
         }
-        std::thread::park_timeout(state.wait_interval());
+        state.wait(stop.is_some());
     }
 }
 
@@ -495,6 +551,35 @@ mod tests {
     use super::*;
 
     const TEST_BUDGET: Duration = Duration::from_secs(30);
+
+    /// The longest a test waits for a wake that has to come; the deadlines in these tests are far
+    /// beyond it, so a caller that is not woken fails them instead of hanging.
+    const WAKE_BOUND: Duration = Duration::from_secs(20);
+
+    #[test]
+    fn cancelling_a_request_wakes_a_caller_that_is_waiting_for_its_deadline() {
+        let request = RequestContext::within(Duration::from_secs(600));
+        let state = CallState::new(request.deadline());
+        let _wake = wake_on_cancel(&request);
+        let started = Instant::now();
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                thread::sleep(Duration::from_millis(30));
+                request.cancel();
+            });
+            while !request.is_cancelled() {
+                assert!(
+                    started.elapsed() < WAKE_BOUND,
+                    "the caller was not woken by the cancellation"
+                );
+                state.wait(false);
+            }
+        });
+        assert!(matches!(
+            state.check_caller(&request),
+            Err(Failure::Cancelled)
+        ));
+    }
 
     #[test]
     fn cancellation_after_reservation_prevents_sent_disposition_and_stream_authority() {
@@ -608,7 +693,7 @@ mod tests {
         let request = RequestContext::within(std::time::Duration::from_secs(60));
         let state = Arc::new(CallState::new(Instant::now() + TEST_BUDGET));
         let (outbox, mut inbox) = tokio::sync::mpsc::channel(1);
-        let (reply, _answer) = mpsc::sync_channel(1);
+        let (reply, _answer) = reply_channel();
         let permit = Arc::new(tokio::sync::Semaphore::new(1))
             .try_acquire_owned()
             .unwrap();
@@ -696,6 +781,114 @@ mod tests {
             drop(queued);
             assert_eq!(frames.take_releases(epoch), [handle]);
             assert!(frames.take_releases(epoch).is_empty());
+        });
+    }
+
+    /// Cancels its request when it is dropped, so that a test that fails while its waiter is parked
+    /// does not wait for the waiter's deadline.
+    struct CancelOnDrop<'a>(&'a RequestContext);
+
+    impl Drop for CancelOnDrop<'_> {
+        fn drop(&mut self) {
+            self.0.cancel();
+        }
+    }
+
+    /// A client whose slots the test holds, with nothing behind it.
+    fn client_without_a_worker() -> EngineClient {
+        use tokio::sync::{Semaphore, watch};
+
+        let (commands, _inbox) = tokio::sync::mpsc::channel(CALL_CAPACITY);
+        let (probes, _probe_inbox) = tokio::sync::mpsc::channel(PROBE_CAPACITY);
+        let (shutdown, _stop) = watch::channel(false);
+        let (_attempt, retry_attempt) = watch::channel(Arc::new(()));
+        EngineClient {
+            commands,
+            probes,
+            frames: Arc::new(crate::frames::FrameLeases::new()),
+            capacity: Arc::new(Semaphore::new(CALL_CAPACITY)),
+            probe_slot: Arc::new(Semaphore::new(PROBE_CAPACITY)),
+            shutdown,
+            retry_attempt,
+            thread: std::sync::Mutex::new(None),
+            time_zone_policy: dageist_engine_contract::TimeZonePolicy::Validate,
+            meter: crate::memory::Meter::new(),
+        }
+    }
+
+    #[test]
+    fn a_caller_waiting_for_a_slot_is_woken_when_one_frees_and_does_not_poll() {
+        let client = client_without_a_worker();
+        let mut held: Vec<_> = (0..CALL_CAPACITY)
+            .map(|_| Arc::clone(&client.capacity).try_acquire_owned().unwrap())
+            .collect();
+        let request = RequestContext::within(Duration::from_secs(600));
+        let state = CallState::new(request.deadline());
+        let started = Instant::now();
+        thread::scope(|scope| {
+            let _unwedge = CancelOnDrop(&request);
+            let waiter = scope.spawn(|| acquire(&client, &request, &state, None));
+            thread::sleep(Duration::from_millis(250));
+            // A caller that polled every few milliseconds would have parked dozens of times.
+            let parked = state.parks.load(Ordering::Relaxed);
+            assert!(parked <= 4, "the caller polled for a slot: {parked} parks");
+            drop(held.pop());
+            while !waiter.is_finished() {
+                assert!(
+                    started.elapsed() < WAKE_BOUND,
+                    "the caller was not woken by a freed slot"
+                );
+                thread::sleep(Duration::from_millis(5));
+            }
+            assert!(matches!(waiter.join().unwrap(), Ok(Some(_))));
+        });
+    }
+
+    #[test]
+    fn a_caller_waiting_for_a_slot_is_woken_by_the_cancellation_and_by_the_shutdown() {
+        let client = client_without_a_worker();
+        let _held: Vec<_> = (0..CALL_CAPACITY)
+            .map(|_| Arc::clone(&client.capacity).try_acquire_owned().unwrap())
+            .collect();
+        let request = RequestContext::within(Duration::from_secs(600));
+        let state = CallState::new(request.deadline());
+        let started = Instant::now();
+        thread::scope(|scope| {
+            let _unwedge = CancelOnDrop(&request);
+            let waiter = scope.spawn(|| {
+                let _wake = wake_on_cancel(&request);
+                acquire(&client, &request, &state, None)
+            });
+            thread::sleep(Duration::from_millis(100));
+            let parked = state.parks.load(Ordering::Relaxed);
+            assert!(parked <= 4, "the caller polled for a slot: {parked} parks");
+            request.cancel();
+            while !waiter.is_finished() {
+                assert!(
+                    started.elapsed() < WAKE_BOUND,
+                    "the cancellation did not wake"
+                );
+                thread::sleep(Duration::from_millis(5));
+            }
+            assert!(matches!(waiter.join().unwrap(), Err(error) if error.is_cancelled()));
+        });
+
+        let request = RequestContext::within(Duration::from_secs(600));
+        let state = CallState::new(request.deadline());
+        let started = Instant::now();
+        thread::scope(|scope| {
+            let _unwedge = CancelOnDrop(&request);
+            let waiter = scope.spawn(|| acquire(&client, &request, &state, None));
+            thread::sleep(Duration::from_millis(100));
+            let parked = state.parks.load(Ordering::Relaxed);
+            assert!(parked <= 4, "the caller polled for a slot: {parked} parks");
+            client.shutdown.send_replace(true);
+            client.capacity.close();
+            while !waiter.is_finished() {
+                assert!(started.elapsed() < WAKE_BOUND, "the shutdown did not wake");
+                thread::sleep(Duration::from_millis(5));
+            }
+            assert!(waiter.join().unwrap().is_err());
         });
     }
 

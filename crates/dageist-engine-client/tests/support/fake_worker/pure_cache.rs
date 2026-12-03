@@ -40,13 +40,8 @@ pub(crate) fn request(control: WireControl, epoch: Epoch) -> (RequestId, WireReq
 }
 
 pub(crate) fn date_text(operation: WireOperation) -> String {
-    let WireOperation::AskBatch(queries) = operation else {
-        panic!("expected a pure question");
-    };
-    let [WireQuery::ReadDate { text }]: [WireQuery; 1] =
-        queries.try_into().expect("exactly one date question")
-    else {
-        panic!("expected ReadDate");
+    let WireOperation::Ask(WireQuery::ReadDate { text }) = operation else {
+        panic!("expected a date question");
     };
     text
 }
@@ -70,7 +65,7 @@ pub(crate) fn answer_date(
         output,
         epoch,
         Some(id),
-        ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::ReadDate(result)])),
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(result))),
     );
 }
 

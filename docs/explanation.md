@@ -3818,11 +3818,10 @@ ended with that engine are of no use to the next read, which meets a handle of
 an engine that has ended and starts its input again after Retry.
 [The walk](../src/walk.rs)
 
-The wire carries pure questions in an ordered `AskBatch` frame. The answer
-has one typed result or query error for each item in the same order. A
-transport failure fails the batch. The client sends one-item batches for
-the editor's individual queries. The worker services these calls on the
-read-only lane while a document run waits for the next editor decision.
+The wire carries each pure question in its own `Ask` request, and the reply
+is one typed result or query error. A transport failure fails the request.
+The worker services these calls on the read-only lane while a document run
+waits for the next editor decision.
 
 ### Tables and typed failures
 
@@ -3867,9 +3866,12 @@ are alike in that the engine they met has ended, so the same work can be asked
 again. Supervision failures carry the affected epoch and request where known.
 The client sets these kinds, and the host reads them from the error, not
 from the client's failure type. They are conclusions of the client about its
-worker, so a worker never sends them: a message that carries one is invalid,
-and the client retires the worker that sent it, as it does for any other
-violation of the protocol.
+worker, so a worker never sends them. The wire's error type cannot hold one: a
+worker that meets an error of such a kind reports it as the backend failure it
+is, a message that carries one is invalid, and the client retires the worker
+that sent it, as it does for any other violation of the protocol. The client
+copies its own errors in memory, which keeps their kinds, and does not send one
+to a worker.
 Polars error values are translated in the adapter. An ordinary returned backend
 error leaves the worker available. A lost worker fails the whole graph attempt
 and invalidates the epoch. [The contract's errors](../crates/dageist-engine-contract/src/error.rs), [the client's classification](../crates/dageist-engine-client/src/failure.rs)
@@ -3955,9 +3957,8 @@ The last limit is of a call and not of what the engine keeps: Polars panics on a
 characters, so [the width is refused](#what-polars-panics-on-of-a-size-or-a-count) where the call is built. No limit
 counts the memory of a call: that is a setting the worker is started with.
 
-The worker checks a request against its limits when it admits the request, as
-it checks the size of a batch of questions, and answers a request past one with
-a typed refusal: a rejection that names the limit and the amount asked for. The
+The worker checks a request against its limits when it admits the request and
+answers a request past one with a typed refusal: a rejection that names the limit and the amount asked for. The
 worker goes on serving the requests that follow, and the refusal never ends the
 engine. A request to make working rows is admitted while one more worst-case
 set still fits under the live byte limit, so the working rows the engine holds
@@ -4023,8 +4024,8 @@ It contains the eight bytes `DAGEIST` followed by NUL, a kind byte, a reserved
 zero byte, a 16-bit framing version, a 32-bit payload length and a 32-bit CRC-32C
 of the payload. Integers are big-endian. A JSON control frame has the named fields `epoch`, `id` and `body`. The
 body has one tag, such as `request`, `reply`, `walk` or `decide`. ID zero
-marks connection-level messages. A document's schema read or batch of
-questions has its own request ID and names the document request it serves.
+marks connection-level messages. A document's schema read or question
+has its own request ID and names the document request it serves.
 The receiver checks IDs and message roles before converting the body into
 the shared engine types. The checked conversions preserve integer widths,
 float bits, field order, native path units and typed error reasons. The wire
@@ -4067,7 +4068,24 @@ cached answers include the build identity. Graph-derived cached results
 include the epoch, document content and input identity.
 
 A Tokio supervisor task owns the child, readiness and correlation IDs.
-Blocking callers use bounded plain channels. Tauri dispatches synchronous
+Blocking callers use bounded plain channels, and a caller does not poll them:
+it parks until its deadline, and what it waits for wakes it. An answer or the
+end of a channel wakes it through the reply it holds, and the cancellation of its
+request wakes it through a hook that the request runs when it is cancelled. A
+document call's hook also latches the cancellation into the call and wakes the
+supervisor, so the supervisor does not look at the documents' requests either.
+The wait for a free slot among the calls is woken the same way: the caller polls
+the capacity semaphore's acquire future once with a waker that unparks its
+thread, so a released permit, a cancellation and the deadline each end its park,
+and closing the capacity at shutdown wakes every waiter, which then finds the
+shutdown. One wait still looks again every five milliseconds, and only when the
+caller passes a stop predicate. The predicate is an opaque function of the
+caller, threaded through the contract's engine traits, so nothing can wake the
+call when it turns true. It is not joined to the cancellation hook because the
+two mean different things: a cancellation retires the worker's generation and
+fails the call, while a stop is cooperative, returns the work done so far and
+leaves the worker available. Joining them would also change the public
+signatures of the engine traits. Tauri dispatches synchronous
 engine calls with `spawn_blocking`. Bridge connection threads use the same
 facade, and the harness can exercise either it or the in-process adapter.
 Independently runnable pipe tasks read stdout, write stdin and drain stderr.
@@ -4080,7 +4098,13 @@ supervisor allocates a fresh nonzero epoch before it launches a child and
 sends it in Hello. The child echoes it in Welcome and accepts only that
 epoch for the lifetime of the pipe.
 
-Requests carry the remaining deadline as unsigned milliseconds. The caller
+Requests carry the remaining deadline as unsigned milliseconds, written as a
+string of twenty decimal digits, the width of the largest 64-bit value. The
+sender encodes the operation with a placeholder, samples the budget afterwards
+and overwrites the digits in place, so the time the encoding took is not the
+receiver's to spend and the budget never changes the size of the body: it does
+not decide whether a body is sent directly or streamed, and cannot push one over
+its limit. The receiver refuses any other width or form. The caller
 owns one absolute deadline on its own monotonic clock and checks it when a
 frame is queued or the worker is silent. The worker starts a local deadline
 from the remaining budget when it accepts the first frame. Each
@@ -4095,6 +4119,90 @@ settles that request's stop scope. It writes any pending stop first. The
 worker accepts settlement once its writer claims the terminal reply and
 releases the scope after both settlement and the writer acknowledgement. The request deadline bounds the wait for
 settlement.
+
+### One definition for each operation
+
+Each operation of the engine is named once, in the list that the wire's
+`define_operations!` macro reads ([the operation list](../crates/dageist-engine-contract/src/wire/operations.rs)).
+An entry gives the operation's request fields, its reply type, the capability a
+worker must advertise to serve it and what a deadline answers. From the entries
+the macro writes the request enum `WireOperation`, the reply enum `WireReply`,
+the payload-free `OperationKind`, with the list of every kind, and the lookups
+between them: an operation's kind and capability, the reply that answers its
+deadline, and the check that a reply is the one its operation expects. The
+client, the worker and the tests read these lists and keep none of their own, so
+a deadline is answered in the reply of its own operation and a worker is asked
+only what it advertised.
+
+Adding an operation takes one entry in that list, its implementation, and a
+line in the contract's test table. Every other place that must decide what the
+operation means is an exhaustive `match` over the operations or their kinds,
+with no wildcard arm and no `matches!` list, so the compiler names each one that
+was left out:
+
+- the contract's `WireOperation::validate` and `WireReply::validate`;
+- the client's test of whether a request binds handles of an old epoch
+  (`stale_binding`) and its decoding of a reply (`decode_reply`);
+- the worker's variant of `Operation` and its admission (`admit`), its
+  `kind`, `execute`, `requires_native`, `inline_reply`, `stop`, `plan_stop` and
+  `Refusal::of`, which say whether the operation needs a native session, which
+  reply an operation answers on its own, and how a stop and a refusal reach it;
+- the contract's test table, which holds one sample and one expected capability
+  for each kind, written apart from the macro so that the macro is not its own
+  oracle. A kind left out of the capability table does not compile, and one left
+  out of the samples fails the test that compares them to the list of kinds.
+
+The reply to a deadline is a field of the entry, so the macro refuses an entry
+without one, and the contract's test checks the reply of each kind against that
+of a sample operation. A trial with an added `Ping` operation, left out of each
+of these in turn, showed the compiler or the test naming each of them.
+
+Two operations do not answer a deadline from their kind alone. A question
+answers it in the role of the question it asked, so the entry gives the answer of
+the question and the worker asks the question; the memory has no deadline to
+miss, and its entry says so. Neither of them has a reply by kind, and
+`OperationKind::deadline_reply` is none for both.
+
+Questions are one operation, `Ask`, with one question and one answer. The
+cache of pure answers is keyed by that question, so a pure answer is cached
+whether it was asked alone or by a document. The group of questions is the
+capability `Questions`, which every worker advertises, so the client requires it
+at negotiation as it requires the capabilities of the others. Where questions
+cross the wire, and who holds the gate of a document's walk, are decisions with
+reasons. The questions stay in the one list, because they are served by the same
+worker, admitted by the same queue and answered under the same deadline as the
+other operations, and a second list would repeat the lookups that the first one
+exists to write once. `DocumentGate` and `QuestionContext` stay where they are, in
+the contract's engine traits: the gate is part of running a document, which the
+`DocumentRuns` capability owns, and a question asked from a turn has no meaning
+apart from the turn that carries it, so moving them next to the wire would give
+the wire a place in the editor's walk.
+
+Faults of the protocol have types. A worker that breaks the protocol (a reply
+that nothing was waiting for, a handle of another epoch, a chunk out of order) fails with
+`WorkerFailure::Protocol`, whose `ProtocolViolation` names the violation, and a
+test matches on the variant. `WorkerFailure::Unexpected` stays for the client's
+own invariants, such as a reservation that was not taken, which a worker cannot
+cause. A worker's error travels in `WireEngineError`, which can hold only the
+conclusions a worker reaches: a stopped, out-of-memory, unavailable or stale
+engine is the client's conclusion, so a worker that sends one is refused as a
+violation instead of being believed. The client keeps all kinds in memory, and
+`EngineError::duplicate` copies an error without losing its kind.
+
+One reader, `FrameReader`, turns the bytes of a stream into frames for both the
+client and the worker. It does no input or output: it says how many bytes it
+wants next, the caller reads them into the buffer it shows and tells it how many
+arrived, and it reports the header once it has read it and the frame once it is
+complete. It refuses an oversized length before any payload is read, and a frame
+whose checksum or fields are wrong.
+
+A cooperative stop and a settlement are one pair of messages, each carrying
+the kind of call it addresses, `StoppableCall`: a read of working rows or a document
+plan. `WireOperation::stoppable_call` says which operations are such calls. The
+worker refuses a stop or a settlement whose kind does not fit the request it
+names. After a call that leaves the worker available is answered, the client
+settles its stop scope, and the idle worker retires after sixty seconds, as
+described below.
 
 ### Deadlines, restart, and cleanup
 

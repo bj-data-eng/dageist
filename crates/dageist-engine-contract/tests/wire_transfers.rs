@@ -38,10 +38,10 @@ fn request(
         ControlBody::Request(WireRequest {
             remaining_ms,
             parent_document,
-            operation: WireOperation::AskBatch(vec![WireQuery::TypedLiteral {
+            operation: WireOperation::Ask(WireQuery::TypedLiteral {
                 value: WireLiteralValue::from_model(&LiteralValue::String(text.to_owned())),
                 dtype: WireDocumentDtype::from_model(&dtype).unwrap(),
-            }]),
+            }),
         }),
     )
     .unwrap()
@@ -51,9 +51,9 @@ fn reply(value: &Scalar) -> WireControl {
     WireControl::new(
         EPOCH,
         Some(ID),
-        ControlBody::Reply(WireReply::AskBatch(vec![WireQueryAnswer::TypedLiteral(
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::TypedLiteral(
             WireResult::Value(WireScalar::from_model(value).unwrap()),
-        )])),
+        ))),
     )
     .unwrap()
 }
@@ -125,11 +125,7 @@ fn large_typed_query_and_answer_round_trip_through_sequential_chunks() {
     };
     assert_eq!(decoded.remaining_ms, 155);
     assert!(decoded.parent_document.is_none());
-    let WireOperation::AskBatch(questions) = decoded.operation else {
-        panic!("typed question expected");
-    };
-    let questions: [WireQuery; 1] = questions.try_into().unwrap();
-    let [WireQuery::TypedLiteral { value, dtype }] = questions else {
+    let WireOperation::Ask(WireQuery::TypedLiteral { value, dtype }) = decoded.operation else {
         panic!("one typed string question expected");
     };
     assert_eq!(
@@ -145,30 +141,31 @@ fn large_typed_query_and_answer_round_trip_through_sequential_chunks() {
     let scalar = Scalar::new(Dtype::String, ScalarValue::String(text)).unwrap();
     let packet = ControlPacket::encode(&reply(&scalar), STREAM).unwrap();
     let decoded = receive(packet, TransferRole::Reply, None);
-    let ControlBody::Reply(WireReply::AskBatch(answers)) = decoded.into_body() else {
-        panic!("completed batch reply expected");
-    };
-    let answers: [WireQueryAnswer; 1] = answers.try_into().unwrap();
-    let [WireQueryAnswer::TypedLiteral(WireResult::Value(value))] = answers else {
+    let ControlBody::Reply(WireReply::Ask(WireQueryAnswer::TypedLiteral(WireResult::Value(value)))) =
+        decoded.into_body()
+    else {
         panic!("one successful scalar answer expected");
     };
     assert_eq!(value.into_model().unwrap(), scalar);
 }
 
 #[test]
-fn final_budget_digits_select_direct_or_streamed_encoding() {
+fn request_size_alone_selects_direct_or_streamed_encoding() {
     let envelope = request("", 0, None).encode().unwrap().payload().len();
     let text = "a".repeat(CONTROL_LIMIT - envelope);
     let control = request(&text, u64::MAX, None);
 
-    let mut direct = ControlPacket::encode_request(&control, STREAM, || 0).unwrap();
-    assert!(direct.stream_id().is_none());
-    let exact = direct.next_frame().unwrap().unwrap();
-    assert_eq!(exact, request(&text, 0, None).encode().unwrap());
-    assert_eq!(exact.payload().len(), CONTROL_LIMIT);
-    assert!(direct.next_frame().unwrap().is_none());
+    for budget in [0, 10, u64::MAX] {
+        let mut direct = ControlPacket::encode_request(&control, STREAM, || budget).unwrap();
+        assert!(direct.stream_id().is_none());
+        let exact = direct.next_frame().unwrap().unwrap();
+        assert_eq!(exact, request(&text, budget, None).encode().unwrap());
+        assert_eq!(exact.payload().len(), CONTROL_LIMIT);
+        assert!(direct.next_frame().unwrap().is_none());
+    }
 
-    let streamed = ControlPacket::encode_request(&control, STREAM, || 10).unwrap();
+    let larger = request(&format!("{text}a"), 0, None);
+    let streamed = ControlPacket::encode_request(&larger, STREAM, || 10).unwrap();
     let control = receive(streamed, TransferRole::Request, Some(10));
     assert!(matches!(control.body(), ControlBody::Request(request) if request.remaining_ms == 10));
 }
@@ -278,10 +275,12 @@ fn aggregate_limit_is_checked_at_declaration_and_before_budget_sampling() {
             && stream.remaining_ms == Some(9)
     ));
     drop(packet);
+    let mut packet = ControlPacket::encode_request(&exact, STREAM, || 10).unwrap();
+    let announcement = WireControl::decode(&packet.next_frame().unwrap().unwrap()).unwrap();
     assert!(matches!(
-        ControlPacket::encode_request(&exact, STREAM, || 10),
-        Err(TransferError::Control(ControlError::PayloadLimit { limit: TRANSFER_LIMIT, attempted }))
-            if attempted == TRANSFER_LIMIT + 1
+        announcement.into_body(),
+        ControlBody::Transfer(stream) if stream.length == u64::try_from(TRANSFER_LIMIT).unwrap()
+            && stream.remaining_ms == Some(10)
     ));
 }
 
@@ -292,7 +291,7 @@ fn date_request(text: String) -> WireControl {
         ControlBody::Request(WireRequest {
             remaining_ms: 0,
             parent_document: None,
-            operation: WireOperation::AskBatch(vec![WireQuery::ReadDate { text }]),
+            operation: WireOperation::Ask(WireQuery::ReadDate { text }),
         }),
     )
     .unwrap()
@@ -390,9 +389,9 @@ fn transfer_requires_exact_completion_and_checked_inner_scope() {
         reject_completed(&bytes, role, budget);
     }
 
-    let bytes = br#"{"epoch":4,"id":7,"body":{"reply":{"ask_batch":[]}}}"#;
+    let bytes = br#"{"epoch":4,"id":7,"body":{"reply":{"ask":{"check_pattern":{"value":null}}}}}"#;
     reject_completed(bytes, TransferRole::Reply, None);
-    let bytes = br#"{"epoch":3,"id":8,"body":{"reply":{"ask_batch":[]}}}"#;
+    let bytes = br#"{"epoch":3,"id":8,"body":{"reply":{"ask":{"check_pattern":{"value":null}}}}}"#;
     reject_completed(bytes, TransferRole::Reply, None);
     let bytes = br#"{"epoch":3,"id":0,"body":{"release":[]}}"#;
     reject_completed(bytes, TransferRole::Reply, None);
@@ -436,11 +435,7 @@ fn document_walk_and_children_use_exact_scoped_control_transfers() {
     };
     assert_eq!(request.parent_document, Some(parent));
     assert_eq!(request.remaining_ms, 155);
-    let WireOperation::AskBatch(queries) = request.operation else {
-        panic!("expected a question batch");
-    };
-    let queries: [WireQuery; 1] = queries.try_into().unwrap();
-    let [WireQuery::TypedLiteral { value, .. }] = queries else {
+    let WireOperation::Ask(WireQuery::TypedLiteral { value, .. }) = request.operation else {
         panic!("expected one literal question");
     };
     assert!(
@@ -454,37 +449,38 @@ fn document_walk_and_children_use_exact_scoped_control_transfers() {
         TransferRole::ChildReply { parent },
         None,
     );
-    let ControlBody::Reply(WireReply::AskBatch(answers)) = reply.into_body() else {
-        panic!("expected a child question reply");
-    };
-    let answers: [WireQueryAnswer; 1] = answers.try_into().unwrap();
-    let [WireQueryAnswer::TypedLiteral(WireResult::Value(value))] = answers else {
+    let ControlBody::Reply(WireReply::Ask(WireQueryAnswer::TypedLiteral(WireResult::Value(value)))) =
+        reply.into_body()
+    else {
         panic!("expected one typed literal answer");
     };
     assert_eq!(value.into_model().unwrap(), scalar);
 }
 
 #[test]
-fn decide_final_budget_selects_the_exact_direct_control_boundary_or_a_scoped_transfer() {
+fn decide_size_alone_selects_the_exact_direct_control_boundary_or_a_scoped_transfer() {
     let ordinal = 2;
     let empty = decide_control(String::new(), ordinal, 0);
     let overhead = empty.encode().unwrap().payload().len();
     let text = "d".repeat(CONTROL_LIMIT - overhead);
     let decision = decide_control(text.clone(), ordinal, u64::MAX);
-    let mut direct = ControlPacket::encode_decide(&decision, STREAM, || 9).unwrap();
-    assert_eq!(direct.stream_id(), None);
-    let frame = direct.next_frame().unwrap().unwrap();
-    assert_eq!(frame.header().kind(), FrameKind::Control);
-    assert_eq!(frame.payload().len(), CONTROL_LIMIT);
-    assert!(direct.next_frame().unwrap().is_none());
-    let ControlBody::Decide(direct) = WireControl::decode(&frame).unwrap().into_body() else {
-        panic!("expected a direct decision");
-    };
-    assert_eq!(direct.remaining_ms, 9);
-    assert_eq!(direct.ordinal, ordinal);
+    for budget in [0, 9, 10, u64::MAX] {
+        let mut direct = ControlPacket::encode_decide(&decision, STREAM, || budget).unwrap();
+        assert_eq!(direct.stream_id(), None);
+        let frame = direct.next_frame().unwrap().unwrap();
+        assert_eq!(frame.header().kind(), FrameKind::Control);
+        assert_eq!(frame.payload().len(), CONTROL_LIMIT);
+        assert!(direct.next_frame().unwrap().is_none());
+        let ControlBody::Decide(direct) = WireControl::decode(&frame).unwrap().into_body() else {
+            panic!("expected a direct decision");
+        };
+        assert_eq!(direct.remaining_ms, budget);
+        assert_eq!(direct.ordinal, ordinal);
+    }
 
+    let larger = decide_control(format!("{text}d"), ordinal, 0);
     let streamed = receive(
-        ControlPacket::encode_decide(&decision, STREAM, || 10).unwrap(),
+        ControlPacket::encode_decide(&larger, STREAM, || 10).unwrap(),
         TransferRole::Decide { ordinal },
         Some(10),
     );
@@ -498,7 +494,7 @@ fn decide_final_budget_selects_the_exact_direct_control_boundary_or_a_scoped_tra
     };
     assert_eq!(
         call.into_model(TimeZonePolicy::Validate).unwrap(),
-        literal_call(text)
+        literal_call(format!("{text}d"))
     );
 }
 

@@ -3,7 +3,6 @@ use std::future::pending;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::SyncSender;
 use std::time::Duration;
 
 use dageist_engine_contract::EngineError;
@@ -13,9 +12,7 @@ use dageist_engine_contract::wire::{
     WireDocumentMode, WireHandle, WireInput, WireInputs, WireOperation, WireReply, WireTableRef,
     WireWalkTurn,
 };
-use dageist_engine_contract::wire::{
-    StreamId, WireContinuation, WireDocumentTurn, WireEngineError,
-};
+use dageist_engine_contract::wire::{StoppableCall, StreamId, WireContinuation, WireDocumentTurn};
 use tokio::sync::{Notify, OwnedSemaphorePermit, mpsc, watch};
 use tokio::time::Instant;
 
@@ -23,16 +20,17 @@ use crate::document::{
     ChildOperation, ChildRequest, DocumentAction, DocumentPort, ObservedWalk, TurnAction,
     stopped_plan_child,
 };
-use crate::failure::{Failure, WorkerFailure};
+use crate::failure::{Failure, ProtocolViolation, WorkerFailure};
 use crate::frames::{FrameLeases, IdleActivity};
 use crate::pipes::{
     CallSignal, DecisionClaim, Incoming, Outgoing, Pipes, PreparedRequest, ReplyReservation,
-    ReplyScope, ReusableCall, WriteReceipt,
+    ReplyScope, WriteReceipt,
 };
 use crate::pure_answers::{PureAnswers, QuestionKey, QuestionReply};
 use crate::questions::{Answer, engine_error};
+use crate::reply::Reply;
 use crate::request::{
-    CALL_CAPACITY, CONTEXT_POLL, CallState, Command, Demand, InputPin, OperationDemand, Response,
+    CALL_CAPACITY, CallState, Command, Demand, InputPin, OperationDemand, Response,
 };
 use crate::{WorkerLaunch, WorkerReadiness};
 
@@ -58,7 +56,6 @@ struct Session {
     write: Option<PendingWrite>,
     grace: Option<TerminalGrace>,
     activity: Arc<Notify>,
-    document_cancellation_poll: Option<Instant>,
     idle_cutoff: IdleCutoff,
     pure_answers: PureAnswers,
 }
@@ -91,7 +88,7 @@ impl IdleCutoff {
 
 struct CallOwner {
     state: Arc<CallState>,
-    reply: SyncSender<Result<Response, Failure>>,
+    reply: Reply<Result<Response, Failure>>,
     permit: OwnedSemaphorePermit,
 }
 
@@ -163,7 +160,7 @@ struct PendingDecision {
 struct DocumentChild {
     request: Arc<PreparedRequest>,
     state: Arc<CallState>,
-    reply: SyncSender<Result<Response, EngineError>>,
+    reply: Reply<Result<Response, EngineError>>,
     reservation: ReplyReservation,
     question_key: Option<QuestionKey>,
     progress: ChildProgress,
@@ -426,9 +423,11 @@ pub(crate) async fn run(
             let Demand::Operation(operation) = &command.demand else {
                 unreachable!("only an operation can stop cooperatively");
             };
-            let kind = ReusableCall::for_operation(&operation.wire)
-                .expect("a reusable operation stopped before opening");
-            let _ = command.reply.send(Ok(kind.stopped()));
+            let call = operation
+                .wire
+                .stoppable_call()
+                .expect("a stoppable operation stopped before opening");
+            let _ = command.reply.send(Ok(stopped_response(call)));
             continue;
         }
         let mut retrying = false;
@@ -505,10 +504,11 @@ pub(crate) async fn run(
                     .send(Ok(Response::Ready(current.ready.clone())));
             }
             Demand::Operation(operation) => {
-                if let Some((capability, failure)) = required_capability(&operation.wire)
+                if let Some(capability) = operation.wire.capability()
                     && !current.ready.welcome.capabilities.contains(&capability)
                 {
-                    let failure = Failure::from(failure).correlated(current.ready.epoch, None);
+                    let failure = Failure::from(WorkerFailure::unavailable(capability))
+                        .correlated(current.ready.epoch, None);
                     let _ = command.reply.send(Err(failure));
                     continue;
                 }
@@ -607,34 +607,13 @@ fn stale_binding(
             source.or_else(|| stale_inputs(&document.inputs))
         }
         WireOperation::DescribeInputs(inputs) => stale_inputs(inputs),
-        _ => None,
-    }
-}
-
-fn required_capability(operation: &WireOperation) -> Option<(Capability, WorkerFailure)> {
-    match operation {
-        WireOperation::Document(_) => {
-            Some((Capability::Documents, WorkerFailure::DocumentsUnavailable))
-        }
-
         WireOperation::Scan { .. }
-        | WireOperation::Schema { .. }
-        | WireOperation::Columns { .. }
-        | WireOperation::WorkingRows { .. }
-        | WireOperation::RenderPreview { .. }
-        | WireOperation::ReadColumn { .. }
         | WireOperation::ReadParameter { .. }
-        | WireOperation::DescribeInputs(_) => {
-            Some((Capability::Frames, WorkerFailure::FramesUnavailable))
-        }
-        WireOperation::GenerateSample { .. }
+        | WireOperation::GenerateSample { .. }
         | WireOperation::LoadKeys { .. }
         | WireOperation::OpenParquet { .. }
-        | WireOperation::TableMetadata { .. }
-        | WireOperation::Block { .. } => {
-            Some((Capability::Tables, WorkerFailure::TablesUnavailable))
-        }
-        _ => None,
+        | WireOperation::Ask(_)
+        | WireOperation::Memory => None,
     }
 }
 
@@ -749,7 +728,6 @@ impl Session {
                 write: None,
                 grace: None,
                 activity: Arc::new(Notify::new()),
-                document_cancellation_poll: None,
                 idle_cutoff: IdleCutoff::default(),
                 pure_answers: PureAnswers::default(),
             }),
@@ -799,7 +777,8 @@ impl Session {
             document,
             table_recovery: _,
         } = operation;
-        let (wire, question_key) = QuestionKey::prepare(*wire);
+        let wire = *wire;
+        let question_key = QuestionKey::of(&wire);
         if let Some(cached) = question_key
             .as_ref()
             .and_then(|key| self.pure_answers.lookup(key))
@@ -869,32 +848,7 @@ impl Session {
         });
     }
 
-    fn poll_document_cancellation(&mut self) {
-        let mut documents = self
-            .calls
-            .values()
-            .filter(|call| call.document.is_some())
-            .peekable();
-        if documents.peek().is_none() {
-            self.document_cancellation_poll = None;
-            return;
-        }
-        let now = Instant::now();
-        if self
-            .document_cancellation_poll
-            .is_some_and(|next| now < next)
-        {
-            return;
-        }
-        for document in documents {
-            document.owner.state.observe_cancellation();
-        }
-        // Only a completed sample moves the absolute next observation.
-        self.document_cancellation_poll = Some(now + CONTEXT_POLL);
-    }
-
     fn advance(&mut self, frames: &FrameLeases) -> Option<Retirement> {
-        self.poll_document_cancellation();
         if let Some(grace) = &self.grace {
             let scope = grace.scope;
             if let Some(failure) = self.calls[&scope].owner.state.latch_failure() {
@@ -1075,7 +1029,7 @@ impl Session {
     ) -> Option<Retirement> {
         let call = self.calls.get(&scope).expect("the child's document parent");
         let operation = match child.operation {
-            ChildOperation::Question(query) => Ok(WireOperation::AskBatch(vec![query])),
+            ChildOperation::Question(query) => Ok(WireOperation::Ask(query)),
             ChildOperation::Schema { name, frame } => {
                 let WireOperation::Document(document) = call.request.operation() else {
                     unreachable!("a child belongs to a document request");
@@ -1095,13 +1049,7 @@ impl Session {
             }
         };
         let parent_state = Arc::clone(&call.owner.state);
-        let (operation, question_key) = match operation {
-            Ok(operation) => {
-                let (wire, key) = QuestionKey::prepare(operation);
-                (Ok(wire), key)
-            }
-            Err(error) => (Err(error), None),
-        };
+        let question_key = operation.as_ref().ok().and_then(QuestionKey::of);
         if let Some(cached) = question_key
             .as_ref()
             .and_then(|key| self.pure_answers.lookup(key))
@@ -1233,7 +1181,7 @@ impl Session {
                 _ => None,
             }
             .expect("a typed retiring child error");
-            let error = WireEngineError::from_model(error).into_model();
+            let error = error.duplicate();
             let child = doc.child.take().expect("the retiring child");
             let retired = self.finish_call(
                 parent,
@@ -1431,11 +1379,7 @@ impl Session {
         stop: &mut watch::Receiver<bool>,
         frames: &FrameLeases,
     ) -> Event {
-        let deadline = self
-            .next_deadline()
-            .into_iter()
-            .chain(self.document_cancellation_poll)
-            .min();
+        let deadline = self.next_deadline();
         let idle_activity = if self.can_idle(inbox) {
             frames.idle_activity(self.ready.epoch)
         } else {
@@ -1506,20 +1450,20 @@ impl Session {
         let Some((scope, call)) =
             scope.and_then(|scope| self.calls.get_mut(&scope).map(|call| (scope, call)))
         else {
-            let expected = if !self.calls.is_empty() {
-                "reply for the active worker request"
+            let violation = if !self.calls.is_empty() {
+                ProtocolViolation::UnrequestedReply
             } else if self.release_deadline().is_some() {
-                "no reply to frame release"
+                ProtocolViolation::ReplyToRelease
             } else {
-                "no unsolicited worker messages"
+                ProtocolViolation::UnsolicitedMessage
             };
             if self.grace.is_some() {
                 return self.finish_grace(frames);
             }
-            return Some(self.generation_retirement(WorkerFailure::Unexpected(expected).into()));
+            return Some(self.generation_retirement(WorkerFailure::Protocol(violation).into()));
         };
         let reusable = call.reusable();
-        if reusable == Some(ReusableCall::WorkingRows) {
+        if reusable == Some(StoppableCall::WorkingRows) {
             call.owner.state.close_stop();
         }
         let expiry_notice = transfer_expiry(&incoming);
@@ -1531,7 +1475,7 @@ impl Session {
             &mut self.last_frame_token,
             call.question_key.as_ref(),
         );
-        if reusable == Some(ReusableCall::Plan) && result.is_ok() {
+        if reusable == Some(StoppableCall::Plan) && result.is_ok() {
             call.owner.state.close_stop();
         }
         if let Some(grace) = &self.grace {
@@ -1586,7 +1530,7 @@ impl Session {
         );
         if !answered {
             return Some(self.generation_retirement(
-                WorkerFailure::Unexpected("reply to the question of the worker's memory").into(),
+                WorkerFailure::Protocol(ProtocolViolation::MemoryReplyNotMemory).into(),
             ));
         }
         self.ended_probe = None;
@@ -1706,7 +1650,7 @@ impl Session {
                 if stopped == scope && !observed && call.owner.state.stopped_before_write() =>
             {
                 let kind = call.reusable().expect("an unclaimed reusable operation");
-                return self.finish_call(scope, Ok(kind.stopped()), None, frames);
+                return self.finish_call(scope, Ok(stopped_response(kind)), None, frames);
             }
             (WriteRole::Opening(_), Ok(receipt)) => receipt
                 .require(WriteReceipt::Open(scope), "sent worker operation")
@@ -1876,8 +1820,7 @@ impl Session {
             match &outcome {
                 Err(failure) => document.fail_children(|| failure.clone().into()),
                 Ok(Response::Document(Err(QueryError::Engine(error)))) if retirement.is_some() => {
-                    let error = WireEngineError::from_model(error);
-                    document.fail_children(|| error.clone().into_model());
+                    document.fail_children(|| error.duplicate());
                 }
                 _ => {}
             }
@@ -1886,24 +1829,11 @@ impl Session {
     }
 }
 
-impl ReusableCall {
-    fn for_operation(operation: &WireOperation) -> Option<Self> {
-        match operation {
-            WireOperation::WorkingRows { .. } => Some(Self::WorkingRows),
-            WireOperation::Document(document)
-                if matches!(document.mode, WireDocumentMode::Plan { .. }) =>
-            {
-                Some(Self::Plan)
-            }
-            _ => None,
-        }
-    }
-
-    fn stopped(self) -> Response {
-        match self {
-            Self::WorkingRows => Response::WorkingRows(Ok(None)),
-            Self::Plan => Response::Document(Ok(None)),
-        }
+/// What a caller receives of a call that was stopped before it opened.
+fn stopped_response(call: StoppableCall) -> Response {
+    match call {
+        StoppableCall::WorkingRows => Response::WorkingRows(Ok(None)),
+        StoppableCall::Plan => Response::Document(Ok(None)),
     }
 }
 
@@ -1912,8 +1842,8 @@ impl CallRecord {
         matches!(self.request.operation(), WireOperation::Memory)
     }
 
-    fn reusable(&self) -> Option<ReusableCall> {
-        ReusableCall::for_operation(self.request.operation())
+    fn reusable(&self) -> Option<StoppableCall> {
+        self.request.operation().stoppable_call()
     }
 
     fn ready_to_finish(&self) -> bool {
@@ -1928,7 +1858,7 @@ impl CallRecord {
     fn next_signal(&self) -> Option<CallSignal> {
         let kind = self.reusable()?;
         let wants_stop = self.phase == WritePhase::Open && self.owner.state.stop_requested();
-        if wants_stop && kind == ReusableCall::Plan {
+        if wants_stop && kind == StoppableCall::Plan {
             return Some(CallSignal::Stop(kind));
         }
         if self.ready_to_finish() {
@@ -2091,15 +2021,12 @@ fn decode_call_reply(
             return Ok((Response::Block(Ok(block.into_model())), false));
         }
     };
-    let captured = question_key.and_then(|key| key.capture(&control));
     let ControlBody::Reply(reply) = control.into_body() else {
-        return Err(WorkerFailure::Unexpected("worker reply").into());
+        return Err(WorkerFailure::Protocol(ProtocolViolation::NotAReply).into());
     };
     match reply {
-        WireReply::AskBatch(mut answers) => {
-            let answer = answers
-                .pop()
-                .ok_or(WorkerFailure::Unexpected("one engine answer"))?;
+        WireReply::Ask(answer) => {
+            let captured = question_key.and_then(|key| key.capture(&answer));
             let (answer, retire) = Answer::decode(answer).map_err(WorkerFailure::Model)?;
             let reply = QuestionReply::new(answer, captured);
             Ok((Response::Question(Box::new(reply)), retire))
@@ -2121,9 +2048,7 @@ fn validate_request_reply(
             if let Some(id) = control.request_id()
                 && (control.epoch(), id) != (scope.epoch, scope.id)
             {
-                return Err(
-                    WorkerFailure::Unexpected("reply for the active worker request").into(),
-                );
+                return Err(WorkerFailure::Protocol(ProtocolViolation::UnrequestedReply).into());
             }
             if let ControlBody::Reply(reply) = control.body() {
                 reply
@@ -2140,7 +2065,7 @@ fn validate_request_reply(
             Ok(())
         }
         Incoming::Block { .. } => {
-            Err(WorkerFailure::Unexpected("reply for the block operation").into())
+            Err(WorkerFailure::Protocol(ProtocolViolation::BlockReplyForOtherRequest).into())
         }
     }
 }
@@ -2157,13 +2082,13 @@ fn check_response_role(
         ControlBody::TransferExpired { stream } => {
             if request.active_outgoing_stream(state.sent_stream())? != Some(*stream) {
                 return Err(
-                    WorkerFailure::Unexpected("expiry for the written request stream").into(),
+                    WorkerFailure::Protocol(ProtocolViolation::ExpiryForUnwrittenStream).into(),
                 );
             }
             Err(Failure::Deadline)
         }
         ControlBody::Reply(_) => Ok(()),
-        _ => Err(WorkerFailure::Unexpected("worker reply").into()),
+        _ => Err(WorkerFailure::Protocol(ProtocolViolation::NotAReply).into()),
     }
 }
 
@@ -2189,13 +2114,13 @@ async fn negotiate(
         .await?
         .require(WriteReceipt::Hello(epoch), "sent worker hello")?;
     let Incoming::Control(control) = pipes.receive().await? else {
-        return Err(WorkerFailure::Unexpected("worker Welcome as the first message").into());
+        return Err(WorkerFailure::Protocol(ProtocolViolation::NotWelcome).into());
     };
     if control.epoch() != epoch || control.request_id().is_some() {
-        return Err(WorkerFailure::Unexpected("Welcome for the new worker epoch").into());
+        return Err(WorkerFailure::Protocol(ProtocolViolation::WelcomeForOtherEpoch).into());
     }
     let ControlBody::Welcome(welcome) = control.into_body() else {
-        return Err(WorkerFailure::Unexpected("worker Welcome as the first message").into());
+        return Err(WorkerFailure::Protocol(ProtocolViolation::NotWelcome).into());
     };
     if welcome.version != PROTOCOL_VERSION {
         return Err(WorkerFailure::Version(welcome.version).into());
@@ -2206,18 +2131,9 @@ async fn negotiate(
     if welcome.time_zone_policy != launch.time_zone_policy {
         return Err(WorkerFailure::TimeZonePolicy.into());
     }
-    if !welcome.capabilities.contains(&Capability::Questions) {
-        return Err(WorkerFailure::QuestionsUnavailable.into());
-    }
-    for required in required_capabilities {
+    for required in std::iter::once(&Capability::Questions).chain(required_capabilities) {
         if !welcome.capabilities.contains(required) {
-            return Err(match required {
-                Capability::Questions => WorkerFailure::QuestionsUnavailable,
-                Capability::Frames => WorkerFailure::FramesUnavailable,
-                Capability::Tables => WorkerFailure::TablesUnavailable,
-                Capability::Documents => WorkerFailure::DocumentsUnavailable,
-            }
-            .into());
+            return Err(WorkerFailure::unavailable(*required).into());
         }
     }
     Ok(welcome)
@@ -2228,6 +2144,7 @@ mod tests {
     use std::future::ready;
 
     use super::*;
+    use crate::reply::reply_channel;
 
     const TEST_BUDGET: Duration = Duration::from_secs(30);
 
@@ -2331,7 +2248,7 @@ mod tests {
 
     #[test]
     fn an_earlier_decide_receipt_cannot_unlock_the_pending_document_result() {
-        let (walks, _walk) = std::sync::mpsc::sync_channel(1);
+        let (walks, _walk) = reply_channel();
         let (_action, actions) = std::sync::mpsc::sync_channel(1);
         let mut document = DocumentCall::new(DocumentPort { walks, actions });
         let scope = ReplyScope {
@@ -2378,10 +2295,10 @@ mod tests {
         let capacity = Arc::new(tokio::sync::Semaphore::new(CALL_CAPACITY));
         let enqueue = || {
             let state = Arc::new(CallState::new(std::time::Instant::now() + TEST_BUDGET));
-            let (reply, response) = std::sync::mpsc::sync_channel(1);
+            let (reply, response) = reply_channel();
             inbox_tx
                 .try_send(Command {
-                    demand: Demand::operation(WireOperation::AskBatch(Vec::new()), Vec::new()),
+                    demand: Demand::operation(crate::questions::any_question(), Vec::new()),
                     state: Arc::clone(&state),
                     reply,
                     _permit: Arc::clone(&capacity).try_acquire_owned().unwrap(),
@@ -2423,7 +2340,7 @@ mod tests {
         let (inbox_tx, mut inbox) = mpsc::channel(CALL_CAPACITY);
         let capacity = Arc::new(tokio::sync::Semaphore::new(CALL_CAPACITY));
         let deadline = std::time::Instant::now() + TEST_BUDGET;
-        let (reply, trigger_reply) = std::sync::mpsc::sync_channel(1);
+        let (reply, trigger_reply) = reply_channel();
         let trigger = CallOwner {
             state: Arc::new(CallState::new(deadline)),
             reply,
@@ -2433,7 +2350,7 @@ mod tests {
 
         let cohort = (1..CALL_CAPACITY)
             .map(|_| {
-                let (reply, response) = std::sync::mpsc::sync_channel(1);
+                let (reply, response) = reply_channel();
                 inbox_tx
                     .try_send(Command {
                         demand: Demand::Ready,
@@ -2554,7 +2471,7 @@ mod tests {
         let activity = Notify::new();
         let expired = Some(Instant::now() - Duration::from_secs(1));
         let capacity = Arc::new(tokio::sync::Semaphore::new(1));
-        let (reply, _result) = std::sync::mpsc::sync_channel(1);
+        let (reply, _result) = reply_channel();
         let command = Command {
             demand: Demand::Ready,
             state: Arc::new(CallState::new(std::time::Instant::now() + TEST_BUDGET)),

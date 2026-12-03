@@ -3,15 +3,11 @@ use std::process::{Child, Command, Output, Stdio};
 use std::time::Duration;
 
 use dageist_engine_contract::wire::{
-    Hello, RequestId, TransferRole, WireDocumentTurn, WireOperation, WireQuery, WireQueryAnswer,
-    WireReply, WireRequest, WireResult,
+    Hello, RequestId, StoppableCall, TransferRole, WireDocumentTurn, WireOperation, WireQuery,
+    WireQueryAnswer, WireReply, WireRequest, WireResult,
 };
 
-use super::{
-    dispatch::Pending,
-    operations::{MAX_QUESTIONS, Operation},
-    resources::Resources,
-};
+use super::{dispatch::Pending, operations::Operation, resources::Resources};
 
 use super::*;
 
@@ -44,7 +40,7 @@ fn request(
     id: u64,
     remaining_ms: u64,
     parent_document: Option<RequestId>,
-    questions: Vec<WireQuery>,
+    question: WireQuery,
 ) -> WireControl {
     WireControl::new(
         epoch,
@@ -55,7 +51,21 @@ fn request(
                 request,
                 ordinal: 0,
             }),
-            operation: WireOperation::AskBatch(questions),
+            operation: WireOperation::Ask(question),
+        }),
+    )
+    .expect("a request")
+}
+
+/// A request that needs no native work: the worker answers it itself.
+fn inline_request(epoch: Epoch, id: u64, remaining_ms: u64) -> WireControl {
+    WireControl::new(
+        epoch,
+        RequestId::new(id),
+        ControlBody::Request(WireRequest {
+            remaining_ms,
+            parent_document: None,
+            operation: WireOperation::Memory,
         }),
     )
     .expect("a request")
@@ -110,11 +120,7 @@ fn only_hello_can_negotiate_and_incompatibility_reports_actual_identity() {
     let policy = TimeZonePolicy::Validate;
     let greeting = epoch(7);
     assert!(matches!(
-        negotiate(
-            request(greeting, 1, 2_000, None, vec![]),
-            compatibility,
-            policy
-        ),
+        negotiate(inline_request(greeting, 1, 2_000), compatibility, policy),
         Err(WorkerError::Protocol("first control must be Hello"))
     ));
 
@@ -168,31 +174,18 @@ fn only_hello_can_negotiate_and_incompatibility_reports_actual_identity() {
 }
 
 #[test]
-fn admission_checks_epoch_increasing_ids_parent_and_batch_bound() {
+fn admission_checks_epoch_increasing_ids_and_parent() {
     let live = epoch(3);
     let now = Instant::now();
     let invalid = [
         (
-            request(epoch(4), 2, 1_000, None, vec![]),
+            inline_request(epoch(4), 2, 1_000),
             "control has the wrong epoch",
         ),
+        (inline_request(live, 1, 1_000), "request IDs must increase"),
         (
-            request(live, 1, 1_000, None, vec![]),
-            "request IDs must increase",
-        ),
-        (
-            request(live, 2, 1_000, RequestId::new(1), vec![]),
+            request(live, 2, 1_000, RequestId::new(1), question()),
             "document requests are unavailable",
-        ),
-        (
-            request(
-                live,
-                2,
-                1_000,
-                None,
-                (0..=MAX_QUESTIONS).map(|_| question()).collect(),
-            ),
-            "AskBatch has too many questions",
         ),
     ];
     for (control, expected) in invalid {
@@ -201,9 +194,8 @@ fn admission_checks_epoch_increasing_ids_parent_and_batch_bound() {
             Err(WorkerError::Protocol(reason)) if reason == expected
         ));
     }
-    let max = (0..MAX_QUESTIONS).map(|_| question()).collect();
     let pending = Pending::accept(
-        request(live, 2, 1_000, None, max),
+        request(live, 2, 1_000, None, question()),
         now,
         live,
         1,
@@ -211,19 +203,20 @@ fn admission_checks_epoch_increasing_ids_parent_and_batch_bound() {
     )
     .unwrap();
     assert_eq!(pending.deadline, now + Duration::from_secs(1));
-    assert!(
-        matches!(pending.operation, Operation::AskBatch(questions) if questions.len() == MAX_QUESTIONS)
-    );
+    assert!(matches!(
+        pending.operation,
+        Operation::Ask(WireQuery::ReadDate { .. })
+    ));
 }
 
 #[test]
-fn healthy_empty_batch_and_idle_eof_never_start_the_native_lane() {
+fn a_memory_request_and_idle_eof_never_start_the_native_lane() {
     let live = epoch(3);
     let (event_tx, events) = mpsc::sync_channel(EVENT_CAPACITY);
     let (job_tx, jobs) = mpsc::sync_channel(1);
     event_tx
         .send(Event::Received(
-            request(live, 1, 2_000, None, vec![]),
+            inline_request(live, 1, 2_000),
             Instant::now(),
             ResumeInput::detached(),
         ))
@@ -236,11 +229,12 @@ fn healthy_empty_batch_and_idle_eof_never_start_the_native_lane() {
     assert!(jobs.try_recv().is_err());
     let (reply, _) = transport::read_control(&mut output.as_slice())
         .unwrap()
-        .expect("empty reply");
+        .expect("memory reply");
     assert_eq!(reply.request_id(), RequestId::new(1));
-    assert!(
-        matches!(reply.into_body(), ControlBody::Reply(WireReply::AskBatch(answers)) if answers.is_empty())
-    );
+    assert!(matches!(
+        reply.into_body(),
+        ControlBody::Reply(WireReply::Memory(_))
+    ));
 }
 
 #[test]
@@ -250,7 +244,7 @@ fn zero_budget_returns_typed_deadline_before_starting_native_work() {
     let (job_tx, jobs) = mpsc::sync_channel(1);
     event_tx
         .send(Event::Received(
-            request(live, 1, 0, None, vec![question()]),
+            request(live, 1, 0, None, question()),
             Instant::now(),
             ResumeInput::detached(),
         ))
@@ -270,7 +264,7 @@ fn a_local_deadline_retires_a_job_that_has_not_returned() {
     let (job_tx, jobs) = mpsc::sync_channel(1);
     let lifecycle = Arc::new(Lifecycle::default());
     let mut output = Vec::new();
-    let frame = request(live, 1, 1_000, None, vec![question()]);
+    let frame = request(live, 1, 1_000, None, question());
     event_tx
         .send(Event::Received(
             frame,
@@ -318,7 +312,7 @@ fn a_memory_request_is_answered_while_a_native_job_has_not_returned() {
     // The first request is a native job that the test never runs, so that it holds its lane until
     // its deadline ends it. The memory is asked of the worker after it, in the same turn.
     for control in [
-        request(live, 1, 500, None, vec![question()]),
+        request(live, 1, 500, None, question()),
         memory_request(live, 2),
     ] {
         event_tx
@@ -353,7 +347,7 @@ fn a_memory_request_is_answered_while_a_native_job_has_not_returned() {
     assert_eq!(second.request_id(), RequestId::new(1));
     assert!(matches!(
         second.into_body(),
-        ControlBody::Reply(WireReply::AskBatch(_))
+        ControlBody::Reply(WireReply::Ask(_))
     ));
 }
 
@@ -390,10 +384,10 @@ fn assert_deadline_reply(bytes: &[u8]) {
         .expect("deadline reply");
     assert_eq!(reply.epoch(), epoch(3));
     assert_eq!(reply.request_id(), RequestId::new(1));
-    let ControlBody::Reply(WireReply::AskBatch(answers)) = reply.into_body() else {
+    let ControlBody::Reply(WireReply::Ask(answer)) = reply.into_body() else {
         panic!("expected a question reply");
     };
-    let [WireQueryAnswer::ReadDate(WireResult::Engine(error))] = answers.as_slice() else {
+    let WireQueryAnswer::ReadDate(WireResult::Engine(error)) = &answer else {
         panic!("expected a typed deadline for the request");
     };
     assert!(error.clone().into_model().is_deadline_exceeded());
@@ -457,7 +451,7 @@ fn closing_stdin_retires_a_worker_blocked_in_a_real_stdout_reply() {
         let reply = dispatch::reply(
             epoch(1),
             RequestId::new(1).expect("a request"),
-            WireReply::AskBatch(vec![answer]),
+            WireReply::Ask(answer),
         )
         .expect("a reply");
         transport::write_control(&mut io::stdout().lock(), &reply, &lifecycle)
@@ -691,7 +685,7 @@ mod streams {
         let query = WireQuery::LiteralDtype {
             value: WireLiteralValue::from_model(&value),
         };
-        let control = request(live, id, remaining_ms, None, vec![query]);
+        let control = request(live, id, remaining_ms, None, query);
         let packet = ControlPacket::encode(&control, stream).expect("bounded packet");
         assert_eq!(packet.stream_id(), Some(stream));
         packet
@@ -736,7 +730,7 @@ mod streams {
             .expect("a valid transfer declaration");
             peer.control(&declaration);
             (
-                request(live, 2, 30_000, None, vec![])
+                inline_request(live, 2, 30_000)
                     .encode()
                     .expect("a control frame"),
                 "a chunk requires a binary frame",
@@ -825,13 +819,14 @@ mod streams {
             }));
         }
         let mut peer = Peer::spawn(TEST);
-        peer.control(&request(live, 1, 5_000, None, vec![question()]));
+        peer.control(&request(live, 1, 5_000, None, question()));
         let reply = peer.receive();
         assert_eq!(reply.request_id(), RequestId::new(1));
         assert!(matches!(
             reply.into_body(),
-            ControlBody::Reply(WireReply::AskBatch(answers)) if matches!(answers.as_slice(),
-                [WireQueryAnswer::ReadDate(WireResult::Value(value))] if value == "2026-03-03")
+            ControlBody::Reply(WireReply::Ask(
+                WireQueryAnswer::ReadDate(WireResult::Value(value))
+            )) if value == "2026-03-03"
         ));
 
         let stream = StreamId::new(20).expect("nonzero stream ID");
@@ -844,8 +839,9 @@ mod streams {
         assert_eq!(reply.request_id(), RequestId::new(2));
         assert!(matches!(
             reply.into_body(),
-            ControlBody::Reply(WireReply::AskBatch(answers)) if matches!(answers.as_slice(),
-                [WireQueryAnswer::LiteralDtype(WireResult::Value(Some(_)))])
+            ControlBody::Reply(WireReply::Ask(WireQueryAnswer::LiteralDtype(
+                WireResult::Value(Some(_))
+            )))
         ));
         drop(peer.stdin.take());
         assert!(peer.finish().status.success());
@@ -1576,7 +1572,14 @@ mod streams {
         peer.control(&checkpoint_collection(live, SIBLING, retained));
         await_stderr(&mut peer, SIBLING_ENTERED);
         peer.control(
-            &WireControl::new(live, RequestId::new(PLAN), ControlBody::StopPlan {}).unwrap(),
+            &WireControl::new(
+                live,
+                RequestId::new(PLAN),
+                ControlBody::Stop {
+                    call: StoppableCall::Plan,
+                },
+            )
+            .unwrap(),
         );
         let stopped = peer
             .messages
@@ -1591,7 +1594,14 @@ mod streams {
             ControlBody::Reply(WireReply::Document(WireResult::Value(None)))
         ));
         peer.control(
-            &WireControl::new(live, RequestId::new(PLAN), ControlBody::SettlePlan {}).unwrap(),
+            &WireControl::new(
+                live,
+                RequestId::new(PLAN),
+                ControlBody::Settle {
+                    call: StoppableCall::Plan,
+                },
+            )
+            .unwrap(),
         );
 
         drop(sibling_gate);
@@ -2624,10 +2634,10 @@ mod streams {
             ControlBody::Request(WireRequest {
                 remaining_ms: 15_000,
                 parent_document: Some(parent),
-                operation: WireOperation::AskBatch(vec![WireQuery::TypedLiteral {
+                operation: WireOperation::Ask(WireQuery::TypedLiteral {
                     value: WireLiteralValue::from_model(&literal),
                     dtype: WireDocumentDtype::from_model(&dtype).unwrap(),
-                }]),
+                }),
             }),
         )
         .unwrap();
@@ -2670,12 +2680,10 @@ mod streams {
                 break control;
             }
         };
-        let ControlBody::Reply(WireReply::AskBatch(answers)) = reply.into_body() else {
+        let ControlBody::Reply(WireReply::Ask(answer)) = reply.into_body() else {
             panic!("expected the ordinary child's typed question answer");
         };
-        let [WireQueryAnswer::TypedLiteral(WireResult::Value(value))] =
-            <[WireQueryAnswer; 1]>::try_from(answers).expect("one worker question answer")
-        else {
+        let WireQueryAnswer::TypedLiteral(WireResult::Value(value)) = answer else {
             panic!("expected a successful typed literal");
         };
         let result = value.into_model().unwrap();
@@ -2793,7 +2801,7 @@ mod streams {
                                 request: RequestId::new(PLAN).unwrap(),
                                 ordinal: 0,
                             })
-                            && matches!(&request.operation, WireOperation::AskBatch(_))))
+                            && matches!(&request.operation, WireOperation::Ask(_))))
                 },
             };
             exit_worker(connection_with_observers(
@@ -2890,15 +2898,14 @@ mod streams {
         let query = WireQuery::LiteralDtype {
             value: WireLiteralValue::from_model(&LiteralValue::Integer(7)),
         };
-        peer.control(&child(ASK_CHILD, WireOperation::AskBatch(vec![query])));
+        peer.control(&child(ASK_CHILD, WireOperation::Ask(query)));
         let ask = peer.receive();
         assert_eq!(ask.epoch(), live);
         assert_eq!(ask.request_id(), RequestId::new(ASK_CHILD));
-        let ControlBody::Reply(WireReply::AskBatch(answers)) = ask.into_body() else {
-            panic!("expected the real child AskBatch reply");
+        let ControlBody::Reply(WireReply::Ask(answer)) = ask.into_body() else {
+            panic!("expected the real child question reply");
         };
-        let answers: [WireQueryAnswer; 1] = answers.try_into().unwrap();
-        let [WireQueryAnswer::LiteralDtype(WireResult::Value(Some(dtype)))] = answers else {
+        let WireQueryAnswer::LiteralDtype(WireResult::Value(Some(dtype))) = answer else {
             panic!("expected one native literal dtype answer");
         };
         assert_eq!(dtype.into_model().unwrap(), Dtype::Int32);
@@ -3022,13 +3029,13 @@ mod streams {
         ));
         assert_missing_frame(peer.receive(), live, 5);
 
-        peer.control(&request(live, 6, 5_000, None, vec![question()]));
+        peer.control(&request(live, 6, 5_000, None, question()));
         let followup = peer.receive();
         assert_eq!(followup.epoch(), live);
         assert_eq!(followup.request_id(), RequestId::new(6));
         assert!(matches!(
             followup.into_body(),
-            ControlBody::Reply(WireReply::AskBatch(_))
+            ControlBody::Reply(WireReply::Ask(_))
         ));
         drop(peer.stdin.take());
         assert!(peer.finish().status.success());
@@ -3757,9 +3764,9 @@ mod streams {
             );
             submit(
                 large,
-                WireOperation::AskBatch(vec![WireQuery::PatternGroups {
+                WireOperation::Ask(WireQuery::PatternGroups {
                     text: "(x)".to_owned(),
-                }]),
+                }),
             );
             for id in [b, c, d] {
                 submit(
@@ -3788,9 +3795,9 @@ mod streams {
             let large_text = "x".repeat(FrameKind::Control.payload_limit());
             complete(
                 large,
-                operations::Outcome::Reply(WireReply::AskBatch(vec![
-                    WireQueryAnswer::PatternGroups(WireResult::Value(vec![large_text])),
-                ])),
+                operations::Outcome::Reply(WireReply::Ask(WireQueryAnswer::PatternGroups(
+                    WireResult::Value(vec![large_text]),
+                ))),
             );
             for id in [b, c, d] {
                 let outcome = if id == c {
@@ -3916,7 +3923,7 @@ mod streams {
                         assert_eq!((reply.epoch(), reply.request_id()), (live, Some(large)));
                         assert!(matches!(
                             reply.into_body(),
-                            ControlBody::Reply(WireReply::AskBatch(_))
+                            ControlBody::Reply(WireReply::Ask(_))
                         ));
                         break;
                     }
@@ -4416,7 +4423,7 @@ mod streams {
             begin_body();
             let held = ready.then_some(HeldAck {
                 scope: transport::WriteScope::Request(RequestId::new(1).unwrap()),
-                release_on: |event| matches!(event, Event::Received(control, ..) if matches!(control.body(), ControlBody::StopWorkingRows {})),
+                release_on: |event| matches!(event, Event::Received(control, ..) if matches!(control.body(), ControlBody::Stop { call: StoppableCall::WorkingRows })),
             });
             exit_worker(controlled_connection(
                 live,
@@ -4470,14 +4477,15 @@ mod streams {
         // One exact late signal for the completed no-stop request is harmless.
         peer.control(&stop(live, 3));
         peer.control(&settle(live, 3));
-        peer.control(&request(live, 4, 5_000, None, vec![question()]));
+        peer.control(&request(live, 4, 5_000, None, question()));
         let followup = peer.receive();
         assert_eq!(followup.epoch(), live);
         assert_eq!(followup.request_id(), RequestId::new(4));
         assert!(matches!(
             followup.into_body(),
-            ControlBody::Reply(WireReply::AskBatch(answers)) if matches!(answers.as_slice(),
-                [WireQueryAnswer::ReadDate(WireResult::Value(value))] if value == "2026-03-03")
+            ControlBody::Reply(WireReply::Ask(
+                WireQueryAnswer::ReadDate(WireResult::Value(value))
+            )) if value == "2026-03-03"
         ));
         drop(peer.stdin.take());
         assert!(peer.finish().status.success());
@@ -4532,13 +4540,14 @@ mod streams {
         }
 
         // The relay queues settlement and the next request before releasing request 3's ACK.
-        peer.control(&request(live, 4, 5_000, None, vec![]));
+        peer.control(&inline_request(live, 4, 5_000));
         let followup = peer.receive();
         assert_eq!(followup.epoch(), live);
         assert_eq!(followup.request_id(), RequestId::new(4));
-        assert!(
-            matches!(followup.into_body(), ControlBody::Reply(WireReply::AskBatch(answers)) if answers.is_empty())
-        );
+        assert!(matches!(
+            followup.into_body(),
+            ControlBody::Reply(WireReply::Memory(_))
+        ));
         peer.control(&stop(live, 3));
         let output = peer.finish();
         assert_eq!(output.status.code(), Some(1));
@@ -4781,7 +4790,7 @@ mod streams {
 
         // The writer cannot acknowledge any of these seven requests behind HELD.
         for id in HELD + 1..NEXT {
-            peer.control(&request(live, id, 5_000, None, vec![]));
+            peer.control(&request(live, id, 5_000, None, question()));
         }
         peer.control(&operation_request(
             live,
@@ -4811,7 +4820,7 @@ mod streams {
             } else {
                 assert!(matches!(
                     terminal.into_body(),
-                    ControlBody::Reply(WireReply::AskBatch(answers)) if answers.is_empty()
+                    ControlBody::Reply(WireReply::Ask(_))
                 ));
             }
         }
@@ -5013,13 +5022,25 @@ mod streams {
     }
 
     fn settle(epoch: Epoch, id: u64) -> WireControl {
-        WireControl::new(epoch, RequestId::new(id), ControlBody::SettleWorkingRows {})
-            .expect("an addressed settlement")
+        WireControl::new(
+            epoch,
+            RequestId::new(id),
+            ControlBody::Settle {
+                call: StoppableCall::WorkingRows,
+            },
+        )
+        .expect("an addressed settlement")
     }
 
     fn stop(epoch: Epoch, id: u64) -> WireControl {
-        WireControl::new(epoch, RequestId::new(id), ControlBody::StopWorkingRows {})
-            .expect("an addressed cooperative stop")
+        WireControl::new(
+            epoch,
+            RequestId::new(id),
+            ControlBody::Stop {
+                call: StoppableCall::WorkingRows,
+            },
+        )
+        .expect("an addressed cooperative stop")
     }
 
     fn hold_first_working_rows_for_stop(job: &operations::Job) {
