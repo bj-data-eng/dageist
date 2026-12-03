@@ -246,6 +246,18 @@ pub fn rule_forbids_a_lookup_in_a_list_of_open_numbers() -> Result<(), Refusal> 
     Err(rule_refusal(Rule::LookupListIsTyped))
 }
 
+/// The refusal of a floor division of a number typed without a dtype, or of what keeps it open, by a
+/// null that has no dtype of a number, which the caller has found: Polars divides the open number
+/// through a kernel that borrows the null as a series of the dtype the open number falls back to,
+/// and panics where it is none.
+///
+/// # Errors
+///
+/// The rule, as a refusal that says it in its words.
+pub fn rule_forbids_an_open_number_floor_divided_by_a_null() -> Result<(), Refusal> {
+    Err(rule_refusal(Rule::OpenNumberIsNotFloorDividedByANull))
+}
+
 /// The refusal of a literal that a method of a group maps or replaces the values of, given values
 /// beside it, which the caller has found: `given` says what the parameter was given, as `the values
 /// of the group` or `one value that an aggregate gave`.

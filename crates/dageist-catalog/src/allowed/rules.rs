@@ -80,6 +80,9 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::LookupListIsTyped => {
             "a value made of literals alone, or that reads a whole number other than an Int32, may not be looked up with is_in in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list: Polars makes the set to look in as a series of the open dtype, which it cannot make, and panics, for a value of literals; the open numbers fall back to an Int32, which a whole number of another dtype is refused beside, or panics beside where a group by or a window runs it in memory, so give the numbers a dtype, or cast the column to an Int32"
         }
+        Rule::OpenNumberIsNotFloorDividedByANull => {
+            "a number typed without a dtype, or one that the calls that keep it open make of it, may not be floor divided by a null typed without a dtype, given the dtype Null or made of such nulls: Polars divides it through a kernel that borrows the null as a series of the dtype the open number falls back to, and panics where it is none, in both its engines; divide a number of a dtype of its own, a column or an aggregate, or give the null a dtype"
+        }
         Rule::DurationIsValid => "a duration typed in must be a duration string Polars reads",
         Rule::ElementDtypeIsImplemented => {
             "a method of lists and arrays must be given an element dtype that Polars implements it for: it panics for the others where the rows run, on a thread of its own that its streaming executor may not recover from"
@@ -156,6 +159,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::KeptOrderNeedsKeysOfTheRows
         | Rule::LiteralBesideValuesInAGroup
         | Rule::LookupListIsTyped
+        | Rule::OpenNumberIsNotFloorDividedByANull
         | Rule::OneColumnIsNeeded
         | Rule::ParameterTakesOneValue
         | Rule::PatternIsValid
@@ -370,6 +374,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::KeptOrderNeedsKeysOfTheRows
         | Rule::LiteralBesideValuesInAGroup
         | Rule::LookupListIsTyped
+        | Rule::OpenNumberIsNotFloorDividedByANull
         | Rule::DurationIsValid
         | Rule::ElementDtypeIsImplemented
         | Rule::ElementDtypeIsMeasured

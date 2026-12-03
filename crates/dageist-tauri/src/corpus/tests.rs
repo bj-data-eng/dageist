@@ -393,6 +393,10 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans looks a value made of literals up in a list gathered from numbers typed without a dtype; the grid of the lookup holds each cell of it to Polars",
     ),
     (
+        "open-number-is-not-floor-divided-by-a-null",
+        "no document the corpus plans floor divides a number typed without a dtype by a null; the grid of the floor division by a null holds each cell of it to Polars",
+    ),
+    (
         "one-column-is-needed",
         "no document the corpus plans unnests a struct of several fields where a filter needs one column; one was not tried, and may be built",
     ),

@@ -1010,3 +1010,103 @@ fn native_worker_places_the_refusal_of_a_window_in_a_group_by_where_the_window_s
         .shutdown()
         .expect("close the pipes and reap the worker");
 }
+
+/// The step `select(out = <receiver>.floordiv(<divisor>))` as a document, for a receiver that is a
+/// plain start.
+fn floor_division(receiver: serde_json::Value, divisor: serde_json::Value) -> String {
+    use dageist_test_support::document_json::{call, chain, document, named, step};
+    use serde_json::json;
+
+    let division = chain(
+        receiver["expression"]["start"].clone(),
+        vec![call("Expr.floordiv", json!({ "other": divisor }))],
+    );
+    document(vec![step(
+        "s",
+        "LazyFrame.select",
+        json!({ "named_exprs": named(vec![("out", division)]) }),
+    )])
+}
+
+#[test]
+fn native_worker_refuses_an_open_number_floor_divided_by_a_null_and_keeps_answering() {
+    use dageist_test_support::document_json::{call, chain, col_call, whole};
+    use serde_json::json;
+
+    let running = Running::over(
+        "floor-division",
+        df!("s" => ["a", "bb", "ccc"], "n" => [1_i64, 2, 3]).unwrap(),
+    );
+    let null = |dtype: Option<&str>| {
+        let mut arguments = json!({ "value": { "flag": null } });
+        if let Some(word) = dtype {
+            arguments["dtype"] = json!({ "dtype": word });
+        }
+        chain(call("polars.lit", arguments), vec![])
+    };
+    let refused_by_the_rule = |name: &str, text: &str| {
+        let report = run_document(&running, text);
+        let refusal = report.steps()[0]
+            .walk()
+            .refusal()
+            .unwrap_or_else(|| panic!("{name}: the walk did not refuse it"));
+        let RefusalSource::Rule(rule) = refusal.refusal().source() else {
+            panic!("{name}: refused by no rule: {:?}", refusal.refusal());
+        };
+        assert_eq!(
+            rule.name(),
+            "open-number-is-not-floor-divided-by-a-null",
+            "{name}"
+        );
+        running.still_runs(name);
+    };
+    let made = |name: &str, text: &str| {
+        let report = run_document(&running, text);
+        assert!(
+            matches!(report.steps()[0].rows(), StepRows::Counted(_)),
+            "{name}: {:?}",
+            report.steps()[0].rows()
+        );
+        running.still_runs(name);
+    };
+
+    // A number typed in without a dtype, divided by a null typed in without one or given the dtype
+    // Null, is refused by its rule, which the host names, and Polars is never asked: its kernel
+    // panics in both of its engines, on a thread of its own.
+    refused_by_the_rule(
+        "an open number divided by a null",
+        &floor_division(whole(1), null(None)),
+    );
+    refused_by_the_rule(
+        "an open number divided by a null of the dtype Null",
+        &floor_division(whole(1), null(Some("Null"))),
+    );
+
+    // A number given a dtype, a number a sum settles and a column are divided by the same null and
+    // give a null, as is an open number divided by a null given the dtype of a number.
+    made(
+        "a number of a dtype divided by a null",
+        &floor_division(
+            chain(
+                call(
+                    "polars.lit",
+                    json!({ "value": { "integer": 1 }, "dtype": { "dtype": "Int32" } }),
+                ),
+                vec![],
+            ),
+            null(None),
+        ),
+    );
+    made(
+        "a column divided by a null",
+        &floor_division(chain(col_call("n"), vec![]), null(None)),
+    );
+    made(
+        "an open number divided by a null of a number",
+        &floor_division(whole(1), null(Some("Int64"))),
+    );
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}

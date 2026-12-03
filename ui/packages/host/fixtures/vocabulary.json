@@ -36,6 +36,7 @@
     "moments-share-a-zone",
     "nanosecond-moment-is-held",
     "one-column-is-needed",
+    "open-number-is-not-floor-divided-by-a-null",
     "parameter-takes-one-value",
     "pattern-is-valid",
     "pivot-aggregate-gives-one-value",

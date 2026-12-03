@@ -265,11 +265,17 @@ pub enum Rule {
     /// through a formatting width of 16 bits, and panics where the padding is wider than 65,535
     /// characters, in every build.
     ZfillWidthFits,
+    /// A number typed without a dtype, or what keeps it open, is not divided by a null with `floordiv`,
+    /// whether the null is typed in without a dtype, given the dtype `Null` or made of such nulls: Polars
+    /// divides it through a kernel that borrows the null as a series of the dtype the open number falls
+    /// back to, and panics where it is none, in both its engines. Divide a number of a dtype of its own,
+    /// which the sum of an open number is, a column or an aggregate, or give the null a dtype.
+    OpenNumberIsNotFloorDividedByANull,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 38] = [
+    pub const ALL: [Self; 39] = [
         Self::ArraysMeetAtOneWidth,
         Self::ConditionPredicateIsBoolean,
         Self::DurationIsValid,
@@ -294,6 +300,7 @@ impl Rule {
         Self::MomentsShareAZone,
         Self::NanosecondMomentIsHeld,
         Self::OneColumnIsNeeded,
+        Self::OpenNumberIsNotFloorDividedByANull,
         Self::ParameterTakesOneValue,
         Self::PatternIsValid,
         Self::PivotAggregateGivesOneValue,
@@ -352,6 +359,9 @@ impl Rule {
             Self::WindowInputIsNotWidened => "window-input-is-not-widened",
             Self::WrittenNamesAreDistinct => "written-names-are-distinct",
             Self::ZfillWidthFits => "zfill-width-fits",
+            Self::OpenNumberIsNotFloorDividedByANull => {
+                "open-number-is-not-floor-divided-by-a-null"
+            }
         }
     }
 

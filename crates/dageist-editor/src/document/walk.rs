@@ -409,6 +409,10 @@ struct Around<'a> {
     /// Whether the value the link follows is a number that Polars keeps open, as the number typed
     /// without a dtype that starts the chain, or what the calls before the link keep of it.
     follows_open: bool,
+    /// Whether the value the link follows is a number that Polars keeps open as a call meets it,
+    /// which a cumulative sum settles and a call that meets numbers typed without a dtype keeps
+    /// open, as [`ForLookup::Open`] says.
+    follows_open_as_met: bool,
     /// The unit the moment or the length of time the link follows is counted in, where it is known.
     unit: Option<TimeUnit>,
     /// The width of the array the link follows, where it is known.
@@ -2944,6 +2948,7 @@ impl Walker<'_> {
                     branches_are_one,
                     receiver_loose,
                     follows_open,
+                    follows_open_as_met: for_lookup == ForLookup::Open,
                     unit,
                     width,
                     widened,
@@ -2998,7 +3003,8 @@ impl Walker<'_> {
             for_lookup = match followed_for_lookup {
                 ForLookup::Open if link.entry_id() == "Expr.implode" => ForLookup::Gathered,
                 ForLookup::Open
-                    if (open || meets_open_numbers) && link.entry_id() != "Expr.cum_sum" =>
+                    if (open || meets_open_numbers)
+                        && !matches!(link.entry_id(), "Expr.cum_sum" | "Expr.fill_null") =>
                 {
                     ForLookup::Open
                 }
@@ -3355,6 +3361,7 @@ impl Walker<'_> {
             branches_are_one,
             receiver_loose,
             follows_open,
+            follows_open_as_met,
             unit,
             width,
             widened,
@@ -3476,6 +3483,26 @@ impl Walker<'_> {
                 .iter()
                 .any(|(name, operand)| name == "other" && operand.gathered_open)
             && let Err(refusal) = allowed::rule_forbids_a_lookup_in_a_list_of_open_numbers()
+        {
+            self.refuse(&refusal, false);
+            return Ok((
+                Cur::Dead,
+                Standing {
+                    follows: None,
+                    verdict: Some(Verdict::Refused(refusal)),
+                },
+            ));
+        }
+        // A number that Polars keeps open, floor divided by a null that has no dtype of a number:
+        // Polars divides it through a kernel that borrows the null as a series of the dtype the open
+        // number falls back to, and panics where it is none.
+        if matches!(cur, Cur::Value { .. })
+            && follows_open_as_met
+            && link.entry_id() == "Expr.floordiv"
+            && arguments.iter().any(|(name, operand)| {
+                name == "other" && operand.known && operand.dtype == Some(Representative::Null)
+            })
+            && let Err(refusal) = allowed::rule_forbids_an_open_number_floor_divided_by_a_null()
         {
             self.refuse(&refusal, false);
             return Ok((
