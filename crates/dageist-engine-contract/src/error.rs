@@ -241,6 +241,17 @@ impl EngineError {
         self.is_stopped() || self.stale().is_some()
     }
 
+    /// Whether the engine this request met ended in a way that asking again by itself can mend: it
+    /// stopped, or the request named a handle it had issued.
+    ///
+    /// An engine that ran out of memory has ended too, but the same work takes the same memory
+    /// again and each attempt ends the engine, so that work is asked again only by a person who
+    /// chooses to.
+    #[must_use]
+    pub const fn is_worth_asking_again(&self) -> bool {
+        self.is_engine_ended() && !self.is_out_of_memory()
+    }
+
     /// Returns whether the caller asked for something that does not exist,
     /// such as an unknown column.
     #[must_use]
@@ -418,8 +429,9 @@ mod tests {
         let other = EngineError::stopped("running a request", io::Error::other("closed"));
 
         assert!(memory.is_out_of_memory() && memory.is_stopped() && memory.is_engine_ended());
+        assert!(!memory.is_worth_asking_again());
         assert!(!memory.is_unavailable() && memory.stale().is_none());
-        assert!(other.is_stopped() && !other.is_out_of_memory());
+        assert!(other.is_stopped() && !other.is_out_of_memory() && other.is_worth_asking_again());
         assert_eq!(memory.to_string(), "running a request: passed");
         assert_eq!(memory.source().unwrap().to_string(), "passed");
     }

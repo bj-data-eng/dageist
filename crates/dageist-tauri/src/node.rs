@@ -295,7 +295,7 @@ pub fn rows_view(
         && let Some(input) = request.ready(workspace.preparations(), false)
     {
         let preview = input.preview(document, &Inputs::new(), &step, limit, engine);
-        if !matches!(&preview, Err(RowsError::Engine(error)) if error.is_engine_ended()) {
+        if !matches!(&preview, Err(RowsError::Engine(error)) if error.is_worth_asking_again()) {
             return preview_view(preview, &step);
         }
         engine.request.check()?;

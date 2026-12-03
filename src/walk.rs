@@ -173,14 +173,15 @@ const fn engine_format(format: Format) -> FileFormat {
 /// under it, since every frame it made belongs to that engine. The next request meets a new
 /// engine, so the walk is made again once, on the same graph and under the same request, and so
 /// under the same deadline: the second walk has only what the first left. A failure of any other
-/// kind, and a second end of the engine, is the caller's to report.
+/// kind, a second end of the engine and an engine that ran out of memory are the caller's to
+/// report: the same walk takes the same memory again, so only a person asks it again.
 fn once_more<T>(
     request: &RequestContext,
     stop: &dyn Fn() -> bool,
     mut walk: impl FnMut() -> Result<Option<T>, EngineError>,
 ) -> Result<Option<T>, EngineError> {
     match walk() {
-        Err(error) if error.is_engine_ended() => {
+        Err(error) if error.is_worth_asking_again() => {
             request.check()?;
             if stop() {
                 return Ok(None);
@@ -216,7 +217,7 @@ impl Session {
     /// Checks `stop` between nodes and between document steps. When it signals cancellation,
     /// discards the partial walk. An engine operation already in progress may finish first.
     /// The request's deadline bounds the whole walk, and the walk made again once after the
-    /// engine ended.
+    /// engine ended, unless it ended for running out of memory.
     ///
     /// # Errors
     ///
@@ -333,7 +334,7 @@ impl Session {
         )
     }
 
-    /// One walk of `order` through the cache, again once if the engine ended during it.
+    /// One walk of `order` through the cache, again once if the engine ended during it, but not for memory.
     fn work_out_cached_in_order(
         &self,
         order: &[&NodeId],
@@ -371,7 +372,7 @@ impl Session {
             .map(|workings| workings.map(|workings| (workings, WorkedCacheStage::default())))
     }
 
-    /// One walk of `order` without the cache, again once if the engine ended during it.
+    /// One walk of `order` without the cache, again once if the engine ended during it, but not for memory.
     fn work_out_in_order(
         &self,
         order: &[&NodeId],

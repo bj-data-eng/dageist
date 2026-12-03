@@ -994,7 +994,7 @@ fn prepared_state(
         match input.run(document, &Inputs::new(), engine) {
             Ok(report) => Some(RunView::of_report(&report)),
             Err(RunError::Engine(error))
-                if matches!(read, PreparedRead::Report { .. }) && error.is_engine_ended() =>
+                if matches!(read, PreparedRead::Report { .. }) && error.is_worth_asking_again() =>
             {
                 engine.request.check()?;
                 request.invalidate_ready(workspace.preparations(), &input);

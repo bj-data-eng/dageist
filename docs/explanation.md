@@ -3800,15 +3800,23 @@ when the engine ended during the first walk, because every frame the walk
 made belongs to that engine. The second walk is of the same session and under
 the same request, and so under the same deadline: the whole work-out has one
 total bound, and the second walk has only what the first left. It is not made
-when the request was cancelled or expired. A second end of the engine, and any
-failure of another kind, is the caller's to report. The host adds no retry of
-its own, so the commands that work the whole graph out all share it: the graph
-read, a graph edit and the opening of a workspace. The run of a document, a
-block read and a question are single engine requests, not walks: they are not
-made again, and they report the stop as `engineStopped`, so a document edit
-whose run meets a stopped engine fails before it commits. A report or preview
-read that finds its prepared input retired rebuilds it through a walk, which
-retries as any other. [The walk](../src/walk.rs)
+when the request was cancelled or expired, and it is not made when the engine
+ran out of memory: the same walk takes the same memory again, and each attempt
+would end the engine after it had grown to the stop, so only a person's Retry
+asks it again. A second end of the engine, and any failure of another kind, is
+the caller's to report. The one question that tells the two ends apart is
+`EngineError::is_worth_asking_again`, which the walk and the host's own
+fallbacks all use. The host adds no retry of its own, so the commands that
+work the whole graph out all share it: the graph read, a graph edit and the
+opening of a workspace. The run of a document, a block read and a question are
+single engine requests, not walks: they are not made again, and they report
+the stop as `engineStopped`, or `engineOutOfMemory`, so a document edit whose
+run meets a stopped engine fails before it commits. A report or preview read
+that finds its prepared input retired rebuilds it through a walk, which
+retries as any other, unless the engine ran out of memory; the rows that
+ended with that engine are of no use to the next read, which meets a handle of
+an engine that has ended and starts its input again after Retry.
+[The walk](../src/walk.rs)
 
 The wire carries pure questions in an ordered `AskBatch` frame. The answer
 has one typed result or query error for each item in the same order. A

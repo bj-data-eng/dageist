@@ -1541,6 +1541,7 @@ pub fn dageist_engine_contract::EngineError::is_invalid_request(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::is_out_of_memory(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::is_stopped(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::is_unavailable(&self) -> bool
+pub const fn dageist_engine_contract::EngineError::is_worth_asking_again(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::limit(&self) -> core::option::Option<dageist_engine_contract::limits::LimitExceeded>
 pub const fn dageist_engine_contract::EngineError::limit_exceeded(exceeded: dageist_engine_contract::limits::LimitExceeded) -> Self
 pub fn dageist_engine_contract::EngineError::out_of_memory(context: &'static str, source: impl core::error::Error + core::marker::Send + core::marker::Sync + 'static) -> Self
