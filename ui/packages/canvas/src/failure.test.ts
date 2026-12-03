@@ -13,6 +13,14 @@ describe('what the canvas says when the host cannot give the graph', () => {
     });
   });
 
+  it('says the engine ran out of memory and offers to start it, with the host’s words', () => {
+    expect(loadFailureOf(new HostError('graph', 'engineOutOfMemory', 'worker ended'))).toEqual({
+      summary: 'The engine ran out of memory.',
+      detail: 'graph: worker ended',
+      retry: true,
+    });
+  });
+
   it('says the engine cannot be started and offers nothing, with the host’s words', () => {
     expect(loadFailureOf(new HostError('graph', 'engineUnavailable', 'incompatible'))).toEqual({
       summary: 'The engine cannot be started.',

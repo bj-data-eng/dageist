@@ -3885,16 +3885,19 @@ no scheduler or file check of its own.
 [Source stamps](../src/source_stamp.rs), [preparations](../src/preparations.rs)
 
 The host keeps the graph, authored documents and revisions across a restart.
-An interrupted command can return `engineStopped`, and a command that cannot
-be served because the engine cannot be started returns `engineUnavailable`. A
-graph read, a graph edit or a workspace opening that recovers during the
-core's retry returns the recovered result through its ordinary reply. The view
-says that the engine stopped, on the canvas and in the steps window, and
-offers Retry, which calls `retry_engine` and asks again. The steps window asks
-again by itself the offers, fits and readings that failed with `engineStopped`,
-as it does those that failed because the host was not there, and asks for none
-that failed with `engineUnavailable`. The host drops superseded preview
-replies. The release recovers by replacing its worker.
+An interrupted command can return `engineStopped`, or `engineOutOfMemory` when
+the worker ended for passing the memory it was launched to stop at, and a
+command that cannot be served because the engine cannot be started returns
+`engineUnavailable`. A graph read, a graph edit or a workspace opening that
+recovers during the core's retry returns the recovered result through its
+ordinary reply. The view says that the engine stopped or ran out of memory, on
+the canvas and in the steps window, and offers Retry, which calls
+`retry_engine` and asks again. The steps window asks again by itself the
+offers, fits and readings that failed with `engineStopped`, as it does those
+that failed because the host was not there, and asks for none that failed with
+`engineUnavailable` or `engineOutOfMemory`: the same request would take the
+same memory again, so asking again is the person's, through Retry. The host
+drops superseded preview replies. The release recovers by replacing its worker.
 
 The host retains the selected table's descriptor. A window keeps its key
 count and sample directory. A stored table keeps its directory. A block

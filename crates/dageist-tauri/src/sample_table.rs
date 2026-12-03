@@ -273,6 +273,10 @@ pub enum ErrorKind {
     /// The command failed because the engine stopped, or a handle it held belonged to an
     /// engine that ended. Asking the engine to start again, or asking again, can succeed.
     EngineStopped,
+    /// The command failed because the engine ran out of memory: the worker passed the memory it
+    /// is launched to stop at, and ended. Asking the engine to start again can succeed, and the
+    /// same work can run out of memory again.
+    EngineOutOfMemory,
     /// The engine cannot be started: it is incompatible with the application, or lacks what the
     /// application needs. Asking again cannot help.
     EngineUnavailable,
@@ -282,7 +286,7 @@ pub enum ErrorKind {
 impl ErrorKind {
     /// Every kind, in the order the contract lists them, for the vocabulary
     /// snapshot.
-    pub(crate) const ALL: [Self; 9] = [
+    pub(crate) const ALL: [Self; 10] = [
         Self::NoSuchStep,
         Self::NotRun,
         Self::Refused,
@@ -291,6 +295,7 @@ impl ErrorKind {
         Self::UnknownName,
         Self::Failed,
         Self::EngineStopped,
+        Self::EngineOutOfMemory,
         Self::EngineUnavailable,
     ];
 }
@@ -364,6 +369,8 @@ impl From<RunError> for ErrorView {
 fn engine_error_kind(error: &EngineError) -> ErrorKind {
     if error.limit().is_some() {
         ErrorKind::Limit
+    } else if error.is_out_of_memory() {
+        ErrorKind::EngineOutOfMemory
     } else if error.is_engine_ended() {
         ErrorKind::EngineStopped
     } else if error.is_unavailable() {
@@ -1121,7 +1128,8 @@ mod tests {
             ErrorKind::Stale => Some(ErrorKind::UnknownName),
             ErrorKind::UnknownName => Some(ErrorKind::Failed),
             ErrorKind::Failed => Some(ErrorKind::EngineStopped),
-            ErrorKind::EngineStopped => Some(ErrorKind::EngineUnavailable),
+            ErrorKind::EngineStopped => Some(ErrorKind::EngineOutOfMemory),
+            ErrorKind::EngineOutOfMemory => Some(ErrorKind::EngineUnavailable),
             ErrorKind::EngineUnavailable => None,
         }
     }
@@ -1149,6 +1157,16 @@ mod tests {
                 ErrorKind::Failed
             );
         }
+
+        let ran_out =
+            EngineError::out_of_memory("engine subprocess", WorkerFailure::GenerationRetired);
+        let view = ErrorView::from(&ran_out);
+        assert_eq!(view.kind, ErrorKind::EngineOutOfMemory);
+        assert_eq!(view.message, ran_out.to_string());
+        assert_eq!(
+            serde_json::to_value(&view).unwrap()["kind"],
+            "engineOutOfMemory"
+        );
 
         for error in [
             EngineError::from(WorkerFailure::Compatibility),

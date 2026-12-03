@@ -20,6 +20,7 @@ export interface FailureView {
 /** What a window says of each state of the engine. */
 const ENGINE_SUMMARY: Record<EngineState, string> = {
   stopped: 'The engine stopped.',
+  outOfMemory: 'The engine ran out of memory.',
   unavailable: 'The engine cannot be started.',
 };
 

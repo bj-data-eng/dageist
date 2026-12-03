@@ -138,7 +138,8 @@ fn a_worker_that_passes_its_memory_threshold_ends_as_a_stop_for_memory_and_answe
 
     let error = collect_rows(&worker, &request, &wide, ROWS)
         .expect_err("a request that collects 32 MB passes a threshold of 16 MB");
-    assert!(error.is_stopped(), "{error}");
+    assert!(error.is_stopped() && error.is_engine_ended(), "{error}");
+    assert!(error.is_out_of_memory(), "{error}");
     assert_eq!(wire_kind(&error), "out_of_memory", "{error}");
 
     let second = worker

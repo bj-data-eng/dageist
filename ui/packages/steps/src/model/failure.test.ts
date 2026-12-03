@@ -15,6 +15,16 @@ describe('what a window says of a failure', () => {
     });
   });
 
+  it('offers to start the engine again when it ran out of memory, and gives the host’s words', () => {
+    const outOfMemory = new HostError('graph', 'engineOutOfMemory', 'worker ended');
+
+    expect(failureOf(outOfMemory)).toEqual({
+      summary: 'The engine ran out of memory.',
+      detail: 'graph: worker ended',
+      retry: true,
+    });
+  });
+
   it('offers nothing when the engine cannot be started, and gives the host’s words', () => {
     const unavailable = new HostError('graph', 'engineUnavailable', 'incompatible worker');
 

@@ -23,9 +23,10 @@ pub use crate::error::IoKind as WireIoKind;
 
 /// An engine failure and the operation context in which it occurred.
 ///
-/// A stopped engine, an unavailable engine and a stale handle are the client's own conclusions
-/// about its worker, so a worker never sends them. They are written, so that the client can pass
-/// its own errors on, but reading one is refused: the message that carries it is not valid.
+/// A stopped engine, one that ran out of memory, an unavailable engine and a stale handle are the
+/// client's own conclusions about its worker, so a worker never sends them. They are written, so
+/// that the client can pass its own errors on, but reading one is refused: the message that carries
+/// it is not valid.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "SentEngineError")]
 pub struct WireEngineError {
@@ -47,6 +48,7 @@ impl TryFrom<SentEngineError> for WireEngineError {
     fn try_from(sent: SentEngineError) -> Result<Self, String> {
         let own = match sent.cause {
             EngineCause::Stopped { .. } => "stopped",
+            EngineCause::OutOfMemory { .. } => "out_of_memory",
             EngineCause::Unavailable { .. } => "unavailable",
             EngineCause::StaleHandle { .. } => "stale_handle",
             EngineCause::Backend { .. }
@@ -85,6 +87,9 @@ enum EngineCause {
     Cancelled {},
     DeadlineExceeded {},
     Stopped {
+        message: String,
+    },
+    OutOfMemory {
         message: String,
     },
     Unavailable {
@@ -141,6 +146,9 @@ impl WireEngineError {
             EngineErrorSource::Stopped(source) => EngineCause::Stopped {
                 message: source.to_string(),
             },
+            EngineErrorSource::OutOfMemory(source) => EngineCause::OutOfMemory {
+                message: source.to_string(),
+            },
             EngineErrorSource::Unavailable(source) => EngineCause::Unavailable {
                 message: source.to_string(),
             },
@@ -177,6 +185,9 @@ impl WireEngineError {
             EngineCause::DeadlineExceeded {} => EngineErrorSource::DeadlineExceeded,
             EngineCause::Stopped { message } => {
                 EngineErrorSource::Stopped(Box::new(DiagnosticText(message)))
+            }
+            EngineCause::OutOfMemory { message } => {
+                EngineErrorSource::OutOfMemory(Box::new(DiagnosticText(message)))
             }
             EngineCause::Unavailable { message } => {
                 EngineErrorSource::Unavailable(Box::new(DiagnosticText(message)))

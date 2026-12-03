@@ -37,7 +37,8 @@ const ASK_DELAY = 120;
 /**
  * Whether a failure may pass if the request is asked again: the host was not there, or the engine
  * stopped and can be started again, which are not answers of the engine's. Any other failure of the
- * host is the same each time.
+ * host is the same each time, and so is running out of memory: the same request would take the same
+ * memory again, and each asking would end the engine, so it is the person's to ask again.
  */
 export function mayPass(error: unknown): boolean {
   return !(error instanceof HostError) || engineStateOf(error) === 'stopped';

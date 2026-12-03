@@ -18,6 +18,12 @@ describe('which failures an offer, a fit or a reading is asked again after', () 
     expect(mayPass('gone')).toBe(true);
   });
 
+  it('is not asked again when the engine ran out of memory, which the same request would do again', () => {
+    expect(mayPass(new HostError('offers_at', 'engineOutOfMemory', 'the worker ended'))).toBe(
+      false,
+    );
+  });
+
   it('is not asked again for any other kind of failure of the host', () => {
     const others = ERROR_KINDS.filter((kind) => kind !== 'engineStopped');
 

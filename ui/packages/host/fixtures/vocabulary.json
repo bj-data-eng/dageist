@@ -62,6 +62,7 @@
     "unknownName",
     "failed",
     "engineStopped",
+    "engineOutOfMemory",
     "engineUnavailable"
   ],
   "applies": ["expression", "frame", "grouped", "function", "condition"],

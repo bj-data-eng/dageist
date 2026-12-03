@@ -1413,6 +1413,12 @@ export const ERROR_KINDS = [
    * the engine is started again, can succeed.
    */
   'engineStopped',
+  /**
+   * The engine ran out of memory: its worker passed the memory it is launched to stop at, and
+   * ended. Asking again, after the engine is started again, can succeed, and the same work can run
+   * out of memory again.
+   */
+  'engineOutOfMemory',
   /** The engine cannot be started: it is incompatible with the application. Asking again cannot help. */
   'engineUnavailable',
 ] as const;
@@ -1433,7 +1439,8 @@ export interface Host {
   readonly graph: () => Promise<GraphView>;
   /**
    * Starts the engine again after it stopped, and resolves once it is ready. It rejects with
-   * `engineStopped` when it stopped again, and with `engineUnavailable` when it cannot be started.
+   * `engineStopped` when it stopped again, with `engineOutOfMemory` when it ran out of memory
+   * again, and with `engineUnavailable` when it cannot be started.
    */
   readonly retryEngine: () => Promise<void>;
   /**

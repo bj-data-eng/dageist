@@ -218,6 +218,7 @@ pub trait dageist_engine_contract::polars::PolarsEngine: dageist_engine_contract
 impl<T: dageist_engine_contract::Engine + dageist_engine_contract::polars::PolarsQuestions + ?core::marker::Sized> dageist_engine_contract::polars::PolarsEngine for T
 pub trait dageist_engine_contract::polars::PolarsQuestions: dageist_engine_contract::polars::LocalPolarsQuestions + core::marker::Send + core::marker::Sync
 impl<T: dageist_engine_contract::polars::LocalPolarsQuestions + core::marker::Send + core::marker::Sync + ?core::marker::Sized> dageist_engine_contract::polars::PolarsQuestions for T
+pub fn dageist_engine_contract::polars::ended_for_memory(diagnostics: &[u8]) -> bool
 pub fn dageist_engine_contract::polars::worker_environment(spill_root: &std::path::Path, policy: dageist_engine_contract::TimeZonePolicy) -> alloc::vec::Vec<dageist_engine_contract::EnvironmentChange>
 pub mod dageist_engine_contract::sample
 pub const dageist_engine_contract::sample::DOCUMENT_COLUMNS: [&str; 8]
@@ -1517,10 +1518,12 @@ pub const fn dageist_engine_contract::EngineError::is_cancelled(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::is_deadline_exceeded(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::is_engine_ended(&self) -> bool
 pub fn dageist_engine_contract::EngineError::is_invalid_request(&self) -> bool
+pub const fn dageist_engine_contract::EngineError::is_out_of_memory(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::is_stopped(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::is_unavailable(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::limit(&self) -> core::option::Option<dageist_engine_contract::limits::LimitExceeded>
 pub const fn dageist_engine_contract::EngineError::limit_exceeded(exceeded: dageist_engine_contract::limits::LimitExceeded) -> Self
+pub fn dageist_engine_contract::EngineError::out_of_memory(context: &'static str, source: impl core::error::Error + core::marker::Send + core::marker::Sync + 'static) -> Self
 pub fn dageist_engine_contract::EngineError::request(context: &'static str, detail: impl core::convert::Into<alloc::string::String>) -> Self
 pub const fn dageist_engine_contract::EngineError::stale(&self) -> core::option::Option<dageist_engine_contract::StaleHandle>
 pub const fn dageist_engine_contract::EngineError::stale_handle(context: &'static str, handle: dageist_engine_contract::StaleHandle) -> Self

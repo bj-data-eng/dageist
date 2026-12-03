@@ -26,6 +26,26 @@ pub const SPILL_DIR_VARIABLE: &str = "POLARS_OOC_SPILL_DIR";
 /// The variable that turns Polars' time zone validation off, when it is set to `1`.
 pub const TIME_ZONE_BYPASS_VARIABLE: &str = "POLARS_IGNORE_TIMEZONE_PARSE_ERROR";
 
+/// The line Polars' allocator writes to the diagnostics of a process it ends for passing its
+/// memory threshold, up to the words that name the variables the threshold is set by.
+const MEMORY_STOP_LINE: &[u8] = b"polars: memory usage exceeded POLARS_OOMKILL_THRESHOLD";
+
+/// Whether `diagnostics`, what a Polars worker wrote to its diagnostics before it ended, say that
+/// it ended because it passed the memory threshold it was launched with.
+///
+/// The allocator writes its line whole, from its first word, and ends the process. The line must
+/// start a line of the diagnostics: the same words quoted inside another message, such as a
+/// panic's, do not say that the worker ended for memory.
+#[must_use]
+pub fn ended_for_memory(diagnostics: &[u8]) -> bool {
+    diagnostics
+        .windows(MEMORY_STOP_LINE.len())
+        .enumerate()
+        .any(|(start, window)| {
+            window == MEMORY_STOP_LINE && (start == 0 || diagnostics[start - 1] == b'\n')
+        })
+}
+
 /// The environment a host launches a Polars worker in: the private directory it may spill to,
 /// no diagnostics, and the time zone policy the host holds the worker to.
 ///
@@ -80,6 +100,27 @@ mod tests {
                 remove("POLARS_IGNORE_TIMEZONE_PARSE_ERROR"),
             ]
         );
+    }
+
+    #[test]
+    fn a_worker_that_wrote_polars_memory_message_ended_for_memory() {
+        let message = b"polars: memory usage exceeded POLARS_OOMKILL_THRESHOLD_MB or \
+            POLARS_OOMKILL_THRESHOLD_FRACTION, aborting\n";
+        assert!(ended_for_memory(message));
+        let mut after_others = b"dageist-polars-engine: a diagnostic\n".to_vec();
+        after_others.extend_from_slice(message);
+        assert!(ended_for_memory(&after_others));
+        assert!(!ended_for_memory(b""));
+        assert!(!ended_for_memory(
+            b"dageist-polars-engine: panic: out of range\n"
+        ));
+        assert!(!ended_for_memory(b"memory usage exceeded"));
+        assert!(!ended_for_memory(
+            b"panic: polars: memory usage exceeded POLARS_OOMKILL_THRESHOLD_MB\n"
+        ));
+        assert!(!ended_for_memory(
+            b"a diagnostic that quotes \"polars: memory usage exceeded POLARS_OOMKILL_THRESHOLD\"\n"
+        ));
     }
 
     #[test]
