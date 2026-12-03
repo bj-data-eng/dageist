@@ -482,16 +482,21 @@ fn a_cell_that_ends_the_worker_is_no_agreement_and_the_worker_serves_the_next_ce
         eprintln!("skipped: {} names no worker", parity::WORKER_VARIABLE);
         return;
     }
-    let ending = parity::second_judge(
+    let ended = parity::second_judge(
         &a_cell_that_ends_the_worker().expect("a cell"),
         Depth::Rows,
         false,
     );
-    assert!(
-        ending.differs.is_some(),
-        "the worker ended on a panic of Polars, and the cell is told as: {}",
-        ending.words
-    );
+    // The cell is no agreement, and the difference says where Polars panicked.
+    match &ended.differs {
+        Some(parity::Difference::Ended(words)) => assert!(
+            words.contains("vendor/polars/") && words.contains("temporal_conversions.rs"),
+            "{words}"
+        ),
+        other => panic!("the worker ended on a panic of Polars: {other:?}"),
+    }
+    assert_eq!(ended.words, parity::ENDED);
+    assert!(ended.restarted);
     // The worker is replaced, and answers the cell after it.
     let next = parity::second_judge(&one_cell("Int64"), Depth::Rows, false);
     assert!(next.differs.is_none(), "{}", next.words);

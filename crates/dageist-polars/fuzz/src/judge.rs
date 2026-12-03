@@ -27,7 +27,7 @@ use polars::prelude::{DataFrame, IntoLazy, Series};
 use serde_json::Value;
 
 use crate::ask::{self, Connected};
-use crate::parity;
+use crate::parity::{self, Difference};
 use crate::{doc, fixture_engine, with_engine};
 
 /// What is connected to a step by name: its tables and its lists.
@@ -235,8 +235,9 @@ impl Question {
     ///
     /// A cell that is built is given to a second judge as well, the engine's worker, where the
     /// run asks for it with `DAGEIST_GRID_WORKER`: see [`parity`]. A cell where the worker's
-    /// answer is not the in-process engine's is [`Outcome::WorkerDiffers`], and the tally says
-    /// what became of every cell's turn with the worker, or that the run asked for none.
+    /// answer is not the in-process engine's is [`Outcome::WorkerDiffers`], and one where it ended
+    /// on a panic of Polars is [`Outcome::WorkerEnded`]. The tally says what became of every
+    /// cell's turn with the worker, or that the run asked for none.
     #[must_use]
     pub fn judge(&self, built: Result<Case, String>) -> Judged<Outcome> {
         match built {
@@ -245,15 +246,7 @@ impl Question {
                 // The worker is asked at the depth the question asks Polars, so that a grid that
                 // reads no rows of its cells does not read them through the worker either.
                 let second = parity::second_judge(&case, self.depth, crashed);
-                let judged = match second.differs {
-                    Some(difference) => {
-                        Judged::new(Outcome::WorkerDiffers(difference)).decided_by(WORKER)
-                    }
-                    None => judged,
-                };
-                judged
-                    .second_judge(second.words)
-                    .spent("the worker", second.spent)
+                second.apply(judged, Outcome::from)
             }
             Err(reason) => Judged::new(Outcome::Unbuildable(reason)).decided_by(SCHEMA),
         }
@@ -296,6 +289,21 @@ pub enum Outcome {
     /// The engine's worker, which runs the document of the cell as the application does, does not
     /// say what the in-process engine says of it, in words that name what differs.
     WorkerDiffers(String),
+    /// The worker ended on a panic of Polars where the document of the cell was given to it
+    /// alone, which the in-process engine meets on a thread of Polars' own and answers with a
+    /// refusal, in words that name where the panic was. A cell the engine takes that ends the
+    /// worker ends the application's engine, so the cell is no agreement: a grid names it with a
+    /// line that cites the issue that refuses what ends it.
+    WorkerEnded(String),
+}
+
+impl From<Difference> for Outcome {
+    fn from(difference: Difference) -> Self {
+        match difference {
+            Difference::Differs(words) => Self::WorkerDiffers(words),
+            Difference::Ended(ending) => Self::WorkerEnded(ending),
+        }
+    }
 }
 
 /// The kinds of a cell's outcome, in the order a tally lists them.
@@ -313,6 +321,7 @@ pub enum Kind {
     SetAside,
     DtypeDiffers,
     WorkerDiffers,
+    WorkerEnded,
 }
 
 impl grid::Kind for Kind {
@@ -329,6 +338,7 @@ impl grid::Kind for Kind {
         Self::SetAside,
         Self::DtypeDiffers,
         Self::WorkerDiffers,
+        Self::WorkerEnded,
     ];
 
     fn words(self) -> &'static str {
@@ -345,6 +355,7 @@ impl grid::Kind for Kind {
             Self::SetAside => "set aside",
             Self::DtypeDiffers => "the dtype differs",
             Self::WorkerDiffers => "the worker differs",
+            Self::WorkerEnded => "the worker ended",
         }
     }
 
@@ -366,6 +377,7 @@ impl grid::Kind for Kind {
                 | Self::PolarsRefusesOnly
                 | Self::DtypeDiffers
                 | Self::WorkerDiffers
+                | Self::WorkerEnded
         )
     }
 }
@@ -387,6 +399,7 @@ impl grid::Outcome for Outcome {
             Self::SetAside(_) => Kind::SetAside,
             Self::DtypeDiffers(_) => Kind::DtypeDiffers,
             Self::WorkerDiffers(_) => Kind::WorkerDiffers,
+            Self::WorkerEnded(_) => Kind::WorkerEnded,
         }
     }
 
@@ -403,6 +416,7 @@ impl grid::Outcome for Outcome {
                 format!("the catalogue refuses to build the step: {reason}; the walk allows it")
             }
             Self::WorkerDiffers(reason) => format!("the worker: {reason}"),
+            Self::WorkerEnded(ending) => format!("the worker ended on {ending}"),
             Self::Unbuildable(reason) | Self::SetAside(reason) | Self::DtypeDiffers(reason) => {
                 reason.clone()
             }
@@ -414,8 +428,6 @@ impl grid::Outcome for Outcome {
 const SCHEMA: &str = "the schema";
 /// What decided a cell: the rows of the table, where the schema was worked out.
 const ROWS: &str = "the rows";
-/// What decided a cell: the worker's document, which the in-process engine's did not match.
-const WORKER: &str = "the worker";
 /// What a tally counts of a cell in which Polars panicked.
 const POLARS_PANICKED: &str = "Polars panicked";
 

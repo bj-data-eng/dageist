@@ -2,12 +2,16 @@
 //! documents that say what order a value or a row has. None needs a worker: each is two answers
 //! given by hand to the comparison the judge makes of them.
 
-use dageist_engine_contract::{ColumnDescription, FirstValues, Preview};
+use dageist_engine_contract::{ColumnDescription, EngineError, FirstValues, Preview};
 use polars::prelude::DataFrame;
 use serde_json::{Value, json};
 
+use super::ending::Ending;
 use super::order::{Columns, Freedom, Rows, Same};
-use super::{LIMIT, Leniency, compare_first_values, compare_previews, order};
+use super::{
+    Compared, Difference, Failure, LIMIT, Leniency, compare_first_values, compare_previews, order,
+    settle,
+};
 use crate::doc::{call, column, column_then, flag, many, named, then, whole};
 use crate::judge::{Case, Connections};
 
@@ -437,6 +441,161 @@ fn the_elements_of_a_list_a_free_call_gives_may_come_in_another_order() {
         first_values(&case, &values(&["[1, 2]"], 0), &values(&["[1, 3]"], 0)).is_err(),
         "lists that hold other elements"
     );
+}
+
+// ---------------------------------------------------------------------------
+// How a worker that ended did
+
+const POLARS_PANIC: &[u8] = b"UserWarning: performance\n\
+    dageist-polars-engine: panic: panicked at vendor/polars/crates/polars-arrow/src/temporal_conversions.rs:46:30:\n\
+    out-of-range date\n";
+
+#[test]
+fn a_worker_that_exits_on_a_panic_in_the_source_of_polars_ended_on_a_panic_of_polars() {
+    assert_eq!(
+        Ending::of(Some(70), POLARS_PANIC),
+        Ending::PolarsPanic {
+            location: "vendor/polars/crates/polars-arrow/src/temporal_conversions.rs:46:30"
+                .to_owned(),
+            message: "out-of-range date".to_owned(),
+        }
+    );
+    // The place is the same where the path is absolute.
+    let absolute = b"dageist-polars-engine: panic: panicked at /home/someone/dageist/vendor/polars/crates/polars-expr/src/hash_keys.rs:255:9:\nassertion failed: df\n";
+    assert!(Ending::of(Some(70), absolute).is_polars());
+}
+
+#[test]
+fn a_worker_that_exits_on_a_panic_outside_the_source_of_polars_did_not_end_on_one_of_polars() {
+    let dageist = b"dageist-polars-engine: panic: panicked at crates/dageist-polars/src/execution.rs:10:5:\nindex out of bounds\n";
+    assert!(matches!(
+        Ending::of(Some(70), dageist),
+        Ending::OtherPanic { .. }
+    ));
+    // Only the place says whose panic it is: the words of the message may name Polars' source.
+    let named = b"dageist-polars-engine: panic: panicked at crates/dageist-polars/src/execution.rs:10:5:\nno file vendor/polars/crates/a.rs\n";
+    assert!(matches!(
+        Ending::of(Some(70), named),
+        Ending::OtherPanic { .. }
+    ));
+}
+
+#[test]
+fn a_worker_that_exits_in_another_way_than_on_a_panic_did_not_end_on_one() {
+    // Another status, with the words of a panic of Polars printed.
+    assert!(matches!(
+        Ending::of(Some(1), POLARS_PANIC),
+        Ending::Other {
+            status: Some(1),
+            ..
+        }
+    ));
+    // The status of a panic, with none printed.
+    assert!(matches!(
+        Ending::of(Some(70), b"something else\n"),
+        Ending::Other {
+            status: Some(70),
+            ..
+        }
+    ));
+    // No status: the process was signalled or closed its output.
+    assert!(matches!(
+        Ending::of(None, b""),
+        Ending::Other { status: None, .. }
+    ));
+}
+
+/// The error of an engine whose worker is a script that prints `printed` and exits with `status`:
+/// the error a client gives of a worker that ended, with no protocol spoken.
+fn error_of_a_worker_that_ended(printed: &str, status: i32) -> EngineError {
+    use dageist_engine_client::{EngineClient, WorkerLaunch};
+    use dageist_engine_contract::{RequestContext, time_zone_policy};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
+
+    static SCRIPTS: AtomicUsize = AtomicUsize::new(0);
+    let spill = std::env::temp_dir().join(format!(
+        "dageist-parity-script-{}-{}",
+        std::process::id(),
+        SCRIPTS.fetch_add(1, Ordering::Relaxed)
+    ));
+    let client = EngineClient::new(WorkerLaunch {
+        executable: "/bin/sh".into(),
+        arguments: vec![
+            "-c".into(),
+            format!("printf '%s' \"$1\" >&2; exit {status}").into(),
+            "script".into(),
+            printed.into(),
+        ],
+        environment: Vec::new(),
+        spill_root: spill.clone(),
+        compatibility: dageist_catalog::compatibility_digest(),
+        time_zone_policy: time_zone_policy(),
+    })
+    .expect("a client for a script");
+    let error = client
+        .readiness(&RequestContext::within(Duration::from_secs(30)))
+        .expect_err("a script is no worker, and ends");
+    let _ = std::fs::remove_dir_all(&spill);
+    error
+}
+
+#[test]
+fn the_error_of_a_worker_that_ended_says_how_it_ended() {
+    let polars = error_of_a_worker_that_ended(&String::from_utf8_lossy(POLARS_PANIC), 70);
+    assert!(polars.is_engine_ended());
+    assert!(Ending::of_error(&polars).is_some_and(|ending| ending.is_polars()));
+    let other = error_of_a_worker_that_ended("boom", 3);
+    assert!(
+        matches!(
+            Ending::of_error(&other),
+            Some(Ending::Other {
+                status: Some(3),
+                ..
+            })
+        ),
+        "{other:?}"
+    );
+}
+
+#[test]
+fn a_cell_the_worker_ended_on_alone_is_an_end_on_polars_or_a_plain_difference() {
+    let ended =
+        |printed: &str, status| Failure::Stopped(error_of_a_worker_that_ended(printed, status));
+    let polars = String::from_utf8_lossy(POLARS_PANIC).into_owned();
+    match settle(Err(ended(&polars, 70))) {
+        Err(Difference::Ended(words)) => {
+            assert!(words.contains("temporal_conversions.rs:46:30"), "{words}");
+            assert!(words.contains("out-of-range date"), "{words}");
+        }
+        other => panic!("{:?}", other.map(|_| ())),
+    }
+    // A status other than a panic's, a panic that is not in Polars' source, and a worker that
+    // printed none, are differences that say how it ended.
+    let dageist =
+        "dageist-polars-engine: panic: panicked at crates/dageist-polars/src/a.rs:1:2:\nbroke\n";
+    for (printed, status, said) in [
+        (polars.as_str(), 1, "status 1"),
+        (
+            dageist,
+            70,
+            "a panic outside Polars at crates/dageist-polars/src/a.rs:1:2",
+        ),
+        ("", 70, "status 70"),
+    ] {
+        match settle(Err(ended(printed, status))) {
+            Err(Difference::Differs(words)) => assert!(words.contains(said), "{words}"),
+            other => panic!("{said}: {:?}", other.map(|_| ())),
+        }
+    }
+    assert!(matches!(
+        settle(Err(Failure::Differs("x".to_owned()))),
+        Err(Difference::Differs(_))
+    ));
+    assert!(matches!(
+        settle(Err(Failure::Panicked)),
+        Ok(Compared::Panicked)
+    ));
 }
 
 fn sort_on(by: Value, maintain_order: Option<bool>) -> Case {

@@ -272,17 +272,16 @@ fn column_of(expression: &Value) -> Columns {
     let last_is_free = last.is_some_and(|link| is_free(link, &UNORDERED_VALUES));
     let elsewhere = holds_free_call(start) || before.iter().any(holds_free_call);
     let followed = !(last_is_free && !elsewhere);
-    if start["entry"] == "polars.col" {
-        if let Some(names) = start["arguments"]["name"]["columns"].as_array()
-            && names.iter().all(Value::is_string)
-        {
-            return Columns::Named(
-                names
-                    .iter()
-                    .filter_map(|name| name.as_str().map(|name| (name.to_owned(), followed)))
-                    .collect(),
-            );
-        }
+    if start["entry"] == "polars.col"
+        && let Some(names) = start["arguments"]["name"]["columns"].as_array()
+        && names.iter().all(Value::is_string)
+    {
+        return Columns::Named(
+            names
+                .iter()
+                .filter_map(|name| name.as_str().map(|name| (name.to_owned(), followed)))
+                .collect(),
+        );
     }
     Columns::All
 }
