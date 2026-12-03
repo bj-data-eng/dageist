@@ -701,11 +701,7 @@ fn made_dtype(start: &Call, policy: TimeZonePolicy) -> Option<Dtype> {
     let time_zone = |text: &str| {
         resolve_time_zone(text, policy).map(|zone| zone.map(|zone| zone.as_str().to_owned()))
     };
-    let unit = |word: &str| match word {
-        "ns" => TimeUnit::Nanoseconds,
-        "ms" => TimeUnit::Milliseconds,
-        _ => TimeUnit::Microseconds,
-    };
+    let unit = |word: &str| TimeUnit::from_ascii(word).unwrap_or(TimeUnit::Microseconds);
     match start.entry_id() {
         "polars.date" => Some(Dtype::Date),
         "polars.time" => Some(Dtype::Time),

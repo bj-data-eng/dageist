@@ -23,6 +23,17 @@ impl TimeUnit {
             Self::Milliseconds => "ms",
         }
     }
+
+    /// The unit written with the ASCII abbreviation [`to_ascii`](Self::to_ascii) gives.
+    #[must_use]
+    pub fn from_ascii(word: &str) -> Option<Self> {
+        match word {
+            "ns" => Some(Self::Nanoseconds),
+            "us" => Some(Self::Microseconds),
+            "ms" => Some(Self::Milliseconds),
+            _ => None,
+        }
+    }
 }
 
 impl fmt::Display for TimeUnit {
@@ -268,6 +279,20 @@ impl Schema {
 #[cfg(test)]
 mod tests {
     use super::{Dtype, Field, Schema, TimeUnit};
+
+    #[test]
+    fn a_time_unit_is_read_from_the_abbreviation_it_is_written_as() {
+        for unit in [
+            TimeUnit::Nanoseconds,
+            TimeUnit::Microseconds,
+            TimeUnit::Milliseconds,
+        ] {
+            assert_eq!(TimeUnit::from_ascii(unit.to_ascii()), Some(unit));
+        }
+        for word in ["", "s", "μs", "NS", "us ", "microseconds"] {
+            assert_eq!(TimeUnit::from_ascii(word), None, "{word:?}");
+        }
+    }
 
     #[test]
     fn schema_preserves_order_and_uses_exact_names() {
