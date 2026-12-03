@@ -1119,6 +1119,14 @@ pub fn normalize_plan_leaf(message: &str) -> Option<String> {
     Some(format!("{before}{PLAN_HEADER}{}{after}", kept.join("\n")))
 }
 
+/// The message with the values a failed conversion names left out, or `None` where it names none.
+/// Polars names some of the values it could not convert, the ones the thread that met them first
+/// had, so the same failure of two engines names different ones without differing.
+#[must_use]
+pub fn normalize_offending_values(message: &str) -> Option<String> {
+    None
+}
+
 const PHYSICAL_COLUMN: &str = "_POLARS_TMP_PHYS_";
 
 /// The message with the number of each physical column it names replaced by the order the columns

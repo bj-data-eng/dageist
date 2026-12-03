@@ -458,6 +458,60 @@ fn a_plan_printed_over_a_frame_and_over_a_scan_of_one_table_is_one_failure() {
     assert!(parity::normalize_plan_leaf("a message that prints no plan").is_none());
 }
 
+#[test]
+fn a_change_in_what_projection_pushdown_selects_is_not_masked_by_the_plan_leaf() {
+    let plan = |leaf: &str| {
+        format!(
+            "datatypes of join keys don't match\n\nResolved plan until failure:\n\n\t---> FAILED HERE \
+             RESOLVING 'join' <---\n WITH_COLUMNS:\n [col(\"a\").abs()] \n{leaf}\n\nThis error \
+             occurred with the following context stack:\n\t[0] 'join'\n"
+        )
+    };
+    let frame = plan("  DF [\"a\", \"b\"]; PROJECT */2 COLUMNS");
+    let scan = |projection: &str| {
+        plan(&format!(
+            "  Parquet SCAN [/tmp/one/table-3.parquet]\n  PROJECT {projection} COLUMNS\n  ESTIMATED ROWS: 4"
+        ))
+    };
+    // The scan and the frame of one table give the same projection, where the frame prints it on
+    // the line of the table.
+    assert_eq!(
+        parity::normalize_plan_leaf(&frame),
+        parity::normalize_plan_leaf(&scan("*/2"))
+    );
+    // A scan that selects fewer columns than the frame is another failure of the same step.
+    assert_ne!(
+        parity::normalize_plan_leaf(&frame),
+        parity::normalize_plan_leaf(&scan("1/2"))
+    );
+    assert_ne!(
+        parity::normalize_plan_leaf(&scan("2/3")),
+        parity::normalize_plan_leaf(&scan("1/3"))
+    );
+}
+
+#[test]
+fn the_values_a_conversion_names_as_it_fails_are_not_part_of_the_failure() {
+    let failure = |values: &str| {
+        format!(
+            "conversion from `struct[2]` to `struct[2]` failed in column 'c' for 1 out of 3 \
+             values: [{values}]\n\nThis error occurred in the following expression:\n\tcol(\"c\").strict_cast(Int64)\n"
+        )
+    };
+    // Which of the offending values Polars names is the one a thread met first.
+    assert_eq!(
+        parity::normalize_offending_values(&failure("{3,\"c\"}")),
+        parity::normalize_offending_values(&failure("{1,\"a\"}"))
+    );
+    // What it says of how many failed, in which column and to what, is the failure.
+    let other = failure("{3,\"c\"}").replace("1 out of 3", "2 out of 3");
+    assert_ne!(
+        parity::normalize_offending_values(&failure("{3,\"c\"}")),
+        parity::normalize_offending_values(&other)
+    );
+    assert!(parity::normalize_offending_values("a message that names no values").is_none());
+}
+
 /// A document that makes Polars panic where the rows of a date column run: a number at the edge of
 /// 32 bits is a day count past the dates a date holds, and Polars panics when it makes the date to
 /// show. The in-process engine meets the panic on a thread of Polars' own, and refuses; the worker
