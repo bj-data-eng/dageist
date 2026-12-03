@@ -1190,6 +1190,10 @@ DAGEIST_GRID_WORKER="$worker" DAGEIST_GRID_SAMPLE=1500 pisct run --timeout-secon
   cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test grids
 ```
 
+In this profile two tests of `group-window` fail with or without the worker, on cells where the keys make more
+groups than the table has rows, which the engine refuses: whether Polars ends there depends on the profile, and
+[#354](https://github.com/bj-data-eng/dageist/issues/354) tracks it.
+
 Every cell would take too long, so the run chooses which cells the worker judges. What the sample costs was
 measured on a machine with eight cores that nothing else was using, over every grid of the suite at the time of
 writing. The grids of windows in a group by ask each cell in a child process and are not thinned by the sample, so

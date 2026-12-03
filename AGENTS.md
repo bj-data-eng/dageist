@@ -389,7 +389,7 @@ cargo clippy --offline --locked -p dageist-polars-fuzz --all-targets --no-deps -
 
 A grid's cells can also be judged a second time by the real worker, the process the application runs, which
 `DAGEIST_GRID_WORKER` asks for and names by absolute path. 52 of the 77 grids have it; the tally of the other 25
-says `worker parity: not wired into this grid`. A cell on which the worker ends is a crash of the application, a
+says `worker parity: not wired into this grid`. A cell on which the worker ends is a crash of the application, and a
 `Known` line that cites #352 holds it. Their names, the cost and the tally's words are in
 [the how-to](docs/how-to.md#hold-a-grid-to-the-real-worker); the code is
 [parity.rs](crates/dageist-polars/fuzz/src/parity.rs).
