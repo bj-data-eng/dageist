@@ -1,17 +1,20 @@
 //! A column filled with a value, as a key of a group by: a struct filled with a number, a text, a
 //! flag or a null, and every other column beside it.
 //!
-//! Polars fills a struct with a number as a struct of the number, and its streaming engine panics
-//! where the filled struct is a key of the groups, on a thread of its own, so that the engine that asks
-//! it ends its process: where the struct holds a text beside its numbers the cast of the number to the
-//! text is refused, and the refusal and the panic race. The grid crosses the structs and the columns
-//! beside them with every fill, as the one key and beside another, in each order the groups keep, and
-//! holds the walk to what Polars does with each.
+//! Polars fills a struct with a number as a struct of the number, and its streaming engine
+//! panics where the filled struct is a key of the groups, on a thread of its executor, so that
+//! the engine that asks it ends its process: where the struct holds a text beside its numbers
+//! the cast of the number to the text is refused, and the refusal and the panic race. The grid
+//! crosses the structs and the columns beside them with every fill, as the one key and beside
+//! another, in each order the groups keep, and holds the walk to what Polars does with each.
 
-use dageist_fuzz::grid::{Choices, Grid, Known};
-use dageist_polars_fuzz::doc::{call, column, column_then, fraction, whole};
+use dageist_catalog::allowed::Representative;
+use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
+use dageist_polars_fuzz::doc::{call, column, column_then, fraction, then, whole};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
-use dageist_polars_fuzz::literals::Written;
+use dageist_polars_fuzz::literals::{self, Written};
+
+use super::open;
 use polars::prelude::{DataFrame, IntoSeries, NamedFrom, Series, StructChunked};
 use serde_json::{Value, json};
 
@@ -75,24 +78,48 @@ fn columns() -> Choices<&'static str> {
     )
 }
 
-/// What the column is filled with.
+fn typed(class: Representative) -> Value {
+    literals::one_of(class)
+        .expect("a literal of the class")
+        .expression()
+}
+
+/// What the column is filled with: a number that Polars keeps open, alone and through every call
+/// that follows it in the grid of the open numbers, a number of a dtype of its own, a text, a flag
+/// and a null.
 fn fills() -> Choices<Value> {
-    Choices::of(
-        "fill",
-        [
-            ("an open whole number", whole(1)),
-            ("an open number with a fraction", fraction(0.5)),
-            ("a text", Written::Text("a".to_owned()).expression(None)),
-            ("a flag", Written::Flag(true).expression(None)),
-            ("a null", Written::Null.expression(None)),
-        ],
-    )
-    .leave_out(
-        "an Int64 or a Float64 typed in",
-        "a typed number fills a struct as a cast of the number to each of its fields, which the \
-         tables of the schema read otherwise for a struct of one field, which they refuse and \
-         Polars takes: a disagreement of the tables, and no cell of the panic",
-    )
+    let mut axis = Choices::new("fill");
+    for (label, number) in [
+        ("an open whole number", whole(1)),
+        ("an open number with a fraction", fraction(0.5)),
+    ] {
+        // A call alone, the chains of two or more reaching other kernels than the fill.
+        for (calls, links) in open::calls()
+            .into_iter()
+            .filter(|(label, links)| links.len() <= 1 && !label.contains(", "))
+        {
+            let label = format!("{label}, {calls}");
+            if calls.ends_with(" a column") {
+                axis = axis.leave_out(
+                    label,
+                    "its operand is a column of the table of the grid of the open numbers, which \
+                     this grid's table does not hold",
+                );
+                continue;
+            }
+            axis = axis.with(label, then(number.clone(), links));
+        }
+    }
+    for (label, value) in [
+        ("an Int64 typed in", typed(Representative::Int64)),
+        ("a Float64 typed in", typed(Representative::Float64)),
+        ("a text", Written::Text("a".to_owned()).expression(None)),
+        ("a flag", Written::Flag(true).expression(None)),
+        ("a null", Written::Null.expression(None)),
+    ] {
+        axis = axis.with(label, value);
+    }
+    axis
 }
 
 fn case(point: &Point) -> Result<Case, String> {
@@ -122,7 +149,70 @@ fn case(point: &Point) -> Result<Case, String> {
 }
 
 fn known() -> Vec<Known<Kind>> {
-    Vec::new()
+    let structs = [
+        "a struct of one number",
+        "a struct of two numbers",
+        "a struct of a number and a text",
+    ];
+    vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().one_of("column", structs),
+            "Polars fills a struct with a number that is settled, as a typed number, an aggregate or \
+             a call that gives a dtype of its own is, and answers; the tables of the schema \
+             refuse the fill for a struct of one number, and for the statistics `std`, `var` and \
+             `pct_change` of every struct, with `must specify one field in the struct`: a \
+             disagreement of the tables, and no cell of the panic, which only a number Polars \
+             keeps open gives",
+        )
+        .saying("must specify one field in the struct"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().one_of(
+                "fill",
+                [
+                    "an open whole number, Expr.drop_nans",
+                    "an open whole number, Expr.drop_nulls",
+                    "an open number with a fraction, Expr.drop_nans",
+                    "an open number with a fraction, Expr.drop_nulls",
+                ],
+            ),
+            "a call that drops values gives a count that the data decide, which the walk does not \
+             take as the one value a fill is, where Polars fills a column with the one value or \
+             none",
+        )
+        .saying("rule values-meet-in-count"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of(
+                "fill",
+                [
+                    "an open whole number, Expr.log",
+                    "an open whole number, fill_null with an open number",
+                    "an open number with a fraction, fill_null with an open number",
+                ],
+            ),
+            "Polars refuses to fill a struct of more than one field with the logarithm of a whole \
+             number or with the `fill_null` of an open number, and says it cannot tell which \
+             field to fill; the tables of the schema take them: a disagreement of the tables, and \
+             no cell of the panic",
+        )
+        .saying("must specify one field in the struct"),
+        // A crash the walk does not refuse yet: it does not follow a number with a fraction that
+        // Polars keeps open through a logarithm, so that the rule of the filled key does not see
+        // the fill. The grid of the open numbers names the same gap.
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("fill", "an open number with a fraction, Expr.log"),
+            "Polars keeps a number with a fraction open through a logarithm and fills a struct \
+             with it as the key of a group by, which panics its streaming engine, or refuses where \
+             the struct holds a text, and the refusal and the panic race; the walk does not follow \
+             an open number through a logarithm (the grid of the open numbers names it), so that \
+             the rule struct-key-is-not-filled-with-a-number does not see the fill: a call that \
+             ends the worker, not yet refused",
+        )
+        .saying_one_of(&["Polars panicked", "conversion from `struct"]),
+    ]
 }
 
 #[test]
