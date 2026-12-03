@@ -7,10 +7,10 @@ use std::time::Duration;
 use dageist_engine_contract::EnvironmentChange;
 use dageist_engine_contract::wire::WireDocumentTurn;
 use dageist_engine_contract::wire::{
-    ChunkError, ControlBody, ControlError, ControlPacket, ControlTransfer, Epoch, FRAME_HEADER_LEN,
-    FrameHeader, FrameKind, ModelError, RequestId, StreamId, TransferError, TransferRole,
-    WireBlockStream, WireContinuation, WireControl, WireDecision, WireFrame, WireOperation,
-    WireReply, WireRequest, WireResult, WireTableRef, WireWalkTurn,
+    ChunkError, ControlBody, ControlError, ControlPacket, ControlTransfer, Epoch, FrameError,
+    FrameKind, FrameProgress, FrameReader, ModelError, RequestId, StreamId, TransferError,
+    TransferRole, WireBlockStream, WireContinuation, WireControl, WireDecision, WireFrame,
+    WireOperation, WireReply, WireRequest, WireResult, WireTableRef, WireWalkTurn,
 };
 use dageist_engine_contract::wire::{
     WireDocumentExecution, WireDocumentMode, WireNativeOutcome, WireNativeStep, WireStepId,
@@ -1438,20 +1438,25 @@ async fn read_frame(
     input: &mut (impl AsyncRead + Unpin),
     expected: ExpectedFrame<'_>,
 ) -> Result<Option<WireFrame>, FrameReadError> {
-    let mut header = [0_u8; FRAME_HEADER_LEN];
-    if input
-        .read(&mut header[..1])
+    let mut reader = FrameReader::new();
+    let first = input
+        .read(&mut reader.buffer()[..1])
         .await
-        .map_err(|error| WorkerFailure::Io("read worker frame", error))?
-        == 0
-    {
+        .map_err(|error| WorkerFailure::Io("read worker frame", error))?;
+    if first == 0 {
         return Ok(None);
     }
+    reader.advance(first).map_err(WorkerFailure::Frame)?;
+    let rest = reader.buffer();
+    let length = rest.len();
     input
-        .read_exact(&mut header[1..])
+        .read_exact(rest)
         .await
         .map_err(|error| WorkerFailure::Io("read worker frame header", error))?;
-    let header = FrameHeader::decode(header).map_err(WorkerFailure::Frame)?;
+    let header = match reader.advance(length) {
+        Ok(FrameProgress::Header(header)) => header,
+        other => return Err(reader_fault(other)),
+    };
     match (expected, header.kind()) {
         (ExpectedFrame::Control, FrameKind::BinaryChunk) => {
             return Err(WorkerFailure::Control(ControlError::WrongKind).into());
@@ -1468,18 +1473,27 @@ async fn read_frame(
         }
         _ => {}
     }
-    let mut payload = vec![0; header.payload_len()];
+    let payload = reader.buffer();
+    let length = payload.len();
     input
-        .read_exact(&mut payload)
+        .read_exact(payload)
         .await
         .map_err(|error| FrameReadError::PayloadIo {
             kind: header.kind(),
             error,
         })?;
-    header
-        .finish(payload)
-        .map(Some)
-        .map_err(|error| WorkerFailure::Frame(error).into())
+    match reader.advance(length) {
+        Ok(FrameProgress::Frame(frame)) => Ok(Some(frame)),
+        other => Err(reader_fault(other)),
+    }
+}
+
+/// The failure of a reader that did not complete the part of a frame it was given in full.
+fn reader_fault(progress: Result<FrameProgress, FrameError>) -> FrameReadError {
+    match progress {
+        Err(error) => WorkerFailure::Frame(error).into(),
+        Ok(_) => WorkerFailure::Unexpected("a complete frame part").into(),
+    }
 }
 
 async fn write_frames(

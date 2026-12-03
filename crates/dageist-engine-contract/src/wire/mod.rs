@@ -43,7 +43,9 @@ pub use document::{
     WireStepRows, WireWalkTurn,
 };
 pub use dtypes::{WireDocumentDtype, WireDtype, WireSchema, WireTimeUnit};
-pub use frame::{FRAME_HEADER_LEN, FrameError, FrameHeader, FrameKind, WireFrame};
+pub use frame::{
+    FRAME_HEADER_LEN, FrameError, FrameHeader, FrameKind, FrameProgress, FrameReader, WireFrame,
+};
 pub use identifiers::{Epoch, HandleKind, RequestId, StreamId, WireHandle};
 pub use locations::{WirePlace, WireStepId};
 pub use manifest::compatibility_entries;

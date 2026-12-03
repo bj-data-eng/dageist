@@ -1,5 +1,5 @@
 use dageist_engine_contract::wire::{
-    FRAME_HEADER_LEN, FrameError, FrameHeader, FrameKind, WireFrame,
+    FRAME_HEADER_LEN, FrameError, FrameHeader, FrameKind, FrameProgress, FrameReader, WireFrame,
 };
 
 const CHECK_TEXT: &[u8] = b"123456789";
@@ -156,4 +156,185 @@ fn adjacent_frames_have_independently_checked_payloads_including_empty() {
             .encode(),
         empty_header
     );
+}
+
+fn encoded(kind: FrameKind, payload: &[u8]) -> Vec<u8> {
+    let frame = WireFrame::new(kind, payload.to_vec()).expect("a frame");
+    let mut bytes = frame.header().encode().to_vec();
+    bytes.extend_from_slice(frame.payload());
+    bytes
+}
+
+/// Feeds `bytes` in pieces of `step`, and gives each frame the reader completes with the kinds
+/// its headers announced.
+fn read_in_pieces(
+    reader: &mut FrameReader,
+    bytes: &[u8],
+    step: usize,
+) -> Result<(Vec<WireFrame>, Vec<FrameKind>), FrameError> {
+    let (mut frames, mut kinds) = (Vec::new(), Vec::new());
+    for piece in bytes.chunks(step) {
+        let mut rest = piece;
+        loop {
+            let (taken, progress) = reader.push(rest)?;
+            rest = &rest[taken..];
+            match progress {
+                FrameProgress::Pending => {}
+                FrameProgress::Header(header) => kinds.push(header.kind()),
+                FrameProgress::Frame(frame) => frames.push(frame),
+            }
+            // A frame with no payload completes on a count of zero, after its header.
+            let completes_empty = reader.payload_kind().is_some() && reader.buffer().is_empty();
+            if rest.is_empty() && !completes_empty {
+                break;
+            }
+        }
+    }
+    Ok((frames, kinds))
+}
+
+#[test]
+fn a_reader_completes_the_same_frames_however_its_bytes_are_split() {
+    let mut bytes = encoded(FrameKind::Control, CHECK_TEXT);
+    bytes.extend(encoded(FrameKind::BinaryChunk, b"chunk of a transfer"));
+    bytes.extend(encoded(FrameKind::Control, b"{}"));
+    for step in [1, 2, 7, FRAME_HEADER_LEN, FRAME_HEADER_LEN + 1, bytes.len()] {
+        let mut reader = FrameReader::new();
+        let (frames, kinds) = read_in_pieces(&mut reader, &bytes, step).expect("valid frames");
+        let payloads: Vec<&[u8]> = frames.iter().map(WireFrame::payload).collect();
+        assert_eq!(
+            payloads,
+            [
+                CHECK_TEXT,
+                b"chunk of a transfer".as_slice(),
+                b"{}".as_slice()
+            ],
+            "step {step}"
+        );
+        assert_eq!(
+            kinds,
+            [
+                FrameKind::Control,
+                FrameKind::BinaryChunk,
+                FrameKind::Control
+            ],
+            "step {step}"
+        );
+        assert!(reader.is_idle(), "step {step}: input ended between frames");
+    }
+}
+
+#[test]
+fn a_reader_takes_no_byte_of_the_next_frame() {
+    let mut bytes = encoded(FrameKind::Control, b"first");
+    let first_len = bytes.len();
+    bytes.extend(encoded(FrameKind::Control, b"second"));
+    let mut reader = FrameReader::new();
+    let mut taken_total = 0;
+    let completed = loop {
+        let (taken, progress) = reader.push(&bytes[taken_total..]).expect("valid frame");
+        taken_total += taken;
+        if let FrameProgress::Frame(frame) = progress {
+            break frame;
+        }
+    };
+    assert_eq!(completed.payload(), b"first");
+    assert_eq!(taken_total, first_len);
+    assert!(reader.is_idle());
+}
+
+#[test]
+fn a_reader_knows_where_a_frame_ends_inside_it() {
+    let bytes = encoded(FrameKind::BinaryChunk, b"abcdef");
+    let mut reader = FrameReader::new();
+    assert!(reader.is_idle() && reader.payload_kind().is_none());
+    let (taken, progress) = reader.push(&bytes[..1]).unwrap();
+    assert_eq!((taken, progress), (1, FrameProgress::Pending));
+    assert!(!reader.is_idle(), "one byte is inside a frame");
+    let (_, progress) = reader.push(&bytes[1..FRAME_HEADER_LEN]).unwrap();
+    assert!(matches!(progress, FrameProgress::Header(header) if header.payload_len() == 6));
+    assert_eq!(reader.payload_kind(), Some(FrameKind::BinaryChunk));
+    assert_eq!(reader.buffer().len(), 6);
+    let (_, progress) = reader
+        .push(&bytes[FRAME_HEADER_LEN..FRAME_HEADER_LEN + 3])
+        .unwrap();
+    assert_eq!(progress, FrameProgress::Pending);
+    assert!(!reader.is_idle(), "half a payload is inside a frame");
+    assert_eq!(reader.buffer().len(), 3);
+}
+
+#[test]
+fn a_frame_with_no_payload_completes_on_a_count_of_zero() {
+    let bytes = encoded(FrameKind::Control, b"");
+    let mut reader = FrameReader::new();
+    let (taken, progress) = reader.push(&bytes).unwrap();
+    assert_eq!(taken, FRAME_HEADER_LEN);
+    assert!(matches!(progress, FrameProgress::Header(header) if header.payload_len() == 0));
+    assert!(reader.buffer().is_empty());
+    let FrameProgress::Frame(frame) = reader.advance(0).unwrap() else {
+        panic!("the empty payload completes the frame");
+    };
+    assert!(frame.payload().is_empty());
+    assert!(reader.is_idle());
+}
+
+#[test]
+fn a_reader_refuses_an_oversized_declaration_before_allocating_its_payload() {
+    for (kind, code) in [(FrameKind::Control, 1), (FrameKind::BinaryChunk, 2)] {
+        let limit = kind.payload_limit();
+        let declared = u32::try_from(limit).unwrap() + 1;
+        let bytes = header(code, declared, 0);
+        let mut reader = FrameReader::new();
+        let (taken, error) = match reader.push(&bytes) {
+            Err(error) => (bytes.len(), error),
+            Ok((taken, progress)) => panic!("accepted {progress:?} after {taken} bytes"),
+        };
+        assert_eq!(taken, FRAME_HEADER_LEN);
+        assert_eq!(
+            error,
+            FrameError::Oversized {
+                kind,
+                length: limit + 1,
+                limit
+            }
+        );
+    }
+}
+
+#[test]
+fn a_reader_refuses_a_malformed_header_and_a_payload_that_disagrees_with_it() {
+    let mut marker = encoded(FrameKind::Control, CHECK_TEXT);
+    marker[0] = b'X';
+    assert_eq!(
+        FrameReader::new().push(&marker).unwrap_err(),
+        FrameError::BadMarker
+    );
+
+    let mut unknown = encoded(FrameKind::Control, CHECK_TEXT);
+    unknown[8] = 9;
+    assert_eq!(
+        FrameReader::new().push(&unknown).unwrap_err(),
+        FrameError::UnknownKind(9)
+    );
+
+    let mut corrupt = encoded(FrameKind::Control, CHECK_TEXT);
+    let last = corrupt.len() - 1;
+    corrupt[last] ^= 1;
+    let mut reader = FrameReader::new();
+    let error = read_in_pieces(&mut reader, &corrupt, 5).unwrap_err();
+    assert!(
+        matches!(error, FrameError::ChecksumMismatch { .. }),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn a_reader_stopped_inside_a_frame_is_not_idle() {
+    let bytes = encoded(FrameKind::Control, CHECK_TEXT);
+    for cut in [1, FRAME_HEADER_LEN - 1, FRAME_HEADER_LEN, bytes.len() - 1] {
+        let mut reader = FrameReader::new();
+        let (frames, _) = read_in_pieces(&mut reader, &bytes[..cut], 3).unwrap();
+        assert!(frames.is_empty(), "cut at {cut}");
+        assert!(!reader.is_idle(), "input that ends at {cut} lost a frame");
+    }
 }

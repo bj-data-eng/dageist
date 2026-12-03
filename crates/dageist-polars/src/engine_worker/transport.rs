@@ -8,9 +8,9 @@ use std::time::{Duration, Instant};
 use dageist_engine_contract::Block;
 
 use dageist_engine_contract::wire::{
-    ChunkAddress, ChunkError, ControlError, ControlPacket, ControlTransfer, Epoch,
-    FRAME_HEADER_LEN, FrameHeader, FrameKind, ModelError, RequestId, StreamId, TransferError,
-    WireBlockStream, WireChunk, WireControl, WireFrame, WireReply, WireResult,
+    ChunkAddress, ChunkError, ControlError, ControlPacket, ControlTransfer, Epoch, FrameKind,
+    FrameProgress, FrameReader, ModelError, RequestId, StreamId, TransferError, WireBlockStream,
+    WireChunk, WireControl, WireFrame, WireReply, WireResult,
 };
 
 use super::{Event, Lifecycle, WorkerError, dispatch::reply, send_event};
@@ -19,19 +19,29 @@ fn read_frame(
     reader: &mut impl Read,
     expected: FrameKind,
 ) -> Result<Option<(WireFrame, Instant)>, WorkerError> {
-    let mut bytes = [0; FRAME_HEADER_LEN];
+    let mut frame = FrameReader::new();
     loop {
-        match reader.read(&mut bytes[..1]) {
+        match reader.read(&mut frame.buffer()[..1]) {
             Ok(0) => return Ok(None),
-            Ok(_) => break,
+            Ok(count) => {
+                frame.advance(count).map_err(WorkerError::Frame)?;
+                break;
+            }
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
             Err(error) => return Err(WorkerError::Io("reading stdin", error)),
         }
     }
+    let rest = frame.buffer();
+    let length = rest.len();
     reader
-        .read_exact(&mut bytes[1..])
+        .read_exact(rest)
         .map_err(|error| WorkerError::Io("reading the control header", error))?;
-    let header = FrameHeader::decode(bytes).map_err(WorkerError::Frame)?;
+    let header = match frame.advance(length).map_err(WorkerError::Frame)? {
+        FrameProgress::Header(header) => header,
+        FrameProgress::Pending | FrameProgress::Frame(_) => {
+            return Err(WorkerError::Protocol("a complete frame header"));
+        }
+    };
     if header.kind() != expected {
         return Err(match expected {
             FrameKind::Control => WorkerError::Control(ControlError::WrongKind),
@@ -40,13 +50,18 @@ fn read_frame(
             }
         });
     }
-    let mut payload = vec![0; header.payload_len()];
+    let payload = frame.buffer();
+    let length = payload.len();
     reader
-        .read_exact(&mut payload)
+        .read_exact(payload)
         .map_err(|error| WorkerError::Io("reading the control payload", error))?;
     let received = Instant::now();
-    let frame = header.finish(payload).map_err(WorkerError::Frame)?;
-    Ok(Some((frame, received)))
+    match frame.advance(length).map_err(WorkerError::Frame)? {
+        FrameProgress::Frame(frame) => Ok(Some((frame, received))),
+        FrameProgress::Pending | FrameProgress::Header(_) => {
+            Err(WorkerError::Protocol("a complete frame payload"))
+        }
+    }
 }
 
 pub(super) fn read_control(

@@ -182,6 +182,149 @@ impl WireFrame {
     }
 }
 
+/// What reading bytes into a [`FrameReader`] has completed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FrameProgress {
+    /// More bytes of the header or the payload are needed.
+    Pending,
+    /// The header is complete and valid, and the payload is next.
+    ///
+    /// The kind and the length are known before any payload byte is read, so a reader that
+    /// expects another kind refuses the frame here, before the payload is taken.
+    Header(FrameHeader),
+    /// The frame is complete and its payload agrees with its header.
+    Frame(WireFrame),
+}
+
+/// Reads one frame at a time from bytes the caller supplies, owning no input or output.
+///
+/// The caller reads into [`FrameReader::buffer`] and reports the count to
+/// [`FrameReader::advance`], or hands bytes it already holds to [`FrameReader::push`]. A frame
+/// ends where its header says, so the reader never takes a byte of the next frame, and it holds
+/// no more than one payload of its kind's limit.
+#[derive(Debug)]
+pub struct FrameReader {
+    stage: ReadStage,
+}
+
+#[derive(Debug)]
+enum ReadStage {
+    Header {
+        bytes: [u8; FRAME_HEADER_LEN],
+        filled: usize,
+    },
+    Payload {
+        header: FrameHeader,
+        bytes: Vec<u8>,
+        filled: usize,
+    },
+}
+
+impl Default for FrameReader {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl FrameReader {
+    /// A reader at the start of a frame.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            stage: ReadStage::Header {
+                bytes: [0; FRAME_HEADER_LEN],
+                filled: 0,
+            },
+        }
+    }
+
+    /// Whether no byte of a frame has been read: the input may end here without losing a frame.
+    #[must_use]
+    pub const fn is_idle(&self) -> bool {
+        matches!(self.stage, ReadStage::Header { filled: 0, .. })
+    }
+
+    /// The kind of the frame whose payload is being read, once its header is complete.
+    #[must_use]
+    pub const fn payload_kind(&self) -> Option<FrameKind> {
+        match &self.stage {
+            ReadStage::Header { .. } => None,
+            ReadStage::Payload { header, .. } => Some(header.kind),
+        }
+    }
+
+    /// Where the next bytes go: the rest of the header, then the rest of the payload.
+    ///
+    /// It is empty only for a frame with no payload, which [`FrameReader::advance`] completes
+    /// with a count of zero.
+    pub fn buffer(&mut self) -> &mut [u8] {
+        match &mut self.stage {
+            ReadStage::Header { bytes, filled } => &mut bytes[*filled..],
+            ReadStage::Payload { bytes, filled, .. } => &mut bytes[*filled..],
+        }
+    }
+
+    /// Takes the `count` bytes the caller has written to the start of the buffer.
+    ///
+    /// # Errors
+    ///
+    /// When the header is not valid or the payload disagrees with it, which leaves the reader
+    /// unusable: the stream has lost its frames.
+    ///
+    /// # Panics
+    ///
+    /// When `count` is more than the buffer holds.
+    pub fn advance(&mut self, count: usize) -> Result<FrameProgress, FrameError> {
+        match &mut self.stage {
+            ReadStage::Header { bytes, filled } => {
+                *filled += count;
+                assert!(
+                    *filled <= FRAME_HEADER_LEN,
+                    "more bytes than the header holds"
+                );
+                if *filled < FRAME_HEADER_LEN {
+                    return Ok(FrameProgress::Pending);
+                }
+                let header = FrameHeader::decode(*bytes)?;
+                self.stage = ReadStage::Payload {
+                    header,
+                    bytes: vec![0; header.payload_len()],
+                    filled: 0,
+                };
+                Ok(FrameProgress::Header(header))
+            }
+            ReadStage::Payload {
+                header,
+                bytes,
+                filled,
+            } => {
+                *filled += count;
+                assert!(*filled <= bytes.len(), "more bytes than the payload holds");
+                if *filled < bytes.len() {
+                    return Ok(FrameProgress::Pending);
+                }
+                let header = *header;
+                let payload = std::mem::take(bytes);
+                *self = Self::new();
+                header.finish(payload).map(FrameProgress::Frame)
+            }
+        }
+    }
+
+    /// Takes the bytes of `input` that continue the frame, up to the end of the header or of the
+    /// payload, and gives how many it took with what they completed.
+    ///
+    /// # Errors
+    ///
+    /// As [`FrameReader::advance`].
+    pub fn push(&mut self, input: &[u8]) -> Result<(usize, FrameProgress), FrameError> {
+        let buffer = self.buffer();
+        let taken = buffer.len().min(input.len());
+        buffer[..taken].copy_from_slice(&input[..taken]);
+        self.advance(taken).map(|progress| (taken, progress))
+    }
+}
+
 /// Why a header or payload could not form a valid wire frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FrameError {

@@ -314,6 +314,10 @@ pub dageist_engine_contract::wire::FrameKind::BinaryChunk
 pub dageist_engine_contract::wire::FrameKind::Control
 impl dageist_engine_contract::wire::FrameKind
 pub const fn dageist_engine_contract::wire::FrameKind::payload_limit(self) -> usize
+pub enum dageist_engine_contract::wire::FrameProgress
+pub dageist_engine_contract::wire::FrameProgress::Frame(dageist_engine_contract::wire::WireFrame)
+pub dageist_engine_contract::wire::FrameProgress::Header(dageist_engine_contract::wire::FrameHeader)
+pub dageist_engine_contract::wire::FrameProgress::Pending
 pub enum dageist_engine_contract::wire::HandleKind
 pub dageist_engine_contract::wire::HandleKind::ConnectedColumn
 pub dageist_engine_contract::wire::HandleKind::Frame
@@ -880,6 +884,16 @@ pub fn dageist_engine_contract::wire::FrameHeader::encode(self) -> [u8; 20]
 pub fn dageist_engine_contract::wire::FrameHeader::finish(self, payload: alloc::vec::Vec<u8>) -> core::result::Result<dageist_engine_contract::wire::WireFrame, dageist_engine_contract::wire::FrameError>
 pub const fn dageist_engine_contract::wire::FrameHeader::kind(self) -> dageist_engine_contract::wire::FrameKind
 pub const fn dageist_engine_contract::wire::FrameHeader::payload_len(self) -> usize
+pub struct dageist_engine_contract::wire::FrameReader
+impl dageist_engine_contract::wire::FrameReader
+pub fn dageist_engine_contract::wire::FrameReader::advance(&mut self, count: usize) -> core::result::Result<dageist_engine_contract::wire::FrameProgress, dageist_engine_contract::wire::FrameError>
+pub fn dageist_engine_contract::wire::FrameReader::buffer(&mut self) -> &mut [u8]
+pub const fn dageist_engine_contract::wire::FrameReader::is_idle(&self) -> bool
+pub const fn dageist_engine_contract::wire::FrameReader::new() -> Self
+pub const fn dageist_engine_contract::wire::FrameReader::payload_kind(&self) -> core::option::Option<dageist_engine_contract::wire::FrameKind>
+pub fn dageist_engine_contract::wire::FrameReader::push(&mut self, input: &[u8]) -> core::result::Result<(usize, dageist_engine_contract::wire::FrameProgress), dageist_engine_contract::wire::FrameError>
+impl core::default::Default for dageist_engine_contract::wire::FrameReader
+pub fn dageist_engine_contract::wire::FrameReader::default() -> Self
 pub struct dageist_engine_contract::wire::Hello
 pub dageist_engine_contract::wire::Hello::compatibility: dageist_engine_contract::wire::CompatibilityDigest
 pub dageist_engine_contract::wire::Hello::time_zone_policy: dageist_engine_contract::TimeZonePolicy
