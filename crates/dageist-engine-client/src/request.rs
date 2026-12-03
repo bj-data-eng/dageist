@@ -162,6 +162,9 @@ pub(crate) struct CallState {
     sent_stream: AtomicU64,
     activity: OnceLock<Arc<Notify>>,
     cancellation: Option<CancellationObserver>,
+    /// How many times the caller has parked, which the tests of a wait read.
+    #[cfg(test)]
+    parks: AtomicU64,
 }
 
 impl CallState {
@@ -172,6 +175,8 @@ impl CallState {
             sent_stream: AtomicU64::new(0),
             activity: OnceLock::new(),
             cancellation: None,
+            #[cfg(test)]
+            parks: AtomicU64::new(0),
         }
     }
 
@@ -352,6 +357,8 @@ impl CallState {
     /// that does: a stop predicate or a capacity that is freed without a wake looks again after
     /// [`CONTEXT_POLL`].
     pub(crate) fn wait(&self, polling: bool) {
+        #[cfg(test)]
+        self.parks.fetch_add(1, Ordering::Relaxed);
         let remaining = self.deadline.saturating_duration_since(Instant::now());
         thread::park_timeout(if polling {
             CONTEXT_POLL.min(remaining)
@@ -750,6 +757,114 @@ mod tests {
             drop(queued);
             assert_eq!(frames.take_releases(epoch), [handle]);
             assert!(frames.take_releases(epoch).is_empty());
+        });
+    }
+
+    /// Cancels its request when it is dropped, so that a test that fails while its waiter is parked
+    /// does not wait for the waiter's deadline.
+    struct CancelOnDrop<'a>(&'a RequestContext);
+
+    impl Drop for CancelOnDrop<'_> {
+        fn drop(&mut self) {
+            self.0.cancel();
+        }
+    }
+
+    /// A client whose slots the test holds, with nothing behind it.
+    fn client_without_a_worker() -> EngineClient {
+        use tokio::sync::{Semaphore, watch};
+
+        let (commands, _inbox) = tokio::sync::mpsc::channel(CALL_CAPACITY);
+        let (probes, _probe_inbox) = tokio::sync::mpsc::channel(PROBE_CAPACITY);
+        let (shutdown, _stop) = watch::channel(false);
+        let (_attempt, retry_attempt) = watch::channel(Arc::new(()));
+        EngineClient {
+            commands,
+            probes,
+            frames: Arc::new(crate::frames::FrameLeases::new()),
+            capacity: Arc::new(Semaphore::new(CALL_CAPACITY)),
+            probe_slot: Arc::new(Semaphore::new(PROBE_CAPACITY)),
+            shutdown,
+            retry_attempt,
+            thread: std::sync::Mutex::new(None),
+            time_zone_policy: dageist_engine_contract::TimeZonePolicy::Validate,
+            meter: crate::memory::Meter::new(),
+        }
+    }
+
+    #[test]
+    fn a_caller_waiting_for_a_slot_is_woken_when_one_frees_and_does_not_poll() {
+        let client = client_without_a_worker();
+        let mut held: Vec<_> = (0..CALL_CAPACITY)
+            .map(|_| Arc::clone(&client.capacity).try_acquire_owned().unwrap())
+            .collect();
+        let request = RequestContext::within(Duration::from_secs(600));
+        let state = CallState::new(request.deadline());
+        let started = Instant::now();
+        thread::scope(|scope| {
+            let _unwedge = CancelOnDrop(&request);
+            let waiter = scope.spawn(|| acquire(&client, &request, &state, None));
+            thread::sleep(Duration::from_millis(250));
+            // A caller that polled every few milliseconds would have parked dozens of times.
+            let parked = state.parks.load(Ordering::Relaxed);
+            assert!(parked <= 4, "the caller polled for a slot: {parked} parks");
+            drop(held.pop());
+            while !waiter.is_finished() {
+                assert!(
+                    started.elapsed() < WAKE_BOUND,
+                    "the caller was not woken by a freed slot"
+                );
+                thread::sleep(Duration::from_millis(5));
+            }
+            assert!(matches!(waiter.join().unwrap(), Ok(Some(_))));
+        });
+    }
+
+    #[test]
+    fn a_caller_waiting_for_a_slot_is_woken_by_the_cancellation_and_by_the_shutdown() {
+        let client = client_without_a_worker();
+        let _held: Vec<_> = (0..CALL_CAPACITY)
+            .map(|_| Arc::clone(&client.capacity).try_acquire_owned().unwrap())
+            .collect();
+        let request = RequestContext::within(Duration::from_secs(600));
+        let state = CallState::new(request.deadline());
+        let started = Instant::now();
+        thread::scope(|scope| {
+            let _unwedge = CancelOnDrop(&request);
+            let waiter = scope.spawn(|| {
+                let _wake = wake_on_cancel(&request);
+                acquire(&client, &request, &state, None)
+            });
+            thread::sleep(Duration::from_millis(100));
+            let parked = state.parks.load(Ordering::Relaxed);
+            assert!(parked <= 4, "the caller polled for a slot: {parked} parks");
+            request.cancel();
+            while !waiter.is_finished() {
+                assert!(
+                    started.elapsed() < WAKE_BOUND,
+                    "the cancellation did not wake"
+                );
+                thread::sleep(Duration::from_millis(5));
+            }
+            assert!(matches!(waiter.join().unwrap(), Err(error) if error.is_cancelled()));
+        });
+
+        let request = RequestContext::within(Duration::from_secs(600));
+        let state = CallState::new(request.deadline());
+        let started = Instant::now();
+        thread::scope(|scope| {
+            let _unwedge = CancelOnDrop(&request);
+            let waiter = scope.spawn(|| acquire(&client, &request, &state, None));
+            thread::sleep(Duration::from_millis(100));
+            let parked = state.parks.load(Ordering::Relaxed);
+            assert!(parked <= 4, "the caller polled for a slot: {parked} parks");
+            client.shutdown.send_replace(true);
+            client.capacity.close();
+            while !waiter.is_finished() {
+                assert!(started.elapsed() < WAKE_BOUND, "the shutdown did not wake");
+                thread::sleep(Duration::from_millis(5));
+            }
+            assert!(waiter.join().unwrap().is_err());
         });
     }
 
