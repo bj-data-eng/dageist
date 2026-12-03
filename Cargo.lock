@@ -1109,6 +1109,7 @@ dependencies = [
  "dageist-polars",
  "dageist-test-support",
  "polars",
+ "polars-config",
  "polars-core",
  "polars-lazy",
  "polars-ooc",

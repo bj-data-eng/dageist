@@ -15,9 +15,9 @@ use dageist_engine_contract::polars::worker_environment;
 use dageist_engine_contract::wire::CompatibilityDigest;
 use dageist_engine_contract::{
     AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, EngineContext, EngineError,
-    Expression, FileFormat, Given, Inputs, NativeOutcome, RefusalSource, RequestContext, RunCause,
-    Start, StepDecision, StepId, StepRefusal, StepRows, TimeZonePolicy, Value, WalkTurn,
-    WorkingRows,
+    EngineSettings, Expression, FileFormat, Given, Inputs, NativeOutcome, RefusalSource,
+    RequestContext, RunCause, Start, StepDecision, StepId, StepRefusal, StepRows, TimeZonePolicy,
+    Value, WalkTurn, WorkingRows,
 };
 use polars::prelude::{ParquetWriter, df};
 
@@ -51,7 +51,11 @@ fn launch_worker(spill: &SpillRoot, compatibility: CompatibilityDigest) -> Engin
         executable: PathBuf::from(env!("CARGO_BIN_EXE_dageist-polars-engine")),
         arguments: Vec::new(),
         spill_root: spill.0.clone(),
-        environment: worker_environment(&spill.0, TimeZonePolicy::Validate),
+        environment: worker_environment(
+            &spill.0,
+            TimeZonePolicy::Validate,
+            &EngineSettings::default(),
+        ),
         compatibility,
         time_zone_policy: TimeZonePolicy::Validate,
     })

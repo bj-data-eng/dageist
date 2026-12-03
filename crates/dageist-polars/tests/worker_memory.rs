@@ -16,7 +16,8 @@ use dageist_engine_client::{EngineClient, WorkerLaunch};
 use dageist_engine_contract::polars::worker_environment;
 use dageist_engine_contract::wire::WireEngineError;
 use dageist_engine_contract::{
-    EngineError, EnvironmentChange, FileFormat, RequestContext, TimeZonePolicy,
+    EngineError, EngineSettings, EnvironmentChange, FileFormat, Megabytes, RequestContext,
+    ThreadCount, TimeZonePolicy,
 };
 use polars::prelude::{DataFrame, IntoColumn, NamedFrom, ParquetWriter, Series};
 
@@ -67,12 +68,14 @@ fn write_source(path: &Path, rows: usize, columns: usize) {
 }
 
 fn launch(spill: &Folder) -> EngineClient {
-    let mut environment = worker_environment(&spill.0, TimeZonePolicy::Validate);
-    environment.extend([
-        EnvironmentChange::set("POLARS_OOMKILL_THRESHOLD_MB", THRESHOLD_MB.to_string()),
-        EnvironmentChange::set("POLARS_OOC_DRIFT_THRESHOLD", "65536"),
-        EnvironmentChange::set("POLARS_MAX_THREADS", "2"),
-    ]);
+    let settings = EngineSettings::new()
+        .with_memory_stop(Megabytes::new(THRESHOLD_MB).expect("a threshold of some megabytes"))
+        .with_threads(ThreadCount::new(2).expect("two threads"));
+    let mut environment = worker_environment(&spill.0, TimeZonePolicy::Validate, &settings);
+    environment.push(EnvironmentChange::set(
+        "POLARS_OOC_DRIFT_THRESHOLD",
+        "65536",
+    ));
     EngineClient::new(WorkerLaunch {
         executable: PathBuf::from(env!("CARGO_BIN_EXE_dageist-polars-engine")),
         arguments: Vec::new(),

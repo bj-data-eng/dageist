@@ -1,7 +1,7 @@
 //! Optional actual-worker document comparison for the named Quick tier.
 
-use dageist_engine_contract::Previews;
 use dageist_engine_contract::polars::worker_environment;
+use dageist_engine_contract::{EngineSettings, Previews};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -81,7 +81,7 @@ impl GridWorker {
         let client = EngineClient::new(WorkerLaunch {
             executable,
             arguments: Vec::new(),
-            environment: worker_environment(&spill_root, policy),
+            environment: worker_environment(&spill_root, policy, &EngineSettings::default()),
             spill_root,
             compatibility: compatibility_digest(),
             time_zone_policy: policy,
