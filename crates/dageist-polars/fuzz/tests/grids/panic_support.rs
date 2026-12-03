@@ -12,13 +12,13 @@ use dageist_editor::document::{Document, Outcome as RunOutcome, Report};
 use dageist_engine_contract::limits::Limit;
 use dageist_engine_contract::{Inputs, ListOrigin, RefusalSource, RunCause, StepRows};
 use dageist_fuzz::grid::{Kind as GridKind, Outcome};
-use dageist_polars_fuzz::ask::{Connected, collect};
+use dageist_polars_fuzz::ask::{Connected, collect, collect_on};
 use dageist_polars_fuzz::doc::{call, chain, whole};
 use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::World;
 use dageist_polars_fuzz::{fixture_engine, with_engine};
 use polars::prelude::{
-    DataFrame, Expr, IntoLazy, JoinArgs, JoinType, LazyFrame, NamedFrom, Series,
+    DataFrame, Engine, Expr, IntoLazy, JoinArgs, JoinType, LazyFrame, NamedFrom, Series,
     SortMultipleOptions, SortOptions, WindowMapping, col, len, lit, when,
 };
 use serde_json::{Value, json};
@@ -40,16 +40,13 @@ impl Made {
     /// one.
     fn predicate(self) -> Self {
         let Self { json, native, text } = self;
-        let mut links = json["expression"]["then"]
-            .as_array()
-            .cloned()
-            .unwrap_or_default();
-        if text {
-            links.push(call("Expr.str.len_chars", json!({})));
-        }
-        links.push(call("Expr.gt", json!({ "other": whole(0) })));
+        let json = if text {
+            with_link(json, call("Expr.str.len_chars", json!({})))
+        } else {
+            json
+        };
         Self {
-            json: chain(json["expression"]["start"].clone(), links),
+            json: predicate_of(json),
             native: Box::new(move |prefix| {
                 let made = native(prefix);
                 if text {
@@ -61,6 +58,22 @@ impl Made {
             text: false,
         }
     }
+}
+
+/// The expression `expression` followed by the call `link`.
+fn with_link(expression: Value, link: Value) -> Value {
+    let mut links = expression["expression"]["then"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    links.push(link);
+    chain(expression["expression"]["start"].clone(), links)
+}
+
+/// The expression `expression` made a predicate, by comparing it with 0: Boolean, as a filter, a
+/// having and a condition's predicate read one.
+fn predicate_of(expression: Value) -> Value {
+    with_link(expression, call("Expr.gt", json!({ "other": whole(0) })))
 }
 
 /// The table of a cell and the table a join takes, with the columns `extras` added to both, the
@@ -123,6 +136,30 @@ pub(super) fn at(
         table,
         other,
         native: Some(native),
+        compares_values: true,
+    })
+}
+
+/// The cell of the call written as `json` standing at `context`, run on `table`, which Polars is
+/// asked of by the harness's asker: the call is given none of the engine's refusals of what Polars
+/// panics on, for none is built where the asker builds.
+pub(super) fn asked_at(
+    context: Context,
+    json: Value,
+    table: DataFrame,
+    other: DataFrame,
+) -> Result<Cell, String> {
+    let json = if boolean_needed(context) {
+        predicate_of(json)
+    } else {
+        json
+    };
+    let case = places::at(context, json, table.clone())?;
+    Ok(Cell {
+        document: case.document,
+        table,
+        other,
+        native: None,
         compares_values: true,
     })
 }
@@ -356,6 +393,39 @@ pub(super) fn polars_of(cell: &Cell) -> Said {
         Ok(Err(said)) => Said::Refuses(said),
         Err(payload) => Said::Panics(panic_words(&*payload)),
     }
+}
+
+/// What Polars says of the cell in whichever engine it picks: where it does not panic when it
+/// chooses, which is what [`polars_of`] asks, the document is asked of the engine that runs a plan
+/// in memory and of the one that streams it. Polars picks one by what the plan holds and falls
+/// back from the one to the other, so a call that panics in either is a call the engine may hand
+/// it. Asking each engine counts a panic in an engine that Polars might not pick for the plan, where
+/// Auto would not reach it: that only makes the rule that refuses the call stricter, never unsafe.
+/// Only a plan asked of the harness's asker is run in them: one written by hand is asked once.
+pub(super) fn polars_of_every_engine(cell: &Cell) -> Said {
+    let chosen = polars_of(cell);
+    if cell.native.is_some() || matches!(chosen, Said::Panics(_)) {
+        return chosen;
+    }
+    let other = cell.other.clone();
+    let tables = |name: &str| (name == OTHER).then(|| other.clone().lazy());
+    let literals = |name: &str| (name == "items").then(|| lit(items()));
+    for engine in [Engine::InMemory, Engine::Streaming] {
+        let asked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            collect_on(
+                engine,
+                &cell.document.steps()[0],
+                0,
+                &cell.table,
+                Connected::new(&tables, &literals),
+                usize::MAX,
+            )
+        }));
+        if let Err(payload) = asked {
+            return Said::Panics(format!("{engine:?}: {}", panic_words(&*payload)));
+        }
+    }
+    chosen
 }
 
 /// Whether the rows the engine's own plan of the step gives are those Polars gives of the plan

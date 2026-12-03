@@ -13,6 +13,7 @@ mod join_keys;
 mod kernels;
 mod lists;
 mod literal;
+mod lookup_open;
 mod membership;
 mod null_legacy;
 mod nulls;
