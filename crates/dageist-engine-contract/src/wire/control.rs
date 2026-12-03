@@ -177,6 +177,19 @@ pub struct ControlStream {
     pub role: TransferRole,
 }
 
+/// The calls that can be stopped cooperatively, and whose reply is settled afterwards.
+///
+/// A stop and a settlement carry the kind of the call they address, so that a worker refuses
+/// one that does not fit the request it names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StoppableCall {
+    /// A read of working rows.
+    WorkingRows,
+    /// A document executed as a plan, which the editor walks.
+    Plan,
+}
+
 /// One closed kind of control message.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
@@ -195,14 +208,18 @@ pub enum ControlBody {
     Walk(WireWalkTurn),
     /// Accepts, stops or fails the outstanding turn.
     Decide(WireContinuation),
-    /// Cooperatively stop the identified working-row request at its native checkpoint.
-    StopWorkingRows {},
-    /// Finish the exact working-row request's cooperative stop scope.
-    SettleWorkingRows {},
-    /// Requests cooperative stop of the addressed document Plan.
-    StopPlan {},
-    /// Settles the addressed reusable Plan reply after any stop was sent.
-    SettlePlan {},
+    /// Cooperatively stops the addressed request, which is a call of this kind, at its native
+    /// checkpoint.
+    Stop {
+        /// The kind of the call the request is.
+        call: StoppableCall,
+    },
+    /// Settles the addressed request's reply, which is a call of this kind, after any stop was
+    /// sent, and finishes its cooperative stop scope.
+    Settle {
+        /// The kind of the call the request is.
+        call: StoppableCall,
+    },
     /// Announces chunks carrying the encoded control message.
     Transfer(ControlStream),
     /// Ends a request whose declared transfer expired during reception.

@@ -13,9 +13,9 @@ use crate::{
 
 use super::model::required_option;
 use super::{
-    Capability, HandleKind, ModelError, WireBlockStream, WireDocumentExecution,
-    WireDocumentRequest, WireDtype, WireEngineError, WireHandle, WireInputError, WireQuery,
-    WireQueryAnswer, WireResult, WireScalar, WireSchema,
+    Capability, HandleKind, ModelError, StoppableCall, WireBlockStream, WireDocumentExecution,
+    WireDocumentMode, WireDocumentRequest, WireDtype, WireEngineError, WireHandle, WireInputError,
+    WireQuery, WireQueryAnswer, WireResult, WireScalar, WireSchema,
 };
 
 fn native_count(field: &'static str, value: u64) -> Result<usize, ModelError> {
@@ -1098,6 +1098,19 @@ define_operations! {
 }
 
 impl WireOperation {
+    /// The kind of call the operation is, when its worker can be asked to stop it and must have
+    /// its reply settled.
+    #[must_use]
+    pub const fn stoppable_call(&self) -> Option<StoppableCall> {
+        match self {
+            Self::WorkingRows { .. } => Some(StoppableCall::WorkingRows),
+            Self::Document(document) if matches!(document.mode, WireDocumentMode::Plan { .. }) => {
+                Some(StoppableCall::Plan)
+            }
+            _ => None,
+        }
+    }
+
     /// Checks handle kinds and fixed width sizes where they enter the operation.
     ///
     /// # Errors

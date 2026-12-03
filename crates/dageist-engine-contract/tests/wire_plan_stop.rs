@@ -6,17 +6,17 @@ use serde_json::{Value, json};
 
 const EPOCH: Epoch = Epoch::new(3).unwrap();
 const PARENT: RequestId = RequestId::new(7).unwrap();
-const STOP_PLAN: &[u8] = br#"{"epoch":3,"id":7,"body":{"stop_plan":{}}}"#;
-const SETTLE_PLAN: &[u8] = br#"{"epoch":3,"id":7,"body":{"settle_plan":{}}}"#;
+const STOP_PLAN: &[u8] = br#"{"epoch":3,"id":7,"body":{"stop":{"call":"plan"}}}"#;
+const SETTLE_PLAN: &[u8] = br#"{"epoch":3,"id":7,"body":{"settle":{"call":"plan"}}}"#;
 
 #[test]
 fn cooperative_plan_stop_addresses_the_exact_parent_without_a_turn() {
-    assert_parent_control(STOP_PLAN, "stop_plan");
+    assert_parent_control(STOP_PLAN, "stop");
 }
 
 #[test]
 fn cooperative_plan_settlement_addresses_the_same_parent_without_a_turn() {
-    assert_parent_control(SETTLE_PLAN, "settle_plan");
+    assert_parent_control(SETTLE_PLAN, "settle");
 }
 
 fn assert_parent_control(authored: &[u8], tag: &str) {

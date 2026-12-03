@@ -212,7 +212,7 @@ fn working_rows_stop_across_checkpoint() {
             drop(retained);
             wait_for_path(&epoch_marker(&fixture.0, "released-2", initial.epoch));
         } else {
-            // An extra StopWorkingRows would arrive before this round trip and
+            // An extra stop of working rows would arrive before this round trip and
             // the fake rejects that control outside the matching request.
             assert_eq!(
                 client

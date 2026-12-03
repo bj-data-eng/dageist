@@ -261,10 +261,10 @@ pub dageist_engine_contract::wire::ControlBody::Hello(dageist_engine_contract::w
 pub dageist_engine_contract::wire::ControlBody::Release(alloc::vec::Vec<dageist_engine_contract::wire::WireHandle>)
 pub dageist_engine_contract::wire::ControlBody::Reply(dageist_engine_contract::wire::WireReply)
 pub dageist_engine_contract::wire::ControlBody::Request(dageist_engine_contract::wire::WireRequest)
-pub dageist_engine_contract::wire::ControlBody::SettlePlan
-pub dageist_engine_contract::wire::ControlBody::SettleWorkingRows
-pub dageist_engine_contract::wire::ControlBody::StopPlan
-pub dageist_engine_contract::wire::ControlBody::StopWorkingRows
+pub dageist_engine_contract::wire::ControlBody::Settle
+pub dageist_engine_contract::wire::ControlBody::Settle::call: dageist_engine_contract::wire::StoppableCall
+pub dageist_engine_contract::wire::ControlBody::Stop
+pub dageist_engine_contract::wire::ControlBody::Stop::call: dageist_engine_contract::wire::StoppableCall
 pub dageist_engine_contract::wire::ControlBody::Transfer(dageist_engine_contract::wire::ControlStream)
 pub dageist_engine_contract::wire::ControlBody::TransferExpired
 pub dageist_engine_contract::wire::ControlBody::TransferExpired::stream: dageist_engine_contract::wire::StreamId
@@ -382,6 +382,9 @@ impl dageist_engine_contract::wire::OperationKind
 pub const dageist_engine_contract::wire::OperationKind::ALL: &'static [Self]
 pub const fn dageist_engine_contract::wire::OperationKind::capability(self) -> core::option::Option<dageist_engine_contract::wire::Capability>
 pub fn dageist_engine_contract::wire::OperationKind::deadline_reply(self) -> core::option::Option<dageist_engine_contract::wire::WireReply>
+pub enum dageist_engine_contract::wire::StoppableCall
+pub dageist_engine_contract::wire::StoppableCall::Plan
+pub dageist_engine_contract::wire::StoppableCall::WorkingRows
 pub enum dageist_engine_contract::wire::TransferError
 pub dageist_engine_contract::wire::TransferError::AlreadyComplete
 pub dageist_engine_contract::wire::TransferError::BudgetMismatch
@@ -659,6 +662,7 @@ pub const fn dageist_engine_contract::wire::WireOperation::capability(&self) -> 
 pub fn dageist_engine_contract::wire::WireOperation::deadline_reply(&self) -> core::option::Option<dageist_engine_contract::wire::WireReply>
 pub const fn dageist_engine_contract::wire::WireOperation::kind(&self) -> dageist_engine_contract::wire::OperationKind
 impl dageist_engine_contract::wire::WireOperation
+pub const fn dageist_engine_contract::wire::WireOperation::stoppable_call(&self) -> core::option::Option<dageist_engine_contract::wire::StoppableCall>
 pub fn dageist_engine_contract::wire::WireOperation::validate(&self) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
 pub enum dageist_engine_contract::wire::WireOrigin
 pub dageist_engine_contract::wire::WireOrigin::Column

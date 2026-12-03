@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use dageist_engine_contract::wire::{
     ChunkAddress, ControlBody, ControlStream, ControlTransfer, Epoch, FrameKind, HandleKind,
-    MAX_BLOCK_BYTES, RequestId, StreamId, TransferRole, WireBlockStream, WireChunk,
+    MAX_BLOCK_BYTES, RequestId, StoppableCall, StreamId, TransferRole, WireBlockStream, WireChunk,
     WireColumnDescription, WireColumnInfo, WireConnectedColumn, WireControl, WireDtype,
     WireEngineError, WireFileFormat, WireFirstValues, WireHandle, WireInput, WireInputDescription,
     WireInputKind, WireInputs, WireListOrigin, WireOperation, WireOrigin, WirePreview, WireQuery,
@@ -289,7 +289,9 @@ pub(crate) fn serve_settled_credit_fixture(
         );
         assert!(matches!(
             read_working_rows_control(input, epoch, id),
-            ControlBody::SettleWorkingRows {}
+            ControlBody::Settle {
+                call: StoppableCall::WorkingRows
+            }
         ));
     };
     // The next frame must be the first request's settlement. A ninth opening
@@ -457,7 +459,9 @@ pub(crate) fn serve_frame_fixture(
                             fs::write(epoch_marker(root, checkpoint, epoch), []).unwrap();
                             assert!(matches!(
                                 read_working_rows_control(input, epoch, id),
-                                ControlBody::StopWorkingRows {}
+                                ControlBody::Stop {
+                                    call: StoppableCall::WorkingRows
+                                }
                             ));
                             record_working_rows_event(root, id, "stop");
                             fs::write(
@@ -511,7 +515,9 @@ pub(crate) fn serve_frame_fixture(
                         }
                         assert!(matches!(
                             read_working_rows_control(input, epoch, id),
-                            ControlBody::SettleWorkingRows {}
+                            ControlBody::Settle {
+                                call: StoppableCall::WorkingRows
+                            }
                         ));
                         record_working_rows_event(root, id, "settle");
                         continue;
@@ -683,14 +689,18 @@ pub(crate) fn serve_frame_fixture(
                     return;
                 }
             }
-            ControlBody::StopWorkingRows {} => {
+            ControlBody::Stop {
+                call: StoppableCall::WorkingRows,
+            } => {
                 fs::write(epoch_marker(root, "unexpected-working-stop", epoch), []).unwrap();
                 if let Some(id) = request_id {
                     record_working_rows_event(root, id, "unexpected stop");
                 }
                 panic!("stop outside its active working-rows request");
             }
-            ControlBody::SettleWorkingRows {} => {
+            ControlBody::Settle {
+                call: StoppableCall::WorkingRows,
+            } => {
                 fs::write(epoch_marker(root, "unexpected-working-settle", epoch), []).unwrap();
                 if let Some(id) = request_id {
                     record_working_rows_event(root, id, "unexpected settle");

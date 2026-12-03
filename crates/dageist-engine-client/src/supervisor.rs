@@ -12,7 +12,7 @@ use dageist_engine_contract::wire::{
     WireDocumentMode, WireHandle, WireInput, WireInputs, WireOperation, WireReply, WireTableRef,
     WireWalkTurn,
 };
-use dageist_engine_contract::wire::{StreamId, WireContinuation, WireDocumentTurn};
+use dageist_engine_contract::wire::{StoppableCall, StreamId, WireContinuation, WireDocumentTurn};
 use tokio::sync::{Notify, OwnedSemaphorePermit, mpsc, watch};
 use tokio::time::Instant;
 
@@ -24,7 +24,7 @@ use crate::failure::{Failure, ProtocolViolation, WorkerFailure};
 use crate::frames::{FrameLeases, IdleActivity};
 use crate::pipes::{
     CallSignal, DecisionClaim, Incoming, Outgoing, Pipes, PreparedRequest, ReplyReservation,
-    ReplyScope, ReusableCall, WriteReceipt,
+    ReplyScope, WriteReceipt,
 };
 use crate::pure_answers::{PureAnswers, QuestionKey, QuestionReply};
 use crate::questions::{Answer, engine_error};
@@ -423,9 +423,11 @@ pub(crate) async fn run(
             let Demand::Operation(operation) = &command.demand else {
                 unreachable!("only an operation can stop cooperatively");
             };
-            let kind = ReusableCall::for_operation(&operation.wire)
-                .expect("a reusable operation stopped before opening");
-            let _ = command.reply.send(Ok(kind.stopped()));
+            let call = operation
+                .wire
+                .stoppable_call()
+                .expect("a stoppable operation stopped before opening");
+            let _ = command.reply.send(Ok(stopped_response(call)));
             continue;
         }
         let mut retrying = false;
@@ -1461,7 +1463,7 @@ impl Session {
             return Some(self.generation_retirement(WorkerFailure::Protocol(violation).into()));
         };
         let reusable = call.reusable();
-        if reusable == Some(ReusableCall::WorkingRows) {
+        if reusable == Some(StoppableCall::WorkingRows) {
             call.owner.state.close_stop();
         }
         let expiry_notice = transfer_expiry(&incoming);
@@ -1473,7 +1475,7 @@ impl Session {
             &mut self.last_frame_token,
             call.question_key.as_ref(),
         );
-        if reusable == Some(ReusableCall::Plan) && result.is_ok() {
+        if reusable == Some(StoppableCall::Plan) && result.is_ok() {
             call.owner.state.close_stop();
         }
         if let Some(grace) = &self.grace {
@@ -1648,7 +1650,7 @@ impl Session {
                 if stopped == scope && !observed && call.owner.state.stopped_before_write() =>
             {
                 let kind = call.reusable().expect("an unclaimed reusable operation");
-                return self.finish_call(scope, Ok(kind.stopped()), None, frames);
+                return self.finish_call(scope, Ok(stopped_response(kind)), None, frames);
             }
             (WriteRole::Opening(_), Ok(receipt)) => receipt
                 .require(WriteReceipt::Open(scope), "sent worker operation")
@@ -1827,24 +1829,11 @@ impl Session {
     }
 }
 
-impl ReusableCall {
-    fn for_operation(operation: &WireOperation) -> Option<Self> {
-        match operation {
-            WireOperation::WorkingRows { .. } => Some(Self::WorkingRows),
-            WireOperation::Document(document)
-                if matches!(document.mode, WireDocumentMode::Plan { .. }) =>
-            {
-                Some(Self::Plan)
-            }
-            _ => None,
-        }
-    }
-
-    fn stopped(self) -> Response {
-        match self {
-            Self::WorkingRows => Response::WorkingRows(Ok(None)),
-            Self::Plan => Response::Document(Ok(None)),
-        }
+/// What a caller receives of a call that was stopped before it opened.
+fn stopped_response(call: StoppableCall) -> Response {
+    match call {
+        StoppableCall::WorkingRows => Response::WorkingRows(Ok(None)),
+        StoppableCall::Plan => Response::Document(Ok(None)),
     }
 }
 
@@ -1853,8 +1842,8 @@ impl CallRecord {
         matches!(self.request.operation(), WireOperation::Memory)
     }
 
-    fn reusable(&self) -> Option<ReusableCall> {
-        ReusableCall::for_operation(self.request.operation())
+    fn reusable(&self) -> Option<StoppableCall> {
+        self.request.operation().stoppable_call()
     }
 
     fn ready_to_finish(&self) -> bool {
@@ -1869,7 +1858,7 @@ impl CallRecord {
     fn next_signal(&self) -> Option<CallSignal> {
         let kind = self.reusable()?;
         let wants_stop = self.phase == WritePhase::Open && self.owner.state.stop_requested();
-        if wants_stop && kind == ReusableCall::Plan {
+        if wants_stop && kind == StoppableCall::Plan {
             return Some(CallSignal::Stop(kind));
         }
         if self.ready_to_finish() {

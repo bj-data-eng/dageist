@@ -3,7 +3,8 @@ use std::{cell::Cell, num::NonZeroU64};
 use dageist_engine_contract::TimeZonePolicy;
 use dageist_engine_contract::wire::{
     CompatibilityDigest, ControlBody, ControlError, Epoch, FrameKind, HandleKind, Hello, RequestId,
-    WireControl, WireDocumentTurn, WireFrame, WireHandle, WireOperation, WireQuery, WireRequest,
+    StoppableCall, WireControl, WireDocumentTurn, WireFrame, WireHandle, WireOperation, WireQuery,
+    WireRequest,
 };
 
 #[test]
@@ -208,12 +209,28 @@ fn decoding_an_envelope_preserves_the_value_for_operation_validation() {
 fn cooperative_working_rows_stop_has_the_original_request_id() {
     let epoch = Epoch::new(4).unwrap();
     let request = RequestId::new(3).unwrap();
-    assert!(WireControl::new(epoch, None, ControlBody::StopWorkingRows {}).is_err());
-    let stop = WireControl::new(epoch, Some(request), ControlBody::StopWorkingRows {}).unwrap();
+    assert!(
+        WireControl::new(
+            epoch,
+            None,
+            ControlBody::Stop {
+                call: StoppableCall::WorkingRows,
+            }
+        )
+        .is_err()
+    );
+    let stop = WireControl::new(
+        epoch,
+        Some(request),
+        ControlBody::Stop {
+            call: StoppableCall::WorkingRows,
+        },
+    )
+    .unwrap();
     let frame = stop.encode().unwrap();
     assert_eq!(
         frame.payload(),
-        br#"{"epoch":4,"id":3,"body":{"stop_working_rows":{}}}"#
+        br#"{"epoch":4,"id":3,"body":{"stop":{"call":"working_rows"}}}"#
     );
     let decoded = WireControl::decode(&frame).unwrap();
     assert_eq!(
@@ -222,7 +239,9 @@ fn cooperative_working_rows_stop_has_the_original_request_id() {
     );
     assert!(matches!(
         decoded.into_body(),
-        ControlBody::StopWorkingRows {}
+        ControlBody::Stop {
+            call: StoppableCall::WorkingRows,
+        }
     ));
 }
 
@@ -230,13 +249,28 @@ fn cooperative_working_rows_stop_has_the_original_request_id() {
 fn working_rows_settlement_has_the_original_request_id() {
     let epoch = Epoch::new(4).unwrap();
     let request = RequestId::new(3).unwrap();
-    assert!(WireControl::new(epoch, None, ControlBody::SettleWorkingRows {}).is_err());
-    let settlement =
-        WireControl::new(epoch, Some(request), ControlBody::SettleWorkingRows {}).unwrap();
+    assert!(
+        WireControl::new(
+            epoch,
+            None,
+            ControlBody::Settle {
+                call: StoppableCall::WorkingRows,
+            }
+        )
+        .is_err()
+    );
+    let settlement = WireControl::new(
+        epoch,
+        Some(request),
+        ControlBody::Settle {
+            call: StoppableCall::WorkingRows,
+        },
+    )
+    .unwrap();
     let frame = settlement.encode().unwrap();
     assert_eq!(
         frame.payload(),
-        br#"{"epoch":4,"id":3,"body":{"settle_working_rows":{}}}"#
+        br#"{"epoch":4,"id":3,"body":{"settle":{"call":"working_rows"}}}"#
     );
     let decoded = WireControl::decode(&frame).unwrap();
     assert_eq!(
@@ -245,7 +279,9 @@ fn working_rows_settlement_has_the_original_request_id() {
     );
     assert!(matches!(
         decoded.into_body(),
-        ControlBody::SettleWorkingRows {}
+        ControlBody::Settle {
+            call: StoppableCall::WorkingRows,
+        }
     ));
 }
 

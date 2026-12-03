@@ -7,13 +7,13 @@ use std::num::NonZeroU64;
 use std::path::Path;
 
 use dageist_engine_contract::LiteralValue;
-use dageist_engine_contract::wire::WireDocumentTurn;
 use dageist_engine_contract::wire::{
     ControlBody, ControlPacket, ControlTransfer, Epoch, FrameKind, HandleKind, RequestId, StreamId,
     TransferRole, WireChunk, WireControl, WireDtype, WireEngineError, WireFrame, WireHandle,
     WireInput, WireOperation, WirePreview, WireQuery, WireQueryAnswer, WireReply, WireRequest,
     WireResult, WireScalar, WireSchema, WireWorkingRows,
 };
+use dageist_engine_contract::wire::{StoppableCall, WireDocumentTurn};
 use dageist_engine_contract::wire::{
     WireDecision, WireDocumentExecution, WireDocumentMode, WireNativeOutcome, WireNativeStep,
     WireStepId, WireStepRefusal, WireStepRows, WireWalkTurn,
@@ -205,7 +205,9 @@ pub(crate) fn serve_cooperative_plan_fixture(
             CooperativePlanFixture::HeldLookup
             | CooperativePlanFixture::HeldTypedQuestion
             | CooperativePlanFixture::LateDecision,
-            ControlBody::StopPlan {},
+            ControlBody::Stop {
+                call: StoppableCall::Plan,
+            },
         ) => WireResult::Value(None),
         (_, other) => panic!("unexpected exact Plan control {other:?}"),
     };
@@ -437,7 +439,12 @@ pub(crate) fn serve_document_plan_fixture(
         return;
     }
 
-    assert!(matches!(read(2), ControlBody::SettlePlan {}));
+    assert!(matches!(
+        read(2),
+        ControlBody::Settle {
+            call: StoppableCall::Plan
+        }
+    ));
     let ControlBody::Request(followup) = read(3) else {
         panic!("the ordinary direct Plan terminal must allow a same-epoch schema request");
     };
@@ -799,7 +806,12 @@ pub(crate) fn serve_multipart_walk_fixture(
             (stopped.epoch(), stopped.request_id()),
             (epoch, Some(parent))
         );
-        assert!(matches!(stopped.into_body(), ControlBody::StopPlan {}));
+        assert!(matches!(
+            stopped.into_body(),
+            ControlBody::Stop {
+                call: StoppableCall::Plan
+            }
+        ));
         write_frame(output, &pending);
         fs::write(epoch_marker(root, "walk-stop-released", epoch), []).unwrap();
         send_control(
@@ -1677,7 +1689,12 @@ pub(crate) fn serve_working_document(
             },
         )))),
     );
-    assert!(matches!(read(input, 2), ControlBody::SettleWorkingRows {}));
+    assert!(matches!(
+        read(input, 2),
+        ControlBody::Settle {
+            call: StoppableCall::WorkingRows
+        }
+    ));
 
     let Some(parent) = read_control(input) else {
         // Baseline supports working rows and closes after locally refusing the mode.

@@ -5,13 +5,13 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use dageist_engine_contract::EnvironmentChange;
-use dageist_engine_contract::wire::WireDocumentTurn;
 use dageist_engine_contract::wire::{
     ChunkError, ControlBody, ControlError, ControlPacket, ControlTransfer, Epoch, FrameError,
     FrameKind, FrameProgress, FrameReader, ModelError, RequestId, StreamId, TransferError,
     TransferRole, WireBlockStream, WireContinuation, WireControl, WireDecision, WireFrame,
     WireOperation, WireReply, WireRequest, WireResult, WireTableRef, WireWalkTurn,
 };
+use dageist_engine_contract::wire::{StoppableCall, WireDocumentTurn};
 use dageist_engine_contract::wire::{
     WireDocumentExecution, WireDocumentMode, WireNativeOutcome, WireNativeStep, WireStepId,
     WireStepRefusal, WireStepRows,
@@ -557,7 +557,7 @@ impl PreparedRequest {
             } else {
                 Err(WorkerFailure::Model(ModelError::Shape {
                     model: "document reply",
-                    expected: "a claimed StopPlan for the active request",
+                    expected: "a claimed stop of the active plan",
                 }))
             };
         }
@@ -795,24 +795,16 @@ fn refusal_matches_step(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ReusableCall {
-    WorkingRows,
-    Plan,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CallSignal {
-    Stop(ReusableCall),
-    Settle(ReusableCall),
+    Stop(StoppableCall),
+    Settle(StoppableCall),
 }
 
 impl CallSignal {
     fn body(self) -> ControlBody {
         match self {
-            Self::Stop(ReusableCall::WorkingRows) => ControlBody::StopWorkingRows {},
-            Self::Settle(ReusableCall::WorkingRows) => ControlBody::SettleWorkingRows {},
-            Self::Stop(ReusableCall::Plan) => ControlBody::StopPlan {},
-            Self::Settle(ReusableCall::Plan) => ControlBody::SettlePlan {},
+            Self::Stop(call) => ControlBody::Stop { call },
+            Self::Settle(call) => ControlBody::Settle { call },
         }
     }
 }
@@ -1544,7 +1536,7 @@ async fn write_frame(output: &mut (impl AsyncWrite + Unpin), outgoing: Outgoing)
             if !state.may_have_written() {
                 return Err(WorkerFailure::Unexpected("a written reusable request").into());
             }
-            if signal == CallSignal::Stop(ReusableCall::Plan) {
+            if signal == CallSignal::Stop(StoppableCall::Plan) {
                 request.claim_plan_stop()?;
             }
             write_wire_frame(output, &frame).await?;
@@ -2320,7 +2312,7 @@ mod tests {
                 if *actual == frame
         ));
 
-        let working_rows = ReusableCall::WorkingRows;
+        let working_rows = StoppableCall::WorkingRows;
         for signal in [
             CallSignal::Stop(working_rows),
             CallSignal::Settle(working_rows),
@@ -2348,8 +2340,17 @@ mod tests {
             );
             assert!(matches!(
                 (signal, control.body()),
-                (CallSignal::Stop(_), ControlBody::StopWorkingRows {})
-                    | (CallSignal::Settle(_), ControlBody::SettleWorkingRows {})
+                (
+                    CallSignal::Stop(_),
+                    ControlBody::Stop {
+                        call: StoppableCall::WorkingRows
+                    }
+                ) | (
+                    CallSignal::Settle(_),
+                    ControlBody::Settle {
+                        call: StoppableCall::WorkingRows
+                    }
+                )
             ));
             assert!(receipt.require(opened, "opening receipt").is_err());
         }
@@ -3225,7 +3226,7 @@ mod tests {
                 Outgoing::Signal {
                     request: Arc::clone(&request),
                     state,
-                    signal: CallSignal::Stop(ReusableCall::Plan),
+                    signal: CallSignal::Stop(StoppableCall::Plan),
                 },
             );
             tokio::pin!(send_stop);
@@ -3261,7 +3262,7 @@ mod tests {
                     error.underlying(),
                     WorkerFailure::Model(ModelError::Shape {
                         model: "document reply",
-                        expected: "a claimed StopPlan for the active request",
+                        expected: "a claimed stop of the active plan",
                     })
                 ));
             }
@@ -3276,7 +3277,12 @@ mod tests {
                     (control.epoch(), control.request_id()),
                     (scope.epoch, Some(scope.id))
                 );
-                assert!(matches!(control.body(), ControlBody::StopPlan {}));
+                assert!(matches!(
+                    control.body(),
+                    ControlBody::Stop {
+                        call: StoppableCall::Plan
+                    }
+                ));
             };
             let (receipt, ()) = tokio::time::timeout(Duration::from_secs(3), async {
                 tokio::join!(send_stop, read_stop)
@@ -3285,7 +3291,7 @@ mod tests {
             .unwrap();
             assert_eq!(
                 receipt.unwrap(),
-                WriteReceipt::Signal(scope, CallSignal::Stop(ReusableCall::Plan))
+                WriteReceipt::Signal(scope, CallSignal::Stop(StoppableCall::Plan))
             );
         }
     }

@@ -3,8 +3,8 @@ use std::process::{Child, Command, Output, Stdio};
 use std::time::Duration;
 
 use dageist_engine_contract::wire::{
-    Hello, RequestId, TransferRole, WireDocumentTurn, WireOperation, WireQuery, WireQueryAnswer,
-    WireReply, WireRequest, WireResult,
+    Hello, RequestId, StoppableCall, TransferRole, WireDocumentTurn, WireOperation, WireQuery,
+    WireQueryAnswer, WireReply, WireRequest, WireResult,
 };
 
 use super::{dispatch::Pending, operations::Operation, resources::Resources};
@@ -1572,7 +1572,14 @@ mod streams {
         peer.control(&checkpoint_collection(live, SIBLING, retained));
         await_stderr(&mut peer, SIBLING_ENTERED);
         peer.control(
-            &WireControl::new(live, RequestId::new(PLAN), ControlBody::StopPlan {}).unwrap(),
+            &WireControl::new(
+                live,
+                RequestId::new(PLAN),
+                ControlBody::Stop {
+                    call: StoppableCall::Plan,
+                },
+            )
+            .unwrap(),
         );
         let stopped = peer
             .messages
@@ -1587,7 +1594,14 @@ mod streams {
             ControlBody::Reply(WireReply::Document(WireResult::Value(None)))
         ));
         peer.control(
-            &WireControl::new(live, RequestId::new(PLAN), ControlBody::SettlePlan {}).unwrap(),
+            &WireControl::new(
+                live,
+                RequestId::new(PLAN),
+                ControlBody::Settle {
+                    call: StoppableCall::Plan,
+                },
+            )
+            .unwrap(),
         );
 
         drop(sibling_gate);
@@ -4409,7 +4423,7 @@ mod streams {
             begin_body();
             let held = ready.then_some(HeldAck {
                 scope: transport::WriteScope::Request(RequestId::new(1).unwrap()),
-                release_on: |event| matches!(event, Event::Received(control, ..) if matches!(control.body(), ControlBody::StopWorkingRows {})),
+                release_on: |event| matches!(event, Event::Received(control, ..) if matches!(control.body(), ControlBody::Stop { call: StoppableCall::WorkingRows })),
             });
             exit_worker(controlled_connection(
                 live,
@@ -5008,13 +5022,25 @@ mod streams {
     }
 
     fn settle(epoch: Epoch, id: u64) -> WireControl {
-        WireControl::new(epoch, RequestId::new(id), ControlBody::SettleWorkingRows {})
-            .expect("an addressed settlement")
+        WireControl::new(
+            epoch,
+            RequestId::new(id),
+            ControlBody::Settle {
+                call: StoppableCall::WorkingRows,
+            },
+        )
+        .expect("an addressed settlement")
     }
 
     fn stop(epoch: Epoch, id: u64) -> WireControl {
-        WireControl::new(epoch, RequestId::new(id), ControlBody::StopWorkingRows {})
-            .expect("an addressed cooperative stop")
+        WireControl::new(
+            epoch,
+            RequestId::new(id),
+            ControlBody::Stop {
+                call: StoppableCall::WorkingRows,
+            },
+        )
+        .expect("an addressed cooperative stop")
     }
 
     fn hold_first_working_rows_for_stop(job: &operations::Job) {
