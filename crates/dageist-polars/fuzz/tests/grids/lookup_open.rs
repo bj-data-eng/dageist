@@ -332,14 +332,19 @@ fn after_a_list() -> Called {
 }
 
 /// What a lookup is followed by: nothing, or the window it stands in the body of. A window is held
-/// here, for Polars evaluates a lookup there for each partition. The other calls that follow a
-/// Boolean are left out, for the grids of the calls hold each of them after a Boolean.
+/// here, for Polars evaluates a lookup there for each partition. It is one window shape: a window
+/// partitioned by one column, with the default options; its order, its mapping strategy and its
+/// exploding are not crossed, since the rule is decided before `over`, at the lookup. The other
+/// calls that follow a Boolean are left out: the tables measure each of them after a Boolean, and
+/// since the rule is decided at the `is_in` link, a later call cannot change what the engine
+/// refuses.
 fn following() -> Choices<Option<Value>> {
     let window = Called::of(
         &axes::calls_on("then", Representative::Boolean).keep_unless(|_, (entry, _)| {
             (entry.id().as_str() != "Expr.over").then(|| {
-                "the grids of the calls hold it after a Boolean; this grid holds a lookup in the \
-                 body of a window"
+                "the tables measure each call after a Boolean, and the rule is decided at the is_in \
+                 link, so that a later call cannot change what the engine refuses; this grid holds \
+                 only the window, in whose body Polars evaluates the lookup for each partition"
                     .to_owned()
             })
         }),
@@ -402,6 +407,16 @@ fn open_lists() -> Vec<String> {
                 .iter()
                 .any(|typed| label.contains(typed))
         })
+        .collect()
+}
+
+/// The open lists that no `shift` moves: a list that shift moves is a list of a null, which neither
+/// engine makes a set of, at any count of rows.
+fn open_lists_not_shifted() -> Vec<String> {
+    let shifted = lists_after(&["Expr.shift"], true);
+    open_lists()
+        .into_iter()
+        .filter(|label| !shifted.contains(label))
         .collect()
 }
 
@@ -522,7 +537,8 @@ fn column_known() -> Vec<Known<Kind>> {
              makes no set to look in and takes the plan, and the walk refuses a whole number other \
              than an Int32 beside such a list wherever it stands: stricter by design, where Polars \
              skips a part. The engine that runs a plan in memory, which Polars falls back to for some \
-             plans, does evaluate an aggregate of a column in the aggregate of a group by, and panics",
+             plans, does evaluate an aggregate of a column in the aggregate of a group by, and panics: \
+             a cell where it does is one that both refuse, and falls outside this line",
         )
         .saying("lookup-list-is-typed"),
         Known::new(
@@ -542,15 +558,17 @@ fn column_known() -> Vec<Known<Kind>> {
             Kind::Stricter,
             Pattern::new()
                 .one_of("value", another_whole_number())
-                .one_of("list", open_lists())
+                .one_of("list", open_lists_not_shifted())
                 .one_of("place", of_rows())
                 .is("table", "no rows"),
             "a table of no rows has no row to look a value up for, which Polars' streaming engine \
              answers without making the set to look in, where its in-memory engine refuses the \
-             lookup of a column in a select, a filter, the key of a group by and the predicate of a \
+             lookup of a column wherever a row is evaluated, as in a select, a column added, a \
+             filter, a sort by a column, the key of a group by or of a join and the predicate of a \
              condition, and takes a sort by one value, which orders nothing in either: which engine \
              Polars picks is no fact of the document, so the walk refuses a whole number other than \
-             an Int32 beside such a list wherever it stands: stricter by design",
+             an Int32 beside such a list wherever it stands: stricter by design. A list that shift \
+             moves is not held here, for neither engine refuses it, and the line for it follows",
         )
         .saying("lookup-list-is-typed"),
         Known::new(
@@ -563,6 +581,19 @@ fn column_known() -> Vec<Known<Kind>> {
              a value up in as a null without making the set to look in: the walk refuses a whole \
              number other than an Int32 beside every list that keeps the open numbers, stricter by \
              design where Polars skips a part",
+        )
+        .saying("lookup-list-is-typed"),
+        Known::new(
+            Kind::Stricter,
+            Pattern::new()
+                .one_of("value", another_whole_number())
+                .one_of("list", lists_after(&["Expr.shift"], true))
+                .one_of("place", of_rows())
+                .is("table", "no rows"),
+            "a list of one list that shift moves by a place is a list of a null, which neither of \
+             Polars' engines makes a set of, at no rows as at three, wherever a row is \
+             evaluated: the walk refuses a whole number other than an Int32 beside every list that \
+             keeps the open numbers, stricter by design where Polars skips a part",
         )
         .saying("lookup-list-is-typed"),
         Known::new(
