@@ -1,0 +1,217 @@
+//! A floor division by a null, with the receiver a number typed without a dtype, which Polars keeps
+//! open, and every other receiver beside it.
+//!
+//! Polars divides an open number by a null through a kernel that borrows the null as a series of
+//! the dtype the open number falls back to, and panics where it is none, in both of its engines and
+//! on a thread of its own, so that the engine that asks it ends its process. A number that a call
+//! settles, a typed number, a column and an aggregate are divided by the same null and give a null.
+//! The grid crosses every receiver with every divisor in a select and in the aggregates of a group
+//! by, and holds the walk to what Polars does with each.
+
+use dageist_catalog::allowed::Representative;
+use dageist_fuzz::grid::{Choices, Grid, Known};
+use dageist_polars_fuzz::doc::{call, column, column_then, fraction, named, then, whole};
+use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
+use dageist_polars_fuzz::literals::{self, Written};
+
+use super::open;
+use polars::prelude::{DataFrame, NamedFrom, Series};
+use serde_json::{Value, json};
+
+/// Where the division is evaluated.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    /// A select.
+    Select,
+    /// The aggregates of a group by whose key is a column.
+    Aggregate,
+}
+
+#[derive(Default)]
+struct Point {
+    place: Option<Place>,
+    receiver: Option<Value>,
+    divisor: Option<Value>,
+}
+
+fn working() -> DataFrame {
+    DataFrame::new(
+        3,
+        vec![
+            Series::new("n".into(), [1_i64, 2, 3]).into(),
+            Series::new("f".into(), [1.5_f64, 2.5, 3.5]).into(),
+        ],
+    )
+    .expect("a table of three rows")
+}
+
+fn typed(class: Representative) -> Value {
+    literals::one_of(class)
+        .expect("a literal of the class")
+        .expression()
+}
+
+fn typed_null(class: Representative) -> Value {
+    literals::null_of(class)
+        .expect("a null of the class")
+        .expression()
+}
+
+fn places() -> Choices<Place> {
+    Choices::of(
+        "place",
+        [
+            ("a select", Place::Select),
+            ("an aggregate of a group", Place::Aggregate),
+        ],
+    )
+}
+
+/// What stands before the floor division: a number that Polars keeps open, alone and through
+/// every call that follows it in the grid of the open numbers, a number of a dtype of its own, a
+/// column and an aggregate.
+fn receivers() -> Choices<Value> {
+    let mut axis = Choices::new("receiver");
+    for (label, number) in [
+        ("an open whole number", whole(1)),
+        ("an open number with a fraction", fraction(2.5)),
+    ] {
+        // A call alone, the chains of two or more reaching other kernels than the division.
+        for (calls, links) in open::calls()
+            .into_iter()
+            .filter(|(label, links)| links.len() <= 1 && !label.contains(", "))
+        {
+            let label = format!("{label}, {calls}");
+            if label.starts_with("an open number with a fraction")
+                && matches!(calls.as_str(), "Expr.product" | "Expr.cum_prod")
+            {
+                axis = axis.leave_out(
+                    label,
+                    "Polars plans the product of a number with a fraction typed without a dtype as \
+                     Int64 and runs it as Float64, and panics where any kernel after it reads the \
+                     planned dtype, whatever it divides by: a panic of its own, which is no cell of \
+                     the floor division",
+                );
+                continue;
+            }
+            if calls.ends_with(" a column") {
+                axis = axis.leave_out(
+                    label,
+                    "its operand is a column of the table of the grid of the open numbers, which \
+                     this grid's table does not hold",
+                );
+                continue;
+            }
+            if label.starts_with("an open number with a fraction") && calls == "Expr.log" {
+                axis = axis.leave_out(
+                    label,
+                    "Polars keeps a number with a fraction open through a logarithm, which the \
+                     walk does not follow (the grid of the open numbers names it), so the rule is \
+                     not asked of it",
+                );
+                continue;
+            }
+            axis = axis.with(label, then(number.clone(), links));
+        }
+    }
+    for (label, value) in [
+        ("an Int32 typed in", typed(Representative::Int32)),
+        ("an Int64 typed in", typed(Representative::Int64)),
+        ("a UInt8 typed in", typed(Representative::UInt8)),
+        ("a Float32 typed in", typed(Representative::Float32)),
+        ("a Float64 typed in", typed(Representative::Float64)),
+        ("a column of Int64", column("n")),
+        ("a column of Float64", column("f")),
+        (
+            "an aggregate of a column",
+            column_then("n", vec![call("Expr.sum", json!({}))]),
+        ),
+    ] {
+        axis = axis.with(label, value);
+    }
+    axis
+}
+
+/// What stands after it: nulls of every dtype and numbers beside them.
+fn divisors() -> Choices<Value> {
+    Choices::of(
+        "divisor",
+        [
+            (
+                "a null typed without a dtype",
+                Written::Null.expression(None),
+            ),
+            ("a null of the dtype Null", typed_null(Representative::Null)),
+            ("a null of Int32", typed_null(Representative::Int32)),
+            ("a null of Int64", typed_null(Representative::Int64)),
+            ("a null of Float64", typed_null(Representative::Float64)),
+            (
+                "a null cast to Int64",
+                then(
+                    Written::Null.expression(None),
+                    [call("Expr.cast", json!({ "dtype": { "dtype": "Int64" } }))],
+                ),
+            ),
+            (
+                "a null added to a null",
+                then(
+                    Written::Null.expression(None),
+                    [call(
+                        "Expr.add",
+                        json!({ "other": Written::Null.expression(None) }),
+                    )],
+                ),
+            ),
+            ("an open whole number", whole(2)),
+            ("an open zero", whole(0)),
+            ("a column of Int64", column("n")),
+        ],
+    )
+}
+
+fn case(point: &Point) -> Result<Case, String> {
+    let place = point.place.ok_or("no place")?;
+    let division = then(
+        point.receiver.clone().ok_or("no receiver")?,
+        [call(
+            "Expr.floordiv",
+            json!({ "other": point.divisor.clone().ok_or("no divisor")? }),
+        )],
+    );
+    match place {
+        Place::Select => Case::of_step(
+            "LazyFrame.select",
+            json!({ "named_exprs": named(vec![("out", division)]) }),
+            working(),
+            Connections::new(),
+        ),
+        Place::Aggregate => Case::of_grouping(
+            json!({ "by": json!({ "many": [column("n")] }) }),
+            vec![call(
+                "LazyGroupBy.agg",
+                json!({ "named_aggs": named(vec![("out", division)]) }),
+            )],
+            working(),
+            Connections::new(),
+        ),
+    }
+}
+
+fn known() -> Vec<Known<Kind>> {
+    Vec::new()
+}
+
+#[test]
+fn a_floor_division_by_a_null_is_what_polars_says_for_every_receiver() {
+    let question = Question::any_refusal().at(Depth::Rows);
+    Grid::<Point>::new("floor-division-by-a-null")
+        .axis(places(), |point, place| point.place = Some(*place))
+        .axis(receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(divisors(), |point, divisor| {
+            point.divisor = Some(divisor.clone());
+        })
+        .judge(|point| question.judge(case(point)))
+        .assert_agree(&known(), 200);
+}

@@ -183,7 +183,7 @@ fn kept() -> (Vec<&'static Entry>, Vec<&'static Entry>) {
 /// The calls a number is followed by, each chain with its label: every call that keeps, aggregates,
 /// changes or keeps for some what it follows, alone; every pair of the first two; the first of each
 /// family of them three deep; the original keeper and aggregate chains; and named operand cases.
-fn calls() -> Vec<(String, Vec<Value>)> {
+pub(super) fn calls() -> Vec<(String, Vec<Value>)> {
     let (kept, few) = kept();
     let [abs, neg, max, sum] = ["Expr.abs", "Expr.neg", "Expr.max", "Expr.sum"]
         .map(|name| dageist_catalog::entry(name).expect("an original open-number call"));
