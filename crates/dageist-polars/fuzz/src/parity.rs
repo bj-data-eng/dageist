@@ -10,11 +10,16 @@
 //! the worker. Every grid whose cells are judged by
 //! [`Question::judge`](crate::judge::Question::judge) has the second judge with no code of its
 //! own, and a grid that judges its cells itself has it through `with_worker` in the grids'
-//! `panic_support` module, which hands the worker the document of each of its cells. 51 of the 73
-//! grids have it. The other 22 ask the engine of something that is not the run of a document (the
-//! cut of a range or a column by hand, the names of a time zone, the keys of a join taken apart,
-//! the shift fill and the window of a taken value), and their tally says [`NOT_WIRED`] when the
-//! run asks for the worker: [`unwired`] is what such a grid gives it. The how-to names them.
+//! `panic_support` module, which hands the worker the document of each of its cells. 52 of the 77
+//! grids have it. The other 25 say [`NOT_WIRED`] in their tally when the run asks for the worker,
+//! and [`unwired`] is what they give it. 22 of them do not run the document: some never build one
+//! (the cut of a range or a column by hand, the names of a time zone, the keys of a join taken
+//! apart, the shift fill and the window of a taken value), and the grids of the ranges and the
+//! column cuts build documents that select but compare the walk with Polars' acceptance of a cut or
+//! a count without running their rows, so the worker would be given a document that makes a range
+//! no one has counted. The other three, the grids of windows in a group by and of window keys, ask
+//! each cell in a child process, because a cell may end the process it is asked in. The how-to
+//! names them.
 //!
 //! `DAGEIST_GRID_WORKER` names the built worker by absolute path, which asks for it; the
 //! [how-to](../../../../docs/how-to.md#hold-a-grid-to-the-real-worker) builds it. A run without the

@@ -1161,18 +1161,22 @@ every step, each refusal with its words, the rows each step keeps and the previe
 outcome `the worker differs`, and a cell on which the worker ends is the outcome `the worker ended`; a grid fixes
 either or names it with a `Known` line like any other.
 
-**Which grids have it.** 51 of the 73 grids give the worker the document of each cell: every grid whose cells are
+**Which grids have it.** 52 of the 77 grids give the worker the document of each cell: every grid whose cells are
 judged by `Question::judge` has it with no code of its own, and the grids that judge their cells themselves have it
-through `with_worker` in the grids' `panic_support` module. 22 grids ask the engine of something that is not the
-run of a document, and their tally says `worker parity: not wired into this grid` when the run asks for the worker:
-`column-direct-cuts`, `datetime-edges`, `durations-typed-in`, `join-keys-plan`, `range-column-expression-cuts`,
+through `with_worker` in the grids' `panic_support` module, the lookup grid among them. 25 grids have none, and their
+tally says `worker parity: not wired into this grid` when the run asks for the worker. For 22 of them the reason is
+that they do not run the document. Some never build one: they ask the engine of a cut or a count by hand, the names
+of a time zone, a join's keys taken apart, a shift's fill or a window's value. The grids of the ranges and the
+column cuts do build documents that select, and still compare the walk with Polars' acceptance of a cut or a count
+without running their rows, so that the worker would be given a document that makes a range no one has counted. The 22
+are `column-direct-cuts`, `datetime-edges`, `durations-typed-in`, `join-keys-plan`, `range-column-expression-cuts`,
 `range-counts-typed-in`, `range-direct-cuts`, `range-foldable-chain-cuts`, `range-intrinsic-refusals`,
 `range-literal-expression-cuts`, `range-ordinary-chain-cuts`, `range-parameter-places`, `range-typed-counts`,
 `taken-scalar-parameters`, `taken-shift-fill`, `taken-window`, `timezone-names-bypass`,
 `timezone-names-validated`, `timezone-offsets-bypass`, `timezone-offsets-decorated-bypass`,
-`timezone-offsets-decorated-validated` and `timezone-offsets-validated`. They cut a range or a column by hand, ask
-the names of a time zone, take a join's keys apart or ask for a shift's fill and a window's value, none of which
-is a step document.
+`timezone-offsets-decorated-validated` and `timezone-offsets-validated`. For the other three, `group-window`,
+`group-window-having` and `window-keys`, the reason is that each cell is asked in a child process, because a cell may
+end the process it is asked in, which the shared worker must not be given.
 
 Build the worker and the grid test binary in the `measure` profile, which builds Polars as its release runs, and
 name the worker by its absolute path with `DAGEIST_GRID_WORKER`, which is what asks for it. These commands use
@@ -1187,17 +1191,18 @@ DAGEIST_GRID_WORKER="$worker" DAGEIST_GRID_SAMPLE=1500 pisct run --timeout-secon
 ```
 
 Every cell would take too long, so the run chooses which cells the worker judges. What the sample costs was
-measured on a machine with eight cores that another build was also using, over every grid of the suite at the
-time of writing:
+measured on a machine with eight cores that nothing else was using, over every grid of the suite at the time of
+writing. The grids of windows in a group by ask each cell in a child process and are not thinned by the sample, so
+most of the time of a sampled run is theirs:
 
 | Run | Cells given to the worker | In process only | With the worker |
 | --- | --- | --- | --- |
-| `DAGEIST_GRID_SAMPLE=1500`, the 73 tests that are not ignored | about 51,000 of 63,000 judged | 13 s | 58 s |
-| `DAGEIST_GRID_SAMPLE=6000` with the 6 ignored tests, 78 grids | about 215,000 of 260,000 judged | 38 s | 460 s |
+| `DAGEIST_GRID_SAMPLE=1500`, the 81 tests that are not ignored, 77 grids | about 52,900 of 69,800 judged | 28 s | 36 s |
+| `DAGEIST_GRID_SAMPLE=6000` with the 6 ignored tests, 82 grids | about 221,800 of 296,200 judged | 167 s | 198 s |
 | `DAGEIST_GRID_SCALE=quick` | about 2.25 million | 76 s | about 95 min, from the cost of a cell: a run was stopped after 12 min with 22 of the 73 grids done |
 | every cell | about 26.7 million | 885 s, the grids' test target in the debug profile | about 17 h, from the same cost, not run whole |
 
-The cells the worker is not given are those of the 22 grids with no parity, and the cells a table of which does not
+The cells the worker is not given are those of the 25 grids with no parity, and the cells a table of which does not
 come back from Parquet as it went. The ignored grids of the literals at the rows fail with or without the worker,
 on cells that Polars refuses and the walk allows and that no line names; they are not the worker's.
 
@@ -1220,11 +1225,16 @@ The tally of every grid says what became of each cell it judged, on the line `se
 - `the worker judged, its values in another order where a call gives them in none <n>`: the same, with the values
   of a column that `mode` or `unique` without `maintain_order`, `value_counts` without `sort`, `top_k` or
   `bottom_k` give in another order, in the columns the call feeds and no other.
+- `the worker judged, its rows in another order where a sort leaves rows that tie, or keys it cannot read, in any <n>`:
+  the same, with the rows of a sort that tie on its keys in another order, which a sort not given `maintain_order`
+  does not keep, and, where a key of the sort is an expression, with the rows in any order, since a comparison
+  reads no order from a key that is no column of the output. The order of a sort's keys is held where they are
+  columns.
 - `the worker judged, its values unchecked where a call gives them in no fixed order <n>`: the same in everything
   but values that a preview shows only some of, or a call picks of, which differ between two runs of one engine.
-  Every other order, of a filter, a sort, a slice or a column no such call feeds, is held.
+  Every other order, of a filter, a slice, the keys of a sort or a column no such call feeds, is held.
 - `worker parity skipped: DAGEIST_GRID_WORKER is not set <n>`: the run did not ask.
-- `worker parity: not wired into this grid <n>`: the run asked, and the grid is one of the 22 above.
+- `worker parity: not wired into this grid <n>`: the run asked, and the grid is one of the 25 above.
 - `worker parity skipped: the cell is not in the sample of DAGEIST_GRID_WORKER_EVERY <n>`, `a table of the cell
   does not come back from Parquet as it went <n>` and `Polars or the walk panicked on the cell <n>`: the cell was
   not given to the worker, and why.
@@ -1258,11 +1268,19 @@ answer holds a cell longer. The crash grids of the engine's refusals use a child
 The parity code has tests that need no built worker: they build the error a worker that ended gives, from the
 text it printed and its status, and hold how each end is classed (a panic inside `vendor/polars`, a panic outside it
 and another status, which is no panic), how a cell that ended the worker alone becomes a panic of Polars or a plain
-difference, and the order logic against its cases (a pinned `maintain_order` or `sort` is held, a filter, a sort and
-a slice are held, whole rows are compared, and the rows or values of a call given no order are free only where the
+difference, and the order logic against its cases (a pinned `maintain_order` or `sort` is held, a filter, a slice and the keys of a sort are held, whole rows are compared, and the rows or values of a call given no order are free only where the
 call is at its default and only in the columns it feeds). The framework's test that a cell that ends the worker is
 no agreement, and that the worker serves the next cell, needs the real worker, which it ends and the run starts
-again, and runs only where `DAGEIST_GRID_WORKER` names it.
+again. It is ignored, and fails where it is run with no worker named, so a run that names none cannot pass it:
+
+```sh
+DAGEIST_GRID_WORKER="$worker" pisct run --timeout-seconds 600 -- \
+  cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test framework -- --ignored \
+  a_cell_that_ends_the_worker_is_no_agreement_and_the_worker_serves_the_next_cell
+```
+
+The tests that run a shell script as a worker are for Unix; the Windows pass tracks them in
+[#204](https://github.com/bj-data-eng/dageist/issues/204).
 
 To run one grid through the worker, name it as the test of its file; to see its tally, add `--nocapture`:
 
