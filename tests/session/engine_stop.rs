@@ -154,6 +154,13 @@ fn stopped() -> EngineError {
     EngineError::stopped("engine subprocess", io::Error::other("worker closed"))
 }
 
+fn out_of_memory() -> EngineError {
+    EngineError::out_of_memory(
+        "engine subprocess",
+        io::Error::other("worker ran out of memory and ended"),
+    )
+}
+
 fn stale() -> EngineError {
     EngineError::stale_handle("engine handle", StaleHandle::Frame)
 }
@@ -282,6 +289,23 @@ fn a_second_end_of_the_engine_is_reported_as_the_stop_it_is() {
         let error = way(&session, &interrupted, &orders, &within_a_minute()).expect_err(name);
         assert!(error.is_stopped(), "{name}: {error}");
         assert_eq!(interrupted.scans(), 2, "{name} is made again once, no more");
+    }
+}
+
+#[test]
+fn an_engine_that_ran_out_of_memory_is_not_asked_again_by_any_way_of_working_the_graph_out() {
+    for (name, way) in WAYS {
+        let (session, orders) = one_source();
+        // The scan after the first would be answered: only a walk made again would reach it.
+        let interrupted = Interrupted::failing([out_of_memory()]);
+        let error = way(&session, &interrupted, &orders, &within_a_minute()).expect_err(&format!(
+            "{name} is not made again after the engine ran out of memory"
+        ));
+        assert!(
+            error.is_out_of_memory() && error.is_stopped(),
+            "{name}: {error}"
+        );
+        assert_eq!(interrupted.scans(), 1, "{name} asks the engine once");
     }
 }
 
