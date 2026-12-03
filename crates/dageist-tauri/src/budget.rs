@@ -25,12 +25,17 @@ pub(crate) enum Work {
     ReadBlock,
     /// Starting the engine, or starting it again at the view's request, until it is ready.
     Startup,
+    /// One reading of the machine's and the worker's memory, which the view takes again and
+    /// again. The worker answers it beside its work, so a reading that takes longer than this is
+    /// one the view does without: it shows the figures of the system and no count.
+    Memory,
 }
 
 impl Work {
     /// The time all of this work may take.
     pub(crate) const fn budget(self) -> Duration {
         Duration::from_secs(match self {
+            Self::Memory => 2,
             Self::Startup => 5,
             Self::Question => 30,
             Self::Graph | Self::ReadBlock => 60,
@@ -59,6 +64,7 @@ mod tests {
             (Work::OpenTable, 180),
             (Work::ReadBlock, 60),
             (Work::Startup, 5),
+            (Work::Memory, 2),
         ] {
             let before = Instant::now();
             let request = work.request();

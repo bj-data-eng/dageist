@@ -142,6 +142,7 @@ fn window(workspace: Workspace) -> WebviewWindow<MockRuntime> {
         .invoke_handler(tauri::generate_handler![
             super::graph,
             crate::startup::retry_engine,
+            crate::memory::engine_memory,
             super::edit_graph,
             super::place_node,
         ])

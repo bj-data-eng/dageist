@@ -1,0 +1,46 @@
+{
+  "holding": {
+    "machine": {
+      "used": "9.5 GB",
+      "total": "16.0 GB",
+      "percent": 59
+    },
+    "engine": {
+      "size": "1.5 GB",
+      "counted": "1.2 GB",
+      "limit": "12.0 GB"
+    }
+  },
+  "busy": {
+    "machine": {
+      "used": "9.5 GB",
+      "total": "16.0 GB",
+      "percent": 59
+    },
+    "engine": {
+      "size": "2.0 GB",
+      "counted": null,
+      "limit": null
+    }
+  },
+  "unlimited": {
+    "machine": {
+      "used": "9.5 GB",
+      "total": "16.0 GB",
+      "percent": 59
+    },
+    "engine": {
+      "size": "300.0 MB",
+      "counted": "256.0 MB",
+      "limit": null
+    }
+  },
+  "stopped": {
+    "machine": {
+      "used": "9.5 GB",
+      "total": "16.0 GB",
+      "percent": 59
+    },
+    "engine": null
+  }
+}

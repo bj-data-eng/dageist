@@ -1297,6 +1297,86 @@ fn retry_engine_reaches_the_same_stopped_client_in_both_transports() {
     );
 }
 
+#[test]
+fn the_memory_is_read_by_the_same_command_in_both_transports() {
+    use dageist_engine_client::{EngineClient, WorkerLaunch};
+    use dageist_engine_contract::TimeZonePolicy;
+
+    let folder = SampleFolder::new("engine-memory");
+    let worker = std::sync::Arc::new(
+        EngineClient::new(WorkerLaunch {
+            executable: folder.path.join("absent-worker"),
+            arguments: Vec::new(),
+            environment: Vec::new(),
+            spill_root: folder.path.join("spill"),
+            compatibility: dageist_catalog::compatibility_digest(),
+            time_zone_policy: TimeZonePolicy::Validate,
+        })
+        .unwrap(),
+    );
+    let workspace =
+        |name| Workspace::sample_with_worker(&folder.path.join(name), 11, worker.clone()).unwrap();
+    let bridge = Bridge::new(
+        PORT,
+        Session::new(
+            Sample::new(folder.path.join("table"), SMALL),
+            workspace("bridge"),
+            Dialogs::none(),
+        ),
+    );
+    let bad = call(&bridge, "engine_memory", &json!({ "extra": true }));
+    assert_eq!(bad.status, 400);
+    assert!(bad.message().contains("unknown field"));
+
+    // No worker has been started, and a reading starts none: the machine is read alone.
+    let reply = call(&bridge, "engine_memory", &json!({}));
+    assert_eq!(reply.status, 200);
+    let desktop = crate::graph::tests::invoke(workspace("tauri"), "engine_memory", json!({}))
+        .expect("the desktop answers too");
+    for view in [reply.json(), desktop] {
+        assert_eq!(view["engine"], Value::Null, "{view}");
+        let machine = &view["machine"];
+        assert!(
+            machine["total"]
+                .as_str()
+                .is_some_and(|text| text.ends_with("B")),
+            "{view}"
+        );
+        assert!(machine["used"].as_str().is_some(), "{view}");
+        assert!(
+            machine["percent"]
+                .as_u64()
+                .is_some_and(|percent| percent <= 100),
+            "{view}"
+        );
+    }
+    worker.shutdown().unwrap();
+}
+
+#[test]
+fn a_workspace_with_no_supervised_worker_has_no_memory_to_read_in_either_transport() {
+    let folder = SampleFolder::new("engine-memory-none");
+    let bridge = Bridge::new(
+        PORT,
+        Session::new(
+            Sample::new(folder.path.join("table"), SMALL),
+            crate::graph::tests::sample(),
+            Dialogs::none(),
+        ),
+    );
+    let reply = call(&bridge, "engine_memory", &json!({}));
+    assert_eq!(reply.status, 422);
+    let expected = json!({
+        "kind": "failed",
+        "message": "reading the memory: the workspace has no supervised worker",
+    });
+    assert_eq!(reply.json(), expected);
+    assert_eq!(
+        crate::graph::tests::invoke(crate::graph::tests::sample(), "engine_memory", json!({})),
+        Err(expected),
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn the_host_serves_its_shell_after_an_incompatible_welcome() {

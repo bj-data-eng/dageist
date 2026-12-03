@@ -250,6 +250,7 @@ enum Command {
     OperationCatalogue,
     Graph,
     RetryEngine,
+    EngineMemory,
     EditGraph,
     PlaceNode,
     OpenWorkspace,
@@ -277,6 +278,7 @@ impl Command {
             "operation_catalogue" => Self::OperationCatalogue,
             "graph" => Self::Graph,
             "retry_engine" => Self::RetryEngine,
+            "engine_memory" => Self::EngineMemory,
             "edit_graph" => Self::EditGraph,
             "place_node" => Self::PlaceNode,
             "open_workspace" => Self::OpenWorkspace,
@@ -317,6 +319,10 @@ impl Command {
                 arguments::<NoArguments>(body)?;
                 crate::startup::retry_engine_view(session.workspace.supervised_engine()?)?;
                 json(&())
+            }
+            Self::EngineMemory => {
+                arguments::<NoArguments>(body)?;
+                json(&crate::memory::engine_memory_view(&session.workspace)?)
             }
             Self::EditGraph => {
                 let GraphEditArguments { revision, edit } = arguments(body)?;
