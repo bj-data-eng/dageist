@@ -44,8 +44,9 @@
 //! cells being answered at that moment with it: each of them is given again, to the worker that
 //! replaces it, with no other cell beside it. A cell the first judge saw panic keeps the outcome it
 //! has, and the tally says what the worker did of it: ended on a panic of Polars
-//! ([`CRASHED_ENDS_ON_POLARS`]), ended in another way ([`CRASHED_ENDS_OTHERWISE`]) or answered
-//! ([`CRASHED_ANSWERS`]). The tally also counts the workers started again.
+//! ([`CRASHED_ENDS_ON_POLARS`]) or answered ([`CRASHED_ANSWERS`]). An end in any other way is a
+//! difference that keeps the status, the place of the panic and what the worker printed. The tally
+//! also counts the workers started again.
 //!
 //! The framework has no hook at the end of a run, so the worker of a run is not shut down by the
 //! run: its process ends with the test binary, as a child whose pipes close, and the folder of
@@ -119,11 +120,6 @@ pub const JUDGED_UNCHECKED: &str =
 /// it alone, ended on a panic of Polars. The cell is named by the line that names it in process.
 pub const CRASHED_ENDS_ON_POLARS: &str =
     "the worker ended on a panic of Polars, on a cell Polars panicked on in process";
-/// What the tally says of a cell on which Polars or the walk panicked in this process and the
-/// worker, asked of it alone, ended in another way: on a panic that is not Polars', or with no
-/// panic.
-pub const CRASHED_ENDS_OTHERWISE: &str =
-    "the worker ended, not on a panic of Polars, on a cell that panicked in process";
 /// What the tally says of a cell on which Polars or the walk panicked in this process and the
 /// worker, asked of it alone, answered.
 pub const CRASHED_ANSWERS: &str = "the worker answered a cell that panicked in process";
@@ -266,8 +262,7 @@ pub fn second_judge(case: &Case, depth: Depth, crashed: bool) -> Second {
         Ok(Compared::NotParquet) => (NOT_PARQUET, None),
         Ok(Compared::Panicked) => (PANICKED, None),
         Ok(Compared::Answered) => (CRASHED_ANSWERS, None),
-        Ok(Compared::Ended(ending)) if ending.is_polars() => (CRASHED_ENDS_ON_POLARS, None),
-        Ok(Compared::Ended(_)) => (CRASHED_ENDS_OTHERWISE, None),
+        Ok(Compared::EndedOnPolars) => (CRASHED_ENDS_ON_POLARS, None),
         Err(difference @ Difference::Ended(_)) => (ENDED, Some(difference)),
         Err(difference) => (JUDGED, Some(difference)),
     };
@@ -418,8 +413,9 @@ enum Compared {
     Panicked,
     /// The worker answered a cell that panicked in process, which it was asked alone.
     Answered,
-    /// The worker ended on a cell that panicked in process, which it was asked alone.
-    Ended(Ending),
+    /// The worker ended on a panic of Polars on a cell that panicked in process, which it was
+    /// asked alone.
+    EndedOnPolars,
 }
 
 /// What became of a cell's turn with the worker, and whether it took the worker's being started
@@ -478,17 +474,24 @@ fn settle(result: Result<Compared, Failure>) -> Result<Compared, Difference> {
 }
 
 /// What a cell that panicked in this process comes to once it is given to the worker alone: the
-/// worker answered it, or ended on it.
+/// worker answered it, or ended on a panic of Polars, which the tally counts and a grid does not
+/// name, since the cell keeps the outcome it has. Any other end of the worker is a difference that
+/// says how it ended, as it is for a cell that did not panic: the status, the place of a panic and
+/// what the worker printed.
 fn settle_crashed(result: Result<Compared, Failure>) -> Result<Compared, Difference> {
     match result {
         Ok(_) => Ok(Compared::Answered),
-        Err(Failure::Stopped(error)) => {
-            let ending = Ending::of_error(&error).unwrap_or_else(|| Ending::Other {
-                status: None,
-                said: format!("{error:?}"),
-            });
-            Ok(Compared::Ended(ending))
-        }
+        Err(Failure::Stopped(error)) => match Ending::of_error(&error) {
+            Some(ending) if ending.is_polars() => Ok(Compared::EndedOnPolars),
+            Some(ending) => Err(Difference::Differs(format!(
+                "the worker ended on a cell that panicked in process, given to it with no other \
+                 cell beside it, on {ending}"
+            ))),
+            None => Err(Difference::Differs(format!(
+                "the worker ended on a cell that panicked in process, given to it with no other \
+                 cell beside it: {error:?}"
+            ))),
+        },
         other => settle(other.map(|_| Compared::Answered)),
     }
 }

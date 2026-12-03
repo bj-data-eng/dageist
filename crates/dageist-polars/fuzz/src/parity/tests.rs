@@ -626,7 +626,7 @@ fn a_cell_that_panicked_in_process_and_ended_the_worker_is_an_end_on_polars_or_a
     let polars = String::from_utf8_lossy(POLARS_PANIC).into_owned();
     // A panic of Polars is what the tally counts as the end the cell has, and no difference.
     match settle_crashed(Err(ended(&polars, 70))) {
-        Ok(Compared::Ended(ending)) => assert!(ending.is_polars(), "{ending}"),
+        Ok(Compared::EndedOnPolars) => {}
         other => panic!("{:?}", other.map(|_| ())),
     }
     // Any other end is a difference that keeps how the worker ended: its status, the place of a
