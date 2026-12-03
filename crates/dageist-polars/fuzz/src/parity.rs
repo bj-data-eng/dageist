@@ -5,8 +5,16 @@
 //! and holds what comes back to what the in-process engine says of the same document: the report
 //! of every step, the refusals with their words, the rows each step keeps and the preview of the
 //! last. A cell where they differ is the [`WorkerDiffers`](crate::judge::Outcome::WorkerDiffers)
-//! outcome, which a grid names with a `Known` line or fixes. Every grid whose cells are judged by
-//! [`Question::judge`](crate::judge::Question::judge) has it with no code of its own.
+//! outcome, which a grid names with a `Known` line or fixes. A cell on which the worker ends is
+//! [`WorkerEnded`](crate::judge::Outcome::WorkerEnded): see the section below on cells that end
+//! the worker. Every grid whose cells are judged by
+//! [`Question::judge`](crate::judge::Question::judge) has the second judge with no code of its
+//! own, and a grid that judges its cells itself has it through `with_worker` in the grids'
+//! `panic_support` module, which hands the worker the document of each of its cells. 51 of the 73
+//! grids have it. The other 22 ask the engine of something that is not the run of a document (the
+//! cut of a range or a column by hand, the names of a time zone, the keys of a join taken apart,
+//! the shift fill and the window of a taken value), and their tally says [`NOT_WIRED`] when the
+//! run asks for the worker: [`unwired`] is what such a grid gives it. The how-to names them.
 //!
 //! `DAGEIST_GRID_WORKER` names the built worker by absolute path, which asks for it; the
 //! [how-to](../../../../docs/how-to.md#hold-a-grid-to-the-real-worker) builds it. A run without the
@@ -20,21 +28,34 @@
 //! list, is written once as Parquet, scanned by the worker and checked to come back as it went, and
 //! shared by every cell that holds the same table.
 //!
-//! # Cells Polars panics on
+//! # Cells that end the worker
 //!
-//! A cell on which Polars or the walk panicked in this process is never given to the worker. The
-//! worker ends on any panic, which is its policy, and so on a panic Polars survives on a thread of
-//! its own, which a cell cannot be known to hold before it is given to it. The threads of a grid
-//! share one worker, so a cell that ends it takes the cells being answered at that moment with it:
-//! each of them is given again, to the worker that replaces it, with no other cell beside it, and
-//! only a cell that ends the worker then, on a panic it prints, is counted as one that ends it, and
-//! never as a difference. A worker that ends in another way is a difference that names the cell.
+//! The worker ends on any panic and catches none, so a cell on which it ends is a crash of the
+//! application, which no grid accepts as how the engine answers. It is the
+//! [`WorkerEnded`](crate::judge::Outcome::WorkerEnded) outcome, with the panic's text and
+//! location kept, and a grid holds it with a `Known` line whose reason cites the issue that
+//! refuses the cell (#352). It is a panic of Polars only where the panic's location is inside
+//! `vendor/polars`: see `ending`. Any other end, a panic of dageist or another exit status, is a
+//! plain difference that names what the worker said.
+//!
+//! A cell on which Polars or the walk panicked in this process is asked of the worker alone, since
+//! a panic Polars survives on a thread of its own in this process surfaces as a refusal there and
+//! ends the worker here. The threads of a grid share one worker, so a cell that ends it takes the
+//! cells being answered at that moment with it: each of them is given again, to the worker that
+//! replaces it, with no other cell beside it. A cell the first judge saw panic keeps the outcome it
+//! has, and the tally says what the worker did of it: ended on a panic of Polars
+//! ([`CRASHED_ENDS_ON_POLARS`]), ended in another way ([`CRASHED_ENDS_OTHERWISE`]) or answered
+//! ([`CRASHED_ANSWERS`]). The tally also counts the workers started again.
+//!
+//! The framework has no hook at the end of a run, so the worker of a run is not shut down by the
+//! run: its process ends with the test binary, as a child whose pipes close, and the folder of
+//! its tables is removed by a later run once it is a day old.
 //!
 //! # What Polars leaves in no fixed order
 //!
 //! Two runs of one engine differ in what Polars is not asked to order, so the two engines do. A
 //! comparison lets that pass and nothing else, and reads what is free from the step: see
-//! [`order`]. The rows of a group by or a join that is not given `maintain_order` come in any
+//! `order`. The rows of a group by or a join that is not given `maintain_order` come in any
 //! order, and are compared as whole rows. The values of `mode` and `unique` that are not given
 //! `maintain_order`, of `value_counts` that is not given `sort`, and of `top_k` and `bottom_k`,
 //! come in any order, in the columns the call feeds and in no other. Everything else, a filter, a
@@ -1061,7 +1082,7 @@ fn compare_rows(
 }
 
 /// The failure of a count as it is sent, with what the two engines word differently in a message
-/// made the same: see [`wire_value`].
+/// made the same: see `wire_value`.
 #[must_use]
 pub fn counted_failure(error: &EngineError) -> Value {
     wire_value(&WireEngineError::from_model(error))

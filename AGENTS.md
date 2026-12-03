@@ -387,15 +387,12 @@ cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test ta
 cargo clippy --offline --locked -p dageist-polars-fuzz --all-targets --no-deps -- -F unsafe-code -D warnings
 ```
 
-Every grid cell can also be judged a second time by the real worker, in the framework's judging
-(`Question::judge`, [parity.rs](crates/dageist-polars/fuzz/src/parity.rs)) and not per grid.
-`DAGEIST_GRID_WORKER` names the worker built in the `measure` profile by absolute path, which asks for it;
-`DAGEIST_GRID_WORKER_EVERY=<n>` gives it one cell in `n`. The tally of every grid says what became of its
-cells: `second judge: the worker judged <n>`, or `worker parity skipped: DAGEIST_GRID_WORKER is not set <n>`.
-A cell takes about 20 milliseconds of a thread's time with the worker, so every cell of every
-grid through it would take about seventeen hours and the quick scale about an hour and a half: the check runs it
-on a sample, about a quarter of a minute for the suite. The how-to measures each and says
-[how to run them](docs/how-to.md#hold-a-grid-to-the-real-worker):
+A grid's cells can also be judged a second time by the real worker, the process the application runs, which
+`DAGEIST_GRID_WORKER` asks for and names by absolute path. 51 of the 73 grids have it; the tally of the other 22
+says `worker parity: not wired into this grid`. A cell on which the worker ends is a crash of the application, a
+`Known` line that cites #352 holds it. Their names, the cost and the tally's words are in
+[the how-to](docs/how-to.md#hold-a-grid-to-the-real-worker); the code is
+[parity.rs](crates/dageist-polars/fuzz/src/parity.rs).
 
 ```sh
 cargo build --offline --locked --profile measure -p dageist-polars --bin dageist-polars-engine
@@ -409,11 +406,7 @@ The `worker_questions` integration target launches the standalone executable
 for parity across questions, frames, previews, connected inputs, table reads,
 metadata, Arrow blocks and sample generation. The `worker_panics` target sends
 the calls Polars panics on of a size or a count through it and holds each refusal
-typed. Build the view before running the host dispatch checks, and the host's
-`real_worker` target, which serves the sample workspace through the worker the
-`embedded-polars` host starts for itself: documents, tables and a worker that is
-killed. It needs no variable and no built worker, since Cargo builds the host it runs
-(`CARGO_BIN_EXE_dageist`).
+typed. Build the view before running the host dispatch checks.
 
 ```sh
 cargo test --offline --locked -p dageist-engine-client
@@ -422,7 +415,6 @@ cargo test --offline --locked -p dageist-polars --test worker_questions
 cargo test --offline --locked -p dageist-polars --test worker_panics
 cargo test --offline --locked -p dageist-tauri --no-default-features --test worker_dispatch
 cargo test --offline --locked -p dageist-tauri --features embedded-polars --test worker_dispatch
-cargo test --offline --locked -p dageist-tauri --features embedded-polars --test real_worker
 cargo clippy --offline --locked -p dageist-engine-client --all-targets --no-deps -- -F unsafe-code -D warnings
 python3 api/check-polars-allocators.py
 ```
@@ -462,8 +454,12 @@ Host checks embed `ui/dist/`, so build the view first:
 
 ```sh
 cargo test --offline --locked -p dageist-tauri
+cargo test --offline --locked -p dageist-tauri --features embedded-polars --test real_worker
 cargo clippy --offline --locked -p dageist-tauri --all-targets --no-deps -- -F unsafe-code -D warnings
 ```
+
+The `real_worker` target serves the sample workspace through the worker the `embedded-polars` host starts
+for itself, as [the how-to](docs/how-to.md#check-the-host-through-a-real-worker) says.
 
 API audit checks from the repository root. The tool's own tests and its
 fixtures that run Cargo and rustdoc are in the
