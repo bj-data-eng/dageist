@@ -13,8 +13,8 @@
 use dageist_engine_contract::{Dtype, Rule};
 
 use super::context::{Context, Nested, Outer};
-use super::dtype::{Representative, ResultDtype, dtype_name};
-use super::table::Shape;
+use super::dtype::{Representative, ResultDtype};
+use super::table::{Shape, dtype_name};
 
 /// What the rule says, as the reason a step that breaks it is refused.
 #[must_use]

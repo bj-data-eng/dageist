@@ -1118,21 +1118,8 @@ const fn unit_of(dtype: &Dtype) -> Option<TimeUnit> {
     }
 }
 
-/// The unit the word the tables write for a dtype, such as `Datetime(ns, UTC)`, counts in.
-fn unit_in_name(name: &str) -> Option<TimeUnit> {
-    let inside = name
-        .strip_prefix("Datetime(")
-        .or_else(|| name.strip_prefix("Duration("))?;
-    match inside.split([',', ')']).next()? {
-        "ns" => Some(TimeUnit::Nanoseconds),
-        "us" => Some(TimeUnit::Microseconds),
-        "ms" => Some(TimeUnit::Milliseconds),
-        _ => None,
-    }
-}
-
 /// The unit the chain is counted in after `link`, which follows a value counted in `before`: what a
-/// method that is given a unit says it gives, as the table writes it, and the unit it follows for
+/// method that is given a unit says it gives, and the unit it follows for
 /// the others, where they give a moment or a length of time.
 fn unit_after(entry: &Entry, before: Option<TimeUnit>, standing: &Standing) -> Option<TimeUnit> {
     let result = standing.verdict()?.allowance()?.result()?;
@@ -1147,7 +1134,7 @@ fn unit_after(entry: &Entry, before: Option<TimeUnit>, standing: &Standing) -> O
         .iter()
         .any(|parameter| parameter.name() == "time_unit")
     {
-        return unit_in_name(result.name());
+        return result.dtype().and_then(unit_of);
     }
     before
 }
@@ -2402,8 +2389,10 @@ impl Walker<'_> {
                     .iter()
                     .any(|parameter| parameter.kind() == Kind::TimeZone)
                 {
-                    let (_, zone) = result.name().split_once(", ")?;
-                    Some(self.zone_named(zone.strip_suffix(')')?))
+                    let Some(Dtype::Datetime(_, Some(zone))) = result.dtype() else {
+                        return None;
+                    };
+                    Some(self.zone_named(zone))
                 } else {
                     before.filter(|zone| matches!(zone, Zone::Named(_)))
                 }

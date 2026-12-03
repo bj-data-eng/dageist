@@ -19,11 +19,11 @@ fn select_after(dtype: Representative) -> Place {
     at(Context::step(Outer::Select), dtype, Shape::Many)
 }
 
-fn result_of(verdict: &Verdict) -> Option<&str> {
+fn result_of(verdict: &Verdict) -> Option<String> {
     verdict
         .allowance()
         .and_then(|allowance| allowance.result())
-        .map(|result| result.name())
+        .map(ToString::to_string)
 }
 
 #[test]
@@ -34,13 +34,17 @@ fn a_split_gives_many_lists_of_text_and_a_join_gives_one_text() {
         &place,
         &Chosen::default().with_arguments(&[("by", Representative::String)]),
     );
-    assert_eq!(result_of(&split), Some("List(String)"), "{split:?}");
+    assert_eq!(
+        result_of(&split).as_deref(),
+        Some("List(String)"),
+        "{split:?}"
+    );
     assert_eq!(
         split.allowance().map(crate::allowed::Allowance::shape),
         Some(Shape::Many)
     );
     let join = offer(entry("Expr.str.join"), &place, &Chosen::default());
-    assert_eq!(result_of(&join), Some("String"), "{join:?}");
+    assert_eq!(result_of(&join).as_deref(), Some("String"), "{join:?}");
     // One value for the rows: an aggregate, which Polars may hold beside a column in a select and
     // not in a join's own key.
     assert_eq!(
@@ -102,7 +106,7 @@ fn given_a_literal(id: &str, parameter: &'static str, literal: Literal) -> Optio
         Slot::new(None, Some(ArgumentSlot::new(entry(id), parameter, place))).expect("a slot");
     let found = fit(&Candidate::Literal(literal), &slot).expect("a class");
     let allowance = found.verdict().allowance().expect("the tables allow it");
-    allowance.result().map(|result| result.name().to_owned())
+    allowance.result().map(|result| result.to_string())
 }
 
 #[test]
@@ -135,14 +139,17 @@ fn a_call_whose_pattern_names_the_fields_it_gives_gives_nothing_until_it_is_told
     // The dtype table measured one pattern, whose fields are not the call's.
     let untold = offer(entry("Expr.str.extract_groups"), &place, &Chosen::default());
     assert!(untold.is_allowed(), "{untold:?}");
-    assert_eq!(result_of(&untold), None);
+    assert_eq!(result_of(&untold).as_deref(), None);
     // Told the pattern, it gives the struct Polars works out of its groups.
     assert_eq!(
-        result_of(&told("(?<year>\\d{4})-(\\d{2})")),
+        result_of(&told("(?<year>\\d{4})-(\\d{2})")).as_deref(),
         Some("Struct(year: String, 2: String)")
     );
-    assert_eq!(result_of(&told("(a)")), Some("Struct(1: String)"));
-    assert_eq!(result_of(&told("a")), Some("Struct()"));
+    assert_eq!(
+        result_of(&told("(a)")).as_deref(),
+        Some("Struct(1: String)")
+    );
+    assert_eq!(result_of(&told("a")).as_deref(), Some("Struct()"));
     let class = told("(a)")
         .allowance()
         .and_then(|allowance| allowance.result())
@@ -155,7 +162,7 @@ fn a_call_whose_pattern_names_the_fields_it_gives_gives_nothing_until_it_is_told
         &place,
         &Chosen::default().with_patterns(&[("pattern", "(a)")]),
     );
-    assert_eq!(result_of(&extracted), Some("String"));
+    assert_eq!(result_of(&extracted).as_deref(), Some("String"));
 }
 
 #[test]

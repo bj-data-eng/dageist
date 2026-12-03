@@ -4,14 +4,14 @@
 use std::collections::BTreeSet;
 
 use crate::allowed::context::{Context, Nested, Outer, Position};
-use crate::allowed::dtype::ResultDtype;
-use crate::allowed::dtype::{Representative, dtype_name};
+use crate::allowed::dtype::{Representative, ResultDtype};
 use crate::allowed::rules::{forbids_end, governing, rule_needs_boolean_end, rule_statement};
+use crate::allowed::table::dtype_name;
 use crate::allowed::table::{
     self, ContextLine, DtypeLine, OptionLine, Outcome, Shape, Tables, lines, measured_classes,
 };
 use crate::{self as catalog, Applies, Kind, ParameterDefault};
-use dageist_engine_contract::{DocumentDtype, Rule, Stage, TimeZonePolicy};
+use dageist_engine_contract::{DocumentDtype, Dtype, Rule, Stage, TimeZonePolicy};
 
 /// Each line of a table, read and written again, is the line.
 fn round_trips(text: &'static str, name: &str, read: impl Fn(&str) -> Option<String>) {
@@ -410,11 +410,11 @@ fn a_table_that_lacks_one_of_the_two_lines_of_a_cell_does_not_read() {
 #[test]
 fn an_end_rule_about_a_dtype_does_not_refuse_what_it_does_not_know() {
     let predicate = Context::inside(Outer::Select, Nested::ConditionPredicate);
-    let boolean = ResultDtype::from_name("Boolean");
-    let number = ResultDtype::from_name("Int64");
+    let boolean = ResultDtype::of_class(Representative::Boolean);
+    let number = ResultDtype::of_class(Representative::Int64);
     // A dtype that is known to be something else breaks the rule, even one
     // that has no representative class.
-    let list = ResultDtype::from_name("List(List(Float64))");
+    let list = ResultDtype::of_dtype(Dtype::List(Box::new(Dtype::List(Box::new(Dtype::Float64)))));
     assert_eq!(list.class(), None);
     for context in [
         predicate,
@@ -450,7 +450,9 @@ fn an_end_rule_about_a_dtype_does_not_refuse_what_it_does_not_know() {
 #[test]
 fn a_having_predicate_gives_one_value_for_each_group_that_polars_casts_to_a_boolean() {
     let having = Context::step(Outer::Having);
-    let value = |name: &str| ResultDtype::from_name(name);
+    let value = |name: &str| {
+        ResultDtype::of_class(Representative::from_name(name).expect("a class of the tables"))
+    };
     // Polars keeps a group by a number as it does by a Boolean, and by null none.
     for kept in [
         "Boolean",

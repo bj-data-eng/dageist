@@ -8,7 +8,6 @@ use polars::prelude::{
 };
 use std::sync::Arc;
 
-use dageist_catalog::allowed::ResultDtype;
 use dageist_catalog::allowed::{
     Context, Nested, Outer, Representative, Shape, options,
     rule_forbids_a_key_known_not_elementwise, rule_forbids_a_repeated_pair_of_key_names,
@@ -44,17 +43,17 @@ fn verdict(id: &str, place: &Place, arguments: &[(&str, Representative)]) -> Ver
     )
 }
 
-fn result_of(verdict: &Verdict) -> Option<&str> {
+fn result_of(verdict: &Verdict) -> Option<String> {
     verdict
         .allowance()
         .and_then(|allowance| allowance.result())
-        .map(ResultDtype::name)
+        .map(ToString::to_string)
 }
 
 #[test]
 fn dt_date_is_offered_after_a_datetime_and_refused_after_text_with_polars_reason() {
     let offered = verdict("Expr.dt.date", &select_after(Representative::Datetime), &[]);
-    assert_eq!(result_of(&offered), Some("Date"), "{offered:?}");
+    assert_eq!(result_of(&offered).as_deref(), Some("Date"), "{offered:?}");
     let refused = verdict("Expr.dt.date", &select_after(Representative::String), &[]);
     let refusal = refused.refusal().expect("refused after text");
     // The schema resolves and the rows refuse it: only running it shows the mistake.
@@ -92,7 +91,11 @@ fn cum_count_gives_a_uint32_whatever_it_counts() {
     // Polars documents `cum_count` as giving the row count so far in `UInt32`.
     for dtype in Representative::ALL {
         let verdict = verdict("Expr.cum_count", &select_after(dtype), &[]);
-        assert_eq!(result_of(&verdict), Some("UInt32"), "{dtype}: {verdict:?}");
+        assert_eq!(
+            result_of(&verdict).as_deref(),
+            Some("UInt32"),
+            "{dtype}: {verdict:?}"
+        );
         assert_eq!(
             selected(dtype, Representative::Int64, col("a").cum_count(false)),
             Seen::Ran(DataType::UInt32),
@@ -405,9 +408,9 @@ fn a_window_that_joins_after_one_value_is_not_known_to_give_a_list() {
         )
     };
     let joined = over(&[("mapping_strategy", "join")]);
-    assert_eq!(result_of(&joined), None, "{joined:?}");
+    assert_eq!(result_of(&joined).as_deref(), None, "{joined:?}");
     let grouped = over(&[("mapping_strategy", "group_to_rows")]);
-    assert_eq!(result_of(&grouped), Some("Int64"), "{grouped:?}");
+    assert_eq!(result_of(&grouped).as_deref(), Some("Int64"), "{grouped:?}");
 
     let frames = Frames::new(
         Representative::Int64,
@@ -438,7 +441,7 @@ fn given_window(arguments: &[(&str, Representative)], chosen: &[(&str, &str)]) -
         .allowance()
         .unwrap_or_else(|| panic!("a window is offered: {verdict:?}"))
         .result()
-        .map(|result| result.name().to_owned())
+        .map(|result| result.to_string())
 }
 
 /// What Polars gives for `a` over a window ordered by `k` and given no
@@ -581,7 +584,7 @@ fn a_condition_predicate_that_is_not_boolean_cannot_end_the_predicate() {
         &predicate(Representative::Int64),
         &[("other", Representative::Int64)],
     );
-    assert_eq!(result_of(&comparison), Some("Boolean"));
+    assert_eq!(result_of(&comparison).as_deref(), Some("Boolean"));
     assert!(
         comparison
             .allowance()
@@ -612,15 +615,23 @@ fn an_argument_decides_what_a_subtraction_gives() {
     let place = select_after(Representative::Date);
     // A date less a date is a duration; less a duration, a date.
     let dates = verdict("Expr.sub", &place, &[("other", Representative::Date)]);
-    assert_eq!(result_of(&dates), Some("Duration(us)"), "{dates:?}");
+    assert_eq!(
+        result_of(&dates).as_deref(),
+        Some("Duration(us)"),
+        "{dates:?}"
+    );
     let duration = verdict("Expr.sub", &place, &[("other", Representative::Duration)]);
-    assert_eq!(result_of(&duration), Some("Date"), "{duration:?}");
+    assert_eq!(
+        result_of(&duration).as_deref(),
+        Some("Date"),
+        "{duration:?}"
+    );
     let text = verdict("Expr.sub", &place, &[("other", Representative::String)]);
     assert!(text.refusal().is_some(), "{text:?}");
     // Without an argument the method is offered where some dtype fits.
     let undecided = verdict("Expr.sub", &place, &[]);
     assert!(undecided.is_allowed());
-    assert_eq!(result_of(&undecided), None);
+    assert_eq!(result_of(&undecided).as_deref(), None);
     assert!(
         verdict("Expr.sub", &select_after(Representative::String), &[])
             .refusal()
@@ -827,10 +838,10 @@ fn a_fill_value_decides_what_a_shift_gives() {
         &place,
         &[("fill_value", Representative::String)],
     );
-    assert_eq!(result_of(&filled), Some("String"), "{filled:?}");
+    assert_eq!(result_of(&filled).as_deref(), Some("String"), "{filled:?}");
     // With nothing to fill with, the shift gives what it shifts.
     let plain = verdict("Expr.shift", &place, &[]);
-    assert_eq!(result_of(&plain), Some("UInt32"), "{plain:?}");
+    assert_eq!(result_of(&plain).as_deref(), Some("UInt32"), "{plain:?}");
 }
 
 #[test]
@@ -854,5 +865,5 @@ fn two_arguments_that_give_the_same_result_give_it() {
             ("fill_value", Representative::Int64),
         ],
     );
-    assert_eq!(result_of(&given), Some("Int64"), "{given:?}");
+    assert_eq!(result_of(&given).as_deref(), Some("Int64"), "{given:?}");
 }

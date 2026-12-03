@@ -172,7 +172,10 @@ fn the_groups_of_a_pattern_are_the_fields_the_step_reports_and_the_walk_says_no_
         .and_then(|verdict| verdict.allowance())
         .and_then(|allowance| allowance.result())
         .expect("the walk says what it gives");
-    assert_eq!(result.name(), "Struct(company: String, letter: String)");
+    assert_eq!(
+        result.to_string(),
+        "Struct(company: String, letter: String)"
+    );
     assert_eq!(result.class(), Some(Representative::Struct));
     let after: Vec<Option<Representative>> = walked
         .places()

@@ -4,7 +4,6 @@
 use super::local::{offer, offers};
 
 use crate::allowed::{After, Chosen, ConditionState, Ending, Place, Unknown, Verdict};
-use dageist_catalog::allowed::ResultDtype;
 use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative, Shape};
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::{Rule, Stage};
@@ -32,11 +31,11 @@ fn verdict(id: &str, place: &Place, arguments: &[(&str, Representative)]) -> Ver
     )
 }
 
-fn result_of(verdict: &Verdict) -> Option<&str> {
+fn result_of(verdict: &Verdict) -> Option<String> {
     verdict
         .allowance()
         .and_then(|allowance| allowance.result())
-        .map(ResultDtype::name)
+        .map(ToString::to_string)
 }
 
 /// The place of what follows a value of `dtype` in an expression that stands in
@@ -100,15 +99,19 @@ fn giving(id: &str, place: &Place, dtype: Representative) -> Verdict {
 fn a_start_given_the_dtype_of_its_column_gives_it() {
     let start = Place::new(Context::step(Outer::Select), After::Start);
     let unknown = verdict("polars.col", &start, &[]);
-    assert_eq!(result_of(&unknown), None);
+    assert_eq!(result_of(&unknown).as_deref(), None);
     for dtype in [Representative::Int64, Representative::Datetime] {
         let given = giving("polars.col", &start, dtype);
-        assert_eq!(result_of(&given), Some(dtype.name()), "{given:?}");
+        assert_eq!(
+            result_of(&given).as_deref(),
+            Some(dtype.name()),
+            "{given:?}"
+        );
         assert_eq!(given.allowance().expect("offered").shape(), Shape::Many);
     }
     // A literal is one value.
     let literal = giving("polars.lit", &start, Representative::Int8);
-    assert_eq!(result_of(&literal), Some("Int8"), "{literal:?}");
+    assert_eq!(result_of(&literal).as_deref(), Some("Int8"), "{literal:?}");
     assert_eq!(literal.allowance().expect("offered").shape(), Shape::One);
 }
 
@@ -156,7 +159,7 @@ fn the_values_of_a_condition_that_ends_in_otherwise_give_the_dtype_it_is_told() 
         After::Condition(ConditionState::Then),
     );
     let number = giving("Then.otherwise", &ended, Representative::Int64);
-    assert_eq!(result_of(&number), Some("Int64"), "{number:?}");
+    assert_eq!(result_of(&number).as_deref(), Some("Int64"), "{number:?}");
     let refusal = number
         .allowance()
         .expect("offered")
@@ -230,7 +233,7 @@ fn a_method_whose_result_the_arguments_decide_is_not_known_to_end_a_predicate() 
     // whether a filter's predicate may end there.
     let place = Place::new(Context::step(Outer::Filter), after(Representative::Date));
     let undecided = verdict("Expr.sub", &place, &[]);
-    assert_eq!(result_of(&undecided), None);
+    assert_eq!(result_of(&undecided).as_deref(), None);
     assert_eq!(
         undecided.allowance().expect("offered").can_end(),
         &Ending::NotKnown(Unknown::TheResultsDtype)
@@ -254,7 +257,11 @@ fn a_method_is_offered_with_the_options_chosen_and_refused_for_one_it_does_not_h
         )
     };
     let reversed = chosen(&[("reverse", "true")]);
-    assert_eq!(result_of(&reversed), Some("Int64"), "{reversed:?}");
+    assert_eq!(
+        result_of(&reversed).as_deref(),
+        Some("Int64"),
+        "{reversed:?}"
+    );
     let refusal = chosen(&[("backwards", "true")])
         .refusal()
         .cloned()
@@ -278,7 +285,7 @@ fn given_options(id: &str, receiver: Representative, chosen: &[(&str, &str)]) ->
         .allowance()
         .unwrap_or_else(|| panic!("{id} after {receiver} is offered: {verdict:?}"))
         .result()
-        .map(|result| result.name().to_owned())
+        .map(|result| result.to_string())
 }
 
 #[test]
@@ -361,7 +368,7 @@ fn an_option_that_does_not_change_the_result_leaves_what_the_method_gives() {
 fn a_method_gives_what_the_tables_say_whatever_it_is_told() {
     let place = select_after(Representative::Int64);
     let told = giving("Expr.cum_sum", &place, Representative::String);
-    assert_eq!(result_of(&told), Some("Int64"), "{told:?}");
+    assert_eq!(result_of(&told).as_deref(), Some("Int64"), "{told:?}");
 }
 
 #[test]
@@ -389,7 +396,7 @@ fn and_and_or_are_offered_only_where_some_operand_is_allowed() {
             &select_after(Representative::Boolean),
             &[("others", Representative::Boolean)],
         );
-        assert_eq!(result_of(&given), Some("Boolean"), "{given:?}");
+        assert_eq!(result_of(&given).as_deref(), Some("Boolean"), "{given:?}");
     }
 }
 
@@ -431,7 +438,11 @@ fn two_arguments_that_give_different_results_leave_the_result_unknown() {
         ("fill_value", Representative::String, "String"),
     ] {
         let alone = verdict("Expr.shift", &place, &[(parameter, dtype)]);
-        assert_eq!(result_of(&alone), Some(expected), "{parameter}: {alone:?}");
+        assert_eq!(
+            result_of(&alone).as_deref(),
+            Some(expected),
+            "{parameter}: {alone:?}"
+        );
     }
 }
 

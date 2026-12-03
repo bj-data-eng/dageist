@@ -27,11 +27,11 @@ fn select_after(dtype: Representative) -> Place {
     at(Context::step(Outer::Select), dtype, Shape::Many)
 }
 
-fn result_of(verdict: &Verdict) -> Option<&str> {
+fn result_of(verdict: &Verdict) -> Option<String> {
     verdict
         .allowance()
         .and_then(|allowance| allowance.result())
-        .map(|result| result.name())
+        .map(ToString::to_string)
 }
 
 #[test]
@@ -49,7 +49,7 @@ fn a_method_of_text_is_offered_after_text_and_refused_after_what_is_not() {
             &Chosen::default(),
         );
         assert_eq!(
-            result_of(&after_text),
+            result_of(&after_text).as_deref(),
             Some("String"),
             "{id}: {after_text:?}"
         );
@@ -87,7 +87,7 @@ fn a_length_is_an_unsigned_whole_number_and_a_test_is_a_boolean() {
     let place = select_after(Representative::String);
     for id in ["Expr.str.len_chars", "Expr.str.len_bytes"] {
         let verdict = offer(entry(id), &place, &Chosen::default());
-        assert_eq!(result_of(&verdict), Some("UInt32"), "{id}");
+        assert_eq!(result_of(&verdict).as_deref(), Some("UInt32"), "{id}");
     }
     assert_eq!(
         selected(
@@ -102,7 +102,7 @@ fn a_length_is_an_unsigned_whole_number_and_a_test_is_a_boolean() {
         &place,
         &Chosen::default().with_arguments(&[("prefix", Representative::String)]),
     );
-    assert_eq!(result_of(&starts), Some("Boolean"), "{starts:?}");
+    assert_eq!(result_of(&starts).as_deref(), Some("Boolean"), "{starts:?}");
     // Where a test is wanted, a start or an end may be one: a filter takes a Boolean.
     let in_a_filter = offer(
         entry("Expr.str.ends_with"),
@@ -332,7 +332,7 @@ fn given_a_literal(id: &str, parameter: &'static str, literal: Literal) -> Optio
         Slot::new(None, Some(ArgumentSlot::new(entry(id), parameter, place))).expect("a slot");
     let found = fit(&Candidate::Literal(literal), &slot).expect("a class");
     let allowance = found.verdict().allowance().expect("the tables allow it");
-    allowance.result().map(|result| result.name().to_owned())
+    allowance.result().map(|result| result.to_string())
 }
 
 #[test]
@@ -389,14 +389,22 @@ fn what_a_method_of_a_pattern_gives_is_what_polars_gives_of_it() {
         ("Expr.str.escape_regex", "String"),
     ] {
         let verdict = offer(entry(id), &place, &Chosen::default());
-        assert_eq!(result_of(&verdict), Some(result), "{id}: {verdict:?}");
+        assert_eq!(
+            result_of(&verdict).as_deref(),
+            Some(result),
+            "{id}: {verdict:?}"
+        );
     }
     let replaced = offer(
         entry("Expr.str.replace_all"),
         &place,
         &Chosen::default().with_arguments(&[("value", Representative::String)]),
     );
-    assert_eq!(result_of(&replaced), Some("String"), "{replaced:?}");
+    assert_eq!(
+        result_of(&replaced).as_deref(),
+        Some("String"),
+        "{replaced:?}"
+    );
     // Polars refuses each where it follows what is not text, at the stage the tables say.
     for (id, plan) in [
         ("Expr.str.contains", col("a").str().contains(lit("a"), true)),

@@ -19,7 +19,7 @@ pub use adapt::{
 pub use columns::describe_columns;
 pub use context::{Context, Nested, Outer, Position};
 pub use count::Count;
-pub use dtype::{Inner, Representative, ResultDtype, dtype_name, unit_name};
+pub use dtype::{Inner, Representative, ResultDtype};
 pub use eligibility::{
     ReceiverFit, argument_dtypes, check_conversions, check_options, count_refusal, default_word,
     on_receiver, options, read_as_of, recorded_refusal, refusal_of_a_connected_list,
@@ -41,7 +41,7 @@ pub use rules::{
     forbids_non_elementwise_key, forbids_receiver, forbids_repeated_key_names, governing,
     is_a_having_predicate, rule_governs, rule_needs_boolean_end, rule_statement,
 };
-pub use table::{Outcome, Produces, Reason, Shape};
+pub use table::{Outcome, Produces, Reason, Shape, dtype_name, unknown_dtype};
 
 #[cfg(test)]
 mod ownership_nested_tests;

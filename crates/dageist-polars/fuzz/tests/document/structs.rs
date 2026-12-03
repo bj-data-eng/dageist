@@ -224,7 +224,7 @@ fn ask_step(step: Value) -> Found {
         .iter()
         .find(|expression| expression.place().path() == item)
         .and_then(|expression| expression.calls().last()?.verdict()?.allowance())
-        .and_then(|allowance| allowance.result().map(|result| result.name().to_owned()));
+        .and_then(|allowance| allowance.result().map(ToString::to_string));
     Found {
         polars,
         walk_refusal,
