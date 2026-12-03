@@ -9,6 +9,7 @@ mod engine;
 mod failure;
 mod frames;
 mod inputs;
+mod memory;
 mod pipes;
 mod pure_answers;
 mod questions;
@@ -28,6 +29,7 @@ use tokio::sync::{Semaphore, mpsc, watch};
 use failure::Failure;
 pub use failure::{RetiredGeneration, WorkerFailure};
 use frames::FrameLeases;
+pub use memory::{MachineMemory, MemoryReading, Reading, WorkerMemory};
 use request::{Command, Demand, Response, call};
 
 /// The executable and application-owned configuration for an engine worker.
@@ -68,13 +70,19 @@ pub struct WorkerReadiness {
 #[derive(Debug)]
 pub struct EngineClient {
     commands: mpsc::Sender<Command>,
+    /// Where the question of the worker's memory goes, apart from the calls: it is not one of
+    /// them, and so it neither takes one of their slots nor waits in their queue.
+    probes: mpsc::Sender<Command>,
     frames: Arc<FrameLeases>,
     capacity: Arc<Semaphore>,
+    /// The one question of the worker's memory that may be open at a time.
+    probe_slot: Arc<Semaphore>,
     shutdown: watch::Sender<bool>,
     retry_attempt: watch::Receiver<Arc<()>>,
     thread: Mutex<Option<JoinHandle<Result<(), Failure>>>>,
     /// The policy the worker was launched under, which the editor's questions are answered under.
     time_zone_policy: TimeZonePolicy,
+    meter: memory::Meter,
 }
 
 impl EngineClient {
@@ -115,6 +123,7 @@ impl EngineClient {
             .map_err(|error| WorkerFailure::Io("create engine supervisor runtime", error))
             .map_err(Failure::from)?;
         let (commands, inbox) = mpsc::channel(request::CALL_CAPACITY);
+        let (probes, probe_inbox) = mpsc::channel(request::PROBE_CAPACITY);
         let (shutdown, stop) = watch::channel(false);
         let (attempt, retry_attempt) = watch::channel(Arc::new(()));
         let frames = Arc::new(FrameLeases::new());
@@ -127,6 +136,7 @@ impl EngineClient {
                 runtime.block_on(supervisor::run(
                     launch,
                     inbox,
+                    probe_inbox,
                     stop,
                     worker_frames,
                     attempt,
@@ -137,12 +147,15 @@ impl EngineClient {
             .map_err(Failure::from)?;
         Ok(Self {
             commands,
+            probes,
             frames,
             capacity: Arc::new(Semaphore::new(request::CALL_CAPACITY)),
+            probe_slot: Arc::new(Semaphore::new(request::PROBE_CAPACITY)),
             shutdown,
             retry_attempt,
             thread: Mutex::new(Some(thread)),
             time_zone_policy,
+            meter: memory::Meter::new(),
         })
     }
 

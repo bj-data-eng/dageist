@@ -1046,6 +1046,7 @@ version = "0.1.0"
 dependencies = [
  "dageist-engine-contract",
  "dageist-fuzz",
+ "sysinfo",
  "tokio",
 ]
 

@@ -18,11 +18,12 @@ use crate::scenarios::pure_cache::{Case, REPLACEMENT_BUILD};
 use crate::scenarios::*;
 mod documents;
 mod frames;
+mod memory;
 mod protocol_fuzz;
 mod pure_cache;
 mod wire;
 
-use self::{documents::*, frames::*, wire::*};
+use self::{documents::*, frames::*, memory::*, wire::*};
 
 pub(crate) fn worker(scenario: &str, root: &Path) {
     let stdin = io::stdin();
@@ -49,7 +50,7 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
         .unwrap();
     writeln!(launches, "{} {}", epoch.get(), process::id()).unwrap();
     drop(launches);
-    let terminal_fixture = scenario == "exit-twice"
+    let terminal_fixture = matches!(scenario, "exit-twice" | MEMORY_BEFORE_REPLACEMENT_EXIT)
         && fs::read_to_string(root.join("launches"))
             .unwrap()
             .lines()
@@ -204,6 +205,18 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
         );
         return;
     }
+    if scenario == MEMORY_SILENT {
+        serve_silent_memory_fixture(&mut input, &mut output, root, epoch);
+        return;
+    }
+    if let Some(held) = match scenario {
+        MEMORY_BESIDE_QUESTION => Some(1),
+        MEMORY_SATURATED => Some(CALL_SLOTS),
+        _ => None,
+    } {
+        serve_memory_fixture(&mut input, &mut output, root, epoch, held);
+        return;
+    }
     if matches!(scenario, "held-request" | "frame-stop-queued") {
         serve_held_opening_fixture(
             &mut input,
@@ -294,6 +307,18 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
             }
             control = read_transferred_request(&mut input, epoch, id, *metadata);
             fs::write(epoch_marker(root, "received-transfer", epoch), []).unwrap();
+        }
+        if matches!(
+            control.body(),
+            ControlBody::Request(request) if matches!(request.operation, WireOperation::Memory)
+        ) {
+            send_control(
+                &mut output,
+                epoch,
+                Some(id),
+                ControlBody::Reply(WireReply::Memory(MEMORY)),
+            );
+            continue;
         }
         let ControlBody::Request(request) = control.into_body() else {
             panic!("client sent a message other than Request after Welcome");

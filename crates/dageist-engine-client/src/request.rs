@@ -5,11 +5,11 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use dageist_engine_contract::polars::QueryError;
-use dageist_engine_contract::wire::{StreamId, WireOperation};
+use dageist_engine_contract::wire::{Epoch, StreamId, WireOperation};
 use dageist_engine_contract::{
     Block, CancellationObserver, ColumnDescription, ConnectedColumn, DocumentExecution,
-    EngineError, Frame, InputDescription, InputError, OperationResult, ParquetTable, Preview,
-    RequestContext, Scalar, Schema, Table, TableMetadata, WorkingRows,
+    EngineError, EngineMemory, Frame, InputDescription, InputError, OperationResult, ParquetTable,
+    Preview, RequestContext, Scalar, Schema, Table, TableMetadata, WorkingRows,
 };
 use tokio::sync::{Notify, OwnedSemaphorePermit};
 
@@ -20,6 +20,8 @@ use crate::pure_answers::QuestionReply;
 use crate::{EngineClient, WorkerReadiness};
 
 pub(crate) const CALL_CAPACITY: usize = dageist_engine_contract::wire::MAX_OUTSTANDING_REQUESTS;
+/// How many questions of the worker's memory may be open at once, beside the calls.
+pub(crate) const PROBE_CAPACITY: usize = 1;
 pub(crate) const CONTEXT_POLL: Duration = Duration::from_millis(5);
 const SENDING: u8 = 1;
 const CANCELLED: u8 = 2;
@@ -47,6 +49,16 @@ impl Demand {
 
     pub(crate) fn retry_attempt_is(&self, current: &Arc<()>) -> bool {
         matches!(self, Self::Retry { attempt, .. } if Arc::ptr_eq(attempt, current))
+    }
+
+    /// The question of the worker's memory, which is asked only of a worker that is running.
+    ///
+    /// It is not a call: it has a slot and a channel of its own, so it neither waits behind the
+    /// calls nor takes a slot from them. It never starts a worker, is not the work that keeps a
+    /// worker from retiring when it has been idle, does not prove a replacement and does not retire
+    /// the worker when the caller stops waiting for it.
+    pub(crate) fn probe() -> Self {
+        Self::operation(WireOperation::Memory, Vec::new())
     }
 
     pub(crate) fn operation(wire: WireOperation, pins: Vec<InputPin>) -> Self {
@@ -114,6 +126,8 @@ pub(crate) enum Response {
     OpenParquet(OperationResult<ParquetTable>),
     TableMetadata(OperationResult<TableMetadata>),
     Block(OperationResult<Block>),
+    /// What the worker of the generation says of its memory.
+    Memory(Epoch, EngineMemory),
 }
 
 pub(crate) struct Command {
@@ -389,6 +403,43 @@ fn call_impl(
     }
 }
 
+/// Asks the running worker how much memory it counts as its own, and gives the generation that
+/// answered, or nothing when the caller stopped waiting, the worker is not running or a question
+/// of its memory is still open.
+///
+/// It takes the one slot of the question and does not wait for it, so it never queues behind the
+/// calls and a worker that does not answer is asked no second time. The client ends the question
+/// at the caller's deadline or on its cancellation, and keeps the slot until the worker answers
+/// or its generation ends.
+pub(crate) fn probe(
+    client: &EngineClient,
+    context: &RequestContext,
+) -> Option<(Epoch, EngineMemory)> {
+    if *client.shutdown.borrow() {
+        return None;
+    }
+    let permit = Arc::clone(&client.probe_slot).try_acquire_owned().ok()?;
+    let state = Arc::new(CallState::new(context.deadline()));
+    let (reply, response) = mpsc::sync_channel(1);
+    client
+        .probes
+        .try_send(Command {
+            demand: Demand::probe(),
+            state: Arc::clone(&state),
+            reply,
+            _permit: permit,
+        })
+        .ok()?;
+    loop {
+        state.check_caller(context).ok()?;
+        match response.recv_timeout(state.wait_interval()) {
+            Ok(Ok(Response::Memory(epoch, memory))) => return Some((epoch, memory)),
+            Ok(_) | Err(RecvTimeoutError::Disconnected) => return None,
+            Err(RecvTimeoutError::Timeout) => {}
+        }
+    }
+}
+
 pub(crate) fn enqueue(
     client: &EngineClient,
     state: &Arc<CallState>,
@@ -601,16 +652,20 @@ mod tests {
         };
 
         let (commands, mut inbox) = tokio::sync::mpsc::channel(CALL_CAPACITY);
+        let (probes, _probe_inbox) = tokio::sync::mpsc::channel(PROBE_CAPACITY);
         let (shutdown, _stop) = watch::channel(false);
         let (_attempt, retry_attempt) = watch::channel(Arc::new(()));
         let client = EngineClient {
             commands,
+            probes,
             frames: Arc::clone(&frames),
             capacity: Arc::new(Semaphore::new(CALL_CAPACITY)),
+            probe_slot: Arc::new(Semaphore::new(PROBE_CAPACITY)),
             shutdown,
             retry_attempt,
             thread: Mutex::new(None),
             time_zone_policy: dageist_engine_contract::TimeZonePolicy::Validate,
+            meter: crate::memory::Meter::new(),
         };
         let request = RequestContext::new(Instant::now() + Duration::from_secs(5));
         let actor = tokio::runtime::Builder::new_current_thread()

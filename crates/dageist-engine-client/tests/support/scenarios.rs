@@ -42,6 +42,22 @@ pub(crate) const DROPPED_ENV: (&str, &str) = ("DAGEIST_TEST_DROPPED", "the host'
 
 pub(crate) const CALL_BUDGET: Duration = Duration::from_secs(10);
 
+/// The scenario of a worker that holds a question and answers the question of its memory.
+pub(crate) const MEMORY_BESIDE_QUESTION: &str = "memory-beside-question";
+
+/// The scenario of a worker that holds as many questions as a client may have open at once.
+pub(crate) const MEMORY_SATURATED: &str = "memory-saturated";
+
+/// The scenario of a worker that is asked its memory and does not answer, until the test says.
+pub(crate) const MEMORY_SILENT: &str = "memory-silent";
+
+/// The scenario of a worker whose replacement answers the question of its memory and then ends
+/// at the first question, as the replacement of `exit-twice` does without being asked.
+pub(crate) const MEMORY_BEFORE_REPLACEMENT_EXIT: &str = "exit-twice-after-memory";
+
+/// How many calls a client has open at once.
+pub(crate) const CALL_SLOTS: usize = dageist_engine_contract::wire::MAX_OUTSTANDING_REQUESTS;
+
 pub(crate) const MARKER_BUDGET: Duration = Duration::from_secs(25);
 
 pub(crate) const STDERR_SUFFIX: &[u8] = b"\0\xffend";
