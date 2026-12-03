@@ -606,9 +606,9 @@ fn given_known() -> Vec<Known<Kind>> {
                 .starts("method", "Expr.dt.replace(")
                 .is("receiver", "literal")
                 .is("argument", "aggregate"),
-            "the first value of a column that Polars takes in a group by beside a literal \
-             receiver is, in some runs of one engine, the value of another row of the group, so \
-             the rows of a preview of one request are not those of the next",
+            "beside a literal receiver, Polars takes the first value of one group, and not of \
+             each, for every group, and which group's it takes is not the same in every run of \
+             one engine, so the rows of a preview of one request are not those of the next",
         )
         .saying("the rows of a preview")
         .shared(),
