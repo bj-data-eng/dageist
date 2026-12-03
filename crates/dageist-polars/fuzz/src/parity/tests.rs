@@ -6,8 +6,9 @@ use dageist_engine_contract::{ColumnDescription, FirstValues, Preview};
 use polars::prelude::DataFrame;
 use serde_json::{Value, json};
 
-use super::{LIMIT, Leniency, compare_first_values, compare_previews};
-use crate::doc::{call, column, column_then, flag, many};
+use super::order::{Columns, Freedom, Same};
+use super::{LIMIT, Leniency, compare_first_values, compare_previews, order};
+use crate::doc::{call, column, column_then, flag, many, named, then, whole};
 use crate::judge::{Case, Connections};
 
 fn case_of(entry: &str, arguments: Value) -> Case {
@@ -66,11 +67,11 @@ fn preview(rows: &[&[&str]]) -> Preview {
 
 /// What the comparison of the first values of a column says of the two answers.
 fn first_values(case: &Case, expected: &FirstValues, found: &FirstValues) -> Result<(), String> {
-    compare_first_values(expected, found, &mut Leniency::of(case))
+    compare_first_values(0, &["a"], &[expected], &[found], &mut Leniency::of(case))
 }
 
 fn previews(case: &Case, expected: &Preview, found: &Preview, kept: usize) -> Result<(), String> {
-    compare_previews(expected, found, kept, &mut Leniency::of(case))
+    compare_previews(0, expected, found, kept, &mut Leniency::of(case))
 }
 
 #[test]
@@ -107,12 +108,14 @@ fn values_a_call_gives_in_no_fixed_order_may_come_in_another_order() {
             let case = select_a(vec![call(entry, arguments)]);
             let mut leniency = Leniency::of(&case);
             compare_first_values(
-                &values(&["x", "y"], 0),
-                &values(&["y", "x"], 0),
+                0,
+                &["a"],
+                &[&values(&["x", "y"], 0)],
+                &[&values(&["y", "x"], 0)],
                 &mut leniency,
             )
             .unwrap_or_else(|why| panic!("{entry}: {why}"));
-            assert!(leniency.reordered, "{entry}");
+            assert!(leniency.values_reordered, "{entry}");
         }
     }
 }
@@ -137,8 +140,10 @@ fn values_a_call_gives_in_no_fixed_order_are_left_unchecked_where_only_some_are_
     let case = select_a(vec![call("Expr.unique", json!({}))]);
     let mut leniency = Leniency::of(&case);
     compare_first_values(
-        &values(&["x", "y"], 3),
-        &values(&["x", "z"], 3),
+        0,
+        &["a"],
+        &[&values(&["x", "y"], 3)],
+        &[&values(&["x", "z"], 3)],
         &mut leniency,
     )
     .expect("a few of many values from a call that keeps no order");
@@ -176,12 +181,14 @@ fn the_rows_of_a_group_by_that_keeps_no_order_may_come_in_another_order() {
         let case = group_by_k(maintain_order);
         let mut leniency = Leniency::of(&case);
         compare_first_values(
-            &values(&["x", "y"], 0),
-            &values(&["y", "x"], 0),
+            0,
+            &["a"],
+            &[&values(&["x", "y"], 0)],
+            &[&values(&["y", "x"], 0)],
             &mut leniency,
         )
         .unwrap_or_else(|why| panic!("{maintain_order:?}: {why}"));
-        assert!(leniency.reordered, "{maintain_order:?}");
+        assert!(leniency.rows_reordered, "{maintain_order:?}");
         previews(
             &case,
             &preview(&[&["x"], &["y"]]),
@@ -204,5 +211,222 @@ fn the_rows_of_a_group_by_that_keeps_its_order_are_held_to_it() {
             2
         )
         .is_err()
+    );
+}
+
+fn freedom_of(case: &Case) -> Freedom {
+    Freedom::of_steps(&case.document.write()).remove(0)
+}
+
+/// The columns a free call feeds, each with whether a call follows the free call.
+fn columns(names: &[(&str, bool)]) -> Columns {
+    Columns::Named(
+        names
+            .iter()
+            .map(|(name, followed)| ((*name).to_owned(), *followed))
+            .collect(),
+    )
+}
+
+fn select_all(items: Vec<Value>) -> Case {
+    case_of("LazyFrame.select", json!({ "exprs": many(items) }))
+}
+
+#[test]
+fn only_the_column_a_free_call_feeds_is_free() {
+    let case = select_all(vec![
+        column_then("a", vec![call("Expr.unique", json!({}))]),
+        column("b"),
+    ]);
+    assert_eq!(freedom_of(&case).values, columns(&[("a", false)]));
+    assert!(!freedom_of(&case).rows);
+    // The other column is held to its order.
+    let freedom = freedom_of(&case);
+    let swapped = |names: &[&str], expected: &[&[&str]], found: &[&[&str]]| {
+        let own = |columns: &[&[&str]]| -> Vec<Vec<Option<String>>> {
+            columns
+                .iter()
+                .map(|column| column.iter().map(|text| Some((*text).to_owned())).collect())
+                .collect()
+        };
+        let (expected, found) = (own(expected), own(found));
+        order::compare(
+            &freedom,
+            names,
+            &expected.iter().map(Vec::as_slice).collect::<Vec<_>>(),
+            &found.iter().map(Vec::as_slice).collect::<Vec<_>>(),
+            true,
+        )
+    };
+    assert_eq!(
+        swapped(
+            &["a", "b"],
+            &[&["x", "y"], &["1", "2"]],
+            &[&["y", "x"], &["1", "2"]]
+        ),
+        Some(Same::ValuesReordered)
+    );
+    assert_eq!(
+        swapped(
+            &["a", "b"],
+            &[&["x", "y"], &["1", "2"]],
+            &[&["x", "y"], &["2", "1"]]
+        ),
+        None
+    );
+}
+
+#[test]
+fn a_column_that_a_name_says_is_the_one_a_free_call_feeds() {
+    let named = case_of(
+        "LazyFrame.select",
+        json!({ "named_exprs": named(vec![
+            ("out", column_then("a", vec![call("Expr.mode", json!({}))])),
+            ("kept", column("a")),
+        ]) }),
+    );
+    assert_eq!(freedom_of(&named).values, columns(&[("out", false)]));
+    // An expression that starts on no column makes a column that has no name to be known by.
+    let literal = select_all(vec![then(whole(1), [call("Expr.mode", json!({}))])]);
+    assert_eq!(freedom_of(&literal).values, Columns::All);
+}
+
+#[test]
+fn a_free_call_in_a_place_that_names_no_column_frees_every_column() {
+    let case = case_of(
+        "LazyFrame.filter",
+        json!({ "predicates": many(vec![column_then("a", vec![call("Expr.mode", json!({}))])]) }),
+    );
+    assert_eq!(freedom_of(&case).values, Columns::All);
+}
+
+#[test]
+fn a_call_asked_for_its_order_frees_no_column() {
+    let case = select_all(vec![column_then(
+        "a",
+        vec![call("Expr.unique", json!({ "maintain_order": flag(true) }))],
+    )]);
+    assert_eq!(freedom_of(&case).values, columns(&[]));
+}
+
+#[test]
+fn the_values_a_group_by_aggregates_with_a_free_call_are_the_free_columns_of_its_rows() {
+    let case = Case::of_grouping(
+        json!({ "by": many(vec![column("k")]) }),
+        vec![call(
+            "LazyGroupBy.agg",
+            json!({ "named_aggs": named(vec![("out", column_then("v", vec![call("Expr.unique", json!({}))]))]) }),
+        )],
+        DataFrame::empty(),
+        Connections::new(),
+    )
+    .expect("a document that reads");
+    let freedom = freedom_of(&case);
+    assert!(freedom.rows);
+    assert_eq!(freedom.values, columns(&[("out", false)]));
+}
+
+#[test]
+fn a_group_by_has_its_rows_whole_so_a_value_does_not_move_to_another_group() {
+    let case = group_by_k(None);
+    let freedom = freedom_of(&case);
+    let rows = |columns: &[&[&str]]| -> Vec<Vec<Option<String>>> {
+        columns
+            .iter()
+            .map(|column| column.iter().map(|text| Some((*text).to_owned())).collect())
+            .collect()
+    };
+    let compare = |expected: &[&[&str]], found: &[&[&str]]| {
+        let (expected, found) = (rows(expected), rows(found));
+        order::compare(
+            &freedom,
+            &["k", "len"],
+            &expected.iter().map(Vec::as_slice).collect::<Vec<_>>(),
+            &found.iter().map(Vec::as_slice).collect::<Vec<_>>(),
+            true,
+        )
+    };
+    let expected: &[&[&str]] = &[&["x", "y", "z"], &["1", "2", "3"]];
+    assert_eq!(
+        compare(expected, &[&["z", "x", "y"], &["3", "1", "2"]]),
+        Some(Same::RowsReordered)
+    );
+    // The same keys and counts, each count with another key.
+    assert_eq!(
+        compare(expected, &[&["x", "y", "z"], &["2", "1", "3"]]),
+        None
+    );
+}
+
+fn join_on_k(maintain_order: Option<&str>) -> Case {
+    let mut arguments = json!({
+        "other": { "table": "other" },
+        "left_on": many(vec![column("k")]),
+        "right_on": many(vec![column("rk")]),
+    });
+    if let Some(choice) = maintain_order {
+        arguments["maintain_order"] = json!({ "choice": choice });
+    }
+    case_of("LazyFrame.join", arguments)
+}
+
+#[test]
+fn the_rows_of_a_join_are_free_unless_a_choice_keeps_an_order() {
+    for choice in [None, Some("none")] {
+        assert!(freedom_of(&join_on_k(choice)).rows, "{choice:?}");
+    }
+    for choice in ["left", "right", "left_right", "right_left"] {
+        assert!(!freedom_of(&join_on_k(Some(choice))).rows, "{choice}");
+    }
+}
+
+#[test]
+fn the_values_of_top_k_and_bottom_k_are_in_no_order_polars_keeps() {
+    for entry in ["Expr.top_k", "Expr.bottom_k"] {
+        let case = select_a(vec![call(entry, json!({ "k": whole(2) }))]);
+        assert_eq!(
+            freedom_of(&case).values,
+            columns(&[("a", false)]),
+            "{entry}"
+        );
+    }
+}
+
+#[test]
+fn values_a_call_picks_of_those_a_free_call_gives_are_left_unchecked_and_values_it_does_not_are_held()
+ {
+    let picked = select_a(vec![
+        call("Expr.unique", json!({})),
+        call("Expr.first", json!({})),
+    ]);
+    assert_eq!(freedom_of(&picked).values, columns(&[("a", true)]));
+    let mut leniency = Leniency::of(&picked);
+    compare_first_values(
+        0,
+        &["a"],
+        &[&values(&["x"], 0)],
+        &[&values(&["y"], 0)],
+        &mut leniency,
+    )
+    .expect("a value picked of values in no order");
+    assert!(leniency.unchecked);
+}
+
+#[test]
+fn the_elements_of_a_list_a_free_call_gives_may_come_in_another_order() {
+    let case = select_a(vec![call("Expr.mode", json!({}))]);
+    let mut leniency = Leniency::of(&case);
+    compare_first_values(
+        0,
+        &["a"],
+        &[&values(&["[{1,1}, {null,1}]", "[[1, 3], null]"], 0)],
+        &[&values(&["[{null,1}, {1,1}]", "[null, [3, 1]]"], 0)],
+        &mut leniency,
+    )
+    .expect("the same elements in lists");
+    assert!(leniency.values_reordered && !leniency.unchecked);
+    assert!(
+        first_values(&case, &values(&["[1, 2]"], 0), &values(&["[1, 3]"], 0)).is_err(),
+        "lists that hold other elements"
     );
 }

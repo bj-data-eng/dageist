@@ -30,11 +30,17 @@
 //! only a cell that ends the worker then, on a panic it prints, is counted as one that ends it, and
 //! never as a difference. A worker that ends in another way is a difference that names the cell.
 //!
-//! # Values Polars gives in no fixed order
+//! # What Polars leaves in no fixed order
 //!
-//! `mode`, `value_counts` and `unique` give their values in an order that is not kept from one run
-//! to the next, so that two runs of one engine differ in them as the two engines do. A cell with
-//! such a call is compared in everything but the values, where they differ, and the tally says so.
+//! Two runs of one engine differ in what Polars is not asked to order, so the two engines do. A
+//! comparison lets that pass and nothing else, and reads what is free from the step: see
+//! [`order`]. The rows of a group by or a join that is not given `maintain_order` come in any
+//! order, and are compared as whole rows. The values of `mode` and `unique` that are not given
+//! `maintain_order`, of `value_counts` that is not given `sort`, and of `top_k` and `bottom_k`,
+//! come in any order, in the columns the call feeds and in no other. Everything else, a filter, a
+//! sort, a slice, a column no such call feeds, is held to its order. The tally says which
+//! happened: rows in another order, values in another order, or values left unchecked where only
+//! some are shown or a call picks of them.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Debug;
@@ -61,6 +67,9 @@ use serde_json::Value;
 use crate::fixture_engine;
 use crate::judge::{Case, Depth};
 
+mod order;
+use order::{Freedom, Same};
+
 /// The variable that names the built worker by absolute path.
 pub const WORKER_VARIABLE: &str = "DAGEIST_GRID_WORKER";
 /// The variable that gives the worker one cell in as many as it says.
@@ -69,8 +78,14 @@ pub const EVERY_VARIABLE: &str = "DAGEIST_GRID_WORKER_EVERY";
 /// What the tally says of a cell the worker judged and found as the in-process engine.
 pub const JUDGED: &str = "the worker judged";
 /// What the tally says of a cell the worker judged and found to hold the same rows in another
-/// order, which a group's rows do from one run to the next.
-pub const JUDGED_REORDERED: &str = "the worker judged, its rows in another order";
+/// order, which a group by or a join that is not asked to keep its order gives from one run to the
+/// next.
+pub const JUDGED_ROWS_REORDERED: &str =
+    "the worker judged, its rows in another order where a group by or a join keeps none";
+/// What the tally says of a cell the worker judged and found to hold the same values of a column
+/// in another order, where the call that gives them is not asked to keep its order.
+pub const JUDGED_VALUES_REORDERED: &str =
+    "the worker judged, its values in another order where a call gives them in none";
 /// What the tally says of a cell the worker judged but for values that a call of the cell gives in
 /// no order Polars keeps ([`UNORDERED`]), which differ between two runs of one engine.
 pub const JUDGED_UNCHECKED: &str =
@@ -151,8 +166,13 @@ pub fn second_judge(case: &Case, depth: Depth, crashed: bool) -> Second {
             spent,
             differs: None,
         },
-        Ok(Compared::Reordered) => Second {
-            words: JUDGED_REORDERED,
+        Ok(Compared::RowsReordered) => Second {
+            words: JUDGED_ROWS_REORDERED,
+            spent,
+            differs: None,
+        },
+        Ok(Compared::ValuesReordered) => Second {
+            words: JUDGED_VALUES_REORDERED,
             spent,
             differs: None,
         },
@@ -275,41 +295,54 @@ const WORKER_PANIC_STATUS: i32 = 70;
 const WORKER_PANIC_MARK: &str = "panic: ";
 
 /// What a comparison lets pass where the two engines say what the cell does in another way that
-/// is no difference.
+/// is no difference: only what the document leaves free, which [`Freedom`] reads from each step.
 struct Leniency {
-    /// The cell has a call that gives its values in no order Polars keeps from one run to the next
-    /// ([`UNORDERED`]), so that the values of two runs are not the same ones.
-    unordered: bool,
-    /// The rows or values were the same in another order, which a group's rows are.
-    reordered: bool,
-    /// The values were left unchecked, since the cell is `unordered` and they differ.
+    /// What each step of the document leaves free.
+    freedoms: Vec<Freedom>,
+    /// Rows were the same in another order, which a group by or a join that keeps none gives.
+    rows_reordered: bool,
+    /// Values a free call gives were the same in another order.
+    values_reordered: bool,
+    /// Values a free call gives were left unchecked, since only some of them are shown.
     unchecked: bool,
 }
 
 impl Leniency {
     fn of(case: &Case) -> Self {
-        let text = case.document.write();
         Self {
-            unordered: UNORDERED
-                .iter()
-                .any(|call| text.contains(&format!("\"{call}\""))),
-            reordered: false,
+            freedoms: Freedom::of_steps(&case.document.write()),
+            rows_reordered: false,
+            values_reordered: false,
             unchecked: false,
         }
     }
-}
 
-/// The calls that give their values in an order Polars does not keep from one run to the next,
-/// which a grid found by the two engines differing in them: `mode`, `value_counts` and `unique`.
-const UNORDERED: [&str; 3] = ["Expr.mode", "Expr.value_counts", "Expr.unique"];
+    /// What the step leaves free, where the document has such a step.
+    fn freedom(&self, step: usize) -> &Freedom {
+        self.freedoms
+            .get(step)
+            .expect("the engines report the steps of the document")
+    }
+
+    fn note(&mut self, same: Same) {
+        match same {
+            Same::Exactly => {}
+            Same::RowsReordered => self.rows_reordered = true,
+            Same::ValuesReordered => self.values_reordered = true,
+            Same::Unchecked => self.unchecked = true,
+        }
+    }
+}
 
 /// How the worker's answer to a cell compares with the in-process engine's.
 enum Compared {
     Same,
     /// The same, but for values the cell's calls give in no fixed order, which were left unchecked.
     Unchecked,
-    /// The same rows, in another order.
-    Reordered,
+    /// The same rows, in another order a group by or a join gives.
+    RowsReordered,
+    /// The same values of a column, in another order a free call gives.
+    ValuesReordered,
     /// A table of the cell does not come back from Parquet as it went, so the cell cannot be
     /// given to the worker.
     NotParquet,
@@ -669,6 +702,7 @@ impl Worker {
                 {
                     let through = last.id();
                     let kept = counted.kept();
+                    let last_step = expected.steps().len() - 1;
                     let found =
                         case.document
                             .rows(&worker_inputs, worker_rows, through, LIMIT, remote);
@@ -685,7 +719,7 @@ impl Worker {
                     if let Some((expected, found)) = preview_rows(expected, found)? {
                         let expected = unwound(|| local_preview(&request, &expected))??;
                         let found = worker_preview(&self.client, &request, &found)?;
-                        compare_previews(&expected, &found, kept, &mut leniency)?;
+                        compare_previews(last_step, &expected, &found, kept, &mut leniency)?;
                     }
                 }
             }
@@ -700,8 +734,10 @@ impl Worker {
         }
         Ok(if leniency.unchecked {
             Compared::Unchecked
-        } else if leniency.reordered {
-            Compared::Reordered
+        } else if leniency.rows_reordered {
+            Compared::RowsReordered
+        } else if leniency.values_reordered {
+            Compared::ValuesReordered
         } else {
             Compared::Same
         })
@@ -774,7 +810,7 @@ fn compare_reports(expected: &Report, found: &Report, leniency: &mut Leniency) -
         &expected.steps().len(),
         &found.steps().len(),
     )?;
-    for (expected, found) in expected.steps().iter().zip(found.steps()) {
+    for (at, (expected, found)) in expected.steps().iter().zip(found.steps()).enumerate() {
         same(
             "a step's id and walk",
             &(expected.id(), expected.walk()),
@@ -830,7 +866,7 @@ fn compare_reports(expected: &Report, found: &Report, leniency: &mut Leniency) -
                 compare_resolutions(expected, found)?;
             }
         }
-        compare_rows(expected.rows(), found.rows(), leniency)?;
+        compare_rows(at, expected.rows(), found.rows(), leniency)?;
     }
     Ok(())
 }
@@ -854,7 +890,12 @@ fn compare_resolutions(expected: &Resolution, found: &Resolution) -> Check {
     }
 }
 
-fn compare_rows(expected: &StepRows, found: &StepRows, leniency: &mut Leniency) -> Check {
+fn compare_rows(
+    step: usize,
+    expected: &StepRows,
+    found: &StepRows,
+    leniency: &mut Leniency,
+) -> Check {
     match (expected, found) {
         (StepRows::NotCounted, StepRows::NotCounted) => Ok(()),
         (StepRows::NotReached { failed }, StepRows::NotReached { failed: actual }) => {
@@ -876,10 +917,26 @@ fn compare_rows(expected: &StepRows, found: &StepRows, leniency: &mut Leniency) 
                 &expected.first().len(),
                 &found.first().len(),
             )?;
+            let mut names = Vec::new();
             for (expected, found) in expected.first().iter().zip(found.first()) {
                 same("a column's name", &expected.name(), &found.name())?;
-                compare_first_values(expected.values(), found.values(), leniency)?;
+                names.push(expected.name());
             }
+            compare_first_values(
+                step,
+                &names,
+                &expected
+                    .first()
+                    .iter()
+                    .map(|column| column.values())
+                    .collect::<Vec<_>>(),
+                &found
+                    .first()
+                    .iter()
+                    .map(|column| column.values())
+                    .collect::<Vec<_>>(),
+                leniency,
+            )?;
             Ok(())
         }
         (expected, found) => Err(format!(
@@ -984,41 +1041,44 @@ pub fn normalize_physical_expression(message: &str) -> Option<String> {
     found.then_some(normalized)
 }
 
-/// The first values of a column: as they come, or, where every row is shown and the rows are the
-/// same in another order, which the rows of a group are from one run to the next.
+/// The first values of the columns of a step: as they come, or in another order where the
+/// document leaves it free, which [`order::compare`] holds to what it leaves free and no more.
 fn compare_first_values(
-    expected: &FirstValues,
-    found: &FirstValues,
+    step: usize,
+    names: &[&str],
+    expected: &[&FirstValues],
+    found: &[&FirstValues],
     leniency: &mut Leniency,
 ) -> Check {
-    if expected == found {
-        return Ok(());
+    fn more(columns: &[&FirstValues]) -> Vec<usize> {
+        columns.iter().map(|column| column.more()).collect()
     }
-    if expected.more() == 0
-        && found.more() == 0
-        && same_in_another_order(expected.shown(), found.shown())
-    {
-        leniency.reordered = true;
-        return Ok(());
+    fn shown<'a>(columns: &[&'a FirstValues]) -> Vec<&'a [Option<String>]> {
+        columns.iter().map(|column| column.shown()).collect()
     }
-    if leniency.unordered
-        && expected.more() == found.more()
-        && expected.shown().len() == found.shown().len()
-    {
-        leniency.unchecked = true;
-        return Ok(());
+    if more(expected) != more(found) {
+        return Err(format!(
+            "the values left out of the columns: in process {:?}; the worker {:?}",
+            more(expected),
+            more(found)
+        ));
     }
-    Err(format!(
-        "the first values of a column: in process {expected:?}; the worker {found:?}"
-    ))
-}
-
-fn same_in_another_order<T: Ord>(expected: &[T], found: &[T]) -> bool {
-    let mut expected: Vec<_> = expected.iter().collect();
-    let mut found: Vec<_> = found.iter().collect();
-    expected.sort_unstable();
-    found.sort_unstable();
-    expected == found
+    let complete = more(expected).iter().all(|more| *more == 0);
+    match order::compare(
+        leniency.freedom(step),
+        names,
+        &shown(expected),
+        &shown(found),
+        complete,
+    ) {
+        Some(same) => {
+            leniency.note(same);
+            Ok(())
+        }
+        None => Err(format!(
+            "the first values of the columns {names:?}: in process {expected:?}; the worker {found:?}"
+        )),
+    }
 }
 
 type Rows = (WorkingRows, WorkingRows);
@@ -1058,6 +1118,7 @@ fn preview_rows(
 }
 
 fn compare_previews(
+    step: usize,
     expected: &Preview,
     found: &Preview,
     kept: usize,
@@ -1073,24 +1134,40 @@ fn compare_previews(
         &(expected.rows().len(), found.rows().len()),
         &(kept.min(LIMIT), kept.min(LIMIT)),
     )?;
-    if expected.rows() == found.rows() {
-        return Ok(());
+    let columns = |preview: &Preview| -> Vec<Vec<Option<String>>> {
+        (0..preview.columns().len())
+            .map(|at| preview.rows().iter().map(|row| row[at].clone()).collect())
+            .collect()
+    };
+    let (expected_columns, found_columns) = (columns(expected), columns(found));
+    let names: Vec<&str> = expected
+        .columns()
+        .iter()
+        .map(|column| column.name())
+        .collect();
+    // Every row is shown where there are no more than the preview holds: a preview that has only
+    // some of the rows of a table that keeps no order shows rows of no one's choosing.
+    let complete = kept <= LIMIT;
+    match order::compare(
+        leniency.freedom(step),
+        &names,
+        &expected_columns
+            .iter()
+            .map(Vec::as_slice)
+            .collect::<Vec<_>>(),
+        &found_columns.iter().map(Vec::as_slice).collect::<Vec<_>>(),
+        complete,
+    ) {
+        Some(same) => {
+            leniency.note(same);
+            Ok(())
+        }
+        None => Err(format!(
+            "the rows of a preview: in process {:?}; the worker {:?}",
+            expected.rows(),
+            found.rows()
+        )),
     }
-    // Every row of the preview is shown, so a preview that holds the same rows in another order
-    // is a group's, and its complete rows keep each cell with its group.
-    if kept <= LIMIT && same_in_another_order(expected.rows(), found.rows()) {
-        leniency.reordered = true;
-        return Ok(());
-    }
-    if leniency.unordered {
-        leniency.unchecked = true;
-        return Ok(());
-    }
-    Err(format!(
-        "the rows of a preview: in process {:?}; the worker {:?}",
-        expected.rows(),
-        found.rows()
-    ))
 }
 
 #[cfg(test)]
