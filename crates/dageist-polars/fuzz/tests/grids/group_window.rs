@@ -28,6 +28,7 @@ use dageist_polars_fuzz::doc::{
     call, chain, column, column_then, document, grouping, many, named, then, whole,
 };
 use dageist_polars_fuzz::literals;
+use dageist_polars_fuzz::parity;
 use serde_json::{Value, json};
 
 use super::child::{Cells, serve};
@@ -452,7 +453,9 @@ fn judged(point: &Point) -> Judged<Verdict> {
     } else {
         &CELLS
     };
-    Judged::new(cells.judge(&id, &cell, context)).decided_by("the rows")
+    Judged::new(cells.judge(&id, &cell, context))
+        .decided_by("the rows")
+        .second_judge(parity::unwired())
 }
 
 /// The labels of the calls of the catalogue that make a count of values, which stand as keys.

@@ -26,6 +26,7 @@ use dageist_catalog::allowed::{Context, Outer};
 use dageist_editor::document::Document;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
 use dageist_polars_fuzz::doc::{column, document, grouping, many, named, step, whole};
+use dageist_polars_fuzz::parity;
 use serde_json::{Value, json};
 
 use super::child::{Cells, serve};
@@ -271,7 +272,9 @@ fn judged(point: &Point) -> Judged<Verdict> {
         Ok(made) => made,
         Err(reason) => return Judged::new(Verdict(Kind::Unbuildable, reason)),
     };
-    Judged::new(CELLS.judge(&id, &cell, context)).decided_by("the rows")
+    Judged::new(CELLS.judge(&id, &cell, context))
+        .decided_by("the rows")
+        .second_judge(parity::unwired())
 }
 
 fn known() -> Vec<Known<Kind>> {

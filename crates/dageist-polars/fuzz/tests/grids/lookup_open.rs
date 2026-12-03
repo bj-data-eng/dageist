@@ -20,7 +20,7 @@ use dageist_polars_fuzz::places::places;
 use serde_json::{Value, json};
 
 use super::panic_support::{
-    Cell, Kind, Verdict, asked_at, polars_of_every_engine, ran, sort, tables,
+    Cell, Kind, Verdict, asked_at, polars_of_every_engine, ran, sort, tables, with_worker,
 };
 use super::support;
 
@@ -392,7 +392,8 @@ fn judged(point: &Point) -> Judged<Verdict> {
     };
     let engine = ran(&cell);
     let polars = polars_of_every_engine(&cell);
-    Judged::new(sort(&cell, context, &engine, Some(&polars))).decided_by("the rows")
+    let judged = Judged::new(sort(&cell, context, &engine, Some(&polars))).decided_by("the rows");
+    with_worker(&cell, &engine, judged)
 }
 
 /// The lists of the axis that gather numbers typed in without a dtype, which the rule holds a
@@ -621,7 +622,29 @@ fn known() -> Vec<Known<Kind>> {
     let mut lines = known_elsewhere();
     lines.push(lookup_known());
     lines.extend(column_known());
+    lines.push(known_two_gathers_fail());
     lines
+}
+
+/// A value and a list that are both gathered by an index past the rows of the table, which fail
+/// both, so that the expression Polars names in the failure is either.
+fn known_two_gathers_fail() -> Known<Kind> {
+    Known::new(
+        Kind::WorkerDiffers,
+        Pattern::new()
+            .is("value", "a column of whole numbers, then Expr.gather")
+            .is(
+                "list",
+                "a whole number repeated as Int64, gathered, then Expr.gather",
+            )
+            .is("table", "3 rows"),
+        "the value and the list are both gathered by an index past the three rows, so that both \
+         fail with the same failure of the same count, and which of the two expressions Polars \
+         names depends on the order its streaming engine evaluates them in, so that the worker \
+         names the list's in some runs and the value's in others",
+    )
+    .saying("the failure of a count")
+    .shared()
 }
 
 /// What the engine's own plan of a step is refused for where Polars takes the plan the harness's
