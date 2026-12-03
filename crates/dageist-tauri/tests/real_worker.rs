@@ -13,7 +13,7 @@
 
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpStream;
+use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
@@ -98,7 +98,9 @@ impl Host {
     /// Sends `command` its arguments as the view does and reads the answer.
     fn call(&self, command: &str, arguments: &Value) -> Reply {
         let body = arguments.to_string();
-        let mut stream = TcpStream::connect(("127.0.0.1", self.port)).expect("connect to the host");
+        let address = SocketAddr::from((Ipv4Addr::LOCALHOST, self.port));
+        let mut stream = TcpStream::connect_timeout(&address, COMMAND)
+            .unwrap_or_else(|error| panic!("connect to the host: {error}\n{}", self.log()));
         stream.set_read_timeout(Some(COMMAND)).unwrap();
         stream.set_write_timeout(Some(COMMAND)).unwrap();
         write!(
@@ -376,8 +378,8 @@ fn the_host_reads_the_tables_of_the_sample_through_its_embedded_worker() {
 }
 
 /// A worker that is killed is no loss to the person: the host's next read starts the worker that
-/// replaces it, and the same document is served from that one, with Retry accepted and no third
-/// worker started by it.
+/// replaces it, and the same document is served from that one. The view's Retry starts no worker
+/// where one is healthy, before the worker is killed and after.
 #[cfg(unix)]
 #[test]
 fn the_host_serves_the_same_rows_from_a_new_worker_when_the_worker_is_killed() {
@@ -387,6 +389,10 @@ fn the_host_serves_the_same_rows_from_a_new_worker_when_the_worker_is_killed() {
     let [first] = host.workers()[..] else {
         panic!("the host runs one worker: {:?}", host.workers());
     };
+
+    // The view's Retry on a worker that is healthy starts no other: the same process serves on.
+    assert_eq!(host.call("retry_engine", &json!({})).status, 200);
+    assert_eq!(host.workers(), [first]);
 
     let killed = Command::new("kill")
         .args(["-KILL", &first.to_string()])
