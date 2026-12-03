@@ -1,0 +1,191 @@
+//! A shift of a column filled with a value of another dtype than the column's, with the fill a
+//! number typed without a dtype, which Polars keeps open, and every other fill beside it.
+//!
+//! Polars plans the shift of a date, a moment, a length of time or a time of day filled with an open
+//! number as the dtype of the column and builds the fill as another, and panics where the rows run,
+//! on a thread of its own, so that the engine that asks it ends its process. The same shift of every
+//! other column, and of a temporal column given a fill that Polars casts, gives a column. The grid
+//! crosses every column of a class with every fill in a select and in the aggregates of a group by,
+//! and holds the walk to what Polars does with each.
+
+use dageist_catalog::allowed::Representative;
+use dageist_fuzz::grid::{Choices, Grid, Known};
+use dageist_polars_fuzz::doc::{call, chain, column, column_call, fraction, named, then, whole};
+use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
+use dageist_polars_fuzz::literals;
+use dageist_polars_fuzz::world::{Column, World};
+use polars::prelude::DataType;
+use serde_json::{Value, json};
+
+use super::open;
+
+/// Where the shift is evaluated.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    /// A select.
+    Select,
+    /// The aggregates of a group by whose key is a column.
+    Aggregate,
+}
+
+#[derive(Default)]
+struct Point {
+    place: Option<Place>,
+    column: Option<Column>,
+    fill: Option<Value>,
+    count: Option<Option<i64>>,
+}
+
+fn places() -> Choices<Place> {
+    Choices::of(
+        "place",
+        [
+            ("a select", Place::Select),
+            ("an aggregate of a group", Place::Aggregate),
+        ],
+    )
+}
+
+/// The columns the shift is asked of: every date, moment, length of time and time of day of the
+/// world, and a whole number, a number with a fraction and a text for the shifts that answer.
+fn columns() -> Choices<Column> {
+    World::get().classes("column").keep_unless(|label, column| {
+        let moment = matches!(
+            column.dtype,
+            DataType::Date | DataType::Datetime(..) | DataType::Duration(..) | DataType::Time
+        );
+        (!moment && !matches!(label, "Int64" | "Float64" | "String")).then(|| {
+            "its shift is not the shift of a moment, and the three beside the moments hold the \
+             shifts that answer"
+                .to_owned()
+        })
+    })
+}
+
+fn typed(class: Representative) -> Value {
+    literals::one_of(class)
+        .expect("a literal of the class")
+        .expression()
+}
+
+/// What fills the places the shift leaves: numbers Polars keeps open, alone and through the calls of
+/// the grid of the open numbers, and values of a dtype of their own.
+fn fills() -> Choices<Value> {
+    let mut axis = Choices::new("fill");
+    for (label, number) in [
+        ("an open whole number", whole(1)),
+        ("an open number with a fraction", fraction(0.5)),
+    ] {
+        for (calls, links) in open::calls()
+            .into_iter()
+            .filter(|(label, links)| links.len() <= 1 && !label.contains(", "))
+        {
+            let label = format!("{label}, {calls}");
+            if label.starts_with("an open number with a fraction")
+                && matches!(calls.as_str(), "Expr.product" | "Expr.cum_prod")
+            {
+                axis = axis.leave_out(
+                    label,
+                    "Polars plans the product of a number with a fraction typed without a dtype as \
+                     Int64 and runs it as Float64, and panics where any kernel after it reads the \
+                     planned dtype, whatever it is given: a panic of its own, which is no cell of \
+                     the shift",
+                );
+                continue;
+            }
+            if calls.ends_with(" a column") {
+                axis = axis.leave_out(
+                    label,
+                    "its operand is a column of the table of the grid of the open numbers, which \
+                     this grid's table does not hold",
+                );
+                continue;
+            }
+            if label.starts_with("an open number with a fraction") && calls == "Expr.log" {
+                axis = axis.leave_out(
+                    label,
+                    "Polars keeps a number with a fraction open through a logarithm, which the \
+                     walk does not follow (the grid of the open numbers names it), so the rule is \
+                     not asked of it",
+                );
+                continue;
+            }
+            axis = axis.with(label, then(number.clone(), links));
+        }
+    }
+    for (label, value) in [
+        ("an Int32 typed in", typed(Representative::Int32)),
+        ("an Int64 typed in", typed(Representative::Int64)),
+        ("a Float32 typed in", typed(Representative::Float32)),
+        ("a Float64 typed in", typed(Representative::Float64)),
+    ] {
+        axis = axis.with(label, value);
+    }
+    axis.leave_out(
+        "a null typed without a dtype, or of the dtype Null",
+        "the table of the schema refuses the conversion of a whole number to the dtype Null for a \
+         shift's fill, where Polars folds the null: a line of the grids of the literals names it",
+    )
+}
+
+/// How many places the shift moves: the default of one, and counts that keep some of the three rows
+/// of the table and fill the rest, none of them or all of them.
+fn counts() -> Choices<Option<i64>> {
+    Choices::of(
+        "count",
+        [
+            ("the default of one", None),
+            ("1", Some(1)),
+            ("-1", Some(-1)),
+            ("2", Some(2)),
+            ("0", Some(0)),
+            ("3", Some(3)),
+            ("-3", Some(-3)),
+            ("100", Some(100)),
+        ],
+    )
+}
+
+fn case(point: &Point) -> Result<Case, String> {
+    let place = point.place.ok_or("no place")?;
+    let held = point.column.as_ref().ok_or("no column")?;
+    let mut arguments = json!({ "fill_value": point.fill.clone().ok_or("no fill")? });
+    if let Some(count) = point.count.ok_or("no count")? {
+        arguments["n"] = whole(count);
+    }
+    let shifted = chain(column_call(&held.name), vec![call("Expr.shift", arguments)]);
+    let working = World::get().of(&[&held.label]);
+    match place {
+        Place::Select => Case::of_step(
+            "LazyFrame.select",
+            json!({ "named_exprs": named(vec![("out", shifted)]) }),
+            working,
+            Connections::new(),
+        ),
+        Place::Aggregate => Case::of_grouping(
+            json!({ "by": json!({ "many": [column("n")] }) }),
+            vec![call(
+                "LazyGroupBy.agg",
+                json!({ "named_aggs": named(vec![("out", shifted)]) }),
+            )],
+            working,
+            Connections::new(),
+        ),
+    }
+}
+
+fn known() -> Vec<Known<Kind>> {
+    Vec::new()
+}
+
+#[test]
+fn a_shift_filled_with_an_open_number_is_what_polars_says_for_every_column() {
+    let question = Question::any_refusal().at(Depth::Rows);
+    Grid::<Point>::new("shift-fill")
+        .axis(places(), |point, place| point.place = Some(*place))
+        .axis(columns(), |point, held| point.column = Some(held.clone()))
+        .axis(fills(), |point, fill| point.fill = Some(fill.clone()))
+        .axis(counts(), |point, count| point.count = Some(*count))
+        .judge(|point| question.judge(case(point)))
+        .assert_agree(&known(), 200);
+}

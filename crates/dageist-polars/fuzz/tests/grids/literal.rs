@@ -841,26 +841,6 @@ fn known_moments() -> Vec<Known<Kind>> {
     known.extend([
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new()
-                .one_of(
-                    "column",
-                    [
-                        "Date",
-                        "Datetime(us)",
-                        "Datetime(us, UTC)",
-                        "Duration(us)",
-                        "Time",
-                    ],
-                )
-                .is("parameter", "Expr.shift(n)"),
-            "Polars panics when the rows run where a date, a moment, a length of time or a time \
-             of day is shifted and filled with a whole number typed without a dtype, which the \
-             grid gives shift as the fill beside its count (a Polars bug candidate). The panic \
-             ends the worker (#352)",
-        )
-        .saying("should not fail: SchemaMismatch"),
-        Known::new(
-            Kind::PolarsRefusesOnly,
             Pattern::new().one_of(
                 "parameter",
                 [
@@ -1623,18 +1603,6 @@ fn known_shift_with_one_argument() -> Vec<Known<Kind>> {
              where Polars folds the literal null used as a shift fill (#228)",
         )
         .saying("to `null` failed")
-        .shared(),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new()
-                .is("parameter", "Expr.shift(fill_value)")
-                .one_of("column", ["Date", "Datetime(us)", "Duration(us)", "Time"])
-                .is("dtype", "none"),
-            "Polars panics on rows when a temporal column shifts by the default of one and \
-             fills with a number typed without a dtype (a Polars bug candidate), which ends the \
-             worker (#352)",
-        )
-        .saying("should not fail: SchemaMismatch")
         .shared(),
     ]);
     known

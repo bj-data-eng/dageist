@@ -27,6 +27,7 @@ mod ranges;
 mod repeat_count;
 mod round_every;
 mod round_receivers;
+mod shift_fill;
 mod taken;
 mod timezone;
 mod untyped;
