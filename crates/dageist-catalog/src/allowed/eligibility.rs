@@ -280,6 +280,17 @@ pub fn rule_forbids_a_struct_as_the_bound_of_a_literal() -> Result<(), Refusal> 
     Err(rule_refusal(Rule::StructIsNoBoundOfALiteral))
 }
 
+/// The refusal of a key of a group by that is a struct filled with a number typed without a dtype, or
+/// what keeps it open, which the caller has found: Polars' streaming engine panics where the filled
+/// struct is a key of the groups, or refuses the cast of the number to a text field of the struct.
+///
+/// # Errors
+///
+/// The rule, as a refusal that says it in its words.
+pub fn rule_forbids_a_struct_key_filled_with_a_number() -> Result<(), Refusal> {
+    Err(rule_refusal(Rule::StructKeyIsNotFilledWithANumber))
+}
+
 /// The refusal of a literal that a method of a group maps or replaces the values of, given values
 /// beside it, which the caller has found: `given` says what the parameter was given, as `the values
 /// of the group` or `one value that an aggregate gave`.

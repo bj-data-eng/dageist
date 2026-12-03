@@ -405,6 +405,10 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans clips a literal by a struct; the grid of the clip by a struct holds each cell of it to Polars",
     ),
     (
+        "struct-key-is-not-filled-with-a-number",
+        "no document the corpus plans keys a group by by a struct filled with a number; the grid of the filled keys holds each cell of it to Polars",
+    ),
+    (
         "one-column-is-needed",
         "no document the corpus plans unnests a struct of several fields where a filter needs one column; one was not tried, and may be built",
     ),

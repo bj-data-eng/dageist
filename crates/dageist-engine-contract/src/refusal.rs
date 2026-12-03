@@ -281,11 +281,16 @@ pub enum Rule {
     /// engines, where the literal is a number, and refuses the clip of a text, a flag or a null. Clip the
     /// struct's field, or clip a column.
     StructIsNoBoundOfALiteral,
+    /// A struct is not filled with a number typed without a dtype, or what keeps it open, where it is a key
+    /// of a group by: Polars fills it with a struct of the number and its streaming engine panics where the
+    /// filled struct is a key of the groups, or refuses the cast of the number to a text field. Fill the
+    /// struct with a struct, or fill its fields.
+    StructKeyIsNotFilledWithANumber,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 41] = [
+    pub const ALL: [Self; 42] = [
         Self::ArraysMeetAtOneWidth,
         Self::ConditionPredicateIsBoolean,
         Self::DurationIsValid,
@@ -320,6 +325,7 @@ impl Rule {
         Self::StructArithmeticNeedsNumbers,
         Self::StructIsFilledForwardOrBackward,
         Self::StructIsNoBoundOfALiteral,
+        Self::StructKeyIsNotFilledWithANumber,
         Self::TimeZoneIsValid,
         Self::ToStructNamesAreDistinct,
         Self::ValuesMeetInCount,
@@ -371,6 +377,7 @@ impl Rule {
             Self::WindowInputIsNotWidened => "window-input-is-not-widened",
             Self::WrittenNamesAreDistinct => "written-names-are-distinct",
             Self::ZfillWidthFits => "zfill-width-fits",
+            Self::StructKeyIsNotFilledWithANumber => "struct-key-is-not-filled-with-a-number",
             Self::StructIsNoBoundOfALiteral => "struct-is-no-bound-of-a-literal",
             Self::MomentIsNotShiftedInAnOpenNumber => "moment-is-not-shifted-in-an-open-number",
             Self::OpenNumberIsNotFloorDividedByANull => {

@@ -629,6 +629,10 @@
       "statement": "a struct may not be the bound of the clip of a literal: Polars reads the struct as the bound of the number it clips through a kernel that borrows the number's series from it, and panics, in both its engines, where the literal is a number, and refuses the clip of a text, a flag or a null; clip a field of the struct, or clip a column"
     },
     {
+      "name": "struct-key-is-not-filled-with-a-number",
+      "statement": "a struct may not be filled with a number typed without a dtype, or one that the calls that keep it open make of it, where it is a key of a group by: Polars fills it with a struct of the number, and its streaming engine panics where the filled struct is a key of the groups, or refuses the cast of the number to a text field of the struct; fill the struct with a struct, or fill its fields"
+    },
+    {
       "name": "time-zone-is-valid",
       "statement": "a time zone must be one Polars reads"
     },

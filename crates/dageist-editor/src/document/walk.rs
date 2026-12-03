@@ -3574,6 +3574,32 @@ impl Walker<'_> {
                 },
             ));
         }
+        // A struct filled with a number typed without a dtype, as a key of a group by: Polars fills
+        // it with a struct of the number, and its streaming engine panics where the filled struct
+        // is a key of the groups, or refuses the cast of the number to a text field of the struct.
+        if matches!(
+            &cur,
+            Cur::Value {
+                dtype: Some(Representative::Struct),
+                ..
+            }
+        ) && context.outer() == Outer::GroupKey
+            && context.nested().is_none()
+            && link.entry_id() == "Expr.fill_null"
+            && arguments
+                .iter()
+                .any(|(name, operand)| name == "value" && operand.open_as_met)
+            && let Err(refusal) = allowed::rule_forbids_a_struct_key_filled_with_a_number()
+        {
+            self.refuse(&refusal, false);
+            return Ok((
+                Cur::Dead,
+                Standing {
+                    follows: None,
+                    verdict: Some(Verdict::Refused(refusal)),
+                },
+            ));
+        }
         // Moments in two zones that a method is given to compare, subtract, fill or bind by one
         // another have no dtype in common.
         let clash = self

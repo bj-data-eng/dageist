@@ -1293,3 +1293,74 @@ fn native_worker_refuses_a_literal_clipped_by_a_struct_and_keeps_answering() {
         .shutdown()
         .expect("close the pipes and reap the worker");
 }
+
+#[test]
+fn native_worker_refuses_a_struct_key_filled_with_a_number_and_keeps_answering() {
+    use dageist_test_support::document_json::{
+        call, chain, col_call, document, grouping, many, whole,
+    };
+    use polars::prelude::{IntoSeries, NamedFrom, Series, StructChunked};
+    use serde_json::json;
+
+    let numbers = StructChunked::from_series(
+        "st".into(),
+        3,
+        [Series::new("x".into(), [Some(1_i64), None, Some(3)])].iter(),
+    )
+    .unwrap()
+    .into_series();
+    let table = polars::prelude::DataFrame::new(
+        3,
+        vec![
+            numbers.into(),
+            Series::new("n".into(), [1_i64, 2, 3]).into(),
+        ],
+    )
+    .unwrap();
+    let running = Running::over("struct-key", table);
+    let grouped_by = |fill: serde_json::Value| {
+        let key = chain(
+            col_call("st"),
+            vec![call("Expr.fill_null", json!({ "value": fill }))],
+        );
+        document(vec![grouping(
+            "g",
+            json!({ "by": many(vec![key]) }),
+            vec![call("LazyGroupBy.len", json!({}))],
+        )])
+    };
+
+    // A struct filled with a number typed in without a dtype, as the key of a group by, is refused
+    // by its rule, which the host names, and Polars is never asked: its streaming engine panics.
+    let report = run_document(&running, &grouped_by(whole(1)));
+    let refusal = report.steps()[0]
+        .walk()
+        .refusal()
+        .expect("the walk refuses a struct filled with a number as a key");
+    let RefusalSource::Rule(rule) = refusal.refusal().source() else {
+        panic!("refused by no rule: {:?}", refusal.refusal());
+    };
+    assert_eq!(rule.name(), "struct-key-is-not-filled-with-a-number");
+    running.still_runs("a struct key filled with a number");
+
+    // The same struct filled with a text is asked of Polars, which answers with a refusal of its
+    // own rows, no rule's.
+    let report = run_document(
+        &running,
+        &grouped_by(dageist_test_support::document_json::text("a")),
+    );
+    let refusal = report.steps()[0]
+        .walk()
+        .refusal()
+        .expect("Polars refuses the text it cannot fill a struct with");
+    assert!(
+        !matches!(refusal.refusal().source(), RefusalSource::Rule(_)),
+        "a struct key filled with a text: {:?}",
+        refusal.refusal()
+    );
+    running.still_runs("a struct key filled with a text");
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}

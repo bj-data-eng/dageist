@@ -46,6 +46,7 @@
     "struct-arithmetic-needs-numbers",
     "struct-is-filled-forward-or-backward",
     "struct-is-no-bound-of-a-literal",
+    "struct-key-is-not-filled-with-a-number",
     "time-zone-is-valid",
     "to-struct-names-are-distinct",
     "values-meet-in-count",

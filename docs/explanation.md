@@ -757,6 +757,16 @@ takes. The walk refuses the clip by the rule `struct-is-no-bound-of-a-literal`. 
 a struct clipped by a number, are refused as they were, and a literal clipped by a column of numbers is taken. The grid of
 the clip by a struct crosses six columns, three of them structs, with nine literals, as the receiver and as the bound.
 
+A struct filled with a number typed without a dtype, or one that the calls that keep it open make of it, panics Polars'
+streaming engine where the filled struct is a key of a group by, on a thread of its own, whatever the fields are: it
+fills the struct as a struct of the number, and its row key encoder finds the filled struct where the plan gives it a
+key of another dtype (`called Option::unwrap() on a None value`, or `assertion left == right`). Where the struct holds a
+text beside its numbers, Polars refuses the cast of the number to the text, and the refusal and the panic race, so that
+the answer is not the same twice. The walk refuses the key by the rule `struct-key-is-not-filled-with-a-number`. A struct
+filled with a text or a null, a struct, or a column of another dtype filled the same way, is a key of the groups. The grid
+of the filled keys crosses three structs and two columns with five fills, as the one key and beside another, in each order
+the groups keep.
+
 The fuzz target draws `is_in`, like `implode`, only where a focus names it, and gives it what to look up in as a list
 or an array column or the operand imploded, so that no case it draws holds the omitted form.
 
@@ -2788,6 +2798,7 @@ and referenced from the lines of the context table they govern:
 | `open-number-is-not-floor-divided-by-a-null` | A number typed without a dtype, or one that the calls that keep it open make of it, is not floor divided by a null that has no dtype of a number: typed in without a dtype, given the dtype `Null`, or made of such nulls. Polars divides it through a kernel that borrows the null as a series of the dtype the open number falls back to, and panics where it is none, in both its engines. Give the number a dtype, divide a column or an aggregate, or give the null a dtype. |
 | `moment-is-not-shifted-in-an-open-number` | A date, a moment, a length of time or a time of day is not shifted with a fill that is a number typed without a dtype, or one that the calls that keep it open make of it. Polars plans the shift as the dtype of what it shifts and builds the fill as another, and panics when it runs the rows. Give the fill a dtype, or leave it out. |
 | `struct-is-no-bound-of-a-literal` | A struct is not the bound of the clip of a literal. Polars reads the struct as the bound of the number it clips through a kernel that borrows the number's series from it, and panics, in both its engines, where the literal is a number, and refuses the clip of a text, a flag or a null. Clip a field of the struct, or clip a column. |
+| `struct-key-is-not-filled-with-a-number` | A struct is not filled with a number typed without a dtype, or one that the calls that keep it open make of it, where it is a key of a group by. Polars fills it with a struct of the number, and its streaming engine panics where the filled struct is a key of the groups, or refuses the cast of the number to a text field of the struct. Fill the struct with a struct, or fill its fields. |
 
 `dageist_editor::allowed::offers` answers which entries may stand at a place,
 given the context and what the expression has so far: nothing, a value of a
