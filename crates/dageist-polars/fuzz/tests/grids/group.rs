@@ -442,13 +442,37 @@ fn keys_known() -> Vec<Known<Kind>> {
                 .is("maintain_order", "true"),
             "Polars either refuses to convert the struct's text field to a numeric field or its \
              ordered row key encoder finds a filled struct where the plan gives an Int64 key. \
-             The walk allows the fill (#292)",
+             The walk allows the fill (#292). Where the rows run through the worker, the encoder's \
+             panic ends it (#352)",
         )
         .saying_one_of(&[
             STRUCT_CONVERSION,
             "Polars: Polars panicked: assertion failed: \
              df.columns().iter().zip(self.schema.iter_values()).all(|(c, dt)|; the walk allows it",
-        ]),
+        ])
+        .shared(),
+        Known::new(
+            Kind::WorkerEnded,
+            Pattern::new()
+                .is("class", ORDERED_STRUCT_CLASS)
+                .is("form", "Expr.fill_null"),
+            "the walk and the engine take a struct key filled with a value, and the worker ends on \
+             a panic of Polars where its row key encoder finds a filled struct where the plan \
+             gives an Int64 key, a crash that a refusal is to prevent (#352)",
+        )
+        .saying_one_of(&ROW_KEY_ENCODER_SOURCES)
+        .shared(),
+        Known::new(
+            Kind::WorkerEnded,
+            Pattern::new()
+                .is("class", ORDERED_STRUCT_CLASS)
+                .is("form", STRUCT_FILL_BY_N),
+            "the walk and the engine take a struct key filled with a value beside another key, \
+             and the worker ends on a panic of Polars where its row key encoder finds a filled \
+             struct where the plan gives an Int64 key, a crash that a refusal is to prevent (#352)",
+        )
+        .saying_one_of(&ROW_KEY_ENCODER_SOURCES)
+        .shared(),
         Known::new(
             Kind::WalkRefusesOnly,
             methods("form", &["Expr.kurtosis", "Expr.skew"]).is("class", "String"),
@@ -504,6 +528,13 @@ fn keys_known() -> Vec<Known<Kind>> {
 
 const ORDERED_STRUCT_CLASS: &str = "Struct(x: Int64, y: String)";
 const STRUCT_FILL_BY_N: &str = "Expr.fill_null and n, two keys";
+/// The files of Polars that panic where its row key encoder meets a filled struct, which of them
+/// depending on which of its threads meets it first.
+const ROW_KEY_ENCODER_SOURCES: [&str; 3] = [
+    "polars-expr/src/hash_keys.rs",
+    "polars-expr/src/key_rows/keys.rs",
+    "polars-expr/src/hot_groups/single_key.rs",
+];
 const STRUCT_CONVERSION: &str = "conversion from `struct[2]` to `struct[2]` failed";
 const ROW_KEY_ENCODER_ASSERTION: &str = "Polars panicked: assertion failed: \
     df.columns().iter().zip(self.schema.iter_values()).all(|(c, dt)|";
@@ -627,11 +658,20 @@ fn the_ordered_struct_fill_plans_then_refuses_on_polars_rows() {
     assert_eq!(plan.outcome(), &Outcome::BothAllow);
 
     let rows = question().judge(key_case(&point));
-    let Outcome::PolarsRefusesOnly { polars } = rows.outcome() else {
-        panic!(
-            "the walk allows it and Polars refuses its rows: {:?}",
-            rows.outcome()
-        );
+    let polars = match rows.outcome() {
+        Outcome::PolarsRefusesOnly { polars } => polars,
+        // Where the run gives the cell to the worker, the panic of the row key encoder ends it
+        // (#352), which is the cell's outcome there.
+        Outcome::WorkerEnded(said) => {
+            assert!(
+                ROW_KEY_ENCODER_SOURCES
+                    .iter()
+                    .any(|source| said.contains(source)),
+                "the worker ended elsewhere: {said}"
+            );
+            return;
+        }
+        other => panic!("the walk allows it and Polars refuses its rows: {other:?}"),
     };
     assert!(
         polars.contains(STRUCT_CONVERSION) || polars == ROW_KEY_ENCODER_ASSERTION,

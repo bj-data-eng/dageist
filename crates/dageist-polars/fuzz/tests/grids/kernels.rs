@@ -598,6 +598,21 @@ fn given_known() -> Vec<Known<Kind>> {
     let paired = || Pattern::new().is("stands", "as an operand");
     vec![
         Known::new(
+            Kind::WorkerDiffers,
+            Pattern::new()
+                .is("stands", "alone")
+                .is("then", "ends")
+                .is("context", "agg")
+                .starts("method", "Expr.dt.replace(")
+                .is("receiver", "literal")
+                .is("argument", "aggregate"),
+            "the first value of a column that Polars takes in a group by beside a literal \
+             receiver is, in some runs of one engine, the value of another row of the group, so \
+             the rows of a preview of one request are not those of the next",
+        )
+        .saying("the rows of a preview")
+        .shared(),
+        Known::new(
             Kind::PolarsRefusesOnly,
             paired()
                 .is("method", "Expr.is_in(other)")
@@ -614,7 +629,8 @@ fn given_known() -> Vec<Known<Kind>> {
                 .is("receiver", "literal")
                 .is("argument", "null"),
             "Polars' floor division kernel panics when it tries to borrow the null divisor \
-             as a numeric array",
+             as a numeric array, which in process surfaces as a refusal and ends the worker \
+             (#352)",
         )
         .saying("implementation error, cannot get ref"),
         Known::new(

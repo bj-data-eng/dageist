@@ -906,8 +906,47 @@ fn judged_cell(point: &Point) -> Judged<Verdict> {
     with_worker(&cell, &engine, judged)
 }
 
+/// What two runs of one engine give differently, so the worker's first values are not the
+/// in-process engine's: a window over a literal that sums or accumulates its values reads memory
+/// Polars did not write.
+fn known_values_polars_does_not_write() -> [Known<Kind>; 2] {
+    [
+        (
+            "the running sum of a literal over a literal",
+            [
+                "polars.date_range",
+                "polars.datetime_range",
+                "polars.int_range",
+                "polars.linear_space",
+                "polars.repeat",
+                "polars.time_range",
+            ]
+            .as_slice(),
+        ),
+        (
+            "the sum of the call over a literal",
+            ["polars.int_range", "polars.linear_space", "polars.repeat"].as_slice(),
+        ),
+    ]
+    .map(|(keys, calls)| {
+        Known::new(
+            Kind::WorkerDiffers,
+            Pattern::new()
+                .is("keys", keys)
+                .one_of("call", calls.iter().copied())
+                .is("table", "3 rows"),
+            "Polars gives the key of a window over a literal that sums or accumulates a count of \
+             values the bytes of memory it did not write, so the values it gives the worker are \
+             not those it gives the engine in process, nor those it gives either the next time, \
+             though the groups are as many (#345)",
+        )
+        .saying("the first values of the columns")
+        .shared()
+    })
+}
+
 fn known() -> Vec<Known<Kind>> {
-    vec![
+    let mut known = vec![
     Known::new(
         Kind::Stricter,
         Pattern::new().one_of(
@@ -953,7 +992,9 @@ fn known() -> Vec<Known<Kind>> {
          of the groups gives something to read",
     )
     .saying("the tables hold nothing for polars.struct"),
-    ]
+    ];
+    known.extend(known_values_polars_does_not_write());
+    known
 }
 
 #[test]
