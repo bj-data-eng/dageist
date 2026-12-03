@@ -527,6 +527,7 @@ fn a_worker_that_exits_in_another_way_than_on_a_panic_did_not_end_on_one() {
 
 /// The error of an engine whose worker is a script that prints `printed` and exits with `status`:
 /// the error a client gives of a worker that ended, with no protocol spoken.
+#[cfg(unix)]
 fn error_of_a_worker_that_ended(printed: &str, status: i32) -> EngineError {
     use dageist_engine_client::{EngineClient, WorkerLaunch};
     use dageist_engine_contract::{RequestContext, time_zone_policy};
@@ -560,6 +561,7 @@ fn error_of_a_worker_that_ended(printed: &str, status: i32) -> EngineError {
     error
 }
 
+#[cfg(unix)]
 #[test]
 fn the_error_of_a_worker_that_ended_says_how_it_ended() {
     let polars = error_of_a_worker_that_ended(&String::from_utf8_lossy(POLARS_PANIC), 70);
@@ -578,6 +580,7 @@ fn the_error_of_a_worker_that_ended_says_how_it_ended() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn a_cell_the_worker_ended_on_alone_is_an_end_on_polars_or_a_plain_difference() {
     let ended =
@@ -618,6 +621,7 @@ fn a_cell_the_worker_ended_on_alone_is_an_end_on_polars_or_a_plain_difference() 
     ));
 }
 
+#[cfg(unix)]
 #[test]
 fn a_cell_that_panicked_in_process_and_ended_the_worker_is_an_end_on_polars_or_a_plain_difference()
 {

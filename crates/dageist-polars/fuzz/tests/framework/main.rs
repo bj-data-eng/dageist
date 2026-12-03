@@ -530,12 +530,16 @@ fn a_cell_that_ends_the_worker() -> Result<Case, String> {
 }
 
 /// Needs `DAGEIST_GRID_WORKER`: the built worker, which this test ends and the run starts again.
+/// It is ignored, so that a run that names no worker does not pass it without running it; run it
+/// with `--ignored`.
 #[test]
+#[ignore = "needs DAGEIST_GRID_WORKER"]
 fn a_cell_that_ends_the_worker_is_no_agreement_and_the_worker_serves_the_next_cell() {
-    if std::env::var_os(parity::WORKER_VARIABLE).is_none() {
-        eprintln!("skipped: {} names no worker", parity::WORKER_VARIABLE);
-        return;
-    }
+    assert!(
+        std::env::var_os(parity::WORKER_VARIABLE).is_some(),
+        "{} must name the built worker",
+        parity::WORKER_VARIABLE
+    );
     let ended = parity::second_judge(
         &a_cell_that_ends_the_worker().expect("a cell"),
         Depth::Rows,
