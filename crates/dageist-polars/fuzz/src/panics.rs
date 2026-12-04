@@ -262,7 +262,17 @@ fn panicked<T>(asked: Asked<T>) -> Result<T, PolarsPanic> {
 /// asks: an ask that is asked again alone is asked when none is going on, so that a panic of it is
 /// not taken for the ask's. Where it is called inside an ask, or inside another, it only runs.
 pub fn beside<T>(use_of_polars: impl FnOnce() -> T) -> T {
-    use_of_polars()
+    thread_local! {
+        static BESIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+    if BESIDE.with(std::cell::Cell::get) || WATCHING.with(std::cell::Cell::get) {
+        return use_of_polars();
+    }
+    let _beside_asks = GATE.read().unwrap_or_else(PoisonError::into_inner);
+    BESIDE.with(|beside| beside.set(true));
+    let done = std::panic::catch_unwind(AssertUnwindSafe(use_of_polars));
+    BESIDE.with(|beside| beside.set(false));
+    done.unwrap_or_else(|payload| std::panic::resume_unwind(payload))
 }
 
 /// Asks `ask`, a question put to Polars, and says whether Polars panicked in it: the panic that

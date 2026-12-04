@@ -486,16 +486,19 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
     let step = &case.document.steps()[0];
     let inputs = case.connections.inputs();
     let walk_started = Instant::now();
-    let walked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        with_engine(|context| {
-            step.walk(
-                0,
-                &from_polars_schema(case.working.schema()),
-                &inputs.facts(context.engine, context.request),
-                context.questions(),
-            )
-        })
-    }));
+    // The walk uses Polars with no ask to name it, beside the asks of the cells judged beside this one.
+    let walked = panics::beside(|| {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            with_engine(|context| {
+                step.walk(
+                    0,
+                    &from_polars_schema(case.working.schema()),
+                    &inputs.facts(context.engine, context.request),
+                    context.questions(),
+                )
+            })
+        }))
+    });
     let walk_spent = walk_started.elapsed();
     // A refusal the walk does not say Polars gives at the plan, one the tables recorded on rows or
     // one of a rule, which names no stage, is held to the rows: a rule may say what Polars refuses
