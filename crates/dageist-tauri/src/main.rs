@@ -27,6 +27,7 @@ mod commands;
 mod corpus;
 mod dialog;
 mod document;
+mod failure;
 mod figures;
 mod folders;
 mod graph;

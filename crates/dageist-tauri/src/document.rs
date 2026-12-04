@@ -35,10 +35,10 @@ use dageist_engine_contract::{
 use serde::{Deserialize, Serialize};
 
 use crate::budget::Work;
+use crate::failure::{ErrorKind, ErrorView};
 use crate::graph::{WorkedSnapshot, Workspace, known_id};
 use crate::offers::PlaceRequest;
 use crate::report::{EditPlace, PlaceView, RunView, place_view};
-use crate::sample_table::{ErrorKind, ErrorView};
 
 /// One call of the document: the entry of the catalogue it uses and the arguments it was
 /// given, each by Python's name for its parameter, in the order they were given.

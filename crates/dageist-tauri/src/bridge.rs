@@ -40,6 +40,7 @@ use crate::block::CONTENT_TYPE;
 use crate::catalogue::english_catalogue;
 use crate::dialog::{Dialogs, Purpose, serve_dialogs};
 use crate::document::{EditRequest, document_state_view, edit_view};
+use crate::failure::ErrorView;
 use crate::graph::{
     FrameView, GraphEditRequest, Workspace, edit_graph_view, graph_view, open_workspace_view,
     place_view,
@@ -51,8 +52,7 @@ use crate::offers::{
     TypedRequest, fits_answer, offers_answer, options_view, readings_answer, step_starts_view,
 };
 use crate::sample_table::{
-    ErrorView, OpenTable, Sample, SampleGate, sample_result_view, sample_window_view,
-    table_block_bytes,
+    OpenTable, Sample, SampleGate, sample_result_view, sample_window_view, table_block_bytes,
 };
 use http::{ReadError, Request, Response, Status};
 

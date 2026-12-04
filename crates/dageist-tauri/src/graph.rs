@@ -28,8 +28,9 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Runtime};
 
 use crate::budget::Work;
+use crate::failure::{ErrorKind, ErrorView};
 use crate::report::FieldView;
-use crate::sample_table::{ErrorKind, ErrorView, OpenTable};
+use crate::sample_table::OpenTable;
 
 /// Where the host saves the session's edits.
 #[derive(Debug)]

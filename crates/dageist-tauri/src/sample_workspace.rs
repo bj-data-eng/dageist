@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use crate::sample_table::ErrorView;
+use crate::failure::ErrorView;
 
 include!(concat!(env!("OUT_DIR"), "/sample.rs"));
 

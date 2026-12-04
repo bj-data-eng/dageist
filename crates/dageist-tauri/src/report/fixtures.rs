@@ -29,7 +29,7 @@ pub(crate) fn vocabulary() -> serde_json::Value {
         "conditionStates": words(&ConditionState::ALL.map(condition_state_view)),
         "valueShapes": words(&Shape::ALL.map(shape_view)),
         "changes": words(&Change::ALL.map(change_view)),
-        "errorKinds": words(&crate::sample_table::ErrorKind::ALL),
+        "errorKinds": words(&crate::failure::ErrorKind::ALL),
     })
 }
 

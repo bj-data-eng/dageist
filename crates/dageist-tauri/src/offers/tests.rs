@@ -21,9 +21,9 @@ use super::{
     PositionRequest, TypedRequest, ValueTypeRequest, fits_view, offers_view, options_view,
     read_view, step_starts_view,
 };
+use crate::failure::ErrorView;
 use crate::graph::Workspace;
 use crate::report::{ConditionStateView, ValueShapeView};
-use crate::sample_table::ErrorView;
 
 /// Set to rewrite the snapshots instead of checking them.
 const REFRESH: &str = "DAGEIST_REFRESH_OFFERS";

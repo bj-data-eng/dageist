@@ -1427,7 +1427,7 @@ export interface StepStartsView {
 
 /**
  * What a failed command ended in, mirroring `ErrorKind` in
- * crates/dageist-tauri/src/sample_table.rs. The view decides on the kind and
+ * crates/dageist-tauri/src/failure.rs. The view decides on the kind and
  * never on the message, which is for a person to read.
  */
 export const ERROR_KINDS = [

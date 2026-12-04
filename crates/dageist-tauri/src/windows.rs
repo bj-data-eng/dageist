@@ -11,7 +11,7 @@ use tauri::{
     WindowEvent,
 };
 
-use crate::sample_table::ErrorView;
+use crate::failure::ErrorView;
 
 /// The label of the window the application opens on, as `tauri.conf.json` names it.
 const MAIN_WINDOW: &str = "main";
