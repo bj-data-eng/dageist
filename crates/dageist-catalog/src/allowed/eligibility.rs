@@ -84,15 +84,6 @@ pub fn default_word(parameter: &catalog::Parameter) -> Option<String> {
     }
 }
 
-/// The refusal of the rule that arrays that meet and give an array, or that one is looked up in,
-/// are of one width, which is known, where they are not.
-///
-/// # Errors
-/// Always: the caller asks it where it found arrays of other widths or of a width it does not know.
-pub fn rule_forbids_arrays_of_other_widths() -> Result<(), Refusal> {
-    Err(rule_refusal(Rule::ArraysMeetAtOneWidth))
-}
-
 /// The refusal of a rule that forbids the method `entry` to follow a value of the dtype
 /// `receiver`, if one does, without the tables: Polars panics on it where the rows run, so a
 /// document that holds it is refused before Polars is asked.
@@ -199,99 +190,6 @@ pub fn rule_forbids_a_key_known_not_elementwise(context: Context) -> Result<(), 
     rules::forbids_non_elementwise_key(context).map_or(Ok(()), |rule| Err(rule_refusal(rule)))
 }
 
-/// The refusal of a replacement that the caller has found is given values in other numbers than
-/// the rule allows: `new` of many values beside an `old` of one, or a strict one's `default` of
-/// many beside a value of one. How many values an expression gives is the walk's to say, so the
-/// caller finds it, and this does not.
-///
-/// # Errors
-///
-/// The rule, as a refusal that says it in its words.
-pub fn rule_forbids_replacement_values_of_other_numbers() -> Result<(), Refusal> {
-    Err(rule_refusal(Rule::ReplacementValuesMatchInNumber))
-}
-
-/// The refusal of a group by that goes on to count its groups, whose keys the caller has found all
-/// made of values typed in, one of which makes values, which panics Polars' streaming engine.
-///
-/// # Errors
-///
-/// The rule, as a refusal that says it in its words.
-pub fn rule_forbids_group_keys_that_depend_on_the_table() -> Result<(), Refusal> {
-    Err(rule_refusal(Rule::GroupKeysDependOnTheTable))
-}
-
-/// The refusal of a window in the keys, the aggregates or the condition of a group by whose keys,
-/// aggregates and conditions all read no column of the table and one of whose keys is not one value,
-/// which the caller has found: Polars plans the window without a column to size it by.
-///
-/// # Errors
-///
-/// The rule, as a refusal that says it in its words.
-pub fn rule_forbids_a_window_in_a_group_by_that_reads_no_column() -> Result<(), Refusal> {
-    Err(rule_refusal(Rule::GroupWindowReadsTheTable))
-}
-
-/// The refusal of a value made of literals alone, or that reads a whole number other than an
-/// `Int32`, that `is_in` looks up in a list gathered from numbers typed without a dtype, which the
-/// caller has found: Polars makes the set to look in as a series of the open dtype, which it cannot
-/// make, and panics, and a whole number of another dtype than the `Int32` the open numbers fall
-/// back to is refused beside the list, or panics beside it where a group by or a window runs it in
-/// memory.
-///
-/// # Errors
-///
-/// The rule, as a refusal that says it in its words.
-pub fn rule_forbids_a_lookup_in_a_list_of_open_numbers() -> Result<(), Refusal> {
-    Err(rule_refusal(Rule::LookupListIsTyped))
-}
-
-/// The refusal of a floor division of a number typed without a dtype, or of what keeps it open, by a
-/// null that has no dtype of a number, which the caller has found: Polars divides the open number
-/// through a kernel that borrows the null as a series of the dtype the open number falls back to,
-/// and panics where it is none.
-///
-/// # Errors
-///
-/// The rule, as a refusal that says it in its words.
-pub fn rule_forbids_an_open_number_floor_divided_by_a_null() -> Result<(), Refusal> {
-    Err(rule_refusal(Rule::OpenNumberIsNotFloorDividedByANull))
-}
-
-/// The refusal of a shift of a date, a moment, a length of time or a time of day whose fill is a
-/// number typed without a dtype, or what keeps it open, which the caller has found wherever the shift
-/// stands: Polars plans the shift as the dtype of what it shifts and builds the fill as another, and
-/// its streaming engine panics where it reads the values it built, in some places and not in others.
-///
-/// # Errors
-///
-/// The rule, as a refusal that says it in its words.
-pub fn rule_forbids_a_moment_shifted_in_an_open_number() -> Result<(), Refusal> {
-    Err(rule_refusal(Rule::MomentIsNotShiftedInAnOpenNumber))
-}
-
-/// The refusal of the clip of a literal whose bound is a struct, which the caller has found: Polars
-/// reads the struct as the bound of the number it clips through a kernel that borrows the number's
-/// series from it, and panics where the literal is a number, and refuses a text, a flag or a null.
-///
-/// # Errors
-///
-/// The rule, as a refusal that says it in its words.
-pub fn rule_forbids_a_struct_as_the_bound_of_a_literal() -> Result<(), Refusal> {
-    Err(rule_refusal(Rule::StructIsNoBoundOfALiteral))
-}
-
-/// The refusal of a key of a group by that is a struct filled with a number typed without a dtype, or
-/// what keeps it open, which the caller has found: Polars' streaming engine panics where the filled
-/// struct is a key of the groups, or refuses the cast of the number to a text field of the struct.
-///
-/// # Errors
-///
-/// The rule, as a refusal that says it in its words.
-pub fn rule_forbids_a_struct_key_filled_with_a_number() -> Result<(), Refusal> {
-    Err(rule_refusal(Rule::StructKeyIsNotFilledWithANumber))
-}
-
 /// The refusal of a literal that a method of a group maps or replaces the values of, given values
 /// beside it, which the caller has found: `given` says what the parameter was given, as `the values
 /// of the group` or `one value that an aggregate gave`.
@@ -319,15 +217,6 @@ pub fn rule_forbids_a_literal_beside_values_in_a_group(
 pub fn rule_forbids_a_folded_function_in_a_join_key(context: Context) -> Result<(), Refusal> {
     rules::forbids_a_folded_function_in_a_key(context)
         .map_or(Ok(()), |rule| Err(rule_refusal(rule)))
-}
-
-/// The refusal of a window given a value of one row that a part widens, which the caller has found.
-///
-/// # Errors
-///
-/// The rule, as a refusal that says it in its words.
-pub fn rule_forbids_a_window_over_a_widened_value() -> Result<(), Refusal> {
-    Err(rule_refusal(Rule::WindowInputIsNotWidened))
 }
 
 /// The refusal of a parameter that Polars reads as one value and is given another, which the caller
@@ -365,37 +254,6 @@ pub fn rule_forbids_a_range_that_cannot_be_made(said: &str) -> Result<(), Refusa
 /// The rule, as a refusal that says it in its words and what the moment is refused for.
 pub fn rule_forbids_a_moment_nanoseconds_do_not_hold(said: &str) -> Result<(), Refusal> {
     Err(rule_refusal_because(Rule::NanosecondMomentIsHeld, &said))
-}
-
-/// The refusal of a window given a count of values that the data or the arguments decide, which the
-/// caller has found: the window gives each row of its group the value it gives the group, so it
-/// takes a value as long as the group, unless it joins the values of a group or explodes them.
-///
-/// # Errors
-///
-/// The rule, as a refusal that says it in its words.
-pub fn rule_forbids_a_window_over_a_count() -> Result<(), Refusal> {
-    Err(rule_refusal(Rule::WindowInputIsNotCounted))
-}
-
-/// Whether a key of a group by that gives some of the values of a column may stand where the order
-/// of the groups is kept.
-///
-/// # Errors
-///
-/// The rule, as a refusal that says it in its words.
-pub fn rule_forbids_a_key_that_takes_some_values_in_order() -> Result<(), Refusal> {
-    Err(rule_refusal(Rule::KeptOrderNeedsKeysOfTheRows))
-}
-
-/// The refusal of a call that meets values of other counts than it takes, which the caller has
-/// found: one value meets each of the others, and others are as many as one another.
-///
-/// # Errors
-///
-/// The rule, as a refusal that says it in its words.
-pub fn rule_forbids_values_of_other_counts() -> Result<(), Refusal> {
-    Err(rule_refusal(Rule::ValuesMeetInCount))
 }
 
 /// Whether the refusal is about how many values a chain gives: the table of counts refused it,

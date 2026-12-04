@@ -9,7 +9,7 @@ use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
 use dageist_engine_contract::{
     AllowedStep, BuildError, Call, Change, ColumnChange, ColumnValues, Counted, DocumentExecution,
     DocumentGate, DocumentMode, Dtype, EngineError, Expression, ExpressionDtypes, InputBinding,
-    Inputs, NativeOutcome, NativeStep, OperationResult, Place, RequestContext, Resolution,
+    Inputs, NativeOutcome, NativeStep, OperationResult, Place, RequestContext, Resolution, Rule,
     RunCause, Segment, Start, StepDecision, StepId, StepRefusal, StepRows, Value, WalkTurn,
 };
 use polars::prelude::{
@@ -695,10 +695,7 @@ impl Builder<'_> {
         ) else {
             return Ok(());
         };
-        let Err(refusal) = allowed::rule_forbids_a_window_in_a_group_by_that_reads_no_column()
-        else {
-            return Ok(());
-        };
+        let refusal = allowed::rule_refusal(Rule::GroupWindowReadsTheTable);
         // The path ends at the link that finishes the group by, which is not where the window stands.
         let mut path = self.path.clone();
         path.pop();
@@ -750,9 +747,7 @@ impl Builder<'_> {
         let Some(at) = crate::catalog::key_that_panics_a_count_of_groups(keys, &self.schema) else {
             return Ok(());
         };
-        let Err(refusal) = allowed::rule_forbids_group_keys_that_depend_on_the_table() else {
-            return Ok(());
-        };
+        let refusal = allowed::rule_refusal(Rule::GroupKeysDependOnTheTable);
         let mut path = self.path.clone();
         // The path ends at the link that finishes the group by, which is not where the key stands.
         path.pop();
