@@ -1262,7 +1262,8 @@ enum ForLookup {
     /// A number that Polars keeps open, through the calls that keep it open and through a call that
     /// meets numbers that are open too, which [`open_after`] does not follow, for it gives such a
     /// call no dtype. A cumulative sum settles it, for it is made on the dtype the number falls
-    /// back to, so that this is not [`open_after`]'s answer.
+    /// back to, so that this is not [`open_after`]'s answer; so does `fill_null`, which gives the
+    /// supertype of the number and what it fills with.
     Open,
     /// The values of such numbers gathered into a list, kept through the calls that give a list
     /// back: `is_in` looks a value up in it as a set of the open dtype, which Polars cannot make.
