@@ -1,5 +1,5 @@
 use crate::group_values::{FINISHES, GROUP_VALUES};
-use crate::{EntryKind, Finish, GroupValues, Kind, entries, entry};
+use crate::{EntryKind, Finish, GroupValues, entries, entry};
 
 #[test]
 fn every_call_that_finishes_a_group_by_says_what_it_reads_and_no_other_does() {
@@ -45,17 +45,6 @@ fn each_entry_that_meets_the_values_of_a_group_is_in_the_catalogue_in_order() {
     for (id, values) in GROUP_VALUES {
         let found = entry(id).expect("an entry of the catalogue");
         assert_eq!(GroupValues::of(found), Some(values), "{id}");
-        if let GroupValues::Hands(parameter) = values {
-            let held = found
-                .parameters()
-                .iter()
-                .find(|held| held.name() == parameter)
-                .unwrap_or_else(|| panic!("{id} has a parameter {parameter}"));
-            assert!(
-                matches!(held.kind(), Kind::Expression(_)),
-                "{id}: {parameter} holds an expression that aggregates"
-            );
-        }
     }
     assert_eq!(GroupValues::of(entry("Expr.sum").expect("an entry")), None);
 }

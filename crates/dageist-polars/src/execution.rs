@@ -1148,7 +1148,7 @@ impl Builder<'_> {
         let Some(probe) = &self.probe else {
             return Vec::new();
         };
-        if !matches!(GroupValues::of(entry), Some(GroupValues::Hands(_))) {
+        if !matches!(GroupValues::of(entry), Some(GroupValues::Hands)) {
             return Vec::new();
         }
         let Ok(schema) = probe.clone().collect_schema() else {

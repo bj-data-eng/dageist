@@ -60,10 +60,9 @@ impl Finish {
 /// How an entry meets the values of a group that an aggregate runs over.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GroupValues {
-    /// A step that hands the values it groups to the expression of the named parameter, which
-    /// reads them with a function that [`Reads`](Self::Reads) them: `pivot`'s
-    /// `aggregate_function`.
-    Hands(&'static str),
+    /// A step that hands the values it groups to an expression it is given, which reads them with
+    /// a function that [`Reads`](Self::Reads) them: `pivot`, to its `aggregate_function`.
+    Hands,
     /// A function that stands for the values of the group an aggregate runs over: `element`.
     Reads,
 }
@@ -71,7 +70,7 @@ pub enum GroupValues {
 /// Each entry that meets the values of a group, ordered by identifier. A test holds it to the
 /// catalogue.
 pub(crate) const GROUP_VALUES: [(&str, GroupValues); 2] = [
-    ("LazyFrame.pivot", GroupValues::Hands("aggregate_function")),
+    ("LazyFrame.pivot", GroupValues::Hands),
     ("polars.element", GroupValues::Reads),
 ];
 

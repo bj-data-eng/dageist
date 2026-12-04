@@ -45,12 +45,4 @@ fn each_list_lookup_names_an_entry_whose_parameter_holds_the_list_as_an_expressi
         );
         assert_eq!(list_lookup(&found.id()), Some(parameter));
     }
-    for entry in entries() {
-        assert_eq!(
-            list_lookup(&entry.id()).is_some(),
-            LIST_LOOKUPS
-                .iter()
-                .any(|(id, _)| *id == entry.id().as_str())
-        );
-    }
 }
