@@ -108,18 +108,50 @@ struct Selection {
     bound: Mutex<Arc<Opened>>,
 }
 
+/// What keeps the open table readable across a restart of the engine.
+#[derive(Debug)]
+enum Lease {
+    /// The supervised worker, which the open table is checked against and reopened through when
+    /// it was restarted.
+    Worker(Arc<EngineClient>),
+    /// No worker: an engine that a test supplies, whose table is never lost.
+    #[cfg(test)]
+    Unsupervised,
+}
+
+impl Lease {
+    const fn worker(&self) -> Option<&Arc<EngineClient>> {
+        match self {
+            Self::Worker(worker) => Some(worker),
+            #[cfg(test)]
+            Self::Unsupervised => None,
+        }
+    }
+}
+
 /// The table the view has open, if any.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct OpenTable {
-    worker: Option<Arc<EngineClient>>,
+    lease: Lease,
     selection: Mutex<Option<Arc<Selection>>>,
 }
 
-impl OpenTable {
-    pub(crate) fn new(worker: Option<Arc<EngineClient>>) -> Self {
+#[cfg(test)]
+impl Default for OpenTable {
+    fn default() -> Self {
         Self {
-            worker,
-            ..Self::default()
+            lease: Lease::Unsupervised,
+            selection: Mutex::default(),
+        }
+    }
+}
+
+impl OpenTable {
+    /// No table open, read through `worker`.
+    pub(crate) fn new(worker: Arc<EngineClient>) -> Self {
+        Self {
+            lease: Lease::Worker(worker),
+            selection: Mutex::default(),
         }
     }
 
@@ -129,7 +161,7 @@ impl OpenTable {
                 .selection
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            if let Some(worker) = &self.worker {
+            if let Some(worker) = self.lease.worker() {
                 worker.check_current_table(table.table_ref())?;
             }
             selection.replace(Arc::new(Selection {
@@ -159,7 +191,7 @@ impl OpenTable {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         self.check_selection(selection, None)?;
-        if let Some(worker) = &self.worker {
+        if let Some(worker) = self.lease.worker() {
             match worker.check_current_table(table.table_ref()) {
                 Ok(()) => {}
                 Err(QueryError::Engine(_)) => {
@@ -191,7 +223,7 @@ impl OpenTable {
                 "the open table changed while reading its block",
             ));
         }
-        if let (Some(worker), Some(table)) = (&self.worker, table) {
+        if let (Some(worker), Some(table)) = (self.lease.worker(), table) {
             worker.check_current_table(table.table_ref())?;
         }
         Ok(())

@@ -289,8 +289,8 @@ impl Fixture {
             dageist::workspace::Options::default(),
         )
         .expect("the test workspace is saved");
-        let mut workspace = Workspace::kept(session, kept, wrap(worker.clone(), &root));
-        workspace.worker = Some(worker.clone());
+        let workspace = Workspace::kept(session, kept, wrap(worker.clone(), &root))
+            .supervised_by(worker.clone());
         Self {
             scratch,
             worker,
