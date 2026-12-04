@@ -3439,7 +3439,7 @@ by Polars for a predicate that is none, and its branches are not run, which the 
 that is true shows; a part Polars refuses and the tables allow, inside a case the tables cannot tell, is excused by the
 limit that names what Polars refuses of it. The generator draws filters of one predicate and of several, for Polars
 judges an expression that expands to none or to several alone and beside others differently. The walk's naming of an
-unnest's columns is in `output_name` of `crates/dageist-editor/src/document/walk.rs`.
+unnest's columns is in `name_after` of `crates/dageist-editor/src/document/walk/output_names.rs`.
 The methods that give [a count of values](#a-count-of-values) and the functions that start a chain with one are
 drawn only where `DAGEIST_FUZZ_FOCUS` names them, so the fixed seed does not draw them. The gate stays, though the
 two kinds that a focused campaign found are now settled: a count that is the table's rows, or one value, by chance

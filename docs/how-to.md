@@ -664,7 +664,7 @@ decides of what it gives, a moment in it or in none, is the walk's, as is whethe
 reads one is a duration Polars reads, which it asks of Polars with the dtype that the method follows.
 A method that takes some of the values it follows, so that the data or the arguments decide how many it
 gives, is named in `Counting::of` in `crates/dageist-catalog/src/counting.rs` with what decides it, and the
-walk works its count out of the arguments in `counted_by` in `crates/dageist-editor/src/document/walk.rs`. A function that
+walk works its count out of the arguments in `counted_by` in `crates/dageist-editor/src/document/walk/counts.rs`. A function that
 starts an expression with a count its arguments decide, as the ranges and `repeat` do, is named there too, as
 `Counting::TheArguments`, and the walk asks `made_by` in `crates/dageist-editor/src/document/ranges.rs` how many values it
 gives and what no arguments make of it; its expression parameters that Polars reads as one value say so with
@@ -700,7 +700,7 @@ is built by `Build::GroupedStep`, which continues the group by, or `Build::Group
 table, and is in the family `Grouped`. What it starts with when the editor adds it is `start_link` in
 `crates/dageist-editor/src/catalog/starting.rs`. A shortcut that aggregates every column that is not a key is
 asked of the tables for the method it stands for in `shortcut_columns` of
-`crates/dageist-editor/src/document/walk.rs`, and `crates/dageist-polars/fuzz/tests/grids/group.rs` holds it to Polars.
+`crates/dageist-editor/src/document/walk/steps.rs`, and `crates/dageist-polars/fuzz/tests/grids/group.rs` holds it to Polars.
 Last, run the fuzz target for more seeds than the engine's tests do,
 [as below](#check-the-tables-against-polars).
 
