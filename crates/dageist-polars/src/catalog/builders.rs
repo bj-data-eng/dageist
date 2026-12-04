@@ -90,6 +90,14 @@ impl Build {
     }
 }
 
+/// The entries that look each value of an expression up in a list, with the parameter that holds
+/// the list, ordered by entry identifier.
+///
+/// A connected list given there alone is one list of its values, as Polars asks for them: a series
+/// of their dtype is a collection nested as the value is, which Polars deprecates as ambiguous and
+/// warns of. The driver builds it as such, so its own code names no entry.
+pub(super) const LIST_LOOKUPS: &[(&str, &str)] = &[("Expr.is_in", "other")];
+
 /// Builder registrations, ordered by entry identifier.
 pub(super) const BUILDERS: &[(&str, Build)] = &[
     (

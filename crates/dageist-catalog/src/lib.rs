@@ -11,6 +11,7 @@ mod counting;
 mod defaults;
 mod engine_compatibility;
 mod entries;
+mod group_values;
 mod left_out;
 pub mod moment;
 mod omitted;
@@ -25,6 +26,7 @@ pub use arguments::{
 pub use comparison::Comparison;
 pub use counting::Counting;
 pub use defaults::{DefaultValue, ParameterDefault};
+pub use group_values::{Finish, GroupValues};
 pub use left_out::{LeftOut, Reason, left_out};
 pub use omitted::{OmittedForm, omitted_forms};
 

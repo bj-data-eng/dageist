@@ -14,6 +14,7 @@ use crate::allowed::table::{CONTEXTS, COUNTS, DTYPES, OPTIONS};
 const CATALOGUE: &[(&str, &[u8])] = &[
     ("lib.rs", include_bytes!("lib.rs")),
     ("entries.rs", include_bytes!("entries.rs")),
+    ("group_values.rs", include_bytes!("group_values.rs")),
     ("defaults.rs", include_bytes!("defaults.rs")),
     ("choices.rs", include_bytes!("choices.rs")),
     ("comparison.rs", include_bytes!("comparison.rs")),
