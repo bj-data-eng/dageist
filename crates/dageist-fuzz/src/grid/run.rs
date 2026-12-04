@@ -242,7 +242,10 @@ impl<P: Default + 'static> Grid<P> {
     ///
     /// # Panics
     ///
-    /// When `judge` panics: a judge catches the panics that are a cell's outcome itself.
+    /// When `judge` panics: a judge catches the panics that are a cell's outcome itself, so one
+    /// that reaches here is a run that cannot go on, such as one that finds the code it asks broken
+    /// by an earlier cell. No thread takes another cell, each finishes the one it is on, and the
+    /// run fails with the grid, the cell and its choices named, and what the judge said.
     pub fn judge<O: Outcome>(&self, judge: impl Fn(&P) -> Judged<O> + Sync) -> Verdicts<O> {
         let size = self.size();
         // A sample takes one cell of each stretch of `stride`; the whole grid is a stride of one.
@@ -259,18 +262,36 @@ impl<P: Default + 'static> Grid<P> {
         let on: Vec<Mutex<Option<(usize, Instant)>>> =
             (0..threads).map(|_| Mutex::new(None)).collect();
         let finished = AtomicBool::new(false);
+        // The first cell whose judge panicked, with the words of its panic, which stops the run.
+        let stopped: Mutex<Option<(usize, String)>> = Mutex::new(None);
+        let stop = AtomicBool::new(false);
         let work = |thread: usize| {
             let mut partial = Partial::default();
             loop {
                 let from = next.fetch_add(CHUNK, Ordering::Relaxed);
-                if from >= taken {
+                if from >= taken || stop.load(Ordering::Relaxed) {
                     return partial;
                 }
                 for ordinal in from..(from + CHUNK).min(taken) {
+                    if stop.load(Ordering::Relaxed) {
+                        break;
+                    }
                     let index = sampled_cell(ordinal, stride, size);
                     *on[thread].lock().expect("the watchdog holds no lock") =
                         Some((index, Instant::now()));
-                    partial.record(index, judge(&self.point(index)));
+                    let point = self.point(index);
+                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| judge(&point)))
+                    {
+                        Ok(judged) => partial.record(index, judged),
+                        Err(payload) => {
+                            stop.store(true, Ordering::Relaxed);
+                            stopped
+                                .lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                                .get_or_insert((index, words_of(&*payload)));
+                            break;
+                        }
+                    }
                 }
                 *on[thread].lock().expect("the watchdog holds no lock") = None;
             }
@@ -318,6 +339,21 @@ impl<P: Default + 'static> Grid<P> {
                 .map(|joined| joined.unwrap_or_else(|payload| std::panic::resume_unwind(payload)))
                 .collect()
         });
+        if let Some((index, said)) = stopped
+            .into_inner()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        {
+            let name: Vec<String> = self
+                .labels(index)
+                .into_iter()
+                .map(|(axis, label)| format!("{axis}={label}"))
+                .collect();
+            panic!(
+                "the grid {} stopped at the cell {index}: {}: {said}",
+                self.name,
+                name.join(", ")
+            );
+        }
         let mut whole = Partial::default();
         for partial in partials {
             whole.merge(partial);
@@ -338,6 +374,15 @@ impl<P: Default + 'static> Grid<P> {
             (stride > 1).then_some(taken),
         )
     }
+}
+
+/// The words of a panic's payload, or that it carried none.
+fn words_of(payload: &(dyn std::any::Any + Send)) -> String {
+    payload
+        .downcast_ref::<String>()
+        .cloned()
+        .or_else(|| payload.downcast_ref::<&str>().map(|text| (*text).to_owned()))
+        .unwrap_or_else(|| "a panic that says nothing".to_owned())
 }
 
 /// What a judge says of one cell: its outcome, and what the tally counts of how it was judged.
