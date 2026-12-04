@@ -18,11 +18,11 @@
 //! # Whose panic it was
 //!
 //! A panic raised on the thread that asked is that cell's. A panic raised on any other thread,
-//! one of Polars' own, is that cell's where it was the only cell asking, and otherwise may be any
-//! of the cells that were asking at that moment: the cell that finds one it may not own asks again
-//! with no other cell asking, and the panic that comes then is its own. A grid's judge asks Polars
-//! through [`watch`], which holds every ask beside the others and gives the ask alone to the one
-//! that must be asked again.
+//! one of Polars' own, may be that of any cell that was asking at that moment, or of a use of
+//! Polars that no ask names, such as the walk of a cell judged beside it: the cell that finds one
+//! it may not own asks again with no other cell asking, and is held to the panic only where it
+//! comes again on the second time too. A grid's judge asks Polars through [`watch`], which holds
+//! every ask beside the others and gives the ask alone to the one that must be asked again.
 //!
 //! # A known answer
 //!
@@ -95,9 +95,9 @@ impl fmt::Display for PolarsPanic {
 struct Slot {
     id: u64,
     thread: ThreadId,
-    /// Panics raised on the thread that asks, or while it was the only ask.
+    /// Panics raised on the thread that asks.
     own: Vec<PolarsPanic>,
-    /// Panics raised on another thread while other asks were being made too.
+    /// Panics raised on another thread, which may be those of any ask.
     maybe: Vec<PolarsPanic>,
 }
 
@@ -163,8 +163,6 @@ fn record(info: &PanicHookInfo<'_>) {
     let here = thread::current().id();
     if let Some(slot) = slots.iter_mut().find(|slot| slot.thread == here) {
         slot.own.push(panic);
-    } else if let [only] = slots.as_mut_slice() {
-        only.own.push(panic);
     } else {
         for slot in slots.iter_mut() {
             slot.maybe.push(panic.clone());
@@ -204,6 +202,40 @@ fn attempt<T>(ask: &impl Fn() -> T) -> Asked<T> {
     }
 }
 
+/// An ask that met a panic on another thread, asked again with no other cell asking, twice: the
+/// panic is the ask's where each time it is asked it meets a panic, and the second time the one
+/// that the first time met or that unwinds to the thread. A panic that does not come again was
+/// another use of Polars', which no ask names.
+fn confirmed<T>(ask: &impl Fn() -> T) -> Asked<T> {
+    let again = attempt(ask);
+    if again.result.is_ok() && again.own.is_empty() && again.maybe.is_empty() {
+        return again;
+    }
+    let last = attempt(ask);
+    let repeats = last.result.is_err()
+        || last.own.iter().chain(&last.maybe).any(|seen| {
+            again
+                .own
+                .iter()
+                .chain(&again.maybe)
+                .any(|met| met.message == seen.message)
+        });
+    if repeats {
+        // Each panic of the second asking is that ask's alone: it was asked beside no other ask.
+        Asked {
+            own: last.own.into_iter().chain(last.maybe).collect(),
+            maybe: Vec::new(),
+            result: last.result,
+        }
+    } else {
+        Asked {
+            own: Vec::new(),
+            maybe: Vec::new(),
+            result: last.result,
+        }
+    }
+}
+
 /// The panic an ask came to, where Polars panicked in it, by the panic that unwound to the thread
 /// or by the panics the hook saw.
 fn panicked<T>(asked: Asked<T>) -> Result<T, PolarsPanic> {
@@ -231,8 +263,8 @@ fn panicked<T>(asked: Asked<T>) -> Result<T, PolarsPanic> {
 /// After a panic Polars is asked a question whose answer is known, and the judge panics where the
 /// answer differs: see the module's notes.
 ///
-/// `ask` may be run twice, where a panic on another thread may be another cell's, so it holds no
-/// effect that a second run repeats.
+/// `ask` may be run three times, where a panic on another thread may be another cell's, so it
+/// holds no effect that a second run repeats.
 ///
 /// # Errors
 ///
@@ -274,7 +306,7 @@ pub fn watch_checking<T>(
     };
     let asked = if first.result.is_ok() && first.own.is_empty() && !first.maybe.is_empty() {
         let _alone = GATE.write().unwrap_or_else(PoisonError::into_inner);
-        attempt(&ask)
+        confirmed(&ask)
     } else {
         first
     };
