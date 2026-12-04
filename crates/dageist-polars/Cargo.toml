@@ -207,9 +207,9 @@ dageist-editor = { path = "../dageist-editor", version = "=0.1.0" }
 dageist-test-support = { path = "../dageist-test-support" }
 # The timezone oracle compares the authored resolver with the pinned database.
 chrono-tz = { version = "=0.10.4", default-features = false }
-# Builds and compares JSON in the step document's tests. The version Cargo.lock already
-# resolves for the host and the fuzz framework, so it adds no package; the engine's own
-# JSON reader and writer do not use it.
+# Builds the step documents that the worker's panic tests send, and encodes and decodes a
+# request in its question tests. The version Cargo.lock already resolves for the host and the
+# fuzz framework, so it adds no package.
 serde_json = { version = "=1.0.151", default-features = false, features = ["std"] }
 # The tests read how many threads Polars runs on, which its own pool says and no part of the
 # `polars` crate gives. The features are those the build of `polars` already turns on.
