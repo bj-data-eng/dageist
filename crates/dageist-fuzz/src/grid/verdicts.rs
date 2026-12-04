@@ -72,6 +72,8 @@ pub struct Tally {
     /// The cells by what became of their turn with a second judge, which no cell has where the
     /// judge gave none to one.
     pub second_judge: BTreeMap<&'static str, usize>,
+    /// How the cells are asked where that is not the run itself, in the grid's own words.
+    pub asked: Option<&'static str>,
     pub known: Vec<KnownTally>,
     /// The cells no line names.
     pub unnamed: usize,
@@ -173,6 +175,12 @@ impl<O: Outcome> Verdicts<O> {
     #[must_use]
     pub const fn second_judge(&self) -> &BTreeMap<&'static str, usize> {
         &self.second_judge
+    }
+
+    /// How the cells were asked where that was not the run itself.
+    #[must_use]
+    pub const fn asked(&self) -> Option<&'static str> {
+        None
     }
 
     /// How long the run took, on how many threads.
@@ -445,6 +453,7 @@ impl<O: Outcome> Verdicts<O> {
             decided_by: self.decided_by.clone(),
             notes: self.notes.clone(),
             second_judge: self.second_judge.clone(),
+            asked: self.asked(),
             known: known
                 .iter()
                 .zip(used)

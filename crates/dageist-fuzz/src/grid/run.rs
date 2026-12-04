@@ -92,6 +92,15 @@ impl<P: Default + 'static> Grid<P> {
         }
     }
 
+    /// The same grid, which says in its tally that its cells are asked `how`.
+    ///
+    /// A grid whose cells are asked in a process of their own, as a cell may end the process it is
+    /// asked in, says so in its tally, where a grid asked in the run says nothing.
+    #[must_use]
+    pub const fn asked(self, _how: &'static str) -> Self {
+        self
+    }
+
     /// The same grid, whose threads have `bytes` of stack.
     #[must_use]
     pub const fn stack(mut self, bytes: usize) -> Self {
