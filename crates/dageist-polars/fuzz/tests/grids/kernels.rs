@@ -613,7 +613,7 @@ fn given_known() -> Vec<Known<Kind>> {
         .saying("the rows of a preview")
         .shared(),
         Known::new(
-            Kind::PolarsRefusesOnly,
+            Kind::PolarsPanicked,
             paired()
                 .is("method", "Expr.is_in(other)")
                 .is("receiver", "literal")

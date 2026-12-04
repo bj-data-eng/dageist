@@ -93,7 +93,7 @@ fn receivers() -> Choices<Value> {
                      anything planned as a whole number, and every group by or window that holds \
                      it, whatever it is divided by. It is a panic of its own, not a cell of the \
                      division by a null that this grid holds, and the walk does not refuse it \
-                     yet: the worker ends on it until #356 has it answer a panic of Polars",
+                     yet",
                 );
                 continue;
             }

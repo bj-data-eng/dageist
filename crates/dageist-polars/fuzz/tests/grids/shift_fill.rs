@@ -90,8 +90,7 @@ pub(super) fn fills() -> Choices<Value> {
                      Int64 and runs it as Float64, and panics where a kernel reads the planned \
                      dtype: every group by or window that holds it, whatever it fills. The shift \
                      of a select answers it. It is a panic of its own, not a cell of the shift's \
-                     fill, and the walk does not refuse it yet: the worker ends on it until #356 \
-                     has it answer a panic of Polars",
+                     fill, and the walk does not refuse it yet",
                 );
                 continue;
             }

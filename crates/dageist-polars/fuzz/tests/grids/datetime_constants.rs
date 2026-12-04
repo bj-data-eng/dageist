@@ -269,7 +269,7 @@ fn known() -> Vec<Known<Kind>> {
     if cfg!(debug_assertions) {
         known.push(
             Known::new(
-                Kind::PolarsRefusesOnly,
+                Kind::PolarsPanicked,
                 Pattern::new().one_of("moment", WRAPPING),
                 "a debug build of Polars panics where it multiplies the microseconds by 1000 in an \
                  `i32` and the product wraps, which the release wraps around to the nanoseconds \

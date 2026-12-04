@@ -167,7 +167,7 @@ fn known() -> Vec<Known<Kind>> {
         )
         .saying("must be elementwise"),
         Known::new(
-            Kind::SetAside,
+            Kind::PolarsPanicked,
             Pattern::new().is("dtype", "Date").one_of(
                 "value",
                 ["-2147483648", "-2147483648.0", "2147483647", "2147483647.0"],
