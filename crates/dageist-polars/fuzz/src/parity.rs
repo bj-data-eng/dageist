@@ -10,7 +10,7 @@
 //! the worker. Every grid whose cells are judged by
 //! [`Question::judge`](crate::judge::Question::judge) has the second judge with no code of its
 //! own, and a grid that judges its cells itself has it through `with_worker` in the grids'
-//! `panic_support` module, which hands the worker the document of each of its cells. 52 of the 77
+//! `panic_support` module, which hands the worker the document of each of its cells. 56 of the 81
 //! grids have it. The other 25 say [`NOT_WIRED`] in their tally when the run asks for the worker,
 //! and [`unwired`] is what they give it. 22 of them do not run the document: some never build one
 //! (the cut of a range or a column by hand, the names of a time zone, the keys of a join taken
@@ -36,12 +36,15 @@
 //! # Cells that end the worker
 //!
 //! The worker ends on any panic and catches none, so a cell on which it ends is a crash of the
-//! application, which no grid accepts as how the engine answers. It is the
+//! application, which no grid accepts as how the engine answers. The walk refuses a chain that
+//! makes Polars panic or crash whatever its values, and does not refuse a value that makes an
+//! otherwise valid chain fail. The cell is the
 //! [`WorkerEnded`](crate::judge::Outcome::WorkerEnded) outcome, with the panic's text and
-//! location kept, and a grid holds it with a `Known` line whose reason cites the issue that
-//! refuses the cell (#352). It is a panic of Polars only where the panic's location is inside
-//! `vendor/polars`: see `ending`. Any other end, a panic of dageist or another exit status, is a
-//! plain difference that names what the worker said.
+//! location kept, and a grid holds one that a value sets off with a `Known` line whose reason
+//! cites #356, which has the worker answer such a panic, until it does. It is a panic of Polars
+//! only where the panic's location is inside `vendor/polars`: see `ending`. Any other end, a
+//! panic of dageist or another exit status, is a plain difference that names what the worker
+//! said.
 //!
 //! A cell on which Polars or the walk panicked in this process is asked of the worker alone, since
 //! a panic Polars survives on a thread of its own in this process surfaces as a refusal there and
@@ -167,7 +170,7 @@ const STALE: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// What the tally says of a cell on which the worker ended, alone with the cell, on a panic of
 /// Polars: a cell the engine takes that ends the engine, which a grid names with a line that cites
-/// the issue that refuses it.
+/// #356 where a value sets it off.
 pub const ENDED: &str = "the worker ended on a panic of Polars";
 
 /// Where the worker's answer is not the in-process engine's.
@@ -473,8 +476,8 @@ impl From<String> for Failure {
 
 /// What a cell given to the worker with no other cell beside it comes to: the worker's end, which
 /// is a panic of Polars or another, is the worker's, and is told by [`Ending`]. Only the end on a
-/// panic of Polars is [`Difference::Ended`], which a grid names with a line that cites the issue
-/// that refuses what ends it; any other end is a plain difference that names how the worker ended.
+/// panic of Polars is [`Difference::Ended`], which a grid names with a line that cites #356 where
+/// a value sets it off; any other end is a plain difference that names how the worker ended.
 fn settle(result: Result<Compared, Failure>) -> Result<Compared, Difference> {
     match result {
         Ok(compared) => Ok(compared),

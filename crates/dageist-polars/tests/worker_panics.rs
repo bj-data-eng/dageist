@@ -1072,7 +1072,7 @@ fn native_worker_refuses_an_open_number_floor_divided_by_a_null_and_keeps_answer
 
     // A number typed in without a dtype, divided by a null typed in without one or given the dtype
     // Null, is refused by its rule, which the host names, and Polars is never asked: its kernel
-    // panics in both of its engines, on a thread of its own.
+    // panics in both of its engines.
     refused_by_the_rule(
         "an open number divided by a null",
         &floor_division(whole(1), null(None)),
@@ -1177,7 +1177,7 @@ fn native_worker_refuses_a_moment_shifted_in_an_open_number_and_keeps_answering(
 
     // A date and a time of day filled with a number typed in without a dtype, whole or with a
     // fraction, are refused by their rule, which the host names, and Polars is never asked: it
-    // panics where the rows run, on a thread of its own.
+    // panics where the rows run.
     refused_by_the_rule(
         "a date shifted in a whole number",
         &shifted_with("d", whole(1)),
