@@ -2,21 +2,19 @@
 //! the graph is worked out, and any other failure, or a second end, is reported as it came.
 
 use dageist_engine_contract::{
-    DocumentRuns, FrameCaching, FrameColumns, FrameRows, FrameScans, FrameSchemas, InputReads,
-    Previews, SampleTables, StoredTables,
+    DocumentRuns, FrameCaching, FrameColumns, FrameRows, FrameScans, InputReads, Previews,
 };
 use std::collections::VecDeque;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use dageist::{Session, WorkedCache, Workings};
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
-    Block, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
+    ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
     EngineContext, EngineError, FileFormat, Frame as EngineFrame, InputDescription, InputError,
-    Inputs, OperationResult, ParquetTable, PolarsPanic, Preview, SampleSpec, Scalar, Schema,
-    StaleHandle, StepId, Table, TableMetadata, TableRef,
+    Inputs, OperationResult, PolarsPanic, Preview, Scalar, StaleHandle, StepId,
 };
 use dageist_graph::NodeId;
 use std::io;
@@ -85,12 +83,6 @@ impl FrameScans for Interrupted {
     }
 }
 
-impl FrameSchemas for Interrupted {
-    delegate! {
-        fn schema(request: &RequestContext, frame: &EngineFrame) -> OperationResult<Schema>;
-    }
-}
-
 impl FrameColumns for Interrupted {
     delegate! {
         fn columns(request: &RequestContext, frame: &EngineFrame) -> OperationResult<Vec<ColumnDescription>>;
@@ -130,23 +122,6 @@ impl InputReads for Interrupted {
             -> Result<ConnectedColumn, QueryError<InputError>>;
         fn read_parameter(request: &RequestContext, dtype: &str, text: &str) -> Result<Scalar, QueryError<InputError>>;
         fn describe_inputs(request: &RequestContext, inputs: &Inputs) -> Result<Vec<InputDescription>, QueryError<InputError>>;
-    }
-}
-
-impl SampleTables for Interrupted {
-    delegate! {
-        fn generate_sample(request: &RequestContext, directory: &Path, spec: SampleSpec)
-            -> OperationResult<Vec<PathBuf>>;
-        fn load_keys(request: &RequestContext, directory: &Path, key_column: &str, keys: u32) -> OperationResult<Table>;
-    }
-}
-
-impl StoredTables for Interrupted {
-    delegate! {
-        fn open_parquet(request: &RequestContext, directory: &Path) -> OperationResult<ParquetTable>;
-        fn table_metadata(request: &RequestContext, table: TableRef<'_>) -> OperationResult<TableMetadata>;
-        fn block(request: &RequestContext, table: TableRef<'_>, offset: usize, length: usize, columns: &[String])
-            -> OperationResult<Block>;
     }
 }
 

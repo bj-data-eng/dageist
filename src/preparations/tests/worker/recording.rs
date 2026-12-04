@@ -1,15 +1,14 @@
 //! An engine that records the native work a walk and a collection do.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Mutex;
 
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
-    Block, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
+    ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
     DocumentRuns, FileFormat, Frame, FrameCache, FrameCaching, FrameColumns, FrameRows, FrameScans,
-    FrameSchemas, InputDescription, InputError, InputReads, Inputs, OperationResult, ParquetTable,
-    Preview, Previews, RequestContext, SampleSpec, SampleTables, Scalar, Schema, StepId,
-    StoredTables, Table, TableMetadata, TableRef, WorkingRows,
+    InputDescription, InputError, InputReads, Inputs, OperationResult, Preview, Previews,
+    RequestContext, Scalar, StepId, WorkingRows,
 };
 use dageist_polars::InProcessEngine;
 
@@ -66,12 +65,6 @@ impl FrameScans for Recording {
         let frame = self.native.scan(request, path, format)?;
         self.record(Operation::Scan);
         Ok(frame)
-    }
-}
-
-impl FrameSchemas for Recording {
-    fn schema(&self, request: &RequestContext, frame: &Frame) -> OperationResult<Schema> {
-        self.native.schema(request, frame)
     }
 }
 
@@ -153,55 +146,5 @@ impl InputReads for Recording {
         inputs: &Inputs,
     ) -> Result<Vec<InputDescription>, QueryError<InputError>> {
         self.native.describe_inputs(request, inputs)
-    }
-}
-
-impl SampleTables for Recording {
-    fn generate_sample(
-        &self,
-        request: &RequestContext,
-        directory: &Path,
-        spec: SampleSpec,
-    ) -> OperationResult<Vec<PathBuf>> {
-        self.native.generate_sample(request, directory, spec)
-    }
-
-    fn load_keys(
-        &self,
-        request: &RequestContext,
-        directory: &Path,
-        key: &str,
-        keys: u32,
-    ) -> OperationResult<Table> {
-        self.native.load_keys(request, directory, key, keys)
-    }
-}
-
-impl StoredTables for Recording {
-    fn open_parquet(
-        &self,
-        request: &RequestContext,
-        directory: &Path,
-    ) -> OperationResult<ParquetTable> {
-        self.native.open_parquet(request, directory)
-    }
-
-    fn table_metadata(
-        &self,
-        request: &RequestContext,
-        table: TableRef<'_>,
-    ) -> OperationResult<TableMetadata> {
-        self.native.table_metadata(request, table)
-    }
-
-    fn block(
-        &self,
-        request: &RequestContext,
-        table: TableRef<'_>,
-        offset: usize,
-        length: usize,
-        columns: &[String],
-    ) -> OperationResult<Block> {
-        self.native.block(request, table, offset, length, columns)
     }
 }
