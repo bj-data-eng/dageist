@@ -15,7 +15,7 @@ use dageist::{Request, Seed, Session};
 use dageist_engine_contract::{EngineContext, Inputs, RequestContext, StepId, TimeZonePolicy};
 use dageist_graph::{Edit, File, Format, Kind, NodeId};
 
-use crate::graph::Workspace;
+use crate::graph::workspace::Workspace;
 use crate::node::bindings_of;
 
 mod counted;

@@ -1,0 +1,134 @@
+//! Builders of the methods that aggregate the values of an expression: sums, extremes,
+//! cumulative values, deviations and quantiles.
+
+use super::super::{Argument, Arguments, BuildError};
+use super::reading::float;
+use dageist_catalog::choices::{APPROX_QUANTILE_METHOD, ERROR_TIGHTNESS, QUANTILE_METHOD};
+use polars::prelude::{ApproxQuantileMethod, Expr, QuantileMethod};
+
+pub(super) fn sum(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.sum())
+}
+
+pub(super) fn min(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.min())
+}
+
+pub(super) fn max(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.max())
+}
+
+pub(super) fn len(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.len())
+}
+
+pub(super) fn first(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(if arguments.flag("ignore_nulls", false)? {
+        expr.first_non_null()
+    } else {
+        expr.first()
+    })
+}
+
+pub(super) fn last(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(if arguments.flag("ignore_nulls", false)? {
+        expr.last_non_null()
+    } else {
+        expr.last()
+    })
+}
+
+pub(super) fn cum_sum(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.cum_sum(arguments.flag("reverse", false)?))
+}
+
+pub(super) fn cum_count(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.cum_count(arguments.flag("reverse", false)?))
+}
+
+pub(super) fn cum_max(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.cum_max(arguments.flag("reverse", false)?))
+}
+
+pub(super) fn cum_min(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.cum_min(arguments.flag("reverse", false)?))
+}
+
+pub(super) fn cum_prod(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.cum_prod(arguments.flag("reverse", false)?))
+}
+
+/// The delta degrees of freedom, which Python's binding takes as an unsigned 8-bit number.
+pub(in crate::catalog) fn ddof(arguments: &Arguments) -> Result<u8, BuildError> {
+    match arguments.get("ddof") {
+        None => Ok(1),
+        Some(Argument::Integer(value)) => {
+            u8::try_from(*value).map_err(|_| BuildError::OutOfRange {
+                parameter: "ddof".into(),
+                expected: "a whole number from 0 to 255".into(),
+            })
+        }
+        Some(other) => Err(Arguments::wrong("ddof", "a whole number", other)),
+    }
+}
+
+pub(super) fn std_deviation(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.std(ddof(arguments)?))
+}
+
+pub(super) fn variance(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.var(ddof(arguments)?))
+}
+
+pub(super) fn quantile(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let quantile = arguments.required_expression("quantile")?;
+    let method = match arguments.choice("interpolation", QUANTILE_METHOD, "nearest")? {
+        "higher" => QuantileMethod::Higher,
+        "lower" => QuantileMethod::Lower,
+        "midpoint" => QuantileMethod::Midpoint,
+        "linear" => QuantileMethod::Linear,
+        "equiprobable" => QuantileMethod::Equiprobable,
+        _ => QuantileMethod::Nearest,
+    };
+    Ok(expr.quantile(quantile, method))
+}
+
+pub(super) fn approx_quantile(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let quantile = arguments.required_expression("quantile")?;
+    let method = match arguments.choice("method", APPROX_QUANTILE_METHOD, "auto")? {
+        "kll" => ApproxQuantileMethod::KLL,
+        "req_lo" => ApproxQuantileMethod::ReqSketch { hra: false },
+        "req_hi" => ApproxQuantileMethod::ReqSketch { hra: true },
+        "req_both" => ApproxQuantileMethod::DoubleReqSketch,
+        _ => ApproxQuantileMethod::Auto,
+    };
+    let formal = arguments.choice("error_tightness", ERROR_TIGHTNESS, "empirical")? == "formal";
+    let error = float(arguments, "error", 0.001)?;
+    Ok(expr.approx_quantile(quantile, error, formal, method))
+}
+
+pub(super) fn skew(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.skew(arguments.flag("bias", true)?))
+}
+
+pub(super) fn kurtosis(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.kurtosis(
+        arguments.flag("fisher", true)?,
+        arguments.flag("bias", true)?,
+    ))
+}
+
+pub(super) fn entropy(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.entropy(
+        float(arguments, "base", std::f64::consts::E)?,
+        arguments.flag("normalize", true)?,
+    ))
+}
+
+pub(super) fn all_values(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.all(arguments.flag("ignore_nulls", true)?))
+}
+
+pub(super) fn any_value(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.any(arguments.flag("ignore_nulls", true)?))
+}

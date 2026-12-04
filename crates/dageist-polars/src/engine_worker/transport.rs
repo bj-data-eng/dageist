@@ -13,7 +13,7 @@ use dageist_engine_contract::wire::{
     WireChunk, WireControl, WireFrame, WireReply, WireResult,
 };
 
-use super::{Event, Lifecycle, WorkerError, dispatch::reply, send_event};
+use super::{Event, Lifecycle, WorkerError, dispatch::publication::reply, send_event};
 
 fn read_frame(
     reader: &mut impl Read,

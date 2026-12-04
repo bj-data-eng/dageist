@@ -1,0 +1,185 @@
+//! Builders of the methods of the `str` namespace.
+
+use super::super::refusals::zfill_width;
+use super::super::{Arguments, BuildError, PatternMeans, backend_error};
+use super::reading::{index, one_character, pattern_with_literal, whole};
+use polars::prelude::{Expr, NULL, lit};
+
+/// The characters a trim takes off, which Python makes the null literal where none are given, and
+/// then Polars trims whitespace.
+pub(super) fn characters(arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(arguments
+        .expression("characters")?
+        .unwrap_or_else(|| lit(NULL)))
+}
+
+pub(super) fn str_strip_chars(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.str().strip_chars(characters(arguments)?))
+}
+
+pub(super) fn str_strip_chars_start(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.str().strip_chars_start(characters(arguments)?))
+}
+
+pub(super) fn str_strip_chars_end(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.str().strip_chars_end(characters(arguments)?))
+}
+
+pub(super) fn str_strip_prefix(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr
+        .str()
+        .strip_prefix(arguments.required_expression("prefix")?))
+}
+
+pub(super) fn str_strip_suffix(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr
+        .str()
+        .strip_suffix(arguments.required_expression("suffix")?))
+}
+
+pub(super) fn str_starts_with(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr
+        .str()
+        .starts_with(arguments.required_expression("prefix")?))
+}
+
+pub(super) fn str_ends_with(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr
+        .str()
+        .ends_with(arguments.required_expression("suffix")?))
+}
+
+/// As Python's `slice` takes its arguments: a length that is not given is the null literal, which
+/// is the rest of the text.
+pub(super) fn str_slice(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.str().slice(
+        arguments.required_expression("offset")?,
+        arguments.expression("length")?.unwrap_or_else(|| lit(NULL)),
+    ))
+}
+
+pub(super) fn str_head(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.str().head(arguments.required_expression("n")?))
+}
+
+pub(super) fn str_tail(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.str().tail(arguments.required_expression("n")?))
+}
+
+pub(super) fn str_pad_start(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.str().pad_start(
+        arguments.required_expression("length")?,
+        one_character(arguments, "fill_char", ' ')?,
+    ))
+}
+
+pub(super) fn str_pad_end(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.str().pad_end(
+        arguments.required_expression("length")?,
+        one_character(arguments, "fill_char", ' ')?,
+    ))
+}
+
+pub(super) fn str_zfill(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr
+        .str()
+        .zfill(zfill_width(arguments.required_expression("length")?)?))
+}
+
+/// As Python's `split` takes its arguments: by plain text where `literal` is true, and otherwise by
+/// a pattern, which Polars splits at each match. `strict` is for a pattern: it decides whether a
+/// pattern that is no regex is refused when rows run or gives a null, so beside plain text it
+/// changes nothing.
+pub(super) fn str_split(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let by = arguments.required_expression("by")?;
+    let inclusive = arguments.flag("inclusive", false)?;
+    Ok(if arguments.flag("literal", true)? {
+        if inclusive {
+            expr.str().split_inclusive(by)
+        } else {
+            expr.str().split(by)
+        }
+    } else {
+        let strict = arguments.flag("strict", true)?;
+        if inclusive {
+            expr.str().split_regex_inclusive(by, strict)
+        } else {
+            expr.str().split_regex(by, strict)
+        }
+    })
+}
+
+/// One text, as Python's `join` gives it: every value of the column joined by the delimiter, a
+/// null being skipped unless it is asked to make the whole a null.
+pub(super) fn str_join(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let delimiter = arguments.string("delimiter")?.unwrap_or_default();
+    Ok(expr
+        .str()
+        .join(&delimiter, arguments.flag("ignore_nulls", true)?))
+}
+
+pub(super) fn str_contains(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let (pattern, literal) = pattern_with_literal(arguments)?;
+    // `strict` is for a pattern, as `literal` true takes plain text that is never refused.
+    Ok(if literal {
+        expr.str().contains_literal(pattern)
+    } else {
+        expr.str()
+            .contains(pattern, arguments.flag("strict", true)?)
+    })
+}
+
+pub(super) fn str_count_matches(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let (pattern, literal) = pattern_with_literal(arguments)?;
+    Ok(expr.str().count_matches(pattern, literal))
+}
+
+pub(super) fn str_find(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let (pattern, literal) = pattern_with_literal(arguments)?;
+    Ok(if literal {
+        expr.str().find_literal(pattern)
+    } else {
+        expr.str().find(pattern, arguments.flag("strict", true)?)
+    })
+}
+
+/// As Python's `replace` takes its arguments: the first `n` matches are replaced, and all of them
+/// where `n` is below zero.
+pub(super) fn str_replace(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let (pattern, literal) = pattern_with_literal(arguments)?;
+    Ok(expr.str().replace_n(
+        pattern,
+        arguments.required_expression("value")?,
+        literal,
+        whole(arguments, "n", 1)?,
+    ))
+}
+
+pub(super) fn str_replace_all(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let (pattern, literal) = pattern_with_literal(arguments)?;
+    Ok(expr
+        .str()
+        .replace_all(pattern, arguments.required_expression("value")?, literal))
+}
+
+pub(super) fn str_extract(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.str().extract(
+        lit(arguments.pattern("pattern", PatternMeans::RegularExpression)?),
+        index(arguments, "group_index", 1)?,
+    ))
+}
+
+pub(super) fn str_extract_all(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.str().extract_all(lit(
+        arguments.pattern("pattern", PatternMeans::RegularExpression)?
+    )))
+}
+
+pub(super) fn str_extract_groups(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let pattern = arguments.pattern("pattern", PatternMeans::RegularExpression)?;
+    expr.str().extract_groups(&pattern).map_err(backend_error)
+}
+
+pub(super) fn str_escape_regex(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.str().escape_regex())
+}

@@ -40,8 +40,8 @@ use serde_json::{Value, json};
 
 use super::recovery::{Scratch, graph_edit};
 use super::{Session, Workspace};
+use crate::failure::ErrorView;
 use crate::graph::{GraphEditRequest, edit_graph_view, graph_view, open_workspace_view};
-use crate::sample_table::ErrorView;
 use crate::startup::retry_engine_view;
 
 const PEER_ENV: &str = "DAGEIST_TEST_RESTART_PEER";

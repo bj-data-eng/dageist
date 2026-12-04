@@ -10,11 +10,11 @@ use serde_json::{Value, json};
 
 use super::Fixture;
 use crate::document::{PreparedRead, document_state_view, prepared_state};
-use crate::graph::Workspace;
 use crate::graph::tests::git;
 use crate::graph::tests::recovery::{
     Operation, RecoveringEngine, retired_worker_failure, saved_files,
 };
+use crate::graph::workspace::Workspace;
 use crate::node::rows_view;
 
 struct SavedFixture {
@@ -64,12 +64,12 @@ impl SavedFixture {
             .retire_rows_for_memory(Arc::clone(&self.retired_rows));
     }
 
-    fn report(&self) -> Result<Value, crate::sample_table::ErrorView> {
+    fn report(&self) -> Result<Value, crate::failure::ErrorView> {
         document_state_view(&self.fixture.workspace, self.fixture.target.as_str())
             .map(|view| serde_json::to_value(view).unwrap())
     }
 
-    fn preview(&self) -> Result<Value, crate::sample_table::ErrorView> {
+    fn preview(&self) -> Result<Value, crate::failure::ErrorView> {
         let fixture = &self.fixture;
         rows_view(
             &fixture.workspace,

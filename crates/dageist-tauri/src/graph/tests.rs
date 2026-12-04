@@ -16,7 +16,8 @@ use tauri::test::{INVOKE_KEY, MockRuntime, mock_builder, mock_context, noop_asse
 use tauri::webview::InvokeRequest;
 use tauri::{WebviewWindow, WebviewWindowBuilder};
 
-use super::{Workspace, graph_view};
+use super::graph_view;
+use super::workspace::Workspace;
 
 #[cfg(unix)]
 pub(crate) mod recovery;

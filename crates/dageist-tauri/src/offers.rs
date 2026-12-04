@@ -28,12 +28,12 @@ use serde::{Deserialize, Deserializer, Serialize};
 use tauri::{AppHandle, Manager, Runtime};
 
 use crate::budget::Work;
-use crate::graph::Workspace;
+use crate::failure::{ErrorKind, ErrorView};
+use crate::graph::workspace::Workspace;
 use crate::report::{
     ConditionStateView, OfferPlaceView, RefusalView, ValueShapeView, VerdictView, offer_place_view,
     refusal_view, verdict_view,
 };
-use crate::sample_table::{ErrorKind, ErrorView};
 
 /// Reads the position named by the word `name` out of `all`, by the word the
 /// engine's tables give it.

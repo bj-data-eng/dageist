@@ -13,7 +13,7 @@ use dageist_engine_contract::wire::{
 use dageist_engine_contract::{Block, DocumentExecution, EngineError, WorkingRows};
 
 use super::WorkerError;
-use super::dispatch::reply;
+use super::dispatch::publication::reply;
 use super::operations::Outcome;
 use super::resources::{PinnedTable, Resource, Resources};
 use super::transport::{BlockPacket, FirstWriteClaim, WriteCommand};

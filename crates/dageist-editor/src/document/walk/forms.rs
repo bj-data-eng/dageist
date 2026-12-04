@@ -1,0 +1,167 @@
+//! The forms Polars refuses or panics on whatever the tables say of them, which the walk
+//! refuses by a rule of its own before it asks the tables.
+
+use dageist_catalog::allowed::{
+    Context, Outer, Representative, Shape, rule_forbids_a_literal_beside_values_in_a_group,
+    rule_forbids_a_range_that_cannot_be_made, rule_refusal,
+};
+use dageist_engine_contract::{Call, EngineError, Refusal, Rule, Value};
+
+use super::counts::{cut_below_nothing, given_values_beside_a_literal};
+use super::whole_numbers::reads_another_whole_number;
+use super::{Around, Cur, Operand, Taken, Walker};
+use crate::document::model::admitted_entry;
+
+impl Walker<'_> {
+    /// The refusal of a call that Polars refuses or panics on whatever the tables say of it, which
+    /// is said before they are asked, or `None` where the call is none of those.
+    pub(super) fn refused_before_the_tables(
+        &self,
+        link: &Call,
+        arguments: &[(String, Operand)],
+        context: Context,
+        cur: &Cur,
+        around: Around<'_>,
+    ) -> Result<Option<Refusal>, EngineError> {
+        let Around {
+            follows_open_as_met,
+            widened,
+            literal: receiver_is_literal,
+            alone,
+            meets_an_aggregate,
+            ..
+        } = around;
+        let entry = admitted_entry(link);
+        // A window is refused a value of one row that a part widened, whose output is longer than
+        // its input.
+        if widened && entry.id().as_str() == "Expr.over" {
+            return Ok(Some(rule_refusal(Rule::WindowInputIsNotWidened)));
+        }
+        // Polars cannot extract the length that cuts a value from a number below nothing, whatever
+        // the value and its dtype are, so it is said first.
+        if let Some(said) = cut_below_nothing(link, self.questions)?
+            && let Err(refusal) = rule_forbids_a_range_that_cannot_be_made(&said)
+        {
+            return Ok(Some(refusal));
+        }
+        // A window takes a value as long as its group. One value that a method took of one value is
+        // that of no row of it, where the aggregate of one value is the value of the group, unless
+        // the window joins the values of a group or explodes them.
+        if entry.id().as_str() == "Expr.over"
+            && matches!(
+                cur,
+                Cur::Value {
+                    shape: Shape::One,
+                    taken: Taken { window: true, .. },
+                    ..
+                }
+            )
+            && !matches!(
+                link.argument("mapping_strategy"),
+                Some(Value::Choice(word)) if word == "join" || word == "explode"
+            )
+        {
+            return Ok(Some(rule_refusal(Rule::WindowInputIsNotCounted)));
+        }
+        // A group evaluates what maps a literal, and what replaces the values of one, with kernels
+        // that take no values beside it.
+        if matches!(*cur, Cur::Value { .. })
+            && receiver_is_literal
+            && matches!(context.outer(), Outer::Aggregate | Outer::Having)
+            && !self.has_no_key()
+            && let Some((parameter, given)) = given_values_beside_a_literal(
+                entry,
+                arguments,
+                context.outer(),
+                alone,
+                meets_an_aggregate,
+            )
+            && let Err(refusal) = rule_forbids_a_literal_beside_values_in_a_group(parameter, given)
+        {
+            return Ok(Some(refusal));
+        }
+        // A value that `is_in` looks up in a list gathered from numbers typed without a dtype, which
+        // is made of literals alone or reads a whole number other than an `Int32`: Polars makes the
+        // set to look in as a series of the open dtype, and panics where the value is made of
+        // literals, and where it is the other, which is the dtype the open numbers fall back to, as
+        // a group by or a window evaluates it, in the engine that runs it in memory.
+        if ((matches!(*cur, Cur::Value { .. }) && receiver_is_literal)
+            || reads_another_whole_number(cur))
+            && link.entry_id() == "Expr.is_in"
+            && arguments
+                .iter()
+                .any(|(name, operand)| name == "other" && operand.gathered_open)
+        {
+            return Ok(Some(rule_refusal(Rule::LookupListIsTyped)));
+        }
+        // A number that Polars keeps open, floor divided by a null that has no dtype of a number:
+        // Polars divides it through a kernel that borrows the null as a series of the dtype the open
+        // number falls back to, and panics where it is none.
+        if matches!(*cur, Cur::Value { .. })
+            && follows_open_as_met
+            && link.entry_id() == "Expr.floordiv"
+            && arguments.iter().any(|(name, operand)| {
+                name == "other" && operand.known && operand.dtype == Some(Representative::Null)
+            })
+        {
+            return Ok(Some(rule_refusal(Rule::OpenNumberIsNotFloorDividedByANull)));
+        }
+        // A date, a moment, a length of time or a time of day shifted with a fill that is a number
+        // typed without a dtype: Polars plans the shift as the dtype of what it shifts and builds the
+        // fill as another, and panics in some places, in its streaming engine, where it reads the
+        // values it built. The walk requires the fill to have a dtype wherever the shift stands, so
+        // that it need not follow the values to the place that reads them.
+        if matches!(
+            cur,
+            Cur::Value {
+                dtype: Some(
+                    Representative::Date
+                        | Representative::Time
+                        | Representative::Datetime
+                        | Representative::DatetimeZoned
+                        | Representative::Duration
+                ),
+                ..
+            }
+        ) && link.entry_id() == "Expr.shift"
+            && arguments
+                .iter()
+                .any(|(name, operand)| name == "fill_value" && operand.open_as_met)
+        {
+            return Ok(Some(rule_refusal(Rule::MomentIsNotShiftedInAnOpenNumber)));
+        }
+        // A literal clipped by a struct: Polars reads the struct as the bound of the number it clips
+        // through a kernel that borrows the number's series from it, and panics, where it refuses
+        // the clip of a text, a flag or a null as no dtype it takes.
+        if matches!(*cur, Cur::Value { .. })
+            && receiver_is_literal
+            && link.entry_id() == "Expr.clip"
+            && arguments.iter().any(|(name, operand)| {
+                matches!(name.as_str(), "lower_bound" | "upper_bound")
+                    && operand.known
+                    && operand.dtype == Some(Representative::Struct)
+            })
+        {
+            return Ok(Some(rule_refusal(Rule::StructIsNoBoundOfALiteral)));
+        }
+        // A struct filled with a number typed without a dtype, as a key of a group by: Polars fills
+        // it with a struct of the number, and its streaming engine panics where the filled struct
+        // is a key of the groups, or refuses the cast of the number to a text field of the struct.
+        if matches!(
+            cur,
+            Cur::Value {
+                dtype: Some(Representative::Struct),
+                ..
+            }
+        ) && context.outer() == Outer::GroupKey
+            && context.nested().is_none()
+            && link.entry_id() == "Expr.fill_null"
+            && arguments
+                .iter()
+                .any(|(name, operand)| name == "value" && operand.open_as_met)
+        {
+            return Ok(Some(rule_refusal(Rule::StructKeyIsNotFilledWithANumber)));
+        }
+        Ok(None)
+    }
+}

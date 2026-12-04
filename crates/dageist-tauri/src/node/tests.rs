@@ -15,8 +15,8 @@ use dageist_editor::document::Document;
 
 use super::{node_view, rows_view, run_view};
 use crate::document::document_state_view;
-use crate::graph::Workspace;
 use crate::graph::tests::{NODE, sample_bindings, sample_of};
+use crate::graph::workspace::Workspace;
 
 /// Set to rewrite the snapshots instead of checking them.
 const REFRESH: &str = "DAGEIST_REFRESH_STEP_REPORTS";

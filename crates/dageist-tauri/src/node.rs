@@ -24,9 +24,10 @@ use crate::budget::Work;
 use crate::document::{
     DocumentStateView, EditAnswerView, EditRequest, document_error, document_state_view, edit_view,
 };
-use crate::graph::{WorkedSnapshot, Workspace, known_id};
+use crate::failure::{ErrorKind, ErrorView};
+use crate::graph::known_id;
+use crate::graph::workspace::{WorkedSnapshot, Workspace};
 use crate::report::{FieldView, RunView, ValuesView};
-use crate::sample_table::{ErrorKind, ErrorView};
 
 /// The most rows a preview may hold. A preview is what a step list shows
 /// beside its steps, so it stays a window.

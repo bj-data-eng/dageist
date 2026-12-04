@@ -1,0 +1,272 @@
+//! Literals and the numbers typed without a dtype, which adapt to what they meet.
+
+use super::{Cur, Operand, Standing};
+use crate::allowed;
+use crate::allowed::{After, Chosen, Ending, Literal, OfferPlace, Unknown, Verdict};
+use dageist_catalog::allowed::{
+    Context, Loose, Outer, Representative, ResultDtype, Shape, operand_adapts,
+};
+use dageist_catalog::{Applies, Entry, Kind, Role};
+use dageist_engine_contract::polars::{QueryError, QuestionContext};
+use dageist_engine_contract::{Call, DocumentDtype, Dtype, EngineError, Scalar, Value};
+
+/// Whether the literal is a text of a number given no dtype, which Polars reads as the number it
+/// is where a part of a moment is given one.
+pub(super) fn is_a_text_of_a_number(call: &Call) -> bool {
+    call.argument("dtype").is_none()
+        && matches!(call.argument("value"), Some(Value::String(text))
+            if text.trim().parse::<f64>().is_ok_and(f64::is_finite))
+}
+
+/// Whether the literal is a number given a dtype of numbers, as the step engine makes it: the value
+/// cast strictly to the dtype, so a float or a text of a number given a dtype of whole numbers is
+/// the whole number it casts to, which Polars folds as it does a number typed in.
+pub(super) fn is_a_number_of_a_dtype(
+    call: &Call,
+    questions: QuestionContext<'_>,
+) -> Result<bool, EngineError> {
+    let (Some(value), Some(Value::Dtype(dtype))) = (call.argument("value"), call.argument("dtype"))
+    else {
+        return Ok(false);
+    };
+    Ok(matches!(
+        dtype.as_dtype(),
+        Dtype::Int8
+            | Dtype::Int16
+            | Dtype::Int32
+            | Dtype::Int64
+            | Dtype::Int128
+            | Dtype::UInt8
+            | Dtype::UInt16
+            | Dtype::UInt32
+            | Dtype::UInt64
+            | Dtype::UInt128
+            | Dtype::Float16
+            | Dtype::Float32
+            | Dtype::Float64
+    ) && cast_literal(value, dtype, questions)?.is_some_and(|scalar| !scalar.is_null()))
+}
+
+/// Casts an authored literal with the execution builder and retains its neutral value.
+pub(super) fn cast_literal(
+    value: &Value,
+    dtype: &DocumentDtype,
+    questions: QuestionContext<'_>,
+) -> Result<Option<Scalar>, EngineError> {
+    let Some(value) = value.literal_value() else {
+        return Ok(None);
+    };
+    match questions
+        .engine
+        .typed_literal(questions.request, &value, dtype)
+    {
+        Ok(scalar) => Ok(Some(scalar)),
+        Err(QueryError::Rejected(_)) => Ok(None),
+        Err(QueryError::Engine(error)) => Err(error),
+    }
+}
+
+/// Whether the chain has a value that a part widened after `link`: the link met a receiver of one
+/// value with each of the many values a part gives, where the part is not met so in a window, or the
+/// value was widened before and is still many.
+pub(super) fn widens(
+    entry: &Entry,
+    arguments: &[(String, Operand)],
+    receiver: Option<Shape>,
+    next: &Cur,
+    before: bool,
+) -> bool {
+    let widens_here = receiver == Some(Shape::One)
+        && arguments.iter().any(|(name, operand)| {
+            operand.shape == Shape::Many
+                && entry.parameters().iter().any(|parameter| {
+                    parameter.name() == name && !parameter.broadcasts_in_a_window()
+                })
+        });
+    let many = matches!(
+        next,
+        Cur::Value {
+            shape: Shape::Many,
+            ..
+        }
+    );
+    widens_here || (before && many)
+}
+
+/// The class a literal has, when its dtype is known without another operand:
+/// one it was given, or text, a flag, or a null, which have one.
+pub(super) fn literal_class(
+    call: &Call,
+    questions: QuestionContext<'_>,
+) -> Result<Option<Representative>, EngineError> {
+    if let Some(Value::Dtype(dtype)) = call.argument("dtype") {
+        return Ok(Representative::of(dtype.as_dtype()));
+    }
+    Ok(match call.argument("value") {
+        Some(Value::String(_)) => Some(Representative::String),
+        Some(Value::Flag(Some(_))) => Some(Representative::Boolean),
+        Some(Value::Flag(None)) => Some(Representative::Null),
+        // A number typed without a dtype has the one Polars gives it by itself.
+        Some(Value::Integer(number)) => Literal::Integer(*number).class(questions)?,
+        Some(Value::Float(number)) => Literal::Float(*number).class(questions)?,
+        _ => None,
+    })
+}
+
+/// What `call` is when it is a number typed without a dtype.
+pub(super) fn loose_number(call: &Call) -> Option<Loose> {
+    if call.entry_id() != "polars.lit" || call.argument("dtype").is_some() {
+        return None;
+    }
+    match call.argument("value") {
+        Some(Value::Integer(number)) => Some(Loose::integer(*number)),
+        Some(Value::Float(_)) => Some(Loose::float()),
+        _ => None,
+    }
+}
+
+/// Whether the value after `link` is a number that Polars keeps open, given whether the value it
+/// follows was, the class that value has, what the link was given and what the tables said of it.
+///
+/// A call keeps the number open where the tables give back the dtype it follows: Polars keeps the
+/// open number through a call as it keeps its dtype, and a call that turns a whole number into a
+/// number with a fraction settles it, as one that turns it into text does. An operand the number
+/// adapts to settles it where that is typed, and leaves it open where it is open too. The last
+/// value of a condition is open where every value of the condition is. A field read from a struct
+/// that holds an open number is open, which the call's own words say where it stands in a key; what
+/// else follows such a struct, as the text it is encoded as does, is not.
+pub(super) fn open_after(
+    entry: &'static Entry,
+    arguments: &[(String, Operand)],
+    follows_open: bool,
+    receiver: Option<Representative>,
+    standing: &Standing,
+    values_open: &[bool],
+    questions: QuestionContext<'_>,
+) -> Result<bool, EngineError> {
+    let allowance = standing.verdict().and_then(Verdict::allowance);
+    if entry.id().as_str() == "Expr.struct.field"
+        && matches!(
+            allowance.map(allowed::Allowance::can_end),
+            Some(Ending::NotKnown(Unknown::AnOpenNumberInAKey))
+        )
+    {
+        return Ok(true);
+    }
+    match entry.id().as_str() {
+        "Then.otherwise" | "ChainedThen.otherwise" => {
+            return Ok(!values_open.is_empty() && values_open.iter().all(|open| *open));
+        }
+        _ if entry.applies() == Applies::Condition => return Ok(false),
+        _ => {}
+    }
+    if !follows_open {
+        return Ok(false);
+    }
+    let result = allowance
+        .and_then(allowed::Allowance::result)
+        .and_then(ResultDtype::class);
+    // Where the walk cannot ask the call, because the dtype of what it follows or of what it gives
+    // is not known, as it does not know that of a condition of open numbers or of a field read from
+    // a struct that holds one, what the tables say of the call for every number says whether it
+    // keeps the number open.
+    let keeps_the_dtype =
+        keeps_the_class(result, receiver) && gives_back_every_number(entry, questions)?;
+    // A logarithm gives a float for a whole number, which settles it, and gives back the float a
+    // number with a fraction is, which Polars keeps open: the tables say it for every number, so
+    // they cannot say it for this one.
+    let keeps_a_fraction_open = entry.id().as_str() == "Expr.log"
+        && matches!(
+            receiver,
+            Some(Representative::Float16 | Representative::Float32 | Representative::Float64)
+        );
+    let settled_by_a_typed_operand = arguments.iter().any(|(name, operand)| {
+        operand_adapts(entry, name) && !(operand.open || operand.loose.is_some())
+    });
+    Ok((keeps_the_dtype || keeps_a_fraction_open) && !settled_by_a_typed_operand)
+}
+
+/// What a chain is to a lookup in a set that is made of it, as its links go on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ForLookup {
+    /// A typed value, or one that Polars settles: a set made of it is typed.
+    Typed,
+    /// A number that Polars keeps open, through the calls that keep it open and through a call that
+    /// meets numbers that are open too, which [`open_after`] does not follow, for it gives such a
+    /// call no dtype. A cumulative sum settles it, for it is made on the dtype the number falls
+    /// back to, so that this is not [`open_after`]'s answer; so does `fill_null`, which gives the
+    /// supertype of the number and what it fills with.
+    Open,
+    /// The values of such numbers gathered into a list, kept through the calls that give a list
+    /// back: `is_in` looks a value up in it as a set of the open dtype, which Polars cannot make.
+    Gathered,
+}
+
+/// Whether the class a call gives is the class it follows, where the walk knows both; where it
+/// cannot ask the call, because the dtype of what it follows or of what it gives is not known, the
+/// call is taken to keep it.
+pub(super) fn keeps_the_class(
+    given: Option<Representative>,
+    followed: Option<Representative>,
+) -> bool {
+    match (given, followed) {
+        (Some(given), Some(followed)) => given == followed,
+        _ => true,
+    }
+}
+
+/// Whether the tables say that `entry`, given nothing, gives back the dtype of each number a number
+/// typed without a dtype may fall back to that it allows, and allows one: a call that does keeps the
+/// open number open, as the absolute value and the largest do, and one that gives a number with a
+/// fraction for a whole number, or for any, as a square root and the mean do, settles it to the dtype
+/// it gives.
+fn gives_back_every_number(
+    entry: &'static Entry,
+    questions: QuestionContext<'_>,
+) -> Result<bool, EngineError> {
+    let mut allowed_for_one = false;
+    for class in [
+        Representative::Int32,
+        Representative::Int64,
+        Representative::Float64,
+    ] {
+        let place = OfferPlace::new(
+            Context::step(Outer::Select),
+            After::Value {
+                dtype: class,
+                shape: Shape::Many,
+            },
+        );
+        if let Verdict::Allowed(allowance) =
+            allowed::offer(entry, &place, &Chosen::default(), questions)?
+        {
+            if allowance.result().and_then(ResultDtype::class) != Some(class) {
+                return Ok(false);
+            }
+            allowed_for_one = true;
+        }
+    }
+    Ok(allowed_for_one)
+}
+
+/// Whether a method takes an operand besides what it follows, which a number
+/// typed without a dtype adapts to or keeps its dtype beside: arithmetic,
+/// comparisons, a fill value, an exponent.
+pub(super) fn takes_an_operand(entry: &Entry) -> bool {
+    entry.applies() == Applies::Expression
+        && entry.parameters().iter().any(|parameter| {
+            matches!(parameter.kind(), Kind::Expression(_)) && !parameter.role().is_a_count()
+        })
+}
+
+/// Whether the argument `name` of `entry` meets the value the method follows, as an operand, a value
+/// that fills it or the collection it is looked up in does, and not as a key that groups or orders
+/// it.
+pub(super) fn meets_the_receiver(entry: &Entry, name: &str) -> bool {
+    entry.id().as_str() == "Expr.is_in"
+        || entry
+            .parameters()
+            .iter()
+            .find(|parameter| parameter.name() == name)
+            .is_some_and(|parameter| parameter.role() != Role::Plain)
+}

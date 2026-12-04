@@ -22,7 +22,7 @@ use dageist_editor::catalog::{Setting, Words, english};
 use dageist_engine_contract::DocumentDtype;
 use serde::Serialize;
 
-use crate::sample_table::ErrorView;
+use crate::failure::ErrorView;
 
 /// How many of its kind a parameter holds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

@@ -14,8 +14,8 @@ use dageist_engine_contract::{
 };
 
 use crate::budget::Work;
-use crate::graph::Workspace;
-use crate::sample_table::{ErrorKind, ErrorView};
+use crate::failure::{ErrorKind, ErrorView};
+use crate::graph::workspace::Workspace;
 
 const WORKER_ARGUMENTS: [&str; 2] = ["engine", "polars"];
 #[cfg(not(feature = "embedded-polars"))]

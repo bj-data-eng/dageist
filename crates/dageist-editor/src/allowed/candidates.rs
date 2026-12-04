@@ -14,7 +14,11 @@ use dageist_engine_contract::EngineError;
 use dageist_engine_contract::polars::QuestionContext;
 
 use super::literal::Literal;
-use super::offers::{After, Chosen, OfferPlace, Verdict, offer, offer_input, same_for_any_number};
+use super::offers::chosen::Chosen;
+use super::offers::open_numbers::same_for_any_number;
+use super::offers::outcome::Verdict;
+use super::offers::place::{After, OfferPlace};
+use super::offers::{offer, offer_input};
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::table::Shape;
 use dageist_catalog::allowed::{Context, default_word, options};

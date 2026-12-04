@@ -1,0 +1,1819 @@
+//! Walking an expression: its start, then each link after it.
+
+use super::arguments::option_words;
+use super::conditions::{arrays_of_other_widths, structs_of_other_fields, unify};
+use super::counts::{
+    broadcast, given_other_than_one_value, gives_other_numbers_of_values, is_made_of_literals,
+    is_one_value, meet, replaces_by_another_count, taken_after, takes_expressions, wholly_single,
+};
+use super::literals::{
+    ForLookup, keeps_the_class, loose_number, meets_the_receiver, open_after, takes_an_operand,
+    widens,
+};
+use super::nulls::{
+    Comparisons, is_a_null, is_not_elementwise, keeps_a_null,
+    starts_from_a_moment_with_a_null_part, starts_from_a_null, with_null_columns_as_literals,
+};
+use super::output_names::{name_after, start_name};
+use super::structs::{StructInput, width_after};
+use super::time::{incompatible_bounds, is_folded_into_a_literal, range_class, unit_after};
+use super::whole_numbers::{Fold, fold_of_a_missing_comparison};
+use super::{
+    Around, Cur, FieldsAt, NameAt, Operand, Standing, Taken, Valued, WalkedExpression, Walker, Zone,
+};
+use crate::allowed;
+use crate::allowed::{
+    After, Chosen, ConditionState, Ending, Fields, Input, OfferPlace, Unknown, Verdict,
+};
+use crate::document::model::admitted_entry;
+use crate::document::ranges::{Made, made_by};
+use dageist_catalog::allowed::{
+    Context, Count, Loose, Nested, Outer, Receiver, Representative, ResultDtype, Shape,
+    adapted_dtype, adapts_numbers_only, could_be_taken_by_a_number, is_count, is_left_unresolved,
+    is_refused_as_a_count, is_required, keeps_its_dtype, operand_adapts, receiver_beside,
+    refusal_of_a_connected_list, rule_forbids_a_folded_function_in_a_join_key,
+    rule_forbids_a_key_known_not_elementwise, rule_forbids_a_moment_nanoseconds_do_not_hold,
+    rule_forbids_a_parameter_given_more_than_one_value, rule_forbids_a_range_that_cannot_be_made,
+    rule_refusal,
+};
+use dageist_catalog::call::{
+    durations, moment_parts, names, numbers, patterns, time_zones, unread_rounds, zfill_too_wide,
+};
+use dageist_catalog::{Applies, Counting};
+use dageist_engine_contract::{
+    Call, EngineError, Expression, InputLiteral, Rule, Segment, Start, Value,
+};
+
+impl Walker<'_> {
+    /// Walks `expression`, which a position holds when `held` says whether it ends
+    /// the predicate there, and which is an argument of a call otherwise.
+    pub(super) fn expression(
+        &mut self,
+        expression: &Expression,
+        held: Option<bool>,
+    ) -> Result<Operand, EngineError> {
+        let none_before = self.gave_no_expression;
+        let not_known_before = self.not_known.is_some();
+        let undecided_before = self.undecided_folds;
+        let repeated_before = self.repeated_comparisons;
+        let keyed_before = self.keyed_unnests;
+        // The values of a condition end the predicate where the condition is
+        // all the expression is: a method that goes on from it is what ends it.
+        let values_end = held == Some(true)
+            && matches!(expression.start(), Start::Call(start) if admitted_entry(start).applies() == Applies::Condition)
+            && expression
+                .links()
+                .iter()
+                .all(|link| admitted_entry(link).applies() == Applies::Condition);
+        let place = self.here();
+        let context = Context::from_positions(&self.slots);
+        let unsaid = Operand {
+            dtype: None,
+            loose: None,
+            open: false,
+            open_as_met: false,
+            gathered_open: false,
+            shape: Shape::Many,
+            literal: false,
+            count: Count::NotKnown,
+            taken: Taken::default(),
+            known: false,
+            reliable: false,
+            zone: None,
+            width: None,
+            fields: None,
+            name: None,
+        };
+        // Whether the chain starts from a connected list, which the words of a refusal then say.
+        let from_a_list =
+            matches!(expression.start(), Start::Input(name) if self.is_input_list(name));
+        let mut calls: Vec<Standing> = Vec::new();
+        let mut last_end: Option<Ending> = None;
+        let mut cur = Cur::Dead;
+        let mut start_given: Option<String> = None;
+        let mut start_arguments: Vec<(String, Operand)> = Vec::new();
+        match expression.start() {
+            Start::Call(start) => {
+                self.path.push(Segment::Start);
+                start_arguments = self.arguments(start, values_end)?;
+                self.path.pop();
+            }
+            Start::Input(_) | Start::Hole => {}
+        }
+        let Some(context) = context else {
+            self.blind("no named position holds the expression");
+            self.walked.push(WalkedExpression {
+                place,
+                context: None,
+                calls,
+                next: None,
+                ending: None,
+                count: None,
+                fields: Vec::new(),
+                output_name: None,
+            });
+            return Ok(unsaid);
+        };
+        match expression.start() {
+            Start::Call(start) => {
+                self.path.push(Segment::Start);
+                let entry = admitted_entry(start);
+                let takes_expressions = takes_expressions(entry);
+                let counted_by_arguments = Counting::of(entry, &[]) == Some(Counting::TheArguments);
+                // The two ends of a range of moments are in one time zone, as the two ends of a
+                // linear space are: Polars finds no dtype that two zones have in common.
+                let clash = if matches!(
+                    start.entry_id(),
+                    "polars.datetime_range" | "polars.linear_space"
+                ) {
+                    self.bounds_clash(&start_arguments)
+                } else {
+                    None
+                };
+                // What a function that takes expressions gives is said only where each argument's
+                // dtype is known, as for a method: the tables are not asked of one that is not, and
+                // Polars may refuse it for its dtype.
+                let class = self
+                    .start_class(start)?
+                    .or_else(|| {
+                        range_class(start, &start_arguments, self.questions.time_zone_policy())
+                    })
+                    .filter(|_| {
+                        !takes_expressions
+                            || counted_by_arguments
+                            || start_arguments
+                                .iter()
+                                .all(|(_, operand)| operand.dtype.is_some())
+                    });
+                self.blind_to_a_missing_column(start);
+                // A function that takes expressions is judged for what it is given, and gives as
+                // many values as its widest argument.
+                let given: Vec<(&str, Representative)> = start_arguments
+                    .iter()
+                    .filter_map(|(name, operand)| operand.dtype.map(|dtype| (name.as_str(), dtype)))
+                    .collect();
+                let unclassed: Vec<&str> = start_arguments
+                    .iter()
+                    .filter(|(_, operand)| operand.dtype.is_none())
+                    .map(|(name, _)| name.as_str())
+                    .collect();
+                let (words, _) = option_words(start, entry);
+                let words: Vec<(&str, &str)> = words
+                    .iter()
+                    .map(|(name, word)| (name.as_str(), word.as_str()))
+                    .collect();
+                let time_zones = time_zones(start, entry);
+                // The fields of a column that is a struct, which its schema gives, and what a function
+                // that makes a struct is made of.
+                let start_fields = self
+                    .start_dtype(start)
+                    .and_then(|dtype| Fields::of_dtype(&dtype));
+                let inputs_made: Vec<StructInput> =
+                    self.struct_inputs_made(start, &start_arguments);
+                let input_names: Vec<Input<'_>> = inputs_made
+                    .iter()
+                    .map(|input| {
+                        Input::new(input.name.as_deref(), input.class, input.fields.as_ref())
+                            .loose_if(input.loose)
+                            .with_width(input.width)
+                    })
+                    .collect();
+                start_given = inputs_made.first().and_then(|input| input.name.clone());
+                let names = names(start, entry);
+                let numbers = numbers(start, entry);
+                let moment = moment_parts(start, entry);
+                let chosen = Chosen::default()
+                    .with_moment(moment)
+                    .following_fields(start_fields.as_ref())
+                    .among_others(self.siblings_of_the_item())
+                    .of_a_null_literal(
+                        start.entry_id() == "polars.lit"
+                            && matches!(start.argument("value"), Some(Value::Flag(None))),
+                    )
+                    .with_names(&names)
+                    .with_numbers(&numbers)
+                    .with_inputs(&input_names);
+                let chosen = match class {
+                    Some(dtype) => chosen.giving(dtype),
+                    None => chosen,
+                };
+                let chosen = if takes_expressions {
+                    let chosen = chosen
+                        .with_arguments(&given)
+                        .with_unclassed(&unclassed)
+                        .with_options(&words)
+                        .with_time_zones(&time_zones)
+                        .with_zone_clash(
+                            clash
+                                .as_ref()
+                                .map(|(first, second)| (first.as_str(), second.as_str())),
+                        )
+                        .following(self.start_unit(start))
+                        .following_width(self.start_width(start));
+                    if counted_by_arguments {
+                        // A range or a repeat gives as many values as its arguments fix, which is
+                        // neither one value nor as many as the table has rows.
+                        chosen.giving_shape(Shape::Counted)
+                    } else if start_arguments
+                        .iter()
+                        .all(|(_, operand)| operand.shape == Shape::One)
+                    {
+                        chosen.giving_one()
+                    } else {
+                        chosen.giving_many()
+                    }
+                } else {
+                    chosen
+                };
+                let mut verdict = match rule_forbids_a_folded_function_in_a_join_key(context) {
+                    Err(refusal) if is_folded_into_a_literal(start, self.questions)? => {
+                        Verdict::Refused(refusal)
+                    }
+                    _ => allowed::offer(
+                        entry,
+                        &OfferPlace::new(context, After::Start),
+                        &chosen,
+                        self.questions,
+                    )?,
+                };
+                // A range or a repeat reads each argument it takes as one value, and refuses what
+                // no arguments typed in make a range of.
+                let made = if counted_by_arguments {
+                    made_by(start, entry, self.questions)?
+                } else {
+                    None
+                };
+                if verdict.is_allowed() && counted_by_arguments {
+                    let refusal = given_other_than_one_value(entry, &start_arguments)
+                        .and_then(|(parameter, given)| {
+                            rule_forbids_a_parameter_given_more_than_one_value(parameter, given)
+                                .err()
+                        })
+                        .or_else(|| {
+                            if let Some(Made::NanosecondMomentNotHeld(said)) = &made {
+                                return rule_forbids_a_moment_nanoseconds_do_not_hold(said).err();
+                            }
+                            let said = match &made {
+                                Some(Made::Refused(said)) => Some(said.clone()),
+                                _ => incompatible_bounds(start, &start_arguments),
+                            }?;
+                            rule_forbids_a_range_that_cannot_be_made(&said).err()
+                        });
+                    if let Some(refusal) = refusal {
+                        verdict = Verdict::Refused(refusal);
+                    }
+                }
+                match &verdict {
+                    Verdict::Refused(refusal) => self.refuse(refusal, false),
+                    Verdict::Allowed(allowance) => {
+                        last_end = Some(allowance.can_end().clone());
+                        // What the tables are not told is not guessed: an argument whose dtype is
+                        // not known leaves whether it may end, and fits, not known.
+                        if takes_expressions && !unclassed.is_empty() {
+                            self.blind(format!(
+                                "the dtype of an argument of {} is not known",
+                                start.entry_id()
+                            ));
+                            last_end = None;
+                        }
+                        // An expansion has a dtype for each column, so whether it
+                        // may end is not known, whatever the table measured.
+                        if Self::names_several(start) && last_end == Some(Ending::Allowed) {
+                            last_end = Some(Ending::NotKnown(Unknown::TheStartsDtype));
+                        }
+                        cur = if start.entry_id() == "polars.when" {
+                            Cur::Condition {
+                                state: ConditionState::When,
+                                values: Vec::new(),
+                                meeting: self.meet_all(
+                                    start_arguments
+                                        .iter()
+                                        .filter(|(_, operand)| operand.known && operand.reliable)
+                                        .map(|(_, operand)| (operand.shape, operand.count)),
+                                    self.is_given_a_list(start, &start_arguments),
+                                ),
+                                taken: start_arguments
+                                    .iter()
+                                    .fold(Taken::default(), |all, (_, operand)| {
+                                        all.or(operand.taken)
+                                    }),
+                                zones: Vec::new(),
+                                widths: Vec::new(),
+                                structs: Vec::new(),
+                                single: start_arguments.iter().all(|(_, operand)| {
+                                    !operand.known || operand.shape == Shape::One
+                                }),
+                                values_single: true,
+                                known: start_arguments.iter().all(|(_, operand)| operand.known),
+                            }
+                        } else {
+                            Cur::Value {
+                                dtype: class,
+                                shape: allowance.shape(),
+                                count: match made {
+                                    Some(Made::Counts(count)) => count,
+                                    _ => Count::NotKnown,
+                                },
+                                // A function that makes a value of what it is given gives one that
+                                // was taken where one of them is.
+                                taken: start_arguments
+                                    .iter()
+                                    .fold(Taken::default(), |all, (_, operand)| {
+                                        all.or(operand.taken)
+                                    })
+                                    .if_one(allowance.shape()),
+                            }
+                        };
+                    }
+                }
+                calls.push(Standing {
+                    follows: Some(After::Start),
+                    verdict: Some(verdict),
+                });
+                self.path.pop();
+            }
+            Start::Hole => {
+                // Nothing is picked, so nothing is asked of what follows.
+                calls.push(Standing::not_asked());
+                cur = Cur::Value {
+                    dtype: None,
+                    shape: Shape::Many,
+                    count: Count::NotKnown,
+                    taken: Taken::default(),
+                };
+            }
+            Start::Input(name) => {
+                cur = Cur::Value {
+                    dtype: None,
+                    shape: Shape::Many,
+                    count: Count::NotKnown,
+                    taken: Taken::default(),
+                };
+                let standing = self.input_start(name, context, &mut cur, &mut last_end)?;
+                calls.push(standing);
+            }
+        }
+        // Values that are one expression make the condition that expression, and
+        // its predicates are dropped.
+        let statements: Vec<&Expression> = expression
+            .links()
+            .iter()
+            .filter_map(|link| match link.argument("statement") {
+                Some(Value::Expression(statement)) => Some(statement),
+                _ => None,
+            })
+            .collect();
+        // Where both values are the same one value Polars may drop the predicate, which is then
+        // met by it. Where they are the same rows or the same count it does not, and a predicate
+        // that is not as many refuses the condition as it would two values that differ.
+        // Where a group evaluates the chain it keeps the predicate, and what it gives is the rows
+        // of the group, a list for each group.
+        let by_group = matches!(context.outer(), Outer::Aggregate | Outer::Having);
+        let mut branches_are_one = !by_group
+            && statements.len() > 1
+            && statements.windows(2).all(|pair| pair[0] == pair[1])
+            && statements
+                .iter()
+                .all(|statement| wholly_single(statement, statement.links().len(), true));
+        let mut widened = false;
+        let mut unit = match expression.start() {
+            Start::Call(start) => self.start_unit(start),
+            _ => None,
+        };
+        let mut width = match expression.start() {
+            Start::Call(start) => self.start_width(start),
+            _ => None,
+        };
+        let mut zone = match expression.start() {
+            Start::Call(start) => self.start_zone(start),
+            _ => None,
+        };
+        let mut held_fields: Vec<Option<FieldsAt>> = Vec::new();
+        let mut fields: Option<FieldsAt> = match expression.start() {
+            Start::Call(start) => {
+                let held = self
+                    .start_dtype(start)
+                    .and_then(|dtype| Fields::of_dtype(&dtype))
+                    .or_else(|| {
+                        calls
+                            .first()
+                            .and_then(|standing| standing.verdict()?.allowance()?.fields().cloned())
+                    });
+                held.map(|found| self.hold(found))
+            }
+            _ => None,
+        };
+        held_fields.push(fields);
+        // The name the chain is written under: its start's, then what a field read or an unnest
+        // says. A struct is named as the first value it is made of, as the walk found it.
+        let mut name: Option<String> = match expression.start() {
+            Start::Call(start) if start.entry_id() == "polars.struct" => start_given,
+            start => start_name(start, expression.links(), self.questions)?,
+        };
+        let mut folds_to_a_repeat = false;
+        // Whether a link unnests a struct that has no field: it gives no expression, and what
+        // follows it is none either.
+        let mut gives_no_expression = false;
+        // Whether the value the chain has so far is a null: a null literal, a moment made with a
+        // null part, and a condition whose values are all nulls are, and what keeps a null keeps it.
+        let mut null_so_far = starts_from_a_null(expression)
+            || starts_from_a_moment_with_a_null_part(expression)
+            || (matches!(expression.start(), Start::Call(start)
+                if start.entry_id() == "polars.when")
+                && !statements.is_empty()
+                && statements.iter().all(|statement| {
+                    starts_from_a_null(statement) && statement.links().iter().all(keeps_a_null)
+                }));
+        // Whether the value the chain has so far is a number that Polars keeps open: a number typed
+        // without a dtype, or `repeat` of one, and what the calls that keep it so leave of it.
+        let mut open = match expression.start() {
+            Start::Call(start) => {
+                loose_number(start).is_some()
+                    || (start.entry_id() == "polars.repeat"
+                        && start.argument("dtype").is_none()
+                        && start_arguments
+                            .iter()
+                            .any(|(name, operand)| name == "value" && operand.open))
+            }
+            _ => false,
+        };
+        // Whether each value of the condition the chain holds is a number that Polars keeps open.
+        let mut values_open: Vec<bool> = Vec::new();
+        // What the chain is to a lookup: a number that Polars keeps open, or the list that gathers
+        // such numbers.
+        let mut for_lookup = if open {
+            ForLookup::Open
+        } else {
+            ForLookup::Typed
+        };
+        for (at, link) in expression.links().iter().enumerate() {
+            self.path.push(Segment::Link(at));
+            let none_before_the_arguments = self.gave_no_expression;
+            let arguments = self.arguments(link, values_end)?;
+            // A call given what expands to no expression is made as if it were not there, so what
+            // it gives is not told, nor is what follows it.
+            if self.gave_no_expression > none_before_the_arguments {
+                gives_no_expression = true;
+                calls.push(Standing::not_asked());
+                held_fields.push(None);
+                cur = Cur::Dead;
+                self.path.pop();
+                continue;
+            }
+            if let Some((_, operand)) = arguments.iter().find(|(name, _)| name == "statement") {
+                values_open.push(
+                    operand.loose.is_some()
+                        || operand.open
+                        || operand
+                            .fields
+                            .is_some_and(|at| self.fieldsets[at.0].has_a_loose_field()),
+                );
+            }
+            let follows_open = open;
+            let receiver_class = match &cur {
+                Cur::Value { dtype, .. } => *dtype,
+                _ => None,
+            };
+            // The first link follows the start, which is a number typed without a dtype when
+            // it is one.
+            let receiver_loose = match expression.start() {
+                Start::Call(start) if at == 0 => loose_number(start),
+                _ => None,
+            };
+            // A condition whose predicates and values are all one value gives one value whether
+            // or not Polars drops its predicates, so what follows it need not wait on that.
+            // Values that are many are many whether or not Polars drops the predicates.
+            let all_single = matches!(
+                &cur,
+                Cur::Condition { single: true, .. }
+                    | Cur::Condition {
+                        values_single: false,
+                        ..
+                    }
+            );
+            let receiver_shape = match &cur {
+                Cur::Value { shape, .. } => Some(*shape),
+                _ => None,
+            };
+            // Polars decides some comparisons of missing values of a column of whole numbers while it
+            // coerces the types, for no value of the column is the number: one with a number that has a
+            // fraction, or with a whole number that the dtype of the column cannot hold. What it
+            // leaves is a constant repeated to the length of the column, which a join refuses as not
+            // elementwise, for `repeat` is no elementwise call and the length is an aggregate. Whether
+            // the key is one is for what ends the chain to say: a key that is one value, as the count
+            // or the sum of the comparison is, is taken whole. Where the dtype of the column is not
+            // known the chain says so, and the walk does not judge the key.
+            match fold_of_a_missing_comparison(expression, at, &cur, &arguments, self.questions)? {
+                Fold::Repeats => folds_to_a_repeat = true,
+                Fold::Undecided => self.undecided_folds += 1,
+                Fold::Kept => {}
+            }
+            let fields_followed: Option<Fields> = fields.map(|at| self.fieldsets[at.0].clone());
+            gives_no_expression |= link.entry_id() == "Expr.struct.unnest"
+                && fields_followed.as_ref().is_some_and(Fields::is_empty);
+            let name_before = name.clone();
+            let entry = admitted_entry(link);
+            // The difference of one value is a null, as nothing comes before it.
+            let null_kept = (null_so_far
+                && (keeps_a_null(link) || entry.applies() == Applies::Condition))
+                || (link.entry_id() == "Expr.diff" && receiver_shape == Some(Shape::One));
+            null_so_far = null_kept;
+            let (next, standing) = self.link(
+                link,
+                &arguments,
+                context,
+                cur,
+                &mut last_end,
+                Around {
+                    branches_are_one,
+                    receiver_loose,
+                    follows_open,
+                    follows_open_as_met: for_lookup == ForLookup::Open,
+                    unit,
+                    width,
+                    widened,
+                    zone,
+                    fields,
+                    from_a_list,
+                    output_name: name_before.as_deref(),
+                    null_kept,
+                    literal: is_made_of_literals(expression, at),
+                    alone: held.is_some(),
+                    meets_an_aggregate: expression.links().get(at + 1).is_some_and(is_one_value),
+                },
+            )?;
+            // An aggregate that directly follows the literal that starts the chain is a value
+            // Polars settles as it folds the literal, as it settles the number that stands alone
+            // as a key. An aggregate after a call that kept the number open keeps it open, as what
+            // gathers the values of a repeat or of a condition does.
+            let settled_by_an_aggregate = at == 0
+                && is_one_value(link)
+                && matches!(expression.start(), Start::Call(start)
+                    if start.entry_id() == "polars.lit");
+            let followed_for_lookup = if settled_by_an_aggregate {
+                ForLookup::Typed
+            } else {
+                for_lookup
+            };
+            let given_class = standing
+                .verdict()
+                .and_then(Verdict::allowance)
+                .and_then(allowed::Allowance::result)
+                .and_then(ResultDtype::class);
+            let meets_open_numbers = followed_for_lookup == ForLookup::Open
+                && arguments
+                    .iter()
+                    .any(|(name, _)| operand_adapts(entry, name))
+                && arguments
+                    .iter()
+                    .filter(|(name, _)| operand_adapts(entry, name))
+                    .all(|(_, operand)| operand.open || operand.loose.is_some())
+                && keeps_the_class(given_class, receiver_class);
+            open = open_after(
+                entry,
+                &arguments,
+                follows_open && !settled_by_an_aggregate,
+                receiver_class,
+                &standing,
+                &values_open,
+                self.questions,
+            )?;
+            // A cumulative sum is made on the dtype the number falls back to, so that what it gives
+            // is typed. A list keeps what it gathers through the calls that give a list back.
+            for_lookup = match followed_for_lookup {
+                ForLookup::Open if link.entry_id() == "Expr.implode" => ForLookup::Gathered,
+                ForLookup::Open
+                    if (open || meets_open_numbers)
+                        && !matches!(link.entry_id(), "Expr.cum_sum" | "Expr.fill_null") =>
+                {
+                    ForLookup::Open
+                }
+                ForLookup::Gathered if keeps_the_class(given_class, receiver_class) => {
+                    ForLookup::Gathered
+                }
+                _ => ForLookup::Typed,
+            };
+            unit = unit_after(entry, unit, &standing);
+            // A field read of an array has the width the field holds.
+            width = standing
+                .verdict()
+                .and_then(Verdict::allowance)
+                .and_then(allowed::Allowance::width)
+                .or_else(|| width_after(width, &standing));
+            zone = self.zone_after(entry, zone, &standing);
+            name = name_after(link, name, fields_followed.as_ref());
+            fields = self.fields_after(&standing);
+            held_fields.push(fields);
+            widened = widens(entry, &arguments, receiver_shape, &next, widened);
+            if branches_are_one
+                && all_single
+                && matches!(link.entry_id(), "Then.otherwise" | "ChainedThen.otherwise")
+            {
+                branches_are_one = false;
+            }
+            // A method that gives one value of the many that a condition of identical values may
+            // give is one value however the optimizer treats the condition. It is one by its own
+            // nature, as an aggregate is, where the one value after a method that follows the
+            // condition and gives a value for each of what it follows is only the one that the
+            // condition may be, which is not counted.
+            if branches_are_one && is_one_value(link) {
+                branches_are_one = false;
+            }
+            cur = next;
+            calls.push(standing);
+            self.path.pop();
+        }
+        // A condition that has no `otherwise` and holds a number typed without a dtype has no
+        // dtype to give it: Polars cannot resolve the number, and refuses where it runs.
+        if let Cur::Condition { values, .. } = &cur
+            && values.iter().any(|(_, loose)| loose.is_some())
+        {
+            last_end = Some(Ending::NotKnown(Unknown::TheResultsDtype));
+        }
+        // A chain that goes on from a connected list and still gives a count of its values is the
+        // values of another table, which the words of a refusal of it say.
+        let of_a_list = from_a_list
+            && matches!(
+                &cur,
+                Cur::Value {
+                    shape: Shape::Counted,
+                    ..
+                }
+            );
+        if of_a_list {
+            self.of_lists.push(place.clone());
+        }
+        // An unnest anywhere in a join's key, inside a condition too, leaves the key not told.
+        if self.keyed_unnests > keyed_before && !matches!(last_end, Some(Ending::Refused(_))) {
+            last_end = Some(Ending::NotKnown(Unknown::AnUnnestAsAKey));
+        }
+        // What a comparison that Polars decides leaves, where the chain goes on to end with a value
+        // for each row, is as many constants as the column has values, which a key that holds one,
+        // at any depth, is not elementwise for.
+        if folds_to_a_repeat
+            && matches!(
+                &cur,
+                Cur::Value {
+                    shape: Shape::Many,
+                    ..
+                }
+            )
+        {
+            self.repeated_comparisons += 1;
+        }
+        let mut ending = None;
+        if held.is_some() && !matches!(cur, Cur::Dead) {
+            // A value of a condition in a filter need be a Boolean only where
+            // the condition ends the predicate.
+            let asked = held == Some(true)
+                || (context != Context::inside(Outer::Filter, Nested::ConditionValue)
+                    && context != Context::inside(Outer::Having, Nested::ConditionValue));
+            if asked {
+                ending = last_end;
+            }
+            // Polars keeps a number typed without a dtype open through the calls that keep it so,
+            // as `dyn float` in the dtype of a join's key, which it does not match with the dtype
+            // the other table's key resolves to: such a key is not told.
+            if open
+                && !expression.links().is_empty()
+                && matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight)
+                && context.nested().is_none()
+                && matches!(
+                    ending,
+                    Some(Ending::Allowed | Ending::NotKnown(Unknown::TheResultsDtype)) | None
+                )
+            {
+                ending = Some(Ending::NotKnown(Unknown::AnOpenNumberInAKey));
+                // What the key holds is the reason it is not told, rather than the dtype a call
+                // after a condition of open numbers lacks, which it is the first of to say.
+                if !not_known_before {
+                    self.not_known = None;
+                }
+            }
+            if let Some(Ending::Refused(refusal)) = &ending {
+                let refusal = if of_a_list {
+                    refusal_of_a_connected_list(refusal)
+                } else {
+                    refusal.clone()
+                };
+                self.refuse(&refusal, true);
+                ending = Some(Ending::Refused(refusal));
+            } else if let Some(Ending::NotKnown(unknown)) = &ending {
+                self.blind(format!("whether it may end is not known: {unknown}"));
+            }
+            // A join's key that holds an aggregate beside a column, or a column
+            // compared with a null, is not elementwise, which only the whole key
+            // shows.
+            // A column of the dtype Null holds a null in every row, so what compares it with a
+            // null or a column leaves no value to replace, though it is a column to an aggregate
+            // beside it.
+            let as_read = self
+                .read_against()
+                .and_then(|schema| with_null_columns_as_literals(expression, schema));
+            // A key that is wholly one value is taken whole, whatever the aggregate that makes it is
+            // given, as it is for the aggregate beside a column.
+            let repeats = self.repeated_comparisons > repeated_before
+                && !wholly_single(expression, expression.links().len(), true);
+            let comparisons = if self.undecided_folds > undecided_before {
+                Comparisons::SomeUndecided
+            } else {
+                Comparisons::AllJudged
+            };
+            // An expression that holds what gives no expression is judged without it, which the
+            // syntax of the whole does not show.
+            if self.gave_no_expression == none_before
+                && (is_not_elementwise(
+                    expression,
+                    as_read.as_ref().unwrap_or(expression),
+                    comparisons,
+                ) || repeats)
+                && !(context.is_a_group_window_key() && self.has_no_key())
+                && let Err(refusal) = rule_forbids_a_key_known_not_elementwise(context)
+            {
+                self.refuse(&refusal, true);
+                ending = Some(Ending::Refused(refusal));
+            }
+        }
+        let next = match &cur {
+            Cur::Value {
+                dtype: Some(dtype),
+                shape,
+                ..
+            } => Some(After::Value {
+                dtype: *dtype,
+                shape: *shape,
+            }),
+            Cur::Condition { state, .. } => Some(After::Condition(*state)),
+            _ => None,
+        };
+        let count = match &cur {
+            Cur::Value {
+                dtype: Some(_),
+                shape: Shape::Counted,
+                count,
+                ..
+            } => Some(*count),
+            _ => None,
+        };
+        let held_here = held.is_some() && context == Context::step(Outer::Select);
+        // The keys of a group by are as many as one another as the items of a select are.
+        let held_place = (held_here
+            || (held.is_some() && context == Context::step(Outer::GroupKey)))
+        .then(|| place.clone());
+        if held_here {
+            let names = self.names_written(expression, &calls, name.as_ref());
+            let by_a_field = expression
+                .links()
+                .iter()
+                .any(|link| matches!(link.entry_id(), "Expr.struct.field" | "Expr.struct.unnest"));
+            self.written.push((place.clone(), names, by_a_field));
+        }
+        self.walked.push(WalkedExpression {
+            place,
+            context: Some(context),
+            calls,
+            next,
+            ending,
+            count,
+            fields: held_fields
+                .iter()
+                .map(|at| at.map(|at| self.fieldsets[at.0].clone()))
+                .collect(),
+            output_name: name.clone(),
+        });
+        let name_at = name.clone().map(|held| {
+            self.names.push(held);
+            NameAt(self.names.len() - 1)
+        });
+        // What gives no expression is left out by what holds it, as Polars does: it is no value to
+        // judge, and what holds it cannot be told without it.
+        if gives_no_expression {
+            self.gave_no_expression += 1;
+            self.blind("an unnest of a struct that has no field gives no expression");
+            return Ok(unsaid);
+        }
+        let operand = match cur {
+            Cur::Value {
+                dtype,
+                shape,
+                count,
+                taken,
+            } => Operand {
+                dtype,
+                loose: match expression.start() {
+                    Start::Call(start) if expression.links().is_empty() => loose_number(start),
+                    _ => None,
+                },
+                open,
+                open_as_met: for_lookup == ForLookup::Open,
+                gathered_open: for_lookup == ForLookup::Gathered,
+                shape,
+                literal: is_made_of_literals(expression, expression.links().len()),
+                count,
+                taken,
+                // What was not asked has no shape that can be counted on.
+                known: dtype.is_some(),
+                reliable: dtype.is_some() && !branches_are_one,
+                zone,
+                width,
+                fields,
+                name: name_at,
+            },
+            Cur::Condition {
+                values,
+                meeting,
+                taken,
+                widths,
+                single,
+                values_single,
+                ..
+            } => Operand {
+                dtype: unify(&values),
+                loose: None,
+                open,
+                open_as_met: false,
+                gathered_open: false,
+                // A condition that is given one value for each group, and gives one for each, as
+                // its predicates and its values are one value, is one value in a group; elsewhere
+                // it is the rows, as what is made of one value and rows is.
+                shape: if meeting.0 == Shape::Counted {
+                    Shape::Counted
+                } else if matches!(context.outer(), Outer::Aggregate | Outer::Having)
+                    && single
+                    && values_single
+                {
+                    Shape::One
+                } else {
+                    Shape::Many
+                },
+                literal: false,
+                count: meeting.1,
+                taken,
+                known: true,
+                reliable: !branches_are_one,
+                zone: None,
+                fields: None,
+                name: None,
+                // The width the arrays among the values share, where they are of one.
+                width: widths
+                    .iter()
+                    .zip(&values)
+                    .filter(|(_, (class, _))| matches!(class, Some(Representative::Array(_))))
+                    .map(|(width, _)| *width)
+                    .reduce(|first, other| if first == other { first } else { None })
+                    .flatten(),
+            },
+            Cur::Dead => unsaid,
+        };
+        // What an item of a select gives is met by what the others give.
+        if let Some(place) = held_place
+            && operand.known
+            && operand.reliable
+        {
+            self.selected.push((place, operand.shape, operand.count));
+        }
+        Ok(operand)
+    }
+
+    /// Asks the tables about a chain that starts from the connected input
+    /// `name`, which the run makes a literal of its dtype. `cur` and `last_end`
+    /// are what the chain has afterwards, as for any other start.
+    fn input_start(
+        &mut self,
+        name: &str,
+        context: Context,
+        cur: &mut Cur,
+        last_end: &mut Option<Ending>,
+    ) -> Result<Standing, EngineError> {
+        let Some(literal) = self.inputs.literal(name) else {
+            self.blind(format!(
+                "there is no connected value or list called {name:?}"
+            ));
+            return Ok(Standing::not_asked());
+        };
+        let (dtype, shape) = match literal {
+            InputLiteral::Value(dtype) => (dtype, Shape::One),
+            InputLiteral::List(dtype) => (dtype, Shape::Counted),
+        };
+        let Some(class) = Representative::of(dtype) else {
+            self.blind(format!(
+                "the dtype of the connected input {name:?} is not one the tables cover"
+            ));
+            return Ok(Standing::not_asked());
+        };
+        let verdict = allowed::offer_input(
+            &OfferPlace::new(context, After::Start),
+            class,
+            shape,
+            self.questions,
+        )?;
+        match &verdict {
+            Verdict::Refused(refusal) => {
+                self.refuse(refusal, false);
+                *cur = Cur::Dead;
+            }
+            Verdict::Allowed(allowance) => {
+                *last_end = Some(allowance.can_end().clone());
+                *cur = Cur::Value {
+                    dtype: Some(class),
+                    shape: allowance.shape(),
+                    count: Count::NotKnown,
+                    taken: Taken::default(),
+                };
+            }
+        }
+        Ok(Standing {
+            follows: Some(After::Start),
+            verdict: Some(verdict),
+        })
+    }
+
+    /// Asks whether `link` may stand after what `cur` has, and gives what the
+    /// chain has after it.
+    pub(super) fn link(
+        &mut self,
+        link: &Call,
+        arguments: &[(String, Operand)],
+        context: Context,
+        cur: Cur,
+        last_end: &mut Option<Ending>,
+        around: Around<'_>,
+    ) -> Result<(Cur, Standing), EngineError> {
+        let Around {
+            branches_are_one,
+            receiver_loose,
+            follows_open,
+            unit,
+            width,
+            zone,
+            fields,
+            from_a_list,
+            output_name,
+            null_kept,
+            ..
+        } = around;
+        // What the call says of a struct: the fields it follows, the names and numbers it is given.
+        let fields_followed: Option<Fields> = fields.map(|at| self.fieldsets[at.0].clone());
+        let entry = admitted_entry(link);
+        let names = names(link, entry);
+        let numbers = numbers(link, entry);
+        // What the link follows is the values of another table where the chain started from a
+        // connected list and still gives a count of its values.
+        let receiver_listed = from_a_list
+            && matches!(
+                &cur,
+                Cur::Value {
+                    shape: Shape::Counted,
+                    ..
+                }
+            );
+        let involves_a_list = receiver_listed || self.is_given_a_list(link, arguments);
+        if let Some(refusal) =
+            self.refused_before_the_tables(link, arguments, context, &cur, around)?
+        {
+            self.refuse(&refusal, false);
+            return Ok((
+                Cur::Dead,
+                Standing {
+                    follows: None,
+                    verdict: Some(Verdict::Refused(refusal)),
+                },
+            ));
+        }
+        // Moments in two zones that a method is given to compare, subtract, fill or bind by one
+        // another have no dtype in common.
+        let clash = self
+            .zone_clash(entry, arguments, zone)
+            .or_else(|| self.condition_zone_clash(entry, &cur, arguments));
+        let clash_of_zones = clash
+            .as_ref()
+            .map(|(first, second)| (first.as_str(), second.as_str()));
+        // The zone of the moment the call follows, which a length of time given to it is read in.
+        let zone_name = match zone {
+            Some(Zone::Named(at)) => Some(self.zones[at].clone()),
+            _ => None,
+        };
+        // A number typed without a dtype that a method takes another operand beside adapts to
+        // it, as the dtype of that operand where it fits it, or keeps the dtype it has alone, as
+        // the base of a power does. Where there is no such operand the tables, measured with typed
+        // columns, cannot say what it follows.
+        let cur = match (cur, receiver_loose) {
+            (
+                Cur::Value {
+                    shape,
+                    count,
+                    taken,
+                    dtype: alone,
+                },
+                Some(number),
+            ) if takes_an_operand(entry) => {
+                let meetings: Vec<(Receiver, &Operand)> = arguments
+                    .iter()
+                    .filter_map(|(name, operand)| {
+                        receiver_beside(entry, name, number).map(|meeting| (meeting, operand))
+                    })
+                    .collect();
+                let keeps = !meetings.is_empty()
+                    && meetings
+                        .iter()
+                        .all(|(meeting, _)| *meeting == Receiver::Keeps);
+                let dtype = if keeps {
+                    alone
+                } else {
+                    meetings
+                        .iter()
+                        .filter(|(meeting, operand)| {
+                            *meeting == Receiver::Adapts && operand.loose.is_none()
+                        })
+                        .map(|(_, operand)| operand.dtype)
+                        .collect::<Option<Vec<_>>>()
+                        .and_then(|dtypes| match dtypes.as_slice() {
+                            [dtype] => number.beside(*dtype),
+                            _ => None,
+                        })
+                };
+                // A number that stays no dtype beside values for each row is a value for each row
+                // with them, as it is where its dtype is known.
+                let shape = if dtype.is_none()
+                    && shape == Shape::One
+                    && meetings
+                        .iter()
+                        .any(|(_, operand)| operand.known && operand.shape == Shape::Many)
+                {
+                    Shape::Many
+                } else {
+                    shape
+                };
+                Cur::Value {
+                    dtype,
+                    shape,
+                    count,
+                    taken,
+                }
+            }
+            (other, _) => other,
+        };
+        let after = match &cur {
+            Cur::Dead => return Ok((Cur::Dead, Standing::not_asked())),
+            Cur::Value {
+                dtype: None,
+                shape,
+                count,
+                taken,
+            } => {
+                // A number typed without a dtype that the call follows has none beside a date, a
+                // moment, a length of time or a time of day it is given, where no dtype it could
+                // take lets the call stand: Polars refuses it as it refuses it given to them.
+                let refused = receiver_loose
+                    .and_then(|number| {
+                        arguments
+                            .iter()
+                            .filter(|(name, operand)| {
+                                operand.loose.is_none()
+                                    && receiver_beside(entry, name, number)
+                                        == Some(Receiver::Adapts)
+                            })
+                            .find_map(|(name, operand)| {
+                                allowed::refused_for_every_receiver_number(
+                                    entry,
+                                    context,
+                                    *shape,
+                                    (name.as_str(), operand.dtype?),
+                                    number,
+                                    self.questions,
+                                )
+                                .transpose()
+                            })
+                    })
+                    .transpose()?;
+                if let Some(refusal) = refused {
+                    self.refuse(&refusal, false);
+                    return Ok((
+                        Cur::Dead,
+                        Standing {
+                            follows: None,
+                            verdict: Some(Verdict::Refused(refusal)),
+                        },
+                    ));
+                }
+                self.blind(format!(
+                    "the dtype before {} is not known",
+                    entry.id().as_str()
+                ));
+                *last_end = None;
+                return Ok((
+                    Cur::Value {
+                        dtype: None,
+                        shape: *shape,
+                        count: *count,
+                        taken: *taken,
+                    },
+                    Standing::not_asked(),
+                ));
+            }
+            Cur::Value {
+                dtype: Some(dtype),
+                shape,
+                ..
+            } => After::Value {
+                dtype: *dtype,
+                shape: *shape,
+            },
+            Cur::Condition { state, .. } => After::Condition(*state),
+        };
+        // A number typed without a dtype that a method takes as an operand adapts to what it
+        // follows. Its dtype is that of what the method follows where it fits it, and otherwise
+        // not known to the tables, unless it counts rows.
+        let receiver = match &cur {
+            Cur::Value { dtype, .. } if receiver_loose.is_none() => *dtype,
+            _ => None,
+        };
+        let resolved: Vec<(&str, Option<Representative>, Option<Loose>)> = arguments
+            .iter()
+            .map(|(name, operand)| {
+                let counts = operand.loose.is_some_and(|number| {
+                    number.is_whole() && !is_refused_as_a_count(entry, name, number)
+                });
+                let hidden = entry.applies() == Applies::Expression
+                    && operand.loose.is_some()
+                    && !(counts && is_count(entry, name))
+                    && !keeps_its_dtype(entry, name);
+                let dtype = if hidden {
+                    operand
+                        .loose
+                        .zip(receiver)
+                        .filter(|_| operand_adapts(entry, name))
+                        .filter(|(number, receiver)| {
+                            !is_left_unresolved(entry, name, *number, *receiver)
+                        })
+                        .and_then(|(number, receiver)| adapted_dtype(entry, name, number, receiver))
+                } else {
+                    operand.dtype
+                };
+                (name.as_str(), dtype, operand.loose.filter(|_| hidden))
+            })
+            .collect();
+        let given: Vec<(&str, Representative)> = resolved
+            .iter()
+            .filter_map(|(name, dtype, _)| dtype.map(|dtype| (*name, dtype)))
+            .collect();
+        // Where every argument the tables are not told is a number given to a parameter that must
+        // be given, what the call gives may be the same whatever dtype the number takes.
+        let missing: Vec<&str> = resolved
+            .iter()
+            .filter(|(_, dtype, _)| dtype.is_none())
+            .map(|(name, _, _)| *name)
+            .collect();
+        let only_a_number = match missing.as_slice() {
+            [name] => {
+                resolved
+                    .iter()
+                    .any(|(given, _, number)| given == name && number.is_some())
+                    && operand_adapts(entry, name)
+                    && is_required(entry, name)
+                    // A number that adapts to numbers only is no number of any dtype beside
+                    // another, which Polars refuses for some methods.
+                    && (!adapts_numbers_only(entry, name)
+                        || receiver.is_some_and(could_be_taken_by_a_number))
+            }
+            _ => false,
+        };
+        let (words, unrepresented) = option_words(link, entry);
+        let words: Vec<(&str, &str)> = words
+            .iter()
+            .map(|(name, word)| (name.as_str(), word.as_str()))
+            .collect();
+        let patterns = patterns(link, entry);
+        let durations = durations(link, entry);
+        let unread_rounds = unread_rounds(link, entry);
+        let moment = moment_parts(link, entry);
+        let zfill_too_wide = zfill_too_wide(link, entry);
+        let time_zones = time_zones(link, entry);
+        let place = OfferPlace::new(context, after);
+        // Two arguments that meet in the supertype of their dtypes are judged each apart, so
+        // where their dtypes differ, whether Polars finds a supertype is not known, and what
+        // the tables say of either beside a companion of the dtype of the other is not
+        // what Polars says of the two.
+        let class_of_given = |name: &str| {
+            given
+                .iter()
+                .find(|(given, _)| *given == name)
+                .map(|(_, class)| *class)
+        };
+        let meeting: Vec<&str> = entry
+            .parameters()
+            .iter()
+            .filter_map(|parameter| {
+                let other = parameter.shares_a_dtype_with()?;
+                match (class_of_given(parameter.name()), class_of_given(other)) {
+                    (Some(first), Some(second)) if first != second => {
+                        Some([parameter.name(), other])
+                    }
+                    _ => None,
+                }
+            })
+            .flatten()
+            .collect();
+        // A null literal of another dtype than what it fills is folded away by Polars where it
+        // runs the rows, which then give the dtype of what it fills, where its plan gives the
+        // supertype of the two, so what the call gives is not known.
+        let fills_with_a_null_of_another_dtype = entry.id().as_str() == "Expr.fill_null"
+            && matches!(link.argument("value"), Some(Value::Expression(filler)) if is_a_null(filler))
+            && matches!(
+                (class_of_given("value"), receiver),
+                (Some(filler), Some(follows)) if filler != follows
+            );
+        let mut meeting = meeting;
+        if fills_with_a_null_of_another_dtype {
+            meeting.push("value");
+        }
+        let supertyped = !meeting.is_empty();
+        // What the tables are not told is not guessed: an argument whose dtype
+        // is not known leaves the call to be offered for any dtype that fits,
+        // which says it stands, not that this argument fits. The dtype a call is given is
+        // an argument too, which a cast to a dtype the tables do not cover leaves unknown.
+        if given.len() < arguments.len() || unrepresented || supertyped {
+            self.blind(format!(
+                "the dtype of an argument of {} is not known",
+                entry.id().as_str()
+            ));
+            *last_end = None;
+            // The call is still offered, for a refusal is a refusal whatever
+            // the argument, but nothing is said of what it gives.
+            let judged: Vec<(&str, Representative)> = given
+                .iter()
+                .filter(|(name, _)| !meeting.contains(name))
+                .copied()
+                .collect();
+            let unjudged: Vec<&str> = arguments
+                .iter()
+                .map(|(name, _)| name.as_str())
+                .filter(|name| !judged.iter().any(|(judged, _)| judged == name))
+                .collect();
+            let held_by_arguments: Vec<(&str, Fields)> = arguments
+                .iter()
+                .filter_map(|(name, operand)| {
+                    Some((name.as_str(), self.fieldsets[operand.fields?.0].clone()))
+                })
+                .collect();
+            let argument_fields: Vec<(&str, &Fields)> = held_by_arguments
+                .iter()
+                .map(|(name, fields)| (*name, fields))
+                .collect();
+            let open_numbers: Vec<&str> = resolved
+                .iter()
+                .filter(|(_, _, number)| number.is_some())
+                .map(|(name, _, _)| *name)
+                .collect();
+            let verdict = allowed::offer(
+                entry,
+                &place,
+                &Chosen::default()
+                    .with_open_numbers(&open_numbers)
+                    .following_an_open_number(follows_open)
+                    .among_others(self.siblings_of_the_item())
+                    .of_a_null_literal(null_kept)
+                    .with_argument_fields(&argument_fields)
+                    .with_arguments(&judged)
+                    .with_unclassed(&unjudged)
+                    .with_options(&words)
+                    .with_patterns(&patterns)
+                    .with_durations(&durations)
+                    .with_unread_rounds(unread_rounds)
+                    .with_moment(moment)
+                    .with_zfill_too_wide(zfill_too_wide)
+                    .with_time_zones(&time_zones)
+                    .following(unit)
+                    .following_width(width)
+                    .following_fields(fields_followed.as_ref())
+                    .with_names(&names)
+                    .with_numbers(&numbers)
+                    .named(output_name)
+                    .in_zone(zone_name.as_deref())
+                    .with_zone_clash(clash_of_zones),
+                self.questions,
+            )?;
+            // A number typed without a dtype that adapts to what the call follows has none beside
+            // what is no number, so where no dtype it could take lets the call stand, Polars
+            // refuses it whatever the number is.
+            let refused_for_a_number = match (&verdict, missing.as_slice()) {
+                (Verdict::Allowed(_), [name]) if operand_adapts(entry, name) => resolved
+                    .iter()
+                    .find(|(given, _, _)| given == name)
+                    .and_then(|(_, _, number)| *number)
+                    .and_then(|number| {
+                        allowed::refused_for_every_number(
+                            entry,
+                            &place,
+                            &Chosen::default()
+                                .with_arguments(&given)
+                                .with_options(&words),
+                            name,
+                            number,
+                            self.questions,
+                        )
+                        .map(|refusal| {
+                            refusal.or_else(|| allowed::refused_as_ambiguous(entry, &place, name))
+                        })
+                        .transpose()
+                    })
+                    .transpose()?,
+                _ => None,
+            };
+            let verdict = refused_for_a_number.map_or(verdict, Verdict::Refused);
+            let standing = Standing {
+                follows: Some(after),
+                verdict: Some(verdict.clone()),
+            };
+            if let Verdict::Refused(refusal) = &verdict {
+                self.refuse_blind(refusal);
+                return Ok((Cur::Dead, standing));
+            }
+            let same = match (&verdict, missing.as_slice()) {
+                (Verdict::Allowed(_), [name]) if only_a_number => allowed::same_for_any_number(
+                    entry,
+                    &place,
+                    &Chosen::default()
+                        .with_arguments(&given)
+                        .with_options(&words),
+                    name,
+                    self.questions,
+                )?,
+                _ => None,
+            };
+            let (dtype, shape) = match same {
+                Some((result, shape)) => (result.class(), shape),
+                None => (None, Shape::Many),
+            };
+            // One value is met by each of the values of an operand of many, whatever dtype the
+            // operand that is not known has.
+            let shape = broadcast(
+                link,
+                arguments,
+                shape,
+                matches!(place.context().outer(), Outer::Aggregate | Outer::Having),
+            );
+            // What a method that takes some of the values gives of how many is the arguments' to
+            // say, whether or not the dtype of one of them is known.
+            let (shape, count) = match &verdict {
+                Verdict::Allowed(allowance) if Counting::of(entry, &words).is_some() => {
+                    let receiver = match &cur {
+                        Cur::Value { shape, count, .. } => (*shape, *count),
+                        _ => (Shape::Many, Count::NotKnown),
+                    };
+                    self.counted_after(
+                        link,
+                        receiver,
+                        arguments,
+                        allowance,
+                        matches!(place.context().outer(), Outer::Aggregate | Outer::Having),
+                    )
+                    .unwrap_or((shape, Count::NotKnown))
+                }
+                _ => (shape, Count::NotKnown),
+            };
+            let receiver_taken = match &cur {
+                Cur::Value { taken, .. } => *taken,
+                _ => Taken::default(),
+            };
+            let taken = taken_after(link, receiver_taken, arguments, shape);
+            return Ok((
+                Cur::Value {
+                    dtype,
+                    shape,
+                    count,
+                    taken,
+                },
+                standing,
+            ));
+        }
+        let statement = arguments
+            .iter()
+            .find(|(name, _)| name == "statement")
+            .map(|(_, operand)| *operand);
+        let statement_class: Valued = (
+            statement.and_then(|operand| operand.dtype),
+            statement.and_then(|operand| operand.loose),
+        );
+        // Whether the predicates and the value this link is given give one
+        // value.
+        let given_known = arguments
+            .iter()
+            .filter(|(name, _)| matches!(name.as_str(), "predicates" | "statement"))
+            .all(|(_, operand)| operand.known);
+        // What the walk has no dtype for has no shape it can count on either, and is not taken for
+        // many: the condition it stands in is then not told, and not refused.
+        let given_values_single = arguments
+            .iter()
+            .filter(|(name, _)| name == "statement")
+            .all(|(_, operand)| !operand.known || operand.shape == Shape::One);
+        let given_single = arguments
+            .iter()
+            .filter(|(name, _)| matches!(name.as_str(), "predicates" | "statement"))
+            .all(|(_, operand)| !operand.known || operand.shape == Shape::One);
+        // A condition that ends gives the dtype its values have, when they
+        // have one.
+        let gives = match (&cur, entry.id().as_str()) {
+            (Cur::Condition { values, .. }, "Then.otherwise" | "ChainedThen.otherwise") => {
+                let mut all = values.clone();
+                all.push(statement_class);
+                unify(&all)
+            }
+            _ => None,
+        };
+        let unclassed: Vec<&str> = arguments
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .filter(|name| !given.iter().any(|(given, _)| given == name))
+            .collect();
+        let held_by_arguments: Vec<(&str, Fields)> = arguments
+            .iter()
+            .filter_map(|(name, operand)| {
+                Some((name.as_str(), self.fieldsets[operand.fields?.0].clone()))
+            })
+            .collect();
+        let argument_fields: Vec<(&str, &Fields)> = held_by_arguments
+            .iter()
+            .map(|(name, fields)| (*name, fields))
+            .collect();
+        let open_numbers: Vec<&str> = resolved
+            .iter()
+            .filter(|(_, _, number)| number.is_some())
+            .map(|(name, _, _)| *name)
+            .collect();
+        let chosen = Chosen::default()
+            .with_open_numbers(&open_numbers)
+            .following_an_open_number(follows_open)
+            .among_others(self.siblings_of_the_item())
+            .of_a_null_literal(null_kept)
+            .with_argument_fields(&argument_fields)
+            .with_arguments(&given)
+            .with_unclassed(&unclassed)
+            .with_options(&words)
+            .with_patterns(&patterns)
+            .with_durations(&durations)
+            .with_unread_rounds(unread_rounds)
+            .with_moment(moment)
+            .with_zfill_too_wide(zfill_too_wide)
+            .with_time_zones(&time_zones)
+            .following(unit)
+            .following_width(width)
+            .following_fields(fields_followed.as_ref())
+            .with_names(&names)
+            .with_numbers(&numbers)
+            .named(output_name)
+            .in_zone(zone_name.as_deref())
+            .with_zone_clash(clash_of_zones);
+        let chosen = match gives {
+            Some(dtype) => chosen.giving(dtype),
+            None => chosen,
+        };
+        let verdict = allowed::offer(entry, &place, &chosen, self.questions)?;
+        if matches!(
+            &verdict,
+            Verdict::Allowed(found) if matches!(found.can_end(), Ending::NotKnown(Unknown::AnUnnestAsAKey))
+        ) {
+            self.keyed_unnests += 1;
+        }
+        let mut standing = Standing {
+            follows: Some(after),
+            verdict: Some(verdict.clone()),
+        };
+        let allowance = match &verdict {
+            Verdict::Refused(refusal) => {
+                self.refuse(refusal, false);
+                return Ok((Cur::Dead, standing));
+            }
+            Verdict::Allowed(allowance) => allowance,
+        };
+        // Arrays that meet and give an array, or that one is looked up in, are of one width, which
+        // is known: Polars refuses a sum of arrays of two widths or to look one up in the other,
+        // and gives a list where it fills one with the other. What an array is partitioned or
+        // sorted by does not meet it.
+        if (matches!(
+            allowance.result().and_then(ResultDtype::class),
+            Some(Representative::Array(_))
+        ) || entry.id().as_str() == "Expr.is_in")
+            && matches!(
+                &cur,
+                Cur::Value {
+                    dtype: Some(Representative::Array(_)),
+                    ..
+                }
+            )
+        {
+            let met: Vec<Option<usize>> = arguments
+                .iter()
+                .filter(|(name, operand)| {
+                    matches!(operand.dtype, Some(Representative::Array(_)))
+                        && meets_the_receiver(entry, name)
+                })
+                .map(|(_, operand)| operand.width)
+                .collect();
+            if !met.is_empty() && !(width.is_some() && met.iter().all(|other| *other == width)) {
+                let refusal = rule_refusal(Rule::ArraysMeetAtOneWidth);
+                self.refuse(&refusal, false);
+                return Ok((
+                    Cur::Dead,
+                    Standing {
+                        follows: standing.follows,
+                        verdict: Some(Verdict::Refused(refusal)),
+                    },
+                ));
+            }
+        }
+        // Polars refuses the rows of a replacement given values of other numbers than it takes,
+        // which the shapes of the arguments say.
+        if let Cur::Value { shape, .. } = &cur
+            && !branches_are_one
+            && gives_other_numbers_of_values(entry, arguments, *shape)
+        {
+            let refusal = rule_refusal(Rule::ReplacementValuesMatchInNumber);
+            self.refuse(&refusal, false);
+            return Ok((
+                Cur::Dead,
+                Standing {
+                    follows: standing.follows,
+                    verdict: Some(Verdict::Refused(refusal)),
+                },
+            ));
+        }
+        *last_end = Some(allowance.can_end().clone());
+        // How many values the call gives is what the shape of the call and the counts of what it
+        // follows and is given make of it, which the tables, measured with columns, do not say. Where
+        // it is not the shape that was offered, the chain may end where it does by the one it is.
+        let receiver = match &cur {
+            Cur::Value { shape, count, .. } => (*shape, *count),
+            _ => (Shape::Many, Count::NotKnown),
+        };
+        // The values a replacement lists and the default it gives are as many as what they meet, or
+        // one, where one of them is a count too.
+        if matches!(cur, Cur::Value { .. })
+            && !branches_are_one
+            && replaces_by_another_count(entry, arguments, receiver)
+        {
+            let refusal = rule_refusal(Rule::ValuesMeetInCount);
+            let refusal = if involves_a_list {
+                refusal_of_a_connected_list(&refusal)
+            } else {
+                refusal
+            };
+            self.refuse(&refusal, false);
+            return Ok((
+                Cur::Dead,
+                Standing {
+                    follows: standing.follows,
+                    verdict: Some(Verdict::Refused(refusal)),
+                },
+            ));
+        }
+        // A parameter that Polars reads as one value is given one: not the rows, not a count, and, where it
+        // must be one that Polars can tell is one, not one that a method took of one value.
+        if matches!(cur, Cur::Value { .. })
+            && let Some((parameter, given)) = given_other_than_one_value(entry, arguments)
+            && let Err(refusal) =
+                rule_forbids_a_parameter_given_more_than_one_value(parameter, given)
+        {
+            self.refuse(&refusal, false);
+            return Ok((
+                Cur::Dead,
+                Standing {
+                    follows: standing.follows,
+                    verdict: Some(Verdict::Refused(refusal)),
+                },
+            ));
+        }
+        let receiver_taken = match &cur {
+            Cur::Value { taken, .. } => *taken,
+            _ => Taken::default(),
+        };
+        let next = match (entry.applies(), cur) {
+            (Applies::Expression, _) => {
+                let (shape, count) = match self.counted_after(
+                    link,
+                    receiver,
+                    arguments,
+                    allowance,
+                    matches!(place.context().outer(), Outer::Aggregate | Outer::Having),
+                ) {
+                    // What a key drops of the values it reads is how many the data decide, as what
+                    // a filter keeps is, where a group by meets it with the other keys and the rows.
+                    Ok(_)
+                        if place.context() == Context::step(Outer::GroupKey)
+                            && matches!(
+                                entry.id().as_str(),
+                                "Expr.drop_nulls" | "Expr.drop_nans"
+                            ) =>
+                    {
+                        (Shape::Counted, Count::NotKnown)
+                    }
+                    Ok(found) => found,
+                    Err(refusal) => {
+                        let refusal = if involves_a_list {
+                            refusal_of_a_connected_list(&refusal)
+                        } else {
+                            refusal
+                        };
+                        self.refuse(&refusal, false);
+                        return Ok((
+                            Cur::Dead,
+                            Standing {
+                                follows: standing.follows,
+                                verdict: Some(Verdict::Refused(refusal)),
+                            },
+                        ));
+                    }
+                };
+                if shape != allowance.shape() {
+                    let again =
+                        allowed::offer(entry, &place, &chosen.giving_shape(shape), self.questions)?;
+                    if let Verdict::Allowed(refreshed) = &again {
+                        *last_end = Some(refreshed.can_end().clone());
+                    }
+                    standing.verdict = Some(again);
+                }
+                Cur::Value {
+                    dtype: allowance.result().and_then(ResultDtype::class),
+                    shape,
+                    count,
+                    taken: taken_after(link, receiver_taken, arguments, shape),
+                }
+            }
+            (
+                Applies::Condition,
+                Cur::Condition {
+                    mut values,
+                    mut zones,
+                    mut widths,
+                    mut structs,
+                    single,
+                    values_single,
+                    known,
+                    meeting,
+                    taken,
+                    ..
+                },
+            ) => {
+                let taken = arguments
+                    .iter()
+                    .filter(|(name, _)| matches!(name.as_str(), "predicates" | "statement"))
+                    .fold(taken, |all, (_, operand)| all.or(operand.taken));
+                // The predicates and the values a condition is given are as many as one another,
+                // unless the values are one expression, whose predicates Polars drops.
+                let mut meeting = meeting;
+                if !branches_are_one {
+                    let parts = arguments
+                        .iter()
+                        .filter(|(name, operand)| {
+                            matches!(name.as_str(), "predicates" | "statement")
+                                && operand.known
+                                && operand.reliable
+                        })
+                        .map(|(_, operand)| (operand.shape, operand.count));
+                    for part in parts {
+                        match meet(meeting, part) {
+                            Some(met) => meeting = met,
+                            None => {
+                                let refusal = rule_refusal(Rule::ValuesMeetInCount);
+                                let refusal = if involves_a_list {
+                                    refusal_of_a_connected_list(&refusal)
+                                } else {
+                                    refusal
+                                };
+                                self.refuse(&refusal, false);
+                                return Ok((
+                                    Cur::Dead,
+                                    Standing {
+                                        follows: standing.follows,
+                                        verdict: Some(Verdict::Refused(refusal)),
+                                    },
+                                ));
+                            }
+                        }
+                    }
+                }
+                let single = single && given_single;
+                let values_single = values_single && given_values_single;
+                let mut known = known && given_known;
+                let state = match entry.id().as_str() {
+                    "When.then" => {
+                        values.push(statement_class);
+                        zones.push(statement.and_then(|operand| operand.zone));
+                        widths.push(statement.and_then(|operand| operand.width));
+                        structs.push(self.fields_of(statement.as_ref()));
+                        ConditionState::Then
+                    }
+                    "ChainedWhen.then" => {
+                        values.push(statement_class);
+                        zones.push(statement.and_then(|operand| operand.zone));
+                        widths.push(statement.and_then(|operand| operand.width));
+                        structs.push(self.fields_of(statement.as_ref()));
+                        ConditionState::ChainedThen
+                    }
+                    "Then.when" | "ChainedThen.when" => ConditionState::ChainedWhen,
+                    _ => {
+                        values.push(statement_class);
+                        widths.push(statement.and_then(|operand| operand.width));
+                        structs.push(self.fields_of(statement.as_ref()));
+                        // Structs of other fields that are the values of a condition meet as
+                        // Polars casts them, which it refuses or not by what the fields are.
+                        if structs_of_other_fields(&values, &structs) {
+                            known = false;
+                            *last_end = Some(Ending::NotKnown(Unknown::StructsOfOtherFieldsMeet));
+                        }
+                        // Arrays that are the values of a condition are an array where they are
+                        // of one width, which is known, and a list where they are not.
+                        if arrays_of_other_widths(&values, &widths) {
+                            let refusal = rule_refusal(Rule::ArraysMeetAtOneWidth);
+                            self.refuse(&refusal, false);
+                            return Ok((
+                                Cur::Dead,
+                                Standing {
+                                    follows: standing.follows,
+                                    verdict: Some(Verdict::Refused(refusal)),
+                                },
+                            ));
+                        }
+                        let dtype = if known { unify(&values) } else { None };
+                        let (shape, count) = if meeting.0 == Shape::Counted {
+                            meeting
+                        } else if (branches_are_one && values_single)
+                            || (!branches_are_one && single)
+                        {
+                            (Shape::One, Count::NotKnown)
+                        } else {
+                            // Where the values are one expression the predicates are dropped,
+                            // and the values give the shape.
+                            (Shape::Many, Count::NotKnown)
+                        };
+                        // What the condition gives is not the shape that its last link was offered
+                        // with: a count may not end where the rows do.
+                        if shape != allowance.shape() {
+                            let again = allowed::offer(
+                                entry,
+                                &place,
+                                &chosen.giving_shape(shape),
+                                self.questions,
+                            )?;
+                            if let Verdict::Allowed(refreshed) = &again {
+                                *last_end = Some(refreshed.can_end().clone());
+                            }
+                            standing.verdict = Some(again);
+                        }
+                        // Numbers typed without a dtype that have no typed value beside them
+                        // have none to give, and Polars cannot always resolve them where it
+                        // runs, so whether the expression may end here is not known.
+                        if dtype.is_none() && values.iter().any(|(_, loose)| loose.is_some()) {
+                            *last_end = Some(Ending::NotKnown(Unknown::TheResultsDtype));
+                        }
+                        return Ok((
+                            Cur::Value {
+                                dtype,
+                                shape,
+                                count,
+                                taken: taken.if_one(shape),
+                            },
+                            standing,
+                        ));
+                    }
+                };
+                // Where a group evaluates it, a condition whose predicates and values are each one
+                // value is one value where it ends, with no `otherwise` to say so.
+                if matches!(
+                    entry.id().as_str(),
+                    "When.then" | "ChainedWhen.then" | "Then.when" | "ChainedThen.when"
+                ) && matches!(place.context().outer(), Outer::Aggregate | Outer::Having)
+                    && single
+                    && values_single
+                    && meeting.0 != Shape::Counted
+                    && allowance.shape() != Shape::One
+                {
+                    let again = allowed::offer(
+                        entry,
+                        &place,
+                        &chosen.giving_shape(Shape::One),
+                        self.questions,
+                    )?;
+                    if let Verdict::Allowed(refreshed) = &again {
+                        *last_end = Some(refreshed.can_end().clone());
+                    }
+                    standing.verdict = Some(again);
+                }
+                Cur::Condition {
+                    state,
+                    values,
+                    meeting,
+                    taken,
+                    zones,
+                    widths,
+                    structs,
+                    single,
+                    values_single,
+                    known,
+                }
+            }
+            _ => Cur::Dead,
+        };
+        Ok((next, standing))
+    }
+}

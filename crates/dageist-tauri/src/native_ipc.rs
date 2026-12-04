@@ -1,6 +1,6 @@
 //! Offloads synchronous engine work for the native command executor.
 
-use crate::sample_table::ErrorView;
+use crate::failure::ErrorView;
 
 /// Runs the same synchronous command body that the bridge can call from its connection thread.
 pub(crate) async fn blocking<T>(

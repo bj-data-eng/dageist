@@ -6,7 +6,7 @@ use dageist_catalog::allowed::{Inner, Representative};
 
 #[test]
 fn a_method_that_depends_on_the_element_is_refused_by_a_rule_after_a_class_it_is_not_measured_on() {
-    use crate::allowed::offers::{After, Chosen, OfferPlace, Verdict};
+    use crate::allowed::{After, Chosen, OfferPlace, Verdict};
     use dageist_catalog::allowed::table::{SENSITIVE, measured_classes};
     use dageist_catalog::allowed::{Context, Outer, Shape};
     use dageist_engine_contract::RefusalSource;
@@ -45,7 +45,7 @@ fn a_method_that_depends_on_the_element_is_refused_by_a_rule_after_a_class_it_is
 
 #[test]
 fn a_fill_by_a_strategy_is_refused_after_a_class_it_is_not_measured_on() {
-    use crate::allowed::offers::{After, Chosen, OfferPlace, Verdict};
+    use crate::allowed::{After, Chosen, OfferPlace, Verdict};
     use dageist_catalog::allowed::{Context, Outer, Shape};
     use dageist_engine_contract::RefusalSource;
     // A fill takes a strategy in place of a value, so no line of the dtype table is asked of it.

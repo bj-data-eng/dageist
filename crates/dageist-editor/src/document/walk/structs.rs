@@ -1,0 +1,155 @@
+//! The fields of the structs and the widths of the arrays that a chain holds.
+
+use super::{FieldsAt, Operand, Standing, Walker};
+use crate::allowed::Fields;
+use dageist_catalog::allowed::Representative;
+use dageist_engine_contract::{Call, Dtype, Expression, Segment, Value};
+
+/// One value a call of `polars.struct` makes a struct of: the name it writes, its class, the fields
+/// it holds where it is a struct, whether it is a number typed without a dtype, and the width it has
+/// where it is an array whose width is known.
+pub(super) struct StructInput {
+    pub(super) name: Option<String>,
+    pub(super) class: Option<Representative>,
+    pub(super) fields: Option<Fields>,
+    pub(super) loose: bool,
+    pub(super) width: Option<usize>,
+}
+
+/// The values a call of `polars.struct` makes a struct of, in order, each with the name it is given
+/// where it is one of the named values: those that are listed first, then the named ones.
+pub(super) fn struct_inputs(start: &Call) -> Vec<(Option<String>, &Expression)> {
+    fn expressions_of<'a>(value: &'a Value, found: &mut Vec<&'a Expression>) {
+        match value {
+            Value::Expression(expression) => found.push(expression),
+            Value::Many(items) => items.iter().for_each(|item| expressions_of(item, found)),
+            _ => {}
+        }
+    }
+    let mut listed = Vec::new();
+    if let Some(value) = start.argument("exprs") {
+        expressions_of(value, &mut listed);
+    }
+    let mut inputs: Vec<(Option<String>, &Expression)> = listed
+        .into_iter()
+        .map(|expression| (None, expression))
+        .collect();
+    if let Some(Value::Pairs(pairs)) = start.argument("named_exprs") {
+        for (key, value) in pairs {
+            if let (Value::Columns(names), Value::Expression(expression)) = (key, value)
+                && let [name] = names.as_slice()
+            {
+                inputs.push((Some(name.clone()), expression));
+            }
+        }
+    }
+    inputs
+}
+
+/// The width of the array the chain gives after a call that follows one of the width `before`: the
+/// same where the call gives an array, as sorting and reversing one does, and none where it gives
+/// anything else.
+pub(super) fn width_after(before: Option<usize>, standing: &Standing) -> Option<usize> {
+    let result = standing.verdict()?.allowance()?.result()?;
+    matches!(result.class(), Some(Representative::Array(_)))
+        .then_some(before)
+        .flatten()
+}
+
+impl Walker<'_> {
+    /// The fields the walk holds, which a handle points to: held once however often they are met.
+    pub(super) fn hold(&mut self, fields: Fields) -> FieldsAt {
+        let at = self
+            .fieldsets
+            .iter()
+            .position(|held| *held == fields)
+            .unwrap_or_else(|| {
+                self.fieldsets.push(fields);
+                self.fieldsets.len() - 1
+            });
+        FieldsAt(at)
+    }
+
+    /// The fields of the struct the chain has after a call whose standing is `standing`, where the
+    /// call gave a struct and the tables and the rules know its fields.
+    pub(super) fn fields_after(&mut self, standing: &Standing) -> Option<FieldsAt> {
+        let fields = standing.verdict()?.allowance()?.fields()?.clone();
+        Some(self.hold(fields))
+    }
+
+    /// What a call of `polars.struct` is made of, one for each value in order: the name it is
+    /// written under, its class, and the fields it has where it is a struct. The operands are in the
+    /// order the arguments were walked, which is the document's, and the values are in the order
+    /// Python makes them in, the listed ones first.
+    pub(super) fn struct_inputs_made(
+        &self,
+        start: &Call,
+        operands: &[(String, Operand)],
+    ) -> Vec<StructInput> {
+        if start.entry_id() != "polars.struct" {
+            return Vec::new();
+        }
+        let listed = operands.iter().filter(|(name, _)| name == "exprs");
+        let named = operands.iter().filter(|(name, _)| name == "named_exprs");
+        struct_inputs(start)
+            .into_iter()
+            .zip(listed.chain(named))
+            .map(|((name, _), (_, operand))| StructInput {
+                name: name.or_else(|| operand.name.map(|at| self.names[at.0].clone())),
+                class: operand.dtype,
+                fields: operand.fields.map(|at| self.fieldsets[at.0].clone()),
+                loose: operand.loose.is_some() || operand.open,
+                width: operand.width,
+            })
+            .collect()
+    }
+
+    /// How many other expressions stand beside the one being walked in the list of items it is one
+    /// of: the other predicates and constraints of a filter, where it is an item of one.
+    pub(super) fn siblings_of_the_item(&self) -> usize {
+        // The predicates of a `having` are combined as a filter's are.
+        if let Some(Segment::Link(at)) = self.path.first()
+            && let Some(link) = self.links.get(*at)
+            && link.entry_id() == "LazyGroupBy.having"
+            && matches!(
+                self.path.get(1),
+                Some(Segment::Parameter(name)) if name == "predicates"
+            )
+        {
+            return match link.argument("predicates") {
+                Some(Value::Many(items)) => items.len().saturating_sub(1),
+                _ => 0,
+            };
+        }
+        if self.step.entry_id() != "LazyFrame.filter" {
+            return 0;
+        }
+        if !matches!(
+            self.path.first(),
+            Some(Segment::Parameter(name)) if name == "predicates" || name == "constraints"
+        ) {
+            return 0;
+        }
+        let items = |name: &str| match self.step.argument(name) {
+            Some(Value::Many(items)) => items.len(),
+            Some(Value::Pairs(pairs)) => pairs.len(),
+            _ => 0,
+        };
+        (items("predicates") + items("constraints")).saturating_sub(1)
+    }
+
+    /// The fields of the struct an operand is, where it is one whose fields the walk knows.
+    pub(super) fn fields_of(&self, operand: Option<&Operand>) -> Option<Fields> {
+        operand
+            .and_then(|operand| operand.fields)
+            .map(|at| self.fieldsets[at.0].clone())
+    }
+
+    /// The width of the array a start gives, where its arguments decide it.
+    pub(super) fn start_width(&self, start: &Call) -> Option<usize> {
+        match self.start_dtype(start)?.as_ref() {
+            Dtype::Array(_, width) => Some(*width),
+            _ => None,
+        }
+    }
+}

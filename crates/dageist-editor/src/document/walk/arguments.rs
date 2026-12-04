@@ -1,0 +1,319 @@
+//! Walking the arguments of a call, and what the tables are told of them.
+
+use super::counts::imploded;
+use super::literals::literal_class;
+use super::time::made_dtype;
+use super::{Operand, Walker};
+use crate::document::model::admitted_entry;
+use dageist_catalog::allowed::{Nested, Outer, Position as Slot, Representative, Shape};
+use dageist_catalog::{Entry, Kind};
+use dageist_engine_contract::{
+    Call, Dtype, EngineError, InputLiteral, Schema, Segment, Start, Value,
+};
+use std::borrow::Cow;
+
+/// The word of a flag or a choice, as the option table writes it.
+fn option_word(value: &Value) -> Option<String> {
+    match value {
+        Value::Flag(Some(true)) => Some("true".to_owned()),
+        Value::Flag(Some(false)) => Some("false".to_owned()),
+        Value::Flag(None) => Some("unset".to_owned()),
+        Value::Choice(word) => Some(word.clone()),
+        _ => None,
+    }
+}
+
+/// The options `call` was given, each by the parameter and its word as the option table writes
+/// it: a flag, a choice, and a dtype, which the table writes as the name of its class, such as
+/// `Int64`. A dtype that is none of the classes has no word, and is reported apart: what the
+/// call gives depends on it, and the tables say nothing of it.
+pub(super) fn option_words(call: &Call, entry: &Entry) -> (Vec<(String, String)>, bool) {
+    let mut unknown = false;
+    let mut words = Vec::new();
+    for given in call.arguments() {
+        let Some(parameter) = entry
+            .parameters()
+            .iter()
+            .find(|parameter| parameter.name() == given.parameter())
+        else {
+            continue;
+        };
+        let word = match (parameter.kind(), given.value()) {
+            (Kind::Flag | Kind::Choice(_), value) => option_word(value),
+            (Kind::Dtype, Value::Dtype(dtype)) => {
+                let class = Representative::of(dtype.as_dtype());
+                unknown |= class.is_none();
+                class.map(|class| class.name().to_owned())
+            }
+            _ => None,
+        };
+        words.extend(word.map(|word| (given.parameter().to_owned(), word)));
+    }
+    (words, unknown)
+}
+
+impl Walker<'_> {
+    /// The options a step was given, asked of the option table. The options of
+    /// a method are asked of [`allowed::offer`], with the call.
+    pub(super) fn step_options(&mut self, step: &Call) {
+        let entry = admitted_entry(step);
+        let (chosen, _) = option_words(step, entry);
+        let chosen: Vec<(&str, &str)> = chosen
+            .iter()
+            .map(|(name, word)| (name.as_str(), word.as_str()))
+            .collect();
+        if let Err(refusal) = dageist_catalog::allowed::options(entry, &chosen) {
+            self.refuse(&refusal, false);
+        }
+    }
+
+    pub(super) fn is_input_list(&self, name: &str) -> bool {
+        matches!(self.inputs.literal(name), Some(InputLiteral::List(_)))
+    }
+
+    /// Whether `value` is, or holds, an expression that starts from a connected list.
+    fn starts_from_a_list(&self, value: &Value) -> bool {
+        match value {
+            Value::Expression(expression) => {
+                matches!(expression.start(), Start::Input(name) if self.is_input_list(name))
+            }
+            Value::Many(items) => items.iter().any(|item| self.starts_from_a_list(item)),
+            _ => false,
+        }
+    }
+
+    /// Whether `call` is given, as an argument that gives a count of values, a chain from a
+    /// connected list.
+    pub(super) fn is_given_a_list(&self, call: &Call, arguments: &[(String, Operand)]) -> bool {
+        arguments.iter().any(|(name, operand)| {
+            operand.shape == Shape::Counted
+                && call
+                    .argument(name)
+                    .is_some_and(|value| self.starts_from_a_list(value))
+        })
+    }
+
+    /// Walks the arguments of `call`, and gives what each expression it holds
+    /// has, by the parameter that holds it. `values_end` says whether the values
+    /// of a condition that `call` is a link of end the predicate: the condition
+    /// is all the expression is.
+    pub(super) fn arguments(
+        &mut self,
+        call: &Call,
+        values_end: bool,
+    ) -> Result<Vec<(String, Operand)>, EngineError> {
+        let entry = call.entry_id();
+        let mut found = Vec::new();
+        for given in call.arguments() {
+            self.path
+                .push(Segment::Parameter(given.parameter().to_owned()));
+            let slot = Slot::of_parameter(entry, given.parameter());
+            self.slots.extend(slot);
+            // What an expression held here ends: a filter's predicate does, and
+            // a value of a condition does when the condition does.
+            let ends = match slot {
+                Some(Slot::Outer(Outer::Filter | Outer::Having)) => true,
+                Some(Slot::Nested(Nested::ConditionValue)) => values_end,
+                _ => false,
+            };
+            self.value(
+                given.value(),
+                given.parameter(),
+                slot.is_some().then_some(ends),
+                &mut found,
+            )?;
+            // A connected list given to `is_in` is looked up as one list of its values, which is
+            // how the run builds it, and not as a collection of their dtype.
+            if entry == "Expr.is_in"
+                && given.parameter() == "other"
+                && matches!(
+                    given.value(),
+                    Value::Expression(expression)
+                        if expression.links().is_empty()
+                            && matches!(
+                                expression.start(),
+                                Start::Input(name) if self.is_input_list(name)
+                            )
+                )
+                && let Some((_, operand)) = found.last_mut()
+            {
+                *operand = imploded(*operand);
+            }
+            // `on` is the keys of both tables: Polars evaluates it against the other
+            // one as well, so what the tables say of it there is asked too. Its
+            // expressions are the left's first, at the same places.
+            if slot == Some(Slot::Outer(Outer::JoinLeft)) && given.parameter() == "on" {
+                self.slots.pop();
+                self.slots.push(Slot::Outer(Outer::JoinRight));
+                self.value(
+                    given.value(),
+                    given.parameter(),
+                    Some(false),
+                    &mut Vec::new(),
+                )?;
+            }
+            if slot.is_some() {
+                self.slots.pop();
+            }
+            self.path.pop();
+        }
+        Ok(found)
+    }
+
+    pub(super) fn value(
+        &mut self,
+        value: &Value,
+        parameter: &str,
+        held: Option<bool>,
+        found: &mut Vec<(String, Operand)>,
+    ) -> Result<(), EngineError> {
+        match value {
+            Value::Expression(expression) => {
+                let operand = self.expression(expression, held)?;
+                found.push((parameter.to_owned(), operand));
+            }
+            Value::Many(items) => {
+                for (at, item) in items.iter().enumerate() {
+                    self.path.push(Segment::Item(at));
+                    self.value(item, parameter, held, found)?;
+                    self.path.pop();
+                }
+            }
+            Value::Pairs(pairs) => {
+                for (at, (key, entry)) in pairs.iter().enumerate() {
+                    self.path.push(Segment::Key(at));
+                    self.value(key, parameter, held, found)?;
+                    self.path.pop();
+                    // The name the pair gives what it holds, which an item of a select is written
+                    // under.
+                    self.pair_key = match key {
+                        Value::Columns(names) => match names.as_slice() {
+                            [name] => Some(name.clone()),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    self.path.push(Segment::Value(at));
+                    self.value(entry, parameter, held, found)?;
+                    self.path.pop();
+                    self.pair_key = None;
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// The class of the column an argument names, in the table the expression
+    /// is evaluated against, where it names one.
+    fn column_of(&self, call: &Call) -> Option<Representative> {
+        let Some(Value::Columns(names)) = call.argument("name") else {
+            return None;
+        };
+        if Self::names_several(call) {
+            return None;
+        }
+        Representative::of(self.read_against()?.get(names.first()?)?)
+    }
+
+    /// The schema of the table the expression being walked reads its columns
+    /// from: the other table's for a join's `right_on`, and for `on`, which is
+    /// read against it as well, and the table the step starts from otherwise.
+    /// `None` where it is the other table and that is not known.
+    pub(super) fn read_against(&self) -> Option<&Schema> {
+        if self.slots.first() == Some(&Slot::Outer(Outer::JoinRight)) {
+            self.other.as_ref()
+        } else {
+            Some(self.source)
+        }
+    }
+
+    /// Says the tables cannot tell what follows a column of a join's `on` that
+    /// the table it is read against does not have, which Polars refuses as not
+    /// found. `on` is read against both tables, so a column in only one of them is
+    /// a mistake the walk can see. The editor picks the columns of other positions
+    /// from the table they are read against, which the walk does not ask.
+    pub(super) fn blind_to_a_missing_column(&mut self, call: &Call) {
+        let in_on = matches!(
+            self.path.first(),
+            Some(Segment::Parameter(parameter)) if parameter == "on"
+        ) && self.step.entry_id() == "LazyFrame.join";
+        if !in_on || call.entry_id() != "polars.col" || Self::names_several(call) {
+            return;
+        }
+        let Some(Value::Columns(names)) = call.argument("name") else {
+            return;
+        };
+        let Some(name) = names.first() else {
+            return;
+        };
+        match self.read_against() {
+            Some(schema) if schema.get(name).is_some() => {}
+            Some(_) => self.blind(format!("the table has no column called {name:?}")),
+            None => self.blind("the other table's columns are not known"),
+        }
+    }
+
+    /// The class of what a pivot's group holds, which `element` stands for: the
+    /// column the pivot takes values from, where it takes them from one.
+    fn group_of(&self) -> Option<Representative> {
+        if self.step.entry_id() != "LazyFrame.pivot" {
+            return None;
+        }
+        let Some(Value::Columns(names)) = self.step.argument("values") else {
+            return None;
+        };
+        // A group of several columns has the dtype of none of them alone.
+        let [name] = names.as_slice() else {
+            return None;
+        };
+        Representative::of(self.source.get(name)?)
+    }
+
+    /// The dtype a start gives, where its arguments decide it: that of the column it reads, or of
+    /// the dtype a literal is given.
+    pub(super) fn start_dtype<'dtype>(
+        &'dtype self,
+        start: &'dtype Call,
+    ) -> Option<Cow<'dtype, Dtype>> {
+        match start.entry_id() {
+            "polars.col" => {
+                let Some(Value::Columns(names)) = start.argument("name") else {
+                    return None;
+                };
+                if Self::names_several(start) {
+                    return None;
+                }
+                self.read_against()?.get(names.first()?).map(Cow::Borrowed)
+            }
+            "polars.lit" => match start.argument("dtype") {
+                Some(Value::Dtype(dtype)) => Some(Cow::Borrowed(dtype.as_dtype())),
+                _ => None,
+            },
+            "polars.element" => {
+                let Some(Value::Columns(names)) = self.step.argument("values") else {
+                    return None;
+                };
+                let [name] = names.as_slice() else {
+                    return None;
+                };
+                self.source.get(name).map(Cow::Borrowed)
+            }
+            _ => made_dtype(start, self.questions.time_zone_policy()).map(Cow::Owned),
+        }
+    }
+
+    /// The class a start gives, where its arguments decide it.
+    pub(super) fn start_class(&self, start: &Call) -> Result<Option<Representative>, EngineError> {
+        Ok(match start.entry_id() {
+            "polars.col" => self.column_of(start),
+            "polars.lit" => literal_class(start, self.questions)?,
+            "polars.element" => self.group_of(),
+            // A struct is the class of a struct, whatever fields it is made of.
+            "polars.struct" => Some(Representative::Struct),
+            _ => made_dtype(start, self.questions.time_zone_policy())
+                .as_ref()
+                .and_then(Representative::of),
+        })
+    }
+}

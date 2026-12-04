@@ -1,0 +1,263 @@
+//! What the tables and the rules say of a call: whether it may stand, what it gives and how
+//! it may end.
+
+use super::super::fields::Fields;
+use dageist_catalog::Entry;
+use dageist_catalog::allowed::ResultDtype;
+use dageist_catalog::allowed::table::Shape;
+use dageist_engine_contract::Refusal;
+use std::fmt;
+
+/// Why whether an expression may end is not known.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unknown {
+    /// A start takes the dtype of a column or of a literal, which its arguments
+    /// decide, and the table measured it with one argument. The dtype of what
+    /// it gives was not told to [`offer`].
+    TheStartsDtype,
+    /// A dtype that is needed is not known: the argument that decides what a
+    /// method gives is not chosen.
+    TheResultsDtype,
+    /// The fields of a struct that a method reads, drops or renames are not known, as where the
+    /// chain lost them, so whether the names are fields of it is not.
+    TheFieldsOfAStruct,
+    /// An unnest as a join's key writes a column for each field, and how many keys the other
+    /// table expands to is not known.
+    AnUnnestAsAKey,
+    /// An unnest of a struct that has no field expands to no expression, which Polars leaves out of
+    /// what holds it or decides by its siblings.
+    AnUnnestOfNoField,
+    /// A number typed without a dtype stays open in a join's key, through the calls that keep it
+    /// so or as the field of a struct, and Polars does not match it with the other table's key as
+    /// its dtype resolves.
+    AnOpenNumberInAKey,
+    /// A field read by several names gives several columns, which are no value of one dtype outside
+    /// a select or a sort.
+    SeveralColumnsOfAFieldRead,
+    /// An unnest that is one of several predicates of a filter expands to a predicate for each field,
+    /// or to none, which Polars takes as they come.
+    AnUnnestAmongPredicates,
+    /// Arithmetic on a struct is done field by field, and Polars does it irregularly.
+    ArithmeticOnAStruct,
+    /// Structs whose fields differ meet, which Polars casts field by field and refuses or not by
+    /// what the fields are.
+    StructsOfOtherFieldsMeet,
+}
+
+impl Unknown {
+    /// Every reason, in the order they are listed.
+    pub const ALL: [Self; 10] = [
+        Self::TheStartsDtype,
+        Self::TheResultsDtype,
+        Self::TheFieldsOfAStruct,
+        Self::AnUnnestAsAKey,
+        Self::AnUnnestOfNoField,
+        Self::AnOpenNumberInAKey,
+        Self::SeveralColumnsOfAFieldRead,
+        Self::AnUnnestAmongPredicates,
+        Self::ArithmeticOnAStruct,
+        Self::StructsOfOtherFieldsMeet,
+    ];
+
+    /// The name of the reason.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::TheStartsDtype => "the-starts-dtype",
+            Self::TheResultsDtype => "the-results-dtype",
+            Self::TheFieldsOfAStruct => "the-fields-of-a-struct",
+            Self::AnUnnestAsAKey => "an-unnest-as-a-key",
+            Self::AnUnnestOfNoField => "an-unnest-of-no-field",
+            Self::AnOpenNumberInAKey => "an-open-number-in-a-key",
+            Self::SeveralColumnsOfAFieldRead => "several-columns-of-a-field-read",
+            Self::AnUnnestAmongPredicates => "an-unnest-among-predicates",
+            Self::ArithmeticOnAStruct => "arithmetic-on-a-struct",
+            Self::StructsOfOtherFieldsMeet => "structs-of-other-fields-meet",
+        }
+    }
+}
+
+impl fmt::Display for Unknown {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::TheStartsDtype => "the dtype of the start is not given",
+            Self::TheResultsDtype => "the dtype that the arguments decide is not known",
+            Self::TheFieldsOfAStruct => "the fields of the struct are not known, so whether the names the call reads, drops or renames are fields of it cannot be said",
+            Self::AnUnnestAsAKey => "an unnest as a join's key writes a column for each field, and how many keys the other table expands to is not known",
+            Self::AnUnnestOfNoField => "an unnest of a struct that has no field expands to no expression, which Polars leaves out or decides by its siblings",
+            Self::AnOpenNumberInAKey => "a number typed without a dtype stays open in a join's key, as `dyn float` in its dtype, which Polars does not match with the dtype the other table's key resolves to",
+            Self::SeveralColumnsOfAFieldRead => "a field read by several names gives several columns, which are no value of one dtype outside a select or a sort",
+            Self::AnUnnestAmongPredicates => "an unnest that is one of several predicates of a filter expands to a predicate for each field, or to none, which Polars takes as they come",
+            Self::ArithmeticOnAStruct => "arithmetic on a struct is done field by field, by the dtype of each field and of what meets it, and Polars does it irregularly",
+            Self::StructsOfOtherFieldsMeet => "structs whose fields differ meet, which Polars casts field by field and refuses or not by what the fields are",
+        })
+    }
+}
+
+/// Whether an expression may end after an entry, in the context it stands in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Ending {
+    /// It may.
+    Allowed,
+    /// It may not, for this reason.
+    Refused(Refusal),
+    /// What the tables and the rules hold does not say.
+    NotKnown(Unknown),
+}
+
+impl Ending {
+    /// Whether it may end there.
+    #[must_use]
+    pub const fn is_allowed(&self) -> bool {
+        matches!(self, Self::Allowed)
+    }
+
+    /// The refusal, when it may not.
+    #[must_use]
+    pub const fn refusal(&self) -> Option<&Refusal> {
+        match self {
+            Self::Refused(refusal) => Some(refusal),
+            _ => None,
+        }
+    }
+}
+
+/// What an entry that may stand at a place gives.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Allowance {
+    pub(super) result: Option<ResultDtype>,
+    pub(super) shape: Shape,
+    pub(super) ending: Ending,
+    pub(super) fields: Option<Fields>,
+    pub(super) columns: Option<Fields>,
+    pub(super) width: Option<usize>,
+}
+
+impl Allowance {
+    /// The same allowance with no dtype for the result, where the argument that
+    /// was judged adapts to what it follows and the tables, measured with typed
+    /// columns, cannot say what the call gives.
+    pub(in crate::allowed) fn without_result(mut self) -> Self {
+        self.result = None;
+        self
+    }
+
+    /// The same allowance with the dtype and the shape a call gives for every number the
+    /// argument could be, as [`same_for_any_number`] finds them.
+    pub(in crate::allowed) fn with_result(mut self, result: ResultDtype, shape: Shape) -> Self {
+        self.result = Some(result);
+        self.shape = shape;
+        self
+    }
+
+    /// The same allowance with `ending` as whether the expression may end after the entry,
+    /// where another place than the entry's own is the one the expression ends in.
+    pub(in crate::allowed) fn ending_as(mut self, ending: Ending) -> Self {
+        self.ending = ending;
+        self
+    }
+
+    /// The dtype the chain has after the entry. `None` where it is not known
+    /// from the entry: a start takes the dtype of a column or of a group, and
+    /// a method that takes an argument gives a dtype the argument decides.
+    #[must_use]
+    pub const fn result(&self) -> Option<&ResultDtype> {
+        self.result.as_ref()
+    }
+
+    /// The fields of the struct the chain has after the entry, where it is one whose fields are
+    /// known: the struct a call makes, the one it keeps, or the one a field read holds.
+    #[must_use]
+    pub const fn fields(&self) -> Option<&Fields> {
+        self.fields.as_ref()
+    }
+
+    /// The width of the array the chain has after the entry where the entry decides it: the array a
+    /// field read holds.
+    #[must_use]
+    pub const fn width(&self) -> Option<usize> {
+        self.width
+    }
+
+    /// The columns the entry writes where it writes several, one for each field of a struct it
+    /// unnests, and the fields are known: the chain has no dtype of one value then.
+    #[must_use]
+    pub const fn columns(&self) -> Option<&Fields> {
+        self.columns.as_ref()
+    }
+
+    /// Whether the chain gives one value after the entry.
+    #[must_use]
+    pub const fn shape(&self) -> Shape {
+        self.shape
+    }
+
+    /// Whether the expression may end after the entry, in the context it
+    /// stands in. A chain that is only to be continued is fine, and an entry
+    /// that cannot end it may be followed by one that can: an entry that may
+    /// not end a chain may still stand.
+    ///
+    /// A refusal is the rule that the expression, ended here, would break, or
+    /// else the reason Polars refused the entry ending a chain in this context,
+    /// as the table of contexts recorded it.
+    #[must_use]
+    pub const fn can_end(&self) -> &Ending {
+        &self.ending
+    }
+}
+
+/// Whether an entry may stand at a place.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Verdict {
+    /// It may, and gives this.
+    Allowed(Allowance),
+    /// It may not, for this reason.
+    Refused(Refusal),
+}
+
+impl Verdict {
+    /// The allowance, when the entry may stand there.
+    #[must_use]
+    pub const fn allowance(&self) -> Option<&Allowance> {
+        match self {
+            Self::Allowed(allowance) => Some(allowance),
+            Self::Refused(_) => None,
+        }
+    }
+
+    /// The refusal, when it may not.
+    #[must_use]
+    pub const fn refusal(&self) -> Option<&Refusal> {
+        match self {
+            Self::Allowed(_) => None,
+            Self::Refused(refusal) => Some(refusal),
+        }
+    }
+
+    /// Whether the entry may stand there.
+    #[must_use]
+    pub const fn is_allowed(&self) -> bool {
+        matches!(self, Self::Allowed(_))
+    }
+}
+
+/// An entry and whether it may stand at a place.
+#[derive(Debug, Clone)]
+pub struct Offer {
+    pub(super) entry: &'static Entry,
+    pub(super) verdict: Verdict,
+}
+
+impl Offer {
+    /// The entry.
+    #[must_use]
+    pub const fn entry(&self) -> &'static Entry {
+        self.entry
+    }
+
+    /// Whether it may stand there, or why not.
+    #[must_use]
+    pub const fn verdict(&self) -> &Verdict {
+        &self.verdict
+    }
+}

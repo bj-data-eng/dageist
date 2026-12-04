@@ -27,6 +27,7 @@ mod commands;
 mod corpus;
 mod dialog;
 mod document;
+mod failure;
 mod figures;
 mod folders;
 mod graph;
@@ -54,7 +55,7 @@ use dageist_engine_contract::time_zone_policy;
 /// application asked to exit with.
 ///
 /// Returning from the application lets the window's managed workspace and engine shut down.
-fn open_application(context: tauri::Context, workspace: graph::Workspace) -> i32 {
+fn open_application(context: tauri::Context, workspace: graph::workspace::Workspace) -> i32 {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(sample_table::SampleGate::default())
@@ -67,7 +68,8 @@ fn open_application(context: tauri::Context, workspace: graph::Workspace) -> i32
         .run_return(|application, event| {
             // The workspace on disk is packed whole as the application exits.
             if let tauri::RunEvent::Exit = event
-                && let Err(error) = tauri::Manager::state::<graph::Workspace>(application).close()
+                && let Err(error) =
+                    tauri::Manager::state::<graph::workspace::Workspace>(application).close()
             {
                 eprintln!("dageist: the workspace was not packed: {error:?}");
             }
@@ -126,7 +128,7 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let workspace = match graph::Workspace::sample_with_worker(
+    let workspace = match graph::workspace::Workspace::sample_with_worker(
         &data,
         document::first_revision(SystemTime::now()),
         worker,

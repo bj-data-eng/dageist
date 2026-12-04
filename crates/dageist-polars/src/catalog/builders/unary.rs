@@ -1,0 +1,99 @@
+//! Builders of the methods that take nothing: each is the method of the same name that Polars
+//! has.
+
+use polars::prelude::Expr;
+
+use super::super::{Arguments, BuildError};
+
+/// Each function applies the method of the same name that Polars' `Expr` has, as the binding
+/// does, to the expression it follows: they take nothing else.
+macro_rules! unary {
+    ($($name:ident),+ $(,)?) => {
+        $(
+            pub(super) fn $name(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError> {
+                Ok(expr.$name())
+            }
+        )+
+    };
+}
+
+unary!(
+    sqrt,
+    cbrt,
+    exp,
+    log1p,
+    sign,
+    ceil,
+    floor,
+    sin,
+    cos,
+    tan,
+    cot,
+    arcsin,
+    arccos,
+    arctan,
+    sinh,
+    cosh,
+    tanh,
+    arcsinh,
+    arccosh,
+    arctanh,
+    degrees,
+    radians,
+    erf,
+    erfc,
+    drop_nulls,
+    drop_nans,
+    is_nan,
+    is_not_nan,
+    is_finite,
+    is_infinite,
+    is_duplicated,
+    is_unique,
+    is_first_distinct,
+    is_last_distinct,
+    has_nulls,
+    null_count,
+    reverse,
+    rle_id,
+    n_unique,
+    count,
+    mean,
+    median,
+    product,
+    arg_max,
+    arg_min,
+    nan_max,
+    nan_min,
+    approx_n_unique,
+    bitwise_and,
+    bitwise_or,
+    bitwise_xor,
+    bitwise_count_ones,
+    bitwise_count_zeros,
+    bitwise_leading_ones,
+    bitwise_leading_zeros,
+    bitwise_trailing_ones,
+    bitwise_trailing_zeros,
+);
+
+/// The methods of the `str` namespace that take nothing, each the method of the same name that
+/// Polars' `StringNameSpace` has.
+macro_rules! unary_str {
+    ($($name:ident => $method:ident),+ $(,)?) => {
+        $(
+            pub(super) fn $name(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError> {
+                Ok(expr.str().$method())
+            }
+        )+
+    };
+}
+
+unary_str!(
+    str_to_lowercase => to_lowercase,
+    str_to_uppercase => to_uppercase,
+    str_to_titlecase => to_titlecase,
+    str_len_chars => len_chars,
+    str_len_bytes => len_bytes,
+    str_reverse => reverse,
+);

@@ -14,8 +14,8 @@ use std::time::Duration;
 use dageist_engine_contract::Block;
 use serde::Serialize;
 
+use crate::failure::ErrorView;
 use crate::figures::{count, elapsed, quantity, size};
-use crate::sample_table::ErrorView;
 
 /// The content type of a frame, which the bridge answers a block with.
 pub(crate) const CONTENT_TYPE: &str = "application/vnd.dageist.block";

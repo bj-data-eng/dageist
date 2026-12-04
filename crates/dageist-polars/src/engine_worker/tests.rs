@@ -448,7 +448,7 @@ fn closing_stdin_retires_a_worker_blocked_in_a_real_stdout_reply() {
             "{MARKER}{}",
             "x".repeat(7 * 1024 * 1024),
         )]));
-        let reply = dispatch::reply(
+        let reply = dispatch::publication::reply(
             epoch(1),
             RequestId::new(1).expect("a request"),
             WireReply::Ask(answer),
