@@ -374,12 +374,12 @@ impl<'a> Chosen<'a> {
 
 /// Where an entry would stand: in which context, and after what.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Place {
+pub struct OfferPlace {
     context: Context,
     after: After,
 }
 
-impl Place {
+impl OfferPlace {
     /// The place after `after`, in `context`.
     #[must_use]
     pub const fn new(context: Context, after: After) -> Self {
@@ -794,7 +794,7 @@ fn measured_with(entry: &Entry) -> &'static [&'static str] {
 /// When the engine could not answer a question about the call's chosen arguments.
 pub fn offer(
     entry: &'static Entry,
-    place: &Place,
+    place: &OfferPlace,
     chosen: &Chosen<'_>,
     questions: QuestionContext<'_>,
 ) -> Result<Verdict, EngineError> {
@@ -815,7 +815,7 @@ pub fn offer(
 /// no other: that a `Time` is subtracted from a `Time` is no word on a number.
 pub(crate) fn same_for_any_number(
     entry: &'static Entry,
-    place: &Place,
+    place: &OfferPlace,
     chosen: &Chosen<'_>,
     parameter: &str,
     questions: QuestionContext<'_>,
@@ -854,7 +854,7 @@ pub(crate) fn same_for_any_number(
 /// lets the call stand or one is refused only when the rows run, or none fits.
 pub(crate) fn refused_for_every_number(
     entry: &'static Entry,
-    place: &Place,
+    place: &OfferPlace,
     chosen: &Chosen<'_>,
     parameter: &str,
     number: Loose,
@@ -888,7 +888,7 @@ pub(crate) fn refused_for_every_receiver_number(
         return Ok(None);
     }
     refused_for_every_dtype(number, |class| {
-        let place = Place::new(
+        let place = OfferPlace::new(
             context,
             After::Value {
                 dtype: class,
@@ -954,7 +954,7 @@ const fn is_a_moment(dtype: Representative) -> bool {
 
 /// Whether the call follows a date, a moment, a length of time or a time of day, which a number
 /// typed without a dtype has no dtype beside, where it has one beside every other number.
-fn follows_a_moment(place: &Place) -> bool {
+fn follows_a_moment(place: &OfferPlace) -> bool {
     matches!(place.after(), After::Value { dtype, .. } if is_a_moment(dtype))
 }
 
@@ -965,7 +965,7 @@ fn follows_a_moment(place: &Place) -> bool {
 /// other methods that fill, of which `shift` takes such a number as it takes any other.
 pub(crate) fn refused_as_ambiguous(
     entry: &'static Entry,
-    place: &Place,
+    place: &OfferPlace,
     parameter: &str,
 ) -> Option<Refusal> {
     let After::Value { dtype, .. } = place.after() else {
@@ -1001,7 +1001,7 @@ impl From<EngineError> for JudgeError {
 
 fn judge(
     entry: &'static Entry,
-    place: &Place,
+    place: &OfferPlace,
     chosen: &Chosen<'_>,
     questions: QuestionContext<'_>,
 ) -> Result<Allowance, JudgeError> {
@@ -1721,7 +1721,7 @@ fn judge(
 ///
 /// When the engine could not complete a question needed to judge the input.
 pub fn offer_input(
-    place: &Place,
+    place: &OfferPlace,
     dtype: Representative,
     shape: Shape,
     questions: QuestionContext<'_>,
@@ -1753,7 +1753,10 @@ pub fn offer_input(
 /// # Errors
 ///
 /// When the engine could not complete a question needed to judge an entry.
-pub fn offers(place: &Place, questions: QuestionContext<'_>) -> Result<Vec<Offer>, EngineError> {
+pub fn offers(
+    place: &OfferPlace,
+    questions: QuestionContext<'_>,
+) -> Result<Vec<Offer>, EngineError> {
     dageist_catalog::entries()
         .iter()
         .filter(|entry| !entry.applies().is_of_a_step())

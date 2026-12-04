@@ -4,7 +4,7 @@
 
 use dageist_catalog::Shape as ParameterShape;
 use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative};
-use dageist_editor::allowed::Place as OfferPlace;
+use dageist_editor::allowed::OfferPlace;
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, field_expression, field_start};
 use dageist_engine_contract::RequestContext;

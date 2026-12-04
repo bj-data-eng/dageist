@@ -3,7 +3,7 @@
 
 use super::local::offer;
 
-use crate::allowed::{After, Chosen, Ending, Fields, Input, Place, Verdict};
+use crate::allowed::{After, Chosen, Ending, Fields, Input, OfferPlace, Verdict};
 use dageist_catalog::allowed::{Context, Nested, Outer, Representative, Shape};
 use dageist_engine_contract::{Dtype, Field};
 
@@ -11,8 +11,8 @@ fn entry(id: &str) -> &'static dageist_catalog::Entry {
     dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
 }
 
-fn after_a_struct() -> Place {
-    Place::new(
+fn after_a_struct() -> OfferPlace {
+    OfferPlace::new(
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Struct,
@@ -109,7 +109,7 @@ fn a_struct_made_of_the_other_tables_columns_may_stand_as_the_key_of_that_table(
     // dtype it has, as the key `a` is where the struct reads the left table's `a`.
     let inputs = [Input::new(Some("ra"), Some(Representative::Int64), None)];
     for outer in [Outer::JoinLeft, Outer::JoinRight] {
-        let place = Place::new(Context::step(outer), After::Start);
+        let place = OfferPlace::new(Context::step(outer), After::Start);
         let verdict = offer(
             entry("polars.struct"),
             &place,
@@ -140,7 +140,7 @@ fn a_struct_of(fields: &[(&str, Dtype)]) -> Fields {
 fn a_field_read_of_a_boolean_may_end_a_filters_predicate_and_one_of_a_number_may_not() {
     // The tables measured a read of a number, which a predicate refuses; what is read is the field.
     let fields = a_struct_of(&[("s", Dtype::Boolean), ("n", Dtype::Int64)]);
-    let place = Place::new(
+    let place = OfferPlace::new(
         Context::step(Outer::Filter),
         After::Value {
             dtype: Representative::Struct,
@@ -172,7 +172,7 @@ fn a_field_read_of_a_boolean_may_end_a_filters_predicate_and_one_of_a_number_may
 #[test]
 fn a_field_read_of_a_boolean_may_end_a_conditions_predicate() {
     let fields = a_struct_of(&[("s", Dtype::Boolean)]);
-    let place = Place::new(
+    let place = OfferPlace::new(
         Context::inside(Outer::Select, Nested::ConditionPredicate),
         After::Value {
             dtype: Representative::Struct,
@@ -230,7 +230,7 @@ fn a_count_given_a_name_where_the_name_of_the_values_is_not_known_cannot_say_whe
 #[test]
 fn names_given_to_an_array_of_no_known_width_are_not_judged_and_fields_are_not_made_of_them() {
     // Polars counts the names against the width of the array, which the chain may not know.
-    let place = Place::new(
+    let place = OfferPlace::new(
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Array(dageist_catalog::allowed::Inner::Int64),
@@ -269,7 +269,7 @@ fn arithmetic_on_a_struct_is_refused_where_the_context_refuses_every_method() {
     // they follow refuses this one too.
     let context = Context::inside(Outer::JoinLeft, Nested::PartitionBy);
     let after = |dtype| {
-        Place::new(
+        OfferPlace::new(
             context,
             After::Value {
                 dtype,
@@ -305,7 +305,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
     let none = Fields::of_dtype(&Dtype::Struct(Vec::new())).expect("a struct");
     let flags = a_struct_of(&[("p", Dtype::Boolean), ("q", Dtype::Boolean)]);
     let select = after_a_struct();
-    let key = Place::new(
+    let key = OfferPlace::new(
         Context::step(Outer::JoinLeft),
         After::Value {
             dtype: Representative::Struct,
@@ -344,7 +344,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
     assert_eq!(
         cannot_tell(&offer(
             entry("polars.struct"),
-            &Place::new(Context::step(Outer::JoinLeft), After::Start),
+            &OfferPlace::new(Context::step(Outer::JoinLeft), After::Start),
             &Chosen::default().with_inputs(&open).giving_many(),
         )),
         "a number typed without a dtype stays open in a join's key, as `dyn float` in its dtype, which Polars does not match with the dtype the other table's key resolves to"
@@ -353,7 +353,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
     assert_eq!(
         cannot_tell(&offer(
             entry("Expr.struct.field"),
-            &Place::new(
+            &OfferPlace::new(
                 Context::step(Outer::PivotAggregate),
                 After::Value {
                     dtype: Representative::Struct,
@@ -370,7 +370,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
     assert_eq!(
         cannot_tell(&offer(
             entry("Expr.struct.unnest"),
-            &Place::new(
+            &OfferPlace::new(
                 Context::step(Outer::Filter),
                 After::Value {
                     dtype: Representative::Struct,

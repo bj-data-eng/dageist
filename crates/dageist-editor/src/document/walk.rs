@@ -23,8 +23,8 @@ use dageist_engine_contract::{EngineError, TimeZonePolicy, resolve_time_zone};
 use std::borrow::Cow;
 
 use crate::allowed::{
-    self, After, Chosen, ConditionState, Ending, Fields, Input, Literal, Place as OfferPlace,
-    Unknown, Verdict,
+    self, After, Chosen, ConditionState, Ending, Fields, Input, Literal, OfferPlace, Unknown,
+    Verdict,
 };
 use dageist_catalog::allowed::{
     Context, Count, Inner, Loose, Nested, Outer, Position as Slot, Receiver, Representative,

@@ -7,7 +7,7 @@ use crate::support::{
     schema, step, whole,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, Ending, Place as OfferPlace};
+use dageist_editor::allowed::{After, Ending, OfferPlace};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::{
     Dtype, Inputs, RefusalSource, Rule, Schema, Segment, Stage, TimeUnit, TimeZonePolicy,

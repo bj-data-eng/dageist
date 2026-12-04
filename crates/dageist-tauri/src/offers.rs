@@ -18,7 +18,7 @@
 use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative, Shape};
 use dageist_catalog::{Applies, Entry, ValueType};
 use dageist_editor::allowed::{
-    self, After, ArgumentSlot, Candidate, ConditionState, Literal, Place, Slot, Typed,
+    self, After, ArgumentSlot, Candidate, ConditionState, Literal, OfferPlace, Slot, Typed,
 };
 use dageist_editor::catalog::{self, StepFrame};
 use dageist_engine_contract::EngineError;
@@ -164,8 +164,11 @@ pub(crate) struct PlaceRequest {
 }
 
 impl PlaceRequest {
-    pub(crate) fn place(&self) -> Result<Place, ErrorView> {
-        Ok(Place::new(context_of(&self.positions)?, self.after.into()))
+    pub(crate) fn place(&self) -> Result<OfferPlace, ErrorView> {
+        Ok(OfferPlace::new(
+            context_of(&self.positions)?,
+            self.after.into(),
+        ))
     }
 }
 
@@ -426,7 +429,7 @@ pub fn offers_view(
     after: AfterRequest,
     questions: QuestionContext<'_>,
 ) -> Result<OffersView, ErrorView> {
-    let place = Place::new(context_of(positions)?, after.into());
+    let place = OfferPlace::new(context_of(positions)?, after.into());
     let entries = allowed::offers(&place, questions)?
         .into_iter()
         .map(|offer| {

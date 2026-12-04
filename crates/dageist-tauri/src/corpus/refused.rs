@@ -3,7 +3,7 @@
 
 use dageist_catalog::Applies;
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, Literal, Place as OfferPlace};
+use dageist_editor::allowed::{After, Literal, OfferPlace};
 use dageist_editor::document::Document;
 use dageist_editor::document::{checked_expression, field_start, literal_expression};
 use dageist_engine_contract::{Place, RefusalSource, Segment, Start, TimeZonePolicy, Value};

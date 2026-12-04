@@ -34,7 +34,7 @@ fn having() -> Value {
     )
 }
 
-fn refused(steps: Vec<Value>) -> dageist_editor::document::Refusal {
+fn refused(steps: Vec<Value>) -> dageist_editor::document::DocumentRefusal {
     match Document::read(&document(steps), TimeZonePolicy::Validate) {
         Err(ReadError::Refused(refusal)) => refusal,
         other => panic!("not refused: {other:?}"),

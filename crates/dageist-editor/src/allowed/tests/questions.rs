@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use super::local::fixture_engine;
-use crate::allowed::{self, After, Candidate, Chosen, Literal, Place, Slot, Typed, Unread};
+use crate::allowed::{self, After, Candidate, Chosen, Literal, OfferPlace, Slot, Typed, Unread};
 use dageist_catalog::ValueType;
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_engine_contract::polars::{
@@ -171,7 +171,7 @@ fn engine_failure_reaches_a_queried_default_without_affecting_a_method_with_none
     let normal = QuestionContext::new(fixture_engine(), &request);
     let failing = FailingQuestion(FailAt::LiteralInteger);
     let failure = QuestionContext::new(&failing, &request);
-    let place = Place::new(
+    let place = OfferPlace::new(
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Int64,
@@ -226,7 +226,7 @@ fn offers_keep_pattern_and_duration_refusals_separate_from_engine_failure() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let normal = QuestionContext::new(fixture_engine(), &request);
     let after = |dtype| {
-        Place::new(
+        OfferPlace::new(
             Context::step(Outer::Select),
             After::Value {
                 dtype,

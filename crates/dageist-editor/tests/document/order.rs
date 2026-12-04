@@ -1,7 +1,7 @@
 //! Order and count facts from the walk over a known schema.
 
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, Place as OfferPlace};
+use dageist_editor::allowed::{After, OfferPlace};
 use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::{
     Dtype, Inputs, RefusalSource, Rule, Schema, Segment, TimeZonePolicy,

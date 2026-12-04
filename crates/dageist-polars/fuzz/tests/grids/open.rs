@@ -625,7 +625,7 @@ fn whole_number_verdicts() -> Verdicts<Outcome> {
 /// after a whole number, which the walk refuses in a key.
 fn not_elementwise() -> Vec<String> {
     use dageist_catalog::allowed::{Context, Outer, Shape};
-    use dageist_editor::allowed::{self, After, Chosen, Place as Standing};
+    use dageist_editor::allowed::{self, After, Chosen, OfferPlace as Standing};
     let place = Standing::new(
         Context::step(Outer::JoinLeft),
         After::Value {

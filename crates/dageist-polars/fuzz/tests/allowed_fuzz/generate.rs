@@ -18,8 +18,7 @@ use dageist_catalog::{
     Applies, Counting, Entry, Kind, ParameterDefault, Shape as ParamShape, ValueType,
 };
 use dageist_editor::allowed::{
-    self, After, Chosen, ConditionState, Fields, Input, Place as OfferPlace,
-    Verdict as OfferVerdict,
+    self, After, Chosen, ConditionState, Fields, Input, OfferPlace, Verdict as OfferVerdict,
 };
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, checked_expression};

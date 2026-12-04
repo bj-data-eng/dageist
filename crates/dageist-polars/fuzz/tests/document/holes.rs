@@ -7,7 +7,7 @@ use crate::support::{
     working_rows,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, Place as OfferPlace};
+use dageist_editor::allowed::{After, OfferPlace};
 use dageist_editor::document::{Document, Outcome, RowsError};
 use dageist_engine_contract::{Inputs, Segment, TimeZonePolicy};
 use polars::prelude::*;

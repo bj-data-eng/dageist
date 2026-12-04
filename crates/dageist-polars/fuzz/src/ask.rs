@@ -237,7 +237,7 @@ pub fn class_at_start(
 /// is many values is a list of them for each group: a list of the scalar dtype the tables measured,
 /// and no class for a list of a dtype that is no scalar.
 #[must_use]
-pub fn claimed_class(place: Option<allowed::Place>, by_group: bool) -> Option<Representative> {
+pub fn claimed_class(place: Option<allowed::OfferPlace>, by_group: bool) -> Option<Representative> {
     match place?.after() {
         allowed::After::Value { dtype, shape }
             if by_group && shape != dageist_catalog::allowed::Shape::One =>

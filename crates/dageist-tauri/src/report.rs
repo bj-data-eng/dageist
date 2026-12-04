@@ -15,9 +15,7 @@ use dageist_catalog::Laziness;
 use dageist_catalog::allowed::{
     Context, Nested, Outer, Representative, ResultDtype, Shape, dtype_name,
 };
-use dageist_editor::allowed::{
-    After, ConditionState, Ending, Fields, Place as OfferPlace, Verdict,
-};
+use dageist_editor::allowed::{After, ConditionState, Ending, Fields, OfferPlace, Verdict};
 use dageist_editor::document::{Outcome, Report, StepReport, Walk, WalkRefusal, WalkedExpression};
 use dageist_engine_contract::FirstValues;
 use dageist_engine_contract::{

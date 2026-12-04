@@ -1,7 +1,8 @@
 //! In-process answer helpers for the measured behavior tests.
 
 use crate::allowed::{
-    self, Candidate, Chosen, DefaultArgument, Fit, Offer, Place, Read, Slot, Typed, Unread, Verdict,
+    self, Candidate, Chosen, DefaultArgument, Fit, Offer, OfferPlace, Read, Slot, Typed, Unread,
+    Verdict,
 };
 use dageist_catalog::Entry;
 use dageist_engine_contract::polars::{
@@ -158,11 +159,11 @@ fn ask<T>(question: impl FnOnce(QuestionContext<'_>) -> Result<T, EngineError>) 
         .expect("the in-process engine answers the question")
 }
 
-pub(super) fn offer(entry: &'static Entry, place: &Place, chosen: &Chosen<'_>) -> Verdict {
+pub(super) fn offer(entry: &'static Entry, place: &OfferPlace, chosen: &Chosen<'_>) -> Verdict {
     ask(|questions| allowed::offer(entry, place, chosen, questions))
 }
 
-pub(super) fn offers(place: &Place) -> Vec<Offer> {
+pub(super) fn offers(place: &OfferPlace) -> Vec<Offer> {
     ask(|questions| allowed::offers(place, questions))
 }
 
@@ -170,7 +171,10 @@ pub(super) fn fit(candidate: &Candidate, slot: &Slot<'_>) -> Option<Fit> {
     ask(|questions| allowed::fit(candidate, slot, questions))
 }
 
-pub(super) fn default_argument(entry: &'static Entry, place: &Place) -> Option<DefaultArgument> {
+pub(super) fn default_argument(
+    entry: &'static Entry,
+    place: &OfferPlace,
+) -> Option<DefaultArgument> {
     ask(|questions| allowed::default_argument(entry, place, questions))
 }
 

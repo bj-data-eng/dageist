@@ -3,7 +3,7 @@
 use std::fmt;
 
 use dageist_catalog::Reason;
-use dageist_editor::document::Refusal;
+use dageist_editor::document::DocumentRefusal;
 use dageist_engine_contract::{DtypeError, Place};
 use dageist_syntax::{Span, SyntaxProblem};
 
@@ -103,7 +103,7 @@ pub enum Problem {
     /// an argument the catalogue does not take, a call that cannot stand where it is, a link of a
     /// condition out of its order, a step name given twice. The refusal's place is within the
     /// call, expression or document the constructor was making; the span says where in the text.
-    Refused(Refusal),
+    Refused(DocumentRefusal),
 }
 
 impl fmt::Display for Problem {

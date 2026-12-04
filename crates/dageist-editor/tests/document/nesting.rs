@@ -88,7 +88,7 @@ fn expression(levels: &[Level]) -> Expression {
     .expect("an expression")
 }
 
-fn document(levels: &[Level]) -> Result<Document, dageist_editor::document::Refusal> {
+fn document(levels: &[Level]) -> Result<Document, dageist_editor::document::DocumentRefusal> {
     let select = call(
         "LazyFrame.select",
         vec![(
@@ -249,7 +249,7 @@ fn grouped_text(levels: &[Level]) -> String {
     )
 }
 
-fn grouped(levels: &[Level]) -> Result<Document, dageist_editor::document::Refusal> {
+fn grouped(levels: &[Level]) -> Result<Document, dageist_editor::document::DocumentRefusal> {
     let group_by = call("LazyFrame.group_by", vec![]);
     let agg = call(
         "LazyGroupBy.agg",

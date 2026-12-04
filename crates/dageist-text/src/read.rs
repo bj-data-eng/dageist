@@ -5,7 +5,7 @@ use std::str::FromStr;
 use dageist_catalog::{Applies, Entry, EntryKind, Kind, Parameter, Shape, ValueType, Variadic};
 use dageist_editor::allowed::Literal as Typed;
 use dageist_editor::document::{
-    Document, Refusal, Step, checked_call, checked_expression, value_from_literal,
+    Document, DocumentRefusal, Step, checked_call, checked_expression, value_from_literal,
 };
 use dageist_engine_contract::{
     Call, DocumentDtype, Expression, Segment, Start, StepId, TimeZonePolicy, Value,
@@ -129,7 +129,7 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
     })
 }
 
-const fn refused(span: Span, refusal: Refusal) -> ReadError {
+const fn refused(span: Span, refusal: DocumentRefusal) -> ReadError {
     ReadError::new(span, Problem::Refused(refusal))
 }
 

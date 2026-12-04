@@ -5,7 +5,7 @@ use crate::support::{
     call, chain, col_call, field, field_then, fixture_engine, many, step, text, whole,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, Place as OfferPlace};
+use dageist_editor::allowed::{After, OfferPlace};
 use dageist_editor::document::{Cause, EditProblem, checked_call, field_expression, field_start};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Expression, RequestContext, Segment, Start};

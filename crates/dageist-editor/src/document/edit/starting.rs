@@ -8,13 +8,13 @@
 //! of argument has no value that stands for nothing, so it is left out, and the
 //! report says it must be given.
 
-use crate::allowed::{self, Place as OfferPlace};
+use crate::allowed::{self, OfferPlace};
 use crate::catalog::{self, Setting, StepFrame, StepStart};
 use dageist_catalog::{Entry, Kind, Parameter, ParameterDefault, Shape};
 use dageist_engine_contract::BuildError;
 use dageist_engine_contract::polars::QuestionContext;
 
-use super::super::error::{Cause, Refusal, Segment};
+use super::super::error::{Cause, DocumentRefusal, Segment};
 use super::super::model::{
     admitted_entry, checked_call, checked_expression, field_expression, function,
     literal_expression, value_from_literal,
@@ -32,7 +32,7 @@ fn value_of(
     setting: &Setting,
     parameter: &'static str,
     kind: Kind,
-) -> Result<Option<Value>, Refusal> {
+) -> Result<Option<Value>, DocumentRefusal> {
     let expression = matches!(kind, Kind::Expression(_));
     Ok(Some(match setting {
         Setting::ToGive => {
@@ -108,8 +108,8 @@ fn value_of(
     }))
 }
 
-fn wrong_kind(parameter: &'static str, expected: &'static str) -> Refusal {
-    Refusal::new(Cause::Arguments(BuildError::WrongKind {
+fn wrong_kind(parameter: &'static str, expected: &'static str) -> DocumentRefusal {
+    DocumentRefusal::new(Cause::Arguments(BuildError::WrongKind {
         parameter: parameter.into(),
         expected: expected.into(),
         found: "something else".into(),
@@ -121,7 +121,7 @@ fn wrong_kind(parameter: &'static str, expected: &'static str) -> Refusal {
 fn parameter_value(
     setting: &Setting,
     parameter: &'static Parameter,
-) -> Result<Option<Value>, Refusal> {
+) -> Result<Option<Value>, DocumentRefusal> {
     let value = value_of(setting, parameter.name(), parameter.kind())?;
     Ok(match (parameter.shape(), setting, value) {
         // A parameter that holds a list starts with a list of one still to be given.

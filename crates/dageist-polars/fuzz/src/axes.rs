@@ -4,7 +4,7 @@
 
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_catalog::{Applies, Entry, Kind, Parameter, Role, ValueType};
-use dageist_editor::allowed::{self, After, Chosen, Place};
+use dageist_editor::allowed::{self, After, Chosen, OfferPlace};
 use dageist_engine_contract::DocumentDtype;
 use dageist_fuzz::grid::{Choices, Scale};
 use dageist_polars::polars_types::from_polars_dtype;
@@ -276,7 +276,7 @@ pub enum Effect {
 /// it and know it.
 #[must_use]
 pub fn gives_after(entry: &'static Entry, class: Representative) -> Option<Representative> {
-    let place = Place::new(
+    let place = OfferPlace::new(
         Context::step(Outer::Select),
         After::Value {
             dtype: class,
@@ -325,7 +325,7 @@ pub fn calls_of_run<V, F: Ord>(
 /// column of `class` in a select.
 #[must_use]
 pub fn effect(entry: &'static Entry, class: Representative) -> Effect {
-    let place = Place::new(
+    let place = OfferPlace::new(
         Context::step(Outer::Select),
         After::Value {
             dtype: class,
@@ -439,7 +439,7 @@ const fn is_a_signed_number(class: Representative) -> bool {
 pub fn does(entry: &'static Entry, classes: &[Representative]) -> Result<Does, String> {
     let mut seen = Vec::with_capacity(classes.len());
     for class in classes {
-        let place = Place::new(
+        let place = OfferPlace::new(
             Context::step(Outer::Select),
             After::Value {
                 dtype: *class,

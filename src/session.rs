@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use dageist_editor::document::{Document, ReadError, Refusal};
+use dageist_editor::document::{Document, DocumentRefusal, ReadError};
 use dageist_engine_contract::TimeZonePolicy;
 use dageist_graph::{Edit, EditError, Frame, Graph, Kind, Layout, NodeId, NotInGraph};
 use dageist_workspace::Saved;
@@ -106,7 +106,7 @@ pub struct Session {
 
 /// The document a transform starts with: no steps.
 fn no_steps() -> Document {
-    Document::new(Vec::new()).unwrap_or_else(|refusal: Refusal| {
+    Document::new(Vec::new()).unwrap_or_else(|refusal: DocumentRefusal| {
         unreachable!("a document with no steps is a document: {refusal}")
     })
 }

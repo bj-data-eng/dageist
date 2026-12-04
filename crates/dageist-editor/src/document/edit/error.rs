@@ -2,9 +2,9 @@
 
 use std::fmt;
 
-use dageist_engine_contract::{EngineError, Refusal as EngineRefusal};
+use dageist_engine_contract::{EngineError, Refusal};
 
-use super::super::error::{Cause, Place, Refusal, Segment};
+use super::super::error::{Cause, DocumentRefusal, Place, Segment};
 use dageist_engine_contract::{StepId, Value};
 
 /// An edit that was refused, the place it was made at and why. The document the
@@ -25,7 +25,7 @@ impl EditError {
 
     /// The error for a part of a document the model refused, at the place the
     /// refusal gives.
-    pub(super) fn of_refusal(refusal: Refusal) -> Self {
+    pub(super) fn of_refusal(refusal: DocumentRefusal) -> Self {
         let (place, cause) = refusal.into_parts();
         Self::new(place, EditProblem::Refused(cause))
     }
@@ -116,7 +116,7 @@ pub enum EditProblem {
     },
     /// A parameter that cannot be added as an option, because Polars refuses
     /// every value it could start with beside the options already set.
-    CannotAdd(EngineRefusal),
+    CannotAdd(Refusal),
     /// A parameter that starts with nothing the document can hold, such as
     /// text still to be typed: give it its value with `set_argument`.
     NeedsValue {

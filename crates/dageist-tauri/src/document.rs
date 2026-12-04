@@ -20,7 +20,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use dageist::{CheckedSeed, DocumentError, Request, Seed, Stale, WorkedCacheStage};
-use dageist_editor::allowed::{Literal, Place as OfferPlace};
+use dageist_editor::allowed::{Literal, OfferPlace};
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::RunError;
 use dageist_editor::document::{

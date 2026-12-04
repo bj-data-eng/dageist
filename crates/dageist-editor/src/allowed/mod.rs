@@ -22,7 +22,7 @@
 //! Some rules are not Polars' to hold, and are named in [`Rule`](dageist_engine_contract::Rule) and applied
 //! beside the tables. [`offers`] and [`offer`] answer, from the committed
 //! tables the catalogue embeds and those rules, whether an entry may stand
-//! at a [`Place`], and give a reason for each refusal. Chosen arguments that
+//! at a [`OfferPlace`], and give a reason for each refusal. Chosen arguments that
 //! require a probe are checked through the engine's question interface.
 //! [`rule_forbids`](dageist_catalog::allowed::rule_forbids) answers from the rules alone, [`rule_forbids_a_key_known_not_elementwise`]
 //! for a join's key whose whole expression holds an aggregate beside a column,
@@ -47,7 +47,7 @@ pub use candidates::{
 pub use fields::{Field, Fields, Input, RepeatedName};
 pub use literal::Literal;
 pub use offers::{
-    After, Allowance, Chosen, ConditionState, Ending, Offer, Place, Unknown, Verdict, offer,
+    After, Allowance, Chosen, ConditionState, Ending, Offer, OfferPlace, Unknown, Verdict, offer,
     offer_input, offers,
 };
 pub(crate) use offers::{

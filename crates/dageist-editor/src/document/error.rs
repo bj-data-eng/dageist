@@ -10,7 +10,7 @@ use dageist_engine_contract::DtypeError;
 
 pub(crate) use dageist_engine_contract::{Place, Segment};
 
-pub use dageist_catalog::call::Position;
+pub use dageist_catalog::call::CallPosition;
 
 /// Why a document, or a part of one, is refused.
 #[derive(Debug)]
@@ -39,7 +39,7 @@ pub enum Cause {
         /// What the entry applies to.
         applies: Applies,
         /// Where it was put.
-        position: Position,
+        position: CallPosition,
     },
     /// An argument of a kind the document does not have.
     UnknownArgument(String),
@@ -159,7 +159,7 @@ impl std::error::Error for Cause {
 
 /// A part of a document that was refused, and where it is.
 #[derive(Debug)]
-pub struct Refusal(Box<Refused>);
+pub struct DocumentRefusal(Box<Refused>);
 
 #[derive(Debug)]
 struct Refused {
@@ -167,7 +167,7 @@ struct Refused {
     cause: Cause,
 }
 
-impl Refusal {
+impl DocumentRefusal {
     pub(super) fn new(cause: Cause) -> Self {
         Self::at(Place::default(), cause)
     }
@@ -210,13 +210,13 @@ impl Refusal {
     }
 }
 
-impl fmt::Display for Refusal {
+impl fmt::Display for DocumentRefusal {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{}: {}", self.0.place, self.0.cause)
     }
 }
 
-impl std::error::Error for Refusal {
+impl std::error::Error for DocumentRefusal {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         Some(&self.0.cause)
     }
@@ -229,7 +229,7 @@ pub enum ReadError {
     /// objects deeper than [`MAX_NESTING`](super::MAX_NESTING).
     Syntax(SyntaxError),
     /// The JSON is not a document the engine reads.
-    Refused(Refusal),
+    Refused(DocumentRefusal),
 }
 
 impl fmt::Display for ReadError {
@@ -250,8 +250,8 @@ impl std::error::Error for ReadError {
     }
 }
 
-impl From<Refusal> for ReadError {
-    fn from(refusal: Refusal) -> Self {
+impl From<DocumentRefusal> for ReadError {
+    fn from(refusal: DocumentRefusal) -> Self {
         Self::Refused(refusal)
     }
 }
