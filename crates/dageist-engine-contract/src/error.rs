@@ -12,7 +12,8 @@ use crate::limits::LimitExceeded;
 /// A stopped engine, one that ran out of memory, an unavailable engine and a stale handle are
 /// conclusions of the client of the engine about its worker, and only the client creates them. A
 /// worker that reports one on the wire violates the protocol, and its message is refused when it
-/// is read. The wire's error type cannot hold one, so a worker cannot write it.
+/// is read. The wire's error type cannot hold one, so a worker cannot write it. A panic of Polars is
+/// the worker's own report, which it sends as the answer to the question that set it off.
 #[derive(Debug)]
 pub struct EngineError {
     context: Cow<'static, str>,
@@ -36,6 +37,59 @@ pub(crate) enum EngineErrorSource {
     Unavailable(Box<dyn Error + Send + Sync>),
     StaleHandle(StaleHandle),
     LimitExceeded(LimitExceeded),
+    Panicked(PolarsPanic),
+}
+
+/// The most characters of a panic's message that an error keeps, so that a panic that prints a
+/// whole table does not fill a frame.
+const PANIC_MESSAGE_CHARS: usize = 2_000;
+/// The most characters of a panic's location that an error keeps.
+const PANIC_LOCATION_CHARS: usize = 500;
+
+/// A panic of Polars that the worker caught at the question that set it off: what it said and where
+/// it was raised.
+///
+/// The worker answers the question with it and then finishes, since a panic can leave Polars' shared
+/// state broken, and the client starts another. Asking the same question again meets the same panic,
+/// so it is asked again only by a person who chooses to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PolarsPanic {
+    message: String,
+    location: Option<String>,
+}
+
+impl PolarsPanic {
+    /// A panic that said `message` and was raised at `location`, where it is known. Both are kept
+    /// to the length a frame can carry.
+    #[must_use]
+    pub fn new(message: impl AsRef<str>, location: Option<&str>) -> Self {
+        Self {
+            message: message.as_ref().chars().take(PANIC_MESSAGE_CHARS).collect(),
+            location: location.map(|place| place.chars().take(PANIC_LOCATION_CHARS).collect()),
+        }
+    }
+
+    /// What the panic said.
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    /// The source file, line and column where the panic was raised, when it is known.
+    #[must_use]
+    pub fn location(&self) -> Option<&str> {
+        self.location.as_deref()
+    }
+}
+
+impl fmt::Display for PolarsPanic {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)?;
+        match &self.location {
+            Some(location) => write!(f, " (at {location})"),
+            None => Ok(()),
+        }
+    }
 }
 
 /// The kind of handle a request named after the engine that issued it ended.
@@ -115,6 +169,7 @@ impl EngineError {
             EngineErrorSource::LimitExceeded(exceeded) => {
                 EngineErrorSource::LimitExceeded(*exceeded)
             }
+            EngineErrorSource::Panicked(panic) => EngineErrorSource::Panicked(panic.clone()),
         };
         Self {
             context: Cow::Owned(self.context.to_string()),
@@ -238,6 +293,20 @@ impl EngineError {
         }
     }
 
+    /// Polars panicked at the question this error answers. The worker caught the panic and
+    /// answered, and finished, so the next request meets a new engine; the same question panics it
+    /// again.
+    ///
+    /// A worker sends this kind, so that the question that set the panic off is told from the
+    /// questions that were beside it.
+    #[must_use]
+    pub const fn panicked(panic: PolarsPanic) -> Self {
+        Self {
+            context: Cow::Borrowed(""),
+            source: EngineErrorSource::Panicked(panic),
+        }
+    }
+
     /// Whether the caller cancelled the operation.
     #[must_use]
     pub const fn is_cancelled(&self) -> bool {
@@ -258,6 +327,21 @@ impl EngineError {
             self.source,
             EngineErrorSource::Stopped(_) | EngineErrorSource::OutOfMemory(_)
         )
+    }
+
+    /// Whether Polars panicked at the question this error answers.
+    #[must_use]
+    pub const fn is_panicked(&self) -> bool {
+        matches!(self.source, EngineErrorSource::Panicked(_))
+    }
+
+    /// The panic of Polars this error answers a question with, when it does.
+    #[must_use]
+    pub const fn panic(&self) -> Option<&PolarsPanic> {
+        match &self.source {
+            EngineErrorSource::Panicked(panic) => Some(panic),
+            _ => None,
+        }
     }
 
     /// Whether the engine ended because it passed the memory it was launched to stop at.
@@ -290,11 +374,12 @@ impl EngineError {
         }
     }
 
-    /// Whether the engine this request met has ended: it stopped, or the request named a handle
-    /// it had issued. The next request meets a new engine, so the same work can be asked again.
+    /// Whether the engine this request met has ended: it stopped, the request named a handle it
+    /// had issued, or Polars panicked and the worker finished after answering. The next request
+    /// meets a new engine.
     #[must_use]
     pub const fn is_engine_ended(&self) -> bool {
-        self.is_stopped() || self.stale().is_some()
+        self.is_stopped() || self.stale().is_some() || self.is_panicked()
     }
 
     /// Whether the engine this request met ended in a way that asking again by itself can mend: it
@@ -302,10 +387,10 @@ impl EngineError {
     ///
     /// An engine that ran out of memory has ended too, but the same work takes the same memory
     /// again and each attempt ends the engine, so that work is asked again only by a person who
-    /// chooses to.
+    /// chooses to. So is work that panicked Polars: it panics it again.
     #[must_use]
     pub const fn is_worth_asking_again(&self) -> bool {
-        self.is_engine_ended() && !self.is_out_of_memory()
+        self.is_engine_ended() && !self.is_out_of_memory() && !self.is_panicked()
     }
 
     /// Returns whether the caller asked for something that does not exist,
@@ -341,6 +426,12 @@ impl fmt::Display for EngineError {
             EngineErrorSource::LimitExceeded(exceeded) => {
                 write!(f, "{}: {exceeded}", self.context)
             }
+            EngineErrorSource::Panicked(panic) if self.context.is_empty() => {
+                write!(f, "Polars panicked: {panic}")
+            }
+            EngineErrorSource::Panicked(panic) => {
+                write!(f, "{}: Polars panicked: {panic}", self.context)
+            }
         }
     }
 }
@@ -358,7 +449,8 @@ impl Error for EngineError {
             | EngineErrorSource::Cancelled
             | EngineErrorSource::DeadlineExceeded
             | EngineErrorSource::StaleHandle(_)
-            | EngineErrorSource::LimitExceeded(_) => None,
+            | EngineErrorSource::LimitExceeded(_)
+            | EngineErrorSource::Panicked(_) => None,
         }
     }
 }

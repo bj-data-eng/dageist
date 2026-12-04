@@ -153,7 +153,12 @@ impl WireQuery {
     /// The matching operational failure for a question whose request has expired.
     #[must_use]
     pub fn deadline_answer(&self) -> WireQueryAnswer {
-        let error = WireEngineError::deadline();
+        self.failure_answer(WireEngineError::deadline())
+    }
+
+    /// The answer in the role of this question that says the engine failed it with `error`.
+    #[must_use]
+    pub fn failure_answer(&self, error: WireEngineError) -> WireQueryAnswer {
         match self {
             Self::LiteralDtype { .. } => WireQueryAnswer::LiteralDtype(WireResult::Engine(error)),
             Self::TypedLiteral { .. } => WireQueryAnswer::TypedLiteral(WireResult::Engine(error)),

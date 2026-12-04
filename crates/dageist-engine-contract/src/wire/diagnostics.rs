@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::{DiagnosticText, EngineErrorSource, StaleHandle};
+use crate::error::{DiagnosticText, EngineErrorSource, PolarsPanic, StaleHandle};
 use crate::limits::{Limit, LimitExceeded};
 use crate::polars::{
     DateReadError, DurationError, LiteralError, PatternError, RangeEndpoint, RangeError,
@@ -62,6 +62,9 @@ impl TryFrom<SentEngineError> for WireEngineError {
             ReadCause::LimitExceeded { limit, requested } => {
                 EngineCause::LimitExceeded { limit, requested }
             }
+            ReadCause::Panicked { message, location } => {
+                EngineCause::Panicked { message, location }
+            }
             ReadCause::Stopped { message } => return Err(client_conclusion("stopped", &message)),
             ReadCause::OutOfMemory { message } => {
                 return Err(client_conclusion("out_of_memory", &message));
@@ -107,6 +110,10 @@ enum EngineCause {
         limit: Limit,
         requested: u64,
     },
+    Panicked {
+        message: String,
+        location: Option<String>,
+    },
 }
 
 /// The causes a message may name, which includes the client's own conclusions so that reading one
@@ -143,6 +150,11 @@ enum ReadCause {
     LimitExceeded {
         limit: Limit,
         requested: u64,
+    },
+    Panicked {
+        message: String,
+        #[serde(deserialize_with = "Deserialize::deserialize")]
+        location: Option<String>,
     },
 }
 
@@ -232,6 +244,10 @@ impl WireEngineError {
                 limit: exceeded.limit(),
                 requested: exceeded.requested(),
             },
+            EngineErrorSource::Panicked(panic) => EngineCause::Panicked {
+                message: panic.message().to_owned(),
+                location: panic.location().map(ToOwned::to_owned),
+            },
             EngineErrorSource::Stopped(_) => return Err("stopped"),
             EngineErrorSource::OutOfMemory(_) => return Err("out_of_memory"),
             EngineErrorSource::Unavailable(_) => return Err("unavailable"),
@@ -260,6 +276,9 @@ impl WireEngineError {
             EngineCause::DeadlineExceeded {} => EngineErrorSource::DeadlineExceeded,
             EngineCause::LimitExceeded { limit, requested } => {
                 EngineErrorSource::LimitExceeded(LimitExceeded::new(limit, requested))
+            }
+            EngineCause::Panicked { message, location } => {
+                EngineErrorSource::Panicked(PolarsPanic::new(message, location.as_deref()))
             }
         };
         EngineError::from_parts(self.context, cause)

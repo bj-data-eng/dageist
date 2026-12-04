@@ -37,7 +37,7 @@ pub use engine::{
     FrameSchemas, InputReads, OperationResult, Previews, SampleTables, StoredTables,
 };
 pub use environment::EnvironmentChange;
-pub use error::{EngineError, StaleHandle};
+pub use error::{EngineError, PolarsPanic, StaleHandle};
 pub use execution::{
     AllowedStep, DocumentExecution, DocumentGate, DocumentMode, EngineContext, NativeOutcome,
     NativeStep, StepDecision, WalkTurn,
