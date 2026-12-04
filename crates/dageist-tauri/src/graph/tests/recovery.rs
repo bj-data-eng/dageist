@@ -49,7 +49,8 @@ struct WalkState {
     retired_for_memory: bool,
     before_scan: Option<Box<dyn FnOnce() + Send>>,
     operations: Vec<Operation>,
-    scans: Vec<(u64, Instant)>,
+    /// The request of each scan, by where it lives, and its deadline.
+    scans: Vec<(usize, Instant)>,
 }
 
 /// Distinct native handle owners read and plan the same saved graph. Only the retirement is
@@ -195,7 +196,9 @@ impl FrameScans for RecoveringEngine {
         let frame = self.native[generation].scan(request, path, format)?;
         let mut state = self.state.lock().unwrap();
         state.operations.push(Operation::Scan(generation));
-        state.scans.push((request.id(), request.deadline()));
+        state
+            .scans
+            .push((std::ptr::from_ref(request).addr(), request.deadline()));
         Ok(frame)
     }
 }
