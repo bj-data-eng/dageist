@@ -6,9 +6,10 @@ use dageist_engine_contract::RequestContext;
 
 use super::{Fixture, set_steps};
 use crate::document::{PreparedPublication, commit_edit};
+use crate::graph::graph_view;
 use crate::graph::tests::git;
 use crate::graph::tests::recovery::{Operation, RecoveringEngine};
-use crate::graph::{Workspace, graph_view};
+use crate::graph::workspace::Workspace;
 
 #[test]
 fn a_failed_save_leaves_the_live_document_and_worked_cache_unchanged() {

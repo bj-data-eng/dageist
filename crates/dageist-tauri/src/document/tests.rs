@@ -13,8 +13,8 @@ use super::{
     document_state_view, edit_view,
 };
 use crate::failure::{ErrorKind, ErrorView};
-use crate::graph::Workspace;
 use crate::graph::tests::NODE;
+use crate::graph::workspace::Workspace;
 use crate::node::tests::{documents_of, invoke_on, json};
 
 #[cfg(unix)]

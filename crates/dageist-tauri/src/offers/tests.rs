@@ -22,7 +22,7 @@ use super::{
     read_view, step_starts_view,
 };
 use crate::failure::ErrorView;
-use crate::graph::Workspace;
+use crate::graph::workspace::Workspace;
 use crate::report::{ConditionStateView, ValueShapeView};
 
 /// Set to rewrite the snapshots instead of checking them.

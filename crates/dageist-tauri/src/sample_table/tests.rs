@@ -13,7 +13,7 @@ use tauri::{WebviewWindow, WebviewWindowBuilder};
 use super::{OpenTable, Opened, Sample, SampleGate, sample_result_view, sample_window_view};
 use crate::block::frame;
 use crate::failure::ErrorView;
-use crate::graph::Workspace;
+use crate::graph::workspace::Workspace;
 use crate::test_support::split_block;
 
 const REFRESH: &str = "DAGEIST_REFRESH_TABLE_SNAPSHOTS";

@@ -41,9 +41,9 @@ use crate::catalogue::english_catalogue;
 use crate::dialog::{Dialogs, Purpose, serve_dialogs};
 use crate::document::{EditRequest, document_state_view, edit_view};
 use crate::failure::ErrorView;
+use crate::graph::workspace::Workspace;
 use crate::graph::{
-    FrameView, GraphEditRequest, Workspace, edit_graph_view, graph_view, open_workspace_view,
-    place_view,
+    FrameView, GraphEditRequest, edit_graph_view, graph_view, open_workspace_view, place_view,
 };
 use crate::identity::identity_view;
 use crate::node::{node_view, rows_view};

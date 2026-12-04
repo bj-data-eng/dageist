@@ -36,7 +36,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::budget::Work;
 use crate::failure::{ErrorKind, ErrorView};
-use crate::graph::{WorkedSnapshot, Workspace, known_id};
+use crate::graph::known_id;
+use crate::graph::workspace::{WorkedSnapshot, Workspace};
 use crate::offers::PlaceRequest;
 use crate::report::{EditPlace, PlaceView, RunView, place_view};
 

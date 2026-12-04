@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 
 use super::{Bridge, Deadlines, Session, admits, bind, serve, serve_connection};
 use crate::dialog::Dialogs;
-use crate::graph::Workspace;
+use crate::graph::workspace::Workspace;
 use crate::sample_table::Sample;
 use crate::test_support::split_block;
 

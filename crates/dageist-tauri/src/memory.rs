@@ -17,7 +17,7 @@ use serde::Serialize;
 use crate::budget::Work;
 use crate::failure::ErrorView;
 use crate::figures;
-use crate::graph::Workspace;
+use crate::graph::workspace::Workspace;
 
 /// The memory of the machine and of the engine worker, as the view shows it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

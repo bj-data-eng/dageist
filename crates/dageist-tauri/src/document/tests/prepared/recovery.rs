@@ -10,11 +10,11 @@ use serde_json::{Value, json};
 
 use super::Fixture;
 use crate::document::{PreparedRead, document_state_view, prepared_state};
-use crate::graph::Workspace;
 use crate::graph::tests::git;
 use crate::graph::tests::recovery::{
     Operation, RecoveringEngine, retired_worker_failure, saved_files,
 };
+use crate::graph::workspace::Workspace;
 use crate::node::rows_view;
 
 struct SavedFixture {

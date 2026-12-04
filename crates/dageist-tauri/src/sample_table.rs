@@ -30,7 +30,7 @@ use crate::block::frame;
 use crate::budget::Work;
 use crate::failure::ErrorView;
 use crate::figures::{elapsed, quantity};
-use crate::graph::Workspace;
+use crate::graph::workspace::Workspace;
 use open_table::{OpenTable, Opened};
 
 /// The sample generated on first use: about two million rows of 300 columns,

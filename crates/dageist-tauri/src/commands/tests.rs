@@ -18,8 +18,8 @@ use dageist_engine_contract::sample::DOCUMENT_COLUMNS;
 use dageist_engine_contract::{RequestContext, SampleSpec, SampleTables};
 
 use super::NAMES;
-use crate::graph::Workspace;
 use crate::graph::tests::{DOCUMENTS, NODE, other_workspace, sample};
+use crate::graph::workspace::Workspace;
 use crate::sample_table::open_table::OpenTable;
 use crate::sample_table::{Sample, SampleGate};
 

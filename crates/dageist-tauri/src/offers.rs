@@ -29,7 +29,7 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use crate::budget::Work;
 use crate::failure::{ErrorKind, ErrorView};
-use crate::graph::Workspace;
+use crate::graph::workspace::Workspace;
 use crate::report::{
     ConditionStateView, OfferPlaceView, RefusalView, ValueShapeView, VerdictView, offer_place_view,
     refusal_view, verdict_view,
