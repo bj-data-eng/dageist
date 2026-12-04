@@ -6,6 +6,7 @@ mod condition;
 mod defaults;
 mod durations;
 mod every_variant;
+mod group_values;
 mod grouping;
 mod inventory;
 mod ownership_starting;

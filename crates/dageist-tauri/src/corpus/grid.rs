@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{Context, Representative, Shape};
-use dageist_editor::allowed::{self, After, ConditionState, Place};
+use dageist_editor::allowed::{self, After, ConditionState, OfferPlace};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{RefusalSource, RequestContext};
 
@@ -90,7 +90,7 @@ fn row(context: Context, afters: &[After]) -> Vec<Vec<Cell>> {
     afters
         .iter()
         .map(|after| {
-            allowed::offers(&Place::new(context, *after), questions)
+            allowed::offers(&OfferPlace::new(context, *after), questions)
                 .expect("the in-process engine answers each offer request")
                 .iter()
                 .map(|offer| match offer.verdict() {

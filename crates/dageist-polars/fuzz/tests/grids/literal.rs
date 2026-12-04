@@ -718,8 +718,8 @@ fn known_function_parts() -> Vec<Known<Kind>> {
     known
 }
 
-fn known_datetime_function_parts() -> [Known<Kind>; 3] {
-    [
+fn known_datetime_function_parts() -> Vec<Known<Kind>> {
+    let mut known = vec![
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().starts("part", "polars.datetime("),
@@ -736,15 +736,21 @@ fn known_datetime_function_parts() -> [Known<Kind>; 3] {
              typed in as a part that folds (#259)",
         )
         .saying("'alias' is not allowed in a join key"),
-        Known::new(
-            Kind::PolarsPanicked,
-            Pattern::new().starts("part", "polars.datetime("),
-            "Polars panics in a debug build where the parts of a moment overflow when they are \
-             made into its count of the unit: a check of the debug build, and the release builds \
-             run the same cells",
-        )
-        .saying("attempt to multiply with overflow"),
-    ]
+    ];
+    // A check of the debug build alone, so that a release build meets no such cell.
+    if cfg!(debug_assertions) {
+        known.push(
+            Known::new(
+                Kind::PolarsPanicked,
+                Pattern::new().starts("part", "polars.datetime("),
+                "Polars panics in a debug build where the parts of a moment overflow when they \
+                 are made into its count of the unit: a check of the debug build, which the \
+                 release builds do not make",
+            )
+            .saying("attempt to multiply with overflow"),
+        );
+    }
+    known
 }
 
 /// A count or a length typed in, which Polars reads when the rows run and the walk does not read.
@@ -805,6 +811,9 @@ fn known_zfill_width_built() -> Known<Kind> {
 /// The overflows of the arithmetic Polars does with a value typed in, which a debug build checks
 /// and panics on, and the release builds the application runs do not.
 fn known_overflows() -> Vec<Known<Kind>> {
+    if !cfg!(debug_assertions) {
+        return Vec::new();
+    }
     vec![
         Known::new(
             Kind::PolarsPanicked,
@@ -1962,7 +1971,11 @@ fn a_function_of_numbers_typed_in_is_a_join_key_as_polars_takes_it_however_they_
 #[test]
 fn a_temporal_function_as_a_join_key_against_a_column_is_taken_as_polars_takes_it() {
     let mut known = known_casts();
-    known.extend(known_datetime_function_parts().map(Known::shared));
+    known.extend(
+        known_datetime_function_parts()
+            .into_iter()
+            .map(Known::shared),
+    );
     temporal_function_against_column_grid().assert_agree(&known, 500);
 }
 

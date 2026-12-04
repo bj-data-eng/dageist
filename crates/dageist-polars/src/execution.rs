@@ -4,12 +4,12 @@ use std::sync::Arc;
 
 use dageist_catalog::allowed::{self, Context, Outer, Position};
 use dageist_catalog::call::{durations, patterns};
-use dageist_catalog::{Entry, Kind};
+use dageist_catalog::{Entry, Finish, GroupValues, Kind};
 use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
 use dageist_engine_contract::{
     AllowedStep, BuildError, Call, Change, ColumnChange, ColumnValues, Counted, DocumentExecution,
     DocumentGate, DocumentMode, Dtype, EngineError, Expression, ExpressionDtypes, InputBinding,
-    Inputs, NativeOutcome, NativeStep, OperationResult, Place, RequestContext, Resolution,
+    Inputs, NativeOutcome, NativeStep, OperationResult, Place, RequestContext, Resolution, Rule,
     RunCause, Segment, Start, StepDecision, StepId, StepRefusal, StepRows, Value, WalkTurn,
 };
 use polars::prelude::{
@@ -20,7 +20,7 @@ use polars::prelude::{
 use crate::InProcessEngine;
 use crate::catalog::{
     Argument, Arguments, Build, Conditional, WindowIn, builder, group_aggregates, group_conditions,
-    group_keys, written_columns,
+    group_keys, list_lookup, written_columns,
 };
 use crate::engine::handle_error;
 use crate::inputs::{literal, table, validate_handles};
@@ -28,10 +28,6 @@ use crate::polars_types::{from_polars_dtype, from_polars_schema, try_to_polars_d
 use crate::values::first_values_of_column;
 
 mod admission;
-
-fn invalid_execution(reason: impl Into<String>) -> EngineError {
-    EngineError::request("executing the document", reason)
-}
 
 fn native_diagnostic(error: PolarsError) -> Arc<EngineError> {
     Arc::new(EngineError::backend(error))
@@ -167,7 +163,7 @@ pub(crate) fn execute_native<'doc>(
             break;
         };
         if allowed.index != index || allowed.id != id || allowed.ordinal != index {
-            return Err(QueryError::Engine(invalid_execution(
+            return Err(QueryError::Engine(EngineError::invalid_execution(
                 "allowed calls do not match the walk turn",
             )));
         }
@@ -405,8 +401,9 @@ fn run_step_with_schema(
         Ok(frame) => frame,
         Err(Stop::Engine(error)) => return Err(error),
         Err(Stop::Located { path, cause }) => {
-            let cause =
-                cause.ok_or_else(|| invalid_execution("an admitted step contains a hole"))?;
+            let cause = cause.ok_or_else(|| {
+                EngineError::invalid_execution("an admitted step contains a hole")
+            })?;
             let place = path.into_iter().fold(base, Place::then);
             return Ok(StepRun {
                 result: Err(StepRefusal::new(place, *cause)),
@@ -510,7 +507,7 @@ impl Builder<'_> {
         dageist_catalog::entry(call.entry_id())
             .and_then(|entry| Some((entry, builder(&entry.id())?)))
             .ok_or_else(|| {
-                Stop::Engine(invalid_execution(format!(
+                Stop::Engine(EngineError::invalid_execution(format!(
                     "no builder for {:?}",
                     call.entry_id()
                 )))
@@ -594,7 +591,7 @@ impl Builder<'_> {
     fn step(&mut self, step: &AllowedStep<'_>, input: LazyFrame) -> Result<LazyFrame, Stop> {
         let call = step.call;
         let (entry, build) = self.operation(call)?;
-        self.elements = self.values_of_a_pivot(call);
+        self.elements = self.values_of_a_group(entry, call);
         let arguments = self.arguments(call, entry)?;
         match build {
             Build::Frame(build) => {
@@ -617,28 +614,31 @@ impl Builder<'_> {
                     let arguments = self.arguments(link, link_entry)?;
                     match build {
                         Build::GroupedStep(build) => {
-                            if link.entry_id() == "LazyGroupBy.having" {
+                            if Outer::Having.host().0 == link.entry_id() {
                                 self.remember_conditions(&arguments)?;
                             }
                             group = self.built(build(group, &arguments))?
                         }
                         Build::GroupedEnd(build) => {
-                            let counts = link.entry_id() == "LazyGroupBy.len";
-                            if counts {
-                                self.keys_make_values(positional)?;
-                            }
                             // The calls that finish a group by without aggregates of their own,
                             // `agg` given none and `len`, read no column of the table. The others,
                             // as the sum, the first values and the head, aggregate every column
                             // that is no key, which is a column read, so no window stands in a
                             // group by they finish without a column of the table to size it by.
-                            if matches!(link.entry_id(), "LazyGroupBy.agg" | "LazyGroupBy.len") {
-                                let aggregates = if link.entry_id() == "LazyGroupBy.agg" {
-                                    self.built(group_aggregates(&arguments))?
-                                } else {
-                                    Vec::new()
-                                };
-                                self.window_reads_no_column(positional, &aggregates, &arguments)?;
+                            match Finish::of(link_entry) {
+                                Some(Finish::Rows) => {
+                                    self.keys_make_values(positional)?;
+                                    self.window_reads_no_column(positional, &[], &arguments)?;
+                                }
+                                Some(Finish::Aggregates) => {
+                                    let aggregates = self.built(group_aggregates(&arguments))?;
+                                    self.window_reads_no_column(
+                                        positional,
+                                        &aggregates,
+                                        &arguments,
+                                    )?;
+                                }
+                                Some(Finish::EveryColumn) | None => {}
                             }
                             return self.built(build(group, &arguments));
                         }
@@ -695,10 +695,7 @@ impl Builder<'_> {
         ) else {
             return Ok(());
         };
-        let Err(refusal) = allowed::rule_forbids_a_window_in_a_group_by_that_reads_no_column()
-        else {
-            return Ok(());
-        };
+        let refusal = allowed::rule_refusal(Rule::GroupWindowReadsTheTable);
         // The path ends at the link that finishes the group by, which is not where the window stands.
         let mut path = self.path.clone();
         path.pop();
@@ -750,9 +747,7 @@ impl Builder<'_> {
         let Some(at) = crate::catalog::key_that_panics_a_count_of_groups(keys, &self.schema) else {
             return Ok(());
         };
-        let Err(refusal) = allowed::rule_forbids_group_keys_that_depend_on_the_table() else {
-            return Ok(());
-        };
+        let refusal = allowed::rule_refusal(Rule::GroupKeysDependOnTheTable);
         let mut path = self.path.clone();
         // The path ends at the link that finishes the group by, which is not where the key stands.
         path.pop();
@@ -822,13 +817,12 @@ impl Builder<'_> {
             } else {
                 self.argument(argument.value())?
             };
-            // A connected list that `is_in` looks the value up in is one list of its values, as
+            // A connected list that a method looks the value up in is one list of its values, as
             // Polars asks for them: a series of their dtype is a collection nested as the value is,
             // which Polars deprecates as ambiguous and warns of.
             let built = match built {
                 Argument::Expression(expression)
-                    if id == "Expr.is_in"
-                        && argument.parameter() == "other"
+                    if list_lookup(&entry.id()) == Some(argument.parameter())
                         && is_a_list_alone(self.inputs, argument.value()) =>
                 {
                     Argument::Expression(expression.implode(true))
@@ -945,7 +939,8 @@ impl Builder<'_> {
             .fold(self.base.clone(), Place::then);
         let from_element = matches!(
             expression.start(),
-            Start::Call(call) if call.entry_id() == "polars.element"
+            Start::Call(call) if dageist_catalog::entry(call.entry_id())
+                .and_then(GroupValues::of) == Some(GroupValues::Reads)
         );
         self.path.push(Segment::Start);
         let mut state = match expression.start() {
@@ -1147,12 +1142,13 @@ impl Builder<'_> {
         }
     }
 
-    /// The dtypes of the values a pivot aggregates, from the table the probe stands for.
-    fn values_of_a_pivot(&self, call: &Call) -> Vec<DataType> {
+    /// The dtypes of the values a step hands to the aggregate it is given, as a pivot does, from
+    /// the table the probe stands for.
+    fn values_of_a_group(&self, entry: &Entry, call: &Call) -> Vec<DataType> {
         let Some(probe) = &self.probe else {
             return Vec::new();
         };
-        if call.entry_id() != "LazyFrame.pivot" {
+        if !matches!(GroupValues::of(entry), Some(GroupValues::Hands)) {
             return Vec::new();
         }
         let Ok(schema) = probe.clone().collect_schema() else {

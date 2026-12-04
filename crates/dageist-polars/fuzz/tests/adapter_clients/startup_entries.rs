@@ -1,14 +1,15 @@
-// Whatever runs Polars through the engine finds Polars set up, as the Python
-// Polars release sets it up when it loads, without being asked to start it.
-//
-// The set-up is observed through the SQL resolver. A query written in SQL is
-// planned without being resolved, and Polars resolves it when the plan is
-// collected, which it can do only once the resolver is registered. Nothing in
-// Polars registers it but the set-up. So a plan collected after an engine entry
-// has run shows that the entry started Polars. Each entry runs in a process of
-// its own, since once any entry has started Polars it stays started.
-//
-// Included in the integration test root to keep the subprocess names exact.
+//! Whatever runs Polars through the engine finds Polars set up, as the Python
+//! Polars release sets it up when it loads, without being asked to start it.
+//!
+//! The set-up is observed through the SQL resolver. A query written in SQL is
+//! planned without being resolved, and Polars resolves it when the plan is
+//! collected, which it can do only once the resolver is registered. Nothing in
+//! Polars registers it but the set-up. So a plan collected after an engine entry
+//! has run shows that the entry started Polars. Each entry runs in a process of
+//! its own, since once any entry has started Polars it stays started.
+//!
+//! Each entry's test starts its own process by the name libtest gives it, which begins with this
+//! module's name.
 
 use std::fs;
 use std::path::PathBuf;
@@ -17,7 +18,7 @@ use dageist_editor::allowed::Literal;
 use dageist_editor::document::Document;
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    EngineContext, Inputs, RequestContext, SampleSpec, StepId, TimeZonePolicy,
+    EngineContext, InputReads, Inputs, RequestContext, SampleSpec, StepId, TimeZonePolicy,
 };
 use dageist_polars::catalog::{Argument, Arguments, Build, builder};
 use dageist_polars::polars_types::from_polars_schema;
@@ -25,8 +26,8 @@ use dageist_polars::{InProcessEngine, ParquetTable, Table, generate_documents};
 use polars::prelude::*;
 use serde_json::json;
 
-use startup_fixture::{plan_variables, small_table, sql_resolves};
-use support::in_fresh_process;
+use crate::startup_fixture::{plan_variables, small_table, sql_resolves};
+use crate::support::in_fresh_process;
 
 /// The variable that gives a process the directory its test made for it.
 const DIRECTORY: &str = "DAGEIST_TEST_DIRECTORY";
@@ -87,7 +88,7 @@ fn directory_given() -> PathBuf {
 fn generating_a_sample_starts_polars() {
     let directory = Directory::named("generate");
     in_fresh_process(
-        "generating_a_sample_starts_polars",
+        "startup_entries::generating_a_sample_starts_polars",
         || directory.variables(),
         || {
             generate_documents(
@@ -107,7 +108,7 @@ fn generating_a_sample_starts_polars() {
 fn loading_a_working_window_starts_polars() {
     let directory = Directory::named("window");
     in_fresh_process(
-        "loading_a_working_window_starts_polars",
+        "startup_entries::loading_a_working_window_starts_polars",
         || directory.variables_with_sample(),
         || {
             Table::load_keys(&directory_given(), "document_id", KEYS).expect("the window loads");
@@ -120,7 +121,7 @@ fn loading_a_working_window_starts_polars() {
 fn opening_a_stored_table_starts_polars() {
     let directory = Directory::named("stored");
     in_fresh_process(
-        "opening_a_stored_table_starts_polars",
+        "startup_entries::opening_a_stored_table_starts_polars",
         || directory.variables_with_sample(),
         || {
             ParquetTable::open(&directory_given()).expect("the table opens");
@@ -132,7 +133,7 @@ fn opening_a_stored_table_starts_polars() {
 #[test]
 fn describing_an_input_table_starts_polars() {
     in_fresh_process(
-        "describing_an_input_table_starts_polars",
+        "startup_entries::describing_an_input_table_starts_polars",
         plan_variables,
         || {
             let engine = InProcessEngine::new();
@@ -156,7 +157,7 @@ fn describing_an_input_table_starts_polars() {
 #[test]
 fn building_a_pivot_directly_starts_polars() {
     in_fresh_process(
-        "building_a_pivot_directly_starts_polars",
+        "startup_entries::building_a_pivot_directly_starts_polars",
         plan_variables,
         || {
             let table =
@@ -206,24 +207,28 @@ fn sorted_by_a() -> Document {
 
 #[test]
 fn running_a_document_starts_polars() {
-    in_fresh_process("running_a_document_starts_polars", plan_variables, || {
-        let engine = InProcessEngine::new();
-        let request = RequestContext::within(std::time::Duration::from_secs(3600));
-        sorted_by_a()
-            .run_frame(
-                &Inputs::new(),
-                &engine.frame_from_lazy(small_table().lazy()),
-                EngineContext::new(&engine, &request),
-            )
-            .expect("the document runs");
-        sql_resolves();
-    });
+    in_fresh_process(
+        "startup_entries::running_a_document_starts_polars",
+        plan_variables,
+        || {
+            let engine = InProcessEngine::new();
+            let request = RequestContext::within(std::time::Duration::from_secs(3600));
+            sorted_by_a()
+                .run_frame(
+                    &Inputs::new(),
+                    &engine.frame_from_lazy(small_table().lazy()),
+                    EngineContext::new(&engine, &request),
+                )
+                .expect("the document runs");
+            sql_resolves();
+        },
+    );
 }
 
 #[test]
 fn collecting_the_rows_of_a_step_starts_polars() {
     in_fresh_process(
-        "collecting_the_rows_of_a_step_starts_polars",
+        "startup_entries::collecting_the_rows_of_a_step_starts_polars",
         plan_variables,
         || {
             let engine = InProcessEngine::new();
@@ -253,7 +258,7 @@ fn collecting_the_rows_of_a_step_starts_polars() {
 #[test]
 fn walking_a_step_that_names_another_table_starts_polars() {
     in_fresh_process(
-        "walking_a_step_that_names_another_table_starts_polars",
+        "startup_entries::walking_a_step_that_names_another_table_starts_polars",
         plan_variables,
         || {
             let key = |name: &str| {
@@ -298,7 +303,7 @@ fn walking_a_step_that_names_another_table_starts_polars() {
 #[test]
 fn working_out_the_class_of_a_literal_starts_polars() {
     in_fresh_process(
-        "working_out_the_class_of_a_literal_starts_polars",
+        "startup_entries::working_out_the_class_of_a_literal_starts_polars",
         plan_variables,
         || {
             let engine = InProcessEngine::new();

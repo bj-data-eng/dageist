@@ -6,7 +6,6 @@ use std::error::Error;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -50,7 +49,8 @@ struct WalkState {
     retired_for_memory: bool,
     before_scan: Option<Box<dyn FnOnce() + Send>>,
     operations: Vec<Operation>,
-    scans: Vec<(u64, Instant)>,
+    /// The request of each scan, by where it lives, and its deadline.
+    scans: Vec<(usize, Instant)>,
 }
 
 /// Distinct native handle owners read and plan the same saved graph. Only the retirement is
@@ -196,7 +196,9 @@ impl FrameScans for RecoveringEngine {
         let frame = self.native[generation].scan(request, path, format)?;
         let mut state = self.state.lock().unwrap();
         state.operations.push(Operation::Scan(generation));
-        state.scans.push((request.id(), request.deadline()));
+        state
+            .scans
+            .push((std::ptr::from_ref(request).addr(), request.deadline()));
         Ok(frame)
     }
 }
@@ -659,41 +661,11 @@ fn a_native_engine_command_leaves_a_single_executor_worker_available() {
         return;
     }
 
-    // Isolate Tauri's process-global runtime so other tests cannot initialize it first.
-    let mut child = Command::new(std::env::current_exe().expect("the host test executable"))
-        .args(["--exact", NATIVE_SCHEDULING_TEST, "--nocapture"])
-        .env(SINGLE_EXECUTOR_PEER, "1")
-        .env("TOKIO_WORKER_THREADS", "1")
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("start the isolated Tauri test");
-    let limit = Instant::now() + Duration::from_secs(25);
-    loop {
-        if child
-            .try_wait()
-            .expect("check the isolated Tauri test")
-            .is_some()
-        {
-            break;
-        }
-        if Instant::now() >= limit {
-            child.kill().expect("terminate the timed-out Tauri test");
-            child.wait().expect("reap the timed-out Tauri test");
-            panic!("the isolated Tauri test did not finish");
-        }
-        thread::sleep(Duration::from_millis(10));
-    }
-    let reply = child
-        .wait_with_output()
-        .expect("the isolated Tauri test output");
-    assert!(
-        reply.status.success(),
-        "the single-worker Tauri control failed:\n{}\n{}",
-        String::from_utf8_lossy(&reply.stdout),
-        String::from_utf8_lossy(&reply.stderr),
+    crate::test_support::in_a_single_executor_process(
+        NATIVE_SCHEDULING_TEST,
+        SINGLE_EXECUTOR_PEER,
+        Duration::from_secs(25),
     );
-    assert!(String::from_utf8_lossy(&reply.stdout).contains("1 passed; 0 failed"));
 }
 
 fn assert_single_executor_progress() {

@@ -16,7 +16,7 @@ use std::path::Path;
 use dageist_editor::document::{Report, RunError};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QueryError;
-use dageist_engine_contract::{ColumnDescription, Engine, EngineContext, Frame, Inputs};
+use dageist_engine_contract::{ColumnDescription, EngineContext, Frame, GraphEngine, Inputs};
 use dageist_engine_contract::{EngineError, FileFormat};
 use dageist_graph::{Body, Format, Gap, InputName, NodeId, ParameterName, Reference, Slot};
 
@@ -193,67 +193,12 @@ fn once_more<T>(
 }
 
 struct NodeWalk<'a> {
-    engine: &'a dyn Engine,
+    engine: &'a dyn GraphEngine,
     request: &'a RequestContext,
     stop: &'a dyn Fn() -> bool,
 }
 
 impl Session {
-    /// Works out the graph using the caller's request for every engine operation.
-    ///
-    /// # Errors
-    ///
-    /// Returns an engine failure if the request stops or an engine operation fails.
-    /// An ordinary refusal stays in the graph workings.
-    pub fn work_out_with(&self, context: EngineContext<'_>) -> Result<Workings, EngineError> {
-        context.request.check()?;
-        let workings = self.work_out_in_order(&self.graph().order(), context, &|| false)?;
-        context.request.check()?;
-        Ok(workings.expect("an uninterrupted walk has a result"))
-    }
-
-    /// Works out the graph while the caller still needs it, under the caller's request.
-    ///
-    /// Checks `stop` between nodes and between document steps. When it signals cancellation,
-    /// discards the partial walk. An engine operation already in progress may finish first.
-    /// The request's deadline bounds the whole walk, and the walk made again once after the
-    /// engine ended, unless it ended for running out of memory.
-    ///
-    /// # Errors
-    ///
-    /// When the engine could not complete an operation.
-    pub fn work_out_until(
-        &self,
-        context: EngineContext<'_>,
-        stop: &impl Fn() -> bool,
-    ) -> Result<Option<Workings>, EngineError> {
-        self.work_out_in_order(&self.graph().order(), context, stop)
-    }
-
-    /// Works out `targets` and the nodes they read, in graph order, under the caller's request.
-    ///
-    /// Follows start tables, named inputs and written outputs. Missing target IDs contribute
-    /// no work. Checks `stop` while tracing dependencies and while walking the resulting nodes,
-    /// discarding partial work on cancellation.
-    ///
-    /// # Errors
-    ///
-    /// When the engine could not complete an operation.
-    pub fn work_out_targets_until(
-        &self,
-        context: EngineContext<'_>,
-        targets: &[NodeId],
-        stop: &impl Fn() -> bool,
-    ) -> Result<Option<Workings>, EngineError> {
-        let Some(order) = self.target_order(targets, stop) else {
-            return Ok(None);
-        };
-        if order.is_empty() {
-            return Ok(Some(Workings::default()));
-        }
-        self.work_out_in_order(&order, context, stop)
-    }
-
     /// Works out the graph from the workspace cache where results are current.
     ///
     /// The returned stage has yet to be published by the workspace. The same
@@ -264,7 +209,7 @@ impl Session {
     /// Returns an engine failure if the request stops or an engine operation fails.
     pub fn work_out_cached(
         &self,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, dyn GraphEngine>,
         cache: &WorkedCache,
     ) -> Result<(Workings, WorkedCacheStage), EngineError> {
         context.request.check()?;
@@ -285,7 +230,7 @@ impl Session {
     /// Returns an engine failure if an engine operation fails.
     pub fn work_out_targets_cached_until(
         &self,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, dyn GraphEngine>,
         targets: &[NodeId],
         stop: &impl Fn() -> bool,
         cache: &WorkedCache,
@@ -338,7 +283,7 @@ impl Session {
     fn work_out_cached_in_order(
         &self,
         order: &[&NodeId],
-        context: EngineContext<'_>,
+        context: EngineContext<'_, dyn GraphEngine>,
         stop: &dyn Fn() -> bool,
         cache: &WorkedCache,
     ) -> Result<Option<(Workings, WorkedCacheStage)>, EngineError> {
@@ -350,7 +295,7 @@ impl Session {
     fn walk_cached_in_order(
         &self,
         order: &[&NodeId],
-        context: EngineContext<'_>,
+        context: EngineContext<'_, dyn GraphEngine>,
         stop: &dyn Fn() -> bool,
         cache: &WorkedCache,
     ) -> Result<Option<(Workings, WorkedCacheStage)>, EngineError> {
@@ -372,22 +317,10 @@ impl Session {
             .map(|workings| workings.map(|workings| (workings, WorkedCacheStage::default())))
     }
 
-    /// One walk of `order` without the cache, again once if the engine ended during it, but not for memory.
-    fn work_out_in_order(
-        &self,
-        order: &[&NodeId],
-        context: EngineContext<'_>,
-        stop: &dyn Fn() -> bool,
-    ) -> Result<Option<Workings>, EngineError> {
-        once_more(context.request, stop, || {
-            self.walk_in_order(order.iter().copied(), context, stop, None)
-        })
-    }
-
     fn walk_in_order<'a>(
         &self,
         order: impl IntoIterator<Item = &'a NodeId>,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, dyn GraphEngine>,
         stop: &dyn Fn() -> bool,
         mut cache: Option<&mut CacheWalk<'_>>,
     ) -> Result<Option<Workings>, EngineError> {

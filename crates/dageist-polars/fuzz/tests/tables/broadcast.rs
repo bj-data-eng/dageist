@@ -15,7 +15,7 @@ use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::table::Shape;
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_catalog::{Applies, Entry, Kind, Shape as ParameterShape};
-use dageist_editor::allowed::{After, Chosen, Place};
+use dageist_editor::allowed::{After, Chosen, OfferPlace};
 use dageist_polars::catalog::Argument;
 
 use super::build::{
@@ -268,7 +268,7 @@ fn a_method_given_a_literal_beside_a_column_receiver_gives_what_the_tables_say()
             let Some(polars) = gives(entry, parameter.name(), (receiver, false), operand) else {
                 continue;
             };
-            let place = Place::new(
+            let place = OfferPlace::new(
                 Context::step(Outer::Select),
                 After::Value {
                     dtype: receiver,

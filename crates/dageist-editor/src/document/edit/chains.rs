@@ -4,11 +4,11 @@
 //! holds it. The place of a link is that way and one more segment, the link's.
 //! Links are counted from the first after the start.
 
-use crate::allowed::Place as OfferPlace;
+use crate::allowed::OfferPlace;
 use dageist_catalog::EntryKind;
 use dageist_engine_contract::polars::QuestionContext;
 
-use super::super::error::{Place, Position, Segment};
+use super::super::error::{CallPosition, Place, Segment};
 use super::super::model::{Document, admitted_entry, check_position, checked_expression};
 use super::error::{EditError, EditProblem, Thing, Wanted};
 use super::path::{Fault, Leaf};
@@ -52,7 +52,7 @@ impl Document {
     /// result.
     pub fn start_with(&self, expression: &Place, entry: &str) -> Result<Self, EditError> {
         let entry = entry_named(entry, expression)?;
-        check_position(Position::Start, entry).map_err(|cause| {
+        check_position(CallPosition::Start, entry).map_err(|cause| {
             EditError::new(
                 expression.clone().then(Segment::Start),
                 EditProblem::Refused(cause),

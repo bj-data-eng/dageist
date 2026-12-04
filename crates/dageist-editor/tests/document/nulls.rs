@@ -5,7 +5,7 @@ use crate::support::{
     fixture_engine, many, schema, step, whole,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, Place as OfferPlace};
+use dageist_editor::allowed::{After, OfferPlace};
 use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::{
     Dtype, Inputs, RefusalSource, Rule, Schema, Segment, TimeZonePolicy,

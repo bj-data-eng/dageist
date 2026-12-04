@@ -3859,7 +3859,7 @@ Validation is the startup default. The host reads the process's setting once, at
 
 ### Pure questions
 
-The answers to these questions depend on their inputs and the pinned backend. The editor uses the synchronous, object-safe `PolarsQuestions: Send + Sync` interface by reference, alongside the neutral engine operations. Those operations are capability traits, one for each of scanning a file, resolving a frame's schema and columns, collecting working rows, running a document, rendering a preview, reading inputs, the sample, stored tables and parking frames. `Engine` is their composition, and `PolarsEngine` adds the Polars questions to it, so an engine built on another library implements the capabilities and owes nothing to Polars, except for running Polars step documents (below). Code requires the capabilities it uses, and a test double implements the capabilities its test uses. Running a Polars step document is the one capability that still asks for the questions: `DocumentRuns::execute_document` hands its gate a `WalkTurn`, which carries a `QuestionContext`, so an engine that runs a step document also answers Polars' questions. That follows from documents being Polars step documents, and is not a dependency of the other capabilities. Each backend request has a `RequestContext` with its identity and deadline. Timezone parsing takes the policy the host chose at its start, which the engine reports, and runs locally, including before the first engine request.
+The answers to these questions depend on their inputs and the pinned backend. The editor uses the synchronous, object-safe `PolarsQuestions: Send + Sync` interface by reference, alongside the neutral engine operations. Those operations are capability traits, one for each of scanning a file, resolving a frame's schema and columns, collecting working rows, running a document, rendering a preview, reading inputs, the sample, stored tables and parking frames. `Engine` is their composition, `GraphEngine` is the part of it that working a graph out asks for (all of them but the schema, the sample and the stored tables), which the core's walk and preparations take, and `PolarsEngine` adds the Polars questions to `Engine`, so an engine built on another library implements the capabilities and owes nothing to Polars, except for running Polars step documents (below). Code requires the capabilities it uses, and a test double implements the capabilities its test uses: one behind the core's walk implements `GraphEngine` and nothing more, while one behind the host's `Workspace`, which holds a `PolarsEngine`, implements every capability and answers the unused ones with an error that names them, because the host's offers commands ask Polars' questions of the same engine. Running a Polars step document is the one capability that still asks for the questions: `DocumentRuns::execute_document` hands its gate a `WalkTurn`, which carries a `QuestionContext`, so an engine that runs a step document also answers Polars' questions. That follows from documents being Polars step documents, and is not a dependency of the other capabilities. Each backend request has a `RequestContext` with its deadline and its cancellation. Timezone parsing takes the policy the host chose at its start, which the engine reports, and runs locally, including before the first engine request.
 
 | Operation | Inputs after the request context | Success and domain rejection |
 | --- | --- | --- |
@@ -3870,7 +3870,6 @@ The answers to these questions depend on their inputs and the pinned backend. Th
 | `pattern_groups` | `&str` | Ordered `Vec<String>` group names, `PatternError` |
 | `check_duration` | `&str`, `DurationUse`, `&MomentDtype` | `()`, `DurationError` |
 | `range_count` | `&RangeRequest` | `RangeCount`, `RangeError` |
-| `parse_time_zone` | Local `&str` and `TimeZonePolicy` | `Option<TimeZone>`, `TimeZoneError` |
 
 The backend methods return `Result<T, QueryError<E>>`. `QueryError::Rejected(E)` preserves the semantic reason and existing wording, including Polars' text where that is its only diagnostic. `QueryError::Engine(EngineError)` covers transport, deadline, cancellation and epoch failures. The caller propagates those failures separately from an unknown dtype or count and from a refused edit. The client caches bounded pure answers by exact typed question and verified engine build, including ordinary query rejections. [Current walk](../crates/dageist-editor/src/document/walk.rs), [pure answer cache](../crates/dageist-engine-client/src/pure_answers.rs)
 
@@ -3937,9 +3936,9 @@ same session snapshot outside the workspace lock. The host checks the revision
 again before it commits and saves. A refused or incomplete step belongs in a
 report. A worker failure before commit fails the command. [Current edit transaction](../crates/dageist-tauri/src/document.rs)
 
-Working the graph out has one retry policy, in the core. Every way of working
-it out as a whole (`work_out_with`, `work_out_until`, `work_out_cached` and
-the two that take targets) takes the caller's request and walks again once
+Working the graph out has one retry policy, in the core. Both ways of working
+it out as a whole (`work_out_cached`, and `work_out_targets_cached_until`, which takes
+targets) take the caller's request and walk again once
 when the engine ended during the first walk, because every frame the walk
 made belongs to that engine. The second walk is of the same session and under
 the same request, and so under the same deadline: the whole work-out has one
@@ -4207,7 +4206,9 @@ relevant dependency pins, catalogue data, shared rules and the four
 measured tables. Editor walk rules and user-facing catalogue words stay
 outside this manifest. The build identity covers the Polars pin, adapter
 builders, effective features, profile and settings that can change
-answers. Compatible builds may have different build identities. Pure
+answers; it leaves out the adapter's tests, the modules compiled only for a test
+build and a module of tests that ends a file, so a change to a test does not
+change it. Compatible builds may have different build identities. Pure
 cached answers include the build identity. Graph-derived cached results
 include the epoch, document content and input identity.
 

@@ -3,8 +3,8 @@
 //! Each table is a plain text artifact under `api/catalogue/`, one combination
 //! to a line, sorted, with `#` lines of header above. A line's fields are
 //! separated by ` | `, and the last field is free text, so a reason may hold
-//! any character. The engine embeds the committed files, so answering reads no
-//! data and runs no Polars.
+//! any character. The catalogue embeds the committed files at build time, so answering
+//! reads no data and runs no Polars.
 
 use std::collections::HashMap;
 use std::fmt;

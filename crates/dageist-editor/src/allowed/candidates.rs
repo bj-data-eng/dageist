@@ -14,7 +14,7 @@ use dageist_engine_contract::EngineError;
 use dageist_engine_contract::polars::QuestionContext;
 
 use super::literal::Literal;
-use super::offers::{After, Chosen, Place, Verdict, offer, offer_input, same_for_any_number};
+use super::offers::{After, Chosen, OfferPlace, Verdict, offer, offer_input, same_for_any_number};
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::table::Shape;
 use dageist_catalog::allowed::{Context, default_word, options};
@@ -65,14 +65,14 @@ impl Candidate {
 pub struct ArgumentSlot<'a> {
     entry: &'static Entry,
     parameter: &'a str,
-    method_place: Place,
+    method_place: OfferPlace,
 }
 
 impl<'a> ArgumentSlot<'a> {
     /// The parameter `parameter` of the method `entry`, where the method stands
     /// at `method_place`.
     #[must_use]
-    pub const fn new(entry: &'static Entry, parameter: &'a str, method_place: Place) -> Self {
+    pub const fn new(entry: &'static Entry, parameter: &'a str, method_place: OfferPlace) -> Self {
         Self {
             entry,
             parameter,
@@ -204,7 +204,7 @@ pub fn fit(
         ));
     }
     if let Some(context) = slot.context {
-        let place = Place::new(context, After::Start);
+        let place = OfferPlace::new(context, After::Start);
         let found = match candidate {
             Candidate::Field(_) => match dageist_catalog::entry("polars.col") {
                 Some(column) => offer(column, &place, &Chosen::default().giving(dtype), questions)?,
@@ -294,7 +294,7 @@ pub fn slots_at_start(entry: &'static Entry) -> Vec<&'static str> {
 /// When the engine could not answer a question about the default.
 pub fn default_argument(
     entry: &'static Entry,
-    place: &Place,
+    place: &OfferPlace,
     questions: QuestionContext<'_>,
 ) -> Result<Option<DefaultArgument>, EngineError> {
     let Some(parameter) = entry.parameters().first() else {

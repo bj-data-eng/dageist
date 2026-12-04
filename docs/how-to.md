@@ -568,8 +568,8 @@ python3 api/check-application-side.py
 
 The check reads `cargo metadata` with every feature on, offline and locked, and
 follows each application-side package's normal, build and development
-dependencies. The core's development dependencies are left out, because its
-integration tests inject the adapter. A failure prints, for each package that
+dependencies. Only the core's one development dependency, on the adapter, is
+left out, because its integration tests inject the adapter. A failure prints, for each package that
 reaches Polars, the first path to it, such as
 `dageist-editor -> dageist-polars -> polars`, and exits with status 1.
 
@@ -595,9 +595,11 @@ npm --prefix ui run build
 python3 api/check-polars-allocators.py
 ```
 
-The check resolves the native binary, test and example targets and runs the
-allocation accounting test by itself in each executable. The standalone worker
-and the adapter's measurement example declare the allocator unconditionally.
+The check reads `cargo metadata` for the packages that are the adapter or depend on it, as a
+normal, optional or development dependency. It runs the allocation accounting test by itself in
+each target that declares the allocator, and fails on a binary, test or example of those packages
+that neither declares it nor is named, with its reason, in the script's `EXEMPT` list. The
+standalone worker and the adapter's measurement example declare the allocator unconditionally.
 The host declares it under `cfg(any(test, feature = "embedded-polars"))`.
 The default host build uses its ordinary allocator. The adapter's startup tests
 cover allocation and actual spilling separately.
@@ -1077,7 +1079,13 @@ browser. The host uses the executable given by the absolute
 `dageist-polars-engine` in the `measure` profile directory beside the host's
 Cargo profile directory. With Cargo's default target directory this is
 `target/measure/dageist-polars-engine`. Build both in the same target directory
-when setting `CARGO_TARGET_DIR`.
+when setting `CARGO_TARGET_DIR`. The place is worked out from where the host
+executable is: the `measure` folder beside its profile folder. A host built
+with `--target` is found with a worker built with the same `--target`. A host
+moved out of its target directory looks for the worker beside its new place,
+where there is none, so the worker does not start; set `DAGEIST_POLARS_ENGINE`
+for it. A host with no folder two levels above it has no such place, and says
+so. The host adds the platform's executable suffix to the worker's name.
 
 The `measure` worker keeps line tables and symbols with release assertion and
 overflow settings. To diagnose a panic with debug assertions and overflow

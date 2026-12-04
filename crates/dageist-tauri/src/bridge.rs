@@ -33,12 +33,10 @@ use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use dageist_engine_contract::polars::QuestionContext;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::block::CONTENT_TYPE;
-use crate::budget::Work;
 use crate::catalogue::english_catalogue;
 use crate::dialog::{Dialogs, Purpose, serve_dialogs};
 use crate::document::{EditRequest, document_state_view, edit_view};
@@ -50,7 +48,7 @@ use crate::identity::identity_view;
 use crate::node::{node_view, rows_view};
 use crate::offers::{
     AfterRequest, ArgumentRequest, CandidateRequest, ChosenOptionRequest, PositionRequest,
-    TypedRequest, fits_view, offers_view, options_view, read_view, step_starts_view,
+    TypedRequest, fits_answer, offers_answer, options_view, readings_answer, step_starts_view,
 };
 use crate::sample_table::{
     ErrorView, OpenTable, Sample, SampleGate, sample_result_view, sample_window_view,
@@ -94,7 +92,7 @@ impl Session {
         Self {
             sample,
             gate: SampleGate::default(),
-            open: OpenTable::new(workspace.worker().cloned()),
+            open: workspace.open_table(),
             workspace,
             dialogs,
         }
@@ -271,33 +269,63 @@ enum Command {
 }
 
 impl Command {
+    /// Every command the bridge serves.
+    const ALL: [Self; 22] = [
+        Self::CoreIdentity,
+        Self::OperationCatalogue,
+        Self::Graph,
+        Self::RetryEngine,
+        Self::EngineMemory,
+        Self::EditGraph,
+        Self::PlaceNode,
+        Self::OpenWorkspace,
+        Self::ChooseFile,
+        Self::ChooseFolder,
+        Self::NodeInputs,
+        Self::NodeDocument,
+        Self::EditDocument,
+        Self::RowsAfterStep,
+        Self::OffersAt,
+        Self::CandidateFits,
+        Self::ReadTyped,
+        Self::OptionOffers,
+        Self::StepStarts,
+        Self::OpenSampleWindow,
+        Self::OpenSampleResult,
+        Self::TableBlock,
+    ];
+
+    /// The name Tauri registers the command under, and the view invokes it by.
+    const fn name(self) -> &'static str {
+        match self {
+            Self::CoreIdentity => "core_identity",
+            Self::OperationCatalogue => "operation_catalogue",
+            Self::Graph => "graph",
+            Self::RetryEngine => "retry_engine",
+            Self::EngineMemory => "engine_memory",
+            Self::EditGraph => "edit_graph",
+            Self::PlaceNode => "place_node",
+            Self::OpenWorkspace => "open_workspace",
+            Self::ChooseFile => "choose_file",
+            Self::ChooseFolder => "choose_folder",
+            Self::NodeInputs => "node_inputs",
+            Self::NodeDocument => "node_document",
+            Self::EditDocument => "edit_document",
+            Self::RowsAfterStep => "rows_after_step",
+            Self::OffersAt => "offers_at",
+            Self::CandidateFits => "candidate_fits",
+            Self::ReadTyped => "read_typed",
+            Self::OptionOffers => "option_offers",
+            Self::StepStarts => "step_starts",
+            Self::OpenSampleWindow => "open_sample_window",
+            Self::OpenSampleResult => "open_sample_result",
+            Self::TableBlock => "table_block",
+        }
+    }
+
     /// The command called `name`, by the name Tauri registers it under.
     fn named(name: &str) -> Option<Self> {
-        Some(match name {
-            "core_identity" => Self::CoreIdentity,
-            "operation_catalogue" => Self::OperationCatalogue,
-            "graph" => Self::Graph,
-            "retry_engine" => Self::RetryEngine,
-            "engine_memory" => Self::EngineMemory,
-            "edit_graph" => Self::EditGraph,
-            "place_node" => Self::PlaceNode,
-            "open_workspace" => Self::OpenWorkspace,
-            "choose_file" => Self::ChooseFile,
-            "choose_folder" => Self::ChooseFolder,
-            "node_inputs" => Self::NodeInputs,
-            "node_document" => Self::NodeDocument,
-            "edit_document" => Self::EditDocument,
-            "rows_after_step" => Self::RowsAfterStep,
-            "offers_at" => Self::OffersAt,
-            "candidate_fits" => Self::CandidateFits,
-            "read_typed" => Self::ReadTyped,
-            "option_offers" => Self::OptionOffers,
-            "step_starts" => Self::StepStarts,
-            "open_sample_window" => Self::OpenSampleWindow,
-            "open_sample_result" => Self::OpenSampleResult,
-            "table_block" => Self::TableBlock,
-            _ => return None,
-        })
+        Self::ALL.into_iter().find(|command| command.name() == name)
     }
 
     /// Runs the command on `arguments`, the JSON the view sent, through the shared command code.
@@ -381,9 +409,7 @@ impl Command {
             }
             Self::OffersAt => {
                 let OffersArguments { positions, after } = arguments(body)?;
-                let request = Work::Question.request();
-                let questions = QuestionContext::new(session.workspace.engine(), &request);
-                json(&offers_view(&positions, after, questions)?)
+                json(&offers_answer(&session.workspace, &positions, after)?)
             }
             Self::CandidateFits => {
                 let FitsArguments {
@@ -391,13 +417,11 @@ impl Command {
                     argument,
                     candidates,
                 } = arguments(body)?;
-                let request = Work::Question.request();
-                let questions = QuestionContext::new(session.workspace.engine(), &request);
-                json(&fits_view(
+                json(&fits_answer(
+                    &session.workspace,
                     start.as_deref(),
                     argument.as_ref(),
                     &candidates,
-                    questions,
                 )?)
             }
             Self::ReadTyped => {
@@ -407,14 +431,12 @@ impl Command {
                     start,
                     argument,
                 } = arguments(body)?;
-                let request = Work::Question.request();
-                let questions = QuestionContext::new(session.workspace.engine(), &request);
-                json(&read_view(
+                json(&readings_answer(
+                    &session.workspace,
                     &text,
                     typed,
                     start.as_deref(),
                     argument.as_ref(),
-                    questions,
                 )?)
             }
             Self::OptionOffers => {

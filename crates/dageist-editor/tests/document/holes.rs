@@ -2,7 +2,7 @@
 
 use crate::support::{RequestContext, call, chain, document, engine_context, many, schema, step};
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, Place as OfferPlace};
+use dageist_editor::allowed::{After, OfferPlace};
 use dageist_editor::document::{Document, ReadError};
 use dageist_engine_contract::{Dtype, Inputs, Segment, TimeZonePolicy};
 use serde_json::{Value, json};

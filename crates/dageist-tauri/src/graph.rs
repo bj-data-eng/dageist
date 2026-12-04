@@ -19,17 +19,17 @@ use dageist::{Preparations, Problem, Session, Workings};
 use dageist::{WorkedCache, WorkedCacheStage};
 use dageist_engine_client::EngineClient;
 use dageist_engine_contract::polars::PolarsEngine;
-use dageist_engine_contract::{Engine, EngineContext, EngineError, RequestContext};
+use dageist_engine_contract::{EngineContext, EngineError, GraphEngine, RequestContext};
 use dageist_graph::{
     Body, Edit, File, Fit, Format, Frame, InputKind, InputName, Kind, Name, NodeId, Parameter,
     ParameterName, Place, Reference, Size, Slot,
 };
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, Runtime, State};
+use tauri::{AppHandle, Manager, Runtime};
 
 use crate::budget::Work;
 use crate::report::FieldView;
-use crate::sample_table::{ErrorKind, ErrorView};
+use crate::sample_table::{ErrorKind, ErrorView, OpenTable};
 
 /// Where the host saves the session's edits.
 #[derive(Debug)]
@@ -64,12 +64,52 @@ struct Openings {
     closed: bool,
 }
 
+/// What answers the engine's questions for a workspace, and what supervises it.
+#[derive(Clone)]
+enum Backend {
+    /// The supervised worker process, which the application runs on: it is the engine and the
+    /// thing that is restarted when it stops.
+    Worker(Arc<EngineClient>),
+    /// An engine that a test supplies, which a worker supervises only where the test gives it
+    /// one, as it does when the engine wraps a worker to observe it.
+    #[cfg(test)]
+    Fixture {
+        engine: Arc<dyn PolarsEngine>,
+        worker: Option<Arc<EngineClient>>,
+    },
+}
+
+impl Backend {
+    #[cfg(test)]
+    fn fixture(engine: Arc<dyn PolarsEngine>) -> Self {
+        Self::Fixture {
+            engine,
+            worker: None,
+        }
+    }
+
+    fn engine(&self) -> Arc<dyn PolarsEngine> {
+        match self {
+            Self::Worker(worker) => Arc::clone(worker) as Arc<dyn PolarsEngine>,
+            #[cfg(test)]
+            Self::Fixture { engine, .. } => Arc::clone(engine),
+        }
+    }
+
+    fn worker(&self) -> Option<&Arc<EngineClient>> {
+        match self {
+            Self::Worker(worker) => Some(worker),
+            #[cfg(test)]
+            Self::Fixture { worker, .. } => worker.as_ref(),
+        }
+    }
+}
+
 /// What the host holds while a graph is edited: the core's session, and the workspace on disk
 /// its edits are saved to. Tauri keeps it as managed state; the bridge keeps it for as long as it
 /// runs.
 pub struct Workspace {
-    engine: Arc<dyn PolarsEngine>,
-    worker: Option<Arc<EngineClient>>,
+    backend: Backend,
     session: Arc<Mutex<Session>>,
     preparations: Arc<Preparations>,
     opening: Mutex<Openings>,
@@ -77,6 +117,10 @@ pub struct Workspace {
     /// The workspace on disk, when the session is kept in one. Commands that need both locks
     /// take the session lock first, so that saves are made in the order of the edits.
     kept: Mutex<Keeping>,
+    /// The thread of each piece of slow work asked of the workspace, a question of the engine or
+    /// a save to disk, which a test of scheduling reads.
+    #[cfg(test)]
+    slow_work_on: Arc<Mutex<Vec<std::thread::ThreadId>>>,
 }
 
 struct Opening<'a> {
@@ -116,17 +160,41 @@ impl Drop for Workspace {
 impl Workspace {
     /// The selected backend for this workspace and its commands.
     pub fn engine(&self) -> &dyn PolarsEngine {
-        self.engine.as_ref()
+        #[cfg(test)]
+        self.note_slow_work();
+        match &self.backend {
+            Backend::Worker(worker) => worker.as_ref(),
+            #[cfg(test)]
+            Backend::Fixture { engine, .. } => engine.as_ref(),
+        }
     }
 
-    /// The engine and `request` for an operation that needs the neutral capabilities and not the
-    /// Polars questions, which the workspace's engine answers as well.
-    pub(crate) fn engine_context<'a>(&'a self, request: &'a RequestContext) -> EngineContext<'a> {
-        EngineContext::<dyn Engine>::new(self.engine(), request)
+    /// The engine and `request` for an operation that works the graph's documents and rows, which
+    /// is all it asks of the engine the workspace holds.
+    pub(crate) fn engine_context<'a>(
+        &'a self,
+        request: &'a RequestContext,
+    ) -> EngineContext<'a, dyn GraphEngine> {
+        EngineContext::<dyn GraphEngine>::new(self.engine(), request)
     }
 
-    pub(crate) const fn worker(&self) -> Option<&Arc<EngineClient>> {
-        self.worker.as_ref()
+    pub(crate) fn worker(&self) -> Option<&Arc<EngineClient>> {
+        self.backend.worker()
+    }
+
+    /// The table the view has open, which is read through the worker that supervises this
+    /// workspace's engine.
+    pub(crate) fn open_table(&self) -> OpenTable {
+        match &self.backend {
+            Backend::Worker(worker) => OpenTable::new(Arc::clone(worker)),
+            #[cfg(test)]
+            Backend::Fixture {
+                worker: Some(worker),
+                ..
+            } => OpenTable::new(Arc::clone(worker)),
+            #[cfg(test)]
+            Backend::Fixture { worker: None, .. } => OpenTable::default(),
+        }
     }
 
     pub(crate) fn supervised_engine(&self) -> Result<&Arc<EngineClient>, ErrorView> {
@@ -135,49 +203,74 @@ impl Workspace {
         })
     }
 
-    /// A workspace holding `session`, saved nowhere, as the tests hold one.
-    #[cfg(test)]
-    pub fn of(session: Session, engine: Arc<dyn PolarsEngine>) -> Self {
+    fn made(session: Session, backend: Backend, kept: Keeping) -> Self {
+        let preparations = Arc::new(Preparations::new(backend.engine(), Work::Graph.budget()));
         Self {
-            engine: Arc::clone(&engine),
-            worker: None,
+            backend,
             session: Arc::new(Mutex::new(session)),
-            preparations: Arc::new(Preparations::new(engine, Work::Graph.budget())),
+            preparations,
             opening: Mutex::new(Openings::default()),
             open_finished: Condvar::new(),
-            kept: Mutex::new(Keeping::Nowhere),
+            kept: Mutex::new(kept),
+            #[cfg(test)]
+            slow_work_on: Arc::default(),
         }
     }
 
-    /// A workspace holding `session`, every edit of which is saved to `kept`.
+    /// The threads that slow work is asked on, from now on, as a test of scheduling sees them.
+    #[cfg(test)]
+    pub(crate) fn slow_work_on(&self) -> Arc<Mutex<Vec<std::thread::ThreadId>>> {
+        Arc::clone(&self.slow_work_on)
+    }
+
+    #[cfg(test)]
+    fn note_slow_work(&self) {
+        self.slow_work_on
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(std::thread::current().id());
+    }
+
+    /// A workspace holding `session`, saved nowhere, as the tests hold one.
+    #[cfg(test)]
+    pub fn of(session: Session, engine: Arc<dyn PolarsEngine>) -> Self {
+        Self::made(session, Backend::fixture(engine), Keeping::Nowhere)
+    }
+
+    /// This workspace with `worker` supervising its engine, which wraps it, as a test of a
+    /// restart holds one.
+    #[cfg(test)]
+    pub fn supervised_by(mut self, worker: Arc<EngineClient>) -> Self {
+        if let Backend::Fixture { worker: slot, .. } = &mut self.backend {
+            *slot = Some(worker);
+        }
+        self
+    }
+
+    /// A workspace holding `session`, every edit of which is saved to `kept`, as the tests hold
+    /// one.
+    #[cfg(test)]
     pub fn kept(
         session: Session,
         kept: dageist::workspace::Workspace,
         engine: Arc<dyn PolarsEngine>,
     ) -> Self {
-        Self {
-            engine: Arc::clone(&engine),
-            worker: None,
-            session: Arc::new(Mutex::new(session)),
-            preparations: Arc::new(Preparations::new(engine, Work::Graph.budget())),
-            opening: Mutex::new(Openings::default()),
-            open_finished: Condvar::new(),
-            kept: Mutex::new(Keeping::In(Box::new(kept))),
-        }
+        Self::made(
+            session,
+            Backend::fixture(engine),
+            Keeping::In(Box::new(kept)),
+        )
     }
 
     /// The workspace the application opens on: the sample workspace in the data folder `data`,
     /// made there from the files the application carries the first time, and opened as it was
-    /// left after that. Every revision of its session starts at `first_revision`.
+    /// left after that. Every revision of its session starts at `first_revision`. The engine is
+    /// `backend`.
     ///
     /// # Errors
     ///
     /// When the sample cannot be made, or the workspace in its folder cannot be opened.
-    pub fn sample(
-        data: &Path,
-        first_revision: u64,
-        engine: Arc<dyn PolarsEngine>,
-    ) -> Result<Self, ErrorView> {
+    fn sample_on(data: &Path, first_revision: u64, backend: Backend) -> Result<Self, ErrorView> {
         let root = crate::sample_workspace::sample_root(data);
         crate::sample_workspace::unpack(&root)?;
         let (kept, saved) = dageist::workspace::Workspace::open(
@@ -186,20 +279,37 @@ impl Workspace {
             dageist::workspace::Options::default(),
         )
         .map_err(|error| ErrorView::new(format!("opening {}: {error}", root.display())))?;
-        let session = Session::from_saved(saved, first_revision, engine.time_zone_policy())
+        let policy = backend.engine().time_zone_policy();
+        let session = Session::from_saved(saved, first_revision, policy)
             .map_err(|error| ErrorView::new(format!("opening {}: {error}", root.display())))?;
-        Ok(Self::kept(session, kept, engine))
+        Ok(Self::made(session, backend, Keeping::In(Box::new(kept))))
     }
 
+    /// The sample workspace on an engine that a test supplies.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::sample_on`] gives.
+    #[cfg(test)]
+    pub fn sample(
+        data: &Path,
+        first_revision: u64,
+        engine: Arc<dyn PolarsEngine>,
+    ) -> Result<Self, ErrorView> {
+        Self::sample_on(data, first_revision, Backend::fixture(engine))
+    }
+
+    /// The sample workspace on the supervised `worker`, which is how the application runs.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::sample_on`] gives.
     pub(crate) fn sample_with_worker(
         data: &Path,
         first_revision: u64,
         worker: Arc<EngineClient>,
     ) -> Result<Self, ErrorView> {
-        let engine: Arc<dyn PolarsEngine> = worker.clone();
-        let mut workspace = Self::sample(data, first_revision, engine)?;
-        workspace.worker = Some(worker);
-        Ok(workspace)
+        Self::sample_on(data, first_revision, Backend::Worker(worker))
     }
 
     /// Saves the live session while its guard keeps edits in order.
@@ -233,6 +343,8 @@ impl Workspace {
     }
 
     fn persist(&self, session: &Session, message: &str) -> Result<(), SaveFailure> {
+        #[cfg(test)]
+        self.note_slow_work();
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         match &mut *kept {
             #[cfg(test)]
@@ -1275,15 +1387,20 @@ pub async fn edit_graph<R: Runtime>(
     .await
 }
 
-/// Places the box of `node` on the layout, which must be at `revision`.
-#[tauri::command(async)]
-pub fn place_node(
-    workspace: State<'_, Workspace>,
+/// Places the box of `node` on the layout, which must be at `revision`. The edit is saved to the
+/// workspace on disk, which takes the blocking pool and not the executor.
+#[tauri::command]
+pub async fn place_node<R: Runtime>(
+    app: AppHandle<R>,
     revision: u64,
     node: String,
     frame: FrameView,
 ) -> Result<PlacedView, ErrorView> {
-    place_view(&workspace, revision, &node, frame)
+    crate::native_ipc::blocking(move || {
+        let workspace = app.state::<Workspace>();
+        place_view(&workspace, revision, &node, frame)
+    })
+    .await
 }
 
 /// Opens the workspace on disk in `folder` in place of the one held.

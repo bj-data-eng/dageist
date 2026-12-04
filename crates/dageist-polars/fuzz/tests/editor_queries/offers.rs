@@ -12,7 +12,7 @@ use dageist_catalog::allowed::{
     Context, Nested, Outer, Representative, Shape, options,
     rule_forbids_a_key_known_not_elementwise, rule_forbids_a_repeated_pair_of_key_names,
 };
-use dageist_editor::allowed::{After, Chosen, Place, Verdict};
+use dageist_editor::allowed::{After, Chosen, OfferPlace, Verdict};
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::{Rule, Stage};
 use dageist_polars::polars_types::from_polars_dtype;
@@ -31,11 +31,11 @@ fn after(dtype: Representative) -> After {
     }
 }
 
-fn select_after(dtype: Representative) -> Place {
-    Place::new(Context::step(Outer::Select), after(dtype))
+fn select_after(dtype: Representative) -> OfferPlace {
+    OfferPlace::new(Context::step(Outer::Select), after(dtype))
 }
 
-fn verdict(id: &str, place: &Place, arguments: &[(&str, Representative)]) -> Verdict {
+fn verdict(id: &str, place: &OfferPlace, arguments: &[(&str, Representative)]) -> Verdict {
     offer(
         entry(id),
         place,
@@ -117,7 +117,7 @@ fn windowed(order_by: Expr) -> Expr {
 
 #[test]
 fn a_window_inside_another_windows_order_by_is_allowed_as_polars_allows_it() {
-    let place = Place::new(
+    let place = OfferPlace::new(
         Context::inside(Outer::Select, Nested::OrderBy),
         after(Representative::Int64),
     );
@@ -143,7 +143,7 @@ fn a_window_inside_another_windows_order_by_is_allowed_as_polars_allows_it() {
 
 #[test]
 fn a_window_is_refused_as_a_join_key_with_polars_reason() {
-    let place = Place::new(Context::step(Outer::JoinLeft), after(Representative::Int64));
+    let place = OfferPlace::new(Context::step(Outer::JoinLeft), after(Representative::Int64));
     let key = verdict("Expr.over", &place, &[]);
     let refusal = key.refusal().expect("a window cannot be a join key");
     assert_eq!(refusal.source(), RefusalSource::Polars(Stage::Schema));
@@ -294,7 +294,7 @@ fn a_key_with_a_single_value_beside_a_column_is_refused_by_a_rule_only_in_a_join
 #[test]
 fn a_pivot_aggregate_must_give_one_value_although_polars_lets_it_give_more() {
     let pivot = |shape| {
-        Place::new(
+        OfferPlace::new(
             Context::step(Outer::PivotAggregate),
             After::Value {
                 dtype: Representative::Int64,
@@ -346,7 +346,7 @@ fn a_pivot_aggregate_must_give_one_value_although_polars_lets_it_give_more() {
 
 #[test]
 fn element_stands_in_a_pivot_aggregate_and_nowhere_else() {
-    let start = |context| Place::new(context, After::Start);
+    let start = |context| OfferPlace::new(context, After::Start);
     let in_pivot = verdict(
         "polars.element",
         &start(Context::step(Outer::PivotAggregate)),
@@ -391,7 +391,7 @@ fn element_stands_in_a_pivot_aggregate_and_nowhere_else() {
 fn a_window_that_joins_after_one_value_is_not_known_to_give_a_list() {
     // The option table was measured on a column. After an aggregate, a window
     // that joins gives the value again, and Polars says so.
-    let place = Place::new(
+    let place = OfferPlace::new(
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Int64,
@@ -559,7 +559,7 @@ fn a_window_with_nothing_to_group_or_order_by_is_refused_by_polars_whatever_its_
 #[test]
 fn a_condition_predicate_that_is_not_boolean_cannot_end_the_predicate() {
     let predicate = |dtype| {
-        Place::new(
+        OfferPlace::new(
             Context::inside(Outer::Select, Nested::ConditionPredicate),
             after(dtype),
         )
@@ -693,8 +693,8 @@ fn filtered(receiver: Representative, predicate: Expr) -> Seen {
     })
 }
 
-fn filter_after(dtype: Representative) -> Place {
-    Place::new(Context::step(Outer::Filter), after(dtype))
+fn filter_after(dtype: Representative) -> OfferPlace {
+    OfferPlace::new(Context::step(Outer::Filter), after(dtype))
 }
 
 /// Asserts that `id` is offered after `receiver` in a filter's predicate, as a
@@ -804,7 +804,7 @@ fn the_methods_that_may_stand_in_a_filter_predicate_are_offered_in_the_values_of
     }
 
     let place = |dtype| {
-        Place::new(
+        OfferPlace::new(
             Context::inside(Outer::Filter, Nested::ConditionValue),
             after(dtype),
         )

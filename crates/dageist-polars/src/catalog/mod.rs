@@ -41,6 +41,16 @@ pub fn builder(id: &EntryId) -> Option<Build> {
         .map(|at| builders::BUILDERS[at].1)
 }
 
+/// The parameter of `id` that holds the list the entry looks a value up in, if it looks one up:
+/// a connected list given there alone is built as one list of its values.
+#[must_use]
+pub fn list_lookup(id: &EntryId) -> Option<&'static str> {
+    builders::LIST_LOOKUPS
+        .iter()
+        .find(|(entry, _)| *entry == id.as_str())
+        .map(|&(_, parameter)| parameter)
+}
+
 fn backend_error(error: PolarsError) -> BuildError {
     BuildError::Rejected(EngineError::backend(error))
 }

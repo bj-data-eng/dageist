@@ -1608,6 +1608,7 @@ pub fn dageist_engine_contract::EngineError::backend(source: impl core::error::E
 pub const fn dageist_engine_contract::EngineError::cancelled(context: &'static str) -> Self
 pub const fn dageist_engine_contract::EngineError::deadline_exceeded(context: &'static str) -> Self
 pub fn dageist_engine_contract::EngineError::duplicate(&self) -> Self
+pub fn dageist_engine_contract::EngineError::invalid_execution(reason: impl core::convert::Into<alloc::string::String>) -> Self
 pub fn dageist_engine_contract::EngineError::io(context: &'static str, source: core::io::error::Error) -> Self
 pub const fn dageist_engine_contract::EngineError::is_cancelled(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::is_deadline_exceeded(&self) -> bool
@@ -1801,7 +1802,6 @@ pub fn dageist_engine_contract::RequestContext::cancel(&self)
 pub fn dageist_engine_contract::RequestContext::cancellation_observer(&self) -> dageist_engine_contract::CancellationObserver
 pub fn dageist_engine_contract::RequestContext::check(&self) -> core::result::Result<(), dageist_engine_contract::EngineError>
 pub const fn dageist_engine_contract::RequestContext::deadline(&self) -> std::time::Instant
-pub const fn dageist_engine_contract::RequestContext::id(&self) -> u64
 pub fn dageist_engine_contract::RequestContext::is_cancelled(&self) -> bool
 pub fn dageist_engine_contract::RequestContext::new(deadline: std::time::Instant) -> Self
 pub fn dageist_engine_contract::RequestContext::within(budget: core::time::Duration) -> Self
@@ -1896,8 +1896,8 @@ pub trait dageist_engine_contract::DocumentGate<'doc>
 pub fn dageist_engine_contract::DocumentGate::decide(&mut self, turn: dageist_engine_contract::WalkTurn<'_>) -> core::result::Result<dageist_engine_contract::StepDecision<'doc>, dageist_engine_contract::EngineError>
 pub trait dageist_engine_contract::DocumentRuns
 pub fn dageist_engine_contract::DocumentRuns::execute_document<'doc>(&self, request: &dageist_engine_contract::RequestContext, inputs: &dageist_engine_contract::Inputs, mode: dageist_engine_contract::DocumentMode<'_>, steps: &[dageist_engine_contract::StepId], gate: &mut dyn dageist_engine_contract::DocumentGate<'doc>) -> dageist_engine_contract::OperationResult<core::option::Option<dageist_engine_contract::DocumentExecution>>
-pub trait dageist_engine_contract::Engine: dageist_engine_contract::FrameScans + dageist_engine_contract::FrameSchemas + dageist_engine_contract::FrameColumns + dageist_engine_contract::FrameRows + dageist_engine_contract::DocumentRuns + dageist_engine_contract::Previews + dageist_engine_contract::InputReads + dageist_engine_contract::SampleTables + dageist_engine_contract::StoredTables + dageist_engine_contract::FrameCaching + core::marker::Send + core::marker::Sync
-impl<T> dageist_engine_contract::Engine for T where T: dageist_engine_contract::FrameScans + dageist_engine_contract::FrameSchemas + dageist_engine_contract::FrameColumns + dageist_engine_contract::FrameRows + dageist_engine_contract::DocumentRuns + dageist_engine_contract::Previews + dageist_engine_contract::InputReads + dageist_engine_contract::SampleTables + dageist_engine_contract::StoredTables + dageist_engine_contract::FrameCaching + core::marker::Send + core::marker::Sync + ?core::marker::Sized
+pub trait dageist_engine_contract::Engine: dageist_engine_contract::GraphEngine + dageist_engine_contract::FrameSchemas + dageist_engine_contract::SampleTables + dageist_engine_contract::StoredTables
+impl<T> dageist_engine_contract::Engine for T where T: dageist_engine_contract::GraphEngine + dageist_engine_contract::FrameSchemas + dageist_engine_contract::SampleTables + dageist_engine_contract::StoredTables + ?core::marker::Sized
 pub trait dageist_engine_contract::FrameCache: core::marker::Send + core::marker::Sync
 pub fn dageist_engine_contract::FrameCache::current_generation(&self) -> core::option::Option<dageist_engine_contract::FrameCacheGeneration>
 pub fn dageist_engine_contract::FrameCache::park_frame(&self, generation: &dageist_engine_contract::FrameCacheGeneration, frame: &dageist_engine_contract::Frame) -> core::option::Option<dageist_engine_contract::ParkedFrame>
@@ -1913,6 +1913,8 @@ pub trait dageist_engine_contract::FrameScans
 pub fn dageist_engine_contract::FrameScans::scan(&self, request: &dageist_engine_contract::RequestContext, path: &std::path::Path, format: dageist_engine_contract::FileFormat) -> dageist_engine_contract::OperationResult<dageist_engine_contract::Frame>
 pub trait dageist_engine_contract::FrameSchemas
 pub fn dageist_engine_contract::FrameSchemas::schema(&self, request: &dageist_engine_contract::RequestContext, frame: &dageist_engine_contract::Frame) -> dageist_engine_contract::OperationResult<dageist_engine_contract::Schema>
+pub trait dageist_engine_contract::GraphEngine: dageist_engine_contract::FrameScans + dageist_engine_contract::FrameColumns + dageist_engine_contract::FrameRows + dageist_engine_contract::DocumentRuns + dageist_engine_contract::Previews + dageist_engine_contract::InputReads + dageist_engine_contract::FrameCaching + core::marker::Send + core::marker::Sync
+impl<T> dageist_engine_contract::GraphEngine for T where T: dageist_engine_contract::FrameScans + dageist_engine_contract::FrameColumns + dageist_engine_contract::FrameRows + dageist_engine_contract::DocumentRuns + dageist_engine_contract::Previews + dageist_engine_contract::InputReads + dageist_engine_contract::FrameCaching + core::marker::Send + core::marker::Sync + ?core::marker::Sized
 pub trait dageist_engine_contract::InputFacts
 pub fn dageist_engine_contract::InputFacts::literal(&self, name: &str) -> core::option::Option<dageist_engine_contract::InputLiteral<'_>>
 pub fn dageist_engine_contract::InputFacts::table_schema(&self, name: &str) -> core::result::Result<core::option::Option<dageist_engine_contract::Schema>, dageist_engine_contract::EngineError>

@@ -11,7 +11,7 @@ use crate::support::{
     named, schema, step, whole,
 };
 use dageist_catalog::allowed::{Context, Count, Inner, Nested, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, ConditionState, Ending, Place as OfferPlace, Unknown};
+use dageist_editor::allowed::{After, ConditionState, Ending, OfferPlace, Unknown};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::{
     Dtype, Inputs, ListOrigin, RefusalSource, Rule, Scalar, ScalarValue, Schema, Segment,

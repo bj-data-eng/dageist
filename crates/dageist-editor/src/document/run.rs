@@ -278,7 +278,11 @@ impl Document {
         context: EngineContext<'_, impl DocumentRuns + ?Sized>,
     ) -> Result<Report, RunError> {
         self.run_frame_until(inputs, source, &|| false, context)?
-            .ok_or_else(|| RunError::Engine(invalid_execution("planning stopped unexpectedly")))
+            .ok_or_else(|| {
+                RunError::Engine(EngineError::invalid_execution(
+                    "planning stopped unexpectedly",
+                ))
+            })
     }
 
     /// Plans the document on a frame, returning no report on a cooperative stop.
@@ -312,7 +316,11 @@ impl Document {
         context: EngineContext<'_, impl DocumentRuns + ?Sized>,
     ) -> Result<Report, RunError> {
         self.report(inputs, DocumentMode::Counted(working), context)?
-            .ok_or_else(|| RunError::Engine(invalid_execution("counting stopped unexpectedly")))
+            .ok_or_else(|| {
+                RunError::Engine(EngineError::invalid_execution(
+                    "counting stopped unexpectedly",
+                ))
+            })
     }
 
     fn report(
@@ -404,15 +412,11 @@ impl Document {
                 }),
                 Some(Halt::Incomplete(place)),
             ) => Err(RowsError::Incomplete(place)),
-            _ => Err(RowsError::Engine(invalid_execution(
+            _ => Err(RowsError::Engine(EngineError::invalid_execution(
                 "the engine returned an invalid preview result",
             ))),
         }
     }
-}
-
-fn invalid_execution(reason: &'static str) -> EngineError {
-    EngineError::request("executing the document", reason)
 }
 
 struct EditorGate<'doc> {
@@ -439,7 +443,7 @@ impl<'doc> EditorGate<'doc> {
             output,
         } = native
         else {
-            return Err(invalid_execution(
+            return Err(EngineError::invalid_execution(
                 "the engine returned a preview in place of a report",
             ));
         };
@@ -462,10 +466,10 @@ impl<'doc> EditorGate<'doc> {
             } else {
                 let walk = walks
                     .next()
-                    .ok_or_else(|| invalid_execution("a step has no walk turn"))?;
+                    .ok_or_else(|| EngineError::invalid_execution("a step has no walk turn"))?;
                 if let Some(native) = observations.next() {
                     if native.index != index || native.id != id {
-                        return Err(invalid_execution(
+                        return Err(EngineError::invalid_execution(
                             "a native observation does not match its admitted step",
                         ));
                     }
@@ -484,7 +488,7 @@ impl<'doc> EditorGate<'doc> {
                         Some(Halt::Refused(refusal)) => Outcome::Refused(refusal),
                         Some(Halt::Incomplete(place)) => Outcome::Incomplete { place },
                         None => {
-                            return Err(invalid_execution(
+                            return Err(EngineError::invalid_execution(
                                 "an admitted step has no native observation",
                             ));
                         }
@@ -497,7 +501,9 @@ impl<'doc> EditorGate<'doc> {
                 id,
                 summary: step.summary(english()),
                 laziness: dageist_catalog::entry(step.call().entry_id())
-                    .ok_or_else(|| invalid_execution("a reported step has an unknown entry"))?
+                    .ok_or_else(|| {
+                        EngineError::invalid_execution("a reported step has an unknown entry")
+                    })?
                     .laziness(),
                 expressions,
                 walk,
@@ -511,7 +517,7 @@ impl<'doc> EditorGate<'doc> {
             || terminal.is_some()
             || blocked_by.is_some() == output.is_some()
         {
-            return Err(invalid_execution(
+            return Err(EngineError::invalid_execution(
                 "the completion does not match the document",
             ));
         }
@@ -532,7 +538,9 @@ impl<'doc> DocumentGate<'doc> for EditorGate<'doc> {
                 step.id() == turn.id && turn.index == self.next && turn.ordinal == self.next
             })
             .filter(|_| self.terminal.is_none())
-            .ok_or_else(|| invalid_execution("the engine requested an unexpected walk turn"))?;
+            .ok_or_else(|| {
+                EngineError::invalid_execution("the engine requested an unexpected walk turn")
+            })?;
         let walk = step.walk(turn.index, turn.schema, turn.input_facts, turn.questions)?;
         let unjudged = walk.not_known().is_some();
         self.terminal = if let Some(path) = step.first_hole() {

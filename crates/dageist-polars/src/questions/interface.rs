@@ -167,7 +167,6 @@ mod tests {
         let deadline = Instant::now();
         let expired = RequestContext::new(deadline);
         let local = RequestContext::within(std::time::Duration::from_secs(60));
-        assert_ne!(expired.id(), local.id());
         assert_eq!(expired.deadline(), deadline);
         assert!(local.deadline() > deadline);
         let ask = || -> Result<(), ()> { panic!("an interrupted request ran") };

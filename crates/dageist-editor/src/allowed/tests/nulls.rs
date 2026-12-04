@@ -3,7 +3,7 @@
 
 use super::local::offer;
 
-use crate::allowed::{After, Chosen, Ending, Place, Verdict};
+use crate::allowed::{After, Chosen, Ending, OfferPlace, Verdict};
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::{Context, Outer, Shape, options};
 
@@ -11,11 +11,11 @@ fn entry(id: &str) -> &'static dageist_catalog::Entry {
     dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
 }
 
-fn at(context: Context, dtype: Representative, shape: Shape) -> Place {
-    Place::new(context, After::Value { dtype, shape })
+fn at(context: Context, dtype: Representative, shape: Shape) -> OfferPlace {
+    OfferPlace::new(context, After::Value { dtype, shape })
 }
 
-fn select_after(dtype: Representative) -> Place {
+fn select_after(dtype: Representative) -> OfferPlace {
     at(Context::step(Outer::Select), dtype, Shape::Many)
 }
 

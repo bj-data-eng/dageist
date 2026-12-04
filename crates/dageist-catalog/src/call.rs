@@ -12,7 +12,7 @@ use crate::{
 
 /// Where a call may stand in a document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Position {
+pub enum CallPosition {
     /// The first call of a step.
     Step,
     /// The start of an expression.
@@ -23,7 +23,7 @@ pub enum Position {
     Grouped,
 }
 
-impl Position {
+impl CallPosition {
     /// Whether the entry can appear at this position.
     #[must_use]
     pub fn accepts(self, entry: &Entry) -> bool {
@@ -121,7 +121,7 @@ impl ConditionStage {
         matches!(self, Self::When | Self::ChainedWhen)
     }
 
-    /// Advances through a link accepted by [`Position::Link`].
+    /// Advances through a link accepted by [`CallPosition::Link`].
     ///
     /// # Errors
     ///
@@ -165,7 +165,7 @@ pub enum GroupStage {
 }
 
 impl GroupStage {
-    /// The stage set by a call accepted by [`Position::Step`].
+    /// The stage set by a call accepted by [`CallPosition::Step`].
     #[must_use]
     pub fn from_start(entry: &Entry) -> Self {
         if entry.kind() == EntryKind::Grouping {
@@ -192,7 +192,7 @@ impl GroupStage {
         matches!(self, Self::Grouped | Self::Having)
     }
 
-    /// Advances through a link accepted by [`Position::Grouped`].
+    /// Advances through a link accepted by [`CallPosition::Grouped`].
     ///
     /// # Errors
     ///

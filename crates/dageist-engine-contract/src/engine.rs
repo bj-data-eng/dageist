@@ -200,41 +200,43 @@ pub trait FrameCaching {
     }
 }
 
-/// An engine that offers every neutral capability, whichever dataframe library answers them.
+/// What working a graph out asks of an engine: reading a file or a parameter, a frame's columns,
+/// running a document, collecting rows, previewing and parking frames.
 ///
-/// It is the composition of the capability traits above, implemented by every type that
-/// implements all of them. Code requires the capabilities it uses, and takes an `Engine` only
-/// when it uses them all. The questions only Polars answers are not part of it: an engine that
-/// answers them is a [`PolarsEngine`](crate::polars::PolarsEngine).
-pub trait Engine:
+/// It is part of [`Engine`], and the graph's walk and its preparations take it and no more.
+pub trait GraphEngine:
     FrameScans
-    + FrameSchemas
     + FrameColumns
     + FrameRows
     + DocumentRuns
     + Previews
     + InputReads
-    + SampleTables
-    + StoredTables
     + FrameCaching
     + Send
     + Sync
 {
 }
 
-impl<T> Engine for T where
+impl<T> GraphEngine for T where
     T: FrameScans
-        + FrameSchemas
         + FrameColumns
         + FrameRows
         + DocumentRuns
         + Previews
         + InputReads
-        + SampleTables
-        + StoredTables
         + FrameCaching
         + Send
         + Sync
         + ?Sized
 {
 }
+
+/// An engine that offers every neutral capability, whichever dataframe library answers them.
+///
+/// It is the composition of the capability traits above, implemented by every type that
+/// implements all of them. Code requires the capabilities it uses, and takes an `Engine` only
+/// when it uses them all. The questions only Polars answers are not part of it: an engine that
+/// answers them is a [`PolarsEngine`](crate::polars::PolarsEngine).
+pub trait Engine: GraphEngine + FrameSchemas + SampleTables + StoredTables {}
+
+impl<T> Engine for T where T: GraphEngine + FrameSchemas + SampleTables + StoredTables + ?Sized {}

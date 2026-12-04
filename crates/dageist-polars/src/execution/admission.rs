@@ -3,7 +3,7 @@
 use std::fmt;
 
 use dageist_catalog::call::{
-    ConditionNeed, ConditionStage, GroupStage, Position, first_non_finite, validate_givens,
+    CallPosition, ConditionNeed, ConditionStage, GroupStage, first_non_finite, validate_givens,
 };
 use dageist_catalog::{ArgumentPart, Entry};
 use dageist_engine_contract::{
@@ -21,7 +21,7 @@ enum Fault {
     UnknownEntry(String),
     WrongPosition {
         entry: &'static str,
-        expected: Position,
+        expected: CallPosition,
     },
     Arguments(Box<BuildError>),
     ConditionOrder {
@@ -106,11 +106,11 @@ pub(super) fn validate(step: &AllowedStep<'_>) -> Result<(), AdmissionError> {
 }
 
 fn group(call: &Call, links: &[Call]) -> Result<(), AdmissionError> {
-    let entry = checked(call, Position::Step)?;
+    let entry = checked(call, CallPosition::Step)?;
     let mut stage = GroupStage::from_start(entry);
     for (index, call) in links.iter().enumerate() {
         let link = |error: AdmissionError| error.under(Segment::Link(index));
-        let entry = checked(call, Position::Grouped).map_err(link)?;
+        let entry = checked(call, CallPosition::Grouped).map_err(link)?;
         stage = stage.after(entry).map_err(|need| {
             link(AdmissionError::new(Fault::GroupOrder {
                 entry: entry.id().as_str(),
@@ -129,7 +129,7 @@ fn group(call: &Call, links: &[Call]) -> Result<(), AdmissionError> {
     Ok(())
 }
 
-fn checked(call: &Call, position: Position) -> Result<&'static Entry, AdmissionError> {
+fn checked(call: &Call, position: CallPosition) -> Result<&'static Entry, AdmissionError> {
     let entry = dageist_catalog::entry(call.entry_id())
         .ok_or_else(|| AdmissionError::new(Fault::UnknownEntry(call.entry_id().to_owned())))?;
     validate_givens(entry, call.arguments()).map_err(|error| {
@@ -185,13 +185,13 @@ fn checked_expression(expression: &Expression) -> Result<(), AdmissionError> {
         Start::Input(_) => None,
         Start::Hole => return Err(AdmissionError::new(Fault::Hole).under(Segment::Start)),
         Start::Call(call) => {
-            Some(checked(call, Position::Start).map_err(|error| error.under(Segment::Start))?)
+            Some(checked(call, CallPosition::Start).map_err(|error| error.under(Segment::Start))?)
         }
     };
     let mut stage = ConditionStage::from_start(start);
     for (index, call) in expression.links().iter().enumerate() {
         let link = |error: AdmissionError| error.under(Segment::Link(index));
-        let entry = checked(call, Position::Link).map_err(link)?;
+        let entry = checked(call, CallPosition::Link).map_err(link)?;
         stage = stage.after(entry).map_err(|need| {
             link(AdmissionError::new(Fault::ConditionOrder {
                 entry: entry.id().as_str(),

@@ -2,7 +2,7 @@
 //! aggregate and not beside a column. The tables are the authority on whether a method gives one
 //! value: this holds the table of identifiers to them.
 
-use crate::allowed::{After, Chosen, Place, offer};
+use crate::allowed::{After, Chosen, OfferPlace, offer};
 use crate::document::walk::ONE_VALUE;
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_engine_contract::RequestContext;
@@ -20,7 +20,7 @@ fn every_method_the_walk_counts_as_one_value_gives_one_value_in_the_tables() {
         let gives = [Representative::Int64, Representative::String]
             .into_iter()
             .find_map(|dtype| {
-                let place = Place::new(
+                let place = OfferPlace::new(
                     Context::step(Outer::Select),
                     After::Value {
                         dtype,
@@ -60,7 +60,7 @@ fn a_method_that_gives_one_value_in_the_tables_is_one_the_walk_counts_so() {
         let one_for_every_receiver = [Representative::Int64, Representative::String]
             .into_iter()
             .all(|dtype| {
-                let place = Place::new(
+                let place = OfferPlace::new(
                     Context::step(Outer::Select),
                     After::Value {
                         dtype,

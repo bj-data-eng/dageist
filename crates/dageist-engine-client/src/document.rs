@@ -212,10 +212,7 @@ impl EngineClient {
             Some(limit) => WireDocumentMode::Preview {
                 source: handle,
                 limit: u64::try_from(*limit).map_err(|_| {
-                    EngineError::request(
-                        "executing the document",
-                        "preview limit exceeds wire size",
-                    )
+                    EngineError::invalid_execution("preview limit exceeds wire size")
                 })?,
             },
         };
@@ -298,8 +295,7 @@ fn run_gate<'doc>(
                             || step.ordinal != walk.index
                             || *step.id != walk.id =>
                     {
-                        Err(EngineError::request(
-                            "executing the document",
+                        Err(EngineError::invalid_execution(
                             "allowed calls do not match the walk turn",
                         ))
                     }
@@ -363,7 +359,7 @@ fn terminal_document(
 }
 
 pub(crate) fn stopped_plan_child() -> EngineError {
-    EngineError::request("executing the document", "the plan was stopped")
+    EngineError::invalid_execution("the plan was stopped")
 }
 
 struct PlanFacts<'a> {
@@ -422,8 +418,7 @@ impl HostedTurn<'_> {
         operation: ChildOperation,
     ) -> Result<Response, EngineError> {
         if !std::ptr::eq(context, self.request) {
-            return Err(EngineError::request(
-                "executing the document",
+            return Err(EngineError::invalid_execution(
                 "a question must use the request for its document turn",
             ));
         }

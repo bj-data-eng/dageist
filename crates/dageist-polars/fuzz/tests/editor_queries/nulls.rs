@@ -7,7 +7,7 @@ use polars::prelude::{DataType, Expr, FillNullStrategy, JoinType, LazyFrame, col
 
 use dageist_catalog::allowed::{Context, Outer, Shape};
 use dageist_catalog::allowed::{Inner, Representative, dtype_name};
-use dageist_editor::allowed::{After, Chosen, Place, Verdict};
+use dageist_editor::allowed::{After, Chosen, OfferPlace, Verdict};
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::Stage;
 use dageist_polars::polars_types::from_polars_dtype;
@@ -19,11 +19,11 @@ fn entry(id: &str) -> &'static dageist_catalog::Entry {
     dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
 }
 
-fn at(context: Context, dtype: Representative, shape: Shape) -> Place {
-    Place::new(context, After::Value { dtype, shape })
+fn at(context: Context, dtype: Representative, shape: Shape) -> OfferPlace {
+    OfferPlace::new(context, After::Value { dtype, shape })
 }
 
-fn select_after(dtype: Representative) -> Place {
+fn select_after(dtype: Representative) -> OfferPlace {
     at(Context::step(Outer::Select), dtype, Shape::Many)
 }
 

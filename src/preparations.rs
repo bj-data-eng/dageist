@@ -15,7 +15,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use dageist_engine_contract::polars::QueryError;
-use dageist_engine_contract::{Engine, EngineContext, EngineError, RequestContext};
+use dageist_engine_contract::{EngineContext, EngineError, GraphEngine, RequestContext};
 use dageist_graph::NodeId;
 
 mod input;
@@ -153,7 +153,7 @@ struct TestHooks {
 
 /// The working inputs of one workspace and the worker that prepares them.
 pub struct Preparations {
-    engine: Arc<dyn Engine>,
+    engine: Arc<dyn GraphEngine>,
     budget: Duration,
     state: Mutex<State>,
     changed: Condvar,
@@ -175,7 +175,7 @@ impl Preparations {
     /// The caller chooses `budget`, the time that one walk of the graph, and one collection of an
     /// input, may each take.
     #[must_use]
-    pub fn new(engine: Arc<dyn Engine>, budget: Duration) -> Self {
+    pub fn new(engine: Arc<dyn GraphEngine>, budget: Duration) -> Self {
         Self {
             engine,
             budget,
@@ -669,7 +669,7 @@ impl Request {
         self,
         attempt: u64,
         bindings: &Bindings,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, dyn GraphEngine>,
     ) -> Result<Option<Seed>, QueryError<EngineError>> {
         let Some(key) = self.key.filter(Key::source_is_current) else {
             return Ok(None);

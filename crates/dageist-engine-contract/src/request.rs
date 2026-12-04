@@ -1,4 +1,4 @@
-//! Request identity, deadlines and cooperative cancellation.
+//! Request deadlines and cooperative cancellation.
 //!
 //! Every request has a deadline, chosen by the caller that makes it. A request cannot be made
 //! without one, and nothing downstream supplies a deadline of its own: the engine and its client
@@ -10,10 +10,9 @@ use std::time::{Duration, Instant};
 
 use crate::EngineError;
 
-/// The identity, deadline and cancellation state shared by the questions of one request.
+/// The deadline and cancellation state shared by the questions of one request.
 #[derive(Debug)]
 pub struct RequestContext {
-    id: u64,
     deadline: Instant,
     cancellation: Arc<Cancellation>,
 }
@@ -119,9 +118,7 @@ impl RequestContext {
     /// Starts a request that must finish by `deadline`, on the local monotonic clock.
     #[must_use]
     pub fn new(deadline: Instant) -> Self {
-        static NEXT_ID: AtomicU64 = AtomicU64::new(1);
         Self {
-            id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             deadline,
             cancellation: Arc::new(Cancellation::default()),
         }
@@ -142,12 +139,6 @@ impl RequestContext {
             }
             budget /= 2;
         }
-    }
-
-    /// The process-local request identity.
-    #[must_use]
-    pub const fn id(&self) -> u64 {
-        self.id
     }
 
     /// The deadline on the local monotonic clock.

@@ -24,16 +24,20 @@ HOST_SUBSYSTEM = [
     ")]",
 ]
 
-# Some application-side test targets still run the adapter through dev dependencies.
-SELECTED = {
-    "dageist": {("test", "sample"), ("test", "session")},
-    "dageist-polars": {("bin", "dageist-polars-engine")},
+ADAPTER = "dageist-polars"
+# The allocator is declared by the macro the adapter exports, wherever an executable declares it.
+INVOCATION = re.compile(r"\bdeclare_polars_allocator!\(\)")
+# Executables that link the adapter and run no Polars in their own process, so they select no
+# allocator: each starts the host as a child process, and the child's own check covers it.
+EXEMPT = {
+    ("dageist-tauri", "test", "real_worker"): "serves the sample through a worker child process",
+    ("dageist-tauri", "test", "worker_dispatch"): "starts the host and its worker as children",
 }
-BY_KIND = {
-    "dageist-polars": {"lib", "bin", "test", "example"},
-    "dageist-polars-fuzz": {"test"},
-    "dageist-tauri": {"bin"},
-}
+# The kinds of target that are executables the check can probe or find unselected.
+EXECUTABLE_KINDS = {"bin", "test", "example"}
+# The adapter's own library runs Polars in its unit tests, so its test build selects the allocator
+# too, and dropping the declaration from it is found like dropping it from an executable.
+TESTED_LIBRARIES = {(ADAPTER, "lib")}
 
 
 def resolved_targets():
@@ -44,20 +48,37 @@ def resolved_targets():
         text=True,
         stdout=subprocess.PIPE,
     )
-    packages = {p["name"]: p for p in json.loads(metadata.stdout)["packages"]}
+    packages = json.loads(metadata.stdout)["packages"]
+    # Every package that is the adapter or depends on it, as a normal, optional or
+    # development dependency, links Polars into its executables.
+    linking = [
+        package
+        for package in packages
+        if package["name"] == ADAPTER
+        or any(dependency["name"] == ADAPTER for dependency in package["dependencies"])
+    ]
+    if not any(package["name"] == ADAPTER for package in linking):
+        raise SystemExit(f"Missing the package {ADAPTER}")
     result = {}
-    for name in sorted(SELECTED.keys() | BY_KIND.keys()):
-        package = packages[name]
-        chosen = set()
+    exempt_seen = set()
+    for package in linking:
+        name = package["name"]
         for target in package["targets"]:
             kind = target["kind"][0]
             slot = (kind, target["name"])
-            if kind not in BY_KIND.get(name, ()) and slot not in SELECTED.get(name, ()):
-                continue
-            chosen.add(slot)
-            result[(package["id"], *slot)] = (name, Path(target["src_path"]))
-        if not chosen or SELECTED.get(name, set()) - chosen:
-            raise SystemExit(f"Missing native targets for {name}")
+            source = Path(target["src_path"])
+            if INVOCATION.search(source.read_text()):
+                result[(package["id"], *slot)] = (name, source)
+            elif kind in EXECUTABLE_KINDS or (name, kind) in TESTED_LIBRARIES:
+                if (name, *slot) not in EXEMPT:
+                    raise SystemExit(
+                        f"{name} {kind} {target['name']} runs the adapter and does not declare "
+                        "the Polars allocator; declare it or list it in EXEMPT with its reason"
+                    )
+                exempt_seen.add((name, *slot))
+    stale = EXEMPT.keys() - exempt_seen
+    if stale:
+        raise SystemExit(f"Exempt targets that are not in the workspace: {sorted(stale)}")
     return result
 
 

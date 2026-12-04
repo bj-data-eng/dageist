@@ -18,7 +18,7 @@
 use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative, Shape};
 use dageist_catalog::{Applies, Entry, ValueType};
 use dageist_editor::allowed::{
-    self, After, ArgumentSlot, Candidate, ConditionState, Literal, Place, Slot, Typed,
+    self, After, ArgumentSlot, Candidate, ConditionState, Literal, OfferPlace, Slot, Typed,
 };
 use dageist_editor::catalog::{self, StepFrame};
 use dageist_engine_contract::EngineError;
@@ -164,8 +164,11 @@ pub(crate) struct PlaceRequest {
 }
 
 impl PlaceRequest {
-    pub(crate) fn place(&self) -> Result<Place, ErrorView> {
-        Ok(Place::new(context_of(&self.positions)?, self.after.into()))
+    pub(crate) fn place(&self) -> Result<OfferPlace, ErrorView> {
+        Ok(OfferPlace::new(
+            context_of(&self.positions)?,
+            self.after.into(),
+        ))
     }
 }
 
@@ -426,7 +429,7 @@ pub fn offers_view(
     after: AfterRequest,
     questions: QuestionContext<'_>,
 ) -> Result<OffersView, ErrorView> {
-    let place = Place::new(context_of(positions)?, after.into());
+    let place = OfferPlace::new(context_of(positions)?, after.into());
     let entries = allowed::offers(&place, questions)?
         .into_iter()
         .map(|offer| {
@@ -647,6 +650,57 @@ pub fn step_starts_view(columns: &[String], tables: &[String]) -> StepStartsView
     StepStartsView { starts }
 }
 
+/// Answers which calls may stand where an expression found by following `positions`, outermost
+/// first, has `after`, asking the engine of `workspace`. Both transports answer through it.
+pub fn offers_answer(
+    workspace: &Workspace,
+    positions: &[PositionRequest],
+    after: AfterRequest,
+) -> Result<OffersView, ErrorView> {
+    let request = Work::Question.request();
+    offers_view(
+        positions,
+        after,
+        QuestionContext::new(workspace.engine(), &request),
+    )
+}
+
+/// Answers which of `candidates` fit a slot, asking the engine of `workspace`. Both transports
+/// answer through it.
+pub fn fits_answer(
+    workspace: &Workspace,
+    start: Option<&[PositionRequest]>,
+    argument: Option<&ArgumentRequest>,
+    candidates: &[CandidateRequest],
+) -> Result<FitsView, ErrorView> {
+    let request = Work::Question.request();
+    fits_view(
+        start,
+        argument,
+        candidates,
+        QuestionContext::new(workspace.engine(), &request),
+    )
+}
+
+/// Answers how `text` reads typed into `typed`, asking the engine of `workspace`. Both transports
+/// answer through it.
+pub fn readings_answer(
+    workspace: &Workspace,
+    text: &str,
+    typed: TypedRequest,
+    start: Option<&[PositionRequest]>,
+    argument: Option<&ArgumentRequest>,
+) -> Result<ReadingsView, ErrorView> {
+    let request = Work::Question.request();
+    read_view(
+        text,
+        typed,
+        start,
+        argument,
+        QuestionContext::new(workspace.engine(), &request),
+    )
+}
+
 /// Answers which calls may stand where an expression found by following
 /// `positions`, outermost first, has `after`.
 #[tauri::command]
@@ -655,13 +709,8 @@ pub async fn offers_at<R: Runtime>(
     positions: Vec<PositionRequest>,
     after: AfterRequest,
 ) -> Result<OffersView, ErrorView> {
-    crate::native_ipc::blocking(move || {
-        let workspace = app.state::<Workspace>();
-        let request = Work::Question.request();
-        let questions = QuestionContext::new(workspace.engine(), &request);
-        offers_view(&positions, after, questions)
-    })
-    .await
+    crate::native_ipc::blocking(move || offers_answer(&app.state::<Workspace>(), &positions, after))
+        .await
 }
 
 /// Answers which of `candidates` fit a slot: an expression that starts where
@@ -674,10 +723,12 @@ pub async fn candidate_fits<R: Runtime>(
     candidates: Vec<CandidateRequest>,
 ) -> Result<FitsView, ErrorView> {
     crate::native_ipc::blocking(move || {
-        let workspace = app.state::<Workspace>();
-        let request = Work::Question.request();
-        let questions = QuestionContext::new(workspace.engine(), &request);
-        fits_view(start.as_deref(), argument.as_ref(), &candidates, questions)
+        fits_answer(
+            &app.state::<Workspace>(),
+            start.as_deref(),
+            argument.as_ref(),
+            &candidates,
+        )
     })
     .await
 }
@@ -693,10 +744,13 @@ pub async fn read_typed<R: Runtime>(
     argument: Option<ArgumentRequest>,
 ) -> Result<ReadingsView, ErrorView> {
     crate::native_ipc::blocking(move || {
-        let workspace = app.state::<Workspace>();
-        let request = Work::Question.request();
-        let questions = QuestionContext::new(workspace.engine(), &request);
-        read_view(&text, typed, start.as_deref(), argument.as_ref(), questions)
+        readings_answer(
+            &app.state::<Workspace>(),
+            &text,
+            typed,
+            start.as_deref(),
+            argument.as_ref(),
+        )
     })
     .await
 }

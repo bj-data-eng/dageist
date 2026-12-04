@@ -3,7 +3,7 @@
 
 use super::local::{offer, offers};
 
-use crate::allowed::{After, Chosen, ConditionState, Ending, Place, Unknown, Verdict};
+use crate::allowed::{After, Chosen, ConditionState, Ending, OfferPlace, Unknown, Verdict};
 use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative, Shape};
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::{Rule, Stage};
@@ -19,11 +19,11 @@ fn after(dtype: Representative) -> After {
     }
 }
 
-fn select_after(dtype: Representative) -> Place {
-    Place::new(Context::step(Outer::Select), after(dtype))
+fn select_after(dtype: Representative) -> OfferPlace {
+    OfferPlace::new(Context::step(Outer::Select), after(dtype))
 }
 
-fn verdict(id: &str, place: &Place, arguments: &[(&str, Representative)]) -> Verdict {
+fn verdict(id: &str, place: &OfferPlace, arguments: &[(&str, Representative)]) -> Verdict {
     offer(
         entry(id),
         place,
@@ -40,8 +40,8 @@ fn result_of(verdict: &Verdict) -> Option<String> {
 
 /// The place of what follows a value of `dtype` in an expression that stands in
 /// `positions`, the outermost first.
-fn deep_place(positions: &[Position], dtype: Representative) -> Place {
-    Place::new(
+fn deep_place(positions: &[Position], dtype: Representative) -> OfferPlace {
+    OfferPlace::new(
         Context::from_positions(positions).expect("a position of a step comes first"),
         after(dtype),
     )
@@ -91,13 +91,13 @@ fn a_predicate_inside_the_value_of_a_condition_must_be_boolean() {
 
 /// What is offered at `place` for the entry `id` that gives `dtype`, by what
 /// the call decides.
-fn giving(id: &str, place: &Place, dtype: Representative) -> Verdict {
+fn giving(id: &str, place: &OfferPlace, dtype: Representative) -> Verdict {
     offer(entry(id), place, &Chosen::default().giving(dtype))
 }
 
 #[test]
 fn a_start_given_the_dtype_of_its_column_gives_it() {
-    let start = Place::new(Context::step(Outer::Select), After::Start);
+    let start = OfferPlace::new(Context::step(Outer::Select), After::Start);
     let unknown = verdict("polars.col", &start, &[]);
     assert_eq!(result_of(&unknown).as_deref(), None);
     for dtype in [Representative::Int64, Representative::Datetime] {
@@ -117,7 +117,7 @@ fn a_start_given_the_dtype_of_its_column_gives_it() {
 
 #[test]
 fn a_column_that_is_not_boolean_cannot_end_a_filters_predicate() {
-    let start = Place::new(Context::step(Outer::Filter), After::Start);
+    let start = OfferPlace::new(Context::step(Outer::Filter), After::Start);
     let number = giving("polars.col", &start, Representative::Int64);
     let refusal = number
         .allowance()
@@ -135,7 +135,7 @@ fn a_column_that_is_not_boolean_cannot_end_a_filters_predicate() {
 
 #[test]
 fn a_literal_of_text_cannot_end_a_conditions_predicate() {
-    let start = Place::new(
+    let start = OfferPlace::new(
         Context::inside(Outer::Select, Nested::ConditionPredicate),
         After::Start,
     );
@@ -154,7 +154,7 @@ fn a_literal_of_text_cannot_end_a_conditions_predicate() {
 
 #[test]
 fn the_values_of_a_condition_that_ends_in_otherwise_give_the_dtype_it_is_told() {
-    let ended = Place::new(
+    let ended = OfferPlace::new(
         Context::step(Outer::Filter),
         After::Condition(ConditionState::Then),
     );
@@ -178,14 +178,14 @@ fn the_values_of_a_condition_that_ends_in_otherwise_give_the_dtype_it_is_told() 
 fn a_start_whose_arguments_decide_whether_it_ends_is_not_known_until_its_dtype_is_given() {
     let ends = |verdict: &Verdict| verdict.allowance().expect("offered").can_end().clone();
     // A predicate needs a Boolean, which the column's dtype decides.
-    let filter = Place::new(Context::step(Outer::Filter), After::Start);
+    let filter = OfferPlace::new(Context::step(Outer::Filter), After::Start);
     assert_eq!(
         ends(&verdict("polars.col", &filter, &[])),
         Ending::NotKnown(Unknown::TheStartsDtype)
     );
     // An untyped literal cannot end a join key's condition value, and a typed
     // one can: the table was measured with an untyped one.
-    let key = Place::new(
+    let key = OfferPlace::new(
         Context::inside(Outer::JoinLeft, Nested::ConditionValue),
         After::Start,
     );
@@ -198,7 +198,7 @@ fn a_start_whose_arguments_decide_whether_it_ends_is_not_known_until_its_dtype_i
         Ending::Allowed
     );
     // In a pivot's aggregate, `element` stands for the values of a group.
-    let predicate = Place::new(
+    let predicate = OfferPlace::new(
         Context::inside(Outer::PivotAggregate, Nested::ConditionPredicate),
         After::Start,
     );
@@ -219,7 +219,7 @@ fn a_start_whose_arguments_decide_whether_it_ends_is_not_known_until_its_dtype_i
 #[test]
 fn a_start_that_its_arguments_do_not_decide_ends_without_its_dtype() {
     // Any column ends a select's item.
-    let select = Place::new(Context::step(Outer::Select), After::Start);
+    let select = OfferPlace::new(Context::step(Outer::Select), After::Start);
     let offered = verdict("polars.col", &select, &[]);
     assert_eq!(
         offered.allowance().expect("offered").can_end(),
@@ -231,7 +231,7 @@ fn a_start_that_its_arguments_do_not_decide_ends_without_its_dtype() {
 fn a_method_whose_result_the_arguments_decide_is_not_known_to_end_a_predicate() {
     // A subtraction gives what its argument decides, so without it nothing says
     // whether a filter's predicate may end there.
-    let place = Place::new(Context::step(Outer::Filter), after(Representative::Date));
+    let place = OfferPlace::new(Context::step(Outer::Filter), after(Representative::Date));
     let undecided = verdict("Expr.sub", &place, &[]);
     assert_eq!(result_of(&undecided).as_deref(), None);
     assert_eq!(
@@ -402,7 +402,7 @@ fn and_and_or_are_offered_only_where_some_operand_is_allowed() {
 
 #[test]
 fn a_condition_link_is_offered_only_where_the_condition_has_come_to() {
-    let place = |state| Place::new(Context::step(Outer::Select), After::Condition(state));
+    let place = |state| OfferPlace::new(Context::step(Outer::Select), After::Condition(state));
     let allowed = |id: &str, state| verdict(id, &place(state), &[]).is_allowed();
     assert!(allowed("When.then", ConditionState::When));
     assert!(!allowed("Then.otherwise", ConditionState::When));
@@ -569,7 +569,7 @@ fn the_entries_a_place_offers_are_those_that_can_follow_what_it_has() {
             .all(|offer| !offer.entry().id().as_str().starts_with("LazyFrame."))
     );
 
-    let start = offers(&Place::new(Context::step(Outer::Select), After::Start));
+    let start = offers(&OfferPlace::new(Context::step(Outer::Select), After::Start));
     let at_start = |id: &str| {
         start
             .iter()

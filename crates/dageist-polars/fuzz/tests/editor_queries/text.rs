@@ -8,7 +8,7 @@ use polars::prelude::{DataType, JoinType, col, lit};
 use dageist_catalog::allowed::{Context, Outer, Shape};
 use dageist_catalog::allowed::{Inner, Representative};
 use dageist_editor::allowed::{
-    After, ArgumentSlot, Candidate, Chosen, Literal, Place, Slot, Verdict,
+    After, ArgumentSlot, Candidate, Chosen, Literal, OfferPlace, Slot, Verdict,
 };
 use dageist_engine_contract::Stage;
 use dageist_engine_contract::{RefusalSource, Rule};
@@ -19,11 +19,11 @@ fn entry(id: &str) -> &'static dageist_catalog::Entry {
     dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
 }
 
-fn at(context: Context, dtype: Representative, shape: Shape) -> Place {
-    Place::new(context, After::Value { dtype, shape })
+fn at(context: Context, dtype: Representative, shape: Shape) -> OfferPlace {
+    OfferPlace::new(context, After::Value { dtype, shape })
 }
 
-fn select_after(dtype: Representative) -> Place {
+fn select_after(dtype: Representative) -> OfferPlace {
     at(Context::step(Outer::Select), dtype, Shape::Many)
 }
 
@@ -321,7 +321,7 @@ fn a_split_may_stand_in_a_join_key_as_polars_joins_on_a_list_of_text() {
 
 /// What a literal given as the argument `parameter` of `id` after text gives, as the offers say.
 fn given_a_literal(id: &str, parameter: &'static str, literal: Literal) -> Option<String> {
-    let place = Place::new(
+    let place = OfferPlace::new(
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::String,

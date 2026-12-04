@@ -13,11 +13,10 @@ use dageist_catalog::{ArgumentError, ArgumentPart, Entry, Kind, ValueType};
 
 use crate::allowed::Literal;
 
-use super::error::{Cause, Place, Position, Refusal, Segment};
+use super::error::{CallPosition, Cause, DocumentRefusal, Place, Segment};
 use super::{MAX_NESTING, write};
 
-pub(crate) use dageist_engine_contract::StepId;
-pub use dageist_engine_contract::{Call, Expression, Given, Start, Value};
+use dageist_engine_contract::{Call, Expression, Given, Start, StepId, Value};
 
 /// A use of `entry` with arguments given by parameter name.
 ///
@@ -29,7 +28,7 @@ pub use dageist_engine_contract::{Call, Expression, Given, Start, Value};
 pub fn checked_call<'a>(
     entry: &'static Entry,
     arguments: impl IntoIterator<Item = (&'a str, Value)>,
-) -> Result<Call, Refusal> {
+) -> Result<Call, DocumentRefusal> {
     let call = Call::from_parts(
         entry.id().as_str(),
         arguments
@@ -41,16 +40,16 @@ pub fn checked_call<'a>(
     Ok(call)
 }
 
-fn checked_entry(call: &Call) -> Result<&'static Entry, Refusal> {
+fn checked_entry(call: &Call) -> Result<&'static Entry, DocumentRefusal> {
     let entry = function(call.entry_id())?;
     check_call(call, entry)?;
     Ok(entry)
 }
 
-fn check_call(call: &Call, entry: &Entry) -> Result<(), Refusal> {
+fn check_call(call: &Call, entry: &Entry) -> Result<(), DocumentRefusal> {
     validate_givens(entry, call.arguments()).map_err(refused_argument)?;
     if let Some(path) = first_non_finite(call.arguments()) {
-        return Err(Refusal::new(Cause::NotFinite).under_all(path));
+        return Err(DocumentRefusal::new(Cause::NotFinite).under_all(path));
     }
     for given in call.arguments() {
         check_nested_expressions(given.value())
@@ -59,7 +58,7 @@ fn check_call(call: &Call, entry: &Entry) -> Result<(), Refusal> {
     Ok(())
 }
 
-fn refused_argument(error: ArgumentError) -> Refusal {
+fn refused_argument(error: ArgumentError) -> DocumentRefusal {
     let parameter = Segment::Parameter(error.parameter().to_owned());
     let inside = error
         .parts()
@@ -69,12 +68,12 @@ fn refused_argument(error: ArgumentError) -> Refusal {
             ArgumentPart::Value(at) => Segment::Value(at),
         })
         .collect();
-    Refusal::new(Cause::Arguments(error.into()))
+    DocumentRefusal::new(Cause::Arguments(error.into()))
         .under_all(inside)
         .under(parameter)
 }
 
-fn check_nested_expressions(value: &Value) -> Result<(), Refusal> {
+fn check_nested_expressions(value: &Value) -> Result<(), DocumentRefusal> {
     match value {
         Value::Expression(expression) => check_expression(expression.start(), expression.links())?,
         Value::Many(items) => {
@@ -93,7 +92,7 @@ fn check_nested_expressions(value: &Value) -> Result<(), Refusal> {
     Ok(())
 }
 
-pub(super) fn check_position(position: Position, entry: &'static Entry) -> Result<(), Cause> {
+pub(super) fn check_position(position: CallPosition, entry: &'static Entry) -> Result<(), Cause> {
     if position.accepts(entry) {
         Ok(())
     } else {
@@ -193,26 +192,26 @@ fn hole_in_expression(expression: &Expression, path: &mut Vec<Segment>) -> bool 
 /// When a call or its arguments are refused, a link of a condition does not
 /// follow what comes before it, or the chain ends in a condition that
 /// still lacks its `then`. The place is the start or the link.
-pub fn checked_expression(start: Start, links: Vec<Call>) -> Result<Expression, Refusal> {
+pub fn checked_expression(start: Start, links: Vec<Call>) -> Result<Expression, DocumentRefusal> {
     check_expression(&start, &links)?;
     Ok(Expression::from_parts(start, links))
 }
 
-fn check_expression(start: &Start, links: &[Call]) -> Result<(), Refusal> {
+fn check_expression(start: &Start, links: &[Call]) -> Result<(), DocumentRefusal> {
     let start_entry = match start {
         Start::Input(_) | Start::Hole => None,
         Start::Call(call) => {
             let entry = checked_entry(call).map_err(|error| error.under(Segment::Start))?;
-            check_position(Position::Start, entry)
-                .map_err(|cause| Refusal::new(cause).under(Segment::Start))?;
+            check_position(CallPosition::Start, entry)
+                .map_err(|cause| DocumentRefusal::new(cause).under(Segment::Start))?;
             Some(entry)
         }
     };
     let mut stage = ConditionStage::from_start(start_entry);
     for (at, link) in links.iter().enumerate() {
-        let refused = |cause| Refusal::new(cause).under(Segment::Link(at));
+        let refused = |cause| DocumentRefusal::new(cause).under(Segment::Link(at));
         let entry = checked_entry(link).map_err(|error| error.under(Segment::Link(at)))?;
-        check_position(Position::Link, entry).map_err(refused)?;
+        check_position(CallPosition::Link, entry).map_err(refused)?;
         stage = stage.after(entry).map_err(|need| {
             refused(Cause::OutOfOrder {
                 entry: entry.id().as_str(),
@@ -226,7 +225,7 @@ fn check_expression(start: &Start, links: &[Call]) -> Result<(), Refusal> {
             .len()
             .checked_sub(1)
             .map_or(Segment::Start, Segment::Link);
-        return Err(Refusal::new(Cause::UnfinishedCondition { needs: "then" }).under(last));
+        return Err(DocumentRefusal::new(Cause::UnfinishedCondition { needs: "then" }).under(last));
     }
     Ok(())
 }
@@ -249,7 +248,7 @@ impl Step {
     ///
     /// When the call's entry is not a method of a lazy frame, or it is `group_by`, which needs
     /// the calls that finish it: see [`chain`](Self::chain).
-    pub fn new(id: StepId, call: Call) -> Result<Self, Refusal> {
+    pub fn new(id: StepId, call: Call) -> Result<Self, DocumentRefusal> {
         Self::chain(id, call, Vec::new())
     }
 
@@ -262,14 +261,14 @@ impl Step {
     /// the links do not follow one another as Python's calls do, with at most one `having` and then
     /// exactly one call that finishes the grouping, or `group_by` is not finished. The place is the
     /// link, or the last link when the chain stops before it is finished.
-    pub fn chain(id: StepId, call: Call, links: Vec<Call>) -> Result<Self, Refusal> {
+    pub fn chain(id: StepId, call: Call, links: Vec<Call>) -> Result<Self, DocumentRefusal> {
         let entry = checked_entry(&call)?;
-        check_position(Position::Step, entry).map_err(Refusal::new)?;
+        check_position(CallPosition::Step, entry).map_err(DocumentRefusal::new)?;
         let mut stage = GroupStage::from_start(entry);
         for (at, link) in links.iter().enumerate() {
-            let refused = |cause| Refusal::new(cause).under(Segment::Link(at));
+            let refused = |cause| DocumentRefusal::new(cause).under(Segment::Link(at));
             let entry = checked_entry(link).map_err(|error| error.under(Segment::Link(at)))?;
-            check_position(Position::Grouped, entry).map_err(refused)?;
+            check_position(CallPosition::Grouped, entry).map_err(refused)?;
             stage = stage.after(entry).map_err(|needed| {
                 refused(Cause::OutOfOrder {
                     entry: entry.id().as_str(),
@@ -283,7 +282,7 @@ impl Step {
                 .len()
                 .checked_sub(1)
                 .map_or_else(Vec::new, |at| vec![Segment::Link(at)]);
-            return Err(Refusal::new(Cause::UnfinishedGrouping {
+            return Err(DocumentRefusal::new(Cause::UnfinishedGrouping {
                 found: stage.name(),
             })
             .under_all(last));
@@ -331,17 +330,17 @@ impl Document {
     /// When two steps have the same identifier, or a step would be written
     /// with arrays and objects nested deeper than [`MAX_NESTING`] allows
     /// inside the document. The place is the later step, or the deep one.
-    pub fn new(steps: Vec<Step>) -> Result<Self, Refusal> {
+    pub fn new(steps: Vec<Step>) -> Result<Self, DocumentRefusal> {
         for (at, step) in steps.iter().enumerate() {
             // The document's object and its `steps` array are open around the step.
             if write::depth_within(step, MAX_NESTING - 2).is_none() {
-                return Err(Refusal::at(
+                return Err(DocumentRefusal::at(
                     Place::of_step(at, Some(step.id.clone())),
                     Cause::TooDeep,
                 ));
             }
             if steps[..at].iter().any(|before| before.id == step.id) {
-                return Err(Refusal::at(
+                return Err(DocumentRefusal::at(
                     Place::of_step(at, Some(step.id.clone())),
                     Cause::DuplicateStep(step.id.clone()),
                 ));
@@ -362,7 +361,7 @@ impl Document {
 /// # Errors
 ///
 /// When the catalogue has no `polars.col`, or refuses its argument.
-pub fn field_start(name: impl Into<String>) -> Result<Start, Refusal> {
+pub fn field_start(name: impl Into<String>) -> Result<Start, DocumentRefusal> {
     let call = checked_call(
         function("polars.col")?,
         [("name", Value::Columns(vec![name.into()]))],
@@ -375,7 +374,7 @@ pub fn field_start(name: impl Into<String>) -> Result<Start, Refusal> {
 /// # Errors
 ///
 /// When the catalogue has no `polars.col`, or refuses its argument.
-pub fn field_expression(name: impl Into<String>) -> Result<Expression, Refusal> {
+pub fn field_expression(name: impl Into<String>) -> Result<Expression, DocumentRefusal> {
     checked_expression(field_start(name)?, Vec::new())
 }
 
@@ -386,7 +385,7 @@ pub fn field_expression(name: impl Into<String>) -> Result<Expression, Refusal> 
 ///
 /// When the catalogue has no `polars.lit`, or the literal is a number that
 /// is not finite.
-pub fn literal_expression(literal: &Literal) -> Result<Expression, Refusal> {
+pub fn literal_expression(literal: &Literal) -> Result<Expression, DocumentRefusal> {
     let call = checked_call(
         function("polars.lit")?,
         [(
@@ -430,8 +429,9 @@ pub fn value_from_literal(literal: &Literal, kind: Kind) -> Value {
 
 /// The entry `id`, which the catalogue has, as a refusal says where it does
 /// not.
-pub(super) fn function(id: &str) -> Result<&'static Entry, Refusal> {
-    dageist_catalog::entry(id).ok_or_else(|| Refusal::new(Cause::UnknownEntry(id.to_owned())))
+pub(super) fn function(id: &str) -> Result<&'static Entry, DocumentRefusal> {
+    dageist_catalog::entry(id)
+        .ok_or_else(|| DocumentRefusal::new(Cause::UnknownEntry(id.to_owned())))
 }
 
 #[cfg(test)]

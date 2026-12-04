@@ -67,8 +67,9 @@ pub struct Refusal {
 }
 
 /// What an expression had at its start or after a link, when it was built
-/// against the table's schema.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// against the table's schema. Two of them are compared by [`Seen::agrees_with`] and not by `==`,
+/// since the comparison of their dtypes is not an equality.
+#[derive(Debug, Clone)]
 pub enum Seen {
     /// A single column of this dtype, its name as the tables write it, and
     /// the class it is of.
@@ -104,27 +105,69 @@ impl SeenDtype {
         }
     }
 
-    fn for_native_control(&self, recover: impl FnOnce() -> Option<DataType>) -> Option<DataType> {
+    /// The native dtype: the one Polars gave, or the one the neutral dtype builds where it builds
+    /// one.
+    fn native_dtype(&self) -> Option<DataType> {
         self.native
             .clone()
             .or_else(|| try_to_polars_dtype(&self.neutral).ok())
-            .or_else(recover)
     }
-}
 
-impl PartialEq for SeenDtype {
-    fn eq(&self, other: &Self) -> bool {
+    fn for_native_control(&self, recover: impl FnOnce() -> Option<DataType>) -> Option<DataType> {
+        self.native_dtype().or_else(recover)
+    }
+
+    /// Whether the two give the same dtype: their neutral dtypes are the same and, where both
+    /// have a native dtype, so are those, since the neutral dtype can name two native dtypes
+    /// alike.
+    ///
+    /// It is no equality, for it is not transitive: a report, which holds no native dtype of its
+    /// own, agrees with each of two native dtypes that the one neutral dtype names, which do not
+    /// agree with each other.
+    pub fn agrees_with(&self, other: &Self) -> bool {
         self.neutral == other.neutral
+            && match (self.native_dtype(), other.native_dtype()) {
+                (Some(ours), Some(theirs)) => ours == theirs,
+                _ => true,
+            }
     }
 }
 
-impl Eq for SeenDtype {}
+impl Seen {
+    /// Whether the two say the same of an expression, its dtypes being compared by
+    /// [`SeenDtype::agrees_with`].
+    pub fn agrees_with(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Dtype(ours, name, class), Self::Dtype(theirs, other_name, other_class)) => {
+                ours.agrees_with(theirs) && name == other_name && class == other_class
+            }
+            (Self::Unsaid, Self::Unsaid) => true,
+            (Self::Refused(ours), Self::Refused(theirs)) => ours == theirs,
+            _ => false,
+        }
+    }
+}
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct SeenExpression {
     pub place: Place,
     pub start: Seen,
     pub links: Vec<Seen>,
+}
+
+impl SeenExpression {
+    /// Whether the two stand in the same place and say the same of it, at its start and after
+    /// each link.
+    fn agrees_with(&self, other: &Self) -> bool {
+        self.place == other.place
+            && self.start.agrees_with(&other.start)
+            && self.links.len() == other.links.len()
+            && self
+                .links
+                .iter()
+                .zip(&other.links)
+                .all(|(ours, theirs)| ours.agrees_with(theirs))
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -267,7 +310,13 @@ pub fn drift_between(engine: &Observed, asked: &Observed) -> Option<String> {
             engine.refusal, asked.refusal
         ));
     }
-    if engine.expressions != asked.expressions {
+    if engine.expressions.len() != asked.expressions.len()
+        || !engine
+            .expressions
+            .iter()
+            .zip(&asked.expressions)
+            .all(|(ours, theirs)| ours.agrees_with(theirs))
+    {
         return Some(format!(
             "the step engine gives the expressions {:?} and the asker gives {:?}",
             engine.expressions, asked.expressions
@@ -830,6 +879,36 @@ mod tests {
             asked.for_native_control(|| panic!("the oracle already supplied the native dtype")),
             Some(native),
         );
+    }
+
+    #[test]
+    fn two_dtypes_the_neutral_dtype_names_alike_disagree_where_both_sides_have_a_native_one() {
+        // The neutral dtype of an unclassified Polars dtype is its name and how it is shown, which
+        // two native dtypes can share.
+        let neutral = |display: &str| Dtype::Unclassified {
+            name: "Categorical".to_owned(),
+            display: display.to_owned(),
+        };
+        let alike = |native: DataType| SeenDtype {
+            neutral: neutral("cat"),
+            native: Some(native),
+        };
+        assert!(alike(DataType::Int64).agrees_with(&alike(DataType::Int64)));
+        assert!(!alike(DataType::Int64).agrees_with(&alike(DataType::Int32)));
+        // A report has no native dtype to name, and its neutral dtype holds it to the same one.
+        let reported = SeenDtype::of_report(&neutral("cat"));
+        assert!(reported.agrees_with(&alike(DataType::Int64)));
+        assert!(!reported.agrees_with(&SeenDtype::of_report(&neutral("other"))));
+        // So it agrees with each of two that do not agree with each other: no equality.
+        assert!(reported.agrees_with(&alike(DataType::Int32)));
+        // A report of a dtype that builds one is held to the native dtype it builds.
+        let built = SeenDtype::of_report(&Dtype::Int64);
+        assert!(built.agrees_with(&SeenDtype::of_native(DataType::Int64)));
+        let wrong = SeenDtype {
+            neutral: Dtype::Int64,
+            native: Some(DataType::Int32),
+        };
+        assert!(!built.agrees_with(&wrong));
     }
 
     #[test]

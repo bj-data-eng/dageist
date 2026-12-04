@@ -2984,7 +2984,7 @@ fn native_worker_reaps_a_cancelled_admitted_document_and_replaces_its_leases() {
         fn decide(&mut self, turn: WalkTurn<'_>) -> Result<StepDecision<'doc>, EngineError> {
             assert_eq!((turn.index, turn.ordinal, turn.id), (0, 0, self.step));
             assert_eq!(turn.schema, self.schema);
-            assert_eq!(turn.questions.request.id(), self.request.id());
+            assert!(std::ptr::eq(turn.questions.request, self.request));
             assert!(!std::mem::replace(&mut self.admitted, true));
             self.request.cancel();
             // The gate would accept. The caller cancellation owns the terminal.

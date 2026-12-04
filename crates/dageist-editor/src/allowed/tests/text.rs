@@ -3,7 +3,7 @@
 
 use super::local::{fit, offer};
 
-use crate::allowed::{After, ArgumentSlot, Candidate, Chosen, Literal, Place, Slot, Verdict};
+use crate::allowed::{After, ArgumentSlot, Candidate, Chosen, Literal, OfferPlace, Slot, Verdict};
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::{Context, Outer, Shape, options};
 
@@ -11,11 +11,11 @@ fn entry(id: &str) -> &'static dageist_catalog::Entry {
     dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
 }
 
-fn at(context: Context, dtype: Representative, shape: Shape) -> Place {
-    Place::new(context, After::Value { dtype, shape })
+fn at(context: Context, dtype: Representative, shape: Shape) -> OfferPlace {
+    OfferPlace::new(context, After::Value { dtype, shape })
 }
 
-fn select_after(dtype: Representative) -> Place {
+fn select_after(dtype: Representative) -> OfferPlace {
     at(Context::step(Outer::Select), dtype, Shape::Many)
 }
 
@@ -95,7 +95,7 @@ fn text_a_join_makes_may_stand_in_a_select_beside_a_column_and_not_as_a_joins_ow
 
 /// What a literal given as the argument `parameter` of `id` after text gives, as the offers say.
 fn given_a_literal(id: &str, parameter: &'static str, literal: Literal) -> Option<String> {
-    let place = Place::new(
+    let place = OfferPlace::new(
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::String,

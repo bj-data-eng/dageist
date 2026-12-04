@@ -8,6 +8,8 @@ use std::process::{Command, Output};
 
 #[path = "src/engine_worker/build_fingerprint.rs"]
 mod build_fingerprint;
+#[path = "src/engine_worker/build_sources.rs"]
+mod build_sources;
 
 use build_fingerprint::Fingerprint;
 
@@ -108,18 +110,50 @@ fn track_file(
     Ok(())
 }
 
+/// Records the source of the adapter that a build of it other than a test build compiles.
 fn read_source_tree(
     root: &Path,
     directory: &Path,
     records: &mut BTreeMap<String, Vec<u8>>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let mut sources = Vec::new();
+    source_files(directory, &mut sources)?;
+    let mut test_only: Vec<PathBuf> = Vec::new();
+    for source in &sources {
+        let text = fs::read_to_string(source)?;
+        for name in build_sources::test_only_modules(&text) {
+            test_only.extend(build_sources::test_only_paths(source, &name));
+        }
+    }
+    for source in sources {
+        if test_only.iter().any(|path| source.starts_with(path)) {
+            continue;
+        }
+        let text = fs::read_to_string(&source)?;
+        let name = source.strip_prefix(root)?;
+        let name = name.to_str().ok_or("non-Unicode worker build input path")?;
+        println!("cargo::rerun-if-changed={}", source.display());
+        records.insert(
+            format!("source/{}", name.replace(std::path::MAIN_SEPARATOR, "/")),
+            build_sources::without_trailing_tests(&text)
+                .as_bytes()
+                .to_vec(),
+        );
+    }
+    Ok(())
+}
+
+fn source_files(
+    directory: &Path,
+    found: &mut Vec<PathBuf>,
+) -> Result<(), Box<dyn std::error::Error>> {
     for entry in fs::read_dir(directory)? {
         let entry = entry?;
         let path = entry.path();
         if entry.file_type()?.is_dir() {
-            read_source_tree(root, &path, records)?;
+            source_files(&path, found)?;
         } else if path.extension().is_some_and(|extension| extension == "rs") {
-            track_file(root, &path, records)?;
+            found.push(path);
         }
     }
     Ok(())

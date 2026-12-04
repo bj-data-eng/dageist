@@ -1,8 +1,7 @@
 //! Graph results are reused across exact snapshots, only while their inputs and engine match.
 
 use dageist_engine_contract::{
-    DocumentRuns, FrameCaching, FrameColumns, FrameRows, FrameScans, FrameSchemas, InputReads,
-    Previews, SampleTables, StoredTables,
+    DocumentRuns, FrameCaching, FrameColumns, FrameRows, FrameScans, InputReads, Previews,
 };
 use std::fs::{self, FileTimes};
 use std::path::{Path, PathBuf};
@@ -16,11 +15,10 @@ use dageist_engine_contract::polars::{
     PatternError, QueryError, QuestionContext, RangeCount, RangeError, RangeRequest,
 };
 use dageist_engine_contract::{
-    Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
+    ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
     DocumentMode, Dtype, EngineContext, EngineError, FileFormat, Frame as EngineFrame, FrameCache,
     FrameCacheGeneration, InputDescription, InputError, Inputs, LiteralValue, OperationResult,
-    ParkedFrame, ParquetTable, Preview, SampleSpec, Scalar, Schema, StepDecision, StepId, Table,
-    TableMetadata, TableRef, TimeZonePolicy, WalkTurn,
+    ParkedFrame, Preview, Scalar, StepDecision, StepId, TimeZonePolicy, WalkTurn,
 };
 use dageist_graph::{InputKind, InputName, Parameter, ParameterName, Reference, Slot};
 
@@ -217,12 +215,6 @@ impl FrameScans for TestEngine {
     }
 }
 
-impl FrameSchemas for TestEngine {
-    delegate! {
-        fn schema(request: &RequestContext, frame: &EngineFrame) -> OperationResult<Schema>;
-    }
-}
-
 impl FrameColumns for TestEngine {
     fn columns(
         &self,
@@ -319,23 +311,6 @@ impl InputReads for TestEngine {
             -> Result<ConnectedColumn, QueryError<InputError>>;
         fn read_parameter(request: &RequestContext, dtype: &str, text: &str) -> Result<Scalar, QueryError<InputError>>;
         fn describe_inputs(request: &RequestContext, inputs: &Inputs) -> Result<Vec<InputDescription>, QueryError<InputError>>;
-    }
-}
-
-impl SampleTables for TestEngine {
-    delegate! {
-        fn generate_sample(request: &RequestContext, directory: &Path, spec: SampleSpec)
-            -> OperationResult<Vec<PathBuf>>;
-        fn load_keys(request: &RequestContext, directory: &Path, key_column: &str, keys: u32) -> OperationResult<Table>;
-    }
-}
-
-impl StoredTables for TestEngine {
-    delegate! {
-        fn open_parquet(request: &RequestContext, directory: &Path) -> OperationResult<ParquetTable>;
-        fn table_metadata(request: &RequestContext, table: TableRef<'_>) -> OperationResult<TableMetadata>;
-        fn block(request: &RequestContext, table: TableRef<'_>, offset: usize, length: usize, columns: &[String])
-            -> OperationResult<Block>;
     }
 }
 
@@ -851,7 +826,7 @@ fn assert_transient_directory_exchange(boundary: ReadBoundary) {
     let cache = WorkedCache::default();
     let engine = TestEngine::new();
     let request = RequestContext::within(std::time::Duration::from_secs(60));
-    let context = EngineContext::<dyn dageist_engine_contract::Engine>::new(&engine, &request);
+    let context = EngineContext::<dyn dageist_engine_contract::GraphEngine>::new(&engine, &request);
     if boundary == ReadBoundary::Plan {
         set_head(&mut session, 1);
         let (_, mut stage) = session.work_out_cached(context, &cache).unwrap();
@@ -1006,7 +981,7 @@ fn a_changed_consumer_keeps_operational_failure_and_rule_refusal_distinct() {
     fixture.assert_cold_walk(&engine, 0);
     set_filter_column(&mut fixture.session, &fixture.changed, "missing", 15);
     let request = RequestContext::within(std::time::Duration::from_secs(60));
-    let context = EngineContext::<dyn dageist_engine_contract::Engine>::new(&engine, &request);
+    let context = EngineContext::<dyn dageist_engine_contract::GraphEngine>::new(&engine, &request);
     engine.refuse_plan.store(true, Ordering::Release);
     let Err(failure) = fixture.session.work_out_cached(context, &fixture.cache) else {
         panic!("the changed consumer attempted the injected fresh plan");

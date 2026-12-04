@@ -20,7 +20,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use dageist::{CheckedSeed, DocumentError, Request, Seed, Stale, WorkedCacheStage};
-use dageist_editor::allowed::{Literal, Place as OfferPlace};
+use dageist_editor::allowed::{Literal, OfferPlace};
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::RunError;
 use dageist_editor::document::{
@@ -29,7 +29,8 @@ use dageist_editor::document::{
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Call, DocumentDtype, EngineContext, Expression, Inputs, Start, TimeZonePolicy, Value,
+    Call, DocumentDtype, EngineContext, Expression, GraphEngine, Inputs, Start, TimeZonePolicy,
+    Value,
 };
 use serde::{Deserialize, Serialize};
 
@@ -987,7 +988,7 @@ fn prepared_state(
     document: &Document,
     revision: u64,
     read: PreparedRead,
-    engine: EngineContext<'_>,
+    engine: EngineContext<'_, dyn GraphEngine>,
 ) -> Result<(DocumentStateView, PreparedPublication), ErrorView> {
     let join = matches!(read, PreparedRead::Report { join: true });
     let cached = if let Some(input) = request.ready(workspace.preparations(), join) {

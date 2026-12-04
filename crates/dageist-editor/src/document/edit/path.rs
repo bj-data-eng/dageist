@@ -8,7 +8,7 @@
 //! segments go from an expression to a call of it.
 
 use super::super::defaults::{items_of, key_offset};
-use super::super::error::{Place, Refusal, Segment};
+use super::super::error::{DocumentRefusal, Place, Segment};
 use super::super::model::{admitted_entry, checked_call, checked_expression};
 use super::error::{EditError, EditProblem, Thing, Wanted};
 use super::starting::default_value;
@@ -53,7 +53,7 @@ impl Fault {
     }
 
     /// A refusal of the model, of the node the edit has come to.
-    pub(super) fn refused(refusal: Refusal) -> Self {
+    pub(super) fn refused(refusal: DocumentRefusal) -> Self {
         let (place, cause) = refusal.into_parts();
         Self {
             depth: 0,

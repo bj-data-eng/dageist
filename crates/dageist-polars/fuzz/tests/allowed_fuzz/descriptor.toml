@@ -2,13 +2,13 @@ schema = 1
 fixtures = ["regressions"]
 
 [[targets]]
-id = "dageist-engine::allowed-combinations"
-owner = "dageist-engine"
+id = "dageist-polars-fuzz::allowed-combinations"
+owner = "dageist-polars-fuzz"
 binary = "allowed-fuzz"
 properties = [
-    "dageist-engine::tables-predict-allowance",
-    "dageist-engine::tables-predict-dtypes",
-    "dageist-engine::asker-agrees-with-engine",
+    "dageist-polars-fuzz::tables-predict-allowance",
+    "dageist-polars-fuzz::tables-predict-dtypes",
+    "dageist-polars-fuzz::asker-agrees-with-engine",
 ]
 source_references = [
     "docs/explanation.md#which-combinations-polars-allows",
@@ -16,8 +16,8 @@ source_references = [
     "api/catalogue/contexts.txt",
     "api/catalogue/options.txt",
 ]
-format = { identity = "dageist-engine::allowed-case", revision = 1 }
-generator_identity = { identity = "dageist-engine::allowed-entropy", revision = 1 }
+format = { identity = "dageist-polars-fuzz::allowed-case", revision = 1 }
+generator_identity = { identity = "dageist-polars-fuzz::allowed-entropy", revision = 1 }
 encoding = "structured"
 limits = { bytes = 65536, nodes = 0, depth = 0, text_units = 0, operations = 0 }
 requirements = { features = [], capabilities = ["property", "replay", "case-capture", "reduction"] }

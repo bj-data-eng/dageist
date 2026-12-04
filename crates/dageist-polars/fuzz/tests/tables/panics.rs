@@ -20,7 +20,7 @@ use polars::prelude::{DataType, Expr, IntoLazy, col};
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::table::{DtypeLine, Outcome, lines};
 use dageist_catalog::allowed::{Context, Outer, Shape};
-use dageist_editor::allowed::{After, Chosen, Place, Verdict};
+use dageist_editor::allowed::{After, Chosen, OfferPlace, Verdict};
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::Rule;
 
@@ -124,7 +124,7 @@ fn verdict(entry: &str, class: Representative) -> Verdict {
     let entry = dageist_catalog::entry(entry).unwrap_or_else(|| panic!("no entry {entry}"));
     offer(
         entry,
-        &Place::new(
+        &OfferPlace::new(
             Context::step(Outer::Select),
             After::Value {
                 dtype: class,

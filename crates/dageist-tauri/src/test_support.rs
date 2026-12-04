@@ -53,3 +53,52 @@ pub(crate) fn fixture_engine() -> &'static std::sync::Arc<dageist_polars::InProc
         LazyLock::new(|| Arc::new(dageist_polars::InProcessEngine::new()));
     &ENGINE
 }
+
+/// Runs the test `name` of this executable again, with `peer` set in its environment, in a process
+/// whose Tauri runtime has one executor worker, and fails unless it passes within `limit`.
+///
+/// Tauri's runtime is global to a process, so the test that holds a worker busy runs in a process
+/// of its own, where no other test can have started the runtime first.
+///
+/// # Panics
+///
+/// When the process fails or is still running after `limit`.
+pub(crate) fn in_a_single_executor_process(name: &str, peer: &str, limit: std::time::Duration) {
+    use std::process::{Command, Stdio};
+    use std::time::Instant;
+
+    let mut child = Command::new(std::env::current_exe().expect("the host test executable"))
+        .args(["--exact", name, "--nocapture"])
+        .env(peer, "1")
+        .env("TOKIO_WORKER_THREADS", "1")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("start the isolated Tauri test");
+    let deadline = Instant::now() + limit;
+    loop {
+        if child
+            .try_wait()
+            .expect("check the isolated Tauri test")
+            .is_some()
+        {
+            break;
+        }
+        if Instant::now() >= deadline {
+            child.kill().expect("terminate the timed-out Tauri test");
+            child.wait().expect("reap the timed-out Tauri test");
+            panic!("the isolated Tauri test {name} did not finish within {limit:?}");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let reply = child
+        .wait_with_output()
+        .expect("the isolated Tauri test output");
+    assert!(
+        reply.status.success(),
+        "the single-worker Tauri test {name} failed:\n{}\n{}",
+        String::from_utf8_lossy(&reply.stdout),
+        String::from_utf8_lossy(&reply.stderr),
+    );
+    assert!(String::from_utf8_lossy(&reply.stdout).contains("1 passed; 0 failed"));
+}

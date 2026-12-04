@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use dageist_catalog::Applies;
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{self, After, Place as OfferPlace};
+use dageist_editor::allowed::{self, After, OfferPlace};
 use dageist_editor::document::Document;
 use dageist_engine_contract::{Expression, Place, Segment, Start, Value};
 

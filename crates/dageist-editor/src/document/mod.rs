@@ -132,7 +132,7 @@ mod write;
 
 pub use defaults::is_default;
 pub use edit::{EditError, EditProblem, Thing, ValueKind, Wanted};
-pub use error::{Cause, ReadError, Refusal};
+pub use error::{Cause, DocumentRefusal, ReadError};
 pub(crate) use json::{NotWritten, WrittenNumber, read_number};
 pub use json::{SyntaxError, SyntaxProblem};
 pub use model::{

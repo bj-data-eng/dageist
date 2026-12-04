@@ -5,8 +5,8 @@
 //! for their window system; it never depends on a host.
 //!
 //! It holds the [`Session`]: the graph being edited (from `dageist-graph`),
-//! its layout, and each transform's step document (from `dageist-engine`),
-//! each at a revision of its own. [`Session::work_out`] works the graph out
+//! its layout, and each transform's step document (from `dageist-editor`),
+//! each at a revision of its own. [`Session::work_out_cached`] works the graph out
 //! node by node through the engine, without reading rows, and reports each
 //! node's columns and [problems](Problem).
 //!

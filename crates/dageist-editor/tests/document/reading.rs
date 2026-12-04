@@ -2,20 +2,22 @@
 //! the place of it in the document and the reason.
 
 use dageist_catalog::{Applies, entry};
-use dageist_editor::document::{Cause, Document, ReadError, Refusal, SyntaxProblem, checked_call};
+use dageist_editor::document::{
+    Cause, Document, DocumentRefusal, ReadError, SyntaxProblem, checked_call,
+};
 use dageist_engine_contract::{BuildError, DtypeError, Expression, Segment, TimeZonePolicy, Value};
 use serde_json::{Value as Json, json};
 
 use crate::support::{call, chain, col_call, document, field, field_then, many, named, step, text};
 
-fn refused(text: &str) -> Refusal {
+fn refused(text: &str) -> DocumentRefusal {
     match Document::read(text, TimeZonePolicy::Validate) {
         Err(ReadError::Refused(refusal)) => refusal,
         other => panic!("not refused: {other:?} for {text}"),
     }
 }
 
-fn refused_steps(steps: Vec<Json>) -> Refusal {
+fn refused_steps(steps: Vec<Json>) -> DocumentRefusal {
     refused(&document(steps))
 }
 
@@ -26,7 +28,7 @@ fn parameter(name: &str) -> Segment {
 /// Asserts the refusal is in the step at `index` called `id`, at the way `path`
 /// into it.
 #[track_caller]
-fn assert_place(refusal: &Refusal, index: usize, id: Option<&str>, path: &[Segment]) {
+fn assert_place(refusal: &DocumentRefusal, index: usize, id: Option<&str>, path: &[Segment]) {
     let place = refusal.place();
     assert_eq!(place.step_index(), Some(index), "{refusal}");
     assert_eq!(place.step_id().map(|id| id.as_str()), id, "{refusal}");
@@ -856,7 +858,7 @@ fn a_repeated_argument_is_checked_for_kind_before_it_is_refused_as_repeated() {
 
     let refusal =
         checked_call(entry, [("named_exprs", invalid())]).expect_err("wrong kind in pair value");
-    let assert_wrong_kind = |refusal: &Refusal| {
+    let assert_wrong_kind = |refusal: &DocumentRefusal| {
         assert!(matches!(
             refusal.cause(),
             Cause::Arguments(BuildError::WrongKind {

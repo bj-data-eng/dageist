@@ -7,7 +7,7 @@ use std::path::Path;
 use dageist_editor::document::{Document, Report, RowsError, RunError};
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
-    EngineContext, EngineError, Inputs, Preview, Start, StepId, Value, WorkingRows,
+    EngineContext, EngineError, GraphEngine, Inputs, Preview, Start, StepId, Value, WorkingRows,
 };
 use dageist_graph::{Body, File, NodeId, Reference};
 
@@ -244,7 +244,7 @@ impl PreparedInput {
     pub(super) fn load(
         bindings: &Bindings,
         row_limit: usize,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, dyn GraphEngine>,
     ) -> Result<Self, QueryError<EngineError>> {
         Ok(Self::load_until(bindings, row_limit, &|| false, context)?
             .expect("foreground collection cannot stop"))
@@ -255,7 +255,7 @@ impl PreparedInput {
         bindings: &Bindings,
         row_limit: usize,
         should_stop: &dyn Fn() -> bool,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, dyn GraphEngine>,
     ) -> Result<Option<Self>, QueryError<EngineError>> {
         let Some(working) = context.engine.working_rows(
             context.request,
@@ -287,7 +287,7 @@ impl PreparedInput {
         &self,
         document: &Document,
         inputs: &Inputs,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, dyn GraphEngine>,
     ) -> Result<Report, RunError> {
         document.run_on(inputs, &self.working, context)
     }
@@ -303,7 +303,7 @@ impl PreparedInput {
         inputs: &Inputs,
         step: &StepId,
         limit: usize,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, dyn GraphEngine>,
     ) -> Result<Preview, RowsError> {
         document.preview(inputs, &self.working, step, limit, context)
     }
@@ -316,7 +316,7 @@ pub(super) mod tests {
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
     use dageist_engine_contract::RequestContext;
-    use dageist_engine_contract::{Engine, FileFormat, TimeZonePolicy};
+    use dageist_engine_contract::{FileFormat, GraphEngine, TimeZonePolicy};
     use dageist_graph::{Edit, Format, InputKind, InputName, Kind};
 
     use super::*;
@@ -529,7 +529,7 @@ pub(super) mod tests {
     #[test]
     fn report_and_selected_step_preview_share_the_original_capped_rows() {
         let request = RequestContext::within(std::time::Duration::from_secs(60));
-        let context = EngineContext::<dyn Engine>::new(
+        let context = EngineContext::<dyn GraphEngine>::new(
             crate::preparations::tests::fixture_engine().as_ref(),
             &request,
         );
@@ -553,7 +553,7 @@ pub(super) mod tests {
             .run_on(&bindings.inputs, &working, context)
             .expect("the independent report");
         let preparation_request = RequestContext::within(std::time::Duration::from_secs(60));
-        let preparation = EngineContext::<dyn Engine>::new(
+        let preparation = EngineContext::<dyn GraphEngine>::new(
             crate::preparations::tests::fixture_engine().as_ref(),
             &preparation_request,
         );
@@ -583,7 +583,7 @@ pub(super) mod tests {
     #[test]
     fn stopped_preparation_skips_collection_of_its_unreadable_source() {
         let request = RequestContext::within(std::time::Duration::from_secs(60));
-        let context = EngineContext::<dyn Engine>::new(
+        let context = EngineContext::<dyn GraphEngine>::new(
             crate::preparations::tests::fixture_engine().as_ref(),
             &request,
         );

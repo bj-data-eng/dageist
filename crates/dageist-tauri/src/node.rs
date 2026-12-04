@@ -12,8 +12,8 @@ use dageist::{Bindings, Request, Session, WORKING_ROWS, WorkedCacheStage, Workin
 use dageist_editor::document::{Document, RowsError};
 #[cfg(test)]
 use dageist_engine_contract::Engine;
-use dageist_engine_contract::EngineContext;
 use dageist_engine_contract::polars::QueryError;
+use dageist_engine_contract::{EngineContext, GraphEngine};
 use dageist_engine_contract::{EngineError, Frame, WorkingRows};
 use dageist_engine_contract::{InputKind, Inputs, Origin, StepId};
 use dageist_graph::NodeId;
@@ -124,12 +124,16 @@ pub(crate) fn bindings_of(
 ) -> Result<Bindings, ErrorView> {
     let (bindings, ()) = from_workings(session, node, || {
         session
-            .work_out_with(dageist_engine_contract::EngineContext::new(
-                engine,
-                &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(
-                    60,
-                )),
-            ))
+            .work_out_cached(
+                dageist_engine_contract::EngineContext::new(
+                    engine,
+                    &dageist_engine_contract::RequestContext::within(
+                        std::time::Duration::from_secs(60),
+                    ),
+                ),
+                &dageist::WorkedCache::default(),
+            )
+            .map(|(workings, _)| workings)
             .map(|workings| (workings, ()))
     })?;
     Ok(bindings)
@@ -138,7 +142,7 @@ pub(crate) fn bindings_of(
 pub(crate) fn bindings_cached(
     snapshot: &WorkedSnapshot,
     node: &NodeId,
-    engine: EngineContext<'_>,
+    engine: EngineContext<'_, dyn GraphEngine>,
 ) -> Result<(Bindings, WorkedCacheStage), ErrorView> {
     from_workings(&snapshot.session, node, || {
         snapshot.session.work_out_cached(engine, &snapshot.cache)
@@ -198,7 +202,7 @@ pub fn node_view(workspace: &Workspace, node: &str) -> Result<NodeView, ErrorVie
 /// What `inputs` hold, each with what supplies it and its columns, its value or its first values.
 pub(crate) fn inputs_view(
     inputs: &Inputs,
-    engine: EngineContext<'_>,
+    engine: EngineContext<'_, dyn GraphEngine>,
 ) -> Result<Vec<InputView>, ErrorView> {
     Ok(engine
         .engine
@@ -242,7 +246,7 @@ pub(crate) fn inputs_view(
 pub fn run_view(
     document: &Document,
     bindings: &Bindings,
-    engine: EngineContext<'_>,
+    engine: EngineContext<'_, dyn GraphEngine>,
 ) -> Result<RunView, ErrorView> {
     let working = working_rows(&bindings.start, engine)?;
     let report = document
@@ -321,7 +325,10 @@ pub fn rows_view(
 }
 
 /// The rows after the step `step` of `document` run with `bindings`, at most `limit` of them.
-fn working_rows(start: &Frame, engine: EngineContext<'_>) -> Result<WorkingRows, ErrorView> {
+fn working_rows(
+    start: &Frame,
+    engine: EngineContext<'_, dyn GraphEngine>,
+) -> Result<WorkingRows, ErrorView> {
     engine
         .engine
         .working_rows(engine.request, start, WORKING_ROWS, &|| false)?
@@ -333,7 +340,7 @@ fn rows_of(
     bindings: &Bindings,
     step: &str,
     limit: usize,
-    engine: EngineContext<'_>,
+    engine: EngineContext<'_, dyn GraphEngine>,
 ) -> Result<RowsView, ErrorView> {
     let step = StepId::new(step).map_err(|error| {
         ErrorView::of(ErrorKind::NoSuchStep, format!("naming the step: {error}"))

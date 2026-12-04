@@ -214,6 +214,27 @@ fn the_commands_answer_the_views_the_application_answers() {
     );
 }
 
+/// The commands of the application that only its own windows have, so the bridge serves none.
+const WINDOW_COMMANDS: [&str; 1] = ["open_view_window"];
+
+#[test]
+fn the_bridge_serves_each_command_the_application_registers_but_its_windows() {
+    for name in crate::commands::NAMES {
+        assert_eq!(
+            super::Command::named(name).is_some(),
+            !WINDOW_COMMANDS.contains(name),
+            "{name} is served by the bridge exactly when it is not a window command",
+        );
+    }
+    for command in super::Command::ALL {
+        assert!(
+            crate::commands::NAMES.contains(&command.name()),
+            "the bridge serves {}, which the application does not register",
+            command.name(),
+        );
+    }
+}
+
 #[test]
 fn the_offers_commands_answer_the_views_the_application_answers() {
     let folder = SampleFolder::new("offers");

@@ -4,7 +4,7 @@
 
 use super::local::{default_argument, fit};
 
-use crate::allowed::{After, ArgumentSlot, Candidate, Literal, Place, Slot, option_offers};
+use crate::allowed::{After, ArgumentSlot, Candidate, Literal, OfferPlace, Slot, option_offers};
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::Rule;
@@ -26,7 +26,7 @@ fn select() -> Context {
 
 /// The slot of the argument `parameter` of `id` after a value of `receiver`, in a select.
 fn argument(id: &str, parameter: &'static str, receiver: Representative) -> Slot<'static> {
-    let place = Place::new(select(), after(receiver));
+    let place = OfferPlace::new(select(), after(receiver));
     Slot::new(None, Some(ArgumentSlot::new(entry(id), parameter, place))).expect("a slot")
 }
 
@@ -123,7 +123,7 @@ fn a_candidate_as_a_start_is_judged_by_the_context_it_stands_in() {
 fn a_candidate_that_stands_and_is_an_argument_must_fit_both() {
     // `over`'s `partition_by` is an argument of `over` and an expression in a
     // context of its own. A key may be a field of any dtype there.
-    let place = Place::new(select(), after(Representative::Int64));
+    let place = OfferPlace::new(select(), after(Representative::Int64));
     let key = Slot::new(
         Some(Context::inside(
             Outer::Select,
@@ -153,7 +153,7 @@ fn a_candidate_with_no_class_cannot_be_judged_and_no_slot_has_no_place() {
 
 #[test]
 fn a_method_starts_with_polars_default_when_the_tables_allow_it() {
-    let place = Place::new(select(), after(Representative::Int64));
+    let place = OfferPlace::new(select(), after(Representative::Int64));
     // `shift(n=1)`: one row, a whole number.
     let shift = default_argument(entry("Expr.shift"), &place).expect("a default");
     assert_eq!(shift.parameter(), "n");
@@ -372,7 +372,7 @@ fn a_candidate_that_stands_and_is_an_argument_has_the_verdict_of_the_argument_wh
     // `shift`'s `n` after a column of whole numbers is an argument, and in a select it is also an
     // expression that starts. A `1.0` typed there is allowed by both, and the call it is given to
     // gives one value for each row, where an expression that is a literal alone is one value.
-    let place = Place::new(select(), after(Representative::Int64));
+    let place = OfferPlace::new(select(), after(Representative::Int64));
     let as_argument = ArgumentSlot::new(entry("Expr.shift"), "n", place);
     let candidate = Candidate::Literal(Literal::Float(1.0));
     let verdict_in = |slot: Slot<'_>| fit(&candidate, &slot).expect("a class").verdict().clone();
@@ -395,7 +395,7 @@ fn a_candidate_that_stands_and_is_an_argument_has_the_verdict_of_the_argument_wh
 fn a_candidate_that_stands_and_is_an_argument_is_refused_where_either_refuses() {
     // Text is no number for `sub`, which refuses it as an argument; a start refuses what the
     // rule of a filter's predicate refuses to end, which is not a refusal to stand.
-    let place = Place::new(select(), after(Representative::Float64));
+    let place = OfferPlace::new(select(), after(Representative::Float64));
     let as_argument = ArgumentSlot::new(entry("Expr.sub"), "other", place);
     let text = Candidate::Literal(Literal::String("x".to_owned()));
     let by_argument = Slot::new(Some(select()), Some(as_argument)).expect("a slot");
@@ -419,7 +419,7 @@ fn a_candidate_that_stands_and_is_an_argument_may_end_as_the_expression_it_start
     // `1.0` given to it is also the start of the expression in a filter's predicate, which may
     // not end as a number. Whether the candidate's own chain may end is the start's to say, and
     // what the call gives is the argument's.
-    let place = Place::new(select(), after(Representative::Int64));
+    let place = OfferPlace::new(select(), after(Representative::Int64));
     let as_argument = ArgumentSlot::new(entry("Expr.shift"), "n", place);
     let candidate = Candidate::Literal(Literal::Float(1.0));
     let allowance_in = |slot: Slot<'_>| {
