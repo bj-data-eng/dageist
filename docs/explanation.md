@@ -4206,7 +4206,9 @@ relevant dependency pins, catalogue data, shared rules and the four
 measured tables. Editor walk rules and user-facing catalogue words stay
 outside this manifest. The build identity covers the Polars pin, adapter
 builders, effective features, profile and settings that can change
-answers. Compatible builds may have different build identities. Pure
+answers; it leaves out the adapter's tests, the modules compiled only for a test
+build and a module of tests that ends a file, so a change to a test does not
+change it. Compatible builds may have different build identities. Pure
 cached answers include the build identity. Graph-derived cached results
 include the epoch, document content and input identity.
 

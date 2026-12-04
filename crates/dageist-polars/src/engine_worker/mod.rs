@@ -30,6 +30,8 @@ mod resources;
 mod transport;
 
 #[cfg(test)]
+mod build_sources;
+#[cfg(test)]
 mod tests;
 
 use lifecycle::{InputEnd, Lifecycle};
