@@ -20,7 +20,8 @@ use dageist_engine_contract::{RequestContext, SampleSpec, SampleTables};
 use super::NAMES;
 use crate::graph::Workspace;
 use crate::graph::tests::{DOCUMENTS, NODE, other_workspace, sample};
-use crate::sample_table::{OpenTable, Sample, SampleGate};
+use crate::sample_table::open_table::OpenTable;
+use crate::sample_table::{Sample, SampleGate};
 
 /// Set in the process that runs the commands on a single executor worker.
 const SINGLE_EXECUTOR_PEER: &str = "DAGEIST_TEST_COMMAND_SCHEDULING";

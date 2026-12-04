@@ -30,7 +30,7 @@ use tauri::{AppHandle, Manager, Runtime};
 use crate::budget::Work;
 use crate::failure::{ErrorKind, ErrorView};
 use crate::report::FieldView;
-use crate::sample_table::OpenTable;
+use crate::sample_table::open_table::OpenTable;
 
 /// Where the host saves the session's edits.
 #[derive(Debug)]

@@ -51,8 +51,9 @@ use crate::offers::{
     AfterRequest, ArgumentRequest, CandidateRequest, ChosenOptionRequest, PositionRequest,
     TypedRequest, fits_answer, offers_answer, options_view, readings_answer, step_starts_view,
 };
+use crate::sample_table::open_table::OpenTable;
 use crate::sample_table::{
-    OpenTable, Sample, SampleGate, sample_result_view, sample_window_view, table_block_bytes,
+    Sample, SampleGate, sample_result_view, sample_window_view, table_block_bytes,
 };
 use http::{ReadError, Request, Response, Status};
 
