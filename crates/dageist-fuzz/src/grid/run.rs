@@ -280,8 +280,7 @@ impl<P: Default + 'static> Grid<P> {
                     *on[thread].lock().expect("the watchdog holds no lock") =
                         Some((index, Instant::now()));
                     let point = self.point(index);
-                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| judge(&point)))
-                    {
+                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| judge(&point))) {
                         Ok(judged) => partial.record(index, judged),
                         Err(payload) => {
                             stop.store(true, Ordering::Relaxed);
@@ -381,7 +380,11 @@ fn words_of(payload: &(dyn std::any::Any + Send)) -> String {
     payload
         .downcast_ref::<String>()
         .cloned()
-        .or_else(|| payload.downcast_ref::<&str>().map(|text| (*text).to_owned()))
+        .or_else(|| {
+            payload
+                .downcast_ref::<&str>()
+                .map(|text| (*text).to_owned())
+        })
         .unwrap_or_else(|| "a panic that says nothing".to_owned())
 }
 
