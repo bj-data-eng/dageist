@@ -18,7 +18,7 @@ pub dageist_text::Problem::NoneForAnExpression
 pub dageist_text::Problem::NotCalled
 pub dageist_text::Problem::NotOnTheFrame
 pub dageist_text::Problem::NumberOutOfRange(alloc::string::String)
-pub dageist_text::Problem::Refused(dageist_editor::document::error::Refusal)
+pub dageist_text::Problem::Refused(dageist_editor::document::error::DocumentRefusal)
 pub dageist_text::Problem::ReservedName(alloc::string::String)
 pub dageist_text::Problem::Spread
 pub dageist_text::Problem::Syntax(dageist_syntax::error::SyntaxProblem)

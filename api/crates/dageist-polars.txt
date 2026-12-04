@@ -69,6 +69,7 @@ pub const fn dageist_polars::catalog::any_moment() -> polars_core::datatypes::dt
 pub fn dageist_polars::catalog::builder(id: &dageist_catalog::EntryId) -> core::option::Option<dageist_polars::catalog::Build>
 pub fn dageist_polars::catalog::check_duration(text: &str, using: dageist_engine_contract::polars::duration::DurationUse, on: &polars_core::datatypes::dtype::DataType) -> core::result::Result<(), dageist_engine_contract::polars::duration::DurationError>
 pub fn dageist_polars::catalog::check_time_zone(text: &str) -> core::result::Result<core::option::Option<polars_core::datatypes::temporal::time_zone::TimeZone>, dageist_engine_contract::timezone::TimeZoneError>
+pub fn dageist_polars::catalog::list_lookup(id: &dageist_catalog::EntryId) -> core::option::Option<&'static str>
 pub mod dageist_polars::polars_types
 pub fn dageist_polars::polars_types::from_polars_dtype(dtype: &polars_core::datatypes::dtype::DataType) -> dageist_engine_contract::types::Dtype
 pub fn dageist_polars::polars_types::from_polars_scalar(scalar: &polars_core::scalar::Scalar) -> core::result::Result<dageist_engine_contract::scalar::Scalar, dageist_engine_contract::scalar::ScalarError>
