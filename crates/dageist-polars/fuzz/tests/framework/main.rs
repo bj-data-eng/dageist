@@ -7,9 +7,9 @@ dageist_polars::declare_polars_allocator!();
 use dageist_catalog::allowed::{Context, Representative};
 use dageist_catalog::{Applies, Kind, Role};
 use dageist_engine_contract::EngineError;
-use dageist_fuzz::grid::{Choices, Outcome as _};
+use dageist_fuzz::grid::{Choices, Kind as _, Outcome as _};
 use dageist_polars_fuzz::axes::{self, Effect};
-use dageist_polars_fuzz::doc::{call, column_then, many, whole};
+use dageist_polars_fuzz::doc::{call, column_then, fraction, many, then, whole};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::parity;
@@ -527,6 +527,36 @@ fn a_cell_that_ends_the_worker() -> Result<Case, String> {
         World::get().of(&["Date"]),
         Connections::new(),
     )
+}
+
+/// A step that makes Polars panic whatever the values are: a number with a fraction floor divided
+/// by a column of `Boolean`, whose kernel borrows the column as a series of floats. Polars turns the
+/// panic into an error on a thread of its own, so it reads as a refusal where the rows run.
+fn a_step_that_panics_polars() -> Result<Case, String> {
+    let column = World::get().column("Boolean");
+    Case::of_step(
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![then(
+            fraction(2.5),
+            vec![call("Expr.floordiv", json!({ "other": column_then(&column.name, vec![]) }))],
+        )]) }),
+        World::get().of(&["Boolean"]),
+        Connections::new(),
+    )
+}
+
+#[test]
+fn a_panic_polars_catches_on_a_thread_of_its_own_is_the_outcome_polars_panicked_in_process() {
+    let judged = Question::any_refusal()
+        .at(Depth::Rows)
+        .judge(a_step_that_panics_polars());
+    let outcome = judged.outcome();
+    assert_eq!(outcome.kind().words(), "Polars panicked", "{outcome:?}");
+    assert!(
+        outcome.said().contains("cannot get ref Float64 from Boolean"),
+        "the words say what Polars panicked on: {}",
+        outcome.said()
+    );
 }
 
 /// Needs `DAGEIST_GRID_WORKER`: the built worker, which this test ends and the run starts again.

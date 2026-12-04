@@ -354,3 +354,62 @@ fn of_status(status: ExitStatus) -> Ending {
 fn of_status(status: ExitStatus) -> Ending {
     Ending::Other(format!("it exited with {status}"))
 }
+
+/// The grid the tests of a child that does not answer serve cells of.
+const HANG_GRID: &str = "child-hang";
+const HANG_SERVES: &str = "child::serves_the_cells_of_the_test_of_a_child_that_does_not_answer";
+
+static HANG_CELLS: Cells = Cells::new(HANG_GRID, HANG_SERVES);
+
+/// A cell Polars and the engine agree on: a select of one column, on a table of three rows.
+fn plain_cell() -> (Cell, Context) {
+    use dageist_polars_fuzz::doc::column;
+    use polars::prelude::col;
+
+    use super::panic_support::{Made, at, tables};
+    let context = Context::all()
+        .into_iter()
+        .find(|held| held.outer() == dageist_catalog::allowed::Outer::Select && held.nested().is_none())
+        .expect("the place of a select");
+    let made = Made {
+        json: column("n"),
+        native: Box::new(|prefix| col(format!("{prefix}n"))),
+        text: false,
+    };
+    let (table, other) = tables(&[], &[], 3);
+    (at(context, made, table, other).expect("a cell"), context)
+}
+
+/// Serves the cells of the test of a child that does not answer: the cell `hang` is never
+/// answered, and any other is a plain cell.
+#[test]
+fn serves_the_cells_of_the_test_of_a_child_that_does_not_answer() {
+    serve(HANG_GRID, |id| {
+        if id == "hang" {
+            loop {
+                std::thread::park();
+            }
+        }
+        Ok(plain_cell())
+    });
+}
+
+#[test]
+fn a_cell_a_child_does_not_answer_is_not_answered_and_the_next_cell_is_asked_of_a_new_child() {
+    const TEST: &str =
+        "child::a_cell_a_child_does_not_answer_is_not_answered_and_the_next_cell_is_asked_of_a_new_child";
+    // The deadline of a cell is the framework's less a margin of ten seconds, and at least five.
+    super::support::in_fresh_process(
+        TEST,
+        || vec![("DAGEIST_GRID_DEADLINE_SECS", "15".to_owned())],
+        || {
+            let (cell, context) = plain_cell();
+            let hung = HANG_CELLS.judge("hang", &cell, context);
+            assert_eq!(hung.0.words(), "Polars did not answer", "{}", hung.1);
+            assert_eq!(hung.1, "Polars did not answer in 5 seconds");
+            // The child that did not answer is ended, and the next cell meets another.
+            let next = HANG_CELLS.judge("fine", &cell, context);
+            assert_eq!(next.0, Kind::Agreed, "{}", next.1);
+        },
+    );
+}
