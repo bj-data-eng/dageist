@@ -312,10 +312,10 @@ pub fn watch_checking<T>(
     };
     WATCHING.with(|watching| watching.set(false));
     let outcome = panicked(asked);
-    if outcome.is_err() {
-        if let Err(differs) = known() {
-            panic!("Polars answers a known question otherwise after a panic: {differs}");
-        }
+    if outcome.is_err()
+        && let Err(differs) = known()
+    {
+        panic!("Polars answers a known question otherwise after a panic: {differs}");
     }
     outcome
 }
