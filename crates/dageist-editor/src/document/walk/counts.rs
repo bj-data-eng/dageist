@@ -1,0 +1,939 @@
+//! How many values a call gives and takes: shapes, broadcast, and the parameters that
+//! Polars reads as one value.
+
+use super::super::model::admitted_entry;
+use super::arguments::option_words;
+use super::literals::cast_literal;
+use super::nulls::is_an_untyped_null;
+use super::whole_numbers::{is_a_replacement, whole_value};
+use super::{Operand, Taken, WalkRefusal, Walker};
+use crate::allowed;
+use dageist_catalog::allowed::{
+    Count, Inner, Outer, Representative, Shape, broadcasts, refusal_of_a_connected_list,
+    rule_forbids_a_range_that_cannot_be_made, rule_refusal,
+};
+use dageist_catalog::{Applies, AsManyAs, Counting, Entry, Kind};
+use dageist_engine_contract::polars::QuestionContext;
+use dageist_engine_contract::{
+    Call, EngineError, Expression, Refusal, Rule, Segment, Start, Value,
+};
+
+impl Walker<'_> {
+    /// Asks whether the table is cut by numbers Polars cannot cut it by: every 0th row, and a slice
+    /// that is given a length whose place and length together run past the last row number that
+    /// Polars counts, which is a whole number of 63 bits. A slice given no length runs to the end.
+    pub(super) fn cut_by_a_number(&mut self) {
+        let (parameter, said) = match self.step.entry_id() {
+            "LazyFrame.gather_every" => match self.step.argument("n") {
+                Some(Value::Integer(0)) => (
+                    "n",
+                    "gather_every needs n above nothing: Polars refuses to take every 0th row",
+                ),
+                _ => return,
+            },
+            "LazyFrame.slice" => {
+                let Some(Value::Integer(offset)) = self.step.argument("offset") else {
+                    return;
+                };
+                // A slice given no length runs to the end of the table, whatever its place is.
+                let Some(Value::Integer(length)) = self.step.argument("length") else {
+                    return;
+                };
+                if i128::from(*offset) + i128::from(*length) <= i128::from(i64::MAX) {
+                    return;
+                }
+                (
+                    "offset",
+                    "a slice cannot start where it runs past the last row Polars counts, which is row 9223372036854775807",
+                )
+            }
+            _ => return,
+        };
+        if let Err(refusal) = rule_forbids_a_range_that_cannot_be_made(said) {
+            self.path = vec![Segment::Parameter(parameter.to_owned())];
+            self.refuse(&refusal, false);
+            self.path.clear();
+        }
+    }
+
+    /// Meets what parts give together, refusing where they are not as many as one another, and
+    /// giving what they are before the first that is not. `of_a_list` says a part is a connected
+    /// list's values, which the words of the refusal then say.
+    pub(super) fn meet_all(
+        &mut self,
+        parts: impl Iterator<Item = (Shape, Count)>,
+        of_a_list: bool,
+    ) -> (Shape, Count) {
+        let mut met = (Shape::One, Count::NotKnown);
+        for part in parts {
+            match meet(met, part) {
+                Some(next) => met = next,
+                None => {
+                    let refusal = rule_refusal(Rule::ValuesMeetInCount);
+                    let refusal = if of_a_list {
+                        refusal_of_a_connected_list(&refusal)
+                    } else {
+                        refusal
+                    };
+                    self.refuse(&refusal, false);
+                    return met;
+                }
+            }
+        }
+        met
+    }
+
+    /// Asks whether the items of a select, or of the columns a step adds, are as many as one another:
+    /// one value is met by each of the others, and the others are as many as one another. A step that
+    /// adds columns to a table gives them as many values as the table has rows, so none is a count
+    /// of values that the data or the arguments decide, as the first values of a column are.
+    pub(super) fn selected_items_meet(&mut self) {
+        let adds = self.step.entry_id() == "LazyFrame.with_columns";
+        let mut met = (Shape::One, Count::NotKnown);
+        for at in 0..self.selected.len() {
+            let (place, shape, count) = self.selected[at].clone();
+            if shape == Shape::One {
+                continue;
+            }
+            // The table's rows are what the columns of a step that adds them meet.
+            let next = if adds {
+                meet((Shape::Many, Count::NotKnown), (shape, count))
+            } else {
+                meet(met, (shape, count))
+            };
+            match next {
+                Some(next) => met = next,
+                None => {
+                    // A list among the items so far, or this one, is what the others are met with.
+                    let listed = self.selected[..=at]
+                        .iter()
+                        .any(|(held, _, _)| self.of_lists.contains(held));
+                    let refusal = rule_refusal(Rule::ValuesMeetInCount);
+                    let refusal = if listed {
+                        refusal_of_a_connected_list(&refusal)
+                    } else {
+                        refusal
+                    };
+                    self.refusal.get_or_insert(WalkRefusal {
+                        place,
+                        refusal,
+                        at_end: true,
+                        argument_unknown: false,
+                    });
+                    return;
+                }
+            }
+        }
+    }
+
+    /// How many values the call of a method gives, from the count of the value it follows, what it
+    /// is given and what the tables offered of it. `receiver` is the shape and the count of what it
+    /// follows. The refusal is where the values it meets are not as many as one another, or the
+    /// window it is cannot be given what it follows.
+    pub(super) fn counted_after(
+        &self,
+        link: &Call,
+        receiver: (Shape, Count),
+        arguments: &[(String, Operand)],
+        offered: &allowed::Allowance,
+        in_group: bool,
+    ) -> Result<(Shape, Count), Refusal> {
+        let entry = admitted_entry(link);
+        let (words, _) = option_words(link, entry);
+        let words: Vec<(&str, &str)> = words
+            .iter()
+            .map(|(name, word)| (name.as_str(), word.as_str()))
+            .collect();
+        let operand = |name: &str| {
+            arguments
+                .iter()
+                .find(|(given, _)| given == name)
+                .map(|(_, operand)| operand)
+                .filter(|operand| operand.known && operand.reliable)
+        };
+        // The values a method that gives a count meets as it follows them: a test of which hold,
+        // as many as the values it follows, or one.
+        let meets = |receiver: (Shape, Count)| -> Result<(Shape, Count), Refusal> {
+            let mut met = receiver;
+            for (name, given) in arguments {
+                if !(given.known && given.reliable && meets_receiver(entry, name, given)) {
+                    continue;
+                }
+                met = meet(met, (given.shape, given.count))
+                    .ok_or_else(|| rule_refusal(Rule::ValuesMeetInCount))?;
+            }
+            Ok(met)
+        };
+        if let Some(counting) = Counting::of(entry, &words) {
+            if let Counting::TheArgument(parameter) = counting {
+                return Ok(
+                    operand(parameter).map_or((Shape::Many, Count::NotKnown), |given| {
+                        (given.shape, given.count)
+                    }),
+                );
+            }
+            if counting == Counting::TheCondition {
+                // The values it follows and the tests of them are as many as one another, and
+                // what holds is a count, however few values the receiver has: one value is met
+                // by each test.
+                let (shape, _) = meets(receiver)?;
+                let most = match (receiver.0, shape) {
+                    (Shape::One, Shape::One) => Some(1),
+                    (Shape::Counted, _) => receiver.1.most(),
+                    _ => None,
+                };
+                return Ok((Shape::Counted, most.map_or(Count::NotKnown, Count::AtMost)));
+            }
+            let held = match receiver.0 {
+                Shape::One => Some(Count::Exactly(1)),
+                Shape::Counted => Some(receiver.1),
+                Shape::Many => None,
+            };
+            let count = counted_by(link, counting, held);
+            // What is taken of one value is one value where it leaves it, and a count where it
+            // leaves none or does not say.
+            return Ok(if receiver.0 == Shape::One && count == Count::Exactly(1) {
+                (Shape::One, Count::NotKnown)
+            } else {
+                (Shape::Counted, count)
+            });
+        }
+        // A window gives each row of its group the value it gives the group: a count is not as
+        // long as the group, unless the window joins the values of a group or explodes them.
+        if entry.id().as_str() == "Expr.over" && receiver.0 == Shape::Counted {
+            return match link.argument("mapping_strategy") {
+                Some(Value::Choice(word)) if word == "join" => Ok((Shape::Many, Count::NotKnown)),
+                Some(Value::Choice(word)) if word == "explode" => {
+                    Ok((Shape::Counted, Count::NotKnown))
+                }
+                _ => Err(rule_refusal(Rule::WindowInputIsNotCounted)),
+            };
+        }
+        // The offer of a method that follows a count says the count where the tables say a value for
+        // each of the values it follows; a count that the tables themselves say is not that.
+        let table = match (offered.shape(), receiver.0) {
+            (Shape::Counted, Shape::Counted) => Shape::Many,
+            (Shape::Counted, _) => return Ok((Shape::Counted, Count::NotKnown)),
+            (shape, _) => shape,
+        };
+        let widened = broadcast(link, arguments, table, in_group);
+        // An aggregate reduces what it follows, wherever the tables measured it, and a method that
+        // gives a value for each of the values it follows keeps them, which one value met by many
+        // widens, and one value met by a count is.
+        if is_one_value(link) || (offered.shape() == Shape::One && receiver.0 != Shape::One) {
+            return Ok((widened, Count::NotKnown));
+        }
+        let start = if receiver.0 == Shape::One && widened == Shape::Many {
+            (Shape::Many, Count::NotKnown)
+        } else {
+            receiver
+        };
+        meets(start)
+    }
+}
+
+/// Whether the one value a call gives is one that a method took of one value, or that meets such a
+/// value: a method that takes some of the values gives one, an aggregate gives one that is not, and
+/// a method that gives a value for each of the values it follows gives one where what it follows, or
+/// an operand it meets, is. No row of a group takes it as the value of the group, so a window
+/// refuses it.
+pub(super) fn taken_after(
+    link: &Call,
+    receiver_taken: Taken,
+    arguments: &[(String, Operand)],
+    shape: Shape,
+) -> Taken {
+    if shape != Shape::One {
+        return Taken::default();
+    }
+    let entry = admitted_entry(link);
+    let read = arguments
+        .iter()
+        .fold(Taken::default(), |all, (name, operand)| {
+            all.or(Taken {
+                window: operand.taken.window && carries_to_a_window(entry, name, operand),
+                scalar: operand.taken.scalar && carries_to_a_scalar(entry, name),
+            })
+        });
+    if is_counting(link) {
+        return Taken::ALL;
+    }
+    // An aggregate reduces what it follows, and keeps what it is given to read, as a statistic its share.
+    if is_one_value(link) {
+        return read;
+    }
+    receiver_taken.or(read)
+}
+
+/// Whether a value that a method took of one value, given to the parameter `name` of `entry`, makes
+/// what the call gives one that a window refuses. It does wherever the call reads the value, as a part
+/// of a moment, a bound, a fill, a statistic's share or a strict replacement's default, and whether or
+/// not Polars meets it with each of the values the call follows. It does not where the call only
+/// looks up in it or by it: the keys of a sort order the values and are no part of them, and what a
+/// replacement lists is a table of values it looks up. The lists `is_in` looks up in are met row by
+/// row with the values it follows, so they are carried where they are known to be lists.
+fn carries_to_a_window(entry: &Entry, name: &str, operand: &Operand) -> bool {
+    match (entry.id().as_str(), name) {
+        ("Expr.sort_by", "by" | "more_by")
+        | ("Expr.replace" | "Expr.replace_strict", "old" | "new") => false,
+        ("Expr.is_in", "other") => is_met_by_its_dtype(entry, name, operand),
+        _ => true,
+    }
+}
+
+/// Whether a value that a method took of one value, given to the parameter `name` of `entry`, makes
+/// what the call gives one that Polars cannot tell is one before the rows run. It does for every
+/// parameter, the keys of a sort included, but not for what a replacement lists and the lists `is_in`
+/// looks up in, which Polars looks up in and does not ask whether they are a scalar.
+fn carries_to_a_scalar(entry: &Entry, name: &str) -> bool {
+    !matches!(
+        (entry.id().as_str(), name),
+        ("Expr.replace" | "Expr.replace_strict", "old" | "new") | ("Expr.is_in", "other")
+    )
+}
+
+/// What two values that a call meets give together: one value is met by each of the other, and
+/// the others are as many as one another. `None` where they are not: the table's rows are not a
+/// count, and two counts that are fixed and differ are not the same.
+pub(super) fn meet(first: (Shape, Count), second: (Shape, Count)) -> Option<(Shape, Count)> {
+    match (first.0, second.0) {
+        (Shape::One, _) => Some(second),
+        (_, Shape::One) | (Shape::Many, Shape::Many) => Some(first),
+        (Shape::Counted, Shape::Counted) => first
+            .1
+            .meeting(second.1)
+            .map(|count| (Shape::Counted, count)),
+        _ => None,
+    }
+}
+
+/// Whether the parameter `name` of the method `entry` is met with the value the method follows, as
+/// the other side of an operation is, and so must give as many values as it, or one. What the
+/// method takes the values of, and what a window keys by, are not.
+fn meets_receiver(entry: &Entry, name: &str, operand: &Operand) -> bool {
+    let id = entry.id().as_str();
+    if id == "Expr.over" {
+        return false;
+    }
+    if let Some(Counting::TheArgument(parameter)) = Counting::of(entry, &[]) {
+        return parameter != name;
+    }
+    is_met_by_its_dtype(entry, name, operand)
+        && entry
+            .parameters()
+            .iter()
+            .any(|parameter| parameter.name() == name)
+}
+
+/// Whether the operand `name` of `entry` is met with each value of the value the method follows, as
+/// the catalogue says of the parameter, except where the dtype of the operand decides it: `is_in` meets
+/// a list or an array row by row with the values it follows, and is given nothing else but what its
+/// rule refuses, so an operand that is not known to be one is not met.
+fn is_met_by_its_dtype(entry: &Entry, name: &str, operand: &Operand) -> bool {
+    if entry.id().as_str() == "Expr.is_in" && name == "other" {
+        return operand.dtype.is_some_and(Representative::is_nested);
+    }
+    broadcasts(entry, name)
+}
+
+/// Why a method that cuts the values it follows may not cut them by what it is given, where it is a
+/// number typed in that Polars cannot cut by: below nothing for how many values the first, the last
+/// and `limit` keep and for the length of a slice, and for every place and count one with a
+/// fraction, which Polars refuses as no whole number, whatever its value is. The number is read as
+/// the step engine makes it, so a float or a text given the dtype of whole numbers is the whole
+/// number it casts to.
+pub(super) fn cut_below_nothing(
+    link: &Call,
+    questions: QuestionContext<'_>,
+) -> Result<Option<String>, EngineError> {
+    let parameters: &[&str] = match link.entry_id() {
+        "Expr.head" | "Expr.limit" | "Expr.tail" => &["n"],
+        "Expr.slice" => &["offset", "length"],
+        "Expr.gather_every" => {
+            return Ok(
+                matches!(link.argument("n"), Some(Value::Integer(0))).then(|| {
+                    "gather_every needs n above nothing: Polars refuses to take every 0th value"
+                        .to_owned()
+                }),
+            );
+        }
+        _ => return Ok(None),
+    };
+    for parameter in parameters {
+        let Some(number) = cut_number(link, parameter, questions)? else {
+            continue;
+        };
+        match number {
+            CutNumber::Whole(number) if number < 0 && *parameter != "offset" => {
+                return Ok(Some(format!(
+                    "values cannot be cut by {parameter} {number}: Polars cannot extract a length below nothing from them"
+                )));
+            }
+            CutNumber::Fraction => {
+                return Ok(Some(format!(
+                    "values cannot be cut by {parameter} given as a number with a fraction: Polars needs it to be integral"
+                )));
+            }
+            CutNumber::Whole(_) => {}
+        }
+    }
+    Ok(None)
+}
+
+/// A number typed in that a cut reads.
+enum CutNumber {
+    /// A whole number, as written or as a dtype of whole numbers makes it.
+    Whole(i128),
+    /// A number with a fraction typed without a dtype, which Polars does not read as a whole number.
+    Fraction,
+}
+
+/// The number the call is given for `parameter` where it is a literal alone, and what it is.
+fn cut_number(
+    link: &Call,
+    parameter: &str,
+    questions: QuestionContext<'_>,
+) -> Result<Option<CutNumber>, EngineError> {
+    let literal = match link.argument(parameter) {
+        Some(Value::Integer(number)) => return Ok(Some(CutNumber::Whole(i128::from(*number)))),
+        Some(Value::Expression(expression)) if expression.links().is_empty() => {
+            match expression.start() {
+                Start::Call(start) if start.entry_id() == "polars.lit" => start,
+                _ => return Ok(None),
+            }
+        }
+        _ => return Ok(None),
+    };
+    let Some(value) = literal.argument("value") else {
+        return Ok(None);
+    };
+    Ok(match (literal.argument("dtype"), value) {
+        (None, Value::Integer(number)) => Some(CutNumber::Whole(i128::from(*number))),
+        (None, Value::Float(_)) => Some(CutNumber::Fraction),
+        (Some(Value::Dtype(dtype)), value) => cast_literal(value, dtype, questions)?
+            .and_then(|scalar| whole_value(scalar.value()))
+            .map(CutNumber::Whole),
+        _ => None,
+    })
+}
+
+/// A whole number the call is given for `parameter`, typed in, where it is one.
+fn whole_number(link: &Call, parameter: &str) -> Option<i64> {
+    match link.argument(parameter)? {
+        Value::Integer(number) => Some(*number),
+        Value::Expression(expression)
+            if expression.links().is_empty()
+                && matches!(expression.start(), Start::Call(start)
+                    if start.entry_id() == "polars.lit") =>
+        {
+            let Start::Call(start) = expression.start() else {
+                return None;
+            };
+            match start.argument("value")? {
+                Value::Integer(number) => Some(*number),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+/// How many values a method that takes some of the values it follows gives, from the whole numbers
+/// it is given and, where it follows a count, what that is.
+fn counted_by(link: &Call, counting: Counting, held: Option<Count>) -> Count {
+    let held = held.unwrap_or(Count::NotKnown);
+    // The most that what it follows holds, where that is known.
+    let most = held.most();
+    let at_most = |bound: Option<u64>| match (bound, most) {
+        (Some(bound), Some(most)) => Count::AtMost(bound.min(most)),
+        (Some(bound), None) => Count::AtMost(bound),
+        (None, Some(most)) => Count::AtMost(most),
+        (None, None) => Count::NotKnown,
+    };
+    // A count that was fixed stays fixed where a method takes the first of them.
+    let fixed = |taken: u64| match held {
+        Count::Exactly(count) => Count::Exactly(count.min(taken)),
+        _ => at_most(Some(taken)),
+    };
+    let natural = |number: Option<i64>| number.and_then(|number| u64::try_from(number).ok());
+    // What Python takes where the count is not given: ten values of `head`, `tail` and `limit`, and
+    // five of `top_k` and `bottom_k`.
+    let default_of = |parameter: &str| (parameter == "n").then_some(10).or(Some(5));
+    match counting {
+        Counting::AtMost(parameter) => {
+            let given = if link.argument(parameter).is_none() {
+                default_of(parameter)
+            } else {
+                natural(whole_number(link, parameter))
+            };
+            given.map_or_else(|| at_most(None), fixed)
+        }
+        Counting::FromAPlace => {
+            let offset = natural(whole_number(link, "offset"));
+            let length = natural(whole_number(link, "length"));
+            match (held, offset, length) {
+                (Count::Exactly(count), Some(offset), Some(length)) => {
+                    Count::Exactly(count.saturating_sub(offset).min(length))
+                }
+                (Count::Exactly(count), Some(offset), None)
+                    if link.argument("length").is_none() =>
+                {
+                    Count::Exactly(count.saturating_sub(offset))
+                }
+                (_, _, Some(length)) => at_most(Some(length)),
+                _ => at_most(None),
+            }
+        }
+        Counting::EveryNth => {
+            let every = natural(whole_number(link, "n")).filter(|every| *every > 0);
+            let offset = natural(whole_number(link, "offset")).unwrap_or(0);
+            match (held, every) {
+                (Count::Exactly(count), Some(every)) => {
+                    Count::Exactly(count.saturating_sub(offset).div_ceil(every))
+                }
+                (Count::AtMost(count), Some(every)) => Count::AtMost(count.div_ceil(every)),
+                _ => at_most(None),
+            }
+        }
+        // The different values, the most common and their places and counts of one value are that
+        // value.
+        Counting::TheData if held == Count::Exactly(1) => held,
+        Counting::TheData | Counting::TheCondition => at_most(None),
+        Counting::TheRowsLess(parameter) => {
+            // Python drops one value where it is not told how many.
+            let dropped = if link.argument(parameter).is_none() {
+                Some(1)
+            } else {
+                natural(whole_number(link, parameter))
+            };
+            match (held, dropped) {
+                (Count::Exactly(count), Some(dropped)) => {
+                    Count::Exactly(count.saturating_sub(dropped))
+                }
+                _ => at_most(None),
+            }
+        }
+        Counting::TheArgument(_) | Counting::TheArguments => Count::NotKnown,
+    }
+}
+
+/// The number of values a method gives, which is many where it gives one value of the value it
+/// follows and is given an operand of many: the one value is met by each of them, as the count of
+/// nulls is by the base of a logarithm that is a column.
+pub(super) fn broadcast(
+    link: &Call,
+    arguments: &[(String, Operand)],
+    shape: Shape,
+    in_group: bool,
+) -> Shape {
+    let entry = admitted_entry(link);
+    // A window gives each row of its group the value it gives the group, so one value over a
+    // window is as many values as the table has rows, unless the window explodes, which gives
+    // one row for each group, and a partitioned one as many as the groups of the rows.
+    if entry.id().as_str() == "Expr.over" && shape == Shape::One {
+        let explodes = matches!(
+            link.argument("mapping_strategy"),
+            Some(Value::Choice(word)) if word == "explode"
+        );
+        // With nothing to partition by the table is one group, so the window gives one value;
+        // with a partition it gives one for each group, as many as the rows decide.
+        let partitions = ["partition_by", "more_exprs"].iter().any(|name| {
+            matches!(link.argument(name), Some(Value::Many(items)) if !items.is_empty())
+                || matches!(link.argument(name), Some(Value::Expression(_)))
+        });
+        // Where a group evaluates it, what is ordered is the rows of the group, which it explodes
+        // to a list of them for each group.
+        let ordered = in_group
+            && arguments
+                .iter()
+                .any(|(name, operand)| name == "order_by" && operand.shape == Shape::Many);
+        return if explodes && !partitions && !ordered {
+            shape
+        } else {
+            Shape::Many
+        };
+    }
+    // Polars meets a receiver of one value with each value of an operand of many, whatever the
+    // parameter is: a fact about the method, which the catalogue holds apart from how a number
+    // typed without a dtype adapts. What a replacement lists is a table of values, which gives no
+    // more values than what it follows, and a shift takes one value only: neither broadcasts.
+    let given_many = arguments.iter().any(|(name, operand)| {
+        operand.shape == Shape::Many && is_met_by_its_dtype(entry, name, operand)
+    });
+    if shape == Shape::One && given_many {
+        Shape::Many
+    } else {
+        shape
+    }
+}
+
+/// Whether the call `entry` is given an expression that gives many values for a parameter that
+/// takes as many as another, or one, where that is one value: `new` beside an `old` of one, and a
+/// strict replacement's `default` beside a value of one. An expression that was not walked to its
+/// end has no shape that can be counted on, and is not judged.
+pub(super) fn gives_other_numbers_of_values(
+    entry: &Entry,
+    arguments: &[(String, Operand)],
+    receiver: Shape,
+) -> bool {
+    let operand = |name: &str| {
+        arguments
+            .iter()
+            .find(|(given, _)| given == name)
+            .map(|(_, operand)| operand)
+            .filter(|operand| operand.known && operand.reliable)
+    };
+    entry.parameters().iter().any(|parameter| {
+        let gives_many = parameter.as_many_as().is_some()
+            && operand(parameter.name()).is_some_and(|mine| mine.shape == Shape::Many);
+        if !gives_many {
+            return false;
+        }
+        match parameter.as_many_as() {
+            Some(AsManyAs::TheReceiver) => receiver == Shape::One,
+            Some(AsManyAs::Parameter(other)) => {
+                operand(other).is_some_and(|other| other.shape == Shape::One)
+            }
+            None => false,
+        }
+    })
+}
+
+/// The first parameter of `entry` that Polars reads as one value and is given another, with what it
+/// was given: the rows, a count of values, or, for a parameter that must be a scalar, one value that a
+/// method took of one value. An expression that was not walked to its end is not judged.
+pub(super) fn given_other_than_one_value<'a>(
+    entry: &'a Entry,
+    arguments: &[(String, Operand)],
+) -> Option<(&'a str, &'static str)> {
+    entry.parameters().iter().find_map(|parameter| {
+        let how = parameter.one_value()?;
+        let operand = arguments
+            .iter()
+            .find(|(name, _)| name == parameter.name())
+            .map(|(_, operand)| operand)
+            .filter(|operand| operand.known && operand.reliable)?;
+        let given = match operand.shape {
+            Shape::Many => "the rows",
+            Shape::Counted => "a count of values",
+            Shape::One if operand.taken.scalar && how == dageist_catalog::OneValue::Scalar => {
+                "one value that a method took of one value"
+            }
+            Shape::One => return None,
+        };
+        Some((parameter.name(), given))
+    })
+}
+
+/// Whether the call `entry` is given values for a parameter that gives as many as another, or one,
+/// of a count that is not as many as that: a count is not the rows, and two counts that are fixed and
+/// differ are not the same. Values of one and of many are judged by [`gives_other_numbers_of_values`].
+pub(super) fn replaces_by_another_count(
+    entry: &Entry,
+    arguments: &[(String, Operand)],
+    receiver: (Shape, Count),
+) -> bool {
+    let operand = |name: &str| {
+        arguments
+            .iter()
+            .find(|(given, _)| given == name)
+            .map(|(_, operand)| operand)
+            .filter(|operand| operand.known && operand.reliable)
+            .map(|operand| (operand.shape, operand.count))
+    };
+    entry.parameters().iter().any(|parameter| {
+        let (Some(mine), Some(as_many)) = (operand(parameter.name()), parameter.as_many_as())
+        else {
+            return false;
+        };
+        let other = match as_many {
+            AsManyAs::TheReceiver => Some(receiver),
+            AsManyAs::Parameter(other) => operand(other),
+        };
+        other.is_some_and(|other| {
+            (mine.0 == Shape::Counted || other.0 == Shape::Counted) && meet(mine, other).is_none()
+        })
+    })
+}
+
+/// The expressions a call is given.
+pub(super) fn operands(call: &Call) -> Vec<&Expression> {
+    fn collect<'a>(value: &'a Value, found: &mut Vec<&'a Expression>) {
+        match value {
+            Value::Expression(expression) => found.push(expression),
+            Value::Many(items) => items.iter().for_each(|item| collect(item, found)),
+            Value::Pairs(pairs) => pairs.iter().for_each(|(key, entry)| {
+                collect(key, found);
+                collect(entry, found);
+            }),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    for given in call.arguments() {
+        collect(given.value(), &mut found);
+    }
+    found
+}
+
+pub(in crate::document) const ONE_VALUE: [&str; 32] = [
+    "Expr.sum",
+    "Expr.min",
+    "Expr.max",
+    "Expr.len",
+    "Expr.first",
+    "Expr.last",
+    "Expr.has_nulls",
+    "Expr.null_count",
+    "Expr.n_unique",
+    "Expr.count",
+    "Expr.str.join",
+    "Expr.mean",
+    "Expr.median",
+    "Expr.std",
+    "Expr.var",
+    "Expr.quantile",
+    "Expr.product",
+    "Expr.skew",
+    "Expr.kurtosis",
+    "Expr.entropy",
+    "Expr.arg_max",
+    "Expr.arg_min",
+    "Expr.nan_max",
+    "Expr.nan_min",
+    "Expr.all",
+    "Expr.any",
+    "Expr.approx_n_unique",
+    "Expr.approx_quantile",
+    "Expr.bitwise_and",
+    "Expr.bitwise_or",
+    "Expr.bitwise_xor",
+    "Expr.implode",
+];
+
+/// What the values of a connected list are once they are gathered into one list: a list of their
+/// dtype, which is one value. Where the dtype is not one a list of the tables covers, it is not
+/// known.
+pub(super) fn imploded(values: Operand) -> Operand {
+    let listed = values
+        .dtype
+        .and_then(|class| Inner::of_class(class).map(Representative::List));
+    Operand {
+        dtype: listed,
+        loose: None,
+        open: false,
+        open_as_met: false,
+        gathered_open: false,
+        shape: Shape::One,
+        count: Count::NotKnown,
+        known: values.known && listed.is_some(),
+        reliable: values.reliable && listed.is_some(),
+        zone: None,
+        width: None,
+        fields: None,
+        ..values
+    }
+}
+
+/// Whether the start of `expression` and its first `upto` links are made of literals alone: a
+/// literal, or a function of literals, that no aggregate, no count of values and no column is
+/// part of.
+pub(super) fn is_made_of_literals(expression: &Expression, upto: usize) -> bool {
+    let links = &expression.links()[..upto.min(expression.links().len())];
+    let Start::Call(start) = expression.start() else {
+        return false;
+    };
+    let of_literals = |call: &Call| {
+        operands(call)
+            .into_iter()
+            .all(|inside| is_made_of_literals(inside, inside.links().len()))
+    };
+    (start.entry_id() == "polars.lit"
+        || (takes_expressions(admitted_entry(start)) && of_literals(start)))
+        && links
+            .iter()
+            .all(|link| !is_one_value(link) && !is_counting(link) && of_literals(link))
+}
+
+/// Where Polars refuses values beside a literal in what a group by evaluates, as a method maps the
+/// literal or replaces the values of it: the values of the group, where the call stands alone as
+/// what `agg` or `having` is given and where it stands beside others as an operand, and one value
+/// that an aggregate gave.
+#[allow(clippy::struct_excessive_bools)]
+struct Beside {
+    rows_in_agg_alone: bool,
+    rows_in_agg_beside: bool,
+    rows_in_having_alone: bool,
+    rows_in_having_beside: bool,
+    one_in_agg: bool,
+    one_in_having: bool,
+    /// Whether the refusal is of the call where it ends, and is not the one that Polars makes
+    /// where an aggregate takes one value of what the call gives.
+    unless_met_by_an_aggregate: bool,
+}
+
+/// What Polars refuses of what a literal receiver of `entry` is given for `parameter`, as the grid
+/// of the methods that are given values beside what they follow shows.
+fn beside_a_literal(entry: &str, parameter: &str) -> Option<Beside> {
+    match (entry, parameter) {
+        // The methods that map a literal take the values of a group beside it as a map of one
+        // value beside many, in `agg` and, beside another, in a `having`, and one value that an
+        // aggregate gave in a `having` only.
+        ("Expr.dt.replace", _) | ("Expr.str.splitn" | "Expr.str.split_exact", "by") => {
+            Some(Beside {
+                rows_in_agg_alone: true,
+                rows_in_agg_beside: true,
+                rows_in_having_alone: false,
+                rows_in_having_beside: true,
+                one_in_agg: false,
+                one_in_having: true,
+                unless_met_by_an_aggregate: true,
+            })
+        }
+        // What sorts a literal by the values of the group is as long as they are, not as it is,
+        // where it stands alone and not where it stands beside another.
+        ("Expr.sort_by", "by") => Some(Beside {
+            rows_in_agg_alone: true,
+            rows_in_agg_beside: false,
+            rows_in_having_alone: false,
+            rows_in_having_beside: false,
+            one_in_agg: false,
+            one_in_having: false,
+            unless_met_by_an_aggregate: true,
+        }),
+        // A replacement of a literal by values for each row is not yet implemented.
+        ("Expr.replace" | "Expr.replace_strict", "old" | "new") => Some(Beside {
+            rows_in_agg_alone: true,
+            rows_in_agg_beside: true,
+            rows_in_having_alone: true,
+            rows_in_having_beside: true,
+            one_in_agg: true,
+            one_in_having: true,
+            unless_met_by_an_aggregate: false,
+        }),
+        // What fills a literal replaced takes one value of an aggregate in `having` as the others
+        // take it, and in `agg` takes the values of the group too.
+        ("Expr.replace_strict", "default")
+        | ("Expr.str.replace" | "Expr.str.replace_all", "value") => Some(Beside {
+            rows_in_agg_alone: true,
+            rows_in_agg_beside: true,
+            rows_in_having_alone: false,
+            rows_in_having_beside: true,
+            one_in_agg: true,
+            one_in_having: true,
+            unless_met_by_an_aggregate: true,
+        }),
+        _ => None,
+    }
+}
+
+/// The first parameter of `entry` that a literal receiver is given values beside, in what a group by
+/// evaluates in `outer`, standing alone or not, which Polars refuses, with what it was given: the
+/// values of the group, or one value that an aggregate gave.
+pub(super) fn given_values_beside_a_literal<'a>(
+    entry: &Entry,
+    arguments: &'a [(String, Operand)],
+    outer: Outer,
+    alone: bool,
+    met_by_an_aggregate: bool,
+) -> Option<(&'a str, &'static str)> {
+    arguments.iter().find_map(|(name, operand)| {
+        let refused = beside_a_literal(entry.id().as_str(), name)?;
+        if !operand.known || (refused.unless_met_by_an_aggregate && met_by_an_aggregate) {
+            return None;
+        }
+        let having = outer == Outer::Having;
+        let rows = match (having, alone) {
+            (false, true) => refused.rows_in_agg_alone,
+            (false, false) => refused.rows_in_agg_beside,
+            (true, true) => refused.rows_in_having_alone,
+            (true, false) => refused.rows_in_having_beside,
+        };
+        match operand.shape {
+            Shape::Many if rows => Some((name.as_str(), "the values of the group")),
+            Shape::One
+                if !operand.literal
+                    && ((refused.one_in_having && having) || (refused.one_in_agg && !having)) =>
+            {
+                Some((name.as_str(), "one value that an aggregate gave"))
+            }
+            _ => None,
+        }
+    })
+}
+
+pub(super) fn is_one_value(call: &Call) -> bool {
+    ONE_VALUE.contains(&call.entry_id())
+}
+
+/// Whether the call takes some of the values it follows, so that how many it gives is for the data
+/// and the arguments to say: `head`, `filter`, `unique` and the rest that the catalogue says count,
+/// and what drops the nulls or the not-a-numbers, whose count the data decide, as a key refuses it
+/// where the walk cannot ask the call. Such a call is not elementwise, whatever it follows.
+pub(super) fn is_counting(call: &Call) -> bool {
+    if matches!(call.entry_id(), "Expr.drop_nulls" | "Expr.drop_nans") {
+        return true;
+    }
+    let entry = admitted_entry(call);
+    let (words, _) = option_words(call, entry);
+    let words: Vec<(&str, &str)> = words
+        .iter()
+        .map(|(name, word)| (name.as_str(), word.as_str()))
+        .collect();
+    Counting::of(entry, &words).is_some()
+}
+
+/// Whether the first `upto` links of `expression` give one value and nothing
+/// beside them does not: an aggregate among them with only single values after
+/// it; with `literals`, a start made of literals too; or a condition whose parts
+/// are single.
+pub(super) fn wholly_single(expression: &Expression, upto: usize, literals: bool) -> bool {
+    let links = &expression.links()[..upto.min(expression.links().len())];
+    let single = |call: &Call| {
+        // What a replacement lists is a table of values, which gives no more values than what it
+        // follows, and its default is as many as that or one. A call that takes some of the
+        // values of what it follows is not one value even of a literal: it is not elementwise.
+        !is_counting(call)
+            && (is_a_replacement(call)
+            // An interval with a null bound that has no dtype is folded whole into a null, and
+            // what its other bound reads is not met.
+            || (call.entry_id() == "Expr.is_between"
+                && operands(call).into_iter().any(is_an_untyped_null))
+            || operands(call)
+                .into_iter()
+                .all(|inside| wholly_single(inside, inside.links().len(), true)))
+    };
+    if let Some(last) = links.iter().rposition(is_one_value) {
+        return links[last + 1..].iter().all(single);
+    }
+    match expression.start() {
+        Start::Call(start) if start.entry_id() == "polars.lit" => {
+            literals && links.iter().all(single)
+        }
+        Start::Call(start) if start.entry_id() == "polars.when" => {
+            single(start) && links.iter().all(single)
+        }
+        // A range or a repeat is a count of values, and is none of one value whatever it is given.
+        Start::Call(start)
+            if Counting::of(admitted_entry(start), &[]) == Some(Counting::TheArguments) =>
+        {
+            false
+        }
+        // A function that makes a moment of what it is given is one value where each of them is.
+        Start::Call(start) if takes_expressions(admitted_entry(start)) => {
+            single(start) && links.iter().all(single)
+        }
+        _ => false,
+    }
+}
+
+/// Whether `start` is a function that starts an expression and takes expressions, as the ones
+/// that make a date, a moment or a length of time do: it gives as many values as its widest
+/// argument.
+pub(super) fn takes_expressions(entry: &Entry) -> bool {
+    entry.applies() == Applies::Function
+        && entry
+            .parameters()
+            .iter()
+            .any(|parameter| matches!(parameter.kind(), Kind::Expression(_)))
+}
