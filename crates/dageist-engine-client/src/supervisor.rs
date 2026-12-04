@@ -3,6 +3,7 @@ mod calls;
 mod deadlines;
 mod documents;
 mod events;
+mod life;
 mod observe;
 mod replies;
 mod retirement;
@@ -33,6 +34,7 @@ use crate::request::{CallState, Command, Demand, InputPin, Response};
 use crate::{WorkerLaunch, WorkerReadiness};
 use admission::{admit_probe, stale_binding};
 use calls::stopped_response;
+use life::Life;
 use retirement::{fail_waiting, retire_waiting, retired};
 
 const STARTUP_BUDGET: Duration = Duration::from_secs(5);
@@ -138,18 +140,15 @@ pub(crate) async fn run(
     attempt: watch::Sender<Arc<()>>,
     required_capabilities: &[Capability],
 ) -> Result<(), Failure> {
-    let mut session: Option<Session> = None;
-    let mut welcomed = false;
+    let mut life = Life::Cold;
     let mut pure_answers = PureAnswers::default();
-    let mut replacing = false;
-    let mut terminal_failure = None;
     let mut retirement: Option<Retirement> = None;
     // The calls of a worker that ended by answering a panic of Polars, asked of the next worker
     // before any that was waiting.
     let mut replays: VecDeque<Command> = VecDeque::new();
     loop {
         if let Some(retirement) = retirement.take() {
-            let current = session.as_mut().expect("a worker generation to retire");
+            let current = life.session_mut().expect("a worker generation to retire");
             let epoch = current.ready.epoch;
             let unproven = current.unproven_replacement();
             let waiting_failure = if unproven {
@@ -175,21 +174,19 @@ pub(crate) async fn run(
                 retirement.popped_ready.as_ref(),
                 retirement.replay.then_some(&mut replays),
             );
-            if unproven {
-                terminal_failure = Some(waiting_failure.after_retirement(epoch));
-            }
-            close(&mut session, &frames, false, &mut pure_answers)
+            let latch = unproven.then(|| waiting_failure.after_retirement(epoch));
+            let ended = life.retire(latch);
+            close(Some(ended), &frames, false, &mut pure_answers)
                 .await
                 .map_err(|failure| failure.after_retirement(epoch))?;
             // Keep the initiating call's credit through the cohort snapshot and reaping.
             drop(retirement);
-            replacing = true;
         }
         if *stop.borrow() {
             break;
         }
 
-        let event = if let Some(current) = &mut session {
+        let event = if let Some(current) = life.session_mut() {
             if let Some(failure) = current.advance(&frames) {
                 retirement = Some(failure);
                 continue;
@@ -211,32 +208,33 @@ pub(crate) async fn run(
             Event::Shutdown | Event::Command(None) | Event::Probe(None) => break,
             Event::Changed => continue,
             Event::Idle => {
-                let current = session.as_ref().expect("an active worker may become idle");
+                let current = life.session().expect("an active worker may become idle");
                 if current.can_idle(&inbox)
                     && let Some(activity) = current.idle_cutoff.reached(Instant::now())
                     && frames.retire_if_idle(current.ready.epoch, activity)
                 {
-                    close(&mut session, &frames, true, &mut pure_answers).await?;
-                    replacing = false;
+                    close(Some(life.reap()), &frames, true, &mut pure_answers).await?;
                 }
                 continue;
             }
             Event::Read(result) => {
-                retirement = session
-                    .as_mut()
+                retirement = life
+                    .session_mut()
                     .expect("reading an active generation")
                     .observe(result, &frames);
                 continue;
             }
             Event::Written(result) => {
-                retirement = session
-                    .as_mut()
+                retirement = life
+                    .session_mut()
                     .expect("writing an active generation")
                     .written(result, &frames);
                 continue;
             }
             Event::Release => {
-                let current = session.as_mut().expect("releasing in an active generation");
+                let current = life
+                    .session_mut()
+                    .expect("releasing in an active generation");
                 retirement = current.queue_release(&frames);
                 continue;
             }
@@ -244,11 +242,11 @@ pub(crate) async fn run(
                 // A question of the worker's memory is not use of the worker: it neither starts
                 // one nor restarts the minute after which an idle one retires, so a view that asks
                 // every second does not keep it alive.
-                retirement = admit_probe(session.as_mut(), command, &frames);
+                retirement = admit_probe(life.session_mut(), command, &frames);
                 continue;
             }
             Event::Command(Some(command)) => {
-                if let Some(current) = &mut session {
+                if let Some(current) = life.session_mut() {
                     current.idle_cutoff = IdleCutoff::default();
                 }
                 command
@@ -260,11 +258,7 @@ pub(crate) async fn run(
             continue;
         }
         if let Demand::Operation(operation) = &command.demand
-            && let Some(stale) = stale_binding(
-                operation,
-                session.as_ref().map(|session| session.ready.epoch),
-                &frames,
-            )
+            && let Some(stale) = stale_binding(operation, life.epoch(), &frames)
         {
             let _ = command.reply.send(Err(stale));
             continue;
@@ -281,12 +275,11 @@ pub(crate) async fn run(
             continue;
         }
         let mut retrying = false;
-        if let Some(failure) = &terminal_failure {
-            if session.is_none()
-                && command.demand.retry_attempt_is(&attempt.borrow())
+        if let Some(failure) = life.latched() {
+            if command.demand.retry_attempt_is(&attempt.borrow())
                 && !matches!(failure, Failure::Backend(cause) if cause.prevents_replacement())
             {
-                terminal_failure = None;
+                life.unlatch();
                 retrying = true;
             } else {
                 let _ = command.reply.send(Err(Failure::clone(failure)));
@@ -295,39 +288,37 @@ pub(crate) async fn run(
         }
         // A block on an already-selected table may reuse a verified replacement or follow
         // normal idle retirement. It is never the demand that replaces a failed worker.
-        if session.is_none()
-            && replacing
+        if life.is_replacing()
             && let Demand::Operation(operation) = &command.demand
             && let Some(table) = &operation.table_recovery
         {
             let _ = command.reply.send(Err(table.unavailable()));
             continue;
         }
-        if session.is_none() {
-            let opened = Session::open(&launch, &mut stop, replacing, required_capabilities).await;
+        if life.session().is_none() {
+            let opened = Session::open(
+                &launch,
+                &mut stop,
+                life.is_replacing(),
+                required_capabilities,
+            )
+            .await;
             if retrying {
                 // A caller queued during this attempt cannot reset a later latch.
                 attempt.send_replace(Arc::new(()));
             }
             match opened {
                 Ok(mut opened) => {
-                    welcomed = true;
                     frames.publish(opened.ready.epoch);
                     if let Some(process) = opened.pipes.process_id() {
                         frames.note_process(opened.ready.epoch, process);
                     }
                     pure_answers.select_build(opened.ready.welcome.build);
                     opened.pure_answers = std::mem::take(&mut pure_answers);
-                    session = Some(opened);
+                    life.start(opened);
                 }
                 Err(failure) => {
-                    let terminal = !welcomed
-                        || replacing
-                        || matches!(&failure, Failure::Backend(cause) if cause.prevents_replacement());
-                    if terminal {
-                        terminal_failure = Some(failure.clone());
-                    }
-                    replacing = true;
+                    life.failed_to_start(&failure);
                     fail_waiting(&mut inbox, &failure);
                     for replay in replays.drain(..) {
                         let _ = replay.reply.send(Err(failure.clone()));
@@ -337,7 +328,7 @@ pub(crate) async fn run(
                 }
             }
         }
-        let current = session.as_mut().expect("an active worker generation");
+        let current = life.session_mut().expect("an active worker generation");
         if let Some(failure) = command.admission_failure() {
             let _ = command.reply.send(Err(failure));
             continue;
@@ -376,7 +367,7 @@ pub(crate) async fn run(
     }
     inbox.close();
     let shutdown = WorkerFailure::Shutdown.into();
-    if let Some(current) = &mut session {
+    if let Some(current) = life.session_mut() {
         let epoch = current.ready.epoch;
         frames.retire(epoch);
         for (scope, mut call) in current.calls.drain() {
@@ -392,16 +383,16 @@ pub(crate) async fn run(
     for replay in replays.drain(..) {
         let _ = replay.reply.send(Err(Failure::clone(&shutdown)));
     }
-    close(&mut session, &frames, true, &mut pure_answers).await
+    close(life.into_session(), &frames, true, &mut pure_answers).await
 }
 
 async fn close(
-    session: &mut Option<Session>,
+    session: Option<Session>,
     frames: &FrameLeases,
     graceful: bool,
     pure_answers: &mut PureAnswers,
 ) -> Result<(), Failure> {
-    if let Some(session) = session.take() {
+    if let Some(session) = session {
         frames.retire(session.ready.epoch);
         *pure_answers = session.pure_answers;
         session
@@ -416,8 +407,6 @@ async fn close(
 async fn stopped(stop: &mut watch::Receiver<bool>) {
     let _ = stop.wait_for(|stopped| *stopped).await;
 }
-
-impl Session {}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum WritePhase {
