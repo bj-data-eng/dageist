@@ -35,6 +35,9 @@ EXEMPT = {
 }
 # The kinds of target that are executables the check can probe or find unselected.
 EXECUTABLE_KINDS = {"bin", "test", "example"}
+# The adapter's own library runs Polars in its unit tests, so its test build selects the allocator
+# too, and dropping the declaration from it is found like dropping it from an executable.
+TESTED_LIBRARIES = {(ADAPTER, "lib")}
 
 
 def resolved_targets():
@@ -66,10 +69,10 @@ def resolved_targets():
             source = Path(target["src_path"])
             if INVOCATION.search(source.read_text()):
                 result[(package["id"], *slot)] = (name, source)
-            elif kind in EXECUTABLE_KINDS:
+            elif kind in EXECUTABLE_KINDS or (name, kind) in TESTED_LIBRARIES:
                 if (name, *slot) not in EXEMPT:
                     raise SystemExit(
-                        f"{name} {kind} {target['name']} links the adapter and does not declare "
+                        f"{name} {kind} {target['name']} runs the adapter and does not declare "
                         "the Polars allocator; declare it or list it in EXEMPT with its reason"
                     )
                 exempt_seen.add((name, *slot))
