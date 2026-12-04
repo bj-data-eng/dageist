@@ -84,6 +84,36 @@ fn a_panic_on_another_thread_while_two_asks_are_made_is_the_panic_of_the_ask_tha
 }
 
 #[test]
+fn a_panic_on_another_thread_that_does_not_come_again_is_not_the_panic_of_the_ask_even_alone() {
+    // Something else that uses Polars, which no ask names, raises a panic while this ask is the only
+    // one asking: asked again, the ask meets nothing, so the panic was never its own.
+    let attempts = AtomicUsize::new(0);
+    let answered = watch(|| {
+        if attempts.fetch_add(1, Ordering::SeqCst) == 0 {
+            panic_caught_on_a_thread_of_its_own();
+        }
+        9
+    });
+    assert_eq!(answered, Ok(9));
+    assert_eq!(attempts.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn a_panic_on_another_thread_that_comes_once_more_but_not_twice_is_not_the_panic_of_the_ask() {
+    // Asked again, the ask meets a panic once more, and asked a third time it meets none: nothing
+    // that repeats is the cell's, so it is not a panic of the cell.
+    let attempts = AtomicUsize::new(0);
+    let answered = watch(|| {
+        if attempts.fetch_add(1, Ordering::SeqCst) < 2 {
+            panic_caught_on_a_thread_of_its_own();
+        }
+        4
+    });
+    assert_eq!(answered, Ok(4));
+    assert_eq!(attempts.load(Ordering::SeqCst), 3);
+}
+
+#[test]
 fn polars_answers_the_known_questions_in_every_engine_when_nothing_broke_it() {
     known_answers().expect("a Polars that was not broken gives the known answers");
 }
