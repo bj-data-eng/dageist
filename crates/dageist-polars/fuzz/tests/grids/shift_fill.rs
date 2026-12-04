@@ -48,7 +48,7 @@ fn places() -> Choices<Place> {
 
 /// The columns the shift is asked of: every date, moment, length of time and time of day of the
 /// world, and a whole number, a number with a fraction and a text for the shifts that answer.
-fn columns() -> Choices<Column> {
+pub(super) fn columns() -> Choices<Column> {
     World::get().classes("column").keep_unless(|label, column| {
         let moment = matches!(
             column.dtype,
@@ -62,7 +62,7 @@ fn columns() -> Choices<Column> {
     })
 }
 
-fn typed(class: Representative) -> Value {
+pub(super) fn typed(class: Representative) -> Value {
     literals::one_of(class)
         .expect("a literal of the class")
         .expression()
@@ -70,7 +70,7 @@ fn typed(class: Representative) -> Value {
 
 /// What fills the places the shift leaves: numbers Polars keeps open, alone and through the calls of
 /// the grid of the open numbers, and values of a dtype of their own.
-fn fills() -> Choices<Value> {
+pub(super) fn fills() -> Choices<Value> {
     let mut axis = Choices::new("fill");
     for (label, number) in [
         ("an open whole number", whole(1)),
@@ -123,7 +123,7 @@ fn fills() -> Choices<Value> {
 
 /// How many places the shift moves: the default of one, and counts that keep some of the three rows
 /// of the table and fill the rest, none of them or all of them.
-fn counts() -> Choices<Option<i64>> {
+pub(super) fn counts() -> Choices<Option<i64>> {
     Choices::of(
         "count",
         [

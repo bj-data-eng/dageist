@@ -28,6 +28,7 @@ mod repeat_count;
 mod round_every;
 mod round_receivers;
 mod shift_fill;
+mod shift_places;
 mod struct_clip;
 mod struct_fill_key;
 mod taken;
