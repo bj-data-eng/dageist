@@ -259,9 +259,9 @@ pub fn rule_forbids_an_open_number_floor_divided_by_a_null() -> Result<(), Refus
 }
 
 /// The refusal of a shift of a date, a moment, a length of time or a time of day whose fill is a
-/// number typed without a dtype, or what keeps it open, which the caller has found where the values
-/// of the shift go to a place that panics: Polars plans the shift as the dtype of what it shifts and
-/// builds the fill as another, and its streaming engine panics where it reads the values it built.
+/// number typed without a dtype, or what keeps it open, which the caller has found wherever the shift
+/// stands: Polars plans the shift as the dtype of what it shifts and builds the fill as another, and
+/// its streaming engine panics where it reads the values it built, in some places and not in others.
 ///
 /// # Errors
 ///

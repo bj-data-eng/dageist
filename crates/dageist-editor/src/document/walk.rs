@@ -37,7 +37,7 @@ use dageist_catalog::allowed::{
 use dageist_catalog::call::{
     durations, moment_parts, names, numbers, patterns, time_zones, unread_rounds, zfill_too_wide,
 };
-use dageist_catalog::{Applies, AsManyAs, Comparison, Counting, Entry, Family, Kind, Role};
+use dageist_catalog::{Applies, AsManyAs, Comparison, Counting, Entry, Kind, Role};
 use dageist_engine_contract::Refusal;
 
 use super::model::{Step, admitted_entry, checked_call, checked_expression};
@@ -1252,83 +1252,6 @@ fn open_after(
         operand_adapts(entry, name) && !(operand.open || operand.loose.is_some())
     });
     Ok((keeps_the_dtype || keeps_a_fraction_open) && !settled_by_a_typed_operand)
-}
-
-/// Where the values of a shift of a date, a moment, a length of time or a time of day filled with a
-/// number typed without a dtype go, which decides whether Polars panics on them: it plans the shift
-/// as the dtype of what it shifts, builds the fill as another, and its streaming engine panics
-/// where it reads the values it built.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ShiftedMoment {
-    /// They stand as the shift gives them, or after calls that keep their dtype.
-    Moment,
-    /// A window over a group evaluates the shift of the values of each group.
-    Windowed,
-    /// A call has made them another dtype, as a test of whether each is a null does.
-    Tested,
-    /// A window evaluates the shift, and a call has made the values another dtype.
-    WindowedTested,
-}
-
-impl ShiftedMoment {
-    /// Where Polars panics on them, as the grid of the shifted moments holds it to Polars, for the
-    /// moments and the fills that it panics on whatever the values are: where the values are a
-    /// column of a select, a sort key, a key of a group by or of a window's partitions, or the value
-    /// of a condition there; where a window evaluates the shift, in each of them but a select and
-    /// the value of a condition in it; and where a call has made them a flag, in the keys of a sort
-    /// alone. A filter's predicate, a window's order, a condition's predicate and the aggregates of a
-    /// group by answer them.
-    fn panics_at(self, context: Context) -> bool {
-        let (outer, nested) = (context.outer(), context.nested());
-        let as_a_value = matches!(nested, None | Some(Nested::ConditionValue));
-        let partitions = nested == Some(Nested::PartitionBy)
-            && matches!(
-                outer,
-                Outer::Select | Outer::Sort | Outer::GroupKey | Outer::Filter
-            );
-        match self {
-            Self::Moment => {
-                (as_a_value && matches!(outer, Outer::Select | Outer::Sort | Outer::GroupKey))
-                    || partitions
-            }
-            Self::Windowed => {
-                (as_a_value && matches!(outer, Outer::Sort | Outer::GroupKey)) || partitions
-            }
-            Self::Tested => {
-                outer == Outer::Sort
-                    && matches!(
-                        nested,
-                        None | Some(Nested::ConditionPredicate | Nested::ConditionValue)
-                    )
-            }
-            Self::WindowedTested => false,
-        }
-    }
-
-    /// What they are after a call: a window over a group makes the values of the shift those of a
-    /// window, and a call that gives another dtype makes them another dtype. A window after a call
-    /// that gave another dtype is not told from it.
-    fn after(self, windowed: bool, changed: bool) -> Self {
-        match (self, windowed, changed) {
-            (Self::Moment, true, false) => Self::Windowed,
-            (Self::Moment, true, true) => Self::Tested,
-            (Self::Moment | Self::Tested, _, true) => Self::Tested,
-            (Self::Windowed | Self::WindowedTested, _, true) => Self::WindowedTested,
-            (held, _, false) => held,
-        }
-    }
-}
-
-/// Whether the class is a date, a moment, a length of time or a time of day.
-const fn is_a_moment(class: Representative) -> bool {
-    matches!(
-        class,
-        Representative::Date
-            | Representative::Time
-            | Representative::Datetime
-            | Representative::DatetimeZoned
-            | Representative::Duration
-    )
 }
 
 /// What a chain is to a lookup in a set that is made of it, as its links go on.
@@ -2957,9 +2880,6 @@ impl Walker<'_> {
         } else {
             ForLookup::Typed
         };
-        // Where the values of a shift of a moment filled with a number typed without a dtype go, as
-        // the chain goes on from the shift.
-        let mut shifted: Option<ShiftedMoment> = None;
         for (at, link) in expression.links().iter().enumerate() {
             self.path.push(Segment::Link(at));
             let none_before_the_arguments = self.gave_no_expression;
@@ -3074,25 +2994,6 @@ impl Walker<'_> {
                 .and_then(Verdict::allowance)
                 .and_then(allowed::Allowance::result)
                 .and_then(allowed::ResultDtype::class);
-            // A date, a moment, a length of time or a time of day shifted with a fill that is a number
-            // typed without a dtype: Polars plans the shift as the dtype of what it shifts and builds
-            // the fill as another, and its streaming engine panics where it reads the values it built.
-            // Whether it reads them is for where they go to say, so the chain is followed to its end.
-            if link.entry_id() == "Expr.shift"
-                && receiver_class.is_some_and(is_a_moment)
-                && arguments
-                    .iter()
-                    .any(|(name, operand)| name == "fill_value" && operand.open_as_met)
-                && !matches!(next, Cur::Dead)
-            {
-                shifted = Some(ShiftedMoment::Moment);
-            } else if let Some(held) = shifted {
-                // The dtype of what follows the shift is not told, for the walk gives the shift of a
-                // moment the dtype of its fill where the fill is a call on a number, so the calls that
-                // give a flag whatever they are given are the ones that make the values another dtype.
-                let changed = entry.family() == Family::Compare;
-                shifted = Some(held.after(link.entry_id() == "Expr.over", changed));
-            }
             let meets_open_numbers = followed_for_lookup == ForLookup::Open
                 && arguments
                     .iter()
@@ -3194,17 +3095,6 @@ impl Walker<'_> {
         {
             self.repeated_comparisons += 1;
         }
-        // The values of a shift of a moment filled with a number typed without a dtype, where Polars
-        // panics on them as they go on to where the chain ends.
-        let mut shifted_refusal = None;
-        if let Some(values) = shifted
-            && matches!(cur, Cur::Value { .. })
-            && values.panics_at(context)
-            && let Err(refusal) = allowed::rule_forbids_a_moment_shifted_in_an_open_number()
-        {
-            self.refuse(&refusal, true);
-            shifted_refusal = Some(refusal);
-        }
         let mut ending = None;
         if held.is_some() && !matches!(cur, Cur::Dead) {
             // A value of a condition in a filter need be a Boolean only where
@@ -3214,11 +3104,6 @@ impl Walker<'_> {
                     && context != Context::inside(Outer::Having, Nested::ConditionValue));
             if asked {
                 ending = last_end;
-            }
-            if let Some(refusal) = shifted_refusal
-                && !matches!(ending, Some(Ending::Refused(_)))
-            {
-                ending = Some(Ending::Refused(refusal));
             }
             // Polars keeps a number typed without a dtype open through the calls that keep it so,
             // as `dyn float` in the dtype of a join's key, which it does not match with the dtype
@@ -3634,6 +3519,38 @@ impl Walker<'_> {
                 name == "other" && operand.known && operand.dtype == Some(Representative::Null)
             })
             && let Err(refusal) = allowed::rule_forbids_an_open_number_floor_divided_by_a_null()
+        {
+            self.refuse(&refusal, false);
+            return Ok((
+                Cur::Dead,
+                Standing {
+                    follows: None,
+                    verdict: Some(Verdict::Refused(refusal)),
+                },
+            ));
+        }
+        // A date, a moment, a length of time or a time of day shifted with a fill that is a number
+        // typed without a dtype: Polars plans the shift as the dtype of what it shifts and builds the
+        // fill as another, and panics in some places, in its streaming engine, where it reads the
+        // values it built. The walk requires the fill to have a dtype wherever the shift stands, so
+        // that it need not follow the values to the place that reads them.
+        if matches!(
+            &cur,
+            Cur::Value {
+                dtype: Some(
+                    Representative::Date
+                        | Representative::Time
+                        | Representative::Datetime
+                        | Representative::DatetimeZoned
+                        | Representative::Duration
+                ),
+                ..
+            }
+        ) && link.entry_id() == "Expr.shift"
+            && arguments
+                .iter()
+                .any(|(name, operand)| name == "fill_value" && operand.open_as_met)
+            && let Err(refusal) = allowed::rule_forbids_a_moment_shifted_in_an_open_number()
         {
             self.refuse(&refusal, false);
             return Ok((

@@ -578,7 +578,7 @@
     },
     {
       "name": "moment-is-not-shifted-in-an-open-number",
-      "statement": "a date, a moment, a length of time or a time of day may not be shifted with a fill that is a number typed without a dtype, or one that the calls that keep it open make of it, where its values are the column of a select, a key of a group by or of the partitions of a window, or the value of a condition in one, and where a null test of them, or a comparison with their column, is a key of a sort: Polars plans the shift as the dtype of what it shifts and builds the fill as another, and its streaming engine panics where it reads the values it built. A filter, the order of a window, a condition's predicate and the aggregates of a group by answer the shift, as does a select where a null test, a comparison with the column or a window over a group follows it; give the fill a dtype, or leave the fill out"
+      "statement": "a date, a moment, a length of time or a time of day may not be shifted with a fill that is a number typed without a dtype, or one that the calls that keep it open make of it: Polars plans the shift as the dtype of what it shifts and builds the fill as another, and its streaming engine panics where it reads the values it built, in some places and not in others, so the fill is required to have a dtype wherever the shift stands; give the fill a dtype, as `pl.lit(1, dtype=pl.Int64)` does, or leave the fill out"
     },
     {
       "name": "moments-share-a-zone",

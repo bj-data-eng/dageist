@@ -272,10 +272,10 @@ pub enum Rule {
     /// which the sum of an open number is, a column or an aggregate, or give the null a dtype.
     OpenNumberIsNotFloorDividedByANull,
     /// A date, a moment, a length of time or a time of day is not shifted with `shift` and filled with a
-    /// number typed without a dtype, or what keeps it open, where its values are a column of a select, a
-    /// key of a group by or of a sort, or the partitions of a window: Polars plans the shift as the dtype
-    /// of what it shifts, builds the fill as another and its streaming engine panics where it reads the
-    /// values. Give the fill a dtype, or fill nothing.
+    /// number typed without a dtype, or what keeps it open, wherever it stands: Polars plans the shift as
+    /// the dtype of what it shifts, builds the fill as another and its streaming engine panics where it
+    /// reads the values, in some places and not in others. Give the fill a dtype, as
+    /// `pl.lit(1, dtype=pl.Int64)` does, or fill nothing.
     MomentIsNotShiftedInAnOpenNumber,
     /// A struct is not the bound of the clip of a literal: Polars reads the struct as the bound of the
     /// number it clips through a kernel that borrows the number's series from it, and panics, in both its

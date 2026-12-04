@@ -179,6 +179,18 @@ fn known() -> Vec<Known<Kind>> {
              the rows",
         )
         .saying("moment-is-not-shifted-in-an-open-number"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("place", "an aggregate of a group")
+                .one_of("count", ["the default of one", "1", "-1", "2"]),
+            "Polars answers a shift of a moment filled with a number typed without a dtype in the \
+             aggregates of a group by, where it evaluates the shift of the values of a group and \
+             fills as it casts, and panics in other places: the walk requires a typed fill for the \
+             shift of a moment wherever it stands, by design, since following every place and \
+             every call that reads the values was not tractable",
+        )
+        .saying("moment-is-not-shifted-in-an-open-number"),
     ]
 }
 
