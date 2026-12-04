@@ -72,8 +72,9 @@ opt-level = 1
 # A release build uses the settings Polars builds its Python wheels with (`dist-release` in
 # vendor/polars/Cargo.toml): fat link-time optimisation, one codegen unit and no debug
 # information. Its symbols are stripped. Panics still unwind: Polars' streaming executor catches
-# the panics of its tasks. The engine worker ends on any panic and catches none, so what Polars
-# panics on is refused before it is asked.
+# the panics of its tasks. The engine worker answers a panic raised in Polars as the failure
+# "Polars panicked" and is replaced after it, so what Polars panics on whatever its values are is
+# refused by a rule before it is asked, and a panic that a value sets off is answered.
 [profile.release]
 lto = "fat"
 codegen-units = 1

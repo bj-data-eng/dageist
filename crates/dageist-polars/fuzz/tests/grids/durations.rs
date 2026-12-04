@@ -4,8 +4,9 @@
 //! a `Datetime` of each unit with and without a zone, and the lengths are the edges of every unit
 //! Polars reads, with the forms that are no duration. Polars, run on the rows of the moment, is the
 //! oracle: the engine accepts what Polars runs, refuses what Polars refuses in Polars' words, and
-//! refuses what Polars panics on in words of its own, before Polars is asked, for a panic ends the
-//! engine worker.
+//! refuses what Polars panics on in words of its own, before Polars is asked: a length is a value
+//! and no chain, which the worker would answer as "Polars panicked" and be replaced after, its
+//! handles gone stale, so the refusal is kept for the words that name the length.
 //!
 //! The grid runs in a process of its own, with no panic hook, for Polars panics on some cells and
 //! a panic is only a finding where the engine's answer is the words it panics with.

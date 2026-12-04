@@ -794,6 +794,9 @@ as "Polars panicked", and the grids hold the cells in a `Known` line that names 
   `unique`, `n_unique` and `.over(partition)`: Polars' streaming engine panics there whatever the values are, as it
   does where the filled struct is a key of a group by. The rule `struct-key-is-not-filled-with-a-number` covers only
   the key of a group by, so these three are not refused;
+- `is_in` with a literal receiver and a literal argument, both numbers typed without a dtype, where the call is an
+  operand of a select, an aggregate or a condition: Polars tries to make a series of the scalar to look up and unwraps
+  the failure to convert the two open literals (`called Result::unwrap()`), whatever the values are;
 - a number with a fraction floor divided by a column of `Boolean`: the kernel borrows the column as a series of
   floats (`cannot get ref Float64 from Boolean`), as `pl.lit(5e-324).floordiv(pl.col("b"))` does in both its engines;
 - the product or the cumulative product of a number with a fraction typed without a dtype: Polars plans it as an
@@ -1358,8 +1361,10 @@ wait for a list kind, and `Expr.item` is not catalogued; `left_out.rs` gives the
 
 ### What Polars Panics On Of A Size Or A Count
 
-A panic of Polars ends the run it is asked in, and the worker with it. Three calls panic on a size or a count that a
-document can give, and the engine refuses each before Polars is asked, with a refusal the view can name:
+A panic of Polars is answered by the worker as the failure "Polars panicked" and the worker is replaced, and the handles it
+held go stale. A chain that panics whatever its values are is refused by a rule. Three calls panic on a size or a count that
+a document can give, which is a value and no chain, and the engine refuses each before Polars is asked, so that the refusal
+names the part the view can name and no worker is replaced for it:
 
 - **`str.zfill` wider than 65,535 characters.** Polars writes the zeros of a padding through a formatting width of 16 bits,
   and panics where the padding, the width less the characters of the text, is wider than that, in every build. The engine

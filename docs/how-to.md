@@ -1512,6 +1512,13 @@ line names with its reason. A cell asked in process that does not end names itse
 cannot be stopped, so ask a cell that may hang in a child process, below, or build it as unbuildable with the reason
 `Polars never ends` and list it.
 
+The tally of a grid says how its cells are asked where that is not the run itself: its `asked` line, and `asked` in its
+JSON, from `Grid::asked`. A grid whose cells are asked in a child is built from its cells (`Cells::grid`), and one whose
+whole run is in a process of its own, with no panic hook for the cells Polars panics on, as the grids built beside
+`in_fresh_process` are, is built by `grid_in_a_process_of_its_own`. A test fails a file of the grids that does either and
+builds the framework's grid itself, except the time zone grids, which run in a process of their own for the environment
+of the zone policy and not for a cell.
+
 A cell that ends the process it is asked in, as a segmentation fault does, which no `catch_unwind` reaches,
 is asked in a child process, never in the test's own. The module `child` of the grids starts the test
 program again to serve the cells of one grid over its standard input and output: the grid gives the child

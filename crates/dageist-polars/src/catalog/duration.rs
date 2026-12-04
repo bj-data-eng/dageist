@@ -7,7 +7,9 @@
 //! says why. A text whose amounts cannot be held is refused before Polars is asked, for Polars adds
 //! them up unchecked and a build with overflow checks panics where one without wraps around. So is
 //! a round by a length of nothing in the unit of the moment, which Polars divides by and panics on
-//! in every build: the engine worker ends on a panic, so no panic of Polars is waited for.
+//! in every build. Both are values the text decides and no chain: the worker answers a panic of
+//! Polars as the failure "Polars panicked" and is replaced, with every handle it held gone stale,
+//! and the refusal is kept so that it names the length and no worker is replaced for it.
 
 use dageist_engine_contract::polars::{DurationError, DurationUse};
 use polars::prelude::{DataType, Duration, IntoLazy, TimeUnit, TimeZone, col, df, lit};
