@@ -52,11 +52,14 @@ pub fn with_questions<T>(run: impl FnOnce(QuestionContext<'_>) -> T) -> T {
 }
 
 /// Supplies the in-process engine and request for one fuzz operation.
+///
+/// The operation uses Polars with no ask of [`panics::watch`] to name it, so it is held
+/// [`panics::beside`] the asks of the cells judged beside it.
 pub fn with_engine<T>(run: impl FnOnce(EngineContext<'_, InProcessEngine>) -> T) -> T {
     // A fuzz operation is a test's own work, not a request of the application, so its deadline
     // only stops a run that hangs.
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
-    run(EngineContext::new(fixture_engine(), &request))
+    panics::beside(|| run(EngineContext::new(fixture_engine(), &request)))
 }
 
 /// The time zone policy of the Polars this harness asks, which is the policy its asker reports:

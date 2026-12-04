@@ -109,6 +109,8 @@ static GATE: RwLock<()> = RwLock::new(());
 thread_local! {
     /// Whether this thread is in a [`watch`], which an ask made inside another is not given its own.
     static WATCHING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Whether this thread is in a [`beside`], which holds the gate an ask would hold.
+    static BESIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Installs the hook that records the panics of Polars, once: the hook that was installed before
@@ -262,9 +264,6 @@ fn panicked<T>(asked: Asked<T>) -> Result<T, PolarsPanic> {
 /// asks: an ask that is asked again alone is asked when none is going on, so that a panic of it is
 /// not taken for the ask's. Where it is called inside an ask, or inside another, it only runs.
 pub fn beside<T>(use_of_polars: impl FnOnce() -> T) -> T {
-    thread_local! {
-        static BESIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    }
     if BESIDE.with(std::cell::Cell::get) || WATCHING.with(std::cell::Cell::get) {
         return use_of_polars();
     }
@@ -309,7 +308,7 @@ pub fn watch_checking<T>(
     known: impl FnOnce() -> Result<(), String>,
 ) -> Result<T, PolarsPanic> {
     install();
-    if WATCHING.with(std::cell::Cell::get) {
+    if WATCHING.with(std::cell::Cell::get) || BESIDE.with(std::cell::Cell::get) {
         return panicked(Asked {
             result: std::panic::catch_unwind(AssertUnwindSafe(&ask)),
             own: Vec::new(),
