@@ -568,8 +568,8 @@ python3 api/check-application-side.py
 
 The check reads `cargo metadata` with every feature on, offline and locked, and
 follows each application-side package's normal, build and development
-dependencies. The core's development dependencies are left out, because its
-integration tests inject the adapter. A failure prints, for each package that
+dependencies. Only the core's one development dependency, on the adapter, is
+left out, because its integration tests inject the adapter. A failure prints, for each package that
 reaches Polars, the first path to it, such as
 `dageist-editor -> dageist-polars -> polars`, and exits with status 1.
 

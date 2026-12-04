@@ -1,7 +1,7 @@
 //! The graph commands through Tauri's IPC layer and the snapshot of the graph view, on the
-//! timing corpus in `crates/dageist-test-support/corpus/timing`: a graph of four tables, two parameters, a transform and
-//! an output, as a workspace's files. The expected values are written out by hand from that
-//! graph.
+//! timing corpus in `crates/dageist-test-support/corpus/timing`: a graph of four tables, two
+//! parameters, a transform and an output, as a workspace's files. The expected values are
+//! written out by hand from that graph.
 
 use dageist_engine_contract::TimeZonePolicy;
 use std::path::{Path, PathBuf};
