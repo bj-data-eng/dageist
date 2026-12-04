@@ -71,10 +71,16 @@ fn the_sample_is_written_as_the_application_writes_a_workspace() {
 fn every_node_of_the_sample_works_out_with_two_sources_of_each_format() {
     let (root, session) = opened("works");
     let workings = session
-        .work_out_with(dageist_engine_contract::EngineContext::new(
-            engine(),
-            &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(60)),
-        ))
+        .work_out_cached(
+            dageist_engine_contract::EngineContext::new(
+                engine(),
+                &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(
+                    60,
+                )),
+            ),
+            &dageist::WorkedCache::default(),
+        )
+        .map(|(workings, _)| workings)
         .expect("the local graph engine answers");
     let mut formats = Vec::new();
     for (id, node) in session.graph().nodes() {
@@ -142,10 +148,16 @@ fn the_chain_of_transforms_gives_each_regions_totals_by_category() {
     let context = dageist_engine_contract::EngineContext::new(engine(), &editor_request);
     let (root, session) = opened("chain");
     let workings = session
-        .work_out_with(dageist_engine_contract::EngineContext::new(
-            engine(),
-            &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(60)),
-        ))
+        .work_out_cached(
+            dageist_engine_contract::EngineContext::new(
+                engine(),
+                &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(
+                    60,
+                )),
+            ),
+            &dageist::WorkedCache::default(),
+        )
+        .map(|(workings, _)| workings)
         .expect("the local graph engine answers");
     let summary = named(&session, "Region summary");
     let bindings = workings

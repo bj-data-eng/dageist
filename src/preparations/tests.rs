@@ -33,10 +33,16 @@ pub(super) fn fixture_engine() -> &'static Arc<InProcessEngine> {
 /// The working rows of the transform `node`, bound by working the session out.
 fn bindings_of(session: &Session, node: &NodeId, engine: &dyn Engine) -> Bindings {
     session
-        .work_out_with(dageist_engine_contract::EngineContext::new(
-            engine,
-            &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(60)),
-        ))
+        .work_out_cached(
+            dageist_engine_contract::EngineContext::new(
+                engine,
+                &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(
+                    60,
+                )),
+            ),
+            &crate::WorkedCache::default(),
+        )
+        .map(|(workings, _)| workings)
         .expect("the session is worked out")
         .take(node)
         .and_then(|worked| worked.bindings)

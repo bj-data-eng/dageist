@@ -198,27 +198,7 @@ fn within_a_minute() -> RequestContext {
     RequestContext::within(Duration::from_secs(60))
 }
 
-const WAYS: [(&str, Way); 5] = [
-    ("work_out_with", |session, engine, _, request| {
-        session.work_out_with(EngineContext::new(engine, request))
-    }),
-    ("work_out_until", |session, engine, _, request| {
-        session
-            .work_out_until(EngineContext::new(engine, request), &|| false)
-            .map(|workings| workings.unwrap())
-    }),
-    (
-        "work_out_targets_until",
-        |session, engine, orders, request| {
-            session
-                .work_out_targets_until(
-                    EngineContext::new(engine, request),
-                    std::slice::from_ref(orders),
-                    &|| false,
-                )
-                .map(|workings| workings.unwrap())
-        },
-    ),
+const WAYS: [(&str, Way); 2] = [
     ("work_out_cached", |session, engine, _, request| {
         session
             .work_out_cached(EngineContext::new(engine, request), &WorkedCache::default())
@@ -356,7 +336,11 @@ fn a_request_cancelled_as_the_engine_ended_is_not_walked_again() {
     let cancelling = Arc::clone(&request);
     *interrupted.on_failure.lock().unwrap() = Some(Box::new(move || cancelling.cancel()));
     let error = session
-        .work_out_with(EngineContext::new(&interrupted, &request))
+        .work_out_cached(
+            EngineContext::new(&interrupted, &request),
+            &WorkedCache::default(),
+        )
+        .map(|(workings, _)| workings)
         .expect_err("a cancelled request fails");
     assert!(error.is_cancelled(), "{error}");
     assert_eq!(interrupted.scans(), 1);

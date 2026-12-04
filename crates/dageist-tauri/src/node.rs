@@ -124,12 +124,16 @@ pub(crate) fn bindings_of(
 ) -> Result<Bindings, ErrorView> {
     let (bindings, ()) = from_workings(session, node, || {
         session
-            .work_out_with(dageist_engine_contract::EngineContext::new(
-                engine,
-                &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(
-                    60,
-                )),
-            ))
+            .work_out_cached(
+                dageist_engine_contract::EngineContext::new(
+                    engine,
+                    &dageist_engine_contract::RequestContext::within(
+                        std::time::Duration::from_secs(60),
+                    ),
+                ),
+                &dageist::WorkedCache::default(),
+            )
+            .map(|(workings, _)| workings)
             .map(|workings| (workings, ()))
     })?;
     Ok(bindings)

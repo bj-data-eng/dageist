@@ -3936,9 +3936,9 @@ same session snapshot outside the workspace lock. The host checks the revision
 again before it commits and saves. A refused or incomplete step belongs in a
 report. A worker failure before commit fails the command. [Current edit transaction](../crates/dageist-tauri/src/document.rs)
 
-Working the graph out has one retry policy, in the core. Every way of working
-it out as a whole (`work_out_with`, `work_out_until`, `work_out_cached` and
-the two that take targets) takes the caller's request and walks again once
+Working the graph out has one retry policy, in the core. Both ways of working
+it out as a whole (`work_out_cached`, and `work_out_targets_cached_until`, which takes
+targets) take the caller's request and walk again once
 when the engine ended during the first walk, because every frame the walk
 made belongs to that engine. The second walk is of the same session and under
 the same request, and so under the same deadline: the whole work-out has one
