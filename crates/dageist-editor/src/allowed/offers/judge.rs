@@ -220,11 +220,11 @@ pub(super) fn judge(
             &said,
         ));
     }
-    if let Some(refusal) = refusals::in_polars_words(place, chosen, questions)? {
-        return refuse(refusal);
-    }
     let policy = questions.time_zone_policy();
     let resolve_zone = |text: &str| resolve_time_zone(text, policy);
+    if let Some(refusal) = refusals::in_polars_words(place, chosen, questions, resolve_zone)? {
+        return refuse(refusal);
+    }
     // What the options set are refused for, on the dtype of the value the method follows.
     if is_method(entry) && !struct_arithmetic && !meets_other_fields {
         let receiver = match place.after {

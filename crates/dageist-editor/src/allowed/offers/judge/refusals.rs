@@ -7,7 +7,9 @@ use dageist_catalog::allowed::{
     Representative, forbids, forbids_argument, forbids_receiver, rule_refusal, rule_refusal_because,
 };
 use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
-use dageist_engine_contract::{EngineError, Refusal, Rule, TimeUnit, resolve_time_zone};
+use dageist_engine_contract::{
+    EngineError, Refusal, ResolvedTimeZone, Rule, TimeUnit, TimeZoneError,
+};
 
 use super::{After, Chosen, ConditionState, OfferPlace};
 
@@ -112,9 +114,8 @@ pub(super) fn in_polars_words(
     place: &OfferPlace,
     chosen: &Chosen<'_>,
     questions: QuestionContext<'_>,
+    resolve_zone: impl Fn(&str) -> Result<Option<ResolvedTimeZone>, TimeZoneError>,
 ) -> Result<Option<Refusal>, EngineError> {
-    let policy = questions.time_zone_policy();
-    let resolve_zone = |text: &str| resolve_time_zone(text, policy);
     // A pattern Polars cannot compile is refused in Polars' words, whatever follows it.
     for (_, text) in chosen.patterns {
         match questions.engine.check_pattern(questions.request, text) {
