@@ -29,7 +29,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use dageist_catalog::allowed::Context;
-use dageist_fuzz::grid::Kind as GridKind;
+use dageist_fuzz::grid::{Grid, Kind as GridKind};
 
 use super::panic_support::{Came, Cell, Kind, Said, Verdict, polars_of, ran, sort};
 
@@ -157,6 +157,9 @@ pub(super) struct Cells {
     live: Mutex<Option<Live>>,
 }
 
+/// What the tally of a grid says of where its cells are asked, where each is asked in a child.
+pub(super) const ASKED_IN_A_CHILD: &str = "each cell in a child process, which is ended where the cell ends it or does not answer in time, and started again for the next cell";
+
 impl Cells {
     pub(super) const fn new(grid: &'static str, test: &'static str) -> Self {
         Self {
@@ -164,6 +167,11 @@ impl Cells {
             test,
             live: Mutex::new(None),
         }
+    }
+
+    /// The grid of these cells, whose tally says that each cell is asked in a child.
+    pub(super) fn grid<P: Default + 'static>(&self) -> Grid<P> {
+        Grid::new(self.grid).asked(ASKED_IN_A_CHILD)
     }
 
     fn start(&self) -> Live {
@@ -444,8 +452,13 @@ fn a_grid_run_in_a_process_of_its_own_or_asked_in_a_child_builds_the_grid_that_s
     let mut checked = 0;
     let mut naming_the_grid = Vec::new();
     for path in files {
-        // This file defines what the others use, and names it in the words it looks for.
-        if path.file_name().is_some_and(|name| name == "child.rs") {
+        // The first defines what the others use, and names it in the words this test looks for;
+        // the second runs its grids in a process of their own for the environment of the zone
+        // policy it sets there, and no cell of them ends or hangs a process.
+        if path
+            .file_name()
+            .is_some_and(|name| name == "child.rs" || name == "timezone.rs")
+        {
             continue;
         }
         let source = std::fs::read_to_string(&path).expect("a grid's file is read");
@@ -464,4 +477,30 @@ fn a_grid_run_in_a_process_of_its_own_or_asked_in_a_child_builds_the_grid_that_s
         "these files build the framework's grid by hand, so that its tally does not say how its \
          cells are asked: {naming_the_grid:?}"
     );
+}
+
+#[test]
+fn the_grids_built_for_a_child_and_for_a_process_of_its_own_say_how_their_cells_are_asked() {
+    use super::panic_support::{ASKED_IN_A_PROCESS_OF_ITS_OWN, grid_in_a_process_of_its_own};
+    use dageist_fuzz::grid::{Choices, Judged};
+
+    let one = || Choices::of("one", [("one", ())]);
+    let judged = |_: &()| Judged::new(Verdict(Kind::Agreed, String::new()));
+    let child = HANG_CELLS
+        .grid::<()>()
+        .axis(one(), |_, ()| {})
+        .judge(judged);
+    assert_eq!(child.asked(), Some(ASKED_IN_A_CHILD));
+    let tally = child.tally(&[]);
+    assert_eq!(tally.asked, Some(ASKED_IN_A_CHILD));
+    assert_eq!(tally.cells, 1);
+    let own = grid_in_a_process_of_its_own::<()>("one-of-its-own")
+        .axis(one(), |_, ()| {})
+        .judge(judged);
+    assert_eq!(own.asked(), Some(ASKED_IN_A_PROCESS_OF_ITS_OWN));
+    // A grid built by the framework alone says nothing of it.
+    let run = dageist_fuzz::grid::Grid::<()>::new("asked-in-the-run")
+        .axis(one(), |_, ()| {})
+        .judge(judged);
+    assert_eq!(run.asked(), None);
 }

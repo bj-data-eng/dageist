@@ -23,7 +23,7 @@ use std::sync::LazyLock;
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_catalog::{Counting, Entry};
 use dageist_editor::document::Document;
-use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
+use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
 use dageist_polars_fuzz::doc::{
     call, chain, choice, column, column_then, document, dtype, fraction, grouping, many, named,
     pattern, text, whole,
@@ -1003,7 +1003,7 @@ fn a_group_by_of_keys_typed_in_is_held_to_polars_beside_every_finish() {
         "group_keys::a_group_by_of_keys_typed_in_is_held_to_polars_beside_every_finish";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
-        let verdicts = Grid::<Point>::new("group-keys")
+        let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Point>("group-keys")
             .axis(calls(), |point, entry| point.call = Some(*entry))
             .axis(keys(), |point, keys| point.keys = Some(*keys))
             .axis(finishes(), |point, finish| point.finish = Some(*finish))

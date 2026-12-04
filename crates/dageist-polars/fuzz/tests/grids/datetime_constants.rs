@@ -14,7 +14,7 @@ use dageist_engine_contract::polars::{
 };
 use dageist_engine_contract::{LiteralValue, RequestContext, TimeUnit};
 use dageist_fuzz::grid::{
-    Choices, Grid, Judged, Kind as GridKind, Known, Outcome as GridOutcome, Pattern, Verdicts,
+    Choices, Judged, Kind as GridKind, Known, Outcome as GridOutcome, Pattern, Verdicts,
 };
 use dageist_polars_fuzz::doc::{call, chain, column, fraction, many, whole};
 use dageist_polars_fuzz::fixture_engine;
@@ -245,7 +245,7 @@ fn case(point: &Point) -> Result<Case, String> {
 
 fn verdicts() -> Verdicts<Outcome> {
     let question = Question::any_refusal().at(Depth::Rows);
-    Grid::<Point>::new("datetime-constants")
+    super::panic_support::grid_in_a_process_of_its_own::<Point>("datetime-constants")
         .axis(moments(), |point, moment| point.moment = Some(*moment))
         .axis(units(), |point, unit| point.unit = Some(*unit))
         .axis(zones(), |point, zone| point.zone = Some(*zone))
@@ -504,7 +504,7 @@ fn the_moments_the_range_question_refuses_in_nanoseconds_are_those_polars_panics
                 })),
         );
         let count = edges.len();
-        let verdicts = Grid::<Edge>::new("datetime-edges")
+        let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Edge>("datetime-edges")
             .axis(edges, |edge, parts| edge.moment = Some(*parts))
             .judge(|point| judge_edge(point).second_judge(parity::unwired()));
         drop(std::panic::take_hook());

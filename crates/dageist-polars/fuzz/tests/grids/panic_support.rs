@@ -11,7 +11,7 @@ use dageist_catalog::allowed::{Context, Nested, Outer, boolean_needed};
 use dageist_editor::document::{Document, Outcome as RunOutcome, Report};
 use dageist_engine_contract::limits::Limit;
 use dageist_engine_contract::{Inputs, ListOrigin, RefusalSource, RunCause, StepRows};
-use dageist_fuzz::grid::{Judged, Kind as GridKind, Outcome};
+use dageist_fuzz::grid::{Grid, Judged, Kind as GridKind, Outcome};
 use dageist_polars_fuzz::ask::{Connected, collect, collect_on};
 use dageist_polars_fuzz::doc::{call, chain, whole};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth};
@@ -28,6 +28,17 @@ use serde_json::{Value, json};
 
 /// The name the table a join takes is connected under.
 const OTHER: &str = "other";
+
+/// What the tally of a grid says of where its cells are asked, where the whole run is in a process
+/// of its own: a cell may panic Polars, and the process has no hook to print each panic.
+pub(super) const ASKED_IN_A_PROCESS_OF_ITS_OWN: &str =
+    "the whole grid in a process of its own, with no panic hook, for Polars panics on some cells";
+
+/// A grid named `name` that says in its tally that it is run in a process of its own, as the grids
+/// built beside [`support::in_fresh_process`](dageist_test_support::process::in_fresh_process) are.
+pub(super) fn grid_in_a_process_of_its_own<P: Default + 'static>(name: &'static str) -> Grid<P> {
+    Grid::new(name).asked(ASKED_IN_A_PROCESS_OF_ITS_OWN)
+}
 
 /// A call written twice: as the document says it, and by hand for Polars, which is given the
 /// prefix the names of the table's columns have where it stands on the table a join takes.

@@ -10,7 +10,7 @@
 
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{Context, Inner, Representative};
-use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
+use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
 use dageist_polars_fuzz::axes::{self, Does, Effect};
 use dageist_polars_fuzz::doc::{
     call, chain, column, column_then, dtype, fraction, many, text, then, whole,
@@ -857,7 +857,7 @@ fn a_value_looked_up_in_a_list_of_open_numbers_is_held_to_polars_in_every_place(
         "lookup_open::a_value_looked_up_in_a_list_of_open_numbers_is_held_to_polars_in_every_place";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
-        let verdicts = Grid::<Point>::new("lookup-open")
+        let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Point>("lookup-open")
             .axis(places("place"), |point, context| {
                 point.place = Some(*context)
             })

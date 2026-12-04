@@ -15,7 +15,7 @@
 //! of the other calls Polars panics on do.
 
 use dageist_catalog::allowed::{Context, boolean_needed};
-use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
+use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
 use dageist_polars_fuzz::doc::{call, chain, column, column_call, many, whole};
 use dageist_polars_fuzz::places::{self, places};
 use dageist_polars_fuzz::world::Column;
@@ -250,7 +250,7 @@ fn a_shifted_moment_is_held_to_polars_in_every_place() {
     const TEST: &str = "shift_places::a_shifted_moment_is_held_to_polars_in_every_place";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
-        let verdicts = Grid::<Point>::new("shift-places")
+        let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Point>("shift-places")
             .axis(
                 places("place").leave_out(
                     "over.partition_by with over.order_by",
