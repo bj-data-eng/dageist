@@ -604,3 +604,35 @@ fn a_grid_no_larger_than_the_sample_asked_is_judged_whole() {
 fn a_zero_sample_is_refused_when_configured() {
     let _grid = grid(&[1, 2], &[3]).sample(0);
 }
+
+#[test]
+fn a_judge_that_panics_stops_the_run_and_names_the_cell_and_what_it_said() {
+    // A judge that panics is a run that cannot go on, as one that finds Polars broken after a
+    // panic is: no later cell is judged, and the failure says which cell it was.
+    let lefts: Vec<u32> = (0..100).collect();
+    let rights: Vec<u32> = (0..20).collect();
+    let grid = grid(&lefts, &rights);
+    assert_eq!(grid.size(), 2000);
+    let judged = std::sync::atomic::AtomicUsize::new(0);
+    let said = failure_of(|| {
+        let _ = grid.judge(|point| {
+            judged.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            assert!(
+                point.left != 0 || point.right != 3,
+                "the answer to the known question changed"
+            );
+            Judged::new(Said::Agree)
+        });
+    });
+    assert!(
+        said.contains("the grid toy stopped at the cell 3: left=0, right=3"),
+        "{said}"
+    );
+    assert!(
+        said.contains("the answer to the known question changed"),
+        "{said}"
+    );
+    // Each thread finishes the cell it is on and takes no other.
+    let judged = judged.into_inner();
+    assert!(judged < grid.size() / 2, "{judged} cells were judged");
+}
