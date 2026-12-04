@@ -2,12 +2,20 @@
 //! in `tests/corpus`, each shaped for the case it tests.
 
 use dageist_engine_contract::{FrameRows, InputReads};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::path::Path;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use dageist::{Problem, Session, Stale};
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Frame as EngineFrame, RequestContext, TimeZonePolicy, WorkingRows};
+use dageist_engine_contract::polars::QueryError;
+use dageist_engine_contract::{
+    ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
+    DocumentRuns, EngineContext, FileFormat, Frame as EngineFrame, FrameCaching, FrameColumns,
+    FrameScans, InputDescription, InputError, Inputs, OperationResult, Preview, Previews,
+    RequestContext, Scalar, StepId, TimeZonePolicy, WorkingRows,
+};
 use dageist_graph::{
     Edit, File, Format, Frame, Gap, InputKind, Kind, Name, NodeId, Parameter, ParameterName, Place,
     Reference, Slot,
@@ -26,6 +34,114 @@ mod engine_stop;
 fn engine() -> &'static InProcessEngine {
     static ENGINE: OnceLock<InProcessEngine> = OnceLock::new();
     ENGINE.get_or_init(InProcessEngine::new)
+}
+
+/// The native engine, which notes whether it is running a transform's document and how often it
+/// was asked to. It implements the capabilities of the graph's walk and no more.
+#[derive(Default)]
+struct InsideTheDocument {
+    inside: AtomicBool,
+    entered: AtomicUsize,
+}
+
+impl InsideTheDocument {
+    fn is_inside(&self) -> bool {
+        self.inside.load(Ordering::SeqCst)
+    }
+
+    fn documents_entered(&self) -> usize {
+        self.entered.load(Ordering::SeqCst)
+    }
+}
+
+impl FrameCaching for InsideTheDocument {}
+
+impl FrameScans for InsideTheDocument {
+    fn scan(
+        &self,
+        request: &RequestContext,
+        path: &Path,
+        format: FileFormat,
+    ) -> OperationResult<EngineFrame> {
+        engine().scan(request, path, format)
+    }
+}
+
+impl FrameColumns for InsideTheDocument {
+    fn columns(
+        &self,
+        request: &RequestContext,
+        frame: &EngineFrame,
+    ) -> OperationResult<Vec<ColumnDescription>> {
+        engine().columns(request, frame)
+    }
+}
+
+impl FrameRows for InsideTheDocument {
+    fn working_rows(
+        &self,
+        request: &RequestContext,
+        frame: &EngineFrame,
+        rows: usize,
+        stop: &dyn Fn() -> bool,
+    ) -> OperationResult<Option<WorkingRows>> {
+        engine().working_rows(request, frame, rows, stop)
+    }
+}
+
+impl DocumentRuns for InsideTheDocument {
+    fn execute_document<'doc>(
+        &self,
+        request: &RequestContext,
+        inputs: &Inputs,
+        mode: DocumentMode<'_>,
+        steps: &[StepId],
+        gate: &mut dyn DocumentGate<'doc>,
+    ) -> OperationResult<Option<DocumentExecution>> {
+        self.entered.fetch_add(1, Ordering::SeqCst);
+        self.inside.store(true, Ordering::SeqCst);
+        let result = engine().execute_document(request, inputs, mode, steps, gate);
+        self.inside.store(false, Ordering::SeqCst);
+        result
+    }
+}
+
+impl Previews for InsideTheDocument {
+    fn render_preview(
+        &self,
+        request: &RequestContext,
+        rows: &WorkingRows,
+    ) -> OperationResult<Preview> {
+        engine().render_preview(request, rows)
+    }
+}
+
+impl InputReads for InsideTheDocument {
+    fn read_column(
+        &self,
+        request: &RequestContext,
+        frame: &EngineFrame,
+        column: &str,
+    ) -> Result<ConnectedColumn, QueryError<InputError>> {
+        engine().read_column(request, frame, column)
+    }
+
+    fn read_parameter(
+        &self,
+        request: &RequestContext,
+        dtype: &str,
+        text: &str,
+    ) -> Result<Scalar, QueryError<InputError>> {
+        engine().read_parameter(request, dtype, text)
+    }
+
+    fn describe_inputs(
+        &self,
+        request: &RequestContext,
+        inputs: &Inputs,
+    ) -> Result<Vec<InputDescription>, QueryError<InputError>> {
+        engine().describe_inputs(request, inputs)
+    }
 }
 
 fn working_rows(frame: &EngineFrame) -> WorkingRows {
@@ -177,46 +293,70 @@ fn a_graph_walk_can_stop_between_steps_of_a_transform() {
             {"id":"fourth","call":{"entry":"LazyFrame.head","arguments":{}}}
         ]}"#,
     );
-    let checks = Cell::new(0);
     let nodes: Vec<NodeId> = session.graph().order().into_iter().cloned().collect();
-    let stopped = session
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
+
+    // An uninterrupted walk shows where the transform's document is: each observation of `stop`
+    // is noted with whether the engine is running the document at that moment.
+    let watching = InsideTheDocument::default();
+    let observations = RefCell::new(Vec::new());
+    let (full, _stage) = session
         .work_out_targets_cached_until(
-            dageist_engine_contract::EngineContext::new(
-                engine(),
-                &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(
-                    60,
-                )),
-            ),
+            EngineContext::new(&watching, &request),
             &nodes,
             &|| {
-                checks.set(checks.get() + 1);
-                // The source and transform boundaries and document entry account for the
-                // first three observations. The next three fall within the document.
-                checks.get() == 6
+                observations.borrow_mut().push(watching.is_inside());
+                false
+            },
+            &dageist::WorkedCache::default(),
+        )
+        .expect("the local graph engine answers")
+        .unwrap();
+    let observations = observations.into_inner();
+    let inside: Vec<usize> = observations
+        .iter()
+        .enumerate()
+        .filter_map(|(index, inside)| inside.then_some(index))
+        .collect();
+    assert!(
+        inside.len() >= 2,
+        "the walk observes stop between the steps of the document: {observations:?}"
+    );
+    assert_eq!(watching.documents_entered(), 1);
+    let report = full.node(&transform).unwrap().report.as_ref().unwrap();
+    assert_eq!(report.steps().len(), 4);
+    assert!(report.output().is_some());
+
+    // Asking to stop at the second observation inside the document ends the walk there, in the
+    // document and not at a boundary of the graph.
+    let stopping_at = inside[1];
+    let watching = InsideTheDocument::default();
+    let seen = Cell::new(0);
+    let stopped_inside = Cell::new(None);
+    let stopped = session
+        .work_out_targets_cached_until(
+            EngineContext::new(&watching, &request),
+            &nodes,
+            &|| {
+                let index = seen.get();
+                seen.set(index + 1);
+                let stop = index == stopping_at;
+                if stop {
+                    stopped_inside.set(Some(watching.is_inside()));
+                }
+                stop
             },
             &dageist::WorkedCache::default(),
         )
         .expect("the local graph engine answers");
     assert!(stopped.is_none());
-    assert_eq!(checks.get(), 6);
-
-    let (full, _stage) = session
-        .work_out_targets_cached_until(
-            dageist_engine_contract::EngineContext::new(
-                engine(),
-                &dageist_engine_contract::RequestContext::within(std::time::Duration::from_secs(
-                    60,
-                )),
-            ),
-            &nodes,
-            &|| false,
-            &dageist::WorkedCache::default(),
-        )
-        .expect("the local graph engine answers")
-        .unwrap();
-    let report = full.node(&transform).unwrap().report.as_ref().unwrap();
-    assert_eq!(report.steps().len(), 4);
-    assert!(report.output().is_some());
+    assert_eq!(watching.documents_entered(), 1, "the engine was reached");
+    assert_eq!(
+        stopped_inside.get(),
+        Some(true),
+        "the stop was seen in the document"
+    );
+    assert_eq!(seen.get(), stopping_at + 1, "the walk ended at the stop");
 }
 
 #[test]
