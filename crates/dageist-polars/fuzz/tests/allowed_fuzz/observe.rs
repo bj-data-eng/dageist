@@ -104,17 +104,28 @@ impl SeenDtype {
         }
     }
 
-    fn for_native_control(&self, recover: impl FnOnce() -> Option<DataType>) -> Option<DataType> {
+    /// The native dtype: the one Polars gave, or the one the neutral dtype builds where it builds
+    /// one.
+    fn native_dtype(&self) -> Option<DataType> {
         self.native
             .clone()
             .or_else(|| try_to_polars_dtype(&self.neutral).ok())
-            .or_else(recover)
+    }
+
+    fn for_native_control(&self, recover: impl FnOnce() -> Option<DataType>) -> Option<DataType> {
+        self.native_dtype().or_else(recover)
     }
 }
 
+/// Two dtypes are the same when their neutral dtypes are, and, where both sides have a native
+/// dtype, when those are: the neutral dtype can name two native dtypes alike.
 impl PartialEq for SeenDtype {
     fn eq(&self, other: &Self) -> bool {
         self.neutral == other.neutral
+            && match (self.native_dtype(), other.native_dtype()) {
+                (Some(ours), Some(theirs)) => ours == theirs,
+                _ => true,
+            }
     }
 }
 
@@ -830,6 +841,34 @@ mod tests {
             asked.for_native_control(|| panic!("the oracle already supplied the native dtype")),
             Some(native),
         );
+    }
+
+    #[test]
+    fn two_dtypes_the_neutral_dtype_names_alike_differ_where_both_sides_have_a_native_one() {
+        // The neutral dtype of an unclassified Polars dtype is its name and how it is shown, which
+        // two native dtypes can share.
+        let neutral = |display: &str| Dtype::Unclassified {
+            name: "Categorical".to_owned(),
+            display: display.to_owned(),
+        };
+        let alike = |native: DataType| SeenDtype {
+            neutral: neutral("cat"),
+            native: Some(native),
+        };
+        assert_eq!(alike(DataType::Int64), alike(DataType::Int64));
+        assert_ne!(alike(DataType::Int64), alike(DataType::Int32));
+        // A report has no native dtype to name, and its neutral dtype holds it to the same one.
+        let reported = SeenDtype::of_report(&neutral("cat"));
+        assert_eq!(reported, alike(DataType::Int64));
+        assert_ne!(reported, SeenDtype::of_report(&neutral("other")));
+        // A report of a dtype that builds one is held to the native dtype it builds.
+        let built = SeenDtype::of_report(&Dtype::Int64);
+        assert_eq!(built, SeenDtype::of_native(DataType::Int64));
+        let wrong = SeenDtype {
+            neutral: Dtype::Int64,
+            native: Some(DataType::Int32),
+        };
+        assert_ne!(built, wrong);
     }
 
     #[test]
