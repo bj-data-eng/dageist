@@ -91,8 +91,9 @@ fn receivers() -> Choices<Value> {
                      Int64 and runs it as Float64, and panics where a kernel reads the planned \
                      dtype: a floor division in a select, as the receiver or as the divisor, by \
                      anything planned as a whole number, and every group by or window that holds \
-                     it, whatever it is divided by. The walk does not refuse it yet, and it is a \
-                     panic of its own, not a cell of the division by a null that this grid holds",
+                     it, whatever it is divided by. It is a panic of its own, not a cell of the \
+                     division by a null that this grid holds, and the walk does not refuse it \
+                     yet: the worker ends on it until #356 has it answer a panic of Polars",
                 );
                 continue;
             }

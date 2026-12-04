@@ -89,8 +89,9 @@ fn fills() -> Choices<Value> {
                     "Polars plans the product of a number with a fraction typed without a dtype as \
                      Int64 and runs it as Float64, and panics where a kernel reads the planned \
                      dtype: every group by or window that holds it, whatever it fills. The shift \
-                     of a select answers it. The walk does not refuse it yet, and it is a panic of \
-                     its own, not a cell of the shift's fill",
+                     of a select answers it. It is a panic of its own, not a cell of the shift's \
+                     fill, and the walk does not refuse it yet: the worker ends on it until #356 \
+                     has it answer a panic of Polars",
                 );
                 continue;
             }
