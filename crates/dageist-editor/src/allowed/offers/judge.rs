@@ -1,5 +1,7 @@
 //! The judgment of a call at a place: the rules first, then the tables, then how it may end.
 
+mod refusals;
+
 use super::super::fields;
 use super::super::fields::{Fields, Gives, Input};
 use super::chosen::Chosen;
@@ -10,12 +12,12 @@ use dageist_catalog::allowed::table::{
 };
 use dageist_catalog::allowed::{
     Outer, Representative, ResultDtype, boolean_needed, check_conversions, check_options,
-    count_refusal, default_word, forbids, forbids_argument, forbids_end, forbids_receiver,
-    on_receiver, options, read_as_of, recorded_refusal, rule_refusal, rule_refusal_because,
+    count_refusal, default_word, forbids_end, on_receiver, options, read_as_of, recorded_refusal,
+    rule_refusal, rule_refusal_because,
 };
 use dageist_catalog::moment::nanosecond_refusal;
 use dageist_catalog::{Applies, Entry, Kind};
-use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
+use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Dtype, EngineError, Refusal, Rule, TimeUnit, resolve_time_zone};
 
 /// The result that is a moment counted in `unit`, in the time zone `zone` or in none.
@@ -159,83 +161,11 @@ pub(super) fn judge(
     let refuse = |refusal| Err(JudgeError::Refused(refusal));
     let id = entry.id().as_str();
     let tables = Tables::committed();
-    // Whether the entry can follow what the expression has.
-    match (entry.applies(), place.after) {
-        (Applies::Frame, _) => {
-            return refuse(Refusal::structure(
-                "a step stands in the list of steps, not in an expression",
-            ));
-        }
-        (Applies::Grouped, _) => {
-            return refuse(Refusal::structure(
-                "a call of a group by follows the call that groups, not an expression",
-            ));
-        }
-        (Applies::Expression, After::Value { .. }) => {}
-        (Applies::Expression, After::Start) => {
-            return refuse(Refusal::structure(
-                "a method needs the value it applies to before it",
-            ));
-        }
-        (Applies::Expression, After::Condition(state)) => {
-            return refuse(Refusal::structure(format!(
-                "a method cannot follow a condition that is at its {}; continue or end the condition first",
-                state.name()
-            )));
-        }
-        (Applies::Function, After::Start) => {}
-        (Applies::Function, _) => {
-            return refuse(Refusal::structure(
-                "an expression starts here only once: a start cannot follow a value",
-            ));
-        }
-        (Applies::Condition, after) => match (ConditionState::needed_by(id), after) {
-            (None, After::Start) => {}
-            (None, _) => {
-                return refuse(Refusal::structure(
-                    "`polars.when` starts an expression and follows nothing",
-                ));
-            }
-            (Some(needed), After::Condition(state)) if needed == state => {}
-            (Some(needed), _) => {
-                return refuse(Refusal::structure(format!(
-                    "this continues a condition that is at its {}",
-                    needed.name()
-                )));
-            }
-        },
+    if let Some(refusal) = refusals::by_structure(entry, place) {
+        return refuse(refusal);
     }
-    // A rule that forbids the entry here says so in words of its own, where
-    // Polars' reason may be a panic.
-    if let Some(rule) = forbids(id, place.context) {
-        return refuse(rule_refusal(rule));
-    }
-    // A width Polars cannot write the zeros of is refused before it is asked: it panics on it.
-    if let Some(asked) = chosen.zfill_too_wide {
-        return refuse(rule_refusal_because(Rule::ZfillWidthFits, &asked));
-    }
-    // What Polars panics on is refused before it is asked, in words that say what the element lacks.
-    if let After::Value { dtype, .. } = place.after
-        && let Some((rule, said)) = forbids_receiver(id, &dtype.example_dtype())
-    {
-        return refuse(rule_refusal_because(rule, &said));
-    }
-    // What Polars deprecates in an argument is refused before it is asked, in the words of its rule:
-    // a collection nested as deeply as the value `is_in` follows.
-    // A number typed in without a dtype is a scalar of the dtype it adapts to, so it is nested as a
-    // value that is no list is.
-    if let After::Value { dtype, .. } = place.after {
-        let numbers = chosen
-            .open_numbers
-            .iter()
-            .map(|name| (*name, Representative::Int64));
-        for (name, argument) in chosen.arguments.iter().copied().chain(numbers) {
-            if let Some((rule, said)) =
-                forbids_argument(id, name, &dtype.example_dtype(), &argument.example_dtype())
-            {
-                return refuse(rule_refusal_because(rule, &said));
-            }
-        }
+    if let Some(refusal) = refusals::by_rules(entry, place, chosen) {
+        return refuse(refusal);
     }
     // What the call says of a struct: a field that is none, names that do not fit, or fields made.
     let receiver_class = match place.after {
@@ -290,79 +220,11 @@ pub(super) fn judge(
             &said,
         ));
     }
-    // A pattern Polars cannot compile is refused in Polars' words, whatever follows it.
-    for (_, text) in chosen.patterns {
-        match questions.engine.check_pattern(questions.request, text) {
-            Ok(()) => {}
-            Err(QueryError::Rejected(said)) => {
-                return refuse(rule_refusal_because(Rule::PatternIsValid, &said));
-            }
-            Err(QueryError::Engine(error)) => return Err(JudgeError::Engine(error)),
-        }
+    if let Some(refusal) = refusals::in_polars_words(place, chosen, questions)? {
+        return refuse(refusal);
     }
     let policy = questions.time_zone_policy();
     let resolve_zone = |text: &str| resolve_time_zone(text, policy);
-    // A duration Polars does not read is refused in Polars' words, whatever follows it.
-    if !chosen.durations.is_empty() || chosen.unread_rounds {
-        let unit = chosen.unit.unwrap_or(TimeUnit::Microseconds);
-        let moment = match place.after {
-            After::Value {
-                dtype: Representative::Date,
-                ..
-            } => MomentDtype::Date,
-            After::Value {
-                dtype: Representative::DatetimeZoned,
-                ..
-            } => {
-                let zone = chosen
-                    .zone
-                    .and_then(|name| resolve_zone(name).ok().flatten())
-                    .map_or_else(|| "UTC".to_owned(), |zone| zone.to_string());
-                MomentDtype::Datetime(unit, Some(zone))
-            }
-            After::Value { .. } => MomentDtype::Datetime(unit, None),
-            _ => MomentDtype::Unknown,
-        };
-        // A round of a moment with no zone, or in UTC, divides by its length in the unit of the
-        // moment and panics where it is none, which a length read from the rows may be.
-        let no_zone_or_utc = matches!(&moment, MomentDtype::Datetime(_, None))
-            || matches!(&moment, MomentDtype::Datetime(_, Some(zone)) if zone == "UTC");
-        if chosen.unread_rounds && no_zone_or_utc {
-            return refuse(rule_refusal_because(
-                Rule::DurationIsValid,
-                &"the length of a round of a moment with no time zone, or in UTC, cannot be read: \
-                  it is no text typed in, so that it is not known before the rows run that it is \
-                  not nothing in the unit of the moment, which Polars divides by and panics on",
-            ));
-        }
-        for (_, text, using) in chosen.durations {
-            match questions
-                .engine
-                .check_duration(questions.request, text, *using, &moment)
-            {
-                Ok(()) => {}
-                Err(QueryError::Rejected(said)) => {
-                    return refuse(rule_refusal_because(Rule::DurationIsValid, &said));
-                }
-                Err(QueryError::Engine(error)) => return Err(JudgeError::Engine(error)),
-            }
-        }
-    }
-    // A time zone Polars does not read is refused in Polars' words, whatever follows it.
-    for (_, zone) in chosen.time_zones {
-        if let Some(text) = zone
-            && let Err(said) = resolve_zone(text)
-        {
-            return refuse(rule_refusal_because(Rule::TimeZoneIsValid, &said));
-        }
-    }
-    // Moments in two zones are no operands of one another, whatever follows.
-    if let Some((first, second)) = chosen.zone_clash {
-        return refuse(rule_refusal_because(
-            Rule::MomentsShareAZone,
-            &format!("{first} and {second}"),
-        ));
-    }
     // What the options set are refused for, on the dtype of the value the method follows.
     if is_method(entry) && !struct_arithmetic && !meets_other_fields {
         let receiver = match place.after {
