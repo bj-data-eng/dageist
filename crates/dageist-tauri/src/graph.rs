@@ -25,7 +25,7 @@ use dageist_graph::{
     ParameterName, Place, Reference, Size, Slot,
 };
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, Runtime, State};
+use tauri::{AppHandle, Manager, Runtime};
 
 use crate::budget::Work;
 use crate::report::FieldView;
@@ -1387,15 +1387,20 @@ pub async fn edit_graph<R: Runtime>(
     .await
 }
 
-/// Places the box of `node` on the layout, which must be at `revision`.
-#[tauri::command(async)]
-pub fn place_node(
-    workspace: State<'_, Workspace>,
+/// Places the box of `node` on the layout, which must be at `revision`. The edit is saved to the
+/// workspace on disk, which takes the blocking pool and not the executor.
+#[tauri::command]
+pub async fn place_node<R: Runtime>(
+    app: AppHandle<R>,
     revision: u64,
     node: String,
     frame: FrameView,
 ) -> Result<PlacedView, ErrorView> {
-    place_view(&workspace, revision, &node, frame)
+    crate::native_ipc::blocking(move || {
+        let workspace = app.state::<Workspace>();
+        place_view(&workspace, revision, &node, frame)
+    })
+    .await
 }
 
 /// Opens the workspace on disk in `folder` in place of the one held.
