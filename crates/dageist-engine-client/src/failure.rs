@@ -539,6 +539,14 @@ impl From<Failure> for EngineError {
     }
 }
 
+/// Whether the client ends the worker that gave this failure of an operation.
+///
+/// A worker is ended for a call it was asked to give up, as it cannot be told what it still holds
+/// of it, and for a panic of Polars, which leaves what Polars shares broken.
+pub(crate) fn retires_generation(error: &EngineError) -> bool {
+    error.is_cancelled() || error.is_deadline_exceeded() || error.is_panicked()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -692,12 +700,4 @@ mod tests {
             assert!(error.is_engine_ended() && !error.is_invalid_request());
         }
     }
-}
-
-/// Whether the client ends the worker that gave this failure of an operation.
-///
-/// A worker is ended for a call it was asked to give up, as it cannot be told what it still holds
-/// of it, and for a panic of Polars, which leaves what Polars shares broken.
-pub(crate) fn retires_generation(error: &EngineError) -> bool {
-    error.is_cancelled() || error.is_deadline_exceeded() || error.is_panicked()
 }

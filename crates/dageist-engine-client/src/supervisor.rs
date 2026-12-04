@@ -675,14 +675,11 @@ fn retire_waiting(
         let mut calls = session.calls.drain().collect::<Vec<_>>();
         calls.sort_by_key(|(scope, _)| scope.id.get());
         for (_, mut call) in calls {
-            if let Some(replays) = replays.as_deref_mut() {
-                match call.replay() {
-                    Ok(command) => {
-                        replays.push_back(command);
-                        continue;
-                    }
-                    Err(returned) => call = returned,
-                }
+            if let Some(replays) = replays.as_deref_mut()
+                && call.is_replayable()
+            {
+                replays.push_back(call.replay());
+                continue;
             }
             let failure = if call.owner.state.may_have_written() {
                 &sent_failure
@@ -1887,13 +1884,16 @@ fn stopped_response(call: StoppableCall) -> Response {
 }
 
 impl CallRecord {
-    /// The command that asks the call again of another worker, or the call itself when it cannot
-    /// be asked again: a document is walked by its caller, turn by turn, and a question of the
-    /// worker's memory is its own.
-    fn replay(self) -> Result<Command, Self> {
-        if self.document.is_some() || self.is_probe() {
-            return Err(self);
-        }
+    /// Whether the call can be asked again of another worker: a document is walked by its caller,
+    /// turn by turn, and a question of the worker's memory is its own.
+    fn is_replayable(&self) -> bool {
+        self.document.is_none() && !self.is_probe()
+    }
+
+    /// The command that asks the call again of another worker.
+    ///
+    /// Only a call that [`is_replayable`](Self::is_replayable) is asked again.
+    fn replay(self) -> Command {
         let Self {
             owner,
             request,
@@ -1901,12 +1901,12 @@ impl CallRecord {
             ..
         } = self;
         owner.state.reopen();
-        Ok(Command {
+        Command {
             demand: Demand::operation(request.operation().clone(), pins),
             state: owner.state,
             reply: owner.reply,
             _permit: owner.permit,
-        })
+        }
     }
 
     fn is_probe(&self) -> bool {
