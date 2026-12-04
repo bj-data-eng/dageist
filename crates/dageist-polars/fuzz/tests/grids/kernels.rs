@@ -625,17 +625,6 @@ fn given_known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             paired()
-                .is("method", "Expr.floordiv(other)")
-                .is("receiver", "literal")
-                .is("argument", "null"),
-            "Polars' floor division kernel panics when it tries to borrow the null divisor \
-             as a numeric array, which in process surfaces as a refusal and ends the worker \
-             (#352)",
-        )
-        .saying("implementation error, cannot get ref"),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            paired()
                 .one_of(
                     "method",
                     ["Expr.and_(others)", "Expr.or_(others)", "Expr.xor(other)", "Expr.floordiv(other)"],

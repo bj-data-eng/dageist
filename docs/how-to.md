@@ -1159,9 +1159,10 @@ time by that worker ([`parity.rs`](../crates/dageist-polars/fuzz/src/parity.rs))
 whole document, and what it says is held to what the in-process engine says of the same document: the report of
 every step, each refusal with its words, the rows each step keeps and the preview of the last. A difference is the
 outcome `the worker differs`, and a cell on which the worker ends is the outcome `the worker ended`; a grid fixes
-either or names it with a `Known` line like any other.
+either or names it with a `Known` line like any other. The check is optional, run on request: no change requires a
+run through the worker.
 
-**Which grids have it.** 52 of the 77 grids give the worker the document of each cell: every grid whose cells are
+**Which grids have it.** 57 of the 82 grids give the worker the document of each cell: every grid whose cells are
 judged by `Question::judge` has it with no code of its own, and the grids that judge their cells themselves have it
 through `with_worker` in the grids' `panic_support` module, the lookup grid among them. 25 grids have none, and their
 tally says `worker parity: not wired into this grid` when the run asks for the worker. For 22 of them the reason is
@@ -1249,10 +1250,14 @@ The tally of every grid says what became of each cell it judged, on the line `se
 **A cell that ends the worker is a crash of the application.** The worker ends on any panic and catches none, so
 what ends it ends the application's engine, however the in-process engine answers. The outcome `the worker ended`
 keeps the panic's text and location. It is a panic of Polars only where the location is inside `vendor/polars`; any
-other end, a panic of dageist or another exit status, is a difference that says what the worker said. A grid holds
-a cell that ends the worker with a `Known` line whose reason cites the issue that refuses it,
-[#352](https://github.com/bj-data-eng/dageist/issues/352), and the grids' lines for these cells are `shared`, since
-a run without the worker meets no such cell.
+other end, a panic of dageist or another exit status, is a difference that says what the worker said. The walk
+is to refuse a chain that makes Polars panic or crash whatever its values, by a rule, so that the engine never asks
+Polars of it; some such chains are not refused yet. It does not refuse a value that makes an otherwise valid chain
+fail, a date past the dates a date holds for one: until [#356](https://github.com/bj-data-eng/dageist/issues/356) has
+the worker answer such a panic as a typed failure, a grid holds a cell that ends the worker on a value with a `Known`
+line whose reason cites #356, and the grids' lines for these cells are `shared`, since a run without the worker meets
+no such cell. The calls that panic Polars whatever their values and that no rule refuses yet, such as a struct shifted
+with a number as its fill, are held the same way, and the explanation lists them.
 
 A cell on which Polars or the walk panicked in this process is given to the worker alone. A panic Polars survives
 on a thread of its own in this process surfaces as a refusal there, and ends the worker. The threads of a grid
@@ -1261,7 +1266,7 @@ again, to the worker that replaces it, with no other cell beside it. A cell the 
 outcome, and the tally says what the worker did of it: `the worker ended on a panic of Polars, on a cell Polars
 panicked on in process`, `the worker ended, not on a panic of Polars, on a cell that panicked in process` or `the
 worker answered a cell that panicked in process`. Known lines that name a panic of Polars say in their reason
-`(#352)` where the worker ends on their cells, and not where it answers them.
+that the worker ends on their cells until #356 has it answer them, and not where it answers them.
 
 The framework has no hook at the end of a run, so the run does not shut its worker down: the worker ends with the
 test binary, as a child whose pipes close, and a run removes the folders of tables that earlier runs left once they

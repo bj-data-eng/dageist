@@ -254,7 +254,9 @@ in every brief, whatever a brief leaves out.
 - **The engine stays strict where Polars skips a part.** A refusal of a part
   Polars does not evaluate is stricter by design, not a gap to close;
   [the explanation](docs/explanation.md#what-the-tables-are-checked-against)
-  gives the rule.
+  gives the rule. Where Polars panics on a form in some places, the walk may
+  require the safe typed form everywhere, and a grid names it with a `Known`
+  line.
 
 ## Command Inventory
 
@@ -388,10 +390,14 @@ cargo clippy --offline --locked -p dageist-polars-fuzz --all-targets --no-deps -
 ```
 
 A grid's cells can also be judged a second time by the real worker, the process the application runs, which
-`DAGEIST_GRID_WORKER` asks for and names by absolute path. 52 of the 77 grids have it; the tally of the other 25
-says `worker parity: not wired into this grid`. A cell on which the worker ends is a crash of the application, and a
-`Known` line that cites #352 holds it. Their names, the cost and the tally's words are in
-[the how-to](docs/how-to.md#hold-a-grid-to-the-real-worker); the code is
+`DAGEIST_GRID_WORKER` asks for and names by absolute path: an optional check on request, which no change requires.
+57 of the 82 grids have it; the tally of the other 25 says `worker parity: not wired into this grid`. The walk is to
+refuse a chain that makes Polars panic or crash whatever its values, by a rule, and does not refuse a value that makes
+an otherwise valid chain fail; some such chains are not refused yet, and the explanation lists them. A cell on which
+the worker ends on a value is a crash of the application until
+[#356](https://github.com/bj-data-eng/dageist/issues/356) has the worker answer a panic of Polars, and a `Known` line
+that cites #356 holds it. Their names, the cost and the tally's words are in [the
+how-to](docs/how-to.md#hold-a-grid-to-the-real-worker); the code is
 [parity.rs](crates/dageist-polars/fuzz/src/parity.rs).
 
 ```sh

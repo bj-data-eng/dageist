@@ -1010,3 +1010,357 @@ fn native_worker_places_the_refusal_of_a_window_in_a_group_by_where_the_window_s
         .shutdown()
         .expect("close the pipes and reap the worker");
 }
+
+/// The step `select(out = <receiver>.floordiv(<divisor>))` as a document, for a receiver that is a
+/// plain start.
+fn floor_division(receiver: serde_json::Value, divisor: serde_json::Value) -> String {
+    use dageist_test_support::document_json::{call, chain, document, named, step};
+    use serde_json::json;
+
+    let division = chain(
+        receiver["expression"]["start"].clone(),
+        vec![call("Expr.floordiv", json!({ "other": divisor }))],
+    );
+    document(vec![step(
+        "s",
+        "LazyFrame.select",
+        json!({ "named_exprs": named(vec![("out", division)]) }),
+    )])
+}
+
+#[test]
+fn native_worker_refuses_an_open_number_floor_divided_by_a_null_and_keeps_answering() {
+    use dageist_test_support::document_json::{call, chain, col_call, whole};
+    use serde_json::json;
+
+    let running = Running::over(
+        "floor-division",
+        df!("s" => ["a", "bb", "ccc"], "n" => [1_i64, 2, 3]).unwrap(),
+    );
+    let null = |dtype: Option<&str>| {
+        let mut arguments = json!({ "value": { "flag": null } });
+        if let Some(word) = dtype {
+            arguments["dtype"] = json!({ "dtype": word });
+        }
+        chain(call("polars.lit", arguments), vec![])
+    };
+    let refused_by_the_rule = |name: &str, text: &str| {
+        let report = run_document(&running, text);
+        let refusal = report.steps()[0]
+            .walk()
+            .refusal()
+            .unwrap_or_else(|| panic!("{name}: the walk did not refuse it"));
+        let RefusalSource::Rule(rule) = refusal.refusal().source() else {
+            panic!("{name}: refused by no rule: {:?}", refusal.refusal());
+        };
+        assert_eq!(
+            rule.name(),
+            "open-number-is-not-floor-divided-by-a-null",
+            "{name}"
+        );
+        running.still_runs(name);
+    };
+    let made = |name: &str, text: &str| {
+        let report = run_document(&running, text);
+        assert!(
+            matches!(report.steps()[0].rows(), StepRows::Counted(_)),
+            "{name}: {:?}",
+            report.steps()[0].rows()
+        );
+        running.still_runs(name);
+    };
+
+    // A number typed in without a dtype, divided by a null typed in without one or given the dtype
+    // Null, is refused by its rule, which the host names, and Polars is never asked: its kernel
+    // panics in both of its engines.
+    refused_by_the_rule(
+        "an open number divided by a null",
+        &floor_division(whole(1), null(None)),
+    );
+    refused_by_the_rule(
+        "an open number divided by a null of the dtype Null",
+        &floor_division(whole(1), null(Some("Null"))),
+    );
+
+    // A number given a dtype, a number a sum settles and a column are divided by the same null and
+    // give a null, as is an open number divided by a null given the dtype of a number.
+    made(
+        "a number of a dtype divided by a null",
+        &floor_division(
+            chain(
+                call(
+                    "polars.lit",
+                    json!({ "value": { "integer": 1 }, "dtype": { "dtype": "Int32" } }),
+                ),
+                vec![],
+            ),
+            null(None),
+        ),
+    );
+    made(
+        "a column divided by a null",
+        &floor_division(chain(col_call("n"), vec![]), null(None)),
+    );
+    made(
+        "an open number divided by a null of a number",
+        &floor_division(whole(1), null(Some("Int64"))),
+    );
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
+/// The step `select(out = <column>.shift(fill_value = <fill>))` as a document.
+fn shifted_with(name: &str, fill: serde_json::Value) -> String {
+    use dageist_test_support::document_json::{call, chain, col_call, document, named, step};
+    use serde_json::json;
+
+    let shift = chain(
+        col_call(name),
+        vec![call("Expr.shift", json!({ "fill_value": fill }))],
+    );
+    document(vec![step(
+        "s",
+        "LazyFrame.select",
+        json!({ "named_exprs": named(vec![("out", shift)]) }),
+    )])
+}
+
+#[test]
+fn native_worker_refuses_a_moment_shifted_in_an_open_number_and_keeps_answering() {
+    use dageist_test_support::document_json::{call, chain, whole};
+    use polars::prelude::{DataType, NamedFrom, Series};
+    use serde_json::json;
+
+    let table = polars::prelude::DataFrame::new(
+        3,
+        vec![
+            Series::new("d".into(), [18_000_i32, 19_000, 20_000])
+                .cast(&DataType::Date)
+                .unwrap()
+                .into(),
+            Series::new("t".into(), [1_000_i64, 2_000, 3_000])
+                .cast(&DataType::Time)
+                .unwrap()
+                .into(),
+            Series::new("n".into(), [1_i64, 2, 3]).into(),
+        ],
+    )
+    .unwrap();
+    let running = Running::over("shift-fill", table);
+    let refused_by_the_rule = |name: &str, text: &str| {
+        let report = run_document(&running, text);
+        let refusal = report.steps()[0]
+            .walk()
+            .refusal()
+            .unwrap_or_else(|| panic!("{name}: the walk did not refuse it"));
+        let RefusalSource::Rule(rule) = refusal.refusal().source() else {
+            panic!("{name}: refused by no rule: {:?}", refusal.refusal());
+        };
+        assert_eq!(
+            rule.name(),
+            "moment-is-not-shifted-in-an-open-number",
+            "{name}"
+        );
+        running.still_runs(name);
+    };
+    let made = |name: &str, text: &str| {
+        let report = run_document(&running, text);
+        assert!(
+            matches!(report.steps()[0].rows(), StepRows::Counted(_)),
+            "{name}: {:?}",
+            report.steps()[0].rows()
+        );
+        running.still_runs(name);
+    };
+
+    // A date and a time of day filled with a number typed in without a dtype, whole or with a
+    // fraction, are refused by their rule, which the host names, and Polars is never asked: it
+    // panics where the rows run.
+    refused_by_the_rule(
+        "a date shifted in a whole number",
+        &shifted_with("d", whole(1)),
+    );
+    refused_by_the_rule(
+        "a date shifted in a number with a fraction",
+        &shifted_with(
+            "d",
+            chain(
+                call("polars.lit", json!({ "value": { "float": 0.5 } })),
+                vec![],
+            ),
+        ),
+    );
+    refused_by_the_rule(
+        "a time shifted in a whole number",
+        &shifted_with("t", whole(1)),
+    );
+
+    // A number shifted in a number, and a date shifted in a null of its own, are made.
+    made("a number shifted in a number", &shifted_with("n", whole(1)));
+    made(
+        "a date shifted in a null of a dtype",
+        &shifted_with(
+            "d",
+            chain(
+                call(
+                    "polars.lit",
+                    json!({ "value": { "flag": null }, "dtype": { "dtype": "Date" } }),
+                ),
+                vec![],
+            ),
+        ),
+    );
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
+#[test]
+fn native_worker_refuses_a_literal_clipped_by_a_struct_and_keeps_answering() {
+    use dageist_test_support::document_json::{
+        call, chain, col_call, document, named, step, whole,
+    };
+    use polars::prelude::{IntoSeries, NamedFrom, Series, StructChunked};
+    use serde_json::json;
+
+    let numbers = StructChunked::from_series(
+        "st".into(),
+        3,
+        [Series::new("x".into(), [Some(1_i64), None, Some(3)])].iter(),
+    )
+    .unwrap()
+    .into_series();
+    let table = polars::prelude::DataFrame::new(
+        3,
+        vec![
+            numbers.into(),
+            Series::new("n".into(), [1_i64, 2, 3]).into(),
+        ],
+    )
+    .unwrap();
+    let running = Running::over("clip-struct", table);
+    let clipped = |bound: &str, receiver: serde_json::Value, by: &str| {
+        let item = chain(
+            receiver["expression"]["start"].clone(),
+            vec![call(
+                "Expr.clip",
+                json!({ bound: chain(col_call(by), vec![]) }),
+            )],
+        );
+        document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "named_exprs": named(vec![("out", item)]) }),
+        )])
+    };
+    let refused_by_the_rule = |name: &str, text: &str| {
+        let report = run_document(&running, text);
+        let refusal = report.steps()[0]
+            .walk()
+            .refusal()
+            .unwrap_or_else(|| panic!("{name}: the walk did not refuse it"));
+        let RefusalSource::Rule(rule) = refusal.refusal().source() else {
+            panic!("{name}: refused by no rule: {:?}", refusal.refusal());
+        };
+        assert_eq!(rule.name(), "struct-is-no-bound-of-a-literal", "{name}");
+        running.still_runs(name);
+    };
+
+    // A number typed in, clipped by a struct as either bound, is refused by its rule, which the
+    // host names, and Polars is never asked: it panics, in both of its engines.
+    refused_by_the_rule(
+        "a number clipped by a struct as its lower bound",
+        &clipped("lower_bound", whole(5), "st"),
+    );
+    refused_by_the_rule(
+        "a number clipped by a struct as its upper bound",
+        &clipped("upper_bound", whole(5), "st"),
+    );
+
+    // The same number clipped by a column of numbers is made.
+    let report = run_document(&running, &clipped("lower_bound", whole(5), "n"));
+    assert!(
+        matches!(report.steps()[0].rows(), StepRows::Counted(_)),
+        "a number clipped by a column: {:?}",
+        report.steps()[0].rows()
+    );
+    running.still_runs("a number clipped by a column");
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
+#[test]
+fn native_worker_refuses_a_struct_key_filled_with_a_number_and_keeps_answering() {
+    use dageist_test_support::document_json::{
+        call, chain, col_call, document, grouping, many, whole,
+    };
+    use polars::prelude::{IntoSeries, NamedFrom, Series, StructChunked};
+    use serde_json::json;
+
+    let numbers = StructChunked::from_series(
+        "st".into(),
+        3,
+        [Series::new("x".into(), [Some(1_i64), None, Some(3)])].iter(),
+    )
+    .unwrap()
+    .into_series();
+    let table = polars::prelude::DataFrame::new(
+        3,
+        vec![
+            numbers.into(),
+            Series::new("n".into(), [1_i64, 2, 3]).into(),
+        ],
+    )
+    .unwrap();
+    let running = Running::over("struct-key", table);
+    let grouped_by = |fill: serde_json::Value| {
+        let key = chain(
+            col_call("st"),
+            vec![call("Expr.fill_null", json!({ "value": fill }))],
+        );
+        document(vec![grouping(
+            "g",
+            json!({ "by": many(vec![key]) }),
+            vec![call("LazyGroupBy.len", json!({}))],
+        )])
+    };
+
+    // A struct filled with a number typed in without a dtype, as the key of a group by, is refused
+    // by its rule, which the host names, and Polars is never asked: its streaming engine panics.
+    let report = run_document(&running, &grouped_by(whole(1)));
+    let refusal = report.steps()[0]
+        .walk()
+        .refusal()
+        .expect("the walk refuses a struct filled with a number as a key");
+    let RefusalSource::Rule(rule) = refusal.refusal().source() else {
+        panic!("refused by no rule: {:?}", refusal.refusal());
+    };
+    assert_eq!(rule.name(), "struct-key-is-not-filled-with-a-number");
+    running.still_runs("a struct key filled with a number");
+
+    // The same struct filled with a text is asked of Polars, which answers with a refusal of its
+    // own rows, no rule's.
+    let report = run_document(
+        &running,
+        &grouped_by(dageist_test_support::document_json::text("a")),
+    );
+    let refusal = report.steps()[0]
+        .walk()
+        .refusal()
+        .expect("Polars refuses the text it cannot fill a struct with");
+    assert!(
+        !matches!(refusal.refusal().source(), RefusalSource::Rule(_)),
+        "a struct key filled with a text: {:?}",
+        refusal.refusal()
+    );
+    running.still_runs("a struct key filled with a text");
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}

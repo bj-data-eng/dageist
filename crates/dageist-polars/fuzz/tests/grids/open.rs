@@ -183,7 +183,7 @@ fn kept() -> (Vec<&'static Entry>, Vec<&'static Entry>) {
 /// The calls a number is followed by, each chain with its label: every call that keeps, aggregates,
 /// changes or keeps for some what it follows, alone; every pair of the first two; the first of each
 /// family of them three deep; the original keeper and aggregate chains; and named operand cases.
-fn calls() -> Vec<(String, Vec<Value>)> {
+pub(super) fn calls() -> Vec<(String, Vec<Value>)> {
     let (kept, few) = kept();
     let [abs, neg, max, sum] = ["Expr.abs", "Expr.neg", "Expr.max", "Expr.sum"]
         .map(|name| dageist_catalog::entry(name).expect("an original open-number call"));
@@ -691,10 +691,13 @@ fn known_keys() -> Vec<Known<Kind>> {
              cannot tell a field read from it, though the field is as open as the structs are",
         ),
         refused_for_the_number(
-            Pattern::new().has_one_of("chain", ["Expr.log"]),
-            "a logarithm takes a base that the walk reads as an operand it is not given, so it has \
-             no dtype for the number to go on from after it, and the key is not said to be open, \
-             though Polars keeps a number with a fraction open through it",
+            Pattern::new()
+                .starts("chain", "a condition with both values open")
+                .has_one_of("chain", ["Expr.log"]),
+            "a logarithm keeps a number with a fraction open and settles a whole number, and the \
+             walk does not know the dtype of the values of a condition of open numbers, so that \
+             it cannot tell which the key is, and does not say it is open, though Polars keeps it \
+             open where the values have a fraction",
         ),
         refused_for_the_number(
             Pattern::new().contains_one_of("chain", ["add an open number"]),

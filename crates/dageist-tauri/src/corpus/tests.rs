@@ -393,6 +393,22 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans looks a value made of literals up in a list gathered from numbers typed without a dtype; the grid of the lookup holds each cell of it to Polars",
     ),
     (
+        "open-number-is-not-floor-divided-by-a-null",
+        "no document the corpus plans floor divides a number typed without a dtype by a null; the grid of the floor division by a null holds each cell of it to Polars",
+    ),
+    (
+        "moment-is-not-shifted-in-an-open-number",
+        "no document the corpus plans shifts a date, a moment, a length of time or a time of day and fills it with a number typed without a dtype; the grid of the shift's fill holds each cell of it to Polars",
+    ),
+    (
+        "struct-is-no-bound-of-a-literal",
+        "no document the corpus plans clips a literal by a struct; the grid of the clip by a struct holds each cell of it to Polars",
+    ),
+    (
+        "struct-key-is-not-filled-with-a-number",
+        "no document the corpus plans keys a group by by a struct filled with a number; the grid of the filled keys holds each cell of it to Polars",
+    ),
+    (
         "one-column-is-needed",
         "no document the corpus plans unnests a struct of several fields where a filter needs one column; one was not tried, and may be built",
     ),

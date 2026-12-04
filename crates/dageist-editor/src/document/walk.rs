@@ -344,6 +344,10 @@ struct Operand {
     /// select, a filter or a sort, and does not match it with the typed dtype of the other table's
     /// key where it ends a join's key.
     open: bool,
+    /// Whether it is a number that Polars keeps open as a call that meets it does, which a
+    /// cumulative sum and a fill of nulls settle and an aggregate gives a dtype to, as
+    /// [`ForLookup::Open`] says.
+    open_as_met: bool,
     /// Whether it is the values of such a number gathered into one list, or such a list through
     /// the calls that keep a list, which `is_in` looks a value up in: Polars makes the set to look
     /// in as a series of the open dtype and panics where the value is a literal.
@@ -409,6 +413,10 @@ struct Around<'a> {
     /// Whether the value the link follows is a number that Polars keeps open, as the number typed
     /// without a dtype that starts the chain, or what the calls before the link keep of it.
     follows_open: bool,
+    /// Whether the value the link follows is a number that Polars keeps open as a call meets it,
+    /// which a cumulative sum settles and a call that meets numbers typed without a dtype keeps
+    /// open, as [`ForLookup::Open`] says.
+    follows_open_as_met: bool,
     /// The unit the moment or the length of time the link follows is counted in, where it is known.
     unit: Option<TimeUnit>,
     /// The width of the array the link follows, where it is known.
@@ -1232,10 +1240,18 @@ fn open_after(
     // keeps the number open.
     let keeps_the_dtype =
         keeps_the_class(result, receiver) && gives_back_every_number(entry, questions)?;
+    // A logarithm gives a float for a whole number, which settles it, and gives back the float a
+    // number with a fraction is, which Polars keeps open: the tables say it for every number, so
+    // they cannot say it for this one.
+    let keeps_a_fraction_open = entry.id().as_str() == "Expr.log"
+        && matches!(
+            receiver,
+            Some(Representative::Float16 | Representative::Float32 | Representative::Float64)
+        );
     let settled_by_a_typed_operand = arguments.iter().any(|(name, operand)| {
         operand_adapts(entry, name) && !(operand.open || operand.loose.is_some())
     });
-    Ok(keeps_the_dtype && !settled_by_a_typed_operand)
+    Ok((keeps_the_dtype || keeps_a_fraction_open) && !settled_by_a_typed_operand)
 }
 
 /// What a chain is to a lookup in a set that is made of it, as its links go on.
@@ -1246,7 +1262,8 @@ enum ForLookup {
     /// A number that Polars keeps open, through the calls that keep it open and through a call that
     /// meets numbers that are open too, which [`open_after`] does not follow, for it gives such a
     /// call no dtype. A cumulative sum settles it, for it is made on the dtype the number falls
-    /// back to, so that this is not [`open_after`]'s answer.
+    /// back to, so that this is not [`open_after`]'s answer; so does `fill_null`, which gives the
+    /// supertype of the number and what it fills with.
     Open,
     /// The values of such numbers gathered into a list, kept through the calls that give a list
     /// back: `is_in` looks a value up in it as a set of the open dtype, which Polars cannot make.
@@ -2482,6 +2499,7 @@ impl Walker<'_> {
             dtype: None,
             loose: None,
             open: false,
+            open_as_met: false,
             gathered_open: false,
             shape: Shape::Many,
             literal: false,
@@ -2944,6 +2962,7 @@ impl Walker<'_> {
                     branches_are_one,
                     receiver_loose,
                     follows_open,
+                    follows_open_as_met: for_lookup == ForLookup::Open,
                     unit,
                     width,
                     widened,
@@ -2998,7 +3017,8 @@ impl Walker<'_> {
             for_lookup = match followed_for_lookup {
                 ForLookup::Open if link.entry_id() == "Expr.implode" => ForLookup::Gathered,
                 ForLookup::Open
-                    if (open || meets_open_numbers) && link.entry_id() != "Expr.cum_sum" =>
+                    if (open || meets_open_numbers)
+                        && !matches!(link.entry_id(), "Expr.cum_sum" | "Expr.fill_null") =>
                 {
                     ForLookup::Open
                 }
@@ -3219,6 +3239,7 @@ impl Walker<'_> {
                     _ => None,
                 },
                 open,
+                open_as_met: for_lookup == ForLookup::Open,
                 gathered_open: for_lookup == ForLookup::Gathered,
                 shape,
                 literal: is_made_of_literals(expression, expression.links().len()),
@@ -3244,6 +3265,7 @@ impl Walker<'_> {
                 dtype: unify(&values),
                 loose: None,
                 open,
+                open_as_met: false,
                 gathered_open: false,
                 // A condition that is given one value for each group, and gives one for each, as
                 // its predicates and its values are one value, is one value in a group; elsewhere
@@ -3355,6 +3377,7 @@ impl Walker<'_> {
             branches_are_one,
             receiver_loose,
             follows_open,
+            follows_open_as_met,
             unit,
             width,
             widened,
@@ -3476,6 +3499,106 @@ impl Walker<'_> {
                 .iter()
                 .any(|(name, operand)| name == "other" && operand.gathered_open)
             && let Err(refusal) = allowed::rule_forbids_a_lookup_in_a_list_of_open_numbers()
+        {
+            self.refuse(&refusal, false);
+            return Ok((
+                Cur::Dead,
+                Standing {
+                    follows: None,
+                    verdict: Some(Verdict::Refused(refusal)),
+                },
+            ));
+        }
+        // A number that Polars keeps open, floor divided by a null that has no dtype of a number:
+        // Polars divides it through a kernel that borrows the null as a series of the dtype the open
+        // number falls back to, and panics where it is none.
+        if matches!(cur, Cur::Value { .. })
+            && follows_open_as_met
+            && link.entry_id() == "Expr.floordiv"
+            && arguments.iter().any(|(name, operand)| {
+                name == "other" && operand.known && operand.dtype == Some(Representative::Null)
+            })
+            && let Err(refusal) = allowed::rule_forbids_an_open_number_floor_divided_by_a_null()
+        {
+            self.refuse(&refusal, false);
+            return Ok((
+                Cur::Dead,
+                Standing {
+                    follows: None,
+                    verdict: Some(Verdict::Refused(refusal)),
+                },
+            ));
+        }
+        // A date, a moment, a length of time or a time of day shifted with a fill that is a number
+        // typed without a dtype: Polars plans the shift as the dtype of what it shifts and builds the
+        // fill as another, and panics in some places, in its streaming engine, where it reads the
+        // values it built. The walk requires the fill to have a dtype wherever the shift stands, so
+        // that it need not follow the values to the place that reads them.
+        if matches!(
+            &cur,
+            Cur::Value {
+                dtype: Some(
+                    Representative::Date
+                        | Representative::Time
+                        | Representative::Datetime
+                        | Representative::DatetimeZoned
+                        | Representative::Duration
+                ),
+                ..
+            }
+        ) && link.entry_id() == "Expr.shift"
+            && arguments
+                .iter()
+                .any(|(name, operand)| name == "fill_value" && operand.open_as_met)
+            && let Err(refusal) = allowed::rule_forbids_a_moment_shifted_in_an_open_number()
+        {
+            self.refuse(&refusal, false);
+            return Ok((
+                Cur::Dead,
+                Standing {
+                    follows: None,
+                    verdict: Some(Verdict::Refused(refusal)),
+                },
+            ));
+        }
+        // A literal clipped by a struct: Polars reads the struct as the bound of the number it clips
+        // through a kernel that borrows the number's series from it, and panics, where it refuses
+        // the clip of a text, a flag or a null as no dtype it takes.
+        if matches!(cur, Cur::Value { .. })
+            && receiver_is_literal
+            && link.entry_id() == "Expr.clip"
+            && arguments.iter().any(|(name, operand)| {
+                matches!(name.as_str(), "lower_bound" | "upper_bound")
+                    && operand.known
+                    && operand.dtype == Some(Representative::Struct)
+            })
+            && let Err(refusal) = allowed::rule_forbids_a_struct_as_the_bound_of_a_literal()
+        {
+            self.refuse(&refusal, false);
+            return Ok((
+                Cur::Dead,
+                Standing {
+                    follows: None,
+                    verdict: Some(Verdict::Refused(refusal)),
+                },
+            ));
+        }
+        // A struct filled with a number typed without a dtype, as a key of a group by: Polars fills
+        // it with a struct of the number, and its streaming engine panics where the filled struct
+        // is a key of the groups, or refuses the cast of the number to a text field of the struct.
+        if matches!(
+            &cur,
+            Cur::Value {
+                dtype: Some(Representative::Struct),
+                ..
+            }
+        ) && context.outer() == Outer::GroupKey
+            && context.nested().is_none()
+            && link.entry_id() == "Expr.fill_null"
+            && arguments
+                .iter()
+                .any(|(name, operand)| name == "value" && operand.open_as_met)
+            && let Err(refusal) = allowed::rule_forbids_a_struct_key_filled_with_a_number()
         {
             self.refuse(&refusal, false);
             return Ok((
@@ -4926,6 +5049,7 @@ fn imploded(values: Operand) -> Operand {
         dtype: listed,
         loose: None,
         open: false,
+        open_as_met: false,
         gathered_open: false,
         shape: Shape::One,
         count: Count::NotKnown,

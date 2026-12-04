@@ -414,7 +414,11 @@ slower than level 1. A debugger that has to show every variable wants
 optimisation, one codegen unit, no debug information, and the SQL parser
 optimised for size. Its symbols are stripped. Panics still unwind: Polars'
 streaming executor catches the panics of its tasks. The engine worker ends on any
-panic and catches none, so what Polars panics on is refused before it is asked.
+panic and catches none, so the walk is to refuse a chain that makes Polars panic or crash whatever its values, before
+Polars is asked; some such chains are not refused yet, and the explanation lists them. A value that makes an otherwise
+valid chain fail, such as a date past the dates a date holds, is not refused: until
+[#356](https://github.com/bj-data-eng/dageist/issues/356) has the worker answer such a panic as a typed failure, it
+ends the worker, and the grids hold the cells it ends in a line that cites #356.
 Polars is nearly all of the binary, so these
 settings decide its size. Measured on main at 6c7c5e9, timing the bridge's
 `open_sample_window` of 50,000 claims from the generated 2 GB Parquet sample,
@@ -727,6 +731,81 @@ Polars looks the number up in as it should, and the walk refuses a number made o
 for which call settles the list is its evaluator's. `list.head`, `explode` and `concat_list` are not catalogued, so that
 they are not part of the rule yet; a catalogue entry for one of them is held to the lookup by the grid's axis of the
 calls after a list, which the catalogue draws. The grid of the lookup holds it to Polars in every place.
+
+A number typed without a dtype that Polars keeps open, or one that the calls that keep it open make of it, divided by
+a null that has no dtype of a number with `floordiv`, panics Polars in both its engines, in a
+select as in a group by: its kernel borrows the null as a series of the dtype the open number falls back to
+(`cannot get ref Int32 from Null`, or `Float64` for a number with a fraction), and the null, typed in without a dtype,
+given the dtype `Null`, or made of such nulls, is none. The walk refuses the division by the rule
+`open-number-is-not-floor-divided-by-a-null`. A number a call settles, as a sum of the open number is, a number given a
+dtype, a column and an aggregate are divided by the same null and give a null, and so is an open number divided by a
+null given the dtype of a number, which the walk takes. The grid of the floor division by a null crosses each of
+those receivers with each divisor.
+
+A date, a moment, a length of time or a time of day shifted with `shift` and filled with a number typed without a
+dtype, or one that the calls that keep it open make of it, plans the shift as the dtype of what it shifts and builds
+the fill as another (`type Date is incompatible with expected type Int32`), and Polars' streaming engine panics where
+it reads the values it built, whatever the values are. Whether it reads them depends on the place they stand in and on
+what follows them. It panics on them as the column of a select, as a key of a group by, of a sort or of the partitions
+of a window, where a test of whether they are unique follows them in a filter, and where a call that reads them, as
+the maximum or the count of distinct values, follows them, with a test or a comparison after it. It answers a filter's
+null test or comparison of them and the aggregates of a group by. A window that partitions and is ordered by a
+shifted moment or length of time panics too, while one ordered by a shifted date answers. A call that reads the values
+makes a panic of a place that answers them otherwise, so following every place and every call was not tractable.
+
+The walk requires the fill of a shift of a moment to have a dtype, wherever the shift stands, by the rule
+`moment-is-not-shifted-in-an-open-number`: it refuses a date shifted with a fill of `1` and allows one of `pl.lit(1,
+dtype=pl.Int64)`. The same shift of a number or a text, and of a moment given a null or a fill of a dtype, gives a
+column. Polars answers the shift of a moment with an open fill in some places and for some counts, as where the count
+keeps none of the rows or all of them, which fills them all alike, so the rule is stricter than Polars there, by
+design, as [what the tables are checked against](#what-the-tables-are-checked-against) allows for a form that panics
+in some places. The grid of the shift's fill crosses the five moments, and a whole number, a number with a fraction
+and a text beside them, with each fill and eight counts, in a select and in the aggregates of a group by. The grid of
+the shift's places crosses them with every place an expression stands, as the framework gives them, with six of the
+fills, the eight counts and what follows the shift, the calls that read the values among them, and names the shift's
+cells that Polars answers with one line. A window that both partitions and is ordered by the values is not crossed,
+as the framework's places give a window's partition and its order one at a time.
+
+A literal clipped by a struct, given as either bound of the clip, is refused by Polars in every case, and panics it where
+the literal is a number: Polars reads the struct as the bound of the number through a kernel that borrows the number's
+series from it (`cannot get ref Int32 from Struct`), in both its engines, whatever the fields of
+the struct are, in a select as in a group by. A text, a flag and a null clipped the same way are refused as no dtype a clip
+takes. The walk refuses the clip by the rule `struct-is-no-bound-of-a-literal`. A column of numbers clipped by a struct, and
+a struct clipped by a number, are refused as they were, and a literal clipped by a column of numbers is taken. The grid of
+the clip by a struct crosses six columns, three of them structs, with nine literals, as the receiver and as the bound.
+
+A struct filled with a number typed without a dtype, or one that the calls that keep it open make of it, panics Polars'
+streaming engine where the filled struct is a key of a group by, on a thread of its executor, whatever the fields are: it
+fills the struct as a struct of the number, and its row key encoder finds the filled struct where the plan gives it a
+key of another dtype (`called Option::unwrap() on a None value`, or `assertion left == right`). Where the struct holds a
+text beside its numbers, Polars refuses the cast of the number to the text, and the refusal and the panic race, so that
+the answer is not the same twice. The walk refuses the key by the rule `struct-key-is-not-filled-with-a-number`. A struct
+filled with a text or a null, a struct, or a column of another dtype filled the same way, is a key of the groups. The grid
+of the filled keys crosses three structs and two columns with five fills, as the one key and beside another, in each order
+the groups keep.
+
+Some chains make Polars panic whatever their values, and the walk does not refuse them yet. The worker ends on each
+until #356 has it answer a panic, and the grids hold the cells in a line that cites #356:
+
+- a struct column shifted with a number as its fill: Polars plans the fill as an `Int64` and builds a struct of
+  the fields (`SchemaMismatch`), as `pl.col("s").shift(1, fill_value=1)` does in its streaming engine;
+- a struct filled with a number typed without a dtype, or one that the calls that keep it open make of it, under
+  `unique`, `n_unique` and `.over(partition)`: Polars' streaming engine panics there whatever the values are, as it
+  does where the filled struct is a key of a group by. The rule `struct-key-is-not-filled-with-a-number` covers only
+  the key of a group by, so these three are not refused;
+- a number with a fraction floor divided by a column of `Boolean`: the kernel borrows the column as a series of
+  floats (`cannot get ref Float64 from Boolean`), as `pl.lit(5e-324).floordiv(pl.col("b"))` does in both its engines;
+- the product or the cumulative product of a number with a fraction typed without a dtype: Polars plans it as an
+  `Int64` and runs it as a `Float64`, and panics where a kernel reads the planned dtype, as a floor division in a
+  select does by anything planned as a whole number, and every group by or window that holds it, in its in-memory
+  engine. A rule narrow enough to refuse only these cases would need a clause for each kernel, and one at the root
+  would refuse the product in a select, which Polars answers, so the grids of the floor division and of the shift's
+  fill leave the cells out with the reason.
+
+A value that makes an otherwise valid chain panic is not one of them: a date or a moment past the dates Polars shows,
+as a bound, a replacement or a fill, a length of time of the extremes of an `Int64` added to a date, and a datetime at
+the edge of the physical range converted to a text. The walk refuses none, and the grids of the literals name the cells
+the worker ends on by their place, their column, their dtype and the values.
 
 The fuzz target draws `is_in`, like `implode`, only where a focus names it, and gives it what to look up in as a list
 or an array column or the operand imploded, so that no case it draws holds the omitted form.
@@ -2756,6 +2835,10 @@ and referenced from the lines of the context table they govern:
 | `group-keys-depend-on-the-table` | A group by that goes on to count its groups has a key that depends on the table, as a column, the rows or a window over them does, or keys that are one value each, which the engine asks Polars' own analysis of, against the table the step reads, where it builds the group by. Where no key depends on the table and one is not one value, as a range is, or what is made of it value by value, and the count reads no column either, Polars' streaming engine has pruned the table to none and panics on the plan of the groups. An aggregate of a column or of a literal, or none, gives the plan a plan that works. |
 | `group-window-reads-the-table` | A window does not stand in a group by whose keys, conditions and aggregates read no column of the table, where one key is not one value: Polars plans it from a table pruned to no column and sizes the window's rows from nothing. In an aggregate or a condition it reads past the rows where the keys make more groups than the table has rows, and ends the process with a segmentation fault; as a key that gives one value of values that are not one value it makes keys of unwritten memory. The engine refuses it where it builds the group by, by Polars' own analysis against the table the step reads. Add an aggregate of a column beside the window, or read a column in a key. |
 | `lookup-list-is-typed` | A value made of literals alone, or that reads a whole number other than an `Int32`, is not looked up with `is_in` in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list. Polars makes the set to look a value of literals in as a series of the open dtype, which it cannot make, and panics in both engines; it folds some of such values into a literal first and the walk cannot tell which, so it refuses every one. The open numbers fall back to an `Int32`, which a whole number of another dtype is refused beside, or panics beside in the engine that runs a group by or a window in memory. Give the numbers a dtype, or cast the column to an `Int32`. |
+| `open-number-is-not-floor-divided-by-a-null` | A number typed without a dtype, or one that the calls that keep it open make of it, is not floor divided by a null that has no dtype of a number: typed in without a dtype, given the dtype `Null`, or made of such nulls. Polars divides it through a kernel that borrows the null as a series of the dtype the open number falls back to, and panics where it is none, in both its engines. Give the number a dtype, divide a column or an aggregate, or give the null a dtype. |
+| `moment-is-not-shifted-in-an-open-number` | A date, a moment, a length of time or a time of day is not shifted with a fill that is a number typed without a dtype, or one that the calls that keep it open make of it. Polars plans the shift as the dtype of what it shifts and builds the fill as another, and its streaming engine panics where it reads the values it built, in some places and not in others, so the fill is required to have a dtype wherever the shift stands. Give the fill a dtype, as `pl.lit(1, dtype=pl.Int64)` does, or leave it out. |
+| `struct-is-no-bound-of-a-literal` | A struct is not the bound of the clip of a literal. Polars reads the struct as the bound of the number it clips through a kernel that borrows the number's series from it, and panics, in both its engines, where the literal is a number, and refuses the clip of a text, a flag or a null. Clip a field of the struct, or clip a column. |
+| `struct-key-is-not-filled-with-a-number` | A struct is not filled with a number typed without a dtype, or one that the calls that keep it open make of it, where it is a key of a group by. Polars fills it with a struct of the number, and its streaming engine panics where the filled struct is a key of the groups, or refuses the cast of the number to a text field of the struct. Fill the struct with a struct, or fill its fields. |
 
 `dageist_editor::allowed::offers` answers which entries may stand at a place,
 given the context and what the expression has so far: nothing, a value of a
@@ -3019,6 +3102,13 @@ is kept. Others were found where a limit had excused a gap of `offer`, and are
 corrected: a place deeper than two positions judged by its first two, a start judged
 on the dtype it was measured on, the options chosen not told, and a single value
 beside a column in a key offered. Their cases are kept, as replays that check.
+
+**Where Polars panics on a form in some places.** A second, narrow kind of
+strictness is allowed: where Polars panics on a form in some places, the walk may
+require the safe typed form everywhere, and a grid names the cells Polars answers
+with a `Known` line, so that the walk need not follow the form to each place and
+call that reads it; the shift of a moment filled with a number typed without a dtype
+is one.
 
 **Where Polars does not evaluate a part.** The editor holds every part of an
 expression to its types, whether or not Polars evaluates it. Polars skips parts: it

@@ -837,28 +837,10 @@ fn known_one_value_given_the_column() -> Known<Kind> {
 
 /// A number typed without a dtype beside a date, a moment, a length of time or a time of day.
 fn known_moments() -> Vec<Known<Kind>> {
-    let mut known = known_worker_ended_on_a_bound();
+    let mut known = known_worker_ended_on_a_value();
+    known.extend(known_literal_clipped_by_a_struct());
+    known.push(known_moment_shifted_in_an_open_number());
     known.extend([
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new()
-                .one_of(
-                    "column",
-                    [
-                        "Date",
-                        "Datetime(us)",
-                        "Datetime(us, UTC)",
-                        "Duration(us)",
-                        "Time",
-                    ],
-                )
-                .is("parameter", "Expr.shift(n)"),
-            "Polars panics when the rows run where a date, a moment, a length of time or a time \
-             of day is shifted and filled with a whole number typed without a dtype, which the \
-             grid gives shift as the fill beside its count (a Polars bug candidate). The panic \
-             ends the worker (#352)",
-        )
-        .saying("should not fail: SchemaMismatch"),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().one_of(
@@ -928,12 +910,51 @@ fn known_moments() -> Vec<Known<Kind>> {
     known
 }
 
-/// What ends the worker where a bound or a replacement is made of a number, which the engine takes
-/// and Polars panics on when the rows run. In process the panic is met on a thread of Polars' own,
-/// and is a refusal; the worker ends on it, as it ends on any panic, which is a crash of the
-/// application's engine (#352). The lines are held by the grids that run through the worker, so
-/// they are shared, and each names only the cells the worker ends on at the place it says.
-fn known_worker_ended_on_a_bound() -> Vec<Known<Kind>> {
+/// A moment shifted and filled with a number typed without a dtype, which the grid gives shift as
+/// its fill beside its count, or as its count beside the fill it fills with.
+fn known_moment_shifted_in_an_open_number() -> Known<Kind> {
+    Known::new(
+        Kind::WalkRefusesOnly,
+        Pattern::new()
+            .one_of(
+                "column",
+                [
+                    "Date",
+                    "Datetime(us)",
+                    "Datetime(us, UTC)",
+                    "Duration(us)",
+                    "Time",
+                ],
+            )
+            .one_of("parameter", ["Expr.shift(n)", "Expr.shift(fill_value)"])
+            .is("order", "the column first"),
+        "Polars panics where a shift keeps some of the rows of a date, a moment, a length of time \
+         or a time of day and fills the others with a number typed without a dtype, and gives a \
+         column where it keeps none or fills all, which the count and the rows decide and the walk \
+         does not read: it refuses every such shift, stricter by design where the count keeps \
+         none, or all, of the rows",
+    )
+    .saying("moment-is-not-shifted-in-an-open-number")
+}
+
+/// What ends the worker where a value makes an otherwise valid call fail, which the engine takes
+/// and Polars panics on when it makes or shows the value, which the in-process engine answers
+/// with a refusal or answers the call, and the worker, which ends on any panic, is a crash of the
+/// application's engine until #356 has it answer such a panic. The walk refuses no value, so each line names a cell by its place, its
+/// column, its dtype and the values of the dates it holds, and only the cells the worker ends
+/// on. The lines are held by the grids that run through the worker, so they are shared.
+fn known_worker_ended_on_a_value() -> Vec<Known<Kind>> {
+    // The days that no date holds, and the lengths of time of the extremes of an `Int64` that, added
+    // to or subtracted from a date, make a day that none holds.
+    const DAYS_PAST_THE_DATES: [&str; 4] =
+        ["-2147483648", "-2147483648.0", "2147483647", "2147483647.0"];
+    const LENGTHS_OF_TIME_PAST_THE_DATES: [&str; 5] = [
+        "\"-9223372036854775808\"",
+        "\"9223372036854775807\"",
+        "-9.223372036854776e18",
+        "-9223372036854775808",
+        "9223372036854775807",
+    ];
     vec![
         Known::new(
             Kind::WorkerEnded,
@@ -950,21 +971,145 @@ fn known_worker_ended_on_a_bound() -> Vec<Known<Kind>> {
                 .is("order", "the column first"),
             "a bound of a date, or what replaces one, given as a number whose day count is past the \
              dates a date holds, which the engine takes and Polars panics on as it makes the date, \
-             ending the worker (#352)",
+             ending the worker until #356 has the worker answer the panic",
         )
         .saying("polars-arrow/src/temporal_conversions.rs")
         .shared(),
         Known::new(
             Kind::WorkerEnded,
             Pattern::new()
-                .is("column", "Struct(x: Int64, y: String)")
-                .one_of("parameter", ["Expr.clip(lower_bound)", "Expr.clip(upper_bound)"])
-                .is("order", "the literal first"),
-            "a struct clipped by a bound of a number that a literal gives first, which the engine \
-             takes and Polars panics on where it casts the bound to a struct of that dtype, ending \
-             the worker (#352)",
+                .is("parameter", "Expr.clip(lower_bound)")
+                .is("order", "the literal first")
+                .is("dtype", "Date")
+                .one_of("value", ["-2147483648", "-2147483648.0"]),
+            "a date typed in whose day count is before the dates a date holds, which a column of any \
+             dtype is clipped to as the lower bound, which Polars panics on as it shows the date, \
+             ending the worker until #356 has the worker answer the panic",
         )
-        .saying("polars-core/src/series/mod.rs")
+        .saying("polars-arrow/src/temporal_conversions.rs")
+        .shared(),
+        Known::new(
+            Kind::WorkerEnded,
+            Pattern::new()
+                .is("parameter", "Expr.clip(upper_bound)")
+                .is("order", "the literal first")
+                .is("dtype", "Date")
+                .one_of("value", ["2147483647", "2147483647.0"]),
+            "a date typed in whose day count is past the dates a date holds, which a column of any \
+             dtype is clipped to as the upper bound, which Polars panics on as it shows the date, \
+             ending the worker until #356 has the worker answer the panic",
+        )
+        .saying("polars-arrow/src/temporal_conversions.rs")
+        .shared(),
+        Known::new(
+            Kind::WorkerEnded,
+            Pattern::new()
+                .is("parameter", "Expr.replace(old)")
+                .is("order", "the literal first")
+                .is("dtype", "Date")
+                .one_of("value", DAYS_PAST_THE_DATES),
+            "a date typed in whose day count is past the dates a date holds, which a column of any \
+             dtype has replaced, which Polars panics on as it shows the date, ending the worker \
+             until #356 has the worker answer the panic",
+        )
+        .saying("polars-arrow/src/temporal_conversions.rs")
+        .shared(),
+        Known::new(
+            Kind::WorkerEnded,
+            Pattern::new()
+                .one_of("column", ["Date", "Null"])
+                .is("parameter", "Expr.fill_null(value)")
+                .is("dtype", "Date")
+                .one_of("value", DAYS_PAST_THE_DATES),
+            "a column of dates or of nulls filled with a date typed in whose day count is past the \
+             dates a date holds, which Polars panics on as it shows the date, ending the worker \
+             until #356 has the worker answer the panic",
+        )
+        .saying("polars-arrow/src/temporal_conversions.rs")
+        .shared(),
+        Known::new(
+            Kind::WorkerEnded,
+            Pattern::new()
+                .is("column", "Date")
+                .one_of("parameter", ["Expr.add(other)", "Expr.sub(other)"])
+                .is("dtype", "Duration(us)")
+                .one_of("value", LENGTHS_OF_TIME_PAST_THE_DATES),
+            "a date added to or subtracted a length of time of the extremes of an `Int64`, which \
+             makes a day that no date holds, and Polars panics on as it shows the date, ending the \
+             worker until #356 has the worker answer the panic",
+        )
+        .saying("polars-arrow/src/temporal_conversions.rs")
+        .shared(),
+        Known::new(
+            Kind::WorkerEnded,
+            Pattern::new()
+                .is("column", "Duration(us)")
+                .is("parameter", "Expr.add(other)")
+                .is("order", "the column first")
+                .is("dtype", "Date")
+                .one_of("value", DAYS_PAST_THE_DATES),
+            "a length of time added to a date typed in whose day count is past the dates a date \
+             holds, which Polars panics on as it shows the date, ending the worker until #356 has \
+             the worker answer the panic",
+        )
+        .saying("polars-arrow/src/temporal_conversions.rs")
+        .shared(),
+    ]
+}
+
+/// A literal clipped by a struct given as its bound, which Polars plans and then refuses, or panics
+/// on, when the rows run. The walk refuses the cell where it is planned. The line is shared, since
+/// a run that asks the rows of the cells meets the refusal alone.
+fn known_literal_clipped_by_a_struct() -> Vec<Known<Kind>> {
+    vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", "Struct(x: Int64, y: String)")
+                .one_of(
+                    "parameter",
+                    ["Expr.clip(lower_bound)", "Expr.clip(upper_bound)"],
+                )
+                .is("order", "the literal first"),
+            "a literal clipped by a struct given as its bound, which Polars plans and refuses or \
+             panics on when the rows run, in every cell: the walk refuses it where it is planned, \
+             and the grid of the clip by a struct holds each cell of it to Polars",
+        )
+        .saying("struct-is-no-bound-of-a-literal")
+        .shared(),
+    ]
+}
+
+/// The calls that panic Polars whatever their values, which the walk does not refuse yet and the
+/// worker ends on until #356 has it answer a panic. In process the panic is a refusal. Each line names the cells of its place and its column, and every
+/// cell it names is one Polars panics on.
+fn known_crashes_the_walk_does_not_refuse_yet() -> Vec<Known<Kind>> {
+    vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("column", "Struct(x: Int64, y: String)")
+                .is("parameter", "Expr.shift(n)")
+                .is("order", "the column first"),
+            "a struct shifted with a number as its fill, which the grid gives shift as the fill \
+             beside its count: Polars plans the fill as an `Int64` and builds a struct of the \
+             fields, and panics when the rows run, in every cell, which the walk does not refuse \
+             yet and ends the worker until #356 has the worker answer the panic",
+        )
+        .saying("should not fail: SchemaMismatch")
+        .shared(),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("column", "Boolean")
+                .is("parameter", "Expr.floordiv(other)")
+                .is("order", "the literal first"),
+            "a number with a fraction floor divided by a column of `Boolean`, which Polars panics on \
+             where its kernel borrows the column as a series of floats, in every cell, which the \
+             walk does not refuse yet and ends the worker until #356 has the worker answer the \
+             panic",
+        )
+        .saying("cannot get ref Float64 from Boolean")
         .shared(),
     ]
 }
@@ -1239,7 +1384,7 @@ fn known_date_past_its_range() -> Known<Kind> {
         Pattern::new().is("dtype", "Date"),
         "Polars panics where a date typed in is past the dates it holds, when it makes the value \
          to meet the column (a Polars bug candidate), which in process surfaces as a refusal and \
-         ends the worker (#352)",
+         ends the worker until #356 has the worker answer the panic",
     )
     .saying("out-of-range date")
 }
@@ -1383,12 +1528,20 @@ fn known_datetime_out_of_range_in_text_fill() -> Known<Kind> {
             .one_of("dtype", DATETIME_DTYPES)
             .one_of(
                 "parameter",
-                ["Expr.fill_null(value)", "Expr.shift(fill_value)"],
+                [
+                    "Expr.fill_null(value)",
+                    "Expr.shift(fill_value)",
+                    "Expr.replace(new)",
+                    "Expr.replace(old)",
+                    "Expr.replace_strict(default)",
+                    "Expr.replace_strict(new)",
+                    "Expr.replace_strict(old)",
+                ],
             ),
-        "Polars panics when the fill converts a datetime at the edge of the physical i64 \
+        "Polars panics when the fill or the replacement converts a datetime at the edge of the physical i64 \
          range to String. The timestamp is outside the range Polars can format, even in a \
          release build (a Polars bug candidate), which in process surfaces as a refusal and ends \
-         the worker (#352)",
+         the worker until #356 has the worker answer the panic",
     )
     .saying("Polars panicked: invalid or out-of-range datetime")
 }
@@ -1564,7 +1717,8 @@ fn at_the_rows_of_every_cell_the_walk_takes_clip_with_one_bound_as_polars_does()
 fn known_one_bound_clip() -> Vec<Known<Kind>> {
     let mut known = known_casts();
     known.push(known_texts_measured_as_1d());
-    known.extend(known_worker_ended_on_a_bound());
+    known.extend(known_worker_ended_on_a_value());
+    known.extend(known_literal_clipped_by_a_struct());
     known
 }
 
@@ -1624,18 +1778,6 @@ fn known_shift_with_one_argument() -> Vec<Known<Kind>> {
         )
         .saying("to `null` failed")
         .shared(),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new()
-                .is("parameter", "Expr.shift(fill_value)")
-                .one_of("column", ["Date", "Datetime(us)", "Duration(us)", "Time"])
-                .is("dtype", "none"),
-            "Polars panics on rows when a temporal column shifts by the default of one and \
-             fills with a number typed without a dtype (a Polars bug candidate), which ends the \
-             worker (#352)",
-        )
-        .saying("should not fail: SchemaMismatch")
-        .shared(),
     ]);
     known
 }
@@ -1689,6 +1831,7 @@ fn known_literal_grid() -> Vec<Known<Kind>> {
     known.extend(known_shares());
     known.extend(known_numbers_beside_what_is_no_number());
     known.extend(known_moments().into_iter().map(Known::shared));
+    known.extend(known_crashes_the_walk_does_not_refuse_yet());
     known.extend(known_interval_with_duration());
     known.extend(known_text_bounded_by_other_temporal_literals());
     known.push(known_decimal_with_a_wide_integer());

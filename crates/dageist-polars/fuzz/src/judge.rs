@@ -293,7 +293,7 @@ pub enum Outcome {
     /// alone, which the in-process engine meets on a thread of Polars' own and answers with a
     /// refusal, in words that name where the panic was. A cell the engine takes that ends the
     /// worker ends the application's engine, so the cell is no agreement: a grid names it with a
-    /// line that cites the issue that refuses what ends it.
+    /// line that cites #356 where a value sets it off, until the worker answers such a panic.
     WorkerEnded(String),
 }
 

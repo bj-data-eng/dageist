@@ -265,11 +265,33 @@ pub enum Rule {
     /// through a formatting width of 16 bits, and panics where the padding is wider than 65,535
     /// characters, in every build.
     ZfillWidthFits,
+    /// A number typed without a dtype, or what keeps it open, is not divided by a null with `floordiv`,
+    /// whether the null is typed in without a dtype, given the dtype `Null` or made of such nulls: Polars
+    /// divides it through a kernel that borrows the null as a series of the dtype the open number falls
+    /// back to, and panics where it is none, in both its engines. Divide a number of a dtype of its own,
+    /// which the sum of an open number is, a column or an aggregate, or give the null a dtype.
+    OpenNumberIsNotFloorDividedByANull,
+    /// A date, a moment, a length of time or a time of day is not shifted with `shift` and filled with a
+    /// number typed without a dtype, or what keeps it open, wherever it stands: Polars plans the shift as
+    /// the dtype of what it shifts, builds the fill as another and its streaming engine panics where it
+    /// reads the values, in some places and not in others. Give the fill a dtype, as
+    /// `pl.lit(1, dtype=pl.Int64)` does, or fill nothing.
+    MomentIsNotShiftedInAnOpenNumber,
+    /// A struct is not the bound of the clip of a literal: Polars reads the struct as the bound of the
+    /// number it clips through a kernel that borrows the number's series from it, and panics, in both its
+    /// engines, where the literal is a number, and refuses the clip of a text, a flag or a null. Clip the
+    /// struct's field, or clip a column.
+    StructIsNoBoundOfALiteral,
+    /// A struct is not filled with a number typed without a dtype, or what keeps it open, where it is a key
+    /// of a group by: Polars fills it with a struct of the number and its streaming engine panics where the
+    /// filled struct is a key of the groups, or refuses the cast of the number to a text field. Fill the
+    /// struct with a struct, or fill its fields.
+    StructKeyIsNotFilledWithANumber,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 38] = [
+    pub const ALL: [Self; 42] = [
         Self::ArraysMeetAtOneWidth,
         Self::ConditionPredicateIsBoolean,
         Self::DurationIsValid,
@@ -291,9 +313,11 @@ impl Rule {
         Self::KeyIsElementwise,
         Self::LiteralBesideValuesInAGroup,
         Self::LookupListIsTyped,
+        Self::MomentIsNotShiftedInAnOpenNumber,
         Self::MomentsShareAZone,
         Self::NanosecondMomentIsHeld,
         Self::OneColumnIsNeeded,
+        Self::OpenNumberIsNotFloorDividedByANull,
         Self::ParameterTakesOneValue,
         Self::PatternIsValid,
         Self::PivotAggregateGivesOneValue,
@@ -301,6 +325,8 @@ impl Rule {
         Self::ReplacementValuesMatchInNumber,
         Self::StructArithmeticNeedsNumbers,
         Self::StructIsFilledForwardOrBackward,
+        Self::StructIsNoBoundOfALiteral,
+        Self::StructKeyIsNotFilledWithANumber,
         Self::TimeZoneIsValid,
         Self::ToStructNamesAreDistinct,
         Self::ValuesMeetInCount,
@@ -352,6 +378,12 @@ impl Rule {
             Self::WindowInputIsNotWidened => "window-input-is-not-widened",
             Self::WrittenNamesAreDistinct => "written-names-are-distinct",
             Self::ZfillWidthFits => "zfill-width-fits",
+            Self::StructKeyIsNotFilledWithANumber => "struct-key-is-not-filled-with-a-number",
+            Self::StructIsNoBoundOfALiteral => "struct-is-no-bound-of-a-literal",
+            Self::MomentIsNotShiftedInAnOpenNumber => "moment-is-not-shifted-in-an-open-number",
+            Self::OpenNumberIsNotFloorDividedByANull => {
+                "open-number-is-not-floor-divided-by-a-null"
+            }
         }
     }
 
