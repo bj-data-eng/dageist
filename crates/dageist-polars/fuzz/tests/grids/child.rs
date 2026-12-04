@@ -427,3 +427,41 @@ fn a_cell_a_child_does_not_answer_is_not_answered_and_the_next_cell_is_asked_of_
         },
     );
 }
+
+#[test]
+fn a_grid_run_in_a_process_of_its_own_or_asked_in_a_child_builds_the_grid_that_says_so_in_its_tally()
+ {
+    // The grids that are run in a process of their own, or whose cells are asked in a child, are
+    // built by the function that gives them the words their tally says it with: a file that does
+    // either and names the framework's grid itself would say nothing of it.
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/grids");
+    let mut files: Vec<_> = std::fs::read_dir(&folder)
+        .expect("the folder of the grids is read")
+        .map(|entry| entry.expect("an entry").path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "rs"))
+        .collect();
+    files.sort();
+    let mut checked = 0;
+    let mut naming_the_grid = Vec::new();
+    for path in files {
+        // This file defines what the others use, and names it in the words it looks for.
+        if path.file_name().is_some_and(|name| name == "child.rs") {
+            continue;
+        }
+        let source = std::fs::read_to_string(&path).expect("a grid's file is read");
+        let isolated = source.contains("in_fresh_process(") || source.contains("Cells::new(");
+        if !isolated {
+            continue;
+        }
+        checked += 1;
+        if source.contains("Grid::<") {
+            naming_the_grid.push(path.display().to_string());
+        }
+    }
+    assert!(checked >= 10, "only {checked} files were checked");
+    assert!(
+        naming_the_grid.is_empty(),
+        "these files build the framework's grid by hand, so that its tally does not say how its \
+         cells are asked: {naming_the_grid:?}"
+    );
+}
