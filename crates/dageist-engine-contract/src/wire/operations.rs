@@ -256,7 +256,7 @@ impl From<WireListOrigin> for ListOrigin {
 }
 
 /// The exact data of one named input, with its possible origin in the variant.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum WireInput {
     /// A lazy frame supplied by another node.
@@ -287,7 +287,7 @@ pub enum WireInput {
 }
 
 /// Named input bindings in wire order.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct WireInputs(pub Vec<WireInput>);
 
@@ -828,7 +828,7 @@ macro_rules! define_operations {
         )*
     ) => {
         /// A request to the engine. Request and parent correlation live in the envelope.
-        #[derive(Debug, Serialize, Deserialize)]
+        #[derive(Debug, Clone, Serialize, Deserialize)]
         #[serde(rename_all = "snake_case", deny_unknown_fields)]
         pub enum WireOperation {
             $(

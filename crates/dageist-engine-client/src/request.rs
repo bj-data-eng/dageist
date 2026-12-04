@@ -2,7 +2,7 @@ use std::future::Future;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Wake, Waker};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -20,6 +20,7 @@ use crate::document::DocumentPort;
 use crate::failure::{Failure, WorkerFailure};
 use crate::frames::TableRecovery;
 use crate::pure_answers::QuestionReply;
+use crate::questions::engine_error;
 use crate::reply::{Reply, reply_channel};
 use crate::{EngineClient, WorkerReadiness};
 
@@ -136,6 +137,31 @@ pub(crate) enum Response {
     Memory(Epoch, EngineMemory),
 }
 
+impl Response {
+    /// Whether the response is the failure of an operation on which Polars panicked.
+    pub(crate) fn panicked(&self) -> bool {
+        let error = match self {
+            Self::Ready(_) | Self::Memory(..) => None,
+            Self::Question(reply) => reply.answer.engine_error(),
+            Self::Frame(outcome) => engine_error(outcome),
+            Self::Schema(outcome) => engine_error(outcome),
+            Self::Columns(outcome) => engine_error(outcome),
+            Self::WorkingRows(outcome) => engine_error(outcome),
+            Self::Document(outcome) => engine_error(outcome),
+            Self::Preview(outcome) => engine_error(outcome),
+            Self::ReadColumn(outcome) => engine_error(outcome),
+            Self::ReadParameter(outcome) => engine_error(outcome),
+            Self::DescribeInputs(outcome) => engine_error(outcome),
+            Self::GenerateSample(outcome) => engine_error(outcome),
+            Self::LoadKeys(outcome) => engine_error(outcome),
+            Self::OpenParquet(outcome) => engine_error(outcome),
+            Self::TableMetadata(outcome) => engine_error(outcome),
+            Self::Block(outcome) => engine_error(outcome),
+        };
+        error.is_some_and(EngineError::is_panicked)
+    }
+}
+
 pub(crate) struct Command {
     pub(crate) demand: Demand,
     pub(crate) state: Arc<CallState>,
@@ -162,7 +188,8 @@ pub(crate) struct CallState {
     deadline: Instant,
     phase: AtomicU8,
     sent_stream: AtomicU64,
-    activity: OnceLock<Arc<Notify>>,
+    /// The actor of the worker generation that holds the call, which the call wakes.
+    activity: Mutex<Option<Arc<Notify>>>,
     cancellation: Option<CancellationObserver>,
     /// How many times the caller has parked, which the tests of a wait read.
     #[cfg(test)]
@@ -175,7 +202,7 @@ impl CallState {
             deadline,
             phase: AtomicU8::new(0),
             sent_stream: AtomicU64::new(0),
-            activity: OnceLock::new(),
+            activity: Mutex::new(None),
             cancellation: None,
             #[cfg(test)]
             parks: AtomicU64::new(0),
@@ -213,12 +240,30 @@ impl CallState {
         }
     }
 
+    /// Gives the call to the generation of the worker that admits it, which is another than the
+    /// last when the call is asked again.
     pub(crate) fn attach(&self, activity: &Arc<Notify>) {
-        assert!(self.activity.set(Arc::clone(activity)).is_ok());
+        *self
+            .activity
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::clone(activity));
+    }
+
+    /// Makes the call as it was before it was written, for the worker that replaces the one it was
+    /// written to and asks it again. What the caller cancelled or let expire stays so.
+    pub(crate) fn reopen(&self) {
+        self.phase
+            .fetch_and(!(SENDING | CLAIMING), Ordering::AcqRel);
+        self.sent_stream.store(0, Ordering::Release);
     }
 
     pub(crate) fn wake_actor(&self) {
-        if let Some(activity) = self.activity.get() {
+        let activity = self
+            .activity
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        if let Some(activity) = activity {
             activity.notify_one();
         }
     }

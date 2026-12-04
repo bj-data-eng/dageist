@@ -110,7 +110,7 @@ impl ReadyReply {
     pub(super) fn new(epoch: Epoch, id: RequestId, outcome: Outcome) -> Result<Self, WorkerError> {
         let control = |body| reply(epoch, id, body).map(ReadyBody::Control);
         let body = match outcome {
-            Outcome::Reply(body) => control(body)?,
+            Outcome::Reply(body) | Outcome::Panicked(body) => control(body)?,
             Outcome::Document(result) => match result {
                 Ok(Some(DocumentExecution::Report {
                     source,

@@ -14,8 +14,8 @@ use dageist_engine_contract::wire::Epoch;
 
 use crate::scenarios::*;
 use crate::support::{
-    Fixture, check_replacement, context, question_failure, read_date, ready, ready_after_retirement,
-    worker_failure,
+    Fixture, check_replacement, context, question_failure, read_date, ready,
+    ready_after_retirement, worker_failure,
 };
 
 /// What a generation of the worker was asked, in the order it was asked.
@@ -72,10 +72,7 @@ fn a_panic_of_polars_fails_its_question_and_the_question_beside_it_is_asked_of_t
         "2:the question that panics",
         "its caller asks it again, and the next worker answers"
     );
-    assert_eq!(
-        asked(&fixture, replacement.epoch),
-        ["beside", PANIC_TEXT]
-    );
+    assert_eq!(asked(&fixture, replacement.epoch), ["beside", PANIC_TEXT]);
     client.shutdown().unwrap();
 }
 
@@ -116,9 +113,8 @@ fn a_worker_that_does_not_answer_ends_as_a_typed_deadline_and_the_next_request_i
     let client = fixture.client("stall", TimeZonePolicy::Validate);
     let original = ready(&client);
 
-    let error = question_failure(
-        client.read_date(&context(Duration::from_millis(300)), "does not answer"),
-    );
+    let error =
+        question_failure(client.read_date(&context(Duration::from_millis(300)), "does not answer"));
     assert!(error.is_deadline_exceeded(), "{error:?}");
     assert!(!error.is_panicked());
 

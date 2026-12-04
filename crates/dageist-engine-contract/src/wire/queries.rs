@@ -18,7 +18,7 @@ use super::{
 };
 
 /// One pure question.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum WireQuery {
     /// Resolves the dtype of an untyped literal.
@@ -293,7 +293,7 @@ impl From<WireMomentDtype> for MomentDtype {
 }
 
 /// A range argument's authored presence and whether it holds a constant.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum WireRangeBound<T> {
     /// Leave the argument to its default.
@@ -392,7 +392,7 @@ impl From<Ambiguity> for RangeAmbiguity {
 }
 
 /// Authored bounds and options shared by the temporal range questions.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WireTemporalRange {
     start: WireRangeBound<WireTemporalConstant>,
@@ -432,7 +432,7 @@ impl WireTemporalRange {
 }
 
 /// An independently typed range or repeat question.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum WireRangeRequest {
     /// An integer range.
@@ -584,13 +584,13 @@ impl From<WireRangeCount> for RangeCount {
     }
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WireTemporalConstant {
     nodes: Vec<TemporalNode>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum TemporalNode {
     Literal {
@@ -615,7 +615,7 @@ enum TemporalNode {
 }
 
 /// The four optional children of a time constructor, in argument order.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ClockSlots {
     hour: bool,

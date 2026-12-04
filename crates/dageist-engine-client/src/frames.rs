@@ -17,7 +17,7 @@ use dageist_engine_contract::{
 use tokio::sync::Notify;
 
 use crate::EngineClient;
-use crate::failure::{Failure, ProtocolViolation, WorkerFailure};
+use crate::failure::{Failure, ProtocolViolation, WorkerFailure, retires_generation};
 use crate::request::{Demand, InputPin, Response, call, call_with_stop};
 
 const RELEASE_BATCH: usize = 256;
@@ -563,8 +563,8 @@ fn checked_reply<V, T, W, E>(
         WireResult::Rejected(error) => Err(QueryError::Rejected(reject(error))),
         WireResult::Engine(error) => Err(QueryError::Engine(error.into_model())),
     };
-    let retires_worker = matches!(&outcome, Err(QueryError::Engine(error)) if
-        error.is_cancelled() || error.is_deadline_exceeded());
+    let retires_worker =
+        matches!(&outcome, Err(QueryError::Engine(error)) if retires_generation(error));
     Ok((respond(outcome), retires_worker))
 }
 

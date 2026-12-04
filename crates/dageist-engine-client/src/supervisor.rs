@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::future::pending;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -96,6 +96,10 @@ struct Retirement {
     cause: Failure,
     permit: Option<OwnedSemaphorePermit>,
     popped_ready: Option<Command>,
+    /// Whether the calls that were running or waiting are asked again of the next worker, not
+    /// failed: the worker ended by answering a panic of Polars, which is the fault of the one call
+    /// it answered.
+    replay: bool,
 }
 
 impl Retirement {
@@ -104,6 +108,7 @@ impl Retirement {
             cause,
             permit: None,
             popped_ready: None,
+            replay: false,
         }
     }
 }
@@ -119,6 +124,7 @@ impl CallOwner {
             cause,
             permit: Some(self.permit),
             popped_ready: None,
+            replay: false,
         })
     }
 }
@@ -300,6 +306,9 @@ pub(crate) async fn run(
     let mut replacing = false;
     let mut terminal_failure = None;
     let mut retirement: Option<Retirement> = None;
+    // The calls of a worker that ended by answering a panic of Polars, asked of the next worker
+    // before any that was waiting.
+    let mut replays: VecDeque<Command> = VecDeque::new();
     loop {
         if let Some(retirement) = retirement.take() {
             let current = session.as_mut().expect("a worker generation to retire");
@@ -326,6 +335,7 @@ pub(crate) async fn run(
                 &waiting_failure,
                 &sent_failure,
                 retirement.popped_ready.as_ref(),
+                retirement.replay.then_some(&mut replays),
             );
             if unproven {
                 terminal_failure = Some(waiting_failure.after_retirement(epoch));
@@ -347,8 +357,10 @@ pub(crate) async fn run(
                 continue;
             }
             current
-                .next_event(&mut inbox, &mut probes, &mut stop, &frames)
+                .next_event(&mut inbox, &mut probes, &mut stop, &frames, &mut replays)
                 .await
+        } else if let Some(command) = replays.pop_front() {
+            Event::Command(Some(command))
         } else {
             tokio::select! {
                 biased;
@@ -479,6 +491,9 @@ pub(crate) async fn run(
                     }
                     replacing = true;
                     fail_waiting(&mut inbox, &failure);
+                    for replay in replays.drain(..) {
+                        let _ = replay.reply.send(Err(failure.clone()));
+                    }
                     let _ = command.reply.send(Err(failure));
                     continue;
                 }
@@ -536,6 +551,9 @@ pub(crate) async fn run(
         }
     }
     fail_waiting(&mut inbox, &shutdown);
+    for replay in replays.drain(..) {
+        let _ = replay.reply.send(Err(Failure::clone(&shutdown)));
+    }
     close(&mut session, &frames, true, &mut pure_answers).await
 }
 
@@ -634,6 +652,9 @@ fn fail_waiting_snapshot(inbox: &mut mpsc::Receiver<Command>, waiting: usize, fa
     }
 }
 
+/// Ends the calls of a worker generation that is retired. Each running or waiting call is failed,
+/// unless `replays` is given: then a call that can be asked of another worker is put there, and
+/// the calls that were waiting stay in the inbox for the next worker.
 fn retire_waiting(
     session: Option<&mut Session>,
     inbox: &mut mpsc::Receiver<Command>,
@@ -641,6 +662,7 @@ fn retire_waiting(
     waiting_failure: &Failure,
     sent_failure: &Failure,
     popped_ready: Option<&Command>,
+    mut replays: Option<&mut VecDeque<Command>>,
 ) {
     let waiting = inbox.len();
     let mut waiting_failure = waiting_failure.clone();
@@ -649,7 +671,19 @@ fn retire_waiting(
         frames.retire_failed(epoch);
         waiting_failure = waiting_failure.after_retirement(epoch);
         let sent_failure = sent_failure.clone().after_retirement(epoch);
-        for (_, mut call) in session.calls.drain() {
+        // The calls are asked again in the order they were admitted.
+        let mut calls = session.calls.drain().collect::<Vec<_>>();
+        calls.sort_by_key(|(scope, _)| scope.id.get());
+        for (_, mut call) in calls {
+            if let Some(replays) = replays.as_deref_mut() {
+                match call.replay() {
+                    Ok(command) => {
+                        replays.push_back(command);
+                        continue;
+                    }
+                    Err(returned) => call = returned,
+                }
+            }
             let failure = if call.owner.state.may_have_written() {
                 &sent_failure
             } else {
@@ -661,7 +695,9 @@ fn retire_waiting(
             let _ = call.owner.reply.send(Err(failure.clone()));
         }
     }
-    fail_waiting_snapshot(inbox, waiting, &waiting_failure);
+    if replays.is_none() {
+        fail_waiting_snapshot(inbox, waiting, &waiting_failure);
+    }
     if let Some(ready) = popped_ready {
         let _ = ready.reply.send(Err(waiting_failure.clone()));
     }
@@ -1378,6 +1414,7 @@ impl Session {
         probes: &mut mpsc::Receiver<Command>,
         stop: &mut watch::Receiver<bool>,
         frames: &FrameLeases,
+        replays: &mut VecDeque<Command>,
     ) -> Event {
         let deadline = self.next_deadline();
         let idle_activity = if self.can_idle(inbox) {
@@ -1389,10 +1426,12 @@ impl Session {
         let can_write = self.can_write();
         let can_admit = can_write && self.query_calls() < CALL_CAPACITY;
         let can_probe = can_write && !self.probe_open();
+        let can_replay = can_admit && !replays.is_empty();
         let admission = async {
             tokio::select! {
                 biased;
                 () = frames.wait_for_releases(), if can_write => Event::Release,
+                () = std::future::ready(()), if can_replay => Event::Command(replays.pop_front()),
                 command = inbox.recv(), if can_admit => Event::Command(command),
                 command = probes.recv(), if can_probe => Event::Probe(command),
                 () = frames.wait_for_activity() => Event::Changed,
@@ -1798,6 +1837,11 @@ impl Session {
         retirement: Option<Failure>,
         frames: &FrameLeases,
     ) -> Option<Retirement> {
+        // A worker that answers a panic of Polars works: it is the call that panicked it.
+        let panicked = matches!(&outcome, Ok(response) if response.panicked());
+        if panicked {
+            self.completed_operation = true;
+        }
         let mut outcome = if retirement.is_some() {
             frames.retire_failed(scope.epoch);
             outcome.map_err(|failure| failure.after_retirement(scope.epoch))
@@ -1825,7 +1869,12 @@ impl Session {
                 _ => {}
             }
         }
-        call.owner.complete(outcome, retirement)
+        call.owner
+            .complete(outcome, retirement)
+            .map(|retirement| Retirement {
+                replay: panicked,
+                ..retirement
+            })
     }
 }
 
@@ -1838,6 +1887,28 @@ fn stopped_response(call: StoppableCall) -> Response {
 }
 
 impl CallRecord {
+    /// The command that asks the call again of another worker, or the call itself when it cannot
+    /// be asked again: a document is walked by its caller, turn by turn, and a question of the
+    /// worker's memory is its own.
+    fn replay(self) -> Result<Command, Self> {
+        if self.document.is_some() || self.is_probe() {
+            return Err(self);
+        }
+        let Self {
+            owner,
+            request,
+            _pins: pins,
+            ..
+        } = self;
+        owner.state.reopen();
+        Ok(Command {
+            demand: Demand::operation(request.operation().clone(), pins),
+            state: owner.state,
+            reply: owner.reply,
+            _permit: owner.permit,
+        })
+    }
+
     fn is_probe(&self) -> bool {
         matches!(self.request.operation(), WireOperation::Memory)
     }
@@ -2386,6 +2457,7 @@ mod tests {
             &waiting_failure,
             &waiting_failure,
             retirement.popped_ready.as_ref(),
+            None,
         );
         assert!(inbox.is_empty());
         for reply in cohort {

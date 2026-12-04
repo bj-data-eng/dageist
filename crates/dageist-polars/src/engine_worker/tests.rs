@@ -401,7 +401,7 @@ fn assert_deadline_reply(bytes: &[u8]) {
 fn worker_panic_terminates_even_inside_catch_unwind() {
     const TEST: &str = "engine_worker::tests::worker_panic_terminates_even_inside_catch_unwind";
     if child_is(TEST) {
-        install_panic_hook();
+        panics::install_hook();
         let _ = std::panic::catch_unwind(|| panic!("deliberate worker panic"));
         panic!("worker panic survived");
     }

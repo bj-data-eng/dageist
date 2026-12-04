@@ -25,6 +25,7 @@ mod lookup;
 mod memory;
 mod operations;
 mod output;
+mod panics;
 mod resources;
 mod transport;
 
@@ -111,7 +112,7 @@ enum Event {
 }
 
 pub(super) fn main() -> ExitCode {
-    install_panic_hook();
+    panics::install_hook();
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -119,13 +120,6 @@ pub(super) fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-fn install_panic_hook() {
-    std::panic::set_hook(Box::new(|info| {
-        diagnostic(format_args!("panic: {info}"));
-        process::exit(PANIC_EXIT_STATUS);
-    }));
 }
 
 fn diagnostic(message: fmt::Arguments<'_>) {
