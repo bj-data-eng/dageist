@@ -4,15 +4,33 @@
 //! The panics here are raised by the language's library, at a place that is not this repository's,
 //! as Polars' are: the hook records panics raised anywhere but in this repository's own source.
 
-use std::sync::Barrier;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use dageist_polars_fuzz::panics::{beside, known_answers, watch, watch_checking};
 
 /// What the library panics with where a radix is out of range, at a place in the library.
 fn panic_of_the_library() -> i32 {
     i32::from_str_radix("1", 99).unwrap_or_default()
+}
+
+/// The longest any wait of these tests is, where something that should happen does not.
+const LIMIT: Duration = Duration::from_secs(30);
+
+/// Waits until `count` has reached `expected`, which each thread that has arrived has added itself
+/// to, and fails with how many had when the limit passed.
+fn meet(count: &AtomicUsize, expected: usize) {
+    count.fetch_add(1, Ordering::SeqCst);
+    let until = Instant::now() + LIMIT;
+    while count.load(Ordering::SeqCst) < expected {
+        assert!(
+            Instant::now() < until,
+            "{} of {expected} met in {LIMIT:?}",
+            count.load(Ordering::SeqCst)
+        );
+        std::thread::yield_now();
+    }
 }
 
 /// A panic raised on a thread that catches it and goes on, as Polars' own threads do where they turn
@@ -54,7 +72,7 @@ fn a_panic_caught_on_a_thread_of_its_own_is_the_panic_of_the_ask_that_made_it() 
 fn a_panic_on_another_thread_while_two_asks_are_made_is_the_panic_of_the_ask_that_made_it_alone() {
     // Both asks are running when the panic is raised, so the hook cannot tell whose it is: each
     // asks again with nothing else asking, and only the one that raises it meets it.
-    let barrier = Barrier::new(2);
+    let arrived = AtomicUsize::new(0);
     let attempts = [AtomicUsize::new(0), AtomicUsize::new(0)];
     let ask = |who: usize| {
         let first = attempts[who].fetch_add(1, Ordering::SeqCst) == 0;
@@ -63,7 +81,7 @@ fn a_panic_on_another_thread_while_two_asks_are_made_is_the_panic_of_the_ask_tha
         }
         if first {
             // Neither ends before the panic is raised.
-            barrier.wait();
+            meet(&arrived, 2);
         }
         who
     };
@@ -128,13 +146,17 @@ fn an_ask_is_asked_again_only_when_no_use_of_polars_beside_it_is_going_on() {
         scope.spawn(move || {
             beside(|| {
                 started.send(()).expect("the asking thread waits");
-                has_first_asked.recv().expect("the ask says it has asked");
+                has_first_asked
+                    .recv_timeout(LIMIT)
+                    .expect("the ask says it has asked");
                 // The use of Polars goes on a moment after the ask has been asked once.
                 std::thread::sleep(std::time::Duration::from_millis(50));
                 ended.store(true, Ordering::SeqCst);
             });
         });
-        has_started.recv().expect("the use of Polars started");
+        has_started
+            .recv_timeout(LIMIT)
+            .expect("the use of Polars started");
         let answered = watch(|| {
             if attempts.fetch_add(1, Ordering::SeqCst) == 0 {
                 panic_caught_on_a_thread_of_its_own();

@@ -1400,26 +1400,62 @@ fn floor_division_by_a_flag() -> Call {
     )))
 }
 
+/// The longest the questions asked beside a step are asked for, whatever else happens.
+const QUESTIONS_END_BY: Duration = Duration::from_secs(120);
+
+/// Tells the loops of a scope to end when it is dropped, however the scope is left.
+struct EndsTheLoops<'a>(&'a AtomicBool);
+
+impl Drop for EndsTheLoops<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Waits until `done`, for at most thirty seconds, and fails saying what was waited for and the
+/// state `state` gives where it is not.
+fn wait_until(what: &str, done: impl Fn() -> bool, state: impl Fn() -> String) {
+    let until = Instant::now() + Duration::from_secs(30);
+    while !done() {
+        assert!(
+            Instant::now() < until,
+            "gave up waiting for {what}: {}",
+            state()
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
 #[test]
 fn native_worker_answers_a_panic_of_polars_and_is_replaced_without_failing_the_questions_beside_it()
 {
     let running = Running::over("panic-answered", df!("b" => [true, false, true]).unwrap());
 
     // Questions that need no table are asked in a loop on other threads while the step runs, each
-    // a new one so that none is answered from what the client remembers.
+    // a new one so that none is answered from what the client remembers. Each question is kept
+    // with when it began and ended, so that the test says that some ran beside the step and not
+    // that some probably did.
     let stop = AtomicBool::new(false);
     let asked = AtomicUsize::new(0);
     let failed = std::sync::Mutex::new(Vec::new());
-    let error = std::thread::scope(|scope| {
+    let spans = std::sync::Mutex::new(Vec::new());
+    let (error, step_span) = std::thread::scope(|scope| {
+        // However the scope is left, the loops are told to end, so that it ends too.
+        let _ends_the_loops = EndsTheLoops(&stop);
         for thread in 0..3 {
-            let (worker, stop, asked, failed) = (&running.worker, &stop, &asked, &failed);
+            let (worker, stop, asked, failed, spans) =
+                (&running.worker, &stop, &asked, &failed, &spans);
             scope.spawn(move || {
                 let mut number = 0_u64;
-                while !stop.load(Ordering::Relaxed) {
+                let until = Instant::now() + QUESTIONS_END_BY;
+                while !stop.load(Ordering::Relaxed) && Instant::now() < until {
                     number += 1;
                     let request = RequestContext::new(Instant::now() + Duration::from_secs(60));
                     let pattern = format!("a{thread}b{number}c");
-                    match worker.check_pattern(&request, &pattern) {
+                    let began = Instant::now();
+                    let answer = worker.check_pattern(&request, &pattern);
+                    spans.lock().unwrap().push((began, Instant::now()));
+                    match answer {
                         Ok(()) => {
                             asked.fetch_add(1, Ordering::Relaxed);
                         }
@@ -1428,14 +1464,41 @@ fn native_worker_answers_a_panic_of_polars_and_is_replaced_without_failing_the_q
                 }
             });
         }
+        let state = || {
+            format!(
+                "{} questions answered, failed: {:?}",
+                asked.load(Ordering::Relaxed),
+                failed.lock().unwrap()
+            )
+        };
         // Let the questions be running before the step is.
-        while asked.load(Ordering::Relaxed) < 6 {
-            std::thread::yield_now();
-        }
+        wait_until(
+            "six questions answered before the step runs",
+            || asked.load(Ordering::Relaxed) >= 6,
+            state,
+        );
+        let began = Instant::now();
         let answer = running.try_run(&floor_division_by_a_flag());
-        stop.store(true, Ordering::Relaxed);
-        answer
+        let step_span = (began, Instant::now());
+        // And let some be asked after it has been answered, behind the panic.
+        let before = asked.load(Ordering::Relaxed);
+        wait_until(
+            "six questions answered after the step was answered",
+            || asked.load(Ordering::Relaxed) >= before + 6,
+            state,
+        );
+        (answer, step_span)
     });
+    let beside = spans
+        .into_inner()
+        .unwrap()
+        .into_iter()
+        .filter(|(began, ended)| *began < step_span.1 && *ended > step_span.0)
+        .count();
+    assert!(
+        beside > 0,
+        "no question was in flight while the step ran, so none was asked beside it"
+    );
 
     let error =
         error.expect_err("the step panics Polars, so its request is answered with a failure");
