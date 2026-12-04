@@ -7,11 +7,12 @@
 
 use std::fs;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use dageist_editor::document::{Document, Outcome};
 use dageist_engine_client::{EngineClient, WorkerLaunch};
-use dageist_engine_contract::polars::worker_environment;
+use dageist_engine_contract::polars::{LocalPolarsQuestions as _, QueryError, worker_environment};
 use dageist_engine_contract::wire::CompatibilityDigest;
 use dageist_engine_contract::{
     AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, EngineContext, EngineError,
@@ -180,6 +181,24 @@ impl Running {
         };
         let step = steps.remove(0);
         (step.outcome, step.rows)
+    }
+
+    /// What the worker answers of the one step `call`, as a walk that allows it asks, where the
+    /// request itself is answered with a failure.
+    fn try_run(&self, call: &Call) -> Result<Option<DocumentExecution>, QueryError<EngineError>> {
+        let id = StepId::new("made").unwrap();
+        let mut gate = Allows {
+            id: &id,
+            call,
+            links: &[],
+        };
+        self.worker.execute_document(
+            &self.request,
+            &Inputs::new(),
+            DocumentMode::Counted(&self.working),
+            std::slice::from_ref(&id),
+            &mut gate,
+        )
     }
 
     /// Checks that the worker answers, and is the one that started.
@@ -1359,6 +1378,92 @@ fn native_worker_refuses_a_struct_key_filled_with_a_number_and_keeps_answering()
         refusal.refusal()
     );
     running.still_runs("a struct key filled with a text");
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
+/// A number with a fraction floor divided by a column of `Boolean`: Polars borrows the column as a
+/// series of floats and panics, whatever the values are, which no rule of the walk refuses yet, so
+/// the step is given to the worker as a walk that allows it would give it.
+fn floor_division_by_a_flag() -> Call {
+    select(Value::Expression(Expression::from_parts(
+        Start::Call(Call::from_parts(
+            "polars.lit",
+            vec![Given::new("value", Value::Float(1.5))],
+        )),
+        vec![Call::from_parts(
+            "Expr.floordiv",
+            vec![Given::new("other", column("b", vec![]))],
+        )],
+    )))
+}
+
+#[test]
+fn native_worker_answers_a_panic_of_polars_and_is_replaced_without_failing_the_questions_beside_it()
+{
+    let running = Running::over("panic-answered", df!("b" => [true, false, true]).unwrap());
+
+    // Questions that need no table are asked in a loop on other threads while the step runs, each
+    // a new one so that none is answered from what the client remembers.
+    let stop = AtomicBool::new(false);
+    let asked = AtomicUsize::new(0);
+    let failed = std::sync::Mutex::new(Vec::new());
+    let error = std::thread::scope(|scope| {
+        for thread in 0..3 {
+            let (worker, stop, asked, failed) = (&running.worker, &stop, &asked, &failed);
+            scope.spawn(move || {
+                let mut number = 0_u64;
+                while !stop.load(Ordering::Relaxed) {
+                    number += 1;
+                    let request = RequestContext::new(Instant::now() + Duration::from_secs(60));
+                    let pattern = format!("a{thread}b{number}c");
+                    match worker.check_pattern(&request, &pattern) {
+                        Ok(()) => {
+                            asked.fetch_add(1, Ordering::Relaxed);
+                        }
+                        Err(error) => failed.lock().unwrap().push(format!("{pattern}: {error:?}")),
+                    }
+                }
+            });
+        }
+        // Let the questions be running before the step is.
+        while asked.load(Ordering::Relaxed) < 6 {
+            std::thread::yield_now();
+        }
+        let answer = running.try_run(&floor_division_by_a_flag());
+        stop.store(true, Ordering::Relaxed);
+        answer
+    });
+
+    let error =
+        error.expect_err("the step panics Polars, so its request is answered with a failure");
+    assert!(
+        error.to_string().contains("Polars panicked"),
+        "the failure says Polars panicked: {error}"
+    );
+    assert!(
+        error
+            .to_string()
+            .contains("cannot get ref Float64 from Boolean"),
+        "the failure carries Polars' message: {error}"
+    );
+    assert_eq!(
+        failed.into_inner().unwrap(),
+        Vec::<String>::new(),
+        "no question that ran beside the step or waited behind it failed"
+    );
+
+    // The next question is answered by a new worker.
+    let ready = running
+        .worker
+        .readiness(&running.request)
+        .expect("a new worker answers");
+    assert_ne!(
+        ready.epoch, running.epoch,
+        "the worker that panicked was replaced"
+    );
     running
         .worker
         .shutdown()
