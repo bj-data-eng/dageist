@@ -1,11 +1,15 @@
-//! A grid's cells asked in a process of their own, for the calls that may end the process asked.
+//! A grid's cells asked in a process of their own, for the calls that may end or hang the process
+//! asked.
 //!
-//! A segmentation fault ends a process and no `catch_unwind` reaches it. A grid whose cells can
-//! make Polars read memory it does not own asks the engine and Polars in a child: the test starts
-//! its own test binary again, to serve cells over its standard input and output, and reads one
-//! answer for each. Where the child ends, the cell is sorted as what it did: the process the engine
-//! was asked in ended, or, where the engine had answered, the process Polars was asked in did. The
-//! next cell is asked in a child started again.
+//! A segmentation fault ends a process and no `catch_unwind` reaches it, and a call may never
+//! return. A grid whose cells can make Polars read memory it does not own, or make it wait, asks the
+//! engine and Polars in a child: the test starts its own test binary again, to serve cells over its
+//! standard input and output, and reads one answer for each. Where the child ends, the cell is
+//! sorted as what it did: the process the engine was asked in ended, or, where the engine had
+//! answered, the process Polars was asked in did, which is the outcome
+//! [`ChildEnded`](Kind::ChildEnded). Where the child does not answer in time, it is ended, and the
+//! cell is [`NotAnswered`](Kind::NotAnswered), "Polars did not answer in N seconds". The next cell
+//! is asked in a child started again, and the run goes on.
 //!
 //! A line of the child's output that holds `@@` is the protocol, from there on, and the rest, which
 //! the test harness prints, is ignored. Every wait for the child has a deadline.
@@ -15,8 +19,8 @@
 //! what a process of Windows says is for #204. What the harness assumes is that the test program
 //! can start itself again by its own path, that a child's standard output carries lines the test
 //! harness prints and the protocol's, that a signal is how a process of Polars that read memory it
-//! does not hold ends, and that a child that answers late or ends otherwise is a failure of the
-//! harness, which no cell is judged by.
+//! does not hold ends, and that a child that ends otherwise is a failure of the harness, which no
+//! cell is judged by.
 
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
@@ -25,7 +29,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use dageist_catalog::allowed::Context;
-use dageist_fuzz::grid::Kind as GridKind;
+use dageist_fuzz::grid::{Grid, Kind as GridKind};
 
 use super::panic_support::{Came, Cell, Kind, Said, Verdict, polars_of, ran, sort};
 
@@ -153,6 +157,9 @@ pub(super) struct Cells {
     live: Mutex<Option<Live>>,
 }
 
+/// What the tally of a grid says of where its cells are asked, where each is asked in a child.
+pub(super) const ASKED_IN_A_CHILD: &str = "each cell in a child process, which is ended where the cell ends it or does not answer in time, and started again for the next cell";
+
 impl Cells {
     pub(super) const fn new(grid: &'static str, test: &'static str) -> Self {
         Self {
@@ -160,6 +167,11 @@ impl Cells {
             test,
             live: Mutex::new(None),
         }
+    }
+
+    /// The grid of these cells, whose tally says that each cell is asked in a child.
+    pub(super) fn grid<P: Default + 'static>(&self) -> Grid<P> {
+        Grid::new(self.grid).asked(ASKED_IN_A_CHILD)
     }
 
     fn start(&self) -> Live {
@@ -216,8 +228,8 @@ impl Cells {
             // A child that ended before it was asked has ended on an earlier cell's end or on its
             // own: what it says is the same as for one that ends in the middle of the cell.
             match how_it_ended(&mut live.child) {
-                Ending::Signal(signal) => Ending::Signal(signal),
                 Ending::Other(how) => Ending::Other(format!("it was not asked: {error}; {how}")),
+                ended => ended,
             }
         } else {
             let limit = deadline();
@@ -233,7 +245,7 @@ impl Cells {
                     Err(RecvTimeoutError::Timeout) => {
                         let _ = live.child.kill();
                         let _ = live.child.wait();
-                        break Ending::Other(format!("it gave no answer in {limit:?}"));
+                        break Ending::NotAnswered(limit);
                     }
                     Err(RecvTimeoutError::Disconnected) => {
                         break how_it_ended(&mut live.child);
@@ -255,12 +267,18 @@ impl Cells {
                     ),
                 }
             }
+            Ending::NotAnswered(limit) => Verdict(Kind::NotAnswered, not_answered(limit)),
             Ending::Other(how) => Verdict(
                 Kind::Unbuildable,
                 format!("the child that serves the cells failed: {how}"),
             ),
         }
     }
+}
+
+/// What a cell is said to be where its child did not answer in `limit`.
+fn not_answered(limit: Duration) -> String {
+    format!("Polars did not answer in {} seconds", limit.as_secs())
 }
 
 impl Cells {
@@ -286,7 +304,7 @@ impl Cells {
                 Err(RecvTimeoutError::Timeout) => {
                     let _ = live.child.kill();
                     let _ = live.child.wait();
-                    Ending::Other(format!("it gave no answer in {limit:?}"))
+                    Ending::NotAnswered(limit)
                 }
                 Err(RecvTimeoutError::Disconnected) => how_it_ended(&mut live.child),
             }
@@ -294,6 +312,7 @@ impl Cells {
         *held = None;
         match ended {
             Ending::Signal(signal) => format!("ends: it was ended by signal {signal}"),
+            Ending::NotAnswered(limit) => format!("did not answer: {}", not_answered(limit)),
             Ending::Other(how) => format!("failed: {how}"),
         }
     }
@@ -314,9 +333,11 @@ fn answer(words: &str) -> Verdict {
 }
 
 /// How a child ended: by a signal, which is what a process of Polars that read memory it does not
-/// hold ends with, or otherwise, which is no end of a cell.
+/// hold ends with, by not answering in time, or otherwise, which is no end of a cell.
 enum Ending {
     Signal(i32),
+    /// It gave no answer in this long, and was ended.
+    NotAnswered(Duration),
     Other(String),
 }
 
@@ -353,4 +374,133 @@ fn of_status(status: ExitStatus) -> Ending {
 #[cfg(not(unix))]
 fn of_status(status: ExitStatus) -> Ending {
     Ending::Other(format!("it exited with {status}"))
+}
+
+/// The grid the tests of a child that does not answer serve cells of.
+const HANG_GRID: &str = "child-hang";
+const HANG_SERVES: &str = "child::serves_the_cells_of_the_test_of_a_child_that_does_not_answer";
+
+static HANG_CELLS: Cells = Cells::new(HANG_GRID, HANG_SERVES);
+
+/// A cell Polars and the engine agree on: a select of one column, on a table of three rows.
+fn plain_cell() -> (Cell, Context) {
+    use dageist_polars_fuzz::doc::column;
+    use polars::prelude::col;
+
+    use super::panic_support::{Made, at, tables};
+    let context = Context::all()
+        .into_iter()
+        .find(|held| {
+            held.outer() == dageist_catalog::allowed::Outer::Select && held.nested().is_none()
+        })
+        .expect("the place of a select");
+    let made = Made {
+        json: column("n"),
+        native: Box::new(|prefix| col(format!("{prefix}n"))),
+        text: false,
+    };
+    let (table, other) = tables(&[], &[], 3);
+    (at(context, made, table, other).expect("a cell"), context)
+}
+
+/// Serves the cells of the test of a child that does not answer: the cell `hang` is never
+/// answered, and any other is a plain cell.
+#[test]
+fn serves_the_cells_of_the_test_of_a_child_that_does_not_answer() {
+    serve(HANG_GRID, |id| {
+        if id == "hang" {
+            loop {
+                std::thread::park();
+            }
+        }
+        Ok(plain_cell())
+    });
+}
+
+#[test]
+fn a_cell_a_child_does_not_answer_is_not_answered_and_the_next_cell_is_asked_of_a_new_child() {
+    const TEST: &str = "child::a_cell_a_child_does_not_answer_is_not_answered_and_the_next_cell_is_asked_of_a_new_child";
+    // The deadline of a cell is the framework's less a margin of ten seconds, and at least five.
+    super::support::in_fresh_process(
+        TEST,
+        || vec![("DAGEIST_GRID_DEADLINE_SECS", "15".to_owned())],
+        || {
+            let (cell, context) = plain_cell();
+            let hung = HANG_CELLS.judge("hang", &cell, context);
+            assert_eq!(hung.0.words(), "Polars did not answer", "{}", hung.1);
+            assert_eq!(hung.1, "Polars did not answer in 5 seconds");
+            // The child that did not answer is ended, and the next cell meets another.
+            let next = HANG_CELLS.judge("fine", &cell, context);
+            assert_eq!(next.0, Kind::Agreed, "{}", next.1);
+        },
+    );
+}
+
+#[test]
+fn a_grid_run_in_a_process_of_its_own_or_asked_in_a_child_builds_the_grid_that_says_so_in_its_tally()
+ {
+    // The grids that are run in a process of their own, or whose cells are asked in a child, are
+    // built by the function that gives them the words their tally says it with: a file that does
+    // either and names the framework's grid itself would say nothing of it.
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/grids");
+    let mut files: Vec<_> = std::fs::read_dir(&folder)
+        .expect("the folder of the grids is read")
+        .map(|entry| entry.expect("an entry").path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "rs"))
+        .collect();
+    files.sort();
+    let mut checked = 0;
+    let mut naming_the_grid = Vec::new();
+    for path in files {
+        // The first defines what the others use, and names it in the words this test looks for;
+        // the second runs its grids in a process of their own for the environment of the zone
+        // policy it sets there, and no cell of them ends or hangs a process.
+        if path
+            .file_name()
+            .is_some_and(|name| name == "child.rs" || name == "timezone.rs")
+        {
+            continue;
+        }
+        let source = std::fs::read_to_string(&path).expect("a grid's file is read");
+        let isolated = source.contains("in_fresh_process(") || source.contains("Cells::new(");
+        if !isolated {
+            continue;
+        }
+        checked += 1;
+        if source.contains("Grid::<") {
+            naming_the_grid.push(path.display().to_string());
+        }
+    }
+    assert!(checked >= 10, "only {checked} files were checked");
+    assert!(
+        naming_the_grid.is_empty(),
+        "these files build the framework's grid by hand, so that its tally does not say how its \
+         cells are asked: {naming_the_grid:?}"
+    );
+}
+
+#[test]
+fn the_grids_built_for_a_child_and_for_a_process_of_its_own_say_how_their_cells_are_asked() {
+    use super::panic_support::{ASKED_IN_A_PROCESS_OF_ITS_OWN, grid_in_a_process_of_its_own};
+    use dageist_fuzz::grid::{Choices, Judged};
+
+    let one = || Choices::of("one", [("one", ())]);
+    let judged = |_: &()| Judged::new(Verdict(Kind::Agreed, String::new()));
+    let child = HANG_CELLS
+        .grid::<()>()
+        .axis(one(), |_, ()| {})
+        .judge(judged);
+    assert_eq!(child.asked(), Some(ASKED_IN_A_CHILD));
+    let tally = child.tally(&[]);
+    assert_eq!(tally.asked, Some(ASKED_IN_A_CHILD));
+    assert_eq!(tally.cells, 1);
+    let own = grid_in_a_process_of_its_own::<()>("one-of-its-own")
+        .axis(one(), |_, ()| {})
+        .judge(judged);
+    assert_eq!(own.asked(), Some(ASKED_IN_A_PROCESS_OF_ITS_OWN));
+    // A grid built by the framework alone says nothing of it.
+    let run = dageist_fuzz::grid::Grid::<()>::new("asked-in-the-run")
+        .axis(one(), |_, ()| {})
+        .judge(judged);
+    assert_eq!(run.asked(), None);
 }

@@ -22,7 +22,7 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_catalog::{Applies, Entry, EntryKind};
 use dageist_editor::document::Document;
-use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
+use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
 use dageist_polars_fuzz::axes::{self, Does};
 use dageist_polars_fuzz::doc::{
     call, chain, column, column_then, document, grouping, many, named, then, whole,
@@ -678,7 +678,8 @@ fn polars_ends_where_the_keys_make_more_groups_than_the_table_has_rows() {
 
 #[test]
 fn a_window_in_the_aggregates_of_a_group_by_is_held_to_polars_over_every_count_of_groups() {
-    let verdicts = Grid::<Point>::new(GRID)
+    let verdicts = CELLS
+        .grid::<Point>()
         .axis(keys_at(), |point, keys| point.keys = Some(*keys))
         .axis(windows_at(), |point, window| point.window = Some(*window))
         .axis(standings(), |point, standing| {
@@ -691,7 +692,8 @@ fn a_window_in_the_aggregates_of_a_group_by_is_held_to_polars_over_every_count_o
 
 #[test]
 fn a_window_in_the_condition_of_having_is_held_to_polars_over_every_finish_and_count_of_groups() {
-    let verdicts = Grid::<Point>::new(HAVING_GRID)
+    let verdicts = HAVING_CELLS
+        .grid::<Point>()
         .axis(keys_at(), |point, keys| point.keys = Some(*keys))
         .axis(windows_of_having(), |point, window| {
             point.window = Some(*window)

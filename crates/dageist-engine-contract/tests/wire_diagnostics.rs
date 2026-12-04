@@ -13,8 +13,8 @@ use dageist_engine_contract::wire::{
     WireTimeZoneError,
 };
 use dageist_engine_contract::{
-    BuildError, Dtype, DuplicateInput, EngineError, InputError, Refusal, RefusalSource, Rule,
-    RunCause, Stage, StaleHandle, TimeUnit, TimeZoneError,
+    BuildError, Dtype, DuplicateInput, EngineError, InputError, PolarsPanic, Refusal,
+    RefusalSource, Rule, RunCause, Stage, StaleHandle, TimeUnit, TimeZoneError,
 };
 use serde::{Serialize, de::DeserializeOwned};
 
@@ -111,6 +111,54 @@ fn io_diagnostics_keep_the_originating_category_code_and_native_message() {
         serde_json::to_string(&WireEngineError::from_model(&restored)).unwrap(),
         foreign
     );
+}
+
+#[test]
+fn a_panic_of_polars_keeps_its_message_and_place_and_is_one_a_worker_may_send() {
+    let original = EngineError::panicked(PolarsPanic::new(
+        "called `Option::unwrap()` on a `None` value",
+        Some("vendor/polars/crates/polars-core/src/series/mod.rs:10:5"),
+    ));
+    let wire = WireEngineError::from_model(&original);
+    let exact = r#"{"context":"","cause":{"kind":"panicked","message":"called `Option::unwrap()` on a `None` value","location":"vendor/polars/crates/polars-core/src/series/mod.rs:10:5"}}"#;
+    assert_eq!(serde_json::to_string(&wire).unwrap(), exact);
+    // A worker answers the question that set a panic off, so reading its answer is not refused.
+    let restored = serde_json::from_str::<WireEngineError>(exact)
+        .expect("a worker may send a panic of Polars")
+        .into_model();
+    assert_eq!(
+        restored.to_string(),
+        "Polars panicked: called `Option::unwrap()` on a `None` value \
+         (at vendor/polars/crates/polars-core/src/series/mod.rs:10:5)"
+    );
+    let panic = restored.panic().expect("the panic is kept");
+    assert_eq!(
+        panic.message(),
+        "called `Option::unwrap()` on a `None` value"
+    );
+    assert_eq!(
+        panic.location(),
+        Some("vendor/polars/crates/polars-core/src/series/mod.rs:10:5")
+    );
+    assert!(restored.is_panicked() && restored.is_engine_ended());
+    // The same work panics Polars again, so it is not asked again by itself.
+    assert!(!restored.is_worth_asking_again() && !restored.is_stopped());
+    assert!(!restored.is_cancelled() && !restored.is_deadline_exceeded());
+    assert_eq!(WireEngineError::from_model(&restored), wire);
+    assert_eq!(WireEngineError::from_model(&restored.duplicate()), wire);
+
+    // A panic whose place is not known says so by the absence of one, and is kept long as is.
+    let placeless = EngineError::panicked(PolarsPanic::new("overflow", None));
+    assert_eq!(placeless.to_string(), "Polars panicked: overflow");
+    let wire = WireEngineError::from_model(&placeless);
+    assert_eq!(
+        serde_json::to_string(&wire).unwrap(),
+        r#"{"context":"","cause":{"kind":"panicked","message":"overflow","location":null}}"#
+    );
+    assert_eq!(json_roundtrip(&wire), wire);
+    let long = PolarsPanic::new("x".repeat(10_000), Some(&"y".repeat(10_000)));
+    assert_eq!(long.message().chars().count(), 2_000);
+    assert_eq!(long.location().unwrap().chars().count(), 500);
 }
 
 #[test]

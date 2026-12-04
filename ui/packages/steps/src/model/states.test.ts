@@ -305,6 +305,7 @@ describe('what the rows list says when the host gives no rows', () => {
       failed: 'the host’s own words',
       engineStopped: 'the host’s own words',
       engineOutOfMemory: 'the host’s own words',
+      enginePanicked: 'the host’s own words',
       engineUnavailable: 'the host’s own words',
     } satisfies Record<ErrorKind, string>;
     for (const kind of ERROR_KINDS) {

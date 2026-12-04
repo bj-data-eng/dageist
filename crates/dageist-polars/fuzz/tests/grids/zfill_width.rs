@@ -11,7 +11,7 @@
 
 use dageist_catalog::allowed::Context;
 use dageist_catalog::allowed::Representative;
-use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
+use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
 use dageist_polars_fuzz::doc::{call, chain, column, column_then, fraction, whole};
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::places::places;
@@ -383,7 +383,7 @@ fn a_text_padded_with_zeros_past_the_width_polars_writes_is_held_to_polars_in_ev
     const TEST: &str = "zfill_width::a_text_padded_with_zeros_past_the_width_polars_writes_is_held_to_polars_in_every_place";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
-        let verdicts = Grid::<Point>::new("zfill-width")
+        let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Point>("zfill-width")
             .axis(places("place"), |point, context| {
                 point.place = Some(*context)
             })

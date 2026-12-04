@@ -24,7 +24,7 @@ use std::sync::LazyLock;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_editor::document::Document;
-use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
+use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
 use dageist_polars_fuzz::doc::{column, document, grouping, many, named, step, whole};
 use dageist_polars_fuzz::parity;
 use serde_json::{Value, json};
@@ -333,7 +333,8 @@ fn serves_cells_for_its_parent() {
 
 #[test]
 fn a_window_as_a_key_of_a_group_by_is_held_to_what_polars_gives_of_the_same_keys_as_a_column() {
-    let verdicts = Grid::<Point>::new(GRID)
+    let verdicts = CELLS
+        .grid::<Point>()
         .axis(calls(), |point, entry| point.call = Some(*entry))
         .axis(keys(), |point, keys| point.keys = Some(*keys))
         .axis(finishes_at(), |point, finish| point.finish = Some(*finish))

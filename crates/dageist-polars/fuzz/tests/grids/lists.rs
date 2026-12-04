@@ -783,15 +783,21 @@ enum Kind {
     Shape,
     /// The worker does not say of the document what the engine says in this process.
     WorkerDiffers,
+    /// The worker answered that Polars panicked on the document.
+    PolarsPanicked,
     /// The worker ended on the document.
     WorkerEnded,
+    /// The worker did not answer the document in time.
+    NotAnswered,
 }
 
 impl From<Difference> for Verdict {
     fn from(difference: Difference) -> Self {
         match difference {
             Difference::Differs(said) => Self(Kind::WorkerDiffers, said),
+            Difference::Panicked(said) => Self(Kind::PolarsPanicked, said),
             Difference::Ended(said) => Self(Kind::WorkerEnded, said),
+            Difference::NotAnswered(said) => Self(Kind::NotAnswered, said),
         }
     }
 }
@@ -809,7 +815,9 @@ impl grid::Kind for Kind {
         Self::Count,
         Self::Shape,
         Self::WorkerDiffers,
+        Self::PolarsPanicked,
         Self::WorkerEnded,
+        Self::NotAnswered,
     ];
 
     fn words(self) -> &'static str {
@@ -825,7 +833,9 @@ impl grid::Kind for Kind {
             Self::Count => "counts differ",
             Self::Shape => "shapes differ",
             Self::WorkerDiffers => "the worker differs",
+            Self::PolarsPanicked => "Polars panicked",
             Self::WorkerEnded => "the worker ended",
+            Self::NotAnswered => "Polars did not answer",
         }
     }
 

@@ -9,7 +9,7 @@
 //! The counts are a few at most, so that no cell makes more than a few values.
 
 use dageist_catalog::allowed::Context;
-use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
+use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
 use dageist_polars_fuzz::doc::{call, chain, column_then, whole};
 use dageist_polars_fuzz::places::places;
 use polars::prelude::{DataType, NamedFrom, Series, col, lit, repeat};
@@ -219,7 +219,7 @@ fn a_repeat_by_a_count_the_rows_decide_is_held_to_polars_in_every_place() {
         "repeat_count::a_repeat_by_a_count_the_rows_decide_is_held_to_polars_in_every_place";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
-        let verdicts = Grid::<Point>::new("repeat-count")
+        let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Point>("repeat-count")
             .axis(places("place"), |point, context| {
                 point.place = Some(*context)
             })

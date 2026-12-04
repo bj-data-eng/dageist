@@ -672,9 +672,12 @@ enum Asked {
 
 /// Asks Polars to make `expressions` as the columns of a table of one row.
 ///
-/// A panic of Polars is not caught: the engine worker ends on one. What Polars panics on is
-/// refused before this is asked, except where only a build with debug assertions panics, as it
-/// does on a range of days in a zone across the clocks going forward, which the release builds.
+/// A panic of Polars is not caught here: the engine worker answers one as the failure "Polars
+/// panicked" and is replaced, and the handles it held go stale. The lengths and the counts that
+/// Polars panics on, which are values the arithmetic of the caller decides, are refused before
+/// this is asked, so that the refusal names the part and no worker is replaced for it, except
+/// where only a build with debug assertions panics, as it does on a range of days in a zone
+/// across the clocks going forward, which the release builds.
 fn asked(expressions: Vec<Expr>) -> Asked {
     crate::startup::ensure();
     let made = DataFrame::new(1, vec![Series::new("row".into(), [0_i64]).into()])

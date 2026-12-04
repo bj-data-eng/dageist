@@ -24,6 +24,10 @@ describe('which failures an offer, a fit or a reading is asked again after', () 
     );
   });
 
+  it('is not asked again when Polars panicked, which the same request would do again', () => {
+    expect(mayPass(new HostError('offers_at', 'enginePanicked', 'Polars panicked'))).toBe(false);
+  });
+
   it('is not asked again for any other kind of failure of the host', () => {
     const others = ERROR_KINDS.filter((kind) => kind !== 'engineStopped');
 

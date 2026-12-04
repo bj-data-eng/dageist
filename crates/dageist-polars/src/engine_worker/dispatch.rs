@@ -1079,6 +1079,13 @@ impl Connection {
         if ready.is_some() {
             return Err(WorkerError::Protocol("unexpected native answer"));
         }
+        // A panic of Polars answers its request and ends the worker, whatever the deadline.
+        let answer = match answer {
+            Ok(operations::Outcome::Panicked(panicked)) => {
+                return reply(self.epoch, id, panicked).map(Some);
+            }
+            other => other,
+        };
         if let Ok(outcome) = &answer
             && let Some(retiring) = outcome.working_rows_retirement()
         {

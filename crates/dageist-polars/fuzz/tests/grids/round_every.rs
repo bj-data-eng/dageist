@@ -7,7 +7,7 @@
 //! question of a duration does. The moments are every unit of a `Datetime`, with and without a
 //! zone, and a `Date`; the lengths are typed in, read from a column and made of a text.
 
-use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Verdicts};
+use dageist_fuzz::grid::{Choices, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::doc::{call, column, column_then, many, text};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::world::{Column, World};
@@ -98,7 +98,7 @@ fn case(point: &Point) -> Result<Case, String> {
 
 fn verdicts() -> Verdicts<Outcome> {
     let question = Question::any_refusal().at(Depth::Rows);
-    Grid::<Point>::new("round-every")
+    super::panic_support::grid_in_a_process_of_its_own::<Point>("round-every")
         .axis(receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })

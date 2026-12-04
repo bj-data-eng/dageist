@@ -72,6 +72,8 @@ pub struct Tally {
     /// The cells by what became of their turn with a second judge, which no cell has where the
     /// judge gave none to one.
     pub second_judge: BTreeMap<&'static str, usize>,
+    /// How the cells are asked where that is not the run itself, in the grid's own words.
+    pub asked: Option<&'static str>,
     pub known: Vec<KnownTally>,
     /// The cells no line names.
     pub unnamed: usize,
@@ -119,6 +121,7 @@ pub struct Verdicts<O: Outcome> {
     decided_by: BTreeMap<&'static str, usize>,
     notes: BTreeMap<&'static str, usize>,
     second_judge: BTreeMap<&'static str, usize>,
+    asked: Option<&'static str>,
     spent: BTreeMap<&'static str, Duration>,
     listed: Vec<(usize, O)>,
     elapsed: Duration,
@@ -139,6 +142,7 @@ impl<O: Outcome> Verdicts<O> {
         decided_by: BTreeMap<&'static str, usize>,
         notes: BTreeMap<&'static str, usize>,
         second_judge: BTreeMap<&'static str, usize>,
+        asked: Option<&'static str>,
         spent: BTreeMap<&'static str, Duration>,
         listed: Vec<(usize, O)>,
         elapsed: Duration,
@@ -153,6 +157,7 @@ impl<O: Outcome> Verdicts<O> {
             decided_by,
             notes,
             second_judge,
+            asked,
             spent,
             listed,
             elapsed,
@@ -173,6 +178,12 @@ impl<O: Outcome> Verdicts<O> {
     #[must_use]
     pub const fn second_judge(&self) -> &BTreeMap<&'static str, usize> {
         &self.second_judge
+    }
+
+    /// How the cells were asked where that was not the run itself.
+    #[must_use]
+    pub const fn asked(&self) -> Option<&'static str> {
+        self.asked
     }
 
     /// How long the run took, on how many threads.
@@ -274,6 +285,9 @@ impl<O: Outcome> Verdicts<O> {
             text.push_str("\n  second judge: no cell was given to one");
         } else {
             let _ = write!(text, "\n  second judge: {}", counted(&self.second_judge));
+        }
+        if let Some(how) = self.asked {
+            let _ = write!(text, "\n  asked: {how}");
         }
         let spent: Vec<String> = self
             .spent
@@ -445,6 +459,7 @@ impl<O: Outcome> Verdicts<O> {
             decided_by: self.decided_by.clone(),
             notes: self.notes.clone(),
             second_judge: self.second_judge.clone(),
+            asked: self.asked(),
             known: known
                 .iter()
                 .zip(used)

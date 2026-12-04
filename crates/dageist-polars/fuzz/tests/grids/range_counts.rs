@@ -14,7 +14,7 @@ use dageist_engine_contract::polars::{
 };
 use dageist_engine_contract::{Dtype, TimeUnit};
 use dageist_engine_contract::{LiteralValue, RequestContext};
-use dageist_fuzz::grid::{Choices, Grid, Judged, Kind as GridKind, Known, Outcome, Pattern};
+use dageist_fuzz::grid::{Choices, Judged, Kind as GridKind, Known, Outcome, Pattern};
 use dageist_polars_fuzz::fixture_engine;
 use dageist_polars_fuzz::parity;
 use polars::lazy::dsl::{date_range, time_range};
@@ -1236,14 +1236,15 @@ fn a_range_typed_in_is_counted_as_polars_makes_it_and_never_asked_to_panic() {
             );
         }
         let size = shapes().len() * spans().len() * intervals().len() * closings().len();
-        let verdicts = Grid::<Point>::new("range-counts-typed-in")
-            .axis(shapes(), |point, shape| point.shape = Some(shape.clone()))
-            .axis(spans(), |point, span| point.span = Some(*span))
-            .axis(intervals(), |point, interval| {
-                point.interval = Some(interval.clone());
-            })
-            .axis(closings(), |point, closed| point.closed = Some(*closed))
-            .judge(|point| judge(point).second_judge(parity::unwired()));
+        let verdicts =
+            super::panic_support::grid_in_a_process_of_its_own::<Point>("range-counts-typed-in")
+                .axis(shapes(), |point, shape| point.shape = Some(shape.clone()))
+                .axis(spans(), |point, span| point.span = Some(*span))
+                .axis(intervals(), |point, interval| {
+                    point.interval = Some(interval.clone());
+                })
+                .axis(closings(), |point, closed| point.closed = Some(*closed))
+                .judge(|point| judge(point).second_judge(parity::unwired()));
         // What fails the run is said by the default hook.
         drop(std::panic::take_hook());
         verdicts.assert_agree(&known, size / 2);

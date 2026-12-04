@@ -1,6 +1,8 @@
 //! The worker's serial native operation lane.
 
+use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
+use std::process;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, SyncSender};
 use std::sync::{Arc, OnceLock};
@@ -19,15 +21,15 @@ use dageist_engine_contract::wire::{
 };
 use dageist_engine_contract::{
     Block, ConnectedColumn, EngineError, FileFormat, Frame, FrameColumns, FrameRows, FrameScans,
-    FrameSchemas, InputError, InputReads, Inputs, OperationResult, ParquetTable, Previews,
-    RequestContext, SampleSpec, SampleTables, Schema, StoredTables, Table, TimeZonePolicy,
-    WorkingRows,
+    FrameSchemas, InputError, InputReads, Inputs, OperationResult, ParquetTable, PolarsPanic,
+    Previews, RequestContext, SampleSpec, SampleTables, Schema, StoredTables, Table,
+    TimeZonePolicy, WorkingRows,
 };
 
 use super::{
-    Event, WorkerError, input_bindings,
+    Event, PANIC_EXIT_STATUS, WorkerError, input_bindings,
     lifecycle::NativePermit,
-    memory,
+    memory, panics,
     resources::{PinnedTable, Resources},
     send_event,
 };
@@ -391,6 +393,14 @@ impl Operation {
     }
 
     /// What the operation is, as the wire names it.
+    /// What answers this operation should Polars panic while it runs.
+    fn failing(&self) -> Failing {
+        match self {
+            Self::Ask(question) => Failing::Question(question.clone()),
+            other => Failing::Operation(other.kind()),
+        }
+    }
+
     fn kind(&self) -> OperationKind {
         match self {
             Self::Refused(refusal) => refusal.kind(),
@@ -602,6 +612,8 @@ pub(super) enum Outcome {
         block: Block,
         build_duration: Duration,
     },
+    /// The reply of an operation whose native work ended in a panic of Polars.
+    Panicked(WireReply),
 }
 
 impl Outcome {
@@ -624,6 +636,27 @@ impl Outcome {
         Some(WireReply::WorkingRows(WireResult::Engine(
             WireEngineError::from_model(error),
         )))
+    }
+}
+
+/// What answers an operation whose native work panicked, kept before the work begins since the
+/// work consumes the operation.
+enum Failing {
+    /// A question answers in the role of its own question.
+    Question(WireQuery),
+    /// Any other operation answers in the reply its definition names.
+    Operation(OperationKind),
+}
+
+impl Failing {
+    /// The reply that answers the operation with the panic that ended its work, if the operation
+    /// has one.
+    fn answer(self, panic: PolarsPanic) -> Option<WireReply> {
+        let error = WireEngineError::from_model(&EngineError::panicked(panic));
+        match self {
+            Self::Question(question) => Some(WireReply::Ask(question.failure_answer(error))),
+            Self::Operation(kind) => kind.failure_reply(error),
+        }
     }
 }
 
@@ -799,12 +832,22 @@ impl NativePool {
                             observe(&job);
                         }
                         let id = job.permit.request_id();
-                        let answer = runner.answer(
-                            job.operation,
-                            &job.context,
-                            #[cfg(test)]
-                            working_rows_checkpoint.map(|observe| (id, observe)),
-                        );
+                        let failing = job.operation.failing();
+                        let answer = std::panic::catch_unwind(AssertUnwindSafe(|| {
+                            runner.answer(
+                                job.operation,
+                                &job.context,
+                                #[cfg(test)]
+                                working_rows_checkpoint.map(|observe| (id, observe)),
+                            )
+                        }))
+                        .unwrap_or_else(|payload| {
+                            let panic = panics::caught(&*payload);
+                            failing.answer(panic).map_or_else(
+                                || process::exit(PANIC_EXIT_STATUS),
+                                |reply| Ok(Outcome::Panicked(reply)),
+                            )
+                        });
                         drop(job.permit);
                         if !send_event(&events, Event::Answered { id, answer }) {
                             return;
@@ -838,12 +881,61 @@ mod tests {
 
     use std::path::Path;
 
-    use dageist_engine_contract::wire::{HandleKind, WireFileFormat, WireHandle, WireSampleSpec};
+    use dageist_engine_contract::wire::{
+        HandleKind, WireFileFormat, WireHandle, WireQueryAnswer, WireSampleSpec,
+    };
     use dageist_engine_contract::{HandleOwner, Table};
 
     use crate::engine_worker::resources::{PinnedTable, Resource};
 
     use super::*;
+
+    fn panic_of_polars() -> PolarsPanic {
+        PolarsPanic::new(
+            "deliberate panic",
+            Some("vendor/polars/crates/polars/src/lib.rs:1:1"),
+        )
+    }
+
+    #[test]
+    fn a_panic_answers_a_question_in_the_role_of_the_question() {
+        let failing = Operation::Ask(WireQuery::CheckPattern {
+            text: "a".to_owned(),
+        })
+        .failing();
+        let Some(WireReply::Ask(WireQueryAnswer::CheckPattern(WireResult::Engine(error)))) =
+            failing.answer(panic_of_polars())
+        else {
+            panic!("a question answers a panic in its own role");
+        };
+        let error = error.into_model();
+        assert!(error.is_panicked());
+        assert_eq!(error.panic().unwrap().message(), "deliberate panic");
+    }
+
+    #[test]
+    fn a_panic_answers_another_operation_in_the_reply_its_definition_names() {
+        let failing = Operation::Scan {
+            path: PathBuf::from("unused-panicked-path.parquet"),
+            format: FileFormat::Parquet,
+        }
+        .failing();
+        let Some(WireReply::Scan(WireResult::Engine(error))) = failing.answer(panic_of_polars())
+        else {
+            panic!("a scan answers a panic as a scan");
+        };
+        assert!(error.into_model().is_panicked());
+    }
+
+    #[test]
+    fn the_memory_has_no_panic_to_answer() {
+        assert!(
+            Operation::Memory
+                .failing()
+                .answer(panic_of_polars())
+                .is_none()
+        );
+    }
 
     #[test]
     fn a_preexpired_native_operation_does_not_start_the_runner_session() {

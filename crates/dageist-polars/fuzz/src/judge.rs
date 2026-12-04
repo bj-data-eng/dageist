@@ -5,6 +5,9 @@
 //! - the walk refuses it and Polars allows it, or Polars refuses it and the walk allows it, which
 //!   are the disagreements;
 //! - the walk panics, or the case cannot be built, with the words of why;
+//! - Polars panics, where the walk allows the step: a panic that unwinds to the cell's thread, or
+//!   one that Polars catches on a thread of its own and turns into an error, which [`panics`] sees
+//!   and says belongs to the cell. A step the walk refuses is refused whatever Polars does of it;
 //! - the catalogue refuses to build the step, which the engine refuses before the walk is asked,
 //!   and the walk allows it;
 //! - Polars refuses it for another reason than the one the grid asks about, which sets it aside.
@@ -14,7 +17,9 @@
 //! the rows of the table too, which is where a strict cast of a value, a length and a panic of
 //! Polars show. So does a cell the walk refuses by a rule, which names no stage, or by what the
 //! tables recorded on rows; a cell the walk says Polars refuses at the plan is held to the plan. A
-//! panic of Polars or of the walk is a cell's outcome.
+//! panic of Polars or of the walk is a cell's outcome, and a cell on which Polars panicked is
+//! followed by a question Polars is known to answer, in each engine, so that no cell is judged by
+//! a Polars that a panic broke: see [`panics`].
 
 use std::time::{Duration, Instant};
 
@@ -28,7 +33,7 @@ use serde_json::Value;
 
 use crate::ask::{self, Connected};
 use crate::parity::{self, Difference};
-use crate::{doc, fixture_engine, with_engine};
+use crate::{doc, fixture_engine, panics, with_engine};
 
 /// What is connected to a step by name: its tables and its lists.
 #[derive(Default, Clone)]
@@ -235,9 +240,10 @@ impl Question {
     ///
     /// A cell that is built is given to a second judge as well, the engine's worker, where the
     /// run asks for it with `DAGEIST_GRID_WORKER`: see [`parity`]. A cell where the worker's
-    /// answer is not the in-process engine's is [`Outcome::WorkerDiffers`], and one where it ended
-    /// on a panic of Polars is [`Outcome::WorkerEnded`]. The tally says what became of every
-    /// cell's turn with the worker, or that the run asked for none.
+    /// answer is not the in-process engine's is [`Outcome::WorkerDiffers`]. One where the worker
+    /// answered that Polars panicked is [`Outcome::PolarsPanicked`], one where it ended is
+    /// [`Outcome::WorkerEnded`] and one it did not answer in time is [`Outcome::NotAnswered`]. The
+    /// tally says what became of every cell's turn with the worker, or that the run asked for none.
     #[must_use]
     pub fn judge(&self, built: Result<Case, String>) -> Judged<Outcome> {
         match built {
@@ -276,6 +282,10 @@ pub enum Outcome {
     },
     /// The walk panicked.
     WalkPanicked(String),
+    /// Polars panicked on a step the walk allows: the panic's words, and where it was raised. The
+    /// walk is to refuse a chain that makes Polars panic whatever its values, and does not refuse
+    /// a value that makes an otherwise valid chain panic: a grid names such a value with a line.
+    PolarsPanicked(String),
     Unbuildable(String),
     /// The catalogue refuses to build the step, which the engine refuses before the walk is
     /// asked, and the walk allows it: a literal whose value does not cast to its dtype, a count
@@ -289,19 +299,23 @@ pub enum Outcome {
     /// The engine's worker, which runs the document of the cell as the application does, does not
     /// say what the in-process engine says of it, in words that name what differs.
     WorkerDiffers(String),
-    /// The worker ended on a panic of Polars where the document of the cell was given to it
-    /// alone, which the in-process engine meets on a thread of Polars' own and answers with a
-    /// refusal, in words that name where the panic was. A cell the engine takes that ends the
-    /// worker ends the application's engine, so the cell is no agreement: a grid names it with a
-    /// line that cites #356 where a value sets it off, until the worker answers such a panic.
+    /// The worker ended where the document of the cell was given to it alone, by an abort, a
+    /// fault, the end of the memory it is allowed or a panic it cannot answer, in words that name
+    /// how. A cell the engine takes that ends the worker ends the application's engine, so the
+    /// cell is no agreement: a grid names it with a line where a value sets it off.
     WorkerEnded(String),
+    /// The worker did not answer the document of the cell in time, in words that name how long it
+    /// had. The worker is ended and another started, and the run goes on.
+    NotAnswered(String),
 }
 
 impl From<Difference> for Outcome {
     fn from(difference: Difference) -> Self {
         match difference {
             Difference::Differs(words) => Self::WorkerDiffers(words),
+            Difference::Panicked(words) => Self::PolarsPanicked(words),
             Difference::Ended(ending) => Self::WorkerEnded(ending),
+            Difference::NotAnswered(words) => Self::NotAnswered(words),
         }
     }
 }
@@ -316,12 +330,14 @@ pub enum Kind {
     WalkRefusesOnly,
     PolarsRefusesOnly,
     WalkPanicked,
+    PolarsPanicked,
     Unbuildable,
     BuildRefusesOnly,
     SetAside,
     DtypeDiffers,
     WorkerDiffers,
     WorkerEnded,
+    NotAnswered,
 }
 
 impl grid::Kind for Kind {
@@ -333,12 +349,14 @@ impl grid::Kind for Kind {
         Self::WalkRefusesOnly,
         Self::PolarsRefusesOnly,
         Self::WalkPanicked,
+        Self::PolarsPanicked,
         Self::Unbuildable,
         Self::BuildRefusesOnly,
         Self::SetAside,
         Self::DtypeDiffers,
         Self::WorkerDiffers,
         Self::WorkerEnded,
+        Self::NotAnswered,
     ];
 
     fn words(self) -> &'static str {
@@ -350,12 +368,14 @@ impl grid::Kind for Kind {
             Self::WalkRefusesOnly => "the walk refuses only",
             Self::PolarsRefusesOnly => "Polars refuses only",
             Self::WalkPanicked => "the walk panicked",
+            Self::PolarsPanicked => "Polars panicked",
             Self::Unbuildable => "unbuildable",
             Self::BuildRefusesOnly => "the catalogue refuses only",
             Self::SetAside => "set aside",
             Self::DtypeDiffers => "the dtype differs",
             Self::WorkerDiffers => "the worker differs",
             Self::WorkerEnded => "the worker ended",
+            Self::NotAnswered => "Polars did not answer",
         }
     }
 
@@ -375,6 +395,7 @@ impl grid::Kind for Kind {
                 | Self::CannotTellPolarsAllows
                 | Self::WalkRefusesOnly
                 | Self::PolarsRefusesOnly
+                | Self::PolarsPanicked
                 | Self::DtypeDiffers
                 | Self::WorkerDiffers
                 | Self::WorkerEnded
@@ -394,12 +415,14 @@ impl grid::Outcome for Outcome {
             Self::WalkRefusesOnly { .. } => Kind::WalkRefusesOnly,
             Self::PolarsRefusesOnly { .. } => Kind::PolarsRefusesOnly,
             Self::WalkPanicked(_) => Kind::WalkPanicked,
+            Self::PolarsPanicked(_) => Kind::PolarsPanicked,
             Self::Unbuildable(_) => Kind::Unbuildable,
             Self::BuildRefusesOnly(_) => Kind::BuildRefusesOnly,
             Self::SetAside(_) => Kind::SetAside,
             Self::DtypeDiffers(_) => Kind::DtypeDiffers,
             Self::WorkerDiffers(_) => Kind::WorkerDiffers,
             Self::WorkerEnded(_) => Kind::WorkerEnded,
+            Self::NotAnswered(_) => Kind::NotAnswered,
         }
     }
 
@@ -412,11 +435,13 @@ impl grid::Outcome for Outcome {
             Self::WalkRefusesOnly { walk } => format!("walk: {walk}; Polars allows it"),
             Self::PolarsRefusesOnly { polars } => format!("Polars: {polars}; the walk allows it"),
             Self::WalkPanicked(reason) => format!("the walk panicked: {reason}"),
+            Self::PolarsPanicked(words) => format!("Polars panicked: {words}"),
             Self::BuildRefusesOnly(reason) => {
                 format!("the catalogue refuses to build the step: {reason}; the walk allows it")
             }
             Self::WorkerDiffers(reason) => format!("the worker: {reason}"),
             Self::WorkerEnded(ending) => format!("the worker ended on {ending}"),
+            Self::NotAnswered(words) => words.clone(),
             Self::Unbuildable(reason) | Self::SetAside(reason) | Self::DtypeDiffers(reason) => {
                 reason.clone()
             }
@@ -454,6 +479,9 @@ fn panic_words(payload: &(dyn std::any::Any + Send)) -> String {
 }
 
 /// Judges the case by the walk and by Polars, and says whether either panicked on it.
+///
+/// The second answer says that Polars or the walk panicked, which the worker is given the cell alone
+/// for, to say whether it ends it.
 fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
     let step = &case.document.steps()[0];
     let inputs = case.connections.inputs();
@@ -519,21 +547,20 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
     let rows = question.depth == Depth::Rows || walk_said_rows;
     let decided = std::cell::Cell::new(SCHEMA);
     let polars_started = Instant::now();
-    // A panic of Polars is its answer, as a refusal is.
-    let asked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        match ask::schema_of(step, 0, &case.working, connected) {
-            None => None,
-            Some(Err(refused)) => Some((Some(refused.reason), refused.at_build)),
-            Some(Ok(_)) if !rows => Some((None, false)),
-            Some(Ok(_)) => {
-                decided.set(ROWS);
-                Some((
-                    ask::collect(step, 0, &case.working, connected, 100).err(),
-                    false,
-                ))
-            }
+    // A panic of Polars is its answer, as a refusal is: one that unwinds to this thread, and one
+    // that Polars catches on a thread of its own and turns into an error.
+    let asked = panics::watch(|| match ask::schema_of(step, 0, &case.working, connected) {
+        None => None,
+        Some(Err(refused)) => Some((Some(refused.reason), refused.at_build)),
+        Some(Ok(_)) if !rows => Some((None, false)),
+        Some(Ok(_)) => {
+            decided.set(ROWS);
+            Some((
+                ask::collect(step, 0, &case.working, connected, 100).err(),
+                false,
+            ))
         }
-    }));
+    });
     let polars_spent: Duration = polars_started.elapsed();
     let judged = |outcome: Outcome| {
         Judged::new(outcome)
@@ -541,7 +568,7 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
             .spent("the walk", walk_spent)
             .spent("Polars", polars_spent)
     };
-    let (polars, at_build, panicked) = match asked {
+    let (polars, at_build, mut panicked) = match asked {
         // A step that holds what cannot be asked, a hole, is no cell that Polars judged.
         Ok(None) => {
             return (
@@ -551,14 +578,27 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
                 false,
             );
         }
-        Ok(Some((polars, at_build))) => (polars, at_build, false),
-        Err(payload) => (
-            Some(format!("Polars panicked: {}", panic_words(&*payload))),
+        Ok(Some((polars, at_build))) => (polars, at_build, None),
+        Err(panic) => (
+            Some(format!("Polars panicked: {panic}")),
             false,
-            true,
+            Some(panic),
         ),
     };
     let outcome = match (walk_said, polars) {
+        // A chain the walk refuses is refused whatever Polars does of it, and a step the walk cannot
+        // tell is not allowed by it: a panic of Polars on either is no disagreement. Where the walk
+        // allows the step, Polars panicking on it is the cell's outcome.
+        (Some(_), Some(_)) if panicked.is_some() => Outcome::BothRefuse,
+        (None, Some(_)) if panicked.is_some() && cannot_tell.is_some() => {
+            Outcome::CannotTellPolarsRefuses
+        }
+        (None, Some(_)) if panicked.is_some() => Outcome::PolarsPanicked(
+            panicked
+                .as_ref()
+                .map(ToString::to_string)
+                .unwrap_or_default(),
+        ),
         // The catalogue refuses the step itself where it cannot build it, before the walk is asked
         // and whatever Polars would say: the cell is both refuse where the walk refuses it too, and
         // the catalogue's own kind where the walk allows it.
@@ -572,12 +612,14 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
         (None, None)
             if question.dtypes && walk.refusal().is_none() && walk.not_known().is_none() =>
         {
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                dtype_difference(step, &walk, case, connected)
-            }))
-            .ok()
-            .flatten()
-            .map_or(Outcome::BothAllow, Outcome::DtypeDiffers)
+            match panics::watch(|| dtype_difference(step, &walk, case, connected)) {
+                Ok(difference) => difference.map_or(Outcome::BothAllow, Outcome::DtypeDiffers),
+                Err(panic) => {
+                    let words = panic.to_string();
+                    panicked = Some(panic);
+                    Outcome::PolarsPanicked(words)
+                }
+            }
         }
         (None, None) => Outcome::BothAllow,
         (Some(_), Some(_)) => Outcome::BothRefuse,
@@ -585,7 +627,7 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
         (None, Some(polars)) => Outcome::PolarsRefusesOnly { polars },
     };
     let judged = judged(outcome);
-    if panicked {
+    if panicked.is_some() {
         (judged.note(POLARS_PANICKED), true)
     } else {
         (judged, false)

@@ -417,6 +417,7 @@ pub const fn dageist_fuzz::grid::Choices<V>::thinned(&self) -> core::option::Opt
 pub fn dageist_fuzz::grid::Choices<V>::with(self, label: impl core::convert::Into<alloc::string::String>, value: V) -> Self
 pub struct dageist_fuzz::grid::Grid<P>
 impl<P: core::default::Default + 'static> dageist_fuzz::grid::Grid<P>
+pub const fn dageist_fuzz::grid::Grid<P>::asked(self, how: &'static str) -> Self
 pub fn dageist_fuzz::grid::Grid<P>::axis<V: core::marker::Send + core::marker::Sync + 'static>(self, choices: dageist_fuzz::grid::Choices<V>, set: fn(&mut P, &V)) -> Self
 pub fn dageist_fuzz::grid::Grid<P>::draw(&self, entropy: &mut dageist_fuzz::generation::Entropy<'_>) -> dageist_fuzz::Result<usize>
 pub fn dageist_fuzz::grid::Grid<P>::judge<O: dageist_fuzz::grid::Outcome>(&self, judge: impl core::ops::function::Fn(&P) -> dageist_fuzz::grid::Judged<O> + core::marker::Sync) -> dageist_fuzz::grid::Verdicts<O>
@@ -463,6 +464,7 @@ pub fn dageist_fuzz::grid::Pattern::new() -> Self
 pub fn dageist_fuzz::grid::Pattern::one_of<S: core::convert::AsRef<str>>(self, axis: &'static str, labels: impl core::iter::traits::collect::IntoIterator<Item = S>) -> Self
 pub fn dageist_fuzz::grid::Pattern::starts(self, axis: &'static str, prefix: impl core::convert::Into<alloc::string::String>) -> Self
 pub struct dageist_fuzz::grid::Tally
+pub dageist_fuzz::grid::Tally::asked: core::option::Option<&'static str>
 pub dageist_fuzz::grid::Tally::axes: alloc::vec::Vec<dageist_fuzz::grid::AxisRecord>
 pub dageist_fuzz::grid::Tally::cells: usize
 pub dageist_fuzz::grid::Tally::decided_by: alloc::collections::btree::map::BTreeMap<&'static str, usize>
@@ -490,6 +492,7 @@ pub dageist_fuzz::grid::ThinnedRecord::of: usize
 pub dageist_fuzz::grid::ThinnedRecord::rule: alloc::string::String
 pub struct dageist_fuzz::grid::Verdicts<O: dageist_fuzz::grid::Outcome>
 impl<O: dageist_fuzz::grid::Outcome> dageist_fuzz::grid::Verdicts<O>
+pub const fn dageist_fuzz::grid::Verdicts<O>::asked(&self) -> core::option::Option<&'static str>
 pub fn dageist_fuzz::grid::Verdicts<O>::assert_agree(&self, known: &[dageist_fuzz::grid::Known<<O as dageist_fuzz::grid::Outcome>::Kind>], judged_at_least: usize)
 pub fn dageist_fuzz::grid::Verdicts<O>::axes(&self) -> &[dageist_fuzz::grid::AxisTally]
 pub fn dageist_fuzz::grid::Verdicts<O>::cells_a_second(&self) -> f64

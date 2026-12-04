@@ -7,12 +7,13 @@ use dageist_engine_contract::polars::{
     RangeRequest, TemporalConstant, TemporalRange, TimeParts,
 };
 use dageist_engine_contract::wire::{
-    Capability, Epoch, HandleKind, ModelError, NativePath, OperationKind, WireHandle, WireInputs,
-    WireMomentDtype, WireOperation, WirePreview, WireQuery, WireQueryAnswer, WireRangeCount,
-    WireRangeRequest, WireReply, WireResult,
+    Capability, Epoch, HandleKind, ModelError, NativePath, OperationKind, WireEngineError,
+    WireHandle, WireInputs, WireMomentDtype, WireOperation, WirePreview, WireQuery,
+    WireQueryAnswer, WireRangeCount, WireRangeRequest, WireReply, WireResult,
 };
 use dageist_engine_contract::{
-    ColumnDescription, Dtype, LiteralValue, Preview, TimeUnit, TimeZonePolicy,
+    ColumnDescription, Dtype, EngineError, LiteralValue, PolarsPanic, Preview, TimeUnit,
+    TimeZonePolicy,
 };
 use serde_json::{Value, json};
 
@@ -816,6 +817,40 @@ fn a_deadline_answers_in_the_reply_of_its_own_operation() {
                     "{kind:?}"
                 );
             }
+        }
+    }
+}
+
+#[test]
+fn a_panic_of_polars_answers_in_the_reply_of_its_own_operation() {
+    let panic = || {
+        WireEngineError::from_model(&EngineError::panicked(PolarsPanic::new(
+            "a panic",
+            Some("vendor/polars/x.rs:1:1"),
+        )))
+    };
+    for operation in one_of_each_operation() {
+        let kind = operation.kind();
+        let reply = operation.failure_reply(panic());
+        if kind == OperationKind::Memory {
+            assert!(reply.is_none(), "the memory cannot fail");
+            continue;
+        }
+        let reply = reply.expect("an operation answers a panic");
+        reply.validate_for(&operation).unwrap();
+        let value = serde_json::to_value(&reply).unwrap();
+        let (_, result) = value.as_object().unwrap().iter().next().unwrap();
+        let cause = if kind == OperationKind::Ask {
+            let (_, answer) = result.as_object().unwrap().iter().next().unwrap();
+            answer["engine"]["cause"].clone()
+        } else {
+            result["engine"]["cause"].clone()
+        };
+        assert_eq!(cause["kind"], "panicked", "{kind:?}");
+        assert_eq!(cause["message"], "a panic", "{kind:?}");
+        if kind != OperationKind::Ask {
+            let from_kind = kind.failure_reply(panic()).expect("the kind settles it");
+            assert_eq!(value, serde_json::to_value(&from_kind).unwrap(), "{kind:?}");
         }
     }
 }

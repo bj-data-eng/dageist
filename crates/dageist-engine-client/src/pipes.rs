@@ -540,7 +540,7 @@ impl PreparedRequest {
     fn expect_document_terminal(&self, body: &ControlBody) -> Result<(), WorkerFailure> {
         if let ControlBody::Reply(WireReply::Document(WireResult::Engine(error))) = body {
             let error = error.clone().into_model();
-            if error.is_cancelled() || error.is_deadline_exceeded() {
+            if crate::failure::retires_generation(&error) {
                 return Ok(());
             }
         }

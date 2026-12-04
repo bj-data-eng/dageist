@@ -382,6 +382,7 @@ impl dageist_engine_contract::wire::OperationKind
 pub const dageist_engine_contract::wire::OperationKind::ALL: &'static [Self]
 pub const fn dageist_engine_contract::wire::OperationKind::capability(self) -> core::option::Option<dageist_engine_contract::wire::Capability>
 pub fn dageist_engine_contract::wire::OperationKind::deadline_reply(self) -> core::option::Option<dageist_engine_contract::wire::WireReply>
+pub fn dageist_engine_contract::wire::OperationKind::failure_reply(self, error: dageist_engine_contract::wire::WireEngineError) -> core::option::Option<dageist_engine_contract::wire::WireReply>
 pub enum dageist_engine_contract::wire::StoppableCall
 pub dageist_engine_contract::wire::StoppableCall::Plan
 pub dageist_engine_contract::wire::StoppableCall::WorkingRows
@@ -660,6 +661,7 @@ pub dageist_engine_contract::wire::WireOperation::WorkingRows::rows: u64
 impl dageist_engine_contract::wire::WireOperation
 pub const fn dageist_engine_contract::wire::WireOperation::capability(&self) -> core::option::Option<dageist_engine_contract::wire::Capability>
 pub fn dageist_engine_contract::wire::WireOperation::deadline_reply(&self) -> core::option::Option<dageist_engine_contract::wire::WireReply>
+pub fn dageist_engine_contract::wire::WireOperation::failure_reply(&self, error: dageist_engine_contract::wire::WireEngineError) -> core::option::Option<dageist_engine_contract::wire::WireReply>
 pub const fn dageist_engine_contract::wire::WireOperation::kind(&self) -> dageist_engine_contract::wire::OperationKind
 impl dageist_engine_contract::wire::WireOperation
 pub const fn dageist_engine_contract::wire::WireOperation::stoppable_call(&self) -> core::option::Option<dageist_engine_contract::wire::StoppableCall>
@@ -695,6 +697,7 @@ impl dageist_engine_contract::wire::WireQuery
 pub fn dageist_engine_contract::wire::WireQuery::deadline_answer(&self) -> dageist_engine_contract::wire::WireQueryAnswer
 pub fn dageist_engine_contract::wire::WireQuery::encode(&self, limit: usize) -> core::result::Result<alloc::vec::Vec<u8>, dageist_engine_contract::wire::ControlError>
 pub fn dageist_engine_contract::wire::WireQuery::execute(self, questions: &dyn dageist_engine_contract::polars::PolarsQuestions, context: &dageist_engine_contract::RequestContext, policy: dageist_engine_contract::TimeZonePolicy) -> core::result::Result<dageist_engine_contract::wire::WireQueryAnswer, dageist_engine_contract::wire::ModelError>
+pub fn dageist_engine_contract::wire::WireQuery::failure_answer(&self, error: dageist_engine_contract::wire::WireEngineError) -> dageist_engine_contract::wire::WireQueryAnswer
 pub enum dageist_engine_contract::wire::WireQueryAnswer
 pub dageist_engine_contract::wire::WireQueryAnswer::CheckDuration(dageist_engine_contract::wire::WireResult<(), dageist_engine_contract::wire::WireDurationError>)
 pub dageist_engine_contract::wire::WireQueryAnswer::CheckPattern(dageist_engine_contract::wire::WireResult<(), dageist_engine_contract::wire::WirePatternError>)
@@ -1611,12 +1614,15 @@ pub const fn dageist_engine_contract::EngineError::is_deadline_exceeded(&self) -
 pub const fn dageist_engine_contract::EngineError::is_engine_ended(&self) -> bool
 pub fn dageist_engine_contract::EngineError::is_invalid_request(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::is_out_of_memory(&self) -> bool
+pub const fn dageist_engine_contract::EngineError::is_panicked(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::is_stopped(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::is_unavailable(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::is_worth_asking_again(&self) -> bool
 pub const fn dageist_engine_contract::EngineError::limit(&self) -> core::option::Option<dageist_engine_contract::limits::LimitExceeded>
 pub const fn dageist_engine_contract::EngineError::limit_exceeded(exceeded: dageist_engine_contract::limits::LimitExceeded) -> Self
 pub fn dageist_engine_contract::EngineError::out_of_memory(context: &'static str, source: impl core::error::Error + core::marker::Send + core::marker::Sync + 'static) -> Self
+pub const fn dageist_engine_contract::EngineError::panic(&self) -> core::option::Option<&dageist_engine_contract::PolarsPanic>
+pub const fn dageist_engine_contract::EngineError::panicked(panic: dageist_engine_contract::PolarsPanic) -> Self
 pub fn dageist_engine_contract::EngineError::request(context: &'static str, detail: impl core::convert::Into<alloc::string::String>) -> Self
 pub const fn dageist_engine_contract::EngineError::stale(&self) -> core::option::Option<dageist_engine_contract::StaleHandle>
 pub const fn dageist_engine_contract::EngineError::stale_handle(context: &'static str, handle: dageist_engine_contract::StaleHandle) -> Self
@@ -1767,6 +1773,13 @@ pub fn dageist_engine_contract::Place::under(self, segment: dageist_engine_contr
 pub fn dageist_engine_contract::Place::under_all(self, path: alloc::vec::Vec<dageist_engine_contract::Segment>) -> Self
 impl core::fmt::Display for dageist_engine_contract::Place
 pub fn dageist_engine_contract::Place::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct dageist_engine_contract::PolarsPanic
+impl dageist_engine_contract::PolarsPanic
+pub fn dageist_engine_contract::PolarsPanic::location(&self) -> core::option::Option<&str>
+pub fn dageist_engine_contract::PolarsPanic::message(&self) -> &str
+pub fn dageist_engine_contract::PolarsPanic::new(message: impl core::convert::AsRef<str>, location: core::option::Option<&str>) -> Self
+impl core::fmt::Display for dageist_engine_contract::PolarsPanic
+pub fn dageist_engine_contract::PolarsPanic::fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct dageist_engine_contract::Preview
 impl dageist_engine_contract::Preview
 pub fn dageist_engine_contract::Preview::columns(&self) -> &[dageist_engine_contract::ColumnDescription]

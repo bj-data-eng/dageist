@@ -277,6 +277,10 @@ pub enum ErrorKind {
     /// is launched to stop at, and ended. Asking the engine to start again can succeed, and the
     /// same work can run out of memory again.
     EngineOutOfMemory,
+    /// The command failed because Polars panicked on it. The worker answered with Polars'
+    /// message and finished, and the next request meets another, so there is nothing to start
+    /// again: the same work panics Polars again, and only a person asks it again.
+    EnginePanicked,
     /// The engine cannot be started: it is incompatible with the application, or lacks what the
     /// application needs. Asking again cannot help.
     EngineUnavailable,
@@ -286,7 +290,7 @@ pub enum ErrorKind {
 impl ErrorKind {
     /// Every kind, in the order the contract lists them, for the vocabulary
     /// snapshot.
-    pub(crate) const ALL: [Self; 10] = [
+    pub(crate) const ALL: [Self; 11] = [
         Self::NoSuchStep,
         Self::NotRun,
         Self::Refused,
@@ -296,6 +300,7 @@ impl ErrorKind {
         Self::Failed,
         Self::EngineStopped,
         Self::EngineOutOfMemory,
+        Self::EnginePanicked,
         Self::EngineUnavailable,
     ];
 }
@@ -371,6 +376,8 @@ fn engine_error_kind(error: &EngineError) -> ErrorKind {
         ErrorKind::Limit
     } else if error.is_out_of_memory() {
         ErrorKind::EngineOutOfMemory
+    } else if error.is_panicked() {
+        ErrorKind::EnginePanicked
     } else if error.is_engine_ended() {
         ErrorKind::EngineStopped
     } else if error.is_unavailable() {
@@ -1129,7 +1136,8 @@ mod tests {
             ErrorKind::UnknownName => Some(ErrorKind::Failed),
             ErrorKind::Failed => Some(ErrorKind::EngineStopped),
             ErrorKind::EngineStopped => Some(ErrorKind::EngineOutOfMemory),
-            ErrorKind::EngineOutOfMemory => Some(ErrorKind::EngineUnavailable),
+            ErrorKind::EngineOutOfMemory => Some(ErrorKind::EnginePanicked),
+            ErrorKind::EnginePanicked => Some(ErrorKind::EngineUnavailable),
             ErrorKind::EngineUnavailable => None,
         }
     }
@@ -1188,6 +1196,35 @@ mod tests {
             assert_eq!(view.kind, ErrorKind::Failed);
             assert_eq!(view.message, error.to_string());
         }
+    }
+
+    #[test]
+    fn a_panic_of_polars_has_its_own_error_kind_and_carries_what_polars_said() {
+        use dageist_editor::document::RunError;
+        use dageist_engine_contract::{EngineError, PolarsPanic};
+
+        let panicked = || {
+            EngineError::panicked(PolarsPanic::new(
+                "cannot get ref Float64 from Boolean",
+                Some("vendor/polars/crates/polars-core/src/series/mod.rs:10:5"),
+            ))
+        };
+        let view = ErrorView::from(&panicked());
+        assert_eq!(
+            serde_json::to_value(&view).unwrap()["kind"],
+            "enginePanicked"
+        );
+        assert!(view.message.contains("Polars panicked"), "{}", view.message);
+        assert!(
+            view.message.contains("cannot get ref Float64 from Boolean"),
+            "{}",
+            view.message
+        );
+        let run = ErrorView::from(RunError::Engine(panicked()));
+        assert_eq!(
+            serde_json::to_value(&run).unwrap()["kind"],
+            "enginePanicked"
+        );
     }
 
     #[test]

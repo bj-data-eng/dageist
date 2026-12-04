@@ -12,7 +12,7 @@ use dageist_engine_contract::{
 
 use crate::EngineClient;
 use crate::document::HostedTurn;
-use crate::failure::WorkerFailure;
+use crate::failure::{WorkerFailure, retires_generation};
 use crate::request::{Demand, Response, call};
 
 pub(crate) enum Answer {
@@ -87,8 +87,8 @@ fn checked<T, E>(
     answer: impl FnOnce(Result<T, QueryError<E>>) -> Answer,
 ) -> Result<(Answer, bool), ModelError> {
     let outcome = outcome?;
-    let retires_worker = matches!(&outcome, Err(QueryError::Engine(error)) if
-        error.is_cancelled() || error.is_deadline_exceeded());
+    let retires_worker =
+        matches!(&outcome, Err(QueryError::Engine(error)) if retires_generation(error));
     Ok((answer(outcome), retires_worker))
 }
 

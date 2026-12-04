@@ -5,9 +5,10 @@
 //! and holds what comes back to what the in-process engine says of the same document: the report
 //! of every step, the refusals with their words, the rows each step keeps and the preview of the
 //! last. A cell where they differ is the [`WorkerDiffers`](crate::judge::Outcome::WorkerDiffers)
-//! outcome, which a grid names with a `Known` line or fixes. A cell on which the worker ends is
-//! [`WorkerEnded`](crate::judge::Outcome::WorkerEnded): see the section below on cells that end
-//! the worker. Every grid whose cells are judged by
+//! outcome, which a grid names with a `Known` line or fixes. A cell on which the worker answers
+//! that Polars panicked, ends or does not answer in time has an outcome of its own, which a grid
+//! names with a line as it names any other: see the section below on cells that panic, end or
+//! hang the worker. Every grid whose cells are judged by
 //! [`Question::judge`](crate::judge::Question::judge) has the second judge with no code of its
 //! own, and a grid that judges its cells itself has it through `with_worker` in the grids'
 //! `panic_support` module, which hands the worker the document of each of its cells. 57 of the 82
@@ -33,28 +34,38 @@
 //! list, is written once as Parquet, scanned by the worker and checked to come back as it went, and
 //! shared by every cell that holds the same table.
 //!
-//! # Cells that end the worker
+//! # Cells that panic, end or hang the worker
 //!
-//! The worker ends on any panic and catches none, so a cell on which it ends is a crash of the
-//! application, which no grid accepts as how the engine answers. The walk is to refuse a chain
-//! that makes Polars panic or crash whatever its values, by a rule, and does not refuse a value
-//! that makes an otherwise valid chain fail; some such chains are not refused yet. The cell is the
-//! [`WorkerEnded`](crate::judge::Outcome::WorkerEnded) outcome, with the panic's text and
-//! location kept, and a grid holds one that a value sets off with a `Known` line whose reason
-//! cites #356, which has the worker answer such a panic, until it does. It is a panic of Polars
-//! only where the panic's location is inside `vendor/polars`: see `ending`. Any other end, a
-//! panic of dageist or another exit status, is a plain difference that names what the worker
-//! said.
+//! The walk refuses a chain that makes Polars panic or crash whatever its values, by a rule, and
+//! does not refuse a value that makes an otherwise valid chain fail: a moment past the calendar, an
+//! overflow, a size, a count against the row count. What such a value does in the worker is what
+//! the application meets, and is the cell's outcome, which a grid names with a `Known` line whose
+//! reason is true of the value, and which the tally counts.
+//!
+//! - The worker catches a panic of Polars at the question that set it off and answers it, "Polars
+//!   panicked", with the panic's message and where it was raised, and finishes. The cell is the
+//!   [`PolarsPanicked`](crate::judge::Outcome::PolarsPanicked) outcome, the outcome a cell has where
+//!   Polars panicked in this process too, and the worker is started again.
+//! - An abort, a fault, the end of the memory the worker is allowed and a panic it cannot answer
+//!   end the worker, which the client sees as its exit. The cell is the
+//!   [`WorkerEnded`](crate::judge::Outcome::WorkerEnded) outcome, with the way it ended kept: the
+//!   status, the place of a panic and what the worker printed, which `ending` reads. A panic is of
+//!   Polars only where the place it names is inside `vendor/polars`; a panic of dageist or any
+//!   other end is not told as one, and a panic of dageist's own code is a plain difference.
+//! - A worker that does not answer a request in time is retired by the client, and the cell is the
+//!   [`NotAnswered`](crate::judge::Outcome::NotAnswered) outcome, "Polars did not answer in N
+//!   seconds". The run goes on with the worker that replaces it.
 //!
 //! A cell on which Polars or the walk panicked in this process is asked of the worker alone, since
-//! a panic Polars survives on a thread of its own in this process surfaces as a refusal there and
-//! ends the worker here. The threads of a grid share one worker, so a cell that ends it takes the
-//! cells being answered at that moment with it: each of them is given again, to the worker that
-//! replaces it, with no other cell beside it. A cell the first judge saw panic keeps the outcome it
-//! has, and the tally says what the worker did of it: ended on a panic of Polars
-//! ([`CRASHED_ENDS_ON_POLARS`]) or answered ([`CRASHED_ANSWERS`]). An end in any other way is a
-//! difference that keeps the status, the place of the panic and what the worker printed. The tally
-//! also counts the workers started again.
+//! the worker may end on it, and only to say what it does. The threads of a grid share one worker,
+//! so a cell that ends it takes the cells being answered at that moment with it: each of them is
+//! given again, to the worker that replaces it, with no other cell beside it. A cell the first judge
+//! saw panic keeps the outcome it has, and the tally says what the worker did of it: answered that
+//! Polars panicked ([`CRASHED_PANICKS_TOO`]), ended on a panic of Polars
+//! ([`CRASHED_ENDS_ON_POLARS`]) or answered ([`CRASHED_ANSWERS`]). An end in any other way is
+//! [`Difference::Ended`], and one that is a panic of dageist's own code is a difference that keeps
+//! the status, the place of the panic and what the worker printed. The tally also counts the
+//! workers started again.
 //!
 //! The framework has no hook at the end of a run, so the worker of a run is not shut down by the
 //! run: its process ends with the test binary, as a child whose pipes close, and the folder of
@@ -131,7 +142,12 @@ pub const JUDGED_VALUES_REORDERED: &str =
 pub const JUDGED_UNCHECKED: &str =
     "the worker judged, its values unchecked where a call gives them in no fixed order";
 /// What the tally says of a cell on which Polars panicked in this process and the worker, asked of
-/// it alone, ended on a panic of Polars. The cell is named by the line that names it in process.
+/// it alone, answered that Polars panicked. The cell is named by the line that names it in process.
+pub const CRASHED_PANICKS_TOO: &str =
+    "the worker answered that Polars panicked, on a cell Polars panicked on in process";
+/// What the tally says of a cell on which Polars panicked in this process and the worker, asked of
+/// it alone, ended on a panic of Polars it could not answer. The cell is named by the line that
+/// names it in process.
 pub const CRASHED_ENDS_ON_POLARS: &str =
     "the worker ended on a panic of Polars, on a cell Polars panicked on in process";
 /// What the tally says of a cell on which Polars or the walk panicked in this process and the
@@ -168,20 +184,28 @@ const LIMIT: usize = 100;
 /// How old the files of an earlier run are before this one removes them.
 const STALE: Duration = Duration::from_secs(24 * 60 * 60);
 
-/// What the tally says of a cell on which the worker ended, alone with the cell, on a panic of
-/// Polars: a cell the engine takes that ends the engine, which a grid names with a line that cites
-/// #356 where a value sets it off.
-pub const ENDED: &str = "the worker ended on a panic of Polars";
+/// What the tally says of a cell on which the worker ended, alone with the cell: a cell the engine
+/// takes that ends the engine, which a grid names with a line where a value sets it off.
+pub const ENDED: &str = "the worker ended";
+/// What the tally says of a cell on which the worker answered that Polars panicked, where the
+/// in-process engine did not meet a panic.
+pub const PANICKED_IN_WORKER: &str = "the worker answered that Polars panicked";
+/// What the tally says of a cell the worker did not answer in time.
+pub const NOT_ANSWERED: &str = "the worker did not answer in time";
 
 /// Where the worker's answer is not the in-process engine's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Difference {
-    /// What each said, or how the worker ended where it did not on a panic of Polars.
+    /// What each said, or how the worker ended where it was by a panic of dageist's own code.
     Differs(String),
-    /// The worker ended, alone with the cell, on a panic of Polars: where the panic was and what
-    /// it said. The in-process engine meets the same panic on a thread of Polars' own and
-    /// answers with a refusal, and the application's worker ends on it.
+    /// The worker answered that Polars panicked, with where the panic was and what it said, where
+    /// the in-process engine met none.
+    Panicked(String),
+    /// The worker ended, alone with the cell: how it ended, by an abort, a fault, the end of the
+    /// memory it is allowed or a panic of Polars it could not answer.
     Ended(String),
+    /// The worker did not answer in time, in words that say how long it had.
+    NotAnswered(String),
 }
 
 /// What became of a cell's turn with the second judge.
@@ -277,8 +301,11 @@ pub fn second_judge(case: &Case, depth: Depth, crashed: bool) -> Second {
         Ok(Compared::NotParquet) => (NOT_PARQUET, None),
         Ok(Compared::Panicked) => (PANICKED, None),
         Ok(Compared::Answered) => (CRASHED_ANSWERS, None),
+        Ok(Compared::PanickedToo) => (CRASHED_PANICKS_TOO, None),
         Ok(Compared::EndedOnPolars) => (CRASHED_ENDS_ON_POLARS, None),
         Err(difference @ Difference::Ended(_)) => (ENDED, Some(difference)),
+        Err(difference @ Difference::Panicked(_)) => (PANICKED_IN_WORKER, Some(difference)),
+        Err(difference @ Difference::NotAnswered(_)) => (NOT_ANSWERED, Some(difference)),
         Err(difference) => (JUDGED, Some(difference)),
     };
     let skipped = matches!(words, NOT_PARQUET | PANICKED);
@@ -358,8 +385,11 @@ enum Held {
 /// A run of the worker that did not end the worker, or the ending of it.
 fn ended<T>(run: Result<T, RunError>) -> Result<Result<T, RunError>, Failure> {
     match run {
-        Err(RunError::Engine(error) | RunError::Planning(error)) if error.is_engine_ended() => {
-            Err(Failure::Stopped(error))
+        Err(RunError::Engine(error)) => {
+            Failure::of_engine(error).map_or_else(|error| Ok(Err(RunError::Engine(error))), Err)
+        }
+        Err(RunError::Planning(error)) => {
+            Failure::of_engine(error).map_or_else(|error| Ok(Err(RunError::Planning(error))), Err)
         }
         other => Ok(other),
     }
@@ -435,6 +465,9 @@ enum Compared {
     Panicked,
     /// The worker answered a cell that panicked in process, which it was asked alone.
     Answered,
+    /// The worker answered that Polars panicked on a cell that panicked in process, which it was
+    /// asked alone.
+    PanickedToo,
     /// The worker ended on a panic of Polars on a cell that panicked in process, which it was
     /// asked alone.
     EndedOnPolars,
@@ -461,11 +494,38 @@ enum Failure {
     /// The worker ended, or the handle it was given is of one that did. The worker is started
     /// again, and the cell is given to it once more.
     Stopped(EngineError),
+    /// The worker answered that Polars panicked, in the words of the panic and where it was
+    /// raised. The worker finished after it and is started again; the cell is not given again.
+    WorkerPanicked(String),
+    /// The worker did not answer in time and was retired. It is started again.
+    NotAnswered,
     /// A panic of Polars or of the walk reached the thread of the in-process engine: the cell is
     /// not one to hold the worker to.
     Panicked,
     /// What each said, where they do not say the same.
     Differs(String),
+}
+
+impl Failure {
+    /// What an engine error that ended the request is: a panic of Polars the worker answered, a
+    /// deadline, or the end of the worker; the error itself for one that did none of them. The
+    /// error of a worker that ended is kept as it is, for it holds how the worker ended.
+    fn of_engine(error: EngineError) -> Result<Self, EngineError> {
+        if let Some(panic) = error.panic() {
+            Ok(Self::WorkerPanicked(panic.to_string()))
+        } else if error.is_deadline_exceeded() {
+            Ok(Self::NotAnswered)
+        } else if error.is_engine_ended() {
+            Ok(Self::Stopped(error))
+        } else {
+            Err(error)
+        }
+    }
+}
+
+/// The words of a worker that did not answer a request in the time it was given.
+fn not_answered_words() -> String {
+    format!("Polars did not answer in {} seconds", REQUEST.as_secs())
 }
 
 impl From<String> for Failure {
@@ -474,17 +534,19 @@ impl From<String> for Failure {
     }
 }
 
-/// What a cell given to the worker with no other cell beside it comes to: the worker's end, which
-/// is a panic of Polars or another, is the worker's, and is told by [`Ending`]. Only the end on a
-/// panic of Polars is [`Difference::Ended`], which a grid names with a line that cites #356 where
-/// a value sets it off; any other end is a plain difference that names how the worker ended.
+/// What a cell given to the worker with no other cell beside it comes to: the worker answered that
+/// Polars panicked, did not answer in time, or ended, and how it ended is told by [`Ending`]. Each
+/// is a [`Difference`] a grid names with a line where a value sets it off, but for an end on a
+/// panic of dageist's own code, which is a plain difference that says how the worker ended.
 fn settle(result: Result<Compared, Failure>) -> Result<Compared, Difference> {
     match result {
         Ok(compared) => Ok(compared),
         Err(Failure::Panicked) => Ok(Compared::Panicked),
         Err(Failure::Differs(difference)) => Err(Difference::Differs(difference)),
+        Err(Failure::WorkerPanicked(words)) => Err(Difference::Panicked(words)),
+        Err(Failure::NotAnswered) => Err(Difference::NotAnswered(not_answered_words())),
         Err(Failure::Stopped(error)) => Err(match Ending::of_error(&error) {
-            Some(ending) if ending.is_polars() => Difference::Ended(ending.to_string()),
+            Some(ending) if !ending.is_dageist_panic() => Difference::Ended(ending.to_string()),
             Some(ending) => Difference::Differs(format!(
                 "the worker ended on the cell, given to it with no other cell beside it, on {ending}"
             )),
@@ -496,15 +558,21 @@ fn settle(result: Result<Compared, Failure>) -> Result<Compared, Difference> {
 }
 
 /// What a cell that panicked in this process comes to once it is given to the worker alone: the
-/// worker answered it, or ended on a panic of Polars, which the tally counts and a grid does not
-/// name, since the cell keeps the outcome it has. Any other end of the worker is a difference that
-/// says how it ended, as it is for a cell that did not panic: the status, the place of a panic and
-/// what the worker printed.
+/// worker answered it, answered that Polars panicked, or ended on a panic of Polars, which the
+/// tally counts and a grid does not name, since the cell keeps the outcome it has. Any other end of
+/// the worker is as it is for a cell that did not panic: a [`Difference::Ended`] that says how it
+/// ended, or a difference where it was a panic of dageist's own code, with the status, the place of
+/// the panic and what the worker printed; and a worker that does not answer in time is
+/// [`Difference::NotAnswered`].
 fn settle_crashed(result: Result<Compared, Failure>) -> Result<Compared, Difference> {
     match result {
         Ok(_) => Ok(Compared::Answered),
+        Err(Failure::WorkerPanicked(_)) => Ok(Compared::PanickedToo),
         Err(Failure::Stopped(error)) => match Ending::of_error(&error) {
             Some(ending) if ending.is_polars() => Ok(Compared::EndedOnPolars),
+            Some(ending) if !ending.is_dageist_panic() => {
+                Err(Difference::Ended(ending.to_string()))
+            }
             Some(ending) => Err(Difference::Differs(format!(
                 "the worker ended on a cell that panicked in process, given to it with no other \
                  cell beside it, on {ending}"
@@ -528,13 +596,12 @@ fn answered<T, E: Debug>(answer: Result<T, QueryError<E>>) -> Result<Option<T>, 
     }
 }
 
-/// An engine that ended, or what the worker said of `what` when it did not answer for another reason.
+/// An engine that ended, a panic it answered, a deadline it missed, or what the worker said of
+/// `what` when it did not answer for another reason.
 fn stopped_or_differs(what: &str, error: EngineError) -> Failure {
-    if error.is_engine_ended() {
-        Failure::Stopped(error)
-    } else {
+    Failure::of_engine(error).unwrap_or_else(|error| {
         Failure::Differs(format!("the worker did not answer for {what}: {error:?}"))
-    }
+    })
 }
 
 /// The answer of `$answer`, or the end of the preparation of a table that is nothing to hold to.
@@ -601,15 +668,30 @@ impl Worker {
     /// alone where the worker ended on it. A worker that ends takes every cell it was working on
     /// with it, so the one that ended it is not the one that is told it has: each of them is given
     /// to the worker that replaces it with no other cell beside it, and only a cell that ends it
-    /// then is the one that did. That one is a [`Difference::Ended`] where Polars panicked, since
-    /// a cell the engine takes that ends the worker ends the application's engine.
+    /// then is the one that did. That one is a [`Difference::Ended`], since a cell the engine takes
+    /// that ends the worker ends the application's engine. A worker that answers that Polars
+    /// panicked, or that is given up on for not answering, has answered the cell for good: the
+    /// client asks the calls beside it again of the worker that replaces it, and the cell is not
+    /// given again.
     fn compared(&self, case: &Case, depth: Depth) -> Turn {
-        {
+        let first = {
             let _beside_others = self.gate.read().expect("no thread panics holding it");
-            match self.compare(case, depth, true) {
-                Err(Failure::Stopped(_)) => {}
-                other => return Turn::without_restart(settle(other)),
+            self.compare(case, depth, true)
+        };
+        match first {
+            Err(Failure::Stopped(_)) => {}
+            // The worker answered, or the client gave up on it, and either finished the worker:
+            // the cell is not given again, and the worker that replaces it is started before another
+            // cell meets it.
+            Err(failure @ (Failure::WorkerPanicked(_) | Failure::NotAnswered)) => {
+                let _alone = self.gate.write().expect("no thread panics holding it");
+                let _ = self.restart();
+                return Turn {
+                    result: settle(Err(failure)),
+                    restarted: true,
+                };
             }
+            other => return Turn::without_restart(settle(other)),
         }
         let _alone = self.gate.write().expect("no thread panics holding it");
         if let Err(error) = self.restart() {
@@ -621,7 +703,10 @@ impl Worker {
             };
         }
         let result = settle(self.compare(case, depth, true));
-        if matches!(result, Err(Difference::Ended(_))) {
+        if matches!(
+            result,
+            Err(Difference::Ended(_) | Difference::Panicked(_) | Difference::NotAnswered(_))
+        ) {
             // The worker that ended is replaced before another cell meets it.
             let _ = self.restart();
         }
@@ -636,7 +721,10 @@ impl Worker {
     fn asked_alone(&self, case: &Case, depth: Depth) -> Turn {
         let _alone = self.gate.write().expect("no thread panics holding it");
         let compared = self.compare(case, depth, false);
-        let stopped = matches!(compared, Err(Failure::Stopped(_)));
+        let stopped = matches!(
+            compared,
+            Err(Failure::Stopped(_) | Failure::WorkerPanicked(_) | Failure::NotAnswered)
+        );
         if stopped {
             let _ = self.restart();
         }
@@ -876,12 +964,13 @@ impl Worker {
                     let found =
                         case.document
                             .rows(&worker_inputs, worker_rows, through, LIMIT, remote);
-                    if matches!(&found, Err(RowsError::Engine(error)) if error.is_engine_ended()) {
-                        let Err(RowsError::Engine(error)) = found else {
-                            unreachable!("matched above")
-                        };
-                        return Err(Failure::Stopped(error));
-                    }
+                    let found = match found {
+                        Err(RowsError::Engine(error)) => match Failure::of_engine(error) {
+                            Ok(failure) => return Err(failure),
+                            Err(error) => Err(RowsError::Engine(error)),
+                        },
+                        other => other,
+                    };
                     let expected = unwound(|| {
                         case.document
                             .rows(&native_inputs, native_rows, through, LIMIT, local)

@@ -16,7 +16,7 @@ use super::{
 };
 
 /// Initial document execution request, with step identities in document order.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WireDocumentRequest {
     /// Execution mode and source owned by the active engine.

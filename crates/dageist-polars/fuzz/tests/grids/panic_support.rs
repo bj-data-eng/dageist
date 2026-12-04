@@ -11,10 +11,11 @@ use dageist_catalog::allowed::{Context, Nested, Outer, boolean_needed};
 use dageist_editor::document::{Document, Outcome as RunOutcome, Report};
 use dageist_engine_contract::limits::Limit;
 use dageist_engine_contract::{Inputs, ListOrigin, RefusalSource, RunCause, StepRows};
-use dageist_fuzz::grid::{Judged, Kind as GridKind, Outcome};
+use dageist_fuzz::grid::{Grid, Judged, Kind as GridKind, Outcome};
 use dageist_polars_fuzz::ask::{Connected, collect, collect_on};
 use dageist_polars_fuzz::doc::{call, chain, whole};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth};
+use dageist_polars_fuzz::panics;
 use dageist_polars_fuzz::parity::{self, Difference};
 use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::World;
@@ -27,6 +28,17 @@ use serde_json::{Value, json};
 
 /// The name the table a join takes is connected under.
 const OTHER: &str = "other";
+
+/// What the tally of a grid says of where its cells are asked, where the whole run is in a process
+/// of its own: a cell may panic Polars, and the process has no hook to print each panic.
+pub(super) const ASKED_IN_A_PROCESS_OF_ITS_OWN: &str =
+    "the whole grid in a process of its own, with no panic hook, for Polars panics on some cells";
+
+/// A grid named `name` that says in its tally that it is run in a process of its own, as the grids
+/// built beside [`support::in_fresh_process`](dageist_test_support::process::in_fresh_process) are.
+pub(super) fn grid_in_a_process_of_its_own<P: Default + 'static>(name: &'static str) -> Grid<P> {
+    Grid::new(name).asked(ASKED_IN_A_PROCESS_OF_ITS_OWN)
+}
 
 /// A call written twice: as the document says it, and by hand for Polars, which is given the
 /// prefix the names of the table's columns have where it stands on the table a join takes.
@@ -391,8 +403,10 @@ pub(super) enum Said {
     Wrong(String),
 }
 
+/// What Polars says of the plan: its rows, its refusal, or that it panicked, on this thread or on one
+/// of its own where it caught the panic itself and made it a refusal.
 pub(super) fn polars_says(plan: &LazyFrame) -> Said {
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| plan.clone().collect())) {
+    match panics::watch(|| plan.clone().collect()) {
         Ok(Ok(rows)) => Said::Rows(rows),
         Ok(Err(error)) => Said::Refuses(
             error
@@ -402,7 +416,7 @@ pub(super) fn polars_says(plan: &LazyFrame) -> Said {
                 .unwrap_or_default()
                 .to_owned(),
         ),
-        Err(payload) => Said::Panics(panic_words(&*payload)),
+        Err(panic) => Said::Panics(panic.to_string()),
     }
 }
 
@@ -484,7 +498,7 @@ fn polars_asked(cell: &Cell) -> Said {
     let other = cell.other.clone();
     let tables = |name: &str| (name == OTHER).then(|| other.clone().lazy());
     let literals = |name: &str| (name == "items").then(|| lit(items()));
-    let asked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+    let asked = panics::watch(|| {
         collect(
             &cell.document.steps()[0],
             0,
@@ -492,11 +506,11 @@ fn polars_asked(cell: &Cell) -> Said {
             Connected::new(&tables, &literals),
             usize::MAX,
         )
-    }));
+    });
     match asked {
         Ok(Ok(rows)) => Said::Rows(rows),
         Ok(Err(said)) => Said::Refuses(said),
-        Err(payload) => Said::Panics(panic_words(&*payload)),
+        Err(panic) => Said::Panics(panic.to_string()),
     }
 }
 
@@ -516,7 +530,7 @@ pub(super) fn polars_of_every_engine(cell: &Cell) -> Said {
     let tables = |name: &str| (name == OTHER).then(|| other.clone().lazy());
     let literals = |name: &str| (name == "items").then(|| lit(items()));
     for engine in [Engine::InMemory, Engine::Streaming] {
-        let asked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let asked = panics::watch(|| {
             collect_on(
                 engine,
                 &cell.document.steps()[0],
@@ -525,9 +539,9 @@ pub(super) fn polars_of_every_engine(cell: &Cell) -> Said {
                 Connected::new(&tables, &literals),
                 usize::MAX,
             )
-        }));
-        if let Err(payload) = asked {
-            return Said::Panics(format!("{engine:?}: {}", panic_words(&*payload)));
+        });
+        if let Err(panic) = asked {
+            return Said::Panics(format!("{engine:?}: {panic}"));
         }
     }
     chosen
@@ -607,9 +621,16 @@ pub(super) enum Kind {
     /// The worker, the process the application runs, does not say of the document what the engine
     /// says of it in this process.
     WorkerDiffers,
+    /// The engine takes the document, and Polars panicked on it, in this process or in the worker.
+    PolarsPanicked,
+    /// The engine takes the document, and the process Polars was asked of it in was ended by a
+    /// signal, which a cell asked in a child has.
+    ChildEnded,
     /// The worker ended on the document, which the engine takes: a crash of the application's
     /// engine.
     WorkerEnded,
+    /// Polars did not answer in time, asked in a child or of the worker.
+    NotAnswered,
 }
 
 impl GridKind for Kind {
@@ -622,7 +643,10 @@ impl GridKind for Kind {
         Self::Differs,
         Self::Unbuildable,
         Self::WorkerDiffers,
+        Self::PolarsPanicked,
+        Self::ChildEnded,
         Self::WorkerEnded,
+        Self::NotAnswered,
     ];
 
     fn words(self) -> &'static str {
@@ -635,7 +659,10 @@ impl GridKind for Kind {
             Self::Differs => "differs",
             Self::Unbuildable => "unbuildable",
             Self::WorkerDiffers => "the worker differs",
+            Self::PolarsPanicked => "Polars panicked",
+            Self::ChildEnded => "the child was ended by a signal",
             Self::WorkerEnded => "the worker ended",
+            Self::NotAnswered => "Polars did not answer",
         }
     }
 
@@ -644,7 +671,7 @@ impl GridKind for Kind {
     }
 
     fn is_judged(self) -> bool {
-        !matches!(self, Self::Unbuildable)
+        !matches!(self, Self::Unbuildable | Self::NotAnswered)
     }
 }
 
@@ -707,11 +734,11 @@ pub(super) fn sort(cell: &Cell, context: Context, engine: &Came, polars: Option<
             format!("the engine takes it and Polars refuses it: {said}"),
         ),
         (Came::Rows(_), Said::Panics(said)) => Verdict(
-            Kind::Takes,
+            Kind::PolarsPanicked,
             format!("the engine takes it and Polars panics: {said}"),
         ),
         (Came::Rows(_), Said::Ends(said)) => Verdict(
-            Kind::Takes,
+            Kind::ChildEnded,
             format!("the engine takes it and the process Polars is asked in ends: {said}"),
         ),
         (Came::Rows(_), Said::Wrong(said)) => Verdict(
@@ -779,7 +806,9 @@ pub(super) fn with_worker(cell: &Cell, engine: &Came, judged: Judged<Verdict>) -
     let crashed = matches!(engine, Came::Panicked(_));
     parity::second_judge(&case, Depth::Rows, crashed).apply(judged, |difference| match difference {
         Difference::Differs(said) => Verdict(Kind::WorkerDiffers, said),
+        Difference::Panicked(said) => Verdict(Kind::PolarsPanicked, said),
         Difference::Ended(said) => Verdict(Kind::WorkerEnded, said),
+        Difference::NotAnswered(said) => Verdict(Kind::NotAnswered, said),
     })
 }
 

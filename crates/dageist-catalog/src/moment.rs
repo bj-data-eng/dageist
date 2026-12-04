@@ -2,10 +2,11 @@
 //!
 //! Polars makes a `Datetime` of its parts by casting them, converting them with chrono and, in
 //! nanoseconds, unwrapping the conversion of a moment that an `i64` of nanoseconds does not hold,
-//! the years before 1677 and after 2262: it panics, in every build, when it runs the rows. The
-//! engine worker ends on a panic, so such a moment is refused before Polars is asked, with the
-//! arithmetic Polars does, and a part that the rows decide is refused with it, for the rows may
-//! hold such a moment.
+//! the years before 1677 and after 2262: it panics, in every build, when it runs the rows. That is
+//! a value and no chain, which the worker answers as the failure "Polars panicked" and is replaced
+//! after, its handles gone stale. Such a moment is refused before Polars is asked, with the
+//! arithmetic Polars does, so that the refusal names the part and no worker is replaced for it,
+//! and a part that the rows decide is refused with it, for the rows may hold such a moment.
 
 /// A part of a moment, as the document says it.
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -23,6 +23,7 @@ const KINDS = [
   'failed',
   'engineStopped',
   'engineOutOfMemory',
+  'enginePanicked',
   'engineUnavailable',
 ] as const;
 
@@ -79,6 +80,15 @@ it('decodes an engineOutOfMemory failure with its original message', () => {
   expect(decodeFailure(failure)).toEqual(failure);
 });
 
+it('decodes an enginePanicked failure with its original message', () => {
+  const failure = {
+    kind: 'enginePanicked',
+    message: 'running the document: Polars panicked: cannot get ref Float64 from Boolean',
+  };
+
+  expect(decodeFailure(failure)).toEqual(failure);
+});
+
 it('decodes an engineUnavailable failure with its original message', () => {
   const failure = { kind: 'engineUnavailable', message: 'incompatible worker catalogue or wire' };
 
@@ -98,6 +108,12 @@ describe('what a failure says of the engine', () => {
   it('is outOfMemory for the kind engineOutOfMemory', () => {
     expect(engineStateOf(new HostError('graph', 'engineOutOfMemory', 'the worker ended'))).toBe(
       'outOfMemory',
+    );
+  });
+
+  it('is panicked for the kind enginePanicked', () => {
+    expect(engineStateOf(new HostError('graph', 'enginePanicked', 'Polars panicked'))).toBe(
+      'panicked',
     );
   });
 
@@ -129,6 +145,16 @@ describe('what a window may do about a failure of the engine', () => {
       state: 'outOfMemory',
       detail: 'graph: worker ended',
       retry: true,
+    });
+  });
+
+  it('is nothing to retry for a panic of Polars, whose engine was replaced, with the host’s words', () => {
+    expect(
+      engineFailureOf(new HostError('graph', 'enginePanicked', 'Polars panicked: no way')),
+    ).toEqual({
+      state: 'panicked',
+      detail: 'graph: Polars panicked: no way',
+      retry: false,
     });
   });
 

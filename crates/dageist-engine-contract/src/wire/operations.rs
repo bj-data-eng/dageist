@@ -256,7 +256,7 @@ impl From<WireListOrigin> for ListOrigin {
 }
 
 /// The exact data of one named input, with its possible origin in the variant.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum WireInput {
     /// A lazy frame supplied by another node.
@@ -287,7 +287,7 @@ pub enum WireInput {
 }
 
 /// Named input bindings in wire order.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct WireInputs(pub Vec<WireInput>);
 
@@ -763,36 +763,34 @@ impl From<WireMemory> for EngineMemory {
     }
 }
 
-/// The pattern of the operation a deadline answers, by how it answers.
-macro_rules! deadline_pattern {
+/// The pattern of the operation a failure answers, by how it answers.
+macro_rules! failure_pattern {
     ($variant:ident, engine) => {
         Self::$variant { .. }
     };
-    ($variant:ident, { $pattern:pat => $reply:expr }) => {
+    ($variant:ident, { $pattern:pat, $failure:ident => $reply:expr }) => {
         $pattern
     };
 }
 
-/// The reply a deadline gives, by how the operation answers it.
-macro_rules! deadline_reply {
-    ($variant:ident, engine) => {
-        Some(WireReply::$variant(WireResult::Engine(
-            WireEngineError::deadline(),
-        )))
+/// The reply a failure of the engine gives, by how the operation answers it. A question answers in
+/// the role of its own, and the memory has no failure to answer.
+macro_rules! failure_reply {
+    ($variant:ident, engine, $error:ident) => {
+        Some(WireReply::$variant(WireResult::Engine($error)))
     };
-    ($variant:ident, { $pattern:pat => $reply:expr }) => {
+    ($variant:ident, { $pattern:pat, $failure:ident => $reply:expr }, $error:ident) => {{
+        let $failure = $error;
         $reply
-    };
+    }};
 }
 
-/// The reply a deadline gives that the kind of operation alone settles.
-macro_rules! kind_deadline_reply {
-    ($variant:ident, engine) => {
-        Some(WireReply::$variant(WireResult::Engine(
-            WireEngineError::deadline(),
-        )))
+/// The reply a failure gives that the kind of operation alone settles.
+macro_rules! kind_failure_reply {
+    ($variant:ident, engine, $error:ident) => {
+        Some(WireReply::$variant(WireResult::Engine($error)))
     };
-    ($variant:ident, { $pattern:pat => $reply:expr }) => {
+    ($variant:ident, { $pattern:pat, $failure:ident => $reply:expr }, $error:ident) => {
         None
     };
 }
@@ -815,9 +813,10 @@ macro_rules! capability_of {
 /// deadline reply, so a new operation is one entry here and its implementation where the engine
 /// runs it: every other `match` on an operation is exhaustive and the compiler names it.
 ///
-/// `deadline: engine` answers with the engine's deadline failure in the operation's own result.
-/// An operation that answers otherwise gives its arm: `{ pattern => reply }`, where the reply is
-/// an `Option` and `None` says it has no deadline to miss.
+/// `deadline: engine` answers a failure of the engine, a deadline or a panic of Polars, in the
+/// operation's own result. An operation that answers otherwise gives its arm:
+/// `{ pattern, failure => reply }`, where `failure` names the engine failure the reply holds, and
+/// the reply is an `Option` whose `None` says the operation cannot fail.
 macro_rules! define_operations {
     (
         $(
@@ -829,7 +828,7 @@ macro_rules! define_operations {
         )*
     ) => {
         /// A request to the engine. Request and parent correlation live in the envelope.
-        #[derive(Debug, Serialize, Deserialize)]
+        #[derive(Debug, Clone, Serialize, Deserialize)]
         #[serde(rename_all = "snake_case", deny_unknown_fields)]
         pub enum WireOperation {
             $(
@@ -877,8 +876,19 @@ macro_rules! define_operations {
             /// [`WireOperation::deadline_reply`] gives the reply of an operation at hand.
             #[must_use]
             pub fn deadline_reply(self) -> Option<WireReply> {
+                self.failure_reply(WireEngineError::deadline())
+            }
+
+            /// The reply that answers an operation of this kind with `error`, an engine failure,
+            /// when the kind settles it, in the result the operation's own reply holds.
+            ///
+            /// It is absent where the reply depends on the payload, as a question's does, and for
+            /// the worker's memory, which cannot fail.
+            /// [`WireOperation::failure_reply`] gives the reply of an operation at hand.
+            #[must_use]
+            pub fn failure_reply(self, error: WireEngineError) -> Option<WireReply> {
                 match self {
-                    $( Self::$variant => kind_deadline_reply!($variant, $deadline), )*
+                    $( Self::$variant => kind_failure_reply!($variant, $deadline, error), )*
                 }
             }
         }
@@ -904,9 +914,18 @@ macro_rules! define_operations {
             /// at once.
             #[must_use]
             pub fn deadline_reply(&self) -> Option<WireReply> {
+                self.failure_reply(WireEngineError::deadline())
+            }
+
+            /// The reply that answers the operation with `error`, an engine failure, in the
+            /// result its own reply holds.
+            ///
+            /// It is absent for an operation that cannot fail, which the worker answers at once.
+            #[must_use]
+            pub fn failure_reply(&self, error: WireEngineError) -> Option<WireReply> {
                 match self {
-                    $( deadline_pattern!($variant, $deadline) => {
-                        deadline_reply!($variant, $deadline)
+                    $( failure_pattern!($variant, $deadline) => {
+                        failure_reply!($variant, $deadline, error)
                     } )*
                 }
             }
@@ -1084,7 +1103,7 @@ define_operations! {
     => /// The question's answer.
         WireQueryAnswer,
     capability: Questions,
-    deadline: { Self::Ask(question) => Some(WireReply::Ask(question.deadline_answer())) };
+    deadline: { Self::Ask(question), error => Some(WireReply::Ask(question.failure_answer(error))) };
 
     /// Ask the worker how much memory it counts as its own.
     ///
@@ -1094,7 +1113,7 @@ define_operations! {
     => /// What the worker says of its own memory.
         WireMemory,
     capability: none,
-    deadline: { Self::Memory => None };
+    deadline: { Self::Memory, _error => None };
 }
 
 impl WireOperation {

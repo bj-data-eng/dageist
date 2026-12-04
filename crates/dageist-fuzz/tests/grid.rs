@@ -520,6 +520,35 @@ fn the_tally_counts_the_cells_of_each_turn_with_a_second_judge_and_says_where_no
 }
 
 #[test]
+fn a_grid_says_in_its_tally_how_its_cells_are_asked_where_that_is_not_the_run_itself() {
+    // A grid whose cells are asked in a process of their own says so: in the failure that prints
+    // the tally and in the JSON, where a grid that is asked in the run says nothing of it.
+    let alone = grid(&[1, 2], &[1, 2]).judge(toy);
+    assert_eq!(alone.asked(), None);
+    assert_eq!(alone.tally(&[]).asked, None);
+    let failure = failure_of(|| alone.assert_agree(&[], 0));
+    assert!(!failure.contains("asked:"), "{failure}");
+
+    let asked = grid(&[1, 2], &[1, 2])
+        .asked("each cell in a child process")
+        .judge(toy);
+    assert_eq!(asked.asked(), Some("each cell in a child process"));
+    let tally = asked.tally(&[]);
+    assert_eq!(tally.asked, Some("each cell in a child process"));
+    let failure = failure_of(|| asked.assert_agree(&[], 0));
+    assert!(
+        failure.contains("asked: each cell in a child process"),
+        "{failure}"
+    );
+    let folder = std::env::temp_dir().join(format!("dageist-grid-asked-{}", std::process::id()));
+    let path = tally.write_to(&folder).expect("the tally is written");
+    let written: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).expect("the tally is read")).expect("JSON");
+    assert_eq!(written["asked"], "each cell in a child process");
+    std::fs::remove_dir_all(&folder).expect("the folder is removed");
+}
+
+#[test]
 fn a_campaign_draws_a_cell_of_the_grid_from_its_entropy() {
     let grid = grid(&[1, 2], &[10, 20, 30]);
     let bytes: Vec<u8> = (0_u8..64).collect();
@@ -603,4 +632,39 @@ fn a_grid_no_larger_than_the_sample_asked_is_judged_whole() {
 #[should_panic(expected = "a grid sample must ask for at least one cell")]
 fn a_zero_sample_is_refused_when_configured() {
     let _grid = grid(&[1, 2], &[3]).sample(0);
+}
+
+#[test]
+fn a_judge_that_panics_stops_the_run_and_names_the_cell_and_what_it_said() {
+    // A judge that panics is a run that cannot go on, as one that finds Polars broken after a
+    // panic is: no later cell is judged, and the failure says which cell it was.
+    let lefts: Vec<u32> = (0..100).collect();
+    let rights: Vec<u32> = (0..20).collect();
+    let grid = grid(&lefts, &rights);
+    assert_eq!(grid.size(), 2000);
+    let judged = std::sync::atomic::AtomicUsize::new(0);
+    let said = failure_of(|| {
+        let _ = grid.judge(|point| {
+            judged.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            // A cell takes a moment, as a question put to Polars does, so that the threads that
+            // do not meet the panic are still on their first cells when the run is stopped.
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            assert!(
+                point.left != 0 || point.right != 3,
+                "the answer to the known question changed"
+            );
+            Judged::new(Said::Agree)
+        });
+    });
+    assert!(
+        said.contains("the grid toy stopped at the cell 3: left=0, right=3"),
+        "{said}"
+    );
+    assert!(
+        said.contains("the answer to the known question changed"),
+        "{said}"
+    );
+    // Each thread finishes the cell it is on and takes no other.
+    let judged = judged.into_inner();
+    assert!(judged < grid.size() / 2, "{judged} cells were judged");
 }

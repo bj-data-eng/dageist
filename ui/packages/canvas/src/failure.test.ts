@@ -21,6 +21,16 @@ describe('what the canvas says when the host cannot give the graph', () => {
     });
   });
 
+  it('says Polars panicked and offers nothing, since the next request meets a new engine', () => {
+    expect(
+      loadFailureOf(new HostError('graph', 'enginePanicked', 'Polars panicked: no way')),
+    ).toEqual({
+      summary: 'Polars panicked.',
+      detail: 'graph: Polars panicked: no way',
+      retry: false,
+    });
+  });
+
   it('says the engine cannot be started and offers nothing, with the host’s words', () => {
     expect(loadFailureOf(new HostError('graph', 'engineUnavailable', 'incompatible'))).toEqual({
       summary: 'The engine cannot be started.',

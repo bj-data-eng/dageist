@@ -69,6 +69,7 @@
     "failed",
     "engineStopped",
     "engineOutOfMemory",
+    "enginePanicked",
     "engineUnavailable"
   ],
   "applies": ["expression", "frame", "grouped", "function", "condition"],

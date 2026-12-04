@@ -4,15 +4,16 @@
 //! a `Datetime` of each unit with and without a zone, and the lengths are the edges of every unit
 //! Polars reads, with the forms that are no duration. Polars, run on the rows of the moment, is the
 //! oracle: the engine accepts what Polars runs, refuses what Polars refuses in Polars' words, and
-//! refuses what Polars panics on in words of its own, before Polars is asked, for a panic ends the
-//! engine worker.
+//! refuses what Polars panics on in words of its own, before Polars is asked: a length is a value
+//! and no chain, which the worker would answer as "Polars panicked" and be replaced after, its
+//! handles gone stale, so the refusal is kept for the words that name the length.
 //!
 //! The grid runs in a process of its own, with no panic hook, for Polars panics on some cells and
 //! a panic is only a finding where the engine's answer is the words it panics with.
 
 use dageist_catalog::Entry;
 use dageist_engine_contract::polars::DurationUse;
-use dageist_fuzz::grid::{Choices, Grid, Judged, Kind as GridKind, Known, Outcome, Pattern};
+use dageist_fuzz::grid::{Choices, Judged, Kind as GridKind, Known, Outcome, Pattern};
 use dageist_polars::catalog::check_duration;
 use dageist_polars_fuzz::parity;
 use dageist_polars_fuzz::world::World;
@@ -416,13 +417,14 @@ fn a_duration_typed_in_is_held_to_polars_on_every_moment_and_never_asked_to_pani
              before it asks, in every build",
         )
         .saying(TOO_LARGE)];
-        let verdicts = Grid::<Point>::new("durations-typed-in")
-            .axis(methods(), |point, method| point.method = Some(*method))
-            .axis(moments(), |point, moment| {
-                point.moment = Some(moment.clone())
-            })
-            .axis(lengths, |point, length| point.length = Some(length.clone()))
-            .judge(|point| judge(point).second_judge(parity::unwired()));
+        let verdicts =
+            super::panic_support::grid_in_a_process_of_its_own::<Point>("durations-typed-in")
+                .axis(methods(), |point, method| point.method = Some(*method))
+                .axis(moments(), |point, moment| {
+                    point.moment = Some(moment.clone())
+                })
+                .axis(lengths, |point, length| point.length = Some(length.clone()))
+                .judge(|point| judge(point).second_judge(parity::unwired()));
         // What fails the run is said by the default hook.
         drop(std::panic::take_hook());
         verdicts.assert_agree(&known, method_count * moment_count * length_count / 2);
