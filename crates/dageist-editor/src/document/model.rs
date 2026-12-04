@@ -16,8 +16,7 @@ use crate::allowed::Literal;
 use super::error::{Cause, Place, Position, Refusal, Segment};
 use super::{MAX_NESTING, write};
 
-pub(crate) use dageist_engine_contract::StepId;
-pub use dageist_engine_contract::{Call, Expression, Given, Start, Value};
+use dageist_engine_contract::{Call, Expression, Given, Start, StepId, Value};
 
 /// A use of `entry` with arguments given by parameter name.
 ///

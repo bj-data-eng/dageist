@@ -3,10 +3,9 @@
 use std::fmt;
 
 use dageist_catalog::Applies;
-use dageist_engine_contract::BuildError;
+use dageist_engine_contract::{BuildError, StepId};
 
 use super::json::SyntaxError;
-use super::model::StepId;
 use dageist_engine_contract::DtypeError;
 
 pub(crate) use dageist_engine_contract::{Place, Segment};

@@ -118,7 +118,7 @@ impl Document {
         &self,
         index: usize,
         step: &Step,
-        links: Vec<super::super::model::Call>,
+        links: Vec<dageist_engine_contract::Call>,
     ) -> Result<Self, EditError> {
         let made =
             Step::chain(step.id().clone(), step.call().clone(), links).map_err(|refusal| {
