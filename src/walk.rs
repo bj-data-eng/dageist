@@ -16,7 +16,7 @@ use std::path::Path;
 use dageist_editor::document::{Report, RunError};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QueryError;
-use dageist_engine_contract::{ColumnDescription, Engine, EngineContext, Frame, Inputs};
+use dageist_engine_contract::{ColumnDescription, EngineContext, Frame, GraphEngine, Inputs};
 use dageist_engine_contract::{EngineError, FileFormat};
 use dageist_graph::{Body, Format, Gap, InputName, NodeId, ParameterName, Reference, Slot};
 
@@ -193,7 +193,7 @@ fn once_more<T>(
 }
 
 struct NodeWalk<'a> {
-    engine: &'a dyn Engine,
+    engine: &'a dyn GraphEngine,
     request: &'a RequestContext,
     stop: &'a dyn Fn() -> bool,
 }
@@ -209,7 +209,7 @@ impl Session {
     /// Returns an engine failure if the request stops or an engine operation fails.
     pub fn work_out_cached(
         &self,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, dyn GraphEngine>,
         cache: &WorkedCache,
     ) -> Result<(Workings, WorkedCacheStage), EngineError> {
         context.request.check()?;
@@ -230,7 +230,7 @@ impl Session {
     /// Returns an engine failure if an engine operation fails.
     pub fn work_out_targets_cached_until(
         &self,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, dyn GraphEngine>,
         targets: &[NodeId],
         stop: &impl Fn() -> bool,
         cache: &WorkedCache,
@@ -283,7 +283,7 @@ impl Session {
     fn work_out_cached_in_order(
         &self,
         order: &[&NodeId],
-        context: EngineContext<'_>,
+        context: EngineContext<'_, dyn GraphEngine>,
         stop: &dyn Fn() -> bool,
         cache: &WorkedCache,
     ) -> Result<Option<(Workings, WorkedCacheStage)>, EngineError> {
@@ -295,7 +295,7 @@ impl Session {
     fn walk_cached_in_order(
         &self,
         order: &[&NodeId],
-        context: EngineContext<'_>,
+        context: EngineContext<'_, dyn GraphEngine>,
         stop: &dyn Fn() -> bool,
         cache: &WorkedCache,
     ) -> Result<Option<(Workings, WorkedCacheStage)>, EngineError> {
@@ -320,7 +320,7 @@ impl Session {
     fn walk_in_order<'a>(
         &self,
         order: impl IntoIterator<Item = &'a NodeId>,
-        context: EngineContext<'_>,
+        context: EngineContext<'_, dyn GraphEngine>,
         stop: &dyn Fn() -> bool,
         mut cache: Option<&mut CacheWalk<'_>>,
     ) -> Result<Option<Workings>, EngineError> {

@@ -29,7 +29,8 @@ use dageist_editor::document::{
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Call, DocumentDtype, EngineContext, Expression, Inputs, Start, TimeZonePolicy, Value,
+    Call, DocumentDtype, EngineContext, Expression, GraphEngine, Inputs, Start, TimeZonePolicy,
+    Value,
 };
 use serde::{Deserialize, Serialize};
 
@@ -987,7 +988,7 @@ fn prepared_state(
     document: &Document,
     revision: u64,
     read: PreparedRead,
-    engine: EngineContext<'_>,
+    engine: EngineContext<'_, dyn GraphEngine>,
 ) -> Result<(DocumentStateView, PreparedPublication), ErrorView> {
     let join = matches!(read, PreparedRead::Report { join: true });
     let cached = if let Some(input) = request.ready(workspace.preparations(), join) {

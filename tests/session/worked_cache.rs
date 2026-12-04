@@ -851,7 +851,7 @@ fn assert_transient_directory_exchange(boundary: ReadBoundary) {
     let cache = WorkedCache::default();
     let engine = TestEngine::new();
     let request = RequestContext::within(std::time::Duration::from_secs(60));
-    let context = EngineContext::<dyn dageist_engine_contract::Engine>::new(&engine, &request);
+    let context = EngineContext::<dyn dageist_engine_contract::GraphEngine>::new(&engine, &request);
     if boundary == ReadBoundary::Plan {
         set_head(&mut session, 1);
         let (_, mut stage) = session.work_out_cached(context, &cache).unwrap();
@@ -1006,7 +1006,7 @@ fn a_changed_consumer_keeps_operational_failure_and_rule_refusal_distinct() {
     fixture.assert_cold_walk(&engine, 0);
     set_filter_column(&mut fixture.session, &fixture.changed, "missing", 15);
     let request = RequestContext::within(std::time::Duration::from_secs(60));
-    let context = EngineContext::<dyn dageist_engine_contract::Engine>::new(&engine, &request);
+    let context = EngineContext::<dyn dageist_engine_contract::GraphEngine>::new(&engine, &request);
     engine.refuse_plan.store(true, Ordering::Release);
     let Err(failure) = fixture.session.work_out_cached(context, &fixture.cache) else {
         panic!("the changed consumer attempted the injected fresh plan");

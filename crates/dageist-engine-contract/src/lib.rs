@@ -34,7 +34,7 @@ pub use call::{Call, Expression, Given, Start, Value};
 pub use dtype::{DocumentDtype, DtypeError, TimeZoneDiagnostic};
 pub use engine::{
     DocumentRuns, Engine, FrameCache, FrameCaching, FrameColumns, FrameRows, FrameScans,
-    FrameSchemas, InputReads, OperationResult, Previews, SampleTables, StoredTables,
+    FrameSchemas, GraphEngine, InputReads, OperationResult, Previews, SampleTables, StoredTables,
 };
 pub use environment::EnvironmentChange;
 pub use error::{EngineError, PolarsPanic, StaleHandle};

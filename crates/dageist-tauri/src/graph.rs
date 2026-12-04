@@ -19,7 +19,7 @@ use dageist::{Preparations, Problem, Session, Workings};
 use dageist::{WorkedCache, WorkedCacheStage};
 use dageist_engine_client::EngineClient;
 use dageist_engine_contract::polars::PolarsEngine;
-use dageist_engine_contract::{Engine, EngineContext, EngineError, RequestContext};
+use dageist_engine_contract::{EngineContext, EngineError, GraphEngine, RequestContext};
 use dageist_graph::{
     Body, Edit, File, Fit, Format, Frame, InputKind, InputName, Kind, Name, NodeId, Parameter,
     ParameterName, Place, Reference, Size, Slot,
@@ -163,10 +163,13 @@ impl Workspace {
         }
     }
 
-    /// The engine and `request` for an operation that needs the neutral capabilities and not the
-    /// Polars questions, which the workspace's engine answers as well.
-    pub(crate) fn engine_context<'a>(&'a self, request: &'a RequestContext) -> EngineContext<'a> {
-        EngineContext::<dyn Engine>::new(self.engine(), request)
+    /// The engine and `request` for an operation that works the graph's documents and rows, which
+    /// is all it asks of the engine the workspace holds.
+    pub(crate) fn engine_context<'a>(
+        &'a self,
+        request: &'a RequestContext,
+    ) -> EngineContext<'a, dyn GraphEngine> {
+        EngineContext::<dyn GraphEngine>::new(self.engine(), request)
     }
 
     pub(crate) fn worker(&self) -> Option<&Arc<EngineClient>> {

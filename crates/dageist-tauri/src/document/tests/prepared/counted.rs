@@ -1,24 +1,21 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use dageist_engine_client::WorkerFailure;
-use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
-    PatternError, QueryError, RangeCount, RangeError, RangeRequest,
-};
+use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
-    Block, ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
-    DocumentMode, DocumentRuns, Dtype, Engine, EngineContext, EngineError, FileFormat, Frame,
-    FrameCaching, FrameColumns, FrameRows, FrameScans, FrameSchemas, InputDescription, InputError,
-    InputReads, Inputs, LiteralValue, OperationResult, ParquetTable, Preview, Previews,
-    RequestContext, SampleSpec, SampleTables, Scalar, Schema, StepId, StoredTables, Table,
-    TableMetadata, TableRef, TimeZonePolicy, WorkingRows,
+    ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
+    DocumentRuns, EngineContext, EngineError, FileFormat, Frame, FrameCaching, FrameColumns,
+    FrameRows, FrameScans, GraphEngine, InputDescription, InputError, InputReads, Inputs,
+    OperationResult, Preview, Previews, RequestContext, Scalar, StepId, WorkingRows,
 };
 use serde_json::Value;
 
 use super::{Fixture, one_step};
 use crate::node::bindings_of;
 
+/// An engine that ends a document run as it is told to, and answers only what working a graph
+/// out asks of one.
 enum CountedFailure {
     WorkerExited,
     PolarsRejected,
@@ -32,33 +29,11 @@ macro_rules! unexpected_operations {
     )*};
 }
 
-impl LocalPolarsQuestions for CountedFailure {
-    fn time_zone_policy(&self) -> TimeZonePolicy {
-        TimeZonePolicy::Validate
-    }
-
-    unexpected_operations! {
-        literal_dtype(_cx: &RequestContext, _value: &LiteralValue) -> Result<Option<Dtype>, QueryError<LiteralError>>;
-        typed_literal(_cx: &RequestContext, _value: &LiteralValue, _dtype: &DocumentDtype) -> Result<Scalar, QueryError<LiteralError>>;
-        read_date(_cx: &RequestContext, _text: &str) -> Result<String, QueryError<DateReadError>>;
-        check_pattern(_cx: &RequestContext, _text: &str) -> Result<(), QueryError<PatternError>>;
-        pattern_groups(_cx: &RequestContext, _text: &str) -> Result<Vec<String>, QueryError<PatternError>>;
-        check_duration(_cx: &RequestContext, _text: &str, _using: DurationUse, _on: &MomentDtype) -> Result<(), QueryError<DurationError>>;
-        range_count(_cx: &RequestContext, _range: &RangeRequest) -> Result<RangeCount, QueryError<RangeError>>;
-    }
-}
-
 impl FrameCaching for CountedFailure {}
 
 impl FrameScans for CountedFailure {
     unexpected_operations! {
         scan(_cx: &RequestContext, _path: &Path, _format: FileFormat) -> OperationResult<Frame>;
-    }
-}
-
-impl FrameSchemas for CountedFailure {
-    unexpected_operations! {
-        schema(_cx: &RequestContext, _frame: &Frame) -> OperationResult<Schema>;
     }
 }
 
@@ -119,21 +94,6 @@ impl InputReads for CountedFailure {
     }
 }
 
-impl SampleTables for CountedFailure {
-    unexpected_operations! {
-        generate_sample(_cx: &RequestContext, _dir: &Path, _spec: SampleSpec) -> OperationResult<Vec<PathBuf>>;
-        load_keys(_cx: &RequestContext, _dir: &Path, _column: &str, _keys: u32) -> OperationResult<Table>;
-    }
-}
-
-impl StoredTables for CountedFailure {
-    unexpected_operations! {
-        open_parquet(_cx: &RequestContext, _dir: &Path) -> OperationResult<ParquetTable>;
-        table_metadata(_cx: &RequestContext, _table: TableRef<'_>) -> OperationResult<TableMetadata>;
-        block(_cx: &RequestContext, _table: TableRef<'_>, _offset: usize, _length: usize, _columns: &[String]) -> OperationResult<Block>;
-    }
-}
-
 fn report_errors(failure: &CountedFailure) -> [Value; 2] {
     let fixture = Fixture::new();
     let seed = fixture.seed();
@@ -142,7 +102,7 @@ fn report_errors(failure: &CountedFailure) -> [Value; 2] {
         .expect("the working input is bound");
     let document = one_step("LazyFrame.reverse");
     let request = RequestContext::within(std::time::Duration::from_secs(60));
-    let context = EngineContext::<dyn Engine>::new(failure, &request);
+    let context = EngineContext::<dyn GraphEngine>::new(failure, &request);
 
     let cold = crate::node::run_view(&document, &bindings, context).expect_err("cold report");
     let warm = seed

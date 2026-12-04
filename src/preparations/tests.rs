@@ -8,7 +8,7 @@ use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use dageist_engine_contract::RequestContext;
-use dageist_engine_contract::{Engine, EngineContext, Inputs, StepId};
+use dageist_engine_contract::{EngineContext, GraphEngine, Inputs, StepId};
 use dageist_graph::{Edit, File, Format, Kind, NodeId};
 use dageist_polars::InProcessEngine;
 
@@ -31,7 +31,7 @@ pub(super) fn fixture_engine() -> &'static Arc<InProcessEngine> {
 }
 
 /// The working rows of the transform `node`, bound by working the session out.
-fn bindings_of(session: &Session, node: &NodeId, engine: &dyn Engine) -> Bindings {
+fn bindings_of(session: &Session, node: &NodeId, engine: &dyn GraphEngine) -> Bindings {
     session
         .work_out_cached(
             dageist_engine_contract::EngineContext::new(
@@ -59,13 +59,13 @@ struct WorkedSnapshot {
 /// What a host's workspace holds for the preparations: the session, the engine and the
 /// preparations themselves. Nothing is saved anywhere.
 pub(super) struct Workspace {
-    engine: Arc<dyn Engine>,
+    engine: Arc<dyn GraphEngine>,
     session: Arc<Mutex<Session>>,
     preparations: Arc<Preparations>,
 }
 
 impl Workspace {
-    fn of(session: Session, engine: Arc<dyn Engine>) -> Self {
+    fn of(session: Session, engine: Arc<dyn GraphEngine>) -> Self {
         Self {
             engine: Arc::clone(&engine),
             session: Arc::new(Mutex::new(session)),
@@ -76,7 +76,7 @@ impl Workspace {
         }
     }
 
-    fn engine(&self) -> &dyn Engine {
+    fn engine(&self) -> &dyn GraphEngine {
         self.engine.as_ref()
     }
 
@@ -190,12 +190,12 @@ impl Fixture {
         Self::with_engine(fixture_engine().clone())
     }
 
-    fn with_engine(engine: Arc<dyn Engine>) -> Self {
+    fn with_engine(engine: Arc<dyn GraphEngine>) -> Self {
         Self::with_neighbors(engine, 0).0
     }
 
     /// A fixture with `count` more transforms that start from the target's ancestor.
-    fn with_neighbors(engine: Arc<dyn Engine>, count: usize) -> (Self, Vec<NodeId>) {
+    fn with_neighbors(engine: Arc<dyn GraphEngine>, count: usize) -> (Self, Vec<NodeId>) {
         let files = Directory::new();
         let source = files.file("source.csv", "value\n1\n2\n3\n");
         let mut session = Session::new(1);
