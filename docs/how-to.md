@@ -595,9 +595,11 @@ npm --prefix ui run build
 python3 api/check-polars-allocators.py
 ```
 
-The check resolves the native binary, test and example targets and runs the
-allocation accounting test by itself in each executable. The standalone worker
-and the adapter's measurement example declare the allocator unconditionally.
+The check reads `cargo metadata` for the packages that are the adapter or depend on it, as a
+normal, optional or development dependency. It runs the allocation accounting test by itself in
+each target that declares the allocator, and fails on a binary, test or example of those packages
+that neither declares it nor is named, with its reason, in the script's `EXEMPT` list. The
+standalone worker and the adapter's measurement example declare the allocator unconditionally.
 The host declares it under `cfg(any(test, feature = "embedded-polars"))`.
 The default host build uses its ordinary allocator. The adapter's startup tests
 cover allocation and actual spilling separately.
