@@ -28,9 +28,9 @@ pub(crate) use refusals::{
 };
 pub use timezone::check_time_zone;
 
-pub(crate) use builders::{
-    group_aggregates, group_conditions, group_keys, time_of_day, typed_literal, written_columns,
-};
+pub(crate) use builders::functions::{time_of_day, typed_literal};
+pub(crate) use builders::groups::{group_aggregates, group_conditions, group_keys};
+pub(crate) use builders::reading::written_columns;
 
 /// The Polars builder registered for `id`.
 #[must_use]

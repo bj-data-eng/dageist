@@ -6,7 +6,7 @@
 
 use polars::prelude::{Expr, SortOptions, element, lit};
 
-use super::{Arguments, BuildError, builders::ddof};
+use super::{Arguments, BuildError, builders::aggregates::ddof};
 
 type Built = Result<Expr, BuildError>;
 

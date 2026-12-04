@@ -1,0 +1,298 @@
+//! Reading the arguments of a call the way Python reads them: the flags, the numbers, the
+//! names and the lists that the builders take.
+
+use super::super::{Argument, Arguments, BuildError, PatternMeans, backend_error};
+use dageist_catalog::{Entry, Kind, Writes};
+use polars::prelude::{DataType, Expr, PolarsError, col, lit};
+
+/// Polars refused the arguments the way Python refuses them, with a message.
+pub(super) fn refused(message: &'static str) -> BuildError {
+    backend_error(PolarsError::InvalidOperation(message.into()))
+}
+
+/// The flag given for `parameter`, or `None` when it is unset.
+pub(super) fn optional_flag(
+    arguments: &Arguments,
+    parameter: &'static str,
+) -> Result<Option<bool>, BuildError> {
+    match arguments.get(parameter) {
+        None | Some(Argument::Flag(None)) => Ok(None),
+        Some(Argument::Flag(Some(value))) => Ok(Some(*value)),
+        Some(other) => Err(Arguments::wrong(parameter, "a flag", other)),
+    }
+}
+
+/// The flags of a parameter of shape per item: one for each of `count` items.
+/// One flag applies to every item, as Python's `extend_bool` does.
+pub(super) fn per_item_flags(
+    arguments: &Arguments,
+    parameter: &'static str,
+    count: usize,
+    default: bool,
+) -> Result<Vec<bool>, BuildError> {
+    let one = |argument: &Argument| match argument {
+        Argument::Flag(value) => Ok(value.unwrap_or(default)),
+        other => Err(Arguments::wrong(parameter, "a flag", other)),
+    };
+    match arguments.get(parameter) {
+        None => Ok(vec![default; count]),
+        Some(Argument::Many(items)) if items.len() == count => items.iter().map(one).collect(),
+        Some(Argument::Many(_)) => Err(BuildError::WrongKind {
+            parameter: parameter.into(),
+            expected: "one flag, or one for each item".into(),
+            found: "a list of another length".into(),
+        }),
+        Some(single) => Ok(vec![one(single)?; count]),
+    }
+}
+
+/// The whole number given for `parameter` as a `u32`, as Python's binding takes it, or
+/// `default` when it was not given.
+pub(super) fn unsigned(
+    arguments: &Arguments,
+    parameter: &'static str,
+    default: u32,
+) -> Result<u32, BuildError> {
+    match arguments.get(parameter) {
+        None => Ok(default),
+        Some(Argument::Integer(value)) => {
+            u32::try_from(*value).map_err(|_| BuildError::OutOfRange {
+                parameter: parameter.into(),
+                expected: "a whole number from 0 to 4294967295".into(),
+            })
+        }
+        Some(other) => Err(Arguments::wrong(parameter, "a whole number", other)),
+    }
+}
+
+/// The whole number given for `parameter` as a `u32`, as Python's binding takes it, or `None`
+/// when it was not given.
+pub(super) fn optional_unsigned(
+    arguments: &Arguments,
+    parameter: &'static str,
+) -> Result<Option<u32>, BuildError> {
+    match arguments.get(parameter) {
+        None => Ok(None),
+        Some(_) => unsigned(arguments, parameter, 0).map(Some),
+    }
+}
+
+/// The number with a fraction given for `parameter`, or `default` when it was not given. A whole
+/// number is the number with a fraction it equals, as Python's `float` takes it.
+pub(super) fn float(
+    arguments: &Arguments,
+    parameter: &'static str,
+    default: f64,
+) -> Result<f64, BuildError> {
+    match arguments.get(parameter) {
+        None => Ok(default),
+        Some(Argument::Float(value)) => Ok(*value),
+        #[allow(clippy::cast_precision_loss)]
+        Some(Argument::Integer(value)) => Ok(*value as f64),
+        Some(other) => Err(Arguments::wrong(parameter, "a number", other)),
+    }
+}
+
+/// The dtype given for `parameter`, if one was.
+pub(super) fn optional_dtype(
+    arguments: &Arguments,
+    parameter: &'static str,
+) -> Result<Option<DataType>, BuildError> {
+    match arguments.get(parameter) {
+        None => Ok(None),
+        Some(Argument::Dtype(dtype)) => Ok(Some(dtype.clone())),
+        Some(other) => Err(Arguments::wrong(parameter, "a dtype", other)),
+    }
+}
+
+/// The whole number given for the required `parameter` as an `i32`, as Python's binding takes it.
+pub(super) fn signed(arguments: &Arguments, parameter: &'static str) -> Result<i32, BuildError> {
+    match arguments.get(parameter) {
+        None => Err(BuildError::Missing {
+            parameter: parameter.into(),
+        }),
+        Some(Argument::Integer(value)) => {
+            i32::try_from(*value).map_err(|_| BuildError::OutOfRange {
+                parameter: parameter.into(),
+                expected: "a whole number from -2147483648 to 2147483647".into(),
+            })
+        }
+        Some(other) => Err(Arguments::wrong(parameter, "a whole number", other)),
+    }
+}
+
+/// The whole number given for `parameter`, which Python passes on as it is, or `default` when it
+/// was not given.
+pub(super) fn whole(
+    arguments: &Arguments,
+    parameter: &'static str,
+    default: i64,
+) -> Result<i64, BuildError> {
+    match arguments.get(parameter) {
+        None => Ok(default),
+        Some(Argument::Integer(value)) => Ok(*value),
+        Some(other) => Err(Arguments::wrong(parameter, "a whole number", other)),
+    }
+}
+
+/// The index of a group that Python passes on as an unsigned whole number, or `default` when it
+/// was not given: a negative number is refused, as Python's binding refuses it.
+pub(super) fn index(
+    arguments: &Arguments,
+    parameter: &'static str,
+    default: usize,
+) -> Result<usize, BuildError> {
+    match arguments.get(parameter) {
+        None => Ok(default),
+        Some(Argument::Integer(value)) => {
+            usize::try_from(*value).map_err(|_| BuildError::OutOfRange {
+                parameter: parameter.into(),
+                expected: "a whole number from 0".into(),
+            })
+        }
+        Some(other) => Err(Arguments::wrong(parameter, "a whole number", other)),
+    }
+}
+
+/// The pattern `pattern` of a call that takes `literal`, as a literal: plain text where `literal`
+/// is true, and otherwise a regular expression, which Polars is asked is one.
+pub(super) fn pattern_with_literal(arguments: &Arguments) -> Result<(Expr, bool), BuildError> {
+    let literal = arguments.flag("literal", false)?;
+    let means = if literal {
+        PatternMeans::PlainText
+    } else {
+        PatternMeans::RegularExpression
+    };
+    Ok((lit(arguments.pattern("pattern", means)?), literal))
+}
+
+/// The one character given for `parameter`, as Python's binding takes it, or `default` when it
+/// was not given: a text of another length is refused.
+pub(super) fn one_character(
+    arguments: &Arguments,
+    parameter: &'static str,
+    default: char,
+) -> Result<char, BuildError> {
+    match arguments.get(parameter) {
+        None => Ok(default),
+        Some(Argument::String(text)) => {
+            let mut characters = text.chars();
+            match (characters.next(), characters.next()) {
+                (Some(character), None) => Ok(character),
+                _ => Err(BuildError::OutOfRange {
+                    parameter: parameter.into(),
+                    expected: "one character".into(),
+                }),
+            }
+        }
+        Some(other) => Err(Arguments::wrong(parameter, "text", other)),
+    }
+}
+
+/// The name in one key or value of a pairs argument of kind column.
+pub(super) fn name_of(parameter: &'static str, argument: &Argument) -> Result<String, BuildError> {
+    match argument {
+        Argument::Columns(names) if names.len() == 1 => Ok(names[0].clone()),
+        Argument::Columns(_) => Err(BuildError::WrongKind {
+            parameter: parameter.into(),
+            expected: "one column name".into(),
+            found: "column names".into(),
+        }),
+        other => Err(Arguments::wrong(parameter, "a column name", other)),
+    }
+}
+
+/// The entries of a pairs argument whose keys are column names and whose
+/// values are expressions.
+pub(super) fn named_expressions(
+    arguments: &Arguments,
+    parameter: &'static str,
+) -> Result<Vec<(String, Expr)>, BuildError> {
+    arguments
+        .pairs(parameter)?
+        .iter()
+        .map(|(key, value)| match value {
+            Argument::Expression(expr) => Ok((name_of(parameter, key)?, expr.clone())),
+            other => Err(Arguments::wrong(parameter, "an expression", other)),
+        })
+        .collect()
+}
+
+/// The expressions of `*exprs` followed by those of `**named_exprs`, each of
+/// the latter named for its key.
+pub(super) fn positional_and_named(arguments: &Arguments) -> Result<Vec<Expr>, BuildError> {
+    let mut exprs = arguments.expressions("exprs")?;
+    for (name, expr) in named_expressions(arguments, "named_exprs")? {
+        exprs.push(expr.alias(name));
+    }
+    Ok(exprs)
+}
+
+/// The expressions a step writes as columns of the table it gives, each
+/// named as it is written: those of the parameters whose [`Writes`] is
+/// [`Writes::Columns`], where a pair gives its expression the name of its
+/// key. An expression that is a bare column reference passes the column on
+/// and is not written.
+///
+/// # Errors
+///
+/// When `arguments` are not those the entry builds from.
+pub(crate) fn written_columns(
+    entry: &Entry,
+    arguments: &Arguments,
+) -> Result<Vec<Expr>, BuildError> {
+    let mut written = Vec::new();
+    for parameter in entry
+        .parameters()
+        .iter()
+        .filter(|parameter| parameter.writes() == Writes::Columns)
+    {
+        match parameter.kind() {
+            Kind::Expression(_) => written.extend(arguments.expressions(parameter.name())?),
+            Kind::Pairs(..) => written.extend(
+                named_expressions(arguments, parameter.name())?
+                    .into_iter()
+                    .map(|(name, expr)| expr.alias(name)),
+            ),
+            // No other kind holds an expression that is written.
+            _ => {}
+        }
+    }
+    // A bare column reference, or a selection of columns by name, gives them back as they are.
+    written.retain(|expr| !matches!(expr, Expr::Column(_) | Expr::Selector(_)));
+    Ok(written)
+}
+
+/// The conditions of `*predicates` followed by the equalities of
+/// `**constraints`, each a column that must equal its value.
+pub(super) fn predicates_and_constraints(arguments: &Arguments) -> Result<Vec<Expr>, BuildError> {
+    let mut predicates = arguments.expressions("predicates")?;
+    for (name, value) in named_expressions(arguments, "constraints")? {
+        predicates.push(col(name).eq(value));
+    }
+    Ok(predicates)
+}
+
+/// The column names given for a required parameter.
+pub(super) fn required_columns(
+    arguments: &Arguments,
+    parameter: &'static str,
+) -> Result<Vec<String>, BuildError> {
+    match arguments.get(parameter) {
+        None => Err(BuildError::Missing {
+            parameter: parameter.into(),
+        }),
+        Some(_) => arguments.columns(parameter),
+    }
+}
+
+/// The keys of a join, as given for `parameter`, if any were.
+pub(super) fn join_keys(
+    arguments: &Arguments,
+    parameter: &'static str,
+) -> Result<Option<Vec<Expr>>, BuildError> {
+    arguments
+        .get(parameter)
+        .map(|_| arguments.expressions(parameter))
+        .transpose()
+}

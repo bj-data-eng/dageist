@@ -1,0 +1,247 @@
+//! Builders of the methods that order, cut, gather and look up the values of an expression.
+
+use super::super::{Argument, Arguments, BuildError, backend_error};
+use super::reading::{index, per_item_flags, predicates_and_constraints};
+use dageist_catalog::choices::{MAPPING_STRATEGY, NULL_BEHAVIOR, RANK_METHOD, SEARCH_SIDE};
+use polars::chunked_array::cast::CastOptions;
+use polars::prelude::{
+    DataType, Expr, NULL, RankMethod, RankOptions, SearchSortedSide, SortMultipleOptions,
+    SortOptions, WindowMapping, all_horizontal, lit,
+};
+use polars::series::ops::NullBehavior;
+
+pub(super) fn shift(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let n = arguments.expression("n")?.unwrap_or_else(|| lit(1));
+    Ok(match arguments.expression("fill_value")? {
+        Some(fill_value) => expr.shift_and_fill(n, fill_value),
+        None => expr.shift(n),
+    })
+}
+
+pub(super) fn sort_values(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.sort(SortOptions {
+        descending: arguments.flag("descending", false)?,
+        nulls_last: arguments.flag("nulls_last", false)?,
+        multithreaded: true,
+        maintain_order: false,
+        limit: None,
+    }))
+}
+
+pub(super) fn arg_sort(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.arg_sort(
+        arguments.flag("descending", false)?,
+        arguments.flag("nulls_last", false)?,
+    ))
+}
+
+pub(super) fn sort_by(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    if arguments.get("by").is_none() {
+        return Err(BuildError::Missing {
+            parameter: "by".into(),
+        });
+    }
+    let mut by = arguments.expressions("by")?;
+    by.extend(arguments.expressions("more_by")?);
+    let options = SortMultipleOptions {
+        descending: per_item_flags(arguments, "descending", by.len(), false)?,
+        nulls_last: per_item_flags(arguments, "nulls_last", by.len(), false)?,
+        maintain_order: arguments.flag("maintain_order", false)?,
+        multithreaded: arguments.flag("multithreaded", true)?,
+        limit: None,
+    };
+    Ok(expr.sort_by(by, options))
+}
+
+pub(super) fn diff(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let n = arguments.expression("n")?.unwrap_or_else(|| lit(1));
+    let null_behavior = match arguments.choice("null_behavior", NULL_BEHAVIOR, "ignore")? {
+        "drop" => NullBehavior::Drop,
+        _ => NullBehavior::Ignore,
+    };
+    Ok(expr.diff(n, null_behavior))
+}
+
+pub(super) fn pct_change(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let n = arguments.expression("n")?.unwrap_or_else(|| lit(1));
+    Ok(expr.pct_change(n))
+}
+
+pub(super) fn rank(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let method = match arguments.choice("method", RANK_METHOD, "average")? {
+        "min" => RankMethod::Min,
+        "max" => RankMethod::Max,
+        "dense" => RankMethod::Dense,
+        "ordinal" => RankMethod::Ordinal,
+        "random" => RankMethod::Random,
+        _ => RankMethod::Average,
+    };
+    let seed = match arguments.get("seed") {
+        None | Some(Argument::Flag(None)) => None,
+        Some(Argument::Integer(value)) => {
+            Some(u64::try_from(*value).map_err(|_| BuildError::OutOfRange {
+                parameter: "seed".into(),
+                expected: "a whole number from 0".into(),
+            })?)
+        }
+        Some(other) => return Err(Arguments::wrong("seed", "a whole number", other)),
+    };
+    let options = RankOptions {
+        method,
+        descending: arguments.flag("descending", false)?,
+    };
+    Ok(expr.rank(options, seed))
+}
+
+/// The count of values a method that cuts a column takes, as Python passes it on: an expression
+/// that is a number typed in or another one, and 10 where it is not given.
+fn cut_by(
+    arguments: &Arguments,
+    parameter: &'static str,
+    default: i32,
+) -> Result<Expr, BuildError> {
+    Ok(arguments
+        .expression(parameter)?
+        .unwrap_or_else(|| lit(default)))
+}
+
+pub(super) fn head(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.slice(lit(0), cut_by(arguments, "n", 10)?))
+}
+
+/// Python takes `tail` of an expression as a slice that starts as many values before the end as
+/// the count is, which it makes an unsigned count signed to negate.
+pub(super) fn tail(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let n = cut_by(arguments, "n", 10)?;
+    let offset = -n
+        .clone()
+        .cast_with_options(DataType::Int64, CastOptions::Overflowing);
+    Ok(expr.slice(offset, n))
+}
+
+pub(super) fn slice(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let Some(offset) = arguments.expression("offset")? else {
+        return Err(BuildError::Missing {
+            parameter: "offset".into(),
+        });
+    };
+    let length = arguments.expression("length")?.unwrap_or_else(|| lit(NULL));
+    Ok(expr.slice(offset, length))
+}
+
+pub(super) fn top_k(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.top_k(cut_by(arguments, "k", 5)?))
+}
+
+pub(super) fn bottom_k(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.bottom_k(cut_by(arguments, "k", 5)?))
+}
+
+pub(super) fn gather_every(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    if arguments.get("n").is_none() {
+        return Err(BuildError::Missing {
+            parameter: "n".into(),
+        });
+    }
+    Ok(expr.gather_every(index(arguments, "n", 0)?, index(arguments, "offset", 0)?))
+}
+
+pub(super) fn gather(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let Some(indices) = arguments.expression("indices")? else {
+        return Err(BuildError::Missing {
+            parameter: "indices".into(),
+        });
+    };
+    Ok(expr.gather(indices, arguments.flag("null_on_oob", false)?))
+}
+
+pub(super) fn arg_unique(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.arg_unique())
+}
+
+pub(super) fn unique(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(if arguments.flag("maintain_order", false)? {
+        expr.unique_stable()
+    } else {
+        expr.unique()
+    })
+}
+
+pub(super) fn mode(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.mode(arguments.flag("maintain_order", false)?))
+}
+
+pub(super) fn unique_counts(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.unique_counts())
+}
+
+pub(super) fn implode(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.implode(arguments.flag("maintain_order", true)?))
+}
+
+/// Python makes one predicate of the several it is given, which hold all together, and of each
+/// constraint a comparison of the column with the value.
+pub(super) fn expr_filter(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let mut predicates = predicates_and_constraints(arguments)?;
+    match predicates.len() {
+        0 => Err(BuildError::Missing {
+            parameter: "predicates".into(),
+        }),
+        1 => Ok(expr.filter(predicates.remove(0))),
+        _ => Ok(expr.filter(all_horizontal(&predicates).map_err(backend_error)?)),
+    }
+}
+
+pub(super) fn is_in(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let Some(other) = arguments.expression("other")? else {
+        return Err(BuildError::Missing {
+            parameter: "other".into(),
+        });
+    };
+    Ok(expr.is_in(other, arguments.flag("nulls_equal", false)?))
+}
+
+pub(super) fn search_sorted(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let Some(element) = arguments.expression("element")? else {
+        return Err(BuildError::Missing {
+            parameter: "element".into(),
+        });
+    };
+    let side = match arguments.choice("side", SEARCH_SIDE, "any")? {
+        "left" => SearchSortedSide::Left,
+        "right" => SearchSortedSide::Right,
+        _ => SearchSortedSide::Any,
+    };
+    Ok(expr.search_sorted(element, side, arguments.flag("descending", false)?))
+}
+
+pub(super) fn over(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    // As in Python, `*more_exprs` extends `partition_by` and means nothing without it.
+    let partition_by = match arguments.get("partition_by") {
+        None => None,
+        Some(_) => {
+            let mut partition_by = arguments.expressions("partition_by")?;
+            partition_by.extend(arguments.expressions("more_exprs")?);
+            Some(partition_by)
+        }
+    };
+    let order_by = match arguments.get("order_by") {
+        None => None,
+        Some(_) => Some((
+            arguments.expressions("order_by")?,
+            SortOptions {
+                descending: arguments.flag("descending", false)?,
+                nulls_last: arguments.flag("nulls_last", false)?,
+                maintain_order: true,
+                ..SortOptions::default()
+            },
+        )),
+    };
+    let mapping = match arguments.choice("mapping_strategy", MAPPING_STRATEGY, "group_to_rows")? {
+        "join" => WindowMapping::Join,
+        "explode" => WindowMapping::Explode,
+        _ => WindowMapping::GroupsToRows,
+    };
+    expr.over_with_options(partition_by, order_by, mapping)
+        .map_err(backend_error)
+}
