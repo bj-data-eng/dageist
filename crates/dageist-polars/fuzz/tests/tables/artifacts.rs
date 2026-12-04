@@ -109,7 +109,8 @@ fn header(title: &str, release: &Release, counts: &Counts, format: &[String]) ->
             "# Polars: the release {} at the commit {} of vendor/polars.",
             release.tag, release.commit
         ),
-        "# Generated from the catalogue and Polars by the engine test".to_owned(),
+        "# Generated from the catalogue and Polars by the `tables` target of `dageist-polars-fuzz`,"
+            .to_owned(),
         "# `allowed::tests::artifacts::the_committed_tables_are_what_polars_gives`, with Polars on"
             .to_owned(),
         "# one thread, so that a reason that depends on which of two failures comes first is the"
@@ -119,9 +120,9 @@ fn header(title: &str, release: &Release, counts: &Counts, format: &[String]) ->
         "# does: optimised, without debug assertions or overflow checks. Do not edit.".to_owned(),
         "# To refresh after a change of the catalogue or of Polars:".to_owned(),
         format!(
-            "#   {REFRESH}=1 cargo test --offline --locked --profile measure -p dageist-engine \\"
+            "#   {REFRESH}=1 cargo test --offline --locked --profile measure -p dageist-polars-fuzz \\"
         ),
-        "#     allowed::tests::artifacts".to_owned(),
+        "#     --test tables allowed::tests::artifacts".to_owned(),
         "# See docs/how-to.md, \"Refresh The Tables Of Allowed Combinations\".".to_owned(),
         "#".to_owned(),
     ];
