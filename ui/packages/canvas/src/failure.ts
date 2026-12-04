@@ -21,6 +21,7 @@ export interface LoadFailure {
 const ENGINE_SUMMARY: Record<EngineState, string> = {
   stopped: 'The engine stopped.',
   outOfMemory: 'The engine ran out of memory.',
+  panicked: 'Polars panicked.',
   unavailable: 'The engine cannot be started.',
 };
 

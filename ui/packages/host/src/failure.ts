@@ -29,9 +29,10 @@ export class HostError extends Error {
 
 /**
  * What a failure says of the engine: it stopped and can be started again, it ran out of memory and
- * can be started again, or it cannot start.
+ * can be started again, Polars panicked on the work and the next request meets a new worker, or it
+ * cannot start.
  */
-export type EngineState = 'stopped' | 'outOfMemory' | 'unavailable';
+export type EngineState = 'stopped' | 'outOfMemory' | 'panicked' | 'unavailable';
 
 /**
  * What `reason` says of the engine, by the kind of the failure and never by its text, or `null`
@@ -44,6 +45,8 @@ export function engineStateOf(reason: unknown): EngineState | null {
       return 'stopped';
     case 'engineOutOfMemory':
       return 'outOfMemory';
+    case 'enginePanicked':
+      return 'panicked';
     case 'engineUnavailable':
       return 'unavailable';
     case 'noSuchStep':
@@ -70,7 +73,8 @@ export interface EngineFailure {
 
 /**
  * What `reason` says of the engine, or `null` when it says nothing. The engine can be started
- * again where it stopped or ran out of memory, and cannot where it is unavailable.
+ * again where it stopped or ran out of memory. Where Polars panicked the next request meets a new
+ * worker already, and where the engine is unavailable it cannot be started.
  */
 export function engineFailureOf(reason: unknown): EngineFailure | null {
   const state = engineStateOf(reason);
@@ -80,6 +84,7 @@ export function engineFailureOf(reason: unknown): EngineFailure | null {
     case 'stopped':
     case 'outOfMemory':
       return { state, detail, retry: true };
+    case 'panicked':
     case 'unavailable':
       return { state, detail, retry: false };
     default:

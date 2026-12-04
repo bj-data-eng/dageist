@@ -463,6 +463,7 @@ export function rowsFailure(kind: ErrorKind, message: string, step: PreparedStep
     case 'failed':
     case 'engineStopped':
     case 'engineOutOfMemory':
+    case 'enginePanicked':
     case 'engineUnavailable':
       return message;
     default:

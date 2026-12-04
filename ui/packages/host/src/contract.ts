@@ -1456,6 +1456,12 @@ export const ERROR_KINDS = [
    * out of memory again.
    */
   'engineOutOfMemory',
+  /**
+   * Polars panicked on the command's work. The worker answered with Polars' message and finished,
+   * and the next request meets another worker, so there is nothing to start again; the same work
+   * panics Polars again.
+   */
+  'enginePanicked',
   /** The engine cannot be started: it is incompatible with the application. Asking again cannot help. */
   'engineUnavailable',
 ] as const;
