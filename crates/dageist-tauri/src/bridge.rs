@@ -269,33 +269,63 @@ enum Command {
 }
 
 impl Command {
+    /// Every command the bridge serves.
+    const ALL: [Self; 22] = [
+        Self::CoreIdentity,
+        Self::OperationCatalogue,
+        Self::Graph,
+        Self::RetryEngine,
+        Self::EngineMemory,
+        Self::EditGraph,
+        Self::PlaceNode,
+        Self::OpenWorkspace,
+        Self::ChooseFile,
+        Self::ChooseFolder,
+        Self::NodeInputs,
+        Self::NodeDocument,
+        Self::EditDocument,
+        Self::RowsAfterStep,
+        Self::OffersAt,
+        Self::CandidateFits,
+        Self::ReadTyped,
+        Self::OptionOffers,
+        Self::StepStarts,
+        Self::OpenSampleWindow,
+        Self::OpenSampleResult,
+        Self::TableBlock,
+    ];
+
+    /// The name Tauri registers the command under, and the view invokes it by.
+    const fn name(self) -> &'static str {
+        match self {
+            Self::CoreIdentity => "core_identity",
+            Self::OperationCatalogue => "operation_catalogue",
+            Self::Graph => "graph",
+            Self::RetryEngine => "retry_engine",
+            Self::EngineMemory => "engine_memory",
+            Self::EditGraph => "edit_graph",
+            Self::PlaceNode => "place_node",
+            Self::OpenWorkspace => "open_workspace",
+            Self::ChooseFile => "choose_file",
+            Self::ChooseFolder => "choose_folder",
+            Self::NodeInputs => "node_inputs",
+            Self::NodeDocument => "node_document",
+            Self::EditDocument => "edit_document",
+            Self::RowsAfterStep => "rows_after_step",
+            Self::OffersAt => "offers_at",
+            Self::CandidateFits => "candidate_fits",
+            Self::ReadTyped => "read_typed",
+            Self::OptionOffers => "option_offers",
+            Self::StepStarts => "step_starts",
+            Self::OpenSampleWindow => "open_sample_window",
+            Self::OpenSampleResult => "open_sample_result",
+            Self::TableBlock => "table_block",
+        }
+    }
+
     /// The command called `name`, by the name Tauri registers it under.
     fn named(name: &str) -> Option<Self> {
-        Some(match name {
-            "core_identity" => Self::CoreIdentity,
-            "operation_catalogue" => Self::OperationCatalogue,
-            "graph" => Self::Graph,
-            "retry_engine" => Self::RetryEngine,
-            "engine_memory" => Self::EngineMemory,
-            "edit_graph" => Self::EditGraph,
-            "place_node" => Self::PlaceNode,
-            "open_workspace" => Self::OpenWorkspace,
-            "choose_file" => Self::ChooseFile,
-            "choose_folder" => Self::ChooseFolder,
-            "node_inputs" => Self::NodeInputs,
-            "node_document" => Self::NodeDocument,
-            "edit_document" => Self::EditDocument,
-            "rows_after_step" => Self::RowsAfterStep,
-            "offers_at" => Self::OffersAt,
-            "candidate_fits" => Self::CandidateFits,
-            "read_typed" => Self::ReadTyped,
-            "option_offers" => Self::OptionOffers,
-            "step_starts" => Self::StepStarts,
-            "open_sample_window" => Self::OpenSampleWindow,
-            "open_sample_result" => Self::OpenSampleResult,
-            "table_block" => Self::TableBlock,
-            _ => return None,
-        })
+        Self::ALL.into_iter().find(|command| command.name() == name)
     }
 
     /// Runs the command on `arguments`, the JSON the view sent, through the shared command code.

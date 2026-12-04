@@ -22,6 +22,7 @@ mod bridge;
 mod budget;
 mod catalogue;
 mod cli;
+mod commands;
 #[cfg(test)]
 mod corpus;
 mod dialog;
@@ -60,31 +61,7 @@ fn open_application(context: tauri::Context, workspace: graph::Workspace) -> i32
         .manage(workspace.open_table())
         .manage(workspace)
         .on_window_event(windows::close_with_main)
-        .invoke_handler(tauri::generate_handler![
-            identity::core_identity,
-            catalogue::operation_catalogue,
-            graph::graph,
-            startup::retry_engine,
-            memory::engine_memory,
-            graph::edit_graph,
-            graph::place_node,
-            graph::open_workspace,
-            dialog::choose_file,
-            dialog::choose_folder,
-            node::node_inputs,
-            node::node_document,
-            node::edit_document,
-            node::rows_after_step,
-            offers::offers_at,
-            offers::candidate_fits,
-            offers::read_typed,
-            offers::option_offers,
-            offers::step_starts,
-            sample_table::open_sample_window,
-            sample_table::open_sample_result,
-            sample_table::table_block,
-            windows::open_view_window,
-        ])
+        .invoke_handler(commands::handler())
         .build(context)
         .unwrap_or_else(|error| panic!("dageist failed to run: {error}"))
         .run_return(|application, event| {
