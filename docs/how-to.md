@@ -1290,7 +1290,9 @@ engine's unimplemented node that it answers by running the plan in memory and th
 not Polars' panics. A judge asks Polars through `panics::watch`, which says which cell a panic belongs to: one raised
 on the thread that asked is that cell's; one raised on another thread may be any asking at that moment, or a use of
 Polars that no ask names, such as the walk of a cell judged beside it, so the cell asks again, twice, with no other cell
-asking, and is held to the panic only where it comes each time. The judge of a grid built from the framework's `Question` and the grids of `panic_support`
+asking, and is held to the panic only where it comes each time. A use of Polars that no ask names, each run of the
+engine in process through `with_engine`, such as the walk of a cell, is held `panics::beside` the asks, so that an ask
+asked again is asked when none is going on, and a grid that uses Polars by another way holds it `beside` too. The judge of a grid built from the framework's `Question` and the grids of `panic_support`
 ask this way; a grid that judges its cells another way keeps what it does of a panic.
 
 **A known answer after a panic.** A panic can leave what Polars shares broken: a panic of one of its streaming
