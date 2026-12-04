@@ -3870,7 +3870,6 @@ The answers to these questions depend on their inputs and the pinned backend. Th
 | `pattern_groups` | `&str` | Ordered `Vec<String>` group names, `PatternError` |
 | `check_duration` | `&str`, `DurationUse`, `&MomentDtype` | `()`, `DurationError` |
 | `range_count` | `&RangeRequest` | `RangeCount`, `RangeError` |
-| `parse_time_zone` | Local `&str` and `TimeZonePolicy` | `Option<TimeZone>`, `TimeZoneError` |
 
 The backend methods return `Result<T, QueryError<E>>`. `QueryError::Rejected(E)` preserves the semantic reason and existing wording, including Polars' text where that is its only diagnostic. `QueryError::Engine(EngineError)` covers transport, deadline, cancellation and epoch failures. The caller propagates those failures separately from an unknown dtype or count and from a refused edit. The client caches bounded pure answers by exact typed question and verified engine build, including ordinary query rejections. [Current walk](../crates/dageist-editor/src/document/walk.rs), [pure answer cache](../crates/dageist-engine-client/src/pure_answers.rs)
 

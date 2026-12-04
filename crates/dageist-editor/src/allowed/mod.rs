@@ -21,7 +21,7 @@
 //!
 //! Some rules are not Polars' to hold, and are named in [`Rule`](dageist_engine_contract::Rule) and applied
 //! beside the tables. [`offers`] and [`offer`] answer, from the committed
-//! tables embedded in the engine and those rules, whether an entry may stand
+//! tables the catalogue embeds and those rules, whether an entry may stand
 //! at a [`Place`], and give a reason for each refusal. Chosen arguments that
 //! require a probe are checked through the engine's question interface.
 //! [`rule_forbids`](dageist_catalog::allowed::rule_forbids) answers from the rules alone, [`rule_forbids_a_key_known_not_elementwise`]
