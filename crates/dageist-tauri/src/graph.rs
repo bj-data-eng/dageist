@@ -117,6 +117,10 @@ pub struct Workspace {
     /// The workspace on disk, when the session is kept in one. Commands that need both locks
     /// take the session lock first, so that saves are made in the order of the edits.
     kept: Mutex<Keeping>,
+    /// The thread of each piece of slow work asked of the workspace, a question of the engine or
+    /// a save to disk, which a test of scheduling reads.
+    #[cfg(test)]
+    slow_work_on: Arc<Mutex<Vec<std::thread::ThreadId>>>,
 }
 
 struct Opening<'a> {
@@ -156,6 +160,8 @@ impl Drop for Workspace {
 impl Workspace {
     /// The selected backend for this workspace and its commands.
     pub fn engine(&self) -> &dyn PolarsEngine {
+        #[cfg(test)]
+        self.note_slow_work();
         match &self.backend {
             Backend::Worker(worker) => worker.as_ref(),
             #[cfg(test)]
@@ -206,7 +212,23 @@ impl Workspace {
             opening: Mutex::new(Openings::default()),
             open_finished: Condvar::new(),
             kept: Mutex::new(kept),
+            #[cfg(test)]
+            slow_work_on: Arc::default(),
         }
+    }
+
+    /// The threads that slow work is asked on, from now on, as a test of scheduling sees them.
+    #[cfg(test)]
+    pub(crate) fn slow_work_on(&self) -> Arc<Mutex<Vec<std::thread::ThreadId>>> {
+        Arc::clone(&self.slow_work_on)
+    }
+
+    #[cfg(test)]
+    fn note_slow_work(&self) {
+        self.slow_work_on
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(std::thread::current().id());
     }
 
     /// A workspace holding `session`, saved nowhere, as the tests hold one.
@@ -321,6 +343,8 @@ impl Workspace {
     }
 
     fn persist(&self, session: &Session, message: &str) -> Result<(), SaveFailure> {
+        #[cfg(test)]
+        self.note_slow_work();
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         match &mut *kept {
             #[cfg(test)]

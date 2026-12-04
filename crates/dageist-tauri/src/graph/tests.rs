@@ -30,7 +30,7 @@ const REFRESH: &str = "DAGEIST_REFRESH_GRAPH";
 const REFRESH_COMMAND: &str = "cargo test --offline --locked -p dageist-tauri graph::tests::the_snapshot_is_what_the_command_returns";
 
 /// The ids of the corpus's nodes, in the order of their ids, as the view sends them.
-const DOCUMENTS: &str = "00000000-0000-7000-8000-000000000001";
+pub(crate) const DOCUMENTS: &str = "00000000-0000-7000-8000-000000000001";
 const SLA: &str = "00000000-0000-7000-8000-000000000002";
 const NAMES: &str = "00000000-0000-7000-8000-000000000003";
 const CALENDAR: &str = "00000000-0000-7000-8000-000000000004";

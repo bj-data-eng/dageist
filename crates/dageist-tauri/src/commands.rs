@@ -44,3 +44,6 @@ registered! {
     sample_table::table_block,
     windows::open_view_window,
 }
+
+#[cfg(test)]
+mod tests;
