@@ -12,7 +12,7 @@
 //! join's key whether it holds an aggregate beside a column, or a column compared
 //! with a null. A join's keys are also asked whether they pair the same two output
 //! names twice, which Polars refuses, and `on` is walked against both tables, as
-//! Polars reads it. The options a step is given are asked of [`allowed::options`].
+//! Polars reads it. The options a step is given are asked of [`dageist_catalog::allowed::options`].
 //!
 //! The tables are measured, so what they cannot say is not guessed: a chain
 //! whose dtype is not known where a method follows it is not asked from there
@@ -26,13 +26,16 @@ use crate::allowed::{
     self, After, Chosen, ConditionState, Ending, Fields, Input, Literal, Place as OfferPlace,
     Unknown, Verdict,
 };
-use crate::allowed::{
-    Loose, Receiver, adapted_dtype, adapts_numbers_only, broadcasts, could_be_taken_by_a_number,
-    is_count, is_left_unresolved, is_refused_as_a_count, is_required, keeps_its_dtype,
-    operand_adapts, receiver_beside,
-};
 use dageist_catalog::allowed::{
-    Context, Count, Nested, Outer, Position as Slot, Representative, Shape,
+    Context, Count, Inner, Loose, Nested, Outer, Position as Slot, Receiver, Representative,
+    ResultDtype, Shape, adapted_dtype, adapts_numbers_only, broadcasts, could_be_taken_by_a_number,
+    is_count, is_left_unresolved, is_refused_as_a_count, is_required, keeps_its_dtype,
+    operand_adapts, receiver_beside, refusal_of_a_connected_list,
+    rule_forbids_a_folded_function_in_a_join_key, rule_forbids_a_grouped_name_given_twice,
+    rule_forbids_a_key_known_not_elementwise, rule_forbids_a_literal_beside_values_in_a_group,
+    rule_forbids_a_moment_nanoseconds_do_not_hold, rule_forbids_a_name_written_twice,
+    rule_forbids_a_parameter_given_more_than_one_value, rule_forbids_a_range_that_cannot_be_made,
+    rule_forbids_a_repeated_pair_of_key_names, rule_refusal,
 };
 use dageist_catalog::call::{
     durations, moment_parts, names, numbers, patterns, time_zones, unread_rounds, zfill_too_wide,
@@ -1233,7 +1236,7 @@ fn open_after(
     }
     let result = allowance
         .and_then(allowed::Allowance::result)
-        .and_then(allowed::ResultDtype::class);
+        .and_then(ResultDtype::class);
     // Where the walk cannot ask the call, because the dtype of what it follows or of what it gives
     // is not known, as it does not know that of a condition of open numbers or of a field read from
     // a struct that holds one, what the tables say of the call for every number says whether it
@@ -1305,7 +1308,7 @@ fn gives_back_every_number(
         if let Verdict::Allowed(allowance) =
             allowed::offer(entry, &place, &Chosen::default(), questions)?
         {
-            if allowance.result().and_then(allowed::ResultDtype::class) != Some(class) {
+            if allowance.result().and_then(ResultDtype::class) != Some(class) {
                 return Ok(false);
             }
             allowed_for_one = true;
@@ -1435,7 +1438,7 @@ impl Walker<'_> {
             .iter()
             .map(|(name, word)| (name.as_str(), word.as_str()))
             .collect();
-        if let Err(refusal) = allowed::options(entry, &chosen) {
+        if let Err(refusal) = dageist_catalog::allowed::options(entry, &chosen) {
             self.refuse(&refusal, false);
         }
     }
@@ -1553,14 +1556,11 @@ impl Walker<'_> {
                 .iter()
                 .find(|(_, shape, count)| {
                     *shape == Shape::Counted
-                        && !matches!(
-                            count,
-                            allowed::Count::Exactly(1) | allowed::Count::AtMost(1)
-                        )
+                        && !matches!(count, Count::Exactly(1) | Count::AtMost(1))
                 })
                 .map(|(place, _, _)| place.clone());
             if let Some(place) = some {
-                let refusal = allowed::rule_refusal(Rule::KeptOrderNeedsKeysOfTheRows);
+                let refusal = rule_refusal(Rule::KeptOrderNeedsKeysOfTheRows);
                 self.refusal.get_or_insert(WalkRefusal {
                     place,
                     refusal,
@@ -1573,7 +1573,7 @@ impl Walker<'_> {
         for (place, name) in &given {
             let Some(name) = name else { continue };
             if seen.contains(&name) {
-                if let Err(refusal) = allowed::rule_forbids_a_grouped_name_given_twice(name) {
+                if let Err(refusal) = rule_forbids_a_grouped_name_given_twice(name) {
                     self.refusal.get_or_insert(WalkRefusal {
                         place: place.clone(),
                         refusal,
@@ -1734,7 +1734,7 @@ impl Walker<'_> {
             }
             _ => return,
         };
-        if let Err(refusal) = allowed::rule_forbids_a_range_that_cannot_be_made(said) {
+        if let Err(refusal) = rule_forbids_a_range_that_cannot_be_made(said) {
             self.path = vec![Segment::Parameter(parameter.to_owned())];
             self.refuse(&refusal, false);
             self.path.clear();
@@ -1802,7 +1802,7 @@ impl Walker<'_> {
                 continue;
             }
             let context = Context::step(Outer::JoinLeft);
-            let Err(refusal) = allowed::rule_forbids_a_repeated_pair_of_key_names(context) else {
+            let Err(refusal) = rule_forbids_a_repeated_pair_of_key_names(context) else {
                 return;
             };
             let mut path = vec![Segment::Parameter(left_parameter.to_owned())];
@@ -1876,7 +1876,7 @@ impl Walker<'_> {
                 let Some(clash) = names.iter().find(|name| before.contains(name)) else {
                     continue;
                 };
-                if let Err(refusal) = allowed::rule_forbids_a_name_written_twice(clash) {
+                if let Err(refusal) = rule_forbids_a_name_written_twice(clash) {
                     self.refusal.get_or_insert(WalkRefusal {
                         place: place.clone(),
                         refusal,
@@ -1928,9 +1928,9 @@ impl Walker<'_> {
             match meet(met, part) {
                 Some(next) => met = next,
                 None => {
-                    let refusal = allowed::rule_refusal(Rule::ValuesMeetInCount);
+                    let refusal = rule_refusal(Rule::ValuesMeetInCount);
                     let refusal = if of_a_list {
-                        allowed::refusal_of_a_connected_list(&refusal)
+                        refusal_of_a_connected_list(&refusal)
                     } else {
                         refusal
                     };
@@ -1967,9 +1967,9 @@ impl Walker<'_> {
                     let listed = self.selected[..=at]
                         .iter()
                         .any(|(held, _, _)| self.of_lists.contains(held));
-                    let refusal = allowed::rule_refusal(Rule::ValuesMeetInCount);
+                    let refusal = rule_refusal(Rule::ValuesMeetInCount);
                     let refusal = if listed {
-                        allowed::refusal_of_a_connected_list(&refusal)
+                        refusal_of_a_connected_list(&refusal)
                     } else {
                         refusal
                     };
@@ -2650,18 +2650,17 @@ impl Walker<'_> {
                 } else {
                     chosen
                 };
-                let mut verdict =
-                    match allowed::rule_forbids_a_folded_function_in_a_join_key(context) {
-                        Err(refusal) if is_folded_into_a_literal(start, self.questions)? => {
-                            Verdict::Refused(refusal)
-                        }
-                        _ => allowed::offer(
-                            entry,
-                            &OfferPlace::new(context, After::Start),
-                            &chosen,
-                            self.questions,
-                        )?,
-                    };
+                let mut verdict = match rule_forbids_a_folded_function_in_a_join_key(context) {
+                    Err(refusal) if is_folded_into_a_literal(start, self.questions)? => {
+                        Verdict::Refused(refusal)
+                    }
+                    _ => allowed::offer(
+                        entry,
+                        &OfferPlace::new(context, After::Start),
+                        &chosen,
+                        self.questions,
+                    )?,
+                };
                 // A range or a repeat reads each argument it takes as one value, and refuses what
                 // no arguments typed in make a range of.
                 let made = if counted_by_arguments {
@@ -2672,23 +2671,18 @@ impl Walker<'_> {
                 if verdict.is_allowed() && counted_by_arguments {
                     let refusal = given_other_than_one_value(entry, &start_arguments)
                         .and_then(|(parameter, given)| {
-                            allowed::rule_forbids_a_parameter_given_more_than_one_value(
-                                parameter, given,
-                            )
-                            .err()
+                            rule_forbids_a_parameter_given_more_than_one_value(parameter, given)
+                                .err()
                         })
                         .or_else(|| {
                             if let Some(Made::NanosecondMomentNotHeld(said)) = &made {
-                                return allowed::rule_forbids_a_moment_nanoseconds_do_not_hold(
-                                    said,
-                                )
-                                .err();
+                                return rule_forbids_a_moment_nanoseconds_do_not_hold(said).err();
                             }
                             let said = match &made {
                                 Some(Made::Refused(said)) => Some(said.clone()),
                                 _ => incompatible_bounds(start, &start_arguments),
                             }?;
-                            allowed::rule_forbids_a_range_that_cannot_be_made(&said).err()
+                            rule_forbids_a_range_that_cannot_be_made(&said).err()
                         });
                     if let Some(refusal) = refusal {
                         verdict = Verdict::Refused(refusal);
@@ -2990,7 +2984,7 @@ impl Walker<'_> {
                 .verdict()
                 .and_then(Verdict::allowance)
                 .and_then(allowed::Allowance::result)
-                .and_then(allowed::ResultDtype::class);
+                .and_then(ResultDtype::class);
             let meets_open_numbers = followed_for_lookup == ForLookup::Open
                 && arguments
                     .iter()
@@ -3123,7 +3117,7 @@ impl Walker<'_> {
             }
             if let Some(Ending::Refused(refusal)) = &ending {
                 let refusal = if of_a_list {
-                    allowed::refusal_of_a_connected_list(refusal)
+                    refusal_of_a_connected_list(refusal)
                 } else {
                     refusal.clone()
                 };
@@ -3159,7 +3153,7 @@ impl Walker<'_> {
                     comparisons,
                 ) || repeats)
                 && !(context.is_a_group_window_key() && self.has_no_key())
-                && let Err(refusal) = allowed::rule_forbids_a_key_known_not_elementwise(context)
+                && let Err(refusal) = rule_forbids_a_key_known_not_elementwise(context)
             {
                 self.refuse(&refusal, true);
                 ending = Some(Ending::Refused(refusal));
@@ -3406,7 +3400,7 @@ impl Walker<'_> {
         // A window is refused a value of one row that a part widened, whose output is longer than
         // its input.
         if widened && entry.id().as_str() == "Expr.over" {
-            let refusal = allowed::rule_refusal(Rule::WindowInputIsNotWidened);
+            let refusal = rule_refusal(Rule::WindowInputIsNotWidened);
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,
@@ -3419,7 +3413,7 @@ impl Walker<'_> {
         // Polars cannot extract the length that cuts a value from a number below nothing, whatever
         // the value and its dtype are, so it is said first.
         if let Some(said) = cut_below_nothing(link, self.questions)?
-            && let Err(refusal) = allowed::rule_forbids_a_range_that_cannot_be_made(&said)
+            && let Err(refusal) = rule_forbids_a_range_that_cannot_be_made(&said)
         {
             self.refuse(&refusal, false);
             return Ok((
@@ -3447,7 +3441,7 @@ impl Walker<'_> {
                 Some(Value::Choice(word)) if word == "join" || word == "explode"
             )
         {
-            let refusal = allowed::rule_refusal(Rule::WindowInputIsNotCounted);
+            let refusal = rule_refusal(Rule::WindowInputIsNotCounted);
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,
@@ -3470,8 +3464,7 @@ impl Walker<'_> {
                 alone,
                 meets_an_aggregate,
             )
-            && let Err(refusal) =
-                allowed::rule_forbids_a_literal_beside_values_in_a_group(parameter, given)
+            && let Err(refusal) = rule_forbids_a_literal_beside_values_in_a_group(parameter, given)
         {
             self.refuse(&refusal, false);
             return Ok((
@@ -3494,7 +3487,7 @@ impl Walker<'_> {
                 .iter()
                 .any(|(name, operand)| name == "other" && operand.gathered_open)
         {
-            let refusal = allowed::rule_refusal(Rule::LookupListIsTyped);
+            let refusal = rule_refusal(Rule::LookupListIsTyped);
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,
@@ -3514,7 +3507,7 @@ impl Walker<'_> {
                 name == "other" && operand.known && operand.dtype == Some(Representative::Null)
             })
         {
-            let refusal = allowed::rule_refusal(Rule::OpenNumberIsNotFloorDividedByANull);
+            let refusal = rule_refusal(Rule::OpenNumberIsNotFloorDividedByANull);
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,
@@ -3546,7 +3539,7 @@ impl Walker<'_> {
                 .iter()
                 .any(|(name, operand)| name == "fill_value" && operand.open_as_met)
         {
-            let refusal = allowed::rule_refusal(Rule::MomentIsNotShiftedInAnOpenNumber);
+            let refusal = rule_refusal(Rule::MomentIsNotShiftedInAnOpenNumber);
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,
@@ -3568,7 +3561,7 @@ impl Walker<'_> {
                     && operand.dtype == Some(Representative::Struct)
             })
         {
-            let refusal = allowed::rule_refusal(Rule::StructIsNoBoundOfALiteral);
+            let refusal = rule_refusal(Rule::StructIsNoBoundOfALiteral);
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,
@@ -3594,7 +3587,7 @@ impl Walker<'_> {
                 .iter()
                 .any(|(name, operand)| name == "value" && operand.open_as_met)
         {
-            let refusal = allowed::rule_refusal(Rule::StructKeyIsNotFilledWithANumber);
+            let refusal = rule_refusal(Rule::StructKeyIsNotFilledWithANumber);
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,
@@ -4115,7 +4108,7 @@ impl Walker<'_> {
         // and gives a list where it fills one with the other. What an array is partitioned or
         // sorted by does not meet it.
         if (matches!(
-            allowance.result().and_then(allowed::ResultDtype::class),
+            allowance.result().and_then(ResultDtype::class),
             Some(Representative::Array(_))
         ) || entry.id().as_str() == "Expr.is_in")
             && matches!(
@@ -4135,7 +4128,7 @@ impl Walker<'_> {
                 .map(|(_, operand)| operand.width)
                 .collect();
             if !met.is_empty() && !(width.is_some() && met.iter().all(|other| *other == width)) {
-                let refusal = allowed::rule_refusal(Rule::ArraysMeetAtOneWidth);
+                let refusal = rule_refusal(Rule::ArraysMeetAtOneWidth);
                 self.refuse(&refusal, false);
                 return Ok((
                     Cur::Dead,
@@ -4152,7 +4145,7 @@ impl Walker<'_> {
             && !branches_are_one
             && gives_other_numbers_of_values(entry, arguments, *shape)
         {
-            let refusal = allowed::rule_refusal(Rule::ReplacementValuesMatchInNumber);
+            let refusal = rule_refusal(Rule::ReplacementValuesMatchInNumber);
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,
@@ -4176,9 +4169,9 @@ impl Walker<'_> {
             && !branches_are_one
             && replaces_by_another_count(entry, arguments, receiver)
         {
-            let refusal = allowed::rule_refusal(Rule::ValuesMeetInCount);
+            let refusal = rule_refusal(Rule::ValuesMeetInCount);
             let refusal = if involves_a_list {
-                allowed::refusal_of_a_connected_list(&refusal)
+                refusal_of_a_connected_list(&refusal)
             } else {
                 refusal
             };
@@ -4196,7 +4189,7 @@ impl Walker<'_> {
         if matches!(cur, Cur::Value { .. })
             && let Some((parameter, given)) = given_other_than_one_value(entry, arguments)
             && let Err(refusal) =
-                allowed::rule_forbids_a_parameter_given_more_than_one_value(parameter, given)
+                rule_forbids_a_parameter_given_more_than_one_value(parameter, given)
         {
             self.refuse(&refusal, false);
             return Ok((
@@ -4234,7 +4227,7 @@ impl Walker<'_> {
                     Ok(found) => found,
                     Err(refusal) => {
                         let refusal = if involves_a_list {
-                            allowed::refusal_of_a_connected_list(&refusal)
+                            refusal_of_a_connected_list(&refusal)
                         } else {
                             refusal
                         };
@@ -4257,7 +4250,7 @@ impl Walker<'_> {
                     standing.verdict = Some(again);
                 }
                 Cur::Value {
-                    dtype: allowance.result().and_then(allowed::ResultDtype::class),
+                    dtype: allowance.result().and_then(ResultDtype::class),
                     shape,
                     count,
                     taken: taken_after(link, receiver_taken, arguments, shape),
@@ -4298,9 +4291,9 @@ impl Walker<'_> {
                         match meet(meeting, part) {
                             Some(met) => meeting = met,
                             None => {
-                                let refusal = allowed::rule_refusal(Rule::ValuesMeetInCount);
+                                let refusal = rule_refusal(Rule::ValuesMeetInCount);
                                 let refusal = if involves_a_list {
-                                    allowed::refusal_of_a_connected_list(&refusal)
+                                    refusal_of_a_connected_list(&refusal)
                                 } else {
                                     refusal
                                 };
@@ -4348,7 +4341,7 @@ impl Walker<'_> {
                         // Arrays that are the values of a condition are an array where they are
                         // of one width, which is known, and a list where they are not.
                         if arrays_of_other_widths(&values, &widths) {
-                            let refusal = allowed::rule_refusal(Rule::ArraysMeetAtOneWidth);
+                            let refusal = rule_refusal(Rule::ArraysMeetAtOneWidth);
                             self.refuse(&refusal, false);
                             return Ok((
                                 Cur::Dead,
@@ -4475,7 +4468,7 @@ impl Walker<'_> {
                     continue;
                 }
                 met = meet(met, (given.shape, given.count))
-                    .ok_or_else(|| allowed::rule_refusal(Rule::ValuesMeetInCount))?;
+                    .ok_or_else(|| rule_refusal(Rule::ValuesMeetInCount))?;
             }
             Ok(met)
         };
@@ -4521,7 +4514,7 @@ impl Walker<'_> {
                 Some(Value::Choice(word)) if word == "explode" => {
                     Ok((Shape::Counted, Count::NotKnown))
                 }
-                _ => Err(allowed::rule_refusal(Rule::WindowInputIsNotCounted)),
+                _ => Err(rule_refusal(Rule::WindowInputIsNotCounted)),
             };
         }
         // The offer of a method that follows a count says the count where the tables say a value for
@@ -5030,7 +5023,7 @@ pub(super) const ONE_VALUE: [&str; 32] = [
 fn imploded(values: Operand) -> Operand {
     let listed = values
         .dtype
-        .and_then(|class| allowed::Inner::of_class(class).map(Representative::List));
+        .and_then(|class| Inner::of_class(class).map(Representative::List));
     Operand {
         dtype: listed,
         loose: None,

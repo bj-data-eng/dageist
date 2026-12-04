@@ -44,21 +44,6 @@ pub use candidates::{
     ArgumentSlot, Candidate, DefaultArgument, Fit, OptionOffer, OptionWord, Slot, default_argument,
     fit, left_out_at_start, option_offers, slots_at_start,
 };
-pub(crate) use dageist_catalog::allowed::refusal_of_a_connected_list;
-pub(crate) use dageist_catalog::allowed::{
-    Count, Inner, ResultDtype, options, rule_forbids_a_folded_function_in_a_join_key,
-    rule_forbids_a_grouped_name_given_twice, rule_forbids_a_key_known_not_elementwise,
-    rule_forbids_a_literal_beside_values_in_a_group, rule_forbids_a_moment_nanoseconds_do_not_hold,
-    rule_forbids_a_name_written_twice, rule_forbids_a_parameter_given_more_than_one_value,
-    rule_forbids_a_range_that_cannot_be_made, rule_forbids_a_repeated_pair_of_key_names,
-    rule_refusal,
-};
-pub(crate) use dageist_catalog::allowed::{
-    Loose, Receiver, adapted_dtype, adapts_numbers_only, broadcasts, could_be_taken_by_a_number,
-    is_count, is_left_unresolved, is_refused_as_a_count, is_required, keeps_its_dtype,
-    operand_adapts, receiver_beside,
-};
-pub(crate) use dageist_engine_contract::Refusal;
 pub use fields::{Field, Fields, Input, RepeatedName};
 pub use literal::Literal;
 pub use offers::{

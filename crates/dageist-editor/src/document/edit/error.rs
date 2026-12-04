@@ -2,8 +2,7 @@
 
 use std::fmt;
 
-use crate::allowed;
-use dageist_engine_contract::EngineError;
+use dageist_engine_contract::{EngineError, Refusal as EngineRefusal};
 
 use super::super::error::{Cause, Place, Refusal, Segment};
 use dageist_engine_contract::{StepId, Value};
@@ -117,7 +116,7 @@ pub enum EditProblem {
     },
     /// A parameter that cannot be added as an option, because Polars refuses
     /// every value it could start with beside the options already set.
-    CannotAdd(allowed::Refusal),
+    CannotAdd(EngineRefusal),
     /// A parameter that starts with nothing the document can hold, such as
     /// text still to be typed: give it its value with `set_argument`.
     NeedsValue {
