@@ -29,6 +29,9 @@
 //! - A judge may give a cell a second judge, another implementation that judges it too, and say
 //!   with [`Judged::second_judge`] what became of the cell's turn with it. The tally counts the
 //!   cells of each, and says where no cell was given to one.
+//! - A grid whose cells are asked in a process of their own, because a cell may end the process it
+//!   is asked in or may not return, says how with [`Grid::asked`], and the tally says it too: in
+//!   the failure that prints it and in the JSON.
 //! - [`Grid::sample`] judges about as many cells as it is given, spread over every axis, and the
 //!   verdicts project how long the whole grid takes, which the tally records: a grid's cost is
 //!   known before it is run whole.

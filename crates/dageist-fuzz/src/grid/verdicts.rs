@@ -121,6 +121,7 @@ pub struct Verdicts<O: Outcome> {
     decided_by: BTreeMap<&'static str, usize>,
     notes: BTreeMap<&'static str, usize>,
     second_judge: BTreeMap<&'static str, usize>,
+    asked: Option<&'static str>,
     spent: BTreeMap<&'static str, Duration>,
     listed: Vec<(usize, O)>,
     elapsed: Duration,
@@ -141,6 +142,7 @@ impl<O: Outcome> Verdicts<O> {
         decided_by: BTreeMap<&'static str, usize>,
         notes: BTreeMap<&'static str, usize>,
         second_judge: BTreeMap<&'static str, usize>,
+        asked: Option<&'static str>,
         spent: BTreeMap<&'static str, Duration>,
         listed: Vec<(usize, O)>,
         elapsed: Duration,
@@ -155,6 +157,7 @@ impl<O: Outcome> Verdicts<O> {
             decided_by,
             notes,
             second_judge,
+            asked,
             spent,
             listed,
             elapsed,
@@ -180,7 +183,7 @@ impl<O: Outcome> Verdicts<O> {
     /// How the cells were asked where that was not the run itself.
     #[must_use]
     pub const fn asked(&self) -> Option<&'static str> {
-        None
+        self.asked
     }
 
     /// How long the run took, on how many threads.
@@ -282,6 +285,9 @@ impl<O: Outcome> Verdicts<O> {
             text.push_str("\n  second judge: no cell was given to one");
         } else {
             let _ = write!(text, "\n  second judge: {}", counted(&self.second_judge));
+        }
+        if let Some(how) = self.asked {
+            let _ = write!(text, "\n  asked: {how}");
         }
         let spent: Vec<String> = self
             .spent

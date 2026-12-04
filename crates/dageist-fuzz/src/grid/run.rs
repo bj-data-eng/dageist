@@ -29,6 +29,7 @@ pub struct Grid<P> {
     axes: Vec<Axis<P>>,
     stack: usize,
     sample: Option<usize>,
+    asked: Option<&'static str>,
 }
 
 /// The cells a thread takes at once.
@@ -89,6 +90,7 @@ impl<P: Default + 'static> Grid<P> {
             axes: Vec::new(),
             stack: STACK,
             sample: None,
+            asked: None,
         }
     }
 
@@ -97,7 +99,8 @@ impl<P: Default + 'static> Grid<P> {
     /// A grid whose cells are asked in a process of their own, as a cell may end the process it is
     /// asked in, says so in its tally, where a grid asked in the run says nothing.
     #[must_use]
-    pub const fn asked(self, _how: &'static str) -> Self {
+    pub const fn asked(mut self, how: &'static str) -> Self {
+        self.asked = Some(how);
         self
     }
 
@@ -375,6 +378,7 @@ impl<P: Default + 'static> Grid<P> {
             whole.decided_by,
             whole.notes,
             whole.second_judge,
+            self.asked,
             whole.spent,
             whole.listed,
             started.elapsed(),
