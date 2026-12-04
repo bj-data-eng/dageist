@@ -1,13 +1,13 @@
 //! How many values a call gives and takes: shapes, broadcast, and the parameters that
 //! Polars reads as one value.
 
-use super::super::model::admitted_entry;
 use super::arguments::option_words;
 use super::literals::cast_literal;
 use super::nulls::is_an_untyped_null;
 use super::whole_numbers::{is_a_replacement, whole_value};
 use super::{Operand, Taken, WalkRefusal, Walker};
 use crate::allowed;
+use crate::document::model::admitted_entry;
 use dageist_catalog::allowed::{
     Count, Inner, Outer, Representative, Shape, broadcasts, refusal_of_a_connected_list,
     rule_forbids_a_range_that_cannot_be_made, rule_refusal,

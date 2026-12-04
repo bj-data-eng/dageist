@@ -22,6 +22,7 @@ mod arguments;
 mod chain;
 mod conditions;
 pub(super) mod counts;
+mod forms;
 #[cfg(test)]
 mod input_facts_tests;
 mod literals;

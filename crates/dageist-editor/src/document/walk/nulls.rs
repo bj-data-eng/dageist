@@ -1,9 +1,9 @@
 //! Where a null reaches an expression, and the comparisons and aggregates that Polars
 //! folds or evaluates.
 
-use super::super::model::{admitted_entry, checked_call, checked_expression};
 use super::counts::{is_counting, is_one_value, operands, wholly_single};
 use super::whole_numbers::{holds_a_replacement_of_columns, is_a_negative_whole_number};
+use crate::document::model::{admitted_entry, checked_call, checked_expression};
 use dageist_catalog::Comparison;
 use dageist_engine_contract::{Call, Dtype, Expression, Schema, Start, Value};
 

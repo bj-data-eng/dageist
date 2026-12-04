@@ -1,10 +1,10 @@
 //! The checks of a step as a whole: its grouping, its shortcuts and its NaN tests.
 
-use super::super::model::{Step, admitted_entry};
 use super::arguments::option_words;
 use super::{WalkRefusal, Walker};
 use crate::allowed;
 use crate::allowed::{After, Chosen, OfferPlace, Verdict};
+use crate::document::model::{Step, admitted_entry};
 use dageist_catalog::allowed::{
     Context, Count, Outer, Representative, Shape, rule_forbids_a_grouped_name_given_twice,
     rule_refusal,

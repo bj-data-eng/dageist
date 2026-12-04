@@ -1,10 +1,10 @@
 //! Walking the arguments of a call, and what the tables are told of them.
 
-use super::super::model::admitted_entry;
 use super::counts::imploded;
 use super::literals::literal_class;
 use super::time::made_dtype;
 use super::{Operand, Walker};
+use crate::document::model::admitted_entry;
 use dageist_catalog::allowed::{Nested, Outer, Position as Slot, Representative, Shape};
 use dageist_catalog::{Entry, Kind};
 use dageist_engine_contract::{

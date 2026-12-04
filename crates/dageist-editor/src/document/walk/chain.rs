@@ -1,13 +1,10 @@
 //! Walking an expression: its start, then each link after it.
 
-use super::super::model::admitted_entry;
-use super::super::ranges::{Made, made_by};
 use super::arguments::option_words;
 use super::conditions::{arrays_of_other_widths, structs_of_other_fields, unify};
 use super::counts::{
-    broadcast, cut_below_nothing, given_other_than_one_value, given_values_beside_a_literal,
-    gives_other_numbers_of_values, is_made_of_literals, is_one_value, meet,
-    replaces_by_another_count, taken_after, takes_expressions, wholly_single,
+    broadcast, given_other_than_one_value, gives_other_numbers_of_values, is_made_of_literals,
+    is_one_value, meet, replaces_by_another_count, taken_after, takes_expressions, wholly_single,
 };
 use super::literals::{
     ForLookup, keeps_the_class, loose_number, meets_the_receiver, open_after, takes_an_operand,
@@ -20,7 +17,7 @@ use super::nulls::{
 use super::output_names::{name_after, start_name};
 use super::structs::{StructInput, width_after};
 use super::time::{incompatible_bounds, is_folded_into_a_literal, range_class, unit_after};
-use super::whole_numbers::{Fold, fold_of_a_missing_comparison, reads_another_whole_number};
+use super::whole_numbers::{Fold, fold_of_a_missing_comparison};
 use super::{
     Around, Cur, FieldsAt, NameAt, Operand, Standing, Taken, Valued, WalkedExpression, Walker, Zone,
 };
@@ -28,13 +25,14 @@ use crate::allowed;
 use crate::allowed::{
     After, Chosen, ConditionState, Ending, Fields, Input, OfferPlace, Unknown, Verdict,
 };
+use crate::document::model::admitted_entry;
+use crate::document::ranges::{Made, made_by};
 use dageist_catalog::allowed::{
     Context, Count, Loose, Nested, Outer, Receiver, Representative, ResultDtype, Shape,
     adapted_dtype, adapts_numbers_only, could_be_taken_by_a_number, is_count, is_left_unresolved,
     is_refused_as_a_count, is_required, keeps_its_dtype, operand_adapts, receiver_beside,
     refusal_of_a_connected_list, rule_forbids_a_folded_function_in_a_join_key,
-    rule_forbids_a_key_known_not_elementwise, rule_forbids_a_literal_beside_values_in_a_group,
-    rule_forbids_a_moment_nanoseconds_do_not_hold,
+    rule_forbids_a_key_known_not_elementwise, rule_forbids_a_moment_nanoseconds_do_not_hold,
     rule_forbids_a_parameter_given_more_than_one_value, rule_forbids_a_range_that_cannot_be_made,
     rule_refusal,
 };
@@ -945,18 +943,14 @@ impl Walker<'_> {
             branches_are_one,
             receiver_loose,
             follows_open,
-            follows_open_as_met,
             unit,
             width,
-            widened,
             zone,
             fields,
             from_a_list,
             output_name,
             null_kept,
-            literal: receiver_is_literal,
-            alone,
-            meets_an_aggregate,
+            ..
         } = around;
         // What the call says of a struct: the fields it follows, the names and numbers it is given.
         let fields_followed: Option<Fields> = fields.map(|at| self.fieldsets[at.0].clone());
@@ -974,197 +968,9 @@ impl Walker<'_> {
                 }
             );
         let involves_a_list = receiver_listed || self.is_given_a_list(link, arguments);
-        // A window is refused a value of one row that a part widened, whose output is longer than
-        // its input.
-        if widened && entry.id().as_str() == "Expr.over" {
-            let refusal = rule_refusal(Rule::WindowInputIsNotWidened);
-            self.refuse(&refusal, false);
-            return Ok((
-                Cur::Dead,
-                Standing {
-                    follows: None,
-                    verdict: Some(Verdict::Refused(refusal)),
-                },
-            ));
-        }
-        // Polars cannot extract the length that cuts a value from a number below nothing, whatever
-        // the value and its dtype are, so it is said first.
-        if let Some(said) = cut_below_nothing(link, self.questions)?
-            && let Err(refusal) = rule_forbids_a_range_that_cannot_be_made(&said)
+        if let Some(refusal) =
+            self.refused_before_the_tables(link, arguments, context, &cur, around)?
         {
-            self.refuse(&refusal, false);
-            return Ok((
-                Cur::Dead,
-                Standing {
-                    follows: None,
-                    verdict: Some(Verdict::Refused(refusal)),
-                },
-            ));
-        }
-        // A window takes a value as long as its group. One value that a method took of one value is
-        // that of no row of it, where the aggregate of one value is the value of the group, unless
-        // the window joins the values of a group or explodes them.
-        if entry.id().as_str() == "Expr.over"
-            && matches!(
-                &cur,
-                Cur::Value {
-                    shape: Shape::One,
-                    taken: Taken { window: true, .. },
-                    ..
-                }
-            )
-            && !matches!(
-                link.argument("mapping_strategy"),
-                Some(Value::Choice(word)) if word == "join" || word == "explode"
-            )
-        {
-            let refusal = rule_refusal(Rule::WindowInputIsNotCounted);
-            self.refuse(&refusal, false);
-            return Ok((
-                Cur::Dead,
-                Standing {
-                    follows: None,
-                    verdict: Some(Verdict::Refused(refusal)),
-                },
-            ));
-        }
-        // A group evaluates what maps a literal, and what replaces the values of one, with kernels
-        // that take no values beside it.
-        if matches!(cur, Cur::Value { .. })
-            && receiver_is_literal
-            && matches!(context.outer(), Outer::Aggregate | Outer::Having)
-            && !self.has_no_key()
-            && let Some((parameter, given)) = given_values_beside_a_literal(
-                entry,
-                arguments,
-                context.outer(),
-                alone,
-                meets_an_aggregate,
-            )
-            && let Err(refusal) = rule_forbids_a_literal_beside_values_in_a_group(parameter, given)
-        {
-            self.refuse(&refusal, false);
-            return Ok((
-                Cur::Dead,
-                Standing {
-                    follows: None,
-                    verdict: Some(Verdict::Refused(refusal)),
-                },
-            ));
-        }
-        // A value that `is_in` looks up in a list gathered from numbers typed without a dtype, which
-        // is made of literals alone or reads a whole number other than an `Int32`: Polars makes the
-        // set to look in as a series of the open dtype, and panics where the value is made of
-        // literals, and where it is the other, which is the dtype the open numbers fall back to, as
-        // a group by or a window evaluates it, in the engine that runs it in memory.
-        if ((matches!(cur, Cur::Value { .. }) && receiver_is_literal)
-            || reads_another_whole_number(&cur))
-            && link.entry_id() == "Expr.is_in"
-            && arguments
-                .iter()
-                .any(|(name, operand)| name == "other" && operand.gathered_open)
-        {
-            let refusal = rule_refusal(Rule::LookupListIsTyped);
-            self.refuse(&refusal, false);
-            return Ok((
-                Cur::Dead,
-                Standing {
-                    follows: None,
-                    verdict: Some(Verdict::Refused(refusal)),
-                },
-            ));
-        }
-        // A number that Polars keeps open, floor divided by a null that has no dtype of a number:
-        // Polars divides it through a kernel that borrows the null as a series of the dtype the open
-        // number falls back to, and panics where it is none.
-        if matches!(cur, Cur::Value { .. })
-            && follows_open_as_met
-            && link.entry_id() == "Expr.floordiv"
-            && arguments.iter().any(|(name, operand)| {
-                name == "other" && operand.known && operand.dtype == Some(Representative::Null)
-            })
-        {
-            let refusal = rule_refusal(Rule::OpenNumberIsNotFloorDividedByANull);
-            self.refuse(&refusal, false);
-            return Ok((
-                Cur::Dead,
-                Standing {
-                    follows: None,
-                    verdict: Some(Verdict::Refused(refusal)),
-                },
-            ));
-        }
-        // A date, a moment, a length of time or a time of day shifted with a fill that is a number
-        // typed without a dtype: Polars plans the shift as the dtype of what it shifts and builds the
-        // fill as another, and panics in some places, in its streaming engine, where it reads the
-        // values it built. The walk requires the fill to have a dtype wherever the shift stands, so
-        // that it need not follow the values to the place that reads them.
-        if matches!(
-            &cur,
-            Cur::Value {
-                dtype: Some(
-                    Representative::Date
-                        | Representative::Time
-                        | Representative::Datetime
-                        | Representative::DatetimeZoned
-                        | Representative::Duration
-                ),
-                ..
-            }
-        ) && link.entry_id() == "Expr.shift"
-            && arguments
-                .iter()
-                .any(|(name, operand)| name == "fill_value" && operand.open_as_met)
-        {
-            let refusal = rule_refusal(Rule::MomentIsNotShiftedInAnOpenNumber);
-            self.refuse(&refusal, false);
-            return Ok((
-                Cur::Dead,
-                Standing {
-                    follows: None,
-                    verdict: Some(Verdict::Refused(refusal)),
-                },
-            ));
-        }
-        // A literal clipped by a struct: Polars reads the struct as the bound of the number it clips
-        // through a kernel that borrows the number's series from it, and panics, where it refuses
-        // the clip of a text, a flag or a null as no dtype it takes.
-        if matches!(cur, Cur::Value { .. })
-            && receiver_is_literal
-            && link.entry_id() == "Expr.clip"
-            && arguments.iter().any(|(name, operand)| {
-                matches!(name.as_str(), "lower_bound" | "upper_bound")
-                    && operand.known
-                    && operand.dtype == Some(Representative::Struct)
-            })
-        {
-            let refusal = rule_refusal(Rule::StructIsNoBoundOfALiteral);
-            self.refuse(&refusal, false);
-            return Ok((
-                Cur::Dead,
-                Standing {
-                    follows: None,
-                    verdict: Some(Verdict::Refused(refusal)),
-                },
-            ));
-        }
-        // A struct filled with a number typed without a dtype, as a key of a group by: Polars fills
-        // it with a struct of the number, and its streaming engine panics where the filled struct
-        // is a key of the groups, or refuses the cast of the number to a text field of the struct.
-        if matches!(
-            &cur,
-            Cur::Value {
-                dtype: Some(Representative::Struct),
-                ..
-            }
-        ) && context.outer() == Outer::GroupKey
-            && context.nested().is_none()
-            && link.entry_id() == "Expr.fill_null"
-            && arguments
-                .iter()
-                .any(|(name, operand)| name == "value" && operand.open_as_met)
-        {
-            let refusal = rule_refusal(Rule::StructKeyIsNotFilledWithANumber);
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,
