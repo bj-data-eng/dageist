@@ -749,22 +749,22 @@ it reads the values it built, whatever the values are. Whether it reads them dep
 what follows them. It panics on them as the column of a select, as a key of a group by, of a sort or of the partitions
 of a window, where a test of whether they are unique follows them in a filter, and where a call that reads them, as
 the maximum or the count of distinct values, follows them, with a test or a comparison after it. It answers a filter's
-null test or comparison of them and the aggregates of a group by. A window that partitions and is ordered by them
-panics too. A call that reads the values makes a panic of a place that answers them otherwise, so following every
-place and every call was not tractable.
+null test or comparison of them and the aggregates of a group by. A window that partitions and is ordered by a
+shifted moment or length of time panics too, while one ordered by a shifted date answers. A call that reads the values
+makes a panic of a place that answers them otherwise, so following every place and every call was not tractable.
 
 The walk requires the fill of a shift of a moment to have a dtype, wherever the shift stands, by the rule
-`moment-is-not-shifted-in-an-open-number`: it refuses a date shifted with a fill of `1` and allows
-one of `pl.lit(1, dtype=pl.Int64)`. The same shift of a number or a text, and of a moment given a null or a
-fill of a dtype, gives a column. Polars answers the shift of a moment with an open fill in some places and for some counts, as where the count
+`moment-is-not-shifted-in-an-open-number`: it refuses a date shifted with a fill of `1` and allows one of `pl.lit(1,
+dtype=pl.Int64)`. The same shift of a number or a text, and of a moment given a null or a fill of a dtype, gives a
+column. Polars answers the shift of a moment with an open fill in some places and for some counts, as where the count
 keeps none of the rows or all of them, which fills them all alike, so the rule is stricter than Polars there, by
 design, as [what the tables are checked against](#what-the-tables-are-checked-against) allows for a form that panics
 in some places. The grid of the shift's fill crosses the five moments, and a whole number, a number with a fraction
 and a text beside them, with each fill and eight counts, in a select and in the aggregates of a group by. The grid of
 the shift's places crosses them with every place an expression stands, as the framework gives them, with six of the
-fills, the eight counts and what follows the shift, the calls that read the values among them, and names the cells
-that Polars answers with one line. A window that both partitions and is ordered by the values is not crossed, as the
-framework's places give a window's partition and its order one at a time.
+fills, the eight counts and what follows the shift, the calls that read the values among them, and names the shift's
+cells that Polars answers with one line. A window that both partitions and is ordered by the values is not crossed,
+as the framework's places give a window's partition and its order one at a time.
 
 A literal clipped by a struct, given as either bound of the clip, is refused by Polars in every case, and panics it where
 the literal is a number: Polars reads the struct as the bound of the number through a kernel that borrows the number's
@@ -3103,7 +3103,12 @@ corrected: a place deeper than two positions judged by its first two, a start ju
 on the dtype it was measured on, the options chosen not told, and a single value
 beside a column in a key offered. Their cases are kept, as replays that check.
 
-**Where Polars panics on a form in some places.** A second, narrow kind of strictness is allowed: where Polars panics on a form in some places, the walk may require the safe typed form everywhere, and a grid names the cells Polars answers with a `Known` line, so that the walk need not follow the form to each place and call that reads it; the shift of a moment filled with a number typed without a dtype is one.
+**Where Polars panics on a form in some places.** A second, narrow kind of
+strictness is allowed: where Polars panics on a form in some places, the walk may
+require the safe typed form everywhere, and a grid names the cells Polars answers
+with a `Known` line, so that the walk need not follow the form to each place and
+call that reads it; the shift of a moment filled with a number typed without a dtype
+is one.
 
 **Where Polars does not evaluate a part.** The editor holds every part of an
 expression to its types, whether or not Polars evaluates it. Polars skips parts: it
