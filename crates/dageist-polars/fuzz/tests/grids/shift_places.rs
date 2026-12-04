@@ -19,7 +19,9 @@ use dageist_polars_fuzz::places::{self, places};
 use dageist_polars_fuzz::world::Column;
 use serde_json::{Value, json};
 
-use super::panic_support::{Cell, Kind, Verdict, polars_of_every_engine, ran, sort, tables};
+use super::panic_support::{
+    Cell, Kind, Verdict, polars_of_every_engine, ran, sort, tables, with_worker,
+};
 use super::shift_fill::{columns, counts, fills};
 use super::support;
 
@@ -120,16 +122,15 @@ fn cell(point: &Point) -> Result<Cell, String> {
 }
 
 fn judged(point: &Point) -> Judged<Verdict> {
-    let verdict = match cell(point) {
-        Ok(cell) => {
-            let context = point.place.expect("a place");
-            let engine = ran(&cell);
-            let polars = polars_of_every_engine(&cell);
-            sort(&cell, context, &engine, Some(&polars))
-        }
-        Err(reason) => Verdict(Kind::Unbuildable, reason),
+    let cell = match cell(point) {
+        Ok(cell) => cell,
+        Err(reason) => return Judged::new(Verdict(Kind::Unbuildable, reason)),
     };
-    Judged::new(verdict).decided_by("the rows")
+    let context = point.place.expect("a place");
+    let engine = ran(&cell);
+    let polars = polars_of_every_engine(&cell);
+    let judged = Judged::new(sort(&cell, context, &engine, Some(&polars))).decided_by("the rows");
+    with_worker(&cell, &engine, judged)
 }
 
 /// The labels of the places `held` says.
