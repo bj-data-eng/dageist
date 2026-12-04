@@ -617,6 +617,9 @@ fn a_judge_that_panics_stops_the_run_and_names_the_cell_and_what_it_said() {
     let said = failure_of(|| {
         let _ = grid.judge(|point| {
             judged.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            // A cell takes a moment, as a question put to Polars does, so that the threads that
+            // do not meet the panic are still on their first cells when the run is stopped.
+            std::thread::sleep(std::time::Duration::from_millis(1));
             assert!(
                 point.left != 0 || point.right != 3,
                 "the answer to the known question changed"
