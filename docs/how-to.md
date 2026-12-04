@@ -1323,7 +1323,7 @@ the run starts again. It is ignored, and fails where it is run with no worker na
 ```sh
 DAGEIST_GRID_WORKER="$worker" pisct run --timeout-seconds 600 -- \
   cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test framework -- --ignored \
-  a_cell_that_ends_the_worker_is_no_agreement_and_the_worker_serves_the_next_cell
+  a_cell_that_panics_polars_in_the_worker_is_answered_as_a_panic_and_the_next_cell_is_served
 ```
 
 The tests that run a shell script as a worker are for Unix; the Windows pass tracks them in
