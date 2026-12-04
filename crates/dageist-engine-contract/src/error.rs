@@ -217,6 +217,11 @@ impl EngineError {
         }
     }
 
+    /// Describes a run of a document that the engine could not carry out, for `reason`.
+    pub fn invalid_execution(reason: impl Into<String>) -> Self {
+        Self::request("executing the document", reason)
+    }
+
     /// The caller cancelled the operation.
     pub const fn cancelled(context: &'static str) -> Self {
         Self {

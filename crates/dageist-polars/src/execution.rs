@@ -29,10 +29,6 @@ use crate::values::first_values_of_column;
 
 mod admission;
 
-fn invalid_execution(reason: impl Into<String>) -> EngineError {
-    EngineError::request("executing the document", reason)
-}
-
 fn native_diagnostic(error: PolarsError) -> Arc<EngineError> {
     Arc::new(EngineError::backend(error))
 }
@@ -167,7 +163,7 @@ pub(crate) fn execute_native<'doc>(
             break;
         };
         if allowed.index != index || allowed.id != id || allowed.ordinal != index {
-            return Err(QueryError::Engine(invalid_execution(
+            return Err(QueryError::Engine(EngineError::invalid_execution(
                 "allowed calls do not match the walk turn",
             )));
         }
@@ -405,8 +401,9 @@ fn run_step_with_schema(
         Ok(frame) => frame,
         Err(Stop::Engine(error)) => return Err(error),
         Err(Stop::Located { path, cause }) => {
-            let cause =
-                cause.ok_or_else(|| invalid_execution("an admitted step contains a hole"))?;
+            let cause = cause.ok_or_else(|| {
+                EngineError::invalid_execution("an admitted step contains a hole")
+            })?;
             let place = path.into_iter().fold(base, Place::then);
             return Ok(StepRun {
                 result: Err(StepRefusal::new(place, *cause)),
@@ -510,7 +507,7 @@ impl Builder<'_> {
         dageist_catalog::entry(call.entry_id())
             .and_then(|entry| Some((entry, builder(&entry.id())?)))
             .ok_or_else(|| {
-                Stop::Engine(invalid_execution(format!(
+                Stop::Engine(EngineError::invalid_execution(format!(
                     "no builder for {:?}",
                     call.entry_id()
                 )))
