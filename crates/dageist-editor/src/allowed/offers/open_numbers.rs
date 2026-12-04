@@ -1,0 +1,190 @@
+//! What the tables say of a number typed without a dtype for every dtype it may take.
+
+use super::chosen::Chosen;
+use super::offer;
+use super::outcome::Verdict;
+use super::place::{After, OfferPlace};
+use dageist_catalog::Entry;
+use dageist_catalog::allowed::table::Shape;
+use dageist_catalog::allowed::{
+    Context, Loose, Representative, ResultDtype, could_be_taken_by_a_number,
+};
+use dageist_engine_contract::polars::QuestionContext;
+use dageist_engine_contract::{EngineError, Refusal, RefusalSource, Stage};
+
+/// What a method gives, and whether one value, when its argument `parameter` is a number
+/// typed without a dtype that the tables cannot give a dtype, and the arguments and options
+/// `chosen` are given besides: what it gives for every dtype the number could take that the
+/// tables allow, where that is the same for them all. A comparison is a `Boolean` whatever the
+/// number is. `None` where the dtypes give different results or none allows the call.
+///
+/// The number could take any whole number or float dtype, or a `Decimal` that it adapts to, and
+/// no other: that a `Time` is subtracted from a `Time` is no word on a number.
+pub(crate) fn same_for_any_number(
+    entry: &'static Entry,
+    place: &OfferPlace,
+    chosen: &Chosen<'_>,
+    parameter: &str,
+    questions: QuestionContext<'_>,
+) -> Result<Option<(ResultDtype, Shape)>, EngineError> {
+    let mut found: Option<(ResultDtype, Shape)> = None;
+    for class in Representative::ALL
+        .into_iter()
+        .filter(|class| could_be_taken_by_a_number(*class))
+    {
+        let mut arguments = chosen.arguments.to_vec();
+        arguments.push((parameter, class));
+        let Verdict::Allowed(allowance) =
+            offer(entry, place, &chosen.with_arguments(&arguments), questions)?
+        else {
+            continue;
+        };
+        let Some(result) = allowance.result else {
+            return Ok(None);
+        };
+        let shape = allowance.shape;
+        match &found {
+            None => found = Some((result, shape)),
+            Some((first, first_shape)) if *first == result && *first_shape == shape => {}
+            Some(_) => return Ok(None),
+        }
+    }
+    Ok(found)
+}
+
+/// Why Polars refuses a call whose argument `parameter` is a number typed without a dtype, where no
+/// dtype the number could take lets the call stand: the number adapts to a number the call meets
+/// and to nothing else, so beside a date, a moment, a length of time, a time of day or a text it
+/// has no dtype, and the call is refused whatever the number is. The words are the tables' for the
+/// dtype the number has alone, a whole number's `Int64` and a number with a fraction's `Float64`, or
+/// for the first dtype that fits where the tables say nothing of them. `None` where some dtype
+/// lets the call stand or one is refused only when the rows run, or none fits.
+pub(crate) fn refused_for_every_number(
+    entry: &'static Entry,
+    place: &OfferPlace,
+    chosen: &Chosen<'_>,
+    parameter: &str,
+    number: Loose,
+    questions: QuestionContext<'_>,
+) -> Result<Option<Refusal>, EngineError> {
+    if !follows_a_moment(place) {
+        return Ok(None);
+    }
+    refused_for_every_dtype(number, |class| {
+        let mut arguments = chosen.arguments.to_vec();
+        arguments.push((parameter, class));
+        offer(entry, place, &chosen.with_arguments(&arguments), questions)
+    })
+}
+
+/// Why Polars refuses a call that follows a number typed without a dtype and is given a date, a
+/// moment, a length of time or a time of day as `argument`, where no dtype the number could take
+/// lets the call stand: the number is the other side of the arithmetic of a moment, and has no
+/// dtype beside it, whichever of the two the other is given to. As [`refused_for_every_number`]
+/// says it for the number that is given, this says it for the number that is followed. `None`
+/// where some dtype lets the call stand, as a length of time multiplied by a number does.
+pub(crate) fn refused_for_every_receiver_number(
+    entry: &'static Entry,
+    context: Context,
+    shape: Shape,
+    argument: (&str, Representative),
+    number: Loose,
+    questions: QuestionContext<'_>,
+) -> Result<Option<Refusal>, EngineError> {
+    if !is_a_moment(argument.1) {
+        return Ok(None);
+    }
+    refused_for_every_dtype(number, |class| {
+        let place = OfferPlace::new(
+            context,
+            After::Value {
+                dtype: class,
+                shape,
+            },
+        );
+        offer(
+            entry,
+            &place,
+            &Chosen::default().with_arguments(&[argument]),
+            questions,
+        )
+    })
+}
+
+/// The refusal for the dtype a number typed without a dtype has alone, where the tables refuse the
+/// call for every dtype it could take, and only for what Polars refuses when it works out the
+/// schema: what it refuses when the rows run is the table of rows' to say, as it is for a number of a
+/// dtype. `None` where some dtype lets the call stand.
+fn refused_for_every_dtype(
+    number: Loose,
+    mut offered: impl FnMut(Representative) -> Result<Verdict, EngineError>,
+) -> Result<Option<Refusal>, EngineError> {
+    let alone = if number.is_whole() {
+        Representative::Int64
+    } else {
+        Representative::Float64
+    };
+    let mut refusals: Vec<(Representative, Refusal)> = Vec::new();
+    for class in Representative::ALL
+        .into_iter()
+        .filter(|class| could_be_taken_by_a_number(*class) && number.fits(*class))
+    {
+        match offered(class)? {
+            Verdict::Allowed(_) => return Ok(None),
+            Verdict::Refused(refusal) => refusals.push((class, refusal)),
+        }
+    }
+    if refusals
+        .iter()
+        .any(|(_, refusal)| refusal.source() != RefusalSource::Polars(Stage::Schema))
+    {
+        return Ok(None);
+    }
+    let at = refusals
+        .iter()
+        .position(|(class, _)| *class == alone)
+        .unwrap_or(0);
+    Ok(refusals.into_iter().nth(at).map(|(_, refusal)| refusal))
+}
+
+/// Whether the dtype is a date, a moment, a length of time or a time of day.
+pub(super) const fn is_a_moment(dtype: Representative) -> bool {
+    matches!(
+        dtype,
+        Representative::Date
+            | Representative::Time
+            | Representative::Datetime
+            | Representative::DatetimeZoned
+            | Representative::Duration
+    )
+}
+
+/// Whether the call follows a date, a moment, a length of time or a time of day, which a number
+/// typed without a dtype has no dtype beside, where it has one beside every other number.
+fn follows_a_moment(place: &OfferPlace) -> bool {
+    matches!(place.after(), After::Value { dtype, .. } if is_a_moment(dtype))
+}
+
+/// Why Polars refuses the value `fill_null` fills with, where it is a number typed without a
+/// dtype and the call follows a date, a moment, a length of time or a time of day: the number has
+/// the dtype of a number it follows and none beside these, so Polars finds the dtypes ambiguous
+/// where a number of a dtype is taken. `None` where the call follows another dtype, and for the
+/// other methods that fill, of which `shift` takes such a number as it takes any other.
+pub(crate) fn refused_as_ambiguous(
+    entry: &'static Entry,
+    place: &OfferPlace,
+    parameter: &str,
+) -> Option<Refusal> {
+    let After::Value { dtype, .. } = place.after() else {
+        return None;
+    };
+    (entry.id().as_str() == "Expr.fill_null" && follows_a_moment(place)).then(|| Refusal::backend(
+        Stage::Schema,
+        format!(
+            "{parameter} of {} is a number typed without a dtype, which has the dtype of a number \
+             it follows and none beside {}: Polars finds the dtypes ambiguous",
+            entry.id().as_str(),
+            dtype.name()
+        ),
+    ))
+}

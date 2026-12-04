@@ -12,7 +12,7 @@ use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name, unknown_
 use dageist_engine_contract::polars::{QueryError, QuestionContext};
 use dageist_engine_contract::{Dtype, EngineError, Rule};
 
-use super::offers::Chosen;
+use super::offers::chosen::Chosen;
 
 /// How many fields a struct the walk makes holds at most: a call that makes more, as `splitn`
 /// does of a number far beyond any text, gives a struct whose fields are not carried.

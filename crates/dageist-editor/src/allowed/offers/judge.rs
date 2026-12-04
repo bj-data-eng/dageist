@@ -1,0 +1,859 @@
+//! The judgment of a call at a place: the rules first, then the tables, then how it may end.
+
+use super::super::fields;
+use super::super::fields::{Fields, Gives, Input};
+use super::chosen::Chosen;
+use super::outcome::{Allowance, Ending, Unknown};
+use super::place::{After, ConditionState, OfferPlace};
+use dageist_catalog::allowed::table::{
+    Outcome, Produces, Shape, Tables, is_method, restored, subject_of,
+};
+use dageist_catalog::allowed::{
+    Outer, Representative, ResultDtype, boolean_needed, check_conversions, check_options,
+    count_refusal, default_word, forbids, forbids_argument, forbids_end, forbids_receiver,
+    on_receiver, options, read_as_of, recorded_refusal, rule_refusal, rule_refusal_because,
+};
+use dageist_catalog::moment::nanosecond_refusal;
+use dageist_catalog::{Applies, Entry, Kind};
+use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
+use dageist_engine_contract::{Dtype, EngineError, Refusal, Rule, TimeUnit, resolve_time_zone};
+
+/// The result that is a moment counted in `unit`, in the time zone `zone` or in none.
+pub(super) fn moment(unit: TimeUnit, zone: Option<&str>) -> ResultDtype {
+    ResultDtype::of_dtype(Dtype::Datetime(unit, zone.map(str::to_owned)))
+}
+
+/// The options chosen that are given in place of another parameter, which a method with them stands
+/// in a context in the form of.
+fn form_of(entry: &Entry, chosen: &Chosen<'_>) -> Vec<(&'static str, String)> {
+    entry
+        .parameters()
+        .iter()
+        .filter(|parameter| parameter.in_place_of().is_some())
+        .filter_map(|parameter| {
+            let word = chosen
+                .options
+                .iter()
+                .find(|(name, _)| *name == parameter.name())?
+                .1;
+            (default_word(parameter).as_deref() != Some(word))
+                .then(|| (parameter.name(), word.to_owned()))
+        })
+        .collect()
+}
+
+/// What the option table says the options chosen give.
+enum OptionsGive {
+    /// They change nothing the table records: no option is set to other than its
+    /// default.
+    Nothing,
+    /// The lines that bear on them agree on this.
+    Gives(Produces),
+    /// The lines that bear on them give different results.
+    Unknown,
+}
+
+/// What the option table says the options `chosen` of `entry` give. An option
+/// set to its default is not a choice. One option chosen is read from the lines
+/// that set it with every other option at its default, and more from the line
+/// of each pair of them; where those lines give different results, the result
+/// is not known.
+fn read_options(
+    entry: &Entry,
+    receiver: Option<Representative>,
+    chosen: &[(&str, &str)],
+) -> OptionsGive {
+    let tables = Tables::committed();
+    let id = entry.id().as_str();
+    let parameter = |name: &str| entry.parameters().iter().find(|found| found.name() == name);
+    let changed: Vec<(&str, &str)> = chosen
+        .iter()
+        .copied()
+        .filter(|(name, word)| {
+            parameter(name).is_some_and(|found| default_word(found).as_deref() != Some(word))
+        })
+        .collect();
+    let at_default = |(name, word): &(&str, String)| {
+        parameter(name).is_some_and(|found| default_word(found).as_deref() == Some(word.as_str()))
+    };
+    let is_chosen = |(name, word): &(&str, String)| {
+        changed
+            .iter()
+            .any(|(chosen_name, chosen_word)| chosen_name == name && chosen_word == word)
+    };
+    let Some(read_receiver) = read_as_of(id, receiver) else {
+        return OptionsGive::Nothing;
+    };
+    // A call given the dtype it gives, as a cast is, gives that dtype whatever it follows, so what
+    // it gives is not the class the line was read for that it merely equals.
+    let by_a_word = changed
+        .iter()
+        .any(|(name, _)| parameter(name).is_some_and(|found| found.kind() == Kind::Dtype));
+    let mut gives: Vec<Produces> = Vec::new();
+    for (line, outcome) in tables.options.of(id, read_receiver) {
+        let bears = match changed.as_slice() {
+            [] => false,
+            [_] => {
+                line.iter().any(is_chosen)
+                    && line
+                        .iter()
+                        .all(|option| is_chosen(option) || at_default(option))
+            }
+            _ => line.len() > 1 && line.iter().all(is_chosen),
+        };
+        if bears
+            && let Outcome::Allowed(Some(produces)) = if by_a_word {
+                outcome.clone()
+            } else {
+                restored(outcome, &[receiver], &[read_receiver])
+            }
+        {
+            gives.push(produces);
+        }
+    }
+    let Some(first) = gives.first().cloned() else {
+        return OptionsGive::Nothing;
+    };
+    if gives.iter().all(|produces| *produces == first) {
+        OptionsGive::Gives(first)
+    } else {
+        OptionsGive::Unknown
+    }
+}
+
+/// The expression parameters of which a call has to be given one for Polars to
+/// run it, and for the option table to be read: a window is grouped by
+/// `partition_by` or ordered by `order_by`, and Polars refuses one given
+/// neither, whatever its options. The table was measured with both, and Polars
+/// gives a window the same result with either alone.
+fn measured_with(entry: &Entry) -> &'static [&'static str] {
+    match entry.id().as_str() {
+        "Expr.over" => &["partition_by", "order_by"],
+        _ => &[],
+    }
+}
+
+pub(super) enum JudgeError {
+    Refused(Refusal),
+    Engine(EngineError),
+}
+
+impl From<Refusal> for JudgeError {
+    fn from(refusal: Refusal) -> Self {
+        Self::Refused(refusal)
+    }
+}
+
+impl From<EngineError> for JudgeError {
+    fn from(error: EngineError) -> Self {
+        Self::Engine(error)
+    }
+}
+
+pub(super) fn judge(
+    entry: &'static Entry,
+    place: &OfferPlace,
+    chosen: &Chosen<'_>,
+    questions: QuestionContext<'_>,
+) -> Result<Allowance, JudgeError> {
+    let refuse = |refusal| Err(JudgeError::Refused(refusal));
+    let id = entry.id().as_str();
+    let tables = Tables::committed();
+    // Whether the entry can follow what the expression has.
+    match (entry.applies(), place.after) {
+        (Applies::Frame, _) => {
+            return refuse(Refusal::structure(
+                "a step stands in the list of steps, not in an expression",
+            ));
+        }
+        (Applies::Grouped, _) => {
+            return refuse(Refusal::structure(
+                "a call of a group by follows the call that groups, not an expression",
+            ));
+        }
+        (Applies::Expression, After::Value { .. }) => {}
+        (Applies::Expression, After::Start) => {
+            return refuse(Refusal::structure(
+                "a method needs the value it applies to before it",
+            ));
+        }
+        (Applies::Expression, After::Condition(state)) => {
+            return refuse(Refusal::structure(format!(
+                "a method cannot follow a condition that is at its {}; continue or end the condition first",
+                state.name()
+            )));
+        }
+        (Applies::Function, After::Start) => {}
+        (Applies::Function, _) => {
+            return refuse(Refusal::structure(
+                "an expression starts here only once: a start cannot follow a value",
+            ));
+        }
+        (Applies::Condition, after) => match (ConditionState::needed_by(id), after) {
+            (None, After::Start) => {}
+            (None, _) => {
+                return refuse(Refusal::structure(
+                    "`polars.when` starts an expression and follows nothing",
+                ));
+            }
+            (Some(needed), After::Condition(state)) if needed == state => {}
+            (Some(needed), _) => {
+                return refuse(Refusal::structure(format!(
+                    "this continues a condition that is at its {}",
+                    needed.name()
+                )));
+            }
+        },
+    }
+    // A rule that forbids the entry here says so in words of its own, where
+    // Polars' reason may be a panic.
+    if let Some(rule) = forbids(id, place.context) {
+        return refuse(rule_refusal(rule));
+    }
+    // A width Polars cannot write the zeros of is refused before it is asked: it panics on it.
+    if let Some(asked) = chosen.zfill_too_wide {
+        return refuse(rule_refusal_because(Rule::ZfillWidthFits, &asked));
+    }
+    // What Polars panics on is refused before it is asked, in words that say what the element lacks.
+    if let After::Value { dtype, .. } = place.after
+        && let Some((rule, said)) = forbids_receiver(id, &dtype.example_dtype())
+    {
+        return refuse(rule_refusal_because(rule, &said));
+    }
+    // What Polars deprecates in an argument is refused before it is asked, in the words of its rule:
+    // a collection nested as deeply as the value `is_in` follows.
+    // A number typed in without a dtype is a scalar of the dtype it adapts to, so it is nested as a
+    // value that is no list is.
+    if let After::Value { dtype, .. } = place.after {
+        let numbers = chosen
+            .open_numbers
+            .iter()
+            .map(|name| (*name, Representative::Int64));
+        for (name, argument) in chosen.arguments.iter().copied().chain(numbers) {
+            if let Some((rule, said)) =
+                forbids_argument(id, name, &dtype.example_dtype(), &argument.example_dtype())
+            {
+                return refuse(rule_refusal_because(rule, &said));
+            }
+        }
+    }
+    // What the call says of a struct: a field that is none, names that do not fit, or fields made.
+    let receiver_class = match place.after {
+        After::Value { dtype, .. } => Some(dtype),
+        _ => None,
+    };
+    let struct_gives = if id == "Expr.str.extract_groups" {
+        fields::pattern_gives(chosen, questions)?
+    } else {
+        fields::gives(entry, receiver_class, chosen)
+            .map_err(|(rule, said)| rule_refusal_because(rule, &said))?
+    };
+    // A filter's predicate is one column. The tables measured an unnest on a struct of two fields, so
+    // a struct of one, which is one column, is judged as the field it is, and one of none, which
+    // Polars expands to no expression, is refused.
+    if struct_gives
+        .columns()
+        .is_some_and(|columns| columns.len() != 1)
+        && place.context.outer() == Outer::Filter
+        && place.context.nested().is_none()
+        && chosen.among_others == 0
+    {
+        return refuse(rule_refusal(Rule::OneColumnIsNeeded));
+    }
+    // Arithmetic on a struct is done field by field, each by its own dtype and that of what meets it,
+    // and differs for each call: a struct of numbers is added to a number, a field of text refuses
+    // it, a list field is added as a list. The tables measured one struct, of a whole number and
+    // text, so they say nothing of the others.
+    let struct_arithmetic = is_method(entry)
+        && entry.family() == dageist_catalog::Family::Arithmetic
+        && (receiver_class == Some(Representative::Struct)
+            || chosen
+                .arguments
+                .iter()
+                .any(|(_, class)| *class == Representative::Struct));
+    // A struct met by a struct whose fields differ is cast field by field, and Polars refuses or
+    // not by what the fields are, which the tables, measured on one struct, do not say.
+    let meets_other_fields = is_method(entry)
+        && receiver_class == Some(Representative::Struct)
+        && chosen.fields.is_some_and(|receiver| {
+            chosen
+                .argument_fields
+                .iter()
+                .any(|(_, argument)| *argument != receiver)
+        });
+    // What Polars always refuses of it is refused, in its words.
+    if struct_arithmetic
+        && let Some(said) = fields::arithmetic_refused(entry, receiver_class, chosen)
+    {
+        return refuse(rule_refusal_because(
+            Rule::StructArithmeticNeedsNumbers,
+            &said,
+        ));
+    }
+    // A pattern Polars cannot compile is refused in Polars' words, whatever follows it.
+    for (_, text) in chosen.patterns {
+        match questions.engine.check_pattern(questions.request, text) {
+            Ok(()) => {}
+            Err(QueryError::Rejected(said)) => {
+                return refuse(rule_refusal_because(Rule::PatternIsValid, &said));
+            }
+            Err(QueryError::Engine(error)) => return Err(JudgeError::Engine(error)),
+        }
+    }
+    let policy = questions.time_zone_policy();
+    let resolve_zone = |text: &str| resolve_time_zone(text, policy);
+    // A duration Polars does not read is refused in Polars' words, whatever follows it.
+    if !chosen.durations.is_empty() || chosen.unread_rounds {
+        let unit = chosen.unit.unwrap_or(TimeUnit::Microseconds);
+        let moment = match place.after {
+            After::Value {
+                dtype: Representative::Date,
+                ..
+            } => MomentDtype::Date,
+            After::Value {
+                dtype: Representative::DatetimeZoned,
+                ..
+            } => {
+                let zone = chosen
+                    .zone
+                    .and_then(|name| resolve_zone(name).ok().flatten())
+                    .map_or_else(|| "UTC".to_owned(), |zone| zone.to_string());
+                MomentDtype::Datetime(unit, Some(zone))
+            }
+            After::Value { .. } => MomentDtype::Datetime(unit, None),
+            _ => MomentDtype::Unknown,
+        };
+        // A round of a moment with no zone, or in UTC, divides by its length in the unit of the
+        // moment and panics where it is none, which a length read from the rows may be.
+        let no_zone_or_utc = matches!(&moment, MomentDtype::Datetime(_, None))
+            || matches!(&moment, MomentDtype::Datetime(_, Some(zone)) if zone == "UTC");
+        if chosen.unread_rounds && no_zone_or_utc {
+            return refuse(rule_refusal_because(
+                Rule::DurationIsValid,
+                &"the length of a round of a moment with no time zone, or in UTC, cannot be read: \
+                  it is no text typed in, so that it is not known before the rows run that it is \
+                  not nothing in the unit of the moment, which Polars divides by and panics on",
+            ));
+        }
+        for (_, text, using) in chosen.durations {
+            match questions
+                .engine
+                .check_duration(questions.request, text, *using, &moment)
+            {
+                Ok(()) => {}
+                Err(QueryError::Rejected(said)) => {
+                    return refuse(rule_refusal_because(Rule::DurationIsValid, &said));
+                }
+                Err(QueryError::Engine(error)) => return Err(JudgeError::Engine(error)),
+            }
+        }
+    }
+    // A time zone Polars does not read is refused in Polars' words, whatever follows it.
+    for (_, zone) in chosen.time_zones {
+        if let Some(text) = zone
+            && let Err(said) = resolve_zone(text)
+        {
+            return refuse(rule_refusal_because(Rule::TimeZoneIsValid, &said));
+        }
+    }
+    // Moments in two zones are no operands of one another, whatever follows.
+    if let Some((first, second)) = chosen.zone_clash {
+        return refuse(rule_refusal_because(
+            Rule::MomentsShareAZone,
+            &format!("{first} and {second}"),
+        ));
+    }
+    // What the options set are refused for, on the dtype of the value the method follows.
+    if is_method(entry) && !struct_arithmetic && !meets_other_fields {
+        let receiver = match place.after {
+            After::Value { dtype, .. } => Some(dtype),
+            _ => None,
+        };
+        // An argument given is refused before an option is: the line of the call that has it says
+        // what Polars does of the call, where the option is measured with none.
+        if let Some(dtype) = receiver
+            && !chosen.arguments.is_empty()
+        {
+            on_receiver(
+                entry,
+                Some(dtype),
+                chosen.arguments,
+                chosen.unclassed,
+                chosen.options,
+            )?;
+        }
+        check_options(entry, receiver, chosen.options)?;
+        check_conversions(entry, chosen.arguments, chosen.unclassed, chosen.options)?;
+    }
+    // What the tables say of a function that starts an expression and takes expressions: it has no
+    // receiver, so each argument is judged by its own line, and its options by the lines of the
+    // dtype of its first expression. An option decides what the first accepts where one is set, as
+    // a count of days is read of a date that a count of seconds refuses, so the line of the dtype
+    // table, measured with the options at their defaults, is not asked of that argument then.
+    let mut function_gives: Option<(Option<ResultDtype>, Shape)> = None;
+    if let Some(subject) = subject_of(entry) {
+        let subject_class = chosen
+            .arguments
+            .iter()
+            .find(|(name, _)| *name == subject)
+            .map(|(_, class)| *class);
+        let lines_of: Vec<(&str, Representative)> = chosen
+            .arguments
+            .iter()
+            .filter(|(name, _)| chosen.options.is_empty() || *name != subject)
+            .copied()
+            .collect();
+        let fit = on_receiver(entry, None, &lines_of, chosen.unclassed, chosen.options)?;
+        if id == "polars.datetime" && chosen.options.contains(&("time_unit", "ns")) {
+            // The table measured the constructor in nanoseconds with a moment they do not hold, which
+            // Polars panics on for every class and every choice of its options, so that it says
+            // nothing of one they hold. A moment is judged by its parts: of constants, it is held
+            // where Polars makes it; of anything the rows decide, it is refused, for they may hold
+            // a moment Polars panics on.
+            let refusal = chosen
+                .moment
+                .as_ref()
+                .and_then(nanosecond_refusal)
+                .or_else(|| {
+                    chosen.moment.is_none().then(|| {
+                        "a moment made in nanoseconds of parts the walk cannot read is refused"
+                            .to_owned()
+                    })
+                });
+            if let Some(words) = refusal {
+                return refuse(rule_refusal_because(Rule::NanosecondMomentIsHeld, &words));
+            }
+        } else {
+            match subject_class {
+                Some(class) => check_options(entry, Some(class), chosen.options)?,
+                None => options(entry, chosen.options)?,
+            }
+        }
+        let (mut result, mut shape) = (fit.result.clone(), fit.shape);
+        match read_options(entry, subject_class, chosen.options) {
+            OptionsGive::Nothing => {}
+            OptionsGive::Unknown => result = None,
+            OptionsGive::Gives(produces) => {
+                result = Some(produces.result.clone());
+                shape = produces.shape;
+            }
+        }
+        // A moment is in the zone it is given, and in none where it is given none.
+        if entry
+            .parameters()
+            .iter()
+            .any(|parameter| parameter.kind() == Kind::TimeZone)
+            && result.as_ref().is_some_and(ResultDtype::is_a_moment)
+        {
+            let unit = chosen.unit.unwrap_or(TimeUnit::Microseconds);
+            let zone = chosen
+                .time_zones
+                .iter()
+                .find_map(|(_, zone)| *zone)
+                .and_then(|text| resolve_zone(text).ok().flatten());
+            result = Some(moment(unit, zone.as_ref().map(|zone| zone.as_str())));
+        }
+        function_gives = Some((result, shape));
+    }
+    // What the dtype table says of a method on the value it follows.
+    let (mut result, mut shape) = function_gives.unwrap_or((None, Shape::Many));
+    if let (
+        After::Value {
+            dtype,
+            shape: receiver_shape,
+        },
+        true,
+    ) = (
+        place.after,
+        is_method(entry) && !struct_arithmetic && !meets_other_fields,
+    ) {
+        let fit = on_receiver(
+            entry,
+            Some(dtype),
+            chosen.arguments,
+            chosen.unclassed,
+            chosen.options,
+        )?;
+        (result, shape) = (fit.result.clone(), fit.shape);
+        // And of the options chosen, which the option table says what they give
+        // on the dtype of the value the method follows.
+        match read_options(entry, Some(dtype), chosen.options) {
+            OptionsGive::Nothing => {}
+            OptionsGive::Unknown => result = None,
+            OptionsGive::Gives(produces) => {
+                result = Some(produces.result.clone());
+                // The option table was measured on a column. What follows one
+                // value is another matter: a window that joins gives that value
+                // again, not a list of it. Where the option changes what the
+                // method gives, it is not known after one value.
+                if receiver_shape == Shape::One && result != fit.result {
+                    result = None;
+                }
+                shape = produces.shape;
+            }
+        }
+        // The dtype that values are converted to is what the call gives.
+        for parameter in entry.parameters() {
+            if let Some((_, word)) = chosen
+                .options
+                .iter()
+                .find(|(name, _)| !parameter.converts().is_empty() && *name == parameter.name())
+            {
+                result = Representative::from_name(word).map(ResultDtype::of_class);
+            }
+        }
+        // A call that is given the dtype it gives, as a cast is, gives nothing until it is told
+        // one: the dtype table measured it converting to the dtype it follows.
+        let needs_a_dtype = entry.parameters().iter().any(|parameter| {
+            parameter.kind() == Kind::Dtype
+                && parameter.default() == dageist_catalog::ParameterDefault::Required
+                && !chosen
+                    .options
+                    .iter()
+                    .any(|(name, _)| *name == parameter.name())
+        });
+        if needs_a_dtype {
+            result = None;
+        }
+        // A call that is given a time zone gives a moment in it, and one given none a moment of no
+        // zone, where the tables, measured with the zone UTC, say only that a moment is given: it
+        // gives nothing until it is told the zone, where a call may be given none.
+        if let Some(parameter) = entry
+            .parameters()
+            .iter()
+            .find(|parameter| parameter.kind() == Kind::TimeZone)
+            && result.as_ref().is_some_and(ResultDtype::is_a_moment)
+        {
+            let unit = chosen.unit.unwrap_or(TimeUnit::Microseconds);
+            // Polars reads the empty text as no zone: a moment given it has none where the call
+            // takes a zone off, and the zone UTC where the call converts, which takes none.
+            let zoned = |zone: &str| moment(unit, Some(zone));
+            let unzoned = || moment(unit, None);
+            result = match chosen
+                .time_zones
+                .iter()
+                .find(|(name, _)| *name == parameter.name())
+            {
+                Some((_, Some(text))) => match resolve_zone(text).ok() {
+                    Some(Some(zone)) => Some(zoned(zone.as_str())),
+                    Some(None) if parameter.takes_no_time_zone() => Some(unzoned()),
+                    Some(None) => Some(zoned("UTC")),
+                    None => Some(unzoned()),
+                },
+                Some((_, None)) => Some(unzoned()),
+                None if parameter.takes_no_time_zone() => None,
+                None => result,
+            };
+        } else if let Some(known) = chosen.unit
+            && known != TimeUnit::Microseconds
+            && entry.family() == dageist_catalog::Family::Temporal
+            && !entry
+                .parameters()
+                .iter()
+                .any(|parameter| parameter.name() == "time_unit")
+            && let Some(Dtype::Datetime(TimeUnit::Microseconds, zone)) = result
+                .as_ref()
+                .filter(|result| {
+                    matches!(
+                        result.class(),
+                        Some(Representative::Datetime | Representative::DatetimeZoned)
+                    )
+                })
+                .and_then(ResultDtype::dtype)
+        {
+            // A method of the `dt` namespace keeps the unit of the moment it follows, which the
+            // tables, measured on microseconds, give as they were measured.
+            result = Some(ResultDtype::of_dtype(Dtype::Datetime(known, zone.clone())));
+        }
+        // A call that was not given what Polars needs to run it gives nothing
+        // whatever its options: Polars refuses a window given neither key.
+        let measured = measured_with(entry);
+        if !measured.is_empty()
+            && !measured
+                .iter()
+                .any(|parameter| chosen.arguments.iter().any(|(name, _)| name == parameter))
+        {
+            result = None;
+        }
+    }
+    // What follows a struct by arithmetic keeps its shape and has no dtype the tables say.
+    if (struct_arithmetic || meets_other_fields)
+        && let After::Value { shape: kept, .. } = place.after
+    {
+        shape = kept;
+    }
+    // What the call says of what it gives, where the tables do not.
+    if result.is_none() && !is_method(entry) {
+        result = chosen.gives.map(ResultDtype::of_class);
+    }
+    // What the context table says of the entry where it stands.
+    // The entry stands there when the chain may go on from it: what Polars
+    // refuses of an entry that is continued is refused whatever follows.
+    let mut ends = Outcome::Allowed(None);
+    // An option given in place of a parameter makes the method another form, which the table
+    // measured apart where it differs: a fill by a strategy is not a fill by a value.
+    let form = form_of(entry, chosen);
+    // A struct of one field that is unnested is the field read, where the tables measured an unnest
+    // of a struct of two.
+    let measured_as = if id == "Expr.struct.unnest" && matches!(struct_gives, Gives::Field(_)) {
+        "Expr.struct.field"
+    } else {
+        id
+    };
+    // The columns an unnest writes are the keys of a join as many as the other side's keys are, which
+    // the tables measured as one, and are named by the fields, which the keys' names are asked of
+    // by what the document says: where it is a join's key, they do not say.
+    let unnested_in_key = id == "Expr.struct.unnest"
+        && matches!(place.context.outer(), Outer::JoinLeft | Outer::JoinRight);
+    // Inside a value of the key, as of a condition, the tables are asked what they say of the place,
+    // and what they allow is not told, for the key's names are no better known there.
+    let unnested_key = unnested_in_key && place.context.nested().is_none();
+    // An unnest of a struct that has no field gives no expression, which the tables, measured on a
+    // struct of two fields, do not say of any place.
+    let unnested_nothing = id == "Expr.struct.unnest"
+        && struct_gives
+            .columns()
+            .is_some_and(|columns| columns.is_empty());
+    // Beside another predicate of a filter an unnest is taken, which the tables, measured with it as
+    // the only one, refuse.
+    let unnested_among_predicates = id == "Expr.struct.unnest"
+        && place.context.outer() == Outer::Filter
+        && place.context.nested().is_none()
+        && chosen.among_others > 0;
+    // Each field is a predicate then, which must be a flag.
+    if unnested_among_predicates
+        && matches!(
+            place.after,
+            After::Value {
+                shape: Shape::Many,
+                ..
+            }
+        )
+        && let Some(field) = struct_gives.columns().and_then(|columns| {
+            columns.iter().find(|field| {
+                field
+                    .class()
+                    .is_some_and(|class| class != Representative::Boolean)
+            })
+        })
+    {
+        return refuse(rule_refusal_because(
+            Rule::FilterPredicateIsBoolean,
+            &format!(
+                "the field {:?} is a predicate of the filter and is {}, not Boolean",
+                field.name(),
+                field.shown()
+            ),
+        ));
+    }
+    let skipped = unnested_key || unnested_nothing || unnested_among_predicates;
+    let cell = tables
+        .contexts
+        .get(&(measured_as, form, place.context))
+        .filter(|_| !skipped)
+        .or_else(|| {
+            tables
+                .contexts
+                .get(&(measured_as, Vec::new(), place.context))
+                .filter(|_| !skipped)
+        });
+    if let Some(cell) = cell {
+        match &cell.continues {
+            Outcome::Refused(reason) => return refuse(recorded_refusal(reason)),
+            Outcome::Allowed(produces) => {
+                if !is_method(entry)
+                    && let Some(produces) = produces
+                {
+                    shape = produces.shape;
+                }
+            }
+        }
+        ends = cell.ends.clone();
+        // A having needs one value for each group, which the table measured of an entry that gives
+        // one value for each row of a group as refused, whatever the receiver is: where what the
+        // entry follows is one value it gives one, and the rules of how the chain ends say what a
+        // predicate may be. What the entry may stand after is the line of the chain that continues.
+        if place.context.outer() == Outer::Having {
+            ends = Outcome::Allowed(None);
+        }
+    }
+    // A method that follows one value gives one: the aggregate of a value is that value, and a
+    // method that takes some of the values of one keeps it. One that follows a count that the
+    // data or the arguments decide, and gives a value for each of them, gives that count.
+    match place.after {
+        After::Value {
+            shape: Shape::One, ..
+        } => shape = Shape::One,
+        After::Value {
+            shape: Shape::Counted,
+            ..
+        } if shape == Shape::Many && is_method(entry) => shape = Shape::Counted,
+        _ => {}
+    }
+    // What the arguments given decide, which the tables, measured with columns, do not say.
+    if let Some(given) = chosen.shape {
+        shape = given;
+    }
+    // Where the values are evaluated on the rows of each group, a method that takes some of the
+    // values of one value, as `drop_nulls`, `unique`, `head` and `mode` do, gives a list of them for
+    // each group, which is many values and not the one value it takes them of: Polars keeps one value
+    // that a method keeps whole, as `sort` and `abs` do, and gathers what is taken into a list.
+    if matches!(place.context.outer(), Outer::Aggregate | Outer::Having)
+        && is_method(entry)
+        && matches!(
+            place.after,
+            After::Value {
+                shape: Shape::One,
+                ..
+            }
+        )
+        && (dageist_catalog::Counting::of(entry, chosen.options).is_some()
+            || matches!(id, "Expr.drop_nulls" | "Expr.drop_nans"))
+    {
+        shape = Shape::Many;
+    }
+    // What a method that takes some of the values says of how it ends is what the table of counts
+    // says of the count it gives, which it is not where what it follows is one value: the first of
+    // one value is that value, which ends where one value does.
+    if shape != Shape::Counted
+        && matches!(
+            dageist_catalog::Counting::of(entry, chosen.options),
+            Some(counting) if !matches!(counting, dageist_catalog::Counting::TheArgument(_))
+        )
+    {
+        ends = Outcome::Allowed(None);
+    }
+    // Whether it may also end the chain there: a rule first, so that its words
+    // explain the refusal, then what Polars said of an entry that ends.
+    let boolean_needed = boolean_needed(place.context);
+    // A field that is read is a value of its own dtype, which the tables measured as a number: it
+    // ends where a value of that dtype does, as a start of it does, which the rules judge.
+    let read = matches!(struct_gives, Gives::Field(Some(_)))
+        .then(|| struct_gives.result())
+        .flatten()
+        .and_then(|(read, _)| read);
+    let judged = read.as_ref().or(result.as_ref());
+    let mut ending = if let Some(rule) =
+        forbids_end(place.context, judged, shape, chosen.among_others).filter(|rule| {
+            // A null literal alone is cast to a `Boolean` by a `having`, as it is a null of
+            // every dtype; beside another predicate it is combined with it as a filter's are.
+            !(chosen.null_literal
+                && chosen.among_others == 0
+                && *rule == Rule::HavingCastsToBoolean)
+        }) {
+        Ending::Refused(rule_refusal(rule))
+    } else if let Some(refusal) = count_refusal(place.context, shape) {
+        Ending::Refused(refusal)
+    } else if let Some(read) = &read {
+        if read.class().is_none() && boolean_needed {
+            Ending::NotKnown(Unknown::TheResultsDtype)
+        } else {
+            Ending::Allowed
+        }
+    } else if entry.applies() == Applies::Function {
+        // The table measured a start with one argument, and what its arguments
+        // decide is the dtype of the value: a column's own, a literal's. Told
+        // it, the rules above have judged it; not told, the table speaks only
+        // where the dtype does not matter, and a refusal it recorded may be one
+        // that another argument does not meet.
+        if chosen.gives.is_some() {
+            Ending::Allowed
+        } else if boolean_needed || matches!(ends, Outcome::Refused(_)) {
+            Ending::NotKnown(Unknown::TheStartsDtype)
+        } else {
+            Ending::Allowed
+        }
+    } else if result.is_none() && boolean_needed {
+        Ending::NotKnown(Unknown::TheResultsDtype)
+    } else {
+        match &ends {
+            Outcome::Refused(reason) => Ending::Refused(recorded_refusal(reason)),
+            Outcome::Allowed(_) => Ending::Allowed,
+        }
+    };
+    // A struct is written with the fields the chain carries, and the call that reads, names or makes
+    // fields gives what it says of them: not what the tables measured on a struct of two.
+    let mut fields = None;
+    match &struct_gives {
+        Gives::Nothing => {
+            if result.as_ref().and_then(ResultDtype::class) == Some(Representative::Struct) {
+                let keeps = receiver_class == Some(Representative::Struct);
+                let (written, held) = fields::kept(chosen.fields.filter(|_| keeps));
+                result = Some(written);
+                fields = held;
+            }
+        }
+        decided => {
+            (result, fields) = decided.result().unwrap_or((None, None));
+        }
+    }
+    // Names read, dropped or given to a struct whose fields the chain does not know are refused or
+    // not by what the fields are, which Polars says and the walk cannot: where the struct is the
+    // values of a pivot's group, or comes of a call that did not say its fields.
+    if struct_gives.is_undecided() {
+        ending = Ending::NotKnown(Unknown::TheFieldsOfAStruct);
+    }
+    if unnested_in_key {
+        ending = Ending::NotKnown(Unknown::AnUnnestAsAKey);
+    }
+    if unnested_nothing {
+        ending = Ending::NotKnown(Unknown::AnUnnestOfNoField);
+    }
+    if id == "Expr.struct.unnest"
+        && place.context.outer() == Outer::Filter
+        && place.context.nested().is_none()
+        && chosen.among_others > 0
+        && !unnested_nothing
+        && struct_gives
+            .columns()
+            .is_some_and(|columns| columns.len() >= 2)
+    {
+        ending = Ending::NotKnown(Unknown::AnUnnestAmongPredicates);
+    }
+    // Polars keeps a number typed without a dtype open in a struct that is a join's key, as `dyn
+    // float` in its dtype, so the key does not match the other table's key that the number resolves
+    // to, though both are one dtype: a key made of such a struct, or of a field read from one, is
+    // not told. What follows such a struct and is no struct, as the text it is encoded as, is
+    // settled. The walk tells the same of a number that a chain keeps open outside a struct.
+    let in_a_key = matches!(place.context.outer(), Outer::JoinLeft | Outer::JoinRight)
+        && place.context.nested().is_none();
+    if in_a_key
+        && ((id == "polars.struct" && chosen.inputs.iter().any(Input::is_loose))
+            || (chosen.fields.is_some_and(Fields::has_a_loose_field)
+                && result.as_ref().and_then(ResultDtype::class) == Some(Representative::Struct))
+            || struct_gives.reads_a_loose_field())
+    {
+        ending = Ending::NotKnown(Unknown::AnOpenNumberInAKey);
+    }
+    // Several columns of a field read with several names are no dtype of one value, and the tables
+    // measured one name: where the place is no item of a select or a sort key, they do not say.
+    let columns = struct_gives.columns().cloned();
+    if id == "Expr.struct.field"
+        && columns.as_ref().is_some_and(|columns| columns.len() >= 2)
+        && !matches!(place.context.outer(), Outer::Select | Outer::Sort)
+    {
+        ending = Ending::NotKnown(Unknown::SeveralColumnsOfAFieldRead);
+    }
+    // An array is written at the width it has, where the chain knows it.
+    if let (Some(width), Some(found)) = (chosen.width, &result)
+        && matches!(found.class(), Some(Representative::Array(_)))
+    {
+        result = Some(found.of_width(width));
+    }
+    let width = struct_gives.width();
+    if struct_arithmetic {
+        result = None;
+        ending = Ending::NotKnown(Unknown::ArithmeticOnAStruct);
+    } else if meets_other_fields {
+        result = None;
+        ending = Ending::NotKnown(Unknown::StructsOfOtherFieldsMeet);
+    }
+    Ok(Allowance {
+        result,
+        shape,
+        ending,
+        fields,
+        columns,
+        width,
+    })
+}

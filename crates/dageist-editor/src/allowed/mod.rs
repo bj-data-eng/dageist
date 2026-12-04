@@ -46,12 +46,12 @@ pub use candidates::{
 };
 pub use fields::{Field, Fields, Input, RepeatedName};
 pub use literal::Literal;
-pub use offers::{
-    After, Allowance, Chosen, ConditionState, Ending, Offer, OfferPlace, Unknown, Verdict, offer,
-    offer_input, offers,
-};
-pub(crate) use offers::{
+pub use offers::chosen::Chosen;
+pub(crate) use offers::open_numbers::{
     refused_as_ambiguous, refused_for_every_number, refused_for_every_receiver_number,
     same_for_any_number,
 };
+pub use offers::outcome::{Allowance, Ending, Offer, Unknown, Verdict};
+pub use offers::place::{After, ConditionState, OfferPlace};
+pub use offers::{offer, offer_input, offers};
 pub use typed::{LARGEST_WHOLE_NUMBER, Read, Typed, Unread, read_typed};
