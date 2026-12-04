@@ -258,6 +258,13 @@ fn panicked<T>(asked: Asked<T>) -> Result<T, PolarsPanic> {
     }
 }
 
+/// Runs `use_of_polars`, a use of Polars that no ask names, such as the walk of a cell, beside the
+/// asks: an ask that is asked again alone is asked when none is going on, so that a panic of it is
+/// not taken for the ask's. Where it is called inside an ask, or inside another, it only runs.
+pub fn beside<T>(use_of_polars: impl FnOnce() -> T) -> T {
+    use_of_polars()
+}
+
 /// Asks `ask`, a question put to Polars, and says whether Polars panicked in it: the panic that
 /// unwound to this thread, or one Polars caught on a thread of its own and turned into an error.
 /// After a panic Polars is asked a question whose answer is known, and the judge panics where the

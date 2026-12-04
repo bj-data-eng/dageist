@@ -5,9 +5,10 @@
 //! as Polars' are: the hook records panics raised anywhere but in this repository's own source.
 
 use std::sync::Barrier;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc;
 
-use dageist_polars_fuzz::panics::{known_answers, watch, watch_checking};
+use dageist_polars_fuzz::panics::{beside, known_answers, watch, watch_checking};
 
 /// What the library panics with where a radix is out of range, at a place in the library.
 fn panic_of_the_library() -> i32 {
@@ -111,6 +112,41 @@ fn a_panic_on_another_thread_that_comes_once_more_but_not_twice_is_not_the_panic
     });
     assert_eq!(answered, Ok(4));
     assert_eq!(attempts.load(Ordering::SeqCst), 3);
+}
+
+#[test]
+fn an_ask_is_asked_again_only_when_no_use_of_polars_beside_it_is_going_on() {
+    // A use of Polars that no ask names, the walk of another cell, is held beside the asks, so that
+    // an ask that is asked again alone is asked when it has ended and not while it is going on.
+    let (started, has_started) = mpsc::channel();
+    let (first_asked, has_first_asked) = mpsc::channel();
+    let ended = AtomicBool::new(false);
+    let attempts = AtomicUsize::new(0);
+    let met_it_open = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let ended = &ended;
+        scope.spawn(move || {
+            beside(|| {
+                started.send(()).expect("the asking thread waits");
+                has_first_asked.recv().expect("the ask says it has asked");
+                // The use of Polars goes on a moment after the ask has been asked once.
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                ended.store(true, Ordering::SeqCst);
+            });
+        });
+        has_started.recv().expect("the use of Polars started");
+        let answered = watch(|| {
+            if attempts.fetch_add(1, Ordering::SeqCst) == 0 {
+                panic_caught_on_a_thread_of_its_own();
+                first_asked.send(()).expect("the other thread waits");
+            } else if !ended.load(Ordering::SeqCst) {
+                met_it_open.store(true, Ordering::SeqCst);
+            }
+            3
+        });
+        assert_eq!(answered, Ok(3));
+    });
+    assert!(!met_it_open.load(Ordering::SeqCst));
 }
 
 #[test]
