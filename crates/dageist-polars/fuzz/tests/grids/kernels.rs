@@ -619,7 +619,8 @@ fn given_known() -> Vec<Known<Kind>> {
                 .is("receiver", "literal")
                 .is("argument", "literal"),
             "Polars tries to make a series of the scalar lookup value and panics when it \
-             converts the two untyped numeric literals for is_in",
+             converts the two untyped numeric literals for is_in, whatever the values are, which \
+             the walk does not refuse yet",
         )
         .saying("called `Result::unwrap()`"),
         Known::new(
