@@ -76,7 +76,7 @@ describe('the retry of the engine through the bridge', () => {
     await expect(bridgeHost().retryEngine()).rejects.toThrow('retry_engine: $: must be null');
   });
 
-  it.each(['engineStopped', 'engineOutOfMemory', 'engineUnavailable'] as const)(
+  it.each(['engineStopped', 'engineOutOfMemory', 'engineUnavailable', 'enginePanicked'] as const)(
     'rejects with the kind %s when the engine could not be started',
     async (kind) => {
       bridgeAnswers(() => jsonResponse({ kind, message: 'retrying the engine: no worker' }, 422));
