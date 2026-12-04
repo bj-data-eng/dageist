@@ -254,7 +254,9 @@ in every brief, whatever a brief leaves out.
 - **The engine stays strict where Polars skips a part.** A refusal of a part
   Polars does not evaluate is stricter by design, not a gap to close;
   [the explanation](docs/explanation.md#what-the-tables-are-checked-against)
-  gives the rule.
+  gives the rule. Where Polars panics on a form in some places, the walk may
+  require the safe typed form everywhere, and a grid names it with a `Known`
+  line.
 
 ## Command Inventory
 

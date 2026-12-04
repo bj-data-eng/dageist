@@ -743,32 +743,28 @@ null given the dtype of a number, which the walk takes. The grid of the floor di
 those receivers with each divisor.
 
 A date, a moment, a length of time or a time of day shifted with `shift` and filled with a number typed without a
-dtype,
-or one that the calls that keep it open make of it, plans the shift as the dtype of what it shifts and builds the fill
-as another (`type Date is incompatible with expected type Int32`), and Polars' streaming engine panics where it reads
-the values it built, whatever the values are, where the count keeps some of the rows. It reads them where they are the column
-of a select, a key of a group by or of the partitions of a window, the value of a condition in one of those, and where
-a
-null test of them, or a comparison with their column, is a key of a sort. The walk refuses the shift there by the rule
-`moment-is-not-shifted-in-an-open-number`, which follows the shift to the end of its chain: it tells a window over a
-group, and a call that gives a flag whatever it is given, which it reads from the catalogue's family of comparisons,
-from the values themselves. It does not refuse where Polars answers: a filter, the order of a window, a condition's
-predicate, the aggregates of a group by, and a select where a null test, a comparison with the column or a window over
-a
-group follows the shift. The dtype after the shift is not told, so a call that is not of that family leaves the values
-as
-the shift gave them, and the walk refuses the chain where the values panic. The same shift of a number or a text, and
-of
-a moment given a null or a fill of a dtype, gives a column, and so does the shift of a moment by a count that keeps
-none
-of its rows or all of them, which fills them all alike. The rows decide the count that keeps some, so the walk refuses
-the shift whatever the count, stricter by design where the count keeps none or all of the rows. A date filled with a
-whole number answers where its values are only grouped or partitioned by, and panics where they are a number with a
-fraction, which the walk does not tell through the calls that keep a number open: it refuses both there. The grid of
-the shift's fill crosses the five moments, and a whole number, a number with a fraction and a text beside them, with
-each fill and eight counts, in a select and in the aggregates of a group by. The grid of the shift's places crosses
-them with every place an expression stands, as the framework gives them, with six of the fills, the eight counts and
-what follows the shift, and names the cells stricter by design.
+dtype, or one that the calls that keep it open make of it, plans the shift as the dtype of what it shifts and builds
+the fill as another (`type Date is incompatible with expected type Int32`), and Polars' streaming engine panics where
+it reads the values it built, whatever the values are. Whether it reads them depends on the place they stand in and on
+what follows them. It panics on them as the column of a select, as a key of a group by, of a sort or of the partitions
+of a window, where a test of whether they are unique follows them in a filter, and where a call that reads them, as
+the maximum or the count of distinct values, follows them, with a test or a comparison after it. It answers a filter's
+null test or comparison of them and the aggregates of a group by. A window that partitions and is ordered by them
+panics too. A call that reads the values makes a panic of a place that answers them otherwise, so following every
+place and every call was not tractable.
+
+The walk requires the fill of a shift of a moment to have a dtype, wherever the shift stands, by the rule
+`moment-is-not-shifted-in-an-open-number`: it refuses a date shifted with a fill of `1` and allows
+one of `pl.lit(1, dtype=pl.Int64)`. The same shift of a number or a text, and of a moment given a null or a
+fill of a dtype, gives a column. Polars answers the shift of a moment with an open fill in some places and for some counts, as where the count
+keeps none of the rows or all of them, which fills them all alike, so the rule is stricter than Polars there, by
+design, as [what the tables are checked against](#what-the-tables-are-checked-against) allows for a form that panics
+in some places. The grid of the shift's fill crosses the five moments, and a whole number, a number with a fraction
+and a text beside them, with each fill and eight counts, in a select and in the aggregates of a group by. The grid of
+the shift's places crosses them with every place an expression stands, as the framework gives them, with six of the
+fills, the eight counts and what follows the shift, the calls that read the values among them, and names the cells
+that Polars answers with one line. A window that both partitions and is ordered by the values is not crossed, as the
+framework's places give a window's partition and its order one at a time.
 
 A literal clipped by a struct, given as either bound of the clip, is refused by Polars in every case, and panics it where
 the literal is a number: Polars reads the struct as the bound of the number through a kernel that borrows the number's
@@ -2840,7 +2836,7 @@ and referenced from the lines of the context table they govern:
 | `group-window-reads-the-table` | A window does not stand in a group by whose keys, conditions and aggregates read no column of the table, where one key is not one value: Polars plans it from a table pruned to no column and sizes the window's rows from nothing. In an aggregate or a condition it reads past the rows where the keys make more groups than the table has rows, and ends the process with a segmentation fault; as a key that gives one value of values that are not one value it makes keys of unwritten memory. The engine refuses it where it builds the group by, by Polars' own analysis against the table the step reads. Add an aggregate of a column beside the window, or read a column in a key. |
 | `lookup-list-is-typed` | A value made of literals alone, or that reads a whole number other than an `Int32`, is not looked up with `is_in` in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list. Polars makes the set to look a value of literals in as a series of the open dtype, which it cannot make, and panics in both engines; it folds some of such values into a literal first and the walk cannot tell which, so it refuses every one. The open numbers fall back to an `Int32`, which a whole number of another dtype is refused beside, or panics beside in the engine that runs a group by or a window in memory. Give the numbers a dtype, or cast the column to an `Int32`. |
 | `open-number-is-not-floor-divided-by-a-null` | A number typed without a dtype, or one that the calls that keep it open make of it, is not floor divided by a null that has no dtype of a number: typed in without a dtype, given the dtype `Null`, or made of such nulls. Polars divides it through a kernel that borrows the null as a series of the dtype the open number falls back to, and panics where it is none, in both its engines. Give the number a dtype, divide a column or an aggregate, or give the null a dtype. |
-| `moment-is-not-shifted-in-an-open-number` | A date, a moment, a length of time or a time of day is not shifted with a fill that is a number typed without a dtype, or one that the calls that keep it open make of it, where the values are the column of a select, a key of a group by or of the partitions of a window, or the value of a condition in one, or where a null test of them or a comparison with their column is a key of a sort. Polars plans the shift as the dtype of what it shifts and builds the fill as another, and its streaming engine panics where it reads the values it built. A filter, the order of a window, a condition's predicate and the aggregates of a group by answer it. Give the fill a dtype, or leave it out. |
+| `moment-is-not-shifted-in-an-open-number` | A date, a moment, a length of time or a time of day is not shifted with a fill that is a number typed without a dtype, or one that the calls that keep it open make of it. Polars plans the shift as the dtype of what it shifts and builds the fill as another, and its streaming engine panics where it reads the values it built, in some places and not in others, so the fill is required to have a dtype wherever the shift stands. Give the fill a dtype, as `pl.lit(1, dtype=pl.Int64)` does, or leave it out. |
 | `struct-is-no-bound-of-a-literal` | A struct is not the bound of the clip of a literal. Polars reads the struct as the bound of the number it clips through a kernel that borrows the number's series from it, and panics, in both its engines, where the literal is a number, and refuses the clip of a text, a flag or a null. Clip a field of the struct, or clip a column. |
 | `struct-key-is-not-filled-with-a-number` | A struct is not filled with a number typed without a dtype, or one that the calls that keep it open make of it, where it is a key of a group by. Polars fills it with a struct of the number, and its streaming engine panics where the filled struct is a key of the groups, or refuses the cast of the number to a text field of the struct. Fill the struct with a struct, or fill its fields. |
 
@@ -3106,6 +3102,8 @@ is kept. Others were found where a limit had excused a gap of `offer`, and are
 corrected: a place deeper than two positions judged by its first two, a start judged
 on the dtype it was measured on, the options chosen not told, and a single value
 beside a column in a key offered. Their cases are kept, as replays that check.
+
+**Where Polars panics on a form in some places.** A second, narrow kind of strictness is allowed: where Polars panics on a form in some places, the walk may require the safe typed form everywhere, and a grid names the cells Polars answers with a `Known` line, so that the walk need not follow the form to each place and call that reads it; the shift of a moment filled with a number typed without a dtype is one.
 
 **Where Polars does not evaluate a part.** The editor holds every part of an
 expression to its types, whether or not Polars evaluates it. Polars skips parts: it
