@@ -10,7 +10,7 @@ use dageist_engine_contract::wire::{
 };
 
 use super::WorkerError;
-use super::dispatch::reply;
+use super::dispatch::publication::reply;
 use super::document::{Conversation, NamedFrames};
 use super::operations::PlanLookup;
 use super::output::capped_direct_frame;

@@ -1,4 +1,10 @@
+use dageist_engine_contract::wire::{
+    ControlBody, ControlStream, MAX_OUTSTANDING_REQUESTS, TransferRole, WireOperation,
+};
+
+use super::publication::reply;
 use super::*;
+use crate::engine_worker::EVENT_CAPACITY;
 
 #[test]
 fn ordinary_plan_engine_error_requires_its_exact_writer_receipt_and_settlement() {
