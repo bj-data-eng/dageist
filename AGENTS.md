@@ -393,12 +393,14 @@ A grid's cells can also be judged a second time by the real worker, the process 
 `DAGEIST_GRID_WORKER` asks for and names by absolute path: an optional check on request, which no change requires.
 57 of the 82 grids have it; the tally of the other 25 says `worker parity: not wired into this grid`. The walk is to
 refuse a chain that makes Polars panic or crash whatever its values, by a rule, and does not refuse a value that makes
-an otherwise valid chain fail; some such chains are not refused yet, and the explanation lists them. A cell on which
-the worker ends on a value is a crash of the application until
-[#356](https://github.com/bj-data-eng/dageist/issues/356) has the worker answer a panic of Polars, and a `Known` line
-that cites #356 holds it. Their names, the cost and the tally's words are in [the
-how-to](docs/how-to.md#hold-a-grid-to-the-real-worker); the code is
-[parity.rs](crates/dageist-polars/fuzz/src/parity.rs).
+an otherwise valid chain fail; some such chains are not refused yet, and the explanation lists them. What a value
+sets off is the cell's outcome, which a `Known` line names with its reason like any other: the worker answers a panic
+of Polars as the typed failure "Polars panicked" and is replaced, a grid in process records "Polars panicked" for a
+panic Polars catches on its own threads too and stops, naming the cell, where Polars answers a known question otherwise
+after one, a worker that ends or a child ended by a signal is an outcome, and a cell asked of the worker or in a child
+that does not answer in time is "Polars did not answer" and the run goes on. Their names, the cost and the tally's
+words are in [the how-to](docs/how-to.md#hold-a-grid-to-the-real-worker); the code is
+[parity.rs](crates/dageist-polars/fuzz/src/parity.rs) and [panics.rs](crates/dageist-polars/fuzz/src/panics.rs).
 
 ```sh
 cargo build --offline --locked --profile measure -p dageist-polars --bin dageist-polars-engine

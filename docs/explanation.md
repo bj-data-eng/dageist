@@ -413,12 +413,13 @@ slower than level 1. A debugger that has to show every variable wants
 `vendor/polars/.github/workflows/release-python.yml` builds with): fat link-time
 optimisation, one codegen unit, no debug information, and the SQL parser
 optimised for size. Its symbols are stripped. Panics still unwind: Polars'
-streaming executor catches the panics of its tasks. The engine worker ends on any
-panic and catches none, so the walk is to refuse a chain that makes Polars panic or crash whatever its values, before
-Polars is asked; some such chains are not refused yet, and the explanation lists them. A value that makes an otherwise
-valid chain fail, such as a date past the dates a date holds, is not refused: until
-[#356](https://github.com/bj-data-eng/dageist/issues/356) has the worker answer such a panic as a typed failure, it
-ends the worker, and the grids hold the cells it ends in a line that cites #356.
+streaming executor catches the panics of its tasks, and so does the engine worker, which answers a panic of Polars as
+the typed failure "Polars panicked" with its message and where it was raised, and then finishes, since a panic can
+leave what Polars shares broken. The walk is to refuse a chain that makes Polars panic or crash whatever its values,
+before Polars is asked; some such chains are not refused yet, and the explanation lists them. A value that makes an
+otherwise valid chain fail, such as a date past the dates a date holds, is not refused: the worker answers the panic,
+the client starts another worker and asks again the calls that were beside it, and the grids hold the cells in a
+`Known` line that names the outcome "Polars panicked".
 Polars is nearly all of the binary, so these
 settings decide its size. Measured on main at 6c7c5e9, timing the bridge's
 `open_sample_window` of 50,000 claims from the generated 2 GB Parquet sample,
@@ -784,8 +785,8 @@ filled with a text or a null, a struct, or a column of another dtype filled the 
 of the filled keys crosses three structs and two columns with five fills, as the one key and beside another, in each order
 the groups keep.
 
-Some chains make Polars panic whatever their values, and the walk does not refuse them yet. The worker ends on each
-until #356 has it answer a panic, and the grids hold the cells in a line that cites #356:
+Some chains make Polars panic whatever their values, and the walk does not refuse them yet. The worker answers each
+as "Polars panicked", and the grids hold the cells in a `Known` line that names that outcome:
 
 - a struct column shifted with a number as its fill: Polars plans the fill as an `Int64` and builds a struct of
   the fields (`SchemaMismatch`), as `pl.col("s").shift(1, fill_value=1)` does in its streaming engine;
@@ -805,7 +806,7 @@ until #356 has it answer a panic, and the grids hold the cells in a line that ci
 A value that makes an otherwise valid chain panic is not one of them: a date or a moment past the dates Polars shows,
 as a bound, a replacement or a fill, a length of time of the extremes of an `Int64` added to a date, and a datetime at
 the edge of the physical range converted to a text. The walk refuses none, and the grids of the literals name the cells
-the worker ends on by their place, their column, their dtype and the values.
+Polars panics on by their place, their column, their dtype and the values, with the outcome "Polars panicked".
 
 The fuzz target draws `is_in`, like `implode`, only where a focus names it, and gives it what to look up in as a list
 or an array column or the operand imploded, so that no case it draws holds the omitted form.
@@ -1267,9 +1268,9 @@ column, an aggregate or any other chain is not, and the count is then not known.
   more than a million values is not asked, and its count is not known. An interval whose amounts add up to more than an
   `i64` of nanoseconds is refused before Polars is asked, in every build, as [a typed duration is](#how-a-typed-text-is-read).
   A build of Polars with debug assertions asserts on a range of days in a zone that crosses the clocks going forward, which
-  the release builds. The engine does not catch that panic, as the worker ends on any panic, and it cannot tell such a range
-  from another without asking Polars, so a worker built with debug assertions ends on it and one built as the release is does
-  not; the grid of range counts names it for the builds that assert.
+  the release builds. The engine does not catch that panic itself, and it cannot tell such a range
+  from another without asking Polars, so a worker built with debug assertions answers it as "Polars panicked" and one built
+  as the release is does not; the grid of range counts names it for the builds that assert.
 
   Polars panics, in every build, on more ranges before it makes a value, which the engine refuses, from
   what its source does with them, each in its own words: a range of intervals that need the calendar, the
@@ -1322,7 +1323,8 @@ column, an aggregate or any other chain is not, and the count is then not known.
   `dt.round` with an interval of the calendar in a zone other than UTC, for Polars reads the local time of the
   value and steps it, as it does a range, and the same conversion `expect`s a moment chrono reads. No check of
   the document can close it, for the value is data and the document holds none, so a column read from a source
-  with such a moment ends the worker as any panic does, and the view reports an engine that stopped. The grids
+  with such a moment makes Polars panic, which the worker answers as "Polars panicked" and the view reports as that
+  failure. The grids
   hold what is told apart before the rows: the amounts, the intervals and the typed bounds.
 - No column of Polars holds more than 4294967295 values in the build the engine is, so a range of more is refused.
 
@@ -1883,7 +1885,7 @@ none to a moment counted in microseconds, which Polars' rounding divides by and 
 by every length it is given that is none in the unit of a moment with no zone or in UTC.
 
 A round by such a length is refused before Polars is asked, in the words Polars gives of a range that rounds
-down to zero, for the worker ends on a panic. A round by a length that is no text typed in, a column or a text
+down to zero, for Polars panics on it. A round by a length that is no text typed in, a column or a text
 made of another, is refused of such a moment as well, for the rows may hold a length of nothing and the
 document cannot tell. A cut or a move by a length of nothing runs and is not refused, for Polars runs it:
 a cut returns the moment as it is where the length is none, and a move adds nothing, and neither divides by
@@ -4383,8 +4385,25 @@ stdin. It allows up to five seconds for graceful exit and kills and reaps a
 child that remains. A worker holding only parked frames can retire.
 The next engine request can start a worker after a clean idle retirement.
 
-A worker-only panic hook terminates the process, including a panic on a Polars
-thread or one a collector would catch. Stdin EOF is detected independently of
+A worker-only panic hook decides whose a panic is. A panic raised in this
+repository's own source, or on a thread of the worker's own that runs no native
+question, terminates the process. Any other panic is raised in what Polars is
+built from or calls: the hook keeps it, and the lane that runs the question
+catches the unwind and answers the question in its own role with the typed
+failure "Polars panicked", carrying the panic's message and where it was
+raised. The worker then finishes, since a panic can leave Polars' shared state
+broken: a panic of one of the streaming executor's tasks leaves it unable to run
+the queries after it. The client treats that answer as it treats a missed
+deadline and retires the worker. The calls that were running beside the panic
+are asked again of the next worker, in the order they were admitted, and those
+that were waiting stay queued for it, so none fails with the end of the worker;
+a document is walked turn by turn by its caller, and a call that holds a handle
+of the retired worker has none to ask with, so those still fail. The answer
+counts as completed work, so a replacement that panics on its first question is
+not one that failed to start. The same call is not asked again unless its caller
+asks again, which the host does only on a retry the view offers. An abort, a
+fault, the end of the memory the worker is allowed and a request past its
+deadline end the worker as before, and the client starts another. Stdin EOF is detected independently of
 executing queries, so host exit also ends the worker during a job. The
 supervisor reaps the child before replacing it. A previously ready worker
 gets one automatic replacement attempt after failure. An incompatible Welcome

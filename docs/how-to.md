@@ -1158,8 +1158,9 @@ it runs it in a worker, over pipes, with Parquet files for tables. A grid's cell
 time by that worker ([`parity.rs`](../crates/dageist-polars/fuzz/src/parity.rs)). The worker runs the cell's
 whole document, and what it says is held to what the in-process engine says of the same document: the report of
 every step, each refusal with its words, the rows each step keeps and the preview of the last. A difference is the
-outcome `the worker differs`, and a cell on which the worker ends is the outcome `the worker ended`; a grid fixes
-either or names it with a `Known` line like any other. The check is optional, run on request: no change requires a
+outcome `the worker differs`; a cell on which the worker answers that Polars panicked is `Polars panicked`, one on
+which it ends is `the worker ended` and one it does not answer in time is `Polars did not answer`; a grid fixes
+each or names it with a `Known` line like any other. The check is optional, run on request: no change requires a
 run through the worker.
 
 **Which grids have it.** 57 of the 82 grids give the worker the document of each cell: every grid whose cells are
@@ -1243,44 +1244,79 @@ The tally of every grid says what became of each cell it judged, on the line `se
 - `worker parity skipped: the cell is not in the sample of DAGEIST_GRID_WORKER_EVERY <n>`, `a table of the cell
   does not come back from Parquet as it went <n>` and `Polars or the walk panicked on the cell <n>`: the cell was
   not given to the worker, and why.
-- `the worker ended on a panic of Polars <n>`: the outcome `the worker ended`, below.
+- `the worker answered that Polars panicked <n>`, `the worker ended <n>` and `the worker did not answer in time
+  <n>`: the outcomes `Polars panicked`, `the worker ended` and `Polars did not answer`, below.
 - `the worker was started again for the cell <n>`, under `notes`: how many workers the run started in place of
   one that ended.
 
-**A cell that ends the worker is a crash of the application.** The worker ends on any panic and catches none, so
-what ends it ends the application's engine, however the in-process engine answers. The outcome `the worker ended`
-keeps the panic's text and location. It is a panic of Polars only where the location is inside `vendor/polars`; any
-other end, a panic of dageist or another exit status, is a difference that says what the worker said. The walk
-is to refuse a chain that makes Polars panic or crash whatever its values, by a rule, so that the engine never asks
-Polars of it; some such chains are not refused yet. It does not refuse a value that makes an otherwise valid chain
-fail, a date past the dates a date holds for one: until [#356](https://github.com/bj-data-eng/dageist/issues/356) has
-the worker answer such a panic as a typed failure, a grid holds a cell that ends the worker on a value with a `Known`
-line whose reason cites #356, and the grids' lines for these cells are `shared`, since a run without the worker meets
-no such cell. The calls that panic Polars whatever their values and that no rule refuses yet, such as a struct shifted
-with a number as its fill, are held the same way, and the explanation lists them.
+**A cell that panics, ends or hangs the worker has an outcome, which a `Known` line may name.** The walk is to
+refuse a chain that makes Polars panic or crash whatever its values, by a rule, so that the engine never asks Polars
+of it; some such chains are not refused yet, and the explanation lists them. It does not refuse a value that makes an
+otherwise valid chain fail, a date past the dates a date holds for one, since the failure follows from the value and
+not from the chain. What such a value does in the worker is what the application meets, so it is the cell's outcome,
+and the tally counts it:
 
-A cell on which Polars or the walk panicked in this process is given to the worker alone. A panic Polars survives
-on a thread of its own in this process surfaces as a refusal there, and ends the worker. The threads of a grid
-share one worker, so a cell that ends it takes the cells being answered at that moment with it: each is given
-again, to the worker that replaces it, with no other cell beside it. A cell the first judge saw panic keeps its
-outcome, and the tally says what the worker did of it: `the worker ended on a panic of Polars, on a cell Polars
-panicked on in process`, `the worker ended, not on a panic of Polars, on a cell that panicked in process` or `the
-worker answered a cell that panicked in process`. Known lines that name a panic of Polars say in their reason
-that the worker ends on their cells until #356 has it answer them, and not where it answers them.
+- `Polars panicked`: the worker caught a panic of Polars at the question that set it off and answered it as the typed
+  failure "Polars panicked", with the panic's message and where it was raised. It finishes after the answer and the
+  client starts another, which the run does too, and the calls that were running beside it are asked again by the
+  client, so no other cell fails for it. A panic in process that Polars catches on a thread of its own is this outcome
+  too: see below.
+- `the worker ended`: an abort, a fault, the end of the memory the worker is allowed, or a panic it cannot answer
+  ended it. The outcome keeps how: the status, and the place and text of a panic, which the code reads from what the
+  worker printed. It is a panic of Polars only where the location is inside `vendor/polars`; a panic of dageist's own
+  code is not told as one, and is a difference that says what the worker said.
+- `Polars did not answer`: a request had 30 seconds and the worker did not answer, so the client retired it and the
+  run went on with the worker that replaced it. The words are "Polars did not answer in 30 seconds".
+
+A grid names a cell with one of these, as a value sets it off, with a `Known` line whose reason is true of the value:
+a failure on every value of a chain is a difference that a rule of the walk is written for, and a line for it is a
+gap that says the walk does not refuse it yet. The tally counts the outcome beside the others.
+
+A cell on which Polars or the walk panicked in this process is given to the worker alone, since the worker may end on
+it. The threads of a grid share one worker, so a cell that ends it takes the cells being answered at that moment
+with it: each is given again, to the worker that replaces it, with no other cell beside it. A cell the first judge saw
+panic keeps its outcome, and the tally says what the worker did of it: `the worker answered that Polars panicked, on a
+cell Polars panicked on in process`, `the worker ended on a panic of Polars, on a cell Polars panicked on in process`
+or `the worker answered a cell that panicked in process`; a worker that ended in another way, or did not answer, is the
+outcome the cell has with the worker.
+
+**A panic in process.** A panic of Polars that unwinds to the thread that asked is the cell's outcome `Polars
+panicked`, and so is one that Polars catches on a thread of its own and turns into an error, which reads as a refusal.
+The test process installs a hook, `panics::install` of the harness, that records each panic raised in what Polars is
+built from or calls, and passes it on to the hook that was installed before it, so the report that diagnoses a bug of the
+harness is printed as it was. A panic raised in this repository's own source is a fault of the harness or of the walk,
+which no cell's outcome says, and is not recorded; the two panics Polars raises on purpose and recovers from, its lazy
+engine's unimplemented node that it answers by running the plan in memory and the abort it raises to stop a query, are
+not Polars' panics. A judge asks Polars through `panics::watch`, which says which cell a panic belongs to: one raised
+on the thread that asked is that cell's; one raised on another thread may be any asking at that moment, or a use of
+Polars that no ask names, such as the walk of a cell judged beside it, so the cell asks again, twice, with no other cell
+asking, and is held to the panic only where it comes each time. The judge of a grid built from the framework's `Question` and the grids of `panic_support`
+ask this way; a grid that judges its cells another way keeps what it does of a panic.
+
+**A known answer after a panic.** A panic can leave what Polars shares broken: a panic of one of its streaming
+executor's tasks leaves it unable to run the queries after it. After a cell on which Polars panicked, `watch` asks a
+fixed question whose answer is written in `panics.rs`, in the memory engine and the streaming engine of Polars and in
+the engine of dageist's own questions about literals, which are a group by of three rows, summed by its key, and the
+dtype of the literal 1. Where an answer differs, the judge panics, the framework stops the run, no thread takes
+another cell, and the failure names the grid and the cell after which Polars' state broke, so no later cell is judged
+on a broken Polars.
 
 The framework has no hook at the end of a run, so the run does not shut its worker down: the worker ends with the
 test binary, as a child whose pipes close, and a run removes the folders of tables that earlier runs left once they
-are a day old. A request to the worker has 30 seconds, and the grid's own deadline for a cell
-(`DAGEIST_GRID_DEADLINE_SECS`, 60 seconds) ends the process with the cell's name where a worker that does not
-answer holds a cell longer. The crash grids of the engine's refusals use a child process of their own.
+are a day old. A request to the worker has 30 seconds. A worker that does not answer in that time is retired by the
+client, and its cell is `Polars did not answer`, so a hang of the worker is an outcome and the run goes on. The grid's
+own deadline for a cell (`DAGEIST_GRID_DEADLINE_SECS`, 60 seconds) ends the process with the cell's name only where
+the whole turn of a cell, which waits for the worker's turn among the threads, takes longer; a grid run in process keeps
+that deadline as the bound of the run, since a thread of the process cannot be stopped. The crash grids of the engine's
+refusals use a child process of their own.
 
 The parity code has tests that need no built worker: they build the error a worker that ended gives, from the
 text it printed and its status, and hold how each end is classed (a panic inside `vendor/polars`, a panic outside it
-and another status, which is no panic), how a cell that ended the worker alone becomes a panic of Polars or a plain
-difference, and the order logic against its cases (a pinned `maintain_order` or `sort` is held, a filter, a slice and the keys of a sort are held, whole rows are compared, and the rows or values of a call given no order are free only where the
-call is at its default and only in the columns it feeds). The framework's test that a cell that ends the worker is
-no agreement, and that the worker serves the next cell, needs the real worker, which it ends and the run starts
-again. It is ignored, and fails where it is run with no worker named, so a run that names none cannot pass it:
+and another status, which is no panic), how a cell the worker answered a panic on, ended on or did not answer alone
+becomes an outcome or a plain difference, and the order logic against its cases (a pinned `maintain_order` or `sort` is held, a filter, a slice and the keys of a sort are held, whole rows are compared, and the rows or values of a call given no order are free only where the
+call is at its default and only in the columns it feeds). The framework's test that a cell that panics Polars in the worker is
+answered as a panic, and that the worker serves the next cell, needs the real worker, which finishes after the panic and
+the run starts again. It is ignored, and fails where it is run with no worker named, so a run that names none cannot pass it:
 
 ```sh
 DAGEIST_GRID_WORKER="$worker" pisct run --timeout-seconds 600 -- \
@@ -1469,8 +1505,10 @@ framework, and what an axis leaves out it names, with why:
    that names an axis the grid does not have fails too. A disagreement is fixed, with a failing grid test
    committed first, or listed with its reason and filed.
 
-A cell that Polars panics on is no crash of the run: a panic is Polars' answer. A cell that does not end
-names itself and ends the run, so build it as unbuildable with the reason `Polars never ends` and list it.
+A cell that Polars panics on is no crash of the run: a panic is Polars' answer, the outcome `Polars panicked`, which a
+line names with its reason. A cell asked in process that does not end names itself and ends the run, since a thread
+cannot be stopped, so ask a cell that may hang in a child process, below, or build it as unbuildable with the reason
+`Polars never ends` and list it.
 
 A cell that ends the process it is asked in, as a segmentation fault does, which no `catch_unwind` reaches,
 is asked in a child process, never in the test's own. The module `child` of the grids starts the test
@@ -1478,12 +1516,14 @@ program again to serve the cells of one grid over its standard input and output:
 a cell by an id it can build the cell from, with a test that serves its cells, and the child asks the engine
 and then Polars and answers with the cell's sorted verdict. Where the child ends, the cell is sorted as the
 end of the process the engine was asked in or, where the engine had answered, of the process Polars was
-asked in, and the next cell is asked in a child started again. Every wait has a deadline: a cell is given
-the framework's own, `DAGEIST_GRID_DEADLINE_SECS`, less ten seconds, so that a child that does not answer
-is ended and read by the harness and not by the framework ending the process, and a child that closed its
-output is waited for ten seconds and ended. Only an end by a signal is read as the end of a cell: a child
-that gives no answer in time, exits, cannot be started or cannot be asked is a failure of the harness, and
-its cell is unbuildable, which no `Known` line names. The grids `group_window` (the window in the aggregates,
+asked in, the outcome `the child was ended by a signal`, and the next cell is asked in a child started again.
+Every wait has a deadline: a cell is given the framework's own, `DAGEIST_GRID_DEADLINE_SECS`, less ten seconds, so
+that a child that does not answer is ended and read by the harness and not by the framework ending the process,
+and a child that closed its output is waited for ten seconds and ended. A child that does not answer in time is
+ended, started again for the next cell, and its cell is the outcome `Polars did not answer`, "Polars did not
+answer in N seconds", which a `Known` line may name; the run goes on. Only an end by a signal and a missed deadline
+are read as what became of a cell: a child that exits, cannot be started or cannot be asked is a failure of the
+harness, and its cell is unbuildable, which no `Known` line names. The grids `group_window` (the window in the aggregates,
 and the window in the condition of `having`) and `window_keys` are asked so, and `group_window` also holds a
 control that asks Polars alone in a child of the cells that bound what ends it, and asserts that it ends by a
 signal. Where the keys of a group by are held to what Polars gives of the same keys made a column, a cell has

@@ -11,7 +11,10 @@
 //! - [`Grid`] is the product of axes. Each cell is made from its number when a thread takes it,
 //!   so a grid of millions of cells holds none of them in memory. [`Grid::judge`] judges every
 //!   cell on several threads, each cell bounded by a deadline that ends the process with the
-//!   cell's name when it is passed, for a thread cannot be stopped.
+//!   cell's name when it is passed, for a thread cannot be stopped. A judge that panics stops the
+//!   run: no thread takes another cell, and the failure names the grid, the cell and its choices,
+//!   for a judge that finds the code it asks broken by an earlier cell cannot judge the cells
+//!   after it.
 //! - The consumer's judge gives each cell a [`Judged`] outcome. The outcome's [`Kind`] says
 //!   whether the cell is agreed on, which is counted and not kept, and whether it was judged at
 //!   all, which counts towards the least number of cells a grid must judge.
