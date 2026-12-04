@@ -33,12 +33,10 @@ use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use dageist_engine_contract::polars::QuestionContext;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::block::CONTENT_TYPE;
-use crate::budget::Work;
 use crate::catalogue::english_catalogue;
 use crate::dialog::{Dialogs, Purpose, serve_dialogs};
 use crate::document::{EditRequest, document_state_view, edit_view};
@@ -50,7 +48,7 @@ use crate::identity::identity_view;
 use crate::node::{node_view, rows_view};
 use crate::offers::{
     AfterRequest, ArgumentRequest, CandidateRequest, ChosenOptionRequest, PositionRequest,
-    TypedRequest, fits_view, offers_view, options_view, read_view, step_starts_view,
+    TypedRequest, fits_answer, offers_answer, options_view, readings_answer, step_starts_view,
 };
 use crate::sample_table::{
     ErrorView, OpenTable, Sample, SampleGate, sample_result_view, sample_window_view,
@@ -381,9 +379,7 @@ impl Command {
             }
             Self::OffersAt => {
                 let OffersArguments { positions, after } = arguments(body)?;
-                let request = Work::Question.request();
-                let questions = QuestionContext::new(session.workspace.engine(), &request);
-                json(&offers_view(&positions, after, questions)?)
+                json(&offers_answer(&session.workspace, &positions, after)?)
             }
             Self::CandidateFits => {
                 let FitsArguments {
@@ -391,13 +387,11 @@ impl Command {
                     argument,
                     candidates,
                 } = arguments(body)?;
-                let request = Work::Question.request();
-                let questions = QuestionContext::new(session.workspace.engine(), &request);
-                json(&fits_view(
+                json(&fits_answer(
+                    &session.workspace,
                     start.as_deref(),
                     argument.as_ref(),
                     &candidates,
-                    questions,
                 )?)
             }
             Self::ReadTyped => {
@@ -407,14 +401,12 @@ impl Command {
                     start,
                     argument,
                 } = arguments(body)?;
-                let request = Work::Question.request();
-                let questions = QuestionContext::new(session.workspace.engine(), &request);
-                json(&read_view(
+                json(&readings_answer(
+                    &session.workspace,
                     &text,
                     typed,
                     start.as_deref(),
                     argument.as_ref(),
-                    questions,
                 )?)
             }
             Self::OptionOffers => {
