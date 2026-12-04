@@ -507,6 +507,12 @@ impl Sample {
         Self::new(cache.join(name), SAMPLE)
     }
 
+    /// The folder the sample is kept in.
+    #[cfg(test)]
+    pub(crate) fn directory(&self) -> &Path {
+        &self.directory
+    }
+
     /// The sample the application serves, kept in its Tauri application cache.
     fn of_app<R: Runtime>(app: &AppHandle<R>) -> Result<Self, ErrorView> {
         let cache = app
