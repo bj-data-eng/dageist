@@ -10,7 +10,7 @@
 //! the worker. Every grid whose cells are judged by
 //! [`Question::judge`](crate::judge::Question::judge) has the second judge with no code of its
 //! own, and a grid that judges its cells itself has it through `with_worker` in the grids'
-//! `panic_support` module, which hands the worker the document of each of its cells. 56 of the 81
+//! `panic_support` module, which hands the worker the document of each of its cells. 57 of the 82
 //! grids have it. The other 25 say [`NOT_WIRED`] in their tally when the run asks for the worker,
 //! and [`unwired`] is what they give it. 22 of them do not run the document: some never build one
 //! (the cut of a range or a column by hand, the names of a time zone, the keys of a join taken
@@ -36,9 +36,9 @@
 //! # Cells that end the worker
 //!
 //! The worker ends on any panic and catches none, so a cell on which it ends is a crash of the
-//! application, which no grid accepts as how the engine answers. The walk refuses a chain that
-//! makes Polars panic or crash whatever its values, and does not refuse a value that makes an
-//! otherwise valid chain fail. The cell is the
+//! application, which no grid accepts as how the engine answers. The walk is to refuse a chain
+//! that makes Polars panic or crash whatever its values, by a rule, and does not refuse a value
+//! that makes an otherwise valid chain fail; some such chains are not refused yet. The cell is the
 //! [`WorkerEnded`](crate::judge::Outcome::WorkerEnded) outcome, with the panic's text and
 //! location kept, and a grid holds one that a value sets off with a `Known` line whose reason
 //! cites #356, which has the worker answer such a panic, until it does. It is a panic of Polars
