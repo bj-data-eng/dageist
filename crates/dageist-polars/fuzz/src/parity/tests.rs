@@ -582,7 +582,7 @@ fn the_error_of_a_worker_that_ended_says_how_it_ended() {
 
 #[cfg(unix)]
 #[test]
-fn a_cell_the_worker_ended_on_alone_is_an_end_on_polars_or_a_plain_difference() {
+fn a_cell_the_worker_ended_on_alone_is_an_end_unless_dageists_own_code_panicked() {
     let ended =
         |printed: &str, status| Failure::Stopped(error_of_a_worker_that_ended(printed, status));
     let polars = String::from_utf8_lossy(POLARS_PANIC).into_owned();
@@ -593,23 +593,36 @@ fn a_cell_the_worker_ended_on_alone_is_an_end_on_polars_or_a_plain_difference() 
         }
         other => panic!("{:?}", other.map(|_| ())),
     }
-    // A status other than a panic's, a panic that is not in Polars' source, and a worker that
-    // printed none, are differences that say how it ended.
-    let dageist =
-        "dageist-polars-engine: panic: panicked at crates/dageist-polars/src/a.rs:1:2:\nbroke\n";
-    for (printed, status, said) in [
-        (polars.as_str(), 1, "status 1"),
-        (
-            dageist,
-            70,
-            "a panic outside Polars at crates/dageist-polars/src/a.rs:1:2",
-        ),
-        ("", 70, "status 70"),
-    ] {
+    // A status other than a panic's, and a worker that printed none, are ends that say how the
+    // worker ended: an abort, a fault or the end of the memory it is allowed leaves no panic.
+    for (printed, status, said) in [(polars.as_str(), 1, "status 1"), ("", 70, "status 70")] {
         match settle(Err(ended(printed, status))) {
-            Err(Difference::Differs(words)) => assert!(words.contains(said), "{words}"),
+            Err(Difference::Ended(words)) => assert!(words.contains(said), "{words}"),
             other => panic!("{said}: {:?}", other.map(|_| ())),
         }
+    }
+    // A panic that is not in Polars' source is dageist's own fault, a plain difference.
+    let dageist =
+        "dageist-polars-engine: panic: panicked at crates/dageist-polars/src/a.rs:1:2:\nbroke\n";
+    match settle(Err(ended(dageist, 70))) {
+        Err(Difference::Differs(words)) => assert!(
+            words.contains("a panic outside Polars at crates/dageist-polars/src/a.rs:1:2"),
+            "{words}"
+        ),
+        other => panic!("{:?}", other.map(|_| ())),
+    }
+    // A worker that answered that Polars panicked, or was given up on, is an outcome of its own.
+    match settle(Err(Failure::WorkerPanicked(
+        "out-of-range date (at vendor/polars/a.rs:1:2)".to_owned(),
+    ))) {
+        Err(Difference::Panicked(words)) => assert!(words.contains("out-of-range date"), "{words}"),
+        other => panic!("{:?}", other.map(|_| ())),
+    }
+    match settle(Err(Failure::NotAnswered)) {
+        Err(Difference::NotAnswered(words)) => {
+            assert_eq!(words, "Polars did not answer in 30 seconds");
+        }
+        other => panic!("{:?}", other.map(|_| ())),
     }
     assert!(matches!(
         settle(Err(Failure::Differs("x".to_owned()))),
@@ -623,8 +636,7 @@ fn a_cell_the_worker_ended_on_alone_is_an_end_on_polars_or_a_plain_difference() 
 
 #[cfg(unix)]
 #[test]
-fn a_cell_that_panicked_in_process_and_ended_the_worker_is_an_end_on_polars_or_a_plain_difference()
-{
+fn a_cell_that_panicked_in_process_and_met_the_worker_is_counted_or_an_end_or_a_plain_difference() {
     let ended =
         |printed: &str, status| Failure::Stopped(error_of_a_worker_that_ended(printed, status));
     let polars = String::from_utf8_lossy(POLARS_PANIC).into_owned();
@@ -633,27 +645,42 @@ fn a_cell_that_panicked_in_process_and_ended_the_worker_is_an_end_on_polars_or_a
         Ok(Compared::EndedOnPolars) => {}
         other => panic!("{:?}", other.map(|_| ())),
     }
-    // Any other end is a difference that keeps how the worker ended: its status, the place of a
-    // panic that is not in Polars' source and what it printed.
-    let dageist =
-        "dageist-polars-engine: panic: panicked at crates/dageist-polars/src/a.rs:1:2:\nbroke\n";
+    // Any other end keeps how the worker ended: its status and what it printed.
     for (printed, status, said) in [
         (polars.as_str(), 1, "status 1"),
-        (
-            dageist,
-            70,
-            "a panic outside Polars at crates/dageist-polars/src/a.rs:1:2: broke",
-        ),
         ("went wrong", 70, "\"went wrong\" printed"),
     ] {
         match settle_crashed(Err(ended(printed, status))) {
-            Err(Difference::Differs(words)) => {
-                assert!(words.contains("a cell that panicked in process"), "{words}");
-                assert!(words.contains(said), "{said}: {words}");
-            }
+            Err(Difference::Ended(words)) => assert!(words.contains(said), "{said}: {words}"),
             other => panic!("{said}: {:?}", other.map(|_| ())),
         }
     }
+    // A panic of dageist's own code is a difference that keeps the place of the panic and what
+    // the worker printed.
+    let dageist =
+        "dageist-polars-engine: panic: panicked at crates/dageist-polars/src/a.rs:1:2:\nbroke\n";
+    match settle_crashed(Err(ended(dageist, 70))) {
+        Err(Difference::Differs(words)) => {
+            assert!(words.contains("a cell that panicked in process"), "{words}");
+            assert!(
+                words.contains(
+                    "a panic outside Polars at crates/dageist-polars/src/a.rs:1:2: broke"
+                ),
+                "{words}"
+            );
+        }
+        other => panic!("{:?}", other.map(|_| ())),
+    }
+    // A worker that answers that Polars panicked on it is what the tally counts, and one that is
+    // given up on is an outcome.
+    assert!(matches!(
+        settle_crashed(Err(Failure::WorkerPanicked("x".to_owned()))),
+        Ok(Compared::PanickedToo)
+    ));
+    assert!(matches!(
+        settle_crashed(Err(Failure::NotAnswered)),
+        Err(Difference::NotAnswered(_))
+    ));
     assert!(matches!(
         settle_crashed(Ok(Compared::Same)),
         Ok(Compared::Answered)

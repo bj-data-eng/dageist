@@ -87,7 +87,9 @@ enum Kind {
     Differs,
     Unbuildable,
     WorkerDiffers,
+    PolarsPanicked,
     WorkerEnded,
+    NotAnswered,
 }
 
 impl grid::Kind for Kind {
@@ -97,7 +99,9 @@ impl grid::Kind for Kind {
         Self::Differs,
         Self::Unbuildable,
         Self::WorkerDiffers,
+        Self::PolarsPanicked,
         Self::WorkerEnded,
+        Self::NotAnswered,
     ];
 
     fn words(self) -> &'static str {
@@ -107,7 +111,9 @@ impl grid::Kind for Kind {
             Self::Differs => "the dtype claim differs",
             Self::Unbuildable => "unbuildable",
             Self::WorkerDiffers => "the worker differs",
+            Self::PolarsPanicked => "Polars panicked",
             Self::WorkerEnded => "the worker ended",
+            Self::NotAnswered => "Polars did not answer",
         }
     }
 
@@ -118,7 +124,11 @@ impl grid::Kind for Kind {
     fn is_judged(self) -> bool {
         matches!(
             self,
-            Self::Matches | Self::Differs | Self::WorkerDiffers | Self::WorkerEnded
+            Self::Matches
+                | Self::Differs
+                | Self::WorkerDiffers
+                | Self::PolarsPanicked
+                | Self::WorkerEnded
         )
     }
 }
@@ -131,15 +141,21 @@ enum Claim {
     Unbuildable(String),
     /// The worker does not say of the document what the engine says in this process.
     WorkerDiffers(String),
+    /// The worker answered that Polars panicked on the document.
+    PolarsPanicked(String),
     /// The worker ended on the document.
     WorkerEnded(String),
+    /// The worker did not answer the document in time.
+    NotAnswered(String),
 }
 
 impl From<Difference> for Claim {
     fn from(difference: Difference) -> Self {
         match difference {
             Difference::Differs(said) => Self::WorkerDiffers(said),
+            Difference::Panicked(said) => Self::PolarsPanicked(said),
             Difference::Ended(said) => Self::WorkerEnded(said),
+            Difference::NotAnswered(said) => Self::NotAnswered(said),
         }
     }
 }
@@ -154,7 +170,9 @@ impl grid::Outcome for Claim {
             Self::Differs(_) => Kind::Differs,
             Self::Unbuildable(_) => Kind::Unbuildable,
             Self::WorkerDiffers(_) => Kind::WorkerDiffers,
+            Self::PolarsPanicked(_) => Kind::PolarsPanicked,
             Self::WorkerEnded(_) => Kind::WorkerEnded,
+            Self::NotAnswered(_) => Kind::NotAnswered,
         }
     }
 
@@ -164,7 +182,9 @@ impl grid::Outcome for Claim {
             Self::Differs(words)
             | Self::Unbuildable(words)
             | Self::WorkerDiffers(words)
-            | Self::WorkerEnded(words) => words.clone(),
+            | Self::PolarsPanicked(words)
+            | Self::WorkerEnded(words)
+            | Self::NotAnswered(words) => words.clone(),
         }
     }
 }

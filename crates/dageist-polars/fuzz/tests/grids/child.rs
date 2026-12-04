@@ -1,11 +1,15 @@
-//! A grid's cells asked in a process of their own, for the calls that may end the process asked.
+//! A grid's cells asked in a process of their own, for the calls that may end or hang the process
+//! asked.
 //!
-//! A segmentation fault ends a process and no `catch_unwind` reaches it. A grid whose cells can
-//! make Polars read memory it does not own asks the engine and Polars in a child: the test starts
-//! its own test binary again, to serve cells over its standard input and output, and reads one
-//! answer for each. Where the child ends, the cell is sorted as what it did: the process the engine
-//! was asked in ended, or, where the engine had answered, the process Polars was asked in did. The
-//! next cell is asked in a child started again.
+//! A segmentation fault ends a process and no `catch_unwind` reaches it, and a call may never
+//! return. A grid whose cells can make Polars read memory it does not own, or make it wait, asks the
+//! engine and Polars in a child: the test starts its own test binary again, to serve cells over its
+//! standard input and output, and reads one answer for each. Where the child ends, the cell is
+//! sorted as what it did: the process the engine was asked in ended, or, where the engine had
+//! answered, the process Polars was asked in did, which is the outcome
+//! [`ChildEnded`](Kind::ChildEnded). Where the child does not answer in time, it is ended, and the
+//! cell is [`NotAnswered`](Kind::NotAnswered), "Polars did not answer in N seconds". The next cell
+//! is asked in a child started again, and the run goes on.
 //!
 //! A line of the child's output that holds `@@` is the protocol, from there on, and the rest, which
 //! the test harness prints, is ignored. Every wait for the child has a deadline.
@@ -15,8 +19,8 @@
 //! what a process of Windows says is for #204. What the harness assumes is that the test program
 //! can start itself again by its own path, that a child's standard output carries lines the test
 //! harness prints and the protocol's, that a signal is how a process of Polars that read memory it
-//! does not hold ends, and that a child that answers late or ends otherwise is a failure of the
-//! harness, which no cell is judged by.
+//! does not hold ends, and that a child that ends otherwise is a failure of the harness, which no
+//! cell is judged by.
 
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
@@ -216,8 +220,8 @@ impl Cells {
             // A child that ended before it was asked has ended on an earlier cell's end or on its
             // own: what it says is the same as for one that ends in the middle of the cell.
             match how_it_ended(&mut live.child) {
-                Ending::Signal(signal) => Ending::Signal(signal),
                 Ending::Other(how) => Ending::Other(format!("it was not asked: {error}; {how}")),
+                ended => ended,
             }
         } else {
             let limit = deadline();
@@ -233,7 +237,7 @@ impl Cells {
                     Err(RecvTimeoutError::Timeout) => {
                         let _ = live.child.kill();
                         let _ = live.child.wait();
-                        break Ending::Other(format!("it gave no answer in {limit:?}"));
+                        break Ending::NotAnswered(limit);
                     }
                     Err(RecvTimeoutError::Disconnected) => {
                         break how_it_ended(&mut live.child);
@@ -255,12 +259,18 @@ impl Cells {
                     ),
                 }
             }
+            Ending::NotAnswered(limit) => Verdict(Kind::NotAnswered, not_answered(limit)),
             Ending::Other(how) => Verdict(
                 Kind::Unbuildable,
                 format!("the child that serves the cells failed: {how}"),
             ),
         }
     }
+}
+
+/// What a cell is said to be where its child did not answer in `limit`.
+fn not_answered(limit: Duration) -> String {
+    format!("Polars did not answer in {} seconds", limit.as_secs())
 }
 
 impl Cells {
@@ -286,7 +296,7 @@ impl Cells {
                 Err(RecvTimeoutError::Timeout) => {
                     let _ = live.child.kill();
                     let _ = live.child.wait();
-                    Ending::Other(format!("it gave no answer in {limit:?}"))
+                    Ending::NotAnswered(limit)
                 }
                 Err(RecvTimeoutError::Disconnected) => how_it_ended(&mut live.child),
             }
@@ -294,6 +304,7 @@ impl Cells {
         *held = None;
         match ended {
             Ending::Signal(signal) => format!("ends: it was ended by signal {signal}"),
+            Ending::NotAnswered(limit) => format!("did not answer: {}", not_answered(limit)),
             Ending::Other(how) => format!("failed: {how}"),
         }
     }
@@ -314,9 +325,11 @@ fn answer(words: &str) -> Verdict {
 }
 
 /// How a child ended: by a signal, which is what a process of Polars that read memory it does not
-/// hold ends with, or otherwise, which is no end of a cell.
+/// hold ends with, by not answering in time, or otherwise, which is no end of a cell.
 enum Ending {
     Signal(i32),
+    /// It gave no answer in this long, and was ended.
+    NotAnswered(Duration),
     Other(String),
 }
 
@@ -369,7 +382,9 @@ fn plain_cell() -> (Cell, Context) {
     use super::panic_support::{Made, at, tables};
     let context = Context::all()
         .into_iter()
-        .find(|held| held.outer() == dageist_catalog::allowed::Outer::Select && held.nested().is_none())
+        .find(|held| {
+            held.outer() == dageist_catalog::allowed::Outer::Select && held.nested().is_none()
+        })
         .expect("the place of a select");
     let made = Made {
         json: column("n"),
@@ -396,8 +411,7 @@ fn serves_the_cells_of_the_test_of_a_child_that_does_not_answer() {
 
 #[test]
 fn a_cell_a_child_does_not_answer_is_not_answered_and_the_next_cell_is_asked_of_a_new_child() {
-    const TEST: &str =
-        "child::a_cell_a_child_does_not_answer_is_not_answered_and_the_next_cell_is_asked_of_a_new_child";
+    const TEST: &str = "child::a_cell_a_child_does_not_answer_is_not_answered_and_the_next_cell_is_asked_of_a_new_child";
     // The deadline of a cell is the framework's less a margin of ten seconds, and at least five.
     super::support::in_fresh_process(
         TEST,

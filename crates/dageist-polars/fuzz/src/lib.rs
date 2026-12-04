@@ -8,6 +8,9 @@
 //!   and without the engine's refusals, so a refusal the engine makes can be held to Polars.
 //! - [`judge`] judges a grid's cell: the [`Case`](judge::Case) of one step, asked of the walk and
 //!   of Polars, and sorted into one [`Outcome`](judge::Outcome).
+//! - [`panics`] sees the panics of Polars in a grid's process, says which cell each is of, and asks
+//!   Polars a question it is known to answer after one, so that a run never goes on with a Polars a
+//!   panic broke.
 //! - [`parity`] is the second judge of a cell: the engine's real worker, which runs the cell's
 //!   document as the application does, and is held to what the in-process engine says of it.
 //! - [`world`] is the one table every grid runs on, a column of every class and dtype.
@@ -37,6 +40,7 @@ pub mod axes;
 pub mod doc;
 pub mod judge;
 pub mod literals;
+pub mod panics;
 pub mod parity;
 pub mod places;
 pub mod timezones;

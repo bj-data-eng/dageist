@@ -1,11 +1,12 @@
 //! How a worker that ended did, told from what it left: the status it exited with and what it
 //! printed.
 //!
-//! The worker ends the process on any panic, from the hook it installs, with a status of its own
-//! and the panic on its standard error, and catches none. So a cell that makes Polars panic ends
-//! the worker, where the in-process engine meets the same panic on a thread of Polars' own and
-//! answers with a refusal. A panic is of Polars only where the place it names is in the source of
-//! Polars that dageist builds, `vendor/polars`, and an end of any other kind is not told as one.
+//! The worker answers a panic of Polars that unwinds to the thread of a native question, and ends
+//! the process, from the hook it installs, on any other panic: one in dageist's own code, and one
+//! raised on a thread the worker does not run a question on. It exits with a status of its own and
+//! the panic on its standard error. An abort, a fault and the end of the memory it is allowed leave
+//! no panic. A panic is of Polars only where the place it names is in the source of Polars that
+//! dageist builds, `vendor/polars`, and an end of any other kind is not told as one.
 
 use std::fmt;
 use std::sync::Arc;
@@ -79,6 +80,12 @@ impl Ending {
     /// Whether Polars panicked.
     pub(super) const fn is_polars(&self) -> bool {
         matches!(self, Self::PolarsPanic { .. })
+    }
+
+    /// Whether the panic that ended the worker was raised in dageist's own code, which is a fault
+    /// of dageist and no way an application's engine meets Polars.
+    pub(super) const fn is_dageist_panic(&self) -> bool {
+        matches!(self, Self::OtherPanic { .. })
     }
 }
 

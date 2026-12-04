@@ -4,6 +4,8 @@
 
 dageist_polars::declare_polars_allocator!();
 
+mod panics;
+
 use dageist_catalog::allowed::{Context, Representative};
 use dageist_catalog::{Applies, Kind, Role};
 use dageist_engine_contract::EngineError;
@@ -514,9 +516,9 @@ fn the_values_a_conversion_names_as_it_fails_are_not_part_of_the_failure() {
 
 /// A document that makes Polars panic where the rows of a date column run: a number at the edge of
 /// 32 bits is a day count past the dates a date holds, and Polars panics when it makes the date to
-/// show. The in-process engine meets the panic on a thread of Polars' own, and refuses; the worker
-/// ends the process on it, as it does on any panic, which is a crash of the application's engine.
-fn a_cell_that_ends_the_worker() -> Result<Case, String> {
+/// show. The in-process engine meets the panic on a thread of Polars' own, and the worker answers
+/// it, "Polars panicked", and finishes.
+fn a_cell_that_panics_polars() -> Result<Case, String> {
     let column = World::get().column("Date");
     Case::of_step(
         "LazyFrame.select",
@@ -553,37 +555,40 @@ fn a_panic_polars_catches_on_a_thread_of_its_own_is_the_outcome_polars_panicked_
     let outcome = judged.outcome();
     assert_eq!(outcome.kind().words(), "Polars panicked", "{outcome:?}");
     assert!(
-        outcome.said().contains("cannot get ref Float64 from Boolean"),
+        outcome
+            .said()
+            .contains("cannot get ref Float64 from Boolean"),
         "the words say what Polars panicked on: {}",
         outcome.said()
     );
 }
 
-/// Needs `DAGEIST_GRID_WORKER`: the built worker, which this test ends and the run starts again.
+/// Needs `DAGEIST_GRID_WORKER`: the built worker, which this test has finish and the run starts again.
 /// It is ignored, so that a run that names no worker does not pass it without running it; run it
 /// with `--ignored`.
 #[test]
 #[ignore = "needs DAGEIST_GRID_WORKER"]
-fn a_cell_that_ends_the_worker_is_no_agreement_and_the_worker_serves_the_next_cell() {
+fn a_cell_that_panics_polars_in_the_worker_is_answered_as_a_panic_and_the_next_cell_is_served() {
     assert!(
         std::env::var_os(parity::WORKER_VARIABLE).is_some(),
         "{} must name the built worker",
         parity::WORKER_VARIABLE
     );
     let ended = parity::second_judge(
-        &a_cell_that_ends_the_worker().expect("a cell"),
+        &a_cell_that_panics_polars().expect("a cell"),
         Depth::Rows,
         false,
     );
-    // The cell is no agreement, and the difference says where Polars panicked.
+    // The worker answers that Polars panicked, with where, and the cell is no agreement. The
+    // in-process engine met the same panic, so it is the outcome the cell has there.
     match &ended.differs {
-        Some(parity::Difference::Ended(words)) => assert!(
+        Some(parity::Difference::Panicked(words)) => assert!(
             words.contains("vendor/polars/") && words.contains("temporal_conversions.rs"),
             "{words}"
         ),
-        other => panic!("the worker ended on a panic of Polars: {other:?}"),
+        other => panic!("the worker answered that Polars panicked: {other:?}"),
     }
-    assert_eq!(ended.words, parity::ENDED);
+    assert_eq!(ended.words, parity::PANICKED_IN_WORKER);
     assert!(ended.restarted);
     // The worker is replaced, and answers the cell after it.
     let next = parity::second_judge(&one_cell("Int64"), Depth::Rows, false);
