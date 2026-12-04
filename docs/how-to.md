@@ -1081,10 +1081,11 @@ Cargo profile directory. With Cargo's default target directory this is
 `target/measure/dageist-polars-engine`. Build both in the same target directory
 when setting `CARGO_TARGET_DIR`. The place is worked out from where the host
 executable is: the `measure` folder beside its profile folder. A host built
-with `--target` is found with a worker built with the same `--target`, and a
-host moved out of its target directory finds none, so set
-`DAGEIST_POLARS_ENGINE` for it. The host adds the platform's executable suffix
-to the worker's name.
+with `--target` is found with a worker built with the same `--target`. A host
+moved out of its target directory looks for the worker beside its new place,
+where there is none, so the worker does not start; set `DAGEIST_POLARS_ENGINE`
+for it. A host with no folder two levels above it has no such place, and says
+so. The host adds the platform's executable suffix to the worker's name.
 
 The `measure` worker keeps line tables and symbols with release assertion and
 overflow settings. To diagnose a panic with debug assertions and overflow
