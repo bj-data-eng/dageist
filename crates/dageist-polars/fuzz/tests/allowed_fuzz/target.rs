@@ -82,10 +82,10 @@ pub const STRICTER_WHERE_UNEVALUATED: &str = "stricter where Polars does not eva
 /// no agreement about the refusal, and is counted apart from the agreeing ones.
 pub const REFUSED_FOR_ANOTHER_REASON: &str = "refused by both, for another reason";
 
-pub const TARGET: &str = "dageist-engine::allowed-combinations";
-pub const ALLOWANCE: &str = "dageist-engine::tables-predict-allowance";
-pub const DTYPES: &str = "dageist-engine::tables-predict-dtypes";
-pub const ASKER: &str = "dageist-engine::asker-agrees-with-engine";
+pub const TARGET: &str = "dageist-polars-fuzz::allowed-combinations";
+pub const ALLOWANCE: &str = "dageist-polars-fuzz::tables-predict-allowance";
+pub const DTYPES: &str = "dageist-polars-fuzz::tables-predict-dtypes";
+pub const ASKER: &str = "dageist-polars-fuzz::asker-agrees-with-engine";
 
 pub struct AllowedTarget {
     descriptor: TargetDescriptor,
