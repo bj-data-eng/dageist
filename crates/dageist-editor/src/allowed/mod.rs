@@ -24,9 +24,9 @@
 //! tables the catalogue embeds and those rules, whether an entry may stand
 //! at a [`OfferPlace`], and give a reason for each refusal. Chosen arguments that
 //! require a probe are checked through the engine's question interface.
-//! [`rule_forbids`](dageist_catalog::allowed::rule_forbids) answers from the rules alone, [`rule_forbids_a_key_known_not_elementwise`]
+//! [`rule_forbids`](dageist_catalog::allowed::rule_forbids) answers from the rules alone, [`rule_forbids_a_key_known_not_elementwise`](dageist_catalog::allowed::rule_forbids_a_key_known_not_elementwise)
 //! for a join's key whose whole expression holds an aggregate beside a column,
-//! or a column compared with a null, and [`rule_forbids_a_repeated_pair_of_key_names`]
+//! or a column compared with a null, and [`rule_forbids_a_repeated_pair_of_key_names`](dageist_catalog::allowed::rule_forbids_a_repeated_pair_of_key_names)
 //! for a join's key that makes a pair of output names again.
 //!
 //! [`read_typed`] answers what a text typed into a slot is: a number, a date, a
