@@ -19,11 +19,12 @@ use crate::scenarios::*;
 mod documents;
 mod frames;
 mod memory;
+mod panic;
 mod protocol_fuzz;
 mod pure_cache;
 mod wire;
 
-use self::{documents::*, frames::*, memory::*, wire::*};
+use self::{documents::*, frames::*, memory::*, panic::*, wire::*};
 
 pub(crate) fn worker(scenario: &str, root: &Path) {
     let stdin = io::stdin();
@@ -205,6 +206,10 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
         );
         return;
     }
+    if scenario == PANIC_BESIDE_QUESTION {
+        serve_panic_fixture(&mut input, &mut output, root, epoch, first);
+        return;
+    }
     if scenario == MEMORY_SILENT {
         serve_silent_memory_fixture(&mut input, &mut output, root, epoch);
         return;
@@ -334,6 +339,9 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
         let reply = ControlBody::Reply(WireReply::Ask(WireQueryAnswer::ReadDate(
             WireResult::Value(format!("{}:{text}", id.get())),
         )));
+        if first && scenario == "abort" {
+            process::abort();
+        }
         if terminal_fixture || (first && scenario == "exit-then-stall") {
             process::exit(if first { 41 } else { 42 });
         }

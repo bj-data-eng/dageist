@@ -55,6 +55,17 @@ pub(crate) const MEMORY_SILENT: &str = "memory-silent";
 /// at the first question, as the replacement of `exit-twice` does without being asked.
 pub(crate) const MEMORY_BEFORE_REPLACEMENT_EXIT: &str = "exit-twice-after-memory";
 
+/// The scenario of a worker that answers a panic of Polars to one question while it holds another,
+/// and ends.
+pub(crate) const PANIC_BESIDE_QUESTION: &str = "panic-beside-question";
+
+/// The question the worker of `PANIC_BESIDE_QUESTION` answers as a panic of Polars.
+pub(crate) const PANIC_TEXT: &str = "the question that panics";
+
+/// What the panic says, and where it was raised.
+pub(crate) const PANIC_MESSAGE: &str = "cannot get ref Float64 from Boolean";
+pub(crate) const PANIC_LOCATION: &str = "vendor/polars/crates/polars-core/src/series/mod.rs:10:5";
+
 /// How many calls a client has open at once.
 pub(crate) const CALL_SLOTS: usize = dageist_engine_contract::wire::MAX_OUTSTANDING_REQUESTS;
 
