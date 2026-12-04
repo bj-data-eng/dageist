@@ -1191,6 +1191,35 @@ mod tests {
     }
 
     #[test]
+    fn a_panic_of_polars_has_its_own_error_kind_and_carries_what_polars_said() {
+        use dageist_editor::document::RunError;
+        use dageist_engine_contract::{EngineError, PolarsPanic};
+
+        let panicked = || {
+            EngineError::panicked(PolarsPanic::new(
+                "cannot get ref Float64 from Boolean",
+                Some("vendor/polars/crates/polars-core/src/series/mod.rs:10:5"),
+            ))
+        };
+        let view = ErrorView::from(&panicked());
+        assert_eq!(
+            serde_json::to_value(&view).unwrap()["kind"],
+            "enginePanicked"
+        );
+        assert!(view.message.contains("Polars panicked"), "{}", view.message);
+        assert!(
+            view.message.contains("cannot get ref Float64 from Boolean"),
+            "{}",
+            view.message
+        );
+        let run = ErrorView::from(RunError::Engine(panicked()));
+        assert_eq!(
+            serde_json::to_value(&run).unwrap()["kind"],
+            "enginePanicked"
+        );
+    }
+
+    #[test]
     fn a_refusal_past_an_engine_limit_has_the_limit_kind_however_it_arrives() {
         use dageist_engine_contract::limits;
         use dageist_engine_contract::polars::QueryError;

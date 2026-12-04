@@ -25,6 +25,16 @@ describe('what a window says of a failure', () => {
     });
   });
 
+  it('says Polars panicked and offers nothing, since the next request meets a new engine', () => {
+    const panicked = new HostError('graph', 'enginePanicked', 'Polars panicked: no way');
+
+    expect(failureOf(panicked)).toEqual({
+      summary: 'Polars panicked.',
+      detail: 'graph: Polars panicked: no way',
+      retry: false,
+    });
+  });
+
   it('offers nothing when the engine cannot be started, and gives the host’s words', () => {
     const unavailable = new HostError('graph', 'engineUnavailable', 'incompatible worker');
 

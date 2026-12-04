@@ -15,8 +15,8 @@ use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
     Block, ColumnDescription, ConnectedColumn, DocumentExecution, DocumentGate, DocumentMode,
     EngineContext, EngineError, FileFormat, Frame as EngineFrame, InputDescription, InputError,
-    Inputs, OperationResult, ParquetTable, Preview, SampleSpec, Scalar, Schema, StaleHandle,
-    StepId, Table, TableMetadata, TableRef,
+    Inputs, OperationResult, ParquetTable, PolarsPanic, Preview, SampleSpec, Scalar, Schema,
+    StaleHandle, StepId, Table, TableMetadata, TableRef,
 };
 use dageist_graph::NodeId;
 use std::io;
@@ -159,6 +159,13 @@ fn out_of_memory() -> EngineError {
         "engine subprocess",
         io::Error::other("worker ran out of memory and ended"),
     )
+}
+
+fn panicked() -> EngineError {
+    EngineError::panicked(PolarsPanic::new(
+        "cannot get ref Float64 from Boolean",
+        Some("vendor/polars/crates/polars-core/src/series/mod.rs:10:5"),
+    ))
 }
 
 fn stale() -> EngineError {
@@ -305,6 +312,19 @@ fn an_engine_that_ran_out_of_memory_is_not_asked_again_by_any_way_of_working_the
             error.is_out_of_memory() && error.is_stopped(),
             "{name}: {error}"
         );
+        assert_eq!(interrupted.scans(), 1, "{name} asks the engine once");
+    }
+}
+
+#[test]
+fn a_step_that_panicked_polars_is_not_asked_again_by_any_way_of_working_the_graph_out() {
+    for (name, way) in WAYS {
+        let (session, orders) = one_source();
+        // The scan after the first would be answered: only a walk made again would reach it.
+        let interrupted = Interrupted::failing([panicked()]);
+        let error = way(&session, &interrupted, &orders, &within_a_minute())
+            .expect_err(&format!("{name} is not made again after Polars panicked"));
+        assert!(error.is_panicked(), "{name}: {error}");
         assert_eq!(interrupted.scans(), 1, "{name} asks the engine once");
     }
 }
