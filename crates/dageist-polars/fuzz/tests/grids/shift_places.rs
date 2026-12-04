@@ -1,18 +1,20 @@
 //! A shift of a column filled with a number typed without a dtype, in every place an expression
-//! stands, and followed by each call that tells what Polars does with the shifted values.
+//! stands, and followed by calls that read the shifted values.
 //!
 //! Polars plans the shift of a date, a moment, a length of time or a time of day filled with an
 //! open number as the dtype of the column and builds the fill as another, and panics in its
 //! streaming engine where the rows run and the mismatch is read. Whether it is read depends on
-//! where the shifted values go: a select gives them as a column, which is read, a null test of
-//! them is a flag, and a window over a group evaluates the shift of the values of each group; a
-//! filter's predicate answers in each of them, and the key of a sort, of a group by or of a
-//! window panics in some. The grid of the shift's fill crosses the calls the open number is
-//! followed by in a select and in a group by; this one crosses the places the tables measure with
-//! what follows the shift, for the fills that stand for them, and asks Polars in each of its
-//! engines, as the grids of the other calls Polars panics on do.
+//! where the shifted values go and on what reads them: a select gives them as a column, which is
+//! read, a filter's predicate answers a null test or a comparison and panics where a test of
+//! whether the values are unique reads them, and a call that reads the values, such as the
+//! maximum or the count of distinct values, reads them before whatever follows it. The walk does
+//! not follow the shift to a place: it requires the fill to have a dtype, wherever the shift
+//! stands. The grid of the shift's fill crosses the calls the open number is followed by in a
+//! select and in a group by; this one crosses the places the tables measure with what follows the
+//! shift, for the fills that stand for them, and asks Polars in each of its engines, as the grids
+//! of the other calls Polars panics on do.
 
-use dageist_catalog::allowed::{Context, Nested, Outer, boolean_needed};
+use dageist_catalog::allowed::{Context, boolean_needed};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
 use dageist_polars_fuzz::doc::{call, chain, column, column_call, many, whole};
 use dageist_polars_fuzz::places::{self, places};
@@ -36,6 +38,15 @@ enum Then {
     Compared,
     /// A window over the groups of a column, which evaluates the shift of the values of each group.
     Window,
+    /// A test of whether each value is unique, first or last of its kind, or duplicated, which
+    /// reads the values to tell them apart.
+    Distinct(&'static str),
+    /// The maximum of the values and a test of whether it is a null: a call that reads the
+    /// values, and a flag after it.
+    MaximumNullTest,
+    /// The count of distinct values and a comparison of it with one: a call that reads the
+    /// values, and a flag after it.
+    DistinctCountCompared,
 }
 
 #[derive(Default)]
@@ -57,6 +68,18 @@ fn follows() -> Choices<Then> {
             ("a null test", Then::NullTest),
             ("a comparison with the column", Then::Compared),
             ("a window over a group", Then::Window),
+            ("is_unique", Then::Distinct("Expr.is_unique")),
+            (
+                "is_first_distinct",
+                Then::Distinct("Expr.is_first_distinct"),
+            ),
+            ("is_last_distinct", Then::Distinct("Expr.is_last_distinct")),
+            ("is_duplicated", Then::Distinct("Expr.is_duplicated")),
+            ("the maximum, then a null test", Then::MaximumNullTest),
+            (
+                "the count of distinct values, then a comparison with one",
+                Then::DistinctCountCompared,
+            ),
         ],
     )
 }
@@ -106,6 +129,15 @@ fn cell(point: &Point) -> Result<Cell, String> {
         Then::Nothing | Then::Window if flag_here => {
             links.push(call("Expr.is_not_null", json!({})));
         }
+        Then::Distinct(name) => links.push(call(name, json!({}))),
+        Then::MaximumNullTest => {
+            links.push(call("Expr.max", json!({})));
+            links.push(call("Expr.is_not_null", json!({})));
+        }
+        Then::DistinctCountCompared => {
+            links.push(call("Expr.n_unique", json!({})));
+            links.push(call("Expr.gt", json!({ "other": whole(1) })));
+        }
         Then::Nothing | Then::Window => {}
     }
     let shifted = chain(column_call(&held.name), links);
@@ -133,69 +165,44 @@ fn judged(point: &Point) -> Judged<Verdict> {
     with_worker(&cell, &engine, judged)
 }
 
-/// The labels of the places `held` says.
-fn labels(held: impl Fn(Outer, Option<Nested>) -> bool) -> Vec<String> {
-    Context::all()
-        .into_iter()
-        .filter(|context| held(context.outer(), context.nested()))
-        .map(|context| context.to_string())
-        .collect()
-}
+/// The columns of the moments of the world: a date, a moment with and without a time zone, a
+/// length of time and a time of day.
+const MOMENTS: [&str; 5] = [
+    "Date",
+    "Datetime(us)",
+    "Datetime(us, UTC)",
+    "Duration(us)",
+    "Time",
+];
 
-/// The places where Polars panics for the shifted values that stand there as they are: the
-/// column of a select, a sort key, a key of a group by and the keys a window partitions by, and the
-/// values a condition gives there.
-fn where_the_shifted_values_panic() -> Vec<String> {
-    labels(|outer, nested| match nested {
-        None | Some(Nested::ConditionValue) => {
-            matches!(outer, Outer::Select | Outer::Sort | Outer::GroupKey)
-        }
-        Some(Nested::PartitionBy) => matches!(
-            outer,
-            Outer::Select | Outer::Sort | Outer::GroupKey | Outer::Filter
-        ),
-        Some(_) => false,
-    })
-}
+/// The fills that are a number typed without a dtype, whole and with a fraction, alone and through
+/// a call that keeps it open.
+const OPEN_NUMBERS: [&str; 4] = [
+    "an open whole number, no call",
+    "an open whole number, Expr.abs",
+    "an open number with a fraction, no call",
+    "an open number with a fraction, Expr.abs",
+];
 
-/// The places where Polars panics for the shifted values that stand there as they are, and where
-/// it answers a date filled with a whole number: a key that is only grouped or partitioned by.
-fn where_a_date_filled_with_a_whole_number_answers() -> Vec<String> {
-    labels(|outer, nested| match nested {
-        None | Some(Nested::ConditionValue) => outer == Outer::GroupKey,
-        Some(Nested::PartitionBy) => matches!(
-            outer,
-            Outer::Select | Outer::Sort | Outer::GroupKey | Outer::Filter
-        ),
-        Some(_) => false,
-    })
-}
-
-const SOME_OF_THE_ROWS: [&str; 4] = ["the default of one", "1", "-1", "2"];
-const NONE_OR_ALL_OF_THE_ROWS: [&str; 4] = ["0", "3", "-3", "100"];
+/// What follows the shift in the cells that read the values and are not elementwise.
+const READING: [&str; 2] = [
+    "the maximum, then a null test",
+    "the count of distinct values, then a comparison with one",
+];
 
 fn known() -> Vec<Known<Kind>> {
-    /// What every line of the count says, then what is particular to the places it names.
-    macro_rules! by_design {
-        ($particular:literal) => {
-            concat!(
-                "Polars panics where a shift keeps some of the rows of a moment and fills the \
-                 others with a number typed without a dtype, and gives a column where the count \
-                 keeps none of the three rows, or all of them, which the rows decide and the walk \
-                 does not read: it refuses every such shift, stricter by design where the count \
-                 keeps none, or all, of the rows. ",
-                $particular
-            )
-        };
-    }
     vec![
         Known::new(
             Kind::Stricter,
             Pattern::new()
-                .one_of("place", where_the_shifted_values_panic())
-                .is("then", "nothing")
-                .one_of("count", NONE_OR_ALL_OF_THE_ROWS),
-            by_design!("The values stand as they are here."),
+                .one_of("column", MOMENTS)
+                .one_of("fill", OPEN_NUMBERS),
+            "the walk requires a typed fill for the shift of a moment, by design, wherever the \
+             shift stands: a number typed without a dtype makes Polars panic in some places (the \
+             column of a select in its streaming engine, a test of whether the values are unique \
+             in a filter, a window that partitions and orders by it) and answers in others, such \
+             as a filter's null test, and following every place and every call that reads the \
+             values was not tractable. Polars answers these cells",
         )
         .saying("moment-is-not-shifted-in-an-open-number"),
         Known::new(
@@ -204,56 +211,35 @@ fn known() -> Vec<Known<Kind>> {
                 .one_of(
                     "place",
                     [
-                        "sort",
-                        "sort > condition.value",
-                        "sort > condition.predicate",
+                        "aggregate > over.partition_by",
+                        "aggregate > over.order_by",
+                        "having > over.partition_by",
+                        "having > over.order_by",
                     ],
                 )
-                .one_of("then", ["a null test", "a comparison with the column"])
-                .one_of("count", NONE_OR_ALL_OF_THE_ROWS),
-            by_design!(
-                "A sort panics whatever follows the shift, a null test of it and a comparison \
-                 with its column among them."
-            ),
+                .one_of("then", READING),
+            "the engine's own question of the rows refuses the key of a window in what a group by \
+             evaluates as not elementwise where it reads the values, and Polars takes the plan the \
+             asker builds of the same window; the refusal is the engine's rule of the key, not the \
+             shift's",
         )
-        .saying("moment-is-not-shifted-in-an-open-number"),
+        .saying("window expression with non-elementwise"),
         Known::new(
             Kind::Stricter,
             Pattern::new()
-                .is("place", "sort > condition.predicate")
-                .is("then", "nothing")
-                .one_of("count", NONE_OR_ALL_OF_THE_ROWS),
-            by_design!(
-                "A sort panics whatever follows the shift, and the predicate is the null test the \
-                 place reads."
-            ),
+                .is("place", "join_left")
+                .one_of("then", READING),
+            "the engine's own question of the schema refuses a join's key that reads the values as \
+             not elementwise, and Polars takes the join the asker builds of it; the refusal is the \
+             engine's rule of the key, not the shift's",
         )
-        .saying("moment-is-not-shifted-in-an-open-number"),
-        Known::new(
-            Kind::Stricter,
-            Pattern::new()
-                .one_of("place", where_a_date_filled_with_a_whole_number_answers())
-                .is("column", "Date")
-                .is("then", "nothing")
-                .one_of(
-                    "fill",
-                    [
-                        "an open whole number, no call",
-                        "an open whole number, Expr.abs",
-                    ],
-                )
-                .one_of("count", SOME_OF_THE_ROWS),
-            "Polars answers a date filled with a whole number typed without a dtype where the \
-             shifted values are only grouped or partitioned by, and panics for the other moments \
-             and for a number with a fraction: the walk does not tell the whole numbers from the \
-             fractions through the calls that keep an open number, so it refuses both",
-        )
-        .saying("moment-is-not-shifted-in-an-open-number"),
+        .saying("all join key expressions must be elementwise"),
         Known::new(
             Kind::Stricter,
             Pattern::new().is("place", "filter > condition.value"),
             "the walk refuses every call that stands as the value of a condition in a filter, a \
-             column of flags among them, and Polars takes it where the condition gives flags",
+             column of flags among them, and Polars takes it where the condition gives flags: the \
+             shift is not why",
         )
         .saying("filter-predicate-is-boolean"),
     ]
@@ -265,9 +251,16 @@ fn a_shifted_moment_is_held_to_polars_in_every_place() {
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let verdicts = Grid::<Point>::new("shift-places")
-            .axis(places("place"), |point, context| {
-                point.place = Some(*context)
-            })
+            .axis(
+                places("place").leave_out(
+                    "over.partition_by with over.order_by",
+                    "the framework's places give a window's partition and its order one at a \
+                     time, never together, so that an ordered window with a partition is not \
+                     crossed: Polars' streaming engine panics on one whose order is a shifted \
+                     moment, and the walk refuses that shift wherever it stands",
+                ),
+                |point, context| point.place = Some(*context),
+            )
             .axis(columns(), |point, held| point.column = Some(held.clone()))
             .axis(standing(), |point, fill| point.fill = Some(fill.clone()))
             .axis(counts(), |point, count| point.count = Some(*count))
