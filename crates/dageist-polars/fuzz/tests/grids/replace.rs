@@ -781,6 +781,68 @@ fn known() -> Vec<Known<Kind>> {
                  the walk reads none",
             )
             .saying("conversion from `str` to"),
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new().starts("receiver", "List(Datetime"),
+                "the tables hold one class of moments for every unit, so a column of moments of \
+                 another unit than the elements of a list, given as the new values of a \
+                 replacement of the list, is refused by Polars as no cast to the list, and the \
+                 walk cannot tell the unit (#280)",
+            )
+            .saying("to List(Datetime("),
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new().one_of("place", ["window", "window that joins"]),
+                "a replacement of a literal by values for each row of a group is not implemented by \
+                 Polars where a window evaluates it, as it is not in `agg` and in `having`, where \
+                 the rule literal-beside-values-in-a-group refuses it; the rule does not read a \
+                 window, which knows the literal was replaced only after the replacement is walked \
+                 (#362)",
+            )
+            .saying("with a replacement pattern per row"),
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new()
+                    .is("place", "window that joins")
+                    .is("form", "a literal"),
+                "a literal given a default of one value of the group, in a window that joins the \
+                 values of each group into a list, is not as long as the rows of the group, which \
+                 Polars refuses for the length of the default, and the walk does not read a window \
+                 as it reads `agg` (#362)",
+            )
+            .saying("`default` input for `replace_strict` must have the same length"),
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new().is("form", "the first row"),
+                "the first row is a count of one at most and a count of two is at most two: they \
+                 are the same where a table has one row or none, which the walk allows and the \
+                 rows of three do not give: the data decide",
+            )
+            .saying("`default` input for `replace_strict` must have the same length"),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().is("place", "filter > condition.value"),
+                "the tables refuse the end of a replacement given as the value of the condition \
+                 that a filter keeps by, with the rule filter-predicate-is-boolean, though what \
+                 it replaces is Boolean, which Polars takes (#362)",
+            )
+            .saying("rule filter-predicate-is-boolean"),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().is("place", "having"),
+                "a literal, or one value, replaced by a null is a null whatever its dtype is, which \
+                 Polars takes as the predicate of a `having`, where the walk reads the dtype of \
+                 what is replaced and refuses text, a date or a time (#228)",
+            )
+            .saying("rule having-casts-to-boolean"),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new(),
+                "Polars plans the strict replacement of a struct as the dtype it is asked for and \
+                 runs it as a struct, so that its plan and its rows disagree, which the walk \
+                 reports as the refusal at the rows (#362)",
+            )
+            .saying("and the rows give Struct"),
         ]
         .map(shared),
     );
@@ -1042,33 +1104,33 @@ fn known_literal_values() -> Vec<Known<Kind>> {
 
 #[test]
 fn a_replacement_of_every_shape_is_what_polars_says_in_a_select() {
-    shaped_grid("replace-shapes", false).assert_agree(&known(), 1);
+    shaped_grid("replace-shapes", false).assert_agree(&known(), 6_336);
 }
 
 #[test]
 fn a_strict_replacement_of_every_shape_is_what_polars_says_in_a_select() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
-    shaped_grid("replace-strict-shapes", true).assert_agree(&known, 1);
+    shaped_grid("replace-strict-shapes", true).assert_agree(&known, 39_456);
 }
 
 #[test]
 fn a_replacement_is_what_polars_says_in_every_place() {
-    scenic_grid("replace-places", false).assert_agree(&known(), 1);
+    scenic_grid("replace-places", false).assert_agree(&known(), 105_579);
 }
 
 #[test]
 fn a_strict_replacement_is_what_polars_says_in_every_place() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
-    scenic_grid("replace-strict-places", true).assert_agree(&known, 1);
+    scenic_grid("replace-strict-places", true).assert_agree(&known, 105_579);
 }
 
 #[test]
 fn each_literal_a_replacement_is_given_is_what_polars_says() {
     let mut known = known();
     known.extend(known_literal_values());
-    literal_grid("replace-literals", false).assert_agree(&known, 1);
+    literal_grid("replace-literals", false).assert_agree(&known, 1_486_018);
 }
 
 #[test]
@@ -1076,24 +1138,24 @@ fn each_literal_a_strict_replacement_is_given_is_what_polars_says() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
     known.extend(known_literal_values());
-    literal_grid("replace-strict-literals", true).assert_agree(&known, 1);
+    literal_grid("replace-strict-literals", true).assert_agree(&known, 2_159_459);
 }
 
 #[test]
 fn a_column_of_every_class_given_to_a_replacement_is_what_polars_says() {
-    column_grid("replace-columns", false, Stand::select_only()).assert_agree(&known(), 1);
+    column_grid("replace-columns", false, Stand::select_only()).assert_agree(&known(), 40_716);
 }
 
 #[test]
 fn a_column_of_every_class_given_to_a_strict_replacement_is_what_polars_says() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
-    column_grid("replace-strict-columns", true, Stand::select_only()).assert_agree(&known, 1);
+    column_grid("replace-strict-columns", true, Stand::select_only()).assert_agree(&known, 61_074);
 }
 
 #[test]
 fn a_strict_replacement_converted_to_each_dtype_is_what_polars_says() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
-    return_dtype_grid("replace-strict-return-dtypes").assert_agree(&known, 1);
+    return_dtype_grid("replace-strict-return-dtypes").assert_agree(&known, 61_578);
 }
