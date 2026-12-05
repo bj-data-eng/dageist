@@ -513,8 +513,19 @@ impl dageist_fuzz::grid::Outcome for Verdict {
     }
 }
 
+/// Why a parameter of a method of the lists and the arrays is no cell of a grid whose receiver is a
+/// column of the sample's, which is neither.
+fn left_out_as_nested(param: &Param) -> Option<String> {
+    axes::takes_only_nested(param.entry).then(|| {
+        "its receiver is a list or an array, which the sample's columns are not: the grids of the \
+         list and array methods that take a value give each of its parameters"
+            .to_owned()
+    })
+}
+
 fn parameters() -> Choices<Param> {
-    let methods = axes::expression_parameters("parameter");
+    let methods =
+        axes::expression_parameters("parameter").keep_unless(|_, param| left_out_as_nested(param));
     let functions = axes::entries("function", Applies::Function);
     let starts = functions.iter().flat_map(|(_, &entry)| {
         entry
@@ -770,6 +781,9 @@ fn a_parameter_that_polars_reads_as_one_value_is_given_one_as_polars_asks_in_a_s
 {
     let frame = sample();
     let parameters = axes::expression_parameters("parameter").keep_unless(|_, param| {
+        if let Some(reason) = left_out_as_nested(param) {
+            return Some(reason);
+        }
         param
             .parameter
             .one_value()

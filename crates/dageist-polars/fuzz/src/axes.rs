@@ -90,9 +90,29 @@ pub fn literal_parameters(name: &'static str) -> Choices<Param> {
         })
     };
     expression_parameters(name).keep_unless(|_, param| {
+        if takes_only_nested(param.entry) {
+            return Some(
+                "its receiver is a list or an array, which the columns these grids cross are not: \
+                 the grids of the list and array methods that take a value cross the literals \
+                 they read"
+                    .to_owned(),
+            );
+        }
         (!reads(param.entry))
             .then(|| "its method reads no literal by the role of a parameter".to_owned())
     })
+}
+
+/// Whether the method is given a list or an array and no other dtype, as the methods of the `list`
+/// and `arr` namespaces are.
+#[must_use]
+pub fn takes_only_nested(entry: &Entry) -> bool {
+    use dageist_catalog::Dtypes;
+    !entry.accepts().is_empty()
+        && entry
+            .accepts()
+            .iter()
+            .all(|dtypes| matches!(dtypes, Dtypes::List | Dtypes::Array))
 }
 
 /// The kind of a class a literal's dtype is grouped by where a quick grid keeps one of
@@ -165,6 +185,32 @@ pub fn filler(param: &Parameter, column: Option<&Column>) -> Result<Value, Strin
     })
 }
 
+/// What `entry`'s needed parameter is given, as [`filler`] gives it, except that a method of the
+/// `list` and `arr` namespaces is given a literal of what its lists hold.
+///
+/// # Errors
+///
+/// As [`filler`].
+pub fn filler_of(
+    entry: &Entry,
+    param: &Parameter,
+    column: Option<&Column>,
+) -> Result<Value, String> {
+    let nested_value = takes_only_nested(entry)
+        && matches!(param.kind(), Kind::Expression(_))
+        && !param.role().is_a_count()
+        && param.name() != "offset"
+        && param.role() != Role::Share;
+    if !nested_value {
+        return filler(param, column);
+    }
+    let one = companion_of_element(column).expression(None);
+    Ok(match param.shape() {
+        dageist_catalog::Shape::Many => doc::many(vec![one]),
+        dageist_catalog::Shape::One | dageist_catalog::Shape::PerItem(_) => one,
+    })
+}
+
 /// The arguments of `param`'s method where the parameter is given `varied`: each other expression
 /// parameter of the method is given a literal of the kind of the column, and each other needed
 /// parameter what [`filler`] gives it.
@@ -181,7 +227,7 @@ pub fn arguments(param: &Param, varied: &Value, column: &Column) -> Result<Value
                 dageist_catalog::Shape::One | dageist_catalog::Shape::PerItem(_) => varied.clone(),
             }
         } else if matches!(parameter.kind(), Kind::Expression(_)) || parameter.is_needed() {
-            filler(parameter, Some(column))?
+            filler_of(param.entry, parameter, Some(column))?
         } else {
             continue;
         };
@@ -241,6 +287,23 @@ pub fn companion(column: Option<&Column>) -> Written {
         Some(DataType::Float16 | DataType::Float32 | DataType::Float64) => Written::Float(1.0),
         _ => Written::Integer(1),
     }
+}
+
+/// A literal of the kind of what a list or an array holds, which a method of the `list` and `arr`
+/// namespaces is met by: the text a list of text is joined with, the flag a list of flags is asked
+/// for.
+#[must_use]
+pub fn companion_of_element(column: Option<&Column>) -> Written {
+    use polars::prelude::DataType;
+    let mut dtype = column.map(|column| &column.dtype);
+    while let Some(DataType::List(inner) | DataType::Array(inner, _)) = dtype {
+        dtype = Some(&**inner);
+    }
+    let held = dtype.map(|dtype| Column {
+        dtype: dtype.clone(),
+        ..column.expect("a column").clone()
+    });
+    companion(held.as_ref())
 }
 
 /// The two orders of a literal and the column it meets: the column first, the method following
@@ -374,7 +437,10 @@ pub fn call_of(entry: &'static Entry, column: Option<&Column>) -> Result<Value, 
         .iter()
         .filter(|parameter| parameter.is_needed())
     {
-        arguments.insert(parameter.name().to_owned(), filler(parameter, column)?);
+        arguments.insert(
+            parameter.name().to_owned(),
+            filler_of(entry, parameter, column)?,
+        );
     }
     Ok(doc::call(entry.id().as_str(), Value::Object(arguments)))
 }
