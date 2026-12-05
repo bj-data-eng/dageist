@@ -252,6 +252,51 @@ fn a_cast_to_a_dtype_the_tables_do_not_cover_leaves_what_follows_not_known() {
     assert!(walked.not_known().is_some());
 }
 
+/// A column of arrays of three given `call` with an argument that is a number typed in without a
+/// dtype and cast to `target`.
+fn arrays_given_a_cast_number(entry: &str, name: &str, target: &str, options: Value) -> Walk {
+    let number = chain(
+        call("polars.lit", json!({ "value": { "integer": 2 } })),
+        vec![call("Expr.cast", json!({ "dtype": dtype(target) }))],
+    );
+    let mut arguments = options;
+    arguments[name] = number;
+    walk_on(
+        "LazyFrame.select",
+        select(vec![field_then("x", vec![call(entry, arguments)])]),
+        &schema([("x", Dtype::Array(Box::new(Dtype::Int64), 3))]),
+    )
+}
+
+#[test]
+fn a_number_typed_in_without_a_dtype_that_is_cast_has_the_dtype_it_is_cast_to() {
+    // Python Polars 2.2.0: `pl.lit(2).cast(pl.Int8)` is an Int8, so the cut it gives is judged where
+    // the number alone has no dtype the walk tells.
+    let walked = arrays_given_a_cast_number(
+        "Expr.arr.head",
+        "n",
+        "Int8",
+        json!({ "as_array": { "flag": true } }),
+    );
+    assert_eq!(walked.refusal(), None);
+    assert_eq!(walked.not_known(), None);
+}
+
+#[test]
+fn a_number_typed_in_without_a_dtype_that_is_cast_to_a_dtype_the_tables_do_not_cover_is_not_known()
+{
+    // A list of lists is no representative dtype, so the dtype of the cast number is not told, and
+    // the walk does not say what an array holding it gives.
+    let walked = arrays_given_a_cast_number(
+        "Expr.arr.contains",
+        "item",
+        "List(List(Float64))",
+        json!({}),
+    );
+    assert_eq!(walked.refusal(), None);
+    assert!(walked.not_known().is_some());
+}
+
 #[test]
 fn a_missing_comparison_of_a_column_whose_dtype_is_not_known_is_not_judged_in_a_joins_key() {
     // A list of lists is no representative dtype, so the dtype of what a cast to it gives is not
