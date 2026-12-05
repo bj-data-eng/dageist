@@ -3,7 +3,7 @@
 //! the front or as many values before the end as the count is, which Polars' own methods write the
 //! same way, and `arr.slice`, `head` and `tail` give a list unless `as_array` asks for an array.
 
-use polars::prelude::{DataType, Expr, Operator, PolarsResult, lit};
+use polars::prelude::{DataType, Expr, NULL, Operator, PolarsResult, lit};
 use polars::series::ops::NullBehavior;
 
 use dageist_catalog::choices::NULL_BEHAVIOR;
@@ -123,13 +123,11 @@ pub(super) fn list_shift(expr: Expr, arguments: &Arguments) -> Built {
 }
 
 pub(super) fn list_slice(expr: Expr, arguments: &Arguments) -> Built {
-    // The length is the greatest whole number where it is not given, as Python's binding of
-    // `Expr.list.slice` (`PyExpr.list_slice`) writes it, and as it writes that of `arr.slice`.
+    // A null length, as Python's wrapper of `Expr.list.slice` passes where none is given: the
+    // rest of the list.
     Ok(expr.list().slice(
         arguments.required_expression("offset")?,
-        arguments
-            .expression("length")?
-            .unwrap_or_else(|| lit(i64::MAX)),
+        arguments.expression("length")?.unwrap_or_else(|| lit(NULL)),
     ))
 }
 
