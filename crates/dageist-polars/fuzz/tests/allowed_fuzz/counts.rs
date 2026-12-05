@@ -200,7 +200,7 @@ fn is_counting(call: &Call) -> bool {
 }
 
 /// The expressions a value holds, at any depth of lists and pairs.
-fn expressions_of(value: &Value) -> Vec<&Expression> {
+pub fn expressions_of(value: &Value) -> Vec<&Expression> {
     match value {
         Value::Expression(expression) => vec![expression],
         Value::Many(items) => items.iter().flat_map(expressions_of).collect(),

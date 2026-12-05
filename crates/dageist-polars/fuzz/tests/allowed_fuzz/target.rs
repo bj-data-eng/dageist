@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
-use dageist_engine_contract::Place;
+use dageist_engine_contract::{Call, Expression, Place, Start};
 use dageist_fuzz::registry::FuzzManifest;
 use dageist_fuzz::{
     CaseOutcome, CaseTarget, FailureClass, FailureKey, FuzzError, FuzzErrorKind, Generation,
@@ -24,7 +24,8 @@ use super::observe::{
 };
 use super::predict::{Prediction, Refused, Source, Verdict, predict};
 use super::probe::{
-    Part, Settled, cases_of_the_part, is_a_predicate_rule, same_reason, settle, settle_apart,
+    Part, Settled, cases_of_the_part, chain_through_the_refused_call, is_a_predicate_rule,
+    same_reason, settle, settle_apart,
 };
 use super::reduce::candidates;
 
@@ -372,13 +373,61 @@ fn by_engine(case: &Case, refused: &Refused, rule: &str) -> Option<Result<CaseOu
 /// what follows it is given as many values as the data leave: the sample's rows make them the
 /// rows, where a null in each column makes them fewer. The streaming engine runs what the
 /// in-memory engine refuses for the same lengths.
+///
+/// The refusal is the refused part's only where the part is a replacement, the item holds no other
+/// replacement than those of the part, and the refusal names the call the part ends in: another
+/// replacement of the item, in its start, its arguments or what follows the part, may be what the
+/// in-memory engine refuses, which says nothing of the part.
 fn refused_in_memory_where_the_data_leave_fewer(case: &Case, refused: &Refused) -> Option<String> {
+    let (part, last) = chain_through_the_refused_call(case, refused)?;
+    if !matches!(last.as_str(), "Expr.replace" | "Expr.replace_strict") {
+        return None;
+    }
     let item = counts::only_the_item(case, refused)?;
+    if replacements_in_the_step(&item) != replacements_in(&part) {
+        return None;
+    }
     let tables = Tables {
         rows: Rows::Nulled,
         ..Tables::default()
     };
-    refused_in_memory_for_lengths(&item, tables)
+    let reason = refused_in_memory_for_lengths(&item, tables)?;
+    let name = last.trim_start_matches("Expr.");
+    reason.contains(&format!("`{name}`")).then_some(reason)
+}
+
+/// How many replacements an expression holds, in its chain and in the expressions its calls are
+/// given, at any depth.
+fn replacements_in(expression: &Expression) -> usize {
+    let calls: Vec<&Call> = match expression.start() {
+        Start::Call(start) => std::iter::once(start).chain(expression.links()).collect(),
+        Start::Input(_) | Start::Hole => expression.links().iter().collect(),
+    };
+    calls
+        .iter()
+        .map(|call| {
+            usize::from(matches!(
+                call.entry_id(),
+                "Expr.replace" | "Expr.replace_strict"
+            )) + call
+                .arguments()
+                .iter()
+                .flat_map(|given| counts::expressions_of(given.value()))
+                .map(replacements_in)
+                .sum::<usize>()
+        })
+        .sum()
+}
+
+/// How many replacements the step of a case holds in all the expressions it is given.
+fn replacements_in_the_step(case: &Case) -> usize {
+    case.document.steps()[0]
+        .call()
+        .arguments()
+        .iter()
+        .flat_map(|given| counts::expressions_of(given.value()))
+        .map(replacements_in)
+        .sum()
 }
 
 /// The first words of a reason, as a name: the same disagreement is not
@@ -1070,10 +1119,11 @@ mod tests {
     }
 
     #[test]
-    fn only_the_two_refusals_of_a_replacement_for_its_lengths_settle_a_difference_of_engines() {
+    fn only_the_three_refusals_of_a_replacement_for_its_lengths_settle_a_difference_of_engines() {
         for said in [
             "`default` input for `replace_strict` must have the same length as the input or have length 1",
             "`new` input for `replace` must have the same length as `old` or have length 1",
+            "lengths don't match: argument 3 called 'default' for `replace_strict` have different lengths (3 != 2)",
         ] {
             assert!(is_a_refusal_of_the_lengths_of_a_replacement(said), "{said}");
         }
@@ -1091,6 +1141,50 @@ mod tests {
             );
         }
     }
+
+    /// The kept case of a replacement of one value that the data leave a number of values of, and
+    /// the same with a replacement after the refused part, which the in-memory engine may refuse
+    /// for itself.
+    fn a_replacement_the_data_leave_fewer_values_of(more_after: bool) -> Case {
+        let name = "by-engine-a-replacement-of-one-value-met-by-the-values-a-cast-leaves.case";
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/allowed_fuzz/regressions")
+            .join(name);
+        let mut text = String::from_utf8(std::fs::read(path).expect("a kept case")).expect("text");
+        if more_after {
+            let end = "}}}}]}}]}}}}]}";
+            assert!(text.ends_with(end));
+            let link = r#",{"entry":"Expr.replace","arguments":{"old":{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["u"]}}},"then":[]}},"new":{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[]}}}}"#;
+            text.insert_str(text.len() - "]}}]}}}}]}".len(), link);
+        }
+        Case::decode(text.as_bytes()).expect("a case")
+    }
+
+    #[test]
+    fn the_in_memory_engine_settles_a_replacement_the_data_leave_fewer_values_of() {
+        let case = a_replacement_the_data_leave_fewer_values_of(false);
+        let Verdict::Refuses(refused) = predict(&case).verdict else {
+            panic!("the tables refuse the case");
+        };
+        let said = refused_in_memory_where_the_data_leave_fewer(&case, &refused)
+            .expect("the in-memory engine refuses the item for the lengths of a replacement");
+        assert!(said.contains("`replace_strict`"), "{said}");
+    }
+
+    #[test]
+    fn a_replacement_elsewhere_in_the_item_settles_nothing_of_the_refused_part() {
+        // The refused part is the same; a replacement follows it, which the in-memory engine
+        // refuses for its own lengths on the same rows, and which excuses nothing of the part.
+        let case = a_replacement_the_data_leave_fewer_values_of(true);
+        let Verdict::Refuses(refused) = predict(&case).verdict else {
+            panic!("the tables refuse the case");
+        };
+        assert_eq!(
+            refused_in_memory_where_the_data_leave_fewer(&case, &refused),
+            None
+        );
+    }
+
     use dageist_catalog::allowed::Representative;
     use dageist_engine_contract::{Place, Segment};
 
