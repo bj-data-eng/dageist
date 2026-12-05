@@ -1,12 +1,15 @@
 //! The list and array namespaces and mixed array widths, held to Polars through step documents.
 //!
 //! The namespace grids compare the walk with the populated run, the empty run and the rows the
-//! step gives. The mixed-width grid runs each catalogue call with a same-width control.
+//! step gives. The grids of the methods that take a value, a place, a count or a separator cross
+//! each such parameter with the way it is given, on every element class, in every place an
+//! expression stands. The mixed-width grid runs each catalogue call with a same-width control.
 
 use dageist_polars_fuzz::polars_example_dtype;
 use std::sync::LazyLock;
 
 use dageist_catalog::allowed::{Count, Inner, Representative, Shape, dtype_name};
+use dageist_catalog::{Entry, Parameter, Reason as LeftOutReason};
 use dageist_editor::allowed::After;
 use dageist_editor::document::{Document, Outcome, Report, RowsError, RunError, Step};
 use dageist_engine_contract::RefusalSource;
@@ -15,9 +18,10 @@ use dageist_engine_contract::{Inputs, Resolution, RunCause, Segment, StepId, Ste
 use dageist_fuzz::grid::{self, Choices, Grid, Judged, Known, Pattern};
 use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema};
 use dageist_polars_fuzz::doc::{
-    call, chain, column as field, column_call as col_call, document, many, named, step, whole,
+    self, call, chain, column as field, column_call as col_call, document, many, named, step, whole,
 };
 use dageist_polars_fuzz::judge::{Case as WorkerCase, Connections, Depth};
+use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::parity::{self, Difference};
 use dageist_polars_fuzz::{ask as direct, asked_policy, axes, fixture_engine, with_engine, world};
 use polars::prelude::*;
@@ -36,6 +40,14 @@ fn namespace_calls() -> Choices<(&'static str, Value)> {
             choices = choices.leave_out(
                 short,
                 "the struct conversions introduce field names, outside this sweep's method set",
+            );
+            continue;
+        }
+        if takes_a_value(entry) {
+            choices = choices.leave_out(
+                short,
+                "it takes a value, a place, a count or a separator, which the grids of the \
+                 methods that take one cross with the ways to give it",
             );
             continue;
         }
@@ -70,6 +82,11 @@ fn column_of(class: Representative) -> String {
 
 /// The column of arrays of three whole numbers.
 const WIDE: &str = "arr_wide";
+
+/// The name of the column of the scalar dtype `inner`, which holds a value, a null and another.
+fn element_column(inner: Inner) -> String {
+    format!("e_{inner:?}")
+}
 
 /// The columns that are no class of the tables: lists of lists, of arrays and of structs.
 const BEYOND: [&str; 3] = ["deep_list", "deep_array", "deep_struct"];
@@ -147,6 +164,15 @@ fn make_frame() -> DataFrame {
         .into(),
     );
     columns.extend(depth_two_columns());
+    // A column of each scalar dtype a list or an array holds, which a method that looks for an
+    // element is given.
+    for inner in Inner::ALL {
+        columns.push(
+            world::values_of(inner.class(), &element_column(inner))
+                .unwrap_or_else(|| panic!("whole numbers cast to {inner:?}"))
+                .into(),
+        );
+    }
     columns.push(ints("a", [Some(1), Some(2), Some(3)]).into());
     // Receivers of a dtype with nothing in it and of dates, beside the whole numbers and the text.
     columns.push(Series::new_null("n".into(), 3).into());
@@ -1336,4 +1362,539 @@ fn every_call_that_meets_arrays_of_two_widths_is_what_polars_says() {
         )
         .judge(judge_width)
         .assert_agree(&[], 142);
+}
+
+// ---------------------------------------------------------------------------
+// The methods that take a value, a place, a count or a separator
+
+/// Whether a parameter is one these grids give a value to: an expression, a parameter that must be
+/// given, or a count of rows, which the sweep of the methods that take none leaves alone. The
+/// options, flags and choices, and `ddof`, are that sweep's.
+fn is_given(parameter: &Parameter) -> bool {
+    matches!(parameter.kind(), dageist_catalog::Kind::Expression(_))
+        || parameter.is_needed()
+        || parameter.name() == "n"
+}
+
+/// Whether a method of lists or arrays takes a value, a place, a count or a separator.
+fn takes_a_value(entry: &Entry) -> bool {
+    entry.parameters().iter().any(is_given)
+}
+
+/// What a parameter is about, which decides what a cell gives it besides the way it is given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Need {
+    /// The element the method looks for in each list, which is of the dtype the lists hold.
+    Elements,
+    /// A place or a count of elements: a whole number.
+    Places,
+    /// What is put between the elements joined: text.
+    Text,
+    /// A whole number typed in, which is no expression and no column.
+    Number,
+}
+
+/// What a parameter is about, from its kind and its name in Python.
+fn need_of(parameter: &Parameter) -> Need {
+    if matches!(parameter.kind(), dageist_catalog::Kind::Value(_)) {
+        return Need::Number;
+    }
+    match parameter.name() {
+        "item" | "element" => Need::Elements,
+        "separator" => Need::Text,
+        _ => Need::Places,
+    }
+}
+
+/// The options a method is given besides what a cell varies, as the setting of the cell.
+fn option_arguments(setting: &axes::Setting, entry: &Entry) -> Value {
+    let options: serde_json::Map<String, Value> = entry
+        .parameters()
+        .iter()
+        .filter(|parameter| {
+            matches!(
+                parameter.kind(),
+                dageist_catalog::Kind::Flag | dageist_catalog::Kind::Choice(_)
+            )
+        })
+        .filter_map(|parameter| {
+            setting
+                .arguments
+                .get(parameter.name())
+                .map(|value| (parameter.name().to_owned(), value.clone()))
+        })
+        .collect();
+    Value::Object(options)
+}
+
+/// Why each item of the inventory of a list or an array namespace, which the catalogue does not
+/// hold and these grids do not cross, is left out.
+const SET_ASIDE: [(&str, &str); 20] = [
+    (
+        "Expr.list.concat",
+        "it takes other lists, which wait for a kind for a typed list of literals",
+    ),
+    (
+        "Expr.list.gather",
+        "it takes places as a list, which waits for a kind for a typed list of literals",
+    ),
+    (
+        "Expr.list.set_difference",
+        "it takes another list, which waits for a kind for a typed list of literals",
+    ),
+    (
+        "Expr.list.set_intersection",
+        "it takes another list, which waits for a kind for a typed list of literals",
+    ),
+    (
+        "Expr.list.set_symmetric_difference",
+        "it takes another list, which waits for a kind for a typed list of literals",
+    ),
+    (
+        "Expr.list.set_union",
+        "it takes another list, which waits for a kind for a typed list of literals",
+    ),
+    (
+        "Expr.arr.dot",
+        "it takes another array, which waits for a kind for a typed list of literals",
+    ),
+    (
+        "Expr.list.explode",
+        "it gives a value for each element, a count the walk has no way to say",
+    ),
+    (
+        "Expr.arr.explode",
+        "it gives a value for each element, a count the walk has no way to say",
+    ),
+    (
+        "Expr.list.agg",
+        "it takes a body whose element() is one list's elements, a position no table is measured in",
+    ),
+    (
+        "Expr.list.eval",
+        "it takes a body whose element() is one list's elements, a position no table is measured in",
+    ),
+    (
+        "Expr.list.filter",
+        "it takes a body whose element() is one list's elements, a position no table is measured in",
+    ),
+    (
+        "Expr.arr.agg",
+        "it takes a body whose element() is one array's elements, a position no table is measured in",
+    ),
+    (
+        "Expr.arr.eval",
+        "it takes a body whose element() is one array's elements, a position no table is measured in",
+    ),
+    (
+        "Expr.list.item",
+        "it is the body element().item(), which no table is measured in",
+    ),
+    (
+        "Expr.list.sample",
+        "it draws at random, which two runs do not repeat",
+    ),
+    ("Expr.list.to_map", "it gives a dtype that is no class"),
+    (
+        "Expr.arr.reverse",
+        "Polars panics where an aggregate, a cut or a window follows it",
+    ),
+    (
+        "Expr.list.to_struct",
+        "the struct conversions introduce field names, outside the method set",
+    ),
+    (
+        "Expr.arr.to_struct",
+        "the struct conversions introduce field names, outside the method set",
+    ),
+];
+
+/// What a cell calls: a parameter of a method of lists or arrays, with the options set, or an item
+/// of the inventory that the catalogue does not hold.
+#[derive(Clone)]
+enum ValueCall {
+    Parameter {
+        entry: &'static Entry,
+        parameter: &'static Parameter,
+        options: Value,
+    },
+    NotCatalogued(&'static str),
+}
+
+/// Whether `id` is an item of the list or the array namespace.
+fn is_of_lists(id: &str) -> bool {
+    id.starts_with("Expr.list.") || id.starts_with("Expr.arr.")
+}
+
+/// The parameters of the methods of the list and array namespaces that take a value, each with the
+/// options set one at a time, and every item of those namespaces in the inventory that the
+/// catalogue does not hold, so that a method the catalogue lacks is a cell that fails. `wanted`
+/// says which parameters the axis keeps: those of a typed number, or the rest.
+fn value_calls(wanted: impl Fn(Need) -> bool) -> Choices<ValueCall> {
+    let mut choices = Choices::new("call");
+    for entry in dageist_catalog::entries()
+        .iter()
+        .filter(|entry| entry.applies() == dageist_catalog::Applies::Expression)
+        .filter(|entry| is_of_lists(entry.id().as_str()))
+    {
+        let id = entry.id().as_str();
+        if let Some((_, why)) = SET_ASIDE.iter().find(|(set_aside, _)| *set_aside == id) {
+            choices = choices.leave_out(id, *why);
+            continue;
+        }
+        if !takes_a_value(entry) {
+            choices = choices.leave_out(
+                id,
+                "it takes no value, a place, a count or a separator: the sweep of the methods \
+                 that take none holds it",
+            );
+            continue;
+        }
+        let settings = axes::settings(entry, None).expect("a method of lists or arrays");
+        for parameter in entry
+            .parameters()
+            .iter()
+            .filter(|parameter| is_given(parameter))
+        {
+            if !wanted(need_of(parameter)) {
+                continue;
+            }
+            for setting in &settings {
+                let label = format!("{id}({}) {}", parameter.name(), setting.label);
+                choices = choices.with(
+                    label,
+                    ValueCall::Parameter {
+                        entry,
+                        parameter,
+                        options: option_arguments(setting, entry),
+                    },
+                );
+            }
+        }
+    }
+    for item in dageist_catalog::left_out()
+        .iter()
+        .filter(|item| is_of_lists(item.id()))
+    {
+        let set_aside = SET_ASIDE.iter().find(|(id, _)| *id == item.id());
+        choices = match (item.reason(), set_aside) {
+            (_, Some((_, why))) => choices.leave_out(item.id(), *why),
+            (LeftOutReason::NotYetCatalogued, None) => {
+                choices.with(item.id(), ValueCall::NotCatalogued(item.id()))
+            }
+            (_, None) => choices.leave_out(
+                item.id(),
+                "the catalogue never offers it: it is Python's own syntax for a method that has \
+                 its own entry",
+            ),
+        };
+    }
+    choices
+}
+
+/// How the parameter a cell varies is given.
+#[derive(Debug, Clone)]
+enum Given {
+    /// It is left to its default.
+    Omitted,
+    /// A value typed in, without a dtype of its own.
+    Literal(Written),
+    /// A value typed in as the dtype of the elements the lists hold.
+    OfTheElement,
+    /// A column of the table.
+    Column,
+    /// One value of a column.
+    OneValue,
+    /// A count of the values of a column: the first two.
+    Count,
+}
+
+/// Every way to give a parameter, by what the cell crosses it with.
+fn givings(kept: impl Fn(&Given) -> Option<&'static str>) -> Choices<Given> {
+    let written = [
+        Written::Integer(0),
+        Written::Integer(1),
+        Written::Integer(-1),
+        Written::Integer(5),
+        Written::Float(1.0),
+        Written::Text("1".to_owned()),
+        Written::Flag(true),
+        Written::Null,
+    ];
+    let mut forms = vec![
+        ("left to its default".to_owned(), Given::Omitted),
+        ("typed as the element".to_owned(), Given::OfTheElement),
+        ("a column".to_owned(), Given::Column),
+        ("one value of a column".to_owned(), Given::OneValue),
+        ("a count of a column".to_owned(), Given::Count),
+    ];
+    forms.extend(written.into_iter().map(|value| {
+        (
+            format!("the literal {}", value.label()),
+            Given::Literal(value),
+        )
+    }));
+    forms
+        .into_iter()
+        .fold(Choices::new("given"), |choices, (label, form)| {
+            match kept(&form) {
+                Some(why) => choices.leave_out(label, why),
+                None => choices.with(label, form),
+            }
+        })
+}
+
+/// The column the receiver of a cell is, and the dtype of what its lists hold, where it has one.
+#[derive(Debug, Clone, Default)]
+struct Held {
+    name: String,
+    element: Option<Inner>,
+}
+
+/// The columns of lists and arrays a grid runs on, each with what it holds.
+fn held(columns: Vec<String>) -> Choices<Held> {
+    Choices::of(
+        "column",
+        columns.into_iter().map(|name| {
+            let element = Representative::ALL
+                .into_iter()
+                .find(|class| column_of(*class) == name)
+                .and_then(Representative::element);
+            (name.clone(), Held { name, element })
+        }),
+    )
+}
+
+/// One cell of the grids of the methods that take a value.
+#[derive(Default)]
+struct ValuePoint {
+    place: Place,
+    column: Held,
+    receiver: Receiver,
+    call: Option<ValueCall>,
+    given: Option<Given>,
+}
+
+/// The column a parameter is given when it is given a column, one value of one or a count of one:
+/// the elements the lists hold, whole numbers or text.
+fn source_of(need: Need, held: &Held) -> Result<String, String> {
+    match need {
+        Need::Elements => held
+            .element
+            .map(element_column)
+            .ok_or_else(|| "the column holds no scalar elements to look for".to_owned()),
+        Need::Places => Ok("a".to_owned()),
+        Need::Text => Ok("g".to_owned()),
+        Need::Number => Err("a number typed in is no column".to_owned()),
+    }
+}
+
+/// The argument a parameter is given in a cell, none where it is left to its default.
+fn argument_of(given: &Given, need: Need, held: &Held) -> Result<Option<Value>, String> {
+    if need == Need::Number {
+        return match given {
+            Given::Literal(Written::Integer(number)) => Ok(Some(doc::integer(*number))),
+            Given::Omitted => Ok(None),
+            _ => Err("a number typed in holds a whole number only".to_owned()),
+        };
+    }
+    Ok(match given {
+        Given::Omitted => None,
+        Given::Literal(value) => Some(value.expression(None)),
+        Given::OfTheElement => {
+            let element = held
+                .element
+                .ok_or("the column holds no scalar elements to look for")?;
+            let literal = literals::one_of(element.class())
+                .ok_or_else(|| format!("a document types no literal of {element:?}"))?;
+            Some(literal.expression())
+        }
+        Given::Column => Some(field(&source_of(need, held)?)),
+        Given::OneValue => Some(chain(
+            col_call(&source_of(need, held)?),
+            vec![call("Expr.first", json!({}))],
+        )),
+        Given::Count => Some(chain(
+            col_call(&source_of(need, held)?),
+            vec![call("Expr.head", json!({ "n": whole(2) }))],
+        )),
+    })
+}
+
+/// The case a point is: the call with the parameter given as the cell says, each other parameter
+/// that must be given a place or a number that fits, and the options of the setting.
+fn case_of(point: &ValuePoint) -> Result<Case, String> {
+    let (entry, parameter, options) = match point.call.as_ref().expect("a call") {
+        ValueCall::Parameter {
+            entry,
+            parameter,
+            options,
+        } => (*entry, *parameter, options),
+        ValueCall::NotCatalogued(id) => {
+            return Err(format!("the catalogue holds no entry for {id} yet"));
+        }
+    };
+    let given = point.given.as_ref().expect("a way to give it");
+    let mut arguments = options.as_object().cloned().unwrap_or_default();
+    for other in entry
+        .parameters()
+        .iter()
+        .filter(|other| other.is_needed() && other.name() != parameter.name())
+    {
+        arguments.insert(
+            other.name().to_owned(),
+            match need_of(other) {
+                Need::Number => doc::integer(1),
+                _ => whole(0),
+            },
+        );
+    }
+    if let Some(value) = argument_of(given, need_of(parameter), &point.column)? {
+        arguments.insert(parameter.name().to_owned(), value);
+    } else if parameter.is_needed() {
+        return Err(format!("{} must be given", parameter.name()));
+    }
+    Ok(Case {
+        place: point.place,
+        column: point.column.name.clone(),
+        receiver: point.receiver,
+        entry: entry.id().as_str(),
+        arguments: Value::Object(arguments),
+    })
+}
+
+fn judge_value(point: &ValuePoint) -> Judged<Verdict> {
+    match case_of(point) {
+        Ok(case) => judge_namespace(&case),
+        Err(words) => Judged::new(Verdict(Kind::Unreadable, words)),
+    }
+}
+
+/// The lines that name what no cell of the grids of the methods that take a value could build:
+/// a parameter that must be given, left to its default.
+fn known_unbuildable(calls: &Choices<ValueCall>) -> Vec<Known<Kind>> {
+    let needed: Vec<String> = calls
+        .iter()
+        .filter(|(_, call)| {
+            matches!(call, ValueCall::Parameter { parameter, .. } if parameter.is_needed())
+        })
+        .map(|(label, _)| label.to_owned())
+        .collect();
+    vec![Known::new(
+        Kind::Unreadable,
+        Pattern::new()
+            .is("given", "left to its default")
+            .one_of("call", needed),
+        "a parameter that Python requires cannot be left to a default",
+    )]
+}
+
+/// The grid of the methods that take a value, a place, a count or a separator: each parameter
+/// crossed with the ways to give it, on each column of lists or arrays, after each way of
+/// following a column, in each place an expression stands.
+fn value_grid(
+    name: &'static str,
+    places: &[Place],
+    columns: Vec<String>,
+    receivers: &[Receiver],
+    calls: Choices<ValueCall>,
+    givings: Choices<Given>,
+) -> Grid<ValuePoint> {
+    Grid::<ValuePoint>::new(name)
+        .axis(
+            Choices::of(
+                "place",
+                places.iter().map(|place| (format!("{place:?}"), *place)),
+            ),
+            |point, place| point.place = *place,
+        )
+        .axis(held(columns), |point, column| point.column = column.clone())
+        .axis(
+            Choices::of(
+                "receiver",
+                receivers
+                    .iter()
+                    .map(|receiver| (format!("{receiver:?}"), *receiver)),
+            ),
+            |point, receiver| point.receiver = *receiver,
+        )
+        .axis(calls, |point, call| point.call = Some(call.clone()))
+        .axis(givings, |point, given| point.given = Some(given.clone()))
+}
+
+/// The columns of lists and arrays the methods that take a value are asked of: each class, the
+/// lists with nothing in them and the arrays of three, and what holds a list, an array or a
+/// struct, which has no class.
+fn every_list_column() -> Vec<String> {
+    let mut columns: Vec<String> = Representative::ALL
+        .into_iter()
+        .filter(|class| class.is_nested())
+        .map(column_of)
+        .collect();
+    columns.extend(["empty_lists", WIDE].map(str::to_owned));
+    columns.extend(BEYOND.map(str::to_owned));
+    columns
+}
+
+/// What these grids leave out of the ways to give a parameter that is an expression: a number
+/// typed in is only for the parameters that are no expression.
+fn expression_givings() -> Choices<Given> {
+    givings(|_| None)
+}
+
+#[test]
+fn each_method_that_takes_a_value_is_what_polars_says_in_a_select() {
+    let calls = value_calls(|need| need != Need::Number);
+    let known = known_unbuildable(&calls);
+    value_grid(
+        "list-and-array-values-in-select",
+        &[Place::Select],
+        every_list_column(),
+        &[Receiver::Column],
+        calls,
+        expression_givings(),
+    )
+    .judge(judge_value)
+    .assert_agree(&known, 1);
+}
+
+#[test]
+fn each_method_that_takes_a_value_is_what_polars_says_in_each_place() {
+    let places: Vec<_> = Place::ALL
+        .into_iter()
+        .filter(|place| *place != Place::Select)
+        .collect();
+    let calls = value_calls(|need| need != Need::Number);
+    let known = known_unbuildable(&calls);
+    value_grid(
+        "list-and-array-values-outside-select",
+        &places,
+        sampled(),
+        &Receiver::ALL,
+        calls,
+        expression_givings(),
+    )
+    .judge(judge_value)
+    .assert_agree(&known, 1);
+}
+
+#[test]
+fn each_number_a_list_method_takes_is_what_polars_says() {
+    let calls = value_calls(|need| need == Need::Number);
+    let known = known_unbuildable(&calls);
+    let numbers = givings(|form| match form {
+        Given::Omitted => None,
+        Given::Literal(Written::Integer(_)) => None,
+        _ => Some("a number typed into a parameter that is no expression is a whole number"),
+    });
+    value_grid(
+        "list-and-array-numbers",
+        &Place::ALL,
+        sampled(),
+        &Receiver::ALL,
+        calls,
+        numbers,
+    )
+    .judge(judge_value)
+    .assert_agree(&known, 1);
 }
