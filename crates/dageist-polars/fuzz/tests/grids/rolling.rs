@@ -40,14 +40,17 @@
 //! - the settings are crossed with the key of a `_by` method of one class, the moment `Datetime(us)`:
 //!   a setting reads no dtype of the key, which the grid of the keys holds, each method with its
 //!   defaults;
-//! - the grids of every place cross each method with its defaults, and a pivot's aggregate, which
-//!   reads the values of its group only, is crossed with the methods that follow one column;
+//! - the grids of every place cross each method with its defaults; a pivot's aggregate reads the
+//!   values of its group only, so the key of a method of `_by` there is those values cast to the
+//!   dtype of the key;
 //! - `Expr.rolling` groups by a window, which is #243, and `Expr.rolling_map` takes a Python
 //!   function.
 
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_catalog::{Entry, Reason as LeftOutReason};
-use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Verdicts};
+use dageist_engine_contract::DocumentDtype;
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
+use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::doc::{call, chain, column, column_call, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
@@ -142,7 +145,10 @@ const COUNTED_KEYS: [&str; 4] = ["Int32", "Int64", "UInt32", "UInt64"];
 
 /// The settings of the parameters of `entry`, one at a time, as calls, and the settings left out
 /// with why.
-fn settings_of(method: &Method) -> (Vec<(String, Call)>, Vec<(String, &'static str)>) {
+/// The settings of a method as calls, and those left out with why.
+type Settings = (Vec<(String, Call)>, Vec<(String, &'static str)>);
+
+fn settings_of(method: &Method) -> Settings {
     let Method::Entry(entry) = method else {
         return (Vec::new(), Vec::new());
     };
@@ -198,7 +204,7 @@ fn is_safe_window(window: &Option<Value>) -> bool {
     window
         .as_ref()
         .and_then(|window| window["integer"].as_i64())
-        .is_none_or(|width| width.abs() <= MOST_WINDOW)
+        .is_none_or(|width| width.unsigned_abs() <= MOST_WINDOW.unsigned_abs())
 }
 
 /// The window and the least number of samples crossed, for each method that follows a column:
@@ -359,9 +365,9 @@ fn select() -> Stand {
 }
 
 impl Stand {
-    /// Every place of the tables, a window that does not join and one that does, and, where the
-    /// method follows one column, a pivot's aggregate.
-    fn axis(name: &'static str, pivot: bool) -> Choices<Self> {
+    /// Every place of the tables, a window that does not join and one that does, and a pivot's
+    /// aggregate.
+    fn axis(name: &'static str) -> Choices<Self> {
         let mut axis = Choices::new(name);
         for context in Context::all() {
             axis = match (context.outer(), context.nested()) {
@@ -383,15 +389,7 @@ impl Stand {
         axis = axis
             .with("window", Self::Window)
             .with("window that joins", Self::WindowThatJoins);
-        if pivot {
-            axis.with("pivot aggregate", Self::PivotAggregate)
-        } else {
-            axis.leave_out(
-                "pivot aggregate",
-                "a pivot's aggregate reads the values of its group only, so it has no column to \
-                 give a method of `_by` as its key",
-            )
-        }
+        axis.with("pivot aggregate", Self::PivotAggregate)
     }
 
     /// A select, and every other place left out for `reason`.
@@ -469,7 +467,22 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     let (start, mut links) = given(&spec.receiver, spec.form, spec.stand, "as the receiver")?;
     let mut arguments = spec.call.arguments.clone();
     if let Some((key, form)) = &spec.by {
-        let (key_start, key_links) = given(key, *form, spec.stand, "as the key")?;
+        let (key_start, mut key_links) = given(key, *form, spec.stand, "as the key")?;
+        if spec.stand == Stand::PivotAggregate {
+            // The group's values are all a pivot's aggregate reads, so its key is those values, cast
+            // to the dtype of the key.
+            let word = DocumentDtype::new(
+                from_polars_dtype(&key.dtype),
+                dageist_polars_fuzz::asked_policy(),
+            )
+            .map_err(|error| {
+                format!("a document holds no dtype word for {}: {error}", key.label)
+            })?;
+            key_links.push(call(
+                "Expr.cast",
+                json!({ "dtype": dageist_polars_fuzz::doc::dtype(&word.to_string()) }),
+            ));
+        }
         arguments.insert("by".to_owned(), chain(key_start, key_links));
         let text = spec.window.clone().unwrap_or_else(|| window_of(key));
         arguments.insert("window_size".to_owned(), json!({ "duration": text }));
@@ -711,7 +724,7 @@ fn windows_grid() -> Verdicts<Outcome> {
 fn places_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("rolling-places")
-        .axis(Stand::axis("place", true), |point, stand| {
+        .axis(Stand::axis("place"), |point, stand| {
             point.stand = Some(*stand);
         })
         .axis(defaults("method", false), |point, call| {
@@ -729,7 +742,7 @@ fn places_grid() -> Verdicts<Outcome> {
 fn by_places_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("rolling-by-places")
-        .axis(Stand::axis("place", false), |point, stand| {
+        .axis(Stand::axis("place"), |point, stand| {
             point.stand = Some(*stand);
         })
         .axis(defaults("method", true), |point, call| {
@@ -742,37 +755,263 @@ fn by_places_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
+/// The cells no grid can build.
+fn known_unbuildable() -> Vec<Known<Kind>> {
+    vec![
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new(),
+            "the editor types in no literal or null of a list, an array or a struct, so none \
+             stands as the receiver or as the key of that class, nor one of a class whose dtype a \
+             document cannot write",
+        )
+        .saying("types in no")
+        .shared(),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new(),
+            "the tables have no class of the dtype, so no literal of it can be made",
+        )
+        .saying("the tables have no class of the dtype")
+        .shared(),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new(),
+            "a pivot's aggregate is given the values of its group cast to the dtype of the key, \
+             and a document holds no word for a dtype such as Binary, Categorical or Enum",
+        )
+        .saying("a document holds no dtype word for")
+        .shared(),
+    ]
+}
+
+/// The dtypes the tables have no class of, which no call is told of.
+const NO_CLASS: [&str; 3] = ["Binary", "Categorical", "Enum"];
+
+/// The places that read a key, which Polars does not evaluate where the key is one value.
+const KEYS: [&str; 8] = [
+    "join_left",
+    "sort",
+    "sort > over.order_by",
+    "select > over.order_by",
+    "filter > over.order_by",
+    "group_key > over.order_by",
+    "aggregate > over.order_by",
+    "window",
+];
+
 /// What the walk and Polars say apart, which each test names as it settles it.
 fn known() -> Vec<Known<Kind>> {
-    Vec::new()
+    let mut known = known_unbuildable();
+    known.extend(
+        [
+            Known::new(
+                Kind::CannotTellPolarsAllows,
+                Pattern::new().one_of("receiver", NO_CLASS),
+                "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+                 what a call gives of one or whether it takes it, and does not offer it (#237)",
+            )
+            .saying("is not known"),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new()
+                    .one_of("place", KEYS)
+                    .one_of("form", ["one value", "a literal"]),
+                "a key that is wholly one value, a literal or the one value of a column, is taken \
+                 whole by Polars whatever calls it holds, as a sort key or an order key of a \
+                 window, and is not evaluated: the walk refuses a rolling method of such a key by \
+                 what it refuses when it is run (the limit of a key that is wholly one value)",
+            ),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new(),
+                "Polars lets an aggregate that gives a value for each row of its group stand in a \
+                 pivot where the walk refuses it: stricter by design",
+            )
+            .saying("rule pivot-aggregate-gives-one-value"),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().is("form", "the first row"),
+                "the first row is one value on every table that has a row, which Polars meets with \
+                 each of the rows of the others or takes as one value, and the walk reads it as a \
+                 count the data decide, which is neither one value nor the table's rows: stricter \
+                 by design",
+            )
+            .saying_one_of(&[
+                "rule values-meet-in-count",
+                "which is neither one value nor the table's rows, may not end an expression in",
+            ]),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().is("place", "filter > condition.value"),
+                "the walk refuses a condition that gives the predicate of a filter and a null for \
+                 the other rows by the rule filter-predicate-is-boolean, whatever the call is: \
+                 Polars takes the condition as a Boolean, and the call is not why it is refused",
+            )
+            .saying("rule filter-predicate-is-boolean"),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().is("place", "having"),
+                "a rolling method of a literal, or of one value, that gives a null where a window \
+                 holds too few values is a null whatever its dtype is, which Polars takes as the \
+                 predicate of a `having`, where the walk reads the dtype of what it gives and \
+                 refuses text, a date or a time (#228)",
+            )
+            .saying("rule having-casts-to-boolean"),
+        ]
+        .map(Known::shared),
+    );
+    known.extend(known_data());
+    known.extend(known_polars());
+    known
+}
+
+/// What the data decide, which the walk does not read.
+fn known_data() -> Vec<Known<Kind>> {
+    [
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("form", "the first row")
+                .one_of("by form", ["a literal", "one value"]),
+            "the first row is one value on a table that has a row and none on one that has not, \
+             where a key of one value is one on both, and Polars takes the two as it takes the \
+             same count; the walk reads the first row as a count the data decide, which is \
+             neither the key's one value nor the values' count, and refuses it beside the key: \
+             stricter by design",
+        )
+        .saying("rule rolling-key-matches-the-values"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("place", "pivot aggregate")
+                .is("form", "the first row"),
+            "a pivot's aggregate takes the key of a window, the group's own values, beside the first \
+             row of them, where Polars refuses the same beside a column of a table and in an \
+             aggregate of a group by for the lengths of the two: it evaluates the two as the \
+             values of each group and does not cut the key; the walk reads the first row as the \
+             count the data decide, which is not the key's count: stricter by design",
+        )
+        .saying("rule rolling-key-matches-the-values"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("place", "pivot aggregate")
+                .one_of("method", ["Expr.rolling_rank", "Expr.rolling_rank_by"]),
+            "Polars gives the ranks of a group in which no window holds enough values as another \
+             dtype than the ranks of a group in which one does, and cannot gather them into the \
+             lists of a pivot, which panics where the rows leave such a group beside one that \
+             does, and the tables measured rows that do; the rows decide it and the walk reads \
+             none: stricter by design",
+        )
+        .saying("cannot build list with different dtypes"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("method", "Expr.rolling_rank_by").one_of(
+                "place",
+                [
+                    "aggregate",
+                    "aggregate > condition.value",
+                    "window",
+                    "window that joins",
+                ],
+            ),
+            "Polars gives the ranks of a group whose key holds a null as another dtype than the \
+             ranks of the groups that hold none, and cannot gather them into lists, where the \
+             world's key holds a null; the rows decide it and the walk reads none",
+        )
+        .saying("cannot build list with different dtypes"),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new().starts("call", "Expr.rolling_rank window_size 0"),
+            "the rank of a window of no values panics in Polars' kernel of values that hold a \
+             null, where the rows run, and the world's values hold one; the rows decide it, and \
+             the worker reports the panic and is replaced",
+        )
+        .saying("index out of bounds"),
+    ]
+    .map(Known::shared)
+    .into()
+}
+
+/// What the walk leaves to the issues that name it, and what is stricter by design.
+fn known_polars() -> Vec<Known<Kind>> {
+    [
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().starts("call", "Expr.rolling_quantile"),
+            "Polars refuses a share outside 0 to 1 as it builds the step, and the walk reads no \
+             number of a share (#224)",
+        )
+        .saying("`quantile` should be between"),
+        Known::new(
+            Kind::BuildRefusesOnly,
+            Pattern::new(),
+            "the catalogue holds a whole number typed in to the range the parameter of Python's \
+             binding takes, a count of values, of samples or of the deviation's divisor, or a \
+             seed, below nothing or past the width of its unsigned number, and refuses one outside \
+             it when it builds the step, as Python does; the walk reads no value typed in (#259)",
+        )
+        .saying("takes a whole number from"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().one_of(
+                "receiver",
+                [
+                    "Date",
+                    "Datetime(ms)",
+                    "Datetime(ns)",
+                    "Datetime(us)",
+                    "Datetime(ms, UTC)",
+                    "Datetime(ns, UTC)",
+                    "Datetime(us, UTC)",
+                    "Time",
+                    "Float16",
+                    "Null",
+                    "String",
+                ],
+            ),
+            "Polars 2.2.0 plans the mean, the median, a quantile, the standard deviation and the \
+             variance of the values in a window as the dtype of what they follow, or, of a date, \
+             as a moment, and runs the standard deviation and the variance of a date, a moment \
+             and a time, and each of the five of a narrow float, of text and of nulls, as floats \
+             of 64 bits, so that its plan and its rows disagree, which the walk reports as the \
+             refusal at the rows, as it does where Polars works out a schema of another dtype \
+             than the rows give: stricter by design, and a candidate to report to Polars (a build \
+             of its main branch has fixed all but the nulls)",
+        )
+        .saying("and the rows give Float"),
+    ]
+    .map(Known::shared)
+    .into()
 }
 
 #[test]
 fn every_setting_of_a_rolling_method_is_what_polars_says() {
-    settings_grid().assert_agree(&known(), 1);
+    settings_grid().assert_agree(&known(), 281_000);
 }
 
 #[test]
 fn every_setting_of_a_rolling_method_of_a_key_is_what_polars_says() {
-    by_settings_grid().assert_agree(&known(), 1);
+    by_settings_grid().assert_agree(&known(), 145_000);
 }
 
 #[test]
 fn every_key_of_a_rolling_method_is_what_polars_says() {
-    keys_grid().assert_agree(&known(), 1);
+    keys_grid().assert_agree(&known(), 613_000);
 }
 
 #[test]
 fn every_length_of_a_window_is_what_polars_says_of_a_key_of_every_class() {
-    windows_grid().assert_agree(&known(), 1);
+    windows_grid().assert_agree(&known(), 65_000);
 }
 
 #[test]
 fn a_rolling_method_is_what_polars_says_in_every_place() {
-    places_grid().assert_agree(&known(), 1);
+    places_grid().assert_agree(&known(), 109_000);
 }
 
 #[test]
 fn a_rolling_method_of_a_key_is_what_polars_says_in_every_place() {
-    by_places_grid().assert_agree(&known(), 1);
+    by_places_grid().assert_agree(&known(), 89_000);
 }
