@@ -540,6 +540,14 @@ pub fn same_reason(source: &Source, tables: &str, probe: &str) -> bool {
                 && probe.contains("rolling_"))
                 || probe.contains("not implemented for dtype Struct")
         }
+        // The engine words a duration it refuses with Polars' own reason after its own statement.
+        Source::Rule(rule) if *rule == DURATION_RULE => {
+            let said = probe
+                .split_once(" is not a duration: ")
+                .map_or(probe, |(_, said)| said);
+            let said = said.split("\n\n").next().unwrap_or(said);
+            !said.is_empty() && tables.ends_with(said)
+        }
         // A struct filled by a strategy that Polars refuses it for where it holds a null.
         Source::Rule(rule) if *rule == STRUCT_FILL_RULE => {
             probe.contains("fill null strategy not yet supported")
@@ -846,6 +854,75 @@ const STRUCT_ARITHMETIC_RULE: &str = "struct-arithmetic-needs-numbers";
 /// Polars shows by the lengths it refuses the call for.
 const COUNT_RULE: &str = "replacement-values-match-in-number";
 
+/// The rule that a duration typed in be a duration string Polars reads.
+const DURATION_RULE: &str = "duration-is-valid";
+
+/// The probe of a window of a length of time that the tables refuse, as written, of the whole
+/// numbers of the table, which the key of a date or a moment follows where the case holds one, so
+/// that no null of no dtype, key of another dtype or lone value hides what Polars says of the
+/// window. `None` for a call that follows no key.
+fn rolling_window_probe(found: &Found, case: &Case) -> Option<Probe> {
+    let [Segment::Link(link)] = found.rest else {
+        return None;
+    };
+    let window = found.expression.links().get(*link)?;
+    let id = window.entry_id();
+    if !(id.starts_with("Expr.rolling_") && id.ends_with("_by")) {
+        return None;
+    }
+    let temporal = |class: Representative| {
+        matches!(
+            class,
+            Representative::Date | Representative::Datetime | Representative::DatetimeZoned
+        )
+    };
+    let key = if temporal(case.receiver) {
+        "a"
+    } else if temporal(case.argument) {
+        "b"
+    } else {
+        "u"
+    };
+    let column = |name: &str| {
+        let named = call(
+            "polars.col",
+            vec![("name", Value::Columns(vec![name.to_owned()]))],
+        )?;
+        checked_expression(Start::Call(named), Vec::new()).ok()
+    };
+    let given: Vec<(&str, Value)> = window
+        .arguments()
+        .iter()
+        .map(|given| {
+            if given.parameter() == "by" {
+                column(key).map(|key| ("by", Value::Expression(key)))
+            } else {
+                Some((given.parameter(), given.value().clone()))
+            }
+        })
+        .collect::<Option<_>>()?;
+    let rolling = call(id, given)?;
+    let part = checked_expression(
+        Start::Call(call(
+            "polars.col",
+            vec![("name", Value::Columns(vec!["k".to_owned()]))],
+        )?),
+        vec![rolling],
+    )
+    .ok()?;
+    let held = place_of_the_part(found, false);
+    Some(Probe {
+        part,
+        filter: false,
+        before: None,
+        at: vec![
+            held.clone().then(Segment::Link(0)),
+            held.then(Segment::Link(0))
+                .then(Segment::Parameter("window_size".to_owned())),
+        ],
+    })
+}
+
 /// The probe of the chain through the refused call, selected alone.
 fn chain_probe(found: &Found) -> Option<Probe> {
     let part = chain_through(found)?;
@@ -946,6 +1023,11 @@ pub fn settle(case: &Case, refused: &Refused) -> Option<Settled> {
     // takes it, beside its other operands, which a probe of the count alone does not hold.
     if matches!(refused.source, Source::Polars) && is_a_count_that_may_not_end(&refused.reason) {
         probes.push(enclosing_probe(&found));
+    }
+    // A window of a length of time that Polars refuses is asked of a column of the values and a
+    // column of the key, where the receiver, the key and the sort that drops them are no cause.
+    if matches!(&refused.source, Source::Rule(rule) if *rule == DURATION_RULE) {
+        probes.push(rolling_window_probe(&found, case));
     }
     // A struct that holds a part Polars refuses first is refused whole for that, and not for the
     // names alike the rule found, which the inputs that write the name show alone.
@@ -2839,6 +2921,18 @@ mod tests {
             &samples,
             said,
             "`abs` operation not supported for dtype `null`"
+        ));
+        let duration = Source::Rule("duration-is-valid");
+        let length = "a duration typed in must be a duration string Polars reads: `window_size` must be strictly positive";
+        assert!(same_reason(
+            &duration,
+            length,
+            "window_size is not a duration: `window_size` must be strictly positive"
+        ));
+        assert!(!same_reason(
+            &duration,
+            length,
+            "window_size is not a duration: expected leading integer in the duration string, found 'x'"
         ));
         let key = Source::Rule("rolling-key-matches-the-values");
         assert!(same_reason(
