@@ -2082,6 +2082,7 @@ fn known_literals() -> Vec<Known<Kind>> {
             Kind::Unknown,
             Pattern::new()
                 .contains_one_of("call", ["count_matches(element)", "(separator)"])
+                .one_of("value", numbers_typed_in())
                 .is("dtype", "none"),
             "a number typed in without a dtype takes the dtype of the elements where it fits it, and has \
              none the tables tell beside elements it does not fit, as a whole number past the edges of \
@@ -2092,6 +2093,16 @@ fn known_literals() -> Vec<Known<Kind>> {
         .saying("the dtype of an argument of"),
 
     ]
+}
+
+/// The labels of the whole numbers and the numbers with a fraction a literal is written with, as
+/// no text, flag or null is a number.
+fn numbers_typed_in() -> Vec<String> {
+    literals::values_of_run(8)
+        .iter()
+        .filter(|(_, written)| matches!(written, Written::Integer(_) | Written::Float(_)))
+        .map(|(label, _)| label.to_owned())
+        .collect()
 }
 
 /// The labels of the numbers with a fraction a literal is written with, which no text, flag or
