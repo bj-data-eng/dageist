@@ -548,11 +548,13 @@ pub enum Limit {
     AnArrayWidthTheListsDoNotHave,
     /// The tables measure what a call is given as an element with a whole number converted to the
     /// dtype of the element, and a whole number cannot be converted to the dtype Null, which a
-    /// null given as the element of a count of matches is; Polars takes that null as the element
-    /// it is, which no list holds a value to equal. The tables refusing the conversion of a whole
-    /// number to Null at a `count_matches` that is given the null literal as its element, which
-    /// Polars allows, where the tables stop refusing for it once the element is a null of the
-    /// dtype the list's values have: the dtype Null is then why.
+    /// null given as the element of a count of matches is, nor compared with the values of a list
+    /// of another dtype than the null is written with; Polars takes that null as the element it is,
+    /// which no list holds a value to equal. The tables refusing the conversion of a whole number
+    /// to Null, or a comparison of the values with the null's dtype, at a `count_matches` that is
+    /// given a null literal as its element, which Polars allows, where the tables stop refusing for
+    /// it once the element is a null of the dtype the list's values have: the null's dtype is then
+    /// why.
     ANullElementOfACount,
 }
 
@@ -768,7 +770,7 @@ impl Limit {
                 "Polars makes an array of a width from the lists that have it and refuses a list of another length when the rows run, which the tables measured on lists of one length"
             }
             Self::ANullElementOfACount => {
-                "the tables measure the element of a count of matches with a whole number, which cannot be converted to the dtype Null that a null given as the element is, where Polars takes the null as the element"
+                "the tables measure the element of a count of matches with a whole number, which cannot be converted to the dtype Null that a null given as the element is, nor compared with a list of another dtype than the null is written with, where Polars takes the null as the element"
             }
             Self::AStructTakenForAPredicate => {
                 "Polars compares a struct field by field and gives a struct, which a condition takes for its predicate and runs neither branch for, where the tables measured the comparison as giving a Boolean and judged the branches"
@@ -5030,7 +5032,8 @@ fn applies(
         }
         (Limit::ANullElementOfACount, Disagreement::PolarsAllows(refused)) => {
             matches!(refused.source, Source::Polars)
-                && refused.reason.contains("to `null` failed")
+                && (refused.reason.contains("to `null` failed")
+                    || refused.reason.contains("could not evaluate comparison"))
                 && locate(case, &refused.place)
                     .call
                     .is_some_and(is_a_count_of_a_null)
@@ -5375,13 +5378,15 @@ fn case_with_typed_null_elements(case: &Case) -> Option<Case> {
     })
 }
 
-/// Whether the tables stop refusing a conversion to Null once each null element is typed as the
-/// values the list holds. `None` where none is.
+/// Whether the tables stop refusing a conversion to Null, or a comparison with the null's dtype,
+/// once each null element is typed as the values the list holds. `None` where none is.
 fn the_tables_stop_refusing_a_conversion_to_null_for_typed_elements(case: &Case) -> Option<bool> {
     changed(case_with_typed_null_elements(case), case).map(|control| {
         !matches!(
             predict(&control).verdict,
-            Verdict::Refuses(refused) if refused.reason.contains("to `null` failed")
+            Verdict::Refuses(refused)
+                if refused.reason.contains("to `null` failed")
+                    || refused.reason.contains("could not evaluate comparison")
         )
     })
 }
@@ -13185,6 +13190,12 @@ mod tests {
     fn a_null_element_the_tables_cannot_convert_is_excused_where_the_null_is_why() {
         assert_eq!(
             excused_by_kept("uncovered-a-null-element-of-a-count.case"),
+            vec![Limit::ANullElementOfACount]
+        );
+        assert_eq!(
+            excused_by_kept(
+                "uncovered-a-null-element-of-a-count--a-null-typed-as-another-dtype.case"
+            ),
             vec![Limit::ANullElementOfACount]
         );
     }
