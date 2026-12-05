@@ -5,7 +5,7 @@ use std::sync::Arc;
 use dageist_catalog::allowed::{self, Context, Outer, Position};
 use dageist_catalog::call::{durations, patterns};
 use dageist_catalog::{Entry, Finish, GroupValues, Kind};
-use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
+use dageist_engine_contract::polars::{DurationUse, MomentDtype, QueryError, QuestionContext};
 use dageist_engine_contract::{
     AllowedStep, BuildError, Call, Change, ColumnChange, ColumnValues, Counted, DocumentExecution,
     DocumentGate, DocumentMode, Dtype, EngineError, Expression, ExpressionDtypes, InputBinding,
@@ -982,7 +982,10 @@ impl Builder<'_> {
             // through, and of a run that is not traced.
             let (link_entry, build) = self.operation(link)?;
             let durations = durations(link, link_entry);
-            if !durations.is_empty() {
+            if durations
+                .iter()
+                .any(|(.., using)| *using != DurationUse::Window)
+            {
                 let moment = match self.resolve(&state, from_element) {
                     Some(NativeResolution::Dtype(DataType::Date)) => MomentDtype::Date,
                     Some(NativeResolution::Dtype(dtype @ DataType::Datetime(..))) => {
@@ -993,7 +996,10 @@ impl Builder<'_> {
                     }
                     _ => MomentDtype::Unknown,
                 };
-                for (parameter, text, using) in durations {
+                for &(parameter, text, using) in &durations {
+                    if using == DurationUse::Window {
+                        continue;
+                    }
                     self.checked(
                         self.questions.engine.check_duration(
                             self.questions.request,
@@ -1034,6 +1040,36 @@ impl Builder<'_> {
                 }
             }
             let arguments = self.arguments(link, link_entry)?;
+            // The length of a window follows the key it is given, which the arguments are built to
+            // tell: a key that is none is no matter of its length.
+            for &(parameter, text, using) in &durations {
+                if using != DurationUse::Window {
+                    continue;
+                }
+                let key = self
+                    .given
+                    .iter()
+                    .find(|(name, _)| name == "by")
+                    .map(|(_, dtype)| dtype);
+                let on = match key {
+                    None => MomentDtype::Unknown,
+                    Some(Dtype::Int32 | Dtype::Int64 | Dtype::UInt32 | Dtype::UInt64) => {
+                        MomentDtype::Counted
+                    }
+                    Some(Dtype::Date) => MomentDtype::Date,
+                    Some(Dtype::Datetime(unit, zone)) => MomentDtype::Datetime(*unit, zone.clone()),
+                    Some(_) => continue,
+                };
+                self.checked(
+                    self.questions
+                        .engine
+                        .check_duration(self.questions.request, text, using, &on),
+                    |error| BuildError::NotADuration {
+                        parameter: parameter.into(),
+                        error,
+                    },
+                )?;
+            }
             if self.blind {
                 let given: Vec<(&str, Dtype)> = self
                     .given

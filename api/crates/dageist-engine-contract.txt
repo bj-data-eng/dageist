@@ -50,11 +50,13 @@ pub enum dageist_engine_contract::polars::DurationUse
 pub dageist_engine_contract::polars::DurationUse::Cut
 pub dageist_engine_contract::polars::DurationUse::Offset
 pub dageist_engine_contract::polars::DurationUse::Round
+pub dageist_engine_contract::polars::DurationUse::Window
 impl core::convert::From<dageist_engine_contract::polars::DurationUse> for dageist_engine_contract::wire::WireDurationUse
 pub fn dageist_engine_contract::wire::WireDurationUse::from(using: dageist_engine_contract::polars::DurationUse) -> Self
 impl core::convert::From<dageist_engine_contract::wire::WireDurationUse> for dageist_engine_contract::polars::DurationUse
 pub fn dageist_engine_contract::polars::DurationUse::from(using: dageist_engine_contract::wire::WireDurationUse) -> Self
 pub enum dageist_engine_contract::polars::MomentDtype
+pub dageist_engine_contract::polars::MomentDtype::Counted
 pub dageist_engine_contract::polars::MomentDtype::Date
 pub dageist_engine_contract::polars::MomentDtype::Datetime(dageist_engine_contract::TimeUnit, core::option::Option<alloc::string::String>)
 pub dageist_engine_contract::polars::MomentDtype::Unknown
@@ -512,6 +514,7 @@ pub enum dageist_engine_contract::wire::WireDurationUse
 pub dageist_engine_contract::wire::WireDurationUse::Cut
 pub dageist_engine_contract::wire::WireDurationUse::Offset
 pub dageist_engine_contract::wire::WireDurationUse::Round
+pub dageist_engine_contract::wire::WireDurationUse::Window
 impl core::convert::From<dageist_engine_contract::polars::DurationUse> for dageist_engine_contract::wire::WireDurationUse
 pub fn dageist_engine_contract::wire::WireDurationUse::from(using: dageist_engine_contract::polars::DurationUse) -> Self
 impl core::convert::From<dageist_engine_contract::wire::WireDurationUse> for dageist_engine_contract::polars::DurationUse
@@ -604,6 +607,7 @@ pub fn dageist_engine_contract::wire::WireListOrigin::from(origin: &dageist_engi
 impl core::convert::From<dageist_engine_contract::wire::WireListOrigin> for dageist_engine_contract::ListOrigin
 pub fn dageist_engine_contract::ListOrigin::from(origin: dageist_engine_contract::wire::WireListOrigin) -> Self
 pub enum dageist_engine_contract::wire::WireMomentDtype
+pub dageist_engine_contract::wire::WireMomentDtype::Counted
 pub dageist_engine_contract::wire::WireMomentDtype::Date
 pub dageist_engine_contract::wire::WireMomentDtype::Datetime
 pub dageist_engine_contract::wire::WireMomentDtype::Datetime::unit: dageist_engine_contract::wire::WireTimeUnit
@@ -1374,6 +1378,9 @@ pub dageist_engine_contract::Rule::PivotAggregateGivesOneValue
 pub dageist_engine_contract::Rule::PlaceIsNotAStruct
 pub dageist_engine_contract::Rule::RangeIsValid
 pub dageist_engine_contract::Rule::ReplacementValuesMatchInNumber
+pub dageist_engine_contract::Rule::RollingKeyMatchesTheValues
+pub dageist_engine_contract::Rule::RollingMinSamplesFitsTheWindow
+pub dageist_engine_contract::Rule::RollingValuesAreNotAStruct
 pub dageist_engine_contract::Rule::StructArithmeticNeedsNumbers
 pub dageist_engine_contract::Rule::StructIsFilledForwardOrBackward
 pub dageist_engine_contract::Rule::StructIsNoBoundOfALiteral
@@ -1386,7 +1393,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 46]
+pub const dageist_engine_contract::Rule::ALL: [Self; 49]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

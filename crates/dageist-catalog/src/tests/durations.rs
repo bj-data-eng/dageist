@@ -18,13 +18,29 @@ fn only_the_duration_of_a_method_that_reads_a_text_as_one_is_a_duration_string()
         .collect();
     named.sort_by_key(|(id, _, _)| *id);
     // The signatures of `api/polars/python.txt`: `str | timedelta | Expr` for the length of the
-    // period a moment is cut or rounded to, and the amount `offset_by` moves it by.
-    assert_eq!(
-        named,
-        [
-            ("Expr.dt.offset_by", "by", DurationUse::Offset),
-            ("Expr.dt.round", "every", DurationUse::Round),
-            ("Expr.dt.truncate", "every", DurationUse::Cut),
-        ]
+    // period a moment is cut or rounded to, and the amount `offset_by` moves it by, and the
+    // `str | timedelta` of the window of each rolling method of `_by`.
+    let windows = [
+        "Expr.rolling_max_by",
+        "Expr.rolling_mean_by",
+        "Expr.rolling_median_by",
+        "Expr.rolling_min_by",
+        "Expr.rolling_quantile_by",
+        "Expr.rolling_rank_by",
+        "Expr.rolling_std_by",
+        "Expr.rolling_sum_by",
+        "Expr.rolling_var_by",
+    ];
+    let mut expected: Vec<(&str, &str, DurationUse)> = vec![
+        ("Expr.dt.offset_by", "by", DurationUse::Offset),
+        ("Expr.dt.round", "every", DurationUse::Round),
+        ("Expr.dt.truncate", "every", DurationUse::Cut),
+    ];
+    expected.extend(
+        windows
+            .into_iter()
+            .map(|id| (id, "window_size", DurationUse::Window)),
     );
+    expected.sort_by_key(|(id, _, _)| *id);
+    assert_eq!(named, expected);
 }

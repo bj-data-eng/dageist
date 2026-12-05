@@ -2,7 +2,7 @@
 
 use dageist_engine_contract::polars::{DurationError, DurationUse, MomentDtype};
 
-use crate::catalog::{any_moment, check_duration as check_native};
+use crate::catalog::{any_moment, check_duration as check_native, counted_key};
 use crate::polars_types::try_to_polars_dtype;
 use dageist_engine_contract::Dtype;
 
@@ -17,11 +17,17 @@ pub fn check_duration(
     using: DurationUse,
     on: &MomentDtype,
 ) -> Result<(), DurationError> {
+    // A key that is not known reads a window of any length that a whole number or a moment does.
+    if using == DurationUse::Window && *on == MomentDtype::Unknown {
+        return check_native(text, using, &counted_key())
+            .or_else(|_| check_native(text, using, &any_moment()));
+    }
     let native = match on {
         MomentDtype::Date => try_to_polars_dtype(&Dtype::Date),
         MomentDtype::Datetime(unit, zone) => {
             try_to_polars_dtype(&Dtype::Datetime(*unit, zone.clone()))
         }
+        MomentDtype::Counted => Ok(counted_key()),
         MomentDtype::Unknown => Ok(any_moment()),
     }
     .map_err(|error| DurationError::new(error.to_string()))?;

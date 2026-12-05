@@ -5,9 +5,9 @@ use dageist_catalog::Applies;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{
     Representative, forbids, forbids_an_array_cut_of, forbids_argument, forbids_constants,
-    forbids_receiver, rule_refusal, rule_refusal_because,
+    forbids_numbers, forbids_receiver, rule_refusal, rule_refusal_because,
 };
-use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
+use dageist_engine_contract::polars::{DurationUse, MomentDtype, QueryError, QuestionContext};
 use dageist_engine_contract::{
     EngineError, Refusal, ResolvedTimeZone, Rule, TimeUnit, TimeZoneError,
 };
@@ -90,6 +90,10 @@ pub(super) fn by_rules(
     {
         return Some(rule_refusal_because(rule, &said));
     }
+    // A window that needs more samples than it holds is refused by Polars, whatever the values.
+    if let Some((rule, said)) = forbids_numbers(id, chosen.numbers) {
+        return Some(rule_refusal_because(rule, &said));
+    }
     // An array of an element stored as another dtype is not cut as an array.
     if let After::Value { dtype, .. } = place.after
         && let Some((rule, said)) =
@@ -121,6 +125,33 @@ pub(super) fn by_rules(
         }
     }
     None
+}
+
+/// What the key a window follows is, by the class of the argument `by`, or none where no length of
+/// time is asked of it: the tables refuse every key that is no whole number of 32 or 64 bits, no
+/// date and no moment, whatever the length. A key that is not known is read by any of them.
+fn key_of_a_window(chosen: &Chosen<'_>) -> Option<MomentDtype> {
+    let class = chosen
+        .arguments
+        .iter()
+        .find(|(name, _)| *name == "by")
+        .map(|(_, class)| *class);
+    match class {
+        None => Some(MomentDtype::Unknown),
+        Some(
+            Representative::Int32
+            | Representative::Int64
+            | Representative::UInt32
+            | Representative::UInt64,
+        ) => Some(MomentDtype::Counted),
+        Some(Representative::Date) => Some(MomentDtype::Date),
+        Some(Representative::Datetime) => Some(MomentDtype::Datetime(TimeUnit::Microseconds, None)),
+        Some(Representative::DatetimeZoned) => Some(MomentDtype::Datetime(
+            TimeUnit::Microseconds,
+            Some("UTC".to_owned()),
+        )),
+        Some(_) => None,
+    }
 }
 
 /// The refusal of a call that is given a pattern, a length of time or a time zone that Polars does
@@ -175,9 +206,18 @@ pub(super) fn in_polars_words(
             )));
         }
         for (_, text, using) in chosen.durations {
+            // The length of a window follows the key it is given, not the value the call follows.
+            let on = if *using == DurationUse::Window {
+                match key_of_a_window(chosen) {
+                    Some(key) => key,
+                    None => continue,
+                }
+            } else {
+                moment.clone()
+            };
             match questions
                 .engine
-                .check_duration(questions.request, text, *using, &moment)
+                .check_duration(questions.request, text, *using, &on)
             {
                 Ok(()) => {}
                 Err(QueryError::Rejected(said)) => {

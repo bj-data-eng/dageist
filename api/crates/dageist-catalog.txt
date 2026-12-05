@@ -303,6 +303,7 @@ pub fn dageist_catalog::allowed::forbids_argument(entry: &str, parameter: &str, 
 pub fn dageist_catalog::allowed::forbids_constants(entry: &str, constants: &[(&str, dageist_catalog::call::Constant)], options: &[(&str, &str)], width: core::option::Option<usize>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_end(context: dageist_catalog::allowed::Context, result: core::option::Option<&dageist_catalog::allowed::ResultDtype>, shape: dageist_catalog::allowed::table::Shape, among_others: usize) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::forbids_non_elementwise_key(context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
+pub fn dageist_catalog::allowed::forbids_numbers(entry: &str, numbers: &[(&str, i64)]) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_receiver(entry: &str, receiver: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_repeated_key_names(context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::governing(entry: &str, context: dageist_catalog::allowed::Context) -> alloc::vec::Vec<dageist_engine_contract::refusal::Rule>
@@ -411,6 +412,7 @@ pub const dageist_catalog::choices::NON_EXISTENT: &[&str]
 pub const dageist_catalog::choices::NULL_BEHAVIOR: &[&str]
 pub const dageist_catalog::choices::QUANTILE_METHOD: &[&str]
 pub const dageist_catalog::choices::RANK_METHOD: &[&str]
+pub const dageist_catalog::choices::ROLLING_RANK_METHOD: &[&str]
 pub const dageist_catalog::choices::ROUND_MODE: &[&str]
 pub const dageist_catalog::choices::SEARCH_SIDE: &[&str]
 pub const dageist_catalog::choices::TIME_UNIT: &[&str]
@@ -474,6 +476,7 @@ pub dageist_catalog::ArgumentView::TimeZone
 impl<A> dageist_catalog::ArgumentView<'_, A>
 pub const fn dageist_catalog::ArgumentView<'_, A>::kind_name(&self) -> &'static str
 pub enum dageist_catalog::AsManyAs
+pub dageist_catalog::AsManyAs::ExactlyTheReceiver
 pub dageist_catalog::AsManyAs::Parameter(&'static str)
 pub dageist_catalog::AsManyAs::TheReceiver
 pub enum dageist_catalog::Comparison
@@ -550,6 +553,7 @@ pub dageist_catalog::Family::Maths
 pub dageist_catalog::Family::Nulls
 pub dageist_catalog::Family::Order
 pub dageist_catalog::Family::Pieces
+pub dageist_catalog::Family::Rolling
 pub dageist_catalog::Family::Rounding
 pub dageist_catalog::Family::Rows
 pub dageist_catalog::Family::Search
@@ -561,7 +565,7 @@ pub dageist_catalog::Family::Text
 pub dageist_catalog::Family::Trigonometry
 pub dageist_catalog::Family::Window
 impl dageist_catalog::Family
-pub const dageist_catalog::Family::ALL: [Self; 23]
+pub const dageist_catalog::Family::ALL: [Self; 24]
 pub const fn dageist_catalog::Family::key(self) -> &'static str
 pub enum dageist_catalog::Finish
 pub dageist_catalog::Finish::Aggregates

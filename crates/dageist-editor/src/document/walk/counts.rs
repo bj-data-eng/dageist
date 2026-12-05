@@ -594,7 +594,8 @@ pub(super) fn gives_other_numbers_of_values(
             Some(AsManyAs::Parameter(other)) => {
                 operand(other).is_some_and(|other| other.shape == Shape::One)
             }
-            None => false,
+            // Exactly as many is judged by [`differs_from_the_receiver_in_number`].
+            Some(AsManyAs::ExactlyTheReceiver) | None => false,
         }
     })
 }
@@ -649,6 +650,8 @@ pub(super) fn replaces_by_another_count(
         let other = match as_many {
             AsManyAs::TheReceiver => Some(receiver),
             AsManyAs::Parameter(other) => operand(other),
+            // Exactly as many is judged by [`differs_from_the_receiver_in_number`].
+            AsManyAs::ExactlyTheReceiver => return false,
         };
         other.is_some_and(|other| {
             let apart = (mine.0 == Shape::Counted || other.0 == Shape::Counted)
@@ -661,6 +664,32 @@ pub(super) fn replaces_by_another_count(
                 && mine.1.most().is_none_or(|most| most > 1);
             apart || more_than_one
         })
+    })
+}
+
+/// Whether the call `entry` is given, for a parameter that gives exactly as many values as the value
+/// it follows, values that are not as many: one value beside many, many beside one, a count of values
+/// that is not the rows, or two counts that are not known to be the same. A rolling window's key is
+/// met with the values it follows one by one, and is not broadcast to them nor they to it.
+pub(super) fn differs_from_the_receiver_in_number(
+    entry: &Entry,
+    arguments: &[(String, Operand)],
+    receiver: (Shape, Count),
+) -> bool {
+    entry.parameters().iter().any(|parameter| {
+        if parameter.as_many_as() != Some(AsManyAs::ExactlyTheReceiver) {
+            return false;
+        }
+        let Some(mine) = arguments
+            .iter()
+            .find(|(given, _)| given == parameter.name())
+            .map(|(_, operand)| operand)
+            .filter(|operand| operand.known && operand.reliable)
+            .map(|operand| (operand.shape, operand.count))
+        else {
+            return false;
+        };
+        (mine.0 == Shape::One) != (receiver.0 == Shape::One) || meet(mine, receiver).is_none()
     })
 }
 

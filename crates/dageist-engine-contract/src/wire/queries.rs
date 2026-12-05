@@ -229,6 +229,8 @@ pub enum WireDurationUse {
     Cut,
     /// The periods a moment is rounded to.
     Round,
+    /// The length of the window of a rolling method of a length of time.
+    Window,
 }
 
 impl From<DurationUse> for WireDurationUse {
@@ -237,6 +239,7 @@ impl From<DurationUse> for WireDurationUse {
             DurationUse::Offset => Self::Offset,
             DurationUse::Cut => Self::Cut,
             DurationUse::Round => Self::Round,
+            DurationUse::Window => Self::Window,
         }
     }
 }
@@ -247,6 +250,7 @@ impl From<WireDurationUse> for DurationUse {
             WireDurationUse::Offset => Self::Offset,
             WireDurationUse::Cut => Self::Cut,
             WireDurationUse::Round => Self::Round,
+            WireDurationUse::Window => Self::Window,
         }
     }
 }
@@ -265,6 +269,8 @@ pub enum WireMomentDtype {
         #[serde(deserialize_with = "required_option")]
         zone: Option<String>,
     },
+    /// A whole number of 32 or 64 bits, which a window counts rows of.
+    Counted,
     /// The receiver is not known.
     Unknown,
 }
@@ -277,6 +283,7 @@ impl From<&MomentDtype> for WireMomentDtype {
                 unit: (*unit).into(),
                 zone: zone.clone(),
             },
+            MomentDtype::Counted => Self::Counted,
             MomentDtype::Unknown => Self::Unknown,
         }
     }
@@ -287,6 +294,7 @@ impl From<WireMomentDtype> for MomentDtype {
         match moment {
             WireMomentDtype::Date => Self::Date,
             WireMomentDtype::Datetime { unit, zone } => Self::Datetime(unit.into(), zone),
+            WireMomentDtype::Counted => Self::Counted,
             WireMomentDtype::Unknown => Self::Unknown,
         }
     }

@@ -1041,6 +1041,7 @@ mod tests {
                 "rows",
                 "order",
                 "cumulative",
+                "rolling",
                 "arithmetic",
                 "maths",
                 "trigonometry",

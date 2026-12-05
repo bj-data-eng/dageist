@@ -7,7 +7,8 @@
 use crate::choices::{
     AMBIGUOUS, APPROX_QUANTILE_METHOD, BUILD_SIDE, CLOSED, COLUMN_NAMING, EPOCH_UNIT,
     ERROR_TIGHTNESS, FILL_STRATEGY, HOW, MAINTAIN_ORDER, MAPPING_STRATEGY, NON_EXISTENT,
-    NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD, ROUND_MODE, SEARCH_SIDE, TIME_UNIT, VALIDATE,
+    NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE,
+    TIME_UNIT, VALIDATE,
 };
 
 use super::{
@@ -136,6 +137,104 @@ const JOINABLE: &[Dtypes] = &[
     Dtypes::Date,
     Dtypes::Time,
 ];
+
+// What Polars accepts on the receiver of the rolling statistics, from the functions that run them:
+// a sum takes numbers and the count of the true of booleans; a smallest and a largest take the
+// dtypes that are ordered; a mean, a median, a quantile and a rank take numbers, booleans and the
+// temporal dtypes; a standard deviation and a variance take numbers and booleans; a skew and a
+// kurtosis take numbers. The tables of
+// allowed combinations say which members of a group, such as a `Decimal` or a duration, Polars
+// refuses.
+const ROLLING_SUM: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean];
+const ROLLING_EXTREME: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean, Dtypes::Temporal];
+const ROLLING_AVERAGE: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean, Dtypes::Temporal];
+/// The standard deviation and the variance of a window: Polars refuses a length of time, and for a
+/// date, a moment and a time of day plans the dtype of what it follows and runs floats.
+const ROLLING_DEVIATION: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean];
+// What Polars takes as the key of a window of a length of time: the moments and the dates, and the
+// whole numbers of 32 and 64 bits for a window of a count of rows. The tables say which.
+const WINDOW_KEY: &[Dtypes] = &[Dtypes::Integer, Dtypes::Date, Dtypes::Datetime];
+
+/// `window_size` of a rolling method of a count of values, which Python passes on as an unsigned
+/// whole number of the width of a pointer.
+const WINDOW_SIZE: Parameter = required("window_size", Kind::Value(ValueType::Integer), Shape::One);
+
+/// `weights` of a rolling method of a count of values: what each value of the window is multiplied
+/// by. Python takes a list of numbers, which a step has no kind for, so it is in the signature and
+/// not offered.
+const WEIGHTS: Parameter = optional(
+    "weights",
+    Kind::Value(ValueType::Float),
+    Shape::Many,
+    "None",
+)
+.not_offered();
+
+/// `min_samples` of a rolling method of a count of values: how many values of the window must be
+/// given for it to give one, the size of the window where it is not set.
+const MIN_SAMPLES: Parameter = optional(
+    "min_samples",
+    Kind::Value(ValueType::Integer),
+    Shape::One,
+    "None",
+)
+.keyword_only();
+
+/// `min_samples` of a rolling method of a length of time, which is a count of values that is set.
+const fn min_samples_by(default: &'static str) -> Parameter {
+    optional(
+        "min_samples",
+        Kind::Value(ValueType::Integer),
+        Shape::One,
+        default,
+    )
+    .keyword_only()
+}
+
+/// `center` of a rolling method of a count of values: whether a result is written at the middle of
+/// its window and not at its end.
+const CENTER: Parameter = flag("center", "False").keyword_only();
+
+/// `by` of a rolling method of a length of time: the column the window follows. Polars refuses a
+/// key of other numbers of values than the values it follows, one value beside many included.
+const ROLLING_KEY: Parameter = required("by", Kind::Expression(WINDOW_KEY), Shape::One)
+    .not_broadcasting()
+    .given_exactly_as_many_as_the_receiver();
+
+/// `window_size` of a rolling method of a length of time: a duration string, which counts rows
+/// where the key is a whole number and is a length of time where it is a date or a moment.
+const WINDOW_LENGTH: Parameter = required("window_size", Kind::Duration, Shape::One)
+    .holding_a_duration_string(DurationUse::Window);
+
+/// `closed` of a rolling method of a length of time: which sides of the window hold their bound.
+const CLOSED_WINDOW: Parameter =
+    optional("closed", Kind::Choice(CLOSED), Shape::One, "'right'").keyword_only();
+
+/// `ddof` of a rolling standard deviation and variance: Python takes it by its name only there.
+const ROLLING_DDOF: Parameter = DDOF.keyword_only();
+
+/// `quantile` of a rolling quantile: a share from 0 to 1, which Python takes as a number.
+const ROLLING_SHARE: Parameter = required("quantile", Kind::Value(ValueType::Float), Shape::One);
+
+/// `interpolation` of a rolling quantile.
+const ROLLING_INTERPOLATION: Parameter = optional(
+    "interpolation",
+    Kind::Choice(QUANTILE_METHOD),
+    Shape::One,
+    "'nearest'",
+);
+
+/// `method` of a rolling rank: how values that are equal share their places.
+const ROLLING_RANK_TIES: Parameter = optional(
+    "method",
+    Kind::Choice(ROLLING_RANK_METHOD),
+    Shape::One,
+    "'average'",
+);
+
+/// `seed` of a rolling rank, which `random` ties are drawn by.
+const ROLLING_SEED: Parameter =
+    optional("seed", Kind::Value(ValueType::Integer), Shape::One, "None").keyword_only();
 
 const EXPRESSION: Kind = Kind::Expression(ANY);
 /// A new column's name and the expression that gives it: `**named_exprs`.
@@ -2095,6 +2194,246 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Rows,
         accepts: ANY,
         parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_kurtosis"),
+        family: Family::Rolling,
+        accepts: NUMERIC,
+        parameters: &[
+            WINDOW_SIZE,
+            flag("fisher", "True").keyword_only(),
+            flag("bias", "True").keyword_only(),
+            MIN_SAMPLES,
+            CENTER,
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_max"),
+        family: Family::Rolling,
+        accepts: ROLLING_EXTREME,
+        parameters: &[WINDOW_SIZE, WEIGHTS, MIN_SAMPLES, CENTER],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_max_by"),
+        family: Family::Rolling,
+        accepts: ROLLING_EXTREME,
+        parameters: &[
+            ROLLING_KEY,
+            WINDOW_LENGTH,
+            min_samples_by("1"),
+            CLOSED_WINDOW,
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_mean"),
+        family: Family::Rolling,
+        accepts: ROLLING_AVERAGE,
+        parameters: &[WINDOW_SIZE, WEIGHTS, MIN_SAMPLES, CENTER],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_mean_by"),
+        family: Family::Rolling,
+        accepts: ROLLING_AVERAGE,
+        parameters: &[
+            ROLLING_KEY,
+            WINDOW_LENGTH,
+            min_samples_by("1"),
+            CLOSED_WINDOW,
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_median"),
+        family: Family::Rolling,
+        accepts: ROLLING_AVERAGE,
+        parameters: &[WINDOW_SIZE, WEIGHTS, MIN_SAMPLES, CENTER],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_median_by"),
+        family: Family::Rolling,
+        accepts: ROLLING_AVERAGE,
+        parameters: &[
+            ROLLING_KEY,
+            WINDOW_LENGTH,
+            min_samples_by("1"),
+            CLOSED_WINDOW,
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_min"),
+        family: Family::Rolling,
+        accepts: ROLLING_EXTREME,
+        parameters: &[WINDOW_SIZE, WEIGHTS, MIN_SAMPLES, CENTER],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_min_by"),
+        family: Family::Rolling,
+        accepts: ROLLING_EXTREME,
+        parameters: &[
+            ROLLING_KEY,
+            WINDOW_LENGTH,
+            min_samples_by("1"),
+            CLOSED_WINDOW,
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_quantile"),
+        family: Family::Rolling,
+        accepts: ROLLING_AVERAGE,
+        parameters: &[
+            ROLLING_SHARE,
+            ROLLING_INTERPOLATION,
+            optional(
+                "window_size",
+                Kind::Value(ValueType::Integer),
+                Shape::One,
+                "2",
+            ),
+            WEIGHTS,
+            MIN_SAMPLES,
+            CENTER,
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_quantile_by"),
+        family: Family::Rolling,
+        accepts: ROLLING_AVERAGE,
+        parameters: &[
+            ROLLING_KEY,
+            WINDOW_LENGTH,
+            ROLLING_SHARE.keyword_only(),
+            ROLLING_INTERPOLATION.keyword_only(),
+            min_samples_by("1"),
+            CLOSED_WINDOW,
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_rank"),
+        family: Family::Rolling,
+        accepts: ROLLING_AVERAGE,
+        parameters: &[
+            WINDOW_SIZE,
+            ROLLING_RANK_TIES,
+            ROLLING_SEED,
+            MIN_SAMPLES,
+            CENTER,
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_rank_by"),
+        family: Family::Rolling,
+        accepts: ROLLING_AVERAGE,
+        parameters: &[
+            ROLLING_KEY,
+            WINDOW_LENGTH,
+            ROLLING_RANK_TIES,
+            ROLLING_SEED,
+            min_samples_by("1"),
+            CLOSED_WINDOW,
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_skew"),
+        family: Family::Rolling,
+        accepts: NUMERIC,
+        parameters: &[
+            WINDOW_SIZE,
+            flag("bias", "True").keyword_only(),
+            MIN_SAMPLES,
+            CENTER,
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_std"),
+        family: Family::Rolling,
+        accepts: ROLLING_DEVIATION,
+        parameters: &[WINDOW_SIZE, WEIGHTS, MIN_SAMPLES, CENTER, ROLLING_DDOF],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_std_by"),
+        family: Family::Rolling,
+        accepts: ROLLING_DEVIATION,
+        parameters: &[
+            ROLLING_KEY,
+            WINDOW_LENGTH,
+            min_samples_by("1"),
+            CLOSED_WINDOW,
+            ROLLING_DDOF,
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_sum"),
+        family: Family::Rolling,
+        accepts: ROLLING_SUM,
+        parameters: &[WINDOW_SIZE, WEIGHTS, MIN_SAMPLES, CENTER],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_sum_by"),
+        family: Family::Rolling,
+        accepts: ROLLING_SUM,
+        parameters: &[
+            ROLLING_KEY,
+            WINDOW_LENGTH,
+            min_samples_by("0"),
+            CLOSED_WINDOW,
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_var"),
+        family: Family::Rolling,
+        accepts: ROLLING_DEVIATION,
+        parameters: &[WINDOW_SIZE, WEIGHTS, MIN_SAMPLES, CENTER, ROLLING_DDOF],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rolling_var_by"),
+        family: Family::Rolling,
+        accepts: ROLLING_DEVIATION,
+        parameters: &[
+            ROLLING_KEY,
+            WINDOW_LENGTH,
+            min_samples_by("1"),
+            CLOSED_WINDOW,
+            ROLLING_DDOF,
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },

@@ -12,7 +12,17 @@
 //! and the refusal is kept so that it names the length and no worker is replaced for it.
 
 use dageist_engine_contract::polars::{DurationError, DurationUse};
-use polars::prelude::{DataType, Duration, IntoLazy, TimeUnit, TimeZone, col, df, lit};
+use polars::prelude::{
+    ClosedWindow, DataType, Duration, IntoLazy, RollingOptionsDynamicWindow, TimeUnit, TimeZone,
+    col, df, lit,
+};
+
+/// The dtype of a key that a window counts rows of, which Polars reads a window written in `i` of:
+/// the whole numbers of 32 and 64 bits, all of which it reads as a number of 64 bits.
+#[must_use]
+pub const fn counted_key() -> DataType {
+    DataType::Int64
+}
 
 /// The moment a duration is asked of when it is not known what it is given to: a `Datetime` held in
 /// the finest unit, which refuses of a duration no more than one held in a coarser unit does, for a
@@ -30,6 +40,16 @@ pub const fn any_moment() -> DataType {
 ///
 /// Polars' own reason, where the method refuses the text, or that it is too large to hold.
 pub fn check_duration(text: &str, using: DurationUse, on: &DataType) -> Result<(), DurationError> {
+    // A window follows a key that is a whole number or a date or a moment, and no other dtype: the
+    // tables refuse every other key, and what is asked of one of them is no matter of its length.
+    if using == DurationUse::Window
+        && !matches!(
+            on,
+            DataType::Int64 | DataType::Date | DataType::Datetime(..)
+        )
+    {
+        return Ok(());
+    }
     if !fits_polars(text) {
         return Err(DurationError::new(TOO_LARGE.to_owned()));
     }
@@ -76,11 +96,21 @@ fn ask_polars(text: &str, using: DurationUse, on: &DataType) -> Result<(), Strin
         DurationUse::Offset => moment.dt().offset_by(lit(text)),
         DurationUse::Cut => moment.dt().truncate(lit(text)),
         DurationUse::Round => moment.dt().round(lit(text)),
+        // The key is the moment, and the value the window follows is one number beside it.
+        DurationUse::Window => {
+            let options = RollingOptionsDynamicWindow {
+                window_size: Duration::try_parse(text).map_err(|error| error.to_string())?,
+                min_samples: 1,
+                closed_window: ClosedWindow::Right,
+                fn_params: None,
+            };
+            col("v").rolling_sum_by(moment, options)
+        }
     };
-    df!("t" => [0_i64])
+    df!("v" => [1_i64], "t" => [0_i64])
         .map_err(|error| error.to_string())?
         .lazy()
-        .select([col("t").cast(on.clone())])
+        .select([col("v"), col("t").cast(on.clone())])
         .select([asked.alias("asked")])
         .collect()
         .map(drop)

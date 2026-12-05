@@ -9,6 +9,7 @@ pub(super) mod functions;
 pub(super) mod groups;
 mod ordering;
 pub(super) mod reading;
+mod rolling;
 mod strings;
 mod unary;
 mod values;
@@ -495,6 +496,71 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ),
     ("Expr.reverse", Build::Expression(unary::reverse)),
     ("Expr.rle_id", Build::Expression(unary::rle_id)),
+    (
+        "Expr.rolling_kurtosis",
+        Build::Expression(rolling::rolling_kurtosis),
+    ),
+    ("Expr.rolling_max", Build::Expression(rolling::rolling_max)),
+    (
+        "Expr.rolling_max_by",
+        Build::Expression(rolling::rolling_max_by),
+    ),
+    (
+        "Expr.rolling_mean",
+        Build::Expression(rolling::rolling_mean),
+    ),
+    (
+        "Expr.rolling_mean_by",
+        Build::Expression(rolling::rolling_mean_by),
+    ),
+    (
+        "Expr.rolling_median",
+        Build::Expression(rolling::rolling_median),
+    ),
+    (
+        "Expr.rolling_median_by",
+        Build::Expression(rolling::rolling_median_by),
+    ),
+    ("Expr.rolling_min", Build::Expression(rolling::rolling_min)),
+    (
+        "Expr.rolling_min_by",
+        Build::Expression(rolling::rolling_min_by),
+    ),
+    (
+        "Expr.rolling_quantile",
+        Build::Expression(rolling::rolling_quantile),
+    ),
+    (
+        "Expr.rolling_quantile_by",
+        Build::Expression(rolling::rolling_quantile_by),
+    ),
+    (
+        "Expr.rolling_rank",
+        Build::Expression(rolling::rolling_rank),
+    ),
+    (
+        "Expr.rolling_rank_by",
+        Build::Expression(rolling::rolling_rank_by),
+    ),
+    (
+        "Expr.rolling_skew",
+        Build::Expression(rolling::rolling_skew),
+    ),
+    ("Expr.rolling_std", Build::Expression(rolling::rolling_std)),
+    (
+        "Expr.rolling_std_by",
+        Build::Expression(rolling::rolling_std_by),
+    ),
+    ("Expr.rolling_sum", Build::Expression(rolling::rolling_sum)),
+    (
+        "Expr.rolling_sum_by",
+        Build::Expression(rolling::rolling_sum_by),
+    ),
+    ("Expr.rolling_var", Build::Expression(rolling::rolling_var)),
+    (
+        "Expr.rolling_var_by",
+        Build::Expression(rolling::rolling_var_by),
+    ),
     ("Expr.round", Build::Expression(arithmetic::round)),
     (
         "Expr.round_sig_figs",

@@ -11,6 +11,8 @@ pub enum MomentDtype {
     Date,
     /// A datetime in the given unit and optional time zone.
     Datetime(TimeUnit, Option<String>),
+    /// A whole number of 32 or 64 bits, which a window counts rows of, as `2i` does.
+    Counted,
     /// Use a nanosecond datetime where the receiver is unknown.
     Unknown,
 }
@@ -52,4 +54,8 @@ pub enum DurationUse {
     Cut,
     /// `dt.round`: the length of the periods a moment is rounded to the nearest of.
     Round,
+    /// A rolling method of a length of time: the length of the window that follows a key. The key
+    /// decides what the text may be: a count of rows in `i` where it is a whole number, and a
+    /// length of time of the other units where it is a date or a moment. It is more than nothing.
+    Window,
 }

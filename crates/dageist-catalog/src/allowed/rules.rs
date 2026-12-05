@@ -147,6 +147,15 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::ReplacementValuesMatchInNumber => {
             "a replacement takes as many new values as old ones, or one, and a strict one a default of as many values as what it follows, or one"
         }
+        Rule::RollingMinSamplesFitsTheWindow => {
+            "the samples a rolling window needs to give a value may be no more than the window holds: Polars refuses a `min_samples` above the `window_size` of the sum, the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile and a rank of a window of a count of values, in both its engines, whatever the values; the skew and the kurtosis give nothing for it and are not refused"
+        }
+        Rule::RollingValuesAreNotAStruct => {
+            "the mean, the median, a quantile, the standard deviation and the variance of the values in a window may not be asked of a struct: Polars casts the struct to numbers field by field, and panics where it reads the rows, whatever the window, the key and the fields, in both its engines; take the statistic of a field of the struct"
+        }
+        Rule::RollingKeyMatchesTheValues => {
+            "the key a rolling window of a length of time follows must be given as many values as the values the window follows: Polars refuses a key of one value beside many values, and of many beside one, as of another length, in both its engines, and a key whose count of values that the data or the arguments decide is not known to be theirs"
+        }
     }
 }
 
@@ -194,6 +203,9 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::PatternIsValid
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
+        | Rule::RollingKeyMatchesTheValues
+        | Rule::RollingMinSamplesFitsTheWindow
+        | Rule::RollingValuesAreNotAStruct
         | Rule::StructArithmeticNeedsNumbers
         | Rule::StructIsFilledForwardOrBackward
         | Rule::TimeZoneIsValid
@@ -254,9 +266,65 @@ pub fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<(Rule, String)>
                 dtype_name(element)
             )
         }
+        (
+            "Expr.rolling_mean"
+            | "Expr.rolling_mean_by"
+            | "Expr.rolling_median"
+            | "Expr.rolling_median_by"
+            | "Expr.rolling_quantile"
+            | "Expr.rolling_quantile_by"
+            | "Expr.rolling_std"
+            | "Expr.rolling_std_by"
+            | "Expr.rolling_var"
+            | "Expr.rolling_var_by",
+            Dtype::Struct(_),
+        ) => {
+            return Some((
+                Rule::RollingValuesAreNotAStruct,
+                format!(
+                    "Polars casts {} to numbers field by field and panics where it reads the rows",
+                    dtype_name(receiver)
+                ),
+            ));
+        }
         _ => return None,
     };
     Some((Rule::ElementDtypeIsImplemented, said))
+}
+
+/// The rule that forbids `entry` the whole numbers it is given, if one does, with the words that say
+/// why: a rolling window that needs more samples than it holds, which Polars refuses for the sum,
+/// the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile
+/// and a rank of a count of values. A quantile's window is 2 values where it is not given. The skew
+/// and the kurtosis are given nothing for it.
+#[must_use]
+pub fn forbids_numbers(entry: &str, numbers: &[(&str, i64)]) -> Option<(Rule, String)> {
+    let default = match entry {
+        "Expr.rolling_quantile" => Some(2),
+        "Expr.rolling_sum"
+        | "Expr.rolling_min"
+        | "Expr.rolling_max"
+        | "Expr.rolling_mean"
+        | "Expr.rolling_median"
+        | "Expr.rolling_std"
+        | "Expr.rolling_var"
+        | "Expr.rolling_rank" => None,
+        _ => return None,
+    };
+    let given = |name: &str| {
+        numbers
+            .iter()
+            .find(|(given, _)| *given == name)
+            .map(|(_, number)| *number)
+    };
+    let samples = given("min_samples")?;
+    let window = given("window_size").or(default)?;
+    (samples > window).then(|| {
+        (
+            Rule::RollingMinSamplesFitsTheWindow,
+            format!("`min_samples` ({samples}) should be <= `window_size` ({window})"),
+        )
+    })
 }
 
 /// The rule that forbids `entry` to be given an argument of the dtype `argument` for `parameter`
@@ -565,6 +633,9 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::PatternIsValid
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
+        | Rule::RollingKeyMatchesTheValues
+        | Rule::RollingMinSamplesFitsTheWindow
+        | Rule::RollingValuesAreNotAStruct
         | Rule::MomentsShareAZone
         | Rule::NanosecondMomentIsHeld
         | Rule::FieldIsOfTheStruct

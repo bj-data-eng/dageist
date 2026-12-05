@@ -3,8 +3,9 @@
 use super::arguments::option_words;
 use super::conditions::{arrays_of_other_widths, structs_of_other_fields, unify};
 use super::counts::{
-    broadcast, given_other_than_one_value, gives_other_numbers_of_values, is_made_of_literals,
-    is_one_value, meet, replaces_by_another_count, taken_after, takes_expressions, wholly_single,
+    broadcast, differs_from_the_receiver_in_number, given_other_than_one_value,
+    gives_other_numbers_of_values, is_made_of_literals, is_one_value, meet,
+    replaces_by_another_count, taken_after, takes_expressions, wholly_single,
 };
 use super::literals::{
     ForLookup, keeps_the_class, loose_number, meets_the_receiver, open_after, takes_an_operand,
@@ -1580,6 +1581,22 @@ impl Walker<'_> {
             } else {
                 refusal
             };
+            self.refuse(&refusal, false);
+            return Ok((
+                Cur::Dead,
+                Standing {
+                    follows: standing.follows,
+                    verdict: Some(Verdict::Refused(refusal)),
+                },
+            ));
+        }
+        // A rolling window's key is as long as the values it follows, which Polars does not broadcast
+        // either way.
+        if matches!(cur, Cur::Value { .. })
+            && !branches_are_one
+            && differs_from_the_receiver_in_number(entry, arguments, receiver)
+        {
+            let refusal = rule_refusal(Rule::RollingKeyMatchesTheValues);
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,

@@ -177,7 +177,7 @@ const AGGREGATE_RECEIVER: [(&str, &str); 20] = [
 
 /// The parameters that Polars allows no operand of many for, with why: nothing is measured of them.
 /// `over`'s keys are met by the window, which has a rule of its own.
-const NOT_MEASURED: [(&str, &str, &str); 15] = [
+const NOT_MEASURED: [(&str, &str, &str); 24] = [
     ("Expr.over", "more_exprs", "a key of the window"),
     ("Expr.replace", "new", "the values a replacement lists"),
     (
@@ -220,6 +220,51 @@ const NOT_MEASURED: [(&str, &str, &str); 15] = [
     ("Expr.shift", "n", "Polars takes one value only"),
     ("Expr.shift", "fill_value", "Polars takes one value only"),
     ("Expr.quantile", "quantile", "Polars takes one value only"),
+    (
+        "Expr.rolling_max_by",
+        "by",
+        "Polars takes a key of as many values as the values it follows",
+    ),
+    (
+        "Expr.rolling_mean_by",
+        "by",
+        "Polars takes a key of as many values as the values it follows",
+    ),
+    (
+        "Expr.rolling_median_by",
+        "by",
+        "Polars takes a key of as many values as the values it follows",
+    ),
+    (
+        "Expr.rolling_min_by",
+        "by",
+        "Polars takes a key of as many values as the values it follows",
+    ),
+    (
+        "Expr.rolling_quantile_by",
+        "by",
+        "Polars takes a key of as many values as the values it follows",
+    ),
+    (
+        "Expr.rolling_rank_by",
+        "by",
+        "Polars takes a key of as many values as the values it follows",
+    ),
+    (
+        "Expr.rolling_std_by",
+        "by",
+        "Polars takes a key of as many values as the values it follows",
+    ),
+    (
+        "Expr.rolling_sum_by",
+        "by",
+        "Polars takes a key of as many values as the values it follows",
+    ),
+    (
+        "Expr.rolling_var_by",
+        "by",
+        "Polars takes a key of as many values as the values it follows",
+    ),
     (
         "Expr.approx_quantile",
         "quantile",

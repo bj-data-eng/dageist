@@ -243,6 +243,19 @@ pub enum Rule {
     /// A replacement is given as many new values as old ones, or one, and a strict one a
     /// default of as many values as what it follows, or one.
     ReplacementValuesMatchInNumber,
+    /// The key a rolling window of a length of time follows is given as many values as the values
+    /// the window follows: Polars refuses a key of one value beside many values and of many beside
+    /// one, as of another length, in both its engines.
+    RollingKeyMatchesTheValues,
+    /// The values a window must hold for it to give one are no more than the window's own: Polars
+    /// refuses a `min_samples` above the `window_size` for the sum, the smallest, the largest, the
+    /// mean, the median, the standard deviation, the variance, a quantile and a rank, whatever the
+    /// values, and gives nothing for it for the skew and the kurtosis.
+    RollingMinSamplesFitsTheWindow,
+    /// The mean, the median, a quantile, the standard deviation and the variance of the values in a
+    /// window are not asked of a struct: Polars casts the struct to numbers field by field and
+    /// panics where it reads the rows, whatever the window, the key and the fields.
+    RollingValuesAreNotAStruct,
     /// A struct is filled by a strategy that goes forward or backward: the others, the smallest, the
     /// largest, the mean, zero and one, Polars refuses where the struct holds a null and does
     /// nothing with where it holds none.
@@ -312,7 +325,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 46] = [
+    pub const ALL: [Self; 49] = [
         Self::ArrayCutIsOfAConstant,
         Self::ArrayPlaceIsInTheWidth,
         Self::ArrayCutKeepsItsDtype,
@@ -348,6 +361,9 @@ impl Rule {
         Self::PlaceIsNotAStruct,
         Self::RangeIsValid,
         Self::ReplacementValuesMatchInNumber,
+        Self::RollingKeyMatchesTheValues,
+        Self::RollingMinSamplesFitsTheWindow,
+        Self::RollingValuesAreNotAStruct,
         Self::StructArithmeticNeedsNumbers,
         Self::StructIsFilledForwardOrBackward,
         Self::StructIsNoBoundOfALiteral,
@@ -398,6 +414,9 @@ impl Rule {
             Self::PatternIsValid => "pattern-is-valid",
             Self::RangeIsValid => "range-is-valid",
             Self::ReplacementValuesMatchInNumber => "replacement-values-match-in-number",
+            Self::RollingKeyMatchesTheValues => "rolling-key-matches-the-values",
+            Self::RollingMinSamplesFitsTheWindow => "rolling-min-samples-fits-the-window",
+            Self::RollingValuesAreNotAStruct => "rolling-values-are-not-a-struct",
             Self::StructArithmeticNeedsNumbers => "struct-arithmetic-needs-numbers",
             Self::StructIsFilledForwardOrBackward => "struct-is-filled-forward-or-backward",
             Self::TimeZoneIsValid => "time-zone-is-valid",

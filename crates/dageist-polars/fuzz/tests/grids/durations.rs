@@ -219,8 +219,14 @@ fn methods() -> Choices<(&'static Entry, DurationUse)> {
                 .parameters()
                 .iter()
                 .find_map(|parameter| parameter.duration_string())
+                .filter(|using| *using != DurationUse::Window)
                 .map(|using| (entry.id().as_str(), (entry, using)))
         }),
+    )
+    .leave_out(
+        "the rolling methods of a length of time",
+        "a window's length follows the key beside it, a whole number as much as a moment, and is \
+         held with its key by the rolling grids",
     )
 }
 
@@ -242,6 +248,9 @@ fn polars_says(using: DurationUse, dtype: &DataType, text: &str) -> Polars {
             DurationUse::Offset => moment.dt().offset_by(lit(text)),
             DurationUse::Cut => moment.dt().truncate(lit(text)),
             DurationUse::Round => moment.dt().round(lit(text)),
+            DurationUse::Window => {
+                unreachable!("the methods of a window are left out of this grid")
+            }
         };
         frame
             .lazy()
