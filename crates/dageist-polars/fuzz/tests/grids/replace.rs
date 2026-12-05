@@ -1037,7 +1037,7 @@ fn known() -> Vec<Known<Kind>> {
                  is not as long as the rows of the group, which Polars refuses for the length of \
                  the default, where the rule literal-beside-values-in-a-group refuses the same \
                  replacement with nothing after it and the walk does not read the literal through \
-                 the aggregate that follows",
+                 the aggregate that follows (#365)",
             )
             .saying("`default` input for `replace_strict` must have the same length"),
             Known::new(
