@@ -1181,6 +1181,30 @@ approximations and the bitwise methods are more of three families that exist. Ag
 `bitwise_count_ones`, `bitwise_count_zeros`, `bitwise_leading_ones`, `bitwise_leading_zeros`,
 `bitwise_trailing_ones` and `bitwise_trailing_zeros`. Every name is Polars' own.
 
+The twenty rolling methods of an expression are a family of their own, Rolling, which follows Cumulative: the
+statistics of the last `window_size` values, `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`,
+`rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile`, `rolling_rank`, `rolling_skew` and
+`rolling_kurtosis`, and, for each but the skew and the kurtosis, the statistic of the values that lie
+within a length of time of the row's own key, its `_by` method. `weights` stays in the signature of the first and is
+not offered, since a step has no kind for a list of numbers; `rolling_map` takes a Python function, and
+`rolling`, which groups by a window, is its own matter.
+
+What Polars does with them, and what the grids hold of it:
+
+- `min_samples` is the `window_size` unless it is given, as Python writes it, for the methods of a count of
+  values; the methods of a key give a window with one sample, and the sum none. The window of a method of `_by` is
+  read with the key, which must be a whole number of 32 or 64 bits, a date or a moment, and is as long as the values
+  the window follows, which `rolling-key-matches-the-values` holds.
+- The mean, the median, a quantile, the standard deviation and the variance of a narrow float, of nulls and of text
+  that is numbers written out, and the standard deviation and the variance of a date, a moment and a time of day,
+  are planned by Polars 2.2.0 as the dtype of what they follow and run as floats of 64 bits, so that the walk
+  refuses them where the tables measure the two disagreeing; its main branch has fixed all but the nulls. The share
+  of a quantile outside 0 to 1 is refused by Polars and not by the walk, which reads no value ([#224](https://github.com/bj-data-eng/dageist/issues/224)).
+- The rank of a window of no values panics in Polars' kernel for values that hold a null, and the ranks of the
+  groups of a pivot's aggregate, or of the groups of a window or an aggregate whose key holds a null, are another
+  dtype for a group in which no window is filled, which Polars cannot gather into lists. The rows decide each, so the
+  walk refuses none by a rule, and the grids name them.
+
 `implode` is an aggregate of its own kind: it gathers the values into one list of their dtype, and gives that one
 value for every dtype, a list and a struct included, whose own dtype has no class of its own, so the value that
 follows one of lists is read as no class. A join's key may hold it alone and not beside a column, unless it gathers the
@@ -1923,6 +1947,15 @@ nanoseconds is refused before Polars is asked, in every build, as [a typed durat
   give and not a mistake of the tables.
 - The parameter of the move is `by`; that of the cut and the round is `every`.
 
+The window of the rolling methods of `_by`, such as `rolling_mean_by`, is a duration string too, and the
+parameter that holds it is a duration in the catalogue. It is read with the key it follows, which decides
+what the text may be, and so the key's dtype and not the dtype of the values the window holds: for a key that is
+a whole number of 32 or 64 bits the window is a count of rows written with `i`, as `2i`, and for a date or a moment it is a
+length of time of the other units, as `2d`. The engine asks Polars whether it reads the text on a key of
+that dtype with `rolling_sum_by`, which reads the length of a window as every method of `_by` does, and the
+walk refuses the text that Polars does not read by the rule `duration-is-valid`. A key of another dtype is
+refused by the tables, whatever the text is, and the length is not asked of Polars for it.
+
 ### How A Typed Text Is Read
 
 The view sends the text it was given with what it is typed into, which is the
@@ -2128,7 +2161,7 @@ The census holds:
 - The 67 classes of dtype, the 3 shapes of a value, the 3 kinds of place and the
   4 states of a condition.
 - The 5 causes of a refusal, the 3 sources it comes from, its 3 stages and the
-  46 rules the engine holds that Polars does not, each with what it says.
+  49 rules the engine holds that Polars does not, each with what it says.
 - The 4 outcomes of a step, the 4 states of its rows, which are not counted, not
   reached, counted and failed, and the 19 states a step can be reported in: its
   outcome, the cause where it was refused, its rows, and what came before it,
@@ -2842,6 +2875,9 @@ and referenced from the lines of the context table they govern:
 | `array-cut-is-of-a-constant` | The offset and the length of the first values, the last values and a part of an array cut as an array, with `as_array` set, are constant whole numbers: a number typed in with or without a whole number dtype, a cast of one to a whole number dtype, or a difference of such numbers. Polars reads them from the expressions as they are typed, refuses a column, a number with a fraction typed in without a whole number dtype, a text or a null when it builds the expression, saying that the offset or the length must be a constant whole number, and panics on a calculation by any other operator, a sum or a product of numbers typed in, or on a difference past the whole numbers; given a whole number dtype, a float or a boolean is the number the dtype holds of it, except for the unsigned 128 bits. The width of the array it makes is the one the constants give, which the walk carries as it carries that of `to_array`. |
 | `array-place-is-in-the-width` | A place typed in as a whole number with no dtype that `get` reads of each array lies within the width of the array unless `null_on_oob` is set: Polars refuses `get(3)` and `get(-4)` of arrays of three where it reads the schema, and refuses the place of any other form, a column or a number given a dtype, where the rows run, which the data decide. |
 | `array-cut-keeps-its-dtype` | The first values, the last values and a part of an array of dates, times, moments, lengths of time or decimals are not cut as an array, with `as_array` set: Polars gives the schema of the array it makes the dtype of the elements, and the rows of it the whole numbers they are stored as, so that a sort or a join of the cut refuses it. |
+| `rolling-min-samples-fits-the-window` | A rolling window of a count of values is asked for no more samples than it holds. Polars refuses a `min_samples` above the `window_size` of the sum, the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile and a rank, whatever the values, in both its engines, and gives nothing for the skew and the kurtosis, which are not refused. A quantile's window is 2 where it is not given. |
+| `rolling-values-are-not-a-struct` | The mean, the median, a quantile, the standard deviation and the variance of the values in a window, with a count of values or a length of time, are not asked of a struct. Polars casts the struct to numbers field by field and panics where it reads the rows, whatever the window, the key and the fields. |
+| `rolling-key-matches-the-values` | The key a rolling window of a length of time follows is as many values as the values the window follows. Polars refuses a key of one value beside many values, and many beside one, as of another length, in both its engines, and a count the data or the arguments decide is not known to be the values'. |
 | `place-is-not-a-struct` | The place `get` reads of each list or array is a whole number. Polars casts what it is given, and panics, where the rows run, on a struct, by an unwrap of the cast that failed. |
 | `element-only-in-pivot-aggregate` | `polars.element` stands only in a pivot's aggregate. Polars refuses it elsewhere, but as a panic when the table is sorted. |
 | `join-key-names-are-not-repeated` | A join pairs no two output column names twice. Polars names a key by the column its chain starts from, whatever methods follow it, `literal` for a literal and by its first value for a condition, and refuses a join in which the key of one side and the key it is paired with repeat the names of an earlier pair: `left_on=[k, k.sum()]` with `right_on=[rk, rk.sum()]` is refused, and with `right_on=[rk, ra]` is not, for the pairs differ. A name repeated on one side only is allowed. `on` pairs each key with itself. An alias is refused in a join's key by Polars, and the catalogue holds none. The rule is asked by the walk, which finds the names of the whole join and places the refusal at the later left key that makes the pair again. Polars pairs the keys after expanding each side, so a key that may expand to several columns (a `col` of several names or a pattern), a key that starts from an input or is not picked yet (a hole), and an item that is no expression shift every pair after them. The rule judges only the pairs before the first such key on either side, and none after it. |
